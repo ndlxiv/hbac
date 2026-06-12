@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <base target="_top" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>HBAC Finance Hub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#f0f9ff', 100: '#e0f2fe', 200: '#bae6fd', 300: '#7dd3fc', 400: '#38bdf8', 500: '#0ea5e9', 600: '#0284c7', 700: '#0369a1', 800: '#075985', 900: '#0c4a6e' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 2px; }
+    .fade-in { animation: fadeIn 0.3s ease-in-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+    /* Hide number input arrows */
+    input[type=number]::-webkit-inner-spin-button, 
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    /* Prevent iOS zoom on focus */
+    @media screen and (max-width: 768px) {
+      input, select, textarea { font-size: 16px !important; }
+    }
+    .animate-spin-slow { animation: spin 2s linear infinite; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  </style>
+  
+  <!-- Import Map for Lucide React -->
+  <script type="importmap">
+{
+  "imports": {
+    "lucide-react": "https://esm.sh/lucide-react@0.263.1",
+    "react": "https://esm.sh/react@18.2.0",
+    "react/": "https://esm.sh/react@18.2.0/",
+    "react-dom": "https://esm.sh/react-dom@18.2.0",
+    "react-dom/": "https://esm.sh/react-dom@18.2.0/",
+    "react-dom/client": "https://esm.sh/react-dom@18.2.0/client"
+  }
+}
+</script>
+
+  <!-- Babel for JSX transformation -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900">
+  <div id="root"></div>
+
+  <!-- MAIN APP SCRIPT -->
+  <script type="text/babel" data-type="module">
+    import React, { useState, useEffect, useMemo } from 'react';
+    import { createRoot } from 'react-dom/client';
+    import { Home, Plus, PieChart, Settings, List, Users, CheckCircle, Calculator, Search, LogOut, TrendingUp, AlertTriangle, Save, Lock, Mail, Bell, FileText, Loader2, Filter } from 'lucide-react';
+
+    // ==========================================
+    // 1. API SERVICE
+    // ==========================================
+    // Cấu hình URL Web App Google Apps Script của bạn tại đây khi deploy bên ngoài (ví dụ: Vercel, GitHub Pages, Netlify)
+    const WEB_APP_URL = ""; 
+
+    const run = (fnName, ...args) => {
+      return new Promise((resolve, reject) => {
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(resolve)
+            .withFailureHandler(reject)
+            [fnName](...args);
+        } else {
+          if (!WEB_APP_URL) {
+            console.warn(`[Mock API] Calling ${fnName} (Chưa cấu hình WEB_APP_URL, đang dùng Mock API)`, args);
+            setTimeout(() => resolve({}), 800);
+            return;
+          }
+          fetch(WEB_APP_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'text/plain;charset=utf-8'
+            },
+            body: JSON.stringify({
+              action: fnName,
+              args: args
+            }),
+            redirect: 'follow'
+          })
+          .then(res => res.json())
+          .then(response => {
+            if (response.success) {
+              resolve(response.data);
+            } else {
+              reject(new Error(response.error || 'Lỗi gọi API từ Google Apps Script'));
+            }
+          })
+          .catch(err => {
+            console.error(`Lỗi kết nối tới Apps Script API (${fnName}):`, err);
+            reject(err);
+          });
+        }
+      });
+    };
+
+    const api = {
+      getData: () => run('getData'),
+      getMemberDebts: (id) => run('getMemberDebts', id),
+      verifyAdminPassword: (pass) => run('verifyAdminPassword', pass),
+      createBill: (data) => run('createBillFromFormImproved', data),
+      getDashboard: () => run('getDashboardData'),
+      confirmPayment: (billId, memberId) => run('confirmPayment', billId, memberId),
+      updateSettings: (settings, pass) => run('updateSettings', settings, pass),
+      getLogs: (filter, pass) => run('getLogs', filter, pass),
+      testEmail: (pass) => run('testEmail', pass),
+      toggleTrigger: (status, pass) => run('toggleReminderTrigger', status, pass),
+      getUnpaidDebtSummary: () => run('getUnpaidDebtSummary'),
+      triggerBillAction: (billId, action, pass) => run('triggerBillAction', billId, action, pass)
+    };
+
+    // --- Shared admin gate: password is verified SERVER-SIDE, never shipped to the client ---
+    function PasswordGate({ title, icon: Icon, onUnlock }) {
+      const [password, setPassword] = useState('');
+      const [checking, setChecking] = useState(false);
+
+      const submit = async () => {
+        if (!password || checking) return;
+        setChecking(true);
+        try {
+          const ok = await api.verifyAdminPassword(password);
+          if (ok) onUnlock(password);
+          else alert('Sai mật khẩu');
+        } catch (e) {
+          alert('Lỗi xác thực: ' + (e.message || e));
+        } finally {
+          setChecking(false);
+        }
+      };
+
+      return (
+        <div className="flex flex-col items-center justify-center py-20 space-y-4">
+          <div className="bg-slate-100 p-4 rounded-full"><Icon size={32} className="text-slate-500" /></div>
+          <h2 className="font-bold text-slate-700">{title}</h2>
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && submit()}
+            placeholder="Nhập mật khẩu"
+            className="w-full max-w-xs text-center p-3 rounded-xl border border-slate-200"
+          />
+          <button onClick={submit} disabled={checking} className="w-full max-w-xs bg-slate-900 text-white py-3 rounded-xl font-bold disabled:opacity-60">
+            {checking ? 'Đang kiểm tra...' : 'Mở khóa'}
+          </button>
+        </div>
+      );
+    }
+
+    // ==========================================
+    // 2. COMPONENTS
+    // ==========================================
+
+    // --- CreateBill Component ---
+    function CreateBill({ members, onSuccess }) {
+      const [desc, setDesc] = useState('');
+      const [amount, setAmount] = useState('');
+      const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+      const [payer, setPayer] = useState('');
+      const [selectedMembers, setSelectedMembers] = useState([]);
+      const [splitMode, setSplitMode] = useState(1); // 1: Equal, 2: Custom
+      const [customAmounts, setCustomAmounts] = useState({});
+      const [sendEmail, setSendEmail] = useState(true);
+      const [loading, setLoading] = useState(false);
+      const [adminPass, setAdminPass] = useState(null);
+      const [memberSearch, setMemberSearch] = useState('');
+
+      const toggleMember = (id) => {
+        setSelectedMembers(prev => 
+          prev.includes(id) ? prev.filter(m => m !== id) : [...prev, id]
+        );
+      };
+
+      const selectAll = () => {
+        const visibleMembers = members.filter(m => m.fullName.toLowerCase().includes(memberSearch.toLowerCase()));
+        if (visibleMembers.every(m => selectedMembers.includes(m.memberId))) {
+           setSelectedMembers(prev => prev.filter(id => !visibleMembers.find(m => m.memberId === id)));
+        } else {
+           const newIds = visibleMembers.map(m => m.memberId).filter(id => !selectedMembers.includes(id));
+           setSelectedMembers(prev => [...prev, ...newIds]);
+        }
+      };
+
+      const handleCustomAmount = (id, val) => {
+        setCustomAmounts(prev => ({ ...prev, [id]: val }));
+      };
+
+      const calculatePreview = () => {
+        const total = Number(amount) || 0;
+        if (selectedMembers.length === 0) return 0;
+        return splitMode === 1 ? Math.floor(total / selectedMembers.length) : 0;
+      };
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (!desc || !amount || !payer || selectedMembers.length === 0) return alert('Vui lòng điền đủ thông tin');
+
+        // Custom split: warn (but allow) if the parts don't reconcile to the total
+        if (splitMode === 2) {
+          const sum = selectedMembers.reduce((acc, id) => acc + (Number(customAmounts[id]) || 0), 0);
+          if (sum !== Number(amount) && !confirm(`Tổng chia (${sum.toLocaleString()}đ) khác tổng tiền (${Number(amount).toLocaleString()}đ). Vẫn tiếp tục?`)) return;
+        }
+        
+        setLoading(true);
+        try {
+          await api.createBill({
+            description: desc,
+            totalAmount: Number(amount),
+            date,
+            paidByMemberId: payer,
+            selectedMembers,
+            splitType: splitMode,
+            sendEmail,
+            adminPassword: adminPass,
+            customAmounts: Object.fromEntries(
+              Object.entries(customAmounts).map(([k, v]) => [k, Number(v)])
+            )
+          });
+          alert('Tạo Bill thành công!');
+          onSuccess();
+        } catch (err) {
+          alert('Lỗi: ' + err.message);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      if (adminPass === null) {
+        return <PasswordGate title="Tạo khoản chi" icon={Users} onUnlock={setAdminPass} />;
+      }
+
+      const filteredMembers = members.filter(m => m.fullName.toLowerCase().includes(memberSearch.toLowerCase()));
+
+      return (
+        <div className="space-y-4 pb-20">
+          <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <Calculator size={20} className="text-brand-600" /> Tạo khoản chi
+          </h2>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-3">
+              <input 
+                required 
+                value={desc} 
+                onChange={e => setDesc(e.target.value)}
+                className="w-full p-3 bg-slate-50 rounded-xl text-sm outline-none font-medium" 
+                placeholder="Nội dung chi (VD: Tiền sân...)" 
+              />
+              <div className="flex gap-3">
+                <input 
+                  required 
+                  type="number" 
+                  value={amount} 
+                  onChange={e => setAmount(e.target.value)}
+                  className="w-2/3 p-3 bg-slate-50 rounded-xl text-sm outline-none font-bold text-brand-600" 
+                  placeholder="0 đ" 
+                />
+                <input 
+                  required 
+                  type="date" 
+                  value={date} 
+                  onChange={e => setDate(e.target.value)}
+                  className="w-1/3 p-3 bg-slate-50 rounded-xl text-sm outline-none text-slate-500" 
+                />
+              </div>
+              <select 
+                required 
+                value={payer} 
+                onChange={e => setPayer(e.target.value)}
+                className="w-full p-3 bg-slate-50 rounded-xl text-sm outline-none"
+              >
+                <option value="">-- Người ứng tiền --</option>
+                {members.map(m => <option key={m.memberId} value={m.memberId}>{m.fullName}</option>)}
+              </select>
+            </div>
+
+            <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+              <div className="flex justify-between items-center mb-3">
+                <span className="text-xs font-bold text-slate-400 uppercase">Thành viên ({selectedMembers.length})</span>
+                <div className="bg-slate-100 p-1 rounded-lg flex text-[10px] font-bold">
+                  <button type="button" onClick={() => setSplitMode(1)} className={`px-3 py-1.5 rounded-md transition-all ${splitMode === 1 ? 'bg-white text-brand-600 shadow-sm' : 'text-slate-400'}`}>Chia đều</button>
+                  <button type="button" onClick={() => setSplitMode(2)} className={`px-3 py-1.5 rounded-md transition-all ${splitMode === 2 ? 'bg-white text-brand-600 shadow-sm' : 'text-slate-400'}`}>Tùy chỉnh</button>
+                </div>
+              </div>
+
+              {/* Search Box */}
+              <div className="mb-2 relative">
+                <input 
+                  type="text" 
+                  value={memberSearch}
+                  onChange={e => setMemberSearch(e.target.value)}
+                  placeholder="Tìm thành viên..." 
+                  className="w-full p-2 pl-8 text-xs bg-slate-50 rounded-lg border border-slate-200 outline-none focus:border-brand-500"
+                />
+                <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />
+              </div>
+
+              <div 
+                onClick={selectAll}
+                className="flex items-center p-2 rounded-lg hover:bg-slate-50 mb-1 cursor-pointer"
+              >
+                <div className={`w-4 h-4 rounded border flex items-center justify-center ${filteredMembers.length > 0 && filteredMembers.every(m => selectedMembers.includes(m.memberId)) ? 'bg-brand-600 border-brand-600' : 'border-slate-300'}`}>
+                   {filteredMembers.length > 0 && filteredMembers.every(m => selectedMembers.includes(m.memberId)) && <CheckCircle size={12} className="text-white" />}
+                </div>
+                <span className="ml-3 text-sm font-bold text-slate-700">Chọn tất cả {memberSearch ? '(đang lọc)' : ''}</span>
+              </div>
+              
+              <div className="h-px bg-slate-100 my-2"></div>
+
+              <div className="max-h-60 overflow-y-auto space-y-1 custom-scroll pr-1">
+                {filteredMembers.map(m => (
+                  <label key={m.memberId} className="flex items-center justify-between p-2 rounded-lg hover:bg-slate-50 cursor-pointer">
+                    <div className="flex items-center flex-1">
+                      <input 
+                        type="checkbox" 
+                        checked={selectedMembers.includes(m.memberId)}
+                        onChange={() => toggleMember(m.memberId)}
+                        className="w-4 h-4 rounded text-brand-600 border-slate-300 focus:ring-brand-500"
+                      />
+                      <span className="ml-3 text-sm font-medium text-slate-700">{m.fullName}</span>
+                    </div>
+                    {splitMode === 2 && selectedMembers.includes(m.memberId) && (
+                      <input 
+                        type="number" 
+                        placeholder="0"
+                        value={customAmounts[m.memberId] || ''}
+                        onChange={(e) => handleCustomAmount(m.memberId, e.target.value)}
+                        className="w-24 ml-2 p-1.5 text-xs text-right bg-slate-50 rounded border border-slate-200"
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    )}
+                  </label>
+                ))}
+                {filteredMembers.length === 0 && <p className="text-center text-xs text-slate-400 py-2">Không tìm thấy</p>}
+              </div>
+              
+              {/* Preview */}
+              {selectedMembers.length > 0 && Number(amount) > 0 && (
+                <div className="mt-3 bg-brand-50 p-3 rounded-xl border border-brand-100">
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs text-brand-700 font-medium">Mỗi người trả:</span>
+                    <span className="text-sm font-bold text-brand-700">
+                      {splitMode === 1 ? calculatePreview().toLocaleString() : 'Tùy chỉnh'} đ
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+              <label className="flex items-center cursor-pointer">
+                <input 
+                  type="checkbox" 
+                  checked={sendEmail} 
+                  onChange={e => setSendEmail(e.target.checked)}
+                  className="w-4 h-4 rounded text-brand-600"
+                />
+                <span className="ml-3 text-sm font-medium text-slate-700">📧 Gửi email thông báo ngay</span>
+              </label>
+            </div>
+
+            <button 
+              disabled={loading}
+              type="submit" 
+              className="w-full py-4 bg-brand-600 text-white rounded-xl font-bold shadow-lg shadow-brand-200 active:scale-95 transition-all disabled:opacity-70"
+            >
+              {loading ? 'Đang xử lý...' : 'Xác nhận tạo Bill'}
+            </button>
+          </form>
+        </div>
+      );
+    }
+
+    // --- Portal Component ---
+    function Portal({ members, settings }) {
+      const [currentMember, setCurrentMember] = useState(null);
+      const [debts, setDebts] = useState(null);
+      const [loading, setLoading] = useState(false);
+      const [view, setView] = useState('unpaid');
+      const [searchTerm, setSearchTerm] = useState('');
+      
+      // NEW: Loading state for individual bill confirmation
+      const [confirmingId, setConfirmingId] = useState(null);
+
+      // Use the same overdue threshold the backend uses (fallback 3) so the "Quá hạn" badge is consistent.
+      // Number.isFinite (not ||) so a configured threshold of 0 is respected.
+      const rawThreshold = Number(settings?.configs?.find(c => c.key === 'REMINDER_DAYS_THRESHOLD')?.value);
+      const overdueThreshold = Number.isFinite(rawThreshold) ? rawThreshold : 3;
+
+      const handleLogin = async (member) => {
+        setLoading(true);
+        try {
+          const data = await api.getMemberDebts(member.memberId);
+          setCurrentMember(member);
+          setDebts(data);
+        } catch (e) {
+          console.error(e);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      const handleConfirm = async (billId) => {
+        if (!currentMember || !confirm(`Xác nhận đã thanh toán Bill #${billId}?`)) return;
+        
+        setConfirmingId(billId); // Start loading for this item
+        try {
+          await api.confirmPayment(billId, currentMember.memberId);
+          alert('Đã gửi xác nhận!');
+          await handleLogin(currentMember); // Reload data to reflect changes
+        } catch (e) {
+          alert('Lỗi xử lý: ' + e.message);
+        } finally {
+          setConfirmingId(null); // Stop loading
+        }
+      };
+
+      // --- SKELETON LOADING UI ---
+      if (loading) {
+        return (
+          <div className="space-y-4 animate-pulse pb-20">
+            {/* Header Skeleton */}
+            <div className="h-40 rounded-2xl bg-slate-200 w-full shadow-sm"></div>
+            
+            {/* Tabs Skeleton */}
+            <div className="flex gap-2 h-10">
+              <div className="flex-1 bg-slate-200 rounded-xl"></div>
+              <div className="flex-1 bg-slate-200 rounded-xl"></div>
+            </div>
+
+            {/* List Skeleton */}
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="bg-white h-32 rounded-xl border border-slate-100 p-4">
+                  <div className="flex justify-between items-start mb-2">
+                    <div className="space-y-2">
+                      <div className="h-3 w-10 bg-slate-200 rounded"></div>
+                      <div className="h-4 w-32 bg-slate-200 rounded"></div>
+                    </div>
+                    <div className="h-5 w-20 bg-slate-200 rounded"></div>
+                  </div>
+                  <div className="mt-4 h-8 w-full bg-slate-200 rounded"></div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      }
+
+      if (!currentMember) {
+        const filtered = members.filter(m => m.fullName.toLowerCase().includes(searchTerm.toLowerCase()));
+        
+        return (
+          <div className="space-y-4">
+            <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+              <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 block">Tra cứu thành viên</label>
+              <div className="relative">
+                <input 
+                  type="text" 
+                  placeholder="Nhập tên của bạn..." 
+                  value={searchTerm}
+                  onChange={e => setSearchTerm(e.target.value)}
+                  className="w-full bg-slate-50 text-sm p-3 pl-10 rounded-xl outline-none focus:ring-2 focus:ring-brand-500/20 transition-all border border-transparent focus:border-brand-500"
+                />
+                <Search className="absolute left-3 top-3 text-slate-400" size={18} />
+              </div>
+              {searchTerm && (
+                <div className="mt-2 space-y-1 max-h-60 overflow-y-auto">
+                  {filtered.map(m => (
+                    <div key={m.memberId} onClick={() => handleLogin(m)} className="p-3 hover:bg-slate-50 cursor-pointer flex justify-between items-center rounded-lg">
+                      <span className="text-sm font-medium text-slate-700">{m.fullName}</span>
+      
+                    </div>
+                  ))}
+                  {filtered.length === 0 && <p className="text-center text-xs text-slate-400 py-2">Không tìm thấy</p>}
+                </div>
+              )}
+            </div>
+            {!searchTerm && (
+              <div className="text-center py-10 opacity-60">
+                <div className="text-4xl mb-2">👋</div>
+                <p className="text-sm text-slate-500">Tìm tên để xem dư nợ</p>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      return (
+        <div className="space-y-4 pb-20">
+          <div className="bg-gradient-to-br from-brand-600 to-indigo-600 rounded-2xl p-5 text-white shadow-lg shadow-brand-200">
+            <div className="flex justify-between items-start">
+              <div>
+                <p className="text-brand-100 text-xs font-medium mb-1">Xin chào,</p>
+                <h2 className="text-2xl font-bold">{currentMember.fullName}</h2>
+              </div>
+              <button onClick={() => setCurrentMember(null)} className="bg-white/20 hover:bg-white/30 px-3 py-1 rounded-lg text-xs backdrop-blur-sm transition-colors flex items-center gap-1">
+                <LogOut size={12} /> Thoát
+              </button>
+            </div>
+            <div className="mt-6 flex gap-4">
+              <div>
+                <p className="text-brand-200 text-[10px] uppercase font-bold">Tổng nợ</p>
+                <p className="text-xl font-bold">{debts?.totalDebt.toLocaleString()} đ</p>
+              </div>
+              <div className="w-px bg-white/20"></div>
+              <div>
+                <p className="text-brand-200 text-[10px] uppercase font-bold">Chưa trả</p>
+                <p className="text-xl font-bold">{debts?.debts.length}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex gap-2 bg-white p-1 rounded-xl shadow-sm border border-slate-100">
+            <button onClick={() => setView('unpaid')} className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${view === 'unpaid' ? 'bg-brand-50 text-brand-600' : 'text-slate-400'}`}>Chưa thanh toán</button>
+            <button onClick={() => setView('history')} className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${view === 'history' ? 'bg-brand-50 text-brand-600' : 'text-slate-400'}`}>Lịch sử</button>
+          </div>
+
+          <div className="space-y-3">
+            {(view === 'unpaid' ? debts?.debts : debts?.paidHistory)?.map((item) => (
+              <div key={item.billId} className={`bg-white p-4 rounded-xl shadow-sm border-l-4 ${item.daysOverdue > overdueThreshold && view === 'unpaid' ? 'border-rose-500' : 'border-brand-500'} relative`}>
+                <div className="flex justify-between items-start mb-2">
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-400">#{item.billId}</span>
+                    <p className="font-semibold text-slate-800 text-sm">{item.description}</p>
+                  </div>
+                  <span className={`font-bold ${item.daysOverdue > overdueThreshold && view === 'unpaid' ? 'text-rose-500' : 'text-brand-600'}`}>{item.amount.toLocaleString()} đ</span>
+                </div>
+                <div className="flex justify-between items-center text-xs text-slate-500 mb-2">
+                  <span>{item.date} {view === 'unpaid' && item.daysOverdue > overdueThreshold && <span className="bg-rose-100 text-rose-600 px-1 rounded ml-1 font-bold text-[10px]">Quá hạn</span>}</span>
+                  {view === 'history' && <span className="text-emerald-600 font-bold">Đã trả: {item.paidDate}</span>}
+                </div>
+                {view === 'unpaid' && (
+                  <>
+                    <div className="flex justify-center my-3 bg-white p-2 rounded-lg border border-slate-100">
+                      <img src={item.qrUrl} alt="VietQR" className="w-48 h-auto object-contain" />
+                    </div>
+                    <div className="mt-2 pt-2 border-t border-slate-100 text-[10px] text-slate-400 font-mono mb-2 bg-slate-50 p-2 rounded">
+                      NDCK: <span className="text-slate-700 font-bold select-all">{item.transferContent}</span>
+                    </div>
+                    <button 
+                      disabled={confirmingId === item.billId} 
+                      onClick={() => handleConfirm(item.billId)} 
+                      className={`w-full font-medium text-xs active:scale-95 transition-transform px-2 py-3 rounded-lg flex items-center justify-center gap-2 ${
+                        confirmingId === item.billId 
+                        ? 'bg-slate-100 text-slate-400 cursor-not-allowed' 
+                        : 'bg-brand-50 text-brand-600'
+                      }`}
+                    >
+                      {confirmingId === item.billId ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />} 
+                      {confirmingId === item.billId ? 'Đang xử lý...' : 'Xác nhận đã chuyển khoản'}
+                    </button>
+                  </>
+                )}
+              </div>
+            ))}
+            {(view === 'unpaid' ? debts?.debts : debts?.paidHistory)?.length === 0 && (
+              <div className="text-center py-8 text-slate-400 text-xs">Không có dữ liệu</div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // --- Dashboard Component ---
+    function Dashboard() {
+      const [data, setData] = useState(null);
+      const [loading, setLoading] = useState(true);
+
+      const loadData = async () => {
+        setLoading(true);
+        try {
+          const res = await api.getDashboard();
+          setData(res);
+        } catch (e) { console.error(e); }
+        finally { setLoading(false); }
+      };
+
+      useEffect(() => { loadData(); }, []);
+
+      if (loading) {
+        return (
+          <div className="space-y-4 animate-pulse">
+            <div className="flex justify-between items-end mb-2">
+               <div className="h-6 w-32 bg-slate-200 rounded"></div>
+               <div className="h-8 w-8 bg-slate-200 rounded-full"></div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="bg-white h-20 rounded-2xl border border-slate-100"></div>
+              <div className="bg-white h-20 rounded-2xl border border-slate-100"></div>
+              <div className="bg-white h-20 rounded-2xl border border-slate-100 col-span-2"></div>
+            </div>
+            <div className="space-y-2 mt-4">
+               <div className="h-4 w-32 bg-slate-200 rounded mb-2"></div>
+               <div className="bg-white h-16 rounded-2xl border border-slate-100"></div>
+               <div className="bg-white h-16 rounded-2xl border border-slate-100"></div>
+               <div className="bg-white h-16 rounded-2xl border border-slate-100"></div>
+            </div>
+          </div>
+        );
+      }
+      
+      if (!data) return <div className="p-10 text-center text-slate-400">Lỗi tải dữ liệu</div>;
+
+      return (
+        <div className="space-y-4">
+          <div className="flex justify-between items-end mb-2">
+            <div>
+              <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2"><PieChart size={20} className="text-brand-600"/> Tổng quan</h2>
+              <p className="text-xs text-slate-400">Số liệu tài chính quỹ</p>
+            </div>
+            <button onClick={loadData} className="bg-white p-2 rounded-full shadow-sm text-brand-600">↻</button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+              <p className="text-[10px] font-bold text-slate-400 uppercase">Tổng nợ</p>
+              <p className="text-lg font-bold text-slate-800 mt-1">{data.stats.totalDebt.toLocaleString()}</p>
+            </div>
+            <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+              <p className="text-[10px] font-bold text-rose-400 uppercase">Quá hạn</p>
+              <p className="text-lg font-bold text-rose-500 mt-1">{data.stats.overdueCount} khoản</p>
+            </div>
+            <div className="bg-emerald-50 p-4 rounded-2xl border border-emerald-100 col-span-2">
+              <p className="text-[10px] font-bold text-emerald-600 uppercase flex items-center gap-1"><TrendingUp size={12}/> Đã thu (Tháng này)</p>
+              <p className="text-xl font-bold text-emerald-700 mt-1">{data.stats.paidAmount.toLocaleString()} đ</p>
+            </div>
+          </div>
+
+          {data.overdueDebts.length > 0 && (
+            <div>
+              <h3 className="text-xs font-bold text-slate-400 uppercase mb-2 flex items-center gap-1"><AlertTriangle size={12} className="text-rose-500"/> Cần nhắc nhở</h3>
+              <div className="bg-white rounded-2xl p-2 shadow-sm border border-slate-100 space-y-2">
+                {data.overdueDebts.map((d, i) => (
+                  <div key={i} className="p-2 bg-rose-50 rounded-lg border border-rose-100">
+                    <div className="font-bold text-xs text-slate-700">{d.memberName || 'Unknown'}</div>
+                    <div className="text-[10px] text-slate-500">{d.description} • {d.amount.toLocaleString()} đ</div>
+                    <div className="text-[9px] text-rose-600 font-bold">⚠️ Quá hạn {d.daysOverdue} ngày</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <h3 className="text-xs font-bold text-slate-400 uppercase mb-2">Top Nợ</h3>
+            <div className="space-y-2">
+               {data.byMember.filter(m => m.totalDebt > 0).slice(0, 5).map(m => (
+                 <div key={m.memberId} className="bg-white p-3 rounded-xl border border-slate-100 flex justify-between items-center">
+                    <span className="font-medium text-slate-800 text-sm">{m.memberName}</span>
+                    <span className="font-bold text-slate-800 text-sm">{m.totalDebt.toLocaleString()}</span>
+                 </div>
+               ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // --- Settings text input (module scope so typing doesn't lose focus on each re-render) ---
+    function Input({ label, val, onChange, type = 'text' }) {
+      return (
+        <div>
+          <label className="text-xs text-slate-500 block mb-1">{label}</label>
+          <input type={type} value={val || ''} onChange={e => onChange(e.target.value)} className="w-full p-2 text-sm border border-slate-200 rounded-lg" />
+        </div>
+      );
+    }
+
+    // --- Settings Component ---
+    function SettingsTab({ initialSettings }) {
+      const [adminPass, setAdminPass] = useState(null);
+      const [config, setConfig] = useState(initialSettings?.configs?.reduce((acc, cur) => ({...acc, [cur.key]: cur.value}), {}) || {});
+      const [loading, setLoading] = useState(false);
+      const [triggers, setTriggers] = useState(initialSettings?.triggers || {});
+      
+      // Admin Tools State
+      const [reportData, setReportData] = useState(null);
+      const [targetBillId, setTargetBillId] = useState('');
+
+      const handleSave = async () => {
+        setLoading(true);
+        try {
+          await api.updateSettings(config, adminPass);
+          alert('Đã lưu!');
+        } catch (e) { alert('Lỗi lưu: ' + (e.message || e)); }
+        finally { setLoading(false); }
+      };
+
+      const toggleTrigger = async (type, val) => {
+        setLoading(true);
+        try {
+          await api.toggleTrigger(val, adminPass);
+          setTriggers(p => ({ ...p, [type]: val }));
+          alert(`Đã ${val ? 'bật' : 'tắt'} trigger`);
+        } catch (e) { alert('Lỗi trigger: ' + (e.message || e)); }
+        finally { setLoading(false); }
+      };
+
+      const loadDebtReport = async () => {
+        setLoading(true);
+        try {
+           const res = await api.getUnpaidDebtSummary();
+           setReportData(res);
+        } catch(e) { alert(e.message); }
+        finally { setLoading(false); }
+      }
+
+      const handleBillAction = async (action) => {
+        if(!targetBillId) return alert("Nhập Bill ID");
+        if(!confirm(`Xác nhận thực hiện trên Bill #${targetBillId}?`)) return;
+        setLoading(true);
+        try {
+           const res = await api.triggerBillAction(targetBillId, action, adminPass);
+           alert(res.message);
+        } catch(e) { alert(e.message); }
+        finally { setLoading(false); }
+      }
+
+      // NOTE: the Input component lives at module scope (see above) so it isn't
+      // re-created on every render — which would remount the <input> and drop focus.
+
+      if (adminPass === null) {
+        return <PasswordGate title="Cài đặt hệ thống" icon={Lock} onUnlock={setAdminPass} />;
+      }
+
+      return (
+        <div className="space-y-4 pb-20">
+          <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2"><Settings size={20} className="text-slate-600"/> Cài đặt</h2>
+          
+          <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-3">
+            <h3 className="text-sm font-bold text-slate-600">Thông tin chung</h3>
+            <Input label="Tên CLB" val={config.CLUB_NAME} onChange={v => setConfig({...config, CLUB_NAME: v})} />
+            <Input label="Admin Email" val={config.ADMIN_EMAIL} onChange={v => setConfig({...config, ADMIN_EMAIL: v})} />
+            <Input label="Mật khẩu Admin mới (để trống nếu không đổi)" type="password" val={config.ADMIN_PASSWORD} onChange={v => setConfig({...config, ADMIN_PASSWORD: v})} />
+          </div>
+
+          <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-3">
+            <h3 className="text-sm font-bold text-slate-600">Tự động hóa</h3>
+            <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+               <div><p className="text-sm font-medium">Nhắc nợ tự động</p><p className="text-xs text-slate-500">9h sáng hàng ngày</p></div>
+               <input type="checkbox" checked={triggers.autoReminder} onChange={e => toggleTrigger('autoReminder', e.target.checked)} className="toggle" />
+            </div>
+            <Input label="Ngưỡng nhắc nợ (ngày)" type="number" val={config.REMINDER_DAYS_THRESHOLD} onChange={v => setConfig({...config, REMINDER_DAYS_THRESHOLD: v})} />
+          </div>
+
+          <button onClick={handleSave} disabled={loading} className="w-full bg-brand-600 text-white py-3 rounded-xl font-bold shadow-lg flex items-center justify-center gap-2">
+            <Save size={18} /> {loading ? 'Đang lưu...' : 'Lưu cài đặt'}
+          </button>
+
+          <div className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 space-y-2">
+            <h3 className="text-sm font-bold text-slate-600">Công cụ Admin</h3>
+            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+               <div className="flex justify-between items-center mb-2">
+                 <span className="text-xs font-bold text-slate-600">Báo cáo nợ</span>
+                 <button onClick={loadDebtReport} className="text-[10px] bg-white border border-slate-300 px-2 py-1 rounded flex items-center gap-1"><FileText size={10}/> Xuất danh sách</button>
+               </div>
+               {reportData && (
+                 <div className="max-h-40 overflow-y-auto bg-white rounded border border-slate-200 p-2">
+                    <table className="w-full text-left">
+                       <thead className="text-[10px] text-slate-400 border-b border-slate-100">
+                         <tr><th className="pb-1">Tên</th><th className="pb-1 text-right">Tổng nợ</th></tr>
+                       </thead>
+                       <tbody className="text-xs">
+                         {reportData.map(r => (
+                           <tr key={r.memberId} className="border-b border-slate-50 last:border-0">
+                             <td className="py-1">{r.fullName}</td>
+                             <td className="py-1 text-right font-bold text-rose-500">{r.totalDebt.toLocaleString()}</td>
+                           </tr>
+                         ))}
+                         {reportData.length === 0 && <tr><td colSpan="2" className="text-center py-2 text-slate-400">Không có nợ</td></tr>}
+                       </tbody>
+                    </table>
+                 </div>
+               )}
+            </div>
+
+            {/* Bill Actions */}
+             <div className="p-3 bg-slate-50 rounded-lg border border-slate-200">
+               <span className="text-xs font-bold text-slate-600 mb-2 block">Thao tác trên Bill</span>
+               <div className="flex gap-2 mb-2">
+                 <input type="number" placeholder="ID Bill" value={targetBillId} onChange={e => setTargetBillId(e.target.value)} className="w-20 p-2 text-xs border border-slate-300 rounded" />
+                 <button onClick={() => handleBillAction('RESEND_ALL')} className="flex-1 bg-blue-100 text-blue-700 text-[10px] font-bold rounded flex items-center justify-center gap-1"><Mail size={12}/> Gửi lại Mail</button>
+               </div>
+               <button onClick={() => handleBillAction('REMIND_UNPAID')} className="w-full bg-rose-100 text-rose-700 text-[10px] font-bold rounded py-2 flex items-center justify-center gap-1"><Bell size={12}/> Gửi nhắc nợ (Chưa trả)</button>
+             </div>
+            <button onClick={() => api.testEmail(adminPass).then(() => alert('Đã gửi email test')).catch(e => alert('Lỗi gửi email: ' + (e.message || e)))} className="w-full py-2 bg-blue-50 text-blue-700 rounded-lg text-sm font-medium">Test Email</button>
+          </div>
+        </div>
+      );
+    }
+
+    // --- Logs Component ---
+    function Logs() {
+      const [logs, setLogs] = useState([]);
+      const [adminPass, setAdminPass] = useState(null);
+      const [loading, setLoading] = useState(false);
+
+      // NEW: Search & Filter State
+      const [search, setSearch] = useState('');
+      const [level, setLevel] = useState('ALL');
+
+      const loadLogs = (pass) => {
+        setLoading(true);
+        api.getLogs({ limit: 50 }, pass)
+          .then(res => setLogs(res.logs))
+          .catch(e => alert('Lỗi tải log: ' + (e.message || e)))
+          .finally(() => setLoading(false));
+      };
+
+      useEffect(() => {
+        if (adminPass !== null) loadLogs(adminPass);
+      }, [adminPass]);
+
+      const filteredLogs = useMemo(() => {
+        return logs.filter(log => {
+          const s = search.toLowerCase();
+          const matchesSearch = 
+            (log.details || '').toLowerCase().includes(s) || 
+            (log.action || '').toLowerCase().includes(s) ||
+            (log.user || '').toLowerCase().includes(s);
+          const matchesLevel = level === 'ALL' || log.level === level;
+          return matchesSearch && matchesLevel;
+        });
+      }, [logs, search, level]);
+
+      if (adminPass === null) {
+        return <PasswordGate title="System Logs" icon={Lock} onUnlock={setAdminPass} />;
+      }
+
+      return (
+        <div className="space-y-4 pb-20">
+          <div className="flex justify-between items-end">
+            <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2"><List size={20} className="text-slate-600"/> Logs</h2>
+            <button onClick={() => loadLogs(adminPass)} className="text-brand-600 text-xs">Refresh</button>
+          </div>
+
+          {/* Search & Filter UI */}
+          <div className="sticky top-0 bg-slate-50 pt-2 pb-2 z-10 space-y-2">
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <input 
+                  type="text" 
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  placeholder="Tìm kiếm..." 
+                  className="w-full pl-8 pr-3 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:border-brand-500 shadow-sm"
+                />
+                <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />
+              </div>
+              <div className="relative">
+                <select 
+                  value={level} 
+                  onChange={e => setLevel(e.target.value)}
+                  className="px-3 pl-8 py-2 text-sm border border-slate-200 rounded-xl outline-none focus:border-brand-500 bg-white shadow-sm appearance-none"
+                >
+                  <option value="ALL">Tất cả</option>
+                  <option value="INFO">INFO</option>
+                  <option value="ERROR">ERROR</option>
+                </select>
+                <Filter size={14} className="absolute left-2.5 top-2.5 text-slate-400 pointer-events-none" />
+              </div>
+            </div>
+          </div>
+          
+          {loading ? (
+             <div className="space-y-2 animate-pulse">
+               {[...Array(5)].map((_, i) => (
+                 <div key={i} className="bg-white p-3 rounded-xl shadow-sm border border-slate-100 h-16">
+                   <div className="flex justify-between mb-2">
+                     <div className="h-3 w-12 bg-slate-200 rounded"></div>
+                     <div className="h-2 w-20 bg-slate-200 rounded"></div>
+                   </div>
+                   <div className="h-2 w-3/4 bg-slate-200 rounded mt-2"></div>
+                 </div>
+               ))}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {filteredLogs.map((log, i) => (
+                <div key={i} className="bg-white p-3 rounded-xl shadow-sm border border-slate-100">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="px-2 py-0.5 bg-slate-100 rounded-full text-[10px] font-bold text-slate-600">{log.action}</span>
+                    <span className="text-[9px] text-slate-400">{log.timestamp}</span>
+                  </div>
+                  <div className="text-xs text-slate-600 break-words">{log.details}</div>
+                  <div className="flex justify-between items-end mt-1">
+                     <div className={`text-[10px] font-bold ${log.level === 'ERROR' ? 'text-red-500' : 'text-green-500'}`}>{log.level}</div>
+                     <div className="text-[9px] font-mono text-slate-400">by: {log.user}</div>
+                  </div>
+                </div>
+              ))}
+              {filteredLogs.length === 0 && <p className="text-center text-xs text-slate-400">Không tìm thấy log phù hợp</p>}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ==========================================
+    // 3. MAIN APP & NAVIGATION
+    // ==========================================
+    const Tab = {
+      PORTAL: 'portal',
+      CREATE: 'create',
+      DASHBOARD: 'dashboard',
+      SETTINGS: 'settings',
+      LOGS: 'logs'
+    };
+
+    function App() {
+      const [activeTab, setActiveTab] = useState(Tab.PORTAL);
+      const [loading, setLoading] = useState(true);
+      const [appData, setAppData] = useState(null);
+
+      useEffect(() => {
+        const init = async () => {
+          try {
+            const data = await api.getData();
+            setAppData(data);
+          } catch (e) {
+            console.error(e);
+          } finally {
+            setLoading(false);
+          }
+        };
+        init();
+      }, []);
+
+      const NavButton = ({ active, onClick, icon, label }) => (
+        <button 
+          onClick={onClick} 
+          className={`flex flex-1 flex-col items-center justify-center gap-1 transition-colors ${active ? 'text-brand-600' : 'text-slate-400 hover:text-slate-600'}`}
+        >
+          {React.cloneElement(icon, { strokeWidth: active ? 2.5 : 2 })}
+          <span className="text-[10px] font-semibold">{label}</span>
+        </button>
+      );
+
+      if (loading) {
+        return (
+          <div className="flex h-screen w-full items-center justify-center bg-slate-50">
+            <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-600 border-t-transparent"></div>
+          </div>
+        );
+      }
+
+      // Admin password is verified server-side via PasswordGate — it never reaches the client
+      const renderContent = () => {
+        switch (activeTab) {
+          case Tab.PORTAL: return <Portal members={appData?.members || []} settings={appData?.settings} />;
+          case Tab.CREATE: return <CreateBill members={appData?.members || []} onSuccess={() => setActiveTab(Tab.PORTAL)} />;
+          case Tab.DASHBOARD: return <Dashboard />;
+          case Tab.SETTINGS: return <SettingsTab initialSettings={appData?.settings} />;
+          case Tab.LOGS: return <Logs />;
+          default: return <Portal members={appData?.members || []} settings={appData?.settings} />;
+        }
+      };
+
+      return (
+        <div className="mx-auto flex h-screen max-w-md flex-col bg-slate-50 shadow-2xl overflow-hidden relative">
+          {/* Header */}
+          <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-100 bg-white/80 px-6 py-4 backdrop-blur-md">
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-slate-800">HBAC Finance</h1>
+              <p className="text-xs font-medium text-slate-400">@hbac.hust</p>
+            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 shadow-inner">
+              💰
+            </div>
+          </header>
+
+          {/* Main Content */}
+          <main className="flex-1 overflow-y-auto pb-28">
+            <div className="fade-in p-4">
+              {renderContent()}
+            </div>
+          </main>
+
+          {/* Navigation Bar */}
+          <nav className="absolute bottom-0 z-30 w-full border-t border-slate-200 bg-white/95 pb-safe backdrop-blur">
+            <div className="relative flex h-16 items-center justify-around px-2">
+              
+              <NavButton 
+                active={activeTab === Tab.PORTAL} 
+                onClick={() => setActiveTab(Tab.PORTAL)} 
+                icon={<Home size={24} />} 
+                label="Cá nhân" 
+              />
+              
+              <NavButton 
+                active={activeTab === Tab.DASHBOARD} 
+                onClick={() => setActiveTab(Tab.DASHBOARD)} 
+                icon={<PieChart size={24} />} 
+                label="Thống kê" 
+              />
+
+              {/* Center Raised Button */}
+              <div className="relative -top-6">
+                <button 
+                  onClick={() => setActiveTab(Tab.CREATE)}
+                  className={`flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-transform active:scale-90 ${
+                    activeTab === Tab.CREATE ? 'bg-brand-900 ring-4 ring-brand-100' : 'bg-brand-600 shadow-brand-300'
+                  }`}
+                >
+                  <Plus size={28} color="white" strokeWidth={3} />
+                </button>
+              </div>
+
+              <NavButton 
+                active={activeTab === Tab.SETTINGS} 
+                onClick={() => setActiveTab(Tab.SETTINGS)} 
+                icon={<Settings size={24} />} 
+                label="Cài đặt" 
+              />
+
+              <NavButton 
+                active={activeTab === Tab.LOGS} 
+                onClick={() => setActiveTab(Tab.LOGS)} 
+                icon={<List size={24} />} 
+                label="Logs" 
+              />
+              
+            </div>
+          </nav>
+        </div>
+      );
+    }
+
+    // --- RENDER ---
+    const root = createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
