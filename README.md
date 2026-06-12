@@ -4,6 +4,14 @@
 
 > **Live:** https://hbac-finance.vercel.app/
 
+## ✨ Giao diện & tính năng
+
+- **Responsive** cho cả điện thoại & laptop: sidebar trên desktop (từ breakpoint `md`), thanh nav dưới trên mobile.
+- **Dark mode** (sáng/tối) đồng nhất toàn app, tự nhớ lựa chọn (`localStorage`), theo `prefers-color-scheme` lần đầu.
+- **Branding HBAC**: logo/cover trong `logo/`, bảng màu navy + sky-blue, font Plus Jakarta Sans, tagline *"Data speak, we listen"*.
+- **Toast + modal xác nhận** trong app (thay popup `alert`/`confirm` của trình duyệt).
+- 5 màn: **Cá nhân** (tra cứu dư nợ + QR), **Thống kê**, **Tạo bill**, **Cài đặt**, **Logs**. Các màn quản trị có cổng mật khẩu (xác thực phía server).
+
 ---
 
 ## 🏗️ Kiến trúc
@@ -39,11 +47,15 @@
 
 | File | Vai trò | Có deploy lên Vercel? |
 |------|---------|:---:|
-| `index.html` | Toàn bộ frontend (UI + logic gọi API) | ✅ |
+| `index.html` | Toàn bộ frontend (React qua CDN + Babel chạy thẳng trong trình duyệt, Tailwind, lucide) | ✅ |
+| `logo/` | Asset thương hiệu (`ava.png`, `ava-white.png`, `cover.png`, `logo-text.png`) | ✅ |
 | `Code.gs` | Backend Apps Script (API, email, Sheets) | ❌ (bị `.vercelignore` chặn) |
-| `.vercelignore` | Giữ source backend khỏi CDN public | — |
+| `.vercelignore` | Giữ backend & docs khỏi CDN public | — |
+| `CLAUDE.md` | Hướng dẫn cho Claude Code | ❌ |
 | `free_instant_deployment_guide.md` | Hướng dẫn deploy gốc (tiếng Việt) | ❌ |
 | `README.md` | File này | ❌ |
+
+> Không có bước build / `package.json`. `index.html` là một file tự chứa — JSX được Babel biên dịch ngay trong trình duyệt. Để chạy thử cục bộ: `python -m http.server 8000` rồi mở `index.html`. Vì JSX biên dịch lúc chạy, **lỗi cú pháp làm trang trắng** (chỉ thấy trong console) — kiểm tra kỹ trước khi deploy.
 
 ---
 

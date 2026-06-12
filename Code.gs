@@ -33,6 +33,9 @@ const CONFIG = {
     ADMIN_PASSWORD: '1234',
     AUTO_REMINDER_TIME: 9,
     ADMIN_REPORT_TIME: 20,
+    // Số lần nhắc nợ tự động tối đa cho mỗi khoản. 0 = không giới hạn (gửi mãi tới khi trả).
+    // Nhắc thủ công (REMIND_UNPAID) bỏ qua giới hạn này nhưng vẫn tăng REMINDER_COUNT.
+    MAX_REMINDERS: 3,
     // URL công khai của frontend (Vercel) — dùng làm link trong email gửi cho thành viên.
     // Có thể đổi trong Sheet config nếu sau này deploy sang domain khác.
     PUBLIC_APP_URL: 'https://hbac-finance.vercel.app/'
@@ -403,15 +406,20 @@ function triggerBillAction(billId, action, password) {
        sendEmailsForBill_(id);
        return { success: true, message: `Đã gửi lại email cho Bill #${id}` };
      } else if (action === 'REMIND_UNPAID') {
-       // Send only to unpaid members, reusing the shared reminder template
+       // Send only to unpaid members, reusing the shared reminder template.
+       // Manual reminders ignore MAX_REMINDERS (admin acted deliberately) but still
+       // bump REMINDER_COUNT so the audit trail stays consistent with auto-reminders.
        const debts = getDebtsForBill_(id);
        let count = 0;
+       const sentMemberIds = [];
        debts.forEach(d => {
          if (d.paidStatus !== CONFIG.VALUES.PAID_STATUS_PAID && d.email) {
            sendReminderEmail_(d, id, clubName, webAppUrl);
+           sentMemberIds.push(d.memberId);
            count++;
          }
        });
+       bumpReminderCounts_(id, sentMemberIds);
        logEvent('INFO', 'MANUAL_REMIND', `Bill #${id} - Sent ${count} emails`, 'Admin (Web)');
        return { success: true, message: `Đã gửi nhắc nợ tới ${count} người.` };
      }
@@ -758,6 +766,23 @@ function sendEmailsForBill_(billId) {
 }
 
 
+// Increment REMINDER_COUNT for the given (billId, memberId) pairs — used by the
+// manual REMIND_UNPAID path so its count stays consistent with the auto-reminder.
+function bumpReminderCounts_(billId, memberIds) {
+  if (!memberIds || !memberIds.length) return;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const splitSheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
+  if (!splitSheet) return;
+  const data = splitSheet.getDataRange().getValues();
+  const want = new Set(memberIds.map(String));
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][0]) === String(billId) && want.has(String(data[i][1]))) {
+      const prev = Number(data[i][7]) || 0;
+      splitSheet.getRange(i + 1, CONFIG.COLS.SPLIT.REMINDER_COUNT).setValue(prev + 1);
+    }
+  }
+}
+
 function sendRemindersForOverdueBills() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const splitSheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
@@ -772,6 +797,7 @@ function sendRemindersForOverdueBills() {
   const clubName = getConfigValue('CLUB_NAME', 'HBAC');
   const webAppUrl = getConfigValue('PUBLIC_APP_URL', CONFIG.DEFAULT_CONFIG.PUBLIC_APP_URL);
   const threshold = Number(getConfigValue('REMINDER_DAYS_THRESHOLD', CONFIG.DEFAULT_CONFIG.REMINDER_DAYS_THRESHOLD));
+  const maxR = Number(getConfigValue('MAX_REMINDERS', CONFIG.DEFAULT_CONFIG.MAX_REMINDERS));
   const now = new Date();
   const members = getAllMembers();
 
@@ -788,6 +814,10 @@ function sendRemindersForOverdueBills() {
     const daysDiff = Math.floor((now - billInfo.date) / (1000 * 60 * 60 * 24));
     if (daysDiff <= threshold) continue;
 
+    // Respect the configured reminder cap (0 = unlimited). Read the count BEFORE sending.
+    const prevCount = Number(splitData[i][7]) || 0;
+    if (maxR > 0 && prevCount >= maxR) continue;
+
     const member = members.find(m => m.memberId === String(splitData[i][1]));
     if (!member || !member.email) continue;
 
@@ -800,7 +830,6 @@ function sendRemindersForOverdueBills() {
         qrUrl: splitData[i][3]
       }, splitData[i][0], clubName, webAppUrl);
 
-      const prevCount = Number(splitData[i][7]) || 0;
       splitSheet.getRange(i + 1, CONFIG.COLS.SPLIT.REMINDER_COUNT).setValue(prevCount + 1);
       count++;
     } catch (e) {
@@ -908,8 +937,9 @@ function getDebtsForBill_(billId) {
       const m = memberMap.get(String(sData[i][1]));
       if(m) {
         results.push({
-          name: m.fullName, email: m.email, 
-          amount: sData[i][2], qrUrl: sData[i][3], 
+          memberId: String(sData[i][1]),
+          name: m.fullName, email: m.email,
+          amount: sData[i][2], qrUrl: sData[i][3],
           transferContent: sData[i][4], paidStatus: sData[i][5],
           description: bill[1]
         });
