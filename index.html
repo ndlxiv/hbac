@@ -216,7 +216,7 @@
                   <s.Icon size={20} className={`mt-0.5 shrink-0 ${s.icon}`} />
                   <p className="flex-1 text-sm font-medium leading-snug text-slate-700 dark:text-slate-100">{t.message}</p>
                   <button onClick={() => remove(t.id)} aria-label="Đóng"
-                    className="shrink-0 rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700">
+                    className="shrink-0 rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-slate-300 dark:hover:bg-navy-700">
                     <X size={16} />
                   </button>
                 </div>
@@ -303,7 +303,8 @@
               placeholder="Nhập mật khẩu"
               className="w-full rounded-xl border border-slate-200 bg-white p-3 text-center outline-none transition-shadow focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100"
             />
-            <button onClick={submit} disabled={checking} className="w-full rounded-xl bg-navy-900 py-3 font-bold text-white transition-colors hover:bg-navy-800 disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700">
+            <button onClick={submit} disabled={checking} className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 py-3 font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700">
+              {checking && <Loader2 size={18} className="animate-spin" />}
               {checking ? 'Đang kiểm tra...' : 'Mở khóa'}
             </button>
           </div>
@@ -328,6 +329,7 @@
       const [loading, setLoading] = useState(false);
       const [adminPass, setAdminPass] = useState(null);
       const [memberSearch, setMemberSearch] = useState('');
+      const [submitted, setSubmitted] = useState(false);
       const toast = useToast();
       const confirm = useConfirm();
 
@@ -359,7 +361,9 @@
 
       const handleSubmit = async (e) => {
         e.preventDefault();
+        setSubmitted(true);
         if (!desc || !amount || !payer || selectedMembers.length === 0) return toast.error('Vui lòng điền đủ thông tin');
+        if (Number(amount) <= 0) return toast.error('Số tiền phải lớn hơn 0');
 
         // Custom split: warn (but allow) if the parts don't reconcile to the total
         if (splitMode === 2) {
@@ -407,54 +411,68 @@
             <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
               {/* --- Bill info --- */}
               <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-                <input
-                  required
-                  value={desc}
-                  onChange={e => setDesc(e.target.value)}
-                  className="w-full rounded-xl bg-slate-50 p-3 text-sm font-medium outline-none transition-shadow focus:ring-2 focus:ring-brand-500/20 dark:bg-navy-900 dark:text-slate-100"
-                  placeholder="Nội dung chi (VD: Tiền sân...)"
-                />
-                <div className="flex gap-3">
+                <div>
+                  <label htmlFor="bill-desc" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Nội dung chi</label>
                   <input
-                    required
-                    type="number"
-                    value={amount}
-                    onChange={e => setAmount(e.target.value)}
-                    className="w-2/3 rounded-xl bg-slate-50 p-3 text-sm font-bold text-brand-600 outline-none transition-shadow focus:ring-2 focus:ring-brand-500/20 dark:bg-navy-900 dark:text-brand-400"
-                    placeholder="0 đ"
-                  />
-                  <input
-                    required
-                    type="date"
-                    value={date}
-                    onChange={e => setDate(e.target.value)}
-                    className="w-1/3 rounded-xl bg-slate-50 p-3 text-sm text-slate-500 outline-none transition-shadow focus:ring-2 focus:ring-brand-500/20 dark:bg-navy-900 dark:text-slate-300"
+                    id="bill-desc"
+                    value={desc}
+                    onChange={e => setDesc(e.target.value)}
+                    className={`w-full rounded-xl bg-slate-50 p-3 text-sm font-medium outline-none transition-shadow focus:ring-2 focus:ring-brand-500/20 dark:bg-navy-900 dark:text-slate-100 ${submitted && !desc ? 'ring-2 ring-rose-400' : ''}`}
+                    placeholder="VD: Tiền sân..."
                   />
                 </div>
-                <select
-                  required
-                  value={payer}
-                  onChange={e => setPayer(e.target.value)}
-                  className="w-full rounded-xl bg-slate-50 p-3 text-sm outline-none transition-shadow focus:ring-2 focus:ring-brand-500/20 dark:bg-navy-900 dark:text-slate-100"
-                >
-                  <option value="">-- Người ứng tiền --</option>
-                  {members.map(m => <option key={m.memberId} value={m.memberId}>{m.fullName}</option>)}
-                </select>
+                <div className="flex gap-3">
+                  <div className="w-2/3">
+                    <label htmlFor="bill-amount" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Số tiền</label>
+                    <input
+                      id="bill-amount"
+                      type="number"
+                      value={amount}
+                      onChange={e => setAmount(e.target.value)}
+                      className={`w-full rounded-xl bg-slate-50 p-3 text-sm font-bold text-brand-600 outline-none transition-shadow focus:ring-2 focus:ring-brand-500/20 dark:bg-navy-900 dark:text-brand-400 ${submitted && (!amount || Number(amount) <= 0) ? 'ring-2 ring-rose-400' : ''}`}
+                      placeholder="0 đ"
+                    />
+                  </div>
+                  <div className="w-1/3">
+                    <label htmlFor="bill-date" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Ngày</label>
+                    <input
+                      id="bill-date"
+                      type="date"
+                      value={date}
+                      onChange={e => setDate(e.target.value)}
+                      className="w-full rounded-xl bg-slate-50 p-3 text-sm text-slate-500 outline-none transition-shadow focus:ring-2 focus:ring-brand-500/20 dark:bg-navy-900 dark:text-slate-300"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="bill-payer" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Người ứng tiền</label>
+                  <select
+                    id="bill-payer"
+                    value={payer}
+                    onChange={e => setPayer(e.target.value)}
+                    className={`w-full rounded-xl bg-slate-50 p-3 text-sm outline-none transition-shadow focus:ring-2 focus:ring-brand-500/20 dark:bg-navy-900 dark:text-slate-100 ${submitted && !payer ? 'ring-2 ring-rose-400' : ''}`}
+                  >
+                    <option value="">-- Chọn người ứng tiền --</option>
+                    {members.map(m => <option key={m.memberId} value={m.memberId}>{m.fullName}</option>)}
+                  </select>
+                </div>
               </div>
 
               {/* --- Members --- */}
               <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase text-slate-400">Thành viên ({selectedMembers.length})</span>
-                  <div className="flex rounded-lg bg-slate-100 p-1 text-[10px] font-bold dark:bg-navy-900">
-                    <button type="button" onClick={() => setSplitMode(1)} className={`rounded-md px-3 py-1.5 transition-all ${splitMode === 1 ? 'bg-white text-brand-600 shadow-sm dark:bg-navy-700 dark:text-brand-400' : 'text-slate-400'}`}>Chia đều</button>
-                    <button type="button" onClick={() => setSplitMode(2)} className={`rounded-md px-3 py-1.5 transition-all ${splitMode === 2 ? 'bg-white text-brand-600 shadow-sm dark:bg-navy-700 dark:text-brand-400' : 'text-slate-400'}`}>Tùy chỉnh</button>
+                  <span className="text-xs font-bold uppercase tracking-wide text-slate-400">Thành viên ({selectedMembers.length})</span>
+                  <div className="flex rounded-lg bg-slate-100 p-1 text-[11px] font-bold dark:bg-navy-900">
+                    <button type="button" onClick={() => setSplitMode(1)} className={`rounded-md px-3 py-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${splitMode === 1 ? 'bg-white text-brand-600 shadow-sm dark:bg-navy-700 dark:text-brand-400' : 'text-slate-400'}`}>Chia đều</button>
+                    <button type="button" onClick={() => setSplitMode(2)} className={`rounded-md px-3 py-1.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${splitMode === 2 ? 'bg-white text-brand-600 shadow-sm dark:bg-navy-700 dark:text-brand-400' : 'text-slate-400'}`}>Tùy chỉnh</button>
                   </div>
                 </div>
 
                 {/* Search Box */}
                 <div className="relative mb-2">
+                  <label htmlFor="member-search" className="sr-only">Tìm thành viên</label>
                   <input
+                    id="member-search"
                     type="text"
                     value={memberSearch}
                     onChange={e => setMemberSearch(e.target.value)}
@@ -494,7 +512,7 @@
                           placeholder="0"
                           value={customAmounts[m.memberId] || ''}
                           onChange={(e) => handleCustomAmount(m.memberId, e.target.value)}
-                          className="ml-2 w-24 rounded border border-slate-200 bg-slate-50 p-1.5 text-right text-xs dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100"
+                          className="ml-2 w-20 rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-right text-xs outline-none focus:border-brand-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100 sm:w-24"
                           onClick={(e) => e.stopPropagation()}
                         />
                       )}
@@ -523,17 +541,18 @@
                   type="checkbox"
                   checked={sendEmail}
                   onChange={e => setSendEmail(e.target.checked)}
-                  className="h-4 w-4 rounded text-brand-600"
+                  className="h-4 w-4 rounded text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500/60"
                 />
-                <span className="ml-3 text-sm font-medium text-slate-700 dark:text-slate-200">📧 Gửi email thông báo ngay</span>
+                <span className="ml-3 flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-200"><Mail size={16} className="text-brand-500" /> Gửi email thông báo ngay</span>
               </label>
             </div>
 
             <button
               disabled={loading}
               type="submit"
-              className="w-full rounded-xl bg-brand-600 py-4 font-bold text-white shadow-lg shadow-brand-200 transition-all hover:bg-brand-700 active:scale-[0.98] disabled:opacity-70 dark:shadow-brand-900/50"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-4 font-bold text-white shadow-lg shadow-brand-200 transition-all hover:bg-brand-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-70 dark:shadow-brand-900/50"
             >
+              {loading && <Loader2 size={18} className="animate-spin" />}
               {loading ? 'Đang xử lý...' : 'Xác nhận tạo Bill'}
             </button>
           </form>
@@ -602,7 +621,7 @@
             </div>
 
             {/* List Skeleton */}
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
               {[1, 2, 3].map((i) => (
                 <div key={i} className="h-32 rounded-xl border border-slate-100 bg-white p-4 dark:border-navy-700 dark:bg-navy-800">
                   <div className="mb-2 flex items-start justify-between">
@@ -629,9 +648,10 @@
             <img src="logo/cover.png" alt="HBAC — Data speak, we listen" className="w-full rounded-3xl shadow-lg" />
 
             <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">Tra cứu thành viên</label>
+              <label htmlFor="member-lookup" className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">Tra cứu thành viên</label>
               <div className="relative">
                 <input
+                  id="member-lookup"
                   type="text"
                   placeholder="Nhập tên của bạn..."
                   value={searchTerm}
@@ -665,60 +685,60 @@
 
       return (
         <div className="mx-auto max-w-4xl space-y-4">
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy-800 via-navy-700 to-brand-700 p-5 text-white shadow-lg">
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-navy-800 via-navy-700 to-brand-700 p-5 text-white shadow-lg sm:p-6">
             <div className="flex items-start justify-between">
               <div>
                 <p className="mb-1 text-xs font-medium text-brand-100">Xin chào,</p>
                 <h2 className="text-2xl font-bold">{currentMember.fullName}</h2>
               </div>
-              <button onClick={() => setCurrentMember(null)} className="flex items-center gap-1 rounded-lg bg-white/20 px-3 py-1.5 text-xs backdrop-blur-sm transition-colors hover:bg-white/30">
+              <button onClick={() => setCurrentMember(null)} className="flex items-center gap-1 rounded-lg border border-white/40 bg-white/15 px-3 py-1.5 text-xs backdrop-blur-sm transition-colors hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
                 <LogOut size={12} /> Thoát
               </button>
             </div>
             <div className="mt-6 flex gap-6">
               <div>
-                <p className="text-[10px] font-bold uppercase text-brand-200">Tổng nợ</p>
+                <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Tổng nợ</p>
                 <p className="text-xl font-bold">{debts?.totalDebt.toLocaleString()} đ</p>
               </div>
               <div className="w-px bg-white/20"></div>
               <div>
-                <p className="text-[10px] font-bold uppercase text-brand-200">Chưa trả</p>
+                <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Chưa trả</p>
                 <p className="text-xl font-bold">{debts?.debts.length}</p>
               </div>
             </div>
           </div>
 
           <div className="flex gap-2 rounded-xl border border-slate-100 bg-white p-1 shadow-sm dark:border-navy-700 dark:bg-navy-800 sm:max-w-sm">
-            <button onClick={() => setView('unpaid')} className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all ${view === 'unpaid' ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400' : 'text-slate-400'}`}>Chưa thanh toán</button>
-            <button onClick={() => setView('history')} className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all ${view === 'history' ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400' : 'text-slate-400'}`}>Lịch sử</button>
+            <button onClick={() => setView('unpaid')} className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${view === 'unpaid' ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400' : 'text-slate-400'}`}>Chưa thanh toán</button>
+            <button onClick={() => setView('history')} className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${view === 'history' ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400' : 'text-slate-400'}`}>Lịch sử</button>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
             {listItems.map((item) => (
-              <div key={item.billId} className={`relative rounded-2xl border-l-4 bg-white p-4 shadow-sm dark:bg-navy-800 ${item.daysOverdue > overdueThreshold && view === 'unpaid' ? 'border-rose-500' : 'border-brand-500'}`}>
-                <div className="mb-2 flex items-start justify-between">
-                  <div>
-                    <span className="text-[10px] font-bold text-slate-400">#{item.billId}</span>
-                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{item.description}</p>
+              <div key={item.billId} className={`relative rounded-2xl border-l-4 bg-white p-4 shadow-sm transition-shadow hover:shadow-md dark:bg-navy-800 ${item.daysOverdue > overdueThreshold && view === 'unpaid' ? 'border-rose-500' : 'border-brand-500'}`}>
+                <div className="mb-2 flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-bold text-slate-400">#{item.billId}</span>
+                    <p className="break-words text-sm font-semibold text-slate-800 dark:text-slate-100">{item.description}</p>
                   </div>
-                  <span className={`font-bold ${item.daysOverdue > overdueThreshold && view === 'unpaid' ? 'text-rose-500' : 'text-brand-600 dark:text-brand-400'}`}>{item.amount.toLocaleString()} đ</span>
+                  <span className={`shrink-0 font-bold ${item.daysOverdue > overdueThreshold && view === 'unpaid' ? 'text-rose-500' : 'text-brand-600 dark:text-brand-400'}`}>{item.amount.toLocaleString()} đ</span>
                 </div>
                 <div className="mb-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span>{item.date} {view === 'unpaid' && item.daysOverdue > overdueThreshold && <span className="ml-1 rounded bg-rose-100 px-1 text-[10px] font-bold text-rose-600 dark:bg-rose-500/20 dark:text-rose-300">Quá hạn</span>}</span>
+                  <span>{item.date} {view === 'unpaid' && item.daysOverdue > overdueThreshold && <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-600 dark:bg-rose-500/20 dark:text-rose-300">Quá hạn</span>}</span>
                   {view === 'history' && <span className="font-bold text-emerald-600 dark:text-emerald-400">Đã trả: {item.paidDate}</span>}
                 </div>
                 {view === 'unpaid' && (
                   <>
-                    <div className="my-3 flex justify-center rounded-lg border border-slate-100 bg-white p-2 dark:border-navy-600 dark:bg-white">
-                      <img src={item.qrUrl} alt="VietQR" className="h-auto w-40 object-contain sm:w-48" />
+                    <div className="my-3 flex justify-center rounded-xl border border-slate-100 bg-white p-3 dark:border-navy-700 dark:bg-navy-900">
+                      <img src={item.qrUrl} alt="VietQR" className="h-auto w-40 rounded-lg bg-white object-contain p-1 sm:w-48" />
                     </div>
-                    <div className="mb-2 mt-2 rounded border-t border-slate-100 bg-slate-50 p-2 font-mono text-[10px] text-slate-400 dark:border-navy-700 dark:bg-navy-900">
-                      NDCK: <span className="select-all font-bold text-slate-700 dark:text-slate-200">{item.transferContent}</span>
+                    <div className="mb-2 mt-2 rounded-lg border-t border-slate-100 bg-slate-50 p-2 font-mono text-xs text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300">
+                      NDCK: <span className="select-all font-bold text-slate-700 dark:text-slate-100">{item.transferContent}</span>
                     </div>
                     <button
                       disabled={confirmingId === item.billId}
                       onClick={() => handleConfirm(item.billId)}
-                      className={`flex w-full items-center justify-center gap-2 rounded-lg px-2 py-3 text-xs font-medium transition-transform active:scale-95 ${
+                      className={`flex w-full items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs font-semibold transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                         confirmingId === item.billId
                         ? 'cursor-not-allowed bg-slate-100 text-slate-400 dark:bg-navy-700'
                         : 'bg-brand-50 text-brand-600 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-400 dark:hover:bg-brand-500/25'
@@ -765,7 +785,7 @@
                <div className="h-6 w-32 rounded bg-slate-200 dark:bg-navy-800"></div>
                <div className="h-8 w-8 rounded-full bg-slate-200 dark:bg-navy-800"></div>
             </div>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
               <div className="h-20 rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800"></div>
               <div className="h-20 rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800"></div>
               <div className="col-span-2 h-20 rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800"></div>
@@ -786,22 +806,22 @@
           <div className="mb-2 flex items-end justify-between">
             <div>
               <h2 className="flex items-center gap-2 text-xl font-bold text-slate-800 dark:text-slate-100"><PieChart size={20} className="text-brand-600 dark:text-brand-400"/> Tổng quan</h2>
-              <p className="text-xs text-slate-400">Số liệu tài chính quỹ</p>
+              <p className="text-xs text-slate-400 dark:text-slate-500">Số liệu tài chính quỹ</p>
             </div>
-            <button onClick={loadData} aria-label="Tải lại" className="rounded-full bg-white p-2 text-brand-600 shadow-sm transition-colors hover:bg-slate-50 dark:bg-navy-800 dark:text-brand-400 dark:hover:bg-navy-700"><RefreshCw size={16} /></button>
+            <button onClick={loadData} disabled={loading} aria-label="Tải lại" className="rounded-full bg-white p-2 text-brand-600 shadow-sm transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-navy-800 dark:text-brand-400 dark:hover:bg-navy-700"><RefreshCw size={16} className={loading ? 'animate-spin' : ''} /></button>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <p className="text-[10px] font-bold uppercase text-slate-400">Tổng nợ</p>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Tổng nợ</p>
               <p className="mt-1 text-lg font-bold text-slate-800 dark:text-slate-100">{data.stats.totalDebt.toLocaleString()}</p>
             </div>
             <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <p className="text-[10px] font-bold uppercase text-rose-400">Quá hạn</p>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-rose-400">Quá hạn</p>
               <p className="mt-1 text-lg font-bold text-rose-500">{data.stats.overdueCount} khoản</p>
             </div>
             <div className="col-span-2 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/10">
-              <p className="flex items-center gap-1 text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400"><TrendingUp size={12}/> Đã thu (Tháng này)</p>
+              <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-emerald-600 dark:text-emerald-400"><TrendingUp size={13}/> Đã thu (Tháng này)</p>
               <p className="mt-1 text-xl font-bold text-emerald-700 dark:text-emerald-300">{data.stats.paidAmount.toLocaleString()} đ</p>
             </div>
           </div>
@@ -809,13 +829,13 @@
           <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
             {data.overdueDebts.length > 0 && (
               <div>
-                <h3 className="mb-2 flex items-center gap-1 text-xs font-bold uppercase text-slate-400"><AlertTriangle size={12} className="text-rose-500"/> Cần nhắc nhở</h3>
+                <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-400"><AlertTriangle size={14} className="text-rose-500"/> Cần nhắc nhở</h3>
                 <div className="space-y-2 rounded-2xl border border-slate-100 bg-white p-2 shadow-sm dark:border-navy-700 dark:bg-navy-800">
                   {data.overdueDebts.map((d, i) => (
-                    <div key={i} className="rounded-lg border border-rose-100 bg-rose-50 p-2 dark:border-rose-500/20 dark:bg-rose-500/10">
-                      <div className="text-xs font-bold text-slate-700 dark:text-slate-200">{d.memberName || 'Unknown'}</div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400">{d.description} • {d.amount.toLocaleString()} đ</div>
-                      <div className="text-[9px] font-bold text-rose-600 dark:text-rose-400">⚠️ Quá hạn {d.daysOverdue} ngày</div>
+                    <div key={i} className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 dark:border-rose-500/40 dark:bg-rose-500/15">
+                      <div className="text-sm font-bold text-slate-700 dark:text-slate-200">{d.memberName || 'Unknown'}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">{d.description} • {d.amount.toLocaleString()} đ</div>
+                      <div className="mt-0.5 flex items-center gap-1 text-xs font-bold text-rose-600 dark:text-rose-400"><AlertTriangle size={12} /> Quá hạn {d.daysOverdue} ngày</div>
                     </div>
                   ))}
                 </div>
@@ -823,10 +843,10 @@
             )}
 
             <div>
-              <h3 className="mb-2 text-xs font-bold uppercase text-slate-400">Top Nợ</h3>
+              <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">Top Nợ</h3>
               <div className="space-y-2">
                  {data.byMember.filter(m => m.totalDebt > 0).slice(0, 5).map(m => (
-                   <div key={m.memberId} className="flex items-center justify-between rounded-xl border border-slate-100 bg-white p-3 dark:border-navy-700 dark:bg-navy-800">
+                   <div key={m.memberId} className="flex items-center justify-between rounded-xl border border-slate-100 bg-white p-3 transition-shadow hover:shadow-md dark:border-navy-700 dark:bg-navy-800">
                       <span className="text-sm font-medium text-slate-800 dark:text-slate-200">{m.memberName}</span>
                       <span className="text-sm font-bold text-slate-800 dark:text-slate-100">{m.totalDebt.toLocaleString()}</span>
                    </div>
@@ -855,9 +875,16 @@
     function SettingsTab({ initialSettings }) {
       const [adminPass, setAdminPass] = useState(null);
       const [config, setConfig] = useState(initialSettings?.configs?.reduce((acc, cur) => ({...acc, [cur.key]: cur.value}), {}) || {});
-      const [loading, setLoading] = useState(false);
       const [triggers, setTriggers] = useState(initialSettings?.triggers || {});
-      
+
+      // Per-action loading flags — each control reflects only its own state
+      // (a single shared `loading` made the Save button spin on every action).
+      const [saving, setSaving] = useState(false);
+      const [togglingReminder, setTogglingReminder] = useState(false);
+      const [loadingReport, setLoadingReport] = useState(false);
+      const [billBusy, setBillBusy] = useState(false);
+      const [testingEmail, setTestingEmail] = useState(false);
+
       // Admin Tools State
       const [reportData, setReportData] = useState(null);
       const [targetBillId, setTargetBillId] = useState('');
@@ -865,42 +892,51 @@
       const confirm = useConfirm();
 
       const handleSave = async () => {
-        setLoading(true);
+        setSaving(true);
         try {
           await api.updateSettings(config, adminPass);
           toast.success('Đã lưu cài đặt!');
         } catch (e) { toast.error('Lỗi lưu: ' + (e.message || e)); }
-        finally { setLoading(false); }
+        finally { setSaving(false); }
       };
 
       const toggleTrigger = async (type, val) => {
-        setLoading(true);
+        setTogglingReminder(true);
         try {
           await api.toggleTrigger(val, adminPass);
           setTriggers(p => ({ ...p, [type]: val }));
           toast.success(`Đã ${val ? 'bật' : 'tắt'} nhắc nợ tự động`);
         } catch (e) { toast.error('Lỗi trigger: ' + (e.message || e)); }
-        finally { setLoading(false); }
+        finally { setTogglingReminder(false); }
       };
 
       const loadDebtReport = async () => {
-        setLoading(true);
+        setLoadingReport(true);
         try {
            const res = await api.getUnpaidDebtSummary();
            setReportData(res);
         } catch(e) { toast.error(e.message); }
-        finally { setLoading(false); }
+        finally { setLoadingReport(false); }
       }
 
       const handleBillAction = async (action) => {
         if(!targetBillId) return toast.error("Nhập Bill ID");
         if(!(await confirm(`Xác nhận thực hiện trên Bill #${targetBillId}?`, { title: 'Thao tác Bill' }))) return;
-        setLoading(true);
+        setBillBusy(true);
         try {
            const res = await api.triggerBillAction(targetBillId, action, adminPass);
            toast.success(res.message);
         } catch(e) { toast.error(e.message); }
-        finally { setLoading(false); }
+        finally { setBillBusy(false); }
+      }
+
+      const handleTestEmail = async () => {
+        setTestingEmail(true);
+        try {
+          await api.testEmail(adminPass);
+          toast.success('Đã gửi email test');
+        } catch (e) { toast.error('Lỗi gửi email: ' + (e.message || e)); }
+        finally { setTestingEmail(false); }
       }
 
       // NOTE: the Input component lives at module scope (see above) so it isn't
@@ -926,35 +962,39 @@
               <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Tự động hóa</h3>
               <div className="flex items-center justify-between rounded-lg bg-slate-50 p-3 dark:bg-navy-900">
                  <div><p className="text-sm font-medium text-slate-700 dark:text-slate-200">Nhắc nợ tự động</p><p className="text-xs text-slate-500 dark:text-slate-400">9h sáng hàng ngày</p></div>
-                 <input type="checkbox" checked={triggers.autoReminder || false} onChange={e => toggleTrigger('autoReminder', e.target.checked)} className="h-5 w-5 rounded text-brand-600" />
+                 {togglingReminder
+                   ? <Loader2 size={20} className="animate-spin text-brand-500" />
+                   : <input type="checkbox" checked={triggers.autoReminder || false} onChange={e => toggleTrigger('autoReminder', e.target.checked)} className="h-5 w-5 rounded text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500/60" />}
               </div>
               <Input label="Ngưỡng nhắc nợ (ngày)" type="number" val={config.REMINDER_DAYS_THRESHOLD} onChange={v => setConfig({...config, REMINDER_DAYS_THRESHOLD: v})} />
             </div>
           </div>
 
-          <button onClick={handleSave} disabled={loading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3 font-bold text-white shadow-lg transition-colors hover:bg-brand-700 disabled:opacity-70 lg:max-w-xs">
-            <Save size={18} /> {loading ? 'Đang lưu...' : 'Lưu cài đặt'}
+          <button onClick={handleSave} disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3 font-bold text-white shadow-lg transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-70 lg:max-w-xs">
+            {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />} {saving ? 'Đang lưu...' : 'Lưu cài đặt'}
           </button>
 
           <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
             <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Công cụ Admin</h3>
-            <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
+            <div className="grid gap-3 sm:grid-cols-2 sm:items-start">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
                  <div className="mb-2 flex items-center justify-between">
                    <span className="text-xs font-bold text-slate-600 dark:text-slate-300">Báo cáo nợ</span>
-                   <button onClick={loadDebtReport} className="flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[10px] transition-colors hover:bg-slate-50 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-200 dark:hover:bg-navy-700"><FileText size={10}/> Xuất danh sách</button>
+                   <button onClick={loadDebtReport} disabled={loadingReport} className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-200 dark:hover:bg-navy-700">
+                     {loadingReport ? <Loader2 size={12} className="animate-spin" /> : <FileText size={12}/>} Xuất danh sách
+                   </button>
                  </div>
                  {reportData && (
-                   <div className="max-h-40 overflow-y-auto rounded border border-slate-200 bg-white p-2 dark:border-navy-700 dark:bg-navy-800">
+                   <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 dark:border-navy-700 dark:bg-navy-800">
                       <table className="w-full text-left">
-                         <thead className="border-b border-slate-100 text-[10px] text-slate-400 dark:border-navy-700">
-                           <tr><th className="pb-1">Tên</th><th className="pb-1 text-right">Tổng nợ</th></tr>
+                         <thead className="border-b border-slate-100 text-xs text-slate-500 dark:border-navy-700 dark:text-slate-400">
+                           <tr><th className="pb-1 font-semibold">Tên</th><th className="pb-1 text-right font-semibold">Tổng nợ</th></tr>
                          </thead>
                          <tbody className="text-xs">
                            {reportData.map(r => (
                              <tr key={r.memberId} className="border-b border-slate-50 last:border-0 dark:border-navy-700/50">
-                               <td className="py-1 text-slate-700 dark:text-slate-200">{r.fullName}</td>
-                               <td className="py-1 text-right font-bold text-rose-500">{r.totalDebt.toLocaleString()}</td>
+                               <td className="py-1.5 text-slate-700 dark:text-slate-200">{r.fullName}</td>
+                               <td className="py-1.5 text-right font-bold text-rose-500">{r.totalDebt.toLocaleString()}</td>
                              </tr>
                            ))}
                            {reportData.length === 0 && <tr><td colSpan="2" className="py-2 text-center text-slate-400">Không có nợ</td></tr>}
@@ -965,16 +1005,17 @@
               </div>
 
               {/* Bill Actions */}
-               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
+               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
                  <span className="mb-2 block text-xs font-bold text-slate-600 dark:text-slate-300">Thao tác trên Bill</span>
-                 <div className="mb-2 flex gap-2">
-                   <input type="number" placeholder="ID Bill" value={targetBillId} onChange={e => setTargetBillId(e.target.value)} className="w-20 rounded border border-slate-300 p-2 text-xs outline-none focus:border-brand-500 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100" />
-                   <button onClick={() => handleBillAction('RESEND_ALL')} className="flex flex-1 items-center justify-center gap-1 rounded bg-blue-100 text-[10px] font-bold text-blue-700 transition-colors hover:bg-blue-200 dark:bg-blue-500/15 dark:text-blue-300"><Mail size={12}/> Gửi lại Mail</button>
+                 <div className="mb-2 flex flex-wrap gap-2">
+                   <label htmlFor="set-billid" className="sr-only">ID Bill</label>
+                   <input id="set-billid" type="number" placeholder="ID Bill" value={targetBillId} onChange={e => setTargetBillId(e.target.value)} className="w-20 rounded-lg border border-slate-300 p-2 text-xs outline-none focus:border-brand-500 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100" />
+                   <button onClick={() => handleBillAction('RESEND_ALL')} disabled={billBusy} className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-blue-100 px-3 py-2 text-xs font-bold text-blue-700 transition-colors hover:bg-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-blue-500/15 dark:text-blue-300"><Mail size={14}/> Gửi lại Mail</button>
                  </div>
-                 <button onClick={() => handleBillAction('REMIND_UNPAID')} className="flex w-full items-center justify-center gap-1 rounded bg-rose-100 py-2 text-[10px] font-bold text-rose-700 transition-colors hover:bg-rose-200 dark:bg-rose-500/15 dark:text-rose-300"><Bell size={12}/> Gửi nhắc nợ (Chưa trả)</button>
+                 <button onClick={() => handleBillAction('REMIND_UNPAID')} disabled={billBusy} className="flex w-full items-center justify-center gap-1 rounded-lg bg-rose-100 py-2 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-rose-500/15 dark:text-rose-300"><Bell size={14}/> Gửi nhắc nợ (Chưa trả)</button>
                </div>
             </div>
-            <button onClick={() => api.testEmail(adminPass).then(() => toast.success('Đã gửi email test')).catch(e => toast.error('Lỗi gửi email: ' + (e.message || e)))} className="w-full rounded-lg bg-blue-50 py-2 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-100 dark:bg-blue-500/15 dark:text-blue-300">Test Email</button>
+            <button onClick={handleTestEmail} disabled={testingEmail} className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-50 py-2 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-blue-500/15 dark:text-blue-300">{testingEmail ? <Loader2 size={16} className="animate-spin" /> : <Mail size={16} />} Test Email</button>
           </div>
         </div>
       );
@@ -1023,24 +1064,28 @@
         <div className="mx-auto max-w-5xl space-y-4">
           <div className="flex items-end justify-between">
             <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100"><List size={20} className="text-slate-600 dark:text-slate-300"/> Logs</h2>
-            <button onClick={() => loadLogs(adminPass)} className="flex items-center gap-1 text-xs font-semibold text-brand-600 transition-colors hover:text-brand-700 dark:text-brand-400"><RefreshCw size={12}/> Refresh</button>
+            <button onClick={() => loadLogs(adminPass)} disabled={loading} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 transition-colors hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:text-brand-400"><RefreshCw size={12} className={loading ? 'animate-spin' : ''}/> Refresh</button>
           </div>
 
           {/* Search & Filter UI */}
-          <div className="sticky top-0 z-10 space-y-2 bg-slate-50 py-2 dark:bg-navy-950">
+          <div className="sticky top-0 z-10 space-y-2 border-b border-slate-100 bg-slate-50 py-2 dark:border-navy-800 dark:bg-navy-950">
             <div className="flex gap-2">
               <div className="relative flex-1">
+                <label htmlFor="logs-search" className="sr-only">Tìm kiếm log</label>
                 <input
+                  id="logs-search"
                   type="text"
                   value={search}
                   onChange={e => setSearch(e.target.value)}
                   placeholder="Tìm kiếm..."
-                  className="w-full rounded-xl border border-slate-200 py-2 pl-8 pr-3 text-sm shadow-sm outline-none focus:border-brand-500 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-100"
+                  className="w-full rounded-xl border border-slate-200 py-2 pl-8 pr-3 text-sm shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-100"
                 />
                 <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />
               </div>
               <div className="relative">
+                <label htmlFor="logs-level" className="sr-only">Lọc theo mức</label>
                 <select
+                  id="logs-level"
                   value={level}
                   onChange={e => setLevel(e.target.value)}
                   className="appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-sm shadow-sm outline-none focus:border-brand-500 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-100"
@@ -1077,14 +1122,14 @@
               <div className="space-y-2 lg:hidden">
                 {filteredLogs.map((log, i) => (
                   <div key={i} className="rounded-xl border border-slate-100 bg-white p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-                    <div className="mb-1 flex items-center justify-between">
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-200">{log.action}</span>
-                      <span className="text-[9px] text-slate-400">{log.timestamp}</span>
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-200">{log.action}</span>
+                      <span className="shrink-0 text-xs text-slate-400">{log.timestamp}</span>
                     </div>
                     <div className="break-words text-xs text-slate-600 dark:text-slate-300">{log.details}</div>
                     <div className="mt-1 flex items-end justify-between">
-                       <div className={`text-[10px] font-bold ${log.level === 'ERROR' ? 'text-rose-500' : 'text-emerald-500'}`}>{log.level}</div>
-                       <div className="font-mono text-[9px] text-slate-400">by: {log.user}</div>
+                       <div className={`text-xs font-bold ${log.level === 'ERROR' ? 'text-rose-500' : 'text-emerald-500'}`}>{log.level}</div>
+                       <div className="font-mono text-xs text-slate-400">by: {log.user}</div>
                     </div>
                   </div>
                 ))}
@@ -1093,7 +1138,7 @@
               {/* Desktop: table */}
               <div className="hidden overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800 lg:block">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase text-slate-400 dark:border-navy-700 dark:bg-navy-900">
+                  <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300">
                     <tr>
                       <th className="px-4 py-3 font-semibold">Action</th>
                       <th className="px-4 py-3 font-semibold">Level</th>
@@ -1105,11 +1150,11 @@
                   <tbody className="divide-y divide-slate-50 dark:divide-navy-700/50">
                     {filteredLogs.map((log, i) => (
                       <tr key={i} className="transition-colors hover:bg-slate-50 dark:hover:bg-navy-700/40">
-                        <td className="px-4 py-3"><span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-200">{log.action}</span></td>
+                        <td className="px-4 py-3"><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-200">{log.action}</span></td>
                         <td className="px-4 py-3"><span className={`text-xs font-bold ${log.level === 'ERROR' ? 'text-rose-500' : 'text-emerald-500'}`}>{log.level}</span></td>
-                        <td className="max-w-md px-4 py-3 text-slate-600 dark:text-slate-300">{log.details}</td>
-                        <td className="px-4 py-3 font-mono text-xs text-slate-400">{log.user}</td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right text-xs text-slate-400">{log.timestamp}</td>
+                        <td className="max-w-md px-4 py-3 text-slate-600 dark:text-slate-300"><span className="line-clamp-2">{log.details}</span></td>
+                        <td className="px-4 py-3 font-mono text-xs text-slate-500 dark:text-slate-400">{log.user}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right text-xs text-slate-500 dark:text-slate-400">{log.timestamp}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1145,7 +1190,7 @@
       const { theme, toggle } = useTheme();
       return (
         <button onClick={toggle} aria-label="Đổi giao diện sáng/tối"
-          className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors ${className}`}>
+          className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${className}`}>
           {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
       );
@@ -1199,7 +1244,7 @@
         <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-navy-950">
 
           {/* ===== Desktop Sidebar ===== */}
-          <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 lg:flex dark:border-navy-800 dark:bg-navy-900 dark:text-white">
+          <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 md:flex lg:w-64 dark:border-navy-800 dark:bg-navy-900 dark:text-white">
             <div className="flex items-center gap-3 px-6 py-6">
               <img src="logo/ava.png" alt="HBAC" className="h-11 w-11 rounded-full dark:hidden" />
               <img src="logo/ava-white.png" alt="HBAC" className="hidden h-11 w-11 rounded-full dark:block" />
@@ -1213,7 +1258,7 @@
                 const active = activeTab === item.key;
                 return (
                   <button key={item.key} onClick={() => setActiveTab(item.key)}
-                    className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-colors ${
+                    className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                       active
                         ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-white'
                         : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
@@ -1235,38 +1280,38 @@
           {/* ===== Main Column ===== */}
           <div className="flex flex-1 flex-col overflow-hidden">
             {/* Header */}
-            <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-100 bg-white/80 px-4 py-3 backdrop-blur-md dark:border-navy-700 dark:bg-navy-900/80 lg:px-8 lg:py-4">
+            <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-100 bg-white/80 px-4 py-3 backdrop-blur-md dark:border-navy-700 dark:bg-navy-900/80 md:px-8 md:py-4">
               <div className="flex items-center gap-3">
-                <img src="logo/ava.png" alt="HBAC" className="h-9 w-9 rounded-full lg:hidden" />
+                <img src="logo/ava.png" alt="HBAC" className="h-9 w-9 rounded-full md:hidden" />
                 <div>
-                  <h1 className="text-lg font-bold tracking-tight text-slate-800 dark:text-slate-100 lg:text-xl">
-                    <span className="lg:hidden">HBAC Finance</span>
-                    <span className="hidden lg:inline">{activeLabel}</span>
+                  <h1 className="text-lg font-bold tracking-tight text-slate-800 dark:text-slate-100 md:text-xl">
+                    <span className="md:hidden">HBAC Finance</span>
+                    <span className="hidden md:inline">{activeLabel}</span>
                   </h1>
-                  <p className="text-xs font-medium text-slate-400 lg:hidden">@hbac.hust</p>
+                  <p className="text-xs font-medium text-slate-400 md:hidden">@hbac.hust</p>
                 </div>
               </div>
-              <ThemeToggle className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700 lg:hidden" />
+              <ThemeToggle className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700 md:hidden" />
             </header>
 
             {/* Main Content */}
-            <main className="flex-1 overflow-y-auto pb-28 lg:pb-10">
-              <div className="fade-in mx-auto w-full max-w-6xl px-4 py-4 lg:px-8 lg:py-6">
+            <main className="flex-1 overflow-y-auto pb-28 md:pb-10">
+              <div className="fade-in mx-auto w-full max-w-6xl px-4 py-4 md:px-8 md:py-6">
                 {renderContent()}
               </div>
             </main>
           </div>
 
           {/* ===== Mobile Bottom Nav ===== */}
-          <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur dark:border-navy-700 dark:bg-navy-900/95 lg:hidden">
+          <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur dark:border-navy-700 dark:bg-navy-900/95 md:hidden">
             <div className="relative flex h-16 items-center justify-around px-2">
               {NAV_ITEMS.map(item => {
                 const active = activeTab === item.key;
                 if (item.key === Tab.CREATE) {
                   return (
                     <div key={item.key} className="relative -top-6">
-                      <button onClick={() => setActiveTab(Tab.CREATE)}
-                        className={`flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-transform active:scale-90 ${
+                      <button onClick={() => setActiveTab(Tab.CREATE)} aria-label="Tạo bill"
+                        className={`flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-transform active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                           active ? 'bg-brand-900 ring-4 ring-brand-100 dark:ring-brand-500/30' : 'bg-brand-600 shadow-brand-300 dark:shadow-brand-900'
                         }`}>
                         <Plus size={28} color="white" strokeWidth={3} />
@@ -1276,7 +1321,7 @@
                 }
                 return (
                   <button key={item.key} onClick={() => setActiveTab(item.key)}
-                    className={`flex flex-1 flex-col items-center justify-center gap-1 transition-colors ${
+                    className={`flex flex-1 flex-col items-center justify-center gap-1 rounded-lg py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                       active ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
                     }`}>
                     <item.icon size={24} strokeWidth={active ? 2.5 : 2} />
