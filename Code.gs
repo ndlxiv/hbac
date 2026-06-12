@@ -32,7 +32,10 @@ const CONFIG = {
     ADMIN_EMAIL: 'admin@example.com',
     ADMIN_PASSWORD: '1234',
     AUTO_REMINDER_TIME: 9,
-    ADMIN_REPORT_TIME: 20
+    ADMIN_REPORT_TIME: 20,
+    // URL công khai của frontend (Vercel) — dùng làm link trong email gửi cho thành viên.
+    // Có thể đổi trong Sheet config nếu sau này deploy sang domain khác.
+    PUBLIC_APP_URL: 'https://hbac-finance.vercel.app/'
   }
 };
 
@@ -394,7 +397,7 @@ function triggerBillAction(billId, action, password) {
      const id = Number(billId);
      if (isNaN(id)) throw new Error("Invalid Bill ID");
      const clubName = getConfigValue('CLUB_NAME', 'HBAC');
-     const webAppUrl = ScriptApp.getService().getUrl();
+     const webAppUrl = getConfigValue('PUBLIC_APP_URL', CONFIG.DEFAULT_CONFIG.PUBLIC_APP_URL);
 
      if (action === 'RESEND_ALL') {
        sendEmailsForBill_(id);
@@ -697,7 +700,7 @@ function getActiveBillId() {
 function sendEmailsForBill_(billId) {
   const debts = getDebtsForBill_(billId);
   const clubName = getConfigValue('CLUB_NAME', 'HBAC');
-  const webAppUrl = ScriptApp.getService().getUrl();
+  const webAppUrl = getConfigValue('PUBLIC_APP_URL', CONFIG.DEFAULT_CONFIG.PUBLIC_APP_URL);
 
   debts.forEach(d => {
     if(d.paidStatus !== CONFIG.VALUES.PAID_STATUS_PAID && d.email) {
@@ -767,7 +770,7 @@ function sendRemindersForOverdueBills() {
   const splitData = splitSheet.getDataRange().getValues();
   const billData = billSheet.getDataRange().getValues();
   const clubName = getConfigValue('CLUB_NAME', 'HBAC');
-  const webAppUrl = ScriptApp.getService().getUrl();
+  const webAppUrl = getConfigValue('PUBLIC_APP_URL', CONFIG.DEFAULT_CONFIG.PUBLIC_APP_URL);
   const threshold = Number(getConfigValue('REMINDER_DAYS_THRESHOLD', CONFIG.DEFAULT_CONFIG.REMINDER_DAYS_THRESHOLD));
   const now = new Date();
   const members = getAllMembers();
