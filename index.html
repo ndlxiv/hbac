@@ -971,10 +971,6 @@
             </div>
           </div>
 
-          <button onClick={handleSave} disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3 font-bold text-white shadow-lg transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-70 lg:max-w-xs">
-            {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />} {saving ? 'Đang lưu...' : 'Lưu cài đặt'}
-          </button>
-
           <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
             <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Công cụ Admin</h3>
             <div className="grid gap-3 sm:grid-cols-2 sm:items-start">
@@ -1018,6 +1014,11 @@
             </div>
             <button onClick={handleTestEmail} disabled={testingEmail} className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-50 py-2 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-blue-500/15 dark:text-blue-300">{testingEmail ? <Loader2 size={16} className="animate-spin" /> : <Mail size={16} />} Test Email</button>
           </div>
+
+          {/* Primary commit action for the editable settings above — placed at the bottom of the page */}
+          <button onClick={handleSave} disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3.5 font-bold text-white shadow-lg shadow-brand-200 transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-70 dark:shadow-brand-900/50">
+            {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />} {saving ? 'Đang lưu...' : 'Lưu cài đặt'}
+          </button>
         </div>
       );
     }
