@@ -967,6 +967,7 @@
                    : <input type="checkbox" checked={triggers.autoReminder || false} onChange={e => toggleTrigger('autoReminder', e.target.checked)} className="h-5 w-5 rounded text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500/60" />}
               </div>
               <Input label="Ngưỡng nhắc nợ (ngày)" type="number" val={config.REMINDER_DAYS_THRESHOLD} onChange={v => setConfig({...config, REMINDER_DAYS_THRESHOLD: v})} />
+              <Input label="Số lần nhắc tối đa (0 = không giới hạn)" type="number" val={config.MAX_REMINDERS} onChange={v => setConfig({...config, MAX_REMINDERS: v})} />
             </div>
           </div>
 
