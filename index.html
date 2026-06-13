@@ -169,7 +169,6 @@
       getLogs: (filter, token) => run('getLogs', filter, token),
       toggleTrigger: (status, token) => run('toggleReminderTrigger', status, token),
       getUnpaidDebtSummary: (token) => run('getUnpaidDebtSummary', token),
-      exportDebtReportToSheet: (token) => run('exportDebtReportToSheet', token),
       triggerBillAction: (billId, action, token) => run('triggerBillAction', billId, action, token)
     };
 
@@ -1274,8 +1273,6 @@
       // Admin Tools State
       const [reportData, setReportData] = useState(null);
       const [showReport, setShowReport] = useState(false);
-      const [creatingSheet, setCreatingSheet] = useState(false);
-      const [sheetUrl, setSheetUrl] = useState('');
       const [targetBillId, setTargetBillId] = useState('');
       // Members & roles
       const [memberRoles, setMemberRoles] = useState({});
@@ -1308,27 +1305,10 @@
         try {
            const res = await api.getUnpaidDebtSummary(token);
            setReportData(res);
-           setSheetUrl(''); // clear any stale export link
            setShowReport(true); // open the preview popup
         } catch(e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
         finally { setLoadingReport(false); }
       }
-
-      const exportToSheet = async () => {
-        if (creatingSheet) return;
-        setCreatingSheet(true);
-        try {
-          const res = await api.exportDebtReportToSheet(token);
-          if (res?.url) {
-            setSheetUrl(res.url);
-            // Try to open, but the popup may be blocked (window.open after await) — the
-            // link is also shown in the popup so the user can always open/copy it.
-            const w = window.open(res.url, '_blank', 'noopener');
-            toast.success(w ? 'Đã tạo Google Sheet.' : 'Đã tạo Google Sheet — bấm "Mở Sheet".');
-          }
-        } catch (e) { if (!handleAuthError(e)) toast.error('Lỗi tạo Sheet: ' + friendlyError(e)); }
-        finally { setCreatingSheet(false); }
-      };
 
       // Export the loaded debt report as a CSV file (opens in Google Sheets / Excel).
       const downloadDebtCsv = () => {
@@ -1521,13 +1501,13 @@
                   </div>
                   <button onClick={() => setShowReport(false)} aria-label="Đóng" className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-navy-700 dark:hover:text-slate-200"><X size={18} /></button>
                 </div>
-                {/* List */}
-                <div className="min-h-0 flex-1 overflow-y-auto px-5 py-2">
+                {/* List — no top padding so the sticky header sits flush (no gap for rows to peek through) */}
+                <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-3">
                   {reportData.length === 0 ? (
                     <div className="flex flex-col items-center gap-2 py-12 text-slate-400"><Inbox size={32} strokeWidth={1.5} /><p className="text-sm">Không có khoản nợ nào 🎉</p></div>
                   ) : (
                     <table className="w-full text-left text-sm">
-                      <thead className="sticky top-0 bg-white text-xs uppercase tracking-wide text-slate-400 dark:bg-navy-800"><tr><th className="py-2 font-semibold">Thành viên</th><th className="py-2 text-right font-semibold">Tổng nợ</th></tr></thead>
+                      <thead className="sticky top-0 z-10 bg-white text-xs uppercase tracking-wide text-slate-400 shadow-[0_1px_0_0_rgb(241,245,249)] dark:bg-navy-800 dark:shadow-[0_1px_0_0_rgb(30,41,59)]"><tr><th className="py-2.5 font-semibold">Thành viên</th><th className="py-2.5 text-right font-semibold">Tổng nợ</th></tr></thead>
                       <tbody>
                         {reportData.map(r => (
                           <tr key={r.memberId} className="border-t border-slate-50 dark:border-navy-700/50">
@@ -1539,18 +1519,9 @@
                     </table>
                   )}
                 </div>
-                {/* Created-sheet link (popup-blockers can stop auto-open, so always show it) */}
-                {sheetUrl && (
-                  <a href={sheetUrl} target="_blank" rel="noopener" className="mx-5 mb-1 mt-2 flex items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 py-2.5 text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-100 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300">
-                    <FileText size={16} /> Mở Google Sheet ↗
-                  </a>
-                )}
                 {/* Actions */}
-                <div className="flex flex-col gap-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700 sm:flex-row">
-                  <button onClick={exportToSheet} disabled={creatingSheet || reportData.length === 0} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50">
-                    {creatingSheet ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} />} {sheetUrl ? 'Tạo lại' : 'Tạo Google Sheet'}
-                  </button>
-                  <button onClick={downloadDebtCsv} disabled={reportData.length === 0} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50">
+                <div className="border-t border-slate-100 px-5 py-4 dark:border-navy-700">
+                  <button onClick={downloadDebtCsv} disabled={reportData.length === 0} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50">
                     <Save size={16} /> Tải về CSV
                   </button>
                 </div>
