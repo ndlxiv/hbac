@@ -146,6 +146,13 @@ function setupEverything() {
   // 3) Seed the Bank sheet with the full VietQR-supported bank list (only if empty).
   const bankSeed = seedBanksIfEmpty_();
 
+  // 3b) One-time sync of the reminder flag from the real trigger state (so getSettings()
+  //     can read a config flag instead of the slow ScriptApp.getProjectTriggers()).
+  if (!_cache.config || _cache.config['AUTO_REMINDER_ENABLED'] === undefined) {
+    const exists = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'sendRemindersForOverdueBills');
+    setConfigValue_('AUTO_REMINDER_ENABLED', exists ? 'true' : 'false');
+  }
+
   // 4) Completeness check ("kiểm tra đủ").
   const warnings = [];
   const bank = ss.getSheetByName(CONFIG.SHEET.BANK);
@@ -232,12 +239,14 @@ function getData() {
 
 // Bank list for the editable bank dropdown (code + display name). Empty if Bank sheet unset.
 function getAllBanks() {
+  if (_cache.banks) return _cache.banks;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(CONFIG.SHEET.BANK);
-  if (!sheet || sheet.getLastRow() < 2) return [];
-  return sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues()
+  if (!sheet || sheet.getLastRow() < 2) { _cache.banks = []; return _cache.banks; }
+  _cache.banks = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues()
     .filter(r => r[0])
     .map(r => ({ code: String(r[0]), name: String(r[1]) }));
+  return _cache.banks;
 }
 
 // Member updates THEIR OWN bank info (account holder / bank / number). memberId from token.
@@ -251,6 +260,7 @@ function updateMyBank(token, bank) {
       sheet.getRange(i + 1, CONFIG.COLS.DATA.BANK_CODE, 1, 3).setValues([[
         String(bank.bankCode || ''), String(bank.bankNumber || ''), String(bank.bankOwner || '')
       ]]);
+      invalidateCache_('members'); // so getProfileFor_ below re-reads the new bank info
       logEvent('INFO', 'UPDATE_BANK', s.memberId, getProfileFor_(s.memberId).fullName);
       return getProfileFor_(s.memberId); // updated profile so client refreshes
     }
@@ -678,7 +688,24 @@ function updateSettings(newSettings, password) {
       sheet.appendRow([key, newSettings[key], 'Updated via App', new Date()]);
     }
   });
+  invalidateCache_('config');
   logEvent('INFO', 'CONFIG_CHANGE', 'Settings updated', 'Admin (Web)');
+}
+
+// Persist a single SystemConfig key/value (creates the row if missing) + refresh cache.
+function setConfigValue_(key, value) {
+  const sheet = initializeConfigSheet();
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (data[i][0] === key) {
+      sheet.getRange(i + 1, 2).setValue(value);
+      sheet.getRange(i + 1, 4).setValue(new Date());
+      invalidateCache_('config');
+      return;
+    }
+  }
+  sheet.appendRow([key, value, 'Updated via App', new Date()]);
+  invalidateCache_('config');
 }
 
 function testEmail(password) {
@@ -697,6 +724,8 @@ function toggleReminderTrigger(enable, password) {
   requireAdminToken_(password);
   if (enable) setupDailyReminderTrigger();
   else removeDailyReminderTrigger();
+  // Mirror the state into SystemConfig so getSettings() never needs getProjectTriggers().
+  setConfigValue_('AUTO_REMINDER_ENABLED', enable ? 'true' : 'false');
   return { success: true };
 }
 
@@ -704,19 +733,29 @@ function toggleReminderTrigger(enable, password) {
 // HELPERS & INTERNAL
 // ============================================
 
+// Per-execution cache. Each doPost / trigger / menu run is a FRESH script execution,
+// so this object resets every request — memoizing whole-sheet reads here is safe and
+// removes the dominant redundant-read latency. Writers MUST invalidateCache_ after a
+// write so the same request never reads stale data (see updateMyBank / setMemberRole /
+// updateSettings).
+var _cache = {};
+function invalidateCache_(key) { if (key) { delete _cache[key]; } else { _cache = {}; } }
+
 function getAllMembers() {
+  if (_cache.members) return _cache.members;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
-  if (!sheet || sheet.getLastRow() < 2) return []; // empty or header-only -> avoid getRange(...,0,...) crash
+  if (!sheet || sheet.getLastRow() < 2) { _cache.members = []; return _cache.members; } // empty/header-only
   // Read cols 1..7 (incl. Role). NEVER read col 8 (PASSWORD_HASH) here — it must not reach the client.
   const width = Math.min(7, sheet.getLastColumn());
-  return sheet.getRange(2, 1, sheet.getLastRow() - 1, width).getValues()
+  _cache.members = sheet.getRange(2, 1, sheet.getLastRow() - 1, width).getValues()
     .filter(r => r[0])
     .map(r => ({
       memberId: String(r[0]), fullName: String(r[1]), email: String(r[2]),
       bankCode: String(r[3]), bankNumber: String(r[4]), bankOwner: String(r[5]),
       role: normalizeRole_(r[6])
     }));
+  return _cache.members;
 }
 
 function getMemberById(id) {
@@ -730,10 +769,11 @@ function getSettings() {
   const configs = data
     .map(r => ({ key: r[0], value: r[1] }))
     .filter(c => c.key !== 'ADMIN_PASSWORD');
-  
-  const triggers = ScriptApp.getProjectTriggers();
-  const hasReminder = triggers.some(t => t.getHandlerFunction() === 'sendRemindersForOverdueBills');
-  
+
+  // Reminder state is read from a SystemConfig flag (kept in sync by toggleReminderTrigger),
+  // NOT ScriptApp.getProjectTriggers() — that call was slow and ran on every page load.
+  const hasReminder = String(getConfigValue('AUTO_REMINDER_ENABLED', 'false')) === 'true';
+
   return { configs, triggers: { autoReminder: hasReminder, adminReport: false } };
 }
 
@@ -786,17 +826,19 @@ function logEvent(level, action, details, userOverride) {
 }
 
 function getConfigValue(key, def) {
-  // Read the config sheet directly — getSettings() also queries project triggers, which is slow
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName(CONFIG.SHEET.CONFIG);
-  if (!sheet) return def;
-  const data = sheet.getDataRange().getValues();
-  for (let i = 1; i < data.length; i++) {
-    if (data[i][0] === key) {
-      return (data[i][1] === '' || data[i][1] === null) ? def : data[i][1];
+  // Load the whole SystemConfig sheet ONCE per execution into a map, then read in-memory.
+  if (!_cache.config) {
+    const map = {};
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(CONFIG.SHEET.CONFIG);
+    if (sheet) {
+      const data = sheet.getDataRange().getValues();
+      for (let i = 1; i < data.length; i++) map[data[i][0]] = data[i][1];
     }
+    _cache.config = map;
   }
-  return def;
+  const v = _cache.config[key];
+  return (v === '' || v === null || v === undefined) ? def : v;
 }
 
 // ============================================
@@ -1130,14 +1172,17 @@ function getPendingBills(token) {
   const nameOf = (id) => getMemberName_(memberMap, id);
   const splitData = splitSheet ? splitSheet.getDataRange().getValues() : [];
   const billData = billSheet.getDataRange().getValues();
+  // Index splits by billId ONCE (was an O(bills×splits) nested scan).
+  const splitsByBill = {};
+  for (let j = 1; j < splitData.length; j++) {
+    const k = String(splitData[j][0]);
+    (splitsByBill[k] || (splitsByBill[k] = [])).push(splitData[j]);
+  }
   const out = [];
   for (let i = 1; i < billData.length; i++) {
     if (billData[i][CONFIG.COLS.BILL.STATUS - 1] !== CONFIG.VALUES.BILL_STATUS_PENDING) continue;
     const billId = String(billData[i][0]);
-    const members = [];
-    for (let j = 1; j < splitData.length; j++) {
-      if (String(splitData[j][0]) === billId) members.push({ name: nameOf(splitData[j][1]), amount: Number(splitData[j][2]) });
-    }
+    const members = (splitsByBill[billId] || []).map(r => ({ name: nameOf(r[1]), amount: Number(r[2]) }));
     out.push({
       billId: billId,
       description: billData[i][1],
@@ -1287,6 +1332,7 @@ function setMemberRole(token, memberId, role) {
   for (let i = 1; i < data.length; i++) {
     if (String(data[i][0]) === String(memberId)) {
       sheet.getRange(i + 1, CONFIG.COLS.DATA.ROLE).setValue(newRole);
+      invalidateCache_('members');
       logEvent('INFO', 'ROLE_CHANGE', `${memberId} -> ${newRole}`, 'Admin (Web)');
       return { success: true, role: newRole };
     }
@@ -1480,12 +1526,15 @@ function bumpReminderCounts_(billId, memberIds) {
   if (!splitSheet) return;
   const data = splitSheet.getDataRange().getValues();
   const want = new Set(memberIds.map(String));
+  const countCol = data.slice(1).map(r => [Number(r[CONFIG.COLS.SPLIT.REMINDER_COUNT - 1]) || 0]);
+  let anyBump = false;
   for (let i = 1; i < data.length; i++) {
     if (String(data[i][0]) === String(billId) && want.has(String(data[i][1]))) {
-      const prev = Number(data[i][7]) || 0;
-      splitSheet.getRange(i + 1, CONFIG.COLS.SPLIT.REMINDER_COUNT).setValue(prev + 1);
+      countCol[i - 1][0] = (Number(data[i][7]) || 0) + 1;
+      anyBump = true;
     }
   }
+  if (anyBump) splitSheet.getRange(2, CONFIG.COLS.SPLIT.REMINDER_COUNT, countCol.length, 1).setValues(countCol);
 }
 
 function sendRemindersForOverdueBills() {
@@ -1504,12 +1553,14 @@ function sendRemindersForOverdueBills() {
   const threshold = Number(getConfigValue('REMINDER_DAYS_THRESHOLD', CONFIG.DEFAULT_CONFIG.REMINDER_DAYS_THRESHOLD));
   const maxR = Number(getConfigValue('MAX_REMINDERS', CONFIG.DEFAULT_CONFIG.MAX_REMINDERS));
   const now = new Date();
-  const members = getAllMembers();
+  const memberMap = getMemberMap_(); // O(1) lookup instead of .find() per split
 
   const billsMap = new Map();
   billData.slice(1).forEach(r => billsMap.set(String(r[0]), { desc: r[1], date: new Date(r[5]) }));
 
-  let count = 0;
+  // Accumulate REMINDER_COUNT updates and flush in ONE setValues at the end.
+  const countCol = splitData.slice(1).map(r => [Number(r[CONFIG.COLS.SPLIT.REMINDER_COUNT - 1]) || 0]);
+  let count = 0, anyBump = false;
   for (let i = 1; i < splitData.length; i++) {
     if (splitData[i][5] === CONFIG.VALUES.PAID_STATUS_PAID) continue;
 
@@ -1523,7 +1574,7 @@ function sendRemindersForOverdueBills() {
     const prevCount = Number(splitData[i][7]) || 0;
     if (maxR > 0 && prevCount >= maxR) continue;
 
-    const member = members.find(m => m.memberId === String(splitData[i][1]));
+    const member = memberMap.get(String(splitData[i][1]));
     if (!member || !member.email) continue;
 
     try {
@@ -1535,13 +1586,15 @@ function sendRemindersForOverdueBills() {
         qrUrl: splitData[i][3]
       }, splitData[i][0], clubName, webAppUrl);
 
-      splitSheet.getRange(i + 1, CONFIG.COLS.SPLIT.REMINDER_COUNT).setValue(prevCount + 1);
+      countCol[i - 1][0] = prevCount + 1;
+      anyBump = true;
       count++;
     } catch (e) {
       logEvent('ERROR', 'REMINDER_RUN', `Failed for ${member.email}: ${e.message}`, 'System');
     }
   }
 
+  if (anyBump) splitSheet.getRange(2, CONFIG.COLS.SPLIT.REMINDER_COUNT, countCol.length, 1).setValues(countCol);
   logEvent('INFO', 'REMINDER_RUN', `Auto-reminder executed. Sent ${count} reminder(s) for overdue bills.`, 'System');
   return count;
 }
