@@ -9,11 +9,15 @@ Tài liệu này tóm tắt những việc **người triển khai** cần làm 
 ## 1. Google Sheet — chạy migration (BẮT BUỘC, làm trước)
 
 Mở Google Sheet → menu **HBAC Finance → Migrate: thêm cột Role/Password**.
-- Tự thêm 2 cột vào sheet `Data`: **`Role`** (cột 7) và **`PasswordHash`** (cột 8).
-- Mặc định mọi thành viên = `member`. (Cột `PasswordHash` để trống = "chưa đặt mật khẩu" → người đó sẽ đặt qua luồng "Lần đầu / Quên mật khẩu").
+- Sheet `Data`: thêm **`Role`** (cột 7) và **`PasswordHash`** (cột 8). Mặc định mọi thành viên = `member`. (`PasswordHash` trống = "chưa đặt mật khẩu" → đặt qua luồng "Quên mật khẩu").
+- Sheet `Bill`: thêm **`CreatedBy`** (cột 9) — lưu người tạo bill (phục vụ duyệt bill).
 - An toàn để chạy lại nhiều lần (idempotent).
 
 Sau đó **gán quyền admin**: gõ `admin` vào cột `Role` cho (các) quản trị viên — hoặc làm sau trong app ở tab **Cài đặt → Thành viên & phân quyền**.
+
+### Trạng thái mới cần biết
+- **SPLIT.Status**: `UNPAID` → (thành viên bấm "đã chuyển") `PENDING` → (chủ bill/admin duyệt) `PAID`; từ chối → `UNPAID`.
+- **BILL.Status**: thành viên tạo → `PENDING_APPROVAL` → (admin duyệt) `OPEN`; admin từ chối → `REJECTED`. Admin tạo bill → `OPEN` ngay. Bill `PENDING_APPROVAL`/`REJECTED` **không** tính vào công nợ/thống kê.
 
 ## 2. Apps Script — dán code & cấp quyền & deploy
 
@@ -40,12 +44,12 @@ Sau đó **gán quyền admin**: gõ `admin` vào cột `Role` cho (các) quản
 
 ## 5. Smoke test sau deploy
 
-1. **Lần đầu / quên mật khẩu**: ở màn đăng nhập bấm *Lần đầu / Quên mật khẩu* → nhập email (phải khớp cột EMAIL trong `Data`) → nhận **mã 6 số qua email** → đặt mật khẩu → vào thẳng trang Tài khoản, chỉ thấy **nợ của chính mình**.
-2. **Đăng nhập thường**: email + mật khẩu vừa đặt → vào được.
-3. **Admin**: tài khoản có `Role=admin` (hoặc lối Admin bằng mật khẩu chung) → thấy đủ tab **Cá nhân / Thống kê / Tạo bill / Cài đặt / Logs** và panel **Thành viên & phân quyền**.
-4. **Phân quyền**: thành viên thường chỉ thấy tab **Cá nhân**, không vào được khu admin.
-5. **Bảo mật**: mở DevTools → Network, xem response của `getData` / `getMyProfile` — **không** chứa `PasswordHash`.
-6. **Xác nhận thanh toán**: chỉ xác nhận được khoản nợ của chính mình (backend lấy danh tính từ phiên, bỏ qua memberId do client gửi).
+1. **Quên mật khẩu / lần đầu**: màn đăng nhập bấm *Quên mật khẩu* → nhập email (khớp cột EMAIL trong `Data`) → nhận **mã 6 số qua email** → đặt mật khẩu → vào trang Tài khoản, chỉ thấy **nợ của chính mình**.
+2. **Đăng nhập thường**: email + mật khẩu → vào được. **Đăng nhập nhanh**: nút "Đăng nhập nhanh" → nhập mật khẩu chung → vào quyền admin.
+3. **Admin**: `Role=admin` (hoặc Đăng nhập nhanh) → thấy đủ tab gồm **Tạo bill / Duyệt / Cài đặt / Logs** + panel **Thành viên & phân quyền**. Thành viên thường chỉ thấy **Cá nhân + Tạo bill**.
+4. **Thành viên tạo bill → admin duyệt**: thành viên vào **Tạo bill** → tạo (báo "chờ admin duyệt") → admin vào tab **Duyệt** → **Duyệt** → bill kích hoạt, **email được gửi**, các thành viên thấy khoản nợ. Admin **Từ chối** → người tạo thấy "Đã từ chối", không ai bị tính nợ.
+5. **Duyệt thanh toán theo chủ bill**: thành viên A nợ bill của B → A bấm "Xác nhận đã chuyển khoản" → khoản chuyển **"Đang chờ chủ bill duyệt"**. B (chủ bill) vào Tài khoản thấy **"Khoản chờ bạn duyệt"** → **Duyệt** → khoản thành "đã trả". Admin có thể duyệt thay ở tab **Duyệt**.
+6. **Bảo mật**: DevTools → Network, response `getData`/`getMyProfile` **không** chứa `PasswordHash`; xác nhận/duyệt lấy danh tính từ phiên (không tin client).
 
 ## Ghi chú kỹ thuật / giới hạn
 
