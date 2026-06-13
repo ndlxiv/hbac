@@ -482,6 +482,30 @@ function getUnpaidDebtSummary(credential) {
   }
 }
 
+// Create a standalone Google Sheet of the debt report, share it via anyone-with-link
+// (VIEW), and return its URL. Public link is intentional (admin requested it).
+function exportDebtReportToSheet(token) {
+  requireAdminToken_(token);
+  const data = getUnpaidDebtSummary(token);
+  const clubName = getConfigValue('CLUB_NAME', 'HBAC');
+  const total = data.reduce((s, r) => s + (Number(r.totalDebt) || 0), 0);
+
+  const ss = SpreadsheetApp.create(`Báo cáo nợ ${clubName} - ${formatDate(new Date())}`);
+  const sheet = ss.getSheets()[0];
+  sheet.setName('Báo cáo nợ');
+  const rows = [['Mã thành viên', 'Họ tên', 'Tổng nợ (VND)']]
+    .concat(data.map(r => [r.memberId, r.fullName, Number(r.totalDebt) || 0]))
+    .concat([['', 'TỔNG CỘNG', total]]);
+  sheet.getRange(1, 1, rows.length, 3).setValues(rows);
+  sheet.getRange(1, 1, 1, 3).setFontWeight('bold');
+  sheet.getRange(rows.length, 1, 1, 3).setFontWeight('bold');
+  sheet.setColumnWidths(1, 3, 160);
+
+  DriveApp.getFileById(ss.getId()).setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  logEvent('INFO', 'EXPORT_SHEET', `Báo cáo nợ (${data.length} người) -> ${ss.getId()}`, 'Admin (Web)');
+  return { url: ss.getUrl() };
+}
+
 // ============================================
 // API: ACTIONS
 // ============================================
@@ -1799,6 +1823,9 @@ function doPost(e) {
         break;
       case 'getUnpaidDebtSummary':
         result = getUnpaidDebtSummary(args[0]);
+        break;
+      case 'exportDebtReportToSheet':
+        result = exportDebtReportToSheet(args[0]);
         break;
       case 'triggerBillAction':
         result = triggerBillAction(args[0], args[1], args[2]);

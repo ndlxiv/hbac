@@ -169,6 +169,7 @@
       getLogs: (filter, token) => run('getLogs', filter, token),
       toggleTrigger: (status, token) => run('toggleReminderTrigger', status, token),
       getUnpaidDebtSummary: (token) => run('getUnpaidDebtSummary', token),
+      exportDebtReportToSheet: (token) => run('exportDebtReportToSheet', token),
       triggerBillAction: (billId, action, token) => run('triggerBillAction', billId, action, token)
     };
 
@@ -1216,6 +1217,8 @@
 
       // Admin Tools State
       const [reportData, setReportData] = useState(null);
+      const [showReport, setShowReport] = useState(false);
+      const [creatingSheet, setCreatingSheet] = useState(false);
       const [targetBillId, setTargetBillId] = useState('');
       // Members & roles
       const [memberRoles, setMemberRoles] = useState({});
@@ -1248,9 +1251,20 @@
         try {
            const res = await api.getUnpaidDebtSummary(token);
            setReportData(res);
+           setShowReport(true); // open the preview popup
         } catch(e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
         finally { setLoadingReport(false); }
       }
+
+      const exportToSheet = async () => {
+        if (creatingSheet) return;
+        setCreatingSheet(true);
+        try {
+          const res = await api.exportDebtReportToSheet(token);
+          if (res?.url) { window.open(res.url, '_blank', 'noopener'); toast.success('Đã tạo Google Sheet (link công khai).'); }
+        } catch (e) { if (!handleAuthError(e)) toast.error('Lỗi tạo Sheet: ' + friendlyError(e)); }
+        finally { setCreatingSheet(false); }
+      };
 
       // Export the loaded debt report as a CSV file (opens in Google Sheets / Excel).
       const downloadDebtCsv = () => {
@@ -1339,38 +1353,14 @@
           <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
             <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Công cụ Admin</h3>
             <div className="grid gap-3 sm:grid-cols-2 sm:items-start">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
-                 <div className="mb-2 flex items-center justify-between gap-2">
-                   <span className="text-xs font-bold text-slate-600 dark:text-slate-300">Báo cáo nợ</span>
-                   <div className="flex items-center gap-1.5">
-                     <button onClick={loadDebtReport} disabled={loadingReport} className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-200 dark:hover:bg-navy-700">
-                       {loadingReport ? <Loader2 size={12} className="animate-spin" /> : <FileText size={12}/>} {reportData ? 'Tải lại' : 'Xuất danh sách'}
-                     </button>
-                     {reportData && reportData.length > 0 && (
-                       <button onClick={downloadDebtCsv} title="Tải file .csv (mở bằng Google Sheets/Excel)" className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60">
-                         <Save size={12} /> Tải .csv
-                       </button>
-                     )}
-                   </div>
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
+                 <div className="min-w-0">
+                   <p className="text-xs font-bold text-slate-600 dark:text-slate-300">Báo cáo nợ</p>
+                   <p className="text-[11px] text-slate-400">Xem danh sách, tạo Google Sheet hoặc tải CSV.</p>
                  </div>
-                 {reportData && (
-                   <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 dark:border-navy-700 dark:bg-navy-800">
-                      <table className="w-full text-left">
-                         <thead className="border-b border-slate-100 text-xs text-slate-500 dark:border-navy-700 dark:text-slate-400">
-                           <tr><th className="pb-1 font-semibold">Tên</th><th className="pb-1 text-right font-semibold">Tổng nợ</th></tr>
-                         </thead>
-                         <tbody className="text-xs">
-                           {reportData.map(r => (
-                             <tr key={r.memberId} className="border-b border-slate-50 last:border-0 dark:border-navy-700/50">
-                               <td className="py-1.5 text-slate-700 dark:text-slate-200">{r.fullName}</td>
-                               <td className="py-1.5 text-right font-bold text-rose-500">{r.totalDebt.toLocaleString()}</td>
-                             </tr>
-                           ))}
-                           {reportData.length === 0 && <tr><td colSpan="2" className="py-2 text-center text-slate-400">Không có nợ</td></tr>}
-                         </tbody>
-                      </table>
-                   </div>
-                 )}
+                 <button onClick={loadDebtReport} disabled={loadingReport} className="flex shrink-0 items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60">
+                   {loadingReport ? <Loader2 size={14} className="animate-spin" /> : <FileText size={14}/>} Xem báo cáo
+                 </button>
               </div>
 
               {/* Bill Actions */}
@@ -1425,6 +1415,50 @@
               </table>
             </div>
           </div>
+
+          {/* Debt report preview popup */}
+          {showReport && reportData && (
+            <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
+              <div className="overlay-in absolute inset-0 bg-navy-950/50 backdrop-blur-sm" onClick={() => setShowReport(false)}></div>
+              <div className="modal-in relative flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+                {/* Header */}
+                <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100"><FileText size={18} className="text-brand-600 dark:text-brand-400" /> Báo cáo nợ</h3>
+                    <p className="text-xs text-slate-400">{reportData.length} người · Tổng {reportData.reduce((s, r) => s + (Number(r.totalDebt) || 0), 0).toLocaleString()} đ</p>
+                  </div>
+                  <button onClick={() => setShowReport(false)} aria-label="Đóng" className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-navy-700 dark:hover:text-slate-200"><X size={18} /></button>
+                </div>
+                {/* List */}
+                <div className="min-h-0 flex-1 overflow-y-auto px-5 py-2">
+                  {reportData.length === 0 ? (
+                    <div className="flex flex-col items-center gap-2 py-12 text-slate-400"><Inbox size={32} strokeWidth={1.5} /><p className="text-sm">Không có khoản nợ nào 🎉</p></div>
+                  ) : (
+                    <table className="w-full text-left text-sm">
+                      <thead className="sticky top-0 bg-white text-xs uppercase tracking-wide text-slate-400 dark:bg-navy-800"><tr><th className="py-2 font-semibold">Thành viên</th><th className="py-2 text-right font-semibold">Tổng nợ</th></tr></thead>
+                      <tbody>
+                        {reportData.map(r => (
+                          <tr key={r.memberId} className="border-t border-slate-50 dark:border-navy-700/50">
+                            <td className="py-2 pr-2 text-slate-700 dark:text-slate-200">{r.fullName}</td>
+                            <td className="py-2 text-right font-bold text-rose-500">{r.totalDebt.toLocaleString()} đ</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+                {/* Actions */}
+                <div className="flex flex-col gap-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700 sm:flex-row">
+                  <button onClick={exportToSheet} disabled={creatingSheet || reportData.length === 0} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50">
+                    {creatingSheet ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} />} Tạo Google Sheet (link công khai)
+                  </button>
+                  <button onClick={downloadDebtCsv} disabled={reportData.length === 0} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50">
+                    <Save size={16} /> Tải về CSV
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           </>)}
         </div>
       );

@@ -24,7 +24,7 @@ Sau đó nhập dữ liệu thành viên vào `Data`, rồi **gán quyền admin
 ## 2. Apps Script — dán code & cấp quyền & deploy
 
 1. Mở **Apps Script editor**, dán toàn bộ `Code.gs` mới.
-2. **Cấp quyền scope mới**: chạy menu **🔧 Khởi tạo / Kiểm tra hệ thống** một lần để Google xin cấp quyền **MailApp / PropertiesService / CacheService / LockService / UrlFetch** (UrlFetch để lấy danh sách ngân hàng VietQR). Bấm Authorize.
+2. **Cấp quyền scope mới**: chạy menu **🔧 Khởi tạo / Kiểm tra hệ thống** một lần để Google xin cấp quyền **MailApp / PropertiesService / CacheService / LockService / UrlFetch / Drive+Spreadsheets** (UrlFetch để lấy danh sách ngân hàng VietQR; Drive/Spreadsheets để xuất "Báo cáo nợ" ra Google Sheet công khai). Bấm Authorize. (Lần đầu admin bấm "Tạo Google Sheet" cũng có thể được hỏi cấp quyền Drive.)
    - Lần đầu chạy auth sẽ tự sinh khóa bí mật `AUTH_SECRET` trong Script Properties (dùng để ký token phiên). Không cần tạo tay.
 3. **Deploy → Manage deployments → Edit (✏️) → Version: New version → Deploy**.
    - URL `…/exec` **giữ nguyên** → **không cần** sửa `WEB_APP_URL` trong `index.html`.
