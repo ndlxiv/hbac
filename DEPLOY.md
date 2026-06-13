@@ -54,7 +54,8 @@ Sau đó nhập dữ liệu thành viên vào `Data`, dữ liệu ngân hàng v�
 
 ## Ghi chú kỹ thuật / giới hạn
 
-- Mật khẩu được băm bằng **SHA-256 + salt, lặp nhiều vòng** (Apps Script không có bcrypt). Hash **không bao giờ** gửi về client. Đủ an toàn ở quy mô CLB; không phải chuẩn ngân hàng.
+- Mật khẩu được băm bằng **SHA-256 + salt, lặp 1.000 vòng** (Apps Script không có bcrypt; số vòng nhúng trong hash `salt:iters:hash`). Hash **không bao giờ** gửi về client. Đủ an toàn ở quy mô CLB; không phải chuẩn ngân hàng.
+- **Lưu ý nâng cấp**: bản trước băm 50.000 vòng làm **đăng nhập rất chậm** (hàng chục giây) → đã hạ còn 1.000 vòng (đăng nhập ~dưới 1s). Ai đã đặt mật khẩu ở bản cũ sẽ được **tự động điều hướng sang "Quên mật khẩu"** để đặt lại 1 lần (mã qua email) — đăng nhập sau đó sẽ nhanh.
 - Token phiên là chuỗi **HMAC ký bằng `AUTH_SECRET`**, hết hạn sau 12 giờ, lưu ở `localStorage('hbac-auth')`. Hết hạn → tự đăng xuất.
 - Mã OTP lưu tạm trong **CacheService** (10 phút, có cooldown 60s & giới hạn số lần nhập sai). Không ghi mã ra log.
 - `doPost` và object `api` trong `index.html` phải đồng bộ — đã cập nhật cùng nhau trong PR này.
