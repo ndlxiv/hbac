@@ -1,0 +1,55 @@
+# Hướng dẫn deploy — Phân quyền, đăng nhập email & Tài khoản cá nhân
+
+Tài liệu này tóm tắt những việc **người triển khai** cần làm để đưa tính năng mới lên production. Có 2 phần: **Backend (Google Apps Script + Sheet)** và **Frontend (Vercel)**.
+
+> Tóm tắt thay đổi: thành viên giờ **đăng nhập bằng email + mật khẩu** (lần đầu/quên mật khẩu dùng **mã OTP gửi qua email**), có **phân quyền Admin/Thành viên**, và mỗi người có **trang Tài khoản cá nhân** chỉ xem/xác nhận khoản nợ của chính mình. Trang tra cứu công khai cũ đã bị bỏ.
+
+---
+
+## 1. Google Sheet — chạy migration (BẮT BUỘC, làm trước)
+
+Mở Google Sheet → menu **HBAC Finance → Migrate: thêm cột Role/Password**.
+- Tự thêm 2 cột vào sheet `Data`: **`Role`** (cột 7) và **`PasswordHash`** (cột 8).
+- Mặc định mọi thành viên = `member`. (Cột `PasswordHash` để trống = "chưa đặt mật khẩu" → người đó sẽ đặt qua luồng "Lần đầu / Quên mật khẩu").
+- An toàn để chạy lại nhiều lần (idempotent).
+
+Sau đó **gán quyền admin**: gõ `admin` vào cột `Role` cho (các) quản trị viên — hoặc làm sau trong app ở tab **Cài đặt → Thành viên & phân quyền**.
+
+## 2. Apps Script — dán code & cấp quyền & deploy
+
+1. Mở **Apps Script editor**, dán toàn bộ `Code.gs` mới.
+2. **Cấp quyền scope mới**: chạy thử 1 hàm bất kỳ (vd `initSystemSheets`) một lần để Google xin cấp quyền **MailApp / PropertiesService / CacheService / LockService**. Bấm Authorize.
+   - Lần đầu chạy auth sẽ tự sinh khóa bí mật `AUTH_SECRET` trong Script Properties (dùng để ký token phiên). Không cần tạo tay.
+3. **Deploy → Manage deployments → Edit (✏️) → Version: New version → Deploy**.
+   - URL `…/exec` **giữ nguyên** → **không cần** sửa `WEB_APP_URL` trong `index.html`.
+   - Cài đặt web app vẫn là: Execute as **Me**, Who has access **Anyone**.
+
+> ⚠️ Sửa `Code.gs` không có tác dụng cho tới khi deploy **New version**.
+
+## 3. Tài khoản admin & lối vào dự phòng
+
+- **Mật khẩu admin chung** cũ (trong sheet `SystemConfig`, key `ADMIN_PASSWORD`) **vẫn dùng được**: ở màn đăng nhập bấm **Admin** → nhập mật khẩu chung để vào với quyền admin. Dùng để bootstrap khi chưa ai có `Role=admin`/chưa đặt mật khẩu.
+- Khuyến nghị: sau khi vào được, gán `Role=admin` cho người phụ trách rồi để họ đặt mật khẩu cá nhân (qua "Lần đầu / Quên mật khẩu").
+
+## 4. Frontend (Vercel)
+
+- Sau khi PR được merge vào `main`: deploy như cũ — `vercel --prod` (hoặc auto-deploy từ Git).
+- **Không** thêm biến môi trường, **không** đổi `WEB_APP_URL`.
+
+---
+
+## 5. Smoke test sau deploy
+
+1. **Lần đầu / quên mật khẩu**: ở màn đăng nhập bấm *Lần đầu / Quên mật khẩu* → nhập email (phải khớp cột EMAIL trong `Data`) → nhận **mã 6 số qua email** → đặt mật khẩu → vào thẳng trang Tài khoản, chỉ thấy **nợ của chính mình**.
+2. **Đăng nhập thường**: email + mật khẩu vừa đặt → vào được.
+3. **Admin**: tài khoản có `Role=admin` (hoặc lối Admin bằng mật khẩu chung) → thấy đủ tab **Cá nhân / Thống kê / Tạo bill / Cài đặt / Logs** và panel **Thành viên & phân quyền**.
+4. **Phân quyền**: thành viên thường chỉ thấy tab **Cá nhân**, không vào được khu admin.
+5. **Bảo mật**: mở DevTools → Network, xem response của `getData` / `getMyProfile` — **không** chứa `PasswordHash`.
+6. **Xác nhận thanh toán**: chỉ xác nhận được khoản nợ của chính mình (backend lấy danh tính từ phiên, bỏ qua memberId do client gửi).
+
+## Ghi chú kỹ thuật / giới hạn
+
+- Mật khẩu được băm bằng **SHA-256 + salt, lặp nhiều vòng** (Apps Script không có bcrypt). Hash **không bao giờ** gửi về client. Đủ an toàn ở quy mô CLB; không phải chuẩn ngân hàng.
+- Token phiên là chuỗi **HMAC ký bằng `AUTH_SECRET`**, hết hạn sau 12 giờ, lưu ở `localStorage('hbac-auth')`. Hết hạn → tự đăng xuất.
+- Mã OTP lưu tạm trong **CacheService** (10 phút, có cooldown 60s & giới hạn số lần nhập sai). Không ghi mã ra log.
+- `doPost` và object `api` trong `index.html` phải đồng bộ — đã cập nhật cùng nhau trong PR này.
