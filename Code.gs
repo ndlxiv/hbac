@@ -71,6 +71,27 @@ const SHEET_HEADERS = {
   SystemLog: ['Timestamp', 'Level', 'Action', 'Details', 'User']
 };
 
+// Fallback bank list (NAPAS/VietQR BIN + short name) used only when the live VietQR
+// API can't be reached during setup. The full list is fetched from api.vietqr.io.
+const DEFAULT_BANKS = [
+  { bin: '970415', name: 'VietinBank' }, { bin: '970436', name: 'Vietcombank' },
+  { bin: '970418', name: 'BIDV' }, { bin: '970405', name: 'Agribank' },
+  { bin: '970448', name: 'OCB' }, { bin: '970422', name: 'MB Bank' },
+  { bin: '970407', name: 'Techcombank' }, { bin: '970416', name: 'ACB' },
+  { bin: '970432', name: 'VPBank' }, { bin: '970423', name: 'TPBank' },
+  { bin: '970403', name: 'Sacombank' }, { bin: '970437', name: 'HDBank' },
+  { bin: '970454', name: 'Viet Capital Bank' }, { bin: '970429', name: 'SCB' },
+  { bin: '970441', name: 'VIB' }, { bin: '970443', name: 'SHB' },
+  { bin: '970431', name: 'Eximbank' }, { bin: '970426', name: 'MSB' },
+  { bin: '970409', name: 'BacA Bank' }, { bin: '970412', name: 'PVcomBank' },
+  { bin: '970419', name: 'NCB' }, { bin: '970424', name: 'Shinhan Bank' },
+  { bin: '970425', name: 'ABBANK' }, { bin: '970427', name: 'VietABank' },
+  { bin: '970428', name: 'Nam A Bank' }, { bin: '970430', name: 'PGBank' },
+  { bin: '970433', name: 'VietBank' }, { bin: '970438', name: 'Bao Viet Bank' },
+  { bin: '970440', name: 'SeABank' }, { bin: '970449', name: 'LPBank' },
+  { bin: '970452', name: 'KienLongBank' }, { bin: '970400', name: 'SaigonBank' }
+];
+
 // ============================================
 // CORE: DO GET (WEB APP)
 // ============================================
@@ -122,7 +143,10 @@ function setupEverything() {
   ensureDataSchema_();
   ensureBillSchema_();
 
-  // 3) Completeness check ("kiểm tra đủ").
+  // 3) Seed the Bank sheet with the full VietQR-supported bank list (only if empty).
+  const bankSeed = seedBanksIfEmpty_();
+
+  // 4) Completeness check ("kiểm tra đủ").
   const warnings = [];
   const bank = ss.getSheetByName(CONFIG.SHEET.BANK);
   if (!bank || bank.getLastRow() < 2) warnings.push('• Sheet "Bank" chưa có dữ liệu → QR sẽ không tạo được.');
@@ -134,7 +158,43 @@ function setupEverything() {
       warnings.push('• Chưa có ai Role=admin → đặt "admin" cho 1 thành viên rồi dùng "Quên mật khẩu" để vào.');
     }
   }
-  return { created, existed, warnings };
+  return { created, existed, warnings, bankSeed };
+}
+
+// Seed the Bank sheet with all VietQR-supported banks (BANK_CODE=BIN, NAME, VIETQR_ID=BIN).
+// Only runs when the sheet is empty so it never clobbers a customized list. Tries the
+// official VietQR API first, then falls back to a built-in list if the network call fails.
+function seedBanksIfEmpty_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.SHEET.BANK);
+  if (!sheet) return { seeded: 0, source: 'no-sheet' };
+  if (sheet.getLastRow() >= 2) return { seeded: 0, source: 'already-has-data' };
+
+  let banks = fetchVietQRBanks_();
+  let source = 'vietqr-api';
+  if (!banks || !banks.length) { banks = DEFAULT_BANKS.slice(); source = 'fallback'; }
+  if (!banks.length) return { seeded: 0, source: 'empty' };
+
+  const rows = banks.map(b => [b.bin, b.name, b.bin]); // BANK_CODE, BANK_NAME, VIETQR_ID
+  sheet.getRange(2, 1, rows.length, 3).setValues(rows);
+  logEvent('INFO', 'SEED_BANKS', `${rows.length} banks (${source})`, 'System');
+  return { seeded: rows.length, source: source };
+}
+
+// Fetch the live bank list from VietQR (public, no auth). Returns [{bin,name}] or null.
+function fetchVietQRBanks_() {
+  try {
+    const resp = UrlFetchApp.fetch('https://api.vietqr.io/v2/banks', { muteHttpExceptions: true });
+    if (resp.getResponseCode() !== 200) return null;
+    const json = JSON.parse(resp.getContentText());
+    if (!json || !Array.isArray(json.data)) return null;
+    return json.data
+      .filter(b => b && b.bin)
+      .map(b => ({ bin: String(b.bin), name: String(b.shortName || b.name || b.code || b.bin) }));
+  } catch (e) {
+    logEvent('ERROR', 'SEED_BANKS', 'VietQR fetch failed: ' + e.message, 'System');
+    return null;
+  }
 }
 
 function menuSetupEverything() {
@@ -144,7 +204,10 @@ function menuSetupEverything() {
     '',
     'Sheet đã tạo mới: ' + (r.created.length ? r.created.join(', ') : '(không có)'),
     'Sheet đã có sẵn: ' + (r.existed.length ? r.existed.join(', ') : '(không có)'),
-    'Đã kiểm tra cột Role/PasswordHash (Data) & CreatedBy (Bill), seed SystemConfig + SystemLog.'
+    'Đã kiểm tra cột Role/PasswordHash (Data) & CreatedBy (Bill), seed SystemConfig + SystemLog.',
+    r.bankSeed && r.bankSeed.seeded
+      ? `Đã nạp ${r.bankSeed.seeded} ngân hàng vào sheet Bank (${r.bankSeed.source === 'vietqr-api' ? 'từ VietQR' : 'danh sách dự phòng'}).`
+      : 'Sheet Bank đã có dữ liệu — giữ nguyên.'
   ];
   if (r.warnings.length) lines.push('', '⚠️ Cần lưu ý:', r.warnings.join('\n'));
   SpreadsheetApp.getUi().alert(lines.join('\n'));

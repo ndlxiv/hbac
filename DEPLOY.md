@@ -12,9 +12,10 @@ Mở Google Sheet → menu **HBAC Finance → 🔧 Khởi tạo / Kiểm tra h�
 - Tạo mọi sheet còn thiếu với header đúng: `Bill`, `SplitDetail`, `Data`, `Bank`, `SystemConfig`, `SystemLog`.
 - Thêm cột migration: `Role` + `PasswordHash` (sheet `Data`), `CreatedBy` (sheet `Bill`); mặc định thành viên = `member`.
 - Seed các khóa cấu hình mặc định + sheet log.
-- Báo cáo tóm tắt (đã tạo / đã có) kèm **cảnh báo**: `Bank` trống (QR không chạy), chưa có ai `Role=admin`, `Data` chưa có thành viên.
+- **Nạp danh sách ngân hàng**: nếu sheet `Bank` trống, tự lấy **toàn bộ ngân hàng hỗ trợ VietQR** từ `api.vietqr.io` (mỗi dòng: `BankCode`=BIN, `BankName`, `VietQRID`=BIN). Nếu không gọi được mạng → dùng danh sách dự phòng (~32 ngân hàng lớn). Đã có dữ liệu thì giữ nguyên.
+- Báo cáo tóm tắt (đã tạo / đã có / số ngân hàng đã nạp) kèm **cảnh báo**: chưa có ai `Role=admin`, `Data` chưa có thành viên.
 
-Sau đó nhập dữ liệu thành viên vào `Data`, dữ liệu ngân hàng vào `Bank`, rồi **gán quyền admin**: gõ `admin` vào cột `Role` cho (các) quản trị viên — hoặc làm sau ở tab **Cài đặt → Thành viên & phân quyền**.
+Sau đó nhập dữ liệu thành viên vào `Data`, rồi **gán quyền admin**: gõ `admin` vào cột `Role` cho (các) quản trị viên — hoặc làm sau ở tab **Cài đặt → Thành viên & phân quyền**. (Thành viên tự chọn ngân hàng của mình trong tab **Cài đặt** từ danh sách đã nạp.)
 
 ### Trạng thái mới cần biết
 - **SPLIT.Status**: `UNPAID` → (thành viên bấm "đã chuyển") `PENDING` → (chủ bill/admin duyệt) `PAID`; từ chối → `UNPAID`.
@@ -23,7 +24,7 @@ Sau đó nhập dữ liệu thành viên vào `Data`, dữ liệu ngân hàng v�
 ## 2. Apps Script — dán code & cấp quyền & deploy
 
 1. Mở **Apps Script editor**, dán toàn bộ `Code.gs` mới.
-2. **Cấp quyền scope mới**: chạy menu **🔧 Khởi tạo / Kiểm tra hệ thống** một lần để Google xin cấp quyền **MailApp / PropertiesService / CacheService / LockService**. Bấm Authorize.
+2. **Cấp quyền scope mới**: chạy menu **🔧 Khởi tạo / Kiểm tra hệ thống** một lần để Google xin cấp quyền **MailApp / PropertiesService / CacheService / LockService / UrlFetch** (UrlFetch để lấy danh sách ngân hàng VietQR). Bấm Authorize.
    - Lần đầu chạy auth sẽ tự sinh khóa bí mật `AUTH_SECRET` trong Script Properties (dùng để ký token phiên). Không cần tạo tay.
 3. **Deploy → Manage deployments → Edit (✏️) → Version: New version → Deploy**.
    - URL `…/exec` **giữ nguyên** → **không cần** sửa `WEB_APP_URL` trong `index.html`.
