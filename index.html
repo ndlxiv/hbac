@@ -93,7 +93,7 @@
   <script type="text/babel" data-type="module">
     import React, { useState, useEffect, useMemo, useContext, useCallback, useRef } from 'react';
     import { createRoot } from 'react-dom/client';
-    import { Home, Plus, PieChart, Settings, List, Users, CheckCircle, Calculator, Search, LogOut, TrendingUp, AlertTriangle, Save, Lock, Mail, Bell, FileText, Loader2, Filter, Moon, Sun, X, CheckCircle2, XCircle, Info, Inbox, RefreshCw, PanelLeftClose, PanelLeftOpen, KeyRound, LogIn, ShieldCheck, User, ClipboardCheck, Clock } from 'lucide-react';
+    import { Home, Plus, PieChart, Settings, List, Users, CheckCircle, Calculator, Search, LogOut, TrendingUp, AlertTriangle, Save, Lock, Mail, Bell, FileText, Loader2, Filter, Moon, Sun, X, CheckCircle2, XCircle, Info, Inbox, RefreshCw, PanelLeftClose, PanelLeftOpen, KeyRound, LogIn, ShieldCheck, User, ClipboardCheck, Clock, MoreHorizontal, Copy } from 'lucide-react';
 
     // ==========================================
     // 1. API SERVICE
@@ -167,9 +167,9 @@
       getDashboard: () => run('getDashboardData'),
       updateSettings: (settings, token) => run('updateSettings', settings, token),
       getLogs: (filter, token) => run('getLogs', filter, token),
-      testEmail: (token) => run('testEmail', token),
       toggleTrigger: (status, token) => run('toggleReminderTrigger', status, token),
       getUnpaidDebtSummary: (token) => run('getUnpaidDebtSummary', token),
+      exportDebtReportToSheet: (token) => run('exportDebtReportToSheet', token),
       triggerBillAction: (billId, action, token) => run('triggerBillAction', billId, action, token)
     };
 
@@ -340,6 +340,7 @@
     };
     const errCode = (e) => { const m = String(e?.message || e || ''); return Object.keys(CODE_MESSAGES).find(c => m.includes(c)) || null; };
     const friendlyError = (e) => { const c = errCode(e); return c ? CODE_MESSAGES[c] : String(e?.message || e || '').replace(/^Error:\s*/, ''); };
+    const isEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || '').trim());
 
     // Shared handler: expired/invalid token -> auto-logout; forbidden -> toast. Returns true if handled.
     function useAuthGuard() {
@@ -351,6 +352,43 @@
         if (c === 'AUTH_FORBIDDEN') { toast.error(CODE_MESSAGES[c]); return true; }
         return false;
       }, [auth, toast]);
+    }
+
+    // --- Segmented OTP input: one square box per digit, auto-advance + paste ---
+    function OtpInput({ value, onChange, length = 6 }) {
+      const refs = useRef([]);
+      const digits = Array.from({ length }, (_, i) => value[i] || '');
+      const focusAt = (i) => { const el = refs.current[i]; if (el) { el.focus(); el.select(); } };
+      const setAt = (i, d) => {
+        const arr = Array.from({ length }, (_, k) => value[k] || '');
+        arr[i] = d;
+        onChange(arr.join('').slice(0, length));
+      };
+      const handleChange = (i, e) => {
+        const raw = (e.target.value || '').replace(/\D/g, '');
+        if (!raw) { setAt(i, ''); return; }
+        setAt(i, raw[raw.length - 1]);
+        if (i < length - 1) focusAt(i + 1);
+      };
+      const handleKeyDown = (i, e) => {
+        if (e.key === 'Backspace' && !digits[i] && i > 0) { focusAt(i - 1); setAt(i - 1, ''); e.preventDefault(); }
+        else if (e.key === 'ArrowLeft' && i > 0) focusAt(i - 1);
+        else if (e.key === 'ArrowRight' && i < length - 1) focusAt(i + 1);
+      };
+      const handlePaste = (e) => {
+        const p = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, length);
+        if (p) { e.preventDefault(); onChange(p); focusAt(Math.min(p.length, length - 1)); }
+      };
+      return (
+        <div className="flex justify-center gap-2" onPaste={handlePaste}>
+          {digits.map((d, i) => (
+            <input key={i} ref={el => refs.current[i] = el} value={d}
+              onChange={e => handleChange(i, e)} onKeyDown={e => handleKeyDown(i, e)}
+              inputMode="numeric" maxLength={1} autoComplete="one-time-code" aria-label={`Số thứ ${i + 1}`}
+              className="h-12 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white text-center text-xl font-bold text-slate-800 outline-none transition-shadow focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100" />
+          ))}
+        </div>
+      );
     }
 
     // --- Login / first-time / forgot-password / shared-admin screen ---
@@ -374,7 +412,9 @@
       }, [cooldown]);
 
       const doLogin = async () => {
-        if (!email || !password || busy) return;
+        if (busy) return;
+        if (!isEmail(email)) { toast.error('Email không đúng định dạng.'); return; }
+        if (!password) { toast.error('Vui lòng nhập mật khẩu.'); return; }
         setBusy(true);
         try {
           const res = await api.login(email.trim(), password);
@@ -386,7 +426,8 @@
       };
 
       const doRequestCode = async () => {
-        if (!email || busy || cooldown > 0) return;
+        if (busy || cooldown > 0) return;
+        if (!isEmail(email)) { toast.error('Email không đúng định dạng.'); return; }
         setBusy(true);
         try {
           await api.requestPasswordCode(email.trim());
@@ -467,7 +508,7 @@
                   </>
                 ) : (
                   <>
-                    <input value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" maxLength={6} placeholder="Mã 6 số" className={field + ' text-center text-lg font-bold tracking-[0.4em]'} />
+                    <OtpInput value={code} onChange={setCode} length={6} />
                     <input type="password" value={newPass} onChange={e => setNewPass(e.target.value)} placeholder="Mật khẩu mới (≥ 6 ký tự)" className={field} />
                     <input type="password" value={confirmPass} onChange={e => setConfirmPass(e.target.value)} onKeyDown={e => e.key === 'Enter' && doSetPassword()} placeholder="Nhập lại mật khẩu" className={field} />
                     <button onClick={doSetPassword} disabled={busy} className={primaryBtn}>
@@ -570,7 +611,10 @@
         }
       };
 
-      const filteredMembers = members.filter(m => m.fullName.toLowerCase().includes(memberSearch.toLowerCase()));
+      const filteredMembers = useMemo(
+        () => members.filter(m => m.fullName.toLowerCase().includes(memberSearch.toLowerCase())),
+        [members, memberSearch]
+      );
 
       return (
         <div className="mx-auto max-w-4xl space-y-4">
@@ -700,16 +744,24 @@
                 </div>
 
                 {/* Preview */}
-                {selectedMembers.length > 0 && Number(amount) > 0 && (
-                  <div className="mt-3 rounded-xl border border-brand-100 bg-brand-50 p-3 dark:border-brand-500/20 dark:bg-brand-500/10">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-brand-700 dark:text-brand-300">Mỗi người trả:</span>
-                      <span className="text-sm font-bold text-brand-700 dark:text-brand-300">
-                        {splitMode === 1 ? calculatePreview().toLocaleString() : 'Tùy chỉnh'} đ
-                      </span>
+                {selectedMembers.length > 0 && Number(amount) > 0 && (() => {
+                  const allocated = selectedMembers.reduce((s, id) => s + (Number(customAmounts[id]) || 0), 0);
+                  const target = Number(amount) || 0;
+                  const mismatch = splitMode === 2 && allocated !== target;
+                  return (
+                    <div className={`mt-3 rounded-xl border p-3 ${mismatch ? 'border-rose-200 bg-rose-50 dark:border-rose-500/30 dark:bg-rose-500/10' : 'border-brand-100 bg-brand-50 dark:border-brand-500/20 dark:bg-brand-500/10'}`}>
+                      <div className="flex items-center justify-between">
+                        <span className={`text-xs font-medium ${mismatch ? 'text-rose-700 dark:text-rose-300' : 'text-brand-700 dark:text-brand-300'}`}>
+                          {splitMode === 1 ? 'Mỗi người trả:' : 'Đã chia:'}
+                        </span>
+                        <span className={`text-sm font-bold ${mismatch ? 'text-rose-700 dark:text-rose-300' : 'text-brand-700 dark:text-brand-300'}`}>
+                          {splitMode === 1 ? `${calculatePreview().toLocaleString()} đ` : `${allocated.toLocaleString()} / ${target.toLocaleString()} đ`}
+                        </span>
+                      </div>
+                      {mismatch && <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">Tổng chia chưa khớp số tiền bill (lệch {(allocated - target).toLocaleString()} đ).</p>}
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </div>
             </div>
 
@@ -742,7 +794,7 @@
 
     // --- Portal Component ---
     function Portal({ settings }) {
-      const { token, member, logout } = useAuth();
+      const { token, member } = useAuth();
       const handleAuthError = useAuthGuard();
 
       const [debts, setDebts] = useState(null);
@@ -788,13 +840,18 @@
         setConfirmingId(billId);
         try {
           await api.confirmMyPayment(token, billId);
-          toast.success('Đã gửi xác nhận, chờ chủ bill duyệt!');
+          toast.success('Đã gửi, chờ duyệt');
           await loadDebts();
         } catch (e) {
           if (!handleAuthError(e)) toast.error('Lỗi xử lý: ' + friendlyError(e));
         } finally {
           setConfirmingId(null);
         }
+      };
+
+      const copyText = (t) => {
+        try { navigator.clipboard.writeText(String(t)); toast.success('Đã copy nội dung'); }
+        catch { toast.error('Không copy được'); }
       };
 
       const handleReview = async (billId, memberId, approve) => {
@@ -820,18 +877,13 @@
       // Profile hero — shared across member & shared-admin views
       const hero = (
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-navy-800 via-navy-700 to-brand-700 p-5 text-white shadow-lg sm:p-6">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="mb-1 text-xs font-medium text-brand-100">Xin chào,</p>
-              <h2 className="break-words text-2xl font-bold">{member?.fullName}</h2>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {roleBadge}
-                {member?.email && <span className="inline-flex items-center gap-1 text-xs text-brand-100/90"><Mail size={12} /> {member.email}</span>}
-              </div>
+          <div className="min-w-0">
+            <p className="mb-1 text-xs font-medium text-brand-100">Xin chào,</p>
+            <h2 className="break-words text-2xl font-bold">{member?.fullName}</h2>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {roleBadge}
+              {member?.email && <span className="inline-flex items-center gap-1 text-xs text-brand-100/90"><Mail size={12} /> {member.email}</span>}
             </div>
-            <button onClick={logout} className="flex shrink-0 items-center gap-1 rounded-lg border border-white/40 bg-white/15 px-3 py-1.5 text-xs backdrop-blur-sm transition-colors hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
-              <LogOut size={12} /> Đăng xuất
-            </button>
           </div>
           <div className="mt-6 flex gap-6">
             <div>
@@ -900,8 +952,8 @@
                         <p className="truncate text-xs text-slate-400">#{p.billId} · {p.description} · <span className="font-bold text-brand-600 dark:text-brand-400">{p.amount.toLocaleString()} đ</span></p>
                       </div>
                       <div className="flex shrink-0 gap-1.5">
-                        <button onClick={() => handleReview(p.billId, p.memberId, true)} disabled={busy} title="Duyệt" className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 transition-colors hover:bg-emerald-200 disabled:opacity-50 dark:bg-emerald-500/15 dark:text-emerald-300">{busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={16} />}</button>
-                        <button onClick={() => handleReview(p.billId, p.memberId, false)} disabled={busy} title="Từ chối" className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-600 transition-colors hover:bg-rose-200 disabled:opacity-50 dark:bg-rose-500/15 dark:text-rose-300"><XCircle size={16} /></button>
+                        <button onClick={() => handleReview(p.billId, p.memberId, true)} disabled={busy} className="flex min-h-[40px] items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={15} />} Duyệt</button>
+                        <button onClick={() => handleReview(p.billId, p.memberId, false)} disabled={busy} className="flex min-h-[40px] items-center gap-1 rounded-lg bg-rose-100 px-3 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-200 disabled:opacity-50 dark:bg-rose-500/15 dark:text-rose-300"><XCircle size={15} /> Từ chối</button>
                       </div>
                     </div>
                   );
@@ -955,24 +1007,26 @@
                 </div>
                 {view === 'unpaid' && (
                   <>
-                    <div className="my-3 flex justify-center rounded-xl border border-slate-100 bg-white p-3 dark:border-navy-700 dark:bg-navy-900">
-                      <img src={item.qrUrl} alt="VietQR" className="h-auto w-40 rounded-lg bg-white object-contain p-1 sm:w-48" />
+                    <div className="my-3 flex flex-col items-center gap-1 rounded-xl border border-slate-100 bg-white p-3 dark:border-navy-700 dark:bg-navy-900">
+                      <img src={item.qrUrl} alt="VietQR" className="h-auto w-full max-w-[200px] rounded-lg bg-white object-contain p-1" />
+                      <p className="text-[11px] text-slate-400">Quét QR bằng app ngân hàng để chuyển</p>
                     </div>
-                    <div className="mb-2 mt-2 rounded-lg border-t border-slate-100 bg-slate-50 p-2 font-mono text-xs text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300">
-                      NDCK: <span className="select-all font-bold text-slate-700 dark:text-slate-100">{item.transferContent}</span>
+                    <div className="mb-2 mt-2 flex items-center justify-between gap-2 rounded-lg border-t border-slate-100 bg-slate-50 p-2 dark:border-navy-700 dark:bg-navy-900">
+                      <span className="min-w-0 truncate font-mono text-xs text-slate-500 dark:text-slate-300">NDCK: <span className="select-all font-bold text-slate-700 dark:text-slate-100">{item.transferContent}</span></span>
+                      <button onClick={() => copyText(item.transferContent)} title="Sao chép nội dung" className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-brand-600 transition-colors hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/15"><Copy size={13} /> Copy</button>
                     </div>
                     {item.pending ? (
                       <div className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-50 px-2 py-3 text-xs font-semibold text-amber-600 dark:bg-amber-500/15 dark:text-amber-300">
-                        <Clock size={16} /> Đang chờ chủ bill duyệt
+                        <Clock size={16} /> Chờ duyệt
                       </div>
                     ) : (
                       <button
                         disabled={confirmingId === item.billId}
                         onClick={() => handleConfirm(item.billId)}
-                        className={`flex w-full items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs font-semibold transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                        className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-2 text-sm font-bold transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                           confirmingId === item.billId
                           ? 'cursor-not-allowed bg-slate-100 text-slate-400 dark:bg-navy-700'
-                          : 'bg-brand-50 text-brand-600 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-400 dark:hover:bg-brand-500/25'
+                          : 'bg-brand-600 text-white hover:bg-brand-700'
                         }`}
                       >
                         {confirmingId === item.billId ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
@@ -999,16 +1053,19 @@
       const [data, setData] = useState(null);
       const [loading, setLoading] = useState(true);
 
-      const loadData = async () => {
+      const loadData = useCallback(async () => {
         setLoading(true);
         try {
           const res = await api.getDashboard();
           setData(res);
         } catch (e) { console.error(e); }
         finally { setLoading(false); }
-      };
+      }, []);
 
-      useEffect(() => { loadData(); }, []);
+      useEffect(() => { loadData(); }, [loadData]);
+
+      // Compute the "Top Nợ" list once per data change (was filtered twice each render).
+      const topDebtors = useMemo(() => (data?.byMember || []).filter(m => m.totalDebt > 0), [data]);
 
       if (loading) {
         return (
@@ -1064,7 +1121,7 @@
                 <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-400"><AlertTriangle size={14} className="text-rose-500"/> Cần nhắc nhở</h3>
                 <div className="space-y-2 rounded-2xl border border-slate-100 bg-white p-2 shadow-sm dark:border-navy-700 dark:bg-navy-800">
                   {data.overdueDebts.map((d, i) => (
-                    <div key={i} className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 dark:border-rose-500/40 dark:bg-rose-500/15">
+                    <div key={`${d.billId}-${d.memberName}-${i}`} className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 dark:border-rose-500/40 dark:bg-rose-500/15">
                       <div className="text-sm font-bold text-slate-700 dark:text-slate-200">{d.memberName || 'Unknown'}</div>
                       <div className="text-xs text-slate-500 dark:text-slate-400">{d.description} • {d.amount.toLocaleString()} đ</div>
                       <div className="mt-0.5 flex items-center gap-1 text-xs font-bold text-rose-600 dark:text-rose-400"><AlertTriangle size={12} /> Quá hạn {d.daysOverdue} ngày</div>
@@ -1077,13 +1134,13 @@
             <div>
               <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">Top Nợ</h3>
               <div className="space-y-2">
-                 {data.byMember.filter(m => m.totalDebt > 0).slice(0, 5).map(m => (
+                 {topDebtors.slice(0, 5).map(m => (
                    <div key={m.memberId} className="flex items-center justify-between rounded-xl border border-slate-100 bg-white p-3 transition-shadow hover:shadow-md dark:border-navy-700 dark:bg-navy-800">
                       <span className="text-sm font-medium text-slate-800 dark:text-slate-200">{m.memberName}</span>
                       <span className="text-sm font-bold text-slate-800 dark:text-slate-100">{m.totalDebt.toLocaleString()}</span>
                    </div>
                  ))}
-                 {data.byMember.filter(m => m.totalDebt > 0).length === 0 && (
+                 {topDebtors.length === 0 && (
                    <div className="rounded-xl border border-slate-100 bg-white p-6 text-center text-xs text-slate-400 dark:border-navy-700 dark:bg-navy-800">Không có khoản nợ nào 🎉</div>
                  )}
               </div>
@@ -1213,10 +1270,11 @@
       const [togglingReminder, setTogglingReminder] = useState(false);
       const [loadingReport, setLoadingReport] = useState(false);
       const [billBusy, setBillBusy] = useState(false);
-      const [testingEmail, setTestingEmail] = useState(false);
 
       // Admin Tools State
       const [reportData, setReportData] = useState(null);
+      const [showReport, setShowReport] = useState(false);
+      const [creatingSheet, setCreatingSheet] = useState(false);
       const [targetBillId, setTargetBillId] = useState('');
       // Members & roles
       const [memberRoles, setMemberRoles] = useState({});
@@ -1249,9 +1307,42 @@
         try {
            const res = await api.getUnpaidDebtSummary(token);
            setReportData(res);
+           setShowReport(true); // open the preview popup
         } catch(e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
         finally { setLoadingReport(false); }
       }
+
+      const exportToSheet = async () => {
+        if (creatingSheet) return;
+        setCreatingSheet(true);
+        try {
+          const res = await api.exportDebtReportToSheet(token);
+          if (res?.url) { window.open(res.url, '_blank', 'noopener'); toast.success('Đã tạo Google Sheet.'); }
+        } catch (e) { if (!handleAuthError(e)) toast.error('Lỗi tạo Sheet: ' + friendlyError(e)); }
+        finally { setCreatingSheet(false); }
+      };
+
+      // Export the loaded debt report as a CSV file (opens in Google Sheets / Excel).
+      const downloadDebtCsv = () => {
+        if (!reportData || !reportData.length) return;
+        const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        const total = reportData.reduce((s, r) => s + (Number(r.totalDebt) || 0), 0);
+        const lines = [
+          ['Ma thanh vien', 'Ho ten', 'Tong no (VND)'].map(esc).join(','),
+          ...reportData.map(r => [r.memberId, r.fullName, Number(r.totalDebt) || 0].map(esc).join(',')),
+          ['', 'TONG CONG', total].map(esc).join(',')
+        ];
+        // BOM so Excel reads UTF-8 (Vietnamese) correctly.
+        const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const d = new Date();
+        const stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `bao-cao-no-${stamp}.csv`;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(a.href);
+        toast.success('Đã tải file báo cáo (.csv)');
+      };
 
       const handleBillAction = async (action) => {
         if(!targetBillId) return toast.error("Nhập Bill ID");
@@ -1262,15 +1353,6 @@
            toast.success(res.message);
         } catch(e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
         finally { setBillBusy(false); }
-      }
-
-      const handleTestEmail = async () => {
-        setTestingEmail(true);
-        try {
-          await api.testEmail(token);
-          toast.success('Đã gửi email test');
-        } catch (e) { if (!handleAuthError(e)) toast.error('Lỗi gửi email: ' + friendlyError(e)); }
-        finally { setTestingEmail(false); }
       }
 
       const handleSetRole = async (memberId, role) => {
@@ -1305,54 +1387,42 @@
           <AccountSettings banks={banks} />
 
           {isAdmin && (<>
-          <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-            <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Thông tin chung</h3>
+          {/* System config — fields + their own Save button together (no more lonely bottom button) */}
+          <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200"><Settings size={16} className="text-brand-600 dark:text-brand-400" /> Cấu hình hệ thống</h3>
+            <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
+               <div><p className="text-sm font-medium text-slate-700 dark:text-slate-200">Nhắc nợ tự động</p><p className="text-xs text-slate-500 dark:text-slate-400">9h sáng hàng ngày</p></div>
+               {togglingReminder
+                 ? <Loader2 size={20} className="animate-spin text-brand-500" />
+                 : (
+                   <button role="switch" aria-checked={!!triggers.autoReminder} aria-label="Nhắc nợ tự động"
+                     onClick={() => toggleTrigger('autoReminder', !triggers.autoReminder)}
+                     className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${triggers.autoReminder ? 'bg-brand-600' : 'bg-slate-300 dark:bg-navy-600'}`}>
+                     <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${triggers.autoReminder ? 'translate-x-5' : 'translate-x-0.5'}`}></span>
+                   </button>
+                 )}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
               <Input label="Tên CLB" val={config.CLUB_NAME} onChange={v => setConfig({...config, CLUB_NAME: v})} />
-              <Input label="Admin Email" val={config.ADMIN_EMAIL} onChange={v => setConfig({...config, ADMIN_EMAIL: v})} />
-            </div>
-
-            <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Tự động hóa</h3>
-              <div className="flex items-center justify-between rounded-lg bg-slate-50 p-3 dark:bg-navy-900">
-                 <div><p className="text-sm font-medium text-slate-700 dark:text-slate-200">Nhắc nợ tự động</p><p className="text-xs text-slate-500 dark:text-slate-400">9h sáng hàng ngày</p></div>
-                 {togglingReminder
-                   ? <Loader2 size={20} className="animate-spin text-brand-500" />
-                   : <input type="checkbox" checked={triggers.autoReminder || false} onChange={e => toggleTrigger('autoReminder', e.target.checked)} className="h-5 w-5 rounded text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500/60" />}
-              </div>
               <Input label="Ngưỡng nhắc nợ (ngày)" type="number" val={config.REMINDER_DAYS_THRESHOLD} onChange={v => setConfig({...config, REMINDER_DAYS_THRESHOLD: v})} />
-              <Input label="Số lần nhắc tối đa (0 = không giới hạn)" type="number" val={config.MAX_REMINDERS} onChange={v => setConfig({...config, MAX_REMINDERS: v})} />
+              <Input label="Số lần nhắc tối đa (0 = ∞)" type="number" val={config.MAX_REMINDERS} onChange={v => setConfig({...config, MAX_REMINDERS: v})} />
             </div>
+            <button onClick={handleSave} disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60">
+              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu cấu hình
+            </button>
           </div>
 
           <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
             <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Công cụ Admin</h3>
             <div className="grid gap-3 sm:grid-cols-2 sm:items-start">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
-                 <div className="mb-2 flex items-center justify-between">
-                   <span className="text-xs font-bold text-slate-600 dark:text-slate-300">Báo cáo nợ</span>
-                   <button onClick={loadDebtReport} disabled={loadingReport} className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-200 dark:hover:bg-navy-700">
-                     {loadingReport ? <Loader2 size={12} className="animate-spin" /> : <FileText size={12}/>} Xuất danh sách
-                   </button>
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
+                 <div className="min-w-0">
+                   <p className="text-xs font-bold text-slate-600 dark:text-slate-300">Báo cáo nợ</p>
+                   <p className="text-[11px] text-slate-400">Xem danh sách, tạo Google Sheet hoặc tải CSV.</p>
                  </div>
-                 {reportData && (
-                   <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 dark:border-navy-700 dark:bg-navy-800">
-                      <table className="w-full text-left">
-                         <thead className="border-b border-slate-100 text-xs text-slate-500 dark:border-navy-700 dark:text-slate-400">
-                           <tr><th className="pb-1 font-semibold">Tên</th><th className="pb-1 text-right font-semibold">Tổng nợ</th></tr>
-                         </thead>
-                         <tbody className="text-xs">
-                           {reportData.map(r => (
-                             <tr key={r.memberId} className="border-b border-slate-50 last:border-0 dark:border-navy-700/50">
-                               <td className="py-1.5 text-slate-700 dark:text-slate-200">{r.fullName}</td>
-                               <td className="py-1.5 text-right font-bold text-rose-500">{r.totalDebt.toLocaleString()}</td>
-                             </tr>
-                           ))}
-                           {reportData.length === 0 && <tr><td colSpan="2" className="py-2 text-center text-slate-400">Không có nợ</td></tr>}
-                         </tbody>
-                      </table>
-                   </div>
-                 )}
+                 <button onClick={loadDebtReport} disabled={loadingReport} className="flex shrink-0 items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60">
+                   {loadingReport ? <Loader2 size={14} className="animate-spin" /> : <FileText size={14}/>} Xem báo cáo
+                 </button>
               </div>
 
               {/* Bill Actions */}
@@ -1366,17 +1436,17 @@
                  <button onClick={() => handleBillAction('REMIND_UNPAID')} disabled={billBusy} className="flex w-full items-center justify-center gap-1 rounded-lg bg-rose-100 py-2 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-rose-500/15 dark:text-rose-300"><Bell size={14}/> Gửi nhắc nợ (Chưa trả)</button>
                </div>
             </div>
-            <button onClick={handleTestEmail} disabled={testingEmail} className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-50 py-2 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-blue-500/15 dark:text-blue-300">{testingEmail ? <Loader2 size={16} className="animate-spin" /> : <Mail size={16} />} Test Email</button>
           </div>
 
           {/* Members & roles */}
           <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-slate-200"><Users size={16} /> Thành viên & phân quyền</h3>
             <p className="text-xs text-slate-400">Đặt quyền và gửi lời mời đặt mật khẩu (mã qua email) cho từng thành viên.</p>
-            <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-100 dark:border-navy-700">
+            {/* Desktop: table */}
+            <div className="hidden max-h-80 overflow-y-auto rounded-xl border border-slate-100 dark:border-navy-700 sm:block">
               <table className="w-full text-left text-sm">
                 <thead className="sticky top-0 bg-slate-50 text-xs text-slate-500 dark:bg-navy-900 dark:text-slate-400">
-                  <tr><th className="px-3 py-2 font-semibold">Thành viên</th><th className="px-3 py-2 font-semibold">Quyền</th><th className="px-3 py-2 text-right font-semibold">Mật khẩu</th></tr>
+                  <tr><th className="px-3 py-2 font-semibold">Thành viên</th><th className="px-3 py-2 font-semibold">Quyền</th><th className="px-3 py-2 text-right font-semibold">Thao tác</th></tr>
                 </thead>
                 <tbody>
                   {(members || []).map(m => (
@@ -1407,12 +1477,72 @@
                 </tbody>
               </table>
             </div>
+            {/* Mobile: card list */}
+            <div className="space-y-2 sm:hidden">
+              {(members || []).map(m => (
+                <div key={m.memberId} className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
+                  <p className="font-medium text-slate-700 dark:text-slate-200">{m.fullName}</p>
+                  <p className="mb-2 text-xs text-slate-400">{m.email || 'Chưa có email'}</p>
+                  <div className="flex items-center gap-2">
+                    <select value={roleOf(m)} disabled={roleBusyId === m.memberId} onChange={e => handleSetRole(m.memberId, e.target.value)}
+                      className="min-h-[40px] flex-1 rounded-lg border border-slate-200 bg-white px-2 text-sm outline-none focus:border-brand-500 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100">
+                      <option value="member">Thành viên</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                    <button onClick={() => handleInvite(m.memberId)} disabled={inviteBusyId === m.memberId || !m.email} title={m.email ? 'Gửi mã đặt mật khẩu' : 'Thành viên chưa có email'}
+                      className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-300">
+                      {inviteBusyId === m.memberId ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />} Mời
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {(!members || members.length === 0) && <p className="py-4 text-center text-sm text-slate-400">Chưa có thành viên</p>}
+            </div>
           </div>
 
-          {/* Primary commit action for the editable settings above — placed at the bottom of the page */}
-          <button onClick={handleSave} disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3.5 font-bold text-white shadow-lg shadow-brand-200 transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-70 dark:shadow-brand-900/50">
-            {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />} {saving ? 'Đang lưu...' : 'Lưu cài đặt'}
-          </button>
+          {/* Debt report preview popup */}
+          {showReport && reportData && (
+            <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
+              <div className="overlay-in absolute inset-0 bg-navy-950/50 backdrop-blur-sm" onClick={() => setShowReport(false)}></div>
+              <div className="modal-in relative flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+                {/* Header */}
+                <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100"><FileText size={18} className="text-brand-600 dark:text-brand-400" /> Báo cáo nợ</h3>
+                    <p className="text-xs text-slate-400">{reportData.length} người · Tổng {reportData.reduce((s, r) => s + (Number(r.totalDebt) || 0), 0).toLocaleString()} đ</p>
+                  </div>
+                  <button onClick={() => setShowReport(false)} aria-label="Đóng" className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-navy-700 dark:hover:text-slate-200"><X size={18} /></button>
+                </div>
+                {/* List */}
+                <div className="min-h-0 flex-1 overflow-y-auto px-5 py-2">
+                  {reportData.length === 0 ? (
+                    <div className="flex flex-col items-center gap-2 py-12 text-slate-400"><Inbox size={32} strokeWidth={1.5} /><p className="text-sm">Không có khoản nợ nào 🎉</p></div>
+                  ) : (
+                    <table className="w-full text-left text-sm">
+                      <thead className="sticky top-0 bg-white text-xs uppercase tracking-wide text-slate-400 dark:bg-navy-800"><tr><th className="py-2 font-semibold">Thành viên</th><th className="py-2 text-right font-semibold">Tổng nợ</th></tr></thead>
+                      <tbody>
+                        {reportData.map(r => (
+                          <tr key={r.memberId} className="border-t border-slate-50 dark:border-navy-700/50">
+                            <td className="py-2 pr-2 text-slate-700 dark:text-slate-200">{r.fullName}</td>
+                            <td className="py-2 text-right font-bold text-rose-500">{r.totalDebt.toLocaleString()} đ</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+                {/* Actions */}
+                <div className="flex flex-col gap-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700 sm:flex-row">
+                  <button onClick={exportToSheet} disabled={creatingSheet || reportData.length === 0} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50">
+                    {creatingSheet ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} />} Tạo Google Sheet
+                  </button>
+                  <button onClick={downloadDebtCsv} disabled={reportData.length === 0} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50">
+                    <Save size={16} /> Tải về CSV
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           </>)}
         </div>
       );
@@ -1513,7 +1643,7 @@
               {/* Mobile: cards */}
               <div className="space-y-2 lg:hidden">
                 {filteredLogs.map((log, i) => (
-                  <div key={i} className="rounded-xl border border-slate-100 bg-white p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+                  <div key={`${log.timestamp}-${i}`} className="rounded-xl border border-slate-100 bg-white p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800">
                     <div className="mb-1 flex items-center justify-between gap-2">
                       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-200">{log.action}</span>
                       <span className="shrink-0 text-xs text-slate-400">{log.timestamp}</span>
@@ -1541,7 +1671,7 @@
                   </thead>
                   <tbody className="divide-y divide-slate-50 dark:divide-navy-700/50">
                     {filteredLogs.map((log, i) => (
-                      <tr key={i} className="transition-colors hover:bg-slate-50 dark:hover:bg-navy-700/40">
+                      <tr key={`${log.timestamp}-${i}`} className="transition-colors hover:bg-slate-50 dark:hover:bg-navy-700/40">
                         <td className="px-4 py-3"><span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-200">{log.action}</span></td>
                         <td className="px-4 py-3"><span className={`text-xs font-bold ${log.level === 'ERROR' ? 'text-rose-500' : 'text-emerald-500'}`}>{log.level}</span></td>
                         <td className="max-w-md px-4 py-3 text-slate-600 dark:text-slate-300"><span className="line-clamp-2">{log.details}</span></td>
@@ -1639,14 +1769,14 @@
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {b.members.map((m, i) => (
-                    <span key={i} className="rounded-lg bg-slate-50 px-2 py-1 text-xs text-slate-600 dark:bg-navy-900 dark:text-slate-300">{m.name}: <span className="font-semibold">{m.amount.toLocaleString()}đ</span></span>
+                    <span key={`${b.billId}-${i}`} className="rounded-lg bg-slate-50 px-2 py-1 text-xs text-slate-600 dark:bg-navy-900 dark:text-slate-300">{m.name}: <span className="font-semibold">{m.amount.toLocaleString()}đ</span></span>
                   ))}
                 </div>
                 <div className="mt-3 flex gap-2">
                   <button onClick={() => handleBill(b.billId, true)} disabled={billBusy === b.billId} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60">
                     {billBusy === b.billId ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />} Duyệt
                   </button>
-                  <button onClick={() => handleBill(b.billId, false)} disabled={billBusy === b.billId} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-100 py-2.5 text-sm font-bold text-rose-700 transition-colors hover:bg-rose-200 disabled:opacity-60 dark:bg-rose-500/15 dark:text-rose-300">
+                  <button onClick={() => handleBill(b.billId, false)} disabled={billBusy === b.billId} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-rose-700 disabled:opacity-60">
                     <XCircle size={16} /> Từ chối
                   </button>
                 </div>
@@ -1668,8 +1798,8 @@
                     <p className="truncate text-xs text-slate-400">#{p.billId} · {p.description} · Chủ bill: {p.payerName}</p>
                   </div>
                   <div className="flex shrink-0 gap-1.5">
-                    <button onClick={() => handlePayment(p.billId, p.memberId, true)} disabled={busy} title="Duyệt" className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 transition-colors hover:bg-emerald-200 disabled:opacity-50 dark:bg-emerald-500/15 dark:text-emerald-300">{busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={16} />}</button>
-                    <button onClick={() => handlePayment(p.billId, p.memberId, false)} disabled={busy} title="Từ chối" className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-600 transition-colors hover:bg-rose-200 disabled:opacity-50 dark:bg-rose-500/15 dark:text-rose-300"><XCircle size={16} /></button>
+                    <button onClick={() => handlePayment(p.billId, p.memberId, true)} disabled={busy} className="flex min-h-[40px] items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={15} />} Duyệt</button>
+                    <button onClick={() => handlePayment(p.billId, p.memberId, false)} disabled={busy} className="flex min-h-[40px] items-center gap-1 rounded-lg bg-rose-100 px-3 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-200 disabled:opacity-50 dark:bg-rose-500/15 dark:text-rose-300"><XCircle size={15} /> Từ chối</button>
                   </div>
                 </div>
               );
@@ -1705,11 +1835,21 @@
       const { theme, toggle } = useTheme();
       return (
         <button onClick={toggle} aria-label="Đổi giao diện sáng/tối"
-          className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${className}`}>
+          className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${className}`}>
           {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
         </button>
       );
     }
+
+    // Wrap tab components in React.memo so toggling the sidebar (App re-render) doesn't
+    // re-render the (often list-heavy) active tab. Their props are stable (see App's
+    // useMemo for members/banks). Function declarations are reassignable in a module.
+    Portal = React.memo(Portal);
+    Dashboard = React.memo(Dashboard);
+    CreateBill = React.memo(CreateBill);
+    Approvals = React.memo(Approvals);
+    SettingsTab = React.memo(SettingsTab);
+    Logs = React.memo(Logs);
 
     function App() {
       const auth = useAuth();
@@ -1719,12 +1859,20 @@
       const [collapsed, setCollapsed] = useState(() => {
         try { return localStorage.getItem('hbac-sidebar') === 'collapsed'; } catch { return false; }
       });
+      const [showMore, setShowMore] = useState(false); // mobile "Thêm" bottom sheet
 
       const toggleSidebar = () => setCollapsed(c => {
         const next = !c;
         try { localStorage.setItem('hbac-sidebar', next ? 'collapsed' : 'expanded'); } catch {}
         return next;
       });
+
+      // Stable references so the memoized tab components actually skip re-renders.
+      // NOTE: hooks must run before any early return below (Rules of Hooks).
+      const membersData = useMemo(() => appData?.members || [], [appData]);
+      const banksData = useMemo(() => appData?.banks || [], [appData]);
+      const settingsData = appData?.settings;
+      const goPortal = useCallback(() => setActiveTab(Tab.PORTAL), []);
 
       // Only fetch app data once authenticated (avoids an unauthenticated round-trip).
       useEffect(() => {
@@ -1755,18 +1903,22 @@
       // Members get account + create-bill + their own settings; admins see everything.
       const MEMBER_TABS = [Tab.PORTAL, Tab.CREATE, Tab.SETTINGS];
       const visibleNav = isAdmin ? NAV_ITEMS : NAV_ITEMS.filter(i => MEMBER_TABS.indexOf(i.key) !== -1);
+      // Mobile bottom bar keeps ≤5 slots: high-frequency tabs on the bar, the rest in a "Thêm" sheet.
+      const mobilePrimaryKeys = isAdmin ? [Tab.PORTAL, Tab.DASHBOARD, Tab.CREATE, Tab.APPROVALS] : MEMBER_TABS;
+      const mobilePrimary = NAV_ITEMS.filter(i => mobilePrimaryKeys.indexOf(i.key) !== -1);
+      const mobileMore = visibleNav.filter(i => mobilePrimaryKeys.indexOf(i.key) === -1); // admin: Cài đặt + Logs
 
       // Role guard: a non-admin can only reach their allowed tabs.
       const renderContent = () => {
         const tab = (!isAdmin && MEMBER_TABS.indexOf(activeTab) === -1) ? Tab.PORTAL : activeTab;
         switch (tab) {
-          case Tab.PORTAL: return <Portal settings={appData?.settings} />;
-          case Tab.CREATE: return <CreateBill members={appData?.members || []} onSuccess={() => setActiveTab(Tab.PORTAL)} />;
+          case Tab.PORTAL: return <Portal settings={settingsData} />;
+          case Tab.CREATE: return <CreateBill members={membersData} onSuccess={goPortal} />;
           case Tab.DASHBOARD: return <Dashboard />;
           case Tab.APPROVALS: return <Approvals />;
-          case Tab.SETTINGS: return <SettingsTab initialSettings={appData?.settings} members={appData?.members || []} banks={appData?.banks || []} />;
+          case Tab.SETTINGS: return <SettingsTab initialSettings={settingsData} members={membersData} banks={banksData} />;
           case Tab.LOGS: return <Logs />;
-          default: return <Portal settings={appData?.settings} />;
+          default: return <Portal settings={settingsData} />;
         }
       };
 
@@ -1850,14 +2002,18 @@
               <div className="flex items-center gap-3">
                 <img src="logo/ava.png" alt="HBAC" className="h-9 w-9 rounded-full md:hidden" />
                 <div>
-                  <h1 className="text-lg font-bold tracking-tight text-slate-800 dark:text-slate-100 md:text-xl">
-                    <span className="md:hidden">HBAC Finance</span>
-                    <span className="hidden md:inline">{activeLabel}</span>
-                  </h1>
-                  <p className="text-xs font-medium text-slate-400 md:hidden">@hbac.hust</p>
+                  {/* Show the current screen name on mobile too (orientation), HBAC as subtitle */}
+                  <h1 className="text-lg font-bold tracking-tight text-slate-800 dark:text-slate-100 md:text-xl">{activeLabel}</h1>
+                  <p className="text-xs font-medium text-slate-400 md:hidden">HBAC Finance</p>
                 </div>
               </div>
-              <ThemeToggle className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700 md:hidden" />
+              <div className="flex items-center gap-2 md:hidden">
+                <ThemeToggle className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
+                <button onClick={auth.logout} aria-label="Đăng xuất" title="Đăng xuất"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-rose-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-300">
+                  <LogOut size={18} />
+                </button>
+              </div>
             </header>
 
             {/* Main Content */}
@@ -1868,15 +2024,15 @@
             </main>
           </div>
 
-          {/* ===== Mobile Bottom Nav ===== */}
+          {/* ===== Mobile Bottom Nav (≤5 slots; overflow goes to the "Thêm" sheet) ===== */}
           <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur dark:border-navy-700 dark:bg-navy-900/95 md:hidden">
-            <div className="relative flex h-16 items-center justify-around px-2">
-              {visibleNav.map(item => {
+            <div className="relative flex h-16 items-stretch justify-around px-2">
+              {mobilePrimary.map(item => {
                 const active = activeTab === item.key;
                 if (item.key === Tab.CREATE) {
                   return (
                     <div key={item.key} className="relative -top-6">
-                      <button onClick={() => setActiveTab(Tab.CREATE)} aria-label="Tạo bill"
+                      <button onClick={() => { setActiveTab(Tab.CREATE); setShowMore(false); }} aria-label="Tạo bill"
                         className={`flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-transform active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                           active ? 'bg-brand-900 ring-4 ring-brand-100 dark:ring-brand-500/30' : 'bg-brand-600 shadow-brand-300 dark:shadow-brand-900'
                         }`}>
@@ -1886,17 +2042,52 @@
                   );
                 }
                 return (
-                  <button key={item.key} onClick={() => setActiveTab(item.key)}
-                    className={`flex flex-1 flex-col items-center justify-center gap-1 rounded-lg py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                  <button key={item.key} onClick={() => { setActiveTab(item.key); setShowMore(false); }}
+                    className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                       active ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
                     }`}>
                     <item.icon size={24} strokeWidth={active ? 2.5 : 2} />
-                    <span className="text-[10px] font-semibold">{item.label}</span>
+                    <span className="text-[11px] font-semibold">{item.label}</span>
                   </button>
                 );
               })}
+              {mobileMore.length > 0 && (() => {
+                const moreActive = mobileMore.some(i => i.key === activeTab);
+                return (
+                  <button onClick={() => setShowMore(true)} aria-label="Thêm"
+                    className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                      moreActive ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+                    }`}>
+                    <MoreHorizontal size={24} strokeWidth={moreActive ? 2.5 : 2} />
+                    <span className="text-[11px] font-semibold">Thêm</span>
+                  </button>
+                );
+              })()}
             </div>
           </nav>
+
+          {/* "Thêm" bottom sheet (mobile) */}
+          {showMore && (
+            <div className="fixed inset-0 z-40 md:hidden">
+              <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={() => setShowMore(false)}></div>
+              <div className="modal-in absolute bottom-0 left-0 right-0 rounded-t-3xl border-t border-slate-200 bg-white pb-safe shadow-2xl dark:border-navy-700 dark:bg-navy-900">
+                <div className="mx-auto mt-3 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-navy-700"></div>
+                <div className="p-3">
+                  {mobileMore.map(item => {
+                    const active = activeTab === item.key;
+                    return (
+                      <button key={item.key} onClick={() => { setActiveTab(item.key); setShowMore(false); }}
+                        className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                          active ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5'
+                        }`}>
+                        <item.icon size={20} /> {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       );
     }
