@@ -353,6 +353,43 @@
       }, [auth, toast]);
     }
 
+    // --- Segmented OTP input: one square box per digit, auto-advance + paste ---
+    function OtpInput({ value, onChange, length = 6 }) {
+      const refs = useRef([]);
+      const digits = Array.from({ length }, (_, i) => value[i] || '');
+      const focusAt = (i) => { const el = refs.current[i]; if (el) { el.focus(); el.select(); } };
+      const setAt = (i, d) => {
+        const arr = Array.from({ length }, (_, k) => value[k] || '');
+        arr[i] = d;
+        onChange(arr.join('').slice(0, length));
+      };
+      const handleChange = (i, e) => {
+        const raw = (e.target.value || '').replace(/\D/g, '');
+        if (!raw) { setAt(i, ''); return; }
+        setAt(i, raw[raw.length - 1]);
+        if (i < length - 1) focusAt(i + 1);
+      };
+      const handleKeyDown = (i, e) => {
+        if (e.key === 'Backspace' && !digits[i] && i > 0) { focusAt(i - 1); setAt(i - 1, ''); e.preventDefault(); }
+        else if (e.key === 'ArrowLeft' && i > 0) focusAt(i - 1);
+        else if (e.key === 'ArrowRight' && i < length - 1) focusAt(i + 1);
+      };
+      const handlePaste = (e) => {
+        const p = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, length);
+        if (p) { e.preventDefault(); onChange(p); focusAt(Math.min(p.length, length - 1)); }
+      };
+      return (
+        <div className="flex justify-center gap-2" onPaste={handlePaste}>
+          {digits.map((d, i) => (
+            <input key={i} ref={el => refs.current[i] = el} value={d}
+              onChange={e => handleChange(i, e)} onKeyDown={e => handleKeyDown(i, e)}
+              inputMode="numeric" maxLength={1} autoComplete="one-time-code" aria-label={`Số thứ ${i + 1}`}
+              className="h-12 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white text-center text-xl font-bold text-slate-800 outline-none transition-shadow focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100" />
+          ))}
+        </div>
+      );
+    }
+
     // --- Login / first-time / forgot-password / shared-admin screen ---
     function LoginScreen() {
       const auth = useAuth();
@@ -467,7 +504,7 @@
                   </>
                 ) : (
                   <>
-                    <input value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" maxLength={6} placeholder="Mã 6 số" className={field + ' text-center text-lg font-bold tracking-[0.4em]'} />
+                    <OtpInput value={code} onChange={setCode} length={6} />
                     <input type="password" value={newPass} onChange={e => setNewPass(e.target.value)} placeholder="Mật khẩu mới (≥ 6 ký tự)" className={field} />
                     <input type="password" value={confirmPass} onChange={e => setConfirmPass(e.target.value)} onKeyDown={e => e.key === 'Enter' && doSetPassword()} placeholder="Nhập lại mật khẩu" className={field} />
                     <button onClick={doSetPassword} disabled={busy} className={primaryBtn}>
@@ -1261,7 +1298,7 @@
         setCreatingSheet(true);
         try {
           const res = await api.exportDebtReportToSheet(token);
-          if (res?.url) { window.open(res.url, '_blank', 'noopener'); toast.success('Đã tạo Google Sheet (link công khai).'); }
+          if (res?.url) { window.open(res.url, '_blank', 'noopener'); toast.success('Đã tạo Google Sheet.'); }
         } catch (e) { if (!handleAuthError(e)) toast.error('Lỗi tạo Sheet: ' + friendlyError(e)); }
         finally { setCreatingSheet(false); }
       };
@@ -1450,7 +1487,7 @@
                 {/* Actions */}
                 <div className="flex flex-col gap-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700 sm:flex-row">
                   <button onClick={exportToSheet} disabled={creatingSheet || reportData.length === 0} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50">
-                    {creatingSheet ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} />} Tạo Google Sheet (link công khai)
+                    {creatingSheet ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} />} Tạo Google Sheet
                   </button>
                   <button onClick={downloadDebtCsv} disabled={reportData.length === 0} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50">
                     <Save size={16} /> Tải về CSV
