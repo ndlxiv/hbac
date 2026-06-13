@@ -340,6 +340,7 @@
     };
     const errCode = (e) => { const m = String(e?.message || e || ''); return Object.keys(CODE_MESSAGES).find(c => m.includes(c)) || null; };
     const friendlyError = (e) => { const c = errCode(e); return c ? CODE_MESSAGES[c] : String(e?.message || e || '').replace(/^Error:\s*/, ''); };
+    const isEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || '').trim());
 
     // Shared handler: expired/invalid token -> auto-logout; forbidden -> toast. Returns true if handled.
     function useAuthGuard() {
@@ -411,7 +412,9 @@
       }, [cooldown]);
 
       const doLogin = async () => {
-        if (!email || !password || busy) return;
+        if (busy) return;
+        if (!isEmail(email)) { toast.error('Email không đúng định dạng.'); return; }
+        if (!password) { toast.error('Vui lòng nhập mật khẩu.'); return; }
         setBusy(true);
         try {
           const res = await api.login(email.trim(), password);
@@ -423,7 +426,8 @@
       };
 
       const doRequestCode = async () => {
-        if (!email || busy || cooldown > 0) return;
+        if (busy || cooldown > 0) return;
+        if (!isEmail(email)) { toast.error('Email không đúng định dạng.'); return; }
         setBusy(true);
         try {
           await api.requestPasswordCode(email.trim());
