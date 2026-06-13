@@ -30,10 +30,11 @@ Sau đó **gán quyền admin**: gõ `admin` vào cột `Role` cho (các) quản
 
 > ⚠️ Sửa `Code.gs` không có tác dụng cho tới khi deploy **New version**.
 
-## 3. Tài khoản admin & lối vào dự phòng
+## 3. Tài khoản admin (bootstrap)
 
-- **Mật khẩu admin chung** cũ (trong sheet `SystemConfig`, key `ADMIN_PASSWORD`) **vẫn dùng được**: ở màn đăng nhập bấm **Admin** → nhập mật khẩu chung để vào với quyền admin. Dùng để bootstrap khi chưa ai có `Role=admin`/chưa đặt mật khẩu.
-- Khuyến nghị: sau khi vào được, gán `Role=admin` cho người phụ trách rồi để họ đặt mật khẩu cá nhân (qua "Lần đầu / Quên mật khẩu").
+- **Bắt buộc đăng nhập bằng email + mật khẩu** — không còn màn "đăng nhập nhanh" bằng mật khẩu chung.
+- Bootstrap admin đầu tiên: trong sheet `Data`, gõ `admin` vào cột `Role` cho người phụ trách (email của họ phải có trong cột EMAIL) → người đó vào màn đăng nhập bấm **Quên mật khẩu** → nhận mã qua email → đặt mật khẩu → đăng nhập với quyền admin. Sau đó có thể gán role cho người khác trong **Cài đặt → Thành viên & phân quyền**.
+- (Mật khẩu chung `ADMIN_PASSWORD` trong `SystemConfig` vẫn được chấp nhận ở tầng backend như credential dự phòng cho script, nhưng **không còn lối đăng nhập trên giao diện**.)
 
 ## 4. Frontend (Vercel)
 
@@ -45,8 +46,8 @@ Sau đó **gán quyền admin**: gõ `admin` vào cột `Role` cho (các) quản
 ## 5. Smoke test sau deploy
 
 1. **Quên mật khẩu / lần đầu**: màn đăng nhập bấm *Quên mật khẩu* → nhập email (khớp cột EMAIL trong `Data`) → nhận **mã 6 số qua email** → đặt mật khẩu → vào trang Tài khoản, chỉ thấy **nợ của chính mình**.
-2. **Đăng nhập thường**: email + mật khẩu → vào được. **Đăng nhập nhanh**: nút "Đăng nhập nhanh" → nhập mật khẩu chung → vào quyền admin.
-3. **Admin**: `Role=admin` (hoặc Đăng nhập nhanh) → thấy đủ tab gồm **Tạo bill / Duyệt / Cài đặt / Logs** + panel **Thành viên & phân quyền**. Thành viên thường chỉ thấy **Cá nhân + Tạo bill**.
+2. **Đăng nhập thường**: email + mật khẩu → vào được.
+3. **Admin**: tài khoản `Role=admin` → thấy đủ tab gồm **Tạo bill / Duyệt / Cài đặt / Logs** + panel **Thành viên & phân quyền**. Thành viên thường chỉ thấy **Cá nhân + Tạo bill**.
 4. **Thành viên tạo bill → admin duyệt**: thành viên vào **Tạo bill** → tạo (báo "chờ admin duyệt") → admin vào tab **Duyệt** → **Duyệt** → bill kích hoạt, **email được gửi**, các thành viên thấy khoản nợ. Admin **Từ chối** → người tạo thấy "Đã từ chối", không ai bị tính nợ.
 5. **Duyệt thanh toán theo chủ bill**: thành viên A nợ bill của B → A bấm "Xác nhận đã chuyển khoản" → khoản chuyển **"Đang chờ chủ bill duyệt"**. B (chủ bill) vào Tài khoản thấy **"Khoản chờ bạn duyệt"** → **Duyệt** → khoản thành "đã trả". Admin có thể duyệt thay ở tab **Duyệt**.
 6. **Bảo mật**: DevTools → Network, response `getData`/`getMyProfile` **không** chứa `PasswordHash`; xác nhận/duyệt lấy danh tính từ phiên (không tin client).
