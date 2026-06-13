@@ -145,7 +145,6 @@
       getData: () => run('getData'),
       // --- Auth ---
       login: (email, password) => run('login', email, password),
-      adminLogin: (sharedPassword) => run('adminLogin', sharedPassword),
       requestPasswordCode: (email) => run('requestPasswordCode', email),
       setPasswordWithCode: (email, code, newPassword) => run('setPasswordWithCode', email, code, newPassword),
       getMyProfile: (token) => run('getMyProfile', token),
@@ -742,10 +741,9 @@
     function Portal({ settings }) {
       const { token, member, logout } = useAuth();
       const handleAuthError = useAuthGuard();
-      const isSharedAdmin = !!member?.isSharedAdmin;
 
       const [debts, setDebts] = useState(null);
-      const [loading, setLoading] = useState(!isSharedAdmin);
+      const [loading, setLoading] = useState(true);
       const [view, setView] = useState('unpaid');
       const [confirmingId, setConfirmingId] = useState(null);
 
@@ -770,7 +768,6 @@
       const overdueThreshold = Number.isFinite(rawThreshold) ? rawThreshold : 3;
 
       const loadDebts = useCallback(async () => {
-        if (isSharedAdmin) { setLoading(false); return; }
         setLoading(true);
         try {
           const [data, pending, created] = await Promise.all([
@@ -786,7 +783,7 @@
         } finally {
           setLoading(false);
         }
-      }, [token, isSharedAdmin]);
+      }, [token]);
 
       useEffect(() => { loadDebts(); }, [loadDebts]);
 
@@ -856,34 +853,19 @@
               <LogOut size={12} /> Đăng xuất
             </button>
           </div>
-          {!isSharedAdmin && (
-            <div className="mt-6 flex gap-6">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Tổng nợ</p>
-                <p className="text-xl font-bold">{(debts?.totalDebt || 0).toLocaleString()} đ</p>
-              </div>
-              <div className="w-px bg-white/20"></div>
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Chưa trả</p>
-                <p className="text-xl font-bold">{debts?.debts?.length || 0}</p>
-              </div>
+          <div className="mt-6 flex gap-6">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Tổng nợ</p>
+              <p className="text-xl font-bold">{(debts?.totalDebt || 0).toLocaleString()} đ</p>
             </div>
-          )}
-        </div>
-      );
-
-      // Shared-admin session has no personal sheet row — show only the hero + a note.
-      if (isSharedAdmin) {
-        return (
-          <div className="mx-auto max-w-4xl space-y-4">
-            {hero}
-            <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 text-sm text-slate-500 shadow-sm dark:border-navy-700 dark:bg-navy-800 dark:text-slate-400">
-              <ShieldCheck size={20} className="shrink-0 text-brand-500" />
-              <p>Bạn đang dùng <strong>phiên admin chung</strong> (mật khẩu dự phòng). Phiên này không gắn với khoản nợ hay hồ sơ cá nhân nào.</p>
+            <div className="w-px bg-white/20"></div>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Chưa trả</p>
+              <p className="text-xl font-bold">{debts?.debts?.length || 0}</p>
             </div>
           </div>
-        );
-      }
+        </div>
+      );
 
       // --- SKELETON LOADING UI ---
       if (loading) {
@@ -1275,7 +1257,6 @@
               <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Thông tin chung</h3>
               <Input label="Tên CLB" val={config.CLUB_NAME} onChange={v => setConfig({...config, CLUB_NAME: v})} />
               <Input label="Admin Email" val={config.ADMIN_EMAIL} onChange={v => setConfig({...config, ADMIN_EMAIL: v})} />
-              <Input label="Mật khẩu Admin mới (để trống nếu không đổi)" type="password" val={config.ADMIN_PASSWORD} onChange={v => setConfig({...config, ADMIN_PASSWORD: v})} />
             </div>
 
             <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
