@@ -93,7 +93,7 @@
   <script type="text/babel" data-type="module">
     import React, { useState, useEffect, useMemo, useContext, useCallback, useRef } from 'react';
     import { createRoot } from 'react-dom/client';
-    import { Home, Plus, PieChart, Settings, List, Users, CheckCircle, Calculator, Search, LogOut, TrendingUp, AlertTriangle, Save, Lock, Mail, Bell, FileText, Loader2, Filter, Moon, Sun, X, CheckCircle2, XCircle, Info, Inbox, RefreshCw, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+    import { Home, Plus, PieChart, Settings, List, Users, CheckCircle, Calculator, Search, LogOut, TrendingUp, AlertTriangle, Save, Lock, Mail, Bell, FileText, Loader2, Filter, Moon, Sun, X, CheckCircle2, XCircle, Info, Inbox, RefreshCw, PanelLeftClose, PanelLeftOpen, KeyRound, LogIn, ShieldCheck, User } from 'lucide-react';
 
     // ==========================================
     // 1. API SERVICE
@@ -143,17 +143,26 @@
 
     const api = {
       getData: () => run('getData'),
-      getMemberDebts: (id) => run('getMemberDebts', id),
-      verifyAdminPassword: (pass) => run('verifyAdminPassword', pass),
+      // --- Auth ---
+      login: (email, password) => run('login', email, password),
+      adminLogin: (sharedPassword) => run('adminLogin', sharedPassword),
+      requestPasswordCode: (email) => run('requestPasswordCode', email),
+      setPasswordWithCode: (email, code, newPassword) => run('setPasswordWithCode', email, code, newPassword),
+      getMyProfile: (token) => run('getMyProfile', token),
+      getMyDebts: (token) => run('getMyDebts', token),
+      changePassword: (token, oldPassword, newPassword) => run('changePassword', token, oldPassword, newPassword),
+      confirmMyPayment: (token, billId) => run('confirmMyPayment', token, billId),
+      setMemberRole: (token, memberId, role) => run('setMemberRole', token, memberId, role),
+      adminInviteReset: (token, memberId) => run('adminInviteReset', token, memberId),
+      // --- App (admin calls pass the session token in the trailing slot) ---
       createBill: (data) => run('createBillFromFormImproved', data),
       getDashboard: () => run('getDashboardData'),
-      confirmPayment: (billId, memberId) => run('confirmPayment', billId, memberId),
-      updateSettings: (settings, pass) => run('updateSettings', settings, pass),
-      getLogs: (filter, pass) => run('getLogs', filter, pass),
-      testEmail: (pass) => run('testEmail', pass),
-      toggleTrigger: (status, pass) => run('toggleReminderTrigger', status, pass),
-      getUnpaidDebtSummary: () => run('getUnpaidDebtSummary'),
-      triggerBillAction: (billId, action, pass) => run('triggerBillAction', billId, action, pass)
+      updateSettings: (settings, token) => run('updateSettings', settings, token),
+      getLogs: (filter, token) => run('getLogs', filter, token),
+      testEmail: (token) => run('testEmail', token),
+      toggleTrigger: (status, token) => run('toggleReminderTrigger', status, token),
+      getUnpaidDebtSummary: (token) => run('getUnpaidDebtSummary', token),
+      triggerBillAction: (billId, action, token) => run('triggerBillAction', billId, action, token)
     };
 
     // ==========================================
@@ -267,46 +276,225 @@
       );
     }
 
-    // --- Shared admin gate: password is verified SERVER-SIDE, never shipped to the client ---
-    function PasswordGate({ title, icon: Icon, onUnlock }) {
-      const [password, setPassword] = useState('');
-      const [checking, setChecking] = useState(false);
-      const toast = useToast();
+    // --- Auth: per-member email+password login, roles, session token ---
+    const AuthContext = React.createContext(null);
+    const useAuth = () => useContext(AuthContext);
 
-      const submit = async () => {
-        if (!password || checking) return;
-        setChecking(true);
+    function AuthProvider({ children }) {
+      const [auth, setAuth] = useState(() => {
+        try { const raw = localStorage.getItem('hbac-auth'); return raw ? JSON.parse(raw) : null; }
+        catch { return null; }
+      });
+
+      const login = useCallback((token, member) => {
+        const next = { token, member };
+        setAuth(next);
+        try { localStorage.setItem('hbac-auth', JSON.stringify(next)); } catch {}
+      }, []);
+
+      const logout = useCallback(() => {
+        setAuth(null);
+        try { localStorage.removeItem('hbac-auth'); } catch {}
+      }, []);
+
+      const setMember = useCallback((member) => {
+        setAuth(prev => {
+          if (!prev) return prev;
+          const next = { ...prev, member };
+          try { localStorage.setItem('hbac-auth', JSON.stringify(next)); } catch {}
+          return next;
+        });
+      }, []);
+
+      const value = useMemo(() => ({
+        token: auth?.token || null,
+        member: auth?.member || null,
+        isAdmin: auth?.member?.role === 'admin',
+        login, logout, setMember
+      }), [auth, login, logout, setMember]);
+
+      return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+    }
+
+    // Map backend error codes (e.g. "Error: LOGIN_FAILED: ...") to friendly Vietnamese text.
+    const CODE_MESSAGES = {
+      LOGIN_FAILED: 'Email hoặc mật khẩu không đúng.',
+      NO_PASSWORD_SET: 'Tài khoản chưa đặt mật khẩu. Hãy dùng "Lần đầu / Quên mật khẩu".',
+      OTP_COOLDOWN: 'Vui lòng đợi một chút trước khi gửi lại mã.',
+      OTP_EXPIRED: 'Mã đã hết hạn, vui lòng yêu cầu mã mới.',
+      OTP_INVALID: 'Mã không đúng.',
+      OTP_LOCKED: 'Nhập sai quá nhiều lần, vui lòng yêu cầu mã mới.',
+      WEAK_PASSWORD: 'Mật khẩu cần tối thiểu 6 ký tự.',
+      WRONG_PASSWORD: 'Mật khẩu hiện tại không đúng.',
+      AUTH_EXPIRED: 'Phiên đã hết hạn, vui lòng đăng nhập lại.',
+      AUTH_INVALID: 'Phiên không hợp lệ, vui lòng đăng nhập lại.',
+      AUTH_FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.'
+    };
+    const errCode = (e) => { const m = String(e?.message || e || ''); return Object.keys(CODE_MESSAGES).find(c => m.includes(c)) || null; };
+    const friendlyError = (e) => { const c = errCode(e); return c ? CODE_MESSAGES[c] : String(e?.message || e || '').replace(/^Error:\s*/, ''); };
+
+    // Shared handler: expired/invalid token -> auto-logout; forbidden -> toast. Returns true if handled.
+    function useAuthGuard() {
+      const auth = useAuth();
+      const toast = useToast();
+      return useCallback((e) => {
+        const c = errCode(e);
+        if (c === 'AUTH_EXPIRED' || c === 'AUTH_INVALID') { toast.error(CODE_MESSAGES[c]); auth.logout(); return true; }
+        if (c === 'AUTH_FORBIDDEN') { toast.error(CODE_MESSAGES[c]); return true; }
+        return false;
+      }, [auth, toast]);
+    }
+
+    // --- Login / first-time / forgot-password / shared-admin screen ---
+    function LoginScreen() {
+      const auth = useAuth();
+      const toast = useToast();
+      const [mode, setMode] = useState('login'); // 'login' | 'forgot' | 'admin'
+      const [step, setStep] = useState(1);        // forgot: 1=email, 2=code+new password
+      const [email, setEmail] = useState('');
+      const [password, setPassword] = useState('');
+      const [adminPass, setAdminPass] = useState('');
+      const [code, setCode] = useState('');
+      const [newPass, setNewPass] = useState('');
+      const [confirmPass, setConfirmPass] = useState('');
+      const [busy, setBusy] = useState(false);
+      const [cooldown, setCooldown] = useState(0);
+
+      useEffect(() => {
+        if (cooldown <= 0) return;
+        const t = setInterval(() => setCooldown(c => c - 1), 1000);
+        return () => clearInterval(t);
+      }, [cooldown]);
+
+      const doLogin = async () => {
+        if (!email || !password || busy) return;
+        setBusy(true);
         try {
-          const ok = await api.verifyAdminPassword(password);
-          if (ok) onUnlock(password);
-          else toast.error('Sai mật khẩu');
+          const res = await api.login(email.trim(), password);
+          auth.login(res.token, res.profile);
         } catch (e) {
-          toast.error('Lỗi xác thực: ' + (e.message || e));
-        } finally {
-          setChecking(false);
-        }
+          if (errCode(e) === 'NO_PASSWORD_SET') { toast.info(CODE_MESSAGES.NO_PASSWORD_SET); setMode('forgot'); setStep(1); }
+          else toast.error(friendlyError(e));
+        } finally { setBusy(false); }
       };
 
+      const doRequestCode = async () => {
+        if (!email || busy || cooldown > 0) return;
+        setBusy(true);
+        try {
+          await api.requestPasswordCode(email.trim());
+          toast.success('Đã gửi mã tới email (nếu email tồn tại). Kiểm tra hộp thư.');
+          setStep(2); setCooldown(60);
+        } catch (e) {
+          if (errCode(e) === 'OTP_COOLDOWN') { setStep(2); setCooldown(60); }
+          toast.error(friendlyError(e));
+        } finally { setBusy(false); }
+      };
+
+      const doSetPassword = async () => {
+        if (busy) return;
+        if (!code) return toast.error('Nhập mã xác nhận.');
+        if (newPass.length < 6) return toast.error('Mật khẩu cần tối thiểu 6 ký tự.');
+        if (newPass !== confirmPass) return toast.error('Mật khẩu xác nhận không khớp.');
+        setBusy(true);
+        try {
+          const res = await api.setPasswordWithCode(email.trim(), code.trim(), newPass);
+          toast.success('Đặt mật khẩu thành công!');
+          auth.login(res.token, res.profile);
+        } catch (e) { toast.error(friendlyError(e)); }
+        finally { setBusy(false); }
+      };
+
+      const doAdminLogin = async () => {
+        if (!adminPass || busy) return;
+        setBusy(true);
+        try { const res = await api.adminLogin(adminPass); auth.login(res.token, res.profile); }
+        catch (e) { toast.error(friendlyError(e)); }
+        finally { setBusy(false); }
+      };
+
+      const field = "w-full rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none transition-shadow focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100";
+      const primaryBtn = "flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 py-3 font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700";
+
       return (
-        <div className="flex min-h-[60vh] items-center justify-center">
-          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-slate-100 bg-white p-8 text-center shadow-sm dark:border-navy-700 dark:bg-navy-800">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"><Icon size={30} /></div>
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Khu vực quản trị</p>
-              <h2 className="mt-0.5 text-lg font-bold text-slate-800 dark:text-slate-100">{title}</h2>
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 dark:bg-navy-950">
+          <div className="fade-in w-full max-w-sm space-y-5 rounded-3xl border border-slate-100 bg-white p-8 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+            <div className="flex flex-col items-center gap-2 text-center">
+              <img src="logo/ava.png" alt="HBAC" className="h-14 w-14 rounded-full dark:hidden" />
+              <img src="logo/ava-white.png" alt="HBAC" className="hidden h-14 w-14 rounded-full dark:block" />
+              <div>
+                <h1 className="text-lg font-bold text-slate-800 dark:text-white">HBAC Finance</h1>
+                <p className="text-[11px] font-medium text-slate-400 dark:text-brand-200/80">Business Analytics Club</p>
+              </div>
             </div>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && submit()}
-              placeholder="Nhập mật khẩu"
-              className="w-full rounded-xl border border-slate-200 bg-white p-3 text-center outline-none transition-shadow focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100"
-            />
-            <button onClick={submit} disabled={checking} className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 py-3 font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700">
-              {checking && <Loader2 size={18} className="animate-spin" />}
-              {checking ? 'Đang kiểm tra...' : 'Mở khóa'}
-            </button>
+
+            {mode === 'login' && (
+              <div className="space-y-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Email</label>
+                  <div className="relative">
+                    <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input type="email" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === 'Enter' && doLogin()} placeholder="email@hbac.hust" className={field + ' pl-9'} />
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Mật khẩu</label>
+                  <div className="relative">
+                    <Lock size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input type="password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === 'Enter' && doLogin()} placeholder="Mật khẩu" className={field + ' pl-9'} />
+                  </div>
+                </div>
+                <button onClick={doLogin} disabled={busy} className={primaryBtn}>
+                  {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />} Đăng nhập
+                </button>
+                <div className="flex items-center justify-between pt-1 text-xs">
+                  <button onClick={() => { setMode('forgot'); setStep(1); }} className="font-semibold text-brand-600 hover:underline dark:text-brand-400">Lần đầu / Quên mật khẩu</button>
+                  <button onClick={() => setMode('admin')} className="flex items-center gap-1 font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><ShieldCheck size={13} /> Admin</button>
+                </div>
+              </div>
+            )}
+
+            {mode === 'forgot' && (
+              <div className="space-y-3">
+                <p className="text-center text-xs text-slate-500 dark:text-slate-400">{step === 1 ? 'Nhập email để nhận mã đặt mật khẩu.' : 'Nhập mã 6 số đã gửi tới email và đặt mật khẩu mới.'}</p>
+                {step === 1 ? (
+                  <>
+                    <div className="relative">
+                      <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input type="email" value={email} onChange={e => setEmail(e.target.value)} onKeyDown={e => e.key === 'Enter' && doRequestCode()} placeholder="email@hbac.hust" className={field + ' pl-9'} />
+                    </div>
+                    <button onClick={doRequestCode} disabled={busy || cooldown > 0} className={primaryBtn}>
+                      {busy ? <Loader2 size={18} className="animate-spin" /> : <Mail size={18} />} {cooldown > 0 ? `Gửi lại sau ${cooldown}s` : 'Gửi mã'}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <input value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" maxLength={6} placeholder="Mã 6 số" className={field + ' text-center text-lg font-bold tracking-[0.4em]'} />
+                    <input type="password" value={newPass} onChange={e => setNewPass(e.target.value)} placeholder="Mật khẩu mới (≥ 6 ký tự)" className={field} />
+                    <input type="password" value={confirmPass} onChange={e => setConfirmPass(e.target.value)} onKeyDown={e => e.key === 'Enter' && doSetPassword()} placeholder="Nhập lại mật khẩu" className={field} />
+                    <button onClick={doSetPassword} disabled={busy} className={primaryBtn}>
+                      {busy ? <Loader2 size={18} className="animate-spin" /> : <KeyRound size={18} />} Đặt mật khẩu & đăng nhập
+                    </button>
+                    <button onClick={doRequestCode} disabled={busy || cooldown > 0} className="w-full text-center text-xs font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">{cooldown > 0 ? `Gửi lại mã sau ${cooldown}s` : 'Gửi lại mã'}</button>
+                  </>
+                )}
+                <button onClick={() => { setMode('login'); setStep(1); }} className="w-full text-center text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">Quay lại đăng nhập</button>
+              </div>
+            )}
+
+            {mode === 'admin' && (
+              <div className="space-y-3">
+                <p className="text-center text-xs text-slate-500 dark:text-slate-400">Đăng nhập bằng mật khẩu admin chung (lối vào dự phòng).</p>
+                <div className="relative">
+                  <ShieldCheck size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input type="password" value={adminPass} onChange={e => setAdminPass(e.target.value)} onKeyDown={e => e.key === 'Enter' && doAdminLogin()} placeholder="Mật khẩu admin" className={field + ' pl-9'} />
+                </div>
+                <button onClick={doAdminLogin} disabled={busy} className={primaryBtn}>
+                  {busy ? <Loader2 size={18} className="animate-spin" /> : <ShieldCheck size={18} />} Đăng nhập admin
+                </button>
+                <button onClick={() => setMode('login')} className="w-full text-center text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">Quay lại đăng nhập thường</button>
+              </div>
+            )}
           </div>
         </div>
       );
@@ -327,11 +515,12 @@
       const [customAmounts, setCustomAmounts] = useState({});
       const [sendEmail, setSendEmail] = useState(true);
       const [loading, setLoading] = useState(false);
-      const [adminPass, setAdminPass] = useState(null);
       const [memberSearch, setMemberSearch] = useState('');
       const [submitted, setSubmitted] = useState(false);
       const toast = useToast();
       const confirm = useConfirm();
+      const { token } = useAuth();
+      const handleAuthError = useAuthGuard();
 
       const toggleMember = (id) => {
         setSelectedMembers(prev => 
@@ -381,7 +570,7 @@
             selectedMembers,
             splitType: splitMode,
             sendEmail,
-            adminPassword: adminPass,
+            adminPassword: token,
             customAmounts: Object.fromEntries(
               Object.entries(customAmounts).map(([k, v]) => [k, Number(v)])
             )
@@ -389,15 +578,11 @@
           toast.success('Tạo Bill thành công!');
           onSuccess();
         } catch (err) {
-          toast.error('Lỗi: ' + err.message);
+          if (!handleAuthError(err)) toast.error('Lỗi: ' + friendlyError(err));
         } finally {
           setLoading(false);
         }
       };
-
-      if (adminPass === null) {
-        return <PasswordGate title="Tạo khoản chi" icon={Users} onUnlock={setAdminPass} />;
-      }
 
       const filteredMembers = members.filter(m => m.fullName.toLowerCase().includes(memberSearch.toLowerCase()));
 
@@ -561,15 +746,23 @@
     }
 
     // --- Portal Component ---
-    function Portal({ members, settings }) {
-      const [currentMember, setCurrentMember] = useState(null);
+    function Portal({ settings }) {
+      const { token, member, logout } = useAuth();
+      const handleAuthError = useAuthGuard();
+      const isSharedAdmin = !!member?.isSharedAdmin;
+
       const [debts, setDebts] = useState(null);
-      const [loading, setLoading] = useState(false);
+      const [loading, setLoading] = useState(!isSharedAdmin);
       const [view, setView] = useState('unpaid');
-      const [searchTerm, setSearchTerm] = useState('');
-      
-      // NEW: Loading state for individual bill confirmation
       const [confirmingId, setConfirmingId] = useState(null);
+
+      // Change-password form
+      const [showPwd, setShowPwd] = useState(false);
+      const [oldPwd, setOldPwd] = useState('');
+      const [newPwd, setNewPwd] = useState('');
+      const [confirmPwd, setConfirmPwd] = useState('');
+      const [savingPwd, setSavingPwd] = useState(false);
+
       const toast = useToast();
       const confirm = useConfirm();
 
@@ -578,34 +771,101 @@
       const rawThreshold = Number(settings?.configs?.find(c => c.key === 'REMINDER_DAYS_THRESHOLD')?.value);
       const overdueThreshold = Number.isFinite(rawThreshold) ? rawThreshold : 3;
 
-      const handleLogin = async (member) => {
+      const loadDebts = useCallback(async () => {
+        if (isSharedAdmin) { setLoading(false); return; }
         setLoading(true);
         try {
-          const data = await api.getMemberDebts(member.memberId);
-          setCurrentMember(member);
+          const data = await api.getMyDebts(token);
           setDebts(data);
         } catch (e) {
-          console.error(e);
+          if (!handleAuthError(e)) toast.error('Lỗi tải dữ liệu: ' + friendlyError(e));
         } finally {
           setLoading(false);
         }
-      };
+      }, [token, isSharedAdmin]);
+
+      useEffect(() => { loadDebts(); }, [loadDebts]);
 
       const handleConfirm = async (billId) => {
-        if (!currentMember) return;
         if (!(await confirm(`Xác nhận đã thanh toán Bill #${billId}?`, { title: 'Xác nhận thanh toán' }))) return;
-
-        setConfirmingId(billId); // Start loading for this item
+        setConfirmingId(billId);
         try {
-          await api.confirmPayment(billId, currentMember.memberId);
+          await api.confirmMyPayment(token, billId);
           toast.success('Đã gửi xác nhận!');
-          await handleLogin(currentMember); // Reload data to reflect changes
+          await loadDebts();
         } catch (e) {
-          toast.error('Lỗi xử lý: ' + e.message);
+          if (!handleAuthError(e)) toast.error('Lỗi xử lý: ' + friendlyError(e));
         } finally {
-          setConfirmingId(null); // Stop loading
+          setConfirmingId(null);
         }
       };
+
+      const handleChangePassword = async () => {
+        if (savingPwd) return;
+        if (newPwd.length < 6) return toast.error('Mật khẩu mới cần tối thiểu 6 ký tự.');
+        if (newPwd !== confirmPwd) return toast.error('Mật khẩu xác nhận không khớp.');
+        setSavingPwd(true);
+        try {
+          await api.changePassword(token, oldPwd, newPwd);
+          toast.success('Đã đổi mật khẩu!');
+          setOldPwd(''); setNewPwd(''); setConfirmPwd(''); setShowPwd(false);
+        } catch (e) {
+          if (!handleAuthError(e)) toast.error(friendlyError(e));
+        } finally {
+          setSavingPwd(false);
+        }
+      };
+
+      const roleBadge = (
+        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${member?.role === 'admin' ? 'bg-amber-400/20 text-amber-100' : 'bg-white/15 text-brand-100'}`}>
+          {member?.role === 'admin' ? <ShieldCheck size={11} /> : <User size={11} />} {member?.role === 'admin' ? 'Admin' : 'Thành viên'}
+        </span>
+      );
+
+      // Profile hero — shared across member & shared-admin views
+      const hero = (
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-navy-800 via-navy-700 to-brand-700 p-5 text-white shadow-lg sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="mb-1 text-xs font-medium text-brand-100">Xin chào,</p>
+              <h2 className="break-words text-2xl font-bold">{member?.fullName}</h2>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {roleBadge}
+                {member?.email && <span className="inline-flex items-center gap-1 text-xs text-brand-100/90"><Mail size={12} /> {member.email}</span>}
+              </div>
+            </div>
+            <button onClick={logout} className="flex shrink-0 items-center gap-1 rounded-lg border border-white/40 bg-white/15 px-3 py-1.5 text-xs backdrop-blur-sm transition-colors hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
+              <LogOut size={12} /> Đăng xuất
+            </button>
+          </div>
+          {!isSharedAdmin && (
+            <div className="mt-6 flex gap-6">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Tổng nợ</p>
+                <p className="text-xl font-bold">{(debts?.totalDebt || 0).toLocaleString()} đ</p>
+              </div>
+              <div className="w-px bg-white/20"></div>
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Chưa trả</p>
+                <p className="text-xl font-bold">{debts?.debts?.length || 0}</p>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+
+      // Shared-admin session has no personal sheet row — show only the hero + a note.
+      if (isSharedAdmin) {
+        return (
+          <div className="mx-auto max-w-4xl space-y-4">
+            {hero}
+            <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 text-sm text-slate-500 shadow-sm dark:border-navy-700 dark:bg-navy-800 dark:text-slate-400">
+              <ShieldCheck size={20} className="shrink-0 text-brand-500" />
+              <p>Bạn đang dùng <strong>phiên admin chung</strong> (mật khẩu dự phòng). Phiên này không gắn với khoản nợ hay hồ sơ cá nhân nào.</p>
+            </div>
+          </div>
+        );
+      }
 
       // --- SKELETON LOADING UI ---
       if (loading) {
@@ -639,72 +899,37 @@
         );
       }
 
-      if (!currentMember) {
-        const filtered = members.filter(m => m.fullName.toLowerCase().includes(searchTerm.toLowerCase()));
-
-        return (
-          <div className="mx-auto max-w-md space-y-4">
-            {/* Brand hero — natural aspect so the tagline isn't cropped */}
-            <img src="logo/cover.png" alt="HBAC — Data speak, we listen" className="w-full rounded-3xl shadow-lg" />
-
-            <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <label htmlFor="member-lookup" className="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">Tra cứu thành viên</label>
-              <div className="relative">
-                <input
-                  id="member-lookup"
-                  type="text"
-                  placeholder="Nhập tên của bạn..."
-                  value={searchTerm}
-                  onChange={e => setSearchTerm(e.target.value)}
-                  className="w-full rounded-xl border border-transparent bg-slate-50 p-3 pl-10 text-sm outline-none transition-all focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:bg-navy-900 dark:text-slate-100"
-                />
-                <Search className="absolute left-3 top-3 text-slate-400" size={18} />
-              </div>
-              {searchTerm && (
-                <div className="mt-2 max-h-60 space-y-1 overflow-y-auto">
-                  {filtered.map(m => (
-                    <div key={m.memberId} onClick={() => handleLogin(m)} className="flex cursor-pointer items-center justify-between rounded-lg p-3 transition-colors hover:bg-slate-50 dark:hover:bg-navy-700">
-                      <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{m.fullName}</span>
-                    </div>
-                  ))}
-                  {filtered.length === 0 && <p className="py-2 text-center text-xs text-slate-400">Không tìm thấy</p>}
-                </div>
-              )}
-            </div>
-            {!searchTerm && (
-              <div className="py-8 text-center opacity-70">
-                <div className="mb-2 text-4xl">👋</div>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Tìm tên để xem dư nợ</p>
-              </div>
-            )}
-          </div>
-        );
-      }
-
       const listItems = (view === 'unpaid' ? debts?.debts : debts?.paidHistory) || [];
 
       return (
         <div className="mx-auto max-w-4xl space-y-4">
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-navy-800 via-navy-700 to-brand-700 p-5 text-white shadow-lg sm:p-6">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="mb-1 text-xs font-medium text-brand-100">Xin chào,</p>
-                <h2 className="text-2xl font-bold">{currentMember.fullName}</h2>
-              </div>
-              <button onClick={() => setCurrentMember(null)} className="flex items-center gap-1 rounded-lg border border-white/40 bg-white/15 px-3 py-1.5 text-xs backdrop-blur-sm transition-colors hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
-                <LogOut size={12} /> Thoát
-              </button>
+          {hero}
+
+          {/* Bank info + change password */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+              <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400"><Calculator size={14} /> Thông tin ngân hàng</p>
+              <dl className="space-y-1.5 text-sm">
+                <div className="flex justify-between gap-2"><dt className="text-slate-400">Chủ tài khoản</dt><dd className="font-semibold text-slate-700 dark:text-slate-100">{member?.bankOwner || '—'}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-slate-400">Ngân hàng</dt><dd className="font-semibold text-slate-700 dark:text-slate-100">{member?.bankCode || '—'}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-slate-400">Số tài khoản</dt><dd className="select-all font-semibold text-slate-700 dark:text-slate-100">{member?.bankNumber || '—'}</dd></div>
+              </dl>
             </div>
-            <div className="mt-6 flex gap-6">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Tổng nợ</p>
-                <p className="text-xl font-bold">{debts?.totalDebt.toLocaleString()} đ</p>
-              </div>
-              <div className="w-px bg-white/20"></div>
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Chưa trả</p>
-                <p className="text-xl font-bold">{debts?.debts.length}</p>
-              </div>
+            <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+              <button onClick={() => setShowPwd(v => !v)} className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400 focus-visible:outline-none">
+                <span className="flex items-center gap-2"><KeyRound size={14} /> Đổi mật khẩu</span>
+                <span className="text-brand-600 dark:text-brand-400">{showPwd ? 'Đóng' : 'Mở'}</span>
+              </button>
+              {showPwd && (
+                <div className="mt-3 space-y-2">
+                  <input type="password" value={oldPwd} onChange={e => setOldPwd(e.target.value)} placeholder="Mật khẩu hiện tại" className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100" />
+                  <input type="password" value={newPwd} onChange={e => setNewPwd(e.target.value)} placeholder="Mật khẩu mới (≥ 6 ký tự)" className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100" />
+                  <input type="password" value={confirmPwd} onChange={e => setConfirmPwd(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleChangePassword()} placeholder="Nhập lại mật khẩu mới" className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100" />
+                  <button onClick={handleChangePassword} disabled={savingPwd} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-700 disabled:opacity-60">
+                    {savingPwd ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu mật khẩu
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -872,8 +1097,9 @@
     }
 
     // --- Settings Component ---
-    function SettingsTab({ initialSettings }) {
-      const [adminPass, setAdminPass] = useState(null);
+    function SettingsTab({ initialSettings, members }) {
+      const { token } = useAuth();
+      const handleAuthError = useAuthGuard();
       const [config, setConfig] = useState(initialSettings?.configs?.reduce((acc, cur) => ({...acc, [cur.key]: cur.value}), {}) || {});
       const [triggers, setTriggers] = useState(initialSettings?.triggers || {});
 
@@ -888,34 +1114,38 @@
       // Admin Tools State
       const [reportData, setReportData] = useState(null);
       const [targetBillId, setTargetBillId] = useState('');
+      // Members & roles
+      const [memberRoles, setMemberRoles] = useState({});
+      const [roleBusyId, setRoleBusyId] = useState(null);
+      const [inviteBusyId, setInviteBusyId] = useState(null);
       const toast = useToast();
       const confirm = useConfirm();
 
       const handleSave = async () => {
         setSaving(true);
         try {
-          await api.updateSettings(config, adminPass);
+          await api.updateSettings(config, token);
           toast.success('Đã lưu cài đặt!');
-        } catch (e) { toast.error('Lỗi lưu: ' + (e.message || e)); }
+        } catch (e) { if (!handleAuthError(e)) toast.error('Lỗi lưu: ' + friendlyError(e)); }
         finally { setSaving(false); }
       };
 
       const toggleTrigger = async (type, val) => {
         setTogglingReminder(true);
         try {
-          await api.toggleTrigger(val, adminPass);
+          await api.toggleTrigger(val, token);
           setTriggers(p => ({ ...p, [type]: val }));
           toast.success(`Đã ${val ? 'bật' : 'tắt'} nhắc nợ tự động`);
-        } catch (e) { toast.error('Lỗi trigger: ' + (e.message || e)); }
+        } catch (e) { if (!handleAuthError(e)) toast.error('Lỗi trigger: ' + friendlyError(e)); }
         finally { setTogglingReminder(false); }
       };
 
       const loadDebtReport = async () => {
         setLoadingReport(true);
         try {
-           const res = await api.getUnpaidDebtSummary();
+           const res = await api.getUnpaidDebtSummary(token);
            setReportData(res);
-        } catch(e) { toast.error(e.message); }
+        } catch(e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
         finally { setLoadingReport(false); }
       }
 
@@ -924,27 +1154,44 @@
         if(!(await confirm(`Xác nhận thực hiện trên Bill #${targetBillId}?`, { title: 'Thao tác Bill' }))) return;
         setBillBusy(true);
         try {
-           const res = await api.triggerBillAction(targetBillId, action, adminPass);
+           const res = await api.triggerBillAction(targetBillId, action, token);
            toast.success(res.message);
-        } catch(e) { toast.error(e.message); }
+        } catch(e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
         finally { setBillBusy(false); }
       }
 
       const handleTestEmail = async () => {
         setTestingEmail(true);
         try {
-          await api.testEmail(adminPass);
+          await api.testEmail(token);
           toast.success('Đã gửi email test');
-        } catch (e) { toast.error('Lỗi gửi email: ' + (e.message || e)); }
+        } catch (e) { if (!handleAuthError(e)) toast.error('Lỗi gửi email: ' + friendlyError(e)); }
         finally { setTestingEmail(false); }
       }
+
+      const handleSetRole = async (memberId, role) => {
+        setRoleBusyId(memberId);
+        try {
+          await api.setMemberRole(token, memberId, role);
+          setMemberRoles(p => ({ ...p, [memberId]: role }));
+          toast.success('Đã cập nhật quyền');
+        } catch (e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
+        finally { setRoleBusyId(null); }
+      };
+
+      const handleInvite = async (memberId) => {
+        setInviteBusyId(memberId);
+        try {
+          await api.adminInviteReset(token, memberId);
+          toast.success('Đã gửi lời mời đặt mật khẩu qua email');
+        } catch (e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
+        finally { setInviteBusyId(null); }
+      };
 
       // NOTE: the Input component lives at module scope (see above) so it isn't
       // re-created on every render — which would remount the <input> and drop focus.
 
-      if (adminPass === null) {
-        return <PasswordGate title="Cài đặt hệ thống" icon={Lock} onUnlock={setAdminPass} />;
-      }
+      const roleOf = (m) => memberRoles[m.memberId] || m.role || 'member';
 
       return (
         <div className="mx-auto max-w-4xl space-y-4">
@@ -1015,6 +1262,46 @@
             <button onClick={handleTestEmail} disabled={testingEmail} className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-50 py-2 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-blue-500/15 dark:text-blue-300">{testingEmail ? <Loader2 size={16} className="animate-spin" /> : <Mail size={16} />} Test Email</button>
           </div>
 
+          {/* Members & roles */}
+          <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-slate-200"><Users size={16} /> Thành viên & phân quyền</h3>
+            <p className="text-xs text-slate-400">Đặt quyền và gửi lời mời đặt mật khẩu (mã qua email) cho từng thành viên.</p>
+            <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-100 dark:border-navy-700">
+              <table className="w-full text-left text-sm">
+                <thead className="sticky top-0 bg-slate-50 text-xs text-slate-500 dark:bg-navy-900 dark:text-slate-400">
+                  <tr><th className="px-3 py-2 font-semibold">Thành viên</th><th className="px-3 py-2 font-semibold">Quyền</th><th className="px-3 py-2 text-right font-semibold">Mật khẩu</th></tr>
+                </thead>
+                <tbody>
+                  {(members || []).map(m => (
+                    <tr key={m.memberId} className="border-t border-slate-50 dark:border-navy-700/50">
+                      <td className="px-3 py-2">
+                        <p className="font-medium text-slate-700 dark:text-slate-200">{m.fullName}</p>
+                        <p className="text-xs text-slate-400">{m.email || '—'}</p>
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <select value={roleOf(m)} disabled={roleBusyId === m.memberId} onChange={e => handleSetRole(m.memberId, e.target.value)}
+                            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs outline-none focus:border-brand-500 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100">
+                            <option value="member">Thành viên</option>
+                            <option value="admin">Admin</option>
+                          </select>
+                          {roleBusyId === m.memberId && <Loader2 size={14} className="animate-spin text-brand-500" />}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        <button onClick={() => handleInvite(m.memberId)} disabled={inviteBusyId === m.memberId || !m.email} title={m.email ? 'Gửi mã đặt mật khẩu' : 'Thành viên chưa có email'}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-700">
+                          {inviteBusyId === m.memberId ? <Loader2 size={12} className="animate-spin" /> : <KeyRound size={12} />} Mời
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {(!members || members.length === 0) && <tr><td colSpan="3" className="px-3 py-4 text-center text-slate-400">Chưa có thành viên</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
           {/* Primary commit action for the editable settings above — placed at the bottom of the page */}
           <button onClick={handleSave} disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3.5 font-bold text-white shadow-lg shadow-brand-200 transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-70 dark:shadow-brand-900/50">
             {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />} {saving ? 'Đang lưu...' : 'Lưu cài đặt'}
@@ -1025,8 +1312,9 @@
 
     // --- Logs Component ---
     function Logs() {
+      const { token } = useAuth();
+      const handleAuthError = useAuthGuard();
       const [logs, setLogs] = useState([]);
-      const [adminPass, setAdminPass] = useState(null);
       const [loading, setLoading] = useState(false);
 
       // NEW: Search & Filter State
@@ -1034,17 +1322,15 @@
       const [level, setLevel] = useState('ALL');
       const toast = useToast();
 
-      const loadLogs = (pass) => {
+      const loadLogs = useCallback(() => {
         setLoading(true);
-        api.getLogs({ limit: 50 }, pass)
+        api.getLogs({ limit: 50 }, token)
           .then(res => setLogs(res.logs))
-          .catch(e => toast.error('Lỗi tải log: ' + (e.message || e)))
+          .catch(e => { if (!handleAuthError(e)) toast.error('Lỗi tải log: ' + friendlyError(e)); })
           .finally(() => setLoading(false));
-      };
+      }, [token]);
 
-      useEffect(() => {
-        if (adminPass !== null) loadLogs(adminPass);
-      }, [adminPass]);
+      useEffect(() => { loadLogs(); }, [loadLogs]);
 
       const filteredLogs = useMemo(() => {
         return logs.filter(log => {
@@ -1058,15 +1344,11 @@
         });
       }, [logs, search, level]);
 
-      if (adminPass === null) {
-        return <PasswordGate title="System Logs" icon={Lock} onUnlock={setAdminPass} />;
-      }
-
       return (
         <div className="mx-auto max-w-5xl space-y-4">
           <div className="flex items-end justify-between">
             <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100"><List size={20} className="text-slate-600 dark:text-slate-300"/> Logs</h2>
-            <button onClick={() => loadLogs(adminPass)} disabled={loading} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 transition-colors hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:text-brand-400"><RefreshCw size={12} className={loading ? 'animate-spin' : ''}/> Refresh</button>
+            <button onClick={() => loadLogs()} disabled={loading} className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 transition-colors hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:text-brand-400"><RefreshCw size={12} className={loading ? 'animate-spin' : ''}/> Refresh</button>
           </div>
 
           {/* Search & Filter UI */}
@@ -1199,6 +1481,7 @@
     }
 
     function App() {
+      const auth = useAuth();
       const [activeTab, setActiveTab] = useState(Tab.PORTAL);
       const [loading, setLoading] = useState(true);
       const [appData, setAppData] = useState(null);
@@ -1212,19 +1495,20 @@
         return next;
       });
 
+      // Only fetch app data once authenticated (avoids an unauthenticated round-trip).
       useEffect(() => {
-        const init = async () => {
-          try {
-            const data = await api.getData();
-            setAppData(data);
-          } catch (e) {
-            console.error(e);
-          } finally {
-            setLoading(false);
-          }
-        };
-        init();
-      }, []);
+        if (!auth.token) { setLoading(false); return; }
+        let cancelled = false;
+        setLoading(true);
+        api.getData()
+          .then(data => { if (!cancelled) setAppData(data); })
+          .catch(e => console.error(e))
+          .finally(() => { if (!cancelled) setLoading(false); });
+        return () => { cancelled = true; };
+      }, [auth.token]);
+
+      // Not logged in -> the login / first-time / forgot / admin screen
+      if (!auth.token) return <LoginScreen />;
 
       if (loading) {
         return (
@@ -1236,15 +1520,20 @@
         );
       }
 
-      // Admin password is verified server-side via PasswordGate — it never reaches the client
+      const isAdmin = auth.isAdmin;
+      // Members see only their account tab; admins see everything.
+      const visibleNav = isAdmin ? NAV_ITEMS : NAV_ITEMS.filter(i => i.key === Tab.PORTAL);
+
+      // Role guard: a non-admin can only ever see the account page.
       const renderContent = () => {
-        switch (activeTab) {
-          case Tab.PORTAL: return <Portal members={appData?.members || []} settings={appData?.settings} />;
+        const tab = (!isAdmin && activeTab !== Tab.PORTAL) ? Tab.PORTAL : activeTab;
+        switch (tab) {
+          case Tab.PORTAL: return <Portal settings={appData?.settings} />;
           case Tab.CREATE: return <CreateBill members={appData?.members || []} onSuccess={() => setActiveTab(Tab.PORTAL)} />;
           case Tab.DASHBOARD: return <Dashboard />;
-          case Tab.SETTINGS: return <SettingsTab initialSettings={appData?.settings} />;
+          case Tab.SETTINGS: return <SettingsTab initialSettings={appData?.settings} members={appData?.members || []} />;
           case Tab.LOGS: return <Logs />;
-          default: return <Portal members={appData?.members || []} settings={appData?.settings} />;
+          default: return <Portal settings={appData?.settings} />;
         }
       };
 
@@ -1273,7 +1562,7 @@
             </button>
 
             <nav className="flex-1 space-y-1 px-3 py-2">
-              {NAV_ITEMS.map(item => {
+              {visibleNav.map(item => {
                 const active = activeTab === item.key;
                 return (
                   <button key={item.key} onClick={() => setActiveTab(item.key)} title={collapsed ? item.label : undefined}
@@ -1290,7 +1579,30 @@
                 );
               })}
             </nav>
-            <div className={`border-t border-slate-200 py-4 dark:border-white/10 ${collapsed ? 'px-2' : 'px-6'}`}>
+            <div className={`space-y-3 border-t border-slate-200 py-4 dark:border-white/10 ${collapsed ? 'px-2' : 'px-4'}`}>
+              {/* Account + logout */}
+              {collapsed ? (
+                <button onClick={auth.logout} title={`Đăng xuất (${auth.member?.fullName || ''})`} aria-label="Đăng xuất"
+                  className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-rose-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-300">
+                  <LogOut size={16} />
+                </button>
+              ) : (
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-2.5 dark:bg-white/5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${auth.isAdmin ? 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' : 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300'}`}>
+                      {auth.isAdmin ? <ShieldCheck size={16} /> : <User size={16} />}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-slate-700 dark:text-slate-100">{auth.member?.fullName || '—'}</p>
+                      <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">{auth.isAdmin ? 'Admin' : 'Thành viên'}</p>
+                    </div>
+                  </div>
+                  <button onClick={auth.logout} title="Đăng xuất" aria-label="Đăng xuất"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:bg-rose-500/20 dark:hover:text-rose-300">
+                    <LogOut size={16} />
+                  </button>
+                </div>
+              )}
               <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between'}`}>
                 {!collapsed && <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-brand-200/70">Data speak, we listen</p>}
                 <ThemeToggle className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-white dark:hover:bg-white/20" />
@@ -1326,7 +1638,7 @@
           {/* ===== Mobile Bottom Nav ===== */}
           <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur dark:border-navy-700 dark:bg-navy-900/95 md:hidden">
             <div className="relative flex h-16 items-center justify-around px-2">
-              {NAV_ITEMS.map(item => {
+              {visibleNav.map(item => {
                 const active = activeTab === item.key;
                 if (item.key === Tab.CREATE) {
                   return (
@@ -1362,7 +1674,9 @@
       <ThemeProvider>
         <ToastProvider>
           <ConfirmProvider>
-            <App />
+            <AuthProvider>
+              <App />
+            </AuthProvider>
           </ConfirmProvider>
         </ToastProvider>
       </ThemeProvider>
