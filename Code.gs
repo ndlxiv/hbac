@@ -14,7 +14,7 @@ const CONFIG = {
   COLS: {
     BILL: { ID: 1, DESCRIPTION: 2, TOTAL: 3, PAID_BY_MEMBER_ID: 4, SPLIT_TYPE: 5, DATE: 6, STATUS: 7, REMINDER_SENT: 8 },
     SPLIT: { BILL_ID: 1, MEMBER_ID: 2, AMOUNT: 3, QR_URL: 4, TRANSFER_CONTENT: 5, PAID_STATUS: 6, PAID_DATE: 7, REMINDER_COUNT: 8 },
-    DATA: { MEMBER_ID: 1, FULLNAME: 2, EMAIL: 3, BANK_CODE: 4, BANK_NUMBER: 5, BANK_OWNER: 6 },
+    DATA: { MEMBER_ID: 1, FULLNAME: 2, EMAIL: 3, BANK_CODE: 4, BANK_NUMBER: 5, BANK_OWNER: 6, ROLE: 7, PASSWORD_HASH: 8 },
     BANK: { BANK_CODE: 1, BANK_NAME: 2, VIETQR_ID: 3 }
   },
   VALUES: {
@@ -23,7 +23,9 @@ const CONFIG = {
     BILL_STATUS_OPEN: 'OPEN',
     BILL_STATUS_DONE: 'DONE',
     PAID_STATUS_PAID: 'PAID',
-    PAID_STATUS_UNPAID: 'UNPAID'
+    PAID_STATUS_UNPAID: 'UNPAID',
+    ROLE_ADMIN: 'admin',
+    ROLE_MEMBER: 'member'
   },
   DEFAULT_CONFIG: {
     CLUB_NAME: 'HBAC',
@@ -40,6 +42,18 @@ const CONFIG = {
     // Có thể đổi trong Sheet config nếu sau này deploy sang domain khác.
     PUBLIC_APP_URL: 'https://hbac-finance.vercel.app/'
   }
+};
+
+// Auth tuning constants — kept in code (NOT SystemConfig) so they never appear in
+// the client-visible config list returned by getSettings().
+const AUTH = {
+  PBKDF_ITERATIONS: 50000,           // salted SHA-256 stretching (see hashPassword_)
+  TOKEN_TTL_MS: 12 * 60 * 60 * 1000, // session token lifetime: 12h
+  OTP_TTL_SEC: 600,                  // email code valid for 10 minutes
+  OTP_RESEND_COOLDOWN_SEC: 60,       // min seconds between code requests per email
+  OTP_MAX_ATTEMPTS: 5,               // wrong-code tries before the code is burned
+  MIN_PASSWORD_LEN: 6,
+  SHARED_ADMIN_ID: '__admin__'       // synthetic identity for shared-password login
 };
 
 // ============================================
@@ -66,14 +80,22 @@ function onOpen() {
     .addSubMenu(ui.createMenu('⚙️ Cài đặt & Trigger')
       .addItem('Bật nhắc nợ tự động (Hàng ngày)', 'setupDailyReminderTrigger')
       .addItem('Tắt nhắc nợ tự động', 'removeDailyReminderTrigger')
-      .addItem('Khởi tạo Sheet Config/Log', 'initSystemSheets'))
+      .addItem('Khởi tạo Sheet Config/Log', 'initSystemSheets')
+      .addItem('Migrate: thêm cột Role/Password', 'menuEnsureDataSchema'))
     .addToUi();
 }
 
 function initSystemSheets() {
   initializeConfigSheet();
   initializeLogSheet();
-  SpreadsheetApp.getUi().alert('Đã khởi tạo/kiểm tra các sheet hệ thống.');
+  ensureDataSchema_();
+  SpreadsheetApp.getUi().alert('Đã khởi tạo/kiểm tra các sheet hệ thống (gồm cột Role/Password).');
+}
+
+// Standalone menu entry so admins can run the Data-sheet migration without re-init.
+function menuEnsureDataSchema() {
+  ensureDataSchema_();
+  SpreadsheetApp.getUi().alert('Đã thêm/kiểm tra cột Role & PasswordHash trong sheet Data. Mặc định mọi thành viên = member.');
 }
 
 // ============================================
@@ -227,7 +249,7 @@ function getDashboardData() {
 }
 
 function getLogs(filters, password) {
-  requireAdmin_(password); // before try: a wrong password must reach the client as an error, not an empty log list
+  requireAdminAuth_(password); // before try: a wrong credential must reach the client as an error, not an empty log list
   try {
     const sheet = initializeLogSheet();
     const limit = filters?.limit || 50;
@@ -262,7 +284,8 @@ function getLogs(filters, password) {
   }
 }
 
-function getUnpaidDebtSummary() {
+function getUnpaidDebtSummary(credential) {
+  requireAdminAuth_(credential); // guards per-member debt totals (was previously unguarded)
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const splitSheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
@@ -304,7 +327,7 @@ function getUnpaidDebtSummary() {
 
 function createBillFromFormImproved(data) {
   try {
-    requireAdmin_(data.adminPassword);
+    requireAdminAuth_(data.adminPassword);
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const billSheet = ss.getSheetByName(CONFIG.SHEET.BILL);
@@ -395,7 +418,7 @@ function createBillFromFormImproved(data) {
 
 function triggerBillAction(billId, action, password) {
   try {
-     requireAdmin_(password);
+     requireAdminAuth_(password);
 
      const id = Number(billId);
      if (isNaN(id)) throw new Error("Invalid Bill ID");
@@ -430,12 +453,17 @@ function triggerBillAction(billId, action, password) {
   }
 }
 
-function confirmPayment(billId, memberId) {
+// Internal payment confirmation. memberId is supplied by the caller; the public
+// entry point confirmMyPayment() derives it from the session token (never the client),
+// closing the old hole where any client could confirm on behalf of any memberId.
+function confirmPayment_(billId, memberId) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
     const data = sheet.getDataRange().getValues();
-    
+
     // Get member info for logging
     const member = getMemberById(memberId);
     const userLog = member ? `${member.fullName} (Portal)` : `Member ${memberId}`;
@@ -443,23 +471,25 @@ function confirmPayment(billId, memberId) {
     for (let i = 1; i < data.length; i++) {
       if (String(data[i][0]) === String(billId) && String(data[i][1]) === String(memberId)) {
         sheet.getRange(i + 1, CONFIG.COLS.SPLIT.PAID_STATUS, 1, 2).setValues([[CONFIG.VALUES.PAID_STATUS_PAID, new Date()]]); // Status + PaidDate
-        
+
         // Log explicitly using the Member's Name
         logEvent('INFO', 'CONFIRM_PAYMENT', `Bill #${billId} confirmed by user`, userLog);
-        
+
         syncBillStatusIfDone_(billId);
         return { success: true };
       }
     }
     throw new Error('Record not found');
-  } catch(e) { 
+  } catch(e) {
     logEvent('ERROR', 'CONFIRM_PAYMENT_FAIL', e.toString(), 'Unknown');
-    throw e; 
+    throw e;
+  } finally {
+    lock.releaseLock();
   }
 }
 
 function updateSettings(newSettings, password) {
-  requireAdmin_(password);
+  requireAdminAuth_(password);
 
   const sheet = initializeConfigSheet();
   const data = sheet.getDataRange().getValues();
@@ -480,7 +510,7 @@ function updateSettings(newSettings, password) {
 }
 
 function testEmail(password) {
-  requireAdmin_(password);
+  requireAdminAuth_(password);
   const email = Session.getEffectiveUser().getEmail();
   MailApp.sendEmail({
     to: email,
@@ -492,7 +522,7 @@ function testEmail(password) {
 // Web-facing wrapper: verifies the admin password, then toggles the daily reminder trigger.
 // The plain setup/remove functions stay public for the in-sheet menu (editors only).
 function toggleReminderTrigger(enable, password) {
-  requireAdmin_(password);
+  requireAdminAuth_(password);
   if (enable) setupDailyReminderTrigger();
   else removeDailyReminderTrigger();
   return { success: true };
@@ -506,11 +536,14 @@ function getAllMembers() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
   if (!sheet || sheet.getLastRow() < 2) return []; // empty or header-only -> avoid getRange(...,0,...) crash
-  return sheet.getRange(2, 1, sheet.getLastRow() - 1, 6).getValues()
+  // Read cols 1..7 (incl. Role). NEVER read col 8 (PASSWORD_HASH) here — it must not reach the client.
+  const width = Math.min(7, sheet.getLastColumn());
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, width).getValues()
     .filter(r => r[0])
     .map(r => ({
       memberId: String(r[0]), fullName: String(r[1]), email: String(r[2]),
-      bankCode: String(r[3]), bankNumber: String(r[4]), bankOwner: String(r[5])
+      bankCode: String(r[3]), bankNumber: String(r[4]), bankOwner: String(r[5]),
+      role: normalizeRole_(r[6])
     }));
 }
 
@@ -601,6 +634,346 @@ function verifyAdminPassword(pass) {
 
 function requireAdmin_(pass) {
   if (!verifyAdminPassword(pass)) throw new Error('Sai mật khẩu admin.');
+}
+
+// ============================================
+// AUTH: ROLES, SESSIONS, PASSWORDS, OTP LOGIN
+// ============================================
+
+// Idempotent migration: ensure the Data sheet has Role (col 7) and PasswordHash (col 8).
+// Blank PasswordHash == "no password set yet" -> drives the first-time OTP flow.
+function ensureDataSchema_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
+  if (!sheet) throw new Error('Không tìm thấy sheet "Data".');
+
+  if (sheet.getMaxColumns() < CONFIG.COLS.DATA.PASSWORD_HASH) {
+    sheet.insertColumnsAfter(sheet.getMaxColumns(), CONFIG.COLS.DATA.PASSWORD_HASH - sheet.getMaxColumns());
+  }
+  // Headers only if blank (don't clobber a custom header)
+  if (!sheet.getRange(1, CONFIG.COLS.DATA.ROLE).getValue()) sheet.getRange(1, CONFIG.COLS.DATA.ROLE).setValue('Role');
+  if (!sheet.getRange(1, CONFIG.COLS.DATA.PASSWORD_HASH).getValue()) sheet.getRange(1, CONFIG.COLS.DATA.PASSWORD_HASH).setValue('PasswordHash');
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return;
+  // Default blank roles to 'member' in a single batched read/write
+  const roleRange = sheet.getRange(2, CONFIG.COLS.DATA.ROLE, lastRow - 1, 1);
+  const roles = roleRange.getValues();
+  let changed = false;
+  for (let i = 0; i < roles.length; i++) {
+    if (String(roles[i][0]).trim() === '') { roles[i][0] = CONFIG.VALUES.ROLE_MEMBER; changed = true; }
+  }
+  if (changed) roleRange.setValues(roles);
+}
+
+function normalizeRole_(raw) {
+  return String(raw).trim().toLowerCase() === CONFIG.VALUES.ROLE_ADMIN
+    ? CONFIG.VALUES.ROLE_ADMIN : CONFIG.VALUES.ROLE_MEMBER;
+}
+
+function normalizeEmail_(email) {
+  return String(email == null ? '' : email).trim().toLowerCase();
+}
+
+// --- Password hashing (Apps Script primitives only) -------------------------
+// No bcrypt/scrypt in Apps Script. We use salted, iterated SHA-256.
+// TRADEOFF: iterated SHA-256 is NOT a purpose-built KDF and is far weaker per guess
+// than bcrypt/argon2; the 6-min execution cap limits how high iterations can go.
+// This stops casual Sheet readers, not a determined attacker. It is acceptable here
+// because hashes never leave the server (getAllMembers excludes col 8), the per-user
+// salt defeats rainbow tables, and the email OTP is the reset path.
+function hashPassword_(plain) {
+  const salt = Utilities.getUuid();
+  const saltBytes = Utilities.newBlob(salt).getBytes();
+  let h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + String(plain));
+  for (let i = 0; i < AUTH.PBKDF_ITERATIONS; i++) {
+    h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, h.concat(saltBytes));
+  }
+  return salt + ':' + Utilities.base64Encode(h);
+}
+
+function verifyPassword_(plain, stored) {
+  if (!stored) return false; // no password set
+  const idx = String(stored).indexOf(':');
+  if (idx < 0) return false;
+  const salt = String(stored).substring(0, idx);
+  const expected = String(stored).substring(idx + 1);
+  const saltBytes = Utilities.newBlob(salt).getBytes();
+  let h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + String(plain));
+  for (let i = 0; i < AUTH.PBKDF_ITERATIONS; i++) {
+    h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, h.concat(saltBytes));
+  }
+  return Utilities.base64Encode(h) === expected;
+}
+
+// --- Direct (uncached) read of a member's auth row, incl. the password hash -----
+// Only auth functions may call this; never expose the hash to the client.
+function getMemberAuthByEmail_(email) {
+  const norm = normalizeEmail_(email);
+  if (!norm) return null;
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
+  if (!sheet || sheet.getLastRow() < 2) return null;
+  const width = Math.min(CONFIG.COLS.DATA.PASSWORD_HASH, sheet.getLastColumn());
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, width).getValues();
+  for (let i = 0; i < rows.length; i++) {
+    if (normalizeEmail_(rows[i][2]) === norm && rows[i][0]) {
+      return {
+        rowIndex: i + 2,
+        memberId: String(rows[i][0]),
+        fullName: String(rows[i][1]),
+        email: String(rows[i][2]),
+        role: normalizeRole_(rows[i][6]),
+        passwordHash: width >= CONFIG.COLS.DATA.PASSWORD_HASH ? String(rows[i][7] || '') : ''
+      };
+    }
+  }
+  return null;
+}
+
+// --- Stateless HMAC session tokens -----------------------------------------
+function getAuthSecret_() {
+  const props = PropertiesService.getScriptProperties();
+  let secret = props.getProperty('AUTH_SECRET');
+  if (!secret) {
+    secret = Utilities.getUuid() + Utilities.getUuid();
+    props.setProperty('AUTH_SECRET', secret);
+  }
+  return secret;
+}
+
+function b64url_(bytesOrStr) {
+  const b64 = (typeof bytesOrStr === 'string')
+    ? Utilities.base64Encode(bytesOrStr)
+    : Utilities.base64Encode(bytesOrStr);
+  return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function signToken_(memberId, role) {
+  const expiry = Date.now() + AUTH.TOKEN_TTL_MS;
+  const payload = memberId + '|' + role + '|' + expiry;
+  const payloadB64 = b64url_(payload);
+  const sig = b64url_(Utilities.computeHmacSha256Signature(payloadB64, getAuthSecret_()));
+  return payloadB64 + '.' + sig;
+}
+
+// Returns {memberId, role} or throws with an AUTH_* prefix the frontend detects.
+function verifyToken_(token) {
+  if (!token || String(token).indexOf('.') < 0) throw new Error('AUTH_INVALID: token');
+  const parts = String(token).split('.');
+  const payloadB64 = parts[0];
+  const sig = parts[1];
+  const expectedSig = b64url_(Utilities.computeHmacSha256Signature(payloadB64, getAuthSecret_()));
+  if (sig !== expectedSig) throw new Error('AUTH_INVALID: signature');
+  // decode payload (base64url -> string)
+  const b64 = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
+  const payload = Utilities.newBlob(Utilities.base64Decode(b64)).getDataAsString();
+  const seg = payload.split('|');
+  const memberId = seg[0], role = seg[1], expiry = Number(seg[2]);
+  if (!expiry || Date.now() > expiry) throw new Error('AUTH_EXPIRED: token');
+  return { memberId: memberId, role: role };
+}
+
+function requireSession_(token) {
+  return verifyToken_(token);
+}
+
+function requireAdminToken_(token) {
+  const s = verifyToken_(token);
+  if (s.role !== CONFIG.VALUES.ROLE_ADMIN) throw new Error('AUTH_FORBIDDEN: admin required');
+  return s;
+}
+
+// Backward-compatible admin guard: accepts EITHER a valid admin session token OR the
+// legacy shared admin password (kept as bootstrap/break-glass). Existing admin endpoints
+// pass whatever the client sends into the same trailing slot.
+function requireAdminAuth_(credential) {
+  try {
+    const s = verifyToken_(credential);
+    if (s.role === CONFIG.VALUES.ROLE_ADMIN) return s;
+    throw new Error('AUTH_FORBIDDEN: admin required');
+  } catch (e) {
+    if (String(e.message).indexOf('AUTH_FORBIDDEN') === 0) throw e;
+    // Not a valid admin token -> try the shared password fallback
+    if (verifyAdminPassword(credential)) return { memberId: AUTH.SHARED_ADMIN_ID, role: CONFIG.VALUES.ROLE_ADMIN };
+    throw new Error('AUTH_FORBIDDEN: invalid credential');
+  }
+}
+
+// Client-safe profile (never includes the password hash). Tolerates the shared-admin id.
+function getProfileFor_(memberId) {
+  if (String(memberId) === AUTH.SHARED_ADMIN_ID) {
+    return { memberId: AUTH.SHARED_ADMIN_ID, fullName: 'Quản trị viên', email: '', role: CONFIG.VALUES.ROLE_ADMIN, isSharedAdmin: true };
+  }
+  const m = getMemberById(memberId);
+  if (!m) throw new Error('AUTH_INVALID: member not found');
+  return {
+    memberId: m.memberId, fullName: m.fullName, email: m.email,
+    bankCode: m.bankCode, bankNumber: m.bankNumber, bankOwner: m.bankOwner,
+    role: m.role || CONFIG.VALUES.ROLE_MEMBER
+  };
+}
+
+// --- OTP (email code) flow via CacheService --------------------------------
+function requestPasswordCode(email) {
+  const norm = normalizeEmail_(email);
+  const cache = CacheService.getScriptCache();
+  // generic success below regardless of existence (anti-enumeration)
+  const member = norm ? getMemberAuthByEmail_(norm) : null;
+  if (!member) {
+    logEvent('INFO', 'OTP_REQUEST_UNKNOWN', norm, 'System');
+    return { success: true };
+  }
+  if (cache.get('otp_cooldown_' + norm)) throw new Error('OTP_COOLDOWN: vui lòng đợi trước khi gửi lại mã.');
+
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  cache.put('otp_' + norm, JSON.stringify({ code: code, attempts: 0 }), AUTH.OTP_TTL_SEC);
+  cache.put('otp_cooldown_' + norm, '1', AUTH.OTP_RESEND_COOLDOWN_SEC);
+
+  const clubName = getConfigValue('CLUB_NAME', 'HBAC');
+  try {
+    MailApp.sendEmail({
+      to: member.email,
+      name: clubName + ' Finance',
+      subject: `[${clubName}] Mã đăng nhập của bạn`,
+      htmlBody: `
+        <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333; line-height: 1.6; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden;">
+          <div style="background-color: #0ea5e9; padding: 20px; text-align: center;">
+            <h2 style="color: white; margin: 0; font-size: 20px;">MÃ ĐĂNG NHẬP</h2>
+          </div>
+          <div style="padding: 30px; text-align: center;">
+            <p style="margin-top: 0;">Chào <strong>${member.fullName}</strong>,</p>
+            <p>Dùng mã sau để đặt mật khẩu / đăng nhập vào <strong>${clubName} Finance</strong>:</p>
+            <div style="font-size: 34px; font-weight: bold; letter-spacing: 8px; color: #0284c7; margin: 24px 0;">${code}</div>
+            <p style="font-size: 13px; color: #6b7280;">Mã có hiệu lực trong 10 phút. Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>
+          </div>
+          <div style="background-color: #f9fafb; padding: 15px; text-align: center; font-size: 12px; color: #9ca3af; border-top: 1px solid #e5e7eb;">
+            <p style="margin: 0;">Email này được gửi tự động.</p>
+          </div>
+        </div>`
+    });
+  } catch (e) {
+    logEvent('ERROR', 'OTP_SEND_FAIL', `${norm}: ${e.message}`, 'System');
+    throw new Error('Không gửi được email mã. Vui lòng thử lại sau.');
+  }
+  logEvent('INFO', 'OTP_REQUEST', norm, 'System'); // never log the code itself
+  return { success: true };
+}
+
+function setPasswordWithCode(email, code, newPassword) {
+  const norm = normalizeEmail_(email);
+  const cache = CacheService.getScriptCache();
+  const raw = cache.get('otp_' + norm);
+  if (!raw) throw new Error('OTP_EXPIRED: mã đã hết hạn, vui lòng yêu cầu mã mới.');
+  const state = JSON.parse(raw);
+  state.attempts = (state.attempts || 0) + 1;
+  if (state.attempts > AUTH.OTP_MAX_ATTEMPTS) {
+    cache.remove('otp_' + norm);
+    throw new Error('OTP_LOCKED: nhập sai quá nhiều lần, vui lòng yêu cầu mã mới.');
+  }
+  if (String(code).trim() !== String(state.code)) {
+    cache.put('otp_' + norm, JSON.stringify(state), AUTH.OTP_TTL_SEC);
+    throw new Error('OTP_INVALID: mã không đúng.');
+  }
+  if (String(newPassword || '').length < AUTH.MIN_PASSWORD_LEN) {
+    throw new Error('WEAK_PASSWORD: mật khẩu cần tối thiểu ' + AUTH.MIN_PASSWORD_LEN + ' ký tự.');
+  }
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const member = getMemberAuthByEmail_(norm);
+    if (!member) throw new Error('AUTH_INVALID: member not found');
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
+    sheet.getRange(member.rowIndex, CONFIG.COLS.DATA.PASSWORD_HASH).setValue(hashPassword_(newPassword));
+    cache.remove('otp_' + norm);
+    logEvent('INFO', 'PASSWORD_SET', norm, member.fullName);
+    return { token: signToken_(member.memberId, member.role), profile: getProfileFor_(member.memberId) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// --- Login endpoints --------------------------------------------------------
+function login(email, password) {
+  const member = getMemberAuthByEmail_(email);
+  if (!member) throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
+  if (!member.passwordHash) throw new Error('NO_PASSWORD_SET: chưa đặt mật khẩu, vui lòng dùng "Lần đầu / Quên mật khẩu".');
+  if (!verifyPassword_(password, member.passwordHash)) throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
+  logEvent('INFO', 'LOGIN', member.email, member.fullName);
+  return { token: signToken_(member.memberId, member.role), profile: getProfileFor_(member.memberId) };
+}
+
+// Shared-password fallback / bootstrap: mints a full admin token with a synthetic identity.
+function adminLogin(sharedPassword) {
+  if (!verifyAdminPassword(sharedPassword)) throw new Error('LOGIN_FAILED: sai mật khẩu admin.');
+  logEvent('INFO', 'ADMIN_LOGIN', 'shared password', 'Admin (Web)');
+  return { token: signToken_(AUTH.SHARED_ADMIN_ID, CONFIG.VALUES.ROLE_ADMIN), profile: getProfileFor_(AUTH.SHARED_ADMIN_ID) };
+}
+
+// --- Authenticated member endpoints ----------------------------------------
+function getMyProfile(token) {
+  const s = requireSession_(token);
+  return getProfileFor_(s.memberId); // re-reads role so role changes apply next call
+}
+
+function getMyDebts(token) {
+  const s = requireSession_(token);
+  if (s.memberId === AUTH.SHARED_ADMIN_ID) return { totalDebt: 0, debts: [], paidHistory: [] };
+  return getMemberDebts(s.memberId);
+}
+
+function changePassword(token, oldPassword, newPassword) {
+  const s = requireSession_(token);
+  if (s.memberId === AUTH.SHARED_ADMIN_ID) throw new Error('AUTH_FORBIDDEN: phiên admin chung không đổi được mật khẩu cá nhân.');
+  const member = getMemberAuthByEmail_(getProfileFor_(s.memberId).email);
+  if (!member) throw new Error('AUTH_INVALID: member not found');
+  if (!verifyPassword_(oldPassword, member.passwordHash)) throw new Error('WRONG_PASSWORD: mật khẩu hiện tại không đúng.');
+  if (String(newPassword || '').length < AUTH.MIN_PASSWORD_LEN) throw new Error('WEAK_PASSWORD: mật khẩu cần tối thiểu ' + AUTH.MIN_PASSWORD_LEN + ' ký tự.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
+    sheet.getRange(member.rowIndex, CONFIG.COLS.DATA.PASSWORD_HASH).setValue(hashPassword_(newPassword));
+    logEvent('INFO', 'PASSWORD_CHANGE', member.email, member.fullName);
+    return { success: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Confirms payment for the AUTHENTICATED member only (memberId from token, not client).
+function confirmMyPayment(token, billId) {
+  const s = requireSession_(token);
+  if (s.memberId === AUTH.SHARED_ADMIN_ID) throw new Error('AUTH_FORBIDDEN: phiên admin chung không có khoản nợ.');
+  return confirmPayment_(billId, s.memberId);
+}
+
+// --- Admin: manage member roles & invites ----------------------------------
+function setMemberRole(token, memberId, role) {
+  requireAdminToken_(token);
+  const newRole = normalizeRole_(role);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][0]) === String(memberId)) {
+      sheet.getRange(i + 1, CONFIG.COLS.DATA.ROLE).setValue(newRole);
+      logEvent('INFO', 'ROLE_CHANGE', `${memberId} -> ${newRole}`, 'Admin (Web)');
+      return { success: true, role: newRole };
+    }
+  }
+  throw new Error('Không tìm thấy thành viên.');
+}
+
+// Admin triggers a set-password / reset invite (emails an OTP to the member).
+function adminInviteReset(token, memberId) {
+  requireAdminToken_(token);
+  const m = getMemberById(memberId);
+  if (!m || !m.email) throw new Error('Thành viên không có email.');
+  return requestPasswordCode(m.email);
 }
 
 function getMemberMap_() {
@@ -983,17 +1356,43 @@ function doPost(e) {
       case 'getMemberDebts':
         result = getMemberDebts(args[0]);
         break;
-      case 'verifyAdminPassword':
-        result = verifyAdminPassword(args[0]);
+      // --- Auth ---
+      case 'login':
+        result = login(args[0], args[1]);
         break;
+      case 'adminLogin':
+        result = adminLogin(args[0]);
+        break;
+      case 'requestPasswordCode':
+        result = requestPasswordCode(args[0]);
+        break;
+      case 'setPasswordWithCode':
+        result = setPasswordWithCode(args[0], args[1], args[2]);
+        break;
+      case 'getMyProfile':
+        result = getMyProfile(args[0]);
+        break;
+      case 'getMyDebts':
+        result = getMyDebts(args[0]);
+        break;
+      case 'changePassword':
+        result = changePassword(args[0], args[1], args[2]);
+        break;
+      case 'confirmMyPayment':
+        result = confirmMyPayment(args[0], args[1]);
+        break;
+      case 'setMemberRole':
+        result = setMemberRole(args[0], args[1], args[2]);
+        break;
+      case 'adminInviteReset':
+        result = adminInviteReset(args[0], args[1]);
+        break;
+      // --- App ---
       case 'createBillFromFormImproved':
         result = createBillFromFormImproved(args[0]);
         break;
       case 'getDashboardData':
         result = getDashboardData();
-        break;
-      case 'confirmPayment':
-        result = confirmPayment(args[0], args[1]);
         break;
       case 'updateSettings':
         result = updateSettings(args[0], args[1]);
@@ -1008,7 +1407,7 @@ function doPost(e) {
         result = toggleReminderTrigger(args[0], args[1]);
         break;
       case 'getUnpaidDebtSummary':
-        result = getUnpaidDebtSummary();
+        result = getUnpaidDebtSummary(args[0]);
         break;
       case 'triggerBillAction':
         result = triggerBillAction(args[0], args[1], args[2]);
