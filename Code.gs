@@ -35,7 +35,6 @@ const CONFIG = {
     REMINDER_DAYS_THRESHOLD: 2,
     INCLUDE_PAYER_IN_SPLIT: true,
     ADMIN_EMAIL: 'admin@example.com',
-    ADMIN_PASSWORD: '1234',
     AUTO_REMINDER_TIME: 9,
     ADMIN_REPORT_TIME: 20,
     // Số lần nhắc nợ tự động tối đa cho mỗi khoản. 0 = không giới hạn (gửi mãi tới khi trả).
@@ -55,8 +54,18 @@ const AUTH = {
   OTP_TTL_SEC: 600,                  // email code valid for 10 minutes
   OTP_RESEND_COOLDOWN_SEC: 60,       // min seconds between code requests per email
   OTP_MAX_ATTEMPTS: 5,               // wrong-code tries before the code is burned
-  MIN_PASSWORD_LEN: 6,
-  SHARED_ADMIN_ID: '__admin__'       // synthetic identity for shared-password login
+  MIN_PASSWORD_LEN: 6
+};
+
+// Canonical headers per data sheet — single source of truth for setupEverything()
+// and the lazy header init in createBillFromFormImproved.
+const SHEET_HEADERS = {
+  Bill: ['ID', 'Description', 'Total', 'PaidBy', 'SplitType', 'Date', 'Status', 'Reminded', 'CreatedBy'],
+  SplitDetail: ['BillID', 'MemberID', 'Amount', 'QR', 'Content', 'Status', 'PaidDate', 'ReminderCount'],
+  Data: ['MemberID', 'FullName', 'Email', 'BankCode', 'BankNumber', 'BankOwner', 'Role', 'PasswordHash'],
+  Bank: ['BankCode', 'BankName', 'VietQRID'],
+  SystemConfig: ['Key', 'Value', 'Description', 'LastUpdate'],
+  SystemLog: ['Timestamp', 'Level', 'Action', 'Details', 'User']
 };
 
 // ============================================
@@ -80,27 +89,62 @@ function onOpen() {
     .addItem('2. Gửi mail cho bill đang chọn', 'menuSendEmails')
     .addItem('3. Gửi nhắc nợ quá hạn ngay', 'menuSendReminders')
     .addSeparator()
-    .addSubMenu(ui.createMenu('⚙️ Cài đặt & Trigger')
-      .addItem('Bật nhắc nợ tự động (Hàng ngày)', 'setupDailyReminderTrigger')
-      .addItem('Tắt nhắc nợ tự động', 'removeDailyReminderTrigger')
-      .addItem('Khởi tạo Sheet Config/Log', 'initSystemSheets')
-      .addItem('Migrate: thêm cột Role/Password', 'menuEnsureDataSchema'))
+    .addItem('🔧 Khởi tạo / Kiểm tra hệ thống', 'menuSetupEverything')
     .addToUi();
 }
 
-function initSystemSheets() {
+// One button to create/verify the whole database. Idempotent: only creates what's
+// missing, never overwrites existing data or custom headers. Bật/tắt nhắc nợ tự động
+// nay nằm trong tab Cài đặt của web app.
+function setupEverything() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const created = [];
+  const existed = [];
+
+  // 1) Create any missing sheet with canonical headers (header-only; no data rows).
+  Object.keys(SHEET_HEADERS).forEach(name => {
+    let sheet = ss.getSheetByName(name);
+    if (!sheet) {
+      sheet = ss.insertSheet(name);
+      sheet.appendRow(SHEET_HEADERS[name]);
+      created.push(name);
+    } else {
+      existed.push(name);
+    }
+  });
+
+  // 2) Seed config defaults + ensure log sheet, then run column migrations.
   initializeConfigSheet();
   initializeLogSheet();
   ensureDataSchema_();
   ensureBillSchema_();
-  SpreadsheetApp.getUi().alert('Đã khởi tạo/kiểm tra các sheet hệ thống (gồm cột Role/Password và CreatedBy).');
+
+  // 3) Completeness check ("kiểm tra đủ").
+  const warnings = [];
+  const bank = ss.getSheetByName(CONFIG.SHEET.BANK);
+  if (!bank || bank.getLastRow() < 2) warnings.push('• Sheet "Bank" chưa có dữ liệu → QR sẽ không tạo được.');
+  const data = ss.getSheetByName(CONFIG.SHEET.DATA);
+  if (!data || data.getLastRow() < 2) warnings.push('• Sheet "Data" chưa có thành viên nào.');
+  else {
+    const roles = data.getRange(2, CONFIG.COLS.DATA.ROLE, data.getLastRow() - 1, 1).getValues();
+    if (!roles.some(r => String(r[0]).trim().toLowerCase() === CONFIG.VALUES.ROLE_ADMIN)) {
+      warnings.push('• Chưa có ai Role=admin → đặt "admin" cho 1 thành viên rồi dùng "Quên mật khẩu" để vào.');
+    }
+  }
+  return { created, existed, warnings };
 }
 
-// Standalone menu entry so admins can run the schema migration without re-init.
-function menuEnsureDataSchema() {
-  ensureDataSchema_();
-  ensureBillSchema_();
-  SpreadsheetApp.getUi().alert('Đã thêm/kiểm tra cột Role & PasswordHash (Data) và CreatedBy (Bill). Mặc định mọi thành viên = member.');
+function menuSetupEverything() {
+  const r = setupEverything();
+  const lines = [
+    'Khởi tạo / kiểm tra hoàn tất.',
+    '',
+    'Sheet đã tạo mới: ' + (r.created.length ? r.created.join(', ') : '(không có)'),
+    'Sheet đã có sẵn: ' + (r.existed.length ? r.existed.join(', ') : '(không có)'),
+    'Đã kiểm tra cột Role/PasswordHash (Data) & CreatedBy (Bill), seed SystemConfig + SystemLog.'
+  ];
+  if (r.warnings.length) lines.push('', '⚠️ Cần lưu ý:', r.warnings.join('\n'));
+  SpreadsheetApp.getUi().alert(lines.join('\n'));
 }
 
 // ============================================
@@ -260,7 +304,7 @@ function getDashboardData() {
 }
 
 function getLogs(filters, password) {
-  requireAdminAuth_(password); // before try: a wrong credential must reach the client as an error, not an empty log list
+  requireAdminToken_(password); // before try: a wrong credential must reach the client as an error, not an empty log list
   try {
     const sheet = initializeLogSheet();
     const limit = filters?.limit || 50;
@@ -296,7 +340,7 @@ function getLogs(filters, password) {
 }
 
 function getUnpaidDebtSummary(credential) {
-  requireAdminAuth_(credential); // guards per-member debt totals (was previously unguarded)
+  requireAdminToken_(credential); // guards per-member debt totals (was previously unguarded)
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const splitSheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
@@ -342,10 +386,7 @@ function createBillFromFormImproved(data) {
   try {
     // Any authenticated user may create. Admin-created bills go live (OPEN) immediately;
     // member-created bills are held as PENDING_APPROVAL until an admin approves.
-    // (data.token also accepts the legacy shared-admin password via requireAdminAuth_ fallback.)
-    let session;
-    try { session = requireSession_(data.token); }
-    catch (e) { requireAdminAuth_(data.token); session = { memberId: AUTH.SHARED_ADMIN_ID, role: CONFIG.VALUES.ROLE_ADMIN }; }
+    const session = requireSession_(data.token);
     const isAdmin = session.role === CONFIG.VALUES.ROLE_ADMIN;
     const billStatus = isAdmin ? CONFIG.VALUES.BILL_STATUS_OPEN : CONFIG.VALUES.BILL_STATUS_PENDING;
     const createdBy = session.memberId;
@@ -385,8 +426,8 @@ function createBillFromFormImproved(data) {
     let newBillId;
     try {
       // Initialize headers if empty
-      if (billSheet.getLastRow() === 0) billSheet.appendRow(['ID', 'Description', 'Total', 'PaidBy', 'SplitType', 'Date', 'Status', 'Reminded', 'CreatedBy']);
-      if (splitSheet.getLastRow() === 0) splitSheet.appendRow(['BillID', 'MemberID', 'Amount', 'QR', 'Content', 'Status', 'PaidDate', 'ReminderCount']);
+      if (billSheet.getLastRow() === 0) billSheet.appendRow(SHEET_HEADERS.Bill);
+      if (splitSheet.getLastRow() === 0) splitSheet.appendRow(SHEET_HEADERS.SplitDetail);
 
       const lastBillId = billSheet.getLastRow() > 1
         ? Number(billSheet.getRange(billSheet.getLastRow(), 1).getValue())
@@ -441,7 +482,7 @@ function createBillFromFormImproved(data) {
 
 function triggerBillAction(billId, action, password) {
   try {
-     requireAdminAuth_(password);
+     requireAdminToken_(password);
 
      const id = Number(billId);
      if (isNaN(id)) throw new Error("Invalid Bill ID");
@@ -527,7 +568,7 @@ function setBillStatus_(billId, status) {
 }
 
 function updateSettings(newSettings, password) {
-  requireAdminAuth_(password);
+  requireAdminToken_(password);
 
   const sheet = initializeConfigSheet();
   const data = sheet.getDataRange().getValues();
@@ -535,8 +576,6 @@ function updateSettings(newSettings, password) {
   for(let i=1; i<data.length; i++) map.set(data[i][0], i+1);
 
   Object.keys(newSettings).forEach(key => {
-    // Empty password field in the UI means "keep current" — never blank it out
-    if (key === 'ADMIN_PASSWORD' && String(newSettings[key] == null ? '' : newSettings[key]) === '') return;
     if(map.has(key)) {
       sheet.getRange(map.get(key), 2).setValue(newSettings[key]);
       sheet.getRange(map.get(key), 4).setValue(new Date()); // refresh LastUpdate
@@ -548,7 +587,7 @@ function updateSettings(newSettings, password) {
 }
 
 function testEmail(password) {
-  requireAdminAuth_(password);
+  requireAdminToken_(password);
   const email = Session.getEffectiveUser().getEmail();
   MailApp.sendEmail({
     to: email,
@@ -560,7 +599,7 @@ function testEmail(password) {
 // Web-facing wrapper: verifies the admin password, then toggles the daily reminder trigger.
 // The plain setup/remove functions stay public for the in-sheet menu (editors only).
 function toggleReminderTrigger(enable, password) {
-  requireAdminAuth_(password);
+  requireAdminToken_(password);
   if (enable) setupDailyReminderTrigger();
   else removeDailyReminderTrigger();
   return { success: true };
@@ -608,7 +647,7 @@ function initializeConfigSheet() {
   let sheet = ss.getSheetByName(CONFIG.SHEET.CONFIG);
   if (!sheet) {
     sheet = ss.insertSheet(CONFIG.SHEET.CONFIG);
-    sheet.appendRow(['Key', 'Value', 'Description', 'LastUpdate']);
+    sheet.appendRow(SHEET_HEADERS.SystemConfig);
   }
 
   // Ensure all default keys exist
@@ -629,7 +668,7 @@ function initializeLogSheet() {
   let sheet = ss.getSheetByName(CONFIG.SHEET.LOG);
   if (!sheet) {
     sheet = ss.insertSheet(CONFIG.SHEET.LOG);
-    sheet.appendRow(['Timestamp', 'Level', 'Action', 'Details', 'User']);
+    sheet.appendRow(SHEET_HEADERS.SystemLog);
   }
   return sheet;
 }
@@ -663,15 +702,6 @@ function getConfigValue(key, def) {
     }
   }
   return def;
-}
-
-function verifyAdminPassword(pass) {
-  const stored = String(getConfigValue('ADMIN_PASSWORD', CONFIG.DEFAULT_CONFIG.ADMIN_PASSWORD));
-  return String(pass) === stored;
-}
-
-function requireAdmin_(pass) {
-  if (!verifyAdminPassword(pass)) throw new Error('Sai mật khẩu admin.');
 }
 
 // ============================================
@@ -835,27 +865,8 @@ function requireAdminToken_(token) {
   return s;
 }
 
-// Backward-compatible admin guard: accepts EITHER a valid admin session token OR the
-// legacy shared admin password (kept as bootstrap/break-glass). Existing admin endpoints
-// pass whatever the client sends into the same trailing slot.
-function requireAdminAuth_(credential) {
-  try {
-    const s = verifyToken_(credential);
-    if (s.role === CONFIG.VALUES.ROLE_ADMIN) return s;
-    throw new Error('AUTH_FORBIDDEN: admin required');
-  } catch (e) {
-    if (String(e.message).indexOf('AUTH_FORBIDDEN') === 0) throw e;
-    // Not a valid admin token -> try the shared password fallback
-    if (verifyAdminPassword(credential)) return { memberId: AUTH.SHARED_ADMIN_ID, role: CONFIG.VALUES.ROLE_ADMIN };
-    throw new Error('AUTH_FORBIDDEN: invalid credential');
-  }
-}
-
-// Client-safe profile (never includes the password hash). Tolerates the shared-admin id.
+// Client-safe profile (never includes the password hash).
 function getProfileFor_(memberId) {
-  if (String(memberId) === AUTH.SHARED_ADMIN_ID) {
-    return { memberId: AUTH.SHARED_ADMIN_ID, fullName: 'Quản trị viên', email: '', role: CONFIG.VALUES.ROLE_ADMIN, isSharedAdmin: true };
-  }
   const m = getMemberById(memberId);
   if (!m) throw new Error('AUTH_INVALID: member not found');
   return {
@@ -950,17 +961,10 @@ function setPasswordWithCode(email, code, newPassword) {
 function login(email, password) {
   const member = getMemberAuthByEmail_(email);
   if (!member) throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
-  if (!member.passwordHash) throw new Error('NO_PASSWORD_SET: chưa đặt mật khẩu, vui lòng dùng "Lần đầu / Quên mật khẩu".');
+  if (!member.passwordHash) throw new Error('NO_PASSWORD_SET: chưa đặt mật khẩu, vui lòng dùng "Quên mật khẩu".');
   if (!verifyPassword_(password, member.passwordHash)) throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
   logEvent('INFO', 'LOGIN', member.email, member.fullName);
   return { token: signToken_(member.memberId, member.role), profile: getProfileFor_(member.memberId) };
-}
-
-// Shared-password fallback / bootstrap: mints a full admin token with a synthetic identity.
-function adminLogin(sharedPassword) {
-  if (!verifyAdminPassword(sharedPassword)) throw new Error('LOGIN_FAILED: sai mật khẩu admin.');
-  logEvent('INFO', 'ADMIN_LOGIN', 'shared password', 'Admin (Web)');
-  return { token: signToken_(AUTH.SHARED_ADMIN_ID, CONFIG.VALUES.ROLE_ADMIN), profile: getProfileFor_(AUTH.SHARED_ADMIN_ID) };
 }
 
 // --- Authenticated member endpoints ----------------------------------------
@@ -971,13 +975,11 @@ function getMyProfile(token) {
 
 function getMyDebts(token) {
   const s = requireSession_(token);
-  if (s.memberId === AUTH.SHARED_ADMIN_ID) return { totalDebt: 0, debts: [], paidHistory: [] };
   return getMemberDebts(s.memberId);
 }
 
 function changePassword(token, oldPassword, newPassword) {
   const s = requireSession_(token);
-  if (s.memberId === AUTH.SHARED_ADMIN_ID) throw new Error('AUTH_FORBIDDEN: phiên admin chung không đổi được mật khẩu cá nhân.');
   const member = getMemberAuthByEmail_(getProfileFor_(s.memberId).email);
   if (!member) throw new Error('AUTH_INVALID: member not found');
   if (!verifyPassword_(oldPassword, member.passwordHash)) throw new Error('WRONG_PASSWORD: mật khẩu hiện tại không đúng.');
@@ -999,7 +1001,6 @@ function changePassword(token, oldPassword, newPassword) {
 // memberId comes from the token, never the client.
 function confirmMyPayment(token, billId) {
   const s = requireSession_(token);
-  if (s.memberId === AUTH.SHARED_ADMIN_ID) throw new Error('AUTH_FORBIDDEN: phiên admin chung không có khoản nợ.');
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
@@ -1025,7 +1026,7 @@ function getPendingBills(token) {
   const splitSheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
   if (!billSheet || billSheet.getLastRow() < 2) return [];
   const memberMap = getMemberMap_();
-  const nameOf = (id) => { const m = memberMap.get(String(id)); return m ? m.fullName : String(id); };
+  const nameOf = (id) => getMemberName_(memberMap, id);
   const splitData = splitSheet ? splitSheet.getDataRange().getValues() : [];
   const billData = billSheet.getDataRange().getValues();
   const out = [];
@@ -1088,7 +1089,6 @@ function rejectBill(token, billId) {
 // PENDING splits for bills the caller owns (PaidBy == caller).
 function getPendingPaymentsForOwner(token) {
   const s = requireSession_(token);
-  if (s.memberId === AUTH.SHARED_ADMIN_ID) return [];
   return listPendingPayments_(s.memberId, false);
 }
 
@@ -1105,7 +1105,7 @@ function listPendingPayments_(ownerId, all) {
   const splitSheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
   if (!billSheet || !splitSheet) return [];
   const memberMap = getMemberMap_();
-  const nameOf = (id) => { const m = memberMap.get(String(id)); return m ? m.fullName : String(id); };
+  const nameOf = (id) => getMemberName_(memberMap, id);
   const billData = billSheet.getDataRange().getValues();
   const billInfo = new Map(); // id -> {desc, payerId, status}
   for (let i = 1; i < billData.length; i++) {
@@ -1205,6 +1205,12 @@ function getMemberMap_() {
   const map = new Map();
   getAllMembers().forEach(m => map.set(m.memberId, m));
   return map;
+}
+
+// Resolve a member's display name from a memberMap, falling back to the raw id.
+function getMemberName_(memberMap, id) {
+  const m = memberMap.get(String(id));
+  return m ? m.fullName : String(id);
 }
 
 function getBankMap_() {
@@ -1578,15 +1584,9 @@ function doPost(e) {
       case 'getData':
         result = getData();
         break;
-      case 'getMemberDebts':
-        result = getMemberDebts(args[0]);
-        break;
       // --- Auth ---
       case 'login':
         result = login(args[0], args[1]);
-        break;
-      case 'adminLogin':
-        result = adminLogin(args[0]);
         break;
       case 'requestPasswordCode':
         result = requestPasswordCode(args[0]);
