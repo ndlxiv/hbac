@@ -158,12 +158,41 @@ function getData() {
   try {
     return {
       members: getAllMembers(),
-      settings: getSettings()
+      settings: getSettings(),
+      banks: getAllBanks()
     };
   } catch (e) {
     logEvent('ERROR', 'getData', e.toString());
     throw e;
   }
+}
+
+// Bank list for the editable bank dropdown (code + display name). Empty if Bank sheet unset.
+function getAllBanks() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.SHEET.BANK);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues()
+    .filter(r => r[0])
+    .map(r => ({ code: String(r[0]), name: String(r[1]) }));
+}
+
+// Member updates THEIR OWN bank info (account holder / bank / number). memberId from token.
+function updateMyBank(token, bank) {
+  const s = requireSession_(token);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][0]) === String(s.memberId)) {
+      sheet.getRange(i + 1, CONFIG.COLS.DATA.BANK_CODE, 1, 3).setValues([[
+        String(bank.bankCode || ''), String(bank.bankNumber || ''), String(bank.bankOwner || '')
+      ]]);
+      logEvent('INFO', 'UPDATE_BANK', s.memberId, getProfileFor_(s.memberId).fullName);
+      return getProfileFor_(s.memberId); // updated profile so client refreshes
+    }
+  }
+  throw new Error('Không tìm thấy thành viên.');
 }
 
 function getMemberDebts(memberId) {
@@ -1611,6 +1640,9 @@ function doPost(e) {
         break;
       case 'changePassword':
         result = changePassword(args[0], args[1], args[2]);
+        break;
+      case 'updateMyBank':
+        result = updateMyBank(args[0], args[1]);
         break;
       case 'confirmMyPayment':
         result = confirmMyPayment(args[0], args[1]);
