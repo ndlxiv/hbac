@@ -1252,6 +1252,28 @@
         finally { setLoadingReport(false); }
       }
 
+      // Export the loaded debt report as a CSV file (opens in Google Sheets / Excel).
+      const downloadDebtCsv = () => {
+        if (!reportData || !reportData.length) return;
+        const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        const total = reportData.reduce((s, r) => s + (Number(r.totalDebt) || 0), 0);
+        const lines = [
+          ['Ma thanh vien', 'Ho ten', 'Tong no (VND)'].map(esc).join(','),
+          ...reportData.map(r => [r.memberId, r.fullName, Number(r.totalDebt) || 0].map(esc).join(',')),
+          ['', 'TONG CONG', total].map(esc).join(',')
+        ];
+        // BOM so Excel reads UTF-8 (Vietnamese) correctly.
+        const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const d = new Date();
+        const stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `bao-cao-no-${stamp}.csv`;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(a.href);
+        toast.success('Đã tải file báo cáo (.csv)');
+      };
+
       const handleBillAction = async (action) => {
         if(!targetBillId) return toast.error("Nhập Bill ID");
         if(!(await confirm(`Xác nhận thực hiện trên Bill #${targetBillId}?`, { title: 'Thao tác Bill' }))) return;
@@ -1318,11 +1340,18 @@
             <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Công cụ Admin</h3>
             <div className="grid gap-3 sm:grid-cols-2 sm:items-start">
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
-                 <div className="mb-2 flex items-center justify-between">
+                 <div className="mb-2 flex items-center justify-between gap-2">
                    <span className="text-xs font-bold text-slate-600 dark:text-slate-300">Báo cáo nợ</span>
-                   <button onClick={loadDebtReport} disabled={loadingReport} className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-200 dark:hover:bg-navy-700">
-                     {loadingReport ? <Loader2 size={12} className="animate-spin" /> : <FileText size={12}/>} Xuất danh sách
-                   </button>
+                   <div className="flex items-center gap-1.5">
+                     <button onClick={loadDebtReport} disabled={loadingReport} className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-200 dark:hover:bg-navy-700">
+                       {loadingReport ? <Loader2 size={12} className="animate-spin" /> : <FileText size={12}/>} {reportData ? 'Tải lại' : 'Xuất danh sách'}
+                     </button>
+                     {reportData && reportData.length > 0 && (
+                       <button onClick={downloadDebtCsv} title="Tải file .csv (mở bằng Google Sheets/Excel)" className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60">
+                         <Save size={12} /> Tải .csv
+                       </button>
+                     )}
+                   </div>
                  </div>
                  {reportData && (
                    <div className="max-h-40 overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 dark:border-navy-700 dark:bg-navy-800">
