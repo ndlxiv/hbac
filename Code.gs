@@ -49,7 +49,10 @@ const CONFIG = {
 // Auth tuning constants — kept in code (NOT SystemConfig) so they never appear in
 // the client-visible config list returned by getSettings().
 const AUTH = {
-  PBKDF_ITERATIONS: 50000,           // salted SHA-256 stretching (see hashPassword_)
+  PBKDF_ITERATIONS: 1000,            // salted SHA-256 stretching (see hashPassword_). Kept low because
+                                     // Utilities.computeDigest is slow on Apps Script: 50k vòng làm đăng
+                                     // nhập mất hàng chục giây. 1000 vòng ~ dưới 1s. Số vòng được nhúng
+                                     // vào hash nên có thể chỉnh sau mà không phá hash cũ.
   TOKEN_TTL_MS: 12 * 60 * 60 * 1000, // session token lifetime: 12h
   OTP_TTL_SEC: 600,                  // email code valid for 10 minutes
   OTP_RESEND_COOLDOWN_SEC: 60,       // min seconds between code requests per email
@@ -758,33 +761,38 @@ function normalizeEmail_(email) {
 
 // --- Password hashing (Apps Script primitives only) -------------------------
 // No bcrypt/scrypt in Apps Script. We use salted, iterated SHA-256.
-// TRADEOFF: iterated SHA-256 is NOT a purpose-built KDF and is far weaker per guess
-// than bcrypt/argon2; the 6-min execution cap limits how high iterations can go.
-// This stops casual Sheet readers, not a determined attacker. It is acceptable here
-// because hashes never leave the server (getAllMembers excludes col 8), the per-user
-// salt defeats rainbow tables, and the email OTP is the reset path.
-function hashPassword_(plain) {
-  const salt = Utilities.getUuid();
+// Stored format: "salt:iterations:base64hash" — the iteration count is embedded so the
+// cost can be retuned later without breaking existing hashes, and so legacy 2-part
+// hashes (the old 50k-iteration format) can be detected and routed to a reset.
+// TRADEOFF: iterated SHA-256 is NOT a purpose-built KDF; acceptable here because hashes
+// never leave the server (getAllMembers excludes col 8), the per-user salt defeats
+// rainbow tables, and the email OTP is the reset path.
+function digestLoop_(salt, plain, iterations) {
   const saltBytes = Utilities.newBlob(salt).getBytes();
   let h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + String(plain));
-  for (let i = 0; i < AUTH.PBKDF_ITERATIONS; i++) {
+  for (let i = 0; i < iterations; i++) {
     h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, h.concat(saltBytes));
   }
-  return salt + ':' + Utilities.base64Encode(h);
+  return Utilities.base64Encode(h);
+}
+
+function hashPassword_(plain) {
+  const salt = Utilities.getUuid();
+  return salt + ':' + AUTH.PBKDF_ITERATIONS + ':' + digestLoop_(salt, plain, AUTH.PBKDF_ITERATIONS);
+}
+
+// True if a stored hash is missing or in the legacy (pre-retune) format → needs reset.
+function hashNeedsReset_(stored) {
+  return !stored || String(stored).split(':').length !== 3;
 }
 
 function verifyPassword_(plain, stored) {
-  if (!stored) return false; // no password set
-  const idx = String(stored).indexOf(':');
-  if (idx < 0) return false;
-  const salt = String(stored).substring(0, idx);
-  const expected = String(stored).substring(idx + 1);
-  const saltBytes = Utilities.newBlob(salt).getBytes();
-  let h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + String(plain));
-  for (let i = 0; i < AUTH.PBKDF_ITERATIONS; i++) {
-    h = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, h.concat(saltBytes));
-  }
-  return Utilities.base64Encode(h) === expected;
+  if (hashNeedsReset_(stored)) return false; // no password set, or legacy format → force reset
+  const parts = String(stored).split(':');
+  const salt = parts[0];
+  const iterations = Number(parts[1]) || AUTH.PBKDF_ITERATIONS;
+  const expected = parts[2];
+  return digestLoop_(salt, plain, iterations) === expected;
 }
 
 // --- Direct (uncached) read of a member's auth row, incl. the password hash -----
@@ -961,7 +969,8 @@ function setPasswordWithCode(email, code, newPassword) {
 function login(email, password) {
   const member = getMemberAuthByEmail_(email);
   if (!member) throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
-  if (!member.passwordHash) throw new Error('NO_PASSWORD_SET: chưa đặt mật khẩu, vui lòng dùng "Quên mật khẩu".');
+  // No password yet, OR a legacy (slow 50k) hash → guide the user to set/reset via OTP.
+  if (hashNeedsReset_(member.passwordHash)) throw new Error('NO_PASSWORD_SET: chưa đặt mật khẩu, vui lòng dùng "Quên mật khẩu".');
   if (!verifyPassword_(password, member.passwordHash)) throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
   logEvent('INFO', 'LOGIN', member.email, member.fullName);
   return { token: signToken_(member.memberId, member.role), profile: getProfileFor_(member.memberId) };
