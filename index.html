@@ -744,7 +744,7 @@
 
     // --- Portal Component ---
     function Portal({ settings }) {
-      const { token, member, logout } = useAuth();
+      const { token, member } = useAuth();
       const handleAuthError = useAuthGuard();
 
       const [debts, setDebts] = useState(null);
@@ -822,18 +822,13 @@
       // Profile hero — shared across member & shared-admin views
       const hero = (
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-navy-800 via-navy-700 to-brand-700 p-5 text-white shadow-lg sm:p-6">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="mb-1 text-xs font-medium text-brand-100">Xin chào,</p>
-              <h2 className="break-words text-2xl font-bold">{member?.fullName}</h2>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {roleBadge}
-                {member?.email && <span className="inline-flex items-center gap-1 text-xs text-brand-100/90"><Mail size={12} /> {member.email}</span>}
-              </div>
+          <div className="min-w-0">
+            <p className="mb-1 text-xs font-medium text-brand-100">Xin chào,</p>
+            <h2 className="break-words text-2xl font-bold">{member?.fullName}</h2>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {roleBadge}
+              {member?.email && <span className="inline-flex items-center gap-1 text-xs text-brand-100/90"><Mail size={12} /> {member.email}</span>}
             </div>
-            <button onClick={logout} className="flex shrink-0 items-center gap-1 rounded-lg border border-white/40 bg-white/15 px-3 py-1.5 text-xs backdrop-blur-sm transition-colors hover:bg-white/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60">
-              <LogOut size={12} /> Đăng xuất
-            </button>
           </div>
           <div className="mt-6 flex gap-6">
             <div>
@@ -1862,7 +1857,13 @@
                   <p className="text-xs font-medium text-slate-400 md:hidden">@hbac.hust</p>
                 </div>
               </div>
-              <ThemeToggle className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700 md:hidden" />
+              <div className="flex items-center gap-2 md:hidden">
+                <ThemeToggle className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
+                <button onClick={auth.logout} aria-label="Đăng xuất" title="Đăng xuất"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-rose-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-300">
+                  <LogOut size={18} />
+                </button>
+              </div>
             </header>
 
             {/* Main Content */}
