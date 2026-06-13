@@ -1275,6 +1275,7 @@
       const [reportData, setReportData] = useState(null);
       const [showReport, setShowReport] = useState(false);
       const [creatingSheet, setCreatingSheet] = useState(false);
+      const [sheetUrl, setSheetUrl] = useState('');
       const [targetBillId, setTargetBillId] = useState('');
       // Members & roles
       const [memberRoles, setMemberRoles] = useState({});
@@ -1307,6 +1308,7 @@
         try {
            const res = await api.getUnpaidDebtSummary(token);
            setReportData(res);
+           setSheetUrl(''); // clear any stale export link
            setShowReport(true); // open the preview popup
         } catch(e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
         finally { setLoadingReport(false); }
@@ -1317,7 +1319,13 @@
         setCreatingSheet(true);
         try {
           const res = await api.exportDebtReportToSheet(token);
-          if (res?.url) { window.open(res.url, '_blank', 'noopener'); toast.success('Đã tạo Google Sheet.'); }
+          if (res?.url) {
+            setSheetUrl(res.url);
+            // Try to open, but the popup may be blocked (window.open after await) — the
+            // link is also shown in the popup so the user can always open/copy it.
+            const w = window.open(res.url, '_blank', 'noopener');
+            toast.success(w ? 'Đã tạo Google Sheet.' : 'Đã tạo Google Sheet — bấm "Mở Sheet".');
+          }
         } catch (e) { if (!handleAuthError(e)) toast.error('Lỗi tạo Sheet: ' + friendlyError(e)); }
         finally { setCreatingSheet(false); }
       };
@@ -1531,10 +1539,16 @@
                     </table>
                   )}
                 </div>
+                {/* Created-sheet link (popup-blockers can stop auto-open, so always show it) */}
+                {sheetUrl && (
+                  <a href={sheetUrl} target="_blank" rel="noopener" className="mx-5 mb-1 mt-2 flex items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 py-2.5 text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-100 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-300">
+                    <FileText size={16} /> Mở Google Sheet ↗
+                  </a>
+                )}
                 {/* Actions */}
                 <div className="flex flex-col gap-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700 sm:flex-row">
                   <button onClick={exportToSheet} disabled={creatingSheet || reportData.length === 0} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50">
-                    {creatingSheet ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} />} Tạo Google Sheet
+                    {creatingSheet ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} />} {sheetUrl ? 'Tạo lại' : 'Tạo Google Sheet'}
                   </button>
                   <button onClick={downloadDebtCsv} disabled={reportData.length === 0} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50">
                     <Save size={16} /> Tải về CSV
