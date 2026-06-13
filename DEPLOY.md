@@ -6,14 +6,15 @@ Tài liệu này tóm tắt những việc **người triển khai** cần làm 
 
 ---
 
-## 1. Google Sheet — chạy migration (BẮT BUỘC, làm trước)
+## 1. Google Sheet — khởi tạo bằng 1 nút (BẮT BUỘC, làm trước)
 
-Mở Google Sheet → menu **HBAC Finance → Migrate: thêm cột Role/Password**.
-- Sheet `Data`: thêm **`Role`** (cột 7) và **`PasswordHash`** (cột 8). Mặc định mọi thành viên = `member`. (`PasswordHash` trống = "chưa đặt mật khẩu" → đặt qua luồng "Quên mật khẩu").
-- Sheet `Bill`: thêm **`CreatedBy`** (cột 9) — lưu người tạo bill (phục vụ duyệt bill).
-- An toàn để chạy lại nhiều lần (idempotent).
+Mở Google Sheet → menu **HBAC Finance → 🔧 Khởi tạo / Kiểm tra hệ thống**. Một nút duy nhất, **idempotent** (kiểm tra-trước-khi-tạo, không ghi đè dữ liệu sẵn có):
+- Tạo mọi sheet còn thiếu với header đúng: `Bill`, `SplitDetail`, `Data`, `Bank`, `SystemConfig`, `SystemLog`.
+- Thêm cột migration: `Role` + `PasswordHash` (sheet `Data`), `CreatedBy` (sheet `Bill`); mặc định thành viên = `member`.
+- Seed các khóa cấu hình mặc định + sheet log.
+- Báo cáo tóm tắt (đã tạo / đã có) kèm **cảnh báo**: `Bank` trống (QR không chạy), chưa có ai `Role=admin`, `Data` chưa có thành viên.
 
-Sau đó **gán quyền admin**: gõ `admin` vào cột `Role` cho (các) quản trị viên — hoặc làm sau trong app ở tab **Cài đặt → Thành viên & phân quyền**.
+Sau đó nhập dữ liệu thành viên vào `Data`, dữ liệu ngân hàng vào `Bank`, rồi **gán quyền admin**: gõ `admin` vào cột `Role` cho (các) quản trị viên — hoặc làm sau ở tab **Cài đặt → Thành viên & phân quyền**.
 
 ### Trạng thái mới cần biết
 - **SPLIT.Status**: `UNPAID` → (thành viên bấm "đã chuyển") `PENDING` → (chủ bill/admin duyệt) `PAID`; từ chối → `UNPAID`.
@@ -22,7 +23,7 @@ Sau đó **gán quyền admin**: gõ `admin` vào cột `Role` cho (các) quản
 ## 2. Apps Script — dán code & cấp quyền & deploy
 
 1. Mở **Apps Script editor**, dán toàn bộ `Code.gs` mới.
-2. **Cấp quyền scope mới**: chạy thử 1 hàm bất kỳ (vd `initSystemSheets`) một lần để Google xin cấp quyền **MailApp / PropertiesService / CacheService / LockService**. Bấm Authorize.
+2. **Cấp quyền scope mới**: chạy menu **🔧 Khởi tạo / Kiểm tra hệ thống** một lần để Google xin cấp quyền **MailApp / PropertiesService / CacheService / LockService**. Bấm Authorize.
    - Lần đầu chạy auth sẽ tự sinh khóa bí mật `AUTH_SECRET` trong Script Properties (dùng để ký token phiên). Không cần tạo tay.
 3. **Deploy → Manage deployments → Edit (✏️) → Version: New version → Deploy**.
    - URL `…/exec` **giữ nguyên** → **không cần** sửa `WEB_APP_URL` trong `index.html`.
@@ -32,9 +33,8 @@ Sau đó **gán quyền admin**: gõ `admin` vào cột `Role` cho (các) quản
 
 ## 3. Tài khoản admin (bootstrap)
 
-- **Bắt buộc đăng nhập bằng email + mật khẩu** — không còn màn "đăng nhập nhanh" bằng mật khẩu chung.
-- Bootstrap admin đầu tiên: trong sheet `Data`, gõ `admin` vào cột `Role` cho người phụ trách (email của họ phải có trong cột EMAIL) → người đó vào màn đăng nhập bấm **Quên mật khẩu** → nhận mã qua email → đặt mật khẩu → đăng nhập với quyền admin. Sau đó có thể gán role cho người khác trong **Cài đặt → Thành viên & phân quyền**.
-- (Mật khẩu chung `ADMIN_PASSWORD` trong `SystemConfig` vẫn được chấp nhận ở tầng backend như credential dự phòng cho script, nhưng **không còn lối đăng nhập trên giao diện**.)
+- **Bắt buộc đăng nhập bằng email + mật khẩu**; quyền admin **chỉ** đến từ `Role=admin`. Lối "mật khẩu admin chung" đã bị **gỡ bỏ hoàn toàn** (cả UI lẫn backend).
+- Bootstrap admin đầu tiên: trong sheet `Data`, gõ `admin` vào cột `Role` cho người phụ trách (email phải có trong cột EMAIL) → người đó vào màn đăng nhập bấm **Quên mật khẩu** → nhận mã qua email → đặt mật khẩu → đăng nhập với quyền admin. Sau đó gán role cho người khác trong **Cài đặt → Thành viên & phân quyền**.
 
 ## 4. Frontend (Vercel)
 
