@@ -145,12 +145,12 @@
       getData: () => run('getData'),
       // --- Auth ---
       login: (email, password) => run('login', email, password),
-      adminLogin: (sharedPassword) => run('adminLogin', sharedPassword),
       requestPasswordCode: (email) => run('requestPasswordCode', email),
       setPasswordWithCode: (email, code, newPassword) => run('setPasswordWithCode', email, code, newPassword),
       getMyProfile: (token) => run('getMyProfile', token),
       getMyDebts: (token) => run('getMyDebts', token),
       changePassword: (token, oldPassword, newPassword) => run('changePassword', token, oldPassword, newPassword),
+      updateMyBank: (token, bank) => run('updateMyBank', token, bank),
       confirmMyPayment: (token, billId) => run('confirmMyPayment', token, billId),
       setMemberRole: (token, memberId, role) => run('setMemberRole', token, memberId, role),
       adminInviteReset: (token, memberId) => run('adminInviteReset', token, memberId),
@@ -442,13 +442,13 @@
                     <Lock size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                     <input type="password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => e.key === 'Enter' && doLogin()} placeholder="Mật khẩu" className={field + ' pl-9'} />
                   </div>
+                  <div className="mt-1.5 text-right">
+                    <button type="button" onClick={() => { setMode('forgot'); setStep(1); }} className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">Quên mật khẩu?</button>
+                  </div>
                 </div>
                 <button onClick={doLogin} disabled={busy} className={primaryBtn}>
                   {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />} Đăng nhập
                 </button>
-                <div className="pt-1 text-center text-xs">
-                  <button onClick={() => { setMode('forgot'); setStep(1); }} className="font-semibold text-brand-600 hover:underline dark:text-brand-400">Quên mật khẩu</button>
-                </div>
               </div>
             )}
 
@@ -713,17 +713,19 @@
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <label className="flex cursor-pointer items-center">
-                <input
-                  type="checkbox"
-                  checked={sendEmail}
-                  onChange={e => setSendEmail(e.target.checked)}
-                  className="h-4 w-4 rounded text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500/60"
-                />
-                <span className="ml-3 flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-200"><Mail size={16} className="text-brand-500" /> Gửi email thông báo ngay</span>
-              </label>
-            </div>
+            {isAdmin && (
+              <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+                <label className="flex cursor-pointer items-center">
+                  <input
+                    type="checkbox"
+                    checked={sendEmail}
+                    onChange={e => setSendEmail(e.target.checked)}
+                    className="h-4 w-4 rounded text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500/60"
+                  />
+                  <span className="ml-3 flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-200"><Mail size={16} className="text-brand-500" /> Gửi email thông báo ngay</span>
+                </label>
+              </div>
+            )}
 
             <button
               disabled={loading}
@@ -742,10 +744,9 @@
     function Portal({ settings }) {
       const { token, member, logout } = useAuth();
       const handleAuthError = useAuthGuard();
-      const isSharedAdmin = !!member?.isSharedAdmin;
 
       const [debts, setDebts] = useState(null);
-      const [loading, setLoading] = useState(!isSharedAdmin);
+      const [loading, setLoading] = useState(true);
       const [view, setView] = useState('unpaid');
       const [confirmingId, setConfirmingId] = useState(null);
 
@@ -753,13 +754,6 @@
       const [ownerPending, setOwnerPending] = useState([]);
       const [reviewingKey, setReviewingKey] = useState(null);
       const [createdBills, setCreatedBills] = useState([]);
-
-      // Change-password form
-      const [showPwd, setShowPwd] = useState(false);
-      const [oldPwd, setOldPwd] = useState('');
-      const [newPwd, setNewPwd] = useState('');
-      const [confirmPwd, setConfirmPwd] = useState('');
-      const [savingPwd, setSavingPwd] = useState(false);
 
       const toast = useToast();
       const confirm = useConfirm();
@@ -770,7 +764,6 @@
       const overdueThreshold = Number.isFinite(rawThreshold) ? rawThreshold : 3;
 
       const loadDebts = useCallback(async () => {
-        if (isSharedAdmin) { setLoading(false); return; }
         setLoading(true);
         try {
           const [data, pending, created] = await Promise.all([
@@ -786,7 +779,7 @@
         } finally {
           setLoading(false);
         }
-      }, [token, isSharedAdmin]);
+      }, [token]);
 
       useEffect(() => { loadDebts(); }, [loadDebts]);
 
@@ -818,22 +811,6 @@
         }
       };
 
-      const handleChangePassword = async () => {
-        if (savingPwd) return;
-        if (newPwd.length < 6) return toast.error('Mật khẩu mới cần tối thiểu 6 ký tự.');
-        if (newPwd !== confirmPwd) return toast.error('Mật khẩu xác nhận không khớp.');
-        setSavingPwd(true);
-        try {
-          await api.changePassword(token, oldPwd, newPwd);
-          toast.success('Đã đổi mật khẩu!');
-          setOldPwd(''); setNewPwd(''); setConfirmPwd(''); setShowPwd(false);
-        } catch (e) {
-          if (!handleAuthError(e)) toast.error(friendlyError(e));
-        } finally {
-          setSavingPwd(false);
-        }
-      };
-
       const roleBadge = (
         <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${member?.role === 'admin' ? 'bg-amber-400/20 text-amber-100' : 'bg-white/15 text-brand-100'}`}>
           {member?.role === 'admin' ? <ShieldCheck size={11} /> : <User size={11} />} {member?.role === 'admin' ? 'Admin' : 'Thành viên'}
@@ -856,34 +833,19 @@
               <LogOut size={12} /> Đăng xuất
             </button>
           </div>
-          {!isSharedAdmin && (
-            <div className="mt-6 flex gap-6">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Tổng nợ</p>
-                <p className="text-xl font-bold">{(debts?.totalDebt || 0).toLocaleString()} đ</p>
-              </div>
-              <div className="w-px bg-white/20"></div>
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Chưa trả</p>
-                <p className="text-xl font-bold">{debts?.debts?.length || 0}</p>
-              </div>
+          <div className="mt-6 flex gap-6">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Tổng nợ</p>
+              <p className="text-xl font-bold">{(debts?.totalDebt || 0).toLocaleString()} đ</p>
             </div>
-          )}
-        </div>
-      );
-
-      // Shared-admin session has no personal sheet row — show only the hero + a note.
-      if (isSharedAdmin) {
-        return (
-          <div className="mx-auto max-w-4xl space-y-4">
-            {hero}
-            <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 text-sm text-slate-500 shadow-sm dark:border-navy-700 dark:bg-navy-800 dark:text-slate-400">
-              <ShieldCheck size={20} className="shrink-0 text-brand-500" />
-              <p>Bạn đang dùng <strong>phiên admin chung</strong> (mật khẩu dự phòng). Phiên này không gắn với khoản nợ hay hồ sơ cá nhân nào.</p>
+            <div className="w-px bg-white/20"></div>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Chưa trả</p>
+              <p className="text-xl font-bold">{debts?.debts?.length || 0}</p>
             </div>
           </div>
-        );
-      }
+        </div>
+      );
 
       // --- SKELETON LOADING UI ---
       if (loading) {
@@ -922,34 +884,6 @@
       return (
         <div className="mx-auto max-w-4xl space-y-4">
           {hero}
-
-          {/* Bank info + change password */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400"><Calculator size={14} /> Thông tin ngân hàng</p>
-              <dl className="space-y-1.5 text-sm">
-                <div className="flex justify-between gap-2"><dt className="text-slate-400">Chủ tài khoản</dt><dd className="font-semibold text-slate-700 dark:text-slate-100">{member?.bankOwner || '—'}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-slate-400">Ngân hàng</dt><dd className="font-semibold text-slate-700 dark:text-slate-100">{member?.bankCode || '—'}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-slate-400">Số tài khoản</dt><dd className="select-all font-semibold text-slate-700 dark:text-slate-100">{member?.bankNumber || '—'}</dd></div>
-              </dl>
-            </div>
-            <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <button onClick={() => setShowPwd(v => !v)} className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400 focus-visible:outline-none">
-                <span className="flex items-center gap-2"><KeyRound size={14} /> Đổi mật khẩu</span>
-                <span className="text-brand-600 dark:text-brand-400">{showPwd ? 'Đóng' : 'Mở'}</span>
-              </button>
-              {showPwd && (
-                <div className="mt-3 space-y-2">
-                  <input type="password" value={oldPwd} onChange={e => setOldPwd(e.target.value)} placeholder="Mật khẩu hiện tại" className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100" />
-                  <input type="password" value={newPwd} onChange={e => setNewPwd(e.target.value)} placeholder="Mật khẩu mới (≥ 6 ký tự)" className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100" />
-                  <input type="password" value={confirmPwd} onChange={e => setConfirmPwd(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleChangePassword()} placeholder="Nhập lại mật khẩu mới" className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100" />
-                  <button onClick={handleChangePassword} disabled={savingPwd} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-700 disabled:opacity-60">
-                    {savingPwd ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu mật khẩu
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
 
           {/* Khoản chờ bạn duyệt (chủ bill) */}
           {ownerPending.length > 0 && (
@@ -1159,6 +1093,103 @@
       );
     }
 
+    // --- Personal account settings (bank info + change password) — both roles ---
+    function AccountSettings({ banks }) {
+      const { token, member, setMember } = useAuth();
+      const handleAuthError = useAuthGuard();
+      const toast = useToast();
+
+      const [bankOwner, setBankOwner] = useState(member?.bankOwner || '');
+      const [bankCode, setBankCode] = useState(member?.bankCode || '');
+      const [bankNumber, setBankNumber] = useState(member?.bankNumber || '');
+      const [savingBank, setSavingBank] = useState(false);
+
+      const [oldPwd, setOldPwd] = useState('');
+      const [newPwd, setNewPwd] = useState('');
+      const [confirmPwd, setConfirmPwd] = useState('');
+      const [savingPwd, setSavingPwd] = useState(false);
+
+      const fieldCls = "w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition-shadow focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100";
+      const labelCls = "mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400";
+
+      const saveBank = async () => {
+        if (savingBank) return;
+        setSavingBank(true);
+        try {
+          const profile = await api.updateMyBank(token, { bankOwner, bankCode, bankNumber });
+          if (profile) setMember(profile);
+          toast.success('Đã lưu thông tin ngân hàng!');
+        } catch (e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
+        finally { setSavingBank(false); }
+      };
+
+      const savePassword = async () => {
+        if (savingPwd) return;
+        if (newPwd.length < 6) return toast.error('Mật khẩu mới cần tối thiểu 6 ký tự.');
+        if (newPwd !== confirmPwd) return toast.error('Mật khẩu xác nhận không khớp.');
+        setSavingPwd(true);
+        try {
+          await api.changePassword(token, oldPwd, newPwd);
+          toast.success('Đã đổi mật khẩu!');
+          setOldPwd(''); setNewPwd(''); setConfirmPwd('');
+        } catch (e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
+        finally { setSavingPwd(false); }
+      };
+
+      return (
+        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+          {/* Bank info — editable */}
+          <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200"><Calculator size={16} className="text-brand-600 dark:text-brand-400" /> Thông tin ngân hàng</h3>
+            <p className="text-xs text-slate-400">Dùng để người khác chuyển khoản & tạo mã QR cho bạn.</p>
+            <div>
+              <label className={labelCls}>Chủ tài khoản</label>
+              <input value={bankOwner} onChange={e => setBankOwner(e.target.value)} placeholder="VD: NGUYEN VAN AN" className={fieldCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Ngân hàng</label>
+              {banks && banks.length ? (
+                <select value={bankCode} onChange={e => setBankCode(e.target.value)} className={fieldCls}>
+                  <option value="">— Chọn ngân hàng —</option>
+                  {banks.map(b => <option key={b.code} value={b.code}>{b.name} ({b.code})</option>)}
+                </select>
+              ) : (
+                <input value={bankCode} onChange={e => setBankCode(e.target.value)} placeholder="Mã ngân hàng (VD: 970423)" className={fieldCls} />
+              )}
+            </div>
+            <div>
+              <label className={labelCls}>Số tài khoản</label>
+              <input value={bankNumber} onChange={e => setBankNumber(e.target.value)} inputMode="numeric" placeholder="Số tài khoản" className={fieldCls} />
+            </div>
+            <button onClick={saveBank} disabled={savingBank} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60">
+              {savingBank ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu thông tin
+            </button>
+          </div>
+
+          {/* Change password */}
+          <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200"><KeyRound size={16} className="text-brand-600 dark:text-brand-400" /> Đổi mật khẩu</h3>
+            <p className="text-xs text-slate-400">Mật khẩu mới tối thiểu 6 ký tự.</p>
+            <div>
+              <label className={labelCls}>Mật khẩu hiện tại</label>
+              <input type="password" value={oldPwd} onChange={e => setOldPwd(e.target.value)} className={fieldCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Mật khẩu mới</label>
+              <input type="password" value={newPwd} onChange={e => setNewPwd(e.target.value)} className={fieldCls} />
+            </div>
+            <div>
+              <label className={labelCls}>Nhập lại mật khẩu mới</label>
+              <input type="password" value={confirmPwd} onChange={e => setConfirmPwd(e.target.value)} onKeyDown={e => e.key === 'Enter' && savePassword()} className={fieldCls} />
+            </div>
+            <button onClick={savePassword} disabled={savingPwd} className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 py-2.5 text-sm font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700">
+              {savingPwd ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />} Đổi mật khẩu
+            </button>
+          </div>
+        </div>
+      );
+    }
+
     // --- Settings text input (module scope so typing doesn't lose focus on each re-render) ---
     function Input({ label, val, onChange, type = 'text' }) {
       return (
@@ -1170,8 +1201,8 @@
     }
 
     // --- Settings Component ---
-    function SettingsTab({ initialSettings, members }) {
-      const { token } = useAuth();
+    function SettingsTab({ initialSettings, members, banks }) {
+      const { token, isAdmin } = useAuth();
       const handleAuthError = useAuthGuard();
       const [config, setConfig] = useState(initialSettings?.configs?.reduce((acc, cur) => ({...acc, [cur.key]: cur.value}), {}) || {});
       const [triggers, setTriggers] = useState(initialSettings?.triggers || {});
@@ -1270,12 +1301,15 @@
         <div className="mx-auto max-w-4xl space-y-4">
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100"><Settings size={20} className="text-slate-600 dark:text-slate-300"/> Cài đặt</h2>
 
+          {/* Personal account — shown for every role */}
+          <AccountSettings banks={banks} />
+
+          {isAdmin && (<>
           <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
             <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
               <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Thông tin chung</h3>
               <Input label="Tên CLB" val={config.CLUB_NAME} onChange={v => setConfig({...config, CLUB_NAME: v})} />
               <Input label="Admin Email" val={config.ADMIN_EMAIL} onChange={v => setConfig({...config, ADMIN_EMAIL: v})} />
-              <Input label="Mật khẩu Admin mới (để trống nếu không đổi)" type="password" val={config.ADMIN_PASSWORD} onChange={v => setConfig({...config, ADMIN_PASSWORD: v})} />
             </div>
 
             <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
@@ -1379,6 +1413,7 @@
           <button onClick={handleSave} disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3.5 font-bold text-white shadow-lg shadow-brand-200 transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-70 dark:shadow-brand-900/50">
             {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />} {saving ? 'Đang lưu...' : 'Lưu cài đặt'}
           </button>
+          </>)}
         </div>
       );
     }
@@ -1717,8 +1752,8 @@
       }
 
       const isAdmin = auth.isAdmin;
-      // Members get account + create-bill; admins see everything.
-      const MEMBER_TABS = [Tab.PORTAL, Tab.CREATE];
+      // Members get account + create-bill + their own settings; admins see everything.
+      const MEMBER_TABS = [Tab.PORTAL, Tab.CREATE, Tab.SETTINGS];
       const visibleNav = isAdmin ? NAV_ITEMS : NAV_ITEMS.filter(i => MEMBER_TABS.indexOf(i.key) !== -1);
 
       // Role guard: a non-admin can only reach their allowed tabs.
@@ -1729,7 +1764,7 @@
           case Tab.CREATE: return <CreateBill members={appData?.members || []} onSuccess={() => setActiveTab(Tab.PORTAL)} />;
           case Tab.DASHBOARD: return <Dashboard />;
           case Tab.APPROVALS: return <Approvals />;
-          case Tab.SETTINGS: return <SettingsTab initialSettings={appData?.settings} members={appData?.members || []} />;
+          case Tab.SETTINGS: return <SettingsTab initialSettings={appData?.settings} members={appData?.members || []} banks={appData?.banks || []} />;
           case Tab.LOGS: return <Logs />;
           default: return <Portal settings={appData?.settings} />;
         }

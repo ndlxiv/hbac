@@ -6,14 +6,16 @@ Tài liệu này tóm tắt những việc **người triển khai** cần làm 
 
 ---
 
-## 1. Google Sheet — chạy migration (BẮT BUỘC, làm trước)
+## 1. Google Sheet — khởi tạo bằng 1 nút (BẮT BUỘC, làm trước)
 
-Mở Google Sheet → menu **HBAC Finance → Migrate: thêm cột Role/Password**.
-- Sheet `Data`: thêm **`Role`** (cột 7) và **`PasswordHash`** (cột 8). Mặc định mọi thành viên = `member`. (`PasswordHash` trống = "chưa đặt mật khẩu" → đặt qua luồng "Quên mật khẩu").
-- Sheet `Bill`: thêm **`CreatedBy`** (cột 9) — lưu người tạo bill (phục vụ duyệt bill).
-- An toàn để chạy lại nhiều lần (idempotent).
+Mở Google Sheet → menu **HBAC Finance → 🔧 Khởi tạo / Kiểm tra hệ thống**. Một nút duy nhất, **idempotent** (kiểm tra-trước-khi-tạo, không ghi đè dữ liệu sẵn có):
+- Tạo mọi sheet còn thiếu với header đúng: `Bill`, `SplitDetail`, `Data`, `Bank`, `SystemConfig`, `SystemLog`.
+- Thêm cột migration: `Role` + `PasswordHash` (sheet `Data`), `CreatedBy` (sheet `Bill`); mặc định thành viên = `member`.
+- Seed các khóa cấu hình mặc định + sheet log.
+- **Nạp danh sách ngân hàng**: nếu sheet `Bank` trống, tự lấy **toàn bộ ngân hàng hỗ trợ VietQR** từ `api.vietqr.io` (mỗi dòng: `BankCode`=BIN, `BankName`, `VietQRID`=BIN). Nếu không gọi được mạng → dùng danh sách dự phòng (~32 ngân hàng lớn). Đã có dữ liệu thì giữ nguyên.
+- Báo cáo tóm tắt (đã tạo / đã có / số ngân hàng đã nạp) kèm **cảnh báo**: chưa có ai `Role=admin`, `Data` chưa có thành viên.
 
-Sau đó **gán quyền admin**: gõ `admin` vào cột `Role` cho (các) quản trị viên — hoặc làm sau trong app ở tab **Cài đặt → Thành viên & phân quyền**.
+Sau đó nhập dữ liệu thành viên vào `Data`, rồi **gán quyền admin**: gõ `admin` vào cột `Role` cho (các) quản trị viên — hoặc làm sau ở tab **Cài đặt → Thành viên & phân quyền**. (Thành viên tự chọn ngân hàng của mình trong tab **Cài đặt** từ danh sách đã nạp.)
 
 ### Trạng thái mới cần biết
 - **SPLIT.Status**: `UNPAID` → (thành viên bấm "đã chuyển") `PENDING` → (chủ bill/admin duyệt) `PAID`; từ chối → `UNPAID`.
@@ -22,7 +24,7 @@ Sau đó **gán quyền admin**: gõ `admin` vào cột `Role` cho (các) quản
 ## 2. Apps Script — dán code & cấp quyền & deploy
 
 1. Mở **Apps Script editor**, dán toàn bộ `Code.gs` mới.
-2. **Cấp quyền scope mới**: chạy thử 1 hàm bất kỳ (vd `initSystemSheets`) một lần để Google xin cấp quyền **MailApp / PropertiesService / CacheService / LockService**. Bấm Authorize.
+2. **Cấp quyền scope mới**: chạy menu **🔧 Khởi tạo / Kiểm tra hệ thống** một lần để Google xin cấp quyền **MailApp / PropertiesService / CacheService / LockService / UrlFetch** (UrlFetch để lấy danh sách ngân hàng VietQR). Bấm Authorize.
    - Lần đầu chạy auth sẽ tự sinh khóa bí mật `AUTH_SECRET` trong Script Properties (dùng để ký token phiên). Không cần tạo tay.
 3. **Deploy → Manage deployments → Edit (✏️) → Version: New version → Deploy**.
    - URL `…/exec` **giữ nguyên** → **không cần** sửa `WEB_APP_URL` trong `index.html`.
@@ -32,9 +34,8 @@ Sau đó **gán quyền admin**: gõ `admin` vào cột `Role` cho (các) quản
 
 ## 3. Tài khoản admin (bootstrap)
 
-- **Bắt buộc đăng nhập bằng email + mật khẩu** — không còn màn "đăng nhập nhanh" bằng mật khẩu chung.
-- Bootstrap admin đầu tiên: trong sheet `Data`, gõ `admin` vào cột `Role` cho người phụ trách (email của họ phải có trong cột EMAIL) → người đó vào màn đăng nhập bấm **Quên mật khẩu** → nhận mã qua email → đặt mật khẩu → đăng nhập với quyền admin. Sau đó có thể gán role cho người khác trong **Cài đặt → Thành viên & phân quyền**.
-- (Mật khẩu chung `ADMIN_PASSWORD` trong `SystemConfig` vẫn được chấp nhận ở tầng backend như credential dự phòng cho script, nhưng **không còn lối đăng nhập trên giao diện**.)
+- **Bắt buộc đăng nhập bằng email + mật khẩu**; quyền admin **chỉ** đến từ `Role=admin`. Lối "mật khẩu admin chung" đã bị **gỡ bỏ hoàn toàn** (cả UI lẫn backend).
+- Bootstrap admin đầu tiên: trong sheet `Data`, gõ `admin` vào cột `Role` cho người phụ trách (email phải có trong cột EMAIL) → người đó vào màn đăng nhập bấm **Quên mật khẩu** → nhận mã qua email → đặt mật khẩu → đăng nhập với quyền admin. Sau đó gán role cho người khác trong **Cài đặt → Thành viên & phân quyền**.
 
 ## 4. Frontend (Vercel)
 
@@ -54,7 +55,8 @@ Sau đó **gán quyền admin**: gõ `admin` vào cột `Role` cho (các) quản
 
 ## Ghi chú kỹ thuật / giới hạn
 
-- Mật khẩu được băm bằng **SHA-256 + salt, lặp nhiều vòng** (Apps Script không có bcrypt). Hash **không bao giờ** gửi về client. Đủ an toàn ở quy mô CLB; không phải chuẩn ngân hàng.
+- Mật khẩu được băm bằng **SHA-256 + salt, lặp 1.000 vòng** (Apps Script không có bcrypt; số vòng nhúng trong hash `salt:iters:hash`). Hash **không bao giờ** gửi về client. Đủ an toàn ở quy mô CLB; không phải chuẩn ngân hàng.
+- **Lưu ý nâng cấp**: bản trước băm 50.000 vòng làm **đăng nhập rất chậm** (hàng chục giây) → đã hạ còn 1.000 vòng (đăng nhập ~dưới 1s). Ai đã đặt mật khẩu ở bản cũ sẽ được **tự động điều hướng sang "Quên mật khẩu"** để đặt lại 1 lần (mã qua email) — đăng nhập sau đó sẽ nhanh.
 - Token phiên là chuỗi **HMAC ký bằng `AUTH_SECRET`**, hết hạn sau 12 giờ, lưu ở `localStorage('hbac-auth')`. Hết hạn → tự đăng xuất.
 - Mã OTP lưu tạm trong **CacheService** (10 phút, có cooldown 60s & giới hạn số lần nhập sai). Không ghi mã ra log.
 - `doPost` và object `api` trong `index.html` phải đồng bộ — đã cập nhật cùng nhau trong PR này.
