@@ -167,7 +167,6 @@
       getDashboard: () => run('getDashboardData'),
       updateSettings: (settings, token) => run('updateSettings', settings, token),
       getLogs: (filter, token) => run('getLogs', filter, token),
-      testEmail: (token) => run('testEmail', token),
       toggleTrigger: (status, token) => run('toggleReminderTrigger', status, token),
       getUnpaidDebtSummary: (token) => run('getUnpaidDebtSummary', token),
       triggerBillAction: (billId, action, token) => run('triggerBillAction', billId, action, token)
@@ -1219,7 +1218,6 @@
       const [togglingReminder, setTogglingReminder] = useState(false);
       const [loadingReport, setLoadingReport] = useState(false);
       const [billBusy, setBillBusy] = useState(false);
-      const [testingEmail, setTestingEmail] = useState(false);
 
       // Admin Tools State
       const [reportData, setReportData] = useState(null);
@@ -1270,15 +1268,6 @@
         finally { setBillBusy(false); }
       }
 
-      const handleTestEmail = async () => {
-        setTestingEmail(true);
-        try {
-          await api.testEmail(token);
-          toast.success('Đã gửi email test');
-        } catch (e) { if (!handleAuthError(e)) toast.error('Lỗi gửi email: ' + friendlyError(e)); }
-        finally { setTestingEmail(false); }
-      }
-
       const handleSetRole = async (memberId, role) => {
         setRoleBusyId(memberId);
         try {
@@ -1311,24 +1300,23 @@
           <AccountSettings banks={banks} />
 
           {isAdmin && (<>
-          <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-            <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Thông tin chung</h3>
+          {/* System config — fields + their own Save button together (no more lonely bottom button) */}
+          <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200"><Settings size={16} className="text-brand-600 dark:text-brand-400" /> Cấu hình hệ thống</h3>
+            <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
+               <div><p className="text-sm font-medium text-slate-700 dark:text-slate-200">Nhắc nợ tự động</p><p className="text-xs text-slate-500 dark:text-slate-400">9h sáng hàng ngày</p></div>
+               {togglingReminder
+                 ? <Loader2 size={20} className="animate-spin text-brand-500" />
+                 : <input type="checkbox" checked={triggers.autoReminder || false} onChange={e => toggleTrigger('autoReminder', e.target.checked)} className="h-5 w-5 rounded text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500/60" />}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
               <Input label="Tên CLB" val={config.CLUB_NAME} onChange={v => setConfig({...config, CLUB_NAME: v})} />
-              <Input label="Admin Email" val={config.ADMIN_EMAIL} onChange={v => setConfig({...config, ADMIN_EMAIL: v})} />
-            </div>
-
-            <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Tự động hóa</h3>
-              <div className="flex items-center justify-between rounded-lg bg-slate-50 p-3 dark:bg-navy-900">
-                 <div><p className="text-sm font-medium text-slate-700 dark:text-slate-200">Nhắc nợ tự động</p><p className="text-xs text-slate-500 dark:text-slate-400">9h sáng hàng ngày</p></div>
-                 {togglingReminder
-                   ? <Loader2 size={20} className="animate-spin text-brand-500" />
-                   : <input type="checkbox" checked={triggers.autoReminder || false} onChange={e => toggleTrigger('autoReminder', e.target.checked)} className="h-5 w-5 rounded text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500/60" />}
-              </div>
               <Input label="Ngưỡng nhắc nợ (ngày)" type="number" val={config.REMINDER_DAYS_THRESHOLD} onChange={v => setConfig({...config, REMINDER_DAYS_THRESHOLD: v})} />
-              <Input label="Số lần nhắc tối đa (0 = không giới hạn)" type="number" val={config.MAX_REMINDERS} onChange={v => setConfig({...config, MAX_REMINDERS: v})} />
+              <Input label="Số lần nhắc tối đa (0 = ∞)" type="number" val={config.MAX_REMINDERS} onChange={v => setConfig({...config, MAX_REMINDERS: v})} />
             </div>
+            <button onClick={handleSave} disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60">
+              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu cấu hình
+            </button>
           </div>
 
           <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
@@ -1372,7 +1360,6 @@
                  <button onClick={() => handleBillAction('REMIND_UNPAID')} disabled={billBusy} className="flex w-full items-center justify-center gap-1 rounded-lg bg-rose-100 py-2 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-rose-500/15 dark:text-rose-300"><Bell size={14}/> Gửi nhắc nợ (Chưa trả)</button>
                </div>
             </div>
-            <button onClick={handleTestEmail} disabled={testingEmail} className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-50 py-2 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-blue-500/15 dark:text-blue-300">{testingEmail ? <Loader2 size={16} className="animate-spin" /> : <Mail size={16} />} Test Email</button>
           </div>
 
           {/* Members & roles */}
@@ -1414,11 +1401,6 @@
               </table>
             </div>
           </div>
-
-          {/* Primary commit action for the editable settings above — placed at the bottom of the page */}
-          <button onClick={handleSave} disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3.5 font-bold text-white shadow-lg shadow-brand-200 transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-70 dark:shadow-brand-900/50">
-            {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />} {saving ? 'Đang lưu...' : 'Lưu cài đặt'}
-          </button>
           </>)}
         </div>
       );

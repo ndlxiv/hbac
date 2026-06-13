@@ -34,7 +34,6 @@ const CONFIG = {
     CLUB_NAME: 'HBAC',
     REMINDER_DAYS_THRESHOLD: 2,
     INCLUDE_PAYER_IN_SPLIT: true,
-    ADMIN_EMAIL: 'admin@example.com',
     AUTO_REMINDER_TIME: 9,
     ADMIN_REPORT_TIME: 20,
     // Số lần nhắc nợ tự động tối đa cho mỗi khoản. 0 = không giới hạn (gửi mãi tới khi trả).
@@ -708,15 +707,6 @@ function setConfigValue_(key, value) {
   invalidateCache_('config');
 }
 
-function testEmail(password) {
-  requireAdminToken_(password);
-  const email = Session.getEffectiveUser().getEmail();
-  MailApp.sendEmail({
-    to: email,
-    subject: "Test",
-    body: "System email working."
-  });
-}
 
 // Web-facing wrapper: verifies the admin password, then toggles the daily reminder trigger.
 // The plain setup/remove functions stay public for the in-sheet menu (editors only).
@@ -1803,9 +1793,6 @@ function doPost(e) {
         break;
       case 'getLogs':
         result = getLogs(args[0], args[1]);
-        break;
-      case 'testEmail':
-        result = testEmail(args[0]);
         break;
       case 'toggleReminderTrigger':
         result = toggleReminderTrigger(args[0], args[1]);
