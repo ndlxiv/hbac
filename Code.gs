@@ -12,7 +12,7 @@ const CONFIG = {
     CONFIG: 'SystemConfig'
   },
   COLS: {
-    BILL: { ID: 1, DESCRIPTION: 2, TOTAL: 3, PAID_BY_MEMBER_ID: 4, SPLIT_TYPE: 5, DATE: 6, STATUS: 7, REMINDER_SENT: 8 },
+    BILL: { ID: 1, DESCRIPTION: 2, TOTAL: 3, PAID_BY_MEMBER_ID: 4, SPLIT_TYPE: 5, DATE: 6, STATUS: 7, REMINDER_SENT: 8, CREATED_BY: 9 },
     SPLIT: { BILL_ID: 1, MEMBER_ID: 2, AMOUNT: 3, QR_URL: 4, TRANSFER_CONTENT: 5, PAID_STATUS: 6, PAID_DATE: 7, REMINDER_COUNT: 8 },
     DATA: { MEMBER_ID: 1, FULLNAME: 2, EMAIL: 3, BANK_CODE: 4, BANK_NUMBER: 5, BANK_OWNER: 6, ROLE: 7, PASSWORD_HASH: 8 },
     BANK: { BANK_CODE: 1, BANK_NAME: 2, VIETQR_ID: 3 }
@@ -22,8 +22,11 @@ const CONFIG = {
     SPLIT_TYPE_CUSTOM: 2,
     BILL_STATUS_OPEN: 'OPEN',
     BILL_STATUS_DONE: 'DONE',
+    BILL_STATUS_PENDING: 'PENDING_APPROVAL', // member-created bill awaiting admin approval
+    BILL_STATUS_REJECTED: 'REJECTED',        // admin rejected a member-created bill
     PAID_STATUS_PAID: 'PAID',
     PAID_STATUS_UNPAID: 'UNPAID',
+    PAID_STATUS_PENDING: 'PENDING',          // member confirmed transfer, awaiting bill-owner approval
     ROLE_ADMIN: 'admin',
     ROLE_MEMBER: 'member'
   },
@@ -89,13 +92,15 @@ function initSystemSheets() {
   initializeConfigSheet();
   initializeLogSheet();
   ensureDataSchema_();
-  SpreadsheetApp.getUi().alert('Đã khởi tạo/kiểm tra các sheet hệ thống (gồm cột Role/Password).');
+  ensureBillSchema_();
+  SpreadsheetApp.getUi().alert('Đã khởi tạo/kiểm tra các sheet hệ thống (gồm cột Role/Password và CreatedBy).');
 }
 
-// Standalone menu entry so admins can run the Data-sheet migration without re-init.
+// Standalone menu entry so admins can run the schema migration without re-init.
 function menuEnsureDataSchema() {
   ensureDataSchema_();
-  SpreadsheetApp.getUi().alert('Đã thêm/kiểm tra cột Role & PasswordHash trong sheet Data. Mặc định mọi thành viên = member.');
+  ensureBillSchema_();
+  SpreadsheetApp.getUi().alert('Đã thêm/kiểm tra cột Role & PasswordHash (Data) và CreatedBy (Bill). Mặc định mọi thành viên = member.');
 }
 
 // ============================================
@@ -143,15 +148,19 @@ function getMemberDebts(memberId) {
       
       const billRow = billData.find(b => b[0] == billId);
       if (!billRow) continue;
-      
+      // Skip bills not yet active (awaiting admin approval) or rejected — they aren't real debts yet.
+      const billStatus = billRow[CONFIG.COLS.BILL.STATUS - 1];
+      if (billStatus === CONFIG.VALUES.BILL_STATUS_PENDING || billStatus === CONFIG.VALUES.BILL_STATUS_REJECTED) continue;
+
       const description = billRow[1];
       const billDate = new Date(billRow[5]);
       const daysDiff = Math.floor((now - billDate) / (1000 * 60 * 60 * 24));
-      
+
       const item = {
         billId, description, amount, qrUrl, transferContent,
         date: formatDate(billDate),
-        daysOverdue: daysDiff
+        daysOverdue: daysDiff,
+        pending: paidStatus === CONFIG.VALUES.PAID_STATUS_PENDING // awaiting bill-owner approval
       };
 
       if (paidStatus !== CONFIG.VALUES.PAID_STATUS_PAID) {
@@ -196,7 +205,7 @@ function getDashboardData() {
     const overdueThreshold = Number(getConfigValue('REMINDER_DAYS_THRESHOLD', CONFIG.DEFAULT_CONFIG.REMINDER_DAYS_THRESHOLD));
     
     const billsMap = new Map();
-    billData.slice(1).forEach(r => billsMap.set(String(r[0]), { desc: r[1], date: new Date(r[5]) }));
+    billData.slice(1).forEach(r => billsMap.set(String(r[0]), { desc: r[1], date: new Date(r[5]), status: r[CONFIG.COLS.BILL.STATUS - 1] }));
 
     const members = getAllMembers();
     const memberMap = new Map();
@@ -211,7 +220,9 @@ function getDashboardData() {
       
       const billInfo = billsMap.get(billId);
       if (!billInfo) continue; // Skip if bill deleted or header
-      
+      // Skip bills awaiting approval / rejected — not active debts.
+      if (billInfo.status === CONFIG.VALUES.BILL_STATUS_PENDING || billInfo.status === CONFIG.VALUES.BILL_STATUS_REJECTED) continue;
+
       const daysDiff = Math.floor((now - billInfo.date) / (1000 * 60 * 60 * 24));
       
       if (paidStatus !== CONFIG.VALUES.PAID_STATUS_PAID) {
@@ -293,13 +304,15 @@ function getUnpaidDebtSummary(credential) {
     
     const splitData = splitSheet.getDataRange().getValues();
     const members = getAllMembers();
+    const activeBillIds = getActiveBillIds_(); // only OPEN/DONE bills count
     const debtMap = new Map(); // memberId -> totalAmount
-    
+
     for (let i = 1; i < splitData.length; i++) {
+      if (!activeBillIds.has(String(splitData[i][0]))) continue;
       const memberId = String(splitData[i][1]);
       const amount = Number(splitData[i][2]);
       const paidStatus = splitData[i][5];
-      
+
       if (paidStatus !== CONFIG.VALUES.PAID_STATUS_PAID) {
          const current = debtMap.get(memberId) || 0;
          debtMap.set(memberId, current + amount);
@@ -327,7 +340,15 @@ function getUnpaidDebtSummary(credential) {
 
 function createBillFromFormImproved(data) {
   try {
-    requireAdminAuth_(data.adminPassword);
+    // Any authenticated user may create. Admin-created bills go live (OPEN) immediately;
+    // member-created bills are held as PENDING_APPROVAL until an admin approves.
+    // (data.token also accepts the legacy shared-admin password via requireAdminAuth_ fallback.)
+    let session;
+    try { session = requireSession_(data.token); }
+    catch (e) { requireAdminAuth_(data.token); session = { memberId: AUTH.SHARED_ADMIN_ID, role: CONFIG.VALUES.ROLE_ADMIN }; }
+    const isAdmin = session.role === CONFIG.VALUES.ROLE_ADMIN;
+    const billStatus = isAdmin ? CONFIG.VALUES.BILL_STATUS_OPEN : CONFIG.VALUES.BILL_STATUS_PENDING;
+    const createdBy = session.memberId;
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const billSheet = ss.getSheetByName(CONFIG.SHEET.BILL);
@@ -364,7 +385,7 @@ function createBillFromFormImproved(data) {
     let newBillId;
     try {
       // Initialize headers if empty
-      if (billSheet.getLastRow() === 0) billSheet.appendRow(['ID', 'Description', 'Total', 'PaidBy', 'SplitType', 'Date', 'Status', 'Reminded']);
+      if (billSheet.getLastRow() === 0) billSheet.appendRow(['ID', 'Description', 'Total', 'PaidBy', 'SplitType', 'Date', 'Status', 'Reminded', 'CreatedBy']);
       if (splitSheet.getLastRow() === 0) splitSheet.appendRow(['BillID', 'MemberID', 'Amount', 'QR', 'Content', 'Status', 'PaidDate', 'ReminderCount']);
 
       const lastBillId = billSheet.getLastRow() > 1
@@ -374,7 +395,7 @@ function createBillFromFormImproved(data) {
 
       billSheet.appendRow([
         newBillId, data.description, data.totalAmount, data.paidByMemberId,
-        data.splitType, new Date(data.date), CONFIG.VALUES.BILL_STATUS_OPEN, false
+        data.splitType, new Date(data.date), billStatus, false, createdBy
       ]);
 
       const splitRows = [];
@@ -402,16 +423,18 @@ function createBillFromFormImproved(data) {
       lock.releaseLock();
     }
 
-    // Sync status immediately if everyone is paid (unlikely but possible if only payer selected)
-    syncBillStatusIfDone_(newBillId);
-
-    if(data.sendEmail) sendEmailsForBill_(newBillId);
-
-    // Log with Admin context
-    logEvent('INFO', 'CREATE_BILL', `Bill #${newBillId} created: ${data.description}`, 'Admin (Web)');
-    return { success: true, billId: newBillId };
+    if (billStatus === CONFIG.VALUES.BILL_STATUS_OPEN) {
+      // Admin bill goes live: sync if everyone already paid, then notify.
+      syncBillStatusIfDone_(newBillId);
+      if (data.sendEmail) sendEmailsForBill_(newBillId);
+      logEvent('INFO', 'CREATE_BILL', `Bill #${newBillId} created: ${data.description}`, createdBy);
+    } else {
+      // Member bill held for approval — no email/share until an admin approves.
+      logEvent('INFO', 'CREATE_BILL_PENDING', `Bill #${newBillId} chờ duyệt: ${data.description}`, createdBy);
+    }
+    return { success: true, billId: newBillId, status: billStatus };
   } catch (e) {
-    logEvent('ERROR', 'CREATE_BILL', e.toString(), 'Admin (Web)');
+    logEvent('ERROR', 'CREATE_BILL', e.toString(), 'Web');
     throw e;
   }
 }
@@ -453,39 +476,54 @@ function triggerBillAction(billId, action, password) {
   }
 }
 
-// Internal payment confirmation. memberId is supplied by the caller; the public
-// entry point confirmMyPayment() derives it from the session token (never the client),
-// closing the old hole where any client could confirm on behalf of any memberId.
-function confirmPayment_(billId, memberId) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
-  try {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
-    const data = sheet.getDataRange().getValues();
-
-    // Get member info for logging
-    const member = getMemberById(memberId);
-    const userLog = member ? `${member.fullName} (Portal)` : `Member ${memberId}`;
-
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][0]) === String(billId) && String(data[i][1]) === String(memberId)) {
-        sheet.getRange(i + 1, CONFIG.COLS.SPLIT.PAID_STATUS, 1, 2).setValues([[CONFIG.VALUES.PAID_STATUS_PAID, new Date()]]); // Status + PaidDate
-
-        // Log explicitly using the Member's Name
-        logEvent('INFO', 'CONFIRM_PAYMENT', `Bill #${billId} confirmed by user`, userLog);
-
-        syncBillStatusIfDone_(billId);
-        return { success: true };
-      }
+// Low-level: set a split's status (+ paid date) for (billId, memberId). Returns the
+// PREVIOUS status so callers can enforce transitions. Caller holds the lock.
+function setSplitStatus_(billId, memberId, status, paidDate) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][0]) === String(billId) && String(data[i][1]) === String(memberId)) {
+      const prev = data[i][CONFIG.COLS.SPLIT.PAID_STATUS - 1];
+      sheet.getRange(i + 1, CONFIG.COLS.SPLIT.PAID_STATUS, 1, 2).setValues([[status, paidDate || '']]);
+      return prev;
     }
-    throw new Error('Record not found');
-  } catch(e) {
-    logEvent('ERROR', 'CONFIRM_PAYMENT_FAIL', e.toString(), 'Unknown');
-    throw e;
-  } finally {
-    lock.releaseLock();
   }
+  throw new Error('Record not found');
+}
+
+// Set of bill IDs that are active (OPEN/DONE) — used to exclude pending/rejected bills.
+function getActiveBillIds_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const billSheet = ss.getSheetByName(CONFIG.SHEET.BILL);
+  const set = new Set();
+  if (!billSheet || billSheet.getLastRow() < 2) return set;
+  const data = billSheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    const status = data[i][CONFIG.COLS.BILL.STATUS - 1];
+    if (status !== CONFIG.VALUES.BILL_STATUS_PENDING && status !== CONFIG.VALUES.BILL_STATUS_REJECTED) set.add(String(data[i][0]));
+  }
+  return set;
+}
+
+// Read a bill row (1-based row index + values) by id, or null.
+function getBillRow_(billId) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const billSheet = ss.getSheetByName(CONFIG.SHEET.BILL);
+  if (!billSheet) return null;
+  const data = billSheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][0]) === String(billId)) return { rowIndex: i + 1, values: data[i] };
+  }
+  return null;
+}
+
+function setBillStatus_(billId, status) {
+  const row = getBillRow_(billId);
+  if (!row) throw new Error('Không tìm thấy bill #' + billId);
+  SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.SHEET.BILL)
+    .getRange(row.rowIndex, CONFIG.COLS.BILL.STATUS).setValue(status);
+  return row;
 }
 
 function updateSettings(newSettings, password) {
@@ -664,6 +702,19 @@ function ensureDataSchema_() {
     if (String(roles[i][0]).trim() === '') { roles[i][0] = CONFIG.VALUES.ROLE_MEMBER; changed = true; }
   }
   if (changed) roleRange.setValues(roles);
+}
+
+// Idempotent migration: ensure the Bill sheet has CreatedBy (col 9) for member-created bills.
+function ensureBillSchema_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.SHEET.BILL);
+  if (!sheet) return; // Bill sheet is created lazily on first bill
+  if (sheet.getMaxColumns() < CONFIG.COLS.BILL.CREATED_BY) {
+    sheet.insertColumnsAfter(sheet.getMaxColumns(), CONFIG.COLS.BILL.CREATED_BY - sheet.getMaxColumns());
+  }
+  if (sheet.getLastRow() >= 1 && !sheet.getRange(1, CONFIG.COLS.BILL.CREATED_BY).getValue()) {
+    sheet.getRange(1, CONFIG.COLS.BILL.CREATED_BY).setValue('CreatedBy');
+  }
 }
 
 function normalizeRole_(raw) {
@@ -944,11 +995,185 @@ function changePassword(token, oldPassword, newPassword) {
   }
 }
 
-// Confirms payment for the AUTHENTICATED member only (memberId from token, not client).
+// Member marks their split as "transferred" -> PENDING (đợi chủ bill duyệt). Not PAID yet.
+// memberId comes from the token, never the client.
 function confirmMyPayment(token, billId) {
   const s = requireSession_(token);
   if (s.memberId === AUTH.SHARED_ADMIN_ID) throw new Error('AUTH_FORBIDDEN: phiên admin chung không có khoản nợ.');
-  return confirmPayment_(billId, s.memberId);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const prev = setSplitStatus_(billId, s.memberId, CONFIG.VALUES.PAID_STATUS_PENDING, '');
+    if (prev === CONFIG.VALUES.PAID_STATUS_PAID) throw new Error('Khoản này đã được xác nhận trả.');
+    const member = getMemberById(s.memberId);
+    logEvent('INFO', 'CONFIRM_PAYMENT_PENDING', `Bill #${billId} chờ chủ bill duyệt`, member ? member.fullName : s.memberId);
+    return { success: true, status: CONFIG.VALUES.PAID_STATUS_PENDING };
+  } catch (e) {
+    logEvent('ERROR', 'CONFIRM_PAYMENT_FAIL', e.toString(), 'Unknown');
+    throw e;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// --- Bill approval (admin) -------------------------------------------------
+// List bills awaiting approval, with payer/creator names and member breakdown.
+function getPendingBills(token) {
+  requireAdminToken_(token);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const billSheet = ss.getSheetByName(CONFIG.SHEET.BILL);
+  const splitSheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
+  if (!billSheet || billSheet.getLastRow() < 2) return [];
+  const memberMap = getMemberMap_();
+  const nameOf = (id) => { const m = memberMap.get(String(id)); return m ? m.fullName : String(id); };
+  const splitData = splitSheet ? splitSheet.getDataRange().getValues() : [];
+  const billData = billSheet.getDataRange().getValues();
+  const out = [];
+  for (let i = 1; i < billData.length; i++) {
+    if (billData[i][CONFIG.COLS.BILL.STATUS - 1] !== CONFIG.VALUES.BILL_STATUS_PENDING) continue;
+    const billId = String(billData[i][0]);
+    const members = [];
+    for (let j = 1; j < splitData.length; j++) {
+      if (String(splitData[j][0]) === billId) members.push({ name: nameOf(splitData[j][1]), amount: Number(splitData[j][2]) });
+    }
+    out.push({
+      billId: billId,
+      description: billData[i][1],
+      total: Number(billData[i][2]),
+      payerName: nameOf(billData[i][3]),
+      date: formatDate(new Date(billData[i][5])),
+      createdByName: nameOf(billData[i][CONFIG.COLS.BILL.CREATED_BY - 1]),
+      members: members
+    });
+  }
+  return out.sort((a, b) => Number(b.billId) - Number(a.billId));
+}
+
+function approveBill(token, billId) {
+  requireAdminToken_(token);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const row = getBillRow_(billId);
+    if (!row) throw new Error('Không tìm thấy bill #' + billId);
+    if (row.values[CONFIG.COLS.BILL.STATUS - 1] !== CONFIG.VALUES.BILL_STATUS_PENDING) throw new Error('Bill không ở trạng thái chờ duyệt.');
+    setBillStatus_(billId, CONFIG.VALUES.BILL_STATUS_OPEN);
+    logEvent('INFO', 'APPROVE_BILL', `Bill #${billId} approved`, 'Admin (Web)');
+  } finally {
+    lock.releaseLock();
+  }
+  // Activate: share + notify (outside the lock; email can be slow).
+  syncBillStatusIfDone_(billId);
+  sendEmailsForBill_(billId);
+  return { success: true };
+}
+
+function rejectBill(token, billId) {
+  requireAdminToken_(token);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const row = getBillRow_(billId);
+    if (!row) throw new Error('Không tìm thấy bill #' + billId);
+    if (row.values[CONFIG.COLS.BILL.STATUS - 1] !== CONFIG.VALUES.BILL_STATUS_PENDING) throw new Error('Bill không ở trạng thái chờ duyệt.');
+    setBillStatus_(billId, CONFIG.VALUES.BILL_STATUS_REJECTED);
+    logEvent('INFO', 'REJECT_BILL', `Bill #${billId} rejected`, 'Admin (Web)');
+    return { success: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// --- Payment approval (bill owner + admin) ---------------------------------
+// PENDING splits for bills the caller owns (PaidBy == caller).
+function getPendingPaymentsForOwner(token) {
+  const s = requireSession_(token);
+  if (s.memberId === AUTH.SHARED_ADMIN_ID) return [];
+  return listPendingPayments_(s.memberId, false);
+}
+
+// All PENDING splits across every bill (admin override).
+function getAllPendingPayments(token) {
+  requireAdminToken_(token);
+  return listPendingPayments_(null, true);
+}
+
+// ownerId=null + all=true => every pending; otherwise only bills where PaidBy == ownerId.
+function listPendingPayments_(ownerId, all) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const billSheet = ss.getSheetByName(CONFIG.SHEET.BILL);
+  const splitSheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
+  if (!billSheet || !splitSheet) return [];
+  const memberMap = getMemberMap_();
+  const nameOf = (id) => { const m = memberMap.get(String(id)); return m ? m.fullName : String(id); };
+  const billData = billSheet.getDataRange().getValues();
+  const billInfo = new Map(); // id -> {desc, payerId, status}
+  for (let i = 1; i < billData.length; i++) {
+    billInfo.set(String(billData[i][0]), { desc: billData[i][1], payerId: String(billData[i][3]), status: billData[i][CONFIG.COLS.BILL.STATUS - 1] });
+  }
+  const splitData = splitSheet.getDataRange().getValues();
+  const out = [];
+  for (let i = 1; i < splitData.length; i++) {
+    if (splitData[i][CONFIG.COLS.SPLIT.PAID_STATUS - 1] !== CONFIG.VALUES.PAID_STATUS_PENDING) continue;
+    const billId = String(splitData[i][0]);
+    const info = billInfo.get(billId);
+    if (!info || info.status === CONFIG.VALUES.BILL_STATUS_REJECTED) continue;
+    if (!all && info.payerId !== String(ownerId)) continue;
+    out.push({
+      billId: billId,
+      description: info.desc,
+      memberId: String(splitData[i][1]),
+      memberName: nameOf(splitData[i][1]),
+      amount: Number(splitData[i][2]),
+      payerName: nameOf(info.payerId)
+    });
+  }
+  return out.sort((a, b) => Number(b.billId) - Number(a.billId));
+}
+
+// Bill owner (PaidBy) or admin approves/rejects a member's pending transfer.
+function reviewPayment(token, billId, memberId, approve) {
+  const s = requireSession_(token);
+  const bill = getBillRow_(billId);
+  if (!bill) throw new Error('Không tìm thấy bill #' + billId);
+  const payerId = String(bill.values[3]);
+  const isAdmin = s.role === CONFIG.VALUES.ROLE_ADMIN;
+  if (!isAdmin && s.memberId !== payerId) throw new Error('AUTH_FORBIDDEN: chỉ chủ bill hoặc admin được duyệt.');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const prev = setSplitStatus_(billId, memberId,
+      approve ? CONFIG.VALUES.PAID_STATUS_PAID : CONFIG.VALUES.PAID_STATUS_UNPAID,
+      approve ? new Date() : '');
+    if (prev !== CONFIG.VALUES.PAID_STATUS_PENDING) throw new Error('Khoản này không ở trạng thái chờ duyệt.');
+    logEvent('INFO', approve ? 'PAYMENT_APPROVED' : 'PAYMENT_REJECTED', `Bill #${billId} / member ${memberId}`, 'Owner/Admin (Web)');
+  } finally {
+    lock.releaseLock();
+  }
+  if (approve) syncBillStatusIfDone_(billId);
+  return { success: true };
+}
+
+// Bills created by the caller, with their approval status (for the "Bill bạn tạo" section).
+function getMyCreatedBills(token) {
+  const s = requireSession_(token);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const billSheet = ss.getSheetByName(CONFIG.SHEET.BILL);
+  if (!billSheet || billSheet.getLastRow() < 2) return [];
+  const data = billSheet.getDataRange().getValues();
+  const out = [];
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][CONFIG.COLS.BILL.CREATED_BY - 1]) !== String(s.memberId)) continue;
+    out.push({
+      billId: String(data[i][0]),
+      description: data[i][1],
+      total: Number(data[i][2]),
+      date: formatDate(new Date(data[i][5])),
+      status: data[i][CONFIG.COLS.BILL.STATUS - 1]
+    });
+  }
+  return out.sort((a, b) => Number(b.billId) - Number(a.billId));
 }
 
 // --- Admin: manage member roles & invites ----------------------------------
@@ -1386,6 +1611,28 @@ function doPost(e) {
         break;
       case 'adminInviteReset':
         result = adminInviteReset(args[0], args[1]);
+        break;
+      // --- Approvals (bills & payments) ---
+      case 'getPendingBills':
+        result = getPendingBills(args[0]);
+        break;
+      case 'approveBill':
+        result = approveBill(args[0], args[1]);
+        break;
+      case 'rejectBill':
+        result = rejectBill(args[0], args[1]);
+        break;
+      case 'getPendingPaymentsForOwner':
+        result = getPendingPaymentsForOwner(args[0]);
+        break;
+      case 'getAllPendingPayments':
+        result = getAllPendingPayments(args[0]);
+        break;
+      case 'reviewPayment':
+        result = reviewPayment(args[0], args[1], args[2], args[3]);
+        break;
+      case 'getMyCreatedBills':
+        result = getMyCreatedBills(args[0]);
         break;
       // --- App ---
       case 'createBillFromFormImproved':
