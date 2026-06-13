@@ -482,6 +482,13 @@ function getUnpaidDebtSummary(credential) {
   }
 }
 
+// Run ONCE from the Apps Script editor (Run button) to grant the Drive scope that
+// "Tạo Google Sheet" needs. It only touches DriveApp so Google shows the consent dialog.
+function authorizeDrive() {
+  DriveApp.getRootFolder().getName();
+  return 'OK — Đã cấp quyền Drive. Chức năng "Tạo Google Sheet" sẽ chạy được.';
+}
+
 // Create a standalone Google Sheet of the debt report, share it via anyone-with-link
 // (VIEW), and return its URL. Public link is intentional (admin requested it).
 function exportDebtReportToSheet(token) {
