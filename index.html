@@ -93,7 +93,7 @@
   <script type="text/babel" data-type="module">
     import React, { useState, useEffect, useMemo, useContext, useCallback, useRef } from 'react';
     import { createRoot } from 'react-dom/client';
-    import { Home, Plus, PieChart, Settings, List, Users, CheckCircle, Calculator, Search, LogOut, TrendingUp, AlertTriangle, Save, Lock, Mail, Bell, FileText, Loader2, Filter, Moon, Sun, X, CheckCircle2, XCircle, Info, Inbox, RefreshCw, PanelLeftClose, PanelLeftOpen, KeyRound, LogIn, ShieldCheck, User } from 'lucide-react';
+    import { Home, Plus, PieChart, Settings, List, Users, CheckCircle, Calculator, Search, LogOut, TrendingUp, AlertTriangle, Save, Lock, Mail, Bell, FileText, Loader2, Filter, Moon, Sun, X, CheckCircle2, XCircle, Info, Inbox, RefreshCw, PanelLeftClose, PanelLeftOpen, KeyRound, LogIn, ShieldCheck, User, ClipboardCheck, Clock } from 'lucide-react';
 
     // ==========================================
     // 1. API SERVICE
@@ -154,6 +154,14 @@
       confirmMyPayment: (token, billId) => run('confirmMyPayment', token, billId),
       setMemberRole: (token, memberId, role) => run('setMemberRole', token, memberId, role),
       adminInviteReset: (token, memberId) => run('adminInviteReset', token, memberId),
+      // --- Approvals (bills & payments) ---
+      getPendingBills: (token) => run('getPendingBills', token),
+      approveBill: (token, billId) => run('approveBill', token, billId),
+      rejectBill: (token, billId) => run('rejectBill', token, billId),
+      getPendingPaymentsForOwner: (token) => run('getPendingPaymentsForOwner', token),
+      getAllPendingPayments: (token) => run('getAllPendingPayments', token),
+      reviewPayment: (token, billId, memberId, approve) => run('reviewPayment', token, billId, memberId, approve),
+      getMyCreatedBills: (token) => run('getMyCreatedBills', token),
       // --- App (admin calls pass the session token in the trailing slot) ---
       createBill: (data) => run('createBillFromFormImproved', data),
       getDashboard: () => run('getDashboardData'),
@@ -447,10 +455,12 @@
                 <button onClick={doLogin} disabled={busy} className={primaryBtn}>
                   {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />} Đăng nhập
                 </button>
-                <div className="flex items-center justify-between pt-1 text-xs">
-                  <button onClick={() => { setMode('forgot'); setStep(1); }} className="font-semibold text-brand-600 hover:underline dark:text-brand-400">Lần đầu / Quên mật khẩu</button>
-                  <button onClick={() => setMode('admin')} className="flex items-center gap-1 font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><ShieldCheck size={13} /> Admin</button>
+                <div className="pt-1 text-center text-xs">
+                  <button onClick={() => { setMode('forgot'); setStep(1); }} className="font-semibold text-brand-600 hover:underline dark:text-brand-400">Quên mật khẩu</button>
                 </div>
+                <button onClick={() => setMode('admin')} className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:border-brand-400 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-200 dark:hover:border-brand-500 dark:hover:text-brand-300">
+                  <ShieldCheck size={16} /> Đăng nhập nhanh
+                </button>
               </div>
             )}
 
@@ -484,13 +494,13 @@
 
             {mode === 'admin' && (
               <div className="space-y-3">
-                <p className="text-center text-xs text-slate-500 dark:text-slate-400">Đăng nhập bằng mật khẩu admin chung (lối vào dự phòng).</p>
+                <p className="text-center text-xs text-slate-500 dark:text-slate-400">Đăng nhập nhanh.</p>
                 <div className="relative">
                   <ShieldCheck size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input type="password" value={adminPass} onChange={e => setAdminPass(e.target.value)} onKeyDown={e => e.key === 'Enter' && doAdminLogin()} placeholder="Mật khẩu admin" className={field + ' pl-9'} />
+                  <input type="password" value={adminPass} onChange={e => setAdminPass(e.target.value)} onKeyDown={e => e.key === 'Enter' && doAdminLogin()} placeholder="Mật khẩu" className={field + ' pl-9'} />
                 </div>
                 <button onClick={doAdminLogin} disabled={busy} className={primaryBtn}>
-                  {busy ? <Loader2 size={18} className="animate-spin" /> : <ShieldCheck size={18} />} Đăng nhập admin
+                  {busy ? <Loader2 size={18} className="animate-spin" /> : <ShieldCheck size={18} />} Đăng nhập nhanh
                 </button>
                 <button onClick={() => setMode('login')} className="w-full text-center text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">Quay lại đăng nhập thường</button>
               </div>
@@ -506,10 +516,11 @@
 
     // --- CreateBill Component ---
     function CreateBill({ members, onSuccess }) {
+      const { token, member, isAdmin } = useAuth();
       const [desc, setDesc] = useState('');
       const [amount, setAmount] = useState('');
       const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
-      const [payer, setPayer] = useState('');
+      const [payer, setPayer] = useState(member?.memberId || ''); // default payer = creator
       const [selectedMembers, setSelectedMembers] = useState([]);
       const [splitMode, setSplitMode] = useState(1); // 1: Equal, 2: Custom
       const [customAmounts, setCustomAmounts] = useState({});
@@ -519,7 +530,6 @@
       const [submitted, setSubmitted] = useState(false);
       const toast = useToast();
       const confirm = useConfirm();
-      const { token } = useAuth();
       const handleAuthError = useAuthGuard();
 
       const toggleMember = (id) => {
@@ -562,7 +572,7 @@
         
         setLoading(true);
         try {
-          await api.createBill({
+          const res = await api.createBill({
             description: desc,
             totalAmount: Number(amount),
             date,
@@ -570,12 +580,13 @@
             selectedMembers,
             splitType: splitMode,
             sendEmail,
-            adminPassword: token,
+            token,
             customAmounts: Object.fromEntries(
               Object.entries(customAmounts).map(([k, v]) => [k, Number(v)])
             )
           });
-          toast.success('Tạo Bill thành công!');
+          if (res?.status === 'PENDING_APPROVAL') toast.success('Đã gửi bill, chờ admin duyệt!');
+          else toast.success('Tạo Bill thành công!');
           onSuccess();
         } catch (err) {
           if (!handleAuthError(err)) toast.error('Lỗi: ' + friendlyError(err));
@@ -591,6 +602,13 @@
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
             <Calculator size={20} className="text-brand-600 dark:text-brand-400" /> Tạo khoản chi
           </h2>
+
+          {!isAdmin && (
+            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+              <Clock size={16} className="mt-0.5 shrink-0" />
+              <p>Bill bạn tạo sẽ ở trạng thái <strong>chờ admin duyệt</strong>. Sau khi được duyệt mới chia tiền & gửi thông báo cho mọi người.</p>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
@@ -756,6 +774,11 @@
       const [view, setView] = useState('unpaid');
       const [confirmingId, setConfirmingId] = useState(null);
 
+      // Owner approvals + my created bills
+      const [ownerPending, setOwnerPending] = useState([]);
+      const [reviewingKey, setReviewingKey] = useState(null);
+      const [createdBills, setCreatedBills] = useState([]);
+
       // Change-password form
       const [showPwd, setShowPwd] = useState(false);
       const [oldPwd, setOldPwd] = useState('');
@@ -775,8 +798,14 @@
         if (isSharedAdmin) { setLoading(false); return; }
         setLoading(true);
         try {
-          const data = await api.getMyDebts(token);
+          const [data, pending, created] = await Promise.all([
+            api.getMyDebts(token),
+            api.getPendingPaymentsForOwner(token).catch(() => []),
+            api.getMyCreatedBills(token).catch(() => [])
+          ]);
           setDebts(data);
+          setOwnerPending(pending || []);
+          setCreatedBills(created || []);
         } catch (e) {
           if (!handleAuthError(e)) toast.error('Lỗi tải dữ liệu: ' + friendlyError(e));
         } finally {
@@ -787,16 +816,30 @@
       useEffect(() => { loadDebts(); }, [loadDebts]);
 
       const handleConfirm = async (billId) => {
-        if (!(await confirm(`Xác nhận đã thanh toán Bill #${billId}?`, { title: 'Xác nhận thanh toán' }))) return;
+        if (!(await confirm(`Xác nhận đã chuyển khoản Bill #${billId}? Chủ bill sẽ duyệt để hoàn tất.`, { title: 'Xác nhận chuyển khoản' }))) return;
         setConfirmingId(billId);
         try {
           await api.confirmMyPayment(token, billId);
-          toast.success('Đã gửi xác nhận!');
+          toast.success('Đã gửi xác nhận, chờ chủ bill duyệt!');
           await loadDebts();
         } catch (e) {
           if (!handleAuthError(e)) toast.error('Lỗi xử lý: ' + friendlyError(e));
         } finally {
           setConfirmingId(null);
+        }
+      };
+
+      const handleReview = async (billId, memberId, approve) => {
+        const key = billId + ':' + memberId;
+        setReviewingKey(key);
+        try {
+          await api.reviewPayment(token, billId, memberId, approve);
+          toast.success(approve ? 'Đã duyệt thanh toán!' : 'Đã từ chối.');
+          await loadDebts();
+        } catch (e) {
+          if (!handleAuthError(e)) toast.error('Lỗi: ' + friendlyError(e));
+        } finally {
+          setReviewingKey(null);
         }
       };
 
@@ -933,6 +976,55 @@
             </div>
           </div>
 
+          {/* Khoản chờ bạn duyệt (chủ bill) */}
+          {ownerPending.length > 0 && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/5">
+              <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300"><Clock size={14} /> Khoản chờ bạn duyệt ({ownerPending.length})</p>
+              <div className="space-y-2">
+                {ownerPending.map(p => {
+                  const key = p.billId + ':' + p.memberId;
+                  const busy = reviewingKey === key;
+                  return (
+                    <div key={key} className="flex items-center justify-between gap-2 rounded-xl bg-white p-3 dark:bg-navy-800">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">{p.memberName}</p>
+                        <p className="truncate text-xs text-slate-400">#{p.billId} · {p.description} · <span className="font-bold text-brand-600 dark:text-brand-400">{p.amount.toLocaleString()} đ</span></p>
+                      </div>
+                      <div className="flex shrink-0 gap-1.5">
+                        <button onClick={() => handleReview(p.billId, p.memberId, true)} disabled={busy} title="Duyệt" className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 transition-colors hover:bg-emerald-200 disabled:opacity-50 dark:bg-emerald-500/15 dark:text-emerald-300">{busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={16} />}</button>
+                        <button onClick={() => handleReview(p.billId, p.memberId, false)} disabled={busy} title="Từ chối" className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-600 transition-colors hover:bg-rose-200 disabled:opacity-50 dark:bg-rose-500/15 dark:text-rose-300"><XCircle size={16} /></button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Bill bạn tạo */}
+          {createdBills.length > 0 && (
+            <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+              <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400"><FileText size={14} /> Bill bạn tạo</p>
+              <div className="space-y-2">
+                {createdBills.map(b => {
+                  const st = b.status === 'PENDING_APPROVAL' ? { t: 'Chờ duyệt', c: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' }
+                    : b.status === 'REJECTED' ? { t: 'Đã từ chối', c: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' }
+                    : b.status === 'DONE' ? { t: 'Hoàn tất', c: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' }
+                    : { t: 'Đã duyệt', c: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' };
+                  return (
+                    <div key={b.billId} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">#{b.billId} · {b.description}</p>
+                        <p className="text-xs text-slate-400">{b.date} · {b.total.toLocaleString()} đ</p>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${st.c}`}>{st.t}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="flex gap-2 rounded-xl border border-slate-100 bg-white p-1 shadow-sm dark:border-navy-700 dark:bg-navy-800 sm:max-w-sm">
             <button onClick={() => setView('unpaid')} className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${view === 'unpaid' ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400' : 'text-slate-400'}`}>Chưa thanh toán</button>
             <button onClick={() => setView('history')} className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${view === 'history' ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400' : 'text-slate-400'}`}>Lịch sử</button>
@@ -960,18 +1052,24 @@
                     <div className="mb-2 mt-2 rounded-lg border-t border-slate-100 bg-slate-50 p-2 font-mono text-xs text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300">
                       NDCK: <span className="select-all font-bold text-slate-700 dark:text-slate-100">{item.transferContent}</span>
                     </div>
-                    <button
-                      disabled={confirmingId === item.billId}
-                      onClick={() => handleConfirm(item.billId)}
-                      className={`flex w-full items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs font-semibold transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-                        confirmingId === item.billId
-                        ? 'cursor-not-allowed bg-slate-100 text-slate-400 dark:bg-navy-700'
-                        : 'bg-brand-50 text-brand-600 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-400 dark:hover:bg-brand-500/25'
-                      }`}
-                    >
-                      {confirmingId === item.billId ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
-                      {confirmingId === item.billId ? 'Đang xử lý...' : 'Xác nhận đã chuyển khoản'}
-                    </button>
+                    {item.pending ? (
+                      <div className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-50 px-2 py-3 text-xs font-semibold text-amber-600 dark:bg-amber-500/15 dark:text-amber-300">
+                        <Clock size={16} /> Đang chờ chủ bill duyệt
+                      </div>
+                    ) : (
+                      <button
+                        disabled={confirmingId === item.billId}
+                        onClick={() => handleConfirm(item.billId)}
+                        className={`flex w-full items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs font-semibold transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                          confirmingId === item.billId
+                          ? 'cursor-not-allowed bg-slate-100 text-slate-400 dark:bg-navy-700'
+                          : 'bg-brand-50 text-brand-600 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-400 dark:hover:bg-brand-500/25'
+                        }`}
+                      >
+                        {confirmingId === item.billId ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
+                        {confirmingId === item.billId ? 'Đang xử lý...' : 'Xác nhận đã chuyển khoản'}
+                      </button>
+                    )}
                   </>
                 )}
               </div>
@@ -1450,6 +1548,127 @@
       );
     }
 
+    // --- Approvals Component (admin): duyệt bill + duyệt thanh toán ---
+    function Approvals() {
+      const { token } = useAuth();
+      const handleAuthError = useAuthGuard();
+      const toast = useToast();
+      const confirm = useConfirm();
+      const [bills, setBills] = useState([]);
+      const [payments, setPayments] = useState([]);
+      const [loading, setLoading] = useState(true);
+      const [billBusy, setBillBusy] = useState(null);
+      const [payBusy, setPayBusy] = useState(null);
+
+      const load = useCallback(async () => {
+        setLoading(true);
+        try {
+          const [b, p] = await Promise.all([
+            api.getPendingBills(token),
+            api.getAllPendingPayments(token)
+          ]);
+          setBills(b || []);
+          setPayments(p || []);
+        } catch (e) {
+          if (!handleAuthError(e)) toast.error('Lỗi tải dữ liệu: ' + friendlyError(e));
+        } finally {
+          setLoading(false);
+        }
+      }, [token]);
+
+      useEffect(() => { load(); }, [load]);
+
+      const handleBill = async (billId, approve) => {
+        if (approve && !(await confirm(`Duyệt & kích hoạt Bill #${billId}? Hệ thống sẽ chia tiền và gửi thông báo.`, { title: 'Duyệt bill' }))) return;
+        if (!approve && !(await confirm(`Từ chối Bill #${billId}?`, { title: 'Từ chối bill', danger: true, confirmText: 'Từ chối' }))) return;
+        setBillBusy(billId);
+        try {
+          if (approve) await api.approveBill(token, billId); else await api.rejectBill(token, billId);
+          toast.success(approve ? 'Đã duyệt & gửi thông báo!' : 'Đã từ chối bill.');
+          await load();
+        } catch (e) { if (!handleAuthError(e)) toast.error('Lỗi: ' + friendlyError(e)); }
+        finally { setBillBusy(null); }
+      };
+
+      const handlePayment = async (billId, memberId, approve) => {
+        const key = billId + ':' + memberId;
+        setPayBusy(key);
+        try {
+          await api.reviewPayment(token, billId, memberId, approve);
+          toast.success(approve ? 'Đã duyệt thanh toán!' : 'Đã từ chối.');
+          await load();
+        } catch (e) { if (!handleAuthError(e)) toast.error('Lỗi: ' + friendlyError(e)); }
+        finally { setPayBusy(null); }
+      };
+
+      if (loading) {
+        return (
+          <div className="mx-auto max-w-4xl animate-pulse space-y-3">
+            <div className="h-24 rounded-2xl bg-slate-200 dark:bg-navy-800"></div>
+            <div className="h-24 rounded-2xl bg-slate-200 dark:bg-navy-800"></div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="mx-auto max-w-4xl space-y-5">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100"><ClipboardCheck size={20} className="text-brand-600 dark:text-brand-400" /> Duyệt</h2>
+
+          {/* Bills awaiting approval */}
+          <div className="space-y-3">
+            <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Bill chờ duyệt ({bills.length})</h3>
+            {bills.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">Không có bill nào chờ duyệt</p>}
+            {bills.map(b => (
+              <div key={b.billId} className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-800 dark:text-slate-100">#{b.billId} · {b.description}</p>
+                    <p className="mt-0.5 text-xs text-slate-400">{b.date} · Người ứng: <span className="font-semibold text-slate-600 dark:text-slate-300">{b.payerName}</span> · Người tạo: {b.createdByName}</p>
+                  </div>
+                  <span className="shrink-0 font-bold text-brand-600 dark:text-brand-400">{b.total.toLocaleString()} đ</span>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {b.members.map((m, i) => (
+                    <span key={i} className="rounded-lg bg-slate-50 px-2 py-1 text-xs text-slate-600 dark:bg-navy-900 dark:text-slate-300">{m.name}: <span className="font-semibold">{m.amount.toLocaleString()}đ</span></span>
+                  ))}
+                </div>
+                <div className="mt-3 flex gap-2">
+                  <button onClick={() => handleBill(b.billId, true)} disabled={billBusy === b.billId} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60">
+                    {billBusy === b.billId ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />} Duyệt
+                  </button>
+                  <button onClick={() => handleBill(b.billId, false)} disabled={billBusy === b.billId} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-100 py-2.5 text-sm font-bold text-rose-700 transition-colors hover:bg-rose-200 disabled:opacity-60 dark:bg-rose-500/15 dark:text-rose-300">
+                    <XCircle size={16} /> Từ chối
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Payments awaiting approval (admin override across all bills) */}
+          <div className="space-y-3">
+            <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Thanh toán chờ duyệt ({payments.length})</h3>
+            {payments.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">Không có khoản nào chờ duyệt</p>}
+            {payments.map(p => {
+              const key = p.billId + ':' + p.memberId;
+              const busy = payBusy === key;
+              return (
+                <div key={key} className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">{p.memberName} <span className="font-bold text-brand-600 dark:text-brand-400">{p.amount.toLocaleString()}đ</span></p>
+                    <p className="truncate text-xs text-slate-400">#{p.billId} · {p.description} · Chủ bill: {p.payerName}</p>
+                  </div>
+                  <div className="flex shrink-0 gap-1.5">
+                    <button onClick={() => handlePayment(p.billId, p.memberId, true)} disabled={busy} title="Duyệt" className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 transition-colors hover:bg-emerald-200 disabled:opacity-50 dark:bg-emerald-500/15 dark:text-emerald-300">{busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={16} />}</button>
+                    <button onClick={() => handlePayment(p.billId, p.memberId, false)} disabled={busy} title="Từ chối" className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 text-rose-600 transition-colors hover:bg-rose-200 disabled:opacity-50 dark:bg-rose-500/15 dark:text-rose-300"><XCircle size={16} /></button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
     // ==========================================
     // 3. MAIN APP & NAVIGATION
     // ==========================================
@@ -1457,6 +1676,7 @@
       PORTAL: 'portal',
       CREATE: 'create',
       DASHBOARD: 'dashboard',
+      APPROVALS: 'approvals',
       SETTINGS: 'settings',
       LOGS: 'logs'
     };
@@ -1465,6 +1685,7 @@
       { key: Tab.PORTAL, icon: Home, label: 'Cá nhân' },
       { key: Tab.DASHBOARD, icon: PieChart, label: 'Thống kê' },
       { key: Tab.CREATE, icon: Plus, label: 'Tạo bill' },
+      { key: Tab.APPROVALS, icon: ClipboardCheck, label: 'Duyệt' },
       { key: Tab.SETTINGS, icon: Settings, label: 'Cài đặt' },
       { key: Tab.LOGS, icon: List, label: 'Logs' }
     ];
@@ -1521,16 +1742,18 @@
       }
 
       const isAdmin = auth.isAdmin;
-      // Members see only their account tab; admins see everything.
-      const visibleNav = isAdmin ? NAV_ITEMS : NAV_ITEMS.filter(i => i.key === Tab.PORTAL);
+      // Members get account + create-bill; admins see everything.
+      const MEMBER_TABS = [Tab.PORTAL, Tab.CREATE];
+      const visibleNav = isAdmin ? NAV_ITEMS : NAV_ITEMS.filter(i => MEMBER_TABS.indexOf(i.key) !== -1);
 
-      // Role guard: a non-admin can only ever see the account page.
+      // Role guard: a non-admin can only reach their allowed tabs.
       const renderContent = () => {
-        const tab = (!isAdmin && activeTab !== Tab.PORTAL) ? Tab.PORTAL : activeTab;
+        const tab = (!isAdmin && MEMBER_TABS.indexOf(activeTab) === -1) ? Tab.PORTAL : activeTab;
         switch (tab) {
           case Tab.PORTAL: return <Portal settings={appData?.settings} />;
           case Tab.CREATE: return <CreateBill members={appData?.members || []} onSuccess={() => setActiveTab(Tab.PORTAL)} />;
           case Tab.DASHBOARD: return <Dashboard />;
+          case Tab.APPROVALS: return <Approvals />;
           case Tab.SETTINGS: return <SettingsTab initialSettings={appData?.settings} members={appData?.members || []} />;
           case Tab.LOGS: return <Logs />;
           default: return <Portal settings={appData?.settings} />;
