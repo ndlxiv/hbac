@@ -1542,7 +1542,7 @@
                   {(members || []).map(m => (
                     <tr key={m.memberId} className="border-t border-slate-50 dark:border-navy-700/50">
                       <td className="px-3 py-2">
-                        <p className="font-medium text-slate-700 dark:text-slate-200">{m.fullName}{m.active === false && <span className="ml-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-navy-700">Ngừng</span>}</p>
+                        <p className="font-medium text-slate-700 dark:text-slate-200">{m.fullName}<span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold ${m.active === false ? 'bg-slate-200 text-slate-500 dark:bg-navy-700 dark:text-slate-400' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'}`}>{m.active === false ? 'Ngừng' : 'Đang hoạt động'}</span></p>
                         <p className="text-xs text-slate-400">{m.email || '—'}</p>
                       </td>
                       <td className="px-3 py-2">
@@ -1566,7 +1566,7 @@
             <div className="space-y-2 sm:hidden">
               {(members || []).map(m => (
                 <div key={m.memberId} className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
-                  <p className="font-medium text-slate-700 dark:text-slate-200">{m.fullName}{m.active === false && <span className="ml-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-navy-700">Ngừng</span>}</p>
+                  <p className="font-medium text-slate-700 dark:text-slate-200">{m.fullName}<span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold ${m.active === false ? 'bg-slate-200 text-slate-500 dark:bg-navy-700 dark:text-slate-400' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'}`}>{m.active === false ? 'Ngừng' : 'Đang hoạt động'}</span></p>
                   <p className="mb-2 text-xs text-slate-400">{m.email || 'Chưa có email'}</p>
                   <div className="flex items-center justify-between gap-2">
                     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-bold ${roleOf(m) === 'admin' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300'}`}>
@@ -1593,7 +1593,7 @@
                 <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={() => setActionMember(null)}></div>
                 <div className="modal-in relative w-full max-w-sm rounded-t-3xl bg-white p-2 shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
                   <div className="border-b border-slate-100 px-3 py-3 dark:border-navy-700">
-                    <p className="font-bold text-slate-800 dark:text-slate-100">{m.fullName}{m.active === false && <span className="ml-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-navy-700">Ngừng</span>}</p>
+                    <p className="font-bold text-slate-800 dark:text-slate-100">{m.fullName}<span className={`ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold ${m.active === false ? 'bg-slate-200 text-slate-500 dark:bg-navy-700 dark:text-slate-400' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'}`}>{m.active === false ? 'Ngừng' : 'Đang hoạt động'}</span></p>
                     <p className="text-xs text-slate-400">{m.email || '—'} · {isAdminRole ? 'Admin' : 'Thành viên'}</p>
                   </div>
                   <div className="space-y-0.5 p-1">
@@ -2076,9 +2076,9 @@
               <img src="logo/ava.png" alt="HBAC" className="h-11 w-11 shrink-0 rounded-full dark:hidden" />
               <img src="logo/ava-white.png" alt="HBAC" className="hidden h-11 w-11 shrink-0 rounded-full dark:block" />
               {!collapsed && (
-                <div className="overflow-hidden whitespace-nowrap">
-                  <p className="text-base font-bold leading-tight text-slate-800 dark:text-white">HBAC Finance</p>
-                  <p className="text-[11px] font-medium text-slate-400 dark:text-brand-200/80">HUST Business Analytics Club</p>
+                <div className="min-w-0">
+                  <p className="truncate text-base font-bold leading-tight text-slate-800 dark:text-white">HBAC Finance</p>
+                  <p className="text-[11px] font-medium leading-snug text-slate-400 dark:text-brand-200/80">HUST Business Analytics Club</p>
                 </div>
               )}
             </div>
