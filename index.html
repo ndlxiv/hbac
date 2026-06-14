@@ -557,7 +557,7 @@
     // ==========================================
 
     // --- CreateBill Component ---
-    function CreateBill({ members, onSuccess }) {
+    function CreateBill({ members }) {
       const { token, member, isAdmin } = useAuth();
       const [desc, setDesc] = useState('');
       const [amount, setAmount] = useState('');
@@ -570,9 +570,16 @@
       const [loading, setLoading] = useState(false);
       const [memberSearch, setMemberSearch] = useState('');
       const [submitted, setSubmitted] = useState(false);
+      const [createdBills, setCreatedBills] = useState([]);
       const toast = useToast();
       const confirm = useConfirm();
       const handleAuthError = useAuthGuard();
+
+      // "Bill bạn tạo" now lives on this tab: load the caller's created bills, refresh after each create.
+      const loadCreatedBills = useCallback(() => {
+        api.getMyCreatedBills(token).then(b => setCreatedBills(b || [])).catch(() => {});
+      }, [token]);
+      useEffect(() => { loadCreatedBills(); }, [loadCreatedBills]);
 
       // Only active members can be put on a new bill (inactive are hidden from the picker + payer dropdown).
       const activeMembers = useMemo(() => (members || []).filter(m => m.active !== false), [members]);
@@ -632,7 +639,10 @@
           });
           if (res?.status === 'PENDING_APPROVAL') toast.success('Đã gửi bill, chờ admin duyệt!');
           else toast.success('Tạo Bill thành công!');
-          onSuccess();
+          // Stay on this tab: reset the form and refresh "Bill bạn tạo" so the new bill shows here
+          // (no navigation away — the created-bills list is right below the form now).
+          setDesc(''); setAmount(''); setSelectedMembers([]); setCustomAmounts({}); setMemberSearch(''); setSubmitted(false);
+          loadCreatedBills();
         } catch (err) {
           if (!handleAuthError(err)) toast.error('Lỗi: ' + friendlyError(err));
         } finally {
@@ -817,6 +827,30 @@
               {loading ? 'Đang xử lý...' : 'Xác nhận tạo Bill'}
             </button>
           </form>
+
+          {/* Bill bạn tạo (đã chuyển từ màn Cá nhân sang đây) */}
+          {createdBills.length > 0 && (
+            <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+              <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400"><FileText size={14} /> Bill bạn tạo</p>
+              <div className="space-y-2">
+                {createdBills.map(b => {
+                  const st = b.status === 'PENDING_APPROVAL' ? { t: 'Chờ duyệt', c: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' }
+                    : b.status === 'REJECTED' ? { t: 'Đã từ chối', c: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' }
+                    : b.status === 'DONE' ? { t: 'Hoàn tất', c: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' }
+                    : { t: 'Đã duyệt', c: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' };
+                  return (
+                    <div key={b.billId} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">#{b.billId} · {b.description}</p>
+                        <p className="text-xs text-slate-400">{b.date} · {b.total.toLocaleString()} đ</p>
+                      </div>
+                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${st.c}`}>{st.t}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       );
     }
@@ -834,7 +868,6 @@
       // Owner approvals + my created bills
       const [ownerPending, setOwnerPending] = useState([]);
       const [reviewingKey, setReviewingKey] = useState(null);
-      const [createdBills, setCreatedBills] = useState([]);
 
       const toast = useToast();
       const confirm = useConfirm();
@@ -847,14 +880,12 @@
       const loadDebts = useCallback(async () => {
         setLoading(true);
         try {
-          const [data, pending, created] = await Promise.all([
+          const [data, pending] = await Promise.all([
             api.getMyDebts(token),
-            api.getPendingPaymentsForOwner(token).catch(() => []),
-            api.getMyCreatedBills(token).catch(() => [])
+            api.getPendingPaymentsForOwner(token).catch(() => [])
           ]);
           setDebts(data);
           setOwnerPending(pending || []);
-          setCreatedBills(created || []);
         } catch (e) {
           if (!handleAuthError(e)) toast.error('Lỗi tải dữ liệu: ' + friendlyError(e));
         } finally {
@@ -984,30 +1015,6 @@
                         <button onClick={() => handleReview(p.billId, p.memberId, true)} disabled={busy} className="flex min-h-[40px] items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={15} />} Duyệt</button>
                         <button onClick={() => handleReview(p.billId, p.memberId, false)} disabled={busy} className="flex min-h-[40px] items-center gap-1 rounded-lg bg-rose-100 px-3 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-200 disabled:opacity-50 dark:bg-rose-500/15 dark:text-rose-300"><XCircle size={15} /> Từ chối</button>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Bill bạn tạo */}
-          {createdBills.length > 0 && (
-            <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400"><FileText size={14} /> Bill bạn tạo</p>
-              <div className="space-y-2">
-                {createdBills.map(b => {
-                  const st = b.status === 'PENDING_APPROVAL' ? { t: 'Chờ duyệt', c: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' }
-                    : b.status === 'REJECTED' ? { t: 'Đã từ chối', c: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' }
-                    : b.status === 'DONE' ? { t: 'Hoàn tất', c: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' }
-                    : { t: 'Đã duyệt', c: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' };
-                  return (
-                    <div key={b.billId} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">#{b.billId} · {b.description}</p>
-                        <p className="text-xs text-slate-400">{b.date} · {b.total.toLocaleString()} đ</p>
-                      </div>
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${st.c}`}>{st.t}</span>
                     </div>
                   );
                 })}
