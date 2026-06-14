@@ -1524,14 +1524,14 @@
             <p className="text-xs text-slate-400">Đặt quyền và gửi lời mời đặt mật khẩu (mã qua email) cho từng thành viên.</p>
             {/* Add member */}
             <div className="mb-3 grid gap-2 rounded-xl bg-slate-50 p-3 dark:bg-navy-900 sm:grid-cols-2">
-              <input value={newMember.fullName} onChange={e=>setNewMember({...newMember, fullName:e.target.value})} placeholder="Họ tên" className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-800" />
-              <input value={newMember.email} onChange={e=>setNewMember({...newMember, email:e.target.value})} placeholder="Email" className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-800" />
-              <select value={newMember.bankCode} onChange={e=>setNewMember({...newMember, bankCode:e.target.value})} className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-800">
+              <input value={newMember.fullName} onChange={e=>setNewMember({...newMember, fullName:e.target.value})} placeholder="Họ tên" className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100" />
+              <input value={newMember.email} onChange={e=>setNewMember({...newMember, email:e.target.value})} placeholder="Email" className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100" />
+              <select value={newMember.bankCode} onChange={e=>setNewMember({...newMember, bankCode:e.target.value})} className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100">
                 <option value="">-- Ngân hàng --</option>
                 {banks.map(b => <option key={b.code} value={b.code}>{b.name}</option>)}
               </select>
-              <input value={newMember.bankNumber} onChange={e=>setNewMember({...newMember, bankNumber:e.target.value})} placeholder="Số tài khoản" className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-800" />
-              <input value={newMember.bankOwner} onChange={e=>setNewMember({...newMember, bankOwner:e.target.value})} placeholder="Chủ tài khoản" className="rounded-lg border border-slate-200 px-3 py-2 text-sm sm:col-span-2 dark:border-navy-600 dark:bg-navy-800" />
+              <input value={newMember.bankNumber} onChange={e=>setNewMember({...newMember, bankNumber:e.target.value})} placeholder="Số tài khoản" className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100" />
+              <input value={newMember.bankOwner} onChange={e=>setNewMember({...newMember, bankOwner:e.target.value})} placeholder="Chủ tài khoản" className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 sm:col-span-2 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100" />
               <button onClick={handleAddMember} disabled={addBusy} className="flex items-center justify-center gap-2 rounded-lg bg-brand-600 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 sm:col-span-2">
                 {addBusy ? <Loader2 size={16} className="animate-spin"/> : <User size={16}/>} Thêm thành viên
               </button>
