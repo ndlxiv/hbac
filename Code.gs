@@ -115,7 +115,102 @@ function onOpen() {
     .addItem('3. Gửi nhắc nợ quá hạn ngay', 'menuSendReminders')
     .addSeparator()
     .addItem('🔧 Khởi tạo / Kiểm tra hệ thống', 'menuSetupEverything')
+    .addItem('🔎 Kiểm tra dữ liệu (trùng / mồ côi)', 'menuAuditData')
     .addToUi();
+}
+
+// Read-only data-integrity scan. Surfaces the data anomalies that cause "sai tên người"
+// (duplicate full names, orphan/mismatched split rows) and wrong-recipient reminders
+// (orphan members, splits left on rejected/pending bills). Modifies NOTHING.
+function auditDataIntegrity() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const dataSheet = ss.getSheetByName(CONFIG.SHEET.DATA);
+  const billSheet = ss.getSheetByName(CONFIG.SHEET.BILL);
+  const splitSheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
+  const issues = [];
+  const add = (sev, type, msg) => issues.push({ sev: sev, type: type, msg: msg });
+
+  // --- Data sheet: duplicate ids / emails / full names, blank ids ---
+  const memberIds = new Set();
+  const idCount = {}, emailMap = {}, nameMap = {}, idName = {};
+  if (dataSheet && dataSheet.getLastRow() >= 2) {
+    const rows = dataSheet.getRange(2, 1, dataSheet.getLastRow() - 1, Math.min(7, dataSheet.getLastColumn())).getValues();
+    rows.forEach((r, i) => {
+      const rowNum = i + 2;
+      const id = String(r[0] == null ? '' : r[0]).trim();
+      const name = String(r[1] == null ? '' : r[1]).trim();
+      const email = String(r[2] == null ? '' : r[2]).trim().toLowerCase();
+      if (!id) { add('HIGH', 'DATA_BLANK_ID', 'Data!A' + rowNum + ': MemberID trống'); return; }
+      idCount[id] = (idCount[id] || 0) + 1;
+      idName[id] = name;
+      memberIds.add(id);
+      if (name) (nameMap[name] = nameMap[name] || []).push('row' + rowNum + '(' + id + ')');
+      if (email) (emailMap[email] = emailMap[email] || []).push('row' + rowNum + '(' + id + ')');
+    });
+    Object.keys(idCount).forEach(id => { if (idCount[id] > 1) add('HIGH', 'DUP_MEMBER_ID', 'MemberID "' + id + '" xuất hiện ' + idCount[id] + ' lần → mail/QR/tên sẽ trỏ sai người'); });
+    Object.keys(emailMap).forEach(e => { if (emailMap[e].length > 1) add('HIGH', 'DUP_EMAIL', 'Email "' + e + '" dùng chung bởi: ' + emailMap[e].join(', ')); });
+    Object.keys(nameMap).forEach(n => { if (nameMap[n].length > 1) add('MEDIUM', 'DUP_FULLNAME', 'Họ tên "' + n + '" trùng ở: ' + nameMap[n].join(', ') + ' → dashboard dễ hiển thị "sai tên người"'); });
+  } else add('INFO', 'NO_DATA', 'Sheet Data trống');
+
+  // --- Bill sheet: duplicate ids + status map ---
+  const billIds = new Set(); const billStatus = {}; const billSeen = {};
+  if (billSheet && billSheet.getLastRow() >= 2) {
+    billSheet.getDataRange().getValues().slice(1).forEach(r => {
+      const id = String(r[0] == null ? '' : r[0]).trim();
+      if (!id) return;
+      billSeen[id] = (billSeen[id] || 0) + 1;
+      billIds.add(id);
+      billStatus[id] = r[CONFIG.COLS.BILL.STATUS - 1];
+    });
+    Object.keys(billSeen).forEach(id => { if (billSeen[id] > 1) add('HIGH', 'DUP_BILL_ID', 'Bill ID "' + id + '" trùng ' + billSeen[id] + ' lần'); });
+  }
+
+  // --- SplitDetail sheet: orphan member/bill, duplicate (bill,member), splits on dead bills ---
+  if (splitSheet && splitSheet.getLastRow() >= 2) {
+    const rows = splitSheet.getDataRange().getValues().slice(1);
+    const pairSeen = {}; let orphanBill = 0, onDeadBill = 0;
+    rows.forEach((r, i) => {
+      const rowNum = i + 2;
+      const billId = String(r[0] == null ? '' : r[0]).trim();
+      const mId = String(r[1] == null ? '' : r[1]).trim();
+      const status = r[CONFIG.COLS.SPLIT.PAID_STATUS - 1];
+      if (mId && !memberIds.has(mId)) add('HIGH', 'ORPHAN_SPLIT_MEMBER', 'SplitDetail!row' + rowNum + ': MemberID "' + mId + '" không có trong Data → tên/mail hiển thị sai');
+      // Smoking gun for "mail sai người + tên sai nhưng QR đúng": the QR/memo recorded a name
+      // at creation, but MemberID now maps to a DIFFERENT current member (id reassigned/renumbered).
+      if (mId && memberIds.has(mId)) {
+        const content = String(r[CONFIG.COLS.SPLIT.TRANSFER_CONTENT - 1] || '');
+        const prefix = 'HBAC ' + billId + ' ';
+        const recName = content.indexOf(prefix) === 0 ? content.slice(prefix.length).trim().toLowerCase() : '';
+        const curName = removeVietnamese(String(idName[mId] || '')).trim().toLowerCase();
+        if (recName && curName && recName.indexOf(curName) !== 0 && curName.indexOf(recName) !== 0)
+          add('HIGH', 'NAME_MISMATCH', 'SplitDetail!row' + rowNum + ' (bill ' + billId + '): QR/nội dung ghi "' + recName + '" nhưng MemberID "' + mId + '" hiện là "' + curName + '" → QR đúng người gốc NHƯNG mail/dashboard hiển thị "' + curName + '" (SAI). MemberID đã bị đổi/gán lại?');
+      }
+      if (billId && !billIds.has(billId)) orphanBill++;
+      pairSeen[billId + '|' + mId] = (pairSeen[billId + '|' + mId] || 0) + 1;
+      const bs = billStatus[billId];
+      if ((bs === CONFIG.VALUES.BILL_STATUS_REJECTED || bs === CONFIG.VALUES.BILL_STATUS_PENDING) && status !== CONFIG.VALUES.PAID_STATUS_PAID) onDeadBill++;
+    });
+    Object.keys(pairSeen).forEach(k => { if (pairSeen[k] > 1) add('HIGH', 'DUP_SPLIT', 'SplitDetail có ' + pairSeen[k] + ' dòng trùng cho (bill|member)=' + k + ' → cộng đôi + gửi trùng'); });
+    if (orphanBill) add('MEDIUM', 'ORPHAN_SPLIT_BILL', orphanBill + ' dòng SplitDetail trỏ tới Bill không tồn tại');
+    if (onDeadBill) add('MEDIUM', 'SPLIT_ON_DEAD_BILL', onDeadBill + ' dòng split chưa trả nằm trên bill REJECTED/PENDING_APPROVAL → bản CŨ nhắc nợ nhầm các khoản này (bản mới đã bỏ qua)');
+  }
+
+  return { issues: issues, count: issues.length };
+}
+
+function menuAuditData() {
+  const r = auditDataIntegrity();
+  let text;
+  if (!r.count) {
+    text = '✅ Không phát hiện bất thường (trùng MemberID/Email/Họ tên, split mồ côi/trùng).';
+  } else {
+    const order = { HIGH: 0, MEDIUM: 1, INFO: 2 };
+    text = '⚠️ Phát hiện ' + r.count + ' vấn đề:\n\n' +
+      r.issues.slice().sort((a, b) => order[a.sev] - order[b.sev]).map(it => '[' + it.sev + '] ' + it.msg).join('\n');
+  }
+  if (text.length > 1400) text = text.slice(0, 1400) + '\n… (rút gọn)';
+  logEvent('INFO', 'AUDIT_DATA', r.count + ' issue(s)', 'Admin (menu)');
+  SpreadsheetApp.getUi().alert(text);
 }
 
 // One button to create/verify the whole database. Idempotent: only creates what's
