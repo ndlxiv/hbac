@@ -15,7 +15,7 @@ const CONFIG = {
   COLS: {
     BILL: { ID: 1, DESCRIPTION: 2, TOTAL: 3, PAID_BY_MEMBER_ID: 4, SPLIT_TYPE: 5, DATE: 6, STATUS: 7, REMINDER_SENT: 8, CREATED_BY: 9 },
     SPLIT: { BILL_ID: 1, MEMBER_ID: 2, AMOUNT: 3, QR_URL: 4, TRANSFER_CONTENT: 5, PAID_STATUS: 6, PAID_DATE: 7, REMINDER_COUNT: 8 },
-    DATA: { MEMBER_ID: 1, FULLNAME: 2, EMAIL: 3, BANK_CODE: 4, BANK_NUMBER: 5, BANK_OWNER: 6, ROLE: 7, PASSWORD_HASH: 8 },
+    DATA: { MEMBER_ID: 1, FULLNAME: 2, EMAIL: 3, BANK_CODE: 4, BANK_NUMBER: 5, BANK_OWNER: 6, ROLE: 7, PASSWORD_HASH: 8, STATUS: 9 },
     BANK: { BANK_CODE: 1, BANK_NAME: 2, VIETQR_ID: 3 }
   },
   VALUES: {
@@ -65,7 +65,7 @@ const AUTH = {
 const SHEET_HEADERS = {
   Bill: ['ID', 'Description', 'Total', 'PaidBy', 'SplitType', 'Date', 'Status', 'Reminded', 'CreatedBy'],
   SplitDetail: ['BillID', 'MemberID', 'Amount', 'QR', 'Content', 'Status', 'PaidDate', 'ReminderCount'],
-  Data: ['MemberID', 'FullName', 'Email', 'BankCode', 'BankNumber', 'BankOwner', 'Role', 'PasswordHash'],
+  Data: ['MemberID', 'FullName', 'Email', 'BankCode', 'BankNumber', 'BankOwner', 'Role', 'PasswordHash', 'Status'],
   Bank: ['BankCode', 'BankName', 'VietQRID'],
   SystemConfig: ['Key', 'Value', 'Description', 'LastUpdate'],
   SystemLog: ['Timestamp', 'Level', 'Action', 'Details', 'User'],
@@ -902,6 +902,23 @@ function getMemberById(id) {
   return getAllMembers().find(m => m.memberId === String(id));
 }
 
+// Monotonic, never-reused member id from a SystemConfig counter. The collision guard makes
+// it correct even if the counter is stale (e.g. seeded data); caller should hold the lock.
+function nextMemberId_() {
+  const existing = new Set(getAllMembers().map(m => String(m.memberId)));
+  let next = Number(getConfigValue('NEXT_MEMBER_ID', 0));
+  if (!next || next < 1) {
+    let max = 0;
+    existing.forEach(id => { const n = Number(id); if (!isNaN(n) && n > max) max = n; });
+    next = max + 1;
+  }
+  while (existing.has(String(next))) next++;            // never hand out an id already in use
+  setConfigValue_('NEXT_MEMBER_ID', String(next + 1));
+  return String(next);
+}
+
+function isValidEmail_(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || '').trim()); }
+
 function getSettings() {
   const sheet = initializeConfigSheet();
   const data = sheet.getDataRange().getValues().slice(1);
@@ -1007,23 +1024,32 @@ function ensureDataSchema_() {
   const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
   if (!sheet) throw new Error('Không tìm thấy sheet "Data".');
 
-  if (sheet.getMaxColumns() < CONFIG.COLS.DATA.PASSWORD_HASH) {
-    sheet.insertColumnsAfter(sheet.getMaxColumns(), CONFIG.COLS.DATA.PASSWORD_HASH - sheet.getMaxColumns());
+  if (sheet.getMaxColumns() < CONFIG.COLS.DATA.STATUS) {
+    sheet.insertColumnsAfter(sheet.getMaxColumns(), CONFIG.COLS.DATA.STATUS - sheet.getMaxColumns());
   }
-  // Headers only if blank (don't clobber a custom header)
   if (!sheet.getRange(1, CONFIG.COLS.DATA.ROLE).getValue()) sheet.getRange(1, CONFIG.COLS.DATA.ROLE).setValue('Role');
   if (!sheet.getRange(1, CONFIG.COLS.DATA.PASSWORD_HASH).getValue()) sheet.getRange(1, CONFIG.COLS.DATA.PASSWORD_HASH).setValue('PasswordHash');
+  if (!sheet.getRange(1, CONFIG.COLS.DATA.STATUS).getValue()) sheet.getRange(1, CONFIG.COLS.DATA.STATUS).setValue('Status');
 
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return;
-  // Default blank roles to 'member' in a single batched read/write
-  const roleRange = sheet.getRange(2, CONFIG.COLS.DATA.ROLE, lastRow - 1, 1);
-  const roles = roleRange.getValues();
+  // Default blank roles to 'member' AND blank Status to 'active', batched.
+  const range = sheet.getRange(2, CONFIG.COLS.DATA.ROLE, lastRow - 1, CONFIG.COLS.DATA.STATUS - CONFIG.COLS.DATA.ROLE + 1);
+  const vals = range.getValues(); // columns Role..Status
   let changed = false;
-  for (let i = 0; i < roles.length; i++) {
-    if (String(roles[i][0]).trim() === '') { roles[i][0] = CONFIG.VALUES.ROLE_MEMBER; changed = true; }
+  for (let i = 0; i < vals.length; i++) {
+    if (String(vals[i][0]).trim() === '') { vals[i][0] = CONFIG.VALUES.ROLE_MEMBER; changed = true; }            // Role
+    const sIdx = CONFIG.COLS.DATA.STATUS - CONFIG.COLS.DATA.ROLE;
+    if (String(vals[i][sIdx]).trim() === '') { vals[i][sIdx] = 'active'; changed = true; }                       // Status
   }
-  if (changed) roleRange.setValues(roles);
+  if (changed) range.setValues(vals);
+
+  // Seed the never-reuse member-id counter if absent (= max numeric id + 1).
+  if (String(getConfigValue('NEXT_MEMBER_ID', '')).trim() === '') {
+    let max = 0;
+    getAllMembers().forEach(m => { const n = Number(m.memberId); if (!isNaN(n) && n > max) max = n; });
+    setConfigValue_('NEXT_MEMBER_ID', String(max + 1));
+  }
 }
 
 // Idempotent migration: ensure the Bill sheet has CreatedBy (col 9) for member-created bills.
