@@ -1595,6 +1595,33 @@ function setMemberRole(token, memberId, role) {
   throw new Error('Không tìm thấy thành viên.');
 }
 
+function addMember(token, info) {
+  requireAdminToken_(token);
+  info = info || {};
+  const fullName = String(info.fullName == null ? '' : info.fullName).trim();
+  const email = String(info.email == null ? '' : info.email).trim();
+  if (!fullName) throw new Error('Thiếu họ tên.');
+  if (!isValidEmail_(email)) throw new Error('Email không hợp lệ.');
+  const norm = normalizeEmail_(email);
+  if (getAllMembers().some(m => normalizeEmail_(m.email) === norm)) throw new Error('Email đã được dùng bởi thành viên khác.');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  let id;
+  try {
+    id = nextMemberId_();
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.SHEET.DATA);
+    sheet.appendRow([id, fullName, email,
+      String(info.bankCode || ''), String(info.bankNumber || ''), String(info.bankOwner || ''),
+      CONFIG.VALUES.ROLE_MEMBER, '', 'active']);
+  } finally {
+    lock.releaseLock();
+  }
+  invalidateCache_('members');
+  logEvent('INFO', 'ADD_MEMBER', id + ' / ' + email, 'Admin (Web)');
+  return { memberId: id, fullName: fullName, email: email, role: CONFIG.VALUES.ROLE_MEMBER, active: true };
+}
+
 // Admin triggers a set-password / reset invite (emails an OTP to the member).
 function adminInviteReset(token, memberId) {
   requireAdminToken_(token);
