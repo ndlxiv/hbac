@@ -574,6 +574,9 @@
       const confirm = useConfirm();
       const handleAuthError = useAuthGuard();
 
+      // Only active members can be put on a new bill (inactive are hidden from the picker + payer dropdown).
+      const activeMembers = useMemo(() => (members || []).filter(m => m.active !== false), [members]);
+
       const toggleMember = (id) => {
         setSelectedMembers(prev => 
           prev.includes(id) ? prev.filter(m => m !== id) : [...prev, id]
@@ -581,7 +584,7 @@
       };
 
       const selectAll = () => {
-        const visibleMembers = members.filter(m => m.fullName.toLowerCase().includes(memberSearch.toLowerCase()));
+        const visibleMembers = activeMembers.filter(m => m.fullName.toLowerCase().includes(memberSearch.toLowerCase()));
         if (visibleMembers.every(m => selectedMembers.includes(m.memberId))) {
            setSelectedMembers(prev => prev.filter(id => !visibleMembers.find(m => m.memberId === id)));
         } else {
@@ -638,8 +641,8 @@
       };
 
       const filteredMembers = useMemo(
-        () => members.filter(m => m.fullName.toLowerCase().includes(memberSearch.toLowerCase())),
-        [members, memberSearch]
+        () => activeMembers.filter(m => m.fullName.toLowerCase().includes(memberSearch.toLowerCase())),
+        [activeMembers, memberSearch]
       );
 
       return (
@@ -701,7 +704,7 @@
                     className={`w-full rounded-xl bg-slate-50 p-3 text-sm outline-none transition-shadow focus:ring-2 focus:ring-brand-500/20 dark:bg-navy-900 dark:text-slate-100 ${submitted && !payer ? 'ring-2 ring-rose-400' : ''}`}
                   >
                     <option value="">-- Chọn người ứng tiền --</option>
-                    {members.map(m => <option key={m.memberId} value={m.memberId}>{m.fullName}</option>)}
+                    {activeMembers.map(m => <option key={m.memberId} value={m.memberId}>{m.fullName}</option>)}
                   </select>
                 </div>
               </div>
