@@ -93,7 +93,7 @@
   <script type="text/babel" data-type="module">
     import React, { useState, useEffect, useMemo, useContext, useCallback, useRef } from 'react';
     import { createRoot } from 'react-dom/client';
-    import { Home, Plus, PieChart, Settings, List, Users, CheckCircle, Calculator, Search, LogOut, TrendingUp, AlertTriangle, Save, Lock, Mail, Bell, FileText, Loader2, Filter, Moon, Sun, X, CheckCircle2, XCircle, Info, Inbox, RefreshCw, PanelLeftClose, PanelLeftOpen, KeyRound, LogIn, ShieldCheck, User, ClipboardCheck, Clock, MoreHorizontal, Copy } from 'lucide-react';
+    import { Home, Plus, PieChart, Settings, List, Users, CheckCircle, Calculator, Search, LogOut, TrendingUp, AlertTriangle, Save, Lock, Mail, Bell, FileText, Loader2, Filter, Moon, Sun, X, CheckCircle2, XCircle, Info, Inbox, RefreshCw, PanelLeftClose, PanelLeftOpen, KeyRound, LogIn, ShieldCheck, User, ClipboardCheck, Clock, MoreHorizontal, MoreVertical, Copy } from 'lucide-react';
 
     // ==========================================
     // 1. API SERVICE
@@ -1311,7 +1311,8 @@
       const [inviteBusyId, setInviteBusyId] = useState(null);
       const [addBusy, setAddBusy] = useState(false);
       const [activeBusyId, setActiveBusyId] = useState(null);
-      const [newMember, setNewMember] = useState({ fullName: '', email: '', bankCode: '', bankNumber: '', bankOwner: '' });
+      const [newMember, setNewMember] = useState({ fullName: '', email: '' });
+      const [actionMember, setActionMember] = useState(null); // member whose ⋮ action sheet is open
       const toast = useToast();
       const confirm = useConfirm();
 
@@ -1412,7 +1413,7 @@
         try {
           await api.addMember(token, newMember);
           toast.success('Đã thêm thành viên');
-          setNewMember({ fullName: '', email: '', bankCode: '', bankNumber: '', bankOwner: '' });
+          setNewMember({ fullName: '', email: '' });
           if (typeof onMembersChanged === 'function') onMembersChanged();
         } catch (e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
         finally { setAddBusy(false); }
@@ -1522,19 +1523,14 @@
           <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-slate-200"><Users size={16} /> Thành viên & phân quyền</h3>
             <p className="text-xs text-slate-400">Đặt quyền và gửi lời mời đặt mật khẩu (mã qua email) cho từng thành viên.</p>
-            {/* Add member */}
+            {/* Add member — only name + email; the member fills in their own bank info later */}
             <div className="mb-3 grid gap-2 rounded-xl bg-slate-50 p-3 dark:bg-navy-900 sm:grid-cols-2">
               <input value={newMember.fullName} onChange={e=>setNewMember({...newMember, fullName:e.target.value})} placeholder="Họ tên" className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100" />
               <input value={newMember.email} onChange={e=>setNewMember({...newMember, email:e.target.value})} placeholder="Email" className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100" />
-              <select value={newMember.bankCode} onChange={e=>setNewMember({...newMember, bankCode:e.target.value})} className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100">
-                <option value="">-- Ngân hàng --</option>
-                {banks.map(b => <option key={b.code} value={b.code}>{b.name}</option>)}
-              </select>
-              <input value={newMember.bankNumber} onChange={e=>setNewMember({...newMember, bankNumber:e.target.value})} placeholder="Số tài khoản" className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100" />
-              <input value={newMember.bankOwner} onChange={e=>setNewMember({...newMember, bankOwner:e.target.value})} placeholder="Chủ tài khoản" className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 sm:col-span-2 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100" />
               <button onClick={handleAddMember} disabled={addBusy} className="flex items-center justify-center gap-2 rounded-lg bg-brand-600 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 sm:col-span-2">
                 {addBusy ? <Loader2 size={16} className="animate-spin"/> : <User size={16}/>} Thêm thành viên
               </button>
+              <p className="text-[11px] text-slate-400 sm:col-span-2">Chỉ cần Tên + Email. Thành viên tự điền ngân hàng/số tài khoản trong tab Cài đặt và đặt mật khẩu qua "Gửi mã".</p>
             </div>
             {/* Desktop: table */}
             <div className="hidden max-h-80 overflow-y-auto rounded-xl border border-slate-100 dark:border-navy-700 sm:block">
@@ -1550,26 +1546,15 @@
                         <p className="text-xs text-slate-400">{m.email || '—'}</p>
                       </td>
                       <td className="px-3 py-2">
-                        <div className="flex items-center gap-2">
-                          <select value={roleOf(m)} disabled={roleBusyId === m.memberId} onChange={e => handleSetRole(m.memberId, e.target.value)}
-                            className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs outline-none focus:border-brand-500 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100">
-                            <option value="member">Thành viên</option>
-                            <option value="admin">Admin</option>
-                          </select>
-                          {roleBusyId === m.memberId && <Loader2 size={14} className="animate-spin text-brand-500" />}
-                        </div>
+                        <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${roleOf(m) === 'admin' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300'}`}>
+                          {roleOf(m) === 'admin' ? <ShieldCheck size={11}/> : <User size={11}/>} {roleOf(m) === 'admin' ? 'Admin' : 'Thành viên'}
+                        </span>
                       </td>
                       <td className="px-3 py-2 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <button onClick={() => handleInvite(m.memberId)} disabled={inviteBusyId === m.memberId || !m.email} title={m.email ? 'Gửi mã đặt mật khẩu' : 'Thành viên chưa có email'}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-700">
-                            {inviteBusyId === m.memberId ? <Loader2 size={12} className="animate-spin" /> : <KeyRound size={12} />} Mời
-                          </button>
-                          <button onClick={() => handleEditMember(m)} title="Sửa tên/email" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-navy-700"><FileText size={14}/></button>
-                          <button onClick={() => handleToggleActive(m)} disabled={activeBusyId === m.memberId} title={m.active === false ? 'Kích hoạt lại' : 'Ngừng hoạt động'} className={`rounded-lg p-2 ${m.active === false ? 'text-emerald-600 hover:bg-emerald-50' : 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10'}`}>
-                            {activeBusyId === m.memberId ? <Loader2 size={14} className="animate-spin"/> : (m.active === false ? <CheckCircle size={14}/> : <XCircle size={14}/>)}
-                          </button>
-                        </div>
+                        <button onClick={() => setActionMember(m)} title="Thao tác" aria-label="Thao tác"
+                          className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-slate-300 dark:hover:bg-navy-700">
+                          {(roleBusyId === m.memberId || inviteBusyId === m.memberId || activeBusyId === m.memberId) ? <Loader2 size={16} className="animate-spin"/> : <MoreVertical size={16}/>}
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -1583,19 +1568,13 @@
                 <div key={m.memberId} className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
                   <p className="font-medium text-slate-700 dark:text-slate-200">{m.fullName}{m.active === false && <span className="ml-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-navy-700">Ngừng</span>}</p>
                   <p className="mb-2 text-xs text-slate-400">{m.email || 'Chưa có email'}</p>
-                  <div className="flex items-center gap-2">
-                    <select value={roleOf(m)} disabled={roleBusyId === m.memberId} onChange={e => handleSetRole(m.memberId, e.target.value)}
-                      className="min-h-[40px] flex-1 rounded-lg border border-slate-200 bg-white px-2 text-sm outline-none focus:border-brand-500 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100">
-                      <option value="member">Thành viên</option>
-                      <option value="admin">Admin</option>
-                    </select>
-                    <button onClick={() => handleInvite(m.memberId)} disabled={inviteBusyId === m.memberId || !m.email} title={m.email ? 'Gửi mã đặt mật khẩu' : 'Thành viên chưa có email'}
-                      className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-300">
-                      {inviteBusyId === m.memberId ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />} Mời
-                    </button>
-                    <button onClick={() => handleEditMember(m)} title="Sửa tên/email" className="flex min-h-[40px] items-center rounded-lg border border-slate-200 bg-white px-3 text-slate-500 hover:bg-slate-100 dark:border-navy-600 dark:bg-navy-800 dark:hover:bg-navy-700"><FileText size={16}/></button>
-                    <button onClick={() => handleToggleActive(m)} disabled={activeBusyId === m.memberId} title={m.active === false ? 'Kích hoạt lại' : 'Ngừng hoạt động'} className={`flex min-h-[40px] items-center rounded-lg border border-slate-200 bg-white px-3 dark:border-navy-600 dark:bg-navy-800 ${m.active === false ? 'text-emerald-600' : 'text-rose-600'}`}>
-                      {activeBusyId === m.memberId ? <Loader2 size={16} className="animate-spin"/> : (m.active === false ? <CheckCircle size={16}/> : <XCircle size={16}/>)}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-bold ${roleOf(m) === 'admin' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300'}`}>
+                      {roleOf(m) === 'admin' ? <ShieldCheck size={12}/> : <User size={12}/>} {roleOf(m) === 'admin' ? 'Admin' : 'Thành viên'}
+                    </span>
+                    <button onClick={() => setActionMember(m)} title="Thao tác" aria-label="Thao tác"
+                      className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700">
+                      {(roleBusyId === m.memberId || inviteBusyId === m.memberId || activeBusyId === m.memberId) ? <Loader2 size={16} className="animate-spin"/> : <MoreVertical size={16}/>}
                     </button>
                   </div>
                 </div>
@@ -1603,6 +1582,31 @@
               {(!members || members.length === 0) && <p className="py-4 text-center text-sm text-slate-400">Chưa có thành viên</p>}
             </div>
           </div>
+
+          {/* Per-member action sheet (opened by the ⋮ button) */}
+          {actionMember && (() => {
+            const m = actionMember;
+            const isAdminRole = roleOf(m) === 'admin';
+            const item = "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors";
+            return (
+              <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
+                <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={() => setActionMember(null)}></div>
+                <div className="modal-in relative w-full max-w-sm rounded-t-3xl bg-white p-2 shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+                  <div className="border-b border-slate-100 px-3 py-3 dark:border-navy-700">
+                    <p className="font-bold text-slate-800 dark:text-slate-100">{m.fullName}{m.active === false && <span className="ml-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-navy-700">Ngừng</span>}</p>
+                    <p className="text-xs text-slate-400">{m.email || '—'} · {isAdminRole ? 'Admin' : 'Thành viên'}</p>
+                  </div>
+                  <div className="space-y-0.5 p-1">
+                    <button onClick={() => { setActionMember(null); handleEditMember(m); }} className={item + " text-slate-600 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700"}><FileText size={16}/> Sửa tên / email</button>
+                    <button onClick={() => { setActionMember(null); handleInvite(m.memberId); }} disabled={!m.email} title={m.email ? '' : 'Thành viên chưa có email'} className={item + " text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-navy-700"}><KeyRound size={16}/> Gửi mã đặt mật khẩu</button>
+                    <button onClick={() => { setActionMember(null); handleSetRole(m.memberId, isAdminRole ? 'member' : 'admin'); }} className={item + " text-slate-600 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700"}><ShieldCheck size={16}/> {isAdminRole ? 'Đặt làm Thành viên' : 'Đặt làm Admin'}</button>
+                    <button onClick={() => { setActionMember(null); handleToggleActive(m); }} className={item + (m.active === false ? " text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10" : " text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10")}>{m.active === false ? <CheckCircle size={16}/> : <XCircle size={16}/>} {m.active === false ? 'Kích hoạt lại' : 'Ngừng hoạt động'}</button>
+                  </div>
+                  <button onClick={() => setActionMember(null)} className="mt-1 w-full rounded-xl bg-slate-100 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600">Đóng</button>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* Debt report preview popup */}
           {showReport && reportData && (
