@@ -15,7 +15,7 @@ const CONFIG = {
   COLS: {
     BILL: { ID: 1, DESCRIPTION: 2, TOTAL: 3, PAID_BY_MEMBER_ID: 4, SPLIT_TYPE: 5, DATE: 6, STATUS: 7, REMINDER_SENT: 8, CREATED_BY: 9 },
     SPLIT: { BILL_ID: 1, MEMBER_ID: 2, AMOUNT: 3, QR_URL: 4, TRANSFER_CONTENT: 5, PAID_STATUS: 6, PAID_DATE: 7, REMINDER_COUNT: 8 },
-    DATA: { MEMBER_ID: 1, FULLNAME: 2, EMAIL: 3, BANK_CODE: 4, BANK_NUMBER: 5, BANK_OWNER: 6, ROLE: 7, PASSWORD_HASH: 8 },
+    DATA: { MEMBER_ID: 1, FULLNAME: 2, EMAIL: 3, BANK_CODE: 4, BANK_NUMBER: 5, BANK_OWNER: 6, ROLE: 7, PASSWORD_HASH: 8, STATUS: 9 },
     BANK: { BANK_CODE: 1, BANK_NAME: 2, VIETQR_ID: 3 }
   },
   VALUES: {
@@ -29,7 +29,9 @@ const CONFIG = {
     PAID_STATUS_UNPAID: 'UNPAID',
     PAID_STATUS_PENDING: 'PENDING',          // member confirmed transfer, awaiting bill-owner approval
     ROLE_ADMIN: 'admin',
-    ROLE_MEMBER: 'member'
+    ROLE_MEMBER: 'member',
+    STATUS_ACTIVE: 'active',
+    STATUS_INACTIVE: 'inactive'
   },
   DEFAULT_CONFIG: {
     CLUB_NAME: 'HBAC',
@@ -65,7 +67,7 @@ const AUTH = {
 const SHEET_HEADERS = {
   Bill: ['ID', 'Description', 'Total', 'PaidBy', 'SplitType', 'Date', 'Status', 'Reminded', 'CreatedBy'],
   SplitDetail: ['BillID', 'MemberID', 'Amount', 'QR', 'Content', 'Status', 'PaidDate', 'ReminderCount'],
-  Data: ['MemberID', 'FullName', 'Email', 'BankCode', 'BankNumber', 'BankOwner', 'Role', 'PasswordHash'],
+  Data: ['MemberID', 'FullName', 'Email', 'BankCode', 'BankNumber', 'BankOwner', 'Role', 'PasswordHash', 'Status'],
   Bank: ['BankCode', 'BankName', 'VietQRID'],
   SystemConfig: ['Key', 'Value', 'Description', 'LastUpdate'],
   SystemLog: ['Timestamp', 'Level', 'Action', 'Details', 'User'],
@@ -115,7 +117,102 @@ function onOpen() {
     .addItem('3. Gửi nhắc nợ quá hạn ngay', 'menuSendReminders')
     .addSeparator()
     .addItem('🔧 Khởi tạo / Kiểm tra hệ thống', 'menuSetupEverything')
+    .addItem('🔎 Kiểm tra dữ liệu (trùng / mồ côi)', 'menuAuditData')
     .addToUi();
+}
+
+// Read-only data-integrity scan. Surfaces the data anomalies that cause "sai tên người"
+// (duplicate full names, orphan/mismatched split rows) and wrong-recipient reminders
+// (orphan members, splits left on rejected/pending bills). Modifies NOTHING.
+function auditDataIntegrity() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const dataSheet = ss.getSheetByName(CONFIG.SHEET.DATA);
+  const billSheet = ss.getSheetByName(CONFIG.SHEET.BILL);
+  const splitSheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
+  const issues = [];
+  const add = (sev, type, msg) => issues.push({ sev: sev, type: type, msg: msg });
+
+  // --- Data sheet: duplicate ids / emails / full names, blank ids ---
+  const memberIds = new Set();
+  const idCount = {}, emailMap = {}, nameMap = {}, idName = {};
+  if (dataSheet && dataSheet.getLastRow() >= 2) {
+    const rows = dataSheet.getRange(2, 1, dataSheet.getLastRow() - 1, Math.min(7, dataSheet.getLastColumn())).getValues();
+    rows.forEach((r, i) => {
+      const rowNum = i + 2;
+      const id = String(r[0] == null ? '' : r[0]).trim();
+      const name = String(r[1] == null ? '' : r[1]).trim();
+      const email = String(r[2] == null ? '' : r[2]).trim().toLowerCase();
+      if (!id) { add('HIGH', 'DATA_BLANK_ID', 'Data!A' + rowNum + ': MemberID trống'); return; }
+      idCount[id] = (idCount[id] || 0) + 1;
+      idName[id] = name;
+      memberIds.add(id);
+      if (name) (nameMap[name] = nameMap[name] || []).push('row' + rowNum + '(' + id + ')');
+      if (email) (emailMap[email] = emailMap[email] || []).push('row' + rowNum + '(' + id + ')');
+    });
+    Object.keys(idCount).forEach(id => { if (idCount[id] > 1) add('HIGH', 'DUP_MEMBER_ID', 'MemberID "' + id + '" xuất hiện ' + idCount[id] + ' lần → mail/QR/tên sẽ trỏ sai người'); });
+    Object.keys(emailMap).forEach(e => { if (emailMap[e].length > 1) add('HIGH', 'DUP_EMAIL', 'Email "' + e + '" dùng chung bởi: ' + emailMap[e].join(', ')); });
+    Object.keys(nameMap).forEach(n => { if (nameMap[n].length > 1) add('MEDIUM', 'DUP_FULLNAME', 'Họ tên "' + n + '" trùng ở: ' + nameMap[n].join(', ') + ' → dashboard dễ hiển thị "sai tên người"'); });
+  } else add('INFO', 'NO_DATA', 'Sheet Data trống');
+
+  // --- Bill sheet: duplicate ids + status map ---
+  const billIds = new Set(); const billStatus = {}; const billSeen = {};
+  if (billSheet && billSheet.getLastRow() >= 2) {
+    billSheet.getDataRange().getValues().slice(1).forEach(r => {
+      const id = String(r[0] == null ? '' : r[0]).trim();
+      if (!id) return;
+      billSeen[id] = (billSeen[id] || 0) + 1;
+      billIds.add(id);
+      billStatus[id] = r[CONFIG.COLS.BILL.STATUS - 1];
+    });
+    Object.keys(billSeen).forEach(id => { if (billSeen[id] > 1) add('HIGH', 'DUP_BILL_ID', 'Bill ID "' + id + '" trùng ' + billSeen[id] + ' lần'); });
+  }
+
+  // --- SplitDetail sheet: orphan member/bill, duplicate (bill,member), splits on dead bills ---
+  if (splitSheet && splitSheet.getLastRow() >= 2) {
+    const rows = splitSheet.getDataRange().getValues().slice(1);
+    const pairSeen = {}; let orphanBill = 0, onDeadBill = 0;
+    rows.forEach((r, i) => {
+      const rowNum = i + 2;
+      const billId = String(r[0] == null ? '' : r[0]).trim();
+      const mId = String(r[1] == null ? '' : r[1]).trim();
+      const status = r[CONFIG.COLS.SPLIT.PAID_STATUS - 1];
+      if (mId && !memberIds.has(mId)) add('HIGH', 'ORPHAN_SPLIT_MEMBER', 'SplitDetail!row' + rowNum + ': MemberID "' + mId + '" không có trong Data → tên/mail hiển thị sai');
+      // Smoking gun for "mail sai người + tên sai nhưng QR đúng": the QR/memo recorded a name
+      // at creation, but MemberID now maps to a DIFFERENT current member (id reassigned/renumbered).
+      if (mId && memberIds.has(mId)) {
+        const content = String(r[CONFIG.COLS.SPLIT.TRANSFER_CONTENT - 1] || '');
+        const prefix = 'HBAC ' + billId + ' ';
+        const recName = content.indexOf(prefix) === 0 ? content.slice(prefix.length).trim().toLowerCase() : '';
+        const curName = removeVietnamese(String(idName[mId] || '')).trim().toLowerCase();
+        if (recName && curName && recName.indexOf(curName) !== 0 && curName.indexOf(recName) !== 0)
+          add('HIGH', 'NAME_MISMATCH', 'SplitDetail!row' + rowNum + ' (bill ' + billId + '): QR/nội dung ghi "' + recName + '" nhưng MemberID "' + mId + '" hiện là "' + curName + '" → QR đúng người gốc NHƯNG mail/dashboard hiển thị "' + curName + '" (SAI). MemberID đã bị đổi/gán lại?');
+      }
+      if (billId && !billIds.has(billId)) orphanBill++;
+      pairSeen[billId + '|' + mId] = (pairSeen[billId + '|' + mId] || 0) + 1;
+      const bs = billStatus[billId];
+      if ((bs === CONFIG.VALUES.BILL_STATUS_REJECTED || bs === CONFIG.VALUES.BILL_STATUS_PENDING) && status !== CONFIG.VALUES.PAID_STATUS_PAID) onDeadBill++;
+    });
+    Object.keys(pairSeen).forEach(k => { if (pairSeen[k] > 1) add('HIGH', 'DUP_SPLIT', 'SplitDetail có ' + pairSeen[k] + ' dòng trùng cho (bill|member)=' + k + ' → cộng đôi + gửi trùng'); });
+    if (orphanBill) add('MEDIUM', 'ORPHAN_SPLIT_BILL', orphanBill + ' dòng SplitDetail trỏ tới Bill không tồn tại');
+    if (onDeadBill) add('MEDIUM', 'SPLIT_ON_DEAD_BILL', onDeadBill + ' dòng split chưa trả nằm trên bill REJECTED/PENDING_APPROVAL → bản CŨ nhắc nợ nhầm các khoản này (bản mới đã bỏ qua)');
+  }
+
+  return { issues: issues, count: issues.length };
+}
+
+function menuAuditData() {
+  const r = auditDataIntegrity();
+  let text;
+  if (!r.count) {
+    text = '✅ Không phát hiện bất thường (trùng MemberID/Email/Họ tên, split mồ côi/trùng).';
+  } else {
+    const order = { HIGH: 0, MEDIUM: 1, INFO: 2 };
+    text = '⚠️ Phát hiện ' + r.count + ' vấn đề:\n\n' +
+      r.issues.slice().sort((a, b) => order[a.sev] - order[b.sev]).map(it => '[' + it.sev + '] ' + it.msg).join('\n');
+  }
+  if (text.length > 1400) text = text.slice(0, 1400) + '\n… (rút gọn)';
+  logEvent('INFO', 'AUDIT_DATA', r.count + ' issue(s)', 'Admin (menu)');
+  SpreadsheetApp.getUi().alert(text);
 }
 
 // One button to create/verify the whole database. Idempotent: only creates what's
@@ -525,6 +622,10 @@ function createBillFromFormImproved(data) {
       throw new Error('Danh sách thành viên bị trùng.');
     const unknownIds = memberIds.filter(id => !memberMap.get(id));
     if (unknownIds.length) throw new Error('Thành viên không hợp lệ: ' + unknownIds.join(', '));
+    // Every id resolves here (unknownIds check above guarantees memberMap.get(id) is non-null).
+    const inactiveIds = memberIds.filter(id => memberMap.get(id).active === false);
+    if (inactiveIds.length) throw new Error('Thành viên đã ngừng hoạt động, không thể thêm vào bill: ' + inactiveIds.join(', '));
+    if (payer.active === false) throw new Error('Người trả (payer) đã ngừng hoạt động, không thể tạo bill.');
 
     const description = String(data.description == null ? '' : data.description).trim();
     if (!description) throw new Error('Thiếu nội dung khoản chi.');
@@ -790,21 +891,55 @@ function getAllMembers() {
   if (_cache.members) return _cache.members;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
-  if (!sheet || sheet.getLastRow() < 2) { _cache.members = []; return _cache.members; } // empty/header-only
-  // Read cols 1..7 (incl. Role). NEVER read col 8 (PASSWORD_HASH) here — it must not reach the client.
-  const width = Math.min(7, sheet.getLastColumn());
-  _cache.members = sheet.getRange(2, 1, sheet.getLastRow() - 1, width).getValues()
-    .filter(r => r[0])
-    .map(r => ({
-      memberId: String(r[0]), fullName: String(r[1]), email: String(r[2]),
-      bankCode: String(r[3]), bankNumber: String(r[4]), bankOwner: String(r[5]),
-      role: normalizeRole_(r[6])
+  if (!sheet || sheet.getLastRow() < 2) { _cache.members = []; return _cache.members; }
+  const lastRow = sheet.getLastRow();
+  // Read cols 1..7 (incl Role) and, SEPARATELY, the Status column — NEVER read col 8 (PASSWORD_HASH).
+  const base = sheet.getRange(2, 1, lastRow - 1, Math.min(7, sheet.getLastColumn())).getValues();
+  const hasStatus = sheet.getLastColumn() >= CONFIG.COLS.DATA.STATUS;
+  const statusCol = hasStatus ? sheet.getRange(2, CONFIG.COLS.DATA.STATUS, lastRow - 1, 1).getValues() : null;
+  _cache.members = base
+    .map((r, i) => ({ r: r, status: statusCol ? statusCol[i][0] : '' }))
+    .filter(x => x.r[0])
+    .map(x => ({
+      memberId: String(x.r[0]), fullName: String(x.r[1]), email: String(x.r[2]),
+      bankCode: String(x.r[3]), bankNumber: String(x.r[4]), bankOwner: String(x.r[5]),
+      role: normalizeRole_(x.r[6]),
+      active: isActiveStatus_(x.status)
     }));
   return _cache.members;
 }
 
 function getMemberById(id) {
   return getAllMembers().find(m => m.memberId === String(id));
+}
+
+// Monotonic, never-reused member id. The persisted SystemConfig counter (NEXT_MEMBER_ID) is what
+// guarantees ids advance and are never reused across calls. The in-lock `existing` set is only a
+// safety net: it skips an id if a stale/seeded counter would otherwise collide with a live row.
+// Caller MUST hold the script lock so the read-bump-write of the counter stays atomic.
+function nextMemberId_() {
+  const existing = new Set(getAllMembers().map(m => String(m.memberId)));
+  let next = Number(getConfigValue('NEXT_MEMBER_ID', 0));
+  if (!next || next < 1) {
+    let max = 0;
+    existing.forEach(id => { const n = Number(id); if (!isNaN(n) && n > max) max = n; });
+    next = max + 1;
+  }
+  while (existing.has(String(next))) next++;            // never hand out an id already in use
+  setConfigValue_('NEXT_MEMBER_ID', String(next + 1));
+  return String(next);
+}
+
+function isValidEmail_(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || '').trim()); }
+
+// Throws if email is malformed or already used by another member (case-insensitive).
+// Pass exceptMemberId to allow a member to keep their own email on update.
+function assertEmailUsable_(email, exceptMemberId) {
+  if (!isValidEmail_(email)) throw new Error('Email không hợp lệ.');
+  const norm = normalizeEmail_(email);
+  const except = String(exceptMemberId == null ? '' : exceptMemberId);
+  if (getAllMembers().some(m => String(m.memberId) !== except && normalizeEmail_(m.email) === norm))
+    throw new Error('Email đã được dùng bởi thành viên khác.');
 }
 
 function getSettings() {
@@ -912,23 +1047,32 @@ function ensureDataSchema_() {
   const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
   if (!sheet) throw new Error('Không tìm thấy sheet "Data".');
 
-  if (sheet.getMaxColumns() < CONFIG.COLS.DATA.PASSWORD_HASH) {
-    sheet.insertColumnsAfter(sheet.getMaxColumns(), CONFIG.COLS.DATA.PASSWORD_HASH - sheet.getMaxColumns());
+  if (sheet.getMaxColumns() < CONFIG.COLS.DATA.STATUS) {
+    sheet.insertColumnsAfter(sheet.getMaxColumns(), CONFIG.COLS.DATA.STATUS - sheet.getMaxColumns());
   }
-  // Headers only if blank (don't clobber a custom header)
   if (!sheet.getRange(1, CONFIG.COLS.DATA.ROLE).getValue()) sheet.getRange(1, CONFIG.COLS.DATA.ROLE).setValue('Role');
   if (!sheet.getRange(1, CONFIG.COLS.DATA.PASSWORD_HASH).getValue()) sheet.getRange(1, CONFIG.COLS.DATA.PASSWORD_HASH).setValue('PasswordHash');
+  if (!sheet.getRange(1, CONFIG.COLS.DATA.STATUS).getValue()) sheet.getRange(1, CONFIG.COLS.DATA.STATUS).setValue('Status');
 
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return;
-  // Default blank roles to 'member' in a single batched read/write
-  const roleRange = sheet.getRange(2, CONFIG.COLS.DATA.ROLE, lastRow - 1, 1);
-  const roles = roleRange.getValues();
+  // Default blank roles to 'member' AND blank Status to 'active', batched.
+  const range = sheet.getRange(2, CONFIG.COLS.DATA.ROLE, lastRow - 1, CONFIG.COLS.DATA.STATUS - CONFIG.COLS.DATA.ROLE + 1);
+  const vals = range.getValues(); // columns Role..Status
   let changed = false;
-  for (let i = 0; i < roles.length; i++) {
-    if (String(roles[i][0]).trim() === '') { roles[i][0] = CONFIG.VALUES.ROLE_MEMBER; changed = true; }
+  for (let i = 0; i < vals.length; i++) {
+    if (String(vals[i][0]).trim() === '') { vals[i][0] = CONFIG.VALUES.ROLE_MEMBER; changed = true; }            // Role
+    const sIdx = CONFIG.COLS.DATA.STATUS - CONFIG.COLS.DATA.ROLE;
+    if (String(vals[i][sIdx]).trim() === '') { vals[i][sIdx] = CONFIG.VALUES.STATUS_ACTIVE; changed = true; }      // Status
   }
-  if (changed) roleRange.setValues(roles);
+  if (changed) range.setValues(vals);
+
+  // Seed the never-reuse member-id counter if absent (= max numeric id + 1).
+  if (String(getConfigValue('NEXT_MEMBER_ID', '')).trim() === '') {
+    let max = 0;
+    getAllMembers().forEach(m => { const n = Number(m.memberId); if (!isNaN(n) && n > max) max = n; });
+    setConfigValue_('NEXT_MEMBER_ID', String(max + 1));
+  }
 }
 
 // Idempotent migration: ensure the Bill sheet has CreatedBy (col 9) for member-created bills.
@@ -948,6 +1092,9 @@ function normalizeRole_(raw) {
   return String(raw).trim().toLowerCase() === CONFIG.VALUES.ROLE_ADMIN
     ? CONFIG.VALUES.ROLE_ADMIN : CONFIG.VALUES.ROLE_MEMBER;
 }
+
+// A member is active unless their Status cell explicitly says 'inactive' (blank/anything else = active).
+function isActiveStatus_(raw) { return String(raw == null ? '' : raw).trim().toLowerCase() !== CONFIG.VALUES.STATUS_INACTIVE; }
 
 function normalizeEmail_(email) {
   return String(email == null ? '' : email).trim().toLowerCase();
@@ -997,7 +1144,7 @@ function getMemberAuthByEmail_(email) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
   if (!sheet || sheet.getLastRow() < 2) return null;
-  const width = Math.min(CONFIG.COLS.DATA.PASSWORD_HASH, sheet.getLastColumn());
+  const width = Math.min(CONFIG.COLS.DATA.STATUS, sheet.getLastColumn());
   const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, width).getValues();
   for (let i = 0; i < rows.length; i++) {
     if (normalizeEmail_(rows[i][2]) === norm && rows[i][0]) {
@@ -1007,6 +1154,7 @@ function getMemberAuthByEmail_(email) {
         fullName: String(rows[i][1]),
         email: String(rows[i][2]),
         role: normalizeRole_(rows[i][6]),
+        active: width >= CONFIG.COLS.DATA.STATUS ? isActiveStatus_(rows[i][CONFIG.COLS.DATA.STATUS - 1]) : true,
         passwordHash: width >= CONFIG.COLS.DATA.PASSWORD_HASH ? String(rows[i][7] || '') : ''
       };
     }
@@ -1088,6 +1236,7 @@ function requestPasswordCode(email) {
     logEvent('INFO', 'OTP_REQUEST_UNKNOWN', norm, 'System');
     return { success: true };
   }
+  if (member && member.active === false) throw new Error('ACCOUNT_INACTIVE: tài khoản đã ngừng hoạt động.');
   if (cache.get('otp_cooldown_' + norm)) throw new Error('OTP_COOLDOWN: vui lòng đợi trước khi gửi lại mã.');
 
   const code = String(Math.floor(100000 + Math.random() * 900000));
@@ -1163,6 +1312,7 @@ function setPasswordWithCode(email, code, newPassword) {
 function login(email, password) {
   const member = getMemberAuthByEmail_(email);
   if (!member) throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
+  if (member.active === false) throw new Error('ACCOUNT_INACTIVE: tài khoản đã ngừng hoạt động.');
   // No password yet, OR a legacy (slow 50k) hash → guide the user to set/reset via OTP.
   if (hashNeedsReset_(member.passwordHash)) throw new Error('NO_PASSWORD_SET: chưa đặt mật khẩu, vui lòng dùng "Quên mật khẩu".');
   if (!verifyPassword_(password, member.passwordHash)) throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
@@ -1467,6 +1617,91 @@ function setMemberRole(token, memberId, role) {
     }
   }
   throw new Error('Không tìm thấy thành viên.');
+}
+
+function addMember(token, info) {
+  requireAdminToken_(token);
+  info = info || {};
+  const fullName = String(info.fullName == null ? '' : info.fullName).trim();
+  const email = String(info.email == null ? '' : info.email).trim();
+  if (!fullName) throw new Error('Thiếu họ tên.');
+  if (!isValidEmail_(email)) throw new Error('Email không hợp lệ.'); // fast fail before grabbing the lock
+
+  // The uniqueness check + id allocation + append must be atomic, else two concurrent adds with
+  // the same email could both pass the check (TOCTOU). Re-read members fresh inside the lock.
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  let id;
+  try {
+    invalidateCache_('members');
+    assertEmailUsable_(email, null);
+    id = nextMemberId_();
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.SHEET.DATA);
+    sheet.appendRow([id, fullName, email,
+      String(info.bankCode || ''), String(info.bankNumber || ''), String(info.bankOwner || ''),
+      CONFIG.VALUES.ROLE_MEMBER, '', CONFIG.VALUES.STATUS_ACTIVE]);
+  } finally {
+    lock.releaseLock();
+  }
+  invalidateCache_('members');
+  logEvent('INFO', 'ADD_MEMBER', id + ' / ' + email, 'Admin (Web)');
+  return { memberId: id, fullName: fullName, email: email, role: CONFIG.VALUES.ROLE_MEMBER, active: true };
+}
+
+function setMemberActive(token, memberId, active) {
+  const s = requireAdminToken_(token);
+  const makeActive = (active === true || active === 'true');
+  if (!makeActive && String(s.memberId) === String(memberId)) throw new Error('Không thể tự ngừng tài khoản của chính mình.');
+  // Lock the row-find + setValue: a concurrent writer could shift the row index between read and write.
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
+    const data = sheet.getDataRange().getValues();
+    for (let i = 1; i < data.length; i++) {
+      if (String(data[i][0]) === String(memberId)) {
+        sheet.getRange(i + 1, CONFIG.COLS.DATA.STATUS).setValue(makeActive ? CONFIG.VALUES.STATUS_ACTIVE : CONFIG.VALUES.STATUS_INACTIVE);
+        invalidateCache_('members');
+        logEvent('INFO', makeActive ? 'MEMBER_ACTIVATE' : 'MEMBER_DEACTIVATE', String(memberId), 'Admin (Web)');
+        return { success: true, memberId: String(memberId), active: makeActive };
+      }
+    }
+    throw new Error('Không tìm thấy thành viên.');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function updateMemberInfo(token, memberId, fullName, email) {
+  requireAdminToken_(token);
+  fullName = String(fullName == null ? '' : fullName).trim();
+  email = String(email == null ? '' : email).trim();
+  if (!fullName) throw new Error('Thiếu họ tên.');
+  if (!isValidEmail_(email)) throw new Error('Email không hợp lệ.'); // fast fail before grabbing the lock
+  // Lock the uniqueness check + row-find + setValue together: the email check is TOCTOU-prone and the
+  // row index can shift under a concurrent writer. Re-read members fresh inside the lock.
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    invalidateCache_('members');
+    assertEmailUsable_(email, memberId);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
+    const data = sheet.getDataRange().getValues();
+    for (let i = 1; i < data.length; i++) {
+      if (String(data[i][0]) === String(memberId)) {
+        sheet.getRange(i + 1, CONFIG.COLS.DATA.FULLNAME).setValue(fullName);
+        sheet.getRange(i + 1, CONFIG.COLS.DATA.EMAIL).setValue(email);
+        invalidateCache_('members');
+        logEvent('INFO', 'UPDATE_MEMBER', String(memberId) + ' / ' + email, 'Admin (Web)');
+        return { success: true };
+      }
+    }
+    throw new Error('Không tìm thấy thành viên.');
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 // Admin triggers a set-password / reset invite (emails an OTP to the member).
@@ -2051,6 +2286,15 @@ function doPost(e) {
         break;
       case 'setMemberRole':
         result = setMemberRole(args[0], args[1], args[2]);
+        break;
+      case 'addMember':
+        result = addMember(args[0], args[1]);
+        break;
+      case 'setMemberActive':
+        result = setMemberActive(args[0], args[1], args[2]);
+        break;
+      case 'updateMemberInfo':
+        result = updateMemberInfo(args[0], args[1], args[2], args[3]);
         break;
       case 'adminInviteReset':
         result = adminInviteReset(args[0], args[1]);
