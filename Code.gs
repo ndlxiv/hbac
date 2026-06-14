@@ -2253,6 +2253,15 @@ function doPost(e) {
       case 'setMemberRole':
         result = setMemberRole(args[0], args[1], args[2]);
         break;
+      case 'addMember':
+        result = addMember(args[0], args[1]);
+        break;
+      case 'setMemberActive':
+        result = setMemberActive(args[0], args[1], args[2]);
+        break;
+      case 'updateMemberInfo':
+        result = updateMemberInfo(args[0], args[1], args[2], args[3]);
+        break;
       case 'adminInviteReset':
         result = adminInviteReset(args[0], args[1]);
         break;
