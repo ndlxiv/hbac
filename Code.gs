@@ -534,7 +534,14 @@ function createBillFromFormImproved(data) {
 
     const description = String(data.description == null ? '' : data.description).trim();
     if (!description) throw new Error('Thiếu nội dung khoản chi.');
-    const billDate = new Date(data.date);
+    // data.date is a "YYYY-MM-DD" day from the picker. new Date("YYYY-MM-DD") parses as UTC
+    // midnight → renders as 07:00 in GMT+7, so every bill showed "7h". Stamp the chosen day
+    // with the CURRENT wall-clock time (script timezone) so the row records the real moment.
+    const _now = new Date();
+    const _dm = String(data.date == null ? '' : data.date).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const billDate = _dm
+      ? new Date(Number(_dm[1]), Number(_dm[2]) - 1, Number(_dm[3]), _now.getHours(), _now.getMinutes(), _now.getSeconds())
+      : new Date(data.date);
     if (isNaN(billDate.getTime())) throw new Error('Ngày khoản chi không hợp lệ.');
 
     let splits;
