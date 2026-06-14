@@ -885,15 +885,20 @@ function getAllMembers() {
   if (_cache.members) return _cache.members;
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
-  if (!sheet || sheet.getLastRow() < 2) { _cache.members = []; return _cache.members; } // empty/header-only
-  // Read cols 1..7 (incl. Role). NEVER read col 8 (PASSWORD_HASH) here — it must not reach the client.
-  const width = Math.min(7, sheet.getLastColumn());
-  _cache.members = sheet.getRange(2, 1, sheet.getLastRow() - 1, width).getValues()
-    .filter(r => r[0])
-    .map(r => ({
-      memberId: String(r[0]), fullName: String(r[1]), email: String(r[2]),
-      bankCode: String(r[3]), bankNumber: String(r[4]), bankOwner: String(r[5]),
-      role: normalizeRole_(r[6])
+  if (!sheet || sheet.getLastRow() < 2) { _cache.members = []; return _cache.members; }
+  const lastRow = sheet.getLastRow();
+  // Read cols 1..7 (incl Role) and, SEPARATELY, the Status column — NEVER read col 8 (PASSWORD_HASH).
+  const base = sheet.getRange(2, 1, lastRow - 1, Math.min(7, sheet.getLastColumn())).getValues();
+  const hasStatus = sheet.getLastColumn() >= CONFIG.COLS.DATA.STATUS;
+  const statusCol = hasStatus ? sheet.getRange(2, CONFIG.COLS.DATA.STATUS, lastRow - 1, 1).getValues() : null;
+  _cache.members = base
+    .map((r, i) => ({ r: r, status: statusCol ? statusCol[i][0] : '' }))
+    .filter(x => x.r[0])
+    .map(x => ({
+      memberId: String(x.r[0]), fullName: String(x.r[1]), email: String(x.r[2]),
+      bankCode: String(x.r[3]), bankNumber: String(x.r[4]), bankOwner: String(x.r[5]),
+      role: normalizeRole_(x.r[6]),
+      active: String(x.status).trim().toLowerCase() !== 'inactive'
     }));
   return _cache.members;
 }
