@@ -9,7 +9,8 @@ const CONFIG = {
     DATA: 'Data',
     BANK: 'Bank',
     LOG: 'SystemLog',
-    CONFIG: 'SystemConfig'
+    CONFIG: 'SystemConfig',
+    REJECTION: 'RejectionHistory'
   },
   COLS: {
     BILL: { ID: 1, DESCRIPTION: 2, TOTAL: 3, PAID_BY_MEMBER_ID: 4, SPLIT_TYPE: 5, DATE: 6, STATUS: 7, REMINDER_SENT: 8, CREATED_BY: 9 },
@@ -67,7 +68,8 @@ const SHEET_HEADERS = {
   Data: ['MemberID', 'FullName', 'Email', 'BankCode', 'BankNumber', 'BankOwner', 'Role', 'PasswordHash'],
   Bank: ['BankCode', 'BankName', 'VietQRID'],
   SystemConfig: ['Key', 'Value', 'Description', 'LastUpdate'],
-  SystemLog: ['Timestamp', 'Level', 'Action', 'Details', 'User']
+  SystemLog: ['Timestamp', 'Level', 'Action', 'Details', 'User'],
+  RejectionHistory: ['Timestamp', 'BillID', 'Description', 'Total', 'CreatedBy', 'Members', 'Reason', 'RejectedBy']
 };
 
 // Fallback bank list (NAPAS/VietQR BIN + short name) used only when the live VietQR
@@ -150,6 +152,10 @@ function setupEverything() {
   if (!_cache.config || _cache.config['AUTO_REMINDER_ENABLED'] === undefined) {
     const exists = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'sendRemindersForOverdueBills');
     setConfigValue_('AUTO_REMINDER_ENABLED', exists ? 'true' : 'false');
+  }
+  if (!_cache.config || _cache.config['ADMIN_REPORT_ENABLED'] === undefined) {
+    const reportExists = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'sendPendingApprovalDigest');
+    setConfigValue_('ADMIN_REPORT_ENABLED', reportExists ? 'true' : 'false');
   }
 
   // 4) Completeness check ("kiểm tra đủ").
@@ -597,20 +603,24 @@ function triggerBillAction(billId, action, password) {
        sendEmailsForBill_(id);
        return { success: true, message: `Đã gửi lại email cho Bill #${id}` };
      } else if (action === 'REMIND_UNPAID') {
-       // Send only to unpaid members, reusing the shared reminder template.
-       // Manual reminders ignore MAX_REMINDERS (admin acted deliberately) but still
-       // bump REMINDER_COUNT so the audit trail stays consistent with auto-reminders.
+       // Send only to members who haven't paid and aren't pending-approval, reusing the
+       // shared reminder template. Manual reminders do NOT bump REMINDER_COUNT so a
+       // deliberate admin nudge never burns the auto-reminder cap (audit lives in the log).
+       // Each send is wrapped so one bad address / quota error can't abort the whole run.
        const debts = getDebtsForBill_(id);
+       let quota = MailApp.getRemainingDailyQuota();
        let count = 0;
-       const sentMemberIds = [];
        debts.forEach(d => {
-         if (d.paidStatus !== CONFIG.VALUES.PAID_STATUS_PAID && d.email) {
+         if (!(isActionableUnpaid_(d.paidStatus) && d.email)) return;
+         if (quota <= 0) return; // out of daily mail quota — skip the rest silently here
+         try {
            sendReminderEmail_(d, id, clubName, webAppUrl);
-           sentMemberIds.push(d.memberId);
+           quota--;
            count++;
+         } catch (e) {
+           logEvent('ERROR', 'MANUAL_REMIND', `Failed for ${d.email}: ${e.message}`, 'Admin (Web)');
          }
        });
-       bumpReminderCounts_(id, sentMemberIds);
        logEvent('INFO', 'MANUAL_REMIND', `Bill #${id} - Sent ${count} emails`, 'Admin (Web)');
        return { success: true, message: `Đã gửi nhắc nợ tới ${count} người.` };
      }
@@ -719,6 +729,15 @@ function toggleReminderTrigger(enable, password) {
   return { success: true };
 }
 
+// Web-facing wrapper: toggles the daily 8pm pending-approval digest trigger.
+function toggleApprovalReport(enable, password) {
+  requireAdminToken_(password);
+  if (enable) setupDailyReportTrigger();
+  else removeDailyReportTrigger();
+  setConfigValue_('ADMIN_REPORT_ENABLED', enable ? 'true' : 'false');
+  return { success: true };
+}
+
 // ============================================
 // HELPERS & INTERNAL
 // ============================================
@@ -763,8 +782,9 @@ function getSettings() {
   // Reminder state is read from a SystemConfig flag (kept in sync by toggleReminderTrigger),
   // NOT ScriptApp.getProjectTriggers() — that call was slow and ran on every page load.
   const hasReminder = String(getConfigValue('AUTO_REMINDER_ENABLED', 'false')) === 'true';
+  const hasReport = String(getConfigValue('ADMIN_REPORT_ENABLED', 'false')) === 'true';
 
-  return { configs, triggers: { autoReminder: hasReminder, adminReport: false } };
+  return { configs, triggers: { autoReminder: hasReminder, adminReport: hasReport } };
 }
 
 function initializeConfigSheet() {
@@ -813,6 +833,20 @@ function logEvent(level, action, details, userOverride) {
 
     sheet.appendRow([new Date(), level, action, details, user]);
   } catch(e) { console.error("Logging failed", e); }
+}
+
+// Append a rejected-bill record to the RejectionHistory sheet (created lazily). This is
+// the durable history — the bill's split rows are deleted right after rejection.
+function logRejection_(r) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sheet = ss.getSheetByName(CONFIG.SHEET.REJECTION);
+    if (!sheet) {
+      sheet = ss.insertSheet(CONFIG.SHEET.REJECTION);
+      sheet.appendRow(SHEET_HEADERS.RejectionHistory);
+    }
+    sheet.appendRow([new Date(), r.billId, r.description, r.total, r.createdByName, r.members, r.reason, r.rejectedBy]);
+  } catch (e) { console.error('logRejection_ failed', e); }
 }
 
 function getConfigValue(key, def) {
@@ -1205,20 +1239,55 @@ function approveBill(token, billId) {
   return { success: true };
 }
 
-function rejectBill(token, billId) {
+function rejectBill(token, billId, reason) {
   requireAdminToken_(token);
+  reason = String(reason == null ? '' : reason).trim();
+
+  let creatorId, description, total;
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
     const row = getBillRow_(billId);
     if (!row) throw new Error('Không tìm thấy bill #' + billId);
     if (row.values[CONFIG.COLS.BILL.STATUS - 1] !== CONFIG.VALUES.BILL_STATUS_PENDING) throw new Error('Bill không ở trạng thái chờ duyệt.');
-    setBillStatus_(billId, CONFIG.VALUES.BILL_STATUS_REJECTED);
-    logEvent('INFO', 'REJECT_BILL', `Bill #${billId} rejected`, 'Admin (Web)');
-    return { success: true };
+
+    description = row.values[CONFIG.COLS.BILL.DESCRIPTION - 1];
+    total = row.values[CONFIG.COLS.BILL.TOTAL - 1];
+    creatorId = String(row.values[CONFIG.COLS.BILL.CREATED_BY - 1]);
+
+    // Snapshot participants BEFORE deleting the split rows (for the history record).
+    const memberMap = getMemberMap_();
+    const debts = getDebtsForBill_(billId);
+    const membersSummary = debts.map(d => `${d.name}:${Number(d.amount).toLocaleString()}`).join('; ');
+    logRejection_({
+      billId: billId,
+      description: description,
+      total: total,
+      createdByName: getMemberName_(memberMap, creatorId),
+      members: membersSummary,
+      reason: reason,
+      rejectedBy: 'Admin (Web)'
+    });
+
+    setBillStatus_(billId, CONFIG.VALUES.BILL_STATUS_REJECTED); // keep the Bill row as a marker
+    deleteSplitsForBill_(billId);                               // remove splits so nothing nags later
+    logEvent('INFO', 'REJECT_BILL', `Bill #${billId} rejected. Reason: ${reason}`, 'Admin (Web)');
   } finally {
     lock.releaseLock();
   }
+
+  // Notify the bill creator outside the lock (email can be slow). Missing email = log only.
+  try {
+    const creator = getMemberById(creatorId);
+    if (creator && creator.email) {
+      sendRejectionEmail_(creator, billId, description, total, reason, getConfigValue('CLUB_NAME', 'HBAC'));
+    } else {
+      logEvent('INFO', 'REJECT_BILL', `Bill #${billId}: người tạo không có email — bỏ qua thông báo.`, 'System');
+    }
+  } catch (e) {
+    logEvent('ERROR', 'REJECT_BILL', `Email báo từ chối Bill #${billId} thất bại: ${e.message}`, 'System');
+  }
+  return { success: true };
 }
 
 // --- Payment approval (bill owner + admin) ---------------------------------
@@ -1232,6 +1301,25 @@ function getPendingPaymentsForOwner(token) {
 function getAllPendingPayments(token) {
   requireAdminToken_(token);
   return listPendingPayments_(null, true);
+}
+
+// Lightweight counts for the nav notification dot. Every caller gets the count of
+// payments awaiting THEIR approval (as a bill owner); admins also get pending-bill and
+// all-pending-payment counts. Returns numbers only — never the full lists.
+function getPendingCounts(token) {
+  const s = requireSession_(token);
+  const ownerPending = listPendingPayments_(s.memberId, false).length;
+  let pendingBills = 0, adminPending = 0;
+  if (s.role === CONFIG.VALUES.ROLE_ADMIN) {
+    const billSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.SHEET.BILL);
+    if (billSheet && billSheet.getLastRow() >= 2) {
+      billSheet.getDataRange().getValues().slice(1).forEach(r => {
+        if (r[CONFIG.COLS.BILL.STATUS - 1] === CONFIG.VALUES.BILL_STATUS_PENDING) pendingBills++;
+      });
+    }
+    adminPending = listPendingPayments_(null, true).length;
+  }
+  return { ownerPending: ownerPending, pendingBills: pendingBills, adminPending: adminPending };
 }
 
 // ownerId=null + all=true => every pending; otherwise only bills where PaidBy == ownerId.
@@ -1446,13 +1534,21 @@ function getActiveBillId() {
 // CORE LOGIC (EMAILS, SYNC)
 // ============================================
 
+// A split still "worth notifying/reminding": not yet PAID and not PENDING (the member
+// already transferred and is awaiting the bill owner's approval). Shared by every
+// email/reminder path so they never drift apart.
+function isActionableUnpaid_(status) {
+  return status !== CONFIG.VALUES.PAID_STATUS_PAID
+      && status !== CONFIG.VALUES.PAID_STATUS_PENDING;
+}
+
 function sendEmailsForBill_(billId) {
   const debts = getDebtsForBill_(billId);
   const clubName = getConfigValue('CLUB_NAME', 'HBAC');
   const webAppUrl = getConfigValue('PUBLIC_APP_URL', CONFIG.DEFAULT_CONFIG.PUBLIC_APP_URL);
 
   debts.forEach(d => {
-    if(d.paidStatus !== CONFIG.VALUES.PAID_STATUS_PAID && d.email) {
+    if(isActionableUnpaid_(d.paidStatus) && d.email) {
        try {
          MailApp.sendEmail({
           to: d.email,
@@ -1478,7 +1574,7 @@ function sendEmailsForBill_(billId) {
                   </tr>
                   <tr>
                     <td style="padding: 15px; color: #64748b; font-size: 14px;">Số tiền</td>
-                    <td style="padding: 15px; font-weight: bold; color: #0284c7; font-size: 18px; text-align: right;">${d.amount.toLocaleString()} đ</td>
+                    <td style="padding: 15px; font-weight: bold; color: #0284c7; font-size: 18px; text-align: right;">${Number(d.amount).toLocaleString()} đ</td>
                   </tr>
                 </table>
 
@@ -1507,26 +1603,6 @@ function sendEmailsForBill_(billId) {
 }
 
 
-// Increment REMINDER_COUNT for the given (billId, memberId) pairs — used by the
-// manual REMIND_UNPAID path so its count stays consistent with the auto-reminder.
-function bumpReminderCounts_(billId, memberIds) {
-  if (!memberIds || !memberIds.length) return;
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const splitSheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
-  if (!splitSheet) return;
-  const data = splitSheet.getDataRange().getValues();
-  const want = new Set(memberIds.map(String));
-  const countCol = data.slice(1).map(r => [Number(r[CONFIG.COLS.SPLIT.REMINDER_COUNT - 1]) || 0]);
-  let anyBump = false;
-  for (let i = 1; i < data.length; i++) {
-    if (String(data[i][0]) === String(billId) && want.has(String(data[i][1]))) {
-      countCol[i - 1][0] = (Number(data[i][7]) || 0) + 1;
-      anyBump = true;
-    }
-  }
-  if (anyBump) splitSheet.getRange(2, CONFIG.COLS.SPLIT.REMINDER_COUNT, countCol.length, 1).setValues(countCol);
-}
-
 function sendRemindersForOverdueBills() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const splitSheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
@@ -1544,18 +1620,22 @@ function sendRemindersForOverdueBills() {
   const maxR = Number(getConfigValue('MAX_REMINDERS', CONFIG.DEFAULT_CONFIG.MAX_REMINDERS));
   const now = new Date();
   const memberMap = getMemberMap_(); // O(1) lookup instead of .find() per split
+  let quota = MailApp.getRemainingDailyQuota(); // stop before silently failing on the daily cap
 
   const billsMap = new Map();
-  billData.slice(1).forEach(r => billsMap.set(String(r[0]), { desc: r[1], date: new Date(r[5]) }));
+  billData.slice(1).forEach(r => billsMap.set(String(r[0]), { desc: r[1], date: new Date(r[5]), status: r[CONFIG.COLS.BILL.STATUS - 1] }));
 
   // Accumulate REMINDER_COUNT updates and flush in ONE setValues at the end.
   const countCol = splitData.slice(1).map(r => [Number(r[CONFIG.COLS.SPLIT.REMINDER_COUNT - 1]) || 0]);
   let count = 0, anyBump = false;
   for (let i = 1; i < splitData.length; i++) {
-    if (splitData[i][5] === CONFIG.VALUES.PAID_STATUS_PAID) continue;
+    // Skip PAID and PENDING (already transferred, awaiting owner approval).
+    if (!isActionableUnpaid_(splitData[i][5])) continue;
 
     const billInfo = billsMap.get(String(splitData[i][0]));
     if (!billInfo || isNaN(billInfo.date.getTime())) continue;
+    // Only remind for live bills — never for pending-approval or rejected ones.
+    if (billInfo.status !== CONFIG.VALUES.BILL_STATUS_OPEN) continue;
 
     const daysDiff = Math.floor((now - billInfo.date) / (1000 * 60 * 60 * 24));
     if (daysDiff <= threshold) continue;
@@ -1567,6 +1647,11 @@ function sendRemindersForOverdueBills() {
     const member = memberMap.get(String(splitData[i][1]));
     if (!member || !member.email) continue;
 
+    if (quota <= 0) {
+      logEvent('WARNING', 'REMINDER_RUN', 'Hết quota gửi mail trong ngày — dừng sớm, còn khoản chưa nhắc.', 'System');
+      break;
+    }
+
     try {
       sendReminderEmail_({
         name: member.fullName,
@@ -1576,6 +1661,7 @@ function sendRemindersForOverdueBills() {
         qrUrl: splitData[i][3]
       }, splitData[i][0], clubName, webAppUrl);
 
+      quota--;
       countCol[i - 1][0] = prevCount + 1;
       anyBump = true;
       count++;
@@ -1634,6 +1720,48 @@ function sendReminderEmail_(d, billId, clubName, webAppUrl) {
   });
 }
 
+// Notify the bill creator that their pending bill was rejected (with the admin's reason).
+function sendRejectionEmail_(creator, billId, description, total, reason, clubName) {
+  MailApp.sendEmail({
+    to: creator.email,
+    name: clubName + " Finance",
+    subject: `[${clubName}] Bill #${billId} đã bị từ chối`,
+    htmlBody: `
+      <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333; line-height: 1.6; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden;">
+        <div style="background-color: #ef4444; padding: 20px; text-align: center;">
+          <h2 style="color: white; margin: 0; font-size: 20px;">BILL BỊ TỪ CHỐI</h2>
+        </div>
+        <div style="padding: 30px;">
+          <p style="margin-top: 0;">Chào <strong>${creator.fullName}</strong>,</p>
+          <p>Khoản chi bạn tạo tại <strong>${clubName}</strong> đã <strong>không được duyệt</strong> và đã bị gỡ khỏi hệ thống. Chi tiết:</p>
+          <table style="width: 100%; border-collapse: collapse; margin: 25px 0; background-color: #fff1f2; border-radius: 8px; border: 1px solid #fecdd3;">
+            <tr>
+              <td style="padding: 15px; border-bottom: 1px solid #fecdd3; color: #881337; font-size: 14px;">Mã khoản chi</td>
+              <td style="padding: 15px; border-bottom: 1px solid #fecdd3; font-weight: bold; text-align: right;">#${billId}</td>
+            </tr>
+            <tr>
+              <td style="padding: 15px; border-bottom: 1px solid #fecdd3; color: #881337; font-size: 14px;">Nội dung</td>
+              <td style="padding: 15px; border-bottom: 1px solid #fecdd3; font-weight: bold; text-align: right;">${description}</td>
+            </tr>
+            <tr>
+              <td style="padding: 15px; border-bottom: 1px solid #fecdd3; color: #881337; font-size: 14px;">Số tiền</td>
+              <td style="padding: 15px; border-bottom: 1px solid #fecdd3; font-weight: bold; text-align: right;">${Number(total).toLocaleString()} đ</td>
+            </tr>
+            <tr>
+              <td style="padding: 15px; color: #881337; font-size: 14px;">Lý do từ chối</td>
+              <td style="padding: 15px; font-weight: bold; color: #e11d48; text-align: right;">${reason || '(không ghi rõ)'}</td>
+            </tr>
+          </table>
+          <p style="font-size: 13px; color: #6b7280;">Nếu bạn cho rằng đây là nhầm lẫn, vui lòng liên hệ ban quản trị hoặc tạo lại khoản chi.</p>
+        </div>
+        <div style="background-color: #f9fafb; padding: 15px; text-align: center; font-size: 12px; color: #9ca3af; border-top: 1px solid #e5e7eb;">
+          <p style="margin: 0;">Email này được gửi tự động.</p>
+        </div>
+      </div>
+    `
+  });
+}
+
 function syncBillStatusIfDone_(billId) {
    // Check if all splits for this bill are PAID
    const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -1663,6 +1791,21 @@ function syncBillStatusIfDone_(billId) {
        }
      }
    }
+}
+
+// Remove every SplitDetail row for a bill (used when a pending bill is rejected, so its
+// splits can never trigger reminders). Iterate bottom-up so deleteRow doesn't shift
+// indexes out from under us.
+function deleteSplitsForBill_(billId) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const splitSheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
+  if (!splitSheet) return 0;
+  const data = splitSheet.getDataRange().getValues();
+  let removed = 0;
+  for (let i = data.length - 1; i >= 1; i--) {
+    if (String(data[i][0]) === String(billId)) { splitSheet.deleteRow(i + 1); removed++; }
+  }
+  return removed;
 }
 
 function getDebtsForBill_(billId) {
@@ -1711,6 +1854,108 @@ function removeDailyReminderTrigger() {
   const triggers = ScriptApp.getProjectTriggers();
   triggers.forEach(t => {
     if(t.getHandlerFunction() === 'sendRemindersForOverdueBills') ScriptApp.deleteTrigger(t);
+  });
+}
+
+// Daily 8pm (ADMIN_REPORT_TIME) digest: email each bill owner (PaidBy) the list of
+// payment confirmations still awaiting THEIR approval. NOTE: this is a trigger handler,
+// so its name must NOT end in '_' (Apps Script can't invoke private functions).
+function sendPendingApprovalDigest() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const billSheet = ss.getSheetByName(CONFIG.SHEET.BILL);
+  const splitSheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
+  if (!billSheet || !splitSheet) {
+    logEvent('INFO', 'APPROVAL_DIGEST', 'Skipped: missing Bill/SplitDetail sheet.', 'System');
+    return 0;
+  }
+
+  const clubName = getConfigValue('CLUB_NAME', 'HBAC');
+  const webAppUrl = getConfigValue('PUBLIC_APP_URL', CONFIG.DEFAULT_CONFIG.PUBLIC_APP_URL);
+  const memberMap = getMemberMap_();
+
+  // billId -> { desc, payerId, status }
+  const billInfo = new Map();
+  billSheet.getDataRange().getValues().slice(1).forEach(r => {
+    billInfo.set(String(r[0]), { desc: r[1], payerId: String(r[3]), status: r[CONFIG.COLS.BILL.STATUS - 1] });
+  });
+
+  // Group PENDING splits by the owner who must approve them (skip rejected bills).
+  const byOwner = new Map(); // payerId -> [{desc, memberName, amount}]
+  splitSheet.getDataRange().getValues().slice(1).forEach(r => {
+    if (r[CONFIG.COLS.SPLIT.PAID_STATUS - 1] !== CONFIG.VALUES.PAID_STATUS_PENDING) return;
+    const info = billInfo.get(String(r[0]));
+    if (!info || info.status === CONFIG.VALUES.BILL_STATUS_REJECTED) return;
+    (byOwner.get(info.payerId) || byOwner.set(info.payerId, []).get(info.payerId)).push({
+      desc: info.desc, memberName: getMemberName_(memberMap, r[1]), amount: Number(r[2])
+    });
+  });
+
+  let quota = MailApp.getRemainingDailyQuota();
+  let sent = 0;
+  byOwner.forEach((items, ownerId) => {
+    const owner = memberMap.get(String(ownerId));
+    if (!owner || !owner.email || !items.length) return;
+    if (quota <= 0) return;
+    try {
+      sendApprovalDigestEmail_(owner, items, clubName, webAppUrl);
+      quota--;
+      sent++;
+    } catch (e) {
+      logEvent('ERROR', 'APPROVAL_DIGEST', `Failed for ${owner.email}: ${e.message}`, 'System');
+    }
+  });
+  logEvent('INFO', 'APPROVAL_DIGEST', `Sent ${sent} digest email(s) for pending approvals.`, 'System');
+  return sent;
+}
+
+function sendApprovalDigestEmail_(owner, items, clubName, webAppUrl) {
+  const rows = items.map(it => `
+    <tr>
+      <td style="padding: 12px 15px; border-bottom: 1px solid #e2e8f0; font-size: 14px;">${it.memberName}</td>
+      <td style="padding: 12px 15px; border-bottom: 1px solid #e2e8f0; font-size: 14px; color: #64748b;">${it.desc}</td>
+      <td style="padding: 12px 15px; border-bottom: 1px solid #e2e8f0; font-weight: bold; text-align: right; color: #0284c7;">${Number(it.amount).toLocaleString()} đ</td>
+    </tr>`).join('');
+  MailApp.sendEmail({
+    to: owner.email,
+    name: clubName + " Finance",
+    subject: `[${clubName}] ${items.length} khoản thanh toán chờ bạn duyệt`,
+    htmlBody: `
+      <div style="font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #333; line-height: 1.6; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden;">
+        <div style="background-color: #0ea5e9; padding: 20px; text-align: center;">
+          <h2 style="color: white; margin: 0; font-size: 20px;">THANH TOÁN CHỜ DUYỆT</h2>
+        </div>
+        <div style="padding: 30px;">
+          <p style="margin-top: 0;">Chào <strong>${owner.fullName}</strong>,</p>
+          <p>Có <strong>${items.length}</strong> khoản thành viên đã báo chuyển khoản và đang chờ bạn xác nhận cho các bill bạn là người trả hộ:</p>
+          <table style="width: 100%; border-collapse: collapse; margin: 20px 0; background-color: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0;">
+            <tr>
+              <td style="padding: 12px 15px; border-bottom: 2px solid #e2e8f0; font-size: 12px; color: #64748b; text-transform: uppercase;">Người nộp</td>
+              <td style="padding: 12px 15px; border-bottom: 2px solid #e2e8f0; font-size: 12px; color: #64748b; text-transform: uppercase;">Nội dung</td>
+              <td style="padding: 12px 15px; border-bottom: 2px solid #e2e8f0; font-size: 12px; color: #64748b; text-transform: uppercase; text-align: right;">Số tiền</td>
+            </tr>
+            ${rows}
+          </table>
+          <div style="text-align: center;">
+            <a href="${webAppUrl}" style="background-color: #0284c7; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Vào web để duyệt</a>
+          </div>
+        </div>
+        <div style="background-color: #f9fafb; padding: 15px; text-align: center; font-size: 12px; color: #9ca3af; border-top: 1px solid #e5e7eb;">
+          <p style="margin: 0;">Email này được gửi tự động lúc cuối ngày.</p>
+        </div>
+      </div>
+    `
+  });
+}
+
+function setupDailyReportTrigger() {
+  removeDailyReportTrigger();
+  ScriptApp.newTrigger('sendPendingApprovalDigest')
+    .timeBased().everyDays(1).atHour(Number(getConfigValue('ADMIN_REPORT_TIME', 20))).create();
+}
+
+function removeDailyReportTrigger() {
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === 'sendPendingApprovalDigest') ScriptApp.deleteTrigger(t);
   });
 }
 
@@ -1767,13 +2012,16 @@ function doPost(e) {
         result = approveBill(args[0], args[1]);
         break;
       case 'rejectBill':
-        result = rejectBill(args[0], args[1]);
+        result = rejectBill(args[0], args[1], args[2]);
         break;
       case 'getPendingPaymentsForOwner':
         result = getPendingPaymentsForOwner(args[0]);
         break;
       case 'getAllPendingPayments':
         result = getAllPendingPayments(args[0]);
+        break;
+      case 'getPendingCounts':
+        result = getPendingCounts(args[0]);
         break;
       case 'reviewPayment':
         result = reviewPayment(args[0], args[1], args[2], args[3]);
@@ -1796,6 +2044,9 @@ function doPost(e) {
         break;
       case 'toggleReminderTrigger':
         result = toggleReminderTrigger(args[0], args[1]);
+        break;
+      case 'toggleApprovalReport':
+        result = toggleApprovalReport(args[0], args[1]);
         break;
       case 'getUnpaidDebtSummary':
         result = getUnpaidDebtSummary(args[0]);
