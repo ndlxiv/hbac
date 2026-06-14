@@ -1640,6 +1640,30 @@ function setMemberActive(token, memberId, active) {
   throw new Error('Không tìm thấy thành viên.');
 }
 
+function updateMemberInfo(token, memberId, fullName, email) {
+  requireAdminToken_(token);
+  fullName = String(fullName == null ? '' : fullName).trim();
+  email = String(email == null ? '' : email).trim();
+  if (!fullName) throw new Error('Thiếu họ tên.');
+  if (!isValidEmail_(email)) throw new Error('Email không hợp lệ.');
+  const norm = normalizeEmail_(email);
+  if (getAllMembers().some(m => String(m.memberId) !== String(memberId) && normalizeEmail_(m.email) === norm))
+    throw new Error('Email đã được dùng bởi thành viên khác.');
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][0]) === String(memberId)) {
+      sheet.getRange(i + 1, CONFIG.COLS.DATA.FULLNAME).setValue(fullName);
+      sheet.getRange(i + 1, CONFIG.COLS.DATA.EMAIL).setValue(email);
+      invalidateCache_('members');
+      logEvent('INFO', 'UPDATE_MEMBER', String(memberId) + ' / ' + email, 'Admin (Web)');
+      return { success: true };
+    }
+  }
+  throw new Error('Không tìm thấy thành viên.');
+}
+
 // Admin triggers a set-password / reset invite (emails an OTP to the member).
 function adminInviteReset(token, memberId) {
   requireAdminToken_(token);
