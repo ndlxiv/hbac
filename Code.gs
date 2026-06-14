@@ -1123,7 +1123,7 @@ function getMemberAuthByEmail_(email) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
   if (!sheet || sheet.getLastRow() < 2) return null;
-  const width = Math.min(CONFIG.COLS.DATA.PASSWORD_HASH, sheet.getLastColumn());
+  const width = Math.min(CONFIG.COLS.DATA.STATUS, sheet.getLastColumn());
   const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, width).getValues();
   for (let i = 0; i < rows.length; i++) {
     if (normalizeEmail_(rows[i][2]) === norm && rows[i][0]) {
@@ -1133,6 +1133,7 @@ function getMemberAuthByEmail_(email) {
         fullName: String(rows[i][1]),
         email: String(rows[i][2]),
         role: normalizeRole_(rows[i][6]),
+        active: width >= CONFIG.COLS.DATA.STATUS ? String(rows[i][CONFIG.COLS.DATA.STATUS - 1]).trim().toLowerCase() !== 'inactive' : true,
         passwordHash: width >= CONFIG.COLS.DATA.PASSWORD_HASH ? String(rows[i][7] || '') : ''
       };
     }
@@ -1214,6 +1215,7 @@ function requestPasswordCode(email) {
     logEvent('INFO', 'OTP_REQUEST_UNKNOWN', norm, 'System');
     return { success: true };
   }
+  if (member && member.active === false) throw new Error('ACCOUNT_INACTIVE: tài khoản đã ngừng hoạt động.');
   if (cache.get('otp_cooldown_' + norm)) throw new Error('OTP_COOLDOWN: vui lòng đợi trước khi gửi lại mã.');
 
   const code = String(Math.floor(100000 + Math.random() * 900000));
@@ -1289,6 +1291,7 @@ function setPasswordWithCode(email, code, newPassword) {
 function login(email, password) {
   const member = getMemberAuthByEmail_(email);
   if (!member) throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
+  if (member.active === false) throw new Error('ACCOUNT_INACTIVE: tài khoản đã ngừng hoạt động.');
   // No password yet, OR a legacy (slow 50k) hash → guide the user to set/reset via OTP.
   if (hashNeedsReset_(member.passwordHash)) throw new Error('NO_PASSWORD_SET: chưa đặt mật khẩu, vui lòng dùng "Quên mật khẩu".');
   if (!verifyPassword_(password, member.passwordHash)) throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
