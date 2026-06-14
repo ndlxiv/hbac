@@ -1622,6 +1622,24 @@ function addMember(token, info) {
   return { memberId: id, fullName: fullName, email: email, role: CONFIG.VALUES.ROLE_MEMBER, active: true };
 }
 
+function setMemberActive(token, memberId, active) {
+  const s = requireAdminToken_(token);
+  const makeActive = (active === true || active === 'true');
+  if (!makeActive && String(s.memberId) === String(memberId)) throw new Error('Không thể tự ngừng tài khoản của chính mình.');
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
+  const data = sheet.getDataRange().getValues();
+  for (let i = 1; i < data.length; i++) {
+    if (String(data[i][0]) === String(memberId)) {
+      sheet.getRange(i + 1, CONFIG.COLS.DATA.STATUS).setValue(makeActive ? 'active' : 'inactive');
+      invalidateCache_('members');
+      logEvent('INFO', makeActive ? 'MEMBER_ACTIVATE' : 'MEMBER_DEACTIVATE', String(memberId), 'Admin (Web)');
+      return { success: true, memberId: String(memberId), active: makeActive };
+    }
+  }
+  throw new Error('Không tìm thấy thành viên.');
+}
+
 // Admin triggers a set-password / reset invite (emails an OTP to the member).
 function adminInviteReset(token, memberId) {
   requireAdminToken_(token);
