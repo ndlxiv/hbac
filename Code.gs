@@ -512,22 +512,45 @@ function createBillFromFormImproved(data) {
     const payer = memberMap.get(String(data.paidByMemberId));
     if (!payer) throw new Error("Payer not found");
 
+    // --- Server-side validation. The split list decides WHO gets billed and emailed, so it
+    //     must never be trusted from the client verbatim (audit H1/M4): reject unknown ids
+    //     (would email a non-participant), duplicates (double-bill), bad amounts/date/type. ---
+    const splitType = Number(data.splitType);
+    if (splitType !== CONFIG.VALUES.SPLIT_TYPE_EQUAL && splitType !== CONFIG.VALUES.SPLIT_TYPE_CUSTOM)
+      throw new Error('Loại chia tiền không hợp lệ.');
+    if (!Array.isArray(data.selectedMembers) || data.selectedMembers.length === 0)
+      throw new Error('Chưa chọn thành viên chia tiền.');
+    const memberIds = data.selectedMembers.map(String);
+    if (new Set(memberIds).size !== memberIds.length)
+      throw new Error('Danh sách thành viên bị trùng.');
+    const unknownIds = memberIds.filter(id => !memberMap.get(id));
+    if (unknownIds.length) throw new Error('Thành viên không hợp lệ: ' + unknownIds.join(', '));
+
+    const description = String(data.description == null ? '' : data.description).trim();
+    if (!description) throw new Error('Thiếu nội dung khoản chi.');
+    const billDate = new Date(data.date);
+    if (isNaN(billDate.getTime())) throw new Error('Ngày khoản chi không hợp lệ.');
+
     let splits;
-    if (data.splitType === CONFIG.VALUES.SPLIT_TYPE_EQUAL) {
-      // Equal split: distribute the rounding remainder so the parts sum EXACTLY to the total
-      const n = data.selectedMembers.length;
+    if (splitType === CONFIG.VALUES.SPLIT_TYPE_EQUAL) {
       const totalInt = Math.round(Number(data.totalAmount));
+      if (!isFinite(totalInt) || totalInt <= 0) throw new Error('Tổng tiền không hợp lệ.');
+      // Equal split: distribute the rounding remainder so the parts sum EXACTLY to the total
+      const n = memberIds.length;
       const base = Math.floor(totalInt / n);
       const remainder = totalInt - base * n;
-      splits = data.selectedMembers.map((mId, idx) => ({
+      splits = memberIds.map((mId, idx) => ({
         memberId: mId,
         amount: base + (idx < remainder ? 1 : 0)
       }));
     } else {
-      splits = data.selectedMembers.map(mId => ({
-        memberId: mId,
-        amount: Number(data.customAmounts[mId]) || 0
-      }));
+      // Custom: a blank/missing amount means 0 (the client only sends typed fields, and the
+      // total-vs-sum mismatch is a deliberate warn-and-allow on the client). Reject negatives.
+      splits = memberIds.map(mId => {
+        const amount = Number(data.customAmounts ? data.customAmounts[mId] : undefined) || 0;
+        if (amount < 0) throw new Error('Số tiền tùy chỉnh không hợp lệ cho thành viên ' + mId);
+        return { memberId: mId, amount: amount };
+      });
     }
 
     // Lock so two concurrent submissions can't read the same last row and create duplicate bill IDs
@@ -545,8 +568,8 @@ function createBillFromFormImproved(data) {
       newBillId = lastBillId + 1; // Simple auto-increment
 
       billSheet.appendRow([
-        newBillId, data.description, data.totalAmount, data.paidByMemberId,
-        data.splitType, new Date(data.date), billStatus, false, createdBy
+        newBillId, description, data.totalAmount, data.paidByMemberId,
+        splitType, billDate, billStatus, false, createdBy
       ]);
 
       const splitRows = [];
@@ -599,6 +622,13 @@ function triggerBillAction(billId, action, password) {
      const clubName = getConfigValue('CLUB_NAME', 'HBAC');
      const webAppUrl = getConfigValue('PUBLIC_APP_URL', CONFIG.DEFAULT_CONFIG.PUBLIC_APP_URL);
 
+     // Manual mail actions apply only to a live (OPEN) bill — never dun members of a
+     // pending-approval / rejected / done bill, matching the auto-reminder's OPEN-only rule (audit M1).
+     const bill = getBillRow_(id);
+     if (!bill) throw new Error('Không tìm thấy bill #' + id);
+     if (bill.values[CONFIG.COLS.BILL.STATUS - 1] !== CONFIG.VALUES.BILL_STATUS_OPEN)
+       throw new Error('Chỉ gửi mail cho bill đang mở (OPEN).');
+
      if (action === 'RESEND_ALL') {
        sendEmailsForBill_(id);
        return { success: true, message: `Đã gửi lại email cho Bill #${id}` };
@@ -633,14 +663,20 @@ function triggerBillAction(billId, action, password) {
 
 // Low-level: set a split's status (+ paid date) for (billId, memberId). Returns the
 // PREVIOUS status so callers can enforce transitions. Caller holds the lock.
-function setSplitStatus_(billId, memberId, status, paidDate) {
+// If allowedFrom is given, the cell is written ONLY when the previous status is in that
+// set — so an illegal transition is rejected BEFORE any write (never commit-then-throw;
+// audit H4). The previous status is returned either way; the caller compares it and
+// surfaces its own message.
+function setSplitStatus_(billId, memberId, status, paidDate, allowedFrom) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(CONFIG.SHEET.SPLIT);
   const data = sheet.getDataRange().getValues();
   for (let i = 1; i < data.length; i++) {
     if (String(data[i][0]) === String(billId) && String(data[i][1]) === String(memberId)) {
       const prev = data[i][CONFIG.COLS.SPLIT.PAID_STATUS - 1];
-      sheet.getRange(i + 1, CONFIG.COLS.SPLIT.PAID_STATUS, 1, 2).setValues([[status, paidDate || '']]);
+      if (!allowedFrom || allowedFrom.indexOf(prev) !== -1) {
+        sheet.getRange(i + 1, CONFIG.COLS.SPLIT.PAID_STATUS, 1, 2).setValues([[status, paidDate || '']]);
+      }
       return prev;
     }
   }
@@ -1171,8 +1207,16 @@ function confirmMyPayment(token, billId) {
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
-    const prev = setSplitStatus_(billId, s.memberId, CONFIG.VALUES.PAID_STATUS_PENDING, '');
-    if (prev === CONFIG.VALUES.PAID_STATUS_PAID) throw new Error('Khoản này đã được xác nhận trả.');
+    const bill = getBillRow_(billId);
+    if (!bill) throw new Error('Không tìm thấy bill #' + billId);
+    if (bill.values[CONFIG.COLS.BILL.STATUS - 1] !== CONFIG.VALUES.BILL_STATUS_OPEN)
+      throw new Error('Bill chưa mở để xác nhận thanh toán.');
+    // Only UNPAID (or idempotent re-PENDING) may move to PENDING — never overwrite a PAID split.
+    const prev = setSplitStatus_(billId, s.memberId, CONFIG.VALUES.PAID_STATUS_PENDING, '',
+      [CONFIG.VALUES.PAID_STATUS_UNPAID, CONFIG.VALUES.PAID_STATUS_PENDING]);
+    // prev not in the allowed set => nothing was written; reject instead of reporting a false success.
+    if (prev !== CONFIG.VALUES.PAID_STATUS_UNPAID && prev !== CONFIG.VALUES.PAID_STATUS_PENDING)
+      throw new Error('Khoản này đã được xác nhận trả.');
     const member = getMemberById(s.memberId);
     logEvent('INFO', 'CONFIRM_PAYMENT_PENDING', `Bill #${billId} chờ chủ bill duyệt`, member ? member.fullName : s.memberId);
     return { success: true, status: CONFIG.VALUES.PAID_STATUS_PENDING };
@@ -1341,7 +1385,7 @@ function listPendingPayments_(ownerId, all) {
     if (splitData[i][CONFIG.COLS.SPLIT.PAID_STATUS - 1] !== CONFIG.VALUES.PAID_STATUS_PENDING) continue;
     const billId = String(splitData[i][0]);
     const info = billInfo.get(billId);
-    if (!info || info.status === CONFIG.VALUES.BILL_STATUS_REJECTED) continue;
+    if (!info || info.status !== CONFIG.VALUES.BILL_STATUS_OPEN) continue; // only live bills (excl. pending-approval/rejected/done)
     if (!all && info.payerId !== String(ownerId)) continue;
     out.push({
       billId: billId,
@@ -1358,24 +1402,31 @@ function listPendingPayments_(ownerId, all) {
 // Bill owner (PaidBy) or admin approves/rejects a member's pending transfer.
 function reviewPayment(token, billId, memberId, approve) {
   const s = requireSession_(token);
+  const doApprove = (approve === true || approve === 'true'); // never trust a truthy string
   const bill = getBillRow_(billId);
   if (!bill) throw new Error('Không tìm thấy bill #' + billId);
   const payerId = String(bill.values[3]);
   const isAdmin = s.role === CONFIG.VALUES.ROLE_ADMIN;
   if (!isAdmin && s.memberId !== payerId) throw new Error('AUTH_FORBIDDEN: chỉ chủ bill hoặc admin được duyệt.');
+  // Payments are reviewable only on a live (OPEN) bill. This blocks auto-completing a
+  // PENDING_APPROVAL bill to DONE via syncBillStatusIfDone_, which would bypass admin approval (audit H4/PS-13).
+  if (bill.values[CONFIG.COLS.BILL.STATUS - 1] !== CONFIG.VALUES.BILL_STATUS_OPEN)
+    throw new Error('Bill không ở trạng thái hoạt động.');
 
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
+    // Only a PENDING split can be reviewed; the write happens only when prev is PENDING (no commit-then-throw).
     const prev = setSplitStatus_(billId, memberId,
-      approve ? CONFIG.VALUES.PAID_STATUS_PAID : CONFIG.VALUES.PAID_STATUS_UNPAID,
-      approve ? new Date() : '');
+      doApprove ? CONFIG.VALUES.PAID_STATUS_PAID : CONFIG.VALUES.PAID_STATUS_UNPAID,
+      doApprove ? new Date() : '',
+      [CONFIG.VALUES.PAID_STATUS_PENDING]);
     if (prev !== CONFIG.VALUES.PAID_STATUS_PENDING) throw new Error('Khoản này không ở trạng thái chờ duyệt.');
-    logEvent('INFO', approve ? 'PAYMENT_APPROVED' : 'PAYMENT_REJECTED', `Bill #${billId} / member ${memberId}`, 'Owner/Admin (Web)');
+    logEvent('INFO', doApprove ? 'PAYMENT_APPROVED' : 'PAYMENT_REJECTED', `Bill #${billId} / member ${memberId}`, 'Owner/Admin (Web)');
   } finally {
     lock.releaseLock();
   }
-  if (approve) syncBillStatusIfDone_(billId);
+  if (doApprove) syncBillStatusIfDone_(billId);
   return { success: true };
 }
 
@@ -1884,7 +1935,7 @@ function sendPendingApprovalDigest() {
   splitSheet.getDataRange().getValues().slice(1).forEach(r => {
     if (r[CONFIG.COLS.SPLIT.PAID_STATUS - 1] !== CONFIG.VALUES.PAID_STATUS_PENDING) return;
     const info = billInfo.get(String(r[0]));
-    if (!info || info.status === CONFIG.VALUES.BILL_STATUS_REJECTED) return;
+    if (!info || info.status !== CONFIG.VALUES.BILL_STATUS_OPEN) return; // only live bills (excl. pending-approval/rejected/done)
     (byOwner.get(info.payerId) || byOwner.set(info.payerId, []).get(info.payerId)).push({
       desc: info.desc, memberName: getMemberName_(memberMap, r[1]), amount: Number(r[2])
     });
