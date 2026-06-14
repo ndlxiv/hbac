@@ -620,6 +620,9 @@ function createBillFromFormImproved(data) {
       throw new Error('Danh sách thành viên bị trùng.');
     const unknownIds = memberIds.filter(id => !memberMap.get(id));
     if (unknownIds.length) throw new Error('Thành viên không hợp lệ: ' + unknownIds.join(', '));
+    const inactiveIds = memberIds.filter(id => { const m = memberMap.get(id); return m && m.active === false; });
+    if (inactiveIds.length) throw new Error('Thành viên đã ngừng hoạt động, không thể thêm vào bill: ' + inactiveIds.join(', '));
+    if (payer.active === false) throw new Error('Người trả (payer) đã ngừng hoạt động, không thể tạo bill.');
 
     const description = String(data.description == null ? '' : data.description).trim();
     if (!description) throw new Error('Thiếu nội dung khoản chi.');
