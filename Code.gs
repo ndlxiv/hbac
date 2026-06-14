@@ -29,7 +29,9 @@ const CONFIG = {
     PAID_STATUS_UNPAID: 'UNPAID',
     PAID_STATUS_PENDING: 'PENDING',          // member confirmed transfer, awaiting bill-owner approval
     ROLE_ADMIN: 'admin',
-    ROLE_MEMBER: 'member'
+    ROLE_MEMBER: 'member',
+    STATUS_ACTIVE: 'active',
+    STATUS_INACTIVE: 'inactive'
   },
   DEFAULT_CONFIG: {
     CLUB_NAME: 'HBAC',
@@ -620,7 +622,8 @@ function createBillFromFormImproved(data) {
       throw new Error('Danh sách thành viên bị trùng.');
     const unknownIds = memberIds.filter(id => !memberMap.get(id));
     if (unknownIds.length) throw new Error('Thành viên không hợp lệ: ' + unknownIds.join(', '));
-    const inactiveIds = memberIds.filter(id => { const m = memberMap.get(id); return m && m.active === false; });
+    // Every id resolves here (unknownIds check above guarantees memberMap.get(id) is non-null).
+    const inactiveIds = memberIds.filter(id => memberMap.get(id).active === false);
     if (inactiveIds.length) throw new Error('Thành viên đã ngừng hoạt động, không thể thêm vào bill: ' + inactiveIds.join(', '));
     if (payer.active === false) throw new Error('Người trả (payer) đã ngừng hoạt động, không thể tạo bill.');
 
@@ -901,7 +904,7 @@ function getAllMembers() {
       memberId: String(x.r[0]), fullName: String(x.r[1]), email: String(x.r[2]),
       bankCode: String(x.r[3]), bankNumber: String(x.r[4]), bankOwner: String(x.r[5]),
       role: normalizeRole_(x.r[6]),
-      active: String(x.status).trim().toLowerCase() !== 'inactive'
+      active: isActiveStatus_(x.status)
     }));
   return _cache.members;
 }
@@ -910,8 +913,10 @@ function getMemberById(id) {
   return getAllMembers().find(m => m.memberId === String(id));
 }
 
-// Monotonic, never-reused member id from a SystemConfig counter. The collision guard makes
-// it correct even if the counter is stale (e.g. seeded data); caller should hold the lock.
+// Monotonic, never-reused member id. The persisted SystemConfig counter (NEXT_MEMBER_ID) is what
+// guarantees ids advance and are never reused across calls. The in-lock `existing` set is only a
+// safety net: it skips an id if a stale/seeded counter would otherwise collide with a live row.
+// Caller MUST hold the script lock so the read-bump-write of the counter stays atomic.
 function nextMemberId_() {
   const existing = new Set(getAllMembers().map(m => String(m.memberId)));
   let next = Number(getConfigValue('NEXT_MEMBER_ID', 0));
@@ -926,6 +931,16 @@ function nextMemberId_() {
 }
 
 function isValidEmail_(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || '').trim()); }
+
+// Throws if email is malformed or already used by another member (case-insensitive).
+// Pass exceptMemberId to allow a member to keep their own email on update.
+function assertEmailUsable_(email, exceptMemberId) {
+  if (!isValidEmail_(email)) throw new Error('Email không hợp lệ.');
+  const norm = normalizeEmail_(email);
+  const except = String(exceptMemberId == null ? '' : exceptMemberId);
+  if (getAllMembers().some(m => String(m.memberId) !== except && normalizeEmail_(m.email) === norm))
+    throw new Error('Email đã được dùng bởi thành viên khác.');
+}
 
 function getSettings() {
   const sheet = initializeConfigSheet();
@@ -1048,7 +1063,7 @@ function ensureDataSchema_() {
   for (let i = 0; i < vals.length; i++) {
     if (String(vals[i][0]).trim() === '') { vals[i][0] = CONFIG.VALUES.ROLE_MEMBER; changed = true; }            // Role
     const sIdx = CONFIG.COLS.DATA.STATUS - CONFIG.COLS.DATA.ROLE;
-    if (String(vals[i][sIdx]).trim() === '') { vals[i][sIdx] = 'active'; changed = true; }                       // Status
+    if (String(vals[i][sIdx]).trim() === '') { vals[i][sIdx] = CONFIG.VALUES.STATUS_ACTIVE; changed = true; }      // Status
   }
   if (changed) range.setValues(vals);
 
@@ -1077,6 +1092,9 @@ function normalizeRole_(raw) {
   return String(raw).trim().toLowerCase() === CONFIG.VALUES.ROLE_ADMIN
     ? CONFIG.VALUES.ROLE_ADMIN : CONFIG.VALUES.ROLE_MEMBER;
 }
+
+// A member is active unless their Status cell explicitly says 'inactive' (blank/anything else = active).
+function isActiveStatus_(raw) { return String(raw == null ? '' : raw).trim().toLowerCase() !== CONFIG.VALUES.STATUS_INACTIVE; }
 
 function normalizeEmail_(email) {
   return String(email == null ? '' : email).trim().toLowerCase();
@@ -1136,7 +1154,7 @@ function getMemberAuthByEmail_(email) {
         fullName: String(rows[i][1]),
         email: String(rows[i][2]),
         role: normalizeRole_(rows[i][6]),
-        active: width >= CONFIG.COLS.DATA.STATUS ? String(rows[i][CONFIG.COLS.DATA.STATUS - 1]).trim().toLowerCase() !== 'inactive' : true,
+        active: width >= CONFIG.COLS.DATA.STATUS ? isActiveStatus_(rows[i][CONFIG.COLS.DATA.STATUS - 1]) : true,
         passwordHash: width >= CONFIG.COLS.DATA.PASSWORD_HASH ? String(rows[i][7] || '') : ''
       };
     }
@@ -1607,19 +1625,21 @@ function addMember(token, info) {
   const fullName = String(info.fullName == null ? '' : info.fullName).trim();
   const email = String(info.email == null ? '' : info.email).trim();
   if (!fullName) throw new Error('Thiếu họ tên.');
-  if (!isValidEmail_(email)) throw new Error('Email không hợp lệ.');
-  const norm = normalizeEmail_(email);
-  if (getAllMembers().some(m => normalizeEmail_(m.email) === norm)) throw new Error('Email đã được dùng bởi thành viên khác.');
+  if (!isValidEmail_(email)) throw new Error('Email không hợp lệ.'); // fast fail before grabbing the lock
 
+  // The uniqueness check + id allocation + append must be atomic, else two concurrent adds with
+  // the same email could both pass the check (TOCTOU). Re-read members fresh inside the lock.
   const lock = LockService.getScriptLock();
   lock.waitLock(15000);
   let id;
   try {
+    invalidateCache_('members');
+    assertEmailUsable_(email, null);
     id = nextMemberId_();
     const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.SHEET.DATA);
     sheet.appendRow([id, fullName, email,
       String(info.bankCode || ''), String(info.bankNumber || ''), String(info.bankOwner || ''),
-      CONFIG.VALUES.ROLE_MEMBER, '', 'active']);
+      CONFIG.VALUES.ROLE_MEMBER, '', CONFIG.VALUES.STATUS_ACTIVE]);
   } finally {
     lock.releaseLock();
   }
@@ -1632,18 +1652,25 @@ function setMemberActive(token, memberId, active) {
   const s = requireAdminToken_(token);
   const makeActive = (active === true || active === 'true');
   if (!makeActive && String(s.memberId) === String(memberId)) throw new Error('Không thể tự ngừng tài khoản của chính mình.');
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
-  const data = sheet.getDataRange().getValues();
-  for (let i = 1; i < data.length; i++) {
-    if (String(data[i][0]) === String(memberId)) {
-      sheet.getRange(i + 1, CONFIG.COLS.DATA.STATUS).setValue(makeActive ? 'active' : 'inactive');
-      invalidateCache_('members');
-      logEvent('INFO', makeActive ? 'MEMBER_ACTIVATE' : 'MEMBER_DEACTIVATE', String(memberId), 'Admin (Web)');
-      return { success: true, memberId: String(memberId), active: makeActive };
+  // Lock the row-find + setValue: a concurrent writer could shift the row index between read and write.
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
+    const data = sheet.getDataRange().getValues();
+    for (let i = 1; i < data.length; i++) {
+      if (String(data[i][0]) === String(memberId)) {
+        sheet.getRange(i + 1, CONFIG.COLS.DATA.STATUS).setValue(makeActive ? CONFIG.VALUES.STATUS_ACTIVE : CONFIG.VALUES.STATUS_INACTIVE);
+        invalidateCache_('members');
+        logEvent('INFO', makeActive ? 'MEMBER_ACTIVATE' : 'MEMBER_DEACTIVATE', String(memberId), 'Admin (Web)');
+        return { success: true, memberId: String(memberId), active: makeActive };
+      }
     }
+    throw new Error('Không tìm thấy thành viên.');
+  } finally {
+    lock.releaseLock();
   }
-  throw new Error('Không tìm thấy thành viên.');
 }
 
 function updateMemberInfo(token, memberId, fullName, email) {
@@ -1651,23 +1678,30 @@ function updateMemberInfo(token, memberId, fullName, email) {
   fullName = String(fullName == null ? '' : fullName).trim();
   email = String(email == null ? '' : email).trim();
   if (!fullName) throw new Error('Thiếu họ tên.');
-  if (!isValidEmail_(email)) throw new Error('Email không hợp lệ.');
-  const norm = normalizeEmail_(email);
-  if (getAllMembers().some(m => String(m.memberId) !== String(memberId) && normalizeEmail_(m.email) === norm))
-    throw new Error('Email đã được dùng bởi thành viên khác.');
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
-  const data = sheet.getDataRange().getValues();
-  for (let i = 1; i < data.length; i++) {
-    if (String(data[i][0]) === String(memberId)) {
-      sheet.getRange(i + 1, CONFIG.COLS.DATA.FULLNAME).setValue(fullName);
-      sheet.getRange(i + 1, CONFIG.COLS.DATA.EMAIL).setValue(email);
-      invalidateCache_('members');
-      logEvent('INFO', 'UPDATE_MEMBER', String(memberId) + ' / ' + email, 'Admin (Web)');
-      return { success: true };
+  if (!isValidEmail_(email)) throw new Error('Email không hợp lệ.'); // fast fail before grabbing the lock
+  // Lock the uniqueness check + row-find + setValue together: the email check is TOCTOU-prone and the
+  // row index can shift under a concurrent writer. Re-read members fresh inside the lock.
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    invalidateCache_('members');
+    assertEmailUsable_(email, memberId);
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
+    const data = sheet.getDataRange().getValues();
+    for (let i = 1; i < data.length; i++) {
+      if (String(data[i][0]) === String(memberId)) {
+        sheet.getRange(i + 1, CONFIG.COLS.DATA.FULLNAME).setValue(fullName);
+        sheet.getRange(i + 1, CONFIG.COLS.DATA.EMAIL).setValue(email);
+        invalidateCache_('members');
+        logEvent('INFO', 'UPDATE_MEMBER', String(memberId) + ' / ' + email, 'Admin (Web)');
+        return { success: true };
+      }
     }
+    throw new Error('Không tìm thấy thành viên.');
+  } finally {
+    lock.releaseLock();
   }
-  throw new Error('Không tìm thấy thành viên.');
 }
 
 // Admin triggers a set-password / reset invite (emails an OTP to the member).
