@@ -157,9 +157,10 @@
       // --- Approvals (bills & payments) ---
       getPendingBills: (token) => run('getPendingBills', token),
       approveBill: (token, billId) => run('approveBill', token, billId),
-      rejectBill: (token, billId) => run('rejectBill', token, billId),
+      rejectBill: (token, billId, reason) => run('rejectBill', token, billId, reason),
       getPendingPaymentsForOwner: (token) => run('getPendingPaymentsForOwner', token),
       getAllPendingPayments: (token) => run('getAllPendingPayments', token),
+      getPendingCounts: (token) => run('getPendingCounts', token),
       reviewPayment: (token, billId, memberId, approve) => run('reviewPayment', token, billId, memberId, approve),
       getMyCreatedBills: (token) => run('getMyCreatedBills', token),
       // --- App (admin calls pass the session token in the trailing slot) ---
@@ -168,6 +169,7 @@
       updateSettings: (settings, token) => run('updateSettings', settings, token),
       getLogs: (filter, token) => run('getLogs', filter, token),
       toggleTrigger: (status, token) => run('toggleReminderTrigger', status, token),
+      toggleApprovalReport: (status, token) => run('toggleApprovalReport', status, token),
       getUnpaidDebtSummary: (token) => run('getUnpaidDebtSummary', token),
       triggerBillAction: (billId, action, token) => run('triggerBillAction', billId, action, token)
     };
@@ -248,31 +250,52 @@
     const useConfirm = () => useContext(ConfirmContext);
 
     function ConfirmProvider({ children }) {
-      const [state, setState] = useState(null); // { message, title, danger, resolve }
+      const [state, setState] = useState(null); // { message, title, danger, withInput, ..., resolve }
+      const [inputValue, setInputValue] = useState('');
       const confirm = useCallback((message, opts = {}) =>
-        new Promise(resolve => setState({ message, title: opts.title, danger: opts.danger, confirmText: opts.confirmText, resolve })), []);
+        new Promise(resolve => {
+          setInputValue('');
+          setState({
+            message, title: opts.title, danger: opts.danger, confirmText: opts.confirmText,
+            withInput: opts.withInput, inputLabel: opts.inputLabel,
+            inputPlaceholder: opts.inputPlaceholder, inputRequired: opts.inputRequired,
+            resolve
+          });
+        }), []);
 
+      // Cancel / overlay resolves to null when an input is expected (so callers can tell
+      // "cancelled" from "submitted empty"), false otherwise — preserving old boolean callers.
+      const cancelValue = state?.withInput ? null : false;
       const close = (val) => { state?.resolve(val); setState(null); };
+      const confirmDisabled = state?.withInput && state?.inputRequired && !inputValue.trim();
 
       return (
         <ConfirmContext.Provider value={confirm}>
           {children}
           {state && (
             <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
-              <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={() => close(false)}></div>
+              <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={() => close(cancelValue)}></div>
               <div className="modal-in relative w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl dark:bg-navy-800">
                 <div className={`mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full ${state.danger ? 'bg-rose-100 text-rose-500 dark:bg-rose-500/15' : 'bg-brand-100 text-brand-600 dark:bg-brand-500/15'}`}>
                   <AlertTriangle size={24} />
                 </div>
                 <h3 className="text-center text-base font-bold text-slate-800 dark:text-slate-100">{state.title || 'Xác nhận'}</h3>
                 <p className="mt-2 text-center text-sm text-slate-500 dark:text-slate-400">{state.message}</p>
+                {state.withInput && (
+                  <div className="mt-4 text-left">
+                    {state.inputLabel && <label className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">{state.inputLabel}</label>}
+                    <textarea value={inputValue} onChange={e => setInputValue(e.target.value)} rows={3} autoFocus
+                      placeholder={state.inputPlaceholder || ''}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition-colors focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100" />
+                  </div>
+                )}
                 <div className="mt-6 flex gap-3">
-                  <button onClick={() => close(false)}
+                  <button onClick={() => close(cancelValue)}
                     className="flex-1 rounded-xl bg-slate-100 py-3 text-sm font-bold text-slate-600 transition-colors hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600">
                     Hủy
                   </button>
-                  <button onClick={() => close(true)} autoFocus
-                    className={`flex-1 rounded-xl py-3 text-sm font-bold text-white transition-colors ${state.danger ? 'bg-rose-500 hover:bg-rose-600' : 'bg-brand-600 hover:bg-brand-700'}`}>
+                  <button onClick={() => close(state.withInput ? inputValue.trim() : true)} disabled={confirmDisabled} autoFocus={!state.withInput}
+                    className={`flex-1 rounded-xl py-3 text-sm font-bold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${state.danger ? 'bg-rose-500 hover:bg-rose-600' : 'bg-brand-600 hover:bg-brand-700'}`}>
                     {state.confirmText || 'Xác nhận'}
                   </button>
                 </div>
@@ -1267,6 +1290,7 @@
       // (a single shared `loading` made the Save button spin on every action).
       const [saving, setSaving] = useState(false);
       const [togglingReminder, setTogglingReminder] = useState(false);
+      const [togglingReport, setTogglingReport] = useState(false);
       const [loadingReport, setLoadingReport] = useState(false);
       const [billBusy, setBillBusy] = useState(false);
 
@@ -1298,6 +1322,16 @@
           toast.success(`Đã ${val ? 'bật' : 'tắt'} nhắc nợ tự động`);
         } catch (e) { if (!handleAuthError(e)) toast.error('Lỗi trigger: ' + friendlyError(e)); }
         finally { setTogglingReminder(false); }
+      };
+
+      const toggleReport = async (val) => {
+        setTogglingReport(true);
+        try {
+          await api.toggleApprovalReport(val, token);
+          setTriggers(p => ({ ...p, adminReport: val }));
+          toast.success(`Đã ${val ? 'bật' : 'tắt'} báo thanh toán chờ duyệt`);
+        } catch (e) { if (!handleAuthError(e)) toast.error('Lỗi trigger: ' + friendlyError(e)); }
+        finally { setTogglingReport(false); }
       };
 
       const loadDebtReport = async () => {
@@ -1387,6 +1421,18 @@
                      onClick={() => toggleTrigger('autoReminder', !triggers.autoReminder)}
                      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${triggers.autoReminder ? 'bg-brand-600' : 'bg-slate-300 dark:bg-navy-600'}`}>
                      <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${triggers.autoReminder ? 'translate-x-5' : 'translate-x-0.5'}`}></span>
+                   </button>
+                 )}
+            </div>
+            <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
+               <div><p className="text-sm font-medium text-slate-700 dark:text-slate-200">Báo thanh toán chờ duyệt</p><p className="text-xs text-slate-500 dark:text-slate-400">20h hàng ngày — gửi cho chủ bill</p></div>
+               {togglingReport
+                 ? <Loader2 size={20} className="animate-spin text-brand-500" />
+                 : (
+                   <button role="switch" aria-checked={!!triggers.adminReport} aria-label="Báo thanh toán chờ duyệt"
+                     onClick={() => toggleReport(!triggers.adminReport)}
+                     className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${triggers.adminReport ? 'bg-brand-600' : 'bg-slate-300 dark:bg-navy-600'}`}>
+                     <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${triggers.adminReport ? 'translate-x-5' : 'translate-x-0.5'}`}></span>
                    </button>
                  )}
             </div>
@@ -1704,11 +1750,18 @@
       useEffect(() => { load(); }, [load]);
 
       const handleBill = async (billId, approve) => {
-        if (approve && !(await confirm(`Duyệt & kích hoạt Bill #${billId}? Hệ thống sẽ chia tiền và gửi thông báo.`, { title: 'Duyệt bill' }))) return;
-        if (!approve && !(await confirm(`Từ chối Bill #${billId}?`, { title: 'Từ chối bill', danger: true, confirmText: 'Từ chối' }))) return;
+        let reason;
+        if (approve) {
+          if (!(await confirm(`Duyệt & kích hoạt Bill #${billId}? Hệ thống sẽ chia tiền và gửi thông báo.`, { title: 'Duyệt bill' }))) return;
+        } else {
+          reason = await confirm(`Từ chối Bill #${billId}? Người tạo sẽ nhận email kèm lý do, và bill sẽ bị xoá khỏi danh sách chờ.`,
+            { title: 'Từ chối bill', danger: true, confirmText: 'Từ chối',
+              withInput: true, inputLabel: 'Lý do từ chối', inputPlaceholder: 'VD: Trùng bill / sai số tiền...', inputRequired: true });
+          if (reason == null) return; // cancelled
+        }
         setBillBusy(billId);
         try {
-          if (approve) await api.approveBill(token, billId); else await api.rejectBill(token, billId);
+          if (approve) await api.approveBill(token, billId); else await api.rejectBill(token, billId, reason);
           toast.success(approve ? 'Đã duyệt & gửi thông báo!' : 'Đã từ chối bill.');
           await load();
         } catch (e) { if (!handleAuthError(e)) toast.error('Lỗi: ' + friendlyError(e)); }
@@ -1826,6 +1879,16 @@
       );
     }
 
+    // Nav icon with an optional red notification dot (badge > 0).
+    function NavIcon({ icon: Icon, size, strokeWidth, className, badge }) {
+      return (
+        <span className="relative inline-flex">
+          <Icon size={size} strokeWidth={strokeWidth} className={className} />
+          {badge > 0 && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-navy-900"></span>}
+        </span>
+      );
+    }
+
     // Wrap tab components in React.memo so toggling the sidebar (App re-render) doesn't
     // re-render the (often list-heavy) active tab. Their props are stable (see App's
     // useMemo for members/banks). Function declarations are reassignable in a module.
@@ -1845,6 +1908,7 @@
         try { return localStorage.getItem('hbac-sidebar') === 'collapsed'; } catch { return false; }
       });
       const [showMore, setShowMore] = useState(false); // mobile "Thêm" bottom sheet
+      const [pendingCounts, setPendingCounts] = useState({ ownerPending: 0, pendingBills: 0, adminPending: 0 });
 
       const toggleSidebar = () => setCollapsed(c => {
         const next = !c;
@@ -1870,6 +1934,17 @@
           .finally(() => { if (!cancelled) setLoading(false); });
         return () => { cancelled = true; };
       }, [auth.token]);
+
+      // Lightweight pending counts for the nav notification dot. Re-fetch on tab change so
+      // the dot clears after the user approves/rejects on the Duyệt / Cá nhân screens.
+      useEffect(() => {
+        if (!auth.token) return;
+        let cancelled = false;
+        api.getPendingCounts(auth.token)
+          .then(c => { if (!cancelled && c) setPendingCounts(c); })
+          .catch(() => {});
+        return () => { cancelled = true; };
+      }, [auth.token, activeTab]);
 
       // Not logged in -> the login / first-time / forgot / admin screen
       if (!auth.token) return <LoginScreen />;
@@ -1909,6 +1984,14 @@
 
       const activeLabel = (NAV_ITEMS.find(i => i.key === activeTab) || {}).label || 'HBAC';
 
+      // Notification-dot count per nav tab: Cá nhân = khoản chờ chính mình duyệt (chủ bill);
+      // Duyệt = bill chờ duyệt + mọi thanh toán chờ (admin).
+      const badgeFor = (key) => {
+        if (key === Tab.PORTAL) return pendingCounts.ownerPending || 0;
+        if (key === Tab.APPROVALS) return (pendingCounts.pendingBills || 0) + (pendingCounts.adminPending || 0);
+        return 0;
+      };
+
       return (
         <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-navy-950">
 
@@ -1943,7 +2026,7 @@
                         ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-white'
                         : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
                     }`}>
-                    <item.icon size={20} strokeWidth={active ? 2.5 : 2} className={active ? 'text-brand-600 dark:text-brand-300' : ''} />
+                    <NavIcon icon={item.icon} size={20} strokeWidth={active ? 2.5 : 2} className={active ? 'text-brand-600 dark:text-brand-300' : ''} badge={badgeFor(item.key)} />
                     {!collapsed && <span className="whitespace-nowrap">{item.label}</span>}
                   </button>
                 );
@@ -2031,7 +2114,7 @@
                     className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                       active ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
                     }`}>
-                    <item.icon size={24} strokeWidth={active ? 2.5 : 2} />
+                    <NavIcon icon={item.icon} size={24} strokeWidth={active ? 2.5 : 2} badge={badgeFor(item.key)} />
                     <span className="text-[11px] font-semibold">{item.label}</span>
                   </button>
                 );
@@ -2065,7 +2148,7 @@
                         className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                           active ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5'
                         }`}>
-                        <item.icon size={20} /> {item.label}
+                        <NavIcon icon={item.icon} size={20} badge={badgeFor(item.key)} /> {item.label}
                       </button>
                     );
                   })}
