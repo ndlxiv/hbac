@@ -1284,7 +1284,7 @@
     }
 
     // --- Settings Component ---
-    function SettingsTab({ initialSettings, members, banks }) {
+    function SettingsTab({ initialSettings, members, banks, onMembersChanged }) {
       const { token, isAdmin } = useAuth();
       const handleAuthError = useAuthGuard();
       const [config, setConfig] = useState(initialSettings?.configs?.reduce((acc, cur) => ({...acc, [cur.key]: cur.value}), {}) || {});
@@ -1306,6 +1306,9 @@
       const [memberRoles, setMemberRoles] = useState({});
       const [roleBusyId, setRoleBusyId] = useState(null);
       const [inviteBusyId, setInviteBusyId] = useState(null);
+      const [addBusy, setAddBusy] = useState(false);
+      const [activeBusyId, setActiveBusyId] = useState(null);
+      const [newMember, setNewMember] = useState({ fullName: '', email: '', bankCode: '', bankNumber: '', bankOwner: '' });
       const toast = useToast();
       const confirm = useConfirm();
 
@@ -1400,6 +1403,42 @@
         finally { setInviteBusyId(null); }
       };
 
+      const handleAddMember = async () => {
+        if (!newMember.fullName.trim() || !isEmail(newMember.email)) return toast.error('Nhập họ tên và email hợp lệ');
+        setAddBusy(true);
+        try {
+          await api.addMember(token, newMember);
+          toast.success('Đã thêm thành viên');
+          setNewMember({ fullName: '', email: '', bankCode: '', bankNumber: '', bankOwner: '' });
+          if (typeof onMembersChanged === 'function') onMembersChanged();
+        } catch (e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
+        finally { setAddBusy(false); }
+      };
+
+      const handleToggleActive = async (m) => {
+        const makeInactive = m.active !== false;
+        if (makeInactive && !(await confirm(`Ngừng hoạt động thành viên "${m.fullName}"? Họ sẽ không đăng nhập được và bị ẩn khỏi danh sách tạo bill, nhưng bill cũ vẫn giữ nguyên.`, { title: 'Ngừng hoạt động', danger: true, confirmText: 'Ngừng' }))) return;
+        setActiveBusyId(m.memberId);
+        try {
+          await api.setMemberActive(token, m.memberId, !makeInactive);
+          toast.success(makeInactive ? 'Đã ngừng hoạt động' : 'Đã kích hoạt lại');
+          if (typeof onMembersChanged === 'function') onMembersChanged();
+        } catch (e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
+        finally { setActiveBusyId(null); }
+      };
+
+      const handleEditMember = async (m) => {
+        const fullName = (await confirm(`Sửa họ tên cho "${m.fullName}"`, { title: 'Sửa tên', withInput: true, inputLabel: 'Họ tên', inputPlaceholder: m.fullName, inputRequired: true }));
+        if (fullName == null) return;
+        const email = (await confirm(`Sửa email cho "${m.fullName}"`, { title: 'Sửa email', withInput: true, inputLabel: 'Email', inputPlaceholder: m.email, inputRequired: true }));
+        if (email == null) return;
+        try {
+          await api.updateMemberInfo(token, m.memberId, fullName, email);
+          toast.success('Đã cập nhật');
+          if (typeof onMembersChanged === 'function') onMembersChanged();
+        } catch (e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
+      };
+
       // NOTE: the Input component lives at module scope (see above) so it isn't
       // re-created on every render — which would remount the <input> and drop focus.
 
@@ -1480,6 +1519,20 @@
           <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-slate-200"><Users size={16} /> Thành viên & phân quyền</h3>
             <p className="text-xs text-slate-400">Đặt quyền và gửi lời mời đặt mật khẩu (mã qua email) cho từng thành viên.</p>
+            {/* Add member */}
+            <div className="mb-3 grid gap-2 rounded-xl bg-slate-50 p-3 dark:bg-navy-900 sm:grid-cols-2">
+              <input value={newMember.fullName} onChange={e=>setNewMember({...newMember, fullName:e.target.value})} placeholder="Họ tên" className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-800" />
+              <input value={newMember.email} onChange={e=>setNewMember({...newMember, email:e.target.value})} placeholder="Email" className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-800" />
+              <select value={newMember.bankCode} onChange={e=>setNewMember({...newMember, bankCode:e.target.value})} className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-800">
+                <option value="">-- Ngân hàng --</option>
+                {banks.map(b => <option key={b.code} value={b.code}>{b.name}</option>)}
+              </select>
+              <input value={newMember.bankNumber} onChange={e=>setNewMember({...newMember, bankNumber:e.target.value})} placeholder="Số tài khoản" className="rounded-lg border border-slate-200 px-3 py-2 text-sm dark:border-navy-600 dark:bg-navy-800" />
+              <input value={newMember.bankOwner} onChange={e=>setNewMember({...newMember, bankOwner:e.target.value})} placeholder="Chủ tài khoản" className="rounded-lg border border-slate-200 px-3 py-2 text-sm sm:col-span-2 dark:border-navy-600 dark:bg-navy-800" />
+              <button onClick={handleAddMember} disabled={addBusy} className="flex items-center justify-center gap-2 rounded-lg bg-brand-600 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 sm:col-span-2">
+                {addBusy ? <Loader2 size={16} className="animate-spin"/> : <User size={16}/>} Thêm thành viên
+              </button>
+            </div>
             {/* Desktop: table */}
             <div className="hidden max-h-80 overflow-y-auto rounded-xl border border-slate-100 dark:border-navy-700 sm:block">
               <table className="w-full text-left text-sm">
@@ -1490,7 +1543,7 @@
                   {(members || []).map(m => (
                     <tr key={m.memberId} className="border-t border-slate-50 dark:border-navy-700/50">
                       <td className="px-3 py-2">
-                        <p className="font-medium text-slate-700 dark:text-slate-200">{m.fullName}</p>
+                        <p className="font-medium text-slate-700 dark:text-slate-200">{m.fullName}{m.active === false && <span className="ml-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-navy-700">Ngừng</span>}</p>
                         <p className="text-xs text-slate-400">{m.email || '—'}</p>
                       </td>
                       <td className="px-3 py-2">
@@ -1504,10 +1557,16 @@
                         </div>
                       </td>
                       <td className="px-3 py-2 text-right">
-                        <button onClick={() => handleInvite(m.memberId)} disabled={inviteBusyId === m.memberId || !m.email} title={m.email ? 'Gửi mã đặt mật khẩu' : 'Thành viên chưa có email'}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-700">
-                          {inviteBusyId === m.memberId ? <Loader2 size={12} className="animate-spin" /> : <KeyRound size={12} />} Mời
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          <button onClick={() => handleInvite(m.memberId)} disabled={inviteBusyId === m.memberId || !m.email} title={m.email ? 'Gửi mã đặt mật khẩu' : 'Thành viên chưa có email'}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-300 dark:hover:bg-navy-700">
+                            {inviteBusyId === m.memberId ? <Loader2 size={12} className="animate-spin" /> : <KeyRound size={12} />} Mời
+                          </button>
+                          <button onClick={() => handleEditMember(m)} title="Sửa tên/email" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-navy-700"><FileText size={14}/></button>
+                          <button onClick={() => handleToggleActive(m)} disabled={activeBusyId === m.memberId} title={m.active === false ? 'Kích hoạt lại' : 'Ngừng hoạt động'} className={`rounded-lg p-2 ${m.active === false ? 'text-emerald-600 hover:bg-emerald-50' : 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10'}`}>
+                            {activeBusyId === m.memberId ? <Loader2 size={14} className="animate-spin"/> : (m.active === false ? <CheckCircle size={14}/> : <XCircle size={14}/>)}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -1519,7 +1578,7 @@
             <div className="space-y-2 sm:hidden">
               {(members || []).map(m => (
                 <div key={m.memberId} className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
-                  <p className="font-medium text-slate-700 dark:text-slate-200">{m.fullName}</p>
+                  <p className="font-medium text-slate-700 dark:text-slate-200">{m.fullName}{m.active === false && <span className="ml-2 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-navy-700">Ngừng</span>}</p>
                   <p className="mb-2 text-xs text-slate-400">{m.email || 'Chưa có email'}</p>
                   <div className="flex items-center gap-2">
                     <select value={roleOf(m)} disabled={roleBusyId === m.memberId} onChange={e => handleSetRole(m.memberId, e.target.value)}
@@ -1530,6 +1589,10 @@
                     <button onClick={() => handleInvite(m.memberId)} disabled={inviteBusyId === m.memberId || !m.email} title={m.email ? 'Gửi mã đặt mật khẩu' : 'Thành viên chưa có email'}
                       className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-300">
                       {inviteBusyId === m.memberId ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />} Mời
+                    </button>
+                    <button onClick={() => handleEditMember(m)} title="Sửa tên/email" className="flex min-h-[40px] items-center rounded-lg border border-slate-200 bg-white px-3 text-slate-500 hover:bg-slate-100 dark:border-navy-600 dark:bg-navy-800 dark:hover:bg-navy-700"><FileText size={16}/></button>
+                    <button onClick={() => handleToggleActive(m)} disabled={activeBusyId === m.memberId} title={m.active === false ? 'Kích hoạt lại' : 'Ngừng hoạt động'} className={`flex min-h-[40px] items-center rounded-lg border border-slate-200 bg-white px-3 dark:border-navy-600 dark:bg-navy-800 ${m.active === false ? 'text-emerald-600' : 'text-rose-600'}`}>
+                      {activeBusyId === m.memberId ? <Loader2 size={16} className="animate-spin"/> : (m.active === false ? <CheckCircle size={16}/> : <XCircle size={16}/>)}
                     </button>
                   </div>
                 </div>
@@ -1926,6 +1989,7 @@
       const banksData = useMemo(() => appData?.banks || [], [appData]);
       const settingsData = appData?.settings;
       const goPortal = useCallback(() => setActiveTab(Tab.PORTAL), []);
+      const reloadData = useCallback(() => { if (auth.token) api.getData().then(d => setAppData(d)).catch(() => {}); }, [auth.token]);
 
       // Only fetch app data once authenticated (avoids an unauthenticated round-trip).
       useEffect(() => {
@@ -1980,7 +2044,7 @@
           case Tab.CREATE: return <CreateBill members={membersData} onSuccess={goPortal} />;
           case Tab.DASHBOARD: return <Dashboard />;
           case Tab.APPROVALS: return <Approvals />;
-          case Tab.SETTINGS: return <SettingsTab initialSettings={settingsData} members={membersData} banks={banksData} />;
+          case Tab.SETTINGS: return <SettingsTab initialSettings={settingsData} members={membersData} banks={banksData} onMembersChanged={reloadData} />;
           case Tab.LOGS: return <Logs />;
           default: return <Portal settings={settingsData} />;
         }
