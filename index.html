@@ -153,6 +153,9 @@
       updateMyBank: (token, bank) => run('updateMyBank', token, bank),
       confirmMyPayment: (token, billId) => run('confirmMyPayment', token, billId),
       setMemberRole: (token, memberId, role) => run('setMemberRole', token, memberId, role),
+      addMember: (token, info) => run('addMember', token, info),
+      setMemberActive: (token, memberId, active) => run('setMemberActive', token, memberId, active),
+      updateMemberInfo: (token, memberId, fullName, email) => run('updateMemberInfo', token, memberId, fullName, email),
       adminInviteReset: (token, memberId) => run('adminInviteReset', token, memberId),
       // --- Approvals (bills & payments) ---
       getPendingBills: (token) => run('getPendingBills', token),
@@ -358,7 +361,8 @@
       WRONG_PASSWORD: 'Mật khẩu hiện tại không đúng.',
       AUTH_EXPIRED: 'Phiên đã hết hạn, vui lòng đăng nhập lại.',
       AUTH_INVALID: 'Phiên không hợp lệ, vui lòng đăng nhập lại.',
-      AUTH_FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.'
+      AUTH_FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
+      ACCOUNT_INACTIVE: 'Tài khoản đã ngừng hoạt động, vui lòng liên hệ admin.'
     };
     const errCode = (e) => { const m = String(e?.message || e || ''); return Object.keys(CODE_MESSAGES).find(c => m.includes(c)) || null; };
     const friendlyError = (e) => { const c = errCode(e); return c ? CODE_MESSAGES[c] : String(e?.message || e || '').replace(/^Error:\s*/, ''); };
