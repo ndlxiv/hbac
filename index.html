@@ -2076,15 +2076,13 @@
 
           {/* ===== Desktop Sidebar ===== */}
           <aside className={`relative hidden shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 transition-[width] duration-300 ease-in-out md:flex dark:border-navy-800 dark:bg-navy-900 dark:text-white ${collapsed ? 'w-[76px]' : 'w-60 lg:w-64'}`}>
-            <div className={`flex items-center py-6 ${collapsed ? 'justify-center px-2' : 'gap-3 px-6'}`}>
+            <div className="flex items-center gap-3 overflow-hidden px-[18px] py-6">
               <img src="logo/ava.png" alt="HBAC" className="h-11 w-11 shrink-0 rounded-full dark:hidden" />
               <img src="logo/ava-white.png" alt="HBAC" className="hidden h-11 w-11 shrink-0 rounded-full dark:block" />
-              {!collapsed && (
-                <div className="min-w-0">
-                  <p className="truncate text-base font-bold leading-tight text-slate-800 dark:text-white">HBAC Finance</p>
-                  <p className="text-[11px] font-medium leading-snug text-slate-400 dark:text-brand-200/80">HUST Business Analytics Club</p>
-                </div>
-              )}
+              <div className={`min-w-0 transition-opacity duration-200 ${collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
+                <p className="truncate text-base font-bold leading-tight text-slate-800 dark:text-white">HBAC Finance</p>
+                <p className="truncate text-[11px] font-medium leading-snug text-slate-400 dark:text-brand-200/80">HUST Business Analytics Club</p>
+              </div>
             </div>
 
             {/* Collapse / expand toggle — edge notch centered on the sidebar's vertical middle */}
@@ -2093,25 +2091,23 @@
               {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
             </button>
 
-            <nav className="flex-1 space-y-1 px-3 py-2">
+            <nav className="flex-1 space-y-1 overflow-x-hidden px-3 py-2">
               {visibleNav.map(item => {
                 const active = activeTab === item.key;
                 return (
                   <button key={item.key} onClick={() => setActiveTab(item.key)} title={collapsed ? item.label : undefined}
-                    className={`flex w-full items-center gap-3 rounded-xl py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-                      collapsed ? 'justify-center px-0' : 'px-4'
-                    } ${
+                    className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                       active
                         ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-white'
                         : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
                     }`}>
                     <NavIcon icon={item.icon} size={20} strokeWidth={active ? 2.5 : 2} className={active ? 'text-brand-600 dark:text-brand-300' : ''} badge={badgeFor(item.key)} />
-                    {!collapsed && <span className="whitespace-nowrap">{item.label}</span>}
+                    <span className={`whitespace-nowrap transition-opacity duration-200 ${collapsed ? 'opacity-0' : 'opacity-100'}`}>{item.label}</span>
                   </button>
                 );
               })}
             </nav>
-            <div className={`space-y-3 border-t border-slate-200 py-4 dark:border-white/10 ${collapsed ? 'px-2' : 'px-4'}`}>
+            <div className="space-y-3 overflow-hidden border-t border-slate-200 px-4 py-4 dark:border-white/10">
               {/* Account + logout */}
               {collapsed ? (
                 <button onClick={auth.logout} title={`Đăng xuất (${auth.member?.fullName || ''})`} aria-label="Đăng xuất"
@@ -2135,9 +2131,9 @@
                   </button>
                 </div>
               )}
-              <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between'}`}>
-                {!collapsed && <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-brand-200/70">Data speak, we listen</p>}
-                <ThemeToggle className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-white dark:hover:bg-white/20" />
+              <div className="flex items-center justify-between gap-2">
+                <p className={`overflow-hidden whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400 transition-all duration-200 dark:text-brand-200/70 ${collapsed ? 'w-0 opacity-0' : 'w-auto opacity-100'}`}>Data speak, we listen</p>
+                <ThemeToggle className="shrink-0 bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-white dark:hover:bg-white/20" />
               </div>
             </div>
           </aside>
