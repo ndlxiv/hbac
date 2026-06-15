@@ -743,8 +743,8 @@
                 )}
               </div>
 
-              {/* preview + nút tạo — mt-auto đẩy xuống đáy để cột trái cao bằng cột Thành viên */}
-              <div className="mt-auto space-y-3">
+              {/* preview + nút tạo — ngay dưới Thông tin bill (cột trái quyết định chiều cao) */}
+              <div className="space-y-3">
                 {selectedMembers.length > 0 && Number(amount) > 0 && (() => {
                   const allocated = selectedMembers.reduce((s, id) => s + (Number(customAmounts[id]) || 0), 0);
                   const target = Number(amount) || 0;
@@ -775,8 +775,8 @@
               </div>
             </div>
 
-            {/* --- Cột phải: Thành viên & chia tiền --- */}
-            <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+            {/* --- Cột phải: Thành viên & chia tiền (cao bằng cột trái, danh sách cuộn trong) --- */}
+            <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800 lg:flex lg:flex-col">
                 <div className="mb-3 flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wide text-slate-400">Thành viên ({selectedMembers.length})</span>
                   <div className="flex rounded-lg bg-slate-100 p-1 text-[11px] font-bold dark:bg-navy-900">
@@ -811,8 +811,9 @@
 
                 <div className="my-2 h-px bg-slate-100 dark:bg-navy-700"></div>
 
-                {/* Box cao cố định — danh sách dài thì cuộn bên trong */}
-                <div className="max-h-72 space-y-1 overflow-y-auto pr-1 lg:max-h-80">
+                {/* Danh sách: mobile giới hạn cao; desktop fill phần còn lại của cột (cao bằng cột trái) & cuộn trong */}
+                <div className="max-h-72 overflow-y-auto pr-1 lg:relative lg:max-h-none lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:pr-0">
+                  <div className="space-y-1 lg:absolute lg:inset-0 lg:overflow-y-auto lg:pr-1">
                   {filteredMembers.map(m => (
                     <label key={m.memberId} className="flex cursor-pointer items-center justify-between rounded-lg p-2 hover:bg-slate-50 dark:hover:bg-navy-700">
                       <div className="flex flex-1 items-center">
@@ -837,6 +838,7 @@
                     </label>
                   ))}
                   {filteredMembers.length === 0 && <p className="py-2 text-center text-xs text-slate-400">Không tìm thấy</p>}
+                  </div>
                 </div>
               </div>
           </form>
