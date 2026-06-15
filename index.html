@@ -679,8 +679,9 @@
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+          <form onSubmit={handleSubmit} className="grid gap-4 lg:grid-cols-2 lg:items-stretch">
+            {/* --- Cột trái: Thông tin bill + nút Xác nhận (tổng cao bằng cột Thành viên) --- */}
+            <div className="flex flex-col gap-4">
               {/* --- Thông tin bill --- */}
               <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
                 <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Thông tin bill</p>
@@ -742,8 +743,40 @@
                 )}
               </div>
 
-              {/* --- Thành viên & chia tiền --- */}
-              <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+              {/* preview + nút tạo — mt-auto đẩy xuống đáy để cột trái cao bằng cột Thành viên */}
+              <div className="mt-auto space-y-3">
+                {selectedMembers.length > 0 && Number(amount) > 0 && (() => {
+                  const allocated = selectedMembers.reduce((s, id) => s + (Number(customAmounts[id]) || 0), 0);
+                  const target = Number(amount) || 0;
+                  const mismatch = splitMode === 2 && allocated !== target;
+                  return (
+                    <div className={`rounded-2xl border p-4 ${mismatch ? 'border-rose-200 bg-rose-50 dark:border-rose-500/30 dark:bg-rose-500/10' : 'border-brand-100 bg-brand-50 dark:border-brand-500/20 dark:bg-brand-500/10'}`}>
+                      <div className="flex items-center justify-between">
+                        <span className={`text-xs font-medium ${mismatch ? 'text-rose-700 dark:text-rose-300' : 'text-brand-700 dark:text-brand-300'}`}>
+                          {splitMode === 1 ? 'Mỗi người trả:' : 'Đã chia:'}
+                        </span>
+                        <span className={`text-lg font-bold ${mismatch ? 'text-rose-700 dark:text-rose-300' : 'text-brand-700 dark:text-brand-300'}`}>
+                          {splitMode === 1 ? `${calculatePreview().toLocaleString()} đ` : `${allocated.toLocaleString()} / ${target.toLocaleString()} đ`}
+                        </span>
+                      </div>
+                      {mismatch && <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">Tổng chia chưa khớp số tiền bill (lệch {(allocated - target).toLocaleString()} đ).</p>}
+                    </div>
+                  );
+                })()}
+
+                <button
+                  disabled={loading}
+                  type="submit"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-4 font-bold text-white shadow-lg shadow-brand-200 transition-all hover:bg-brand-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-70 dark:shadow-brand-900/50"
+                >
+                  {loading && <Loader2 size={18} className="animate-spin" />}
+                  {loading ? 'Đang xử lý...' : 'Xác nhận tạo Bill'}
+                </button>
+              </div>
+            </div>
+
+            {/* --- Cột phải: Thành viên & chia tiền --- */}
+            <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
                 <div className="mb-3 flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wide text-slate-400">Thành viên ({selectedMembers.length})</span>
                   <div className="flex rounded-lg bg-slate-100 p-1 text-[11px] font-bold dark:bg-navy-900">
@@ -806,38 +839,6 @@
                   {filteredMembers.length === 0 && <p className="py-2 text-center text-xs text-slate-400">Không tìm thấy</p>}
                 </div>
               </div>
-            </div>
-
-            {/* --- Tóm tắt + nút tạo (căn giữa) --- */}
-            <div className="mx-auto w-full max-w-md space-y-3">
-              {selectedMembers.length > 0 && Number(amount) > 0 && (() => {
-                const allocated = selectedMembers.reduce((s, id) => s + (Number(customAmounts[id]) || 0), 0);
-                const target = Number(amount) || 0;
-                const mismatch = splitMode === 2 && allocated !== target;
-                return (
-                  <div className={`rounded-2xl border p-4 ${mismatch ? 'border-rose-200 bg-rose-50 dark:border-rose-500/30 dark:bg-rose-500/10' : 'border-brand-100 bg-brand-50 dark:border-brand-500/20 dark:bg-brand-500/10'}`}>
-                    <div className="flex items-center justify-between">
-                      <span className={`text-xs font-medium ${mismatch ? 'text-rose-700 dark:text-rose-300' : 'text-brand-700 dark:text-brand-300'}`}>
-                        {splitMode === 1 ? 'Mỗi người trả:' : 'Đã chia:'}
-                      </span>
-                      <span className={`text-lg font-bold ${mismatch ? 'text-rose-700 dark:text-rose-300' : 'text-brand-700 dark:text-brand-300'}`}>
-                        {splitMode === 1 ? `${calculatePreview().toLocaleString()} đ` : `${allocated.toLocaleString()} / ${target.toLocaleString()} đ`}
-                      </span>
-                    </div>
-                    {mismatch && <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">Tổng chia chưa khớp số tiền bill (lệch {(allocated - target).toLocaleString()} đ).</p>}
-                  </div>
-                );
-              })()}
-
-              <button
-                disabled={loading}
-                type="submit"
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-4 font-bold text-white shadow-lg shadow-brand-200 transition-all hover:bg-brand-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-70 dark:shadow-brand-900/50"
-              >
-                {loading && <Loader2 size={18} className="animate-spin" />}
-                {loading ? 'Đang xử lý...' : 'Xác nhận tạo Bill'}
-              </button>
-            </div>
           </form>
 
           {/* Bill bạn tạo — lưới full-width bên dưới */}
