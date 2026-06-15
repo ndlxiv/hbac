@@ -16,15 +16,13 @@ Trên desktop, 3 màn bị giới hạn hẹp (`max-w-4xl`/`max-w-5xl`) nằm tr
 | Cá nhân (`PORTAL`) | ✅ | ✅ | Chỉ nợ của chính mình (`getMyDebts`) |
 | Tạo bill (`CREATE`) | ✅ | ✅ | Danh sách thành viên (tên, để chia) + "Bill bạn tạo" = của chính mình (`getMyCreatedBills`); ô "Gửi email" **chỉ admin** |
 | Thống kê (`DASHBOARD`) | ❌ | ✅ | Số liệu toàn quỹ + tên/nợ mọi người → **admin-only** |
-| Duyệt (`APPROVALS`) | ❌ | ✅ | Mọi bill & thanh toán chờ → **admin-only** |
+| Duyệt (`APPROVALS`) | ✅ (chỉ thanh toán cho bill **của mình**) | ✅ (bill mới + **mọi** thanh toán) | Thành viên: `getPendingPaymentsForOwner` (chỉ bill mình làm chủ). Admin: `getPendingBills` + `getAllPendingPayments`. |
 | Cài đặt (`SETTINGS`) | ✅ | ✅ | Hồ sơ cá nhân cho cả 2; mục cấu hình/thành viên đã gate theo `isAdmin` |
 | Logs (`LOGS`) | ❌ | ✅ | **admin-only** |
 
-**Hai lớp chặn phải giữ nguyên:**
-1. `MEMBER_TABS = [PORTAL, CREATE, SETTINGS]` → `visibleNav` ẩn tab ngoài quyền khỏi sidebar & mobile nav.
-2. `renderContent` redirect non-admin truy cập tab cấm về `PORTAL`.
+**Cập nhật quyết định (chủ bill duyệt thanh toán):** chủ bill là người duy nhất xác nhận được tiền đã về tài khoản, nên phải duyệt được thanh toán cho bill của mình. → Thêm `APPROVALS` vào `MEMBER_TABS` và làm component `Approvals` **role-aware**: thành viên chỉ thấy "Thanh toán chờ bạn duyệt" cho bill mình làm chủ, ẩn phần duyệt bill mới, **không** gọi `getPendingBills`/`getAllPendingPayments` (admin-only) → không lộ bill người khác. `reviewPayment` vẫn khoá theo chủ bill ở server.
 
-Redesign này **không** sửa `MEMBER_TABS`, `visibleNav`, `renderContent`, hay bất kỳ `isAdmin` guard nào. Vì Thống kê chỉ admin mới render được, việc hiển thị tên/nợ người khác trong đó là **hợp lệ** và không rò rỉ cho thành viên.
+**Lớp chặn phải giữ nguyên:** `renderContent` redirect non-admin truy cập tab cấm (Thống kê/Logs) về `PORTAL`; mọi `isAdmin` guard nội bộ. Thống kê chỉ admin render được nên hiển thị tên/nợ người khác trong đó là **hợp lệ**.
 
 ## 3. Thống kê (`Dashboard`) — admin-only, full-width
 
@@ -52,8 +50,8 @@ Redesign này **không** sửa `MEMBER_TABS`, `visibleNav`, `renderContent`, hay
 ## 5. Cá nhân (`Portal`) — full-width, bỏ duyệt thanh toán
 
 - Khung: `max-w-4xl` → **full-width**.
-- **BỎ hẳn** mục "Khoản chờ bạn duyệt": gỡ state `ownerPending`, lời gọi `api.getPendingPaymentsForOwner`, `handleReview`, `reviewingKey`, và JSX panel tương ứng. → `loadDebts` chỉ còn `api.getMyDebts(token)`.
-  - **Lý do (quyết định người dùng):** việc duyệt thanh toán của thành viên do **admin** xử lý ở Tab Duyệt (mục "Thanh toán chờ duyệt" / `getAllPendingPayments`). Thành viên thường không có tab Duyệt nên không cần (và không thấy) chức năng này.
+- **BỎ panel "Khoản chờ bạn duyệt" khỏi màn Cá nhân**: gỡ state `ownerPending`, lời gọi `api.getPendingPaymentsForOwner`, `handleReview`, `reviewingKey`, và JSX panel tương ứng khỏi `Portal`. → `loadDebts` chỉ còn `api.getMyDebts(token)`.
+  - **Chức năng KHÔNG mất:** việc chủ bill duyệt thanh toán **chuyển sang Tab Duyệt** (xem mục cập nhật ở §2). Thành viên-chủ-bill duyệt ở đó qua `getPendingPaymentsForOwner` + `reviewPayment`. Giữ màn Cá nhân gọn theo yêu cầu.
 - **Bỏ chấm báo nav Cá nhân:** `badgeFor(PORTAL)` trả `0` (xoá nhánh `ownerPending`). Dot của Tab Duyệt (admin) giữ nguyên.
 - **Tối ưu phụ (UI-only):** chỉ fetch `getPendingCounts` khi `isAdmin` (vì chỉ dot Duyệt dùng đến) — giảm call thừa cho thành viên, siết tách bạch role. Không bắt buộc nhưng nên làm.
 - **Hero → banner ngang full-width:** hồ sơ (lời chào, tên, chip role + email) bên trái; **3 số liệu** bên phải: Tổng nợ · Chưa trả · **Quá hạn (MỚI)** (đếm client-side: số `debts` có `daysOverdue > overdueThreshold`). Mobile: hero xếp dọc như cũ.
