@@ -54,6 +54,17 @@
     /* Hide number input arrows */
     input[type=number]::-webkit-inner-spin-button,
     input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    /* Normalize <select> so its height matches <input> across browsers (native control sizing
+       differs); replace the native arrow with a consistent chevron. Pair with pr-9 on the element. */
+    select {
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.7rem center;
+      background-size: 1rem;
+    }
     /* Prevent iOS zoom on focus */
     @media screen and (max-width: 768px) {
       input, select, textarea { font-size: 16px !important; }
@@ -681,8 +692,8 @@
                   placeholder="VD: Tiền sân..."
                 />
               </div>
-              <div className="flex gap-3">
-                <div className="w-2/3">
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <div className="min-w-0 sm:w-2/3">
                   <label htmlFor="bill-amount" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Số tiền</label>
                   <input
                     id="bill-amount"
@@ -693,7 +704,7 @@
                     placeholder="0 đ"
                   />
                 </div>
-                <div className="w-1/3">
+                <div className="min-w-0 sm:w-1/3">
                   <label htmlFor="bill-date" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Ngày</label>
                   <input
                     id="bill-date"
@@ -710,7 +721,7 @@
                   id="bill-payer"
                   value={payer}
                   onChange={e => setPayer(e.target.value)}
-                  className={`w-full rounded-xl bg-slate-50 p-3 text-sm outline-none transition-shadow focus:ring-2 focus:ring-brand-500/20 dark:bg-navy-900 dark:text-slate-100 ${submitted && !payer ? 'ring-2 ring-rose-400' : ''}`}
+                  className={`w-full rounded-xl bg-slate-50 p-3 pr-9 text-sm outline-none transition-shadow focus:ring-2 focus:ring-brand-500/20 dark:bg-navy-900 dark:text-slate-100 ${submitted && !payer ? 'ring-2 ring-rose-400' : ''}`}
                 >
                   <option value="">-- Chọn người ứng tiền --</option>
                   {activeMembers.map(m => <option key={m.memberId} value={m.memberId}>{m.fullName}</option>)}
@@ -1210,7 +1221,7 @@
             <div>
               <label className={labelCls}>Ngân hàng</label>
               {banks && banks.length ? (
-                <select value={bankCode} onChange={e => setBankCode(e.target.value)} className={fieldCls}>
+                <select value={bankCode} onChange={e => setBankCode(e.target.value)} className={fieldCls + ' pr-9'}>
                   <option value="">— Chọn ngân hàng —</option>
                   {banks.map(b => <option key={b.code} value={b.code}>{b.name} ({b.code})</option>)}
                 </select>
@@ -1690,7 +1701,7 @@
                   id="logs-level"
                   value={level}
                   onChange={e => setLevel(e.target.value)}
-                  className="appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-sm shadow-sm outline-none focus:border-brand-500 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-100"
+                  className="appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-9 text-sm shadow-sm outline-none focus:border-brand-500 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-100"
                 >
                   <option value="ALL">Tất cả</option>
                   <option value="INFO">INFO</option>
