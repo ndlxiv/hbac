@@ -54,6 +54,17 @@
     /* Hide number input arrows */
     input[type=number]::-webkit-inner-spin-button,
     input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    /* Normalize <select> so its height matches <input> across browsers (native control sizing
+       differs); replace the native arrow with a consistent chevron. Pair with pr-9 on the element. */
+    select {
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.7rem center;
+      background-size: 1rem;
+    }
     /* Prevent iOS zoom on focus */
     @media screen and (max-width: 768px) {
       input, select, textarea { font-size: 16px !important; }
@@ -570,16 +581,9 @@
       const [loading, setLoading] = useState(false);
       const [memberSearch, setMemberSearch] = useState('');
       const [submitted, setSubmitted] = useState(false);
-      const [createdBills, setCreatedBills] = useState([]);
       const toast = useToast();
       const confirm = useConfirm();
       const handleAuthError = useAuthGuard();
-
-      // "Bill bạn tạo" now lives on this tab: load the caller's created bills, refresh after each create.
-      const loadCreatedBills = useCallback(() => {
-        api.getMyCreatedBills(token).then(b => setCreatedBills(b || [])).catch(() => {});
-      }, [token]);
-      useEffect(() => { loadCreatedBills(); }, [loadCreatedBills]);
 
       // Only active members can be put on a new bill (inactive are hidden from the picker + payer dropdown).
       const activeMembers = useMemo(() => (members || []).filter(m => m.active !== false), [members]);
@@ -639,10 +643,8 @@
           });
           if (res?.status === 'PENDING_APPROVAL') toast.success('Đã gửi bill, chờ admin duyệt!');
           else toast.success('Tạo Bill thành công!');
-          // Stay on this tab: reset the form and refresh "Bill bạn tạo" so the new bill shows here
-          // (no navigation away — the created-bills list is right below the form now).
+          // Reset form. "Bill bạn tạo" giờ hiển thị ở tab Duyệt.
           setDesc(''); setAmount(''); setSelectedMembers([]); setCustomAmounts({}); setMemberSearch(''); setSubmitted(false);
-          loadCreatedBills();
         } catch (err) {
           if (!handleAuthError(err)) toast.error('Lỗi: ' + friendlyError(err));
         } finally {
@@ -656,7 +658,7 @@
       );
 
       return (
-        <div className="mx-auto max-w-4xl space-y-4">
+        <div className="mx-auto max-w-5xl space-y-4">
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
             <Calculator size={20} className="text-brand-600 dark:text-brand-400" /> Tạo khoản chi
           </h2>
@@ -668,10 +670,12 @@
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-              {/* --- Bill info --- */}
-              <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+          <form onSubmit={handleSubmit} className="grid gap-4 lg:grid-cols-2 lg:items-stretch">
+            {/* --- Cột trái: Thông tin bill + nút Xác nhận (tổng cao bằng cột Thành viên) --- */}
+            <div className="flex flex-col gap-4">
+              {/* --- Thông tin bill --- */}
+              <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Thông tin bill</p>
                 <div>
                   <label htmlFor="bill-desc" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Nội dung chi</label>
                   <input
@@ -682,8 +686,8 @@
                     placeholder="VD: Tiền sân..."
                   />
                 </div>
-                <div className="flex gap-3">
-                  <div className="w-2/3">
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <div className="min-w-0 sm:flex-1">
                     <label htmlFor="bill-amount" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Số tiền</label>
                     <input
                       id="bill-amount"
@@ -694,7 +698,7 @@
                       placeholder="0 đ"
                     />
                   </div>
-                  <div className="w-1/3">
+                  <div className="sm:w-44 sm:shrink-0">
                     <label htmlFor="bill-date" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Ngày</label>
                     <input
                       id="bill-date"
@@ -711,16 +715,59 @@
                     id="bill-payer"
                     value={payer}
                     onChange={e => setPayer(e.target.value)}
-                    className={`w-full rounded-xl bg-slate-50 p-3 text-sm outline-none transition-shadow focus:ring-2 focus:ring-brand-500/20 dark:bg-navy-900 dark:text-slate-100 ${submitted && !payer ? 'ring-2 ring-rose-400' : ''}`}
+                    className={`w-full rounded-xl bg-slate-50 p-3 pr-9 text-sm outline-none transition-shadow focus:ring-2 focus:ring-brand-500/20 dark:bg-navy-900 dark:text-slate-100 ${submitted && !payer ? 'ring-2 ring-rose-400' : ''}`}
                   >
-                    <option value="">-- Chọn người ứng tiền --</option>
+                    <option value="">Chọn người ứng tiền</option>
                     {activeMembers.map(m => <option key={m.memberId} value={m.memberId}>{m.fullName}</option>)}
                   </select>
                 </div>
+                {isAdmin && (
+                  <label className="flex cursor-pointer items-center rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
+                    <input
+                      type="checkbox"
+                      checked={sendEmail}
+                      onChange={e => setSendEmail(e.target.checked)}
+                      className="h-4 w-4 rounded text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500/60"
+                    />
+                    <span className="ml-3 flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-200"><Mail size={16} className="text-brand-500" /> Gửi email thông báo ngay</span>
+                  </label>
+                )}
               </div>
 
-              {/* --- Members --- */}
-              <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+              {/* preview + nút tạo — ngay dưới Thông tin bill (cột trái quyết định chiều cao) */}
+              <div className="space-y-3">
+                {selectedMembers.length > 0 && Number(amount) > 0 && (() => {
+                  const allocated = selectedMembers.reduce((s, id) => s + (Number(customAmounts[id]) || 0), 0);
+                  const target = Number(amount) || 0;
+                  const mismatch = splitMode === 2 && allocated !== target;
+                  return (
+                    <div className={`rounded-2xl border p-4 ${mismatch ? 'border-rose-200 bg-rose-50 dark:border-rose-500/30 dark:bg-rose-500/10' : 'border-brand-100 bg-brand-50 dark:border-brand-500/20 dark:bg-brand-500/10'}`}>
+                      <div className="flex items-center justify-between">
+                        <span className={`text-xs font-medium ${mismatch ? 'text-rose-700 dark:text-rose-300' : 'text-brand-700 dark:text-brand-300'}`}>
+                          {splitMode === 1 ? 'Mỗi người trả:' : 'Đã chia:'}
+                        </span>
+                        <span className={`text-lg font-bold ${mismatch ? 'text-rose-700 dark:text-rose-300' : 'text-brand-700 dark:text-brand-300'}`}>
+                          {splitMode === 1 ? `${calculatePreview().toLocaleString()} đ` : `${allocated.toLocaleString()} / ${target.toLocaleString()} đ`}
+                        </span>
+                      </div>
+                      {mismatch && <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">Tổng chia chưa khớp số tiền bill (lệch {(allocated - target).toLocaleString()} đ).</p>}
+                    </div>
+                  );
+                })()}
+
+                <button
+                  disabled={loading}
+                  type="submit"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-4 font-bold text-white shadow-lg shadow-brand-200 transition-all hover:bg-brand-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-70 dark:shadow-brand-900/50"
+                >
+                  {loading && <Loader2 size={18} className="animate-spin" />}
+                  {loading ? 'Đang xử lý...' : 'Xác nhận tạo Bill'}
+                </button>
+              </div>
+            </div>
+
+            {/* --- Cột phải: Thành viên & chia tiền (cao bằng cột trái, danh sách cuộn trong) --- */}
+            <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800 lg:flex lg:flex-col">
                 <div className="mb-3 flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wide text-slate-400">Thành viên ({selectedMembers.length})</span>
                   <div className="flex rounded-lg bg-slate-100 p-1 text-[11px] font-bold dark:bg-navy-900">
@@ -755,7 +802,9 @@
 
                 <div className="my-2 h-px bg-slate-100 dark:bg-navy-700"></div>
 
-                <div className="max-h-60 space-y-1 overflow-y-auto pr-1 lg:max-h-96">
+                {/* Danh sách: mobile giới hạn cao; desktop fill phần còn lại của cột (cao bằng cột trái) & cuộn trong */}
+                <div className="max-h-72 overflow-y-auto pr-1 lg:relative lg:max-h-none lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:pr-0">
+                  <div className="space-y-1 lg:absolute lg:inset-0 lg:overflow-y-auto lg:pr-1">
                   {filteredMembers.map(m => (
                     <label key={m.memberId} className="flex cursor-pointer items-center justify-between rounded-lg p-2 hover:bg-slate-50 dark:hover:bg-navy-700">
                       <div className="flex flex-1 items-center">
@@ -780,77 +829,10 @@
                     </label>
                   ))}
                   {filteredMembers.length === 0 && <p className="py-2 text-center text-xs text-slate-400">Không tìm thấy</p>}
+                  </div>
                 </div>
-
-                {/* Preview */}
-                {selectedMembers.length > 0 && Number(amount) > 0 && (() => {
-                  const allocated = selectedMembers.reduce((s, id) => s + (Number(customAmounts[id]) || 0), 0);
-                  const target = Number(amount) || 0;
-                  const mismatch = splitMode === 2 && allocated !== target;
-                  return (
-                    <div className={`mt-3 rounded-xl border p-3 ${mismatch ? 'border-rose-200 bg-rose-50 dark:border-rose-500/30 dark:bg-rose-500/10' : 'border-brand-100 bg-brand-50 dark:border-brand-500/20 dark:bg-brand-500/10'}`}>
-                      <div className="flex items-center justify-between">
-                        <span className={`text-xs font-medium ${mismatch ? 'text-rose-700 dark:text-rose-300' : 'text-brand-700 dark:text-brand-300'}`}>
-                          {splitMode === 1 ? 'Mỗi người trả:' : 'Đã chia:'}
-                        </span>
-                        <span className={`text-sm font-bold ${mismatch ? 'text-rose-700 dark:text-rose-300' : 'text-brand-700 dark:text-brand-300'}`}>
-                          {splitMode === 1 ? `${calculatePreview().toLocaleString()} đ` : `${allocated.toLocaleString()} / ${target.toLocaleString()} đ`}
-                        </span>
-                      </div>
-                      {mismatch && <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">Tổng chia chưa khớp số tiền bill (lệch {(allocated - target).toLocaleString()} đ).</p>}
-                    </div>
-                  );
-                })()}
               </div>
-            </div>
-
-            {isAdmin && (
-              <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-                <label className="flex cursor-pointer items-center">
-                  <input
-                    type="checkbox"
-                    checked={sendEmail}
-                    onChange={e => setSendEmail(e.target.checked)}
-                    className="h-4 w-4 rounded text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500/60"
-                  />
-                  <span className="ml-3 flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-200"><Mail size={16} className="text-brand-500" /> Gửi email thông báo ngay</span>
-                </label>
-              </div>
-            )}
-
-            <button
-              disabled={loading}
-              type="submit"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-4 font-bold text-white shadow-lg shadow-brand-200 transition-all hover:bg-brand-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-70 dark:shadow-brand-900/50"
-            >
-              {loading && <Loader2 size={18} className="animate-spin" />}
-              {loading ? 'Đang xử lý...' : 'Xác nhận tạo Bill'}
-            </button>
           </form>
-
-          {/* Bill bạn tạo (đã chuyển từ màn Cá nhân sang đây) */}
-          {createdBills.length > 0 && (
-            <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-400"><FileText size={14} /> Bill bạn tạo</p>
-              <div className="space-y-2">
-                {createdBills.map(b => {
-                  const st = b.status === 'PENDING_APPROVAL' ? { t: 'Chờ duyệt', c: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' }
-                    : b.status === 'REJECTED' ? { t: 'Đã từ chối', c: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' }
-                    : b.status === 'DONE' ? { t: 'Hoàn tất', c: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' }
-                    : { t: 'Đã duyệt', c: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' };
-                  return (
-                    <div key={b.billId} className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">#{b.billId} · {b.description}</p>
-                        <p className="text-xs text-slate-400">{b.date} · {b.total.toLocaleString()} đ</p>
-                      </div>
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${st.c}`}>{st.t}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </div>
       );
     }
@@ -865,10 +847,6 @@
       const [view, setView] = useState('unpaid');
       const [confirmingId, setConfirmingId] = useState(null);
 
-      // Owner approvals + my created bills
-      const [ownerPending, setOwnerPending] = useState([]);
-      const [reviewingKey, setReviewingKey] = useState(null);
-
       const toast = useToast();
       const confirm = useConfirm();
 
@@ -876,16 +854,13 @@
       // Number.isFinite (not ||) so a configured threshold of 0 is respected.
       const rawThreshold = Number(settings?.configs?.find(c => c.key === 'REMINDER_DAYS_THRESHOLD')?.value);
       const overdueThreshold = Number.isFinite(rawThreshold) ? rawThreshold : 3;
+      const overdueCount = useMemo(() => (debts?.debts || []).filter(d => d.daysOverdue > overdueThreshold).length, [debts, overdueThreshold]);
 
       const loadDebts = useCallback(async () => {
         setLoading(true);
         try {
-          const [data, pending] = await Promise.all([
-            api.getMyDebts(token),
-            api.getPendingPaymentsForOwner(token).catch(() => [])
-          ]);
+          const data = await api.getMyDebts(token);
           setDebts(data);
-          setOwnerPending(pending || []);
         } catch (e) {
           if (!handleAuthError(e)) toast.error('Lỗi tải dữ liệu: ' + friendlyError(e));
         } finally {
@@ -914,29 +889,15 @@
         catch { toast.error('Không copy được'); }
       };
 
-      const handleReview = async (billId, memberId, approve) => {
-        const key = billId + ':' + memberId;
-        setReviewingKey(key);
-        try {
-          await api.reviewPayment(token, billId, memberId, approve);
-          toast.success(approve ? 'Đã duyệt thanh toán!' : 'Đã từ chối.');
-          await loadDebts();
-        } catch (e) {
-          if (!handleAuthError(e)) toast.error('Lỗi: ' + friendlyError(e));
-        } finally {
-          setReviewingKey(null);
-        }
-      };
-
       const roleBadge = (
         <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${member?.role === 'admin' ? 'bg-amber-400/20 text-amber-100' : 'bg-white/15 text-brand-100'}`}>
           {member?.role === 'admin' ? <ShieldCheck size={11} /> : <User size={11} />} {member?.role === 'admin' ? 'Admin' : 'Thành viên'}
         </span>
       );
 
-      // Profile hero — shared across member & shared-admin views
+      // Profile hero — banner ngang trên desktop (hồ sơ trái, số liệu phải)
       const hero = (
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-navy-800 via-navy-700 to-brand-700 p-5 text-white shadow-lg sm:p-6">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-navy-800 via-navy-700 to-brand-700 p-5 text-white shadow-lg sm:p-6 md:flex md:items-center md:justify-between md:gap-8">
           <div className="min-w-0">
             <p className="mb-1 text-xs font-medium text-brand-100">Xin chào,</p>
             <h2 className="break-words text-2xl font-bold">{member?.fullName}</h2>
@@ -945,7 +906,7 @@
               {member?.email && <span className="inline-flex items-center gap-1 text-xs text-brand-100/90"><Mail size={12} /> {member.email}</span>}
             </div>
           </div>
-          <div className="mt-6 flex gap-6">
+          <div className="mt-6 flex gap-6 md:mt-0 md:shrink-0">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Tổng nợ</p>
               <p className="text-xl font-bold">{(debts?.totalDebt || 0).toLocaleString()} đ</p>
@@ -955,6 +916,11 @@
               <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Chưa trả</p>
               <p className="text-xl font-bold">{debts?.debts?.length || 0}</p>
             </div>
+            <div className="w-px bg-white/20"></div>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Quá hạn</p>
+              <p className="text-xl font-bold">{overdueCount}</p>
+            </div>
           </div>
         </div>
       );
@@ -962,7 +928,7 @@
       // --- SKELETON LOADING UI ---
       if (loading) {
         return (
-          <div className="mx-auto max-w-4xl animate-pulse space-y-4">
+          <div className="w-full animate-pulse space-y-4">
             {/* Header Skeleton */}
             <div className="h-40 w-full rounded-2xl bg-slate-200 shadow-sm dark:bg-navy-800"></div>
 
@@ -994,40 +960,15 @@
       const listItems = (view === 'unpaid' ? debts?.debts : debts?.paidHistory) || [];
 
       return (
-        <div className="mx-auto max-w-4xl space-y-4">
+        <div className="w-full space-y-4">
           {hero}
-
-          {/* Khoản chờ bạn duyệt (chủ bill) */}
-          {ownerPending.length > 0 && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 shadow-sm dark:border-amber-500/30 dark:bg-amber-500/5">
-              <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300"><Clock size={14} /> Khoản chờ bạn duyệt ({ownerPending.length})</p>
-              <div className="space-y-2">
-                {ownerPending.map(p => {
-                  const key = p.billId + ':' + p.memberId;
-                  const busy = reviewingKey === key;
-                  return (
-                    <div key={key} className="flex items-center justify-between gap-2 rounded-xl bg-white p-3 dark:bg-navy-800">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">{p.memberName}</p>
-                        <p className="truncate text-xs text-slate-400">#{p.billId} · {p.description} · <span className="font-bold text-brand-600 dark:text-brand-400">{p.amount.toLocaleString()} đ</span></p>
-                      </div>
-                      <div className="flex shrink-0 gap-1.5">
-                        <button onClick={() => handleReview(p.billId, p.memberId, true)} disabled={busy} className="flex min-h-[40px] items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={15} />} Duyệt</button>
-                        <button onClick={() => handleReview(p.billId, p.memberId, false)} disabled={busy} className="flex min-h-[40px] items-center gap-1 rounded-lg bg-rose-100 px-3 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-200 disabled:opacity-50 dark:bg-rose-500/15 dark:text-rose-300"><XCircle size={15} /> Từ chối</button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
 
           <div className="flex gap-2 rounded-xl border border-slate-100 bg-white p-1 shadow-sm dark:border-navy-700 dark:bg-navy-800 sm:max-w-sm">
             <button onClick={() => setView('unpaid')} className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${view === 'unpaid' ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400' : 'text-slate-400'}`}>Chưa thanh toán</button>
             <button onClick={() => setView('history')} className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${view === 'history' ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400' : 'text-slate-400'}`}>Lịch sử</button>
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {listItems.map((item) => (
               <div key={item.billId} className={`relative rounded-2xl border-l-4 bg-white p-4 shadow-sm transition-shadow hover:shadow-md dark:bg-navy-800 ${item.daysOverdue > overdueThreshold && view === 'unpaid' ? 'border-rose-500' : 'border-brand-500'}`}>
                 <div className="mb-2 flex items-start justify-between gap-2">
@@ -1102,10 +1043,12 @@
 
       // Compute the "Top Nợ" list once per data change (was filtered twice each render).
       const topDebtors = useMemo(() => (data?.byMember || []).filter(m => m.totalDebt > 0), [data]);
+      // Mốc lớn nhất để scale chiều rộng thanh (>=1 tránh chia 0 khi rỗng).
+      const maxDebt = useMemo(() => topDebtors.reduce((mx, m) => Math.max(mx, m.totalDebt), 1), [topDebtors]);
 
       if (loading) {
         return (
-          <div className="mx-auto max-w-5xl animate-pulse space-y-4">
+          <div className="w-full animate-pulse space-y-4">
             <div className="mb-2 flex items-end justify-between">
                <div className="h-6 w-32 rounded bg-slate-200 dark:bg-navy-800"></div>
                <div className="h-8 w-8 rounded-full bg-slate-200 dark:bg-navy-800"></div>
@@ -1127,7 +1070,7 @@
       if (!data) return <div className="p-10 text-center text-slate-400">Lỗi tải dữ liệu</div>;
 
       return (
-        <div className="mx-auto max-w-5xl space-y-5">
+        <div className="w-full space-y-5">
           <div className="mb-2 flex items-end justify-between">
             <div>
               <h2 className="flex items-center gap-2 text-xl font-bold text-slate-800 dark:text-slate-100"><PieChart size={20} className="text-brand-600 dark:text-brand-400"/> Tổng quan</h2>
@@ -1136,6 +1079,7 @@
             <button onClick={loadData} disabled={loading} aria-label="Tải lại" className="rounded-full bg-white p-2 text-brand-600 shadow-sm transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-navy-800 dark:text-brand-400 dark:hover:bg-navy-700"><RefreshCw size={16} className={loading ? 'animate-spin' : ''} /></button>
           </div>
 
+          {/* 4 thẻ số liệu — full-width 1 hàng trên desktop, 2x2 trên mobile */}
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
               <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Tổng nợ</p>
@@ -1145,40 +1089,49 @@
               <p className="text-[11px] font-bold uppercase tracking-wide text-rose-400">Quá hạn</p>
               <p className="mt-1 text-lg font-bold text-rose-500">{data.stats.overdueCount} khoản</p>
             </div>
-            <div className="col-span-2 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/10">
+            <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/10">
               <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-emerald-600 dark:text-emerald-400"><TrendingUp size={13}/> Đã thu (Tháng này)</p>
-              <p className="mt-1 text-xl font-bold text-emerald-700 dark:text-emerald-300">{data.stats.paidAmount.toLocaleString()} đ</p>
+              <p className="mt-1 text-lg font-bold text-emerald-700 dark:text-emerald-300">{data.stats.paidAmount.toLocaleString()} đ</p>
+            </div>
+            <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-brand-500 dark:text-brand-400">Người còn nợ</p>
+              <p className="mt-1 text-lg font-bold text-slate-800 dark:text-slate-100">{topDebtors.length}</p>
             </div>
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
-            {data.overdueDebts.length > 0 && (
-              <div>
-                <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-400"><AlertTriangle size={14} className="text-rose-500"/> Cần nhắc nhở</h3>
-                <div className="space-y-2 rounded-2xl border border-slate-100 bg-white p-2 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-                  {data.overdueDebts.map((d, i) => (
-                    <div key={`${d.billId}-${d.memberName}-${i}`} className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 dark:border-rose-500/40 dark:bg-rose-500/15">
-                      <div className="text-sm font-bold text-slate-700 dark:text-slate-200">{d.memberName || 'Unknown'}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">{d.description} • {d.amount.toLocaleString()} đ</div>
-                      <div className="mt-0.5 flex items-center gap-1 text-xs font-bold text-rose-600 dark:text-rose-400"><AlertTriangle size={12} /> Quá hạn {d.daysOverdue} ngày</div>
+          {/* Khu dưới: Top nợ (biểu đồ thanh, rộng) + Cần nhắc nhở (box cuộn) */}
+          <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
+            <div className="lg:col-span-7">
+              <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">Top nợ</h3>
+              <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+                {topDebtors.slice(0, 8).map(m => (
+                  <div key={m.memberId} className="flex items-center gap-3">
+                    <span className="w-24 shrink-0 truncate text-sm font-medium text-slate-700 dark:text-slate-200 sm:w-32">{m.memberName}</span>
+                    <div className="h-3.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-900">
+                      <div className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-400" style={{ width: `${Math.max(4, Math.round(m.totalDebt / maxDebt * 100))}%` }}></div>
                     </div>
-                  ))}
-                </div>
+                    <span className="w-20 shrink-0 text-right text-sm font-bold text-slate-800 dark:text-slate-100 sm:w-24">{m.totalDebt.toLocaleString()}</span>
+                  </div>
+                ))}
+                {topDebtors.length === 0 && (
+                  <div className="py-6 text-center text-xs text-slate-400">Không có khoản nợ nào 🎉</div>
+                )}
               </div>
-            )}
+            </div>
 
-            <div>
-              <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">Top Nợ</h3>
-              <div className="space-y-2">
-                 {topDebtors.slice(0, 5).map(m => (
-                   <div key={m.memberId} className="flex items-center justify-between rounded-xl border border-slate-100 bg-white p-3 transition-shadow hover:shadow-md dark:border-navy-700 dark:bg-navy-800">
-                      <span className="text-sm font-medium text-slate-800 dark:text-slate-200">{m.memberName}</span>
-                      <span className="text-sm font-bold text-slate-800 dark:text-slate-100">{m.totalDebt.toLocaleString()}</span>
-                   </div>
-                 ))}
-                 {topDebtors.length === 0 && (
-                   <div className="rounded-xl border border-slate-100 bg-white p-6 text-center text-xs text-slate-400 dark:border-navy-700 dark:bg-navy-800">Không có khoản nợ nào 🎉</div>
-                 )}
+            <div className="lg:col-span-5">
+              <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-400"><AlertTriangle size={14} className="text-rose-500"/> Cần nhắc nhở</h3>
+              <div className="max-h-[440px] space-y-2 overflow-y-auto rounded-2xl border border-slate-100 bg-white p-2 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+                {data.overdueDebts.map((d, i) => (
+                  <div key={`${d.billId}-${d.memberName}-${i}`} className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 dark:border-rose-500/40 dark:bg-rose-500/15">
+                    <div className="text-sm font-bold text-slate-700 dark:text-slate-200">{d.memberName || 'Unknown'}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">{d.description} • {d.amount.toLocaleString()} đ</div>
+                    <div className="mt-0.5 flex items-center gap-1 text-xs font-bold text-rose-600 dark:text-rose-400"><AlertTriangle size={12} /> Quá hạn {d.daysOverdue} ngày</div>
+                  </div>
+                ))}
+                {data.overdueDebts.length === 0 && (
+                  <div className="py-6 text-center text-xs text-slate-400">Không có khoản quá hạn 🎉</div>
+                )}
               </div>
             </div>
           </div>
@@ -1242,8 +1195,8 @@
             <div>
               <label className={labelCls}>Ngân hàng</label>
               {banks && banks.length ? (
-                <select value={bankCode} onChange={e => setBankCode(e.target.value)} className={fieldCls}>
-                  <option value="">— Chọn ngân hàng —</option>
+                <select value={bankCode} onChange={e => setBankCode(e.target.value)} className={fieldCls + ' pr-9'}>
+                  <option value="">Chọn ngân hàng</option>
                   {banks.map(b => <option key={b.code} value={b.code}>{b.name} ({b.code})</option>)}
                 </select>
               ) : (
@@ -1722,7 +1675,7 @@
                   id="logs-level"
                   value={level}
                   onChange={e => setLevel(e.target.value)}
-                  className="appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-sm shadow-sm outline-none focus:border-brand-500 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-100"
+                  className="appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-9 text-sm shadow-sm outline-none focus:border-brand-500 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-100"
                 >
                   <option value="ALL">Tất cả</option>
                   <option value="INFO">INFO</option>
@@ -1802,12 +1755,13 @@
 
     // --- Approvals Component (admin): duyệt bill + duyệt thanh toán ---
     function Approvals() {
-      const { token } = useAuth();
+      const { token, isAdmin } = useAuth();
       const handleAuthError = useAuthGuard();
       const toast = useToast();
       const confirm = useConfirm();
       const [bills, setBills] = useState([]);
       const [payments, setPayments] = useState([]);
+      const [createdBills, setCreatedBills] = useState([]); // bill do chính mình tạo (mọi role)
       const [loading, setLoading] = useState(true);
       const [billBusy, setBillBusy] = useState(null);
       const [payBusy, setPayBusy] = useState(null);
@@ -1815,18 +1769,33 @@
       const load = useCallback(async () => {
         setLoading(true);
         try {
-          const [b, p] = await Promise.all([
-            api.getPendingBills(token),
-            api.getAllPendingPayments(token)
-          ]);
-          setBills(b || []);
-          setPayments(p || []);
+          if (isAdmin) {
+            // Admin: duyệt bill mới + xem/duyệt MỌI thanh toán chờ (override toàn quỹ).
+            const [b, p, mine] = await Promise.all([
+              api.getPendingBills(token),
+              api.getAllPendingPayments(token),
+              api.getMyCreatedBills(token)
+            ]);
+            setBills(b || []);
+            setPayments(p || []);
+            setCreatedBills(mine || []);
+          } else {
+            // Thành viên: CHỈ duyệt thanh toán cho bill MÌNH làm chủ (xác nhận đã nhận tiền).
+            // Không gọi getPendingBills/getAllPendingPayments (admin-only) → không lộ bill người khác.
+            const [p, mine] = await Promise.all([
+              api.getPendingPaymentsForOwner(token),
+              api.getMyCreatedBills(token)
+            ]);
+            setBills([]);
+            setPayments(p || []);
+            setCreatedBills(mine || []);
+          }
         } catch (e) {
           if (!handleAuthError(e)) toast.error('Lỗi tải dữ liệu: ' + friendlyError(e));
         } finally {
           setLoading(false);
         }
-      }, [token]);
+      }, [token, isAdmin]);
 
       useEffect(() => { load(); }, [load]);
 
@@ -1873,7 +1842,8 @@
         <div className="mx-auto max-w-4xl space-y-5">
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100"><ClipboardCheck size={20} className="text-brand-600 dark:text-brand-400" /> Duyệt</h2>
 
-          {/* Bills awaiting approval */}
+          {/* Bills awaiting approval — chỉ admin (duyệt bill mới) */}
+          {isAdmin && (
           <div className="space-y-3">
             <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Bill chờ duyệt ({bills.length})</h3>
             {bills.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">Không có bill nào chờ duyệt</p>}
@@ -1902,11 +1872,12 @@
               </div>
             ))}
           </div>
+          )}
 
-          {/* Payments awaiting approval (admin override across all bills) */}
+          {/* Payments awaiting approval — admin: mọi bill; thành viên: chỉ bill mình làm chủ */}
           <div className="space-y-3">
-            <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Thanh toán chờ duyệt ({payments.length})</h3>
-            {payments.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">Không có khoản nào chờ duyệt</p>}
+            <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">{isAdmin ? 'Thanh toán chờ duyệt' : 'Thanh toán chờ bạn duyệt'} ({payments.length})</h3>
+            {payments.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">{isAdmin ? 'Không có khoản nào chờ duyệt' : 'Không có khoản nào chờ bạn duyệt'}</p>}
             {payments.map(p => {
               const key = p.billId + ':' + p.memberId;
               const busy = payBusy === key;
@@ -1914,12 +1885,33 @@
                 <div key={key} className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">{p.memberName} <span className="font-bold text-brand-600 dark:text-brand-400">{p.amount.toLocaleString()}đ</span></p>
-                    <p className="truncate text-xs text-slate-400">#{p.billId} · {p.description} · Chủ bill: {p.payerName}</p>
+                    <p className="truncate text-xs text-slate-400">#{p.billId} · {p.description}{isAdmin && <> · Chủ bill: {p.payerName}</>}</p>
                   </div>
                   <div className="flex shrink-0 gap-1.5">
                     <button onClick={() => handlePayment(p.billId, p.memberId, true)} disabled={busy} className="flex min-h-[40px] items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={15} />} Duyệt</button>
                     <button onClick={() => handlePayment(p.billId, p.memberId, false)} disabled={busy} className="flex min-h-[40px] items-center gap-1 rounded-lg bg-rose-100 px-3 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-200 disabled:opacity-50 dark:bg-rose-500/15 dark:text-rose-300"><XCircle size={15} /> Từ chối</button>
                   </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Bill bạn tạo — bill do chính mình tạo (mọi trạng thái) */}
+          <div className="space-y-3">
+            <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Bill bạn tạo ({createdBills.length})</h3>
+            {createdBills.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">Bạn chưa tạo bill nào</p>}
+            {createdBills.map(b => {
+              const st = b.status === 'PENDING_APPROVAL' ? { t: 'Chờ duyệt', c: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' }
+                : b.status === 'REJECTED' ? { t: 'Đã từ chối', c: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' }
+                : b.status === 'DONE' ? { t: 'Hoàn tất', c: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' }
+                : { t: 'Đã duyệt', c: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' };
+              return (
+                <div key={b.billId} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">#{b.billId} · {b.description}</p>
+                    <p className="truncate text-xs text-slate-400">{b.date} · <span className="font-semibold text-brand-600 dark:text-brand-400">{b.total.toLocaleString()} đ</span></p>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${st.c}`}>{st.t}</span>
                 </div>
               );
             })}
@@ -2017,8 +2009,8 @@
         return () => { cancelled = true; };
       }, [auth.token]);
 
-      // Lightweight pending counts for the nav notification dot. Re-fetch on tab change so
-      // the dot clears after the user approves/rejects on the Duyệt / Cá nhân screens.
+      // Lightweight pending counts for the Duyệt nav dot (cả admin & chủ bill). Re-fetch on tab
+      // change so the dot clears after approving/rejecting on the Duyệt screen.
       useEffect(() => {
         if (!auth.token) return;
         let cancelled = false;
@@ -2042,8 +2034,9 @@
       }
 
       const isAdmin = auth.isAdmin;
-      // Members get account + create-bill + their own settings; admins see everything.
-      const MEMBER_TABS = [Tab.PORTAL, Tab.CREATE, Tab.SETTINGS];
+      // Members get account + create-bill + their own settings + Duyệt (duyệt thanh toán cho
+      // bill MÌNH làm chủ — chỉ chủ bill xác nhận được tiền đã về tài khoản). Admins see everything.
+      const MEMBER_TABS = [Tab.PORTAL, Tab.CREATE, Tab.APPROVALS, Tab.SETTINGS];
       const visibleNav = isAdmin ? NAV_ITEMS : NAV_ITEMS.filter(i => MEMBER_TABS.indexOf(i.key) !== -1);
       // Mobile bottom bar keeps ≤5 slots: high-frequency tabs on the bar, the rest in a "Thêm" sheet.
       const mobilePrimaryKeys = isAdmin ? [Tab.PORTAL, Tab.DASHBOARD, Tab.CREATE, Tab.APPROVALS] : MEMBER_TABS;
@@ -2066,12 +2059,13 @@
 
       const activeLabel = (NAV_ITEMS.find(i => i.key === activeTab) || {}).label || 'HBAC';
 
-      // Notification-dot count per nav tab: Cá nhân = khoản chờ chính mình duyệt (chủ bill);
-      // Duyệt = bill chờ duyệt + mọi thanh toán chờ (admin).
+      // Notification-dot trên Tab Duyệt: admin = bill chờ duyệt + mọi thanh toán chờ;
+      // thành viên (chủ bill) = số thanh toán chờ chính mình duyệt. Cá nhân không có dot.
       const badgeFor = (key) => {
-        if (key === Tab.PORTAL) return pendingCounts.ownerPending || 0;
-        if (key === Tab.APPROVALS) return (pendingCounts.pendingBills || 0) + (pendingCounts.adminPending || 0);
-        return 0;
+        if (key !== Tab.APPROVALS) return 0;
+        return isAdmin
+          ? (pendingCounts.pendingBills || 0) + (pendingCounts.adminPending || 0)
+          : (pendingCounts.ownerPending || 0);
       };
 
       return (
@@ -2079,15 +2073,13 @@
 
           {/* ===== Desktop Sidebar ===== */}
           <aside className={`relative hidden shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 transition-[width] duration-300 ease-in-out md:flex dark:border-navy-800 dark:bg-navy-900 dark:text-white ${collapsed ? 'w-[76px]' : 'w-60 lg:w-64'}`}>
-            <div className={`flex items-center py-6 ${collapsed ? 'justify-center px-2' : 'gap-3 px-6'}`}>
+            <div className="flex items-center gap-3 overflow-hidden px-[18px] py-6">
               <img src="logo/ava.png" alt="HBAC" className="h-11 w-11 shrink-0 rounded-full dark:hidden" />
               <img src="logo/ava-white.png" alt="HBAC" className="hidden h-11 w-11 shrink-0 rounded-full dark:block" />
-              {!collapsed && (
-                <div className="min-w-0">
-                  <p className="truncate text-base font-bold leading-tight text-slate-800 dark:text-white">HBAC Finance</p>
-                  <p className="text-[11px] font-medium leading-snug text-slate-400 dark:text-brand-200/80">HUST Business Analytics Club</p>
-                </div>
-              )}
+              <div className={`min-w-0 transition-opacity duration-200 ${collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
+                <p className="truncate text-base font-bold leading-tight text-slate-800 dark:text-white">HBAC Finance</p>
+                <p className="truncate text-[11px] font-medium leading-snug text-slate-400 dark:text-brand-200/80">HUST Business Analytics Club</p>
+              </div>
             </div>
 
             {/* Collapse / expand toggle — edge notch centered on the sidebar's vertical middle */}
@@ -2096,25 +2088,23 @@
               {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
             </button>
 
-            <nav className="flex-1 space-y-1 px-3 py-2">
+            <nav className="flex-1 space-y-1 overflow-x-hidden px-3 py-2">
               {visibleNav.map(item => {
                 const active = activeTab === item.key;
                 return (
                   <button key={item.key} onClick={() => setActiveTab(item.key)} title={collapsed ? item.label : undefined}
-                    className={`flex w-full items-center gap-3 rounded-xl py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-                      collapsed ? 'justify-center px-0' : 'px-4'
-                    } ${
+                    className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                       active
                         ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-white'
                         : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
                     }`}>
                     <NavIcon icon={item.icon} size={20} strokeWidth={active ? 2.5 : 2} className={active ? 'text-brand-600 dark:text-brand-300' : ''} badge={badgeFor(item.key)} />
-                    {!collapsed && <span className="whitespace-nowrap">{item.label}</span>}
+                    <span className={`whitespace-nowrap transition-opacity duration-200 ${collapsed ? 'opacity-0' : 'opacity-100'}`}>{item.label}</span>
                   </button>
                 );
               })}
             </nav>
-            <div className={`space-y-3 border-t border-slate-200 py-4 dark:border-white/10 ${collapsed ? 'px-2' : 'px-4'}`}>
+            <div className="space-y-3 overflow-hidden border-t border-slate-200 px-4 py-4 dark:border-white/10">
               {/* Account + logout */}
               {collapsed ? (
                 <button onClick={auth.logout} title={`Đăng xuất (${auth.member?.fullName || ''})`} aria-label="Đăng xuất"
@@ -2138,9 +2128,9 @@
                   </button>
                 </div>
               )}
-              <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between'}`}>
-                {!collapsed && <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-brand-200/70">Data speak, we listen</p>}
-                <ThemeToggle className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-white dark:hover:bg-white/20" />
+              <div className="flex items-center justify-between gap-2">
+                <p className={`overflow-hidden whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400 transition-all duration-200 dark:text-brand-200/70 ${collapsed ? 'w-0 opacity-0' : 'w-auto opacity-100'}`}>Data speak, we listen</p>
+                <ThemeToggle className="shrink-0 bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-white dark:hover:bg-white/20" />
               </div>
             </div>
           </aside>
@@ -2168,7 +2158,7 @@
 
             {/* Main Content */}
             <main className="flex-1 overflow-y-auto pb-28 md:pb-10">
-              <div className="fade-in mx-auto w-full max-w-6xl px-4 py-4 md:px-8 md:py-6">
+              <div className="fade-in mx-auto w-full max-w-screen-2xl px-4 py-4 md:px-8 md:py-6">
                 {renderContent()}
               </div>
             </main>

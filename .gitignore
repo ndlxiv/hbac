@@ -1,3 +1,6 @@
 # Local-only test harness & artifacts (GAS-mock backend tests, Playwright screenshots).
 # Kept out of version control — run locally with `node test/backend.test.js`.
 test/
+
+# Visual brainstorming companion scratch dir (mockups, server state).
+.superpowers/
