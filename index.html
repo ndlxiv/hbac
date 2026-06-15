@@ -1770,7 +1770,7 @@
 
     // --- Approvals Component (admin): duyệt bill + duyệt thanh toán ---
     function Approvals() {
-      const { token } = useAuth();
+      const { token, isAdmin } = useAuth();
       const handleAuthError = useAuthGuard();
       const toast = useToast();
       const confirm = useConfirm();
@@ -1783,18 +1783,27 @@
       const load = useCallback(async () => {
         setLoading(true);
         try {
-          const [b, p] = await Promise.all([
-            api.getPendingBills(token),
-            api.getAllPendingPayments(token)
-          ]);
-          setBills(b || []);
-          setPayments(p || []);
+          if (isAdmin) {
+            // Admin: duyệt bill mới + xem/duyệt MỌI thanh toán chờ (override toàn quỹ).
+            const [b, p] = await Promise.all([
+              api.getPendingBills(token),
+              api.getAllPendingPayments(token)
+            ]);
+            setBills(b || []);
+            setPayments(p || []);
+          } else {
+            // Thành viên: CHỈ duyệt thanh toán cho bill MÌNH làm chủ (xác nhận đã nhận tiền).
+            // Không gọi getPendingBills/getAllPendingPayments (admin-only) → không lộ bill người khác.
+            const p = await api.getPendingPaymentsForOwner(token);
+            setBills([]);
+            setPayments(p || []);
+          }
         } catch (e) {
           if (!handleAuthError(e)) toast.error('Lỗi tải dữ liệu: ' + friendlyError(e));
         } finally {
           setLoading(false);
         }
-      }, [token]);
+      }, [token, isAdmin]);
 
       useEffect(() => { load(); }, [load]);
 
@@ -1841,7 +1850,8 @@
         <div className="mx-auto max-w-4xl space-y-5">
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100"><ClipboardCheck size={20} className="text-brand-600 dark:text-brand-400" /> Duyệt</h2>
 
-          {/* Bills awaiting approval */}
+          {/* Bills awaiting approval — chỉ admin (duyệt bill mới) */}
+          {isAdmin && (
           <div className="space-y-3">
             <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Bill chờ duyệt ({bills.length})</h3>
             {bills.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">Không có bill nào chờ duyệt</p>}
@@ -1870,11 +1880,12 @@
               </div>
             ))}
           </div>
+          )}
 
-          {/* Payments awaiting approval (admin override across all bills) */}
+          {/* Payments awaiting approval — admin: mọi bill; thành viên: chỉ bill mình làm chủ */}
           <div className="space-y-3">
-            <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Thanh toán chờ duyệt ({payments.length})</h3>
-            {payments.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">Không có khoản nào chờ duyệt</p>}
+            <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">{isAdmin ? 'Thanh toán chờ duyệt' : 'Thanh toán chờ bạn duyệt'} ({payments.length})</h3>
+            {payments.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">{isAdmin ? 'Không có khoản nào chờ duyệt' : 'Không có khoản nào chờ bạn duyệt'}</p>}
             {payments.map(p => {
               const key = p.billId + ':' + p.memberId;
               const busy = payBusy === key;
@@ -1882,7 +1893,7 @@
                 <div key={key} className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">{p.memberName} <span className="font-bold text-brand-600 dark:text-brand-400">{p.amount.toLocaleString()}đ</span></p>
-                    <p className="truncate text-xs text-slate-400">#{p.billId} · {p.description} · Chủ bill: {p.payerName}</p>
+                    <p className="truncate text-xs text-slate-400">#{p.billId} · {p.description}{isAdmin && <> · Chủ bill: {p.payerName}</>}</p>
                   </div>
                   <div className="flex shrink-0 gap-1.5">
                     <button onClick={() => handlePayment(p.billId, p.memberId, true)} disabled={busy} className="flex min-h-[40px] items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={15} />} Duyệt</button>
@@ -1985,16 +1996,16 @@
         return () => { cancelled = true; };
       }, [auth.token]);
 
-      // Lightweight pending counts for the Duyệt nav dot (admin-only). Re-fetch on tab change so
-      // the dot clears after the admin approves/rejects on the Duyệt screen.
+      // Lightweight pending counts for the Duyệt nav dot (cả admin & chủ bill). Re-fetch on tab
+      // change so the dot clears after approving/rejecting on the Duyệt screen.
       useEffect(() => {
-        if (!auth.token || !auth.isAdmin) return;
+        if (!auth.token) return;
         let cancelled = false;
         api.getPendingCounts(auth.token)
           .then(c => { if (!cancelled && c) setPendingCounts(c); })
           .catch(() => {});
         return () => { cancelled = true; };
-      }, [auth.token, auth.isAdmin, activeTab]);
+      }, [auth.token, activeTab]);
 
       // Not logged in -> the login / first-time / forgot / admin screen
       if (!auth.token) return <LoginScreen />;
@@ -2010,8 +2021,9 @@
       }
 
       const isAdmin = auth.isAdmin;
-      // Members get account + create-bill + their own settings; admins see everything.
-      const MEMBER_TABS = [Tab.PORTAL, Tab.CREATE, Tab.SETTINGS];
+      // Members get account + create-bill + their own settings + Duyệt (duyệt thanh toán cho
+      // bill MÌNH làm chủ — chỉ chủ bill xác nhận được tiền đã về tài khoản). Admins see everything.
+      const MEMBER_TABS = [Tab.PORTAL, Tab.CREATE, Tab.APPROVALS, Tab.SETTINGS];
       const visibleNav = isAdmin ? NAV_ITEMS : NAV_ITEMS.filter(i => MEMBER_TABS.indexOf(i.key) !== -1);
       // Mobile bottom bar keeps ≤5 slots: high-frequency tabs on the bar, the rest in a "Thêm" sheet.
       const mobilePrimaryKeys = isAdmin ? [Tab.PORTAL, Tab.DASHBOARD, Tab.CREATE, Tab.APPROVALS] : MEMBER_TABS;
@@ -2034,11 +2046,13 @@
 
       const activeLabel = (NAV_ITEMS.find(i => i.key === activeTab) || {}).label || 'HBAC';
 
-      // Notification-dot count per nav tab: chỉ Tab Duyệt (admin) — bill chờ duyệt + mọi thanh toán chờ.
-      // Cá nhân không còn duyệt thanh toán (đã chuyển về Tab Duyệt) nên không có dot.
+      // Notification-dot trên Tab Duyệt: admin = bill chờ duyệt + mọi thanh toán chờ;
+      // thành viên (chủ bill) = số thanh toán chờ chính mình duyệt. Cá nhân không có dot.
       const badgeFor = (key) => {
-        if (key === Tab.APPROVALS) return (pendingCounts.pendingBills || 0) + (pendingCounts.adminPending || 0);
-        return 0;
+        if (key !== Tab.APPROVALS) return 0;
+        return isAdmin
+          ? (pendingCounts.pendingBills || 0) + (pendingCounts.adminPending || 0)
+          : (pendingCounts.ownerPending || 0);
       };
 
       return (
