@@ -1852,7 +1852,7 @@
               withInput: true, inputLabel: 'Lý do từ chối', inputPlaceholder: 'VD: Trùng bill / sai số tiền...', inputRequired: true });
           if (reason == null) return; // cancelled
         }
-        setBillBusy(billId);
+        setBillBusy(billId + (approve ? ':a' : ':r')); // per-ACTION so the spinner lands on the right button
         try {
           if (approve) await api.approveBill(token, billId); else await api.rejectBill(token, billId, reason);
           toast.success(approve ? 'Đã duyệt & gửi thông báo!' : 'Đã từ chối bill.');
@@ -1890,7 +1890,7 @@
           <div className="space-y-3">
             <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Bill chờ duyệt ({bills.length})</h3>
             {bills.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">Không có bill nào chờ duyệt</p>}
-            {bills.map(b => (
+            {bills.map(b => { const busyA = billBusy === b.billId + ':a', busyR = billBusy === b.billId + ':r', busy = busyA || busyR; return (
               <div key={b.billId} className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -1905,15 +1905,15 @@
                   ))}
                 </div>
                 <div className="mt-3 flex gap-2">
-                  <button onClick={() => handleBill(b.billId, true)} disabled={billBusy === b.billId} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60">
-                    {billBusy === b.billId ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />} Duyệt
+                  <button onClick={() => handleBill(b.billId, true)} disabled={busy} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60">
+                    {busyA ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />} Duyệt
                   </button>
-                  <button onClick={() => handleBill(b.billId, false)} disabled={billBusy === b.billId} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-rose-700 disabled:opacity-60">
-                    <XCircle size={16} /> Từ chối
+                  <button onClick={() => handleBill(b.billId, false)} disabled={busy} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-rose-700 disabled:opacity-60">
+                    {busyR ? <Loader2 size={16} className="animate-spin" /> : <XCircle size={16} />} Từ chối
                   </button>
                 </div>
               </div>
-            ))}
+            ); })}
           </div>
           )}
 

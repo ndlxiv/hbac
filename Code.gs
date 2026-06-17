@@ -538,6 +538,10 @@ function createBillFromFormImproved(data) {
     const inactiveIds = memberIds.filter(id => memberMap.get(id).active === false);
     if (inactiveIds.length) throw new Error('Thành viên đã ngừng hoạt động, không thể thêm vào bill: ' + inactiveIds.join(', '));
     if (payer.active === false) throw new Error('Người trả (payer) đã ngừng hoạt động, không thể tạo bill.');
+    // A working VietQR needs the payer's bank account; without it EVERY split's QR is broken.
+    // Block early (nothing written yet) with a clear, actionable message instead of shipping a dead QR.
+    if (!String(payer.bankCode || '').trim() || !String(payer.bankNumber || '').trim())
+      throw new Error(`Người ứng tiền "${payer.fullName}" chưa có thông tin ngân hàng (ngân hàng + số tài khoản) nên không tạo được mã QR. Vui lòng cập nhật trong Cài đặt rồi tạo lại bill.`);
 
     const description = String(data.description == null ? '' : data.description).trim();
     if (!description) throw new Error('Thiếu nội dung khoản chi.');
@@ -671,6 +675,11 @@ function triggerBillAction(billId, action, password) {
            logEvent('ERROR', 'MANUAL_REMIND', `Failed for ${d.email}: ${e.message}`, 'Admin (Web)');
          }
        });
+       if (count > 0) {
+         // Mark the bill reminded (REMINDER_SENT) — same "Reminded" column the auto-reminder updates.
+         SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.SHEET.BILL)
+           .getRange(bill.rowIndex, CONFIG.COLS.BILL.REMINDER_SENT).setValue(new Date());
+       }
        logEvent('INFO', 'MANUAL_REMIND', `Bill #${id} - Sent ${count} emails`, 'Admin (Web)');
        return { success: true, message: `Đã gửi nhắc nợ tới ${count} người.` };
      }
@@ -1353,7 +1362,7 @@ function approveBill(token, billId) {
 }
 
 function rejectBill(token, billId, reason) {
-  requireAdminToken_(token);
+  const session = requireAdminToken_(token);
   reason = String(reason == null ? '' : reason).trim();
 
   let creatorId, description, total;
@@ -1372,6 +1381,8 @@ function rejectBill(token, billId, reason) {
     const memberMap = getMemberMap_();
     const debts = getDebtsForBill_(billId);
     const membersSummary = debts.map(d => `${d.name}:${Number(d.amount).toLocaleString()}`).join('; ');
+    // Identify the admin who actually clicked (audit), not a generic 'Admin (Web)'.
+    const actor = `${getMemberName_(memberMap, session.memberId)} (#${session.memberId})`;
     logRejection_({
       billId: billId,
       description: description,
@@ -1379,12 +1390,12 @@ function rejectBill(token, billId, reason) {
       createdByName: getMemberName_(memberMap, creatorId),
       members: membersSummary,
       reason: reason,
-      rejectedBy: 'Admin (Web)'
+      rejectedBy: actor
     });
 
     setBillStatus_(billId, CONFIG.VALUES.BILL_STATUS_REJECTED); // keep the Bill row as a marker
     deleteSplitsForBill_(billId);                               // remove splits so nothing nags later
-    logEvent('INFO', 'REJECT_BILL', `Bill #${billId} rejected. Reason: ${reason}`, 'Admin (Web)');
+    logEvent('INFO', 'REJECT_BILL', `Bill #${billId} rejected. Reason: ${reason}`, actor);
   } finally {
     lock.releaseLock();
   }
@@ -1832,7 +1843,7 @@ function sendRemindersForOverdueBills() {
 
   // Accumulate REMINDER_COUNT updates and flush in ONE setValues at the end.
   const countCol = splitData.slice(1).map(r => [Number(r[CONFIG.COLS.SPLIT.REMINDER_COUNT - 1]) || 0]);
-  let count = 0, anyBump = false;
+  let count = 0, anyBump = false; const remindedBills = new Set();
   for (let i = 1; i < splitData.length; i++) {
     // Skip PAID and PENDING (already transferred, awaiting owner approval).
     if (!isActionableUnpaid_(splitData[i][5])) continue;
@@ -1870,12 +1881,21 @@ function sendRemindersForOverdueBills() {
       countCol[i - 1][0] = prevCount + 1;
       anyBump = true;
       count++;
+      remindedBills.add(String(splitData[i][0]));
     } catch (e) {
       logEvent('ERROR', 'REMINDER_RUN', `Failed for ${member.email}: ${e.message}`, 'System');
     }
   }
 
   if (anyBump) splitSheet.getRange(2, CONFIG.COLS.SPLIT.REMINDER_COUNT, countCol.length, 1).setValues(countCol);
+  // Mark each reminded bill's "Reminded" (REMINDER_SENT) column with the run time — previously
+  // this column was written false at creation and never updated again.
+  if (remindedBills.size) {
+    const billRows = billData.slice(1);
+    const sentCol = billRows.map(r => [r[CONFIG.COLS.BILL.REMINDER_SENT - 1]]);
+    billRows.forEach((r, idx) => { if (remindedBills.has(String(r[0]))) sentCol[idx][0] = now; });
+    billSheet.getRange(2, CONFIG.COLS.BILL.REMINDER_SENT, sentCol.length, 1).setValues(sentCol);
+  }
   logEvent('INFO', 'REMINDER_RUN', `Auto-reminder executed. Sent ${count} reminder(s) for overdue bills.`, 'System');
   return count;
 }
