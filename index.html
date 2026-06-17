@@ -50,6 +50,9 @@
     .dark ::-webkit-scrollbar-thumb { background: #34608f; }
     .fade-in { animation: fadeIn 0.3s ease-in-out; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    /* Light fade between tabs — replayed via key={activeTab} on the content wrapper. */
+    .tab-fade { animation: tabFade 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+    @keyframes tabFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
     .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
     /* Hide number input arrows */
     input[type=number]::-webkit-inner-spin-button,
@@ -78,6 +81,10 @@
     @keyframes modalIn { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
     .overlay-in { animation: overlayIn 0.2s ease-out; }
     @keyframes overlayIn { from { opacity: 0; } to { opacity: 1; } }
+    /* Respect users who ask for less motion: keep content visible, drop the animations. */
+    @media (prefers-reduced-motion: reduce) {
+      .fade-in, .tab-fade, .toast-in, .modal-in, .overlay-in, .animate-pulse { animation: none !important; }
+    }
   </style>
   
   <!-- Import Map for Lucide React -->
@@ -187,6 +194,24 @@
       getUnpaidDebtSummary: (token) => run('getUnpaidDebtSummary', token),
       triggerBillAction: (billId, action, token) => run('triggerBillAction', billId, action, token)
     };
+
+    // --- Stale-while-revalidate cache for the initial app payload (members/banks/settings) ---
+    // The slow part of "logging in" is two serial Apps Script round-trips: login, then getData.
+    // We can't make the network faster, but we can stop *waiting* for it on repeat visits within a
+    // session: show the last-known payload instantly, then refresh in the background. Stored in
+    // sessionStorage (not localStorage) so member emails + bank numbers are dropped when the tab
+    // closes, and cleared on logout too — never lingering on disk on a shared device.
+    const APP_DATA_KEY = 'hbac-appdata';
+    const parseCachedAppData = (raw) => {
+      try {
+        const d = JSON.parse(raw);
+        if (d && typeof d === 'object' && !Array.isArray(d) && Array.isArray(d.members) && Array.isArray(d.banks)) return d;
+      } catch (e) {}
+      return null;
+    };
+    const readCachedAppData = () => { try { return parseCachedAppData(sessionStorage.getItem(APP_DATA_KEY)); } catch (e) { return null; } };
+    const writeCachedAppData = (data) => { try { if (data) sessionStorage.setItem(APP_DATA_KEY, JSON.stringify(data)); } catch (e) {} };
+    const clearCachedAppData = () => { try { sessionStorage.removeItem(APP_DATA_KEY); } catch (e) {} };
 
     // ==========================================
     // 1b. UX SYSTEM — Theme, Toast, Confirm
@@ -338,6 +363,7 @@
 
       const logout = useCallback(() => {
         setAuth(null);
+        clearCachedAppData(); // don't leave member/bank data cached on a shared device
         try { localStorage.removeItem('hbac-auth'); } catch {}
       }, []);
 
@@ -1613,6 +1639,22 @@
       );
     }
 
+    // Filter log rows by free-text search + level. Every field is coerced to a string
+    // first: Sheet cells can come back as numbers/Dates (e.g. a numeric memberId stored
+    // in Details), and calling .toLowerCase() on a non-string used to throw and crash the
+    // whole Logs tab. Also tolerates a non-array `logs` so a bad response never crashes.
+    const filterLogs = (logs, search, level) => {
+      const s = String(search ?? '').toLowerCase();
+      return (Array.isArray(logs) ? logs : []).filter(log => {
+        const matchesSearch =
+          String(log.details ?? '').toLowerCase().includes(s) ||
+          String(log.action ?? '').toLowerCase().includes(s) ||
+          String(log.user ?? '').toLowerCase().includes(s);
+        const matchesLevel = level === 'ALL' || log.level === level;
+        return matchesSearch && matchesLevel;
+      });
+    };
+
     // --- Logs Component ---
     function Logs() {
       const { token } = useAuth();
@@ -1635,17 +1677,7 @@
 
       useEffect(() => { loadLogs(); }, [loadLogs]);
 
-      const filteredLogs = useMemo(() => {
-        return logs.filter(log => {
-          const s = search.toLowerCase();
-          const matchesSearch = 
-            (log.details || '').toLowerCase().includes(s) || 
-            (log.action || '').toLowerCase().includes(s) ||
-            (log.user || '').toLowerCase().includes(s);
-          const matchesLevel = level === 'ALL' || log.level === level;
-          return matchesSearch && matchesLevel;
-        });
-      }, [logs, search, level]);
+      const filteredLogs = useMemo(() => filterLogs(logs, search, level), [logs, search, level]);
 
       return (
         <div className="mx-auto max-w-5xl space-y-4">
@@ -1972,11 +2004,42 @@
     SettingsTab = React.memo(SettingsTab);
     Logs = React.memo(Logs);
 
+    // First-load placeholder shaped like the real shell. Feels faster than a lone spinner and
+    // avoids the jarring full-screen flash between the login card and the app. Only shown when
+    // there is no cached payload to display (see App's stale-while-revalidate fetch).
+    function AppSkeleton() {
+      const Bar = ({ className = '' }) => <div className={`animate-pulse bg-slate-200 dark:bg-navy-700/70 ${className}`} />;
+      return (
+        <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-navy-950" role="status" aria-label="Đang tải…">
+          <aside className="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white p-4 dark:border-navy-800 dark:bg-navy-900 md:flex lg:w-64">
+            <div className="mb-6 flex items-center gap-3">
+              <Bar className="h-11 w-11 rounded-full" />
+              <div className="flex-1 space-y-2"><Bar className="h-3 w-24 rounded" /><Bar className="h-2 w-20 rounded" /></div>
+            </div>
+            <div className="space-y-2">{[...Array(5)].map((_, i) => <Bar key={i} className="h-11 w-full rounded-xl" />)}</div>
+            <div className="mt-auto"><Bar className="h-12 w-full rounded-xl" /></div>
+          </aside>
+          <div className="flex flex-1 flex-col overflow-hidden">
+            <header className="flex items-center justify-between border-b border-slate-100 bg-white px-4 py-4 dark:border-navy-700 dark:bg-navy-900 md:px-8">
+              <Bar className="h-6 w-40 rounded-md" />
+              <Bar className="h-9 w-9 rounded-full md:hidden" />
+            </header>
+            <main className="flex-1 overflow-y-auto px-4 py-6 md:px-8">
+              <div className="mx-auto w-full max-w-screen-2xl space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[...Array(3)].map((_, i) => <Bar key={i} className="h-28 w-full rounded-2xl" />)}</div>
+                <Bar className="h-64 w-full rounded-2xl" />
+              </div>
+            </main>
+          </div>
+        </div>
+      );
+    }
+
     function App() {
       const auth = useAuth();
       const [activeTab, setActiveTab] = useState(Tab.PORTAL);
       const [loading, setLoading] = useState(true);
-      const [appData, setAppData] = useState(null);
+      const [appData, setAppData] = useState(readCachedAppData); // lazy: hydrate from cache on first paint
       const [collapsed, setCollapsed] = useState(() => {
         try { return localStorage.getItem('hbac-sidebar') === 'collapsed'; } catch { return false; }
       });
@@ -1995,15 +2058,23 @@
       const banksData = useMemo(() => appData?.banks || [], [appData]);
       const settingsData = appData?.settings;
       const goPortal = useCallback(() => setActiveTab(Tab.PORTAL), []);
-      const reloadData = useCallback(() => { if (auth.token) api.getData().then(d => setAppData(d)).catch(() => {}); }, [auth.token]);
+      // Single writer for the payload so the fetch effect and reloadData can't drift: both update
+      // state AND the cache. (A member add/edit/deactivate refreshes via reloadData; if it skipped
+      // the cache, the next reload would flash a stale member list.)
+      const applyAppData = useCallback((d) => { setAppData(d); writeCachedAppData(d); }, []);
+      const reloadData = useCallback(() => { if (auth.token) api.getData().then(applyAppData).catch(() => {}); }, [auth.token, applyAppData]);
 
       // Only fetch app data once authenticated (avoids an unauthenticated round-trip).
+      // Stale-while-revalidate: if we have a cached payload, show it immediately and refresh
+      // silently in the background — no full-screen wait on repeat visits.
       useEffect(() => {
-        if (!auth.token) { setLoading(false); return; }
+        if (!auth.token) { setAppData(null); setLoading(false); return; }
         let cancelled = false;
-        setLoading(true);
+        const cached = readCachedAppData();
+        if (cached) { setAppData(cached); setLoading(false); } // instant; revalidate below
+        else { setLoading(true); }
         api.getData()
-          .then(data => { if (!cancelled) setAppData(data); })
+          .then(data => { if (!cancelled) applyAppData(data); })
           .catch(e => console.error(e))
           .finally(() => { if (!cancelled) setLoading(false); });
         return () => { cancelled = true; };
@@ -2023,15 +2094,9 @@
       // Not logged in -> the login / first-time / forgot / admin screen
       if (!auth.token) return <LoginScreen />;
 
-      if (loading) {
-        return (
-          <div className="flex h-screen w-full items-center justify-center bg-slate-50 dark:bg-navy-950">
-            <div className="flex flex-col items-center">
-              <img src="logo/ava.png" alt="HBAC" className="h-16 w-16 animate-pulse rounded-full" />
-            </div>
-          </div>
-        );
-      }
+      // Only block on a skeleton when there's nothing to show yet. With a cached payload we
+      // render the real app immediately and let the background refresh swap data in silently.
+      if (loading && !appData) return <AppSkeleton />;
 
       const isAdmin = auth.isAdmin;
       // Members get account + create-bill + their own settings + Duyệt (duyệt thanh toán cho
@@ -2158,7 +2223,8 @@
 
             {/* Main Content */}
             <main className="flex-1 overflow-y-auto pb-28 md:pb-10">
-              <div className="fade-in mx-auto w-full max-w-screen-2xl px-4 py-4 md:px-8 md:py-6">
+              {/* key={activeTab} remounts this wrapper on each tab change so the fade replays */}
+              <div key={activeTab} className="tab-fade mx-auto w-full max-w-screen-2xl px-4 py-4 md:px-8 md:py-6">
                 {renderContent()}
               </div>
             </main>
