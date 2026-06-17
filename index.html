@@ -1254,15 +1254,16 @@
             <p className="text-xs text-slate-400">Mật khẩu mới tối thiểu 6 ký tự.</p>
             <div>
               <label className={labelCls}>Mật khẩu hiện tại</label>
-              <input type="password" value={oldPwd} onChange={e => setOldPwd(e.target.value)} className={fieldCls} />
+              {/* autoComplete="new-password" stops the browser auto-filling the saved login password here */}
+              <input type="password" autoComplete="new-password" value={oldPwd} onChange={e => setOldPwd(e.target.value)} className={fieldCls} />
             </div>
             <div>
               <label className={labelCls}>Mật khẩu mới</label>
-              <input type="password" value={newPwd} onChange={e => setNewPwd(e.target.value)} className={fieldCls} />
+              <input type="password" autoComplete="new-password" value={newPwd} onChange={e => setNewPwd(e.target.value)} className={fieldCls} />
             </div>
             <div>
               <label className={labelCls}>Nhập lại mật khẩu mới</label>
-              <input type="password" value={confirmPwd} onChange={e => setConfirmPwd(e.target.value)} onKeyDown={e => e.key === 'Enter' && savePassword()} className={fieldCls} />
+              <input type="password" autoComplete="new-password" value={confirmPwd} onChange={e => setConfirmPwd(e.target.value)} onKeyDown={e => e.key === 'Enter' && savePassword()} className={fieldCls} />
             </div>
             <button onClick={savePassword} disabled={savingPwd} className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 py-2.5 text-sm font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700">
               {savingPwd ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />} Đổi mật khẩu
