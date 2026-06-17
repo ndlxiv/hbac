@@ -231,6 +231,13 @@ function menuSetupEverything() {
 // API: FRONTEND DATA FETCHING
 // ============================================
 
+// Initial app payload, bundled into login responses so the client needs ONE round-trip after
+// sign-in (login) instead of two (login + getData). Resilient: returns null if data read fails
+// so a transient data issue can't block authentication — the client falls back to getData().
+function bootstrapAppData_() {
+  try { return getData(); } catch (e) { return null; }
+}
+
 function getData() {
   try {
     return {
@@ -1214,7 +1221,7 @@ function setPasswordWithCode(email, code, newPassword) {
     sheet.getRange(member.rowIndex, CONFIG.COLS.DATA.PASSWORD_HASH).setValue(hashPassword_(newPassword));
     cache.remove('otp_' + norm);
     logEvent('INFO', 'PASSWORD_SET', norm, member.fullName);
-    return { token: signToken_(member.memberId, member.role), profile: getProfileFor_(member.memberId) };
+    return { token: signToken_(member.memberId, member.role), profile: getProfileFor_(member.memberId), appData: bootstrapAppData_() };
   } finally {
     lock.releaseLock();
   }
@@ -1229,7 +1236,7 @@ function login(email, password) {
   if (hashNeedsReset_(member.passwordHash)) throw new Error('NO_PASSWORD_SET: chưa đặt mật khẩu, vui lòng dùng "Quên mật khẩu".');
   if (!verifyPassword_(password, member.passwordHash)) throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
   logEvent('INFO', 'LOGIN', member.email, member.fullName);
-  return { token: signToken_(member.memberId, member.role), profile: getProfileFor_(member.memberId) };
+  return { token: signToken_(member.memberId, member.role), profile: getProfileFor_(member.memberId), appData: bootstrapAppData_() };
 }
 
 // --- Authenticated member endpoints ----------------------------------------
