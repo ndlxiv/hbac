@@ -1891,6 +1891,28 @@
         <div className="mx-auto max-w-4xl space-y-5">
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100"><ClipboardCheck size={20} className="text-brand-600 dark:text-brand-400" /> Duyệt</h2>
 
+          {/* Payments awaiting approval — admin: mọi bill; thành viên: chỉ bill mình làm chủ */}
+          <div className="space-y-3">
+            <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">{isAdmin ? 'Thanh toán chờ duyệt' : 'Thanh toán chờ bạn duyệt'} ({payments.length})</h3>
+            {payments.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">{isAdmin ? 'Không có khoản nào chờ duyệt' : 'Không có khoản nào chờ bạn duyệt'}</p>}
+            {payments.map(p => {
+              const key = p.billId + ':' + p.memberId;
+              const busy = payBusy === key;
+              return (
+                <div key={key} className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">{p.memberName} <span className="font-bold text-brand-600 dark:text-brand-400">{p.amount.toLocaleString()}đ</span></p>
+                    <p className="truncate text-xs text-slate-400">#{p.billId} · {p.description}{isAdmin && <> · Chủ bill: {p.payerName}</>}</p>
+                  </div>
+                  <div className="flex shrink-0 gap-1.5">
+                    <button onClick={() => handlePayment(p.billId, p.memberId, false)} disabled={busy} className="flex min-h-[40px] items-center gap-1 rounded-lg bg-rose-100 px-3 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-200 disabled:opacity-50 dark:bg-rose-500/15 dark:text-rose-300"><XCircle size={15} /> Từ chối</button>
+                    <button onClick={() => handlePayment(p.billId, p.memberId, true)} disabled={busy} className="flex min-h-[40px] items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={15} />} Duyệt</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
           {/* Bills awaiting approval — chỉ admin (duyệt bill mới) */}
           {isAdmin && (
           <div className="space-y-3">
@@ -1911,39 +1933,17 @@
                   ))}
                 </div>
                 <div className="mt-3 flex gap-2">
-                  <button onClick={() => handleBill(b.billId, true)} disabled={busy} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60">
-                    {busyA ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />} Duyệt
-                  </button>
                   <button onClick={() => handleBill(b.billId, false)} disabled={busy} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-rose-700 disabled:opacity-60">
                     {busyR ? <Loader2 size={16} className="animate-spin" /> : <XCircle size={16} />} Từ chối
+                  </button>
+                  <button onClick={() => handleBill(b.billId, true)} disabled={busy} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60">
+                    {busyA ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />} Duyệt
                   </button>
                 </div>
               </div>
             ); })}
           </div>
           )}
-
-          {/* Payments awaiting approval — admin: mọi bill; thành viên: chỉ bill mình làm chủ */}
-          <div className="space-y-3">
-            <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">{isAdmin ? 'Thanh toán chờ duyệt' : 'Thanh toán chờ bạn duyệt'} ({payments.length})</h3>
-            {payments.length === 0 && <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">{isAdmin ? 'Không có khoản nào chờ duyệt' : 'Không có khoản nào chờ bạn duyệt'}</p>}
-            {payments.map(p => {
-              const key = p.billId + ':' + p.memberId;
-              const busy = payBusy === key;
-              return (
-                <div key={key} className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">{p.memberName} <span className="font-bold text-brand-600 dark:text-brand-400">{p.amount.toLocaleString()}đ</span></p>
-                    <p className="truncate text-xs text-slate-400">#{p.billId} · {p.description}{isAdmin && <> · Chủ bill: {p.payerName}</>}</p>
-                  </div>
-                  <div className="flex shrink-0 gap-1.5">
-                    <button onClick={() => handlePayment(p.billId, p.memberId, true)} disabled={busy} className="flex min-h-[40px] items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50">{busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={15} />} Duyệt</button>
-                    <button onClick={() => handlePayment(p.billId, p.memberId, false)} disabled={busy} className="flex min-h-[40px] items-center gap-1 rounded-lg bg-rose-100 px-3 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-200 disabled:opacity-50 dark:bg-rose-500/15 dark:text-rose-300"><XCircle size={15} /> Từ chối</button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
 
           {/* Bill bạn tạo — bill do chính mình tạo (mọi trạng thái) */}
           <div className="space-y-3">
