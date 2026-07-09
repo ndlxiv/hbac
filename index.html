@@ -930,6 +930,26 @@
 
       useEffect(() => { loadDebts(); }, [loadDebts]);
 
+      // Deep-link từ email (#/portal?bill=<id>): sau khi tải nợ, chuyển đúng view (chưa trả / đã trả)
+      // rồi cuộn tới + làm nổi bill đó. One-shot.
+      const [dlBill] = useState(() => parseHash().bill);
+      const [dlHighlight, setDlHighlight] = useState(null);
+      const dlDoneRef = useRef(false);
+      useEffect(() => {
+        if (!dlBill || loading || !debts || dlDoneRef.current) return;
+        const inUnpaid = (debts.debts || []).some(d => String(d.billId) === String(dlBill));
+        const inPaid = (debts.paidHistory || []).some(d => String(d.billId) === String(dlBill));
+        const targetView = inUnpaid ? 'unpaid' : (inPaid ? 'history' : null);
+        if (!targetView) { dlDoneRef.current = true; return; }      // bill không thuộc user -> bỏ qua
+        if (view !== targetView) { setView(targetView); return; }   // đổi view trước, effect chạy lại
+        const el = document.getElementById('portal-bill-' + dlBill);
+        if (!el) return;
+        dlDoneRef.current = true;
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setDlHighlight(String(dlBill));
+        setTimeout(() => setDlHighlight(null), 2800);
+      }, [dlBill, loading, debts, view]);
+
       const handleConfirm = async (billId) => {
         if (!(await confirm(`Xác nhận đã chuyển khoản Bill #${billId}? Chủ bill sẽ duyệt để hoàn tất.`, { title: 'Xác nhận chuyển khoản' }))) return;
         setConfirmingId(billId);
@@ -1030,7 +1050,7 @@
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {listItems.map((item) => (
-              <div key={item.billId} className={`relative rounded-2xl border-l-4 bg-white p-4 shadow-sm transition-shadow hover:shadow-md dark:bg-navy-800 ${item.daysOverdue > overdueThreshold && view === 'unpaid' ? 'border-rose-500' : 'border-brand-500'}`}>
+              <div key={item.billId} id={'portal-bill-' + item.billId} className={`relative rounded-2xl border-l-4 bg-white p-4 shadow-sm transition-shadow hover:shadow-md dark:bg-navy-800 ${item.daysOverdue > overdueThreshold && view === 'unpaid' ? 'border-rose-500' : 'border-brand-500'} ${dlHighlight === String(item.billId) ? 'ring-2 ring-brand-500 ring-offset-2 dark:ring-offset-navy-950' : ''}`}>
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <span className="text-[11px] font-bold text-slate-400">#{item.billId}</span>
