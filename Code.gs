@@ -1138,29 +1138,50 @@ function b64url_(bytesOrStr) {
   return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+// Per-member token version (revocation counter). Stored in ScriptProperties (not the sheet, so
+// no schema change). Bumping it invalidates every outstanding token for that member immediately.
+function getTokenVersion_(memberId) {
+  const v = PropertiesService.getScriptProperties().getProperty('tv_' + memberId);
+  return v ? Number(v) : 0;
+}
+function bumpTokenVersion_(memberId) {
+  const props = PropertiesService.getScriptProperties();
+  const cur = Number(props.getProperty('tv_' + memberId) || 0);
+  props.setProperty('tv_' + memberId, String(cur + 1));
+}
+
 function signToken_(memberId, role) {
   const expiry = Date.now() + AUTH.TOKEN_TTL_MS;
-  const payload = memberId + '|' + role + '|' + expiry;
+  const tv = getTokenVersion_(memberId);
+  const payload = memberId + '|' + role + '|' + expiry + '|' + tv;
   const payloadB64 = b64url_(payload);
   const sig = b64url_(Utilities.computeHmacSha256Signature(payloadB64, getAuthSecret_()));
   return payloadB64 + '.' + sig;
 }
 
-// Returns {memberId, role} or throws with an AUTH_* prefix the frontend detects.
+// Returns {memberId, role} with the LIVE role from the sheet — never the role baked into the
+// token — or throws with an AUTH_* prefix the frontend detects. Also enforces live account state:
+// a demoted/deactivated member or a bumped token version is rejected immediately (no 12h window).
 function verifyToken_(token) {
   if (!token || String(token).indexOf('.') < 0) throw new Error('AUTH_INVALID: token');
   const parts = String(token).split('.');
   const payloadB64 = parts[0];
   const sig = parts[1];
   const expectedSig = b64url_(Utilities.computeHmacSha256Signature(payloadB64, getAuthSecret_()));
-  if (sig !== expectedSig) throw new Error('AUTH_INVALID: signature');
+  if (!constantTimeEquals_(sig, expectedSig)) throw new Error('AUTH_INVALID: signature');
   // decode payload (base64url -> string)
   const b64 = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
   const payload = Utilities.newBlob(Utilities.base64Decode(b64)).getDataAsString();
   const seg = payload.split('|');
-  const memberId = seg[0], role = seg[1], expiry = Number(seg[2]);
+  const memberId = seg[0], expiry = Number(seg[2]), tokenVer = Number(seg[3] || 0);
   if (!expiry || Date.now() > expiry) throw new Error('AUTH_EXPIRED: token');
-  return { memberId: memberId, role: role };
+  // Revocation: token version must match the current per-member counter.
+  if (tokenVer !== getTokenVersion_(memberId)) throw new Error('AUTH_EXPIRED: token revoked');
+  // Live state: member must still exist and be active, and we return the CURRENT role.
+  const member = getMemberById(memberId);
+  if (!member) throw new Error('AUTH_INVALID: member not found');
+  if (member.active === false) throw new Error('AUTH_EXPIRED: account inactive');
+  return { memberId: memberId, role: member.role };
 }
 
 function requireSession_(token) {
@@ -1168,7 +1189,7 @@ function requireSession_(token) {
 }
 
 function requireAdminToken_(token) {
-  const s = verifyToken_(token);
+  const s = verifyToken_(token); // s.role is the LIVE role
   if (s.role !== CONFIG.VALUES.ROLE_ADMIN) throw new Error('AUTH_FORBIDDEN: admin required');
   return s;
 }
@@ -1259,6 +1280,7 @@ function setPasswordWithCode(email, code, newPassword) {
     const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
     sheet.getRange(member.rowIndex, CONFIG.COLS.DATA.PASSWORD_HASH).setValue(hashPassword_(newPassword));
     cache.remove('otp_' + norm);
+    bumpTokenVersion_(member.memberId); // đặt lại mật khẩu → thu hồi mọi phiên cũ; token trả về đã dùng version mới
     logEvent('INFO', 'PASSWORD_SET', norm, member.fullName);
     return { token: signToken_(member.memberId, member.role), profile: getProfileFor_(member.memberId), appData: bootstrapAppData_() };
   } finally {
@@ -1319,8 +1341,10 @@ function changePassword(token, oldPassword, newPassword) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
     sheet.getRange(member.rowIndex, CONFIG.COLS.DATA.PASSWORD_HASH).setValue(hashPassword_(newPassword));
+    bumpTokenVersion_(member.memberId); // thu hồi mọi phiên khác của tài khoản này
     logEvent('INFO', 'PASSWORD_CHANGE', member.email, member.fullName);
-    return { success: true };
+    // token mới (đã dùng version vừa tăng) để phiên hiện tại không bị đăng xuất
+    return { success: true, token: signToken_(member.memberId, member.role) };
   } finally {
     lock.releaseLock();
   }
@@ -1581,8 +1605,17 @@ function getMyCreatedBills(token) {
 
 // --- Admin: manage member roles & invites ----------------------------------
 function setMemberRole(token, memberId, role) {
-  requireAdminToken_(token);
+  const s = requireAdminToken_(token);
   const newRole = normalizeRole_(role);
+  // Không cho tự hạ quyền của chính mình (tránh admin tự khóa mình ra ngoài).
+  if (String(s.memberId) === String(memberId) && newRole !== CONFIG.VALUES.ROLE_ADMIN)
+    throw new Error('Không thể tự hạ quyền admin của chính mình.');
+  // Không cho hạ quyền admin cuối cùng còn hoạt động.
+  if (newRole !== CONFIG.VALUES.ROLE_ADMIN) {
+    const admins = getAllMembers().filter(m => m.role === CONFIG.VALUES.ROLE_ADMIN && m.active !== false);
+    if (admins.length <= 1 && admins.some(m => String(m.memberId) === String(memberId)))
+      throw new Error('Không thể hạ quyền admin cuối cùng.');
+  }
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
   const data = sheet.getDataRange().getValues();
@@ -1590,6 +1623,7 @@ function setMemberRole(token, memberId, role) {
     if (String(data[i][0]) === String(memberId)) {
       sheet.getRange(i + 1, CONFIG.COLS.DATA.ROLE).setValue(newRole);
       invalidateCache_('members');
+      bumpTokenVersion_(String(memberId)); // thu hồi token cũ → đổi vai trò có hiệu lực ngay (#30/#31)
       logEvent('INFO', 'ROLE_CHANGE', `${memberId} -> ${newRole}`, 'Admin (Web)');
       return { success: true, role: newRole };
     }
@@ -1641,6 +1675,7 @@ function setMemberActive(token, memberId, active) {
       if (String(data[i][0]) === String(memberId)) {
         sheet.getRange(i + 1, CONFIG.COLS.DATA.STATUS).setValue(makeActive ? CONFIG.VALUES.STATUS_ACTIVE : CONFIG.VALUES.STATUS_INACTIVE);
         invalidateCache_('members');
+        if (!makeActive) bumpTokenVersion_(String(memberId)); // khóa tài khoản → thu hồi phiên ngay (#31)
         logEvent('INFO', makeActive ? 'MEMBER_ACTIVATE' : 'MEMBER_DEACTIVATE', String(memberId), 'Admin (Web)');
         return { success: true, memberId: String(memberId), active: makeActive };
       }

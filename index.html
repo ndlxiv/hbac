@@ -384,12 +384,24 @@
         });
       }, []);
 
+      // Rotate just the session token (server re-issues one after a password change so the current
+      // session survives token-version revocation). Member profile stays the same.
+      const setToken = useCallback((token) => {
+        if (!token) return;
+        setAuth(prev => {
+          if (!prev) return prev;
+          const next = { ...prev, token };
+          try { localStorage.setItem('hbac-auth', JSON.stringify(next)); } catch {}
+          return next;
+        });
+      }, []);
+
       const value = useMemo(() => ({
         token: auth?.token || null,
         member: auth?.member || null,
         isAdmin: auth?.member?.role === 'admin',
-        login, logout, setMember
-      }), [auth, login, logout, setMember]);
+        login, logout, setMember, setToken
+      }), [auth, login, logout, setMember, setToken]);
 
       return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
     }
@@ -1184,7 +1196,7 @@
 
     // --- Personal account settings (bank info + change password) — both roles ---
     function AccountSettings({ banks }) {
-      const { token, member, setMember } = useAuth();
+      const { token, member, setMember, setToken } = useAuth();
       const handleAuthError = useAuthGuard();
       const toast = useToast();
 
@@ -1218,7 +1230,8 @@
         if (newPwd !== confirmPwd) return toast.error('Mật khẩu xác nhận không khớp.');
         setSavingPwd(true);
         try {
-          await api.changePassword(token, oldPwd, newPwd);
+          const res = await api.changePassword(token, oldPwd, newPwd);
+          if (res && res.token) setToken(res.token); // giữ phiên hiện tại sau khi thu hồi token cũ
           toast.success('Đã đổi mật khẩu!');
           setOldPwd(''); setNewPwd(''); setConfirmPwd('');
         } catch (e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
