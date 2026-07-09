@@ -1375,7 +1375,13 @@
       // Export the loaded debt report as a CSV file (opens in Google Sheets / Excel).
       const downloadDebtCsv = () => {
         if (!reportData || !reportData.length) return;
-        const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        // Trung hòa formula injection: giá trị bắt đầu bằng = + - @ (hoặc tab/CR/LF) được thêm
+        // tiền tố ' để Excel/Sheets không thực thi như công thức khi mở file.
+        const esc = (v) => {
+          let s = String(v == null ? '' : v);
+          if (/^[=+\-@\t\r\n]/.test(s)) s = "'" + s;
+          return '"' + s.replace(/"/g, '""') + '"';
+        };
         const total = reportData.reduce((s, r) => s + (Number(r.totalDebt) || 0), 0);
         const lines = [
           ['Ma thanh vien', 'Ho ten', 'Tong no (VND)'].map(esc).join(','),
