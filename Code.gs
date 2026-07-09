@@ -1220,20 +1220,47 @@ function getProfileFor_(memberId) {
 }
 
 // --- OTP (email code) flow via CacheService --------------------------------
+
+// 6-digit code from a CRYPTOGRAPHICALLY SECURE source (Utilities.getUuid() = v4 UUID backed by a
+// secure RNG), not Math.random() (non-CSPRNG). Modulo bias over 2^32 vs 1e6 is negligible.
+function secureOtpCode_() {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid());
+  let n = 0;
+  for (let i = 0; i < 4; i++) n = (n * 256 + (bytes[i] & 0xff)) >>> 0;
+  return ('000000' + (n % 1000000)).slice(-6);
+}
+
+// Global OTP issuance cap per rolling hour (chống email-bomb across members / cạn quota MailApp).
+// Chỉ tăng khi thực sự phát mã. Trả false khi vượt ngưỡng.
+function otpGlobalAllow_() {
+  const cache = CacheService.getScriptCache();
+  const key = 'otp_global_' + Math.floor(Date.now() / 3600000);
+  const n = Number(cache.get(key) || 0);
+  if (n >= AUTH.OTP_GLOBAL_MAX_PER_HOUR) return false;
+  cache.put(key, String(n + 1), 3600);
+  return true;
+}
+
 function requestPasswordCode(email) {
   const norm = normalizeEmail_(email);
   const cache = CacheService.getScriptCache();
-  // generic success below regardless of existence (anti-enumeration)
+  // Phản hồi ĐỒNG NHẤT {success:true} bất kể email tồn tại/khóa/đang cooldown (anti-enumeration):
+  // không case nào lộ ra qua lỗi khác biệt, và không gửi mail ở các case đó.
   const member = norm ? getMemberAuthByEmail_(norm) : null;
-  if (!member) {
-    // Chỉ ghi email hợp lệ vào log (tránh rác/định dạng lạ); logEvent cũng đã trung hòa formula.
+  if (!member || member.active === false) {
     logEvent('INFO', 'OTP_REQUEST_UNKNOWN', isValidEmail_(norm) ? norm : '(invalid email)', 'System');
     return { success: true };
   }
-  if (member && member.active === false) throw new Error('ACCOUNT_INACTIVE: tài khoản đã ngừng hoạt động.');
-  if (cache.get('otp_cooldown_' + norm)) throw new Error('OTP_COOLDOWN: vui lòng đợi trước khi gửi lại mã.');
+  if (cache.get('otp_cooldown_' + norm)) return { success: true }; // cooldown → im lặng
 
-  const code = String(Math.floor(100000 + Math.random() * 900000));
+  // Chống email-bomb & bảo vệ quota mail nghiệp vụ: quá ngưỡng tổng/giờ hoặc gần cạn quota thì
+  // im lặng không gửi (vẫn trả success để không tạo oracle).
+  if (!otpGlobalAllow_() || MailApp.getRemainingDailyQuota() < 5) {
+    logEvent('WARN', 'OTP_RATE_LIMITED', norm, 'System');
+    return { success: true };
+  }
+
+  const code = secureOtpCode_();
   cache.put('otp_' + norm, JSON.stringify({ code: code, attempts: 0 }), AUTH.OTP_TTL_SEC);
   cache.put('otp_cooldown_' + norm, '1', AUTH.OTP_RESEND_COOLDOWN_SEC);
 
