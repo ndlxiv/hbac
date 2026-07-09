@@ -2008,6 +2008,18 @@
       LOGS: 'logs'
     };
 
+    // --- URL-hash routing: ánh xạ #/tab(?bill=id) <-> activeTab để refresh giữ màn hình, nút
+    // Back/Forward điều hướng giữa tab, và email deep-link mở đúng tab. Tab values đã là slug. ---
+    const TAB_VALUES = Object.keys(Tab).map(k => Tab[k]);
+    const parseHash = () => {
+      const h = (window.location.hash || '').replace(/^#\/?/, ''); // "approvals?bill=12" | "portal" | ""
+      const [tabPart, query] = h.split('?');
+      const tab = TAB_VALUES.indexOf(tabPart) !== -1 ? tabPart : null;
+      let bill = null;
+      if (query) { const m = query.match(/(?:^|&)bill=([^&]+)/); if (m) { try { bill = decodeURIComponent(m[1]); } catch (e) { bill = m[1]; } } }
+      return { tab, bill };
+    };
+
     const NAV_ITEMS = [
       { key: Tab.PORTAL, icon: Home, label: 'Cá nhân' },
       { key: Tab.DASHBOARD, icon: PieChart, label: 'Thống kê' },
@@ -2107,7 +2119,7 @@
 
     function App() {
       const auth = useAuth();
-      const [activeTab, setActiveTab] = useState(Tab.PORTAL);
+      const [activeTab, setActiveTab] = useState(() => parseHash().tab || Tab.PORTAL);
       const [loading, setLoading] = useState(true);
       const [appData, setAppData] = useState(readCachedAppData); // lazy: hydrate from cache on first paint
       const [collapsed, setCollapsed] = useState(() => {
@@ -2128,6 +2140,26 @@
       const banksData = useMemo(() => appData?.banks || [], [appData]);
       const settingsData = appData?.settings;
       const goPortal = useCallback(() => setActiveTab(Tab.PORTAL), []);
+
+      // Đồng bộ activeTab -> URL hash (giữ màn hình khi refresh, thêm entry cho Back/Forward).
+      useEffect(() => {
+        const desired = '#/' + activeTab;
+        const current = (window.location.hash || '').split('?')[0];
+        if (current !== desired) {
+          try {
+            if (!window.location.hash) window.history.replaceState(null, '', desired); // lần đầu: không thêm entry
+            else window.history.pushState(null, '', desired);
+          } catch (e) { window.location.hash = desired; }
+        }
+      }, [activeTab]);
+
+      // Đồng bộ URL hash -> activeTab (Back/Forward, sửa URL tay, email deep-link).
+      useEffect(() => {
+        const onNav = () => { const t = parseHash().tab; if (t) setActiveTab(t); };
+        window.addEventListener('hashchange', onNav);
+        window.addEventListener('popstate', onNav);
+        return () => { window.removeEventListener('hashchange', onNav); window.removeEventListener('popstate', onNav); };
+      }, []);
       // Single writer for the payload so the fetch effect and reloadData can't drift: both update
       // state AND the cache. (A member add/edit/deactivate refreshes via reloadData; if it skipped
       // the cache, the next reload would flash a stale member list.)

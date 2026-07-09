@@ -1962,7 +1962,7 @@ function sendEmailsForBill_(billId) {
                   
 
                 <div style="text-align: center;">
-                  <a href="${webAppUrl}" style="background-color: #0284c7; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Xác nhận thanh toán</a>
+                  <a href="${webAppUrl}#/portal" style="background-color: #0284c7; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Xác nhận thanh toán</a>
                 </div>
               </div>
               <div style="background-color: #f9fafb; padding: 15px; text-align: center; font-size: 12px; color: #9ca3af; border-top: 1px solid #e5e7eb;">
@@ -2095,7 +2095,7 @@ function sendReminderEmail_(d, billId, clubName, webAppUrl) {
             <img src="${escapeHtml_(d.qrUrl)}" alt="VietQR Payment" style="width: 200px; height: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 5px;" />
           </div>
           <div style="text-align: center;">
-            <a href="${webAppUrl}" style="background-color: #ef4444; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Truy cập web để xác nhận</a>
+            <a href="${webAppUrl}#/portal" style="background-color: #ef4444; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Truy cập web để xác nhận</a>
           </div>
         </div>
         <div style="background-color: #f9fafb; padding: 15px; text-align: center; font-size: 12px; color: #9ca3af; border-top: 1px solid #e5e7eb;">
@@ -2323,7 +2323,7 @@ function sendApprovalDigestEmail_(owner, items, clubName, webAppUrl) {
             ${rows}
           </table>
           <div style="text-align: center;">
-            <a href="${webAppUrl}" style="background-color: #0284c7; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Vào web để duyệt</a>
+            <a href="${webAppUrl}#/approvals" style="background-color: #0284c7; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Vào web để duyệt</a>
           </div>
         </div>
         <div style="background-color: #f9fafb; padding: 15px; text-align: center; font-size: 12px; color: #9ca3af; border-top: 1px solid #e5e7eb;">
