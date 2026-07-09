@@ -277,7 +277,7 @@ function updateMyBank(token, bank) {
   for (let i = 1; i < data.length; i++) {
     if (String(data[i][0]) === String(s.memberId)) {
       sheet.getRange(i + 1, CONFIG.COLS.DATA.BANK_CODE, 1, 3).setValues([[
-        String(bank.bankCode || ''), String(bank.bankNumber || ''), String(bank.bankOwner || '')
+        sanitizeCell_(String(bank.bankCode || '')), sanitizeCell_(String(bank.bankNumber || '')), sanitizeCell_(String(bank.bankOwner || ''))
       ]]);
       invalidateCache_('members'); // so getProfileFor_ below re-reads the new bank info
       logEvent('INFO', 'UPDATE_BANK', s.memberId, getProfileFor_(s.memberId).fullName);
@@ -596,8 +596,13 @@ function createBillFromFormImproved(data) {
         : 0;
       newBillId = lastBillId + 1; // Simple auto-increment
 
+      // Total: dùng số client gửi nếu hợp lệ, ngược lại tính từ tổng các phần (không bao giờ để
+      // chuỗi công thức lọt vào cột Total). description trung hòa formula injection.
+      const _totalNum = Number(data.totalAmount);
+      const storedTotal = isFinite(_totalNum) ? Math.round(_totalNum)
+        : splits.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
       billSheet.appendRow([
-        newBillId, description, data.totalAmount, data.paidByMemberId,
+        newBillId, sanitizeCell_(description), storedTotal, data.paidByMemberId,
         splitType, billDate, billStatus, false, createdBy
       ]);
 
@@ -922,6 +927,14 @@ function initializeLogSheet() {
   return sheet;
 }
 
+// Neutralize spreadsheet formula injection: Sheets treats a cell whose text starts with
+// = + - @ (or a leading tab/CR/LF) as a live formula. Prefix such user-supplied strings with a
+// single apostrophe so they are stored/read as literal text. Non-strings pass through unchanged.
+function sanitizeCell_(v) {
+  if (typeof v !== 'string') return v;
+  return /^[=+\-@\t\r\n]/.test(v) ? "'" + v : v;
+}
+
 // Modified logEvent to accept userOverride
 function logEvent(level, action, details, userOverride) {
   try {
@@ -935,7 +948,7 @@ function logEvent(level, action, details, userOverride) {
     }
     if (!user) user = 'Anonymous';
 
-    sheet.appendRow([new Date(), level, action, details, user]);
+    sheet.appendRow([new Date(), level, action, sanitizeCell_(details), sanitizeCell_(user)]);
   } catch(e) { console.error("Logging failed", e); }
 }
 
@@ -949,7 +962,8 @@ function logRejection_(r) {
       sheet = ss.insertSheet(CONFIG.SHEET.REJECTION);
       sheet.appendRow(SHEET_HEADERS.RejectionHistory);
     }
-    sheet.appendRow([new Date(), r.billId, r.description, r.total, r.createdByName, r.members, r.reason, r.rejectedBy]);
+    sheet.appendRow([new Date(), r.billId, sanitizeCell_(r.description), r.total,
+      sanitizeCell_(r.createdByName), sanitizeCell_(r.members), sanitizeCell_(r.reason), sanitizeCell_(r.rejectedBy)]);
   } catch (e) { console.error('logRejection_ failed', e); }
 }
 
@@ -1212,7 +1226,8 @@ function requestPasswordCode(email) {
   // generic success below regardless of existence (anti-enumeration)
   const member = norm ? getMemberAuthByEmail_(norm) : null;
   if (!member) {
-    logEvent('INFO', 'OTP_REQUEST_UNKNOWN', norm, 'System');
+    // Chỉ ghi email hợp lệ vào log (tránh rác/định dạng lạ); logEvent cũng đã trung hòa formula.
+    logEvent('INFO', 'OTP_REQUEST_UNKNOWN', isValidEmail_(norm) ? norm : '(invalid email)', 'System');
     return { success: true };
   }
   if (member && member.active === false) throw new Error('ACCOUNT_INACTIVE: tài khoản đã ngừng hoạt động.');
@@ -1649,8 +1664,8 @@ function addMember(token, info) {
     assertEmailUsable_(email, null);
     id = nextMemberId_();
     const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.SHEET.DATA);
-    sheet.appendRow([id, fullName, email,
-      String(info.bankCode || ''), String(info.bankNumber || ''), String(info.bankOwner || ''),
+    sheet.appendRow([id, sanitizeCell_(fullName), sanitizeCell_(email),
+      sanitizeCell_(String(info.bankCode || '')), sanitizeCell_(String(info.bankNumber || '')), sanitizeCell_(String(info.bankOwner || '')),
       CONFIG.VALUES.ROLE_MEMBER, '', CONFIG.VALUES.STATUS_ACTIVE]);
   } finally {
     lock.releaseLock();
@@ -1704,8 +1719,8 @@ function updateMemberInfo(token, memberId, fullName, email) {
     const data = sheet.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
       if (String(data[i][0]) === String(memberId)) {
-        sheet.getRange(i + 1, CONFIG.COLS.DATA.FULLNAME).setValue(fullName);
-        sheet.getRange(i + 1, CONFIG.COLS.DATA.EMAIL).setValue(email);
+        sheet.getRange(i + 1, CONFIG.COLS.DATA.FULLNAME).setValue(sanitizeCell_(fullName));
+        sheet.getRange(i + 1, CONFIG.COLS.DATA.EMAIL).setValue(sanitizeCell_(email));
         invalidateCache_('members');
         logEvent('INFO', 'UPDATE_MEMBER', String(memberId) + ' / ' + email, 'Admin (Web)');
         return { success: true };
