@@ -51,15 +51,20 @@ const CONFIG = {
 // Auth tuning constants — kept in code (NOT SystemConfig) so they never appear in
 // the client-visible config list returned by getSettings().
 const AUTH = {
-  PBKDF_ITERATIONS: 1000,            // salted SHA-256 stretching (see hashPassword_). Kept low because
-                                     // Utilities.computeDigest is slow on Apps Script: 50k vòng làm đăng
-                                     // nhập mất hàng chục giây. 1000 vòng ~ dưới 1s. Số vòng được nhúng
-                                     // vào hash nên có thể chỉnh sau mà không phá hash cũ.
+  PBKDF_ITERATIONS: 4000,            // salted SHA-256 stretching (see hashPassword_). Utilities.computeDigest
+                                     // chậm trên Apps Script (50k vòng ~ hàng chục giây), nên đây là điểm
+                                     // cân bằng tốc độ. Số vòng được nhúng vào hash: hash cũ (1000 vòng) vẫn
+                                     // verify được, và maybeRehashPassword_ tự nâng cấp khi đăng nhập thành công.
+                                     // Có thể tăng dần trong ngân sách ~1-2s/lần đăng nhập.
   TOKEN_TTL_MS: 12 * 60 * 60 * 1000, // session token lifetime: 12h
   OTP_TTL_SEC: 600,                  // email code valid for 10 minutes
   OTP_RESEND_COOLDOWN_SEC: 60,       // min seconds between code requests per email
   OTP_MAX_ATTEMPTS: 5,               // wrong-code tries before the code is burned
-  MIN_PASSWORD_LEN: 6
+  MIN_PASSWORD_LEN: 8,               // đặt/đổi mật khẩu tối thiểu 8 ký tự (nâng từ 6)
+  LOGIN_MAX_FAILS: 5,                // số lần đăng nhập sai/email trước khi khóa tạm
+  LOGIN_LOCKOUT_SEC: 900,            // khóa đăng nhập 15 phút sau khi vượt ngưỡng
+  // Global OTP issuance cap (chống email-bomb / cạn quota MailApp) — xem requestPasswordCode.
+  OTP_GLOBAL_MAX_PER_HOUR: 60
 };
 
 // Canonical headers per data sheet — single source of truth for setupEverything()
@@ -1050,6 +1055,16 @@ function hashPassword_(plain) {
   return salt + ':' + AUTH.PBKDF_ITERATIONS + ':' + digestLoop_(salt, plain, AUTH.PBKDF_ITERATIONS);
 }
 
+// Constant-time comparison for secret material (password hashes, HMAC signatures): compares the
+// full length regardless of the first mismatch, avoiding the early-exit timing leak of === / !==.
+function constantTimeEquals_(a, b) {
+  a = String(a); b = String(b);
+  if (a.length !== b.length) return false;
+  var diff = 0;
+  for (var i = 0; i < a.length; i++) diff |= (a.charCodeAt(i) ^ b.charCodeAt(i));
+  return diff === 0;
+}
+
 // True if a stored hash is missing or in the legacy (pre-retune) format → needs reset.
 function hashNeedsReset_(stored) {
   return !stored || String(stored).split(':').length !== 3;
@@ -1061,7 +1076,22 @@ function verifyPassword_(plain, stored) {
   const salt = parts[0];
   const iterations = Number(parts[1]) || AUTH.PBKDF_ITERATIONS;
   const expected = parts[2];
-  return digestLoop_(salt, plain, iterations) === expected;
+  return constantTimeEquals_(digestLoop_(salt, plain, iterations), expected);
+}
+
+// After a successful login, transparently upgrade a password hashed with fewer iterations
+// than the current cost to the current parameters. Best-effort: never let a rehash failure
+// block the login. Safe because the stored iteration count is what verifyPassword_ reads,
+// so old (1000-iter) hashes keep verifying until they are upgraded here.
+function maybeRehashPassword_(member, plain) {
+  try {
+    if (!member || !member.rowIndex) return;
+    const parts = String(member.passwordHash || '').split(':');
+    if (parts.length !== 3) return;                      // legacy format handled upstream
+    if ((Number(parts[1]) || 0) >= AUTH.PBKDF_ITERATIONS) return; // already at/above current cost
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.SHEET.DATA);
+    if (sheet) sheet.getRange(member.rowIndex, CONFIG.COLS.DATA.PASSWORD_HASH).setValue(hashPassword_(plain));
+  } catch (e) { /* best-effort upgrade */ }
 }
 
 // --- Direct (uncached) read of a member's auth row, incl. the password hash -----
@@ -1238,12 +1268,30 @@ function setPasswordWithCode(email, code, newPassword) {
 
 // --- Login endpoints --------------------------------------------------------
 function login(email, password) {
-  const member = getMemberAuthByEmail_(email);
-  if (!member) throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
-  if (member.active === false) throw new Error('ACCOUNT_INACTIVE: tài khoản đã ngừng hoạt động.');
-  // No password yet, OR a legacy (slow 50k) hash → guide the user to set/reset via OTP.
-  if (hashNeedsReset_(member.passwordHash)) throw new Error('NO_PASSWORD_SET: chưa đặt mật khẩu, vui lòng dùng "Quên mật khẩu".');
-  if (!verifyPassword_(password, member.passwordHash)) throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
+  const norm = normalizeEmail_(email);
+  // Brute-force throttle: N sai/email trong cửa sổ LOGIN_LOCKOUT_SEC thì khóa tạm (mirror OTP).
+  const cache = CacheService.getScriptCache();
+  const key = 'login_fail_' + norm;
+  const fails = Number(cache.get(key) || 0);
+  if (fails >= AUTH.LOGIN_MAX_FAILS)
+    throw new Error('LOGIN_LOCKED: đăng nhập sai quá nhiều lần, vui lòng thử lại sau ít phút hoặc dùng "Quên mật khẩu".');
+
+  const member = getMemberAuthByEmail_(norm);
+  // Lỗi CHUNG cho: email không tồn tại / tài khoản đã khóa / sai mật khẩu — không lộ trạng thái
+  // tài khoản, và tính vào ngưỡng khóa.
+  const bumpAndFail = function () {
+    cache.put(key, String(fails + 1), AUTH.LOGIN_LOCKOUT_SEC);
+    throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
+  };
+  if (!member || member.active === false) bumpAndFail();
+  // Chưa đặt mật khẩu (hoặc hash legacy 50k) → hướng dẫn đặt/đặt lại qua OTP. Đây KHÔNG phải
+  // lần đoán mật khẩu nên không tính vào ngưỡng khóa (cần cho onboarding thành viên mới).
+  if (hashNeedsReset_(member.passwordHash))
+    throw new Error('NO_PASSWORD_SET: chưa đặt mật khẩu, vui lòng dùng "Quên mật khẩu".');
+  if (!verifyPassword_(password, member.passwordHash)) bumpAndFail();
+
+  cache.remove(key); // đăng nhập thành công → reset bộ đếm
+  maybeRehashPassword_(member, password); // nâng cấp hash cũ sang tham số mạnh hơn (xem #32)
   logEvent('INFO', 'LOGIN', member.email, member.fullName);
   return { token: signToken_(member.memberId, member.role), profile: getProfileFor_(member.memberId), appData: bootstrapAppData_() };
 }

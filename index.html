@@ -397,12 +397,13 @@
     // Map backend error codes (e.g. "Error: LOGIN_FAILED: ...") to friendly Vietnamese text.
     const CODE_MESSAGES = {
       LOGIN_FAILED: 'Email hoặc mật khẩu không đúng.',
+      LOGIN_LOCKED: 'Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút hoặc dùng "Lần đầu / Quên mật khẩu".',
       NO_PASSWORD_SET: 'Tài khoản chưa đặt mật khẩu. Hãy dùng "Lần đầu / Quên mật khẩu".',
       OTP_COOLDOWN: 'Vui lòng đợi một chút trước khi gửi lại mã.',
       OTP_EXPIRED: 'Mã đã hết hạn, vui lòng yêu cầu mã mới.',
       OTP_INVALID: 'Mã không đúng.',
       OTP_LOCKED: 'Nhập sai quá nhiều lần, vui lòng yêu cầu mã mới.',
-      WEAK_PASSWORD: 'Mật khẩu cần tối thiểu 6 ký tự.',
+      WEAK_PASSWORD: 'Mật khẩu cần tối thiểu 8 ký tự.',
       WRONG_PASSWORD: 'Mật khẩu hiện tại không đúng.',
       AUTH_EXPIRED: 'Phiên đã hết hạn, vui lòng đăng nhập lại.',
       AUTH_INVALID: 'Phiên không hợp lệ, vui lòng đăng nhập lại.',
@@ -515,7 +516,7 @@
       const doSetPassword = async () => {
         if (busy) return;
         if (!code) return toast.error('Nhập mã xác nhận.');
-        if (newPass.length < 6) return toast.error('Mật khẩu cần tối thiểu 6 ký tự.');
+        if (newPass.length < 8) return toast.error('Mật khẩu cần tối thiểu 8 ký tự.');
         if (newPass !== confirmPass) return toast.error('Mật khẩu xác nhận không khớp.');
         setBusy(true);
         try {
@@ -587,7 +588,7 @@
                 ) : (
                   <>
                     <OtpInput value={code} onChange={setCode} length={6} />
-                    <input type="password" value={newPass} onChange={e => setNewPass(e.target.value)} placeholder="Mật khẩu mới (≥ 6 ký tự)" className={field} />
+                    <input type="password" value={newPass} onChange={e => setNewPass(e.target.value)} placeholder="Mật khẩu mới (≥ 8 ký tự)" className={field} />
                     <input type="password" value={confirmPass} onChange={e => setConfirmPass(e.target.value)} onKeyDown={e => e.key === 'Enter' && doSetPassword()} placeholder="Nhập lại mật khẩu" className={field} />
                     <button onClick={doSetPassword} disabled={busy} className={primaryBtn}>
                       {busy ? <Loader2 size={18} className="animate-spin" /> : <KeyRound size={18} />} Đặt mật khẩu & đăng nhập
@@ -1213,7 +1214,7 @@
 
       const savePassword = async () => {
         if (savingPwd) return;
-        if (newPwd.length < 6) return toast.error('Mật khẩu mới cần tối thiểu 6 ký tự.');
+        if (newPwd.length < 8) return toast.error('Mật khẩu mới cần tối thiểu 8 ký tự.');
         if (newPwd !== confirmPwd) return toast.error('Mật khẩu xác nhận không khớp.');
         setSavingPwd(true);
         try {
@@ -1257,7 +1258,7 @@
           {/* Change password */}
           <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200"><KeyRound size={16} className="text-brand-600 dark:text-brand-400" /> Đổi mật khẩu</h3>
-            <p className="text-xs text-slate-400">Mật khẩu mới tối thiểu 6 ký tự.</p>
+            <p className="text-xs text-slate-400">Mật khẩu mới tối thiểu 8 ký tự.</p>
             <div>
               <label className={labelCls}>Mật khẩu hiện tại</label>
               {/* autoComplete="new-password" stops the browser auto-filling the saved login password here */}
