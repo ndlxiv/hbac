@@ -147,6 +147,7 @@ function setupEverything() {
 
   // 2) Seed config defaults + ensure log sheet, then run column migrations.
   initializeConfigSheet();
+  removeLegacyAdminPassword_(); // dọn mật khẩu admin plaintext cũ (nếu còn) khỏi SystemConfig
   initializeLogSheet();
   ensureDataSchema_();
   ensureBillSchema_();
@@ -883,10 +884,12 @@ function assertEmailUsable_(email, exceptMemberId) {
 function getSettings() {
   const sheet = initializeConfigSheet();
   const data = sheet.getDataRange().getValues().slice(1);
-  // SECURITY: never ship the admin password to the browser — verification happens server-side
+  // SECURITY: ALLOWLIST — chỉ trả các khóa vận hành client-safe (DEFAULT_CONFIG). Secret/bộ đếm
+  // (ADMIN_PASSWORD, NEXT_MEMBER_ID, ...) và MỌI khóa mới đều riêng tư mặc định, không rò rỉ.
+  const SAFE_KEYS = Object.keys(CONFIG.DEFAULT_CONFIG);
   const configs = data
     .map(r => ({ key: r[0], value: r[1] }))
-    .filter(c => c.key !== 'ADMIN_PASSWORD');
+    .filter(c => SAFE_KEYS.indexOf(c.key) !== -1);
 
   // Reminder state is read from a SystemConfig flag (kept in sync by toggleReminderTrigger),
   // NOT ScriptApp.getProjectTriggers() — that call was slow and ran on every page load.
@@ -894,6 +897,20 @@ function getSettings() {
   const hasReport = String(getConfigValue('ADMIN_REPORT_ENABLED', 'false')) === 'true';
 
   return { configs, triggers: { autoReminder: hasReminder, adminReport: hasReport } };
+}
+
+// One-time cleanup: xóa hẳn dòng ADMIN_PASSWORD (mật khẩu admin plaintext cũ) khỏi SystemConfig nếu
+// còn. Auth admin hiện dùng token + role; không code path nào còn đọc khóa này. Idempotent.
+function removeLegacyAdminPassword_() {
+  try {
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.SHEET.CONFIG);
+    if (!sheet || sheet.getLastRow() < 2) return;
+    const keys = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues();
+    for (let i = keys.length - 1; i >= 0; i--) {                 // xóa từ dưới lên để giữ index đúng
+      if (String(keys[i][0]) === 'ADMIN_PASSWORD') sheet.deleteRow(i + 2);
+    }
+    invalidateCache_('config');
+  } catch (e) { console.error('removeLegacyAdminPassword_ failed', e); }
 }
 
 function initializeConfigSheet() {
@@ -1138,9 +1155,19 @@ function getMemberAuthByEmail_(email) {
 function getAuthSecret_() {
   const props = PropertiesService.getScriptProperties();
   let secret = props.getProperty('AUTH_SECRET');
-  if (!secret) {
-    secret = Utilities.getUuid() + Utilities.getUuid();
-    props.setProperty('AUTH_SECRET', secret);
+  if (secret) return secret;
+  // Lần tạo secret đầu tiên: khóa + double-check để hai request đồng thời không sinh 2 secret khác
+  // nhau (một nhóm token sẽ hỏng nếu last-writer-wins).
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    secret = props.getProperty('AUTH_SECRET');
+    if (!secret) {
+      secret = Utilities.getUuid() + Utilities.getUuid();
+      props.setProperty('AUTH_SECRET', secret);
+    }
+  } finally {
+    lock.releaseLock();
   }
   return secret;
 }
@@ -1290,7 +1317,7 @@ function requestPasswordCode(email) {
     logEvent('ERROR', 'OTP_SEND_FAIL', `${norm}: ${e.message}`, 'System');
     throw new Error('Không gửi được email mã. Vui lòng thử lại sau.');
   }
-  logEvent('INFO', 'OTP_REQUEST', norm, 'System'); // never log the code itself
+  logEvent('INFO', 'OTP_REQUEST', member.memberId, 'System'); // memberId thay email; never log the code
   return { success: true };
 }
 
@@ -1323,7 +1350,7 @@ function setPasswordWithCode(email, code, newPassword) {
     sheet.getRange(member.rowIndex, CONFIG.COLS.DATA.PASSWORD_HASH).setValue(hashPassword_(newPassword));
     cache.remove('otp_' + norm);
     bumpTokenVersion_(member.memberId); // đặt lại mật khẩu → thu hồi mọi phiên cũ; token trả về đã dùng version mới
-    logEvent('INFO', 'PASSWORD_SET', norm, member.fullName);
+    logEvent('INFO', 'PASSWORD_SET', member.memberId, member.fullName);
     return { token: signToken_(member.memberId, member.role), profile: getProfileFor_(member.memberId), appData: bootstrapAppData_() };
   } finally {
     lock.releaseLock();
@@ -1356,7 +1383,7 @@ function login(email, password) {
 
   cache.remove(key); // đăng nhập thành công → reset bộ đếm
   maybeRehashPassword_(member, password); // nâng cấp hash cũ sang tham số mạnh hơn (xem #32)
-  logEvent('INFO', 'LOGIN', member.email, member.fullName);
+  logEvent('INFO', 'LOGIN', member.memberId, member.fullName);
   return { token: signToken_(member.memberId, member.role), profile: getProfileFor_(member.memberId), appData: bootstrapAppData_() };
 }
 
@@ -1384,7 +1411,7 @@ function changePassword(token, oldPassword, newPassword) {
     const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
     sheet.getRange(member.rowIndex, CONFIG.COLS.DATA.PASSWORD_HASH).setValue(hashPassword_(newPassword));
     bumpTokenVersion_(member.memberId); // thu hồi mọi phiên khác của tài khoản này
-    logEvent('INFO', 'PASSWORD_CHANGE', member.email, member.fullName);
+    logEvent('INFO', 'PASSWORD_CHANGE', member.memberId, member.fullName);
     // token mới (đã dùng version vừa tăng) để phiên hiện tại không bị đăng xuất
     return { success: true, token: signToken_(member.memberId, member.role) };
   } finally {
@@ -2435,7 +2462,14 @@ function doPost(e) {
       .setMimeType(ContentService.MimeType.JSON);
       
   } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ success: false, error: err.toString() }))
+    // Chỉ trả message cho lỗi nghiệp vụ ta chủ động throw (new Error, name === 'Error').
+    // Lỗi runtime/nội bộ (TypeError, dịch vụ Apps Script...) trả thông báo chung, ghi chi tiết ở server.
+    var msg = (err && err.message) ? String(err.message) : String(err);
+    if (!(err instanceof Error) || err.name !== 'Error') {
+      try { logEvent('ERROR', 'UNHANDLED', (action || '?') + ': ' + msg, 'System'); } catch (e2) {}
+      msg = 'Đã xảy ra lỗi, vui lòng thử lại.';
+    }
+    return ContentService.createTextOutput(JSON.stringify({ success: false, error: msg }))
       .setMimeType(ContentService.MimeType.JSON);
   }
 }
