@@ -548,7 +548,7 @@ function createBillFromFormImproved(data) {
     if (!String(payer.bankCode || '').trim() || !String(payer.bankNumber || '').trim())
       throw new Error(`Người ứng tiền "${payer.fullName}" chưa có thông tin ngân hàng (ngân hàng + số tài khoản) nên không tạo được mã QR. Vui lòng cập nhật trong Cài đặt rồi tạo lại bill.`);
 
-    const description = String(data.description == null ? '' : data.description).trim();
+    const description = String(data.description == null ? '' : data.description).trim().slice(0, 200);
     if (!description) throw new Error('Thiếu nội dung khoản chi.');
     // data.date is a "YYYY-MM-DD" day from the picker. new Date("YYYY-MM-DD") parses as UTC
     // midnight → renders as 07:00 in GMT+7, so every bill showed "7h". Stamp the chosen day
@@ -1249,7 +1249,7 @@ function requestPasswordCode(email) {
             <h2 style="color: white; margin: 0; font-size: 20px;">MÃ ĐĂNG NHẬP</h2>
           </div>
           <div style="padding: 30px; text-align: center;">
-            <p style="margin-top: 0;">Chào <strong>${member.fullName}</strong>,</p>
+            <p style="margin-top: 0;">Chào <strong>${escapeHtml_(member.fullName)}</strong>,</p>
             <p>Dùng mã sau để đặt mật khẩu / đăng nhập vào <strong>${clubName} Finance</strong>:</p>
             <div style="font-size: 34px; font-weight: bold; letter-spacing: 8px; color: #0284c7; margin: 24px 0;">${code}</div>
             <p style="font-size: 13px; color: #6b7280;">Mã có hiệu lực trong 10 phút. Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>
@@ -1768,7 +1768,17 @@ function generateQRCodeUrl(member, amount, content, bankMap) {
   const banks = bankMap || getBankMap_();
   const bankId = banks.get(String(member.bankCode)) || '970423'; // Default TPBank
 
-  return `https://img.vietqr.io/image/${bankId}-${member.bankNumber}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(content)}&accountName=${encodeURIComponent(member.bankOwner)}`;
+  // encodeURIComponent MỌI phần chèn (kể cả bankNumber tự đặt) để một dấu " trong bankNumber
+  // không thể phá vỡ thuộc tính src="${qrUrl}" trong email (xem #29).
+  return `https://img.vietqr.io/image/${encodeURIComponent(bankId)}-${encodeURIComponent(member.bankNumber)}-compact2.png?amount=${encodeURIComponent(amount)}&addInfo=${encodeURIComponent(content)}&accountName=${encodeURIComponent(member.bankOwner)}`;
+}
+
+// HTML-escape user-supplied text before interpolating into an email htmlBody. Prevents markup/
+// link/tracking-pixel injection into official club emails (xem #29).
+function escapeHtml_(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function formatDate(date) {
@@ -1874,7 +1884,7 @@ function sendEmailsForBill_(billId) {
                 <h2 style="color: white; margin: 0; font-size: 20px;">KHOẢN CHI MỚI</h2>
               </div>
               <div style="padding: 30px;">
-                <p style="margin-top: 0;">Chào <strong>${d.name}</strong>,</p>
+                <p style="margin-top: 0;">Chào <strong>${escapeHtml_(d.name)}</strong>,</p>
                 <p><strong>${clubName}</strong> vừa ghi nhận một khoản chi mới có sự tham gia của bạn. Dưới đây là thông tin chi tiết:</p>
                 
                 <table style="width: 100%; border-collapse: collapse; margin: 25px 0; background-color: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0;">
@@ -1884,7 +1894,7 @@ function sendEmailsForBill_(billId) {
                   </tr>
                   <tr>
                     <td style="padding: 15px; border-bottom: 1px solid #e2e8f0; color: #64748b; font-size: 14px;">Nội dung</td>
-                    <td style="padding: 15px; border-bottom: 1px solid #e2e8f0; font-weight: bold; text-align: right;">${d.description}</td>
+                    <td style="padding: 15px; border-bottom: 1px solid #e2e8f0; font-weight: bold; text-align: right;">${escapeHtml_(d.description)}</td>
                   </tr>
                   <tr>
                     <td style="padding: 15px; color: #64748b; font-size: 14px;">Số tiền</td>
@@ -1894,7 +1904,7 @@ function sendEmailsForBill_(billId) {
 
               <div style="text-align: center; margin-bottom: 25px;">
                    <p style="font-size: 13px; color: #6b7280; margin-bottom: 10px;">Quét mã VietQR để thanh toán:</p>
-                   <img src="${d.qrUrl}" alt="VietQR Payment" style="width: 200px; height: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 5px;" />
+                   <img src="${escapeHtml_(d.qrUrl)}" alt="VietQR Payment" style="width: 200px; height: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 5px;" />
                   
 
                 <div style="text-align: center;">
@@ -2010,7 +2020,7 @@ function sendReminderEmail_(d, billId, clubName, webAppUrl) {
           <h2 style="color: white; margin: 0; font-size: 20px;">THÔNG BÁO NHẮC NỢ</h2>
         </div>
         <div style="padding: 30px;">
-          <p style="margin-top: 0;">Chào <strong>${d.name}</strong>,</p>
+          <p style="margin-top: 0;">Chào <strong>${escapeHtml_(d.name)}</strong>,</p>
           <p>Đây là thông báo nhắc nhở về khoản chi phí chưa được thanh toán tại <strong>${clubName}</strong>. Vui lòng kiểm tra và thanh toán sớm để tránh ảnh hưởng đến quỹ chung.</p>
           <table style="width: 100%; border-collapse: collapse; margin: 25px 0; background-color: #fff1f2; border-radius: 8px; border: 1px solid #fecdd3;">
             <tr>
@@ -2019,7 +2029,7 @@ function sendReminderEmail_(d, billId, clubName, webAppUrl) {
             </tr>
             <tr>
               <td style="padding: 15px; border-bottom: 1px solid #fecdd3; color: #881337; font-size: 14px;">Nội dung</td>
-              <td style="padding: 15px; border-bottom: 1px solid #fecdd3; font-weight: bold; text-align: right;">${d.description}</td>
+              <td style="padding: 15px; border-bottom: 1px solid #fecdd3; font-weight: bold; text-align: right;">${escapeHtml_(d.description)}</td>
             </tr>
             <tr>
               <td style="padding: 15px; color: #881337; font-size: 14px;">Số tiền cần thanh toán</td>
@@ -2028,7 +2038,7 @@ function sendReminderEmail_(d, billId, clubName, webAppUrl) {
           </table>
           <div style="text-align: center; margin-bottom: 25px;">
             <p style="font-size: 13px; color: #6b7280; margin-bottom: 10px;">Quét mã VietQR để thanh toán nhanh:</p>
-            <img src="${d.qrUrl}" alt="VietQR Payment" style="width: 200px; height: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 5px;" />
+            <img src="${escapeHtml_(d.qrUrl)}" alt="VietQR Payment" style="width: 200px; height: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 5px;" />
           </div>
           <div style="text-align: center;">
             <a href="${webAppUrl}" style="background-color: #ef4444; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Truy cập web để xác nhận</a>
@@ -2055,7 +2065,7 @@ function sendRejectionEmail_(creator, billId, description, total, reason, clubNa
           <h2 style="color: white; margin: 0; font-size: 20px;">BILL BỊ TỪ CHỐI</h2>
         </div>
         <div style="padding: 30px;">
-          <p style="margin-top: 0;">Chào <strong>${creator.fullName}</strong>,</p>
+          <p style="margin-top: 0;">Chào <strong>${escapeHtml_(creator.fullName)}</strong>,</p>
           <p>Khoản chi bạn tạo tại <strong>${clubName}</strong> đã <strong>không được duyệt</strong> và đã bị gỡ khỏi hệ thống. Chi tiết:</p>
           <table style="width: 100%; border-collapse: collapse; margin: 25px 0; background-color: #fff1f2; border-radius: 8px; border: 1px solid #fecdd3;">
             <tr>
@@ -2064,7 +2074,7 @@ function sendRejectionEmail_(creator, billId, description, total, reason, clubNa
             </tr>
             <tr>
               <td style="padding: 15px; border-bottom: 1px solid #fecdd3; color: #881337; font-size: 14px;">Nội dung</td>
-              <td style="padding: 15px; border-bottom: 1px solid #fecdd3; font-weight: bold; text-align: right;">${description}</td>
+              <td style="padding: 15px; border-bottom: 1px solid #fecdd3; font-weight: bold; text-align: right;">${escapeHtml_(description)}</td>
             </tr>
             <tr>
               <td style="padding: 15px; border-bottom: 1px solid #fecdd3; color: #881337; font-size: 14px;">Số tiền</td>
@@ -2234,8 +2244,8 @@ function sendPendingApprovalDigest() {
 function sendApprovalDigestEmail_(owner, items, clubName, webAppUrl) {
   const rows = items.map(it => `
     <tr>
-      <td style="padding: 12px 15px; border-bottom: 1px solid #e2e8f0; font-size: 14px;">${it.memberName}</td>
-      <td style="padding: 12px 15px; border-bottom: 1px solid #e2e8f0; font-size: 14px; color: #64748b;">${it.desc}</td>
+      <td style="padding: 12px 15px; border-bottom: 1px solid #e2e8f0; font-size: 14px;">${escapeHtml_(it.memberName)}</td>
+      <td style="padding: 12px 15px; border-bottom: 1px solid #e2e8f0; font-size: 14px; color: #64748b;">${escapeHtml_(it.desc)}</td>
       <td style="padding: 12px 15px; border-bottom: 1px solid #e2e8f0; font-weight: bold; text-align: right; color: #0284c7;">${Number(it.amount).toLocaleString()} đ</td>
     </tr>`).join('');
   MailApp.sendEmail({
