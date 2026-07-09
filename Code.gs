@@ -2196,6 +2196,8 @@ function doPost(e) {
     
     switch (action) {
       case 'getData':
+        // Roster (name/email/bank/role) is member-only data — never anonymous.
+        requireSession_(args[0]);
         result = getData();
         break;
       // --- Auth ---
@@ -2268,6 +2270,8 @@ function doPost(e) {
         result = createBillFromFormImproved(args[0]);
         break;
       case 'getDashboardData':
+        // Club-wide who-owes-what aggregate — admin only.
+        requireAdminToken_(args[0]);
         result = getDashboardData();
         break;
       case 'updateSettings':

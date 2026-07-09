@@ -162,7 +162,7 @@
     };
 
     const api = {
-      getData: () => run('getData'),
+      getData: (token) => run('getData', token),
       // --- Auth ---
       login: (email, password) => run('login', email, password),
       requestPasswordCode: (email) => run('requestPasswordCode', email),
@@ -188,7 +188,7 @@
       getMyCreatedBills: (token) => run('getMyCreatedBills', token),
       // --- App (admin calls pass the session token in the trailing slot) ---
       createBill: (data) => run('createBillFromFormImproved', data),
-      getDashboard: () => run('getDashboardData'),
+      getDashboard: (token) => run('getDashboardData', token),
       updateSettings: (settings, token) => run('updateSettings', settings, token),
       getLogs: (filter, token) => run('getLogs', filter, token),
       toggleTrigger: (status, token) => run('toggleReminderTrigger', status, token),
@@ -1068,17 +1068,18 @@
 
     // --- Dashboard Component ---
     function Dashboard() {
+      const { token } = useAuth();
       const [data, setData] = useState(null);
       const [loading, setLoading] = useState(true);
 
       const loadData = useCallback(async () => {
         setLoading(true);
         try {
-          const res = await api.getDashboard();
+          const res = await api.getDashboard(token);
           setData(res);
         } catch (e) { console.error(e); }
         finally { setLoading(false); }
-      }, []);
+      }, [token]);
 
       useEffect(() => { loadData(); }, [loadData]);
 
@@ -2105,7 +2106,7 @@
       // state AND the cache. (A member add/edit/deactivate refreshes via reloadData; if it skipped
       // the cache, the next reload would flash a stale member list.)
       const applyAppData = useCallback((d) => { setAppData(d); writeCachedAppData(d); }, []);
-      const reloadData = useCallback(() => { if (auth.token) api.getData().then(applyAppData).catch(() => {}); }, [auth.token, applyAppData]);
+      const reloadData = useCallback(() => { if (auth.token) api.getData(auth.token).then(applyAppData).catch(() => {}); }, [auth.token, applyAppData]);
 
       // Hydrate from cache *synchronously, before paint* (useLayoutEffect) so a fresh login — where
       // login() already delivered the payload — or a cached re-open shows content with no skeleton
@@ -2125,7 +2126,7 @@
         if (!auth.token) return;
         if (bootstrap.data) { bootstrap.data = null; return; }
         let cancelled = false;
-        api.getData()
+        api.getData(auth.token)
           .then(data => { if (!cancelled) applyAppData(data); })
           .catch(e => console.error(e))
           .finally(() => { if (!cancelled) setLoading(false); });
