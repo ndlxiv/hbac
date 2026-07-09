@@ -56,7 +56,7 @@ const AUTH = {
                                      // cân bằng tốc độ. Số vòng được nhúng vào hash: hash cũ (1000 vòng) vẫn
                                      // verify được, và maybeRehashPassword_ tự nâng cấp khi đăng nhập thành công.
                                      // Có thể tăng dần trong ngân sách ~1-2s/lần đăng nhập.
-  TOKEN_TTL_MS: 12 * 60 * 60 * 1000, // session token lifetime: 12h
+  TOKEN_TTL_MS: 8 * 60 * 60 * 1000,  // session token lifetime: 8h (rút từ 12h; đã có thu hồi qua tokenVersion)
   OTP_TTL_SEC: 600,                  // email code valid for 10 minutes
   OTP_RESEND_COOLDOWN_SEC: 60,       // min seconds between code requests per email
   OTP_MAX_ATTEMPTS: 5,               // wrong-code tries before the code is burned
