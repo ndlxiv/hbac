@@ -4,3 +4,6 @@ test/
 
 # Visual brainstorming companion scratch dir (mockups, server state).
 .superpowers/
+
+.playwright-mcp/
+csp-login-check.png
