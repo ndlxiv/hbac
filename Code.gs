@@ -51,15 +51,20 @@ const CONFIG = {
 // Auth tuning constants — kept in code (NOT SystemConfig) so they never appear in
 // the client-visible config list returned by getSettings().
 const AUTH = {
-  PBKDF_ITERATIONS: 1000,            // salted SHA-256 stretching (see hashPassword_). Kept low because
-                                     // Utilities.computeDigest is slow on Apps Script: 50k vòng làm đăng
-                                     // nhập mất hàng chục giây. 1000 vòng ~ dưới 1s. Số vòng được nhúng
-                                     // vào hash nên có thể chỉnh sau mà không phá hash cũ.
-  TOKEN_TTL_MS: 12 * 60 * 60 * 1000, // session token lifetime: 12h
+  PBKDF_ITERATIONS: 4000,            // salted SHA-256 stretching (see hashPassword_). Utilities.computeDigest
+                                     // chậm trên Apps Script (50k vòng ~ hàng chục giây), nên đây là điểm
+                                     // cân bằng tốc độ. Số vòng được nhúng vào hash: hash cũ (1000 vòng) vẫn
+                                     // verify được, và maybeRehashPassword_ tự nâng cấp khi đăng nhập thành công.
+                                     // Có thể tăng dần trong ngân sách ~1-2s/lần đăng nhập.
+  TOKEN_TTL_MS: 8 * 60 * 60 * 1000,  // session token lifetime: 8h (rút từ 12h; đã có thu hồi qua tokenVersion)
   OTP_TTL_SEC: 600,                  // email code valid for 10 minutes
   OTP_RESEND_COOLDOWN_SEC: 60,       // min seconds between code requests per email
   OTP_MAX_ATTEMPTS: 5,               // wrong-code tries before the code is burned
-  MIN_PASSWORD_LEN: 6
+  MIN_PASSWORD_LEN: 8,               // đặt/đổi mật khẩu tối thiểu 8 ký tự (nâng từ 6)
+  LOGIN_MAX_FAILS: 5,                // số lần đăng nhập sai/email trước khi khóa tạm
+  LOGIN_LOCKOUT_SEC: 900,            // khóa đăng nhập 15 phút sau khi vượt ngưỡng
+  // Global OTP issuance cap (chống email-bomb / cạn quota MailApp) — xem requestPasswordCode.
+  OTP_GLOBAL_MAX_PER_HOUR: 60
 };
 
 // Canonical headers per data sheet — single source of truth for setupEverything()
@@ -142,6 +147,7 @@ function setupEverything() {
 
   // 2) Seed config defaults + ensure log sheet, then run column migrations.
   initializeConfigSheet();
+  removeLegacyAdminPassword_(); // dọn mật khẩu admin plaintext cũ (nếu còn) khỏi SystemConfig
   initializeLogSheet();
   ensureDataSchema_();
   ensureBillSchema_();
@@ -272,7 +278,7 @@ function updateMyBank(token, bank) {
   for (let i = 1; i < data.length; i++) {
     if (String(data[i][0]) === String(s.memberId)) {
       sheet.getRange(i + 1, CONFIG.COLS.DATA.BANK_CODE, 1, 3).setValues([[
-        String(bank.bankCode || ''), String(bank.bankNumber || ''), String(bank.bankOwner || '')
+        sanitizeCell_(String(bank.bankCode || '')), sanitizeCell_(String(bank.bankNumber || '')), sanitizeCell_(String(bank.bankOwner || ''))
       ]]);
       invalidateCache_('members'); // so getProfileFor_ below re-reads the new bank info
       logEvent('INFO', 'UPDATE_BANK', s.memberId, getProfileFor_(s.memberId).fullName);
@@ -543,7 +549,7 @@ function createBillFromFormImproved(data) {
     if (!String(payer.bankCode || '').trim() || !String(payer.bankNumber || '').trim())
       throw new Error(`Người ứng tiền "${payer.fullName}" chưa có thông tin ngân hàng (ngân hàng + số tài khoản) nên không tạo được mã QR. Vui lòng cập nhật trong Cài đặt rồi tạo lại bill.`);
 
-    const description = String(data.description == null ? '' : data.description).trim();
+    const description = String(data.description == null ? '' : data.description).trim().slice(0, 200);
     if (!description) throw new Error('Thiếu nội dung khoản chi.');
     // data.date is a "YYYY-MM-DD" day from the picker. new Date("YYYY-MM-DD") parses as UTC
     // midnight → renders as 07:00 in GMT+7, so every bill showed "7h". Stamp the chosen day
@@ -591,8 +597,13 @@ function createBillFromFormImproved(data) {
         : 0;
       newBillId = lastBillId + 1; // Simple auto-increment
 
+      // Total: dùng số client gửi nếu hợp lệ, ngược lại tính từ tổng các phần (không bao giờ để
+      // chuỗi công thức lọt vào cột Total). description trung hòa formula injection.
+      const _totalNum = Number(data.totalAmount);
+      const storedTotal = isFinite(_totalNum) ? Math.round(_totalNum)
+        : splits.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
       billSheet.appendRow([
-        newBillId, description, data.totalAmount, data.paidByMemberId,
+        newBillId, sanitizeCell_(description), storedTotal, data.paidByMemberId,
         splitType, billDate, billStatus, false, createdBy
       ]);
 
@@ -873,10 +884,12 @@ function assertEmailUsable_(email, exceptMemberId) {
 function getSettings() {
   const sheet = initializeConfigSheet();
   const data = sheet.getDataRange().getValues().slice(1);
-  // SECURITY: never ship the admin password to the browser — verification happens server-side
+  // SECURITY: ALLOWLIST — chỉ trả các khóa vận hành client-safe (DEFAULT_CONFIG). Secret/bộ đếm
+  // (ADMIN_PASSWORD, NEXT_MEMBER_ID, ...) và MỌI khóa mới đều riêng tư mặc định, không rò rỉ.
+  const SAFE_KEYS = Object.keys(CONFIG.DEFAULT_CONFIG);
   const configs = data
     .map(r => ({ key: r[0], value: r[1] }))
-    .filter(c => c.key !== 'ADMIN_PASSWORD');
+    .filter(c => SAFE_KEYS.indexOf(c.key) !== -1);
 
   // Reminder state is read from a SystemConfig flag (kept in sync by toggleReminderTrigger),
   // NOT ScriptApp.getProjectTriggers() — that call was slow and ran on every page load.
@@ -884,6 +897,20 @@ function getSettings() {
   const hasReport = String(getConfigValue('ADMIN_REPORT_ENABLED', 'false')) === 'true';
 
   return { configs, triggers: { autoReminder: hasReminder, adminReport: hasReport } };
+}
+
+// One-time cleanup: xóa hẳn dòng ADMIN_PASSWORD (mật khẩu admin plaintext cũ) khỏi SystemConfig nếu
+// còn. Auth admin hiện dùng token + role; không code path nào còn đọc khóa này. Idempotent.
+function removeLegacyAdminPassword_() {
+  try {
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.SHEET.CONFIG);
+    if (!sheet || sheet.getLastRow() < 2) return;
+    const keys = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues();
+    for (let i = keys.length - 1; i >= 0; i--) {                 // xóa từ dưới lên để giữ index đúng
+      if (String(keys[i][0]) === 'ADMIN_PASSWORD') sheet.deleteRow(i + 2);
+    }
+    invalidateCache_('config');
+  } catch (e) { console.error('removeLegacyAdminPassword_ failed', e); }
 }
 
 function initializeConfigSheet() {
@@ -917,6 +944,14 @@ function initializeLogSheet() {
   return sheet;
 }
 
+// Neutralize spreadsheet formula injection: Sheets treats a cell whose text starts with
+// = + - @ (or a leading tab/CR/LF) as a live formula. Prefix such user-supplied strings with a
+// single apostrophe so they are stored/read as literal text. Non-strings pass through unchanged.
+function sanitizeCell_(v) {
+  if (typeof v !== 'string') return v;
+  return /^[=+\-@\t\r\n]/.test(v) ? "'" + v : v;
+}
+
 // Modified logEvent to accept userOverride
 function logEvent(level, action, details, userOverride) {
   try {
@@ -930,7 +965,7 @@ function logEvent(level, action, details, userOverride) {
     }
     if (!user) user = 'Anonymous';
 
-    sheet.appendRow([new Date(), level, action, details, user]);
+    sheet.appendRow([new Date(), level, action, sanitizeCell_(details), sanitizeCell_(user)]);
   } catch(e) { console.error("Logging failed", e); }
 }
 
@@ -944,7 +979,8 @@ function logRejection_(r) {
       sheet = ss.insertSheet(CONFIG.SHEET.REJECTION);
       sheet.appendRow(SHEET_HEADERS.RejectionHistory);
     }
-    sheet.appendRow([new Date(), r.billId, r.description, r.total, r.createdByName, r.members, r.reason, r.rejectedBy]);
+    sheet.appendRow([new Date(), r.billId, sanitizeCell_(r.description), r.total,
+      sanitizeCell_(r.createdByName), sanitizeCell_(r.members), sanitizeCell_(r.reason), sanitizeCell_(r.rejectedBy)]);
   } catch (e) { console.error('logRejection_ failed', e); }
 }
 
@@ -1050,6 +1086,16 @@ function hashPassword_(plain) {
   return salt + ':' + AUTH.PBKDF_ITERATIONS + ':' + digestLoop_(salt, plain, AUTH.PBKDF_ITERATIONS);
 }
 
+// Constant-time comparison for secret material (password hashes, HMAC signatures): compares the
+// full length regardless of the first mismatch, avoiding the early-exit timing leak of === / !==.
+function constantTimeEquals_(a, b) {
+  a = String(a); b = String(b);
+  if (a.length !== b.length) return false;
+  var diff = 0;
+  for (var i = 0; i < a.length; i++) diff |= (a.charCodeAt(i) ^ b.charCodeAt(i));
+  return diff === 0;
+}
+
 // True if a stored hash is missing or in the legacy (pre-retune) format → needs reset.
 function hashNeedsReset_(stored) {
   return !stored || String(stored).split(':').length !== 3;
@@ -1061,7 +1107,22 @@ function verifyPassword_(plain, stored) {
   const salt = parts[0];
   const iterations = Number(parts[1]) || AUTH.PBKDF_ITERATIONS;
   const expected = parts[2];
-  return digestLoop_(salt, plain, iterations) === expected;
+  return constantTimeEquals_(digestLoop_(salt, plain, iterations), expected);
+}
+
+// After a successful login, transparently upgrade a password hashed with fewer iterations
+// than the current cost to the current parameters. Best-effort: never let a rehash failure
+// block the login. Safe because the stored iteration count is what verifyPassword_ reads,
+// so old (1000-iter) hashes keep verifying until they are upgraded here.
+function maybeRehashPassword_(member, plain) {
+  try {
+    if (!member || !member.rowIndex) return;
+    const parts = String(member.passwordHash || '').split(':');
+    if (parts.length !== 3) return;                      // legacy format handled upstream
+    if ((Number(parts[1]) || 0) >= AUTH.PBKDF_ITERATIONS) return; // already at/above current cost
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.SHEET.DATA);
+    if (sheet) sheet.getRange(member.rowIndex, CONFIG.COLS.DATA.PASSWORD_HASH).setValue(hashPassword_(plain));
+  } catch (e) { /* best-effort upgrade */ }
 }
 
 // --- Direct (uncached) read of a member's auth row, incl. the password hash -----
@@ -1094,9 +1155,19 @@ function getMemberAuthByEmail_(email) {
 function getAuthSecret_() {
   const props = PropertiesService.getScriptProperties();
   let secret = props.getProperty('AUTH_SECRET');
-  if (!secret) {
-    secret = Utilities.getUuid() + Utilities.getUuid();
-    props.setProperty('AUTH_SECRET', secret);
+  if (secret) return secret;
+  // Lần tạo secret đầu tiên: khóa + double-check để hai request đồng thời không sinh 2 secret khác
+  // nhau (một nhóm token sẽ hỏng nếu last-writer-wins).
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    secret = props.getProperty('AUTH_SECRET');
+    if (!secret) {
+      secret = Utilities.getUuid() + Utilities.getUuid();
+      props.setProperty('AUTH_SECRET', secret);
+    }
+  } finally {
+    lock.releaseLock();
   }
   return secret;
 }
@@ -1108,29 +1179,50 @@ function b64url_(bytesOrStr) {
   return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+// Per-member token version (revocation counter). Stored in ScriptProperties (not the sheet, so
+// no schema change). Bumping it invalidates every outstanding token for that member immediately.
+function getTokenVersion_(memberId) {
+  const v = PropertiesService.getScriptProperties().getProperty('tv_' + memberId);
+  return v ? Number(v) : 0;
+}
+function bumpTokenVersion_(memberId) {
+  const props = PropertiesService.getScriptProperties();
+  const cur = Number(props.getProperty('tv_' + memberId) || 0);
+  props.setProperty('tv_' + memberId, String(cur + 1));
+}
+
 function signToken_(memberId, role) {
   const expiry = Date.now() + AUTH.TOKEN_TTL_MS;
-  const payload = memberId + '|' + role + '|' + expiry;
+  const tv = getTokenVersion_(memberId);
+  const payload = memberId + '|' + role + '|' + expiry + '|' + tv;
   const payloadB64 = b64url_(payload);
   const sig = b64url_(Utilities.computeHmacSha256Signature(payloadB64, getAuthSecret_()));
   return payloadB64 + '.' + sig;
 }
 
-// Returns {memberId, role} or throws with an AUTH_* prefix the frontend detects.
+// Returns {memberId, role} with the LIVE role from the sheet — never the role baked into the
+// token — or throws with an AUTH_* prefix the frontend detects. Also enforces live account state:
+// a demoted/deactivated member or a bumped token version is rejected immediately (no 12h window).
 function verifyToken_(token) {
   if (!token || String(token).indexOf('.') < 0) throw new Error('AUTH_INVALID: token');
   const parts = String(token).split('.');
   const payloadB64 = parts[0];
   const sig = parts[1];
   const expectedSig = b64url_(Utilities.computeHmacSha256Signature(payloadB64, getAuthSecret_()));
-  if (sig !== expectedSig) throw new Error('AUTH_INVALID: signature');
+  if (!constantTimeEquals_(sig, expectedSig)) throw new Error('AUTH_INVALID: signature');
   // decode payload (base64url -> string)
   const b64 = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
   const payload = Utilities.newBlob(Utilities.base64Decode(b64)).getDataAsString();
   const seg = payload.split('|');
-  const memberId = seg[0], role = seg[1], expiry = Number(seg[2]);
+  const memberId = seg[0], expiry = Number(seg[2]), tokenVer = Number(seg[3] || 0);
   if (!expiry || Date.now() > expiry) throw new Error('AUTH_EXPIRED: token');
-  return { memberId: memberId, role: role };
+  // Revocation: token version must match the current per-member counter.
+  if (tokenVer !== getTokenVersion_(memberId)) throw new Error('AUTH_EXPIRED: token revoked');
+  // Live state: member must still exist and be active, and we return the CURRENT role.
+  const member = getMemberById(memberId);
+  if (!member) throw new Error('AUTH_INVALID: member not found');
+  if (member.active === false) throw new Error('AUTH_EXPIRED: account inactive');
+  return { memberId: memberId, role: member.role };
 }
 
 function requireSession_(token) {
@@ -1138,7 +1230,7 @@ function requireSession_(token) {
 }
 
 function requireAdminToken_(token) {
-  const s = verifyToken_(token);
+  const s = verifyToken_(token); // s.role is the LIVE role
   if (s.role !== CONFIG.VALUES.ROLE_ADMIN) throw new Error('AUTH_FORBIDDEN: admin required');
   return s;
 }
@@ -1155,19 +1247,47 @@ function getProfileFor_(memberId) {
 }
 
 // --- OTP (email code) flow via CacheService --------------------------------
+
+// 6-digit code from a CRYPTOGRAPHICALLY SECURE source (Utilities.getUuid() = v4 UUID backed by a
+// secure RNG), not Math.random() (non-CSPRNG). Modulo bias over 2^32 vs 1e6 is negligible.
+function secureOtpCode_() {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid());
+  let n = 0;
+  for (let i = 0; i < 4; i++) n = (n * 256 + (bytes[i] & 0xff)) >>> 0;
+  return ('000000' + (n % 1000000)).slice(-6);
+}
+
+// Global OTP issuance cap per rolling hour (chống email-bomb across members / cạn quota MailApp).
+// Chỉ tăng khi thực sự phát mã. Trả false khi vượt ngưỡng.
+function otpGlobalAllow_() {
+  const cache = CacheService.getScriptCache();
+  const key = 'otp_global_' + Math.floor(Date.now() / 3600000);
+  const n = Number(cache.get(key) || 0);
+  if (n >= AUTH.OTP_GLOBAL_MAX_PER_HOUR) return false;
+  cache.put(key, String(n + 1), 3600);
+  return true;
+}
+
 function requestPasswordCode(email) {
   const norm = normalizeEmail_(email);
   const cache = CacheService.getScriptCache();
-  // generic success below regardless of existence (anti-enumeration)
+  // Phản hồi ĐỒNG NHẤT {success:true} bất kể email tồn tại/khóa/đang cooldown (anti-enumeration):
+  // không case nào lộ ra qua lỗi khác biệt, và không gửi mail ở các case đó.
   const member = norm ? getMemberAuthByEmail_(norm) : null;
-  if (!member) {
-    logEvent('INFO', 'OTP_REQUEST_UNKNOWN', norm, 'System');
+  if (!member || member.active === false) {
+    logEvent('INFO', 'OTP_REQUEST_UNKNOWN', isValidEmail_(norm) ? norm : '(invalid email)', 'System');
     return { success: true };
   }
-  if (member && member.active === false) throw new Error('ACCOUNT_INACTIVE: tài khoản đã ngừng hoạt động.');
-  if (cache.get('otp_cooldown_' + norm)) throw new Error('OTP_COOLDOWN: vui lòng đợi trước khi gửi lại mã.');
+  if (cache.get('otp_cooldown_' + norm)) return { success: true }; // cooldown → im lặng
 
-  const code = String(Math.floor(100000 + Math.random() * 900000));
+  // Chống email-bomb & bảo vệ quota mail nghiệp vụ: quá ngưỡng tổng/giờ hoặc gần cạn quota thì
+  // im lặng không gửi (vẫn trả success để không tạo oracle).
+  if (!otpGlobalAllow_() || MailApp.getRemainingDailyQuota() < 5) {
+    logEvent('WARN', 'OTP_RATE_LIMITED', norm, 'System');
+    return { success: true };
+  }
+
+  const code = secureOtpCode_();
   cache.put('otp_' + norm, JSON.stringify({ code: code, attempts: 0 }), AUTH.OTP_TTL_SEC);
   cache.put('otp_cooldown_' + norm, '1', AUTH.OTP_RESEND_COOLDOWN_SEC);
 
@@ -1183,7 +1303,7 @@ function requestPasswordCode(email) {
             <h2 style="color: white; margin: 0; font-size: 20px;">MÃ ĐĂNG NHẬP</h2>
           </div>
           <div style="padding: 30px; text-align: center;">
-            <p style="margin-top: 0;">Chào <strong>${member.fullName}</strong>,</p>
+            <p style="margin-top: 0;">Chào <strong>${escapeHtml_(member.fullName)}</strong>,</p>
             <p>Dùng mã sau để đặt mật khẩu / đăng nhập vào <strong>${clubName} Finance</strong>:</p>
             <div style="font-size: 34px; font-weight: bold; letter-spacing: 8px; color: #0284c7; margin: 24px 0;">${code}</div>
             <p style="font-size: 13px; color: #6b7280;">Mã có hiệu lực trong 10 phút. Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>
@@ -1197,7 +1317,7 @@ function requestPasswordCode(email) {
     logEvent('ERROR', 'OTP_SEND_FAIL', `${norm}: ${e.message}`, 'System');
     throw new Error('Không gửi được email mã. Vui lòng thử lại sau.');
   }
-  logEvent('INFO', 'OTP_REQUEST', norm, 'System'); // never log the code itself
+  logEvent('INFO', 'OTP_REQUEST', member.memberId, 'System'); // memberId thay email; never log the code
   return { success: true };
 }
 
@@ -1229,7 +1349,8 @@ function setPasswordWithCode(email, code, newPassword) {
     const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
     sheet.getRange(member.rowIndex, CONFIG.COLS.DATA.PASSWORD_HASH).setValue(hashPassword_(newPassword));
     cache.remove('otp_' + norm);
-    logEvent('INFO', 'PASSWORD_SET', norm, member.fullName);
+    bumpTokenVersion_(member.memberId); // đặt lại mật khẩu → thu hồi mọi phiên cũ; token trả về đã dùng version mới
+    logEvent('INFO', 'PASSWORD_SET', member.memberId, member.fullName);
     return { token: signToken_(member.memberId, member.role), profile: getProfileFor_(member.memberId), appData: bootstrapAppData_() };
   } finally {
     lock.releaseLock();
@@ -1238,13 +1359,31 @@ function setPasswordWithCode(email, code, newPassword) {
 
 // --- Login endpoints --------------------------------------------------------
 function login(email, password) {
-  const member = getMemberAuthByEmail_(email);
-  if (!member) throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
-  if (member.active === false) throw new Error('ACCOUNT_INACTIVE: tài khoản đã ngừng hoạt động.');
-  // No password yet, OR a legacy (slow 50k) hash → guide the user to set/reset via OTP.
-  if (hashNeedsReset_(member.passwordHash)) throw new Error('NO_PASSWORD_SET: chưa đặt mật khẩu, vui lòng dùng "Quên mật khẩu".');
-  if (!verifyPassword_(password, member.passwordHash)) throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
-  logEvent('INFO', 'LOGIN', member.email, member.fullName);
+  const norm = normalizeEmail_(email);
+  // Brute-force throttle: N sai/email trong cửa sổ LOGIN_LOCKOUT_SEC thì khóa tạm (mirror OTP).
+  const cache = CacheService.getScriptCache();
+  const key = 'login_fail_' + norm;
+  const fails = Number(cache.get(key) || 0);
+  if (fails >= AUTH.LOGIN_MAX_FAILS)
+    throw new Error('LOGIN_LOCKED: đăng nhập sai quá nhiều lần, vui lòng thử lại sau ít phút hoặc dùng "Quên mật khẩu".');
+
+  const member = getMemberAuthByEmail_(norm);
+  // Lỗi CHUNG cho: email không tồn tại / tài khoản đã khóa / sai mật khẩu — không lộ trạng thái
+  // tài khoản, và tính vào ngưỡng khóa.
+  const bumpAndFail = function () {
+    cache.put(key, String(fails + 1), AUTH.LOGIN_LOCKOUT_SEC);
+    throw new Error('LOGIN_FAILED: email hoặc mật khẩu không đúng.');
+  };
+  if (!member || member.active === false) bumpAndFail();
+  // Chưa đặt mật khẩu (hoặc hash legacy 50k) → hướng dẫn đặt/đặt lại qua OTP. Đây KHÔNG phải
+  // lần đoán mật khẩu nên không tính vào ngưỡng khóa (cần cho onboarding thành viên mới).
+  if (hashNeedsReset_(member.passwordHash))
+    throw new Error('NO_PASSWORD_SET: chưa đặt mật khẩu, vui lòng dùng "Quên mật khẩu".');
+  if (!verifyPassword_(password, member.passwordHash)) bumpAndFail();
+
+  cache.remove(key); // đăng nhập thành công → reset bộ đếm
+  maybeRehashPassword_(member, password); // nâng cấp hash cũ sang tham số mạnh hơn (xem #32)
+  logEvent('INFO', 'LOGIN', member.memberId, member.fullName);
   return { token: signToken_(member.memberId, member.role), profile: getProfileFor_(member.memberId), appData: bootstrapAppData_() };
 }
 
@@ -1271,8 +1410,10 @@ function changePassword(token, oldPassword, newPassword) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
     sheet.getRange(member.rowIndex, CONFIG.COLS.DATA.PASSWORD_HASH).setValue(hashPassword_(newPassword));
-    logEvent('INFO', 'PASSWORD_CHANGE', member.email, member.fullName);
-    return { success: true };
+    bumpTokenVersion_(member.memberId); // thu hồi mọi phiên khác của tài khoản này
+    logEvent('INFO', 'PASSWORD_CHANGE', member.memberId, member.fullName);
+    // token mới (đã dùng version vừa tăng) để phiên hiện tại không bị đăng xuất
+    return { success: true, token: signToken_(member.memberId, member.role) };
   } finally {
     lock.releaseLock();
   }
@@ -1533,8 +1674,17 @@ function getMyCreatedBills(token) {
 
 // --- Admin: manage member roles & invites ----------------------------------
 function setMemberRole(token, memberId, role) {
-  requireAdminToken_(token);
+  const s = requireAdminToken_(token);
   const newRole = normalizeRole_(role);
+  // Không cho tự hạ quyền của chính mình (tránh admin tự khóa mình ra ngoài).
+  if (String(s.memberId) === String(memberId) && newRole !== CONFIG.VALUES.ROLE_ADMIN)
+    throw new Error('Không thể tự hạ quyền admin của chính mình.');
+  // Không cho hạ quyền admin cuối cùng còn hoạt động.
+  if (newRole !== CONFIG.VALUES.ROLE_ADMIN) {
+    const admins = getAllMembers().filter(m => m.role === CONFIG.VALUES.ROLE_ADMIN && m.active !== false);
+    if (admins.length <= 1 && admins.some(m => String(m.memberId) === String(memberId)))
+      throw new Error('Không thể hạ quyền admin cuối cùng.');
+  }
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(CONFIG.SHEET.DATA);
   const data = sheet.getDataRange().getValues();
@@ -1542,6 +1692,7 @@ function setMemberRole(token, memberId, role) {
     if (String(data[i][0]) === String(memberId)) {
       sheet.getRange(i + 1, CONFIG.COLS.DATA.ROLE).setValue(newRole);
       invalidateCache_('members');
+      bumpTokenVersion_(String(memberId)); // thu hồi token cũ → đổi vai trò có hiệu lực ngay (#30/#31)
       logEvent('INFO', 'ROLE_CHANGE', `${memberId} -> ${newRole}`, 'Admin (Web)');
       return { success: true, role: newRole };
     }
@@ -1567,8 +1718,8 @@ function addMember(token, info) {
     assertEmailUsable_(email, null);
     id = nextMemberId_();
     const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.SHEET.DATA);
-    sheet.appendRow([id, fullName, email,
-      String(info.bankCode || ''), String(info.bankNumber || ''), String(info.bankOwner || ''),
+    sheet.appendRow([id, sanitizeCell_(fullName), sanitizeCell_(email),
+      sanitizeCell_(String(info.bankCode || '')), sanitizeCell_(String(info.bankNumber || '')), sanitizeCell_(String(info.bankOwner || '')),
       CONFIG.VALUES.ROLE_MEMBER, '', CONFIG.VALUES.STATUS_ACTIVE]);
   } finally {
     lock.releaseLock();
@@ -1593,6 +1744,7 @@ function setMemberActive(token, memberId, active) {
       if (String(data[i][0]) === String(memberId)) {
         sheet.getRange(i + 1, CONFIG.COLS.DATA.STATUS).setValue(makeActive ? CONFIG.VALUES.STATUS_ACTIVE : CONFIG.VALUES.STATUS_INACTIVE);
         invalidateCache_('members');
+        if (!makeActive) bumpTokenVersion_(String(memberId)); // khóa tài khoản → thu hồi phiên ngay (#31)
         logEvent('INFO', makeActive ? 'MEMBER_ACTIVATE' : 'MEMBER_DEACTIVATE', String(memberId), 'Admin (Web)');
         return { success: true, memberId: String(memberId), active: makeActive };
       }
@@ -1621,8 +1773,8 @@ function updateMemberInfo(token, memberId, fullName, email) {
     const data = sheet.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
       if (String(data[i][0]) === String(memberId)) {
-        sheet.getRange(i + 1, CONFIG.COLS.DATA.FULLNAME).setValue(fullName);
-        sheet.getRange(i + 1, CONFIG.COLS.DATA.EMAIL).setValue(email);
+        sheet.getRange(i + 1, CONFIG.COLS.DATA.FULLNAME).setValue(sanitizeCell_(fullName));
+        sheet.getRange(i + 1, CONFIG.COLS.DATA.EMAIL).setValue(sanitizeCell_(email));
         invalidateCache_('members');
         logEvent('INFO', 'UPDATE_MEMBER', String(memberId) + ' / ' + email, 'Admin (Web)');
         return { success: true };
@@ -1670,7 +1822,17 @@ function generateQRCodeUrl(member, amount, content, bankMap) {
   const banks = bankMap || getBankMap_();
   const bankId = banks.get(String(member.bankCode)) || '970423'; // Default TPBank
 
-  return `https://img.vietqr.io/image/${bankId}-${member.bankNumber}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(content)}&accountName=${encodeURIComponent(member.bankOwner)}`;
+  // encodeURIComponent MỌI phần chèn (kể cả bankNumber tự đặt) để một dấu " trong bankNumber
+  // không thể phá vỡ thuộc tính src="${qrUrl}" trong email (xem #29).
+  return `https://img.vietqr.io/image/${encodeURIComponent(bankId)}-${encodeURIComponent(member.bankNumber)}-compact2.png?amount=${encodeURIComponent(amount)}&addInfo=${encodeURIComponent(content)}&accountName=${encodeURIComponent(member.bankOwner)}`;
+}
+
+// HTML-escape user-supplied text before interpolating into an email htmlBody. Prevents markup/
+// link/tracking-pixel injection into official club emails (xem #29).
+function escapeHtml_(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 function formatDate(date) {
@@ -1776,7 +1938,7 @@ function sendEmailsForBill_(billId) {
                 <h2 style="color: white; margin: 0; font-size: 20px;">KHOẢN CHI MỚI</h2>
               </div>
               <div style="padding: 30px;">
-                <p style="margin-top: 0;">Chào <strong>${d.name}</strong>,</p>
+                <p style="margin-top: 0;">Chào <strong>${escapeHtml_(d.name)}</strong>,</p>
                 <p><strong>${clubName}</strong> vừa ghi nhận một khoản chi mới có sự tham gia của bạn. Dưới đây là thông tin chi tiết:</p>
                 
                 <table style="width: 100%; border-collapse: collapse; margin: 25px 0; background-color: #f8fafc; border-radius: 8px; border: 1px solid #e2e8f0;">
@@ -1786,7 +1948,7 @@ function sendEmailsForBill_(billId) {
                   </tr>
                   <tr>
                     <td style="padding: 15px; border-bottom: 1px solid #e2e8f0; color: #64748b; font-size: 14px;">Nội dung</td>
-                    <td style="padding: 15px; border-bottom: 1px solid #e2e8f0; font-weight: bold; text-align: right;">${d.description}</td>
+                    <td style="padding: 15px; border-bottom: 1px solid #e2e8f0; font-weight: bold; text-align: right;">${escapeHtml_(d.description)}</td>
                   </tr>
                   <tr>
                     <td style="padding: 15px; color: #64748b; font-size: 14px;">Số tiền</td>
@@ -1796,11 +1958,11 @@ function sendEmailsForBill_(billId) {
 
               <div style="text-align: center; margin-bottom: 25px;">
                    <p style="font-size: 13px; color: #6b7280; margin-bottom: 10px;">Quét mã VietQR để thanh toán:</p>
-                   <img src="${d.qrUrl}" alt="VietQR Payment" style="width: 200px; height: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 5px;" />
+                   <img src="${escapeHtml_(d.qrUrl)}" alt="VietQR Payment" style="width: 200px; height: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 5px;" />
                   
 
                 <div style="text-align: center;">
-                  <a href="${webAppUrl}" style="background-color: #0284c7; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Xác nhận thanh toán</a>
+                  <a href="${webAppUrl}#/portal?bill=${billId}" style="background-color: #0284c7; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Xác nhận thanh toán</a>
                 </div>
               </div>
               <div style="background-color: #f9fafb; padding: 15px; text-align: center; font-size: 12px; color: #9ca3af; border-top: 1px solid #e5e7eb;">
@@ -1912,7 +2074,7 @@ function sendReminderEmail_(d, billId, clubName, webAppUrl) {
           <h2 style="color: white; margin: 0; font-size: 20px;">THÔNG BÁO NHẮC NỢ</h2>
         </div>
         <div style="padding: 30px;">
-          <p style="margin-top: 0;">Chào <strong>${d.name}</strong>,</p>
+          <p style="margin-top: 0;">Chào <strong>${escapeHtml_(d.name)}</strong>,</p>
           <p>Đây là thông báo nhắc nhở về khoản chi phí chưa được thanh toán tại <strong>${clubName}</strong>. Vui lòng kiểm tra và thanh toán sớm để tránh ảnh hưởng đến quỹ chung.</p>
           <table style="width: 100%; border-collapse: collapse; margin: 25px 0; background-color: #fff1f2; border-radius: 8px; border: 1px solid #fecdd3;">
             <tr>
@@ -1921,7 +2083,7 @@ function sendReminderEmail_(d, billId, clubName, webAppUrl) {
             </tr>
             <tr>
               <td style="padding: 15px; border-bottom: 1px solid #fecdd3; color: #881337; font-size: 14px;">Nội dung</td>
-              <td style="padding: 15px; border-bottom: 1px solid #fecdd3; font-weight: bold; text-align: right;">${d.description}</td>
+              <td style="padding: 15px; border-bottom: 1px solid #fecdd3; font-weight: bold; text-align: right;">${escapeHtml_(d.description)}</td>
             </tr>
             <tr>
               <td style="padding: 15px; color: #881337; font-size: 14px;">Số tiền cần thanh toán</td>
@@ -1930,10 +2092,10 @@ function sendReminderEmail_(d, billId, clubName, webAppUrl) {
           </table>
           <div style="text-align: center; margin-bottom: 25px;">
             <p style="font-size: 13px; color: #6b7280; margin-bottom: 10px;">Quét mã VietQR để thanh toán nhanh:</p>
-            <img src="${d.qrUrl}" alt="VietQR Payment" style="width: 200px; height: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 5px;" />
+            <img src="${escapeHtml_(d.qrUrl)}" alt="VietQR Payment" style="width: 200px; height: auto; border: 1px solid #e5e7eb; border-radius: 8px; padding: 5px;" />
           </div>
           <div style="text-align: center;">
-            <a href="${webAppUrl}" style="background-color: #ef4444; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Truy cập web để xác nhận</a>
+            <a href="${webAppUrl}#/portal?bill=${billId}" style="background-color: #ef4444; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Truy cập web để xác nhận</a>
           </div>
         </div>
         <div style="background-color: #f9fafb; padding: 15px; text-align: center; font-size: 12px; color: #9ca3af; border-top: 1px solid #e5e7eb;">
@@ -1957,7 +2119,7 @@ function sendRejectionEmail_(creator, billId, description, total, reason, clubNa
           <h2 style="color: white; margin: 0; font-size: 20px;">BILL BỊ TỪ CHỐI</h2>
         </div>
         <div style="padding: 30px;">
-          <p style="margin-top: 0;">Chào <strong>${creator.fullName}</strong>,</p>
+          <p style="margin-top: 0;">Chào <strong>${escapeHtml_(creator.fullName)}</strong>,</p>
           <p>Khoản chi bạn tạo tại <strong>${clubName}</strong> đã <strong>không được duyệt</strong> và đã bị gỡ khỏi hệ thống. Chi tiết:</p>
           <table style="width: 100%; border-collapse: collapse; margin: 25px 0; background-color: #fff1f2; border-radius: 8px; border: 1px solid #fecdd3;">
             <tr>
@@ -1966,7 +2128,7 @@ function sendRejectionEmail_(creator, billId, description, total, reason, clubNa
             </tr>
             <tr>
               <td style="padding: 15px; border-bottom: 1px solid #fecdd3; color: #881337; font-size: 14px;">Nội dung</td>
-              <td style="padding: 15px; border-bottom: 1px solid #fecdd3; font-weight: bold; text-align: right;">${description}</td>
+              <td style="padding: 15px; border-bottom: 1px solid #fecdd3; font-weight: bold; text-align: right;">${escapeHtml_(description)}</td>
             </tr>
             <tr>
               <td style="padding: 15px; border-bottom: 1px solid #fecdd3; color: #881337; font-size: 14px;">Số tiền</td>
@@ -2136,8 +2298,8 @@ function sendPendingApprovalDigest() {
 function sendApprovalDigestEmail_(owner, items, clubName, webAppUrl) {
   const rows = items.map(it => `
     <tr>
-      <td style="padding: 12px 15px; border-bottom: 1px solid #e2e8f0; font-size: 14px;">${it.memberName}</td>
-      <td style="padding: 12px 15px; border-bottom: 1px solid #e2e8f0; font-size: 14px; color: #64748b;">${it.desc}</td>
+      <td style="padding: 12px 15px; border-bottom: 1px solid #e2e8f0; font-size: 14px;">${escapeHtml_(it.memberName)}</td>
+      <td style="padding: 12px 15px; border-bottom: 1px solid #e2e8f0; font-size: 14px; color: #64748b;">${escapeHtml_(it.desc)}</td>
       <td style="padding: 12px 15px; border-bottom: 1px solid #e2e8f0; font-weight: bold; text-align: right; color: #0284c7;">${Number(it.amount).toLocaleString()} đ</td>
     </tr>`).join('');
   MailApp.sendEmail({
@@ -2161,7 +2323,7 @@ function sendApprovalDigestEmail_(owner, items, clubName, webAppUrl) {
             ${rows}
           </table>
           <div style="text-align: center;">
-            <a href="${webAppUrl}" style="background-color: #0284c7; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Vào web để duyệt</a>
+            <a href="${webAppUrl}#/approvals" style="background-color: #0284c7; color: white; padding: 12px 25px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Vào web để duyệt</a>
           </div>
         </div>
         <div style="background-color: #f9fafb; padding: 15px; text-align: center; font-size: 12px; color: #9ca3af; border-top: 1px solid #e5e7eb;">
@@ -2196,6 +2358,8 @@ function doPost(e) {
     
     switch (action) {
       case 'getData':
+        // Roster (name/email/bank/role) is member-only data — never anonymous.
+        requireSession_(args[0]);
         result = getData();
         break;
       // --- Auth ---
@@ -2268,6 +2432,8 @@ function doPost(e) {
         result = createBillFromFormImproved(args[0]);
         break;
       case 'getDashboardData':
+        // Club-wide who-owes-what aggregate — admin only.
+        requireAdminToken_(args[0]);
         result = getDashboardData();
         break;
       case 'updateSettings':
@@ -2296,7 +2462,14 @@ function doPost(e) {
       .setMimeType(ContentService.MimeType.JSON);
       
   } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ success: false, error: err.toString() }))
+    // Chỉ trả message cho lỗi nghiệp vụ ta chủ động throw (new Error, name === 'Error').
+    // Lỗi runtime/nội bộ (TypeError, dịch vụ Apps Script...) trả thông báo chung, ghi chi tiết ở server.
+    var msg = (err && err.message) ? String(err.message) : String(err);
+    if (!(err instanceof Error) || err.name !== 'Error') {
+      try { logEvent('ERROR', 'UNHANDLED', (action || '?') + ': ' + msg, 'System'); } catch (e2) {}
+      msg = 'Đã xảy ra lỗi, vui lòng thử lại.';
+    }
+    return ContentService.createTextOutput(JSON.stringify({ success: false, error: msg }))
       .setMimeType(ContentService.MimeType.JSON);
   }
 }

@@ -3,6 +3,11 @@
 <head>
   <base target="_top" />
   <meta charset="UTF-8" />
+  <!-- CSP: KHÔNG còn origin script bên ngoài — React/ReactDOM/Babel/Tailwind/lucide đều self-host
+       trong /vendor (pinned), nên script-src chỉ còn 'self'. Vẫn giữ 'unsafe-inline' + 'unsafe-eval'
+       vì Babel transform JSX trong trình duyệt + Tailwind sinh style runtime. connect-src chỉ cho
+       API Apps Script -> script chèn vào không exfil được ra domain lạ. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https://img.vietqr.io; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0a2540" />
   <title>HBAC Finance Hub</title>
@@ -22,7 +27,7 @@
       } catch (e) {}
     })();
   </script>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/vendor/tailwind.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -89,22 +94,20 @@
     }
   </style>
   
-  <!-- Import Map for Lucide React -->
+  <!-- Import Map -> self-hosted vendor bundles (pinned; không phụ thuộc CDN bên thứ ba).
+       Các bundle react-dom/lucide chỉ import bare "react", được map về cùng 1 bản react bên dưới. -->
   <script type="importmap">
 {
   "imports": {
-    "lucide-react": "https://esm.sh/lucide-react@0.263.1",
-    "react": "https://esm.sh/react@18.2.0",
-    "react/": "https://esm.sh/react@18.2.0/",
-    "react-dom": "https://esm.sh/react-dom@18.2.0",
-    "react-dom/": "https://esm.sh/react-dom@18.2.0/",
-    "react-dom/client": "https://esm.sh/react-dom@18.2.0/client"
+    "react": "/vendor/react.js",
+    "react-dom/client": "/vendor/react-dom-client.js",
+    "lucide-react": "/vendor/lucide-react.js"
   }
 }
 </script>
 
-  <!-- Babel for JSX transformation -->
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Babel for JSX transformation (self-hosted, pinned @7.26.4) -->
+  <script src="/vendor/babel.min.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-900 dark:bg-navy-950 dark:text-slate-100 transition-colors">
   <div id="root"></div>
@@ -162,7 +165,7 @@
     };
 
     const api = {
-      getData: () => run('getData'),
+      getData: (token) => run('getData', token),
       // --- Auth ---
       login: (email, password) => run('login', email, password),
       requestPasswordCode: (email) => run('requestPasswordCode', email),
@@ -188,7 +191,7 @@
       getMyCreatedBills: (token) => run('getMyCreatedBills', token),
       // --- App (admin calls pass the session token in the trailing slot) ---
       createBill: (data) => run('createBillFromFormImproved', data),
-      getDashboard: () => run('getDashboardData'),
+      getDashboard: (token) => run('getDashboardData', token),
       updateSettings: (settings, token) => run('updateSettings', settings, token),
       getLogs: (filter, token) => run('getLogs', filter, token),
       toggleTrigger: (status, token) => run('toggleReminderTrigger', status, token),
@@ -384,12 +387,24 @@
         });
       }, []);
 
+      // Rotate just the session token (server re-issues one after a password change so the current
+      // session survives token-version revocation). Member profile stays the same.
+      const setToken = useCallback((token) => {
+        if (!token) return;
+        setAuth(prev => {
+          if (!prev) return prev;
+          const next = { ...prev, token };
+          try { localStorage.setItem('hbac-auth', JSON.stringify(next)); } catch {}
+          return next;
+        });
+      }, []);
+
       const value = useMemo(() => ({
         token: auth?.token || null,
         member: auth?.member || null,
         isAdmin: auth?.member?.role === 'admin',
-        login, logout, setMember
-      }), [auth, login, logout, setMember]);
+        login, logout, setMember, setToken
+      }), [auth, login, logout, setMember, setToken]);
 
       return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
     }
@@ -397,12 +412,13 @@
     // Map backend error codes (e.g. "Error: LOGIN_FAILED: ...") to friendly Vietnamese text.
     const CODE_MESSAGES = {
       LOGIN_FAILED: 'Email hoặc mật khẩu không đúng.',
+      LOGIN_LOCKED: 'Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút hoặc dùng "Lần đầu / Quên mật khẩu".',
       NO_PASSWORD_SET: 'Tài khoản chưa đặt mật khẩu. Hãy dùng "Lần đầu / Quên mật khẩu".',
       OTP_COOLDOWN: 'Vui lòng đợi một chút trước khi gửi lại mã.',
       OTP_EXPIRED: 'Mã đã hết hạn, vui lòng yêu cầu mã mới.',
       OTP_INVALID: 'Mã không đúng.',
       OTP_LOCKED: 'Nhập sai quá nhiều lần, vui lòng yêu cầu mã mới.',
-      WEAK_PASSWORD: 'Mật khẩu cần tối thiểu 6 ký tự.',
+      WEAK_PASSWORD: 'Mật khẩu cần tối thiểu 8 ký tự.',
       WRONG_PASSWORD: 'Mật khẩu hiện tại không đúng.',
       AUTH_EXPIRED: 'Phiên đã hết hạn, vui lòng đăng nhập lại.',
       AUTH_INVALID: 'Phiên không hợp lệ, vui lòng đăng nhập lại.',
@@ -515,7 +531,7 @@
       const doSetPassword = async () => {
         if (busy) return;
         if (!code) return toast.error('Nhập mã xác nhận.');
-        if (newPass.length < 6) return toast.error('Mật khẩu cần tối thiểu 6 ký tự.');
+        if (newPass.length < 8) return toast.error('Mật khẩu cần tối thiểu 8 ký tự.');
         if (newPass !== confirmPass) return toast.error('Mật khẩu xác nhận không khớp.');
         setBusy(true);
         try {
@@ -587,7 +603,7 @@
                 ) : (
                   <>
                     <OtpInput value={code} onChange={setCode} length={6} />
-                    <input type="password" value={newPass} onChange={e => setNewPass(e.target.value)} placeholder="Mật khẩu mới (≥ 6 ký tự)" className={field} />
+                    <input type="password" value={newPass} onChange={e => setNewPass(e.target.value)} placeholder="Mật khẩu mới (≥ 8 ký tự)" className={field} />
                     <input type="password" value={confirmPass} onChange={e => setConfirmPass(e.target.value)} onKeyDown={e => e.key === 'Enter' && doSetPassword()} placeholder="Nhập lại mật khẩu" className={field} />
                     <button onClick={doSetPassword} disabled={busy} className={primaryBtn}>
                       {busy ? <Loader2 size={18} className="animate-spin" /> : <KeyRound size={18} />} Đặt mật khẩu & đăng nhập
@@ -911,6 +927,26 @@
 
       useEffect(() => { loadDebts(); }, [loadDebts]);
 
+      // Deep-link từ email (#/portal?bill=<id>): sau khi tải nợ, chuyển đúng view (chưa trả / đã trả)
+      // rồi cuộn tới + làm nổi bill đó. One-shot.
+      const [dlBill] = useState(() => parseHash().bill);
+      const [dlHighlight, setDlHighlight] = useState(null);
+      const dlDoneRef = useRef(false);
+      useEffect(() => {
+        if (!dlBill || loading || !debts || dlDoneRef.current) return;
+        const inUnpaid = (debts.debts || []).some(d => String(d.billId) === String(dlBill));
+        const inPaid = (debts.paidHistory || []).some(d => String(d.billId) === String(dlBill));
+        const targetView = inUnpaid ? 'unpaid' : (inPaid ? 'history' : null);
+        if (!targetView) { dlDoneRef.current = true; return; }      // bill không thuộc user -> bỏ qua
+        if (view !== targetView) { setView(targetView); return; }   // đổi view trước, effect chạy lại
+        const el = document.getElementById('portal-bill-' + dlBill);
+        if (!el) return;
+        dlDoneRef.current = true;
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setDlHighlight(String(dlBill));
+        setTimeout(() => setDlHighlight(null), 2800);
+      }, [dlBill, loading, debts, view]);
+
       const handleConfirm = async (billId) => {
         if (!(await confirm(`Xác nhận đã chuyển khoản Bill #${billId}? Chủ bill sẽ duyệt để hoàn tất.`, { title: 'Xác nhận chuyển khoản' }))) return;
         setConfirmingId(billId);
@@ -1011,7 +1047,7 @@
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
             {listItems.map((item) => (
-              <div key={item.billId} className={`relative rounded-2xl border-l-4 bg-white p-4 shadow-sm transition-shadow hover:shadow-md dark:bg-navy-800 ${item.daysOverdue > overdueThreshold && view === 'unpaid' ? 'border-rose-500' : 'border-brand-500'}`}>
+              <div key={item.billId} id={'portal-bill-' + item.billId} className={`relative rounded-2xl border-l-4 bg-white p-4 shadow-sm transition-shadow hover:shadow-md dark:bg-navy-800 ${item.daysOverdue > overdueThreshold && view === 'unpaid' ? 'border-rose-500' : 'border-brand-500'} ${dlHighlight === String(item.billId) ? 'ring-2 ring-brand-500 ring-offset-2 dark:ring-offset-navy-950' : ''}`}>
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <span className="text-[11px] font-bold text-slate-400">#{item.billId}</span>
@@ -1068,17 +1104,18 @@
 
     // --- Dashboard Component ---
     function Dashboard() {
+      const { token } = useAuth();
       const [data, setData] = useState(null);
       const [loading, setLoading] = useState(true);
 
       const loadData = useCallback(async () => {
         setLoading(true);
         try {
-          const res = await api.getDashboard();
+          const res = await api.getDashboard(token);
           setData(res);
         } catch (e) { console.error(e); }
         finally { setLoading(false); }
-      }, []);
+      }, [token]);
 
       useEffect(() => { loadData(); }, [loadData]);
 
@@ -1182,7 +1219,7 @@
 
     // --- Personal account settings (bank info + change password) — both roles ---
     function AccountSettings({ banks }) {
-      const { token, member, setMember } = useAuth();
+      const { token, member, setMember, setToken } = useAuth();
       const handleAuthError = useAuthGuard();
       const toast = useToast();
 
@@ -1212,11 +1249,12 @@
 
       const savePassword = async () => {
         if (savingPwd) return;
-        if (newPwd.length < 6) return toast.error('Mật khẩu mới cần tối thiểu 6 ký tự.');
+        if (newPwd.length < 8) return toast.error('Mật khẩu mới cần tối thiểu 8 ký tự.');
         if (newPwd !== confirmPwd) return toast.error('Mật khẩu xác nhận không khớp.');
         setSavingPwd(true);
         try {
-          await api.changePassword(token, oldPwd, newPwd);
+          const res = await api.changePassword(token, oldPwd, newPwd);
+          if (res && res.token) setToken(res.token); // giữ phiên hiện tại sau khi thu hồi token cũ
           toast.success('Đã đổi mật khẩu!');
           setOldPwd(''); setNewPwd(''); setConfirmPwd('');
         } catch (e) { if (!handleAuthError(e)) toast.error(friendlyError(e)); }
@@ -1256,7 +1294,7 @@
           {/* Change password */}
           <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200"><KeyRound size={16} className="text-brand-600 dark:text-brand-400" /> Đổi mật khẩu</h3>
-            <p className="text-xs text-slate-400">Mật khẩu mới tối thiểu 6 ký tự.</p>
+            <p className="text-xs text-slate-400">Mật khẩu mới tối thiểu 8 ký tự.</p>
             <div>
               <label className={labelCls}>Mật khẩu hiện tại</label>
               {/* autoComplete="new-password" stops the browser auto-filling the saved login password here */}
@@ -1360,7 +1398,13 @@
       // Export the loaded debt report as a CSV file (opens in Google Sheets / Excel).
       const downloadDebtCsv = () => {
         if (!reportData || !reportData.length) return;
-        const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+        // Trung hòa formula injection: giá trị bắt đầu bằng = + - @ (hoặc tab/CR/LF) được thêm
+        // tiền tố ' để Excel/Sheets không thực thi như công thức khi mở file.
+        const esc = (v) => {
+          let s = String(v == null ? '' : v);
+          if (/^[=+\-@\t\r\n]/.test(s)) s = "'" + s;
+          return '"' + s.replace(/"/g, '""') + '"';
+        };
         const total = reportData.reduce((s, r) => s + (Number(r.totalDebt) || 0), 0);
         const lines = [
           ['Ma thanh vien', 'Ho ten', 'Tong no (VND)'].map(esc).join(','),
@@ -1981,6 +2025,18 @@
       LOGS: 'logs'
     };
 
+    // --- URL-hash routing: ánh xạ #/tab(?bill=id) <-> activeTab để refresh giữ màn hình, nút
+    // Back/Forward điều hướng giữa tab, và email deep-link mở đúng tab. Tab values đã là slug. ---
+    const TAB_VALUES = Object.keys(Tab).map(k => Tab[k]);
+    const parseHash = () => {
+      const h = (window.location.hash || '').replace(/^#\/?/, ''); // "approvals?bill=12" | "portal" | ""
+      const [tabPart, query] = h.split('?');
+      const tab = TAB_VALUES.indexOf(tabPart) !== -1 ? tabPart : null;
+      let bill = null;
+      if (query) { const m = query.match(/(?:^|&)bill=([^&]+)/); if (m) { try { bill = decodeURIComponent(m[1]); } catch (e) { bill = m[1]; } } }
+      return { tab, bill };
+    };
+
     const NAV_ITEMS = [
       { key: Tab.PORTAL, icon: Home, label: 'Cá nhân' },
       { key: Tab.DASHBOARD, icon: PieChart, label: 'Thống kê' },
@@ -2080,7 +2136,7 @@
 
     function App() {
       const auth = useAuth();
-      const [activeTab, setActiveTab] = useState(Tab.PORTAL);
+      const [activeTab, setActiveTab] = useState(() => parseHash().tab || Tab.PORTAL);
       const [loading, setLoading] = useState(true);
       const [appData, setAppData] = useState(readCachedAppData); // lazy: hydrate from cache on first paint
       const [collapsed, setCollapsed] = useState(() => {
@@ -2101,11 +2157,31 @@
       const banksData = useMemo(() => appData?.banks || [], [appData]);
       const settingsData = appData?.settings;
       const goPortal = useCallback(() => setActiveTab(Tab.PORTAL), []);
+
+      // Đồng bộ activeTab -> URL hash (giữ màn hình khi refresh, thêm entry cho Back/Forward).
+      useEffect(() => {
+        const desired = '#/' + activeTab;
+        const current = (window.location.hash || '').split('?')[0];
+        if (current !== desired) {
+          try {
+            if (!window.location.hash) window.history.replaceState(null, '', desired); // lần đầu: không thêm entry
+            else window.history.pushState(null, '', desired);
+          } catch (e) { window.location.hash = desired; }
+        }
+      }, [activeTab]);
+
+      // Đồng bộ URL hash -> activeTab (Back/Forward, sửa URL tay, email deep-link).
+      useEffect(() => {
+        const onNav = () => { const t = parseHash().tab; if (t) setActiveTab(t); };
+        window.addEventListener('hashchange', onNav);
+        window.addEventListener('popstate', onNav);
+        return () => { window.removeEventListener('hashchange', onNav); window.removeEventListener('popstate', onNav); };
+      }, []);
       // Single writer for the payload so the fetch effect and reloadData can't drift: both update
       // state AND the cache. (A member add/edit/deactivate refreshes via reloadData; if it skipped
       // the cache, the next reload would flash a stale member list.)
       const applyAppData = useCallback((d) => { setAppData(d); writeCachedAppData(d); }, []);
-      const reloadData = useCallback(() => { if (auth.token) api.getData().then(applyAppData).catch(() => {}); }, [auth.token, applyAppData]);
+      const reloadData = useCallback(() => { if (auth.token) api.getData(auth.token).then(applyAppData).catch(() => {}); }, [auth.token, applyAppData]);
 
       // Hydrate from cache *synchronously, before paint* (useLayoutEffect) so a fresh login — where
       // login() already delivered the payload — or a cached re-open shows content with no skeleton
@@ -2125,7 +2201,7 @@
         if (!auth.token) return;
         if (bootstrap.data) { bootstrap.data = null; return; }
         let cancelled = false;
-        api.getData()
+        api.getData(auth.token)
           .then(data => { if (!cancelled) applyAppData(data); })
           .catch(e => console.error(e))
           .finally(() => { if (!cancelled) setLoading(false); });
