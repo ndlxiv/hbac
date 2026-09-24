@@ -1,6 +1,6 @@
 import type {
-  DashboardData, DebtItem, Member, MemberDebts, PendingBill, PendingCounts,
-  PendingPayment, UnpaidDebtSummaryRow,
+  AgingBucket, DashboardData, DebtItem, Member, MemberDebts, MonthlyPoint, PendingBill,
+  PendingCounts, PendingPayment, UnpaidDebtSummaryRow,
 } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import type { Env } from '../env';
@@ -87,6 +87,25 @@ export async function getMyDebts(env: Env, member: Member): Promise<MemberDebts>
   };
 }
 
+/** The last `count` months as 'YYYY-MM', oldest first, including the current one. */
+export function recentMonths(count: number, now = new Date()): string[] {
+  const out: string[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    out.push(d.toISOString().slice(0, 7));
+  }
+  return out;
+}
+
+const AGING_LABELS: Record<AgingBucket['key'], string> = {
+  current: 'Trong hạn',
+  d1_7: 'Quá 1–7 ngày',
+  d8_30: 'Quá 8–30 ngày',
+  // Kept short so it fits the category axis on one line at 11px; the longer
+  // wording wrapped to two lines and left that tick taller than its siblings.
+  d30_plus: 'Quá > 30 ngày',
+};
+
 export async function getDashboardData(env: Env): Promise<DashboardData> {
   const threshold = Number(await getConfigValue(env.DB, 'REMINDER_DAYS_THRESHOLD', '2'));
   const monthStart = new Date();
@@ -136,6 +155,11 @@ export async function getDashboardData(env: Env): Promise<DashboardData> {
     .filter((d) => d.daysOverdue > threshold)
     .slice(0, 20);
 
+  const [monthly, aging] = await Promise.all([
+    getMonthlyTrend(env, threshold),
+    getAging(env, threshold),
+  ]);
+
   return {
     stats: {
       totalDebt: byMember.reduce((s, m) => s + m.totalDebt, 0),
@@ -144,7 +168,82 @@ export async function getDashboardData(env: Env): Promise<DashboardData> {
     },
     overdueDebts,
     byMember,
+    monthly,
+    aging,
   };
+}
+
+/**
+ * Billed vs collected, by month.
+ *
+ * Two separate aggregates rather than one join: a bill raised in June and paid
+ * in August belongs to June's "billed" and August's "collected". Joining them
+ * would force one date to stand for both and quietly misattribute the money.
+ *
+ * Months with no activity are filled with zeroes so the axis stays continuous —
+ * a gap in the series would read as missing data rather than a quiet month.
+ */
+async function getMonthlyTrend(env: Env, _threshold: number): Promise<MonthlyPoint[]> {
+  const months = recentMonths(6);
+  const from = `${months[0]}-01`;
+
+  const [billedRows, collectedRows] = await env.DB.batch<any>([
+    env.DB.prepare(`
+      SELECT substr(b.bill_date, 1, 7) AS month, SUM(s.amount) AS total
+      FROM splits s
+      JOIN bills b ON b.id = s.bill_id
+      WHERE b.status IN ('OPEN', 'DONE') AND b.bill_date >= ?
+      GROUP BY month`).bind(from),
+    env.DB.prepare(`
+      SELECT substr(s.paid_date, 1, 7) AS month, SUM(s.amount) AS total
+      FROM splits s
+      JOIN bills b ON b.id = s.bill_id
+      WHERE s.paid_status = 'PAID' AND s.paid_date IS NOT NULL
+        AND b.status IN ('OPEN', 'DONE') AND s.paid_date >= ?
+      GROUP BY month`).bind(from),
+  ]);
+
+  const billed = new Map(rows<any>(billedRows).map((r) => [r.month as string, Number(r.total)]));
+  const collected = new Map(rows<any>(collectedRows).map((r) => [r.month as string, Number(r.total)]));
+
+  return months.map((month) => ({
+    month,
+    billed: billed.get(month) ?? 0,
+    collected: collected.get(month) ?? 0,
+  }));
+}
+
+/**
+ * Outstanding money bucketed by how far past the reminder threshold it is.
+ *
+ * Buckets are counted in SQL so the whole split table never has to be read
+ * into the Worker.
+ */
+async function getAging(env: Env, threshold: number): Promise<AgingBucket[]> {
+  const { results } = await env.DB.prepare(`
+    SELECT
+      CASE
+        WHEN julianday('now') - julianday(b.bill_date) <= ?      THEN 'current'
+        WHEN julianday('now') - julianday(b.bill_date) <= ? + 7  THEN 'd1_7'
+        WHEN julianday('now') - julianday(b.bill_date) <= ? + 30 THEN 'd8_30'
+        ELSE 'd30_plus'
+      END AS bucket,
+      SUM(s.amount) AS amount,
+      COUNT(*)      AS n
+    FROM splits s
+    JOIN bills b ON b.id = s.bill_id
+    WHERE s.paid_status != 'PAID' AND b.status IN ('OPEN', 'DONE')
+    GROUP BY bucket`).bind(threshold, threshold, threshold).all<{ bucket: AgingBucket['key']; amount: number; n: number }>();
+
+  const found = new Map(results.map((r) => [r.bucket, r]));
+  // Always emit all four, in order: a missing bucket means zero, and dropping
+  // it would silently change which bar sits where between refreshes.
+  return (['current', 'd1_7', 'd8_30', 'd30_plus'] as const).map((key) => ({
+    key,
+    label: AGING_LABELS[key],
+    amount: Number(found.get(key)?.amount ?? 0),
+    count: Number(found.get(key)?.n ?? 0),
+  }));
 }
 
 export async function getUnpaidDebtSummary(env: Env): Promise<UnpaidDebtSummaryRow[]> {

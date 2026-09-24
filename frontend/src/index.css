@@ -153,3 +153,70 @@
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   Chart tokens
+   --------------------------------------------------------------------------
+   Every colour below was produced by the palette validator against THIS app's
+   chart surface (#ffffff light, navy-800 #102a43 dark) — not the skill's
+   defaults, and not by eye. Re-run it before changing any value:
+
+     node scripts/validate_palette.js "<hex,hex>" --mode light  --surface "#ffffff"
+     node scripts/validate_palette.js "<hex,hex>" --mode dark   --surface "#102a43"
+
+   Dark mode is scoped on `.dark` alone rather than a media query: the
+   pre-paint script in index.html always stamps that class before first paint,
+   so it is authoritative in both directions.
+   ========================================================================== */
+.viz {
+  /* Categorical — two identities, validated as an adjacent pair in both modes.
+     The same two hexes clear every gate on both surfaces, so they do not flip. */
+  --viz-series-1: #0284c7; /* Đã lập   — brand */
+  --viz-series-2: #059669; /* Đã thu   — matches the emerald already used for
+                              "đã thu" in the stat tiles, so the two agree */
+
+  /* Ordinal ramp for the ordered aging buckets — one hue, four steps.
+     Validated with --ordinal: monotone lightness, ΔL >= 0.06, the step nearest
+     the surface still clears 2:1.
+
+     The ramp is ordered by PROMINENCE, not by literal lightness: ord-1 is the
+     least conspicuous step and ord-4 the most, so the worst bucket is always
+     the one that draws the eye. On a light surface that means going darker;
+     on a dark surface it means going lighter — which is why the dark block
+     below is reversed rather than being a mechanical flip of these values. */
+  --viz-ord-1: #38bdf8;
+  --viz-ord-2: #0284c7;
+  --viz-ord-3: #075985;
+  --viz-ord-4: #0a2540;
+
+  /* Chrome. Recessive by design: solid hairlines one shade off the surface,
+     never dashed. */
+  --viz-surface: #ffffff;
+  --viz-grid: #e2e8f0;
+  --viz-axis: #94a3b8;
+  --viz-ink-muted: #64748b;
+}
+
+.dark .viz {
+  --viz-series-1: #0284c7;
+  --viz-series-2: #059669;
+
+  /* Reversed against the light block on purpose — see the note there. On
+     #102a43 the lightest step carries the most contrast, so it belongs to the
+     worst bucket. Validated as a set against this surface. */
+  --viz-ord-1: #0284c7;
+  --viz-ord-2: #38bdf8;
+  --viz-ord-3: #7dd3fc;
+  --viz-ord-4: #bae6fd;
+
+  --viz-surface: #102a43;
+  --viz-grid: #1b3a5c;
+  --viz-axis: #5680ab;
+  --viz-ink-muted: #8aa8c9;
+}
+
+/* Recharts draws its own focus outline on the wrapper; suppress it so keyboard
+   focus lands on our own interactive elements instead. */
+.viz .recharts-wrapper:focus {
+  outline: none;
+}

@@ -67,6 +67,29 @@ export interface MemberDebts {
   paidHistory: DebtItem[];
 }
 
+/** One month of billing activity, for the trend chart. */
+export interface MonthlyPoint {
+  /** 'YYYY-MM'. */
+  month: string;
+  /** Total split across members for bills dated in this month. */
+  billed: number;
+  /** Total settled during this month, regardless of when the bill was raised. */
+  collected: number;
+}
+
+/**
+ * Outstanding money grouped by how overdue it is.
+ *
+ * Ordered buckets, worst last. This is the one view that says whether the
+ * club has a recent problem or a chronic one — a total alone cannot.
+ */
+export interface AgingBucket {
+  key: 'current' | 'd1_7' | 'd8_30' | 'd30_plus';
+  label: string;
+  amount: number;
+  count: number;
+}
+
 export interface DashboardData {
   stats: { totalDebt: number; overdueCount: number; paidAmount: number };
   overdueDebts: Array<{
@@ -77,6 +100,9 @@ export interface DashboardData {
     daysOverdue: number;
   }>;
   byMember: Array<{ memberId: string; memberName: string; totalDebt: number }>;
+  /** Oldest first, most recent last. Up to 6 months. */
+  monthly: MonthlyPoint[];
+  aging: AgingBucket[];
 }
 
 /** Runtime config keys mirrored from CONFIG.DEFAULT_CONFIG. */

@@ -10,9 +10,25 @@ export default defineConfig({
     // every returning member's cache.
     rollupOptions: {
       output: {
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-dom/client'],
-          icons: ['lucide-react'],
+        /**
+         * Function form rather than the object map: with the object form,
+         * adding the charts entry made Rollup fold React into the main bundle
+         * (the react chunk came out at 0.04 kB). Matching on the resolved
+         * module path is unambiguous.
+         */
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          // Recharts and its d3 dependencies: ~150 kB gzipped, used only by
+          // the admin-only Dashboard, which is a lazy route. Members never
+          // download this.
+          if (/node_modules\/(recharts|d3-|victory-|internmap|delaunator|robust-predicates)/.test(id)) {
+            return 'charts';
+          }
+          // Split the framework out so a UI change does not invalidate it in
+          // every returning member's cache.
+          if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
+          if (id.includes('node_modules/lucide-react/')) return 'icons';
+          return undefined;
         },
       },
     },

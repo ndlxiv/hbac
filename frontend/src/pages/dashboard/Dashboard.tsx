@@ -1,5 +1,8 @@
 import { AlertTriangle, PieChart, RefreshCw, TrendingUp } from 'lucide-react';
 import { useMemo } from 'react';
+import { AgingChart } from '../../components/charts/AgingChart';
+import { MonthlyTrendChart } from '../../components/charts/MonthlyTrendChart';
+import { TopDebtorsChart } from '../../components/charts/TopDebtorsChart';
 import { useDashboard } from '../../services/queries';
 
 export function Dashboard() {
@@ -8,8 +11,6 @@ export function Dashboard() {
   const { data, isPending: loading, isFetching, refetch } = useDashboard();
 
   const topDebtors = useMemo(() => (data?.byMember ?? []).filter((m) => m.totalDebt > 0), [data]);
-  /** Bar scale reference; >= 1 so an empty list cannot divide by zero. */
-  const maxDebt = useMemo(() => topDebtors.reduce((mx, m) => Math.max(mx, m.totalDebt), 1), [topDebtors]);
 
   if (loading) {
     return (
@@ -81,56 +82,43 @@ export function Dashboard() {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
+      {/* Charts. Two comparably-weighted panels, then the roster split. */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <MonthlyTrendChart data={data.monthly} isFetching={isFetching} />
+        <AgingChart data={data.aging} isFetching={isFetching} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
         <div className="lg:col-span-7">
-          <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">Top nợ</h3>
-          <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-            {topDebtors.slice(0, 8).map((m) => (
-              <div key={m.memberId} className="flex items-center gap-3">
-                <span className="w-24 shrink-0 truncate text-sm font-medium text-slate-700 dark:text-slate-200 sm:w-32">
-                  {m.memberName}
-                </span>
-                <div className="h-3.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-900">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-brand-500 to-brand-400"
-                    style={{ width: `${Math.max(4, Math.round((m.totalDebt / maxDebt) * 100))}%` }}
-                  />
-                </div>
-                <span className="w-20 shrink-0 text-right text-sm font-bold text-slate-800 dark:text-slate-100 sm:w-24">
-                  {m.totalDebt.toLocaleString()}
-                </span>
-              </div>
-            ))}
-            {topDebtors.length === 0 && (
-              <div className="py-6 text-center text-xs text-slate-400">Không có khoản nợ nào 🎉</div>
-            )}
-          </div>
+          <TopDebtorsChart data={topDebtors} isFetching={isFetching} />
         </div>
 
         <div className="lg:col-span-5">
-          <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-400">
-            <AlertTriangle size={14} className="text-rose-500" /> Cần nhắc nhở
-          </h3>
-          <div className="max-h-[440px] space-y-2 overflow-y-auto rounded-2xl border border-slate-100 bg-white p-2 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-            {data.overdueDebts.map((d, i) => (
-              <div
-                key={`${d.billId}-${d.memberName}-${i}`}
-                className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 dark:border-rose-500/40 dark:bg-rose-500/15"
-              >
-                <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
-                  {d.memberName || 'Unknown'}
+          <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+            <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-slate-700 dark:text-slate-200">
+              <AlertTriangle size={14} className="text-rose-500" /> Cần nhắc nhở
+            </h3>
+            <div className="max-h-[300px] space-y-2 overflow-y-auto">
+              {data.overdueDebts.map((d, i) => (
+                <div
+                  key={`${d.billId}-${d.memberName}-${i}`}
+                  className="rounded-xl border border-rose-200 bg-rose-50 p-2.5 dark:border-rose-500/40 dark:bg-rose-500/15"
+                >
+                  <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                    {d.memberName || 'Unknown'}
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                    {d.description} • {d.amount.toLocaleString('vi-VN')} đ
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1 text-xs font-bold text-rose-600 dark:text-rose-400">
+                    <AlertTriangle size={12} /> Quá hạn {d.daysOverdue} ngày
+                  </div>
                 </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400">
-                  {d.description} • {d.amount.toLocaleString()} đ
-                </div>
-                <div className="mt-0.5 flex items-center gap-1 text-xs font-bold text-rose-600 dark:text-rose-400">
-                  <AlertTriangle size={12} /> Quá hạn {d.daysOverdue} ngày
-                </div>
-              </div>
-            ))}
-            {data.overdueDebts.length === 0 && (
-              <div className="py-6 text-center text-xs text-slate-400">Không có khoản quá hạn 🎉</div>
-            )}
+              ))}
+              {data.overdueDebts.length === 0 && (
+                <div className="py-6 text-center text-xs text-slate-400">Không có khoản quá hạn 🎉</div>
+              )}
+            </div>
           </div>
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { splitEqually } from '../src/domain/bills';
+import { recentMonths } from '../src/domain/queries';
 import { isQuotaExceeded } from '../src/mail/quota';
 import { removeVietnamese, transferContent, vietQrUrl } from '../src/lib/qr';
 import { escapeHtml } from '../src/mail/templates';
@@ -117,5 +118,26 @@ describe('escapeHtml', () => {
   it('renders null and undefined as empty', () => {
     expect(escapeHtml(null)).toBe('');
     expect(escapeHtml(undefined)).toBe('');
+  });
+});
+
+describe('recentMonths', () => {
+  it('returns the requested count, oldest first, ending on the current month', () => {
+    const months = recentMonths(6, new Date('2026-09-24T00:00:00Z'));
+    expect(months).toEqual(['2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09']);
+  });
+
+  it('crosses the year boundary correctly', () => {
+    // Month arithmetic that just subtracts from getMonth() produces '2026-00'
+    // or wraps to the wrong year here.
+    expect(recentMonths(4, new Date('2027-02-15T00:00:00Z'))).toEqual(['2026-11', '2026-12', '2027-01', '2027-02']);
+  });
+
+  it('does not skip a month when run on the 31st', () => {
+    // Constructing from day-of-month instead of day 1 makes 31 Mar roll
+    // "one month back" into 3 Mar, duplicating the month.
+    const months = recentMonths(3, new Date('2026-03-31T00:00:00Z'));
+    expect(months).toEqual(['2026-01', '2026-02', '2026-03']);
+    expect(new Set(months).size).toBe(3);
   });
 });
