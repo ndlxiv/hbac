@@ -1,40 +1,37 @@
 # Rule — API contract
 
-**Applies to:** adding, removing or changing any call between frontend and backend.
+**Applies to:** adding, removing or changing any call between the SPA and the API.
 
 ## The rule
 
-`shared/contract/src/actions.ts` is the only place the API is declared. Never
-edit `backend/src/98_actions.generated.js`, and never add a method to the
-frontend `api` object by hand — it is generated.
+`shared/contract/src/actions.ts` is the only place the API is declared. The
+frontend client and the Worker's routes are both derived from it; no route
+table is maintained by hand.
 
 ## Adding an endpoint
 
-1. Add the entry to `ACTIONS` in `shared/contract/src/actions.ts`
-   (`args`, `auth`, `tokenArg`).
-2. Add the matching line to `ApiSignatures` in the same file. Skipping this
-   fails the build with a message naming the action — that is the guard.
-3. `npm run build -w @hbac/contract && npm run gen:router`, then commit the
-   regenerated `98_actions.generated.js`.
-4. Write the handler as a top-level function in the right `backend/src/*.js`
-   module. The router finds it by name.
-5. Add the file to `filePushOrder` in `backend/.clasp.json.example` if it is new
-   — `test/router.test.js` fails otherwise.
+1. Add the entry to `ACTIONS`: `method`, `path`, `args`, `auth`.
+2. Add the matching line to `ApiSignatures`. Omitting it fails the build with a
+   message naming the action — that is the guard.
+3. Add the handler to `api/src/routes/handlers.ts`. `api/test/contract.test.ts`
+   fails if an action has no handler, or a handler no action.
 
-## `tokenArg`
+## Rules the tests enforce
 
-Records where the session token actually sits. The positions are inconsistent
-for historical reasons: most endpoints take it first, the older admin endpoints
-take it last (that slot used to hold a password), and `createBill` carries it
-inside the payload object.
+- **Path parameters must be the leading `args`, in order.** The router fills
+  `:params` from the first arguments; a mismatch would pass a body value as a
+  path segment.
+- **No two actions may share a method and path.** One would silently shadow the
+  other at startup.
+- **Exactly three actions are `public`.** Anything else marked public is
+  unauthenticated on the open internet.
 
-Recording the real position is what lets the router enforce auth generically.
-**Do not "tidy" the positions** without changing both sides in the same commit
-— it is a breaking wire change.
+## Auth
 
-## Why it is set up this way
+The session token travels in `Authorization: Bearer`, never as an argument.
+Handlers receive an already-resolved `member`; they do not re-check the token.
 
-Before this, the frontend `api` object and the backend `switch(action)` listed
-the same 30 actions independently and were kept in step by hand. A typo in
-either was invisible until a user hit it. `npm run check:contract` in CI now
-fails the PR instead.
+The Apps Script version had to pass the token positionally — first for most
+actions, last for the older admin ones, inside the payload for createBill —
+because `doPost` could not read request headers. That is gone; do not
+reintroduce a token argument.

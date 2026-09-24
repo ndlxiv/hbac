@@ -1,0 +1,11 @@
+# Local development secrets. Gitignored — never commit real values.
+# Production uses `wrangler secret put <NAME>` instead.
+AUTH_SECRET=
+
+# Leave the SMTP block unset to exercise the "mail not configured" path, or
+# fill it in to send real mail from `wrangler dev`.
+# SMTP_HOST=smtp.mx.cloudflare.net
+# SMTP_PORT=465
+# SMTP_USER=api_token
+# SMTP_PASS=
+# MAIL_FROM=no-reply@example.com

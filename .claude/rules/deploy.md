@@ -1,41 +1,72 @@
 # Rule — Deployment
 
-**Applies to:** shipping anything. Three pieces deploy separately.
+**Applies to:** shipping anything.
 
-| Piece | Command | Notes |
-|---|---|---|
-| Frontend | `vercel --prod` (repo root) | Builds `frontend/`, publishes `frontend/dist` |
-| Backend | `npm run deploy:backend` | `clasp push && clasp deploy` |
-| Mailer | `npm run deploy:mailer` | Separate Vercel project, root `mailer/` |
+One Worker serves the whole system: the SPA from `[assets]`, the API from
+`/api/*`, and the scheduled jobs from Cron Triggers.
 
-## Order matters
+```bash
+npm run deploy        # builds the frontend, then `wrangler deploy`
+```
 
-Deploy the **backend first** when a change touches the contract. The frontend
-build is typed against the contract, so a frontend that expects a new endpoint
-will call one the deployed backend does not have yet.
+## First-time setup
 
-## Apps Script
+```bash
+npx wrangler login
 
-`clasp deploy` creates a **new version of the existing deployment**, so the
-`/exec` URL is unchanged and the frontend's `VITE_WEB_APP_URL` keeps working.
-Creating a *new deployment* in the web UI instead mints a different URL and
-breaks the frontend until it is updated.
+# Create the resources, then paste the returned ids into api/wrangler.toml.
+npx wrangler d1 create hbac-finance
+npx wrangler kv namespace create CACHE
 
-> **Never edit files in the Apps Script web editor.** `clasp push` overwrites
-> whatever is there. An edit made in the browser is lost, silently, at the next
-> deploy. This is the main thing the clasp migration bought and the main way to
-> throw it away.
+npm run db:migrate:remote
 
-## Secrets
+# Secrets. Never in wrangler.toml — that file is committed.
+openssl rand -hex 32 | npx wrangler secret put AUTH_SECRET --config api/wrangler.toml
+npx wrangler secret put SMTP_HOST   --config api/wrangler.toml
+npx wrangler secret put SMTP_PORT   --config api/wrangler.toml   # 465
+npx wrangler secret put SMTP_USER   --config api/wrangler.toml
+npx wrangler secret put SMTP_PASS   --config api/wrangler.toml
+npx wrangler secret put MAIL_FROM   --config api/wrangler.toml
+```
 
-`MAILER_URL` and `MAILER_SHARED_SECRET` go in **Script Properties**
-(Project Settings), never in the `SystemConfig` sheet — anyone who can open the
-spreadsheet can read that sheet.
+`AUTH_SECRET` must be at least 32 characters; the code refuses to sign with
+anything shorter and says so, rather than failing with an opaque SubtleCrypto
+error.
 
-SMTP credentials live in the mailer's Vercel environment variables only.
+**Rotating `AUTH_SECRET` logs everyone out**, because every existing token was
+signed with the old key. That is the emergency revocation lever.
 
-## Switching mail transport
+## SMTP on Workers — the two constraints
 
-`MAIL_TRANSPORT` in the `SystemConfig` sheet: `mailapp` (default) or `smtp`.
-It is read at call time, so flipping it takes effect immediately with no
-redeploy. That is the rollback path if SMTP has an incident.
+- **Port 25 is blocked.** Only 587 and 465 are reachable.
+- **Use 465 (implicit TLS).** `startTls()` is unreliable on workerd
+  ([workerd#2712](https://github.com/cloudflare/workerd/issues/2712)), so 587
+  is the fragile path. Cloudflare's own `smtp.mx.cloudflare.net:465` is
+  implicit TLS for exactly this reason.
+
+Switching provider is a config change, not a deploy: set `MAIL_PROVIDER` in the
+`system_config` table to `smtp` or `resend`.
+
+```bash
+npx wrangler d1 execute hbac-finance --remote \
+  --command "UPDATE system_config SET value='resend' WHERE key='MAIL_PROVIDER'"
+```
+
+## Local development
+
+```bash
+cp api/.dev.vars.example api/.dev.vars   # then fill in AUTH_SECRET
+npm run db:migrate:local
+npm run build          # the Worker serves frontend/dist, so build first
+npm run dev            # wrangler dev on :8787, SPA + API together
+```
+
+`VITE_USE_MOCK=1 npm run dev:frontend` runs the UI alone against fixtures, with
+no Worker and no database.
+
+## Migrating data in
+
+See [`docs/migration.md`](../../docs/migration.md). The short version: the
+Google Sheet is never modified, the tool refuses rather than guesses, and the
+outstanding-per-member total it prints must match both the old app before the
+import and D1 after it.

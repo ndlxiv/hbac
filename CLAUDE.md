@@ -4,21 +4,22 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-HBAC Finance Hub — a club bill-splitting / debt-tracking app (Vietnamese UI).
+HBAC Finance Hub — a club bill-splitting / debt-tracking app (Vietnamese UI),
+running entirely on Cloudflare.
 
 ## Monorepo Layout
 
 ```
-frontend/          ← React app (Vite, React 18, TypeScript, Tailwind v3) → Vercel
-backend/           ← Google Apps Script API + the Google Sheet that is the database → clasp
-mailer/            ← SMTP service (Node, nodemailer) → Vercel, separate project
-shared/contract/   ← THE API CONTRACT: 30 actions, domain types, error codes
-docs/              ← decisions.md (highest-priority source), architecture, roadmap, deploy
-.claude/rules/     ← rules that apply to specific kinds of change (not auto-loaded)
-.claude/tools/     ← gen-router.mjs
+frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
+api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
+shared/contract/   THE API CONTRACT: 30 actions, domain types, error codes
+tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
+docs/              decisions.md (highest-priority source), architecture, migration
+.claude/rules/     rules per kind of change (not auto-loaded)
 ```
 
-npm workspaces. Node ≥ 20.
+npm workspaces. Node ≥ 20. **One Worker serves everything** — the SPA, the API
+and the scheduled jobs — so there is a single deploy and no CORS.
 
 ## Dev Onboarding
 
@@ -26,17 +27,12 @@ npm workspaces. Node ≥ 20.
 npm ci
 npm run build -w @hbac/contract     # other packages type against its output
 
-# Frontend, against the live backend
-npm run dev
+cp api/.dev.vars.example api/.dev.vars   # fill in AUTH_SECRET (>= 32 chars)
+npm run db:migrate:local
+npm run build                        # the Worker serves frontend/dist
+npm run dev                          # wrangler dev on :8787 — SPA + API together
 
-# Frontend, fully offline (fixtures, no network, no real data)
-VITE_USE_MOCK=1 npm run dev
-
-# Backend: needs a scriptId
-cd backend && cp .clasp.json.example .clasp.json && npx clasp login
-
-# Mailer: needs SMTP credentials
-cd mailer && cp .env.example .env
+VITE_USE_MOCK=1 npm run dev:frontend # UI alone, fixtures, no Worker, no DB
 ```
 
 ## Commands
@@ -44,14 +40,13 @@ cd mailer && cp .env.example .env
 ```bash
 npm run build            # contract, then frontend
 npm run typecheck        # tsc -b across every workspace
-npm run test             # all workspaces (56 tests)
-npm run check:contract   # fails if the generated dispatch table is stale
-npm run gen:router       # regenerate it
+npm run test             # all workspaces
+node --test tools/migrate.test.mjs   # the migration tool
+npm run deploy           # build + wrangler deploy
 
-npm run test -w @hbac/backend    # runs the real Apps Script sources in a mocked VM
-npm run deploy:backend           # clasp push && clasp deploy
-npm run deploy:mailer            # vercel --prod
-vercel --prod                    # frontend, from the repo root
+npm run db:migrate:local
+npm run db:migrate:remote
+npx wrangler d1 execute hbac-finance --local --command "SELECT ..."
 ```
 
 There is no linter configured yet.
@@ -73,81 +68,98 @@ file is fine.
 
 ## Rules — read the relevant one before touching that area
 
-They are **not** auto-loaded; this table is the only pointer to them.
+Not auto-loaded; this table is the only pointer to them.
 
 | Rule | Applies to |
 |---|---|
-| [`.claude/rules/api-contract.md`](.claude/rules/api-contract.md) | Any change to a call between frontend and backend. The contract is generated — never hand-edit `98_actions.generated.js` or the frontend `api` object |
-| [`.claude/rules/deploy.md`](.claude/rules/deploy.md) | Shipping. Three pieces deploy separately, order matters, and **never edit in the Apps Script web editor** |
-| [`.claude/rules/ui-conventions.md`](.claude/rules/ui-conventions.md) | Anything in `frontend/src`. Toast/confirm instead of alert, brand/navy palette, `dark:` on every surface, per-action loading |
+| [`.claude/rules/api-contract.md`](.claude/rules/api-contract.md) | Any call between SPA and API. The contract generates both sides; tests enforce its invariants |
+| [`.claude/rules/deploy.md`](.claude/rules/deploy.md) | Shipping, secrets, and the two SMTP-on-Workers constraints |
+| [`.claude/rules/ui-conventions.md`](.claude/rules/ui-conventions.md) | Anything in `frontend/src` |
 
 ## Architecture
 
 Full diagram: [`docs/architecture.md`](docs/architecture.md).
 
+### Why Cloudflare works here
+
+The blocking question was email. Apps Script could not open a TCP socket, which
+is why the previous design needed a separate Node service just to reach an SMTP
+server. **Workers can** (`cloudflare:sockets`), so SMTP is spoken directly and
+that service is gone.
+
 ### The contract is the centre
 
-`shared/contract/src/actions.ts` declares all 30 actions once: name, argument
-order, auth level, and **where the session token sits** (`tokenArg` — first for
-most, last for the older admin endpoints, inside the payload for `createBill`).
+`shared/contract/src/actions.ts` declares all 30 actions once: HTTP method,
+path, argument names, auth level. The frontend's typed client and the Worker's
+route registration are both derived from it.
 
-Three consumers read it: the frontend's typed client, the backend's generated
-dispatch table, and CI. Adding an endpoint means editing that one file and
-running `npm run gen:router`.
+The session token travels in `Authorization: Bearer`. Do not reintroduce a
+token argument.
 
 ### Layer rules
 
 ```
 frontend/src/
-  features/      screens. Import getApi(), NEVER a transport
+  pages/         screens. Use hooks from services/, NEVER the api client directly
+  services/      React Query hooks; the only place queries and mutations live
+  routes/        router config, role guard, nav table
   components/    shared widgets, no data fetching
   api/           transport implementations + the generated client
   lib/           pure helpers, unit-tested
 
-backend/src/     numeric prefixes pin the concatenation order clasp uses
-  00_config      CONFIG, enums, DEFAULT_CONFIG
-  10_sheets      the only module that talks to SpreadsheetApp for member/config/log rows
-  20_auth        hashing, HMAC tokens, OTP, login
-  30..50         domain: members, bills, queries, approvals
-  60/61_mail     templates + the transport seam
-  70_triggers    scheduled jobs
-  99_router      doGet/doPost, dispatch + auth from 98_actions.generated.js
+api/src/
+  index.ts       Hono app: route registration from the contract, error boundary
+  routes/        one handler per action; auth already resolved by the router
+  domain/        auth, members, bills, queries, approvals, notify
+  db/            D1 access; the only place SQL lives
+  mail/          provider strategy, templates, quota detection
+  lib/           crypto (PBKDF2 + HMAC), QR, errors
+  scheduled.ts   Cron Triggers
 ```
 
-### Backend structure notes
+### Database
 
-Apps Script shares one global scope and concatenates files in project order, so
-`filePushOrder` in `backend/.clasp.json.example` pins that order and a test
-fails if a source file is missing from it.
+D1 (SQLite). Constraints live in the schema, not only in code: `UNIQUE(email)`,
+`FOREIGN KEY`, `CHECK(total_amount > 0)`, `ON DELETE CASCADE`.
 
-`CONFIG` in `00_config.js` holds sheet names, 1-based column maps and enums.
-Runtime behaviour is read from the `SystemConfig` sheet via
-`getConfigValue(key, default)` — **change behaviour there, not in code**.
+Money-touching writes use `db.batch()` so a bill and its splits commit together
+— a partial write used to leave an "orphan bill".
+
+Runtime behaviour is read from the `system_config` table (`CLUB_NAME`,
+`MAX_REMINDERS`, `MAIL_PROVIDER`, …). **Change behaviour there, not in code.**
+
+### Auth
+
+Stateless HMAC tokens carrying member id, role and a version. Bumping a
+member's `token_version` revokes every token they hold — which is what a
+password change, a role change and a deactivation all do.
+
+Passwords are PBKDF2-SHA256, 100k iterations, per-password salt.
+
+OTP codes and login throttling live in KV, which has native TTL.
 
 ### Email
 
-`sendMail_()` in `61_mail_transport.js` is the only place `MailApp` is
-referenced; a test fails if another module calls it directly.
+`api/src/mail/send.ts` is the single seam. It picks a `MailProvider` from the
+`MAIL_PROVIDER` config value — the coordinator pattern taken from
+`BKCLab/ediploma-v5`, so the email vendor stays a configuration choice.
 
-**Apps Script cannot speak SMTP** — `UrlFetchApp` is HTTP-only, there are no raw
-sockets. Real SMTP goes through the `mailer` workspace over an HMAC-signed POST.
-`MAIL_TRANSPORT` in `SystemConfig` picks the channel (`mailapp` default, `smtp`
-opt-in) and is read at call time, so switching back needs no redeploy.
+`quota.ts` distinguishes "you have hit a sending limit" from an ordinary
+delivery failure, because they need opposite responses: stop the batch versus
+skip this address and continue.
 
 ## Testing
 
 | Suite | What it covers |
 |---|---|
+| `api` (Vitest) | PBKDF2 and token round-trips, forgery and expiry; split arithmetic; quota detection; contract invariants |
 | `frontend` (Vitest) | Pure logic: CSV export (formula-injection defusing), log filtering |
-| `backend` (Vitest + VM) | Loads the **real** sources via `filePushOrder` into a mocked Apps Script global scope. Proves every contract action resolves to a function, and that the router enforces auth from the contract |
-| `mailer` (Vitest) | Signature verification, payload validation, and `signature-compat.test.ts` — signs with the real Apps Script code and verifies with the real mailer code |
+| `tools` (node:test) | The migration tool: CSV edge cases, SQL escaping, and every refusal path |
 
-`signature-compat` is the one to keep working: the two sides are independent
-implementations of the same HMAC scheme, and drift would surface in production
-only as "all email stopped".
+The split-arithmetic property test is the one to keep: it asserts the parts
+always sum back to the total, which is the bug the old `Math.floor` version had.
 
 ## Deployment
 
-See [`.claude/rules/deploy.md`](.claude/rules/deploy.md). Short version: three
-separate deploys; backend first when the contract changed; `clasp deploy` keeps
-the `/exec` URL stable; never edit in the Apps Script web editor.
+See [`.claude/rules/deploy.md`](.claude/rules/deploy.md). One `npm run deploy`.
+Migrating existing data: [`docs/migration.md`](docs/migration.md).

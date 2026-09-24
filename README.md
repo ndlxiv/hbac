@@ -4,25 +4,32 @@
 thành viên, sinh mã QR chuyển khoản (VietQR), gửi email thông báo & nhắc nợ,
 xác nhận thanh toán.
 
-> **Live:** https://hbac-finance.vercel.app/
+Chạy hoàn toàn trên **Cloudflare**.
 
 ## Kiến trúc
 
-| Workspace | Vai trò | Deploy |
-|---|---|---|
-| `frontend/` | React 18 + Vite + TypeScript, Tailwind v3 | Vercel |
-| `backend/` | Google Apps Script — API + Google Sheets làm database | `clasp` |
-| `mailer/` | Service SMTP (Node + nodemailer) | Vercel (project riêng) |
-| `shared/contract/` | Hợp đồng API: 30 action, domain types, mã lỗi | — |
+```
+Một Worker duy nhất:
+  [assets]     → frontend/dist   (SPA)
+  /api/*       → Hono            (API)
+  scheduled()  → Cron Triggers   (nhắc nợ, digest duyệt)
+       ├── D1   dữ liệu
+       ├── KV   OTP, chống brute-force
+       └── SMTP qua cloudflare:sockets, cổng 465
+```
+
+| Workspace | Vai trò |
+|---|---|
+| `frontend/` | React 18 + Vite + TS + Tailwind, React Query + react-router |
+| `api/` | Cloudflare Worker: Hono + D1 + KV + Cron |
+| `shared/contract/` | Hợp đồng API: 30 action (method, path, args, auth) |
+| `tools/` | Công cụ di trú Sheets → D1 |
 
 Sơ đồ đầy đủ: [`docs/architecture.md`](docs/architecture.md).
 
-**Hai điểm nối quan trọng:**
-
-- `shared/contract` là nguồn sự thật duy nhất. Client frontend và bảng dispatch
-  backend đều **sinh ra** từ đó; CI fail nếu lệch. Thêm endpoint = sửa một file.
-- `Transport` tách UI khỏi Apps Script. Không màn hình nào biết backend là gì;
-  đổi sang REST/Supabase sau này là viết một transport mới và sửa một dòng.
+**Vì sao Cloudflare khả thi:** điểm chặn duy nhất là gửi mail. Apps Script không
+mở được TCP socket — đó là lý do kiến trúc cũ phải có một service Node riêng chỉ
+để nói SMTP. Workers thì mở được, nên SMTP nói thẳng và service đó bị xoá.
 
 ## Bắt đầu
 
@@ -30,37 +37,44 @@ Sơ đồ đầy đủ: [`docs/architecture.md`](docs/architecture.md).
 npm ci
 npm run build -w @hbac/contract
 
-npm run dev                      # chạy với backend thật
-VITE_USE_MOCK=1 npm run dev      # chạy offline hoàn toàn, dữ liệu giả
+cp api/.dev.vars.example api/.dev.vars   # điền AUTH_SECRET (>= 32 ký tự)
+npm run db:migrate:local
+npm run build
+npm run dev                              # http://127.0.0.1:8787 — SPA + API
+
+VITE_USE_MOCK=1 npm run dev:frontend     # chỉ UI, dữ liệu giả, không cần DB
 ```
 
 ## Lệnh hay dùng
 
 ```bash
-npm run build            # contract -> frontend
 npm run typecheck        # tsc -b toàn repo
-npm run test             # 56 test trên 3 workspace
-npm run check:contract   # bắt lệch giữa contract và backend
+npm run test             # test mọi workspace
+npm run deploy           # build + wrangler deploy (một lệnh, một Worker)
 
-npm run deploy:backend   # clasp push && clasp deploy
-npm run deploy:mailer    # vercel --prod
-vercel --prod            # frontend (từ thư mục gốc)
+npm run db:migrate:local
+npm run db:migrate:remote
 ```
 
 ## Email
 
-Mặc định gửi bằng `MailApp` của Apps Script (trần 100 mail/ngày với Gmail
-thường). Bật SMTP thật bằng cách đổi `MAIL_TRANSPORT` thành `smtp` trong sheet
-`SystemConfig` — có hiệu lực ngay, không cần redeploy, và lùi lại cũng vậy.
+Chọn nhà cung cấp bằng `MAIL_PROVIDER` trong bảng `system_config` (`smtp` hoặc
+`resend`) — đổi là có hiệu lực ngay, không cần redeploy.
 
-Chi tiết: [`mailer/README.md`](mailer/README.md).
+Hai ràng buộc của SMTP trên Workers: **cổng 25 bị chặn**, và **dùng 465
+(implicit TLS)** chứ không phải 587 vì `startTls` trên workerd có bug.
+
+## Chuyển dữ liệu từ Google Sheets
+
+Xem [`docs/migration.md`](docs/migration.md). Tóm tắt: Sheet **không bị sửa**,
+công cụ **từ chối thay vì đoán**, và tổng nợ nó in ra phải khớp với app cũ
+trước khi import và với D1 sau khi import.
 
 ## Tài liệu
 
 | File | Nội dung |
 |---|---|
-| [`docs/decisions.md`](docs/decisions.md) | Quyết định đã chốt — **ưu tiên cao nhất** khi có mâu thuẫn |
-| [`docs/architecture.md`](docs/architecture.md) | Sơ đồ, các điểm nối, mô hình dữ liệu, auth |
-| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Việc còn lại theo P0–P3 |
-| [`docs/DEPLOY.md`](docs/DEPLOY.md) | Hướng dẫn deploy chi tiết |
+| [`docs/decisions.md`](docs/decisions.md) | Quyết định đã chốt — **ưu tiên cao nhất** |
+| [`docs/architecture.md`](docs/architecture.md) | Sơ đồ, các seam, mô hình dữ liệu, auth |
+| [`docs/migration.md`](docs/migration.md) | Quy trình cutover từ Sheets |
 | [`CLAUDE.md`](CLAUDE.md) | Hướng dẫn cho Claude Code |

@@ -1,0 +1,121 @@
+import { describe, expect, it } from 'vitest';
+import { splitEqually } from '../src/domain/bills';
+import { isQuotaExceeded } from '../src/mail/quota';
+import { removeVietnamese, transferContent, vietQrUrl } from '../src/lib/qr';
+import { escapeHtml } from '../src/mail/templates';
+
+describe('splitEqually', () => {
+  it('divides evenly when it divides evenly', () => {
+    expect([...splitEqually(90_000, ['1', '2', '3']).values()]).toEqual([30_000, 30_000, 30_000]);
+  });
+
+  it('never loses the remainder', () => {
+    // The old implementation floored each share, so 100000/3 produced
+    // 33333 x 3 = 99999 and a bill that could not be reconciled.
+    const parts = [...splitEqually(100_000, ['1', '2', '3']).values()];
+    expect(parts).toEqual([33_334, 33_333, 33_333]);
+    expect(parts.reduce((a, b) => a + b, 0)).toBe(100_000);
+  });
+
+  it.each([
+    [1, 3],
+    [2, 3],
+    [7, 4],
+    [999_999, 7],
+    [1, 1],
+  ])('total %i across %i members always sums back to the total', (total, n) => {
+    const ids = Array.from({ length: n }, (_, i) => String(i));
+    const parts = [...splitEqually(total, ids).values()];
+    expect(parts.reduce((a, b) => a + b, 0)).toBe(total);
+    // And no share is more than 1đ away from any other.
+    expect(Math.max(...parts) - Math.min(...parts)).toBeLessThanOrEqual(1);
+  });
+
+  it('returns nothing for an empty member list instead of dividing by zero', () => {
+    expect(splitEqually(1000, []).size).toBe(0);
+  });
+});
+
+describe('isQuotaExceeded', () => {
+  it.each([
+    'Daily user sending quota exceeded',
+    '550 5.4.5 Daily sending limit exceeded',
+    'dailyLimitExceeded',
+    'HTTP 429 Too Many Requests',
+    'Throttling: rate limit reached',
+  ])('recognises %j as a quota limit', (msg) => {
+    expect(isQuotaExceeded(new Error(msg))).toBe(true);
+  });
+
+  it.each(['Connection refused', 'Invalid recipient', 'certificate expired'])(
+    'does not mistake %j for a quota limit',
+    (msg) => {
+      // These mean "skip this address"; a quota error means "stop the batch".
+      expect(isQuotaExceeded(new Error(msg))).toBe(false);
+    },
+  );
+
+  it('walks the cause chain, because providers wrap the real reason', () => {
+    const inner = new Error('daily sending quota exceeded');
+    const outer = new Error('send failed', { cause: inner });
+    expect(isQuotaExceeded(outer)).toBe(true);
+  });
+
+  it('survives a cause cycle without hanging', () => {
+    const a = new Error('a') as Error & { cause?: unknown };
+    const b = new Error('b') as Error & { cause?: unknown };
+    a.cause = b;
+    b.cause = a;
+    expect(isQuotaExceeded(a)).toBe(false);
+  });
+
+  it('handles non-Error values', () => {
+    expect(isQuotaExceeded('rate limit')).toBe(true);
+    expect(isQuotaExceeded(null)).toBe(false);
+    expect(isQuotaExceeded(undefined)).toBe(false);
+  });
+});
+
+describe('transfer memos', () => {
+  it('strips diacritics, because bank memos must be ASCII', () => {
+    expect(removeVietnamese('Nguyễn Văn An')).toBe('Nguyen Van An');
+    expect(removeVietnamese('Đặng Thị Đào')).toBe('Dang Thi Dao');
+  });
+
+  it('builds a memo from the club, bill id and last name', () => {
+    expect(transferContent('HBAC', 12, 'Nguyễn Văn An')).toBe('HBAC 12 AN');
+  });
+
+  it('stays within the length banks accept', () => {
+    const memo = transferContent('HBAC', 1, 'A'.repeat(200));
+    expect(memo.length).toBeLessThanOrEqual(40);
+  });
+});
+
+describe('vietQrUrl', () => {
+  it('returns empty when the payer has no bank details', () => {
+    // The UI then renders the card without a broken image.
+    expect(vietQrUrl({ bankCode: '', bankNumber: '', bankOwner: '' }, 1000, 'X')).toBe('');
+    expect(vietQrUrl({ bankCode: 'VCB', bankNumber: '', bankOwner: '' }, 1000, 'X')).toBe('');
+  });
+
+  it('encodes the amount and memo', () => {
+    const url = vietQrUrl({ bankCode: 'VCB', bankNumber: '123', bankOwner: 'NGUYEN AN' }, 50_000, 'HBAC 1 AN');
+    expect(url).toContain('/VCB-123-compact2.png');
+    expect(url).toContain('amount=50000');
+    expect(url).toContain('addInfo=HBAC+1+AN');
+  });
+});
+
+describe('escapeHtml', () => {
+  it('neutralises markup in user-supplied names', () => {
+    // Member names come from a roster admins edit; they land in email bodies.
+    expect(escapeHtml('<script>alert(1)</script>')).toBe('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(escapeHtml(`" onload="x`)).toBe('&quot; onload=&quot;x');
+  });
+
+  it('renders null and undefined as empty', () => {
+    expect(escapeHtml(null)).toBe('');
+    expect(escapeHtml(undefined)).toBe('');
+  });
+});

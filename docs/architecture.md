@@ -1,66 +1,103 @@
 # Architecture
 
 ```
-                    ┌──────────────────────────────┐
-                    │  shared/contract             │
-                    │  30 actions: name, arity,    │
-                    │  auth level, token position  │
-                    └───────┬──────────────┬───────┘
-                   generates│              │generates
-                            ▼              ▼
-   ┌───────────────────────────┐   ┌──────────────────────────────┐
-   │ frontend  (Vercel)        │   │ backend  (Apps Script)       │
-   │                           │   │                              │
-   │ features/ ─▶ api client   │   │ 99_router.js                 │
-   │              │            │   │   dispatch + auth from       │
-   │              ▼            │   │   98_actions.generated.js    │
-   │           Transport ──────┼──▶│   │                          │
-   │           (gas | mock)    │   │   ▼                          │
-   └───────────────────────────┘   │ domain modules ─▶ Sheet      │
-                                   │        │                     │
-                                   │        ▼                     │
-                                   │  61_mail_transport.js        │
-                                   └────────┬─────────────────────┘
-                                   HMAC POST│ (or MailApp fallback)
-                                            ▼
-                                   ┌──────────────────────┐
-                                   │ mailer  (Vercel)     │
-                                   │ nodemailer ─▶ SMTP   │
-                                   └──────────────────────┘
+                         ┌───────────────────────────────┐
+                         │  shared/contract              │
+                         │  30 actions: method, path,     │
+                         │  args, auth level              │
+                         └──────┬───────────────┬─────────┘
+                        generates│               │generates
+                                 ▼               ▼
+   ┌─────────────────────────────────────────────────────────────────┐
+   │  ONE CLOUDFLARE WORKER                                          │
+   │                                                                 │
+   │   [assets] ── frontend/dist  (SPA, single-page-application      │
+   │                               fallback so deep links survive)   │
+   │                                                                 │
+   │   run_worker_first = ["/api/*"]                                 │
+   │        │                                                        │
+   │        ▼                                                        │
+   │   Hono ── auth (Bearer) ── handlers ── domain ──┬── D1  (data)   │
+   │                                                 ├── KV  (OTP,   │
+   │                                                 │      throttle)│
+   │                                                 └── mail/       │
+   │                                                       │         │
+   │   scheduled() ── Cron Triggers ───────────────────────┘         │
+   └───────────────────────────────────────────────┬─────────────────┘
+                                                   │ TCP :465
+                                                   ▼
+                                          ┌──────────────────┐
+                                          │  SMTP provider   │
+                                          └──────────────────┘
 ```
 
-## The two seams that matter
+## Why one Worker
 
-**`shared/contract`** — the frontend and backend never describe the API to each
-other; they both read it from one place. Adding an endpoint is one edit plus a
-codegen run.
+The SPA and the API share an origin, which removes two things at once: CORS,
+and the `Content-Type: text/plain` workaround the Apps Script version needed to
+avoid a preflight it could not answer. It also means one deploy instead of
+three.
 
-**`Transport`** (`frontend/src/api/transport.ts`) — no screen knows that the
-backend is Google Apps Script. Screens import `getApi()`; `main.tsx` is the only
-file that picks a transport. Replacing Apps Script with a REST or Supabase
-backend later means writing one new transport and changing one line, not
-rewriting `features/`.
+`run_worker_first = ["/api/*"]` keeps the SPA fallback from swallowing API
+routes: without it, `not_found_handling = "single-page-application"` would
+answer `/api/anything` with `index.html`.
 
-There is a third, smaller seam: **`sendMail_()`** in
-`backend/src/61_mail_transport.js`, the only place `MailApp` is referenced. A
-test fails if any other module calls it directly.
+## The seams
+
+**`shared/contract`** — the frontend and the API never describe the API to each
+other; both read it from one file. Tests assert the invariants the router
+relies on (path params are the leading args, no duplicate routes, exactly three
+public actions).
+
+**`Transport`** (`frontend/src/api/transport.ts`) — no screen knows what the
+backend is. Screens use hooks from `services/`, which use the generated client,
+which uses a transport chosen once in `main.tsx`. This is what made replacing
+Apps Script with a Worker a change to one file rather than to every screen.
+
+**`mail/send.ts`** — the only place a `MailProvider` is constructed. Swapping
+email vendor is a `system_config` value.
+
+## Why SMTP works here and did not before
+
+Apps Script offers `UrlFetchApp` (HTTP only) and no raw sockets, so port 587 or
+465 was simply unreachable; that is why the previous architecture had a
+separate Node service whose only job was to speak SMTP on Apps Script's behalf.
+
+Workers expose `connect()` from `cloudflare:sockets`. Two constraints apply:
+port 25 is blocked, and `startTls()` is unreliable on workerd
+([workerd#2712](https://github.com/cloudflare/workerd/issues/2712)) — so the
+code uses **465 with implicit TLS** and closes the socket in a `finally`,
+because an instance has a cap on concurrent connections.
 
 ## Data model
 
-The Google Sheet *is* the database. `CONFIG.COLS` in `backend/src/00_config.js`
-maps 1-based columns; `shared/contract/src/types.ts` describes the same rows as
-they cross the wire. When a column moves, both change together.
+D1 (SQLite). One table per old sheet tab:
 
-Sheets: `Bill`, `SplitDetail`, `Data` (members), `Bank`, `SystemLog`,
-`SystemConfig`, `RejectionHistory`.
+| Table | Was | Notable constraint |
+|---|---|---|
+| `members` | `Data` | `UNIQUE(email)`, `token_version` for revocation |
+| `bills` | `Bill` | `CHECK(total_amount > 0)`, FK to members |
+| `splits` | `SplitDetail` | `PK(bill_id, member_id)`, `ON DELETE CASCADE` |
+| `banks` | `Bank` | |
+| `system_config` | `SystemConfig` | runtime behaviour, client-safe keys allowlisted |
+| `system_log` | `SystemLog` | indexed for newest-first + level filter |
+| `rejection_history` | `RejectionHistory` | |
+
+Reads are indexed queries. Every one of them used to be a full-sheet read
+followed by a linear scan in JavaScript, which is the largest behavioural
+difference of the migration: cost no longer grows with the size of history.
 
 ## Auth
 
-Stateless HMAC session tokens signed by the backend, carrying a member id, role
-and a version. Bumping a member's version revokes every token they hold —
-that is what a password change does, which is why `changePassword` hands back a
-freshly signed token so the current session survives.
+Stateless HMAC-SHA256 tokens: `base64url(payload).base64url(signature)`, where
+the payload carries member id, role, `token_version` and an expiry.
 
-Passwords are salted and hashed with `Utilities.computeDigest` (Apps Script has
-no crypto library beyond that), and the hash column is never read by
-`getAllMembers`.
+Verification checks the signature and expiry locally, then compares
+`token_version` against the database — that second half is the revocation
+mechanism. Changing a password, changing a role and deactivating a member all
+bump it, so a demoted admin does not keep admin access until their token
+expires.
+
+Passwords: PBKDF2-SHA256, 100k iterations, 16-byte salt, stored as
+`pbkdf2$<iterations>$<salt>$<hash>`. A successful login with an older hash
+upgrades it in place — the only moment the plaintext is available.

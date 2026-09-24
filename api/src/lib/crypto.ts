@@ -118,16 +118,23 @@ export async function signToken(
  * database read this function deliberately does not do.
  */
 export async function verifyToken(secret: string, token: string, now = Date.now()): Promise<TokenPayload> {
-  const [body, sig] = token.split('.');
+  const parts = token.split('.');
+  // Exactly two parts. "a.b.c.d" must be rejected here rather than producing a
+  // base64 decode error further down, which would surface as a 500 instead of
+  // a clean 401.
+  if (parts.length !== 2) throw unauthorized('AUTH_INVALID');
+  const [body, sig] = parts as [string, string];
   if (!body || !sig) throw unauthorized('AUTH_INVALID');
-
-  const ok = await crypto.subtle.verify('HMAC', await hmacKey(secret), b64urlDecode(sig), enc.encode(body));
-  if (!ok) throw unauthorized('AUTH_INVALID');
 
   let payload: TokenPayload;
   try {
+    const ok = await crypto.subtle.verify('HMAC', await hmacKey(secret), b64urlDecode(sig), enc.encode(body));
+    if (!ok) throw unauthorized('AUTH_INVALID');
     payload = JSON.parse(new TextDecoder().decode(b64urlDecode(body))) as TokenPayload;
-  } catch {
+  } catch (e) {
+    // Anything malformed — bad base64, bad JSON — is an invalid token, not a
+    // server fault. Configuration errors (a missing secret) must still escape.
+    if (e instanceof Error && e.message.includes('AUTH_SECRET')) throw e;
     throw unauthorized('AUTH_INVALID');
   }
 

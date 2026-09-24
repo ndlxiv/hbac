@@ -20,12 +20,6 @@ jobs:
       - name: Build the contract
         run: npm run build -w @hbac/contract
 
-      # The generated Apps Script dispatch table must match the contract. This
-      # is what stops the frontend and backend drifting apart, which used to be
-      # possible because both sides listed the 30 actions by hand.
-      - name: API contract is in sync
-        run: npm run check:contract
-
       - name: Typecheck
         run: npx tsc -b
 
@@ -34,3 +28,8 @@ jobs:
 
       - name: Build the frontend
         run: npm run build -w @hbac/frontend
+
+      # The migration tool is the one irreversible step of an import, so its
+      # parsing and reconciliation are exercised on every change.
+      - name: Migration tool
+        run: node --test tools/migrate.test.mjs

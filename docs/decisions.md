@@ -8,6 +8,41 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-24 — Cloudflare, and no more Sheets or Apps Script
+
+Everything runs on one Worker: SPA via `[assets]`, API via Hono on `/api/*`,
+scheduled jobs via Cron Triggers, data in D1, short-lived state in KV.
+
+The decision hinged on email. Apps Script cannot open a TCP socket, which is
+why the previous architecture needed a separate Node service purely to speak
+SMTP. Workers can, so that service was deleted rather than ported.
+
+Ports: **465 (implicit TLS)**, not 587. `startTls()` is unreliable on workerd
+(workerd#2712), and Cloudflare's own SMTP endpoint is 465 for the same reason.
+
+## 2026-09-24 — Kept Tailwind; did not adopt MUI from ediploma-v5
+
+We took the reference project's *patterns* — React Query, react-router,
+react-hook-form, and the `pages/ services/ routes/` layout — but not its design
+system. HBAC has its own visual identity (the `brand`/`navy` palette from the
+club's logo) and replacing it would be a large, risky change serving none of
+the stated goals.
+
+## 2026-09-24 — Password hashes are not migrated
+
+The Apps Script hashing scheme was built from `Utilities.computeDigest`, the
+only primitive available there, and cannot be converted to PBKDF2. Every member
+re-sets their password through the OTP flow.
+
+This makes working email a hard prerequisite for cutover, which is stated at
+the top of `docs/migration.md`.
+
+## 2026-09-24 — The Google Sheet is kept, read-only
+
+The migration tool reads exported CSVs and never touches the spreadsheet. The
+old Apps Script deployment stays available until the new system is trusted. It
+costs nothing and it is the only copy of history predating the import.
+
 ## 2026-09-24 — Monorepo, npm workspaces, flat layout
 
 `frontend/`, `backend/`, `mailer/`, `shared/contract/` as sibling workspaces
@@ -37,7 +72,12 @@ keeps class semantics identical. v4 would mean rewriting the palette as CSS
 `@theme` during the same change that restructures everything — two risks at
 once for no gain. Upgrading is a separate, later task.
 
-## 2026-09-24 — Email goes through a Node SMTP service
+## 2026-09-24 — ~~Email goes through a Node SMTP service~~ (SUPERSEDED)
+
+> Superseded the same day by the Cloudflare move: Workers can open TCP sockets,
+> so the separate service was unnecessary and was deleted. Kept here because the
+> reasoning explains why the seam exists at all.
+
 
 Apps Script **cannot** speak SMTP: `UrlFetchApp` is HTTP-only and there are no
 raw sockets. Real SMTP therefore requires a Node runtime, which is the `mailer`
@@ -47,7 +87,10 @@ workspace.
 `mailapp`, so deploying the backend does not change mail delivery. Switching to
 SMTP is a sheet edit, and so is rolling back — no redeploy on the incident path.
 
-## 2026-09-24 — Apps Script `doGet` no longer serves the UI
+## 2026-09-24 — ~~Apps Script `doGet` no longer serves the UI~~ (MOOT)
+
+> Apps Script is gone entirely.
+
 
 Emails already link to `PUBLIC_APP_URL` (Vercel), so the in-Sheet web app mode
 was effectively unused, and a hashed-asset Vite bundle cannot be served through
