@@ -1,6 +1,7 @@
 # Implementation Plan — Tái cấu trúc HBAC Finance thành monorepo
 
-> **Trạng thái:** chờ duyệt. Chưa động vào code.
+> **Trạng thái:** ĐÃ THI CÔNG. Phase 1–7 xong trên branch `refactor/monorepo` (tag lùi: `pre-monorepo`).
+> Phần chưa làm và lý do: xem mục 9 ở cuối.
 > **Nguồn tham chiếu layout & kỷ luật tài liệu:** CLAUDE.md của dự án eDiploma (backend/frontend phẳng, `.claude/rules/`, `docs/decisions.md`, `implementation-plan.md`).
 
 ## Quyết định đã chốt
@@ -301,3 +302,28 @@ Chưa có câu trả lời cho D1–D4 nên tôi chọn phương án an toàn nh
 - **D4 (e2e):** làm smoke test chạy với `mock-transport` — chạy được trong CI không cần mạng, không đụng dữ liệu thật.
 
 *Cập nhật: đã bắt đầu thi công trên branch `refactor/monorepo`, tag lùi `pre-monorepo`.*
+
+---
+
+## 9. Đã làm và chưa làm
+
+### Đã xong
+
+| Phase | Kết quả |
+|---|---|
+| 1 — Khung | npm workspaces `frontend/ backend/ mailer/ shared/contract/`; `vercel.json` build từ monorepo; bỏ `.vercelignore` |
+| 2+3 — Frontend | `index.html` 2446 dòng → 40 file TS/TSX, không file nào quá ~340 dòng. Bundle 262 KB (75 KB gzip) thay cho `vendor/` 3.8 MB |
+| 4 — Contract | 30 action, arity + mức auth + vị trí token; codegen + check parity trong CI |
+| 5 — Backend | `Code.gs` 2476 dòng → 13 module, 109 hàm; `switch` 128 dòng → dispatch generic; clasp thay copy-paste |
+| 6 — CI/docs | CI (contract parity, typecheck, test, build); `CLAUDE.md`, `docs/decisions.md`, `docs/architecture.md`, `.claude/rules/` |
+| 7 — SMTP | Workspace `mailer/` (nodemailer + HMAC); seam `sendMail_()`; `MAIL_TRANSPORT` đổi kênh từ sheet |
+
+**56 test** trên 3 workspace, trong đó `signature-compat` ký bằng code Apps Script thật và verify bằng code mailer thật.
+
+### Chưa làm — và vì sao
+
+- **Chưa deploy gì cả.** Toàn bộ nằm trên branch. Không có Sheet/deployment staging (quyết định **D1** chưa chốt) nên tôi không đụng vào hệ thống đang chạy thật. Lần deploy backend đầu tiên vẫn sẽ là lần test đầu tiên — đây là rủi ro còn lại lớn nhất.
+- **Chưa có workspace `e2e/` Playwright.** Tôi đã kiểm chứng thủ công bằng Playwright (6 tab render, light + dark, không lỗi CSP/JS) nhưng chưa biến thành test commit được: nó kéo theo ~400 MB browser trong CI, nên đáng là một quyết định riêng chứ không nên nhét kèm.
+- **Chưa gỡ `doGet` serve UI.** Đã ghi vào `docs/decisions.md` là sẽ đổi thành redirect, nhưng chưa sửa code — việc này nên đi cùng lần deploy backend đầu tiên để xác minh được ngay.
+- **Chưa chuyển 5 template HTML sang `mailer/`.** Hiện vẫn nằm trong `60_email.js` và đi qua seam. Tách ra là bước 2 của Phase 7, làm sau khi SMTP đã chạy ổn trên thực tế.
+- **Chưa đụng tới các mục P0/P1 trong ROADMAP** (LockService cho `confirmPayment`, validate custom split phía server, kẹp `getLogs.limit`). Đây là sửa lỗi nghiệp vụ, cố ý để tách khỏi lần tái cấu trúc này cho dễ review.

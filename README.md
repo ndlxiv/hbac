@@ -1,28 +1,66 @@
 # HBAC Finance Hub
 
-Ứng dụng quản lý tài chính / chia tiền cho câu lạc bộ: tạo bill, chia tiền theo thành viên, sinh mã QR chuyển khoản (VietQR), gửi email thông báo & nhắc nợ, xác nhận thanh toán.
+Ứng dụng quản lý tài chính / chia tiền cho câu lạc bộ: tạo bill, chia tiền theo
+thành viên, sinh mã QR chuyển khoản (VietQR), gửi email thông báo & nhắc nợ,
+xác nhận thanh toán.
 
 > **Live:** https://hbac-finance.vercel.app/
 
 ## Kiến trúc
 
-- **Frontend** — một file `index.html` tĩnh, deploy trên **Vercel**.
-- **Backend + Database** — **Google Apps Script** (`Code.gs`) chạy như Web App API, dùng **Google Sheets** làm cơ sở dữ liệu.
-- **Email** — gửi qua `MailApp` bằng tài khoản Gmail đã deploy Apps Script (miễn phí, ≤100 email/ngày với Gmail thường, ≤2000 với Google Workspace).
+| Workspace | Vai trò | Deploy |
+|---|---|---|
+| `frontend/` | React 18 + Vite + TypeScript, Tailwind v3 | Vercel |
+| `backend/` | Google Apps Script — API + Google Sheets làm database | `clasp` |
+| `mailer/` | Service SMTP (Node + nodemailer) | Vercel (project riêng) |
+| `shared/contract/` | Hợp đồng API: 30 action, domain types, mã lỗi | — |
 
-## Cấu trúc dự án
+Sơ đồ đầy đủ: [`docs/architecture.md`](docs/architecture.md).
 
-| File | Vai trò | Có deploy lên Vercel? |
-|------|---------|:---:|
-| `index.html` | Toàn bộ frontend (React qua CDN + Babel chạy thẳng trong trình duyệt, Tailwind, lucide) | ✅ |
-| `logo/` | Asset thương hiệu (`ava.png`, `ava-white.png`, `cover.png`, `logo-text.png`) | ✅ |
-| `Code.gs` | Backend Apps Script (API, email, Sheets) | ❌ (bị `.vercelignore` chặn) |
-| `.vercelignore` | Giữ backend & docs khỏi CDN public | — |
-| `CLAUDE.md` | Hướng dẫn cho Claude Code | ❌ |
-| `free_instant_deployment_guide.md` | Hướng dẫn deploy gốc (tiếng Việt) | ❌ |
-| `README.md` | File này | ❌ |
+**Hai điểm nối quan trọng:**
 
-> Không có bước build / `package.json`. `index.html` là một file tự chứa — JSX được Babel biên dịch ngay trong trình duyệt. Để chạy thử cục bộ: `python -m http.server 8000` rồi mở `index.html`. Vì JSX biên dịch lúc chạy, **lỗi cú pháp làm trang trắng** (chỉ thấy trong console) — kiểm tra kỹ trước khi deploy.
+- `shared/contract` là nguồn sự thật duy nhất. Client frontend và bảng dispatch
+  backend đều **sinh ra** từ đó; CI fail nếu lệch. Thêm endpoint = sửa một file.
+- `Transport` tách UI khỏi Apps Script. Không màn hình nào biết backend là gì;
+  đổi sang REST/Supabase sau này là viết một transport mới và sửa một dòng.
 
----
+## Bắt đầu
 
+```bash
+npm ci
+npm run build -w @hbac/contract
+
+npm run dev                      # chạy với backend thật
+VITE_USE_MOCK=1 npm run dev      # chạy offline hoàn toàn, dữ liệu giả
+```
+
+## Lệnh hay dùng
+
+```bash
+npm run build            # contract -> frontend
+npm run typecheck        # tsc -b toàn repo
+npm run test             # 56 test trên 3 workspace
+npm run check:contract   # bắt lệch giữa contract và backend
+
+npm run deploy:backend   # clasp push && clasp deploy
+npm run deploy:mailer    # vercel --prod
+vercel --prod            # frontend (từ thư mục gốc)
+```
+
+## Email
+
+Mặc định gửi bằng `MailApp` của Apps Script (trần 100 mail/ngày với Gmail
+thường). Bật SMTP thật bằng cách đổi `MAIL_TRANSPORT` thành `smtp` trong sheet
+`SystemConfig` — có hiệu lực ngay, không cần redeploy, và lùi lại cũng vậy.
+
+Chi tiết: [`mailer/README.md`](mailer/README.md).
+
+## Tài liệu
+
+| File | Nội dung |
+|---|---|
+| [`docs/decisions.md`](docs/decisions.md) | Quyết định đã chốt — **ưu tiên cao nhất** khi có mâu thuẫn |
+| [`docs/architecture.md`](docs/architecture.md) | Sơ đồ, các điểm nối, mô hình dữ liệu, auth |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Việc còn lại theo P0–P3 |
+| [`docs/DEPLOY.md`](docs/DEPLOY.md) | Hướng dẫn deploy chi tiết |
+| [`CLAUDE.md`](CLAUDE.md) | Hướng dẫn cho Claude Code |

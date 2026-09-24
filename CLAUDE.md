@@ -4,49 +4,150 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-HBAC Finance Hub — a club bill-splitting / debt-tracking app (Vietnamese UI). Two tiers:
+HBAC Finance Hub — a club bill-splitting / debt-tracking app (Vietnamese UI).
 
-- **Frontend** (`index.html`): a single self-contained file. React 18 + ReactDOM loaded as ESM from `esm.sh`, JSX transformed **in the browser** by `@babel/standalone`, styled with the **Tailwind Play CDN**, icons from `lucide-react`. There is **no build step, no `package.json`, no node_modules**.
-- **Backend + database** (`Code.gs`): a Google Apps Script Web App bound to a Google Sheet. The Sheet *is* the database.
+## Monorepo Layout
+
+```
+frontend/          ← React app (Vite, React 18, TypeScript, Tailwind v3) → Vercel
+backend/           ← Google Apps Script API + the Google Sheet that is the database → clasp
+mailer/            ← SMTP service (Node, nodemailer) → Vercel, separate project
+shared/contract/   ← THE API CONTRACT: 30 actions, domain types, error codes
+docs/              ← decisions.md (highest-priority source), architecture, roadmap, deploy
+.claude/rules/     ← rules that apply to specific kinds of change (not auto-loaded)
+.claude/tools/     ← gen-router.mjs
+```
+
+npm workspaces. Node ≥ 20.
+
+## Dev Onboarding
+
+```bash
+npm ci
+npm run build -w @hbac/contract     # other packages type against its output
+
+# Frontend, against the live backend
+npm run dev
+
+# Frontend, fully offline (fixtures, no network, no real data)
+VITE_USE_MOCK=1 npm run dev
+
+# Backend: needs a scriptId
+cd backend && cp .clasp.json.example .clasp.json && npx clasp login
+
+# Mailer: needs SMTP credentials
+cd mailer && cp .env.example .env
+```
 
 ## Commands
 
-There is no compiler, bundler, linter, or test suite. Workflows are manual:
-
 ```bash
-# Serve the frontend locally (then open http://127.0.0.1:8000/index.html)
-python -m http.server 8000 --bind 127.0.0.1
+npm run build            # contract, then frontend
+npm run typecheck        # tsc -b across every workspace
+npm run test             # all workspaces (56 tests)
+npm run check:contract   # fails if the generated dispatch table is stale
+npm run gen:router       # regenerate it
+
+npm run test -w @hbac/backend    # runs the real Apps Script sources in a mocked VM
+npm run deploy:backend           # clasp push && clasp deploy
+npm run deploy:mailer            # vercel --prod
+vercel --prod                    # frontend, from the repo root
 ```
 
-- **Validate before deploy (important):** because JSX is Babel-transformed at runtime, any syntax error produces a *blank page* with the error only in the browser console. To catch this without a browser, transform the inline script with the same engine: install `@babel/standalone` in a scratch dir, extract the `<script type="text/babel">…</script>` body from `index.html`, and run `Babel.transform(code, { presets: ['react'], parserOpts: { sourceType: 'module' } })`. A throw = syntax error.
-- **Visual / behavior check:** drive the local server with Playwright (headless Chromium) and screenshot at 390 / 820 / 1440 px in both themes. The app needs network access (CDN + the live Apps Script API).
+There is no linter configured yet.
 
-## Frontend ↔ backend contract
+## Implementation Plan Discipline
 
-All calls go through `run(fnName, ...args)` in `index.html`:
+Before implementing any non-trivial task, write a plan to `implementation-plan.md`
+and stop — wait for approval before proceeding. Clearing the old content of that
+file is fine.
 
-- If `google.script.run` exists (page served by Apps Script `doGet`), it calls the function natively.
-- Otherwise it `fetch`es `WEB_APP_URL` with `POST`, body `{ action, args }`, and **`Content-Type: text/plain`** — this is deliberate to avoid the CORS preflight that Apps Script can't answer. Response shape is `{ success, data | error }`.
-- The `WEB_APP_URL` constant near the top of `index.html` must hold the deployed `…/exec` URL. **If empty, the app silently falls back to a Mock API** (no real data).
-- The `api` object maps friendly names to backend action strings (e.g. `createBill` → `createBillFromFormImproved`). The `doPost` `switch` in `Code.gs` and this `api` object **must stay in sync** — adding an endpoint means editing both.
-- The admin password is verified **server-side** (`requireAdmin_` / `verifyAdminPassword`) and never shipped to the client. The `PasswordGate` component gates the Create/Settings/Logs tabs.
+## Precedence when sources disagree
 
-## Backend structure (`Code.gs`)
+```
+1. docs/decisions.md     what the user has already settled
+2. .claude/rules/*.md    rules for a specific kind of change
+3. This file             general orientation
+4. The code              what is, which may be what decisions.md is overriding
+```
 
-- `doGet` serves `index.html` via `HtmlService` (for the in-Sheet Web App mode). `doPost` is the JSON API gateway — a `switch` on `action` dispatching to the real functions.
-- `onOpen` adds a Spreadsheet menu for admin tasks run directly inside the Sheet.
-- `CONFIG` at the top defines sheet names (`Bill`, `SplitDetail`, `Data` = members, `Bank`, `SystemLog`, `SystemConfig`), 1-based column maps (`CONFIG.COLS.*`), enum values, and `DEFAULT_CONFIG`. Runtime config is read from the `SystemConfig` sheet via `getConfigValue(key, default)` — change behavior there, not in code.
-- Email is sent with `MailApp`. Links embedded in emails use the `PUBLIC_APP_URL` config value (the Vercel site), **not** the Apps Script `/exec` URL.
+## Rules — read the relevant one before touching that area
+
+They are **not** auto-loaded; this table is the only pointer to them.
+
+| Rule | Applies to |
+|---|---|
+| [`.claude/rules/api-contract.md`](.claude/rules/api-contract.md) | Any change to a call between frontend and backend. The contract is generated — never hand-edit `98_actions.generated.js` or the frontend `api` object |
+| [`.claude/rules/deploy.md`](.claude/rules/deploy.md) | Shipping. Three pieces deploy separately, order matters, and **never edit in the Apps Script web editor** |
+| [`.claude/rules/ui-conventions.md`](.claude/rules/ui-conventions.md) | Anything in `frontend/src`. Toast/confirm instead of alert, brand/navy palette, `dark:` on every surface, per-action loading |
+
+## Architecture
+
+Full diagram: [`docs/architecture.md`](docs/architecture.md).
+
+### The contract is the centre
+
+`shared/contract/src/actions.ts` declares all 30 actions once: name, argument
+order, auth level, and **where the session token sits** (`tokenArg` — first for
+most, last for the older admin endpoints, inside the payload for `createBill`).
+
+Three consumers read it: the frontend's typed client, the backend's generated
+dispatch table, and CI. Adding an endpoint means editing that one file and
+running `npm run gen:router`.
+
+### Layer rules
+
+```
+frontend/src/
+  features/      screens. Import getApi(), NEVER a transport
+  components/    shared widgets, no data fetching
+  api/           transport implementations + the generated client
+  lib/           pure helpers, unit-tested
+
+backend/src/     numeric prefixes pin the concatenation order clasp uses
+  00_config      CONFIG, enums, DEFAULT_CONFIG
+  10_sheets      the only module that talks to SpreadsheetApp for member/config/log rows
+  20_auth        hashing, HMAC tokens, OTP, login
+  30..50         domain: members, bills, queries, approvals
+  60/61_mail     templates + the transport seam
+  70_triggers    scheduled jobs
+  99_router      doGet/doPost, dispatch + auth from 98_actions.generated.js
+```
+
+### Backend structure notes
+
+Apps Script shares one global scope and concatenates files in project order, so
+`filePushOrder` in `backend/.clasp.json.example` pins that order and a test
+fails if a source file is missing from it.
+
+`CONFIG` in `00_config.js` holds sheet names, 1-based column maps and enums.
+Runtime behaviour is read from the `SystemConfig` sheet via
+`getConfigValue(key, default)` — **change behaviour there, not in code**.
+
+### Email
+
+`sendMail_()` in `61_mail_transport.js` is the only place `MailApp` is
+referenced; a test fails if another module calls it directly.
+
+**Apps Script cannot speak SMTP** — `UrlFetchApp` is HTTP-only, there are no raw
+sockets. Real SMTP goes through the `mailer` workspace over an HMAC-signed POST.
+`MAIL_TRANSPORT` in `SystemConfig` picks the channel (`mailapp` default, `smtp`
+opt-in) and is read at call time, so switching back needs no redeploy.
+
+## Testing
+
+| Suite | What it covers |
+|---|---|
+| `frontend` (Vitest) | Pure logic: CSV export (formula-injection defusing), log filtering |
+| `backend` (Vitest + VM) | Loads the **real** sources via `filePushOrder` into a mocked Apps Script global scope. Proves every contract action resolves to a function, and that the router enforces auth from the contract |
+| `mailer` (Vitest) | Signature verification, payload validation, and `signature-compat.test.ts` — signs with the real Apps Script code and verifies with the real mailer code |
+
+`signature-compat` is the one to keep working: the two sides are independent
+implementations of the same HMAC scheme, and drift would surface in production
+only as "all email stopped".
 
 ## Deployment
 
-- **Frontend → Vercel** (`vercel --prod`). Repo is private; free GitHub Pages can't host a private repo, hence Vercel. `.vercelignore` keeps `Code.gs`, `README.md`, and the guide off the public CDN. `vercel --prod` uploads the local working tree, so deploy from a checkout that has the changes.
-- **Backend → Apps Script:** paste `Code.gs` into the script editor, then **Deploy → Manage deployments → Edit → Version: New version**. The `/exec` URL stays the same across New Versions (so the frontend's `WEB_APP_URL` doesn't change); choosing "New deployment" instead mints a *new* URL and would require updating `WEB_APP_URL`. Web app settings: Execute as **Me**, Who has access **Anyone**. **Editing `Code.gs` has no effect until you redeploy a New Version.**
-
-## UI conventions
-
-- Responsive shell: desktop **sidebar from the `md` breakpoint**, mobile **bottom nav below `md`**. Per-screen content is width-capped (`max-w-md` … `max-w-5xl`) rather than one wide column.
-- Theme: class-based dark mode (`darkMode: 'class'`), toggled via a `ThemeProvider`, persisted in `localStorage('hbac-theme')`, with a pre-paint inline script in `<head>` to avoid a flash. Every surface needs both light and `dark:` variants.
-- Tailwind custom scales: `brand` (sky blue) and `navy` (deep blue) — the HBAC palette from `logo/`. Use these, not raw `blue-*`.
-- Cross-cutting UX is provided via React context: `useToast()` (non-blocking notifications) and `useConfirm()` (Promise-based modal). **Do not use `alert()` / `window.confirm()`** — use these instead.
-- Per-component loading state should be **per-action**, not a single shared `loading` flag (a shared flag previously made unrelated buttons show spinners).
+See [`.claude/rules/deploy.md`](.claude/rules/deploy.md). Short version: three
+separate deploys; backend first when the contract changed; `clasp deploy` keeps
+the `/exec` URL stable; never edit in the Apps Script web editor.
