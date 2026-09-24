@@ -156,14 +156,19 @@ export interface CreateBillResult {
   status: BillStatus;
 }
 
+/**
+ * A bill awaiting admin approval, as getPendingBills / getMyCreatedBills return
+ * it. Note `billId` is a STRING here (it comes straight off the sheet cell),
+ * while DebtItem.billId is a number — kept faithful rather than normalised.
+ */
 export interface PendingBill {
-  billId: number;
+  billId: string;
   description: string;
-  totalAmount: number;
-  createdBy: string;
-  creatorName: string;
+  total: number;
+  payerName: string;
   date: string;
-  members: Array<{ memberId: string; memberName: string; amount: number }>;
+  createdByName: string;
+  members: Array<{ name: string; amount: number }>;
 }
 
 export interface PendingPayment {
@@ -172,18 +177,51 @@ export interface PendingPayment {
   memberName: string;
   description: string;
   amount: number;
-  paidDate: string;
+  /** Owner of the bill — shown to admins reviewing someone else's bill. */
+  payerName: string;
 }
 
+/**
+ * A bill the signed-in user created, in any state.
+ *
+ * Deliberately NOT an extension of PendingBill: getMyCreatedBills returns a
+ * narrower row with no member breakdown, no payerName and no createdByName.
+ * Modelling it as an extension would let a screen render fields the server
+ * never sends.
+ */
+export interface MyCreatedBill {
+  billId: string;
+  description: string;
+  total: number;
+  date: string;
+  status: BillStatus;
+}
+
+/** Drives the red dot on the Duyệt tab. */
 export interface PendingCounts {
-  bills: number;
-  payments: number;
+  /** Payments awaiting approval by the caller as bill owner. */
+  ownerPending: number;
+  /** Bills awaiting admin approval (admin only; 0 for members). */
+  pendingBills: number;
+  /** All pending payments club-wide (admin only; 0 for members). */
+  adminPending: number;
 }
 
 export interface UnpaidDebtSummaryRow {
   memberId: string;
-  memberName: string;
+  /** Note: this endpoint returns `fullName`, while DashboardData.byMember
+   *  returns the same person as `memberName`. Kept faithful to the backend. */
+  fullName: string;
   totalDebt: number;
+}
+
+/**
+ * Result of a manual admin action on a bill. `success: false` with a message is
+ * a real, expected outcome here (e.g. "Unknown Action") — not a thrown error.
+ */
+export interface BillActionResult {
+  success: boolean;
+  message: string;
 }
 
 export interface NewMemberInput {
@@ -192,9 +230,22 @@ export interface NewMemberInput {
   role?: Role;
 }
 
-/** Manual actions an admin can fire against a live bill. */
-export type BillAction = 'SEND_EMAILS' | 'REMIND_UNPAID' | 'DELETE' | 'CLOSE';
+/**
+ * Manual actions an admin can fire against a live (OPEN) bill.
+ * These two strings are the only ones triggerBillAction recognises; anything
+ * else comes back as { success: false, message: 'Unknown Action' }.
+ */
+export type BillAction = 'RESEND_ALL' | 'REMIND_UNPAID';
 
 export interface Ok {
   success: true;
+}
+
+/**
+ * Changing a password bumps the member's token version, which revokes every
+ * existing token including the caller's. The server therefore hands back a
+ * freshly signed one so the current session survives the change.
+ */
+export interface PasswordChanged extends Ok {
+  token: string;
 }

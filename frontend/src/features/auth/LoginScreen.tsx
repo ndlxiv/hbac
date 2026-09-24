@@ -110,8 +110,8 @@ export function LoginScreen() {
     <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 dark:bg-navy-950">
       <div className="fade-in w-full max-w-sm space-y-5 rounded-3xl border border-slate-100 bg-white p-8 shadow-sm dark:border-navy-700 dark:bg-navy-800">
         <div className="flex flex-col items-center gap-2 text-center">
-          <img src="logo/ava.png" alt="HBAC" className="h-14 w-14 rounded-full dark:hidden" />
-          <img src="logo/ava-white.png" alt="HBAC" className="hidden h-14 w-14 rounded-full dark:block" />
+          <img src="/logo/ava.png" alt="HBAC" className="h-14 w-14 rounded-full dark:hidden" />
+          <img src="/logo/ava-white.png" alt="HBAC" className="hidden h-14 w-14 rounded-full dark:block" />
           <div>
             <h1 className="text-lg font-bold text-slate-800 dark:text-white">HBAC Finance</h1>
             <p className="text-[11px] font-medium text-slate-400 dark:text-brand-200/80">

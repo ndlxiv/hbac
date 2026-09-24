@@ -1,0 +1,1 @@
+{"version":3,"file":"OtpInput.d.ts","sourceRoot":"","sources":["../../../src/components/ui/OtpInput.tsx"],"names":[],"mappings":"AAEA,UAAU,KAAK;IACb,KAAK,EAAE,MAAM,CAAC;IACd,QAAQ,EAAE,CAAC,KAAK,EAAE,MAAM,KAAK,IAAI,CAAC;IAClC,MAAM,CAAC,EAAE,MAAM,CAAC;CACjB;AAED,6EAA6E;AAC7E,wBAAgB,QAAQ,CAAC,EAAE,KAAK,EAAE,QAAQ,EAAE,MAAU,EAAE,EAAE,KAAK,+BAqE9D"}

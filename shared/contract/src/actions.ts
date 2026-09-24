@@ -18,9 +18,9 @@
  */
 
 import type {
-  AppData, Bank, BankUpdate, BillAction, CreateBillInput, DashboardData,
+  AppData, Bank, BankUpdate, BillAction, BillActionResult, CreateBillInput, DashboardData,
   CreateBillResult, LogFilter, LogsResult, Member, MemberDebts, NewMemberInput, Ok,
-  PendingBill, PendingCounts, PendingPayment, Role, Session, Settings,
+  MyCreatedBill, PasswordChanged, PendingBill, PendingCounts, PendingPayment, Role, Session, Settings,
   UnpaidDebtSummaryRow,
 } from './types.js';
 
@@ -102,10 +102,10 @@ export interface ApiSignatures {
   getData: [[token: string], AppData];
   getMyProfile: [[token: string], Member];
   getMyDebts: [[token: string], MemberDebts];
-  changePassword: [[token: string, oldPassword: string, newPassword: string], Ok];
+  changePassword: [[token: string, oldPassword: string, newPassword: string], PasswordChanged];
   updateMyBank: [[token: string, bank: BankUpdate], Member];
   confirmMyPayment: [[token: string, billId: number], Ok];
-  getMyCreatedBills: [[token: string], PendingBill[]];
+  getMyCreatedBills: [[token: string], MyCreatedBill[]];
 
   getPendingPaymentsForOwner: [[token: string], PendingPayment[]];
   getPendingCounts: [[token: string], PendingCounts];
@@ -130,7 +130,7 @@ export interface ApiSignatures {
   toggleReminderTrigger: [[enable: boolean, token: string], Ok];
   toggleApprovalReport: [[enable: boolean, token: string], Ok];
   getUnpaidDebtSummary: [[token: string], UnpaidDebtSummaryRow[]];
-  triggerBillAction: [[billId: number, action: BillAction, token: string], Ok];
+  triggerBillAction: [[billId: number, action: BillAction, token: string], BillActionResult];
 }
 
 export type ArgsOf<A extends ActionName> = ApiSignatures[A][0];
