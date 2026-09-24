@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build the contract
+        run: npm run build -w @hbac/contract
+
+      # The generated Apps Script dispatch table must match the contract. This
+      # is what stops the frontend and backend drifting apart, which used to be
+      # possible because both sides listed the 30 actions by hand.
+      - name: API contract is in sync
+        run: npm run check:contract
+
+      - name: Typecheck
+        run: npx tsc -b
+
+      - name: Test
+        run: npm run test --workspaces --if-present
+
+      - name: Build the frontend
+        run: npm run build -w @hbac/frontend

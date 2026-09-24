@@ -1,7 +1,14 @@
 {
   "files": [],
   "references": [
-    { "path": "./shared/contract" },
-    { "path": "./frontend" }
+    {
+      "path": "./shared/contract"
+    },
+    {
+      "path": "./frontend"
+    },
+    {
+      "path": "./mailer"
+    }
   ]
 }
