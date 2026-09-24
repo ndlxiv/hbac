@@ -1,0 +1,121 @@
+import { ACTIONS, ACTION_NAMES, pathParams, type ActionName, type HttpMethod } from '@hbac/contract';
+import { Hono } from 'hono';
+import { logEvent } from './db/log';
+import { requireAdmin, requireSession } from './domain/auth';
+import type { Env } from './env';
+import { AppError } from './lib/errors';
+import { handlers } from './routes/handlers';
+import { runScheduled } from './scheduled';
+
+/**
+ * One Worker serves the SPA and the API.
+ *
+ * Same origin, so there is no CORS and none of the `Content-Type: text/plain`
+ * trickery the Apps Script deployment needed to dodge a preflight it could not
+ * answer.
+ */
+const app = new Hono<{ Bindings: Env }>();
+
+app.get('/api/health', (c) => c.json({ ok: true, environment: c.env.ENVIRONMENT }));
+
+/**
+ * Registers one route per contract action.
+ *
+ * Path parameters are filled from the leading arguments in declaration order;
+ * whatever remains comes from the JSON body (POST/PATCH) or the `args` query
+ * parameter (GET/DELETE). Because the table is the contract, a declared action
+ * cannot be missing a route.
+ */
+for (const name of ACTION_NAMES) {
+  const spec = ACTIONS[name];
+  const params = pathParams(spec.path);
+  const route = `/api${spec.path}`;
+
+  const handle = async (c: any) => {
+    const env = c.env as Env;
+
+    // Bearer token, not a positional argument — see the note in the contract.
+    const header = c.req.header('Authorization') ?? '';
+    const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+
+    const member =
+      spec.auth === 'admin'
+        ? await requireAdmin(env, token)
+        : spec.auth === 'session'
+          ? await requireSession(env, token)
+          : null;
+
+    // Rebuild the positional argument list the handler expects.
+    const args: unknown[] = params.map((p) => c.req.param(p));
+
+    const rest = spec.args.slice(params.length);
+    if (rest.length > 0) {
+      const inQuery = spec.method === 'GET';
+      if (inQuery) {
+        const raw = c.req.query('args');
+        const parsed = raw ? (JSON.parse(raw) as unknown[]) : [];
+        args.push(...rest.map((_, i) => parsed[i]));
+      } else {
+        const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+        args.push(...rest.map((key) => body[key]));
+      }
+    }
+
+    const result = await (handlers[name as ActionName])(env, member, args);
+    return c.json({ success: true, data: result ?? null });
+  };
+
+  // Registrars keyed by method, so adding a method to the contract fails here
+  // loudly rather than silently skipping the route.
+  const register: Record<HttpMethod, (path: string, h: typeof handle) => void> = {
+    GET: (p, h) => app.get(p, h),
+    POST: (p, h) => app.post(p, h),
+    PATCH: (p, h) => app.patch(p, h),
+    DELETE: (p, h) => app.delete(p, h),
+  };
+  register[spec.method as HttpMethod](route, handle);
+}
+
+/**
+ * Error boundary.
+ *
+ * Only AppError messages reach the client; anything else is a bug or an
+ * infrastructure fault and returns a generic message while the detail goes to
+ * the log. Same rule the Apps Script gateway had, enforced by type here.
+ */
+app.onError(async (err, c) => {
+  if (err instanceof AppError) {
+    return c.json({ success: false, error: err.code }, err.status as never);
+  }
+  const message = err instanceof Error ? err.message : String(err);
+  console.error('unhandled:', message, err);
+  try {
+    await logEvent(c.env.DB, 'ERROR', 'UNHANDLED', `${c.req.method} ${c.req.path}: ${message}`);
+  } catch {
+    // Never let a logging failure replace the response.
+  }
+  return c.json({ success: false, error: 'Đã xảy ra lỗi, vui lòng thử lại.' }, 500);
+});
+
+app.all('/api/*', (c) => c.json({ success: false, error: 'Không tìm thấy endpoint.' }, 404));
+
+/**
+ * Everything else is the SPA. Unknown paths return index.html so client-side
+ * routes survive a hard refresh.
+ */
+app.get('*', async (c) => {
+  const res = await c.env.ASSETS.fetch(c.req.raw);
+  if (res.status !== 404) return res;
+  const url = new URL(c.req.url);
+  url.pathname = '/index.html';
+  return c.env.ASSETS.fetch(new Request(url, c.req.raw));
+});
+
+export default {
+  fetch: app.fetch,
+
+  /** Cron Triggers. Replaces the Apps Script time-based triggers. */
+  async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(runScheduled(event.cron, env));
+  },
+};

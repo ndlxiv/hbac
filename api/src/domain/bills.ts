@@ -1,0 +1,188 @@
+import type { BillAction, BillActionResult, CreateBillInput, CreateBillResult, Member, MyCreatedBill } from '@hbac/contract';
+import { getConfigValue } from '../db/config';
+import { logEvent } from '../db/log';
+import type { BillRow } from '../db/types';
+import type { Env } from '../env';
+import { transferContent } from '../lib/qr';
+import { badRequest, notFound } from '../lib/errors';
+
+/*
+ * NOTE ON QR CODES: the VietQR url is derived at read time (see domain/queries)
+ * rather than stored on the split row. The old schema had a QR_URL column, but
+ * the url embeds the payer's bank account — so once a payer corrected their
+ * account number, every previously stored QR kept pointing at the old one.
+ * Deriving it means it is always current.
+ */
+
+/**
+ * Splits a total across members.
+ *
+ * The remainder from integer division is handed to the first member rather
+ * than dropped, so the parts always sum to exactly the total. The Apps Script
+ * version used Math.floor per member and let the difference vanish, which is
+ * how a bill's splits could add up to less than the bill.
+ */
+export function splitEqually(total: number, memberIds: string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  if (memberIds.length === 0) return out;
+
+  const base = Math.floor(total / memberIds.length);
+  const remainder = total - base * memberIds.length;
+
+  memberIds.forEach((id, i) => out.set(id, base + (i < remainder ? 1 : 0)));
+  return out;
+}
+
+export async function createBill(env: Env, actor: Member, data: CreateBillInput): Promise<CreateBillResult> {
+  const description = String(data?.description ?? '').trim();
+  const total = Math.round(Number(data?.totalAmount));
+  const memberIds = [...new Set((data?.selectedMembers ?? []).map(String))];
+
+  if (!description) throw badRequest('Thiếu nội dung chi.');
+  if (!Number.isFinite(total) || total <= 0) throw badRequest('Số tiền phải lớn hơn 0.');
+  if (memberIds.length === 0) throw badRequest('Chưa chọn thành viên nào.');
+  if (!data?.paidByMemberId) throw badRequest('Chưa chọn người ứng tiền.');
+
+  const splitType = data.splitType === 2 ? 2 : 1;
+
+  let amounts: Map<string, number>;
+  if (splitType === 2) {
+    amounts = new Map(memberIds.map((id) => [id, Math.round(Number(data.customAmounts?.[id]) || 0)]));
+    const sum = [...amounts.values()].reduce((a, b) => a + b, 0);
+    // Validated server-side now. The old frontend merely warned and let a
+    // mismatched split through, so the books could not be reconciled.
+    if (sum !== total) {
+      throw badRequest(`Tổng chia (${sum.toLocaleString('vi-VN')}đ) khác tổng bill (${total.toLocaleString('vi-VN')}đ).`);
+    }
+    if ([...amounts.values()].some((v) => v < 0)) throw badRequest('Số tiền chia không được âm.');
+  } else {
+    amounts = splitEqually(total, memberIds);
+  }
+
+  const isAdmin = actor.role === 'admin';
+  const status = isAdmin ? 'OPEN' : 'PENDING_APPROVAL';
+  const club = await getConfigValue(env.DB, 'CLUB_NAME', 'HBAC');
+
+  const { results: memberRows } = await env.DB.prepare(
+    `SELECT id, full_name, bank_code, bank_number, bank_owner FROM members WHERE id IN (${memberIds.map(() => '?').join(',')})`,
+  )
+    .bind(...memberIds.map(Number))
+    .all<{ id: number; full_name: string; bank_code: string; bank_number: string; bank_owner: string }>();
+
+  if (memberRows.length !== memberIds.length) throw badRequest('Có thành viên không tồn tại.');
+
+  const payer = await env.DB.prepare('SELECT id FROM members WHERE id = ?')
+    .bind(Number(data.paidByMemberId))
+    .first<{ id: number }>();
+  if (!payer) throw badRequest('Người ứng tiền không tồn tại.');
+
+  const billInsert = await env.DB.prepare(
+    `INSERT INTO bills (description, total_amount, paid_by_member_id, split_type, bill_date, status, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(description, total, Number(data.paidByMemberId), splitType, String(data.date), status, Number(actor.memberId))
+    .run();
+
+  const billId = Number(billInsert.meta.last_row_id);
+
+  const nameById = new Map(memberRows.map((r) => [String(r.id), r.full_name]));
+
+  /**
+   * All splits in one atomic batch. On Sheets this was a loop of appendRow
+   * calls guarded by LockService, and a failure part-way left a bill with some
+   * of its splits — the "orphan bill" in the roadmap. D1 either writes them all
+   * or none.
+   */
+  const statements = memberIds.map((id) => {
+    const amount = amounts.get(id) ?? 0;
+    const content = transferContent(club, billId, nameById.get(id) ?? '');
+    return env.DB.prepare(
+      `INSERT INTO splits (bill_id, member_id, amount, transfer_content, paid_status)
+       VALUES (?, ?, ?, ?, ?)`,
+    ).bind(
+      billId,
+      Number(id),
+      amount,
+      content,
+      // The payer owes nothing to themselves.
+      String(id) === String(data.paidByMemberId) ? 'PAID' : 'UNPAID',
+    );
+  });
+
+  await env.DB.batch(statements);
+
+  await logEvent(env.DB, 'INFO', 'CREATE_BILL', `#${billId} ${description} ${total}`, actor.fullName);
+
+  // Notifications only go out for a bill that is actually live.
+  if (data.sendEmail && status === 'OPEN') {
+    const { notifyBill } = await import('./notify');
+    await notifyBill(env, billId);
+  }
+
+  return { billId, status };
+}
+
+export async function getMyCreatedBills(env: Env, member: Member): Promise<MyCreatedBill[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT id, description, total_amount, bill_date, status
+     FROM bills WHERE created_by = ? ORDER BY id DESC LIMIT 100`,
+  )
+    .bind(Number(member.memberId))
+    .all<{ id: number; description: string; total_amount: number; bill_date: string; status: MyCreatedBill['status'] }>();
+
+  return results.map((r) => ({
+    billId: String(r.id),
+    description: r.description,
+    total: r.total_amount,
+    date: r.bill_date,
+    status: r.status,
+  }));
+}
+
+/** Marks a bill DONE once every share is settled. */
+export async function syncBillStatusIfDone(db: D1Database, billId: number): Promise<void> {
+  const row = await db
+    .prepare("SELECT COUNT(*) AS n FROM splits WHERE bill_id = ? AND paid_status != 'PAID'")
+    .bind(billId)
+    .first<{ n: number }>();
+
+  const status = (row?.n ?? 0) === 0 ? 'DONE' : 'OPEN';
+  await db
+    .prepare("UPDATE bills SET status = ? WHERE id = ? AND status IN ('OPEN', 'DONE')")
+    .bind(status, billId)
+    .run();
+}
+
+export async function triggerBillAction(
+  env: Env,
+  actor: Member,
+  billId: number,
+  action: BillAction,
+): Promise<BillActionResult> {
+  const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(billId).first<BillRow>();
+  if (!bill) throw notFound(`Không tìm thấy Bill #${billId}.`);
+
+  // Manual mail actions apply only to a live bill — never dun members of a
+  // bill that is still pending approval or was rejected.
+  if (bill.status !== 'OPEN') {
+    return { success: false, message: `Bill #${billId} không ở trạng thái OPEN.` };
+  }
+
+  const { notifyBill, remindBill } = await import('./notify');
+
+  if (action === 'RESEND_ALL') {
+    const r = await notifyBill(env, billId);
+    await logEvent(env.DB, 'INFO', 'RESEND_ALL', `#${billId} sent=${r.sent} failed=${r.failed}`, actor.fullName);
+    return { success: true, message: `Đã gửi lại ${r.sent} email cho Bill #${billId}.` };
+  }
+
+  if (action === 'REMIND_UNPAID') {
+    // A manual reminder ignores MAX_REMINDERS (an admin is deciding) but still
+    // increments the counter, so the audit trail stays truthful.
+    const r = await remindBill(env, billId, { respectMaxReminders: false });
+    await logEvent(env.DB, 'INFO', 'MANUAL_REMIND', `#${billId} sent=${r.sent} failed=${r.failed}`, actor.fullName);
+    return { success: true, message: `Đã gửi nhắc nợ tới ${r.sent} người.` };
+  }
+
+  return { success: false, message: 'Unknown Action' };
+}

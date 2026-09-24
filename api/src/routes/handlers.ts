@@ -1,0 +1,101 @@
+import type { ActionName, Member } from '@hbac/contract';
+import { getSettings, setConfigValue } from '../db/config';
+import { getLogs } from '../db/log';
+import type { Env } from '../env';
+import { changePassword, login, requestPasswordCode, setPasswordWithCode } from '../domain/auth';
+import { approveBill, confirmMyPayment, rejectBill, reviewPayment } from '../domain/approvals';
+import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
+import {
+  addMember, adminInviteReset, getAppData, setMemberActive, setMemberRole, updateMemberInfo, updateMyBank,
+} from '../domain/members';
+import {
+  getAllPendingPayments, getDashboardData, getMyDebts, getPendingBills, getPendingCounts,
+  getPendingPaymentsForOwner, getUnpaidDebtSummary,
+} from '../domain/queries';
+
+/**
+ * One handler per contract action.
+ *
+ * `member` is non-null exactly when the action's auth level is not 'public';
+ * the router guarantees that before dispatching, so handlers do not re-check.
+ */
+export type Handler = (env: Env, member: Member | null, args: unknown[]) => Promise<unknown>;
+
+/** Narrows the authenticated caller. Only reachable for non-public actions. */
+function must(member: Member | null): Member {
+  if (!member) throw new Error('handler requires an authenticated member');
+  return member;
+}
+
+export const handlers: Record<ActionName, Handler> = {
+  // --- Auth ---
+  // appData rides along with the session so signing in costs one round-trip
+  // rather than login-then-getData. A failure to build it is non-fatal: the
+  // client falls back to calling getData itself.
+  login: async (env, _m, [email, password]) => {
+    const session = await login(env, String(email), String(password));
+    return { ...session, appData: await getAppData(env).catch(() => null) };
+  },
+  requestPasswordCode: (env, _m, [email]) => requestPasswordCode(env, String(email)),
+  setPasswordWithCode: async (env, _m, [email, code, pw]) => {
+    const session = await setPasswordWithCode(env, String(email), String(code), String(pw));
+    return { ...session, appData: await getAppData(env).catch(() => null) };
+  },
+
+  // --- Own account ---
+  getData: (env) => getAppData(env),
+  getMyProfile: async (_env, m) => must(m),
+  getMyDebts: (env, m) => getMyDebts(env, must(m)),
+  changePassword: (env, m, [oldPw, newPw]) => changePassword(env, must(m), String(oldPw), String(newPw)),
+  updateMyBank: (env, m, [bank]) => updateMyBank(env, must(m), bank as never),
+  confirmMyPayment: (env, m, [billId]) => confirmMyPayment(env, must(m), Number(billId)),
+  getMyCreatedBills: (env, m) => getMyCreatedBills(env, must(m)),
+
+  // --- Approvals ---
+  getPendingPaymentsForOwner: (env, m) => getPendingPaymentsForOwner(env, must(m)),
+  getPendingCounts: (env, m) => getPendingCounts(env, must(m)),
+  reviewPayment: (env, m, [billId, memberId, approve]) =>
+    reviewPayment(env, must(m), Number(billId), String(memberId), Boolean(approve)),
+  getPendingBills: (env) => getPendingBills(env),
+  approveBill: (env, m, [billId]) => approveBill(env, must(m), Number(billId)),
+  rejectBill: (env, m, [billId, reason]) => rejectBill(env, must(m), Number(billId), String(reason)),
+  getAllPendingPayments: (env) => getAllPendingPayments(env),
+
+  // --- Members (admin) ---
+  setMemberRole: (env, m, [memberId, role]) => setMemberRole(env, must(m), String(memberId), role as never),
+  addMember: (env, m, [info]) => addMember(env, must(m), info as never),
+  setMemberActive: (env, m, [memberId, active]) => setMemberActive(env, must(m), String(memberId), Boolean(active)),
+  updateMemberInfo: (env, m, [memberId, fullName, email]) =>
+    updateMemberInfo(env, must(m), String(memberId), String(fullName), String(email)),
+  adminInviteReset: (env, m, [memberId]) => adminInviteReset(env, must(m), String(memberId)),
+
+  // --- Bills ---
+  createBill: (env, m, [data]) => createBill(env, must(m), data as never),
+  triggerBillAction: (env, m, [billId, action]) => triggerBillAction(env, must(m), Number(billId), action as never),
+
+  // --- Admin operations ---
+  getDashboardData: (env) => getDashboardData(env),
+  getUnpaidDebtSummary: (env) => getUnpaidDebtSummary(env),
+  getLogs: (env, _m, [filter]) => getLogs(env.DB, (filter ?? {}) as never),
+
+  updateSettings: async (env, _m, [settings]) => {
+    const entries = Object.entries((settings ?? {}) as Record<string, unknown>);
+    // Write through setConfigValue rather than raw SQL so every key goes
+    // through the same upsert, and an unknown key is stored rather than
+    // silently dropped (matching the old generic behaviour).
+    for (const [key, value] of entries) await setConfigValue(env.DB, key, String(value));
+    return { success: true as const };
+  },
+
+  toggleReminderTrigger: async (env, _m, [enable]) => {
+    await setConfigValue(env.DB, 'AUTO_REMINDER_ENABLED', enable ? 'true' : 'false');
+    return { success: true as const };
+  },
+
+  toggleApprovalReport: async (env, _m, [enable]) => {
+    await setConfigValue(env.DB, 'ADMIN_REPORT_ENABLED', enable ? 'true' : 'false');
+    return { success: true as const };
+  },
+};
+
+export { getSettings };

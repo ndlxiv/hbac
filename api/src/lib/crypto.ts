@@ -1,0 +1,149 @@
+import { unauthorized } from './errors';
+
+/**
+ * Password hashing and session tokens, on Web Crypto.
+ *
+ * The Apps Script version had to build both out of Utilities.computeDigest
+ * because that was the only primitive available. Workers expose the real
+ * SubtleCrypto, so passwords use PBKDF2 with a proper work factor and token
+ * verification uses a constant-time comparison of raw bytes.
+ */
+
+const PBKDF2_ITERATIONS = 100_000;
+const SALT_BYTES = 16;
+const KEY_BITS = 256;
+
+const enc = new TextEncoder();
+
+function toHex(buf: ArrayBuffer): string {
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function fromHex(hex: string): Uint8Array {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
+}
+
+function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!;
+  return diff === 0;
+}
+
+async function pbkdf2(password: string, salt: Uint8Array, iterations: number): Promise<ArrayBuffer> {
+  const key = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, key, KEY_BITS);
+}
+
+/** Stored form: `pbkdf2$<iterations>$<saltHex>$<hashHex>`. */
+export async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES));
+  const bits = await pbkdf2(password, salt, PBKDF2_ITERATIONS);
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${toHex(salt.buffer as ArrayBuffer)}$${toHex(bits)}`;
+}
+
+export async function verifyPassword(password: string, stored: string | null): Promise<boolean> {
+  if (!stored) return false;
+  const [scheme, iterStr, saltHex, hashHex] = stored.split('$');
+  if (scheme !== 'pbkdf2' || !iterStr || !saltHex || !hashHex) return false;
+  const bits = await pbkdf2(password, fromHex(saltHex), Number(iterStr));
+  return timingSafeEqual(new Uint8Array(bits), fromHex(hashHex));
+}
+
+/** True when a hash should be upgraded on the next successful login. */
+export function needsRehash(stored: string | null): boolean {
+  if (!stored) return false;
+  const [scheme, iterStr] = stored.split('$');
+  return scheme !== 'pbkdf2' || Number(iterStr) < PBKDF2_ITERATIONS;
+}
+
+// --- Session tokens -------------------------------------------------------
+
+export interface TokenPayload {
+  memberId: number;
+  role: 'admin' | 'member';
+  /** Token version at issue time. A mismatch means the token was revoked. */
+  v: number;
+  /** Expiry, epoch seconds. */
+  exp: number;
+}
+
+const TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
+
+function b64url(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function b64urlDecode(s: string): Uint8Array {
+  const pad = s.replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(pad + '='.repeat((4 - (pad.length % 4)) % 4));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+/** Shortest key we will sign with. Below this the token is not worth issuing. */
+const MIN_SECRET_LENGTH = 32;
+
+async function hmacKey(secret: string): Promise<CryptoKey> {
+  // Fail closed and say why. An unset AUTH_SECRET otherwise surfaces as
+  // "Imported HMAC key length (0)" from SubtleCrypto, which says nothing about
+  // the actual problem being a missing secret.
+  if (!secret || secret.length < MIN_SECRET_LENGTH) {
+    throw new Error(
+      `AUTH_SECRET is missing or too short (need >= ${MIN_SECRET_LENGTH} chars). ` +
+        'Set it with: wrangler secret put AUTH_SECRET',
+    );
+  }
+  return crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
+    'sign',
+    'verify',
+  ]);
+}
+
+export async function signToken(
+  secret: string,
+  payload: Omit<TokenPayload, 'exp'>,
+  now = Date.now(),
+): Promise<string> {
+  const full: TokenPayload = { ...payload, exp: Math.floor(now / 1000) + TOKEN_TTL_SECONDS };
+  const body = b64url(enc.encode(JSON.stringify(full)));
+  const sig = await crypto.subtle.sign('HMAC', await hmacKey(secret), enc.encode(body));
+  return `${body}.${b64url(new Uint8Array(sig))}`;
+}
+
+/**
+ * Verifies signature and expiry. The caller still has to check `v` against the
+ * member's current token_version — that is the revocation half, and it needs a
+ * database read this function deliberately does not do.
+ */
+export async function verifyToken(secret: string, token: string, now = Date.now()): Promise<TokenPayload> {
+  const [body, sig] = token.split('.');
+  if (!body || !sig) throw unauthorized('AUTH_INVALID');
+
+  const ok = await crypto.subtle.verify('HMAC', await hmacKey(secret), b64urlDecode(sig), enc.encode(body));
+  if (!ok) throw unauthorized('AUTH_INVALID');
+
+  let payload: TokenPayload;
+  try {
+    payload = JSON.parse(new TextDecoder().decode(b64urlDecode(body))) as TokenPayload;
+  } catch {
+    throw unauthorized('AUTH_INVALID');
+  }
+
+  if (!payload.exp || payload.exp < Math.floor(now / 1000)) throw unauthorized('AUTH_EXPIRED');
+  return payload;
+}
+
+/** Cryptographically uniform 6-digit OTP — no modulo bias. */
+export function secureOtpCode(): string {
+  const max = 1_000_000;
+  const limit = Math.floor(0xffffffff / max) * max;
+  const buf = new Uint32Array(1);
+  let n: number;
+  do {
+    crypto.getRandomValues(buf);
+    n = buf[0]!;
+  } while (n >= limit);
+  return String(n % max).padStart(6, '0');
+}

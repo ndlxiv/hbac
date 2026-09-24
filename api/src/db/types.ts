@@ -1,0 +1,36 @@
+/** Row shapes as they come out of D1, before mapping to contract types. */
+
+export interface MemberRow {
+  id: number;
+  full_name: string;
+  email: string;
+  bank_code: string;
+  bank_number: string;
+  bank_owner: string;
+  role: 'admin' | 'member';
+  active: number;
+  password_hash: string | null;
+  token_version: number;
+}
+
+export interface BillRow {
+  id: number;
+  description: string;
+  total_amount: number;
+  paid_by_member_id: number;
+  split_type: number;
+  bill_date: string;
+  status: 'OPEN' | 'DONE' | 'PENDING_APPROVAL' | 'REJECTED';
+  reminder_sent_at: string | null;
+  created_by: number;
+}
+
+export interface SplitRow {
+  bill_id: number;
+  member_id: number;
+  amount: number;
+  transfer_content: string;
+  paid_status: 'PAID' | 'UNPAID' | 'PENDING';
+  paid_date: string | null;
+  reminder_count: number;
+}

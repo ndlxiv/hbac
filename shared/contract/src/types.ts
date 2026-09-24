@@ -130,14 +130,13 @@ export interface LogFilter {
 /**
  * Payload of the create-bill form.
  *
- * `token` travels inside the object here, unlike every other action which passes
- * it positionally — see ACTIONS.createBillFromFormImproved.tokenArg.
+ * The session token is NOT here — it travels in the Authorization header like
+ * every other authenticated call.
  *
  * `customAmounts` is only read when splitType is 2 (custom); for an equal split
  * the server divides totalAmount across selectedMembers itself.
  */
 export interface CreateBillInput {
-  token: string;
   description: string;
   totalAmount: number;
   /** ISO yyyy-mm-dd, as produced by <input type="date">. */

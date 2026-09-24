@@ -2,18 +2,23 @@
   "name": "hbac-finance",
   "private": true,
   "type": "module",
-  "workspaces": ["shared/*", "frontend", "backend", "mailer", "e2e"],
-  "engines": { "node": ">=20" },
+  "workspaces": [
+    "shared/*",
+    "frontend",
+    "api"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
-    "dev": "npm run dev -w @hbac/frontend",
+    "dev": "npm run dev -w @hbac/api",
+    "dev:frontend": "npm run dev -w @hbac/frontend",
     "build": "npm run build -w @hbac/contract && npm run build -w @hbac/frontend",
     "typecheck": "tsc -b --pretty",
     "test": "npm run test --workspaces --if-present",
-    "lint": "eslint .",
-    "gen:router": "node .claude/tools/gen-router.mjs",
-    "check:contract": "node .claude/tools/gen-router.mjs --check",
-    "deploy:backend": "npm run deploy -w @hbac/backend",
-    "deploy:mailer": "npm run deploy -w @hbac/mailer"
+    "db:migrate:local": "npm run db:migrate:local -w @hbac/api",
+    "db:migrate:remote": "npm run db:migrate:remote -w @hbac/api",
+    "deploy": "npm run build && npm run deploy -w @hbac/api"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

@@ -1,0 +1,111 @@
+import type { Member } from '@hbac/contract';
+import { logEvent } from '../db/log';
+import type { BillRow } from '../db/types';
+import type { Env } from '../env';
+import { badRequest, forbidden, notFound } from '../lib/errors';
+import { syncBillStatusIfDone } from './bills';
+
+/** A member marks their own share as transferred; the bill owner confirms. */
+export async function confirmMyPayment(env: Env, member: Member, billId: number): Promise<{ success: true }> {
+  // The WHERE clause is the authorisation: it can only ever touch this
+  // member's own row, on a live bill, that is not already settled. The Apps
+  // Script version read the sheet, checked in JavaScript, then wrote — which
+  // is what made the unauthenticated confirmPayment bug in the roadmap
+  // possible in the first place.
+  const res = await env.DB.prepare(`
+    UPDATE splits SET paid_status = 'PENDING'
+    WHERE bill_id = ? AND member_id = ? AND paid_status = 'UNPAID'
+      AND EXISTS (SELECT 1 FROM bills b WHERE b.id = splits.bill_id AND b.status = 'OPEN')`)
+    .bind(billId, Number(member.memberId))
+    .run();
+
+  if (res.meta.changes === 0) {
+    throw badRequest('Khoản này không tồn tại, đã thanh toán, hoặc đang chờ duyệt.');
+  }
+
+  await logEvent(env.DB, 'INFO', 'CONFIRM_PAYMENT', `#${billId}`, member.fullName);
+  return { success: true };
+}
+
+/** Bill owner (or an admin) accepts or rejects a claimed payment. */
+export async function reviewPayment(
+  env: Env,
+  actor: Member,
+  billId: number,
+  memberId: string,
+  approve: boolean,
+): Promise<{ success: true }> {
+  const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(billId).first<BillRow>();
+  if (!bill) throw notFound(`Không tìm thấy Bill #${billId}.`);
+
+  const isOwner = String(bill.paid_by_member_id) === String(actor.memberId);
+  if (!isOwner && actor.role !== 'admin') throw forbidden();
+
+  const next = approve ? 'PAID' : 'UNPAID';
+  const res = await env.DB.prepare(
+    `UPDATE splits SET paid_status = ?, paid_date = ?
+     WHERE bill_id = ? AND member_id = ? AND paid_status = 'PENDING'`,
+  )
+    .bind(next, approve ? new Date().toISOString().slice(0, 10) : null, billId, Number(memberId))
+    .run();
+
+  if (res.meta.changes === 0) throw badRequest('Khoản này không còn ở trạng thái chờ duyệt.');
+
+  if (approve) await syncBillStatusIfDone(env.DB, billId);
+
+  await logEvent(
+    env.DB,
+    'INFO',
+    approve ? 'APPROVE_PAYMENT' : 'REJECT_PAYMENT',
+    `#${billId} member=${memberId}`,
+    actor.fullName,
+  );
+  return { success: true };
+}
+
+export async function approveBill(env: Env, actor: Member, billId: number): Promise<{ success: true }> {
+  const res = await env.DB.prepare("UPDATE bills SET status = 'OPEN' WHERE id = ? AND status = 'PENDING_APPROVAL'")
+    .bind(billId)
+    .run();
+
+  if (res.meta.changes === 0) throw badRequest(`Bill #${billId} không ở trạng thái chờ duyệt.`);
+
+  await logEvent(env.DB, 'INFO', 'APPROVE_BILL', `#${billId}`, actor.fullName);
+
+  const { notifyBill } = await import('./notify');
+  await notifyBill(env, billId);
+
+  return { success: true };
+}
+
+export async function rejectBill(
+  env: Env,
+  actor: Member,
+  billId: number,
+  reason: string,
+): Promise<{ success: true }> {
+  const text = String(reason ?? '').trim();
+  if (!text) throw badRequest('Cần nêu lý do từ chối.');
+
+  const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(billId).first<BillRow>();
+  if (!bill) throw notFound(`Không tìm thấy Bill #${billId}.`);
+  if (bill.status !== 'PENDING_APPROVAL') throw badRequest(`Bill #${billId} không ở trạng thái chờ duyệt.`);
+
+  // Status change and the reason are one batch: a rejected bill without a
+  // recorded reason would leave the creator with no explanation.
+  await env.DB.batch([
+    env.DB.prepare("UPDATE bills SET status = 'REJECTED' WHERE id = ?").bind(billId),
+    env.DB.prepare('INSERT INTO rejection_history (bill_id, reason, rejected_by) VALUES (?, ?, ?)').bind(
+      billId,
+      text,
+      Number(actor.memberId),
+    ),
+  ]);
+
+  await logEvent(env.DB, 'INFO', 'REJECT_BILL', `#${billId}: ${text}`, actor.fullName);
+
+  const { notifyRejection } = await import('./notify');
+  await notifyRejection(env, billId, text);
+
+  return { success: true };
+}
