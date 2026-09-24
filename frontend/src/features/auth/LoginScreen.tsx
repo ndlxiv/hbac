@@ -1,0 +1,250 @@
+import { ERROR_MESSAGES, errorCodeOf, friendlyError, isEmail } from '@hbac/contract';
+import { Eye, EyeOff, KeyRound, Loader2, LogIn, Lock, Mail } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { getApi } from '../../api';
+import { OtpInput } from '../../components/ui/OtpInput';
+import { useAuth } from '../../contexts/auth';
+import { useToast } from '../../contexts/toast';
+import { writeCachedAppData } from '../../lib/app-data-cache';
+import { bootstrap } from '../../lib/bootstrap';
+
+const FIELD =
+  'w-full rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none transition-shadow focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100';
+const PRIMARY_BTN =
+  'flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 py-3 font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700';
+
+type Mode = 'login' | 'forgot';
+
+/** Login / first-time password / forgot-password screen. */
+export function LoginScreen() {
+  const auth = useAuth();
+  const toast = useToast();
+  const api = getApi();
+
+  const [mode, setMode] = useState<Mode>('login');
+  const [step, setStep] = useState<1 | 2>(1); // forgot: 1 = email, 2 = code + new password
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPwd, setShowPwd] = useState(false);
+  const [code, setCode] = useState('');
+  const [newPass, setNewPass] = useState('');
+  const [confirmPass, setConfirmPass] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setInterval(() => setCooldown((c) => c - 1), 1000);
+    return () => clearInterval(t);
+  }, [cooldown]);
+
+  const doLogin = async () => {
+    if (busy) return;
+    if (!isEmail(email)) return toast.error('Email không đúng định dạng.');
+    if (!password) return toast.error('Vui lòng nhập mật khẩu.');
+    setBusy(true);
+    try {
+      const res = await api.login(email.trim(), password);
+      // Reuse login's payload so signing in costs one round-trip, not two.
+      if (res.appData) {
+        bootstrap.data = res.appData;
+        writeCachedAppData(res.appData);
+      }
+      auth.login(res.token, res.profile);
+    } catch (e) {
+      if (errorCodeOf(e) === 'NO_PASSWORD_SET') {
+        toast.info(ERROR_MESSAGES.NO_PASSWORD_SET);
+        setMode('forgot');
+        setStep(1);
+      } else {
+        toast.error(friendlyError(e));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doRequestCode = async () => {
+    if (busy || cooldown > 0) return;
+    if (!isEmail(email)) return toast.error('Email không đúng định dạng.');
+    setBusy(true);
+    try {
+      await api.requestPasswordCode(email.trim());
+      toast.success('Đã gửi mã tới email (nếu email tồn tại). Kiểm tra hộp thư.');
+      setStep(2);
+      setCooldown(60);
+    } catch (e) {
+      // Cooldown means a code is already in flight — move to step 2 anyway.
+      if (errorCodeOf(e) === 'OTP_COOLDOWN') {
+        setStep(2);
+        setCooldown(60);
+      }
+      toast.error(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doSetPassword = async () => {
+    if (busy) return;
+    if (!code) return toast.error('Nhập mã xác nhận.');
+    if (newPass.length < 8) return toast.error('Mật khẩu cần tối thiểu 8 ký tự.');
+    if (newPass !== confirmPass) return toast.error('Mật khẩu xác nhận không khớp.');
+    setBusy(true);
+    try {
+      const res = await api.setPasswordWithCode(email.trim(), code.trim(), newPass);
+      toast.success('Đặt mật khẩu thành công!');
+      if (res.appData) {
+        bootstrap.data = res.appData;
+        writeCachedAppData(res.appData);
+      }
+      auth.login(res.token, res.profile);
+    } catch (e) {
+      toast.error(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 dark:bg-navy-950">
+      <div className="fade-in w-full max-w-sm space-y-5 rounded-3xl border border-slate-100 bg-white p-8 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+        <div className="flex flex-col items-center gap-2 text-center">
+          <img src="logo/ava.png" alt="HBAC" className="h-14 w-14 rounded-full dark:hidden" />
+          <img src="logo/ava-white.png" alt="HBAC" className="hidden h-14 w-14 rounded-full dark:block" />
+          <div>
+            <h1 className="text-lg font-bold text-slate-800 dark:text-white">HBAC Finance</h1>
+            <p className="text-[11px] font-medium text-slate-400 dark:text-brand-200/80">
+              HUST Business Analytics Club
+            </p>
+          </div>
+        </div>
+
+        {mode === 'login' && (
+          <div className="space-y-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Email</label>
+              <div className="relative">
+                <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && void doLogin()}
+                  placeholder="email@hbac.hust"
+                  className={`${FIELD} pl-9`}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Mật khẩu</label>
+              <div className="relative">
+                <Lock size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type={showPwd ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && void doLogin()}
+                  placeholder="Mật khẩu"
+                  className={`${FIELD} pl-9 pr-10`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPwd((s) => !s)}
+                  aria-label={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  title={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:text-slate-200"
+                >
+                  {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+              <div className="mt-1.5 text-right">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('forgot');
+                    setStep(1);
+                  }}
+                  className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400"
+                >
+                  Quên mật khẩu?
+                </button>
+              </div>
+            </div>
+            <button onClick={() => void doLogin()} disabled={busy} className={PRIMARY_BTN}>
+              {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />} Đăng nhập
+            </button>
+          </div>
+        )}
+
+        {mode === 'forgot' && (
+          <div className="space-y-3">
+            <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+              {step === 1
+                ? 'Nhập email để nhận mã đặt mật khẩu.'
+                : 'Nhập mã 6 số đã gửi tới email và đặt mật khẩu mới.'}
+            </p>
+            {step === 1 ? (
+              <>
+                <div className="relative">
+                  <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && void doRequestCode()}
+                    placeholder="email@hbac.hust"
+                    className={`${FIELD} pl-9`}
+                  />
+                </div>
+                <button onClick={() => void doRequestCode()} disabled={busy || cooldown > 0} className={PRIMARY_BTN}>
+                  {busy ? <Loader2 size={18} className="animate-spin" /> : <Mail size={18} />}{' '}
+                  {cooldown > 0 ? `Gửi lại sau ${cooldown}s` : 'Gửi mã'}
+                </button>
+              </>
+            ) : (
+              <>
+                <OtpInput value={code} onChange={setCode} length={6} />
+                <input
+                  type="password"
+                  value={newPass}
+                  onChange={(e) => setNewPass(e.target.value)}
+                  placeholder="Mật khẩu mới (≥ 8 ký tự)"
+                  className={FIELD}
+                />
+                <input
+                  type="password"
+                  value={confirmPass}
+                  onChange={(e) => setConfirmPass(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && void doSetPassword()}
+                  placeholder="Nhập lại mật khẩu"
+                  className={FIELD}
+                />
+                <button onClick={() => void doSetPassword()} disabled={busy} className={PRIMARY_BTN}>
+                  {busy ? <Loader2 size={18} className="animate-spin" /> : <KeyRound size={18} />} Đặt mật khẩu & đăng
+                  nhập
+                </button>
+                <button
+                  onClick={() => void doRequestCode()}
+                  disabled={busy || cooldown > 0}
+                  className="w-full text-center text-xs font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  {cooldown > 0 ? `Gửi lại mã sau ${cooldown}s` : 'Gửi lại mã'}
+                </button>
+              </>
+            )}
+            <button
+              onClick={() => {
+                setMode('login');
+                setStep(1);
+              }}
+              className="w-full text-center text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400"
+            >
+              Quay lại đăng nhập
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,100 @@
+import type {
+  ActionName, AppData, ArgsOf, Member, MemberDebts, ResultOf,
+} from '@hbac/contract';
+import type { Transport } from './transport';
+
+/**
+ * In-memory backend for local UI work and for the e2e smoke test.
+ *
+ * It replaces the old behaviour where an empty WEB_APP_URL made every call
+ * resolve `{}` after 800ms — which was not a mock, just the app failing in a
+ * way that looked like a data bug. This one returns shaped data, so screens
+ * render the states they are supposed to.
+ *
+ * Opt in explicitly with VITE_USE_MOCK=1; it is never a silent fallback.
+ */
+
+const MEMBERS: Member[] = [
+  { memberId: '1', fullName: 'Nguyễn Văn An', email: 'an@example.com', bankCode: 'VCB', bankNumber: '0123456789', bankOwner: 'NGUYEN VAN AN', role: 'admin', active: true },
+  { memberId: '2', fullName: 'Trần Thị Bình', email: 'binh@example.com', bankCode: 'TCB', bankNumber: '9876543210', bankOwner: 'TRAN THI BINH', role: 'member', active: true },
+  { memberId: '3', fullName: 'Lê Minh Cường', email: 'cuong@example.com', bankCode: 'MB', bankNumber: '5555666677', bankOwner: 'LE MINH CUONG', role: 'member', active: true },
+  { memberId: '4', fullName: 'Phạm Thu Dung', email: 'dung@example.com', bankCode: 'ACB', bankNumber: '1112223334', bankOwner: 'PHAM THU DUNG', role: 'member', active: false },
+];
+
+const APP_DATA: AppData = {
+  members: MEMBERS,
+  banks: [
+    { code: 'VCB', name: 'Vietcombank' },
+    { code: 'TCB', name: 'Techcombank' },
+    { code: 'MB', name: 'MB Bank' },
+    { code: 'ACB', name: 'ACB' },
+  ],
+  settings: {
+    configs: [
+      { key: 'CLUB_NAME', value: 'HBAC' },
+      { key: 'REMINDER_DAYS_THRESHOLD', value: 2 },
+      { key: 'AUTO_REMINDER_TIME', value: 9 },
+      { key: 'MAX_REMINDERS', value: 3 },
+      { key: 'PUBLIC_APP_URL', value: 'https://hbac-finance.vercel.app/' },
+    ],
+    triggers: { autoReminder: true, adminReport: false },
+  },
+};
+
+const DEBTS: MemberDebts = {
+  totalDebt: 350000,
+  debts: [
+    { billId: 12, description: 'Tiền sân cầu lông tháng 6', amount: 200000, qrUrl: '', transferContent: 'HBAC 12 AN', payerName: 'Nguyễn Văn An', date: '15/06/2026', daysOverdue: 5, pending: false },
+    { billId: 14, description: 'Nước uống buổi tập', amount: 150000, qrUrl: '', transferContent: 'HBAC 14 AN', payerName: 'Trần Thị Bình', date: '20/06/2026', daysOverdue: 0, pending: true },
+  ],
+  paidHistory: [
+    { billId: 9, description: 'Phí thành viên Q2', amount: 500000, qrUrl: '', transferContent: 'HBAC 9 AN', payerName: 'Nguyễn Văn An', date: '01/04/2026', daysOverdue: 0, pending: false, paidDate: '03/04/2026' },
+  ],
+};
+
+const RESPONSES: Partial<Record<ActionName, unknown>> = {
+  login: { token: 'mock-token', profile: MEMBERS[0] },
+  getData: APP_DATA,
+  getMyProfile: MEMBERS[0],
+  getMyDebts: DEBTS,
+  getMyCreatedBills: [],
+  getPendingBills: [],
+  getPendingPaymentsForOwner: [],
+  getAllPendingPayments: [],
+  getPendingCounts: { bills: 0, payments: 1 },
+  getDashboardData: {
+    stats: { totalDebt: 1250000, overdueCount: 3, paidAmount: 800000 },
+    overdueDebts: [
+      { billId: 12, memberName: 'Lê Minh Cường', amount: 200000, description: 'Tiền sân cầu lông tháng 6', daysOverdue: 5 },
+    ],
+    byMember: [
+      { memberId: '3', memberName: 'Lê Minh Cường', totalDebt: 700000 },
+      { memberId: '2', memberName: 'Trần Thị Bình', totalDebt: 550000 },
+    ],
+  },
+  getUnpaidDebtSummary: [
+    { memberId: '3', memberName: 'Lê Minh Cường', totalDebt: 700000 },
+  ],
+  getLogs: {
+    logs: [
+      { timestamp: '24/09/2026 09:12', level: 'INFO', action: 'LOGIN', details: 'an@example.com', user: 'Nguyễn Văn An' },
+      { timestamp: '24/09/2026 08:40', level: 'ERROR', action: 'MAIL_SEND', details: 'SMTP timeout', user: 'System' },
+    ],
+    statistics: { totalLogs: 2 },
+  },
+  createBillFromFormImproved: { billId: 99, status: 'OPEN' },
+};
+
+export class MockTransport implements Transport {
+  readonly name = 'mock';
+
+  constructor(private readonly latencyMs = 250) {}
+
+  async call<A extends ActionName>(action: A, args: ArgsOf<A>): Promise<ResultOf<A>> {
+    await new Promise((r) => setTimeout(r, this.latencyMs));
+    console.info(`[mock] ${action}`, args);
+    const canned = RESPONSES[action];
+    // Actions with no fixture are writes; { success: true } matches their real shape.
+    return (canned ?? { success: true }) as ResultOf<A>;
+  }
+}

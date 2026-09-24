@@ -1,0 +1,101 @@
+import type { Member } from '@hbac/contract';
+import {
+  createContext, useCallback, useContext, useMemo, useState, type ReactNode,
+} from 'react';
+import { clearCachedAppData } from '../lib/app-data-cache';
+
+const STORAGE_KEY = 'hbac-auth';
+
+interface StoredAuth {
+  token: string;
+  member: Member;
+}
+
+export interface AuthValue {
+  token: string | null;
+  member: Member | null;
+  isAdmin: boolean;
+  login: (token: string, member: Member) => void;
+  logout: () => void;
+  setMember: (member: Member) => void;
+  /**
+   * Rotate only the session token. The server re-issues one after a password
+   * change (which revokes the old token version), so the current session
+   * survives; the profile is unchanged.
+   */
+  setToken: (token: string) => void;
+}
+
+const AuthContext = createContext<AuthValue | null>(null);
+
+export function useAuth(): AuthValue {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
+  return ctx;
+}
+
+function persist(next: StoredAuth | null): void {
+  try {
+    if (next) localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    else localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Blocked storage: the session stays in memory for this tab only.
+  }
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [auth, setAuth] = useState<StoredAuth | null>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as StoredAuth) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const login = useCallback((token: string, member: Member) => {
+    const next = { token, member };
+    setAuth(next);
+    persist(next);
+  }, []);
+
+  const logout = useCallback(() => {
+    setAuth(null);
+    clearCachedAppData(); // never leave member emails / bank numbers on a shared device
+    persist(null);
+  }, []);
+
+  const setMember = useCallback((member: Member) => {
+    setAuth((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, member };
+      persist(next);
+      return next;
+    });
+  }, []);
+
+  const setToken = useCallback((token: string) => {
+    if (!token) return;
+    setAuth((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, token };
+      persist(next);
+      return next;
+    });
+  }, []);
+
+  const value = useMemo<AuthValue>(
+    () => ({
+      token: auth?.token ?? null,
+      member: auth?.member ?? null,
+      isAdmin: auth?.member?.role === 'admin',
+      login,
+      logout,
+      setMember,
+      setToken,
+    }),
+    [auth, login, logout, setMember, setToken],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}

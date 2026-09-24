@@ -1,9 +1,21 @@
-# Local-only test harness & artifacts (GAS-mock backend tests, Playwright screenshots).
-# Kept out of version control — run locally with `node test/backend.test.js`.
-test/
+node_modules/
+dist/
+*.tsbuildinfo
 
-# Visual brainstorming companion scratch dir (mockups, server state).
-.superpowers/
+# Apps Script credentials — scriptId is per-deployment, never committed.
+backend/.clasp.json
+backend/.clasprc.json
 
+# Secrets
+.env
+.env.local
+*.local.env
+
+# Playwright artifacts — evidence only, never committed.
+e2e/test-results/
+e2e/playwright-report/
 .playwright-mcp/
-csp-login-check.png
+
+# Visual brainstorming companion scratch dir.
+.superpowers/
+.vercel/
