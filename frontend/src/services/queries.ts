@@ -1,0 +1,151 @@
+import type { LogFilter } from '@hbac/contract';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getApi } from '../api';
+import { useAuth } from '../contexts/auth';
+import { qk } from './keys';
+
+/**
+ * Data access for the screens.
+ *
+ * Replaces the useEffect + useState + loading-flag + manual-cache pattern that
+ * every screen used to repeat. React Query already does the parts that were
+ * hand-rolled: caching, revalidation, de-duplicating concurrent requests, and
+ * keeping previous data visible while refetching.
+ *
+ * Screens call these hooks and never the api client directly.
+ */
+
+const api = () => getApi();
+
+export function useAppData() {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: qk.appData,
+    queryFn: () => api().getData(),
+    enabled: Boolean(token),
+    // Members, banks and settings change rarely; refetching on every mount
+    // just adds latency to tab switches.
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useMyDebts() {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: qk.myDebts,
+    queryFn: () => api().getMyDebts(),
+    enabled: Boolean(token),
+  });
+}
+
+export function useMyCreatedBills() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: qk.myCreatedBills, queryFn: () => api().getMyCreatedBills(), enabled: Boolean(token) });
+}
+
+export function useDashboard() {
+  const { isAdmin } = useAuth();
+  return useQuery({ queryKey: qk.dashboard, queryFn: () => api().getDashboardData(), enabled: isAdmin });
+}
+
+export function usePendingBills() {
+  const { isAdmin } = useAuth();
+  return useQuery({ queryKey: qk.pendingBills, queryFn: () => api().getPendingBills(), enabled: isAdmin });
+}
+
+export function usePendingPayments() {
+  const { isAdmin, token } = useAuth();
+  // An admin sees the club-wide queue; a member sees only bills they own.
+  // Separate cache keys so switching role cannot serve the wrong list.
+  return useQuery({
+    queryKey: qk.pendingPayments(isAdmin ? 'all' : 'mine'),
+    queryFn: () => (isAdmin ? api().getAllPendingPayments() : api().getPendingPaymentsForOwner()),
+    enabled: Boolean(token),
+  });
+}
+
+export function usePendingCounts() {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: qk.pendingCounts,
+    queryFn: () => api().getPendingCounts(),
+    enabled: Boolean(token),
+    // Drives the nav dot, so it should not go stale while the app is open.
+    refetchInterval: 60_000,
+  });
+}
+
+export function useLogs(filter: LogFilter) {
+  const { isAdmin } = useAuth();
+  return useQuery({ queryKey: qk.logs(filter), queryFn: () => api().getLogs(filter), enabled: isAdmin });
+}
+
+export function useUnpaidSummary(enabled: boolean) {
+  return useQuery({ queryKey: qk.unpaidSummary, queryFn: () => api().getUnpaidDebtSummary(), enabled });
+}
+
+/**
+ * Anything that changes approval state invalidates the same set: the queues,
+ * the counts badge, and the caller's own debts.
+ */
+export function useInvalidateApprovals() {
+  const qc = useQueryClient();
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ['approvals'] }),
+      qc.invalidateQueries({ queryKey: qk.myDebts }),
+      qc.invalidateQueries({ queryKey: qk.dashboard }),
+    ]);
+}
+
+export function useConfirmPayment() {
+  const invalidate = useInvalidateApprovals();
+  return useMutation({
+    mutationFn: (billId: number) => api().confirmMyPayment(billId),
+    onSuccess: invalidate,
+  });
+}
+
+export function useReviewPayment() {
+  const invalidate = useInvalidateApprovals();
+  return useMutation({
+    mutationFn: (v: { billId: number; memberId: string; approve: boolean }) =>
+      api().reviewPayment(v.billId, v.memberId, v.approve),
+    onSuccess: invalidate,
+  });
+}
+
+export function useApproveBill() {
+  const invalidate = useInvalidateApprovals();
+  return useMutation({
+    mutationFn: (billId: number) => api().approveBill(billId),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRejectBill() {
+  const invalidate = useInvalidateApprovals();
+  return useMutation({
+    mutationFn: (v: { billId: number; reason: string }) => api().rejectBill(v.billId, v.reason),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCreateBill() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: Parameters<ReturnType<typeof getApi>['createBill']>[0]) => api().createBill(data),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: qk.myCreatedBills }),
+        qc.invalidateQueries({ queryKey: qk.dashboard }),
+        qc.invalidateQueries({ queryKey: ['approvals'] }),
+      ]),
+  });
+}
+
+/** Member roster changes must refresh the bootstrap payload every screen reads. */
+export function useInvalidateAppData() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: qk.appData });
+}

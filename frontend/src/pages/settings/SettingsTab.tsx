@@ -1,22 +1,16 @@
-import { friendlyError, type Bank, type BillAction, type Member, type Settings, type UnpaidDebtSummaryRow } from '@hbac/contract';
+import { friendlyError, type BillAction, type UnpaidDebtSummaryRow } from '@hbac/contract';
 import { Bell, FileText, Loader2, Mail, Save, Settings as SettingsIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getApi } from '../../api';
 import { TextField } from '../../components/ui/TextField';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useAppData, useInvalidateAppData } from '../../services/queries';
 import { AccountSettings } from './AccountSettings';
 import { DebtReportModal } from './DebtReportModal';
 import { MembersPanel } from './MembersPanel';
-
-interface Props {
-  initialSettings: Settings | null;
-  members: Member[];
-  banks: Bank[];
-  onMembersChanged: () => void;
-}
 
 type ConfigMap = Record<string, string | number | boolean>;
 
@@ -37,19 +31,33 @@ function Toggle({ on, busy, label, onToggle }: { on: boolean; busy: boolean; lab
   );
 }
 
-export function SettingsTab({ initialSettings, members, banks, onMembersChanged }: Props) {
-  const { token, isAdmin } = useAuth();
+export function SettingsTab() {
+  const { isAdmin } = useAuth();
+
+  const { data: appData } = useAppData();
+  const onMembersChanged = useInvalidateAppData();
+  const members = appData?.members ?? [];
+  const banks = appData?.banks ?? [];
+  const initialSettings = appData?.settings ?? null;
   const handleAuthError = useAuthGuard();
   const toast = useToast();
   const confirm = useConfirm();
   const api = getApi();
 
-  const [config, setConfig] = useState<ConfigMap>(() =>
-    (initialSettings?.configs ?? []).reduce<ConfigMap>((acc, cur) => ({ ...acc, [cur.key]: cur.value }), {}),
-  );
-  const [triggers, setTriggers] = useState(
-    initialSettings?.triggers ?? { autoReminder: false, adminReport: false },
-  );
+  const [config, setConfig] = useState<ConfigMap>({});
+  const [triggers, setTriggers] = useState({ autoReminder: false, adminReport: false });
+
+  /**
+   * Seed the editable copy once settings arrive. The form owns its state from
+   * then on, so a background refetch cannot overwrite what someone is typing.
+   */
+  const [seeded, setSeeded] = useState(false);
+  useEffect(() => {
+    if (seeded || !initialSettings) return;
+    setConfig(initialSettings.configs.reduce<ConfigMap>((acc, cur) => ({ ...acc, [cur.key]: cur.value }), {}));
+    setTriggers(initialSettings.triggers);
+    setSeeded(true);
+  }, [initialSettings, seeded]);
 
   // Per-action loading flags. A single shared `loading` used to make the Save
   // button spin whenever any unrelated control was working.
@@ -66,7 +74,7 @@ export function SettingsTab({ initialSettings, members, banks, onMembersChanged 
   const handleSave = async () => {
     setSaving(true);
     try {
-      await api.updateSettings(config, token ?? '');
+      await api.updateSettings(config);
       toast.success('Đã lưu cài đặt!');
     } catch (e) {
       if (!handleAuthError(e)) toast.error('Lỗi lưu: ' + friendlyError(e));
@@ -78,7 +86,7 @@ export function SettingsTab({ initialSettings, members, banks, onMembersChanged 
   const toggleReminder = async (val: boolean) => {
     setTogglingReminder(true);
     try {
-      await api.toggleReminderTrigger(val, token ?? '');
+      await api.toggleReminderTrigger(val);
       setTriggers((p) => ({ ...p, autoReminder: val }));
       toast.success(`Đã ${val ? 'bật' : 'tắt'} nhắc nợ tự động`);
     } catch (e) {
@@ -91,7 +99,7 @@ export function SettingsTab({ initialSettings, members, banks, onMembersChanged 
   const toggleReport = async (val: boolean) => {
     setTogglingReport(true);
     try {
-      await api.toggleApprovalReport(val, token ?? '');
+      await api.toggleApprovalReport(val);
       setTriggers((p) => ({ ...p, adminReport: val }));
       toast.success(`Đã ${val ? 'bật' : 'tắt'} báo thanh toán chờ duyệt`);
     } catch (e) {
@@ -104,7 +112,7 @@ export function SettingsTab({ initialSettings, members, banks, onMembersChanged 
   const loadDebtReport = async () => {
     setLoadingReport(true);
     try {
-      setReportData(await api.getUnpaidDebtSummary(token ?? ''));
+      setReportData(await api.getUnpaidDebtSummary());
       setShowReport(true);
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
@@ -119,7 +127,7 @@ export function SettingsTab({ initialSettings, members, banks, onMembersChanged 
     if (!ok) return;
     setBillBusy(true);
     try {
-      const res = await api.triggerBillAction(Number(targetBillId), action, token ?? '');
+      const res = await api.triggerBillAction(Number(targetBillId), action);
       // success:false is a real outcome here (e.g. Unknown Action), not a throw.
       if (res.success) toast.success(res.message);
       else toast.error(res.message);

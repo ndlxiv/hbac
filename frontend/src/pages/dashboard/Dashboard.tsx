@@ -1,37 +1,11 @@
-import { friendlyError, type DashboardData } from '@hbac/contract';
 import { AlertTriangle, PieChart, RefreshCw, TrendingUp } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getApi } from '../../api';
-import { useAuth } from '../../contexts/auth';
-import { useToast } from '../../contexts/toast';
-import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useMemo } from 'react';
+import { useDashboard } from '../../services/queries';
 
 export function Dashboard() {
-  const { token } = useAuth();
-  const handleAuthError = useAuthGuard();
-  const toast = useToast();
-  const api = getApi();
-
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    try {
-      setData(await api.getDashboardData(token ?? ''));
-    } catch (e) {
-      // Previously this only console.error'd, so a failed load looked like an
-      // empty club rather than an error. Surface it.
-      if (!handleAuthError(e)) toast.error('Lỗi tải thống kê: ' + friendlyError(e));
-    } finally {
-      setLoading(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
+  // React Query keeps the previous data on screen while refetching, so the
+  // refresh button no longer blanks the page.
+  const { data, isPending: loading, isFetching, refetch } = useDashboard();
 
   const topDebtors = useMemo(() => (data?.byMember ?? []).filter((m) => m.totalDebt > 0), [data]);
   /** Bar scale reference; >= 1 so an empty list cannot divide by zero. */
@@ -70,12 +44,12 @@ export function Dashboard() {
           <p className="text-xs text-slate-400 dark:text-slate-500">Số liệu tài chính quỹ</p>
         </div>
         <button
-          onClick={() => void loadData()}
-          disabled={loading}
+          onClick={() => void refetch()}
+          disabled={isFetching}
           aria-label="Tải lại"
           className="rounded-full bg-white p-2 text-brand-600 shadow-sm transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-navy-800 dark:text-brand-400 dark:hover:bg-navy-700"
         >
-          <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+          <RefreshCw size={16} className={isFetching ? 'animate-spin' : ''} />
         </button>
       </div>
 

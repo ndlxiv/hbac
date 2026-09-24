@@ -8,12 +8,15 @@
       needed because Babel used to transform JSX in the browser. 'unsafe-inline'
       remains for style (Tailwind is built ahead of time, but React still sets
       inline styles) and is covered for script by the hash below, which pins the
-      one inline script on the page. connect-src stays limited to the Apps Script
-      API, so an injected script has nowhere to exfiltrate to.
+      one inline script on the page.
+
+      connect-src is now just 'self': the API is served by the same Worker as
+      this page, so an injected script has nowhere to send data. The previous
+      allowance for script.google.com is gone with Apps Script.
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'sha256-REPLACED_AT_BUILD'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https://img.vietqr.io; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'"
+      content="default-src 'self'; script-src 'self' 'sha256-REPLACED_AT_BUILD'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https://img.vietqr.io; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0a2540" />

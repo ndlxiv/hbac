@@ -1,25 +1,27 @@
-import { friendlyError, type MemberDebts, type Settings } from '@hbac/contract';
+import { friendlyError } from '@hbac/contract';
 import { CheckCircle, Clock, Copy, Inbox, Loader2, Mail, ShieldCheck, User } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getApi } from '../../api';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { copyToClipboard } from '../../lib/format';
-import { parseHash } from '../../lib/hash-router';
+import { useAppData, useConfirmPayment, useMyDebts } from '../../services/queries';
 
 type View = 'unpaid' | 'history';
 
-export function Portal({ settings }: { settings: Settings | null }) {
-  const { token, member } = useAuth();
+export function Portal() {
+  const { member } = useAuth();
   const handleAuthError = useAuthGuard();
   const toast = useToast();
   const confirm = useConfirm();
-  const api = getApi();
 
-  const [debts, setDebts] = useState<MemberDebts | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: debts, isPending: loading, refetch } = useMyDebts();
+  const { data: appData } = useAppData();
+  const settings = appData?.settings ?? null;
+  const confirmPayment = useConfirmPayment();
+
   const [view, setView] = useState<View>('unpaid');
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
 
@@ -36,30 +38,13 @@ export function Portal({ settings }: { settings: Settings | null }) {
     [debts, overdueThreshold],
   );
 
-  const loadDebts = useCallback(async () => {
-    setLoading(true);
-    try {
-      setDebts(await api.getMyDebts(token ?? ''));
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error('Lỗi tải dữ liệu: ' + friendlyError(e));
-    } finally {
-      setLoading(false);
-    }
-    // handleAuthError/toast/api are stable for the life of the screen; keeping
-    // them out of the deps stops this from re-running on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
-
-  useEffect(() => {
-    void loadDebts();
-  }, [loadDebts]);
-
   /**
-   * Deep link from email (#/portal?bill=<id>): once debts load, switch to the
+   * Deep link from email (?bill=<id>): once debts load, switch to the
    * view that actually contains the bill, then scroll to it and flash a ring.
    * One-shot — dlDoneRef stops it from re-firing when the user navigates.
    */
-  const [dlBill] = useState(() => parseHash().bill);
+  const [searchParams] = useSearchParams();
+  const [dlBill] = useState(() => searchParams.get('bill'));
   const [dlHighlight, setDlHighlight] = useState<string | null>(null);
   const dlDoneRef = useRef(false);
 
@@ -92,9 +77,8 @@ export function Portal({ settings }: { settings: Settings | null }) {
     if (!ok) return;
     setConfirmingId(billId);
     try {
-      await api.confirmMyPayment(token ?? '', billId);
+      await confirmPayment.mutateAsync(billId);
       toast.success('Đã gửi, chờ duyệt');
-      await loadDebts();
     } catch (e) {
       if (!handleAuthError(e)) toast.error('Lỗi xử lý: ' + friendlyError(e));
     } finally {

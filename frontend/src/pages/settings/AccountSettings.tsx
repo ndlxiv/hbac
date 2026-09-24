@@ -31,7 +31,7 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
     if (savingBank) return;
     setSavingBank(true);
     try {
-      const profile = await api.updateMyBank(token ?? '', { bankOwner, bankCode, bankNumber });
+      const profile = await api.updateMyBank({ bankOwner, bankCode, bankNumber });
       if (profile) setMember(profile);
       toast.success('Đã lưu thông tin ngân hàng!');
     } catch (e) {
@@ -47,7 +47,7 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
     if (newPwd !== confirmPwd) return toast.error('Mật khẩu xác nhận không khớp.');
     setSavingPwd(true);
     try {
-      const res = await api.changePassword(token ?? '', oldPwd, newPwd);
+      const res = await api.changePassword(oldPwd, newPwd);
       // The old token was just revoked; adopt the replacement so the session lives on.
       if (res?.token) setToken(res.token);
       toast.success('Đã đổi mật khẩu!');

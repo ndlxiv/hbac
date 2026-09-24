@@ -43,7 +43,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
   const handleSetRole = async (memberId: string, role: Role) => {
     setRoleBusyId(memberId);
     try {
-      await api.setMemberRole(token ?? '', memberId, role);
+      await api.setMemberRole(memberId, role);
       setMemberRoles((p) => ({ ...p, [memberId]: role }));
       toast.success('Đã cập nhật quyền');
     } catch (e) {
@@ -56,7 +56,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
   const handleInvite = async (memberId: string) => {
     setInviteBusyId(memberId);
     try {
-      await api.adminInviteReset(token ?? '', memberId);
+      await api.adminInviteReset(memberId);
       toast.success('Đã gửi lời mời đặt mật khẩu qua email');
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
@@ -71,7 +71,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
     }
     setAddBusy(true);
     try {
-      await api.addMember(token ?? '', newMember);
+      await api.addMember(newMember);
       toast.success('Đã thêm thành viên');
       setNewMember({ fullName: '', email: '' });
       onMembersChanged();
@@ -93,7 +93,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
     }
     setActiveBusyId(m.memberId);
     try {
-      await api.setMemberActive(token ?? '', m.memberId, !makeInactive);
+      await api.setMemberActive(m.memberId, !makeInactive);
       toast.success(makeInactive ? 'Đã ngừng hoạt động' : 'Đã kích hoạt lại');
       onMembersChanged();
     } catch (e) {
@@ -115,7 +115,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
     });
     if (email == null) return;
     try {
-      await api.updateMemberInfo(token ?? '', m.memberId, String(fullName), String(email));
+      await api.updateMemberInfo(m.memberId, String(fullName), String(email));
       toast.success('Đã cập nhật');
       onMembersChanged();
     } catch (e) {

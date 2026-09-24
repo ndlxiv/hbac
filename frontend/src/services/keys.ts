@@ -1,0 +1,18 @@
+/**
+ * React Query cache keys, in one place.
+ *
+ * Keeping them together is what makes invalidation reviewable: you can see at
+ * a glance which queries a mutation should touch, instead of hunting for
+ * string literals across screens.
+ */
+export const qk = {
+  appData: ['app-data'] as const,
+  myDebts: ['me', 'debts'] as const,
+  myCreatedBills: ['me', 'bills'] as const,
+  dashboard: ['dashboard'] as const,
+  pendingBills: ['approvals', 'bills'] as const,
+  pendingPayments: (scope: 'mine' | 'all') => ['approvals', 'payments', scope] as const,
+  pendingCounts: ['approvals', 'counts'] as const,
+  logs: (filter: unknown) => ['logs', filter] as const,
+  unpaidSummary: ['reports', 'unpaid'] as const,
+};

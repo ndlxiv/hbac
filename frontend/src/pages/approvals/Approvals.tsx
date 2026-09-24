@@ -1,13 +1,13 @@
-import {
-  friendlyError, type BillStatus, type MyCreatedBill, type PendingBill, type PendingPayment,
-} from '@hbac/contract';
+import { friendlyError, type BillStatus } from '@hbac/contract';
 import { CheckCircle, ClipboardCheck, Loader2, XCircle } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
-import { getApi } from '../../api';
+import { useState } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
+import {
+  useApproveBill, useMyCreatedBills, usePendingBills, usePendingPayments, useRejectBill, useReviewPayment,
+} from '../../services/queries';
 
 const STATUS_BADGE: Record<BillStatus, { label: string; cls: string }> = {
   PENDING_APPROVAL: { label: 'Chờ duyệt', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
@@ -17,56 +17,25 @@ const STATUS_BADGE: Record<BillStatus, { label: string; cls: string }> = {
 };
 
 export function Approvals() {
-  const { token, isAdmin } = useAuth();
+  const { isAdmin } = useAuth();
   const handleAuthError = useAuthGuard();
   const toast = useToast();
   const confirm = useConfirm();
-  const api = getApi();
 
-  const [bills, setBills] = useState<PendingBill[]>([]);
-  const [payments, setPayments] = useState<PendingPayment[]>([]);
-  const [createdBills, setCreatedBills] = useState<MyCreatedBill[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Each list is its own query, so the member view simply never issues the
+  // admin-only requests — rather than the component branching around them.
+  const bills = usePendingBills();
+  const payments = usePendingPayments();
+  const createdBills = useMyCreatedBills();
+
+  const approveBillMut = useApproveBill();
+  const rejectBillMut = useRejectBill();
+  const reviewPaymentMut = useReviewPayment();
+
+  const loading = payments.isPending || createdBills.isPending || (isAdmin && bills.isPending);
+
   const [billBusy, setBillBusy] = useState<string | null>(null);
   const [payBusy, setPayBusy] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const t = token ?? '';
-      if (isAdmin) {
-        // Admin: approve new bills, plus override on every pending payment club-wide.
-        const [b, p, mine] = await Promise.all([
-          api.getPendingBills(t),
-          api.getAllPendingPayments(t),
-          api.getMyCreatedBills(t),
-        ]);
-        setBills(b ?? []);
-        setPayments(p ?? []);
-        setCreatedBills(mine ?? []);
-      } else {
-        // Member: only payments on bills they own. getPendingBills and
-        // getAllPendingPayments are admin-only, so calling them here would
-        // 403 — and would leak other people's bills if it did not.
-        const [p, mine] = await Promise.all([
-          api.getPendingPaymentsForOwner(t),
-          api.getMyCreatedBills(t),
-        ]);
-        setBills([]);
-        setPayments(p ?? []);
-        setCreatedBills(mine ?? []);
-      }
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error('Lỗi tải dữ liệu: ' + friendlyError(e));
-    } finally {
-      setLoading(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, isAdmin]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   const handleBill = async (billId: string, approve: boolean) => {
     let reason: string | undefined;
@@ -91,10 +60,9 @@ export function Approvals() {
     // Keyed per ACTION so the spinner lands on the button that was pressed.
     setBillBusy(billId + (approve ? ':a' : ':r'));
     try {
-      if (approve) await api.approveBill(token ?? '', Number(billId));
-      else await api.rejectBill(token ?? '', Number(billId), reason ?? '');
+      if (approve) await approveBillMut.mutateAsync(Number(billId));
+      else await rejectBillMut.mutateAsync({ billId: Number(billId), reason: reason ?? '' });
       toast.success(approve ? 'Đã duyệt & gửi thông báo!' : 'Đã từ chối bill.');
-      await load();
     } catch (e) {
       if (!handleAuthError(e)) toast.error('Lỗi: ' + friendlyError(e));
     } finally {
@@ -106,9 +74,8 @@ export function Approvals() {
     const key = `${billId}:${memberId}`;
     setPayBusy(key);
     try {
-      await api.reviewPayment(token ?? '', billId, memberId, approve);
+      await reviewPaymentMut.mutateAsync({ billId, memberId, approve });
       toast.success(approve ? 'Đã duyệt thanh toán!' : 'Đã từ chối.');
-      await load();
     } catch (e) {
       if (!handleAuthError(e)) toast.error('Lỗi: ' + friendlyError(e));
     } finally {
@@ -125,6 +92,10 @@ export function Approvals() {
     );
   }
 
+  const paymentList = payments.data ?? [];
+  const billList = bills.data ?? [];
+  const createdList = createdBills.data ?? [];
+
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
@@ -133,14 +104,14 @@ export function Approvals() {
 
       <div className="space-y-3">
         <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">
-          {isAdmin ? 'Thanh toán chờ duyệt' : 'Thanh toán chờ bạn duyệt'} ({payments.length})
+          {isAdmin ? 'Thanh toán chờ duyệt' : 'Thanh toán chờ bạn duyệt'} ({paymentList.length})
         </h3>
-        {payments.length === 0 && (
+        {paymentList.length === 0 && (
           <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">
             {isAdmin ? 'Không có khoản nào chờ duyệt' : 'Không có khoản nào chờ bạn duyệt'}
           </p>
         )}
-        {payments.map((p) => {
+        {paymentList.map((p) => {
           const key = `${p.billId}:${p.memberId}`;
           const busy = payBusy === key;
           return (
@@ -183,13 +154,13 @@ export function Approvals() {
 
       {isAdmin && (
         <div className="space-y-3">
-          <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Bill chờ duyệt ({bills.length})</h3>
-          {bills.length === 0 && (
+          <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Bill chờ duyệt ({billList.length})</h3>
+          {billList.length === 0 && (
             <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">
               Không có bill nào chờ duyệt
             </p>
           )}
-          {bills.map((b) => {
+          {billList.map((b) => {
             const busyA = billBusy === b.billId + ':a';
             const busyR = billBusy === b.billId + ':r';
             const busy = busyA || busyR;
@@ -247,14 +218,14 @@ export function Approvals() {
 
       <div className="space-y-3">
         <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">
-          Bill bạn tạo ({createdBills.length})
+          Bill bạn tạo ({createdList.length})
         </h3>
-        {createdBills.length === 0 && (
+        {createdList.length === 0 && (
           <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">
             Bạn chưa tạo bill nào
           </p>
         )}
-        {createdBills.map((b) => {
+        {createdList.map((b) => {
           const st = STATUS_BADGE[b.status] ?? STATUS_BADGE.OPEN;
           return (
             <div

@@ -1,18 +1,20 @@
-import { friendlyError, type Member } from '@hbac/contract';
+import { friendlyError } from '@hbac/contract';
 import { Calculator, CheckCircle, Clock, Loader2, Mail, Search } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
-import { getApi } from '../../api';
 import { useAuth } from '../../contexts/auth';
-import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useAppData, useCreateBill } from '../../services/queries';
+import { createBillSchema } from './schema';
 
-export function CreateBill({ members }: { members: Member[] }) {
-  const { token, member, isAdmin } = useAuth();
+export function CreateBill() {
+  const { member, isAdmin } = useAuth();
   const toast = useToast();
-  const confirm = useConfirm();
   const handleAuthError = useAuthGuard();
-  const api = getApi();
+
+  const { data: appData } = useAppData();
+  const members = useMemo(() => appData?.members ?? [], [appData]);
+  const createBillMut = useCreateBill();
 
   const [desc, setDesc] = useState('');
   const [amount, setAmount] = useState('');
@@ -22,7 +24,6 @@ export function CreateBill({ members }: { members: Member[] }) {
   const [splitMode, setSplitMode] = useState<1 | 2>(1);
   const [customAmounts, setCustomAmounts] = useState<Record<string, string>>({});
   const [sendEmail, setSendEmail] = useState(true);
-  const [loading, setLoading] = useState(false);
   const [memberSearch, setMemberSearch] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
@@ -58,42 +59,34 @@ export function CreateBill({ members }: { members: Member[] }) {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
-    if (!desc || !amount || !payer || selectedMembers.length === 0) {
-      return toast.error('Vui lòng điền đủ thông tin');
-    }
-    if (Number(amount) <= 0) return toast.error('Số tiền phải lớn hơn 0');
 
-    // Custom split: warn (but allow) when the parts do not reconcile to the total.
-    if (splitMode === 2) {
-      const sum = selectedMembers.reduce((acc, id) => acc + (Number(customAmounts[id]) || 0), 0);
-      if (sum !== Number(amount)) {
-        const proceed = await confirm(
-          `Tổng chia (${sum.toLocaleString()}đ) khác tổng tiền (${Number(amount).toLocaleString()}đ). Vẫn tiếp tục?`,
-          { title: 'Số tiền chưa khớp' },
-        );
-        if (!proceed) return;
-      }
+    const parsed = createBillSchema.safeParse({
+      description: desc,
+      totalAmount: amount,
+      date,
+      paidByMemberId: payer,
+      selectedMembers,
+      splitType: splitMode,
+      sendEmail,
+      customAmounts,
+    });
+
+    if (!parsed.success) {
+      // One message at a time: a toast stack of five validation errors is
+      // noise, and the offending fields are already ringed in red.
+      return toast.error(parsed.error.issues[0]?.message ?? 'Dữ liệu chưa hợp lệ');
     }
 
-    setLoading(true);
     try {
-      const res = await api.createBillFromFormImproved({
-        token: token ?? '',
-        description: desc,
-        totalAmount: Number(amount),
-        date,
-        paidByMemberId: payer,
-        selectedMembers,
-        splitType: splitMode,
-        sendEmail,
+      const res = await createBillMut.mutateAsync({
+        ...parsed.data,
         customAmounts: Object.fromEntries(
-          Object.entries(customAmounts).map(([k, v]) => [k, Number(v)]),
+          Object.entries(parsed.data.customAmounts).map(([k, v]) => [k, Number(v)]),
         ),
       });
       toast.success(
         res?.status === 'PENDING_APPROVAL' ? 'Đã gửi bill, chờ admin duyệt!' : 'Tạo Bill thành công!',
       );
-      // Reset. Bills the user created now show up under the Duyệt tab.
       setDesc('');
       setAmount('');
       setSelectedMembers([]);
@@ -102,8 +95,6 @@ export function CreateBill({ members }: { members: Member[] }) {
       setSubmitted(false);
     } catch (err) {
       if (!handleAuthError(err)) toast.error('Lỗi: ' + friendlyError(err));
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -232,12 +223,12 @@ export function CreateBill({ members }: { members: Member[] }) {
             )}
 
             <button
-              disabled={loading}
+              disabled={createBillMut.isPending}
               type="submit"
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-4 font-bold text-white shadow-lg shadow-brand-200 transition-all hover:bg-brand-700 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-70 dark:shadow-brand-900/50"
             >
-              {loading && <Loader2 size={18} className="animate-spin" />}
-              {loading ? 'Đang xử lý...' : 'Xác nhận tạo Bill'}
+              {createBillMut.isPending && <Loader2 size={18} className="animate-spin" />}
+              {createBillMut.isPending ? 'Đang xử lý...' : 'Xác nhận tạo Bill'}
             </button>
           </div>
         </div>

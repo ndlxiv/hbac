@@ -34,6 +34,22 @@ export function useAuth(): AuthValue {
   return ctx;
 }
 
+/**
+ * Reads the token outside React.
+ *
+ * The HTTP transport needs it on every request but is constructed before any
+ * component mounts, so it cannot use the hook. Reading from storage each time
+ * also means a token rotated by another tab is picked up immediately.
+ */
+export function readStoredToken(): string | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? ((JSON.parse(raw) as StoredAuth).token ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
 function persist(next: StoredAuth | null): void {
   try {
     if (next) localStorage.setItem(STORAGE_KEY, JSON.stringify(next));

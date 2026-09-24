@@ -1,39 +1,16 @@
-import { friendlyError, type LogEntry } from '@hbac/contract';
 import { Filter, Inbox, List, RefreshCw, Search } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getApi } from '../../api';
-import { useAuth } from '../../contexts/auth';
-import { useToast } from '../../contexts/toast';
-import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useMemo, useState } from 'react';
+import { useLogs } from '../../services/queries';
 import { filterLogs, type LevelFilter } from './filter-logs';
 
 export function Logs() {
-  const { token } = useAuth();
-  const handleAuthError = useAuthGuard();
-  const toast = useToast();
-  const api = getApi();
-
-  const [logs, setLogs] = useState<LogEntry[]>([]);
-  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [level, setLevel] = useState<LevelFilter>('ALL');
 
-  const loadLogs = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await api.getLogs({ limit: 50 }, token ?? '');
-      setLogs(res.logs);
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error('Lỗi tải log: ' + friendlyError(e));
-    } finally {
-      setLoading(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token]);
-
-  useEffect(() => {
-    void loadLogs();
-  }, [loadLogs]);
+  // The server already caps `limit`; the text search stays client-side so
+  // typing does not fire a request per keystroke.
+  const { data, isPending: loading, isFetching, refetch } = useLogs({ limit: 50 });
+  const logs = data?.logs ?? [];
 
   const filteredLogs = useMemo(() => filterLogs(logs, search, level), [logs, search, level]);
 
@@ -44,11 +21,11 @@ export function Logs() {
           <List size={20} className="text-slate-600 dark:text-slate-300" /> Logs
         </h2>
         <button
-          onClick={() => void loadLogs()}
-          disabled={loading}
+          onClick={() => void refetch()}
+          disabled={isFetching}
           className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 transition-colors hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:text-brand-400"
         >
-          <RefreshCw size={12} className={loading ? 'animate-spin' : ''} /> Refresh
+          <RefreshCw size={12} className={isFetching ? 'animate-spin' : ''} /> Refresh
         </button>
       </div>
 

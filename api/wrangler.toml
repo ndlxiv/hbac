@@ -9,9 +9,12 @@ compatibility_flags = ["nodejs_compat"]
 [assets]
 directory = "../frontend/dist"
 binding = "ASSETS"
-# The SPA owns client-side routing; anything not matching a file falls through
-# to the Worker, which serves index.html for non-/api paths.
-not_found_handling = "none"
+# Serve index.html for any path that is not a real file, so a deep link like
+# /portal?bill=12 survives a hard refresh instead of 404-ing.
+not_found_handling = "single-page-application"
+# ...but /api/* must reach the Worker, otherwise the SPA fallback would answer
+# API calls with index.html.
+run_worker_first = ["/api/*"]
 
 [[d1_databases]]
 binding = "DB"

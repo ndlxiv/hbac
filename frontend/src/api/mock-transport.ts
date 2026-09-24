@@ -82,7 +82,7 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
     ],
     statistics: { totalLogs: 2 },
   },
-  createBillFromFormImproved: { billId: 99, status: 'OPEN' },
+  createBill: { billId: 99, status: 'OPEN' },
 };
 
 export class MockTransport implements Transport {
