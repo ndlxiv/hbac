@@ -4,15 +4,31 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-HBAC Finance Hub — a club bill-splitting / debt-tracking app (Vietnamese UI),
-running entirely on Cloudflare.
+The HBAC club website and internal system, Vietnamese UI, running entirely on
+Cloudflare as **one Worker**.
+
+Three things live here, and they are governed by different rules:
+
+| | | |
+|---|---|---|
+| 1 | **Member management** and the features around it (finance is one module, not the whole system) | signed in |
+| 2 | **Club landing page** + news | public |
+| 3 | **HBAAC competition** landing page | public |
+
+Pillar 1 is the extensible core: richer member profiles, attendance and
+committee structure are **planned direction, not yet built**. When they arrive
+they belong beside the finance module, not inside it.
+
+**Live:** https://hbac.ndlxiv.workers.dev · trạng thái và việc tiếp theo: [STATUS.md](STATUS.md)
 
 ## Monorepo Layout
 
 ```
 frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
+  src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
+  src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 30 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 38 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -46,7 +62,7 @@ npm run deploy           # build + wrangler deploy
 
 npm run db:migrate:local
 npm run db:migrate:remote
-npx wrangler d1 execute hbac-finance --local --command "SELECT ..."
+npx wrangler d1 execute hbac --local --command "SELECT ..."
 ```
 
 There is no linter configured yet.
@@ -72,6 +88,7 @@ Not auto-loaded; this table is the only pointer to them.
 
 | Rule | Applies to |
 |---|---|
+| [`.claude/rules/public-surface.md`](.claude/rules/public-surface.md) | **Read first.** Anything reachable without signing in. The same database holds member bank details and the public news feed |
 | [`.claude/rules/api-contract.md`](.claude/rules/api-contract.md) | Any call between SPA and API. The contract generates both sides; tests enforce its invariants |
 | [`.claude/rules/deploy.md`](.claude/rules/deploy.md) | Shipping, secrets, and the two SMTP-on-Workers constraints |
 | [`.claude/rules/ui-conventions.md`](.claude/rules/ui-conventions.md) | Anything in `frontend/src` |
@@ -96,15 +113,31 @@ route registration are both derived from it.
 The session token travels in `Authorization: Bearer`. Do not reintroduce a
 token argument.
 
+### Public vs member
+
+The router splits in two. `frontend/src/routes/router.tsx`:
+
+- **Public branch** wrapped in `PublicLayout` — no auth anywhere in it. A
+  visitor reading the news has no account and must never meet a login wall.
+- **Member branch** wrapped in `RequireAuth` — redirects to `/dang-nhap`,
+  carrying the attempted path so signing in returns you there.
+
+`AppLayout` no longer renders the login screen inline. It did before the split,
+which is why signing in used to work without any navigation; `LoginScreen` now
+navigates itself.
+
 ### Layer rules
 
 ```
 frontend/src/
-  pages/         screens. Use hooks from services/, NEVER the api client directly
+  public/        public pages + their own header/footer. Read posts only
+  pages/         member screens. Use hooks from services/, NEVER the api client directly
   services/      React Query hooks; the only place queries and mutations live
   routes/        router config, role guard, nav table
   components/    shared widgets, no data fetching
   api/           transport implementations + the generated client
+  services/      React Query hooks. public-queries.ts is separate on purpose:
+                 everything in queries.ts is gated on useAuth
   lib/           pure helpers, unit-tested
 
 api/src/
@@ -115,7 +148,20 @@ api/src/
   mail/          provider strategy, templates, quota detection
   lib/           crypto (PBKDF2 + HMAC), QR, errors
   scheduled.ts   Cron Triggers
+  seo.ts         writes <title> and og: tags into the shell for public pages
 ```
+
+### Why `seo.ts` exists, and the trap in it
+
+The app is a SPA, so a crawler that does not run JavaScript sees an empty
+shell — which is how a link shared to Facebook or Zalo ends up as a blank card.
+`seo.ts` looks the article up in D1 and rewrites the shell's meta tags.
+
+**It only works because `[assets]` in `wrangler.toml` sets BOTH
+`html_handling = "none"` and `not_found_handling = "none"`.** The assets layer
+special-cases navigation requests and answers them itself, which skips the
+Worker entirely. `run_worker_first` alone is not enough. If shared links ever
+start previewing blank again, check those two settings first.
 
 ### Database
 

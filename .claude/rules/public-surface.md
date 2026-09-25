@@ -1,0 +1,57 @@
+# Rule — The public surface
+
+**Applies to:** anything reachable without signing in. Read this before adding
+a `public` action, a page under the public layout, or a query in
+`api/src/domain/posts.ts`.
+
+## Why this rule exists
+
+Until recently every endpoint required a session. The site now has a public
+half — a landing page, a news section and a competition page — and that half is
+reachable by anyone on the internet with no credential at all.
+
+The same database holds member emails, bank account numbers and the club's
+debt ledger. The boundary between those two facts is the most important
+invariant in this codebase.
+
+## The rules
+
+1. **`posts` is the only table a public handler may read.** Not `members`, not
+   `bills`, not `splits`. The author's display name is joined from `members`
+   and that is the entire permitted overlap.
+
+2. **Every public read lives under `/public/`.** A shared prefix means the
+   boundary is visible in a routing table, a log line and a CDN rule — not only
+   in the contract file.
+
+3. **Never select an email, bank column or password hash into a public
+   response.** The `PublicPost` type is the boundary: if a field is not on it,
+   it cannot reach an anonymous visitor.
+
+4. **A draft is a 404, not a 403.** Distinguishing them tells a stranger that
+   an unpublished article exists at that address.
+
+5. **Public pages take no user input that writes.** Registration for the
+   competition points at an external form precisely so there is no
+   unauthenticated write path to protect.
+
+## The tests that enforce it
+
+`api/test/contract.test.ts`, suite `public endpoints`:
+
+- the list of public actions is asserted **in full**, so adding one fails the
+  build and forces a deliberate decision
+- every public GET must start with `/public/`
+- `posts.ts` may not mention `bills` or `splits`
+- `posts.ts` may not mention `email`, `bank_number`, `bank_owner` or
+  `password_hash`
+
+If you are changing any of those tests, you are changing the security boundary.
+That is allowed, but it should be a decision someone made on purpose.
+
+## Content on public pages
+
+Figures on the landing page (member count, founding year) are **hard-coded
+constants**, not read from the database. Reading them live would mean a public
+endpoint touching `members`, which is the thing this rule exists to prevent.
+They change once a year; editing a constant is the cheaper trade.
