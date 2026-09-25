@@ -1,0 +1,139 @@
+import type { Me, Ok, RoleSummary } from '@hbac/contract';
+import { logEvent } from '../db/log';
+import { getRoleSummary, listRoleSummaries, otherActiveAdministrators, roleIdsOf } from '../db/roles';
+import type { Env } from '../env';
+import { badRequest, notFound } from '../lib/errors';
+import { assertCanGrant, changedRoleIds, sanitizeRoleIds, sanitizeRoleInput } from './rbac';
+
+/**
+ * Role administration.
+ *
+ * Two invariants are enforced on every path, because breaking either one has
+ * no way back through the UI:
+ *
+ *   1. No escalation — you cannot create, reshape, delete, grant or revoke a
+ *      role holding a permission you lack (assertCanGrant).
+ *   2. No lockout — at least one ACTIVE member always holds the system role.
+ */
+
+export function listRoles(env: Env): Promise<RoleSummary[]> {
+  return listRoleSummaries(env.DB);
+}
+
+function uniqueNameError(e: unknown): never {
+  if (String(e).includes('UNIQUE')) throw badRequest('Đã có vai trò trùng tên.');
+  throw e;
+}
+
+async function mustGetRole(env: Env, roleId: number): Promise<RoleSummary> {
+  const role = await getRoleSummary(env.DB, roleId);
+  if (!role) throw notFound('Không tìm thấy vai trò.');
+  return role;
+}
+
+export async function createRole(env: Env, actor: Me, data: unknown): Promise<RoleSummary> {
+  const input = sanitizeRoleInput(data);
+  assertCanGrant(actor, { ...input, isSystem: false });
+
+  let id: number;
+  try {
+    const res = await env.DB.prepare('INSERT INTO roles (name, description) VALUES (?, ?)')
+      .bind(input.name, input.description)
+      .run();
+    id = Number(res.meta.last_row_id);
+  } catch (e) {
+    uniqueNameError(e);
+  }
+
+  if (input.permissions.length > 0) {
+    await env.DB.batch(
+      input.permissions.map((p) =>
+        env.DB.prepare('INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)').bind(id, p),
+      ),
+    );
+  }
+
+  await logEvent(env.DB, 'INFO', 'CREATE_ROLE', `${input.name} [${input.permissions.join(', ')}]`, actor.fullName);
+  return mustGetRole(env, id);
+}
+
+export async function updateRole(env: Env, actor: Me, roleId: number, data: unknown): Promise<RoleSummary> {
+  const current = await mustGetRole(env, roleId);
+  const input = sanitizeRoleInput(data);
+
+  // Reshaping a role changes what every holder may do, so the actor must
+  // cover both what it grants now and what it will grant after.
+  assertCanGrant(actor, current);
+  assertCanGrant(actor, { ...input, isSystem: current.isSystem });
+
+  try {
+    const statements = [
+      env.DB.prepare('UPDATE roles SET name = ?, description = ? WHERE id = ?').bind(input.name, input.description, roleId),
+    ];
+    // The system role's permissions are the whole catalogue by definition;
+    // only its name and description are editable.
+    if (!current.isSystem) {
+      statements.push(env.DB.prepare('DELETE FROM role_permissions WHERE role_id = ?').bind(roleId));
+      for (const p of input.permissions) {
+        statements.push(env.DB.prepare('INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)').bind(roleId, p));
+      }
+    }
+    await env.DB.batch(statements);
+  } catch (e) {
+    uniqueNameError(e);
+  }
+
+  await logEvent(
+    env.DB, 'INFO', 'UPDATE_ROLE',
+    current.isSystem ? `${current.name} → ${input.name}` : `${current.name} → ${input.name} [${input.permissions.join(', ')}]`,
+    actor.fullName,
+  );
+  return mustGetRole(env, roleId);
+}
+
+export async function deleteRole(env: Env, actor: Me, roleId: number): Promise<Ok> {
+  const role = await mustGetRole(env, roleId);
+  if (role.isSystem) throw badRequest('Không thể xoá vai trò hệ thống.');
+  assertCanGrant(actor, role);
+
+  // member_roles and role_permissions go with it (ON DELETE CASCADE).
+  await env.DB.prepare('DELETE FROM roles WHERE id = ?').bind(roleId).run();
+
+  await logEvent(env.DB, 'INFO', 'DELETE_ROLE', `${role.name} (${role.memberCount} người đang mang)`, actor.fullName);
+  return { success: true };
+}
+
+export async function setMemberRoles(env: Env, actor: Me, memberId: string, roleIdsInput: unknown): Promise<Ok> {
+  const id = Number(memberId);
+  const target = await env.DB.prepare('SELECT id, full_name, active FROM members WHERE id = ?')
+    .bind(id)
+    .first<{ id: number; full_name: string; active: number }>();
+  if (!target) throw notFound('Không tìm thấy thành viên.');
+
+  const next = sanitizeRoleIds(roleIdsInput);
+  const all = new Map((await listRoleSummaries(env.DB)).map((r) => [r.id, r]));
+  if (next.some((rid) => !all.has(rid))) throw badRequest('Có vai trò không tồn tại.');
+
+  const current = await roleIdsOf(env.DB, id);
+  const changed = changedRoleIds(current, next);
+  if (changed.length === 0) return { success: true };
+
+  // Revoking is checked as strictly as granting: otherwise someone with only
+  // members.manage could strip the administrators.
+  for (const rid of changed) assertCanGrant(actor, all.get(rid)!);
+
+  const systemId = [...all.values()].find((r) => r.isSystem)?.id;
+  const losesSystem = systemId !== undefined && current.includes(systemId) && !next.includes(systemId);
+  if (losesSystem && target.active === 1 && (await otherActiveAdministrators(env.DB, id)) === 0) {
+    throw badRequest('Không thể bỏ vai trò Quản trị viên của người cuối cùng đang giữ nó.');
+  }
+
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM member_roles WHERE member_id = ?').bind(id),
+    ...next.map((rid) => env.DB.prepare('INSERT INTO member_roles (member_id, role_id) VALUES (?, ?)').bind(id, rid)),
+  ]);
+
+  const names = next.map((rid) => all.get(rid)!.name);
+  await logEvent(env.DB, 'INFO', 'SET_ROLES', `${target.full_name} → [${names.join(', ') || 'không có'}]`, actor.fullName);
+  return { success: true };
+}

@@ -1,4 +1,4 @@
-import { ACTIONS, ACTION_NAMES, pathParams, type ActionName, type HttpMethod, type Member } from '@hbac/contract';
+import { ACTIONS, ACTION_NAMES, pathParams, type ActionName, type HttpMethod, type Me } from '@hbac/contract';
 import { Hono } from 'hono';
 import { logEvent } from './db/log';
 import type { LogLevel } from '@hbac/contract';
@@ -18,7 +18,7 @@ import { needsMeta, renderShellWithMeta } from './seo';
  */
 /** `member` is stashed on the context so the error handler can name who a
  *  rejected request came from. */
-const app = new Hono<{ Bindings: Env; Variables: { member: Member | null } }>();
+const app = new Hono<{ Bindings: Env; Variables: { member: Me | null } }>();
 
 app.get('/api/health', (c) => c.json({ ok: true, environment: c.env.ENVIRONMENT }));
 
@@ -43,20 +43,21 @@ for (const name of ACTION_NAMES) {
     const token = header.startsWith('Bearer ') ? header.slice(7) : null;
 
     /**
-     * Resolve the session BEFORE checking the role, and stash the member as
-     * soon as it is known.
+     * Resolve the session BEFORE checking the permission, and stash the
+     * member as soon as it is known.
      *
-     * Doing the admin check inside requireAdmin threw before the member
-     * reached the context, so every refused admin request was logged against
-     * "Ẩn danh" — the audit trail lost exactly the name it most needed.
+     * Checking inside the session helper threw before the member reached the
+     * context, so every refused request was logged against "Ẩn danh" — the
+     * audit trail lost exactly the name it most needed.
      */
-    let member: Member | null = null;
+    let member: Me | null = null;
     if (spec.auth !== 'public') {
       member = await requireSession(env, token);
       c.set('member', member);
 
-      if (spec.auth === 'admin' && member.role !== 'admin') {
-        throw forbidden(`${member.fullName} không phải admin`);
+      // Anything other than 'session' names a permission.
+      if (spec.auth !== 'session' && !member.permissions.includes(spec.auth)) {
+        throw forbidden(`${member.fullName} thiếu quyền ${spec.auth} (${name})`);
       }
     }
 

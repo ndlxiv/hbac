@@ -208,6 +208,18 @@ for (const m of members) {
 }
 out.push('');
 
+// Roles live in member_roles since migration 0005, which must already be
+// applied: it creates the system role these rows point at. members.role above
+// is kept only as a record of what the sheet said.
+const admins = members.filter((m) => m.role === 'admin');
+if (admins.length) {
+  out.push('-- Admins from the sheet become holders of the system role (Quản trị viên).');
+  for (const m of admins) {
+    out.push(`INSERT INTO member_roles (member_id, role_id) SELECT ${m.id}, id FROM roles WHERE is_system = 1;`);
+  }
+  out.push('');
+}
+
 for (const b of banks) out.push(`INSERT OR REPLACE INTO banks (code, name) VALUES (${sql(b.code)}, ${sql(b.name)});`);
 if (banks.length) out.push('');
 

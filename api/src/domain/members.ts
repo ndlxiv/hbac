@@ -1,7 +1,8 @@
-import { isEmail, type Bank, type Member, type NewMemberInput, type Role } from '@hbac/contract';
+import { isEmail, type Bank, type Me, type Member, type NewMemberInput } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import { getMemberById, listMembers, toMember } from '../db/members';
+import { otherActiveAdministrators } from '../db/roles';
 import type { MemberRow } from '../db/types';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
@@ -13,9 +14,9 @@ export async function listBanks(db: D1Database): Promise<Bank[]> {
 
 export async function updateMyBank(
   env: Env,
-  member: Member,
+  member: Me,
   bank: { bankCode: string; bankNumber: string; bankOwner: string },
-): Promise<Member> {
+): Promise<Me> {
   await env.DB.prepare('UPDATE members SET bank_code = ?, bank_number = ?, bank_owner = ? WHERE id = ?')
     .bind(String(bank.bankCode ?? ''), String(bank.bankNumber ?? ''), String(bank.bankOwner ?? ''), Number(member.memberId))
     .run();
@@ -24,7 +25,8 @@ export async function updateMyBank(
 
   const updated = await getMemberById(env.DB, Number(member.memberId));
   if (!updated) throw notFound('Không tìm thấy thành viên.');
-  return updated;
+  // The caller's own profile: access is unchanged by a bank edit.
+  return { ...updated, permissions: member.permissions };
 }
 
 export async function addMember(env: Env, actor: Member, info: NewMemberInput): Promise<Member> {
@@ -36,8 +38,10 @@ export async function addMember(env: Env, actor: Member, info: NewMemberInput): 
 
   let result: D1Result;
   try {
-    result = await env.DB.prepare('INSERT INTO members (full_name, email, role) VALUES (?, ?, ?)')
-      .bind(fullName, email, info.role === 'admin' ? 'admin' : 'member')
+    // No roles on creation: granting one is a separate, escalation-checked
+    // step (setMemberRoles), so adding a person can never also empower them.
+    result = await env.DB.prepare('INSERT INTO members (full_name, email) VALUES (?, ?)')
+      .bind(fullName, email)
       .run();
   } catch (e) {
     // The UNIQUE index is the real guard, so a duplicate surfaces here rather
@@ -54,43 +58,23 @@ export async function addMember(env: Env, actor: Member, info: NewMemberInput): 
   return created;
 }
 
-export async function setMemberRole(env: Env, actor: Member, memberId: string, role: Role): Promise<{ success: true }> {
-  if (role !== 'admin' && role !== 'member') throw badRequest('Quyền không hợp lệ.');
-
-  // Refuse to remove the last admin: doing so locks everyone out of the admin
-  // screens with no way back in through the UI.
-  if (role === 'member') {
-    const admins = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM members WHERE role = 'admin' AND active = 1 AND id != ?",
-    )
-      .bind(Number(memberId))
-      .first<{ n: number }>();
-    if ((admins?.n ?? 0) === 0) throw badRequest('Không thể bỏ quyền admin cuối cùng.');
-  }
-
-  // Bump token_version so a demoted admin's existing token stops carrying the
-  // old role. Without this they keep admin access until the token expires.
-  await env.DB.prepare('UPDATE members SET role = ?, token_version = token_version + 1 WHERE id = ?')
-    .bind(role, Number(memberId))
-    .run();
-
-  await logEvent(env.DB, 'INFO', 'SET_ROLE', `${memberId} -> ${role}`, actor.fullName);
-  return { success: true };
-}
-
 export async function setMemberActive(
   env: Env,
   actor: Member,
   memberId: string,
   active: boolean,
 ): Promise<{ success: true }> {
+  // Deactivating the last active administrator locks everyone out of the
+  // admin screens with no way back in through the UI.
   if (!active) {
-    const admins = await env.DB.prepare(
-      "SELECT COUNT(*) AS n FROM members WHERE role = 'admin' AND active = 1 AND id != ?",
+    const holdsSystem = await env.DB.prepare(
+      `SELECT 1 FROM member_roles mr JOIN roles r ON r.id = mr.role_id WHERE mr.member_id = ? AND r.is_system = 1`,
     )
       .bind(Number(memberId))
-      .first<{ n: number }>();
-    if ((admins?.n ?? 0) === 0) throw badRequest('Không thể ngừng hoạt động admin cuối cùng.');
+      .first();
+    if (holdsSystem && (await otherActiveAdministrators(env.DB, Number(memberId))) === 0) {
+      throw badRequest('Không thể ngừng hoạt động Quản trị viên cuối cùng.');
+    }
   }
 
   await env.DB.prepare('UPDATE members SET active = ?, token_version = token_version + 1 WHERE id = ?')

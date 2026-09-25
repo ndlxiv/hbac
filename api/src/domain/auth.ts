@@ -1,9 +1,11 @@
-import { isEmail, type Member, type Session } from '@hbac/contract';
+import { isEmail, type Me, type Session } from '@hbac/contract';
 import { getAuthRowByEmail, getAuthRowById, toMember } from '../db/members';
+import { accessOf } from '../db/roles';
+import type { MemberRow } from '../db/types';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import { hashPassword, needsRehash, secureOtpCode, signToken, verifyPassword, verifyToken } from '../lib/crypto';
-import { AppError, badRequest, forbidden, tooManyRequests, unauthorized } from '../lib/errors';
+import { AppError, badRequest, tooManyRequests, unauthorized } from '../lib/errors';
 
 /**
  * Tunables kept in code, not in system_config, so they never appear in the
@@ -31,8 +33,19 @@ interface OtpRecord {
   attempts: number;
 }
 
+/**
+ * A member row plus the roles and permissions they hold right now.
+ *
+ * Read fresh on every request rather than baked into the token, so a role
+ * change takes effect on the very next call without logging anyone out.
+ */
+export async function loadMe(db: D1Database, row: MemberRow): Promise<Me> {
+  const { roles, permissions } = await accessOf(db, row.id);
+  return { ...toMember(row, roles), permissions };
+}
+
 /** Resolves a Bearer token to a member, checking revocation against the DB. */
-export async function requireSession(env: Env, token: string | null): Promise<Member> {
+export async function requireSession(env: Env, token: string | null): Promise<Me> {
   if (!token) throw unauthorized('AUTH_INVALID');
   const payload = await verifyToken(env.AUTH_SECRET, token);
 
@@ -43,18 +56,16 @@ export async function requireSession(env: Env, token: string | null): Promise<Me
   if (row.token_version !== payload.v) throw unauthorized('AUTH_EXPIRED');
   if (row.active !== 1) throw unauthorized('ACCOUNT_INACTIVE');
 
-  return toMember(row);
+  return loadMe(env.DB, row);
 }
 
-export async function requireAdmin(env: Env, token: string | null): Promise<Member> {
-  const member = await requireSession(env, token);
-  if (member.role !== 'admin') throw forbidden(`${member.fullName} không phải admin`);
-  return member;
-}
-
-async function issueSession(env: Env, memberId: number, role: 'admin' | 'member'): Promise<string> {
+/**
+ * The token carries identity and a revocation version, nothing about access.
+ * Tokens issued before RBAC also carry a `role`; it is ignored.
+ */
+async function issueSession(env: Env, memberId: number): Promise<string> {
   const row = await getAuthRowById(env.DB, memberId);
-  return signToken(env.AUTH_SECRET, { memberId, role, v: row?.token_version ?? 1 });
+  return signToken(env.AUTH_SECRET, { memberId, v: row?.token_version ?? 1 });
 }
 
 export async function login(env: Env, email: string, password: string): Promise<Omit<Session, 'appData'>> {
@@ -93,7 +104,7 @@ export async function login(env: Env, email: string, password: string): Promise<
   }
 
   await logEvent(env.DB, 'INFO', 'LOGIN', row.email, row.full_name);
-  return { token: await issueSession(env, row.id, row.role), profile: toMember(row) };
+  return { token: await issueSession(env, row.id), profile: await loadMe(env.DB, row) };
 }
 
 export async function requestPasswordCode(env: Env, email: string): Promise<{ success: true }> {
@@ -162,12 +173,12 @@ export async function setPasswordWithCode(
     .run();
 
   await logEvent(env.DB, 'INFO', 'PASSWORD_SET', row.email, row.full_name);
-  return { token: await issueSession(env, row.id, row.role), profile: toMember(row) };
+  return { token: await issueSession(env, row.id), profile: await loadMe(env.DB, row) };
 }
 
 export async function changePassword(
   env: Env,
-  member: Member,
+  member: Me,
   oldPassword: string,
   newPassword: string,
 ): Promise<{ success: true; token: string }> {
@@ -185,5 +196,5 @@ export async function changePassword(
 
   // The caller's own token was just revoked, so hand back a fresh one or they
   // would be logged out by their own password change.
-  return { success: true, token: await issueSession(env, row.id, row.role) };
+  return { success: true, token: await issueSession(env, row.id) };
 }

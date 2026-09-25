@@ -31,7 +31,14 @@ table is maintained by hand.
 ## Auth
 
 The session token travels in `Authorization: Bearer`, never as an argument.
-Handlers receive an already-resolved `member`; they do not re-check the token.
+Handlers receive an already-resolved `member` (a `Me`: profile + roles +
+permissions); they do not re-check the token.
+
+`auth` is `'public'`, `'session'` or a permission from
+`shared/contract/src/permissions.ts`. The router refuses a caller lacking it
+with 403. Pick the narrowest permission that fits; add a permission to the
+catalogue only when there is code that checks it. A rule that depends on the
+record (only the bill's payer may approve its payment) stays in the handler.
 
 The Apps Script version had to pass the token positionally — first for most
 actions, last for the older admin ones, inside the payload for createBill —

@@ -1,5 +1,6 @@
-import type { BillAction, BillActionResult, CreateBillInput, CreateBillResult, Member, MyCreatedBill } from '@hbac/contract';
+import type { BillAction, BillActionResult, CreateBillInput, CreateBillResult, Me, MyCreatedBill } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
+import { can } from './rbac';
 import { logEvent } from '../db/log';
 import type { BillRow } from '../db/types';
 import type { Env } from '../env';
@@ -33,7 +34,7 @@ export function splitEqually(total: number, memberIds: string[]): Map<string, nu
   return out;
 }
 
-export async function createBill(env: Env, actor: Member, data: CreateBillInput): Promise<CreateBillResult> {
+export async function createBill(env: Env, actor: Me, data: CreateBillInput): Promise<CreateBillResult> {
   const description = String(data?.description ?? '').trim();
   const total = Math.round(Number(data?.totalAmount));
   const memberIds = [...new Set((data?.selectedMembers ?? []).map(String))];
@@ -59,8 +60,8 @@ export async function createBill(env: Env, actor: Member, data: CreateBillInput)
     amounts = splitEqually(total, memberIds);
   }
 
-  const isAdmin = actor.role === 'admin';
-  const status = isAdmin ? 'OPEN' : 'PENDING_APPROVAL';
+  // Someone who could approve the bill anyway skips the queue.
+  const status = can(actor, 'bills.approve') ? 'OPEN' : 'PENDING_APPROVAL';
   const club = await getConfigValue(env.DB, 'CLUB_NAME', 'HBAC');
 
   const { results: memberRows } = await env.DB.prepare(
@@ -122,7 +123,7 @@ export async function createBill(env: Env, actor: Member, data: CreateBillInput)
   return { billId, status };
 }
 
-export async function getMyCreatedBills(env: Env, member: Member): Promise<MyCreatedBill[]> {
+export async function getMyCreatedBills(env: Env, member: Me): Promise<MyCreatedBill[]> {
   // The correlated subquery picks the LATEST rejection: a bill can be
   // rejected, resubmitted and rejected again, and only the current reason is
   // useful to the creator.
@@ -164,7 +165,7 @@ export async function syncBillStatusIfDone(db: D1Database, billId: number): Prom
 
 export async function triggerBillAction(
   env: Env,
-  actor: Member,
+  actor: Me,
   billId: number,
   action: BillAction,
 ): Promise<BillActionResult> {

@@ -6,7 +6,7 @@
  * that pairing is the whole reason the types live outside both apps.
  */
 
-export type Role = 'admin' | 'member';
+import type { Permission, RoleRef } from './permissions.js';
 
 /** Bill lifecycle. PENDING_APPROVAL only ever applies to member-created bills. */
 export type BillStatus = 'OPEN' | 'DONE' | 'PENDING_APPROVAL' | 'REJECTED' | 'CANCELLED';
@@ -30,8 +30,20 @@ export interface Member {
   bankCode: string;
   bankNumber: string;
   bankOwner: string;
-  role: Role;
+  /** Empty for an ordinary member. Permissions are the union over these. */
+  roles: RoleRef[];
   active: boolean;
+}
+
+/**
+ * The signed-in member's own profile: a Member plus what they may do.
+ *
+ * Permissions are resolved on the server for every request, so this list is
+ * only what the UI uses to decide what to SHOW. It is refreshed periodically,
+ * which is how a role change reaches an open tab without a re-login.
+ */
+export interface Me extends Member {
+  permissions: Permission[];
 }
 
 export interface Bank {
@@ -124,7 +136,7 @@ export interface AppData {
 
 export interface Session {
   token: string;
-  profile: Member;
+  profile: Me;
   /**
    * The full app payload, piggybacked on login so the client does not need a
    * second getData round-trip. Null when that read failed — the client must
@@ -177,7 +189,7 @@ export interface CreateBillInput {
 
 export interface CreateBillResult {
   billId: number;
-  /** OPEN when an admin created it, PENDING_APPROVAL when a member did. */
+  /** OPEN when the creator holds bills.approve, PENDING_APPROVAL otherwise. */
   status: BillStatus;
 }
 
@@ -252,9 +264,9 @@ export interface UnsettledShare {
 export interface PendingCounts {
   /** Payments awaiting approval by the caller as bill owner. */
   ownerPending: number;
-  /** Bills awaiting admin approval (admin only; 0 for members). */
+  /** Bills awaiting approval (holders of bills.approve only; 0 otherwise). */
   pendingBills: number;
-  /** All pending payments club-wide (admin only; 0 for members). */
+  /** All pending payments club-wide (holders of bills.approve only; 0 otherwise). */
   adminPending: number;
 }
 
@@ -278,7 +290,6 @@ export interface BillActionResult {
 export interface NewMemberInput {
   fullName: string;
   email: string;
-  role?: Role;
 }
 
 /**

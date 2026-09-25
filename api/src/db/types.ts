@@ -7,7 +7,8 @@ export interface MemberRow {
   bank_code: string;
   bank_number: string;
   bank_owner: string;
-  role: 'admin' | 'member';
+  /** Legacy column, no longer read. Roles live in member_roles. */
+  role?: 'admin' | 'member';
   active: number;
   password_hash: string | null;
   token_version: number;

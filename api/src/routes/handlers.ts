@@ -1,4 +1,4 @@
-import type { ActionName, Member } from '@hbac/contract';
+import type { ActionName, Me } from '@hbac/contract';
 import { getSettings, setConfigValue } from '../db/config';
 import { getMailSettings, updateMailSettings } from '../db/mail-config';
 import { sendTestEmail } from '../mail/send';
@@ -13,8 +13,9 @@ import {
   setPostStatus, updatePost,
 } from '../domain/posts';
 import {
-  addMember, adminInviteReset, getAppData, setMemberActive, setMemberRole, updateMemberInfo, updateMyBank,
+  addMember, adminInviteReset, getAppData, setMemberActive, updateMemberInfo, updateMyBank,
 } from '../domain/members';
+import { createRole, deleteRole, listRoles, setMemberRoles, updateRole } from '../domain/roles';
 import {
   getAllPendingPayments, getDashboardData, getMyDebts, getPendingBills, getPendingCounts,
   getPendingPaymentsForOwner, getUnpaidDebtSummary, getUnsettledShares,
@@ -26,10 +27,10 @@ import {
  * `member` is non-null exactly when the action's auth level is not 'public';
  * the router guarantees that before dispatching, so handlers do not re-check.
  */
-export type Handler = (env: Env, member: Member | null, args: unknown[]) => Promise<unknown>;
+export type Handler = (env: Env, member: Me | null, args: unknown[]) => Promise<unknown>;
 
 /** Narrows the authenticated caller. Only reachable for non-public actions. */
-function must(member: Member | null): Member {
+function must(member: Me | null): Me {
   if (!member) throw new Error('handler requires an authenticated member');
   return member;
 }
@@ -39,7 +40,7 @@ export const handlers: Record<ActionName, Handler> = {
   listPublishedPosts: (env, _m, [filter]) => listPublishedPosts(env, (filter ?? {}) as never),
   getPublishedPost: (env, _m, [slug]) => getPublishedPost(env, String(slug)),
 
-  // --- Admin: articles ---
+  // --- Articles (CMS) ---
   listAllPosts: (env) => listAllPosts(env),
   getPostForEdit: (env, _m, [postId]) => getPostForEdit(env, Number(postId)),
   createPost: (env, m, [data]) => createPost(env, must(m), data as never),
@@ -83,8 +84,8 @@ export const handlers: Record<ActionName, Handler> = {
   rejectBill: (env, m, [billId, reason]) => rejectBill(env, must(m), Number(billId), String(reason)),
   getAllPendingPayments: (env) => getAllPendingPayments(env),
 
-  // --- Members (admin) ---
-  setMemberRole: (env, m, [memberId, role]) => setMemberRole(env, must(m), String(memberId), role as never),
+  // --- Members ---
+  setMemberRoles: (env, m, [memberId, roleIds]) => setMemberRoles(env, must(m), String(memberId), roleIds),
   addMember: (env, m, [info]) => addMember(env, must(m), info as never),
   setMemberActive: (env, m, [memberId, active]) => setMemberActive(env, must(m), String(memberId), Boolean(active)),
   updateMemberInfo: (env, m, [memberId, fullName, email]) =>
@@ -98,7 +99,13 @@ export const handlers: Record<ActionName, Handler> = {
   cancelBill: (env, m, [billId, reason]) => cancelBill(env, must(m), Number(billId), String(reason)),
   triggerBillAction: (env, m, [billId, action]) => triggerBillAction(env, must(m), Number(billId), action as never),
 
-  // --- Admin operations ---
+  // --- Roles ---
+  listRoles: (env) => listRoles(env),
+  createRole: (env, m, [data]) => createRole(env, must(m), data),
+  updateRole: (env, m, [roleId, data]) => updateRole(env, must(m), Number(roleId), data),
+  deleteRole: (env, m, [roleId]) => deleteRole(env, must(m), Number(roleId)),
+
+  // --- Operations ---
   getDashboardData: (env) => getDashboardData(env),
   getUnpaidDebtSummary: (env) => getUnpaidDebtSummary(env),
   getLogs: (env, _m, [filter]) => getLogs(env.DB, (filter ?? {}) as never),

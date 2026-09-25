@@ -1,5 +1,6 @@
-import type { BillDetail, BillSplitDetail, Member, UpdateBillInput } from '@hbac/contract';
+import type { BillDetail, BillSplitDetail, Me, UpdateBillInput } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
+import { can } from './rbac';
 import { logEvent } from '../db/log';
 import type { BillRow } from '../db/types';
 import type { Env } from '../env';
@@ -42,14 +43,14 @@ async function loadBill(env: Env, billId: number) {
 /**
  * Who may touch a bill.
  *
- * Creator or admin — unlike payment approval, which is the payer alone. The
+ * Creator or a holder of bills.approve — unlike payment approval, which is the payer alone. The
  * difference is what the actor can verify: only the payer can know whether
  * money reached their account, but anyone with the record in front of them can
  * see that a bill says 500k when it should say 50k.
  */
-function assertMayEdit(bill: BillRow, actor: Member): void {
+function assertMayEdit(bill: BillRow, actor: Me): void {
   const isCreator = String(bill.created_by) === String(actor.memberId);
-  if (!isCreator && actor.role !== 'admin') {
+  if (!isCreator && !can(actor, 'bills.approve')) {
     throw forbidden(`bill #${bill.id} do thành viên ${bill.created_by} tạo`);
   }
 }
@@ -98,7 +99,7 @@ function permissions(bill: BillRow, splits: SplitRowWithName[]) {
   return { canEditFully: true, canEditBasics: true, canCancel: true };
 }
 
-export async function getBillDetail(env: Env, actor: Member, billId: number): Promise<BillDetail> {
+export async function getBillDetail(env: Env, actor: Me, billId: number): Promise<BillDetail> {
   const { bill, splits } = await loadBill(env, billId);
 
   // Anyone on the bill may look at it; only the creator or an admin gets
@@ -106,9 +107,10 @@ export async function getBillDetail(env: Env, actor: Member, billId: number): Pr
   const isParticipant = splits.some((s) => String(s.member_id) === String(actor.memberId));
   const isPayer = String(bill.paid_by_member_id) === String(actor.memberId);
   const isCreator = String(bill.created_by) === String(actor.memberId);
-  if (!isParticipant && !isPayer && !isCreator && actor.role !== 'admin') throw forbidden(`bill #${billId}`);
+  const approver = can(actor, 'bills.approve');
+  if (!isParticipant && !isPayer && !isCreator && !approver) throw forbidden(`bill #${billId}`);
 
-  const mayEdit = isCreator || actor.role === 'admin';
+  const mayEdit = isCreator || approver;
   const perms = permissions(bill, splits);
 
   const names = await env.DB.prepare(`
@@ -144,7 +146,7 @@ export async function getBillDetail(env: Env, actor: Member, billId: number): Pr
 
 export async function updateBill(
   env: Env,
-  actor: Member,
+  actor: Me,
   billId: number,
   data: UpdateBillInput,
 ): Promise<{ success: true }> {
@@ -235,7 +237,7 @@ export async function updateBill(
 
 export async function cancelBill(
   env: Env,
-  actor: Member,
+  actor: Me,
   billId: number,
   reason: string,
 ): Promise<{ success: true }> {

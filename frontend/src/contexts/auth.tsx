@@ -1,4 +1,4 @@
-import type { Member } from '@hbac/contract';
+import type { Me, Permission } from '@hbac/contract';
 import {
   createContext, useCallback, useContext, useMemo, useState, type ReactNode,
 } from 'react';
@@ -8,16 +8,23 @@ const STORAGE_KEY = 'hbac-auth';
 
 interface StoredAuth {
   token: string;
-  member: Member;
+  member: Me;
 }
 
 export interface AuthValue {
   token: string | null;
-  member: Member | null;
-  isAdmin: boolean;
-  login: (token: string, member: Member) => void;
+  member: Me | null;
+  /**
+   * Whether to SHOW something that needs this permission. Convenience only:
+   * the server checks every call on its own. Fails closed, including for a
+   * profile stored before roles existed, which has no permission list.
+   */
+  can: (permission: Permission) => boolean;
+  /** Holds the built-in administrator role. For labels, never for access. */
+  isAdministrator: boolean;
+  login: (token: string, member: Me) => void;
   logout: () => void;
-  setMember: (member: Member) => void;
+  setMember: (member: Me) => void;
   /**
    * Rotate only the session token. The server re-issues one after a password
    * change (which revokes the old token version), so the current session
@@ -69,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   });
 
-  const login = useCallback((token: string, member: Member) => {
+  const login = useCallback((token: string, member: Me) => {
     const next = { token, member };
     setAuth(next);
     persist(next);
@@ -81,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     persist(null);
   }, []);
 
-  const setMember = useCallback((member: Member) => {
+  const setMember = useCallback((member: Me) => {
     setAuth((prev) => {
       if (!prev) return prev;
       const next = { ...prev, member };
@@ -104,7 +111,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       token: auth?.token ?? null,
       member: auth?.member ?? null,
-      isAdmin: auth?.member?.role === 'admin',
+      can: (permission: Permission) => Boolean(auth?.member?.permissions?.includes(permission)),
+      isAdministrator: Boolean(auth?.member?.roles?.some((r) => r.isSystem)),
       login,
       logout,
       setMember,

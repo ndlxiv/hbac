@@ -23,12 +23,16 @@ import type {
   DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult,
   Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok,
   AdminPost, PasswordChanged, PendingBill, PendingCounts, PendingPayment, PostCategory,
-  PostInput, PostListResult, PublicPostDetail, Role, Session, Settings,
+  Me, PostInput, PostListResult, PublicPostDetail, Session, Settings,
   UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput,
 } from './types.js';
+import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 
-/** public = no credential. session = any signed-in member. admin = role admin. */
-export type AuthLevel = 'public' | 'session' | 'admin';
+/**
+ * public = no credential. session = any signed-in member. A Permission = a
+ * signed-in member holding that permission through one of their roles.
+ */
+export type AuthLevel = 'public' | 'session' | Permission;
 
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
@@ -69,7 +73,7 @@ export const ACTIONS = {
   confirmMyPayment:     { method: 'POST',  path: '/bills/:billId/confirm-payment', args: ['billId'],                auth: 'session' },
   getMyCreatedBills:    { method: 'GET',   path: '/me/bills',            args: [],                                  auth: 'session' },
 
-  // --- Session: approvals the caller is entitled to (owner or admin, checked in-handler) ---
+  // --- Session: approvals the caller is entitled to (bill owner, checked in-handler) ---
   getPendingPaymentsForOwner: { method: 'GET', path: '/approvals/payments/mine', args: [],                          auth: 'session' },
   getPendingCounts:     { method: 'GET',   path: '/approvals/counts',    args: [],                                  auth: 'session' },
   reviewPayment:        { method: 'POST',  path: '/bills/:billId/payments/:memberId/review', args: ['billId', 'memberId', 'approve'], auth: 'session' },
@@ -78,18 +82,20 @@ export const ACTIONS = {
   getUnsettledShares:   { method: 'GET',   path: '/me/bills/unsettled', args: [],                                auth: 'session' },
   settlePayment:        { method: 'POST',  path: '/bills/:billId/payments/:memberId/settle', args: ['billId', 'memberId', 'settled'], auth: 'session' },
 
-  // --- Admin: members ---
-  setMemberRole:        { method: 'PATCH',  path: '/members/:memberId/role',   args: ['memberId', 'role'],          auth: 'admin' },
-  addMember:            { method: 'POST',   path: '/members',                  args: ['info'],                      auth: 'admin' },
-  setMemberActive:      { method: 'PATCH',  path: '/members/:memberId/active', args: ['memberId', 'active'],        auth: 'admin' },
-  updateMemberInfo:     { method: 'PATCH',  path: '/members/:memberId',        args: ['memberId', 'fullName', 'email'], auth: 'admin' },
-  adminInviteReset:     { method: 'POST',   path: '/members/:memberId/invite', args: ['memberId'],                  auth: 'admin' },
+  // --- Members ---
+  // Assigning roles is further limited in-handler: you can only grant or
+  // remove a role whose permissions you hold yourself.
+  setMemberRoles:       { method: 'PATCH',  path: '/members/:memberId/roles',  args: ['memberId', 'roleIds'],       auth: 'members.manage' },
+  addMember:            { method: 'POST',   path: '/members',                  args: ['info'],                      auth: 'members.manage' },
+  setMemberActive:      { method: 'PATCH',  path: '/members/:memberId/active', args: ['memberId', 'active'],        auth: 'members.manage' },
+  updateMemberInfo:     { method: 'PATCH',  path: '/members/:memberId',        args: ['memberId', 'fullName', 'email'], auth: 'members.manage' },
+  adminInviteReset:     { method: 'POST',   path: '/members/:memberId/invite', args: ['memberId'],                  auth: 'members.manage' },
 
-  // --- Admin: bill approvals ---
-  getPendingBills:      { method: 'GET',  path: '/approvals/bills',       args: [],                                 auth: 'admin' },
-  approveBill:          { method: 'POST', path: '/bills/:billId/approve', args: ['billId'],                         auth: 'admin' },
-  rejectBill:           { method: 'POST', path: '/bills/:billId/reject',  args: ['billId', 'reason'],               auth: 'admin' },
-  getAllPendingPayments:{ method: 'GET',  path: '/approvals/payments',    args: [],                                 auth: 'admin' },
+  // --- Bill approvals ---
+  getPendingBills:      { method: 'GET',  path: '/approvals/bills',       args: [],                                 auth: 'bills.approve' },
+  approveBill:          { method: 'POST', path: '/bills/:billId/approve', args: ['billId'],                         auth: 'bills.approve' },
+  rejectBill:           { method: 'POST', path: '/bills/:billId/reject',  args: ['billId', 'reason'],               auth: 'bills.approve' },
+  getAllPendingPayments:{ method: 'GET',  path: '/approvals/payments',    args: [],                                 auth: 'bills.approve' },
 
   // --- Bills ---
   createBill:           { method: 'POST',  path: '/bills',                args: ['data'],                           auth: 'session' },
@@ -97,27 +103,34 @@ export const ACTIONS = {
   updateBill:           { method: 'PATCH', path: '/bills/:billId',        args: ['billId', 'data'],                 auth: 'session' },
   cancelBill:           { method: 'POST',  path: '/bills/:billId/cancel', args: ['billId', 'reason'],               auth: 'session' },
 
-  // --- Admin: operations ---
-  getDashboardData:     { method: 'GET',   path: '/dashboard',            args: [],                                 auth: 'admin' },
-  updateSettings:       { method: 'PATCH', path: '/settings',             args: ['settings'],                       auth: 'admin' },
-  getLogs:              { method: 'GET',   path: '/logs',                 args: ['filter'],                         auth: 'admin' },
-  toggleReminderTrigger:{ method: 'POST',  path: '/settings/auto-reminder', args: ['enable'],                       auth: 'admin' },
-  toggleApprovalReport: { method: 'POST',  path: '/settings/approval-report', args: ['enable'],                     auth: 'admin' },
-  getUnpaidDebtSummary: { method: 'GET',   path: '/reports/unpaid-debts', args: [],                                 auth: 'admin' },
+  // --- Roles. Listing is open to every member: role names are not secret,
+  //     and the members screen needs them to render chips. ---
+  listRoles:            { method: 'GET',    path: '/roles',              args: [],                                 auth: 'session' },
+  createRole:           { method: 'POST',   path: '/roles',              args: ['data'],                           auth: 'roles.manage' },
+  updateRole:           { method: 'PATCH',  path: '/roles/:roleId',      args: ['roleId', 'data'],                 auth: 'roles.manage' },
+  deleteRole:           { method: 'DELETE', path: '/roles/:roleId',      args: ['roleId'],                         auth: 'roles.manage' },
 
-  // --- Admin: email configuration ---
-  // --- Admin: articles ---
-  listAllPosts:         { method: 'GET',    path: '/posts',            args: [],                                 auth: 'admin' },
-  getPostForEdit:       { method: 'GET',    path: '/posts/:postId',    args: ['postId'],                         auth: 'admin' },
-  createPost:           { method: 'POST',   path: '/posts',            args: ['data'],                           auth: 'admin' },
-  updatePost:           { method: 'PATCH',  path: '/posts/:postId',    args: ['postId', 'data'],                 auth: 'admin' },
-  setPostStatus:        { method: 'POST',   path: '/posts/:postId/status', args: ['postId', 'published'],        auth: 'admin' },
-  deletePost:           { method: 'DELETE', path: '/posts/:postId',    args: ['postId'],                         auth: 'admin' },
+  // --- Operations: reports, settings, logs ---
+  getDashboardData:     { method: 'GET',   path: '/dashboard',            args: [],                                 auth: 'reports.view' },
+  updateSettings:       { method: 'PATCH', path: '/settings',             args: ['settings'],                       auth: 'settings.manage' },
+  getLogs:              { method: 'GET',   path: '/logs',                 args: ['filter'],                         auth: 'logs.view' },
+  toggleReminderTrigger:{ method: 'POST',  path: '/settings/auto-reminder', args: ['enable'],                       auth: 'settings.manage' },
+  toggleApprovalReport: { method: 'POST',  path: '/settings/approval-report', args: ['enable'],                     auth: 'settings.manage' },
+  getUnpaidDebtSummary: { method: 'GET',   path: '/reports/unpaid-debts', args: [],                                 auth: 'reports.view' },
 
-  getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: [],                                 auth: 'admin' },
-  updateMailSettings:   { method: 'PATCH', path: '/settings/mail',        args: ['settings'],                       auth: 'admin' },
-  sendTestEmail:        { method: 'POST',  path: '/settings/mail/test',   args: [],                                 auth: 'admin' },
-  triggerBillAction:    { method: 'POST',  path: '/bills/:billId/action', args: ['billId', 'action'],               auth: 'admin' },
+  // --- Articles (CMS) ---
+  listAllPosts:         { method: 'GET',    path: '/posts',            args: [],                                 auth: 'posts.manage' },
+  getPostForEdit:       { method: 'GET',    path: '/posts/:postId',    args: ['postId'],                         auth: 'posts.manage' },
+  createPost:           { method: 'POST',   path: '/posts',            args: ['data'],                           auth: 'posts.manage' },
+  updatePost:           { method: 'PATCH',  path: '/posts/:postId',    args: ['postId', 'data'],                 auth: 'posts.manage' },
+  setPostStatus:        { method: 'POST',   path: '/posts/:postId/status', args: ['postId', 'published'],        auth: 'posts.manage' },
+  deletePost:           { method: 'DELETE', path: '/posts/:postId',    args: ['postId'],                         auth: 'posts.manage' },
+
+  // --- Email configuration ---
+  getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: [],                                 auth: 'settings.manage' },
+  updateMailSettings:   { method: 'PATCH', path: '/settings/mail',        args: ['settings'],                       auth: 'settings.manage' },
+  sendTestEmail:        { method: 'POST',  path: '/settings/mail/test',   args: [],                                 auth: 'settings.manage' },
+  triggerBillAction:    { method: 'POST',  path: '/bills/:billId/action', args: ['billId', 'action'],               auth: 'bills.approve' },
 } as const satisfies Record<string, ActionSpec>;
 
 export type ActionName = keyof typeof ACTIONS;
@@ -146,10 +159,10 @@ export interface ApiSignatures {
   setPasswordWithCode: [[email: string, code: string, newPassword: string], Session];
 
   getData: [[], AppData];
-  getMyProfile: [[], Member];
+  getMyProfile: [[], Me];
   getMyDebts: [[], MemberDebts];
   changePassword: [[oldPassword: string, newPassword: string], PasswordChanged];
-  updateMyBank: [[bank: BankUpdate], Member];
+  updateMyBank: [[bank: BankUpdate], Me];
   confirmMyPayment: [[billId: number], Ok];
   getMyCreatedBills: [[], MyCreatedBill[]];
 
@@ -159,7 +172,12 @@ export interface ApiSignatures {
   getUnsettledShares: [[], UnsettledShare[]];
   settlePayment: [[billId: number, memberId: string, settled: boolean], Ok];
 
-  setMemberRole: [[memberId: string, role: Role], Ok];
+  setMemberRoles: [[memberId: string, roleIds: number[]], Ok];
+
+  listRoles: [[], RoleSummary[]];
+  createRole: [[data: RoleInput], RoleSummary];
+  updateRole: [[roleId: number, data: RoleInput], RoleSummary];
+  deleteRole: [[roleId: number], Ok];
   addMember: [[info: NewMemberInput], Member];
   setMemberActive: [[memberId: string, active: boolean], Ok];
   updateMemberInfo: [[memberId: string, fullName: string, email: string], Ok];
@@ -182,6 +200,7 @@ export interface ApiSignatures {
   toggleApprovalReport: [[enable: boolean], Ok];
   getUnpaidDebtSummary: [[], UnpaidDebtSummaryRow[]];
 
+  // --- Email configuration ---
   getMailSettings: [[], MailSettings];
   updateMailSettings: [[settings: MailSettingsInput], Ok];
   sendTestEmail: [[], MailTestResult];

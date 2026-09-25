@@ -143,7 +143,7 @@ frontend/src/
 api/src/
   index.ts       Hono app: route registration from the contract, error boundary
   routes/        one handler per action; auth already resolved by the router
-  domain/        auth, members, bills, queries, approvals, notify
+  domain/        auth, rbac (pure access rules), roles, members, bills, queries, approvals, notify
   db/            D1 access; the only place SQL lives
   mail/          provider strategy, templates, quota detection
   lib/           crypto (PBKDF2 + HMAC), QR, errors
@@ -176,9 +176,20 @@ Runtime behaviour is read from the `system_config` table (`CLUB_NAME`,
 
 ### Auth
 
-Stateless HMAC tokens carrying member id, role and a version. Bumping a
-member's `token_version` revokes every token they hold — which is what a
-password change, a role change and a deactivation all do.
+Stateless HMAC tokens carrying member id and a version — nothing about access.
+Bumping a member's `token_version` revokes every token they hold, which is
+what a password change and a deactivation do.
+
+**Access is role-based (RBAC).** Permissions are a fixed catalogue in
+`shared/contract/src/permissions.ts`; admins compose them into roles and assign
+roles to members (several per member, union of permissions). Every action's
+`auth` is `public`, `session` or a permission name. Roles and permissions are
+loaded from D1 on **every request**, so a role change takes effect immediately
+with no re-login. The built-in "Quản trị viên" role holds every permission,
+computed rather than stored. Two invariants, enforced in `domain/roles.ts`:
+nobody can grant or revoke a role holding a permission they lack, and at least
+one active member always holds the system role. `members.role` is legacy and
+no longer read.
 
 Passwords are PBKDF2-SHA256, 100k iterations, per-password salt.
 

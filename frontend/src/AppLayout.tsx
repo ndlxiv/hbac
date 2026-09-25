@@ -6,7 +6,7 @@ import { NavIcon } from './components/ui/NavIcon';
 import { ThemeToggle } from './components/ui/ThemeToggle';
 import { useAuth } from './contexts/auth';
 import { navFor, paths, type NavItem } from './routes/paths';
-import { usePendingCounts } from './services/queries';
+import { useMyProfile, usePendingCounts } from './services/queries';
 
 /**
  * The application shell: sidebar, header, mobile nav, and an <Outlet> for the
@@ -31,6 +31,14 @@ export function AppLayout() {
   const [showMore, setShowMore] = useState(false);
 
   const { data: counts } = usePendingCounts();
+  const { data: freshProfile } = useMyProfile();
+
+  // Roles can change while this tab is open. Adopt the server's view so the
+  // nav matches what the API will actually allow.
+  const { member, setMember } = auth;
+  useEffect(() => {
+    if (freshProfile && JSON.stringify(freshProfile) !== JSON.stringify(member)) setMember(freshProfile);
+  }, [freshProfile, member, setMember]);
 
   /**
    * Compatibility with links already sent by email.
@@ -68,25 +76,28 @@ export function AppLayout() {
   // a token exists. A missing profile only means the payload is still loading.
   if (!auth.member) return <AppSkeleton />;
 
-  const isAdmin = auth.isAdmin;
-  const visibleNav = navFor(isAdmin);
+  const { can, isAdministrator } = auth;
+  const approver = can('bills.approve');
+  const visibleNav = navFor(can);
   // The mobile bar keeps to 5 slots; the rest go in "Thêm".
-  const primaryKeys: NavItem['key'][] = isAdmin
+  const primaryKeys: NavItem['key'][] = can('reports.view')
     ? ['portal', 'dashboard', 'create', 'approvals']
     : ['portal', 'create', 'approvals', 'settings'];
+  // What the sidebar says you are: your first role, or plain member.
+  const roleLabel = auth.member.roles?.[0]?.name ?? 'Thành viên';
   const mobilePrimary = visibleNav.filter((i) => primaryKeys.includes(i.key));
   const mobileMore = visibleNav.filter((i) => !primaryKeys.includes(i.key));
 
   const activeLabel = visibleNav.find((i) => location.pathname.startsWith(i.path))?.label ?? 'HBAC';
 
   /**
-   * Dot on the Duyệt tab: for an admin, bills awaiting approval plus every
-   * pending payment; for a member, only payments awaiting their own approval
-   * as bill owner.
+   * Dot on the Duyệt tab: for an approver, bills awaiting approval plus every
+   * pending payment; for anyone else, only payments awaiting their own
+   * approval as bill owner.
    */
   const badgeFor = (key: NavItem['key']) => {
     if (key !== 'approvals' || !counts) return 0;
-    return isAdmin ? counts.pendingBills + counts.adminPending : counts.ownerPending;
+    return approver ? counts.pendingBills + counts.adminPending : counts.ownerPending;
   };
 
   const sidebarLinkClass = (active: boolean) =>
@@ -162,14 +173,15 @@ export function AppLayout() {
             <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-2.5 dark:bg-white/5">
               <div className="flex min-w-0 items-center gap-2">
                 <div
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${isAdmin ? 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' : 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300'}`}
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${isAdministrator ? 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' : 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300'}`}
                 >
-                  {isAdmin ? <ShieldCheck size={16} /> : <User size={16} />}
+                  {isAdministrator ? <ShieldCheck size={16} /> : <User size={16} />}
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold text-slate-700 dark:text-slate-100">{auth.member.fullName}</p>
-                  <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                    {isAdmin ? 'Admin' : 'Thành viên'}
+                  <p className="truncate text-[10px] font-medium uppercase tracking-wide text-slate-400" title={auth.member.roles?.map((r) => r.name).join(', ')}>
+                    {roleLabel}
+                    {(auth.member.roles?.length ?? 0) > 1 && ` +${auth.member.roles.length - 1}`}
                   </p>
                 </div>
               </div>

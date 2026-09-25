@@ -1,3 +1,4 @@
+import type { Permission } from '@hbac/contract';
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppLayout } from '../AppLayout';
@@ -13,7 +14,7 @@ import { LandingPage } from '../public/LandingPage';
 import { NewsListPage } from '../public/NewsListPage';
 import { PublicLayout } from '../public/PublicLayout';
 import { paths, publicPaths } from './paths';
-import { RequireAdmin } from './RequireAdmin';
+import { RequirePermission } from './RequirePermission';
 import { RequireAuth } from './RequireAuth';
 
 /** The only screen pulling in Recharts (~150 kB gzipped); loaded on demand. */
@@ -30,7 +31,8 @@ const NewsDetailPage = lazy(() =>
 );
 
 const guard = (node: React.ReactNode) => <ErrorBoundary>{node}</ErrorBoundary>;
-const adminOnly = (node: React.ReactNode) => guard(<RequireAdmin>{node}</RequireAdmin>);
+const needs = (permission: Permission, node: React.ReactNode) =>
+  guard(<RequirePermission permission={permission}>{node}</RequirePermission>);
 
 function Loading() {
   return (
@@ -83,13 +85,13 @@ export const router = createBrowserRouter([
       { path: paths.settings.slice(1), element: guard(<SettingsTab />) },
       {
         path: paths.dashboard.slice(1),
-        element: adminOnly(<Suspense fallback={<Loading />}><Dashboard /></Suspense>),
+        element: needs('reports.view', <Suspense fallback={<Loading />}><Dashboard /></Suspense>),
       },
       {
         path: paths.posts.slice(1),
-        element: adminOnly(<Suspense fallback={<Loading />}><PostsAdmin /></Suspense>),
+        element: needs('posts.manage', <Suspense fallback={<Loading />}><PostsAdmin /></Suspense>),
       },
-      { path: paths.logs.slice(1), element: adminOnly(<Logs />) },
+      { path: paths.logs.slice(1), element: needs('logs.view', <Logs />) },
     ],
   },
 

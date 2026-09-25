@@ -1,0 +1,83 @@
+/**
+ * The permission catalogue.
+ *
+ * Fixed in code on purpose: a permission only means something if some code
+ * checks it, so an admin cannot invent one. What admins do compose freely is
+ * ROLES — named bundles of these — and which members hold them.
+ *
+ * Doing ordinary member things (creating a bill, paying, approving payments on
+ * a bill you fronted) needs no permission at all; that is the `session` level.
+ */
+
+export const PERMISSIONS = {
+  'members.manage': {
+    label: 'Quản lý thành viên',
+    description: 'Thêm, sửa, mời, ngừng/kích hoạt thành viên và gán vai trò.',
+    group: 'Thành viên',
+  },
+  'roles.manage': {
+    label: 'Quản lý vai trò',
+    description: 'Tạo, sửa, xoá vai trò và chọn quyền cho từng vai trò.',
+    group: 'Thành viên',
+  },
+  'bills.approve': {
+    label: 'Duyệt bill',
+    description: 'Duyệt/từ chối bill chờ duyệt, xem mọi thanh toán đang chờ, sửa và huỷ bill của người khác. Bill do người có quyền này tạo được duyệt ngay.',
+    group: 'Tài chính',
+  },
+  'reports.view': {
+    label: 'Xem thống kê',
+    description: 'Xem Thống kê và báo cáo nợ của toàn CLB.',
+    group: 'Tài chính',
+  },
+  'posts.manage': {
+    label: 'Quản lý bài viết',
+    description: 'Viết, sửa, xuất bản, gỡ, xoá bài viết và tải ảnh lên.',
+    group: 'Nội dung',
+  },
+  'notifications.send': {
+    label: 'Gửi thông báo',
+    description: 'Soạn và gửi thông báo cho cả CLB, theo vai trò hoặc từng người.',
+    group: 'Nội dung',
+  },
+  'settings.manage': {
+    label: 'Cấu hình hệ thống',
+    description: 'Sửa cấu hình, bật/tắt tác vụ tự động và cấu hình email.',
+    group: 'Hệ thống',
+  },
+  'logs.view': {
+    label: 'Xem nhật ký',
+    description: 'Xem nhật ký hệ thống.',
+    group: 'Hệ thống',
+  },
+} as const satisfies Record<string, { label: string; description: string; group: string }>;
+
+export type Permission = keyof typeof PERMISSIONS;
+
+export const PERMISSION_NAMES = Object.keys(PERMISSIONS) as Permission[];
+
+export function isPermission(p: unknown): p is Permission {
+  return typeof p === 'string' && Object.prototype.hasOwnProperty.call(PERMISSIONS, p);
+}
+
+/** A role as it appears on a member: enough to render a chip. */
+export interface RoleRef {
+  id: number;
+  name: string;
+  /** The built-in "Quản trị viên" role: holds every permission, cannot be deleted. */
+  isSystem: boolean;
+}
+
+/** A role as the roles screen sees it. */
+export interface RoleSummary extends RoleRef {
+  description: string;
+  /** For the system role this is always the full catalogue. */
+  permissions: Permission[];
+  memberCount: number;
+}
+
+export interface RoleInput {
+  name: string;
+  description: string;
+  permissions: Permission[];
+}

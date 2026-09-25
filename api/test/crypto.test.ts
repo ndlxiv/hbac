@@ -42,7 +42,7 @@ describe('password hashing', () => {
 });
 
 describe('session tokens', () => {
-  const payload = { memberId: 7, role: 'admin' as const, v: 3 };
+  const payload = { memberId: 7, v: 3 };
 
   it('round-trips a valid token', async () => {
     const token = await signToken(SECRET, payload);
@@ -56,14 +56,20 @@ describe('session tokens', () => {
   });
 
   it('rejects a tampered payload', async () => {
-    // Re-encoding the body with role: admin must not pass without the key.
-    const token = await signToken(SECRET, { memberId: 7, role: 'member', v: 3 });
+    // Re-encoding the body as someone else must not pass without the key.
+    const token = await signToken(SECRET, { memberId: 7, v: 3 });
     const [, sig] = token.split('.');
-    const forged = btoa(JSON.stringify({ memberId: 7, role: 'admin', v: 3, exp: 9_999_999_999 }))
+    const forged = btoa(JSON.stringify({ memberId: 1, v: 3, exp: 9_999_999_999 }))
       .replace(/\+/g, '-')
       .replace(/\//g, '_')
       .replace(/=+$/, '');
     await expect(verifyToken(SECRET, `${forged}.${sig}`)).rejects.toThrow('AUTH_INVALID');
+  });
+
+  it('still accepts a token issued before RBAC, ignoring its role field', async () => {
+    // Deploying RBAC must not log everyone out: old tokens carry `role`.
+    const legacy = await signToken(SECRET, { ...payload, role: 'admin' } as never);
+    await expect(verifyToken(SECRET, legacy)).resolves.toMatchObject(payload);
   });
 
   it('rejects an expired token', async () => {

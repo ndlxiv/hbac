@@ -1,4 +1,5 @@
-import type { Member } from '@hbac/contract';
+import type { Member, RoleRef } from '@hbac/contract';
+import { accessOf, roleRefsByMember } from './roles';
 import type { MemberRow } from './types';
 
 /**
@@ -9,7 +10,7 @@ import type { MemberRow } from './types';
  * achieved this by never selecting column 8, which worked but depended on every
  * future query remembering the same rule.
  */
-export function toMember(row: MemberRow): Member {
+export function toMember(row: MemberRow, roles: RoleRef[] = []): Member {
   return {
     memberId: String(row.id),
     fullName: row.full_name,
@@ -17,18 +18,21 @@ export function toMember(row: MemberRow): Member {
     bankCode: row.bank_code,
     bankNumber: row.bank_number,
     bankOwner: row.bank_owner,
-    role: row.role,
+    roles,
     active: row.active === 1,
   };
 }
 
-const MEMBER_COLUMNS = 'id, full_name, email, bank_code, bank_number, bank_owner, role, active';
+// members.role is deliberately not selected: roles come from member_roles now,
+// and reading the old column anywhere would let it quietly regain meaning.
+const MEMBER_COLUMNS = 'id, full_name, email, bank_code, bank_number, bank_owner, active';
 
 export async function listMembers(db: D1Database): Promise<Member[]> {
-  const { results } = await db
-    .prepare(`SELECT ${MEMBER_COLUMNS} FROM members ORDER BY id`)
-    .all<MemberRow>();
-  return results.map(toMember);
+  const [{ results }, roles] = await Promise.all([
+    db.prepare(`SELECT ${MEMBER_COLUMNS} FROM members ORDER BY id`).all<MemberRow>(),
+    roleRefsByMember(db),
+  ]);
+  return results.map((r) => toMember(r, roles.get(r.id)));
 }
 
 export async function getMemberById(db: D1Database, id: number): Promise<Member | null> {
@@ -36,7 +40,8 @@ export async function getMemberById(db: D1Database, id: number): Promise<Member 
     .prepare(`SELECT ${MEMBER_COLUMNS} FROM members WHERE id = ?`)
     .bind(id)
     .first<MemberRow>();
-  return row ? toMember(row) : null;
+  if (!row) return null;
+  return toMember(row, (await accessOf(db, id)).roles);
 }
 
 /**

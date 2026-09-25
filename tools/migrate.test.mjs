@@ -52,6 +52,17 @@ test('migrates a well-formed export', () => {
   assert.match(r.sql, /INSERT INTO splits/);
 });
 
+test('gives sheet admins the system role, and nobody else', () => {
+  // Without this an imported admin would sign in to a system where nobody can
+  // administer anything: roles live in member_roles, not members.role.
+  const r = run(exportDir({ Data: DATA, Bill: BILL, SplitDetail: SPLIT }));
+  assert.ok(r.ok, r.stderr);
+  const grants = r.sql.split('\n').filter((l) => l.startsWith('INSERT INTO member_roles'));
+  assert.deepEqual(grants, ['INSERT INTO member_roles (member_id, role_id) SELECT 1, id FROM roles WHERE is_system = 1;']);
+  // After the members they reference, or the foreign key would reject them.
+  assert.ok(r.sql.indexOf('INSERT INTO member_roles') > r.sql.lastIndexOf('INSERT INTO members'));
+});
+
 test('parses a quoted field containing a comma', () => {
   const r = run(exportDir({ Data: DATA, Bill: BILL, SplitDetail: SPLIT }));
   assert.match(r.sql, /'Trần Bình, Jr'/);

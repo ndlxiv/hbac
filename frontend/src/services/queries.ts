@@ -1,4 +1,4 @@
-import type { LogFilter, MailSettingsInput, PostInput, UpdateBillInput } from '@hbac/contract';
+import type { LogFilter, MailSettingsInput, PostInput, RoleInput, UpdateBillInput } from '@hbac/contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
@@ -44,13 +44,13 @@ export function useMyCreatedBills() {
 }
 
 export function useDashboard() {
-  const { isAdmin } = useAuth();
-  return useQuery({ queryKey: qk.dashboard, queryFn: () => api().getDashboardData(), enabled: isAdmin });
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.dashboard, queryFn: () => api().getDashboardData(), enabled: can('reports.view') });
 }
 
 export function usePendingBills() {
-  const { isAdmin } = useAuth();
-  return useQuery({ queryKey: qk.pendingBills, queryFn: () => api().getPendingBills(), enabled: isAdmin });
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.pendingBills, queryFn: () => api().getPendingBills(), enabled: can('bills.approve') });
 }
 
 /**
@@ -69,15 +69,15 @@ export function usePendingPayments() {
 }
 
 /**
- * Club-wide pending payments, for admin oversight only. Read-only: an admin
- * can see a payment is stuck but cannot confirm it on the payer's behalf.
+ * Club-wide pending payments, for oversight only. Read-only: an approver can
+ * see a payment is stuck but cannot confirm it on the payer's behalf.
  */
 export function useAllPendingPayments() {
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
   return useQuery({
     queryKey: qk.pendingPayments('all'),
     queryFn: () => api().getAllPendingPayments(),
-    enabled: isAdmin,
+    enabled: can('bills.approve'),
   });
 }
 
@@ -108,8 +108,8 @@ export function usePendingCounts() {
 }
 
 export function useLogs(filter: LogFilter) {
-  const { isAdmin } = useAuth();
-  return useQuery({ queryKey: qk.logs(filter), queryFn: () => api().getLogs(filter), enabled: isAdmin });
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.logs(filter), queryFn: () => api().getLogs(filter), enabled: can('logs.view') });
 }
 
 export function useUnpaidSummary(enabled: boolean) {
@@ -177,17 +177,81 @@ export function useCreateBill() {
   });
 }
 
+/**
+ * Keeps the stored profile's roles and permissions current.
+ *
+ * The server resolves access on every request, so a role change is already
+ * enforced; this only brings the UI (nav, buttons) into line without making
+ * the member sign out and back in.
+ */
+export function useMyProfile() {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: qk.me,
+    queryFn: () => api().getMyProfile(),
+    enabled: Boolean(token),
+    refetchInterval: 5 * 60_000,
+    // Off app-wide, but this is the one query where coming back to the tab is
+    // exactly when a stale answer would show the wrong nav.
+    refetchOnWindowFocus: true,
+  });
+}
+
+// --- Roles ----------------------------------------------------------------
+
+export function useRoles() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: qk.roles, queryFn: () => api().listRoles(), enabled: Boolean(token) });
+}
+
+/** Roles show up as chips on members and drive the caller's own access. */
+function useInvalidateRoles() {
+  const qc = useQueryClient();
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: qk.roles }),
+      qc.invalidateQueries({ queryKey: qk.appData }),
+      qc.invalidateQueries({ queryKey: qk.me }),
+    ]);
+}
+
+export function useCreateRole() {
+  const invalidate = useInvalidateRoles();
+  return useMutation({ mutationFn: (data: RoleInput) => api().createRole(data), onSuccess: invalidate });
+}
+
+export function useUpdateRole() {
+  const invalidate = useInvalidateRoles();
+  return useMutation({
+    mutationFn: (v: { roleId: number; data: RoleInput }) => api().updateRole(v.roleId, v.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteRole() {
+  const invalidate = useInvalidateRoles();
+  return useMutation({ mutationFn: (roleId: number) => api().deleteRole(roleId), onSuccess: invalidate });
+}
+
+export function useSetMemberRoles() {
+  const invalidate = useInvalidateRoles();
+  return useMutation({
+    mutationFn: (v: { memberId: string; roleIds: number[] }) => api().setMemberRoles(v.memberId, v.roleIds),
+    onSuccess: invalidate,
+  });
+}
+
 /** Member roster changes must refresh the bootstrap payload every screen reads. */
 export function useInvalidateAppData() {
   const qc = useQueryClient();
   return () => qc.invalidateQueries({ queryKey: qk.appData });
 }
 
-// --- Email configuration (admin) -------------------------------------------
+// --- Email configuration -------------------------------------------------
 
 export function useMailSettings() {
-  const { isAdmin } = useAuth();
-  return useQuery({ queryKey: qk.mailSettings, queryFn: () => api().getMailSettings(), enabled: isAdmin });
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.mailSettings, queryFn: () => api().getMailSettings(), enabled: can('settings.manage') });
 }
 
 export function useUpdateMailSettings() {
@@ -243,11 +307,11 @@ export function useCancelBill() {
   });
 }
 
-// --- Articles (admin) ------------------------------------------------------
+// --- Articles ---------------------------------------------------------------
 
 export function useAllPosts() {
-  const { isAdmin } = useAuth();
-  return useQuery({ queryKey: qk.allPosts, queryFn: () => api().listAllPosts(), enabled: isAdmin });
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.allPosts, queryFn: () => api().listAllPosts(), enabled: can('posts.manage') });
 }
 
 /** Publishing changes what anonymous visitors see, so the public caches go too. */

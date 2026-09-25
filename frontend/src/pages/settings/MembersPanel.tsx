@@ -1,13 +1,13 @@
-import { friendlyError, isEmail, type Member, type Role } from '@hbac/contract';
+import { friendlyError, isEmail, type Member } from '@hbac/contract';
 import {
-  CheckCircle, FileText, KeyRound, Loader2, MoreVertical, ShieldCheck, User, Users, XCircle,
+  CheckCircle, FileText, KeyRound, Loader2, MoreVertical, ShieldCheck, Tag, User, Users, XCircle,
 } from 'lucide-react';
 import { useState } from 'react';
 import { getApi } from '../../api';
-import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { RoleAssignSheet } from './RoleAssignSheet';
 
 interface Props {
   members: Member[];
@@ -19,9 +19,8 @@ const ACTIVE_BADGE =
 const INACTIVE_BADGE =
   'ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold bg-slate-200 text-slate-500 dark:bg-navy-700 dark:text-slate-400';
 
-/** Admin member roster: add, rename, invite, change role, deactivate. */
+/** Member roster: add, rename, invite, assign roles, deactivate. */
 export function MembersPanel({ members, onMembersChanged }: Props) {
-  const { token } = useAuth();
   const handleAuthError = useAuthGuard();
   const toast = useToast();
   const confirm = useConfirm();
@@ -29,29 +28,14 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
 
   // Per-action busy ids rather than one shared flag, so only the row being
   // acted on shows a spinner.
-  const [memberRoles, setMemberRoles] = useState<Record<string, Role>>({});
-  const [roleBusyId, setRoleBusyId] = useState<string | null>(null);
   const [inviteBusyId, setInviteBusyId] = useState<string | null>(null);
   const [activeBusyId, setActiveBusyId] = useState<string | null>(null);
   const [addBusy, setAddBusy] = useState(false);
   const [newMember, setNewMember] = useState({ fullName: '', email: '' });
   const [actionMember, setActionMember] = useState<Member | null>(null);
+  const [rolesFor, setRolesFor] = useState<Member | null>(null);
 
-  const roleOf = (m: Member): Role => memberRoles[m.memberId] ?? m.role ?? 'member';
-  const isBusy = (id: string) => roleBusyId === id || inviteBusyId === id || activeBusyId === id;
-
-  const handleSetRole = async (memberId: string, role: Role) => {
-    setRoleBusyId(memberId);
-    try {
-      await api.setMemberRole(memberId, role);
-      setMemberRoles((p) => ({ ...p, [memberId]: role }));
-      toast.success('Đã cập nhật quyền');
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
-    } finally {
-      setRoleBusyId(null);
-    }
-  };
+  const isBusy = (id: string) => inviteBusyId === id || activeBusyId === id;
 
   const handleInvite = async (memberId: string) => {
     setInviteBusyId(memberId);
@@ -129,12 +113,23 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
     </span>
   );
 
+  const roleNames = (m: Member) => (m.roles.length ? m.roles.map((r) => r.name).join(', ') : 'Thành viên');
+
   const roleChip = (m: Member, size: number) => (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${roleOf(m) === 'admin' ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300'}`}
-    >
-      {roleOf(m) === 'admin' ? <ShieldCheck size={size} /> : <User size={size} />}{' '}
-      {roleOf(m) === 'admin' ? 'Admin' : 'Thành viên'}
+    <span className="inline-flex flex-wrap gap-1">
+      {m.roles.length === 0 && (
+        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-navy-700 dark:text-slate-300">
+          <User size={size} /> Thành viên
+        </span>
+      )}
+      {m.roles.map((r) => (
+        <span
+          key={r.id}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${r.isSystem ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'}`}
+        >
+          {r.isSystem ? <ShieldCheck size={size} /> : <Tag size={size} />} {r.name}
+        </span>
+      ))}
     </span>
   );
 
@@ -144,7 +139,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
         <Users size={16} /> Thành viên &amp; phân quyền
       </h3>
       <p className="text-xs text-slate-400">
-        Đặt quyền và gửi lời mời đặt mật khẩu (mã qua email) cho từng thành viên.
+        Gán vai trò và gửi lời mời đặt mật khẩu (mã qua email) cho từng thành viên.
       </p>
 
       {/* Add member: name + email only. Bank details are the member's own to fill in. */}
@@ -180,7 +175,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
           <thead className="sticky top-0 bg-slate-50 text-xs text-slate-500 dark:bg-navy-900 dark:text-slate-400">
             <tr>
               <th className="px-3 py-2 font-semibold">Thành viên</th>
-              <th className="px-3 py-2 font-semibold">Quyền</th>
+              <th className="px-3 py-2 font-semibold">Vai trò</th>
               <th className="px-3 py-2 text-right font-semibold">Thao tác</th>
             </tr>
           </thead>
@@ -254,7 +249,6 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
       {actionMember &&
         (() => {
           const m = actionMember;
-          const isAdminRole = roleOf(m) === 'admin';
           const item = 'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors';
           return (
             <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
@@ -269,7 +263,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
                     {statusBadge(m)}
                   </p>
                   <p className="text-xs text-slate-400">
-                    {m.email || '—'} · {isAdminRole ? 'Admin' : 'Thành viên'}
+                    {m.email || '—'} · {roleNames(m)}
                   </p>
                 </div>
                 <div className="space-y-0.5 p-1">
@@ -296,11 +290,11 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
                   <button
                     onClick={() => {
                       setActionMember(null);
-                      void handleSetRole(m.memberId, isAdminRole ? 'member' : 'admin');
+                      setRolesFor(m);
                     }}
                     className={`${item} text-slate-600 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700`}
                   >
-                    <ShieldCheck size={16} /> {isAdminRole ? 'Đặt làm Thành viên' : 'Đặt làm Admin'}
+                    <Tag size={16} /> Phân vai trò
                   </button>
                   <button
                     onClick={() => {
@@ -328,6 +322,8 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
             </div>
           );
         })()}
+
+      {rolesFor && <RoleAssignSheet member={rolesFor} onClose={() => setRolesFor(null)} />}
     </div>
   );
 }

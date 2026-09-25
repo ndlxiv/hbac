@@ -12,6 +12,7 @@ import { AccountSettings } from './AccountSettings';
 import { DebtReportModal } from './DebtReportModal';
 import { MailSettingsPanel } from './MailSettingsPanel';
 import { MembersPanel } from './MembersPanel';
+import { RolesPanel } from './RolesPanel';
 
 type ConfigMap = Record<string, string | number | boolean>;
 
@@ -33,7 +34,7 @@ function Toggle({ on, busy, label, onToggle }: { on: boolean; busy: boolean; lab
 }
 
 export function SettingsTab() {
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
 
   const { data: appData } = useAppData();
   const onMembersChanged = useInvalidateAppData();
@@ -148,8 +149,9 @@ export function SettingsTab() {
       {/* Personal account — every role sees this. */}
       <AccountSettings banks={banks} />
 
-      {isAdmin && (
-        <>
+      {/* Each section needs its own permission; a treasurer sees the tools
+          but not the mail server, a communications lead sees neither. */}
+      {can('settings.manage') && (
           <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
               <SettingsIcon size={16} className="text-brand-600 dark:text-brand-400" /> Cấu hình hệ thống
@@ -205,10 +207,13 @@ export function SettingsTab() {
               {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu cấu hình
             </button>
           </div>
+      )}
 
+      {(can('reports.view') || can('bills.approve')) && (
           <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-            <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Công cụ Admin</h3>
+            <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Công cụ quản lý</h3>
             <div className="grid gap-3 sm:grid-cols-2 sm:items-start">
+              {can('reports.view') && (
               <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-slate-600 dark:text-slate-300">Báo cáo nợ</p>
@@ -223,7 +228,9 @@ export function SettingsTab() {
                   cáo
                 </button>
               </div>
+              )}
 
+              {can('bills.approve') && (
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
                 <p className="text-xs font-bold text-slate-600 dark:text-slate-300">Thao tác trên Bill</p>
                 <p className="mb-2 text-[11px] text-slate-400">
@@ -257,21 +264,23 @@ export function SettingsTab() {
                   </button>
                 </div>
               </div>
+              )}
             </div>
           </div>
+      )}
 
-          <MailSettingsPanel />
+      {can('settings.manage') && <MailSettingsPanel />}
 
-          <MembersPanel members={members} onMembersChanged={onMembersChanged} />
+      {can('members.manage') && <MembersPanel members={members} onMembersChanged={onMembersChanged} />}
 
-          {showReport && reportData && (
-            <DebtReportModal
-              rows={reportData}
-              onClose={() => setShowReport(false)}
-              onDownloaded={() => toast.success('Đã tải file báo cáo (.csv)')}
-            />
-          )}
-        </>
+      {can('roles.manage') && <RolesPanel />}
+
+      {showReport && reportData && (
+        <DebtReportModal
+          rows={reportData}
+          onClose={() => setShowReport(false)}
+          onDownloaded={() => toast.success('Đã tải file báo cáo (.csv)')}
+        />
       )}
     </div>
   );

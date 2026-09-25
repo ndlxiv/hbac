@@ -1,5 +1,6 @@
-import type {
-  ActionName, AppData, ArgsOf, Member, MemberDebts, ResultOf,
+import {
+  PERMISSION_NAMES, type ActionName, type AppData, type ArgsOf, type Me, type Member, type MemberDebts,
+  type ResultOf, type RoleSummary,
 } from '@hbac/contract';
 import type { Transport } from './transport';
 
@@ -15,10 +16,19 @@ import type { Transport } from './transport';
  */
 
 const MEMBERS: Member[] = [
-  { memberId: '1', fullName: 'Nguyễn Văn An', email: 'an@example.com', bankCode: 'VCB', bankNumber: '0123456789', bankOwner: 'NGUYEN VAN AN', role: 'admin', active: true },
-  { memberId: '2', fullName: 'Trần Thị Bình', email: 'binh@example.com', bankCode: 'TCB', bankNumber: '9876543210', bankOwner: 'TRAN THI BINH', role: 'member', active: true },
-  { memberId: '3', fullName: 'Lê Minh Cường', email: 'cuong@example.com', bankCode: 'MB', bankNumber: '5555666677', bankOwner: 'LE MINH CUONG', role: 'member', active: true },
-  { memberId: '4', fullName: 'Phạm Thu Dung', email: 'dung@example.com', bankCode: 'ACB', bankNumber: '1112223334', bankOwner: 'PHAM THU DUNG', role: 'member', active: false },
+  { memberId: '1', fullName: 'Nguyễn Văn An', email: 'an@example.com', bankCode: 'VCB', bankNumber: '0123456789', bankOwner: 'NGUYEN VAN AN', roles: [{ id: 1, name: 'Quản trị viên', isSystem: true }], active: true },
+  { memberId: '2', fullName: 'Trần Thị Bình', email: 'binh@example.com', bankCode: 'TCB', bankNumber: '9876543210', bankOwner: 'TRAN THI BINH', roles: [{ id: 2, name: 'Thủ quỹ', isSystem: false }], active: true },
+  { memberId: '3', fullName: 'Lê Minh Cường', email: 'cuong@example.com', bankCode: 'MB', bankNumber: '5555666677', bankOwner: 'LE MINH CUONG', roles: [], active: true },
+  { memberId: '4', fullName: 'Phạm Thu Dung', email: 'dung@example.com', bankCode: 'ACB', bankNumber: '1112223334', bankOwner: 'PHAM THU DUNG', roles: [], active: false },
+];
+
+/** The signed-in mock user: the administrator. */
+const ME: Me = { ...(MEMBERS[0] as Member), permissions: [...PERMISSION_NAMES] };
+
+const ROLES: RoleSummary[] = [
+  { id: 1, name: 'Quản trị viên', description: 'Toàn quyền.', isSystem: true, permissions: [...PERMISSION_NAMES], memberCount: 1 },
+  { id: 2, name: 'Thủ quỹ', description: 'Duyệt bill và theo dõi công nợ.', isSystem: false, permissions: ['bills.approve', 'reports.view'], memberCount: 1 },
+  { id: 3, name: 'Ban truyền thông', description: 'Viết bài và gửi thông báo.', isSystem: false, permissions: ['posts.manage', 'notifications.send'], memberCount: 0 },
 ];
 
 const APP_DATA: AppData = {
@@ -53,15 +63,16 @@ const DEBTS: MemberDebts = {
 };
 
 const RESPONSES: Partial<Record<ActionName, unknown>> = {
-  login: { token: 'mock-token', profile: MEMBERS[0] },
+  login: { token: 'mock-token', profile: ME, appData: APP_DATA },
   getData: APP_DATA,
-  getMyProfile: MEMBERS[0],
+  getMyProfile: ME,
+  listRoles: ROLES,
   getMyDebts: DEBTS,
   getMyCreatedBills: [],
   getPendingBills: [],
   getPendingPaymentsForOwner: [],
   getAllPendingPayments: [],
-  getPendingCounts: { bills: 0, payments: 1 },
+  getPendingCounts: { ownerPending: 1, pendingBills: 0, adminPending: 0 },
   getDashboardData: {
     stats: { totalDebt: 1250000, overdueCount: 3, paidAmount: 800000 },
     overdueDebts: [

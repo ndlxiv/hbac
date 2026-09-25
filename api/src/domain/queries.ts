@@ -1,8 +1,9 @@
 import type {
-  AgingBucket, DashboardData, DebtItem, Member, MemberDebts, MonthlyPoint, PendingBill,
+  AgingBucket, DashboardData, DebtItem, Me, MemberDebts, MonthlyPoint, PendingBill,
   PendingCounts, PendingPayment, UnpaidDebtSummaryRow, UnsettledShare,
 } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
+import { can } from './rbac';
 import type { Env } from '../env';
 import { count, firstRow, rows } from '../db/rows';
 import { vietQrUrl } from '../lib/qr';
@@ -71,7 +72,7 @@ const DEBT_SELECT = `
   WHERE s.member_id = ?
     AND b.status IN ('OPEN', 'DONE')`;
 
-export async function getMyDebts(env: Env, member: Member): Promise<MemberDebts> {
+export async function getMyDebts(env: Env, member: Me): Promise<MemberDebts> {
   const id = Number(member.memberId);
 
   const [unpaid, paid] = await env.DB.batch<DebtJoinRow>([
@@ -323,7 +324,7 @@ function toPendingPayment(r: any): PendingPayment {
 }
 
 /** Payments on bills this member owns — the only ones they may confirm. */
-export async function getPendingPaymentsForOwner(env: Env, member: Member): Promise<PendingPayment[]> {
+export async function getPendingPaymentsForOwner(env: Env, member: Me): Promise<PendingPayment[]> {
   const { results } = await env.DB.prepare(
     `${PENDING_PAYMENT_SELECT} AND b.paid_by_member_id = ? ORDER BY s.bill_id DESC`,
   )
@@ -337,8 +338,8 @@ export async function getAllPendingPayments(env: Env): Promise<PendingPayment[]>
   return results.map(toPendingPayment);
 }
 
-export async function getPendingCounts(env: Env, member: Member): Promise<PendingCounts> {
-  const isAdmin = member.role === 'admin';
+export async function getPendingCounts(env: Env, member: Me): Promise<PendingCounts> {
+  const approver = can(member, 'bills.approve');
 
   const [owner, bills, all] = await env.DB.batch<{ n: number }>([
     env.DB.prepare(
@@ -355,8 +356,8 @@ export async function getPendingCounts(env: Env, member: Member): Promise<Pendin
   return {
     ownerPending: count(owner),
     // A member must not learn the club-wide queue depth.
-    pendingBills: isAdmin ? count(bills) : 0,
-    adminPending: isAdmin ? count(all) : 0,
+    pendingBills: approver ? count(bills) : 0,
+    adminPending: approver ? count(all) : 0,
   };
 }
 
@@ -366,7 +367,7 @@ export async function getPendingCounts(env: Env, member: Member): Promise<Pendin
  * Includes PENDING as well as UNPAID so the payer has one list to work
  * through rather than two screens for the same job.
  */
-export async function getUnsettledShares(env: Env, member: Member): Promise<UnsettledShare[]> {
+export async function getUnsettledShares(env: Env, member: Me): Promise<UnsettledShare[]> {
   const { results } = await env.DB.prepare(`
     SELECT s.bill_id, s.member_id, m.full_name, b.description, s.amount, s.paid_status, b.bill_date
     FROM splits s

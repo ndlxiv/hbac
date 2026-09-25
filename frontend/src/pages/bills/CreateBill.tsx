@@ -8,7 +8,9 @@ import { useAppData, useCreateBill } from '../../services/queries';
 import { createBillSchema } from './schema';
 
 export function CreateBill() {
-  const { member, isAdmin } = useAuth();
+  const { member, can } = useAuth();
+  // Bills from an approver open immediately; everyone else's queue for approval.
+  const approver = can('bills.approve');
   const toast = useToast();
   const handleAuthError = useAuthGuard();
 
@@ -108,11 +110,11 @@ export function CreateBill() {
         <Calculator size={20} className="text-brand-600 dark:text-brand-400" /> Tạo khoản chi
       </h2>
 
-      {!isAdmin && (
+      {!approver && (
         <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
           <Clock size={16} className="mt-0.5 shrink-0" />
           <p>
-            Bill bạn tạo sẽ ở trạng thái <strong>chờ admin duyệt</strong>. Sau khi được duyệt mới chia tiền &amp;
+            Bill bạn tạo sẽ ở trạng thái <strong>chờ duyệt</strong>. Sau khi được duyệt mới chia tiền &amp;
             gửi thông báo cho mọi người.
           </p>
         </div>
@@ -180,7 +182,7 @@ export function CreateBill() {
                 ))}
               </select>
             </div>
-            {isAdmin && (
+            {approver && (
               <label className="flex cursor-pointer items-center rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
                 <input
                   type="checkbox"

@@ -8,6 +8,24 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-25 — Phân quyền theo vai trò tuỳ biến (RBAC)
+
+`admin | member` replaced by roles the club composes itself. The permission
+catalogue stays fixed in code (a permission only means something if code
+checks it); admins bundle permissions into roles and give members any number
+of roles.
+
+- **Why roles rather than per-user permissions:** the planned committee
+  structure (ban theo khoá) is roles by nature — "Thủ quỹ", "Ban truyền thông".
+- **Access is read from D1 per request**, not carried in the token: a role
+  change applies on the next call, and the old "bump token_version on role
+  change" logout is gone.
+- **Escalation guard:** you can only create, edit, delete, grant or revoke a
+  role whose permissions you hold. Without it `members.manage` alone would be a
+  path to administrator.
+- **Lockout guard:** at least one active member always holds the system role.
+- `members.role` is kept but unread; dropping it needs a table rebuild.
+
 ## 2026-09-24 — Cloudflare, and no more Sheets or Apps Script
 
 Everything runs on one Worker: SPA via `[assets]`, API via Hono on `/api/*`,

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { ACTIONS, ACTION_NAMES, pathParams } from '@hbac/contract';
+import { ACTIONS, ACTION_NAMES, PERMISSION_NAMES, isPermission, pathParams } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import { handlers } from '../src/routes/handlers';
 
@@ -63,10 +63,10 @@ describe('API contract', () => {
  * enforcement reachable.
  */
 describe('stated business rules', () => {
-  it('keeps the audit log admin-only', () => {
-    // The log contains member emails and every rejected attempt; a member must
-    // not be able to read it.
-    expect(ACTIONS.getLogs.auth).toBe('admin');
+  it('keeps the audit log behind its own permission', () => {
+    // The log contains member emails and every rejected attempt; an ordinary
+    // member must not be able to read it.
+    expect(ACTIONS.getLogs.auth).toBe('logs.view');
   });
 
   it('routes payment review through the bill, so the payer can be checked', () => {
@@ -75,10 +75,41 @@ describe('stated business rules', () => {
     expect(pathParams(ACTIONS.reviewPayment.path)).toContain('billId');
   });
 
-  it('keeps the club-wide payment list admin-only and separate from the actionable one', () => {
-    expect(ACTIONS.getAllPendingPayments.auth).toBe('admin');
+  it('keeps the club-wide payment list permission-gated and separate from the actionable one', () => {
+    expect(ACTIONS.getAllPendingPayments.auth).toBe('bills.approve');
     expect(ACTIONS.getPendingPaymentsForOwner.auth).toBe('session');
     expect(ACTIONS.getAllPendingPayments.path).not.toBe(ACTIONS.getPendingPaymentsForOwner.path);
+  });
+});
+
+/**
+ * Role-based access. A typo in an auth level would otherwise be a permission
+ * nobody can ever hold — or, worse, a string the router does not recognise.
+ */
+describe('permissions', () => {
+  it('declares every auth level as public, session or a catalogued permission', () => {
+    for (const name of ACTION_NAMES) {
+      const { auth } = ACTIONS[name];
+      expect(auth === 'public' || auth === 'session' || isPermission(auth), `${name}: ${auth}`).toBe(true);
+    }
+  });
+
+  it('has no leftover admin level', () => {
+    expect(ACTION_NAMES.filter((n) => (ACTIONS[n].auth as string) === 'admin')).toEqual([]);
+  });
+
+  it('gates role administration and role assignment', () => {
+    expect(ACTIONS.createRole.auth).toBe('roles.manage');
+    expect(ACTIONS.updateRole.auth).toBe('roles.manage');
+    expect(ACTIONS.deleteRole.auth).toBe('roles.manage');
+    expect(ACTIONS.setMemberRoles.auth).toBe('members.manage');
+  });
+
+  it('uses every catalogued permission somewhere, except those checked in-handler only', () => {
+    // A permission nothing checks is a checkbox that does nothing.
+    const used = new Set(ACTION_NAMES.map((n) => ACTIONS[n].auth));
+    const unused = PERMISSION_NAMES.filter((p) => !used.has(p));
+    expect(unused.filter((p) => p !== 'notifications.send')).toEqual([]);
   });
 });
 

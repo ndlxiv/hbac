@@ -91,12 +91,18 @@ export function Portal() {
     else toast.error('Không copy được');
   };
 
+  // One chip per role; a member with none is shown as plain "Thành viên".
+  const roles = member?.roles?.length ? member.roles : [{ id: 0, name: 'Thành viên', isSystem: false }];
   const roleBadge = (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${member?.role === 'admin' ? 'bg-amber-400/20 text-amber-100' : 'bg-white/15 text-brand-100'}`}
-    >
-      {member?.role === 'admin' ? <ShieldCheck size={11} /> : <User size={11} />}{' '}
-      {member?.role === 'admin' ? 'Admin' : 'Thành viên'}
+    <span className="inline-flex flex-wrap gap-1">
+      {roles.map((r) => (
+        <span
+          key={r.id}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${r.isSystem ? 'bg-amber-400/20 text-amber-100' : 'bg-white/15 text-brand-100'}`}
+        >
+          {r.isSystem ? <ShieldCheck size={11} /> : <User size={11} />} {r.name}
+        </span>
+      ))}
     </span>
   );
 

@@ -63,7 +63,6 @@ export function needsRehash(stored: string | null): boolean {
 
 export interface TokenPayload {
   memberId: number;
-  role: 'admin' | 'member';
   /** Token version at issue time. A mismatch means the token was revoked. */
   v: number;
   /** Expiry, epoch seconds. */

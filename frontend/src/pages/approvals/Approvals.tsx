@@ -20,7 +20,8 @@ const STATUS_BADGE: Record<BillStatus, { label: string; cls: string }> = {
 };
 
 export function Approvals() {
-  const { isAdmin } = useAuth();
+  const { can } = useAuth();
+  const approver = can('bills.approve');
   const handleAuthError = useAuthGuard();
   const toast = useToast();
   const confirm = useConfirm();
@@ -37,7 +38,7 @@ export function Approvals() {
   const rejectBillMut = useRejectBill();
   const reviewPaymentMut = useReviewPayment();
 
-  const loading = payments.isPending || createdBills.isPending || (isAdmin && bills.isPending);
+  const loading = payments.isPending || createdBills.isPending || (approver && bills.isPending);
 
   const [billBusy, setBillBusy] = useState<string | null>(null);
   const [payBusy, setPayBusy] = useState<string | null>(null);
@@ -231,7 +232,7 @@ export function Approvals() {
         </div>
       )}
 
-      {isAdmin && othersPending.length > 0 && (
+      {approver && othersPending.length > 0 && (
         <div className="space-y-3">
           <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">
             Chờ người khác duyệt ({othersPending.length})
@@ -263,7 +264,7 @@ export function Approvals() {
         </div>
       )}
 
-      {isAdmin && (
+      {approver && (
         <div className="space-y-3">
           <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Bill chờ duyệt ({billList.length})</h3>
           {billList.length === 0 && (
