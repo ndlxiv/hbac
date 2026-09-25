@@ -1,7 +1,115 @@
 # Implementation Plans
 
-- **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH 26/09/2026)
-- **Plan B:** Nhúng video recap vào trang HBAAC (ĐÃ DUYỆT: YouTube + Facebook, một video)
+- **Plan C:** Màn Cài đặt: sửa lỗi, gọn lại, cấu hình email kiểu Gmail + App Password (CHỜ DUYỆT, bên dưới)
+- **Plan B:** Nhúng video recap vào trang HBAAC (ĐÃ DUYỆT: YouTube + Facebook, một video; làm sau Plan C)
+- **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy 26/09/2026)
+
+---
+
+# Plan C: Màn Cài đặt
+
+> **Trạng thái:** CHỜ DUYỆT. Chưa sửa dòng code nào.
+> Branch: `fix/settings-screen` (mở khi plan được duyệt).
+
+## Rà soát (Playwright + đọc code, 26/09/2026)
+
+**Lỗi thật:**
+
+| # | Lỗi | Hậu quả |
+|---|---|---|
+| 1 | `PUBLIC_APP_URL` trên production vẫn là `https://hbac-finance.pages.dev/` (bản cũ), và không sửa được trên giao diện | Khi email chạy, mọi nút trong email (nhắc nợ, duyệt) trỏ sang site không còn dùng |
+| 2 | API `updateSettings` ghi **bất kỳ khoá nào** gửi lên, không kiểm tra giá trị | Có thể ghi đè `MAIL_PROVIDER`, `SMTP_PASSWORD_ENC`…; ngưỡng nhắc nợ `-5` vẫn được lưu |
+| 3 | Nhãn các ô "Cấu hình hệ thống" không gắn với ô nhập | Trình đọc màn hình không đọc được tên ô; bấm vào nhãn không focus |
+| 4 | Lưu cấu hình xong không làm mới dữ liệu dùng chung | Màn khác vẫn thấy giá trị cũ tới khi tải lại |
+| 5 | Nút "Gửi lại Mail" dùng màu `blue-*` thô | Sai bảng màu `brand`/`navy` của CLB |
+
+**Chưa mượt:**
+
+- Cả màn là **một trang dài ~2.600px**, gồm 7 khối không liên quan xếp chồng lên nhau.
+- Tiêu đề "Cài đặt" lặp hai lần (header và đầu trang).
+- Bảng thành viên có **thanh cuộn lồng** bên trong trang cuộn; chưa có ô tìm kiếm.
+- Cấu hình email bắt điền 7 ô (kênh gửi, máy chủ, cổng, tài khoản…), trong khi
+  CLB chỉ dùng Gmail.
+- Nhiều dòng chú thích thừa, giống những dòng đã bỏ ở màn Nội dung trang.
+
+## Sửa gì
+
+### 1. Chia màn thành tab trong trang
+
+| Tab | Nội dung | Ai thấy |
+|---|---|---|
+| **Tài khoản** | Ngân hàng, đổi mật khẩu | Mọi người |
+| **Hệ thống** | Nhắc nợ tự động, báo cáo hằng ngày, tên CLB, ngưỡng, **địa chỉ website** | `settings.manage` |
+| **Email** | Cấu hình email (mục 2) | `settings.manage` |
+| **Công cụ** | Báo cáo nợ, gửi lại mail / nhắc nợ theo bill | `reports.view` / `bills.approve` |
+| **Thành viên** | Danh sách, thêm, phân vai trò, **ô tìm kiếm** | `members.manage` |
+| **Vai trò** | Vai trò & quyền | `roles.manage` |
+
+- Tab đang mở ghi trên URL (`/settings?tab=email`) để gửi link thẳng tới đúng
+  tab được.
+- Người không có quyền quản lý nào chỉ thấy tab Tài khoản, không có thanh tab.
+- Mỗi tab chỉ tải dữ liệu của nó: cấu hình email và vai trò không bị tải khi
+  mở tab Tài khoản.
+
+### 2. Cấu hình email kiểu eDiploma: Gmail + App Password
+
+Mặc định chỉ có 3 ô:
+
+```
+Gmail gửi        [hustbusinessanalyticsclub@gmail.com]
+App Password     [•••• •••• •••• ••••]   (dán nguyên 16 ký tự, có dấu cách cũng được)
+Tên người gửi    [HBAC]
+[Lưu]  [Gửi thử cho tôi]
+```
+
+- Máy chủ `smtp.gmail.com`, cổng 465 và tài khoản đăng nhập (chính là Gmail
+  gửi) được **điền tự động**, không hiện ra.
+- Có dòng hướng dẫn thu gọn "Lấy App Password ở đâu?": 3 bước, kèm link
+  `myaccount.google.com/apppasswords`.
+- Nếu App Password sai, thông báo lỗi nói rõ "Gmail từ chối App Password", thay
+  vì đoạn mã lỗi `535 5.7.8` như hiện tại.
+- Mục **"Nâng cao"** (mặc định thu gọn) giữ lại tuỳ chọn SMTP khác và Resend,
+  phòng khi sau này CLB có tên miền riêng.
+- Bỏ banner "Đang dùng cấu hình từ biến môi trường".
+
+### 3. Sửa lỗi phía server
+
+- `updateSettings` chỉ nhận các khoá được phép, và kiểm tra giá trị:
+  - `CLUB_NAME`: 1–50 ký tự;
+  - ngưỡng nhắc nợ: số nguyên 0–60;
+  - số lần nhắc tối đa: số nguyên 0–20;
+  - `PUBLIC_APP_URL`: bắt buộc `https://`.
+
+  Khoá lạ bị từ chối. Các khoá của email chỉ sửa được qua màn Email.
+- Khi deploy, đặt `PUBLIC_APP_URL` trên production thành
+  `https://hbac.ndlxiv.workers.dev`.
+
+### 4. Chi tiết
+
+- Gắn nhãn với ô nhập; bỏ tiêu đề lặp; bỏ các dòng chú thích thừa; màu nút
+  theo bảng màu CLB.
+- Bảng thành viên dùng cuộn chung của trang, không cuộn lồng.
+- Lưu cấu hình xong thì làm mới dữ liệu dùng chung.
+
+## Test
+
+- **Unit:** kiểm tra giá trị cấu hình (mọi trường hợp bị từ chối, kể cả khoá lạ
+  và khoá của email); chuẩn hoá App Password (bỏ dấu cách, đủ 16 ký tự); mặc
+  định Gmail.
+- **Playwright:**
+  - Mỗi vai trò chỉ thấy đúng các tab của mình.
+  - Tab ghi trên URL và mở đúng khi tải lại trang.
+  - Lưu cấu hình hợp lệ và không hợp lệ.
+  - Cấu hình Gmail bằng một App Password giả thì báo lỗi dễ hiểu.
+  - Tìm kiếm thành viên.
+  - Giao diện mobile và chế độ tối.
+
+## Cần bạn chốt
+
+1. **Giữ mục "Nâng cao"** (SMTP khác và Resend, thu gọn mặc định; khuyến nghị),
+   hay bỏ hẳn, chỉ còn Gmail?
+2. **Đặt `PUBLIC_APP_URL` production = `https://hbac.ndlxiv.workers.dev`**
+   ngay khi deploy (khuyến nghị)?
 
 ---
 
