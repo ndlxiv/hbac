@@ -1,0 +1,46 @@
+import { ArrowRight, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { publicPaths } from '../../routes/paths';
+
+export function Hero() {
+  return (
+    <section id="hero" className="relative overflow-hidden bg-gradient-to-br from-navy-900 via-navy-800 to-brand-800">
+      {/* Decorative only — hidden from assistive tech and never carrying meaning. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 opacity-20">
+        <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-brand-400 blur-3xl" />
+        <div className="absolute -bottom-32 right-0 h-80 w-80 rounded-full bg-brand-500 blur-3xl" />
+      </div>
+
+      <div className="relative mx-auto w-full max-w-6xl px-4 py-20 md:px-6 md:py-28">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brand-100 ring-1 ring-white/20">
+          <Sparkles size={12} /> HUST Business Analytics Club
+        </span>
+
+        <h1 className="mt-5 max-w-3xl text-4xl font-extrabold leading-tight tracking-tight text-white md:text-6xl">
+          Biến dữ liệu thành
+          <span className="text-brand-300"> quyết định</span>
+        </h1>
+
+        <p className="mt-5 max-w-xl text-base leading-relaxed text-brand-100/90 md:text-lg">
+          Cộng đồng sinh viên Bách khoa yêu thích phân tích kinh doanh và khoa học dữ liệu — nơi học,
+          làm dự án thật và cùng nhau đi xa hơn.
+        </p>
+
+        <div className="mt-8 flex flex-wrap gap-3">
+          <a
+            href="#ve-hbac"
+            className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-navy-900 transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          >
+            Tìm hiểu về CLB <ArrowRight size={16} />
+          </a>
+          <Link
+            to={publicPaths.competition}
+            className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-5 py-3 text-sm font-bold text-white ring-1 ring-white/25 transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          >
+            Cuộc thi HBAAC
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}

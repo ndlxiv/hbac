@@ -1,4 +1,4 @@
-import type { LogFilter, MailSettingsInput, UpdateBillInput } from '@hbac/contract';
+import type { LogFilter, MailSettingsInput, PostInput, UpdateBillInput } from '@hbac/contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
@@ -241,4 +241,47 @@ export function useCancelBill() {
     mutationFn: (v: { billId: number; reason: string }) => api().cancelBill(v.billId, v.reason),
     onSuccess: (_r, v) => invalidate(v.billId),
   });
+}
+
+// --- Articles (admin) ------------------------------------------------------
+
+export function useAllPosts() {
+  const { isAdmin } = useAuth();
+  return useQuery({ queryKey: qk.allPosts, queryFn: () => api().listAllPosts(), enabled: isAdmin });
+}
+
+/** Publishing changes what anonymous visitors see, so the public caches go too. */
+function useInvalidatePosts() {
+  const qc = useQueryClient();
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: qk.allPosts }),
+      qc.invalidateQueries({ queryKey: ['public'] }),
+    ]);
+}
+
+export function useCreatePost() {
+  const invalidate = useInvalidatePosts();
+  return useMutation({ mutationFn: (data: PostInput) => api().createPost(data), onSuccess: invalidate });
+}
+
+export function useUpdatePost() {
+  const invalidate = useInvalidatePosts();
+  return useMutation({
+    mutationFn: (v: { postId: number; data: PostInput }) => api().updatePost(v.postId, v.data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useSetPostStatus() {
+  const invalidate = useInvalidatePosts();
+  return useMutation({
+    mutationFn: (v: { postId: number; published: boolean }) => api().setPostStatus(v.postId, v.published),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeletePost() {
+  const invalidate = useInvalidatePosts();
+  return useMutation({ mutationFn: (postId: number) => api().deletePost(postId), onSuccess: invalidate });
 }

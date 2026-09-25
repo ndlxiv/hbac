@@ -19,7 +19,8 @@
     "react-hook-form": "^7.54.2",
     "@hookform/resolvers": "^3.10.0",
     "zod": "^3.24.1",
-    "recharts": "^2.15.0"
+    "recharts": "^2.15.0",
+    "react-markdown": "^9.0.1"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",

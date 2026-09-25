@@ -1,0 +1,41 @@
+import { ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { publicPaths } from '../../routes/paths';
+import { usePublicPosts } from '../../services/public-queries';
+import { PostCard } from '../components/PostCard';
+
+export function LatestNews() {
+  const { data, isPending } = usePublicPosts({ limit: 3 });
+  const posts = data?.posts ?? [];
+
+  // An empty news section on a brand-new site looks broken. Hide it entirely
+  // until there is something to show.
+  if (!isPending && posts.length === 0) return null;
+
+  return (
+    <section id="tin-tuc" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-16 md:px-6 md:py-24">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest text-brand-600 dark:text-brand-400">Tin tức</p>
+          <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 md:text-4xl dark:text-white">
+            Mới nhất từ HBAC
+          </h2>
+        </div>
+        <Link
+          to={publicPaths.news}
+          className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-600 hover:underline dark:text-brand-400"
+        >
+          Tất cả bài viết <ArrowRight size={15} />
+        </Link>
+      </div>
+
+      <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {isPending
+          ? [...Array(3)].map((_, i) => (
+              <div key={i} className="h-80 animate-pulse rounded-2xl bg-slate-100 dark:bg-navy-800" />
+            ))
+          : posts.map((p) => <PostCard key={p.slug} post={p} />)}
+      </div>
+    </section>
+  );
+}

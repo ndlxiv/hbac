@@ -28,6 +28,12 @@ export default defineConfig({
           // every returning member's cache.
           if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
           if (id.includes('node_modules/lucide-react/')) return 'icons';
+          // react-markdown pulls in the whole unified/remark pipeline (~170 kB).
+          // Only the article page and the editor preview render Markdown, and
+          // both are lazy, so the landing page never downloads this.
+          if (/node_modules\/(react-markdown|remark|rehype|unified|mdast|micromark|hast|vfile|unist|bail|trough|devlop|decode-named|character-entities|property-information|space-separated|comma-separated|html-void|zwitch|longest-streak|ccount|escape-string-regexp|markdown-table|estree|is-plain-obj|extend)/.test(id)) {
+            return 'markdown';
+          }
           return undefined;
         },
       },

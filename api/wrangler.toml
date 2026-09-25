@@ -9,12 +9,25 @@ compatibility_flags = ["nodejs_compat"]
 [assets]
 directory = "../frontend/dist"
 binding = "ASSETS"
-# Serve index.html for any path that is not a real file, so a deep link like
-# /portal?bill=12 survives a hard refresh instead of 404-ing.
-not_found_handling = "single-page-application"
-# ...but /api/* must reach the Worker, otherwise the SPA fallback would answer
-# API calls with index.html.
-run_worker_first = ["/api/*"]
+# "none", NOT "single-page-application": the assets layer special-cases
+# navigation requests (Sec-Fetch-Mode: navigate) and answers them itself,
+# which skipped the Worker entirely — so src/seo.ts never got to write the
+# page title or og: tags, and every shared link previewed blank. With "none"
+# the request falls through and the Worker does the SPA fallback itself.
+# Both set to "none" so the assets layer does nothing clever with HTML:
+# html_handling would redirect unknown paths (307 to /), and not_found_handling
+# would answer navigations itself. Either one stops the request reaching the
+# Worker, and the Worker is what writes the page title and og: tags.
+html_handling = "none"
+not_found_handling = "none"
+# The Worker must run FIRST for these, not just for /api:
+#   /api/*        — otherwise the SPA fallback would answer API calls with HTML
+#   public pages  — so src/seo.ts can write real <title> and og: tags into the
+#                   shell before it reaches a crawler. Serving them straight
+#                   from assets skips the Worker entirely, which is exactly the
+#                   bug that made every shared link preview blank.
+# Everything else (hashed JS/CSS, images) is served by assets directly.
+run_worker_first = true
 
 [[d1_databases]]
 binding = "DB"

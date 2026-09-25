@@ -5,7 +5,6 @@ import { AppSkeleton } from './components/AppSkeleton';
 import { NavIcon } from './components/ui/NavIcon';
 import { ThemeToggle } from './components/ui/ThemeToggle';
 import { useAuth } from './contexts/auth';
-import { LoginScreen } from './pages/auth/LoginScreen';
 import { navFor, paths, type NavItem } from './routes/paths';
 import { usePendingCounts } from './services/queries';
 
@@ -42,6 +41,8 @@ export function AppLayout() {
    */
   useEffect(() => {
     const hash = window.location.hash;
+    // Only the old app-tab hashes, never the landing page's section anchors
+    // (#ve-hbac, #tin-tuc…) which are legitimate and must keep working.
     if (!hash.startsWith('#/')) return;
     const [tab, query] = hash.slice(2).split('?');
     if (!tab) return;
@@ -63,7 +64,8 @@ export function AppLayout() {
       return next;
     });
 
-  if (!auth.token) return <LoginScreen />;
+  // Auth is handled by RequireAuth above this layout; by the time we render,
+  // a token exists. A missing profile only means the payload is still loading.
   if (!auth.member) return <AppSkeleton />;
 
   const isAdmin = auth.isAdmin;

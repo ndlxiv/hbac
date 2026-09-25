@@ -1,0 +1,36 @@
+import { useEffect } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { PublicFooter } from './components/PublicFooter';
+import { PublicHeader } from './components/PublicHeader';
+
+export function PublicLayout() {
+  const { pathname, hash } = useLocation();
+
+  /**
+   * Scroll behaviour for a site that mixes pages and in-page anchors.
+   *
+   * Navigating to a new page starts at the top; arriving with a hash scrolls
+   * to that section instead. Without this, following `/#tin-tuc` from another
+   * page lands mid-document at whatever offset the previous page had.
+   */
+  useEffect(() => {
+    if (hash) {
+      const el = document.getElementById(hash.slice(1));
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+    }
+    window.scrollTo({ top: 0 });
+  }, [pathname, hash]);
+
+  return (
+    <div className="flex min-h-screen flex-col bg-white dark:bg-navy-900">
+      <PublicHeader />
+      <main className="flex-1">
+        <Outlet />
+      </main>
+      <PublicFooter />
+    </div>
+  );
+}

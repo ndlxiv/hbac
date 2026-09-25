@@ -1,18 +1,32 @@
-import { ClipboardCheck, Home, List, PieChart, Plus, Settings, type LucideIcon } from 'lucide-react';
+import { ClipboardCheck, FileText, Home, List, PieChart, Plus, Settings, type LucideIcon } from 'lucide-react';
 
 /**
  * Route table.
  *
- * Replaces the hand-written hash router. Paths stay the same slugs the old
- * `#/tab` scheme used, so reminder emails already in people's inboxes keep
- * working — see the hash-compatibility redirect in App.tsx.
+ * Split in two halves that are governed by different rules:
+ *
+ *   `publicPaths` — reachable with no account at all. Every addition here
+ *   widens the surface anyone on the internet can reach, so the list is short
+ *   and deliberate.
+ *
+ *   `paths` — the member area. Everything here redirects to the login screen
+ *   when signed out.
  */
+export const publicPaths = {
+  home: '/',
+  news: '/tin-tuc',
+  newsDetail: '/tin-tuc/:slug',
+  competition: '/hbaac',
+  login: '/dang-nhap',
+} as const;
+
 export const paths = {
   portal: '/portal',
   dashboard: '/dashboard',
   create: '/create',
   approvals: '/approvals',
   settings: '/settings',
+  posts: '/bai-viet',
   logs: '/logs',
 } as const;
 
@@ -32,9 +46,19 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'dashboard', path: paths.dashboard, icon: PieChart, label: 'Thống kê', adminOnly: true },
   { key: 'create', path: paths.create, icon: Plus, label: 'Tạo bill' },
   { key: 'approvals', path: paths.approvals, icon: ClipboardCheck, label: 'Duyệt' },
+  { key: 'posts', path: paths.posts, icon: FileText, label: 'Bài viết', adminOnly: true },
   { key: 'settings', path: paths.settings, icon: Settings, label: 'Cài đặt' },
   { key: 'logs', path: paths.logs, icon: List, label: 'Logs', adminOnly: true },
 ];
 
 export const navFor = (isAdmin: boolean): NavItem[] =>
   NAV_ITEMS.filter((i) => isAdmin || !i.adminOnly);
+
+/** Anchors on the club landing page, used by its own header. */
+export const homeAnchors = [
+  { id: 've-hbac', label: 'Về HBAC' },
+  { id: 'hoat-dong', label: 'Hoạt động' },
+  { id: 'tin-tuc', label: 'Tin tức' },
+  { id: 'tuyen-thanh-vien', label: 'Tuyển thành viên' },
+  { id: 'lien-he', label: 'Liên hệ' },
+] as const;

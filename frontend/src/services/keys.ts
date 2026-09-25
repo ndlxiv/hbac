@@ -18,4 +18,5 @@ export const qk = {
   mailSettings: ['settings', 'mail'] as const,
   unsettled: ['me', 'bills', 'unsettled'] as const,
   billDetail: (id: number) => ['bills', id] as const,
+  allPosts: ['posts'] as const,
 };

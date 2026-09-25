@@ -3,68 +3,96 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppLayout } from '../AppLayout';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Approvals } from '../pages/approvals/Approvals';
+import { LoginScreen } from '../pages/auth/LoginScreen';
 import { CreateBill } from '../pages/bills/CreateBill';
 import { Logs } from '../pages/logs/Logs';
 import { Portal } from '../pages/portal/Portal';
 import { SettingsTab } from '../pages/settings/SettingsTab';
-import { paths } from './paths';
+import { CompetitionPage } from '../public/CompetitionPage';
+import { LandingPage } from '../public/LandingPage';
+import { NewsListPage } from '../public/NewsListPage';
+import { PublicLayout } from '../public/PublicLayout';
+import { paths, publicPaths } from './paths';
 import { RequireAdmin } from './RequireAdmin';
+import { RequireAuth } from './RequireAuth';
 
-/**
- * The Dashboard is the only screen that pulls in Recharts (~390 kB with its
- * d3 dependencies). Loading it lazily keeps that weight off every member's
- * first paint — they can never reach this route anyway.
- */
+/** The only screen pulling in Recharts (~150 kB gzipped); loaded on demand. */
 const Dashboard = lazy(() =>
   import('../pages/dashboard/Dashboard').then((m) => ({ default: m.Dashboard })),
 );
+const PostsAdmin = lazy(() =>
+  import('../pages/posts/PostsAdmin').then((m) => ({ default: m.PostsAdmin })),
+);
+/** Renders Markdown, so it carries the markdown chunk. Lazy keeps that off
+ *  the landing page, which is where most visitors arrive. */
+const NewsDetailPage = lazy(() =>
+  import('../public/NewsDetailPage').then((m) => ({ default: m.NewsDetailPage })),
+);
 
-/** Matches the chart cards' footprint, so the swap does not jump the layout. */
-function ChartsFallback() {
+const guard = (node: React.ReactNode) => <ErrorBoundary>{node}</ErrorBoundary>;
+const adminOnly = (node: React.ReactNode) => guard(<RequireAdmin>{node}</RequireAdmin>);
+
+function Loading() {
   return (
-    <div className="animate-pulse space-y-4">
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {[...Array(4)].map((_, i) => (
-          <div key={i} className="h-20 rounded-2xl bg-slate-200 dark:bg-navy-800" />
-        ))}
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="h-[340px] rounded-2xl bg-slate-200 dark:bg-navy-800" />
-        <div className="h-[340px] rounded-2xl bg-slate-200 dark:bg-navy-800" />
-      </div>
+    <div className="space-y-4">
+      {[...Array(3)].map((_, i) => (
+        <div key={i} className="h-28 animate-pulse rounded-2xl bg-slate-200 dark:bg-navy-800" />
+      ))}
     </div>
   );
 }
 
-/**
- * Wraps each screen so one crashing page cannot white-out the app, and so the
- * boundary resets when the user navigates away.
- */
-const guard = (node: React.ReactNode) => <ErrorBoundary>{node}</ErrorBoundary>;
-const adminOnly = (node: React.ReactNode) => guard(<RequireAdmin>{node}</RequireAdmin>);
-
 export const router = createBrowserRouter([
+  /**
+   * Public site. No auth anywhere in this branch — a visitor reading the news
+   * has no account, and must never be shown a login wall for doing so.
+   */
   {
     path: '/',
-    element: <AppLayout />,
+    element: <PublicLayout />,
     children: [
-      { index: true, element: <Navigate to={paths.portal} replace /> },
+      { index: true, element: guard(<LandingPage />) },
+      { path: publicPaths.news.slice(1), element: guard(<NewsListPage />) },
+      {
+        path: 'tin-tuc/:slug',
+        element: guard(<Suspense fallback={<Loading />}><NewsDetailPage /></Suspense>),
+      },
+      { path: publicPaths.competition.slice(1), element: guard(<CompetitionPage />) },
+    ],
+  },
+
+  // The login screen stands alone: it has its own full-page layout and belongs
+  // to neither the public shell nor the member shell.
+  { path: publicPaths.login.slice(1), element: guard(<LoginScreen />) },
+
+  /**
+   * Member area. RequireAuth wraps the whole branch, so a signed-out visitor
+   * is redirected once at the top rather than by each screen.
+   */
+  {
+    path: '/',
+    element: (
+      <RequireAuth>
+        <AppLayout />
+      </RequireAuth>
+    ),
+    children: [
       { path: paths.portal.slice(1), element: guard(<Portal />) },
       { path: paths.create.slice(1), element: guard(<CreateBill />) },
       { path: paths.approvals.slice(1), element: guard(<Approvals />) },
       { path: paths.settings.slice(1), element: guard(<SettingsTab />) },
       {
         path: paths.dashboard.slice(1),
-        element: adminOnly(
-          <Suspense fallback={<ChartsFallback />}>
-            <Dashboard />
-          </Suspense>,
-        ),
+        element: adminOnly(<Suspense fallback={<Loading />}><Dashboard /></Suspense>),
+      },
+      {
+        path: paths.posts.slice(1),
+        element: adminOnly(<Suspense fallback={<Loading />}><PostsAdmin /></Suspense>),
       },
       { path: paths.logs.slice(1), element: adminOnly(<Logs />) },
-      // Unknown paths land on the portal rather than a 404 the user can do
-      // nothing with.
-      { path: '*', element: <Navigate to={paths.portal} replace /> },
     ],
   },
+
+  // Unknown paths go to the landing page, not a dead end.
+  { path: '*', element: <Navigate to={publicPaths.home} replace /> },
 ]);

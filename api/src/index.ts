@@ -7,6 +7,7 @@ import type { Env } from './env';
 import { AppError, forbidden } from './lib/errors';
 import { handlers } from './routes/handlers';
 import { runScheduled } from './scheduled';
+import { needsMeta, renderShellWithMeta } from './seo';
 
 /**
  * One Worker serves the SPA and the API.
@@ -146,11 +147,23 @@ app.all('/api/*', (c) => c.json({ success: false, error: 'Không tìm thấy end
  * routes survive a hard refresh.
  */
 app.get('*', async (c) => {
+  const url = new URL(c.req.url);
+
+  // Public pages get their title and social tags written in server-side, so a
+  // shared link renders a real preview card instead of a blank one.
+  if (needsMeta(url.pathname)) {
+    const shellUrl = new URL(c.req.url);
+    shellUrl.pathname = '/index.html';
+    const shell = await c.env.ASSETS.fetch(new Request(shellUrl, c.req.raw));
+    if (shell.ok) return renderShellWithMeta(c.env, c.req.raw, shell);
+  }
+
   const res = await c.env.ASSETS.fetch(c.req.raw);
   if (res.status !== 404) return res;
-  const url = new URL(c.req.url);
-  url.pathname = '/index.html';
-  return c.env.ASSETS.fetch(new Request(url, c.req.raw));
+
+  const fallback = new URL(c.req.url);
+  fallback.pathname = '/index.html';
+  return c.env.ASSETS.fetch(new Request(fallback, c.req.raw));
 });
 
 export default {

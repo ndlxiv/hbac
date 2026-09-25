@@ -1,12 +1,14 @@
 import { ERROR_MESSAGES, errorCodeOf, friendlyError, isEmail } from '@hbac/contract';
 import { Eye, EyeOff, KeyRound, Loader2, LogIn, Lock, Mail } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getApi } from '../../api';
 import { OtpInput } from '../../components/ui/OtpInput';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { writeCachedAppData } from '../../lib/app-data-cache';
 import { bootstrap } from '../../lib/bootstrap';
+import { paths, publicPaths } from '../../routes/paths';
 
 const FIELD =
   'w-full rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none transition-shadow focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100';
@@ -20,6 +22,24 @@ export function LoginScreen() {
   const auth = useAuth();
   const toast = useToast();
   const api = getApi();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  /**
+   * Where to go once signed in.
+   *
+   * RequireAuth stashes the path the visitor was trying to reach, so a link
+   * straight to /dashboard survives the detour through this screen. Falling
+   * back to the portal covers arriving here directly.
+   */
+  const from = (location.state as { from?: string } | null)?.from ?? paths.portal;
+
+  // The login screen is its own route now, so nothing unmounts it when a token
+  // appears — it has to navigate away itself. Also covers landing here while
+  // already signed in.
+  useEffect(() => {
+    if (auth.token) navigate(from, { replace: true });
+  }, [auth.token, from, navigate]);
 
   const [mode, setMode] = useState<Mode>('login');
   const [step, setStep] = useState<1 | 2>(1); // forgot: 1 = email, 2 = code + new password
@@ -110,8 +130,12 @@ export function LoginScreen() {
     <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 dark:bg-navy-950">
       <div className="fade-in w-full max-w-sm space-y-5 rounded-3xl border border-slate-100 bg-white p-8 shadow-sm dark:border-navy-700 dark:bg-navy-800">
         <div className="flex flex-col items-center gap-2 text-center">
-          <img src="/logo/ava.png" alt="HBAC" className="h-14 w-14 rounded-full dark:hidden" />
-          <img src="/logo/ava-white.png" alt="HBAC" className="hidden h-14 w-14 rounded-full dark:block" />
+          <Link to={publicPaths.home} aria-label="Về trang chủ">
+            <img src="/logo/ava.png" alt="HBAC" className="h-14 w-14 rounded-full dark:hidden" />
+          </Link>
+          <Link to={publicPaths.home} aria-label="Về trang chủ" className="hidden dark:block">
+            <img src="/logo/ava-white.png" alt="HBAC" className="h-14 w-14 rounded-full" />
+          </Link>
           <div>
             <h1 className="text-lg font-bold text-slate-800 dark:text-white">HBAC Finance</h1>
             <p className="text-[11px] font-medium text-slate-400 dark:text-brand-200/80">
@@ -244,6 +268,12 @@ export function LoginScreen() {
             </button>
           </div>
         )}
+        <Link
+          to={publicPaths.home}
+          className="block text-center text-xs font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+        >
+          ← Về trang chủ HBAC
+        </Link>
       </div>
     </div>
   );
