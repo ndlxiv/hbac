@@ -63,10 +63,6 @@ export function RolesPanel() {
           <Plus size={14} /> Tạo vai trò
         </button>
       </div>
-      <p className="text-xs text-slate-400">
-        Gộp quyền thành vai trò rồi gán cho thành viên ở mục Thành viên. Một người có thể mang nhiều vai trò; quyền là
-        tổng các vai trò. Bạn chỉ tạo, sửa, xoá được vai trò gồm những quyền mình đang có.
-      </p>
 
       {isPending && <Loader2 size={20} className="mx-auto animate-spin text-brand-500" />}
 

@@ -1,5 +1,5 @@
 import {
-  ACTIVITY_ICONS, friendlyError, vnNowString, type AboutContent, type ActivitiesContent, type CompetitionContent,
+  ACTIVITY_ICONS, friendlyError, parseVideoUrl, vnNowString, type AboutContent, type ActivitiesContent, type CompetitionContent,
   type RecruitmentContent, type SiteContent, type SiteContentForEdit, type SiteSection,
 } from '@hbac/contract';
 import { ExternalLink, LayoutTemplate, Loader2 } from 'lucide-react';
@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useNow } from '../../hooks/use-now';
+import { RecapVideo } from '../../public/components/RecapVideo';
 import { ACTIVITY_ICON_COMPONENTS } from '../../public/sections/Activities';
 import { useSiteContentForEdit, useUpdateSiteContent } from '../../services/queries';
 import { moveItem, recruitmentStatus, removeItem, replaceItem } from './content-helpers';
@@ -336,6 +337,30 @@ function CompetitionTab({ data }: { data: SiteContentForEdit }) {
           ))}
           <AddButton label="Thêm giải" disabled={draft.prizes.length >= 3} onClick={() => set({ prizes: [...draft.prizes, { place: '', value: '' }] })} />
         </div>
+      </Card>
+
+      <Card title="Video recap">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field
+            label="Link YouTube hoặc video Facebook"
+            type="url"
+            value={draft.recapVideoUrl}
+            max={500}
+            placeholder="https://youtu.be/…"
+            onChange={(recapVideoUrl) => set({ recapVideoUrl })}
+          />
+          <Field label="Tiêu đề (không bắt buộc)" value={draft.recapTitle} max={120} placeholder="Recap HBAAC 2025" onChange={(recapTitle) => set({ recapTitle })} />
+        </div>
+        {draft.recapVideoUrl.trim() &&
+          (parseVideoUrl(draft.recapVideoUrl.trim()) ? (
+            <div className="max-w-md">
+              <RecapVideo url={draft.recapVideoUrl.trim()} title={draft.recapTitle} />
+            </div>
+          ) : (
+            <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300" data-testid="recap-invalid">
+              Chưa nhận ra link này. Dùng link YouTube (youtube.com, youtu.be) hoặc link video Facebook.
+            </p>
+          ))}
       </Card>
 
       <Card title="Câu hỏi thường gặp">

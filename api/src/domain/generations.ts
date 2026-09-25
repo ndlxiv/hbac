@@ -220,15 +220,16 @@ export async function startNewGeneration(env: Env, me: Me, plan: HandoverPlan): 
   let invitesSent = 0;
   let invitesFailed = 0;
   if (clean.sendInvites && clean.newMembers.length > 0) {
-    const { requestPasswordCode } = await import('./auth');
-    for (const n of clean.newMembers) {
-      try {
-        await requestPasswordCode(env, n.email);
-        invitesSent++;
-      } catch {
-        invitesFailed++;
-      }
+    try {
+      const { sendInviteEmails } = await import('../mail/send');
+      const r = await sendInviteEmails(env, clean.newMembers, generation.name);
+      invitesSent = r.sent;
+      invitesFailed = r.failed;
+    } catch {
+      // The gen change has committed; a mail outage must not look like it failed.
+      invitesFailed = clean.newMembers.length;
     }
+    await logEvent(env.DB, invitesFailed ? 'WARN' : 'INFO', 'INVITES', `${generation.name}: sent=${invitesSent} failed=${invitesFailed}`, me.fullName);
   }
 
   // Same count as the preview's summary: people whose roles change, leavers included.

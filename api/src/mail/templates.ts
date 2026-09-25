@@ -67,6 +67,28 @@ export const templates = {
     };
   },
 
+  /**
+   * Welcome for a member added in a gen change. Deliberately carries NO code:
+   * an OTP lives 10 minutes, and people open a welcome email days later. It
+   * sends them to sign in, where "Lần đầu / Quên mật khẩu" issues a fresh code.
+   */
+  invite(v: { fullName: string; email: string; genName: string; appUrl: string }, clubName: string) {
+    const login = appLink(v.appUrl, '/login');
+    return {
+      subject: `[${clubName}] Chào mừng bạn đến với ${clubName}`,
+      html: layout(
+        BRAND,
+        'CHÀO MỪNG THÀNH VIÊN MỚI',
+        `<p>Chào <strong>${escapeHtml(v.fullName)}</strong>,</p>
+         <p>Bạn đã được thêm vào ${escapeHtml(clubName)} (${escapeHtml(v.genName)}) với email <strong>${escapeHtml(v.email)}</strong>.</p>
+         <p>Để đăng nhập lần đầu: mở trang đăng nhập, bấm <strong>"Quên mật khẩu?"</strong>, nhập email này để nhận mã rồi đặt mật khẩu.</p>
+         <p style="text-align:center; margin:24px 0;">
+           <a href="${escapeHtml(login)}" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Đăng nhập</a>
+         </p>`,
+      ),
+    };
+  },
+
   billNotice(v: BillNoticeVars, clubName: string) {
     return {
       subject: `[${clubName}] Thông báo chi phí mới #${v.billId}`,

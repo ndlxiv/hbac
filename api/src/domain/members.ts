@@ -123,15 +123,26 @@ export async function adminInviteReset(env: Env, actor: Member, memberId: string
   return { success: true };
 }
 
-/** Bootstrap payload: members, banks and client-safe settings in one round-trip. */
-export async function getAppData(env: Env) {
+/**
+ * Bootstrap payload: members, banks and client-safe settings in one round-trip.
+ *
+ * Bank details are the caller's own only. Nothing in the app shows another
+ * member's account (transfer QR codes are built server-side), and sending the
+ * whole club's account numbers to every signed-in browser, alumni included,
+ * was exposure for no purpose.
+ */
+export async function getAppData(env: Env, callerId: string) {
   const { getSettings } = await import('../db/config');
   const [members, banks, settings] = await Promise.all([
     listMembers(env.DB),
     listBanks(env.DB),
     getSettings(env.DB),
   ]);
-  return { members, banks, settings };
+  return { members: members.map((m) => withoutOthersBank(m, callerId)), banks, settings };
+}
+
+export function withoutOthersBank(m: Member, callerId: string): Member {
+  return m.memberId === callerId ? m : { ...m, bankCode: '', bankNumber: '', bankOwner: '' };
 }
 
 export { listMembers, toMember, getConfigValue };

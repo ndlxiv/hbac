@@ -1,7 +1,8 @@
 import { registrationState, timelineState, vnDayMonth } from '@hbac/contract';
-import { Award, CalendarDays, CheckCircle2, ExternalLink, HelpCircle, Target, Trophy, Users } from 'lucide-react';
+import { Award, CalendarDays, CheckCircle2, ExternalLink, Film, HelpCircle, Target, Trophy, Users } from 'lucide-react';
 import { useNow } from '../hooks/use-now';
 import { usePublicSiteContent } from '../services/public-queries';
+import { RecapVideo } from './components/RecapVideo';
 import { Skeleton } from './components/Skeleton';
 
 /**
@@ -134,6 +135,15 @@ export function CompetitionPage() {
           ))}
         </div>
       </section>
+
+      {HBAAC.recapVideoUrl && (
+        <section className="mx-auto w-full max-w-4xl px-4 pb-16 md:px-6 md:pb-20">
+          <h2 className="mb-6 flex items-center gap-2 text-2xl font-bold text-slate-900 md:text-3xl dark:text-white">
+            <Film size={22} className="text-brand-500" /> Nhìn lại mùa trước
+          </h2>
+          <RecapVideo url={HBAAC.recapVideoUrl} title={HBAAC.recapTitle} />
+        </section>
+      )}
 
       {HBAAC.faq.length > 0 && (
       <section className="bg-slate-50 py-16 md:py-20 dark:bg-navy-950">

@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 interface Props {
   label: string;
   val: string | number | undefined;
@@ -13,10 +15,14 @@ interface Props {
  * focus on each keystroke.
  */
 export function TextField({ label, val, onChange, type = 'text' }: Props) {
+  // The label must point at its input: screen readers announce it, and a
+  // click on it focuses the field.
+  const id = useId();
   return (
     <div>
-      <label className="mb-1 block text-xs text-slate-500 dark:text-slate-400">{label}</label>
+      <label htmlFor={id} className="mb-1 block text-xs text-slate-500 dark:text-slate-400">{label}</label>
       <input
+        id={id}
         type={type}
         value={val ?? ''}
         onChange={(e) => onChange(e.target.value)}

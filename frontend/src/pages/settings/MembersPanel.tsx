@@ -1,6 +1,6 @@
 import { friendlyError, isEmail, type Member } from '@hbac/contract';
 import {
-  CheckCircle, FileText, GraduationCap, KeyRound, Loader2, MoreVertical, ShieldCheck, Tag, User, Users, XCircle,
+  CheckCircle, FileText, GraduationCap, KeyRound, Loader2, MoreVertical, Search, ShieldCheck, Tag, User, Users, XCircle,
 } from 'lucide-react';
 import { useState } from 'react';
 import { getApi } from '../../api';
@@ -9,6 +9,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { GenChip, StatusBadge } from '../../components/ui/MemberBadges';
 import { useSetMemberStatus } from '../../services/queries';
+import { filterDirectory, fold } from '../members/directory-filter';
 import { LeaveSheet } from './LeaveSheet';
 import { RoleAssignSheet } from './RoleAssignSheet';
 
@@ -19,8 +20,6 @@ interface Props {
 
 const ACTIVE_BADGE =
   'ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300';
-const INACTIVE_BADGE =
-  'ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold bg-slate-200 text-slate-500 dark:bg-navy-700 dark:text-slate-400';
 
 /** Member roster: add, rename, invite, assign roles, deactivate. */
 export function MembersPanel({ members, onMembersChanged }: Props) {
@@ -38,6 +37,11 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
   const [actionMember, setActionMember] = useState<Member | null>(null);
   const [rolesFor, setRolesFor] = useState<Member | null>(null);
   const [leaving, setLeaving] = useState<Member | null>(null);
+  const [query, setQuery] = useState('');
+  const shown = filterDirectory(members, query, '', 'all').concat(
+    // Locked accounts are not in the directory, but an admin must still reach them to unlock.
+    members.filter((m) => !m.active && (!query.trim() || fold(m.fullName).includes(fold(query.trim())))),
+  );
   const setStatus = useSetMemberStatus();
 
   const isBusy = (id: string) => inviteBusyId === id || activeBusyId === id;
@@ -155,9 +159,6 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
       <h3 className="flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-slate-200">
         <Users size={16} /> Thành viên &amp; phân quyền
       </h3>
-      <p className="text-xs text-slate-400">
-        Gán vai trò và gửi lời mời đặt mật khẩu (mã qua email) cho từng thành viên.
-      </p>
 
       {/* Add member: name + email only. Bank details are the member's own to fill in. */}
       <div className="mb-3 grid gap-2 rounded-xl bg-slate-50 p-3 dark:bg-navy-900 sm:grid-cols-2">
@@ -165,12 +166,14 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
           value={newMember.fullName}
           onChange={(e) => setNewMember({ ...newMember, fullName: e.target.value })}
           placeholder="Họ tên"
+          aria-label="Họ tên thành viên mới"
           className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-700 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100"
         />
         <input
           value={newMember.email}
           onChange={(e) => setNewMember({ ...newMember, email: e.target.value })}
           placeholder="Email"
+          aria-label="Email thành viên mới"
           className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-700 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100"
         />
         <button
@@ -180,16 +183,23 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
         >
           {addBusy ? <Loader2 size={16} className="animate-spin" /> : <User size={16} />} Thêm thành viên
         </button>
-        <p className="text-[11px] text-slate-400 sm:col-span-2">
-          Chỉ cần Tên + Email. Thành viên tự điền ngân hàng/số tài khoản trong tab Cài đặt và đặt mật khẩu qua
-          &quot;Gửi mã&quot;.
-        </p>
       </div>
 
-      {/* Desktop: table */}
-      <div className="hidden max-h-80 overflow-y-auto rounded-xl border border-slate-100 dark:border-navy-700 sm:block">
+      <label className="relative block">
+        <span className="sr-only">Tìm thành viên</span>
+        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={`Tìm trong ${members.length} người`}
+          className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-sm text-slate-700 outline-none focus:border-brand-500 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
+        />
+      </label>
+
+      {/* Desktop: table. Scrolls with the page: a second scrollbar inside a scrolling page is the "not smooth" part. */}
+      <div className="hidden rounded-xl border border-slate-100 dark:border-navy-700 sm:block">
         <table className="w-full text-left text-sm">
-          <thead className="sticky top-0 bg-slate-50 text-xs text-slate-500 dark:bg-navy-900 dark:text-slate-400">
+          <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-navy-900 dark:text-slate-400">
             <tr>
               <th className="px-3 py-2 font-semibold">Thành viên</th>
               <th className="px-3 py-2 font-semibold">Vai trò</th>
@@ -197,7 +207,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
             </tr>
           </thead>
           <tbody>
-            {members.map((m) => (
+            {shown.map((m) => (
               <tr key={m.memberId} className="border-t border-slate-50 dark:border-navy-700/50">
                 <td className="px-3 py-2">
                   <p className="font-medium text-slate-700 dark:text-slate-200">
@@ -236,7 +246,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
 
       {/* Mobile: card list */}
       <div className="space-y-2 sm:hidden">
-        {members.map((m) => (
+        {shown.map((m) => (
           <div
             key={m.memberId}
             className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900"

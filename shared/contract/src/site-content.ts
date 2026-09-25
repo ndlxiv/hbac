@@ -86,6 +86,9 @@ export interface CompetitionContent {
   /** One to three; each place has its own colour. */
   prizes: Prize[];
   faq: FaqItem[];
+  /** One recap video (YouTube or Facebook link), '' for none. */
+  recapVideoUrl: string;
+  recapTitle: string;
 }
 
 export interface SiteContent {
@@ -182,6 +185,8 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       { q: 'Đội thi bao nhiêu người?', a: 'Mỗi đội 3–4 thành viên, có thể đến từ nhiều trường khác nhau.' },
       { q: 'Chi phí tham gia?', a: 'Hoàn toàn miễn phí.' },
     ],
+    recapVideoUrl: '',
+    recapTitle: '',
   },
 };
 

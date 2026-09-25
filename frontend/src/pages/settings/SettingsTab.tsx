@@ -1,6 +1,7 @@
-import { friendlyError, type BillAction, type UnpaidDebtSummaryRow } from '@hbac/contract';
-import { Bell, FileText, Loader2, Mail, Save, Settings as SettingsIcon } from 'lucide-react';
+import { friendlyError, type BillAction, type Permission, type UnpaidDebtSummaryRow } from '@hbac/contract';
+import { Bell, FileText, Loader2, Mail, Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
 import { TextField } from '../../components/ui/TextField';
 import { useAuth } from '../../contexts/auth';
@@ -14,7 +15,64 @@ import { MailSettingsPanel } from './MailSettingsPanel';
 import { MembersPanel } from './MembersPanel';
 import { RolesPanel } from './RolesPanel';
 
-type ConfigMap = Record<string, string | number | boolean>;
+type TabKey = 'account' | 'system' | 'email' | 'tools' | 'members' | 'roles';
+
+/** Each tab and who sees it. Account is everyone's; the rest follow permissions. */
+const TABS: Array<{ key: TabKey; label: string; needs?: Permission[] }> = [
+  { key: 'account', label: 'Tài khoản' },
+  { key: 'system', label: 'Hệ thống', needs: ['settings.manage'] },
+  { key: 'email', label: 'Email', needs: ['settings.manage'] },
+  { key: 'tools', label: 'Công cụ', needs: ['reports.view', 'bills.approve'] },
+  { key: 'members', label: 'Thành viên', needs: ['members.manage'] },
+  { key: 'roles', label: 'Vai trò', needs: ['roles.manage'] },
+];
+
+/**
+ * Settings, split into tabs so each concern is one screen rather than seven
+ * stacked blocks. The open tab lives in the URL (/settings?tab=email), so a
+ * link can point straight at it, and each tab only loads its own data.
+ */
+export function SettingsTab() {
+  const { can } = useAuth();
+  const { data: appData } = useAppData();
+  const onMembersChanged = useInvalidateAppData();
+  const [params, setParams] = useSearchParams();
+
+  const visible = TABS.filter((t) => !t.needs || t.needs.some((p) => can(p)));
+  const requested = params.get('tab') as TabKey | null;
+  const tab: TabKey = visible.some((t) => t.key === requested) ? requested! : 'account';
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-4">
+      {visible.length > 1 && (
+        <div role="tablist" aria-label="Mục cài đặt" className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800">
+          {visible.map((t) => (
+            <button
+              key={t.key}
+              role="tab"
+              aria-selected={tab === t.key}
+              onClick={() => setParams(t.key === 'account' ? {} : { tab: t.key }, { replace: true })}
+              className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                tab === t.key ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-white' : 'text-slate-500 hover:text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tab === 'account' && <AccountSettings banks={appData?.banks ?? []} />}
+      {tab === 'system' && <SystemTab />}
+      {tab === 'email' && <MailSettingsPanel />}
+      {tab === 'tools' && <ToolsTab />}
+      {tab === 'members' && <MembersPanel members={appData?.members ?? []} onMembersChanged={onMembersChanged} />}
+      {tab === 'roles' && <RolesPanel />}
+    </div>
+  );
+}
+
+type ConfigForm = { CLUB_NAME: string; REMINDER_DAYS_THRESHOLD: string; MAX_REMINDERS: string; PUBLIC_APP_URL: string };
 
 function Toggle({ on, busy, label, onToggle }: { on: boolean; busy: boolean; label: string; onToggle: () => void }) {
   if (busy) return <Loader2 size={20} className="animate-spin text-brand-500" />;
@@ -26,96 +84,124 @@ function Toggle({ on, busy, label, onToggle }: { on: boolean; busy: boolean; lab
       onClick={onToggle}
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${on ? 'bg-brand-600' : 'bg-slate-300 dark:bg-navy-600'}`}
     >
-      <span
-        className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-0.5'}`}
-      />
+      <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
     </button>
   );
 }
 
-export function SettingsTab() {
-  const { can } = useAuth();
-
+function SystemTab() {
   const { data: appData } = useAppData();
-  const onMembersChanged = useInvalidateAppData();
-  const members = appData?.members ?? [];
-  const banks = appData?.banks ?? [];
-  const initialSettings = appData?.settings ?? null;
-  const handleAuthError = useAuthGuard();
+  const invalidate = useInvalidateAppData();
   const toast = useToast();
-  const confirm = useConfirm();
+  const handleAuthError = useAuthGuard();
   const api = getApi();
+  const settings = appData?.settings ?? null;
 
-  const [config, setConfig] = useState<ConfigMap>({});
+  const [form, setForm] = useState<ConfigForm | null>(null);
   const [triggers, setTriggers] = useState({ autoReminder: false, adminReport: false });
-
-  /**
-   * Seed the editable copy once settings arrive. The form owns its state from
-   * then on, so a background refetch cannot overwrite what someone is typing.
-   */
-  const [seeded, setSeeded] = useState(false);
-  useEffect(() => {
-    if (seeded || !initialSettings) return;
-    setConfig(initialSettings.configs.reduce<ConfigMap>((acc, cur) => ({ ...acc, [cur.key]: cur.value }), {}));
-    setTriggers(initialSettings.triggers);
-    setSeeded(true);
-  }, [initialSettings, seeded]);
-
-  // Per-action loading flags. A single shared `loading` used to make the Save
-  // button spin whenever any unrelated control was working.
   const [saving, setSaving] = useState(false);
-  const [togglingReminder, setTogglingReminder] = useState(false);
-  const [togglingReport, setTogglingReport] = useState(false);
-  const [loadingReport, setLoadingReport] = useState(false);
-  const [billBusy, setBillBusy] = useState(false);
+  const [busyToggle, setBusyToggle] = useState<'reminder' | 'report' | null>(null);
 
-  const [reportData, setReportData] = useState<UnpaidDebtSummaryRow[] | null>(null);
-  const [showReport, setShowReport] = useState(false);
-  const [targetBillId, setTargetBillId] = useState('');
+  // Seed once; afterwards the form is the user's, so a background refetch
+  // cannot overwrite what they are typing.
+  useEffect(() => {
+    if (form || !settings) return;
+    const get = (k: string) => String(settings.configs.find((c) => c.key === k)?.value ?? '');
+    setForm({
+      CLUB_NAME: get('CLUB_NAME'),
+      REMINDER_DAYS_THRESHOLD: get('REMINDER_DAYS_THRESHOLD'),
+      MAX_REMINDERS: get('MAX_REMINDERS'),
+      PUBLIC_APP_URL: get('PUBLIC_APP_URL'),
+    });
+    setTriggers(settings.triggers);
+  }, [settings, form]);
 
-  const handleSave = async () => {
+  const save = async () => {
+    if (!form) return;
     setSaving(true);
     try {
-      await api.updateSettings(config);
-      toast.success('Đã lưu cài đặt!');
+      await api.updateSettings(form);
+      await invalidate();
+      toast.success('Đã lưu cấu hình');
     } catch (e) {
-      if (!handleAuthError(e)) toast.error('Lỗi lưu: ' + friendlyError(e));
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
     } finally {
       setSaving(false);
     }
   };
 
-  const toggleReminder = async (val: boolean) => {
-    setTogglingReminder(true);
+  const toggle = async (which: 'reminder' | 'report', value: boolean) => {
+    setBusyToggle(which);
     try {
-      await api.toggleReminderTrigger(val);
-      setTriggers((p) => ({ ...p, autoReminder: val }));
-      toast.success(`Đã ${val ? 'bật' : 'tắt'} nhắc nợ tự động`);
+      if (which === 'reminder') await api.toggleReminderTrigger(value);
+      else await api.toggleApprovalReport(value);
+      setTriggers((t) => (which === 'reminder' ? { ...t, autoReminder: value } : { ...t, adminReport: value }));
+      await invalidate();
+      toast.success(`Đã ${value ? 'bật' : 'tắt'} ${which === 'reminder' ? 'nhắc nợ tự động' : 'báo thanh toán chờ duyệt'}`);
     } catch (e) {
-      if (!handleAuthError(e)) toast.error('Lỗi trigger: ' + friendlyError(e));
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
     } finally {
-      setTogglingReminder(false);
+      setBusyToggle(null);
     }
   };
 
-  const toggleReport = async (val: boolean) => {
-    setTogglingReport(true);
-    try {
-      await api.toggleApprovalReport(val);
-      setTriggers((p) => ({ ...p, adminReport: val }));
-      toast.success(`Đã ${val ? 'bật' : 'tắt'} báo thanh toán chờ duyệt`);
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error('Lỗi trigger: ' + friendlyError(e));
-    } finally {
-      setTogglingReport(false);
-    }
-  };
+  if (!form) return <Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-500" />;
 
-  const loadDebtReport = async () => {
+  return (
+    <div className="space-y-4">
+      <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+        <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Tác vụ tự động</h3>
+        <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
+          <div>
+            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Nhắc nợ tự động</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">9h sáng hằng ngày</p>
+          </div>
+          <Toggle on={triggers.autoReminder} busy={busyToggle === 'reminder'} label="Nhắc nợ tự động" onToggle={() => void toggle('reminder', !triggers.autoReminder)} />
+        </div>
+        <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
+          <div>
+            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Báo thanh toán chờ duyệt</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">20h hằng ngày, gửi người ứng tiền</p>
+          </div>
+          <Toggle on={triggers.adminReport} busy={busyToggle === 'report'} label="Báo thanh toán chờ duyệt" onToggle={() => void toggle('report', !triggers.adminReport)} />
+        </div>
+      </div>
+
+      <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+        <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Cấu hình</h3>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <TextField label="Tên CLB" val={form.CLUB_NAME} onChange={(v) => setForm({ ...form, CLUB_NAME: v })} />
+          <TextField label="Ngưỡng nhắc nợ (ngày)" type="number" val={form.REMINDER_DAYS_THRESHOLD} onChange={(v) => setForm({ ...form, REMINDER_DAYS_THRESHOLD: v })} />
+          <TextField label="Số lần nhắc tối đa (0 = không giới hạn)" type="number" val={form.MAX_REMINDERS} onChange={(v) => setForm({ ...form, MAX_REMINDERS: v })} />
+        </div>
+        <TextField label="Địa chỉ website (dùng cho link trong email)" val={form.PUBLIC_APP_URL} onChange={(v) => setForm({ ...form, PUBLIC_APP_URL: v })} />
+        <button
+          onClick={() => void save()}
+          disabled={saving}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
+        >
+          {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu cấu hình
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ToolsTab() {
+  const { can } = useAuth();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const handleAuthError = useAuthGuard();
+  const api = getApi();
+  const [report, setReport] = useState<UnpaidDebtSummaryRow[] | null>(null);
+  const [loadingReport, setLoadingReport] = useState(false);
+  const [billId, setBillId] = useState('');
+  const [billBusy, setBillBusy] = useState(false);
+
+  const openReport = async () => {
     setLoadingReport(true);
     try {
-      setReportData(await api.getUnpaidDebtSummary());
-      setShowReport(true);
+      setReport(await api.getUnpaidDebtSummary());
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     } finally {
@@ -123,14 +209,15 @@ export function SettingsTab() {
     }
   };
 
-  const handleBillAction = async (action: BillAction) => {
-    if (!targetBillId) return toast.error('Nhập Bill ID');
-    const ok = await confirm(`Xác nhận thực hiện trên Bill #${targetBillId}?`, { title: 'Thao tác Bill' });
+  const billAction = async (action: BillAction) => {
+    const id = Number(billId);
+    if (!Number.isInteger(id) || id <= 0) return toast.error('Nhập mã bill là một số');
+    const label = action === 'RESEND_ALL' ? 'gửi lại email thông báo' : 'gửi nhắc nợ cho người chưa trả';
+    const ok = await confirm(`Xác nhận ${label} của Bill #${id}?`, { title: 'Thao tác trên bill' });
     if (!ok) return;
     setBillBusy(true);
     try {
-      const res = await api.triggerBillAction(Number(targetBillId), action);
-      // success:false is a real outcome here (e.g. Unknown Action), not a throw.
+      const res = await api.triggerBillAction(id, action);
       if (res.success) toast.success(res.message);
       else toast.error(res.message);
     } catch (e) {
@@ -141,147 +228,43 @@ export function SettingsTab() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-        <SettingsIcon size={20} className="text-slate-600 dark:text-slate-300" /> Cài đặt
-      </h2>
-
-      {/* Personal account — every role sees this. */}
-      <AccountSettings banks={banks} />
-
-      {/* Each section needs its own permission; a treasurer sees the tools
-          but not the mail server, a communications lead sees neither. */}
-      {can('settings.manage') && (
-          <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-              <SettingsIcon size={16} className="text-brand-600 dark:text-brand-400" /> Cấu hình hệ thống
-            </h3>
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
-              <div>
-                <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Nhắc nợ tự động</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">9h sáng hàng ngày</p>
-              </div>
-              <Toggle
-                on={triggers.autoReminder}
-                busy={togglingReminder}
-                label="Nhắc nợ tự động"
-                onToggle={() => void toggleReminder(!triggers.autoReminder)}
-              />
-            </div>
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
-              <div>
-                <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Báo thanh toán chờ duyệt</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">20h hàng ngày gửi cho chủ bill</p>
-              </div>
-              <Toggle
-                on={triggers.adminReport}
-                busy={togglingReport}
-                label="Báo thanh toán chờ duyệt"
-                onToggle={() => void toggleReport(!triggers.adminReport)}
-              />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <TextField
-                label="Tên CLB"
-                val={config.CLUB_NAME as string}
-                onChange={(v) => setConfig({ ...config, CLUB_NAME: v })}
-              />
-              <TextField
-                label="Ngưỡng nhắc nợ (ngày)"
-                type="number"
-                val={config.REMINDER_DAYS_THRESHOLD as number}
-                onChange={(v) => setConfig({ ...config, REMINDER_DAYS_THRESHOLD: v })}
-              />
-              <TextField
-                label="Số lần nhắc tối đa (0 = ∞)"
-                type="number"
-                val={config.MAX_REMINDERS as number}
-                onChange={(v) => setConfig({ ...config, MAX_REMINDERS: v })}
-              />
-            </div>
+    <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
+      {can('reports.view') && (
+        <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+          <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Báo cáo nợ</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Số tiền mỗi người còn nợ, xem hoặc tải CSV.</p>
+          <button
+            onClick={() => void openReport()}
+            disabled={loadingReport}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+          >
+            {loadingReport ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />} Xem báo cáo
+          </button>
+        </div>
+      )}
+      {can('bills.approve') && (
+        <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+          <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Thao tác trên bill</h3>
+          <TextField label="Mã bill" type="number" val={billId} onChange={setBillId} />
+          <div className="grid grid-cols-2 gap-2">
             <button
-              onClick={() => void handleSave()}
-              disabled={saving}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
+              onClick={() => void billAction('RESEND_ALL')}
+              disabled={billBusy}
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-brand-50 py-2.5 text-xs font-bold text-brand-700 hover:bg-brand-100 disabled:opacity-60 dark:bg-brand-500/15 dark:text-brand-300"
             >
-              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu cấu hình
+              <Mail size={14} /> Gửi lại email
+            </button>
+            <button
+              onClick={() => void billAction('REMIND_UNPAID')}
+              disabled={billBusy}
+              className="flex items-center justify-center gap-1.5 rounded-xl bg-rose-50 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-60 dark:bg-rose-500/15 dark:text-rose-300"
+            >
+              <Bell size={14} /> Gửi nhắc nợ
             </button>
           </div>
+        </div>
       )}
-
-      {(can('reports.view') || can('bills.approve')) && (
-          <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-            <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Công cụ quản lý</h3>
-            <div className="grid gap-3 sm:grid-cols-2 sm:items-start">
-              {can('reports.view') && (
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-600 dark:text-slate-300">Báo cáo nợ</p>
-                  <p className="text-[11px] text-slate-400">Xem danh sách hoặc tải CSV.</p>
-                </div>
-                <button
-                  onClick={() => void loadDebtReport()}
-                  disabled={loadingReport}
-                  className="flex shrink-0 items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
-                >
-                  {loadingReport ? <Loader2 size={14} className="animate-spin" /> : <FileText size={14} />} Xem báo
-                  cáo
-                </button>
-              </div>
-              )}
-
-              {can('bills.approve') && (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900">
-                <p className="text-xs font-bold text-slate-600 dark:text-slate-300">Thao tác trên Bill</p>
-                <p className="mb-2 text-[11px] text-slate-400">
-                  Nhập ID Bill rồi gửi lại mail hoặc nhắc người chưa trả.
-                </p>
-                <label htmlFor="set-billid" className="sr-only">
-                  ID Bill
-                </label>
-                <input
-                  id="set-billid"
-                  type="number"
-                  placeholder="ID Bill"
-                  value={targetBillId}
-                  onChange={(e) => setTargetBillId(e.target.value)}
-                  className="mb-2 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs outline-none focus:border-brand-500 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    onClick={() => void handleBillAction('RESEND_ALL')}
-                    disabled={billBusy}
-                    className="flex items-center justify-center gap-1.5 rounded-lg bg-blue-100 px-3 py-2 text-xs font-bold text-blue-700 transition-colors hover:bg-blue-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-blue-500/15 dark:text-blue-300"
-                  >
-                    <Mail size={14} /> Gửi lại Mail
-                  </button>
-                  <button
-                    onClick={() => void handleBillAction('REMIND_UNPAID')}
-                    disabled={billBusy}
-                    className="flex items-center justify-center gap-1.5 rounded-lg bg-rose-100 px-3 py-2 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-rose-500/15 dark:text-rose-300"
-                  >
-                    <Bell size={14} /> Gửi nhắc nợ
-                  </button>
-                </div>
-              </div>
-              )}
-            </div>
-          </div>
-      )}
-
-      {can('settings.manage') && <MailSettingsPanel />}
-
-      {can('members.manage') && <MembersPanel members={members} onMembersChanged={onMembersChanged} />}
-
-      {can('roles.manage') && <RolesPanel />}
-
-      {showReport && reportData && (
-        <DebtReportModal
-          rows={reportData}
-          onClose={() => setShowReport(false)}
-          onDownloaded={() => toast.success('Đã tải file báo cáo (.csv)')}
-        />
-      )}
+      {report && <DebtReportModal rows={report} onClose={() => setReport(null)} onDownloaded={() => toast.success('Đã tải file báo cáo (.csv)')} />}
     </div>
   );
 }

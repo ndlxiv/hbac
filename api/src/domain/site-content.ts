@@ -1,5 +1,5 @@
 import {
-  ACTIVITY_ICONS, DEFAULT_SITE_CONTENT, SITE_SECTIONS, vnTime,
+  ACTIVITY_ICONS, DEFAULT_SITE_CONTENT, SITE_SECTIONS, parseVideoUrl, vnTime,
   type AboutContent, type ActivitiesContent, type CompetitionContent, type RecruitmentContent, type SiteContent,
   type SiteSection, type TimelineStep,
 } from '@hbac/contract';
@@ -158,7 +158,19 @@ export function sanitizeCompetition(v: unknown): CompetitionContent {
       const f = obj(raw, `FAQ #${i + 1}`);
       return { q: text(f.q, `FAQ #${i + 1} (câu hỏi)`, 200), a: text(f.a, `FAQ #${i + 1} (trả lời)`, 1000) };
     }),
+    ...recap(o),
   };
+}
+
+/** Optional recap video. Absent in content saved before it existed, which reads as "none". */
+function recap(o: Obj): { recapVideoUrl: string; recapTitle: string } {
+  const url = String(o.recapVideoUrl ?? '').trim();
+  const title = text(o.recapTitle, 'Tiêu đề video recap', 120, false);
+  if (!url) return { recapVideoUrl: '', recapTitle: title };
+  if (url.length > 500 || !parseVideoUrl(url)) {
+    throw badRequest('Video recap: chỉ nhận link YouTube (youtube.com, youtu.be) hoặc video Facebook, bắt đầu bằng https://');
+  }
+  return { recapVideoUrl: url, recapTitle: title };
 }
 
 export function sanitizeSection(section: SiteSection, data: unknown): SiteContent[SiteSection] {

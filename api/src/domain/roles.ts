@@ -97,8 +97,17 @@ export async function deleteRole(env: Env, actor: Me, roleId: number): Promise<O
   if (role.isSystem) throw badRequest('Không thể xoá vai trò hệ thống.');
   assertCanGrant(actor, role);
 
-  // member_roles and role_permissions go with it (ON DELETE CASCADE).
-  await env.DB.prepare('DELETE FROM roles WHERE id = ?').bind(roleId).run();
+  // Holders lose it: record that in their history before the cascade removes
+  // the assignments, or their profiles would show a deleted role as still held.
+  // member_roles and role_permissions go with the role (ON DELETE CASCADE).
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO role_history (member_id, role_id, role_name, gen_id, action, by_member_id)
+       SELECT mr.member_id, r.id, r.name, (SELECT id FROM generations WHERE status = 'current'), 'revoke', ?
+       FROM member_roles mr JOIN roles r ON r.id = mr.role_id WHERE mr.role_id = ?`,
+    ).bind(Number(actor.memberId), roleId),
+    env.DB.prepare('DELETE FROM roles WHERE id = ?').bind(roleId),
+  ]);
 
   await logEvent(env.DB, 'INFO', 'DELETE_ROLE', `${role.name} (${role.memberCount} người đang mang)`, actor.fullName);
   return { success: true };

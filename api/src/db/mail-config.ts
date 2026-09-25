@@ -1,5 +1,6 @@
 import type { MailProviderName, MailSettings, MailSettingsInput } from '@hbac/contract';
 import type { Env } from '../env';
+import { normaliseSmtpPassword } from '../domain/settings';
 import { badRequest } from '../lib/errors';
 import { loadConfig, setConfigValue } from './config';
 
@@ -119,7 +120,8 @@ export async function updateMailSettings(env: Env, input: MailSettingsInput): Pr
   // Without that distinction the form would wipe the password every time an
   // admin edited the sender name.
   if (input.smtpPassword !== undefined) {
-    writes.push([MAIL_KEYS.smtpPassword, input.smtpPassword ? await encryptSecret(env, input.smtpPassword) : '']);
+    const password = normaliseSmtpPassword(String(input.smtpHost ?? ''), input.smtpPassword);
+    writes.push([MAIL_KEYS.smtpPassword, password ? await encryptSecret(env, password) : '']);
   }
   if (input.resendApiKey !== undefined) {
     writes.push([MAIL_KEYS.resendApiKey, input.resendApiKey ? await encryptSecret(env, input.resendApiKey) : '']);

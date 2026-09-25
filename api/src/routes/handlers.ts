@@ -2,7 +2,8 @@ import type { ActionName, Me } from '@hbac/contract';
 import { getSettings, setConfigValue } from '../db/config';
 import { getMailSettings, updateMailSettings } from '../db/mail-config';
 import { sendTestEmail } from '../mail/send';
-import { getLogs } from '../db/log';
+import { getLogs, logEvent } from '../db/log';
+import { sanitizeSettings } from '../domain/settings';
 import type { Env } from '../env';
 import { changePassword, login, requestPasswordCode, setPasswordWithCode } from '../domain/auth';
 import { approveBill, confirmMyPayment, rejectBill, reviewPayment, settlePayment } from '../domain/approvals';
@@ -75,16 +76,16 @@ export const handlers: Record<ActionName, Handler> = {
   // client falls back to calling getData itself.
   login: async (env, _m, [email, password]) => {
     const session = await login(env, String(email), String(password));
-    return { ...session, appData: await getAppData(env).catch(() => null) };
+    return { ...session, appData: await getAppData(env, session.profile.memberId).catch(() => null) };
   },
   requestPasswordCode: (env, _m, [email]) => requestPasswordCode(env, String(email)),
   setPasswordWithCode: async (env, _m, [email, code, pw]) => {
     const session = await setPasswordWithCode(env, String(email), String(code), String(pw));
-    return { ...session, appData: await getAppData(env).catch(() => null) };
+    return { ...session, appData: await getAppData(env, session.profile.memberId).catch(() => null) };
   },
 
   // --- Own account ---
-  getData: (env) => getAppData(env),
+  getData: (env, m) => getAppData(env, must(m).memberId),
   getMyProfile: async (_env, m) => must(m),
   getMyDebts: (env, m) => getMyDebts(env, must(m)),
   changePassword: (env, m, [oldPw, newPw]) => changePassword(env, must(m), String(oldPw), String(newPw)),
@@ -151,12 +152,13 @@ export const handlers: Record<ActionName, Handler> = {
   getUnpaidDebtSummary: (env) => getUnpaidDebtSummary(env),
   getLogs: (env, _m, [filter]) => getLogs(env.DB, (filter ?? {}) as never),
 
-  updateSettings: async (env, _m, [settings]) => {
-    const entries = Object.entries((settings ?? {}) as Record<string, unknown>);
-    // Write through setConfigValue rather than raw SQL so every key goes
-    // through the same upsert, and an unknown key is stored rather than
-    // silently dropped (matching the old generic behaviour).
-    for (const [key, value] of entries) await setConfigValue(env.DB, key, String(value));
+  updateSettings: async (env, m, [settings]) => {
+    // Only the keys the Settings screen edits, each validated. This used to
+    // store any key it was sent, which let a request overwrite the mail
+    // provider or the encrypted SMTP password.
+    const entries = sanitizeSettings(settings);
+    for (const [key, value] of entries) await setConfigValue(env.DB, key, value);
+    await logEvent(env.DB, 'INFO', 'UPDATE_SETTINGS', entries.map(([k, v]) => `${k}=${v}`).join(', '), must(m).fullName);
     return { success: true as const };
   },
 

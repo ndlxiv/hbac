@@ -1,4 +1,5 @@
 import type { MailTestResult, Member } from '@hbac/contract';
+import { explainMailError } from '../domain/settings';
 import { getConfigValue } from '../db/config';
 import { resolveMailConfig } from '../db/mail-config';
 import { logEvent } from '../db/log';
@@ -92,6 +93,27 @@ export async function sendOtpEmail(env: Env, to: string, code: string): Promise<
  * remaining recipients are better served by an admin noticing and switching
  * provider than by dozens more rejected sends.
  */
+/**
+ * Welcome emails for a gen change: one batch, no OTP (see templates.invite),
+ * so it neither expires nor eats the hourly OTP cap meant for strangers.
+ */
+export async function sendInviteEmails(
+  env: Env,
+  people: Array<{ fullName: string; email: string }>,
+  genName: string,
+): Promise<{ sent: number; failed: number }> {
+  if (people.length === 0) return { sent: 0, failed: 0 };
+  const [club, appUrl] = await Promise.all([clubName(env), getConfigValue(env.DB, 'PUBLIC_APP_URL', '')]);
+  const r = await sendBatch(
+    env,
+    people.map((p) => {
+      const { subject, html } = templates.invite({ ...p, genName, appUrl }, club);
+      return { to: p.email, subject, html, fromName: club };
+    }),
+  );
+  return { sent: r.sent, failed: people.length - r.sent };
+}
+
 export async function sendBatch(
   env: Env,
   messages: MailMessage[],
@@ -163,5 +185,11 @@ export async function sendTestEmail(env: Env, admin: Member): Promise<MailTestRe
 
   return outcome.ok
     ? { ok: true, provider: outcome.provider, to: admin.email }
-    : { ok: false, provider: outcome.provider, to: admin.email, error: outcome.error, quotaExceeded: outcome.quotaExceeded };
+    : {
+        ok: false,
+        provider: outcome.provider,
+        to: admin.email,
+        error: explainMailError(outcome.error ?? '', cfg.provider === 'smtp' ? cfg.smtpHost : ''),
+        quotaExceeded: outcome.quotaExceeded,
+      };
 }
