@@ -1,4 +1,4 @@
-import type { LogFilter, MailSettingsInput } from '@hbac/contract';
+import type { LogFilter, MailSettingsInput, UpdateBillInput } from '@hbac/contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
@@ -201,4 +201,44 @@ export function useUpdateMailSettings() {
 /** Deliberately not a query: a test must only fire when someone asks for it. */
 export function useSendTestEmail() {
   return useMutation({ mutationFn: () => api().sendTestEmail() });
+}
+
+// --- Bill detail, edit, cancel ---------------------------------------------
+
+export function useBillDetail(billId: number | null) {
+  return useQuery({
+    queryKey: qk.billDetail(billId ?? 0),
+    queryFn: () => api().getBillDetail(billId as number),
+    enabled: billId !== null,
+  });
+}
+
+/** Editing or cancelling moves money around, so refresh everything that shows it. */
+function useInvalidateBill() {
+  const qc = useQueryClient();
+  return (billId: number) =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: qk.billDetail(billId) }),
+      qc.invalidateQueries({ queryKey: qk.myCreatedBills }),
+      qc.invalidateQueries({ queryKey: qk.myDebts }),
+      qc.invalidateQueries({ queryKey: qk.dashboard }),
+      qc.invalidateQueries({ queryKey: qk.unsettled }),
+      qc.invalidateQueries({ queryKey: ['approvals'] }),
+    ]);
+}
+
+export function useUpdateBill() {
+  const invalidate = useInvalidateBill();
+  return useMutation({
+    mutationFn: (v: { billId: number; data: UpdateBillInput }) => api().updateBill(v.billId, v.data),
+    onSuccess: (_r, v) => invalidate(v.billId),
+  });
+}
+
+export function useCancelBill() {
+  const invalidate = useInvalidateBill();
+  return useMutation({
+    mutationFn: (v: { billId: number; reason: string }) => api().cancelBill(v.billId, v.reason),
+    onSuccess: (_r, v) => invalidate(v.billId),
+  });
 }

@@ -9,7 +9,7 @@
 export type Role = 'admin' | 'member';
 
 /** Bill lifecycle. PENDING_APPROVAL only ever applies to member-created bills. */
-export type BillStatus = 'OPEN' | 'DONE' | 'PENDING_APPROVAL' | 'REJECTED';
+export type BillStatus = 'OPEN' | 'DONE' | 'PENDING_APPROVAL' | 'REJECTED' | 'CANCELLED';
 
 /** Per-member share state. PENDING = member said they paid, owner has not confirmed. */
 export type PaidStatus = 'PAID' | 'UNPAID' | 'PENDING';
@@ -286,6 +286,54 @@ export interface NewMemberInput {
  * These two strings are the only ones triggerBillAction recognises; anything
  * else comes back as { success: false, message: 'Unknown Action' }.
  */
+export interface BillSplitDetail {
+  memberId: string;
+  memberName: string;
+  amount: number;
+  paidStatus: PaidStatus;
+  paidDate?: string;
+}
+
+/**
+ * One bill, in full.
+ *
+ * The `can*` flags are computed on the server from the bill's state and the
+ * caller's identity. The UI renders them rather than re-deriving the rules, so
+ * the button someone can see and the action the server will accept cannot
+ * disagree.
+ */
+export interface BillDetail {
+  billId: number;
+  description: string;
+  total: number;
+  date: string;
+  status: BillStatus;
+  splitType: SplitType;
+  payerId: string;
+  payerName: string;
+  createdByName: string;
+  splits: BillSplitDetail[];
+  /** Amounts and membership may change: nobody has paid or claimed to. */
+  canEditFully: boolean;
+  /** Description and date only: money has started moving. */
+  canEditBasics: boolean;
+  canCancel: boolean;
+  /** Why editing or cancelling is blocked, when it is. */
+  lockedReason?: string;
+  cancelReason?: string;
+}
+
+/** Fields beyond description/date are only honoured when canEditFully. */
+export interface UpdateBillInput {
+  description: string;
+  date: string;
+  totalAmount?: number;
+  paidByMemberId?: string;
+  selectedMembers?: string[];
+  splitType?: SplitType;
+  customAmounts?: Record<string, number>;
+}
+
 export type BillAction = 'RESEND_ALL' | 'REMIND_UNPAID';
 
 export type MailProviderName = 'smtp' | 'resend';

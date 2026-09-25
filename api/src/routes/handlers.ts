@@ -6,6 +6,7 @@ import { getLogs } from '../db/log';
 import type { Env } from '../env';
 import { changePassword, login, requestPasswordCode, setPasswordWithCode } from '../domain/auth';
 import { approveBill, confirmMyPayment, rejectBill, reviewPayment, settlePayment } from '../domain/approvals';
+import { cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
 import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
 import {
   addMember, adminInviteReset, getAppData, setMemberActive, setMemberRole, updateMemberInfo, updateMyBank,
@@ -76,6 +77,9 @@ export const handlers: Record<ActionName, Handler> = {
 
   // --- Bills ---
   createBill: (env, m, [data]) => createBill(env, must(m), data as never),
+  getBillDetail: (env, m, [billId]) => getBillDetail(env, must(m), Number(billId)),
+  updateBill: (env, m, [billId, data]) => updateBill(env, must(m), Number(billId), data as never),
+  cancelBill: (env, m, [billId, reason]) => cancelBill(env, must(m), Number(billId), String(reason)),
   triggerBillAction: (env, m, [billId, action]) => triggerBillAction(env, must(m), Number(billId), action as never),
 
   // --- Admin operations ---

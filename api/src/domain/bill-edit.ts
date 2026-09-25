@@ -1,0 +1,267 @@
+import type { BillDetail, BillSplitDetail, Member, UpdateBillInput } from '@hbac/contract';
+import { getConfigValue } from '../db/config';
+import { logEvent } from '../db/log';
+import type { BillRow } from '../db/types';
+import type { Env } from '../env';
+import { badRequest, forbidden, notFound } from '../lib/errors';
+import { transferContent } from '../lib/qr';
+import { splitEqually } from './bills';
+
+/**
+ * Editing and cancelling bills.
+ *
+ * This is the escape hatch the system did not have. An admin-created bill went
+ * straight to OPEN, and rejectBill only ever applied to PENDING_APPROVAL — so a
+ * mistyped amount was permanent, and the reminder cron kept chasing people for
+ * it every day.
+ */
+
+interface SplitRowWithName {
+  member_id: number;
+  full_name: string;
+  amount: number;
+  paid_status: 'PAID' | 'UNPAID' | 'PENDING';
+  paid_date: string | null;
+}
+
+async function loadBill(env: Env, billId: number) {
+  const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(billId).first<BillRow & {
+    cancelled_at: string | null;
+    cancel_reason: string | null;
+  }>();
+  if (!bill) throw notFound(`Không tìm thấy Bill #${billId}.`);
+
+  const { results: splits } = await env.DB.prepare(`
+    SELECT s.member_id, m.full_name, s.amount, s.paid_status, s.paid_date
+    FROM splits s JOIN members m ON m.id = s.member_id
+    WHERE s.bill_id = ? ORDER BY m.full_name`).bind(billId).all<SplitRowWithName>();
+
+  return { bill, splits };
+}
+
+/**
+ * Who may touch a bill.
+ *
+ * Creator or admin — unlike payment approval, which is the payer alone. The
+ * difference is what the actor can verify: only the payer can know whether
+ * money reached their account, but anyone with the record in front of them can
+ * see that a bill says 500k when it should say 50k.
+ */
+function assertMayEdit(bill: BillRow, actor: Member): void {
+  const isCreator = String(bill.created_by) === String(actor.memberId);
+  if (!isCreator && actor.role !== 'admin') {
+    throw forbidden(`bill #${bill.id} do thành viên ${bill.created_by} tạo`);
+  }
+}
+
+/**
+ * What is allowed, given how far the money has actually moved.
+ *
+ * The payer's OWN share is excluded from every count. It is written as PAID at
+ * creation because nobody owes themselves anything — it is bookkeeping, not a
+ * transfer. Counting it would mean every bill has a paid share from the moment
+ * it exists, so nothing could ever be fully edited or cancelled and this whole
+ * escape hatch would never open.
+ */
+function permissions(bill: BillRow, splits: SplitRowWithName[]) {
+  const fromOthers = splits.filter((s) => String(s.member_id) !== String(bill.paid_by_member_id));
+  const paid = fromOthers.filter((s) => s.paid_status === 'PAID');
+  const pending = fromOthers.filter((s) => s.paid_status === 'PENDING');
+  const closed = bill.status === 'CANCELLED' || bill.status === 'REJECTED';
+
+  if (closed) {
+    return { canEditFully: false, canEditBasics: false, canCancel: false, lockedReason: 'Bill đã đóng.' };
+  }
+
+  if (paid.length > 0) {
+    // Money has actually changed hands. Amounts become history, not a draft;
+    // and cancelling would erase the record of a transfer the system cannot
+    // reverse.
+    const names = paid.map((s) => s.full_name).join(', ');
+    return {
+      canEditFully: false,
+      canEditBasics: true,
+      canCancel: false,
+      lockedReason: `${paid.length} người đã thanh toán (${names}). Chỉ sửa được nội dung và ngày; muốn huỷ thì hoàn tiền cho họ trước.`,
+    };
+  }
+
+  if (pending.length > 0) {
+    return {
+      canEditFully: false,
+      canEditBasics: true,
+      canCancel: true,
+      lockedReason: `${pending.length} người đã báo chuyển khoản, đang chờ duyệt. Không đổi được số tiền.`,
+    };
+  }
+
+  return { canEditFully: true, canEditBasics: true, canCancel: true };
+}
+
+export async function getBillDetail(env: Env, actor: Member, billId: number): Promise<BillDetail> {
+  const { bill, splits } = await loadBill(env, billId);
+
+  // Anyone on the bill may look at it; only the creator or an admin gets
+  // action flags set.
+  const isParticipant = splits.some((s) => String(s.member_id) === String(actor.memberId));
+  const isPayer = String(bill.paid_by_member_id) === String(actor.memberId);
+  const isCreator = String(bill.created_by) === String(actor.memberId);
+  if (!isParticipant && !isPayer && !isCreator && actor.role !== 'admin') throw forbidden(`bill #${billId}`);
+
+  const mayEdit = isCreator || actor.role === 'admin';
+  const perms = permissions(bill, splits);
+
+  const names = await env.DB.prepare(`
+    SELECT p.full_name AS payer, c.full_name AS creator
+    FROM bills b JOIN members p ON p.id = b.paid_by_member_id JOIN members c ON c.id = b.created_by
+    WHERE b.id = ?`).bind(billId).first<{ payer: string; creator: string }>();
+
+  const detail: BillDetail = {
+    billId: bill.id,
+    description: bill.description,
+    total: bill.total_amount,
+    date: bill.bill_date,
+    status: bill.status,
+    splitType: (bill.split_type === 2 ? 2 : 1) as 1 | 2,
+    payerId: String(bill.paid_by_member_id),
+    payerName: names?.payer ?? '',
+    createdByName: names?.creator ?? '',
+    splits: splits.map<BillSplitDetail>((s) => ({
+      memberId: String(s.member_id),
+      memberName: s.full_name,
+      amount: s.amount,
+      paidStatus: s.paid_status,
+      ...(s.paid_date ? { paidDate: s.paid_date } : {}),
+    })),
+    canEditFully: mayEdit && perms.canEditFully,
+    canEditBasics: mayEdit && perms.canEditBasics,
+    canCancel: mayEdit && perms.canCancel,
+    ...(perms.lockedReason ? { lockedReason: perms.lockedReason } : {}),
+    ...(bill.cancel_reason ? { cancelReason: bill.cancel_reason } : {}),
+  };
+  return detail;
+}
+
+export async function updateBill(
+  env: Env,
+  actor: Member,
+  billId: number,
+  data: UpdateBillInput,
+): Promise<{ success: true }> {
+  const { bill, splits } = await loadBill(env, billId);
+  assertMayEdit(bill, actor);
+
+  const perms = permissions(bill, splits);
+  if (!perms.canEditBasics) throw badRequest(perms.lockedReason ?? 'Bill này không sửa được.');
+
+  const description = String(data?.description ?? '').trim();
+  const date = String(data?.date ?? '').trim();
+  if (!description) throw badRequest('Thiếu nội dung chi.');
+  if (!date) throw badRequest('Thiếu ngày.');
+
+  const wantsAmountChange =
+    data.totalAmount !== undefined || data.selectedMembers !== undefined || data.paidByMemberId !== undefined;
+
+  if (wantsAmountChange && !perms.canEditFully) {
+    throw badRequest(perms.lockedReason ?? 'Không đổi được số tiền khi đã có người thanh toán.');
+  }
+
+  const before = `"${bill.description}" ${bill.total_amount} ${bill.bill_date}`;
+
+  if (!wantsAmountChange) {
+    await env.DB.prepare('UPDATE bills SET description = ?, bill_date = ? WHERE id = ?')
+      .bind(description, date, billId)
+      .run();
+    await logEvent(env.DB, 'INFO', 'UPDATE_BILL', `#${billId} ${before} → "${description}" ${date}`, actor.fullName);
+    return { success: true };
+  }
+
+  // Full edit: revalidate exactly as creation does, then replace the splits.
+  const total = Math.round(Number(data.totalAmount));
+  const memberIds = [...new Set((data.selectedMembers ?? []).map(String))];
+  const splitType = data.splitType === 2 ? 2 : 1;
+  const payerId = String(data.paidByMemberId ?? bill.paid_by_member_id);
+
+  if (!Number.isFinite(total) || total <= 0) throw badRequest('Số tiền phải lớn hơn 0.');
+  if (memberIds.length === 0) throw badRequest('Chưa chọn thành viên nào.');
+
+  let amounts: Map<string, number>;
+  if (splitType === 2) {
+    amounts = new Map(memberIds.map((id) => [id, Math.round(Number(data.customAmounts?.[id]) || 0)]));
+    const sum = [...amounts.values()].reduce((a, b) => a + b, 0);
+    if (sum !== total) {
+      throw badRequest(`Tổng chia (${sum.toLocaleString('vi-VN')}đ) khác tổng bill (${total.toLocaleString('vi-VN')}đ).`);
+    }
+  } else {
+    amounts = splitEqually(total, memberIds);
+  }
+
+  const { results: memberRows } = await env.DB.prepare(
+    `SELECT id, full_name FROM members WHERE id IN (${memberIds.map(() => '?').join(',')})`,
+  ).bind(...memberIds.map(Number)).all<{ id: number; full_name: string }>();
+  if (memberRows.length !== memberIds.length) throw badRequest('Có thành viên không tồn tại.');
+
+  const club = await getConfigValue(env.DB, 'CLUB_NAME', 'HBAC');
+  const nameById = new Map(memberRows.map((r) => [String(r.id), r.full_name]));
+
+  // Bill row, split removal and split recreation in one batch: a half-applied
+  // edit would leave a bill whose parts no longer sum to its total.
+  await env.DB.batch([
+    env.DB.prepare('UPDATE bills SET description = ?, total_amount = ?, bill_date = ?, paid_by_member_id = ?, split_type = ? WHERE id = ?')
+      .bind(description, total, date, Number(payerId), splitType, billId),
+    env.DB.prepare('DELETE FROM splits WHERE bill_id = ?').bind(billId),
+    ...memberIds.map((id) =>
+      env.DB.prepare(
+        `INSERT INTO splits (bill_id, member_id, amount, transfer_content, paid_status) VALUES (?, ?, ?, ?, ?)`,
+      ).bind(
+        billId,
+        Number(id),
+        amounts.get(id) ?? 0,
+        transferContent(club, billId, nameById.get(id) ?? ''),
+        String(id) === payerId ? 'PAID' : 'UNPAID',
+      ),
+    ),
+  ]);
+
+  await logEvent(
+    env.DB,
+    'INFO',
+    'UPDATE_BILL',
+    `#${billId} ${before} → "${description}" ${total} ${date} (${memberIds.length} người)`,
+    actor.fullName,
+  );
+  return { success: true };
+}
+
+export async function cancelBill(
+  env: Env,
+  actor: Member,
+  billId: number,
+  reason: string,
+): Promise<{ success: true }> {
+  const { bill, splits } = await loadBill(env, billId);
+  assertMayEdit(bill, actor);
+
+  const perms = permissions(bill, splits);
+  if (!perms.canCancel) throw badRequest(perms.lockedReason ?? 'Bill này không huỷ được.');
+
+  const text = String(reason ?? '').trim();
+  if (!text) throw badRequest('Cần nêu lý do huỷ.');
+
+  // Soft cancel. The splits stay so the history remains readable; every debt
+  // query whitelists OPEN/DONE, so a cancelled bill drops out of the ledger
+  // and out of the reminder sweep without any of them needing to change.
+  await env.DB.prepare(
+    `UPDATE bills SET status = 'CANCELLED', cancelled_at = datetime('now'), cancelled_by = ?, cancel_reason = ?
+     WHERE id = ? AND status IN ('OPEN', 'DONE', 'PENDING_APPROVAL')`,
+  ).bind(Number(actor.memberId), text, billId).run();
+
+  await logEvent(
+    env.DB,
+    'WARN',
+    'CANCEL_BILL',
+    `#${billId} "${bill.description}" ${bill.total_amount} · ${splits.length} người · lý do: ${text}`,
+    actor.fullName,
+  );
+  return { success: true };
+}

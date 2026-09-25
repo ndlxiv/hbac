@@ -19,11 +19,11 @@
  */
 
 import type {
-  AppData, Bank, BankUpdate, BillAction, BillActionResult, CreateBillInput, CreateBillResult,
+  AppData, Bank, BankUpdate, BillAction, BillActionResult, BillDetail, CreateBillInput, CreateBillResult,
   DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult,
   Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok,
   PasswordChanged, PendingBill, PendingCounts, PendingPayment, Role, Session, Settings,
-  UnpaidDebtSummaryRow, UnsettledShare,
+  UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput,
 } from './types.js';
 
 /** public = no credential. session = any signed-in member. admin = role admin. */
@@ -87,7 +87,10 @@ export const ACTIONS = {
   getAllPendingPayments:{ method: 'GET',  path: '/approvals/payments',    args: [],                                 auth: 'admin' },
 
   // --- Bills ---
-  createBill:           { method: 'POST', path: '/bills',                 args: ['data'],                           auth: 'session' },
+  createBill:           { method: 'POST',  path: '/bills',                args: ['data'],                           auth: 'session' },
+  getBillDetail:        { method: 'GET',   path: '/bills/:billId',        args: ['billId'],                         auth: 'session' },
+  updateBill:           { method: 'PATCH', path: '/bills/:billId',        args: ['billId', 'data'],                 auth: 'session' },
+  cancelBill:           { method: 'POST',  path: '/bills/:billId/cancel', args: ['billId', 'reason'],               auth: 'session' },
 
   // --- Admin: operations ---
   getDashboardData:     { method: 'GET',   path: '/dashboard',            args: [],                                 auth: 'admin' },
@@ -145,6 +148,9 @@ export interface ApiSignatures {
   getAllPendingPayments: [[], PendingPayment[]];
 
   createBill: [[data: CreateBillInput], CreateBillResult];
+  getBillDetail: [[billId: number], BillDetail];
+  updateBill: [[billId: number, data: UpdateBillInput], Ok];
+  cancelBill: [[billId: number, reason: string], Ok];
 
   getDashboardData: [[], DashboardData];
   updateSettings: [[settings: Record<string, unknown>], Ok];

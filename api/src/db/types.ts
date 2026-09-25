@@ -20,7 +20,10 @@ export interface BillRow {
   paid_by_member_id: number;
   split_type: number;
   bill_date: string;
-  status: 'OPEN' | 'DONE' | 'PENDING_APPROVAL' | 'REJECTED';
+  status: 'OPEN' | 'DONE' | 'PENDING_APPROVAL' | 'REJECTED' | 'CANCELLED';
+  cancelled_at?: string | null;
+  cancelled_by?: number | null;
+  cancel_reason?: string | null;
   reminder_sent_at: string | null;
   created_by: number;
 }

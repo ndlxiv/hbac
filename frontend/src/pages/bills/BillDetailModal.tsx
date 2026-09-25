@@ -1,0 +1,286 @@
+import { friendlyError, type PaidStatus } from '@hbac/contract';
+import { AlertTriangle, Ban, Loader2, Lock, Pencil, Save, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useConfirm } from '../../contexts/confirm';
+import { useToast } from '../../contexts/toast';
+import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useAppData, useBillDetail, useCancelBill, useUpdateBill } from '../../services/queries';
+
+const STATUS_CHIP: Record<string, { label: string; cls: string }> = {
+  PENDING_APPROVAL: { label: 'Chờ duyệt', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
+  REJECTED: { label: 'Đã từ chối', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' },
+  CANCELLED: { label: 'Đã huỷ', cls: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
+  DONE: { label: 'Hoàn tất', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
+  OPEN: { label: 'Đang mở', cls: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
+};
+
+const PAID_CHIP: Record<PaidStatus, { label: string; cls: string }> = {
+  PAID: { label: 'Đã trả', cls: 'text-emerald-600 dark:text-emerald-400' },
+  PENDING: { label: 'Chờ duyệt', cls: 'text-amber-600 dark:text-amber-400' },
+  UNPAID: { label: 'Chưa trả', cls: 'text-slate-400' },
+};
+
+const FIELD =
+  'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100';
+
+const money = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
+
+export function BillDetailModal({ billId, onClose }: { billId: number; onClose: () => void }) {
+  const { data: bill, isPending } = useBillDetail(billId);
+  const { data: appData } = useAppData();
+  const members = appData?.members.filter((m) => m.active !== false) ?? [];
+
+  const toast = useToast();
+  const confirm = useConfirm();
+  const handleAuthError = useAuthGuard();
+  const update = useUpdateBill();
+  const cancel = useCancelBill();
+
+  const [editing, setEditing] = useState(false);
+  const [desc, setDesc] = useState('');
+  const [date, setDate] = useState('');
+  const [amount, setAmount] = useState('');
+  const [payer, setPayer] = useState('');
+  const [selected, setSelected] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (!bill) return;
+    setDesc(bill.description);
+    setDate(bill.date);
+    setAmount(String(bill.total));
+    setPayer(bill.payerId);
+    setSelected(bill.splits.map((s) => s.memberId));
+  }, [bill]);
+
+  const handleSave = async () => {
+    if (!bill) return;
+    const data = bill.canEditFully
+      ? {
+          description: desc,
+          date,
+          totalAmount: Number(amount),
+          paidByMemberId: payer,
+          selectedMembers: selected,
+          splitType: 1 as const,
+          customAmounts: {},
+        }
+      : { description: desc, date };
+    try {
+      await update.mutateAsync({ billId, data });
+      toast.success('Đã lưu thay đổi');
+      setEditing(false);
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+
+  const handleCancel = async () => {
+    if (!bill) return;
+    const reason = await confirm(
+      `Huỷ bill #${billId} — ${bill.description} (${money(bill.total)})? ${bill.splits.length} người đang trong bill này.`,
+      {
+        title: 'Huỷ bill',
+        danger: true,
+        confirmText: 'Huỷ bill',
+        withInput: true,
+        inputLabel: 'Lý do huỷ',
+        inputPlaceholder: 'VD: tạo nhầm, trùng bill khác…',
+        inputRequired: true,
+      },
+    );
+    if (reason == null) return;
+    try {
+      await cancel.mutateAsync({ billId, reason: String(reason) });
+      toast.success('Đã huỷ bill');
+      onClose();
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+
+  const chip = bill ? (STATUS_CHIP[bill.status] ?? STATUS_CHIP.OPEN) : null;
+
+  return (
+    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
+      <div className="overlay-in absolute inset-0 bg-navy-950/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="modal-in relative flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+        <div className="flex items-start justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+          <div className="min-w-0">
+            <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Bill #{billId}</h3>
+            {bill && (
+              <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${chip!.cls}`}>
+                  {chip!.label}
+                </span>
+                <span>Người ứng: {bill.payerName}</span>
+                <span>· Người tạo: {bill.createdByName}</span>
+              </p>
+            )}
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Đóng"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-navy-700"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          {isPending || !bill ? (
+            <div className="space-y-2">
+              {[...Array(4)].map((_, i) => (
+                <div key={i} className="h-10 animate-pulse rounded-xl bg-slate-200 dark:bg-navy-700" />
+              ))}
+            </div>
+          ) : editing ? (
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Nội dung chi</label>
+                <input value={desc} onChange={(e) => setDesc(e.target.value)} className={FIELD} />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Ngày</label>
+                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={FIELD} />
+              </div>
+
+              {bill.canEditFully ? (
+                <>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Số tiền</label>
+                    <input
+                      type="number"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      className={`${FIELD} font-bold text-brand-600 dark:text-brand-400`}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Người ứng tiền</label>
+                    <select value={payer} onChange={(e) => setPayer(e.target.value)} className={`${FIELD} pr-9`}>
+                      {members.map((m) => (
+                        <option key={m.memberId} value={m.memberId}>{m.fullName}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <p className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                      Thành viên ({selected.length}) — chia đều
+                    </p>
+                    <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-navy-700">
+                      {members.map((m) => (
+                        <label key={m.memberId} className="flex cursor-pointer items-center gap-2 rounded-lg p-1.5 hover:bg-slate-50 dark:hover:bg-navy-700">
+                          <input
+                            type="checkbox"
+                            checked={selected.includes(m.memberId)}
+                            onChange={() =>
+                              setSelected((prev) =>
+                                prev.includes(m.memberId) ? prev.filter((x) => x !== m.memberId) : [...prev, m.memberId],
+                              )
+                            }
+                            className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                          />
+                          <span className="text-sm text-slate-700 dark:text-slate-200">{m.fullName}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                  <Lock size={14} className="mt-0.5 shrink-0" />
+                  {bill.lockedReason}
+                </p>
+              )}
+            </div>
+          ) : (
+            <>
+              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{bill.description}</p>
+              <p className="mt-0.5 text-xs text-slate-400">
+                {bill.date} · <span className="font-bold text-brand-600 dark:text-brand-400">{money(bill.total)}</span>
+              </p>
+
+              {bill.cancelReason && (
+                <p className="mt-3 flex items-start gap-2 rounded-xl border-l-4 border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-300">
+                  <Ban size={14} className="mt-0.5 shrink-0" /> Lý do huỷ: {bill.cancelReason}
+                </p>
+              )}
+
+              <div className="mt-4 overflow-hidden rounded-xl border border-slate-100 dark:border-navy-700">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-400 dark:bg-navy-900">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">Thành viên</th>
+                      <th className="px-3 py-2 text-right font-semibold">Phải trả</th>
+                      <th className="px-3 py-2 text-right font-semibold">Trạng thái</th>
+                    </tr>
+                  </thead>
+                  <tbody className="tabular-nums">
+                    {bill.splits.map((s) => (
+                      <tr key={s.memberId} className="border-t border-slate-50 dark:border-navy-700/50">
+                        <td className="px-3 py-2 text-slate-700 dark:text-slate-200">{s.memberName}</td>
+                        <td className="px-3 py-2 text-right text-slate-700 dark:text-slate-200">{money(s.amount)}</td>
+                        <td className={`px-3 py-2 text-right text-xs font-bold ${PAID_CHIP[s.paidStatus].cls}`}>
+                          {PAID_CHIP[s.paidStatus].label}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {bill.lockedReason && (
+                <p className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                  <AlertTriangle size={14} className="mt-0.5 shrink-0" />
+                  {bill.lockedReason}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+
+        {bill && (bill.canEditBasics || bill.canCancel) && (
+          <div className="flex gap-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700">
+            {editing ? (
+              <>
+                <button
+                  onClick={() => setEditing(false)}
+                  className="flex-1 rounded-xl bg-slate-100 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200"
+                >
+                  Huỷ sửa
+                </button>
+                <button
+                  onClick={() => void handleSave()}
+                  disabled={update.isPending}
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+                >
+                  {update.isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu
+                </button>
+              </>
+            ) : (
+              <>
+                {bill.canCancel && (
+                  <button
+                    onClick={() => void handleCancel()}
+                    disabled={cancel.isPending}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-100 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-200 disabled:opacity-60 dark:bg-rose-500/15 dark:text-rose-300"
+                  >
+                    {cancel.isPending ? <Loader2 size={16} className="animate-spin" /> : <Ban size={16} />} Huỷ bill
+                  </button>
+                )}
+                {bill.canEditBasics && (
+                  <button
+                    onClick={() => setEditing(true)}
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700"
+                  >
+                    <Pencil size={16} /> Sửa
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

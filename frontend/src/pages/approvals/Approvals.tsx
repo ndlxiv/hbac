@@ -1,6 +1,7 @@
 import { friendlyError, type BillStatus } from '@hbac/contract';
 import { CheckCircle, ClipboardCheck, Loader2, MessageSquareWarning, XCircle } from 'lucide-react';
 import { useState } from 'react';
+import { BillDetailModal } from '../bills/BillDetailModal';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -15,6 +16,7 @@ const STATUS_BADGE: Record<BillStatus, { label: string; cls: string }> = {
   REJECTED: { label: 'Đã từ chối', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' },
   DONE: { label: 'Hoàn tất', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
   OPEN: { label: 'Đã duyệt', cls: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
+  CANCELLED: { label: 'Đã huỷ', cls: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
 };
 
 export function Approvals() {
@@ -40,6 +42,7 @@ export function Approvals() {
   const [billBusy, setBillBusy] = useState<string | null>(null);
   const [payBusy, setPayBusy] = useState<string | null>(null);
   const [settleBusy, setSettleBusy] = useState<string | null>(null);
+  const [openBillId, setOpenBillId] = useState<number | null>(null);
   const settleMut = useSettlePayment();
 
   const handleBill = async (billId: string, approve: boolean) => {
@@ -338,28 +341,48 @@ export function Approvals() {
           return (
             <div
               key={b.billId}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800"
+              role="button"
+              tabIndex={0}
+              onClick={() => setOpenBillId(Number(b.billId))}
+              onKeyDown={(e) => e.key === 'Enter' && setOpenBillId(Number(b.billId))}
+              className="cursor-pointer rounded-2xl border border-slate-100 bg-white p-3 shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:border-navy-700 dark:bg-navy-800"
             >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">
-                  #{b.billId} · {b.description}
-                </p>
-                <p className="truncate text-xs text-slate-400">
-                  {b.date} ·{' '}
-                  <span className="font-semibold text-brand-600 dark:text-brand-400">
-                    {b.total.toLocaleString()} đ
-                  </span>
-                </p>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">
+                    #{b.billId} · {b.description}
+                  </p>
+                  <p className="truncate text-xs text-slate-400">
+                    {b.date} ·{' '}
+                    <span className="font-semibold text-brand-600 dark:text-brand-400">
+                      {b.total.toLocaleString()} đ
+                    </span>
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${st.cls}`}
+                >
+                  {st.label}
+                </span>
               </div>
-              <span
-                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${st.cls}`}
-              >
-                {st.label}
-              </span>
+
+              {b.rejectionReason && (
+                <div className="mt-2 flex items-start gap-2 rounded-xl border-l-4 border-rose-400 bg-rose-50 px-3 py-2 dark:border-rose-500/60 dark:bg-rose-500/10">
+                  <MessageSquareWarning size={14} className="mt-0.5 shrink-0 text-rose-500" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-600 dark:text-rose-400">
+                      Lý do từ chối
+                    </p>
+                    <p className="break-words text-xs text-slate-600 dark:text-slate-300">{b.rejectionReason}</p>
+                  </div>
+                </div>
+              )}
             </div>
           );
         })}
       </div>
+
+      {openBillId !== null && <BillDetailModal billId={openBillId} onClose={() => setOpenBillId(null)} />}
     </div>
   );
 }

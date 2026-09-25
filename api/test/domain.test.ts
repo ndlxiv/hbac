@@ -141,3 +141,26 @@ describe('recentMonths', () => {
     expect(new Set(months).size).toBe(3);
   });
 });
+
+describe('bill status vocabulary', () => {
+  it('filters bills by whitelisting statuses, never by blacklisting them', async () => {
+    // The cancel path relies on this: because every ledger query says
+    // `b.status IN ('OPEN','DONE')`, a cancelled bill drops out of debts,
+    // dashboards and the reminder sweep without a single query being edited.
+    // A blacklist (`b.status != 'REJECTED'`) would have to be updated in 13
+    // places, and the one that got missed would resurrect phantom debt.
+    const { readFileSync, readdirSync } = await import('node:fs');
+    const offenders: string[] = [];
+
+    for (const root of ['../src/domain/', '../src/']) {
+      const dir = new URL(root, import.meta.url);
+      for (const f of readdirSync(dir)) {
+        if (!f.endsWith('.ts')) continue;
+        const src = readFileSync(new URL(f, dir), 'utf8');
+        // Only SQL filters on the BILL status, addressed through a table alias.
+        if (/\b(b|bills)\.status\s*(!=|<>|NOT\s+IN)/i.test(src)) offenders.push(root + f);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});
