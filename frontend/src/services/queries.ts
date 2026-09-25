@@ -1,5 +1,6 @@
 import type {
-  AnnouncementInput, LogFilter, MailSettingsInput, PostInput, RoleInput, UpdateBillInput, UploadImageInput,
+  AnnouncementInput, LogFilter, MailSettingsInput, PostInput, RoleInput, SiteSection, UpdateBillInput,
+  UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
@@ -390,6 +391,30 @@ export function useCancelBill() {
 export function useAllPosts() {
   const { can } = useAuth();
   return useQuery({ queryKey: qk.allPosts, queryFn: () => api().listAllPosts(), enabled: can('posts.manage') });
+}
+
+// --- Public site copy (editing) --------------------------------------------
+
+export function useSiteContentForEdit() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: qk.siteContentEdit,
+    queryFn: () => api().getSiteContentForEdit(),
+    enabled: can('site.manage'),
+  });
+}
+
+/** Saving changes what anonymous visitors see, so the public copy is refetched too. */
+export function useUpdateSiteContent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { section: SiteSection; data: unknown }) => api().updateSiteContent(v.section, v.data),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: qk.siteContentEdit }),
+        qc.invalidateQueries({ queryKey: ['public', 'site-content'] }),
+      ]),
+  });
 }
 
 // --- Media (uploaded images) ----------------------------------------------

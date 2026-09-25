@@ -27,4 +27,5 @@ export const qk = {
   notificationPreview: ['notifications', 'preview'] as const,
   announcements: ['announcements'] as const,
   media: ['media'] as const,
+  siteContentEdit: ['site-content', 'edit'] as const,
 };

@@ -1,5 +1,5 @@
 import {
-  PERMISSION_NAMES, type ActionName, type AppData, type ArgsOf, type Me, type Member, type MemberDebts,
+  DEFAULT_SITE_CONTENT, PERMISSION_NAMES, type ActionName, type AppData, type ArgsOf, type Me, type Member, type MemberDebts,
   type ResultOf, type RoleSummary,
 } from '@hbac/contract';
 import type { Transport } from './transport';
@@ -82,6 +82,8 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
     hasMore: false,
   },
   listAnnouncements: [],
+  getSiteContent: DEFAULT_SITE_CONTENT,
+  getSiteContentForEdit: { content: DEFAULT_SITE_CONTENT, updated: { about: null, activities: null, recruitment: null, competition: null } },
   getDashboardData: {
     stats: { totalDebt: 1250000, overdueCount: 3, paidAmount: 800000 },
     overdueDebts: [

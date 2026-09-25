@@ -1,0 +1,177 @@
+import {
+  ACTIVITY_ICONS, DEFAULT_SITE_CONTENT, SITE_SECTIONS, vnTime,
+  type AboutContent, type ActivitiesContent, type CompetitionContent, type RecruitmentContent, type SiteContent,
+  type SiteSection, type TimelineStep,
+} from '@hbac/contract';
+import type { Env } from '../env';
+import { badRequest } from '../lib/errors';
+
+/**
+ * Public site copy: the anonymous read, and the validation every write goes
+ * through.
+ *
+ * PUBLIC SURFACE. This file reads the site_content table and nothing else, and
+ * a test holds it to that. Who last edited a section is editor-only and lives
+ * in site-content-admin.ts.
+ */
+
+export async function getSiteContent(env: Env): Promise<SiteContent> {
+  const { results } = await env.DB.prepare('SELECT section, data FROM site_content').all<{ section: string; data: string }>();
+  const content: SiteContent = structuredClone(DEFAULT_SITE_CONTENT);
+  for (const r of results) {
+    if (!SITE_SECTIONS.includes(r.section as SiteSection)) continue;
+    try {
+      // Re-validated on read too: a row edited by hand in the console must
+      // not be able to put a javascript: link on the public page.
+      (content as unknown as Record<string, unknown>)[r.section] = sanitizeSection(r.section as SiteSection, JSON.parse(r.data));
+    } catch {
+      // Keep the default for a section that no longer validates.
+    }
+  }
+  return content;
+}
+
+// --- Validation -------------------------------------------------------------
+
+type Obj = Record<string, unknown>;
+
+const obj = (v: unknown, where: string): Obj => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw badRequest(`${where}: dữ liệu không hợp lệ.`);
+  return v as Obj;
+};
+
+function text(v: unknown, where: string, max: number, required = true): string {
+  const s = String(v ?? '').trim();
+  if (required && !s) throw badRequest(`${where}: không được để trống.`);
+  if (s.length > max) throw badRequest(`${where}: tối đa ${max} ký tự.`);
+  return s;
+}
+
+function list(v: unknown, where: string, min: number, max: number): unknown[] {
+  if (!Array.isArray(v)) throw badRequest(`${where}: dữ liệu không hợp lệ.`);
+  if (v.length < min) throw badRequest(min === max ? `${where}: cần đúng ${min} mục.` : `${where}: cần ít nhất ${min} mục.`);
+  if (v.length > max) throw badRequest(min === max ? `${where}: cần đúng ${max} mục.` : `${where}: tối đa ${max} mục.`);
+  return v;
+}
+
+/** https only: the page is https, and anything else could be javascript: or http mixed content. */
+function httpsUrl(v: unknown, where: string): string {
+  const s = text(v, where, 500);
+  let u: URL;
+  try {
+    u = new URL(s);
+  } catch {
+    throw badRequest(`${where}: link không hợp lệ, dán URL đầy đủ bắt đầu bằng https://`);
+  }
+  if (u.protocol !== 'https:') throw badRequest(`${where}: link phải bắt đầu bằng https://`);
+  return s;
+}
+
+function when(v: unknown, where: string): string {
+  const s = String(v ?? '').trim();
+  if (Number.isNaN(vnTime(s))) throw badRequest(`${where}: ngày giờ không hợp lệ.`);
+  return s;
+}
+
+function window_(opens: unknown, closes: unknown, where: string): { opensAt: string; closesAt: string } {
+  const opensAt = when(opens, `${where} — mở`);
+  const closesAt = when(closes, `${where} — đóng`);
+  if (vnTime(closesAt) <= vnTime(opensAt)) throw badRequest(`${where}: thời điểm đóng phải sau thời điểm mở.`);
+  return { opensAt, closesAt };
+}
+
+function steps(v: unknown, where: string, withDetail: boolean): TimelineStep[] {
+  const out = list(v, where, 1, 10).map((raw, i) => {
+    const o = obj(raw, `${where} #${i + 1}`);
+    const step: TimelineStep = {
+      title: text(o.title, `${where} #${i + 1} — tên`, 80),
+      at: when(o.at, `${where} #${i + 1} — ngày`),
+    };
+    if (withDetail) step.detail = text(o.detail, `${where} #${i + 1} — mô tả`, 200, false);
+    return step;
+  });
+  // The page reads the timeline top to bottom as time passing.
+  for (let i = 1; i < out.length; i++) {
+    if (vnTime(out[i]!.at) < vnTime(out[i - 1]!.at)) {
+      throw badRequest(`${where}: các mốc phải theo thứ tự thời gian (mốc #${i + 1} đang trước mốc #${i}).`);
+    }
+  }
+  return out;
+}
+
+export function sanitizeAbout(v: unknown): AboutContent {
+  const o = obj(v, 'Giới thiệu');
+  return {
+    stats: list(o.stats, 'Số liệu', 3, 3).map((raw, i) => {
+      const s = obj(raw, `Số liệu #${i + 1}`);
+      return { value: text(s.value, `Số liệu #${i + 1} — giá trị`, 12), label: text(s.label, `Số liệu #${i + 1} — nhãn`, 40) };
+    }),
+  };
+}
+
+export function sanitizeActivities(v: unknown): ActivitiesContent {
+  const o = obj(v, 'Hoạt động');
+  return {
+    items: list(o.items, 'Hoạt động', 1, 8).map((raw, i) => {
+      const a = obj(raw, `Hoạt động #${i + 1}`);
+      const icon = String(a.icon ?? '');
+      if (!(ACTIVITY_ICONS as readonly string[]).includes(icon)) throw badRequest(`Hoạt động #${i + 1}: icon không hợp lệ.`);
+      return {
+        icon: icon as ActivitiesContent['items'][number]['icon'],
+        title: text(a.title, `Hoạt động #${i + 1} — tiêu đề`, 60),
+        body: text(a.body, `Hoạt động #${i + 1} — mô tả`, 300),
+      };
+    }),
+  };
+}
+
+export function sanitizeRecruitment(v: unknown): RecruitmentContent {
+  const o = obj(v, 'Tuyển thành viên');
+  if (typeof o.enabled !== 'boolean') throw badRequest('Tuyển thành viên: thiếu trạng thái bật/tắt.');
+  return {
+    enabled: o.enabled,
+    season: text(o.season, 'Mùa tuyển', 20),
+    intro: text(o.intro, 'Đoạn giới thiệu', 500),
+    applyUrl: httpsUrl(o.applyUrl, 'Link form đăng ký'),
+    ...window_(o.opensAt, o.closesAt, 'Nhận đơn'),
+    steps: steps(o.steps, 'Mốc tuyển', false),
+  };
+}
+
+export function sanitizeCompetition(v: unknown): CompetitionContent {
+  const o = obj(v, 'HBAAC');
+  return {
+    season: text(o.season, 'Mùa thi', 20),
+    tagline: text(o.tagline, 'Khẩu hiệu', 200),
+    registerUrl: httpsUrl(o.registerUrl, 'Link đăng ký'),
+    ...window_(o.opensAt, o.closesAt, 'Đăng ký'),
+    highlights: list(o.highlights, 'Điểm nổi bật', 3, 3).map((raw, i) => {
+      const h = obj(raw, `Điểm nổi bật #${i + 1}`);
+      return { title: text(h.title, `Điểm nổi bật #${i + 1} — tiêu đề`, 60), body: text(h.body, `Điểm nổi bật #${i + 1} — mô tả`, 200) };
+    }),
+    timeline: steps(o.timeline, 'Lịch trình', true),
+    prizes: list(o.prizes, 'Giải thưởng', 1, 3).map((raw, i) => {
+      const p = obj(raw, `Giải #${i + 1}`);
+      return { place: text(p.place, `Giải #${i + 1} — hạng`, 40), value: text(p.value, `Giải #${i + 1} — giá trị`, 40) };
+    }),
+    faq: list(o.faq, 'FAQ', 0, 20).map((raw, i) => {
+      const f = obj(raw, `FAQ #${i + 1}`);
+      return { q: text(f.q, `FAQ #${i + 1} — câu hỏi`, 200), a: text(f.a, `FAQ #${i + 1} — trả lời`, 1000) };
+    }),
+  };
+}
+
+export function sanitizeSection(section: SiteSection, data: unknown): SiteContent[SiteSection] {
+  switch (section) {
+    case 'about':
+      return sanitizeAbout(data);
+    case 'activities':
+      return sanitizeActivities(data);
+    case 'recruitment':
+      return sanitizeRecruitment(data);
+    case 'competition':
+      return sanitizeCompetition(data);
+    default:
+      throw badRequest('Mục nội dung không tồn tại.');
+  }
+}

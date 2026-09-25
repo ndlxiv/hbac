@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { useAuth } from '../../contexts/auth';
 import { homeAnchors, paths, publicPaths } from '../../routes/paths';
+import { usePublicSiteContent } from '../../services/public-queries';
 
 /**
  * Header for the public site.
@@ -17,6 +18,10 @@ export function PublicHeader() {
   const { token } = useAuth();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const { content } = usePublicSiteContent();
+
+  // The recruitment link only exists while its section does.
+  const anchors = homeAnchors.filter((a) => a.id !== 'tuyen-thanh-vien' || Boolean(content?.recruitment.enabled));
 
   const onHome = pathname === publicPaths.home;
 
@@ -50,7 +55,7 @@ export function PublicHeader() {
         </Link>
 
         <nav className="hidden items-center gap-6 md:flex">
-          {homeAnchors.map((a) => (
+          {anchors.map((a) => (
             <a key={a.id} href={anchorHref(a.id)} className={navLink}>
               {a.label}
             </a>
@@ -82,7 +87,7 @@ export function PublicHeader() {
       {open && (
         <div className="border-t border-slate-200 bg-white px-4 py-3 md:hidden dark:border-navy-700 dark:bg-navy-900">
           <div className="flex flex-col gap-1">
-            {homeAnchors.map((a) => (
+            {anchors.map((a) => (
               <a
                 key={a.id}
                 href={anchorHref(a.id)}

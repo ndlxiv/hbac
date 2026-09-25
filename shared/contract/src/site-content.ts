@@ -1,0 +1,243 @@
+/**
+ * Editable content of the public site: the landing page and the HBAAC page.
+ *
+ * Stored in D1 (`site_content`, one JSON document per section), edited by
+ * holders of `site.manage`, read anonymously through GET /public/site-content.
+ * Only presentation copy lives here — never anything about members.
+ *
+ * Times are Vietnam wall-clock strings, 'YYYY-MM-DDTHH:mm' (the value an
+ * <input type="datetime-local"> produces). Interpreting them always as UTC+7,
+ * never in the visitor's own zone, is what keeps "registration closes at
+ * 23:59" meaning the same thing on every device.
+ */
+
+export type SiteSection = 'about' | 'activities' | 'recruitment' | 'competition';
+
+export const SITE_SECTIONS: readonly SiteSection[] = ['about', 'activities', 'recruitment', 'competition'];
+
+/** Icons an activity card may use. A fixed set: the page maps each to a component. */
+export const ACTIVITY_ICONS = [
+  'presentation', 'trophy', 'code', 'users', 'book', 'lightbulb', 'chart', 'handshake', 'calendar', 'rocket',
+] as const;
+export type ActivityIcon = (typeof ACTIVITY_ICONS)[number];
+
+export interface StatItem {
+  value: string;
+  label: string;
+}
+
+export interface AboutContent {
+  /** Exactly three; each position has its own icon. */
+  stats: StatItem[];
+}
+
+export interface ActivityItem {
+  icon: ActivityIcon;
+  title: string;
+  body: string;
+}
+
+export interface ActivitiesContent {
+  items: ActivityItem[];
+}
+
+export interface TimelineStep {
+  title: string;
+  /** 'YYYY-MM-DDTHH:mm', Vietnam time. */
+  at: string;
+  detail?: string;
+}
+
+export interface RecruitmentContent {
+  /** Off outside the recruiting season: the section and its menu link disappear. */
+  enabled: boolean;
+  season: string;
+  intro: string;
+  applyUrl: string;
+  opensAt: string;
+  closesAt: string;
+  steps: TimelineStep[];
+}
+
+export interface Highlight {
+  title: string;
+  body: string;
+}
+
+export interface Prize {
+  place: string;
+  value: string;
+}
+
+export interface FaqItem {
+  q: string;
+  a: string;
+}
+
+export interface CompetitionContent {
+  season: string;
+  tagline: string;
+  registerUrl: string;
+  opensAt: string;
+  closesAt: string;
+  /** Exactly three cards under the banner; each position has its own icon. */
+  highlights: Highlight[];
+  timeline: TimelineStep[];
+  /** One to three; each place has its own colour. */
+  prizes: Prize[];
+  faq: FaqItem[];
+}
+
+export interface SiteContent {
+  about: AboutContent;
+  activities: ActivitiesContent;
+  recruitment: RecruitmentContent;
+  competition: CompetitionContent;
+}
+
+export type SiteSectionData<S extends SiteSection> = SiteContent[S];
+
+/** The editor's view: content plus who last changed each section. Never sent publicly. */
+export interface SiteContentForEdit {
+  content: SiteContent;
+  updated: Record<SiteSection, { by: string | null; at: string } | null>;
+}
+
+/**
+ * What the site shows when nothing has been saved, and what the public page
+ * falls back to if the content request fails. Also the seed of migration 0008.
+ */
+export const DEFAULT_SITE_CONTENT: SiteContent = {
+  about: {
+    stats: [
+      { value: '120+', label: 'Thành viên' },
+      { value: '2019', label: 'Năm thành lập' },
+      { value: '30+', label: 'Dự án & hoạt động' },
+    ],
+  },
+  activities: {
+    items: [
+      {
+        icon: 'presentation',
+        title: 'Workshop & Training',
+        body: 'Chuỗi buổi học về SQL, Python, Power BI, tư duy phân tích — do thành viên và khách mời từ doanh nghiệp dẫn dắt.',
+      },
+      {
+        icon: 'trophy',
+        title: 'Cuộc thi HBAAC',
+        body: 'Sân chơi phân tích kinh doanh thường niên do CLB tổ chức, mở cho sinh viên toàn quốc.',
+      },
+      {
+        icon: 'code',
+        title: 'Dự án thực tế',
+        body: 'Nhóm nhỏ nhận bài toán thật từ doanh nghiệp hoặc cộng đồng, làm từ thu thập dữ liệu tới báo cáo cuối.',
+      },
+      {
+        icon: 'users',
+        title: 'Kết nối & Mentoring',
+        body: 'Gắn kết các khoá, kết nối cựu thành viên đang làm trong ngành để định hướng nghề nghiệp.',
+      },
+    ],
+  },
+  recruitment: {
+    enabled: false,
+    season: '2026',
+    intro:
+      'Không yêu cầu kinh nghiệm phân tích từ trước. Điều chúng tôi tìm là sự tò mò với dữ liệu và sẵn sàng làm việc cùng nhau.',
+    applyUrl: 'https://forms.gle/',
+    opensAt: '2026-09-01T00:00',
+    closesAt: '2026-09-16T23:59',
+    steps: [
+      { title: 'Mở đơn đăng ký', at: '2026-09-01T00:00' },
+      { title: 'Hạn nộp đơn', at: '2026-09-16T23:59' },
+      { title: 'Phỏng vấn', at: '2026-09-19T08:00' },
+      { title: 'Công bố kết quả', at: '2026-09-25T20:00' },
+    ],
+  },
+  competition: {
+    season: '2026',
+    tagline: 'Giải phân tích kinh doanh dành cho sinh viên toàn quốc',
+    registerUrl: 'https://forms.gle/',
+    opensAt: '2026-10-01T00:00',
+    closesAt: '2026-10-19T23:59',
+    highlights: [
+      { title: 'Đề bài thật', body: 'Case do doanh nghiệp tài trợ cung cấp, có dữ liệu thật.' },
+      { title: 'Thi theo đội', body: '3–4 thành viên, khuyến khích đội liên trường.' },
+      { title: 'Được training', body: 'Buổi hướng dẫn miễn phí trước vòng loại.' },
+    ],
+    timeline: [
+      { title: 'Mở đăng ký', at: '2026-10-01T00:00', detail: 'Đăng ký theo đội 3–4 người' },
+      { title: 'Vòng loại', at: '2026-10-20T08:00', detail: 'Bài test trắc nghiệm và tình huống ngắn' },
+      { title: 'Vòng bán kết', at: '2026-11-05T08:00', detail: 'Giải case thật từ doanh nghiệp tài trợ' },
+      { title: 'Chung kết', at: '2026-11-25T08:00', detail: 'Trình bày trước hội đồng giám khảo' },
+    ],
+    prizes: [
+      { place: 'Quán quân', value: '20.000.000đ' },
+      { place: 'Á quân', value: '10.000.000đ' },
+      { place: 'Quý quân', value: '5.000.000đ' },
+    ],
+    faq: [
+      { q: 'Ai được tham gia?', a: 'Sinh viên đang theo học tại các trường đại học, cao đẳng trên toàn quốc. Không giới hạn ngành học.' },
+      { q: 'Cần kiến thức gì trước?', a: 'Tư duy logic và sự quan tâm tới dữ liệu. Ban tổ chức có buổi training trước vòng loại cho tất cả thí sinh.' },
+      { q: 'Đội thi bao nhiêu người?', a: 'Mỗi đội 3–4 thành viên, có thể đến từ nhiều trường khác nhau.' },
+      { q: 'Chi phí tham gia?', a: 'Hoàn toàn miễn phí.' },
+    ],
+  },
+};
+
+// --- Time, always in Vietnam (UTC+7, no daylight saving) ---------------------
+
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+const WALL_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+
+/** Epoch ms for a Vietnam wall-clock time, or NaN when malformed or impossible (31/02). */
+export function vnTime(s: string): number {
+  const m = WALL_TIME.exec(String(s ?? ''));
+  if (!m) return NaN;
+  const [y, mo, d, h, mi] = m.slice(1).map(Number) as [number, number, number, number, number];
+  const utc = Date.UTC(y, mo - 1, d, h, mi);
+  const back = new Date(utc);
+  // Date.UTC rolls 31/02 over into March; refuse instead of silently moving the date.
+  if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d || h > 23 || mi > 59) {
+    return NaN;
+  }
+  return utc - VN_OFFSET_MS;
+}
+
+/** 'dd/MM' of a wall-clock string, read from the string itself: no zone can shift it. */
+export function vnDayMonth(s: string): string {
+  const m = WALL_TIME.exec(String(s ?? ''));
+  return m ? `${m[3]}/${m[2]}` : '';
+}
+
+/** The current Vietnam wall-clock time as 'YYYY-MM-DDTHH:mm' (for editor defaults). */
+export function vnNowString(now: number = Date.now()): string {
+  return new Date(now + VN_OFFSET_MS).toISOString().slice(0, 16);
+}
+
+export type StepState = 'done' | 'current' | 'upcoming';
+
+/**
+ * Where each milestone stands at `now`.
+ *
+ * A milestone whose time has come is reached. The latest reached one is
+ * 'current' (the phase we are in) while a later milestone is still ahead;
+ * once the final milestone has passed, everything is 'done'.
+ */
+export function timelineState(steps: readonly Pick<TimelineStep, 'at'>[], now: number): StepState[] {
+  const reached = steps.map((s) => vnTime(s.at) <= now);
+  const lastReached = reached.lastIndexOf(true);
+  const allReached = lastReached === steps.length - 1;
+  return steps.map((_, i) => {
+    if (!reached[i]) return 'upcoming';
+    return i === lastReached && !allReached ? 'current' : 'done';
+  });
+}
+
+export type RegistrationState = 'before' | 'open' | 'closed';
+
+export function registrationState(opensAt: string, closesAt: string, now: number): RegistrationState {
+  if (now < vnTime(opensAt)) return 'before';
+  if (now <= vnTime(closesAt)) return 'open';
+  return 'closed';
+}

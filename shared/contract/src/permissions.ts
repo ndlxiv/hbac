@@ -35,6 +35,11 @@ export const PERMISSIONS = {
     description: 'Viết, sửa, xuất bản, gỡ, xoá bài viết và tải ảnh lên.',
     group: 'Nội dung',
   },
+  'site.manage': {
+    label: 'Sửa nội dung trang',
+    description: 'Sửa nội dung landing page và trang HBAAC: số liệu, hoạt động, đợt tuyển thành viên, lịch thi, giải thưởng, FAQ.',
+    group: 'Nội dung',
+  },
   'notifications.send': {
     label: 'Gửi thông báo',
     description: 'Soạn và gửi thông báo cho cả CLB, theo vai trò hoặc từng người.',

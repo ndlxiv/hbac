@@ -17,6 +17,8 @@ import {
 } from '../domain/members';
 import { createRole, deleteRole, listRoles, setMemberRoles, updateRole } from '../domain/roles';
 import { deleteMedia, listMedia, uploadImage } from '../domain/media';
+import { getSiteContent } from '../domain/site-content';
+import { getSiteContentForEdit, updateSiteContent } from '../domain/site-content-admin';
 import {
   deleteAnnouncement, deleteMyNotification, listAnnouncements, listMyNotifications, markNotificationsRead,
   sendAnnouncement,
@@ -44,6 +46,11 @@ export const handlers: Record<ActionName, Handler> = {
   // --- Public site: articles. No member is resolved for these. ---
   listPublishedPosts: (env, _m, [filter]) => listPublishedPosts(env, (filter ?? {}) as never),
   getPublishedPost: (env, _m, [slug]) => getPublishedPost(env, String(slug)),
+  getSiteContent: (env) => getSiteContent(env),
+
+  // --- Site copy (editing) ---
+  getSiteContentForEdit: (env) => getSiteContentForEdit(env),
+  updateSiteContent: (env, m, [section, data]) => updateSiteContent(env, must(m), section, data),
 
   // --- Media ---
   uploadImage: (env, m, [data]) => uploadImage(env, must(m), data),

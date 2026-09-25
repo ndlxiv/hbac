@@ -1,4 +1,4 @@
-import type { PostCategory } from '@hbac/contract';
+import { DEFAULT_SITE_CONTENT, type PostCategory, type SiteContent } from '@hbac/contract';
 import { useQuery } from '@tanstack/react-query';
 import { getApi } from '../api';
 
@@ -20,7 +20,26 @@ export interface PublicPostFilter {
 export const publicKeys = {
   posts: (f: PublicPostFilter) => ['public', 'posts', f] as const,
   post: (slug: string) => ['public', 'post', slug] as const,
+  siteContent: ['public', 'site-content'] as const,
 };
+
+/**
+ * Landing and HBAAC page copy.
+ *
+ * `content` is null only while the first load is in flight, so sections can
+ * show a skeleton rather than flash the built-in defaults and then swap. If
+ * the request fails, the defaults ARE used: a public page must never be blank.
+ */
+export function usePublicSiteContent(): { content: SiteContent | null; loading: boolean } {
+  const q = useQuery({
+    queryKey: publicKeys.siteContent,
+    queryFn: () => getApi().getSiteContent(),
+    staleTime: 60 * 1000,
+  });
+  if (q.data) return { content: q.data, loading: false };
+  if (q.isError) return { content: DEFAULT_SITE_CONTENT, loading: false };
+  return { content: null, loading: true };
+}
 
 export function usePublicPosts(filter: PublicPostFilter = {}) {
   return useQuery({

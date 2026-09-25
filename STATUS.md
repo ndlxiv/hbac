@@ -31,13 +31,13 @@ npm run deploy                           # build + wrangler deploy
 
 ## ⚠️ `main` đã đi trước bản đang chạy — chưa deploy
 
-Phân quyền RBAC, thông báo, upload ảnh R2 và link Fanpage/Discord đã merge vào
+Phân quyền RBAC, thông báo, upload ảnh R2, nội dung trang sửa trên web và link mạng xã hội đã merge vào
 `main` và kiểm thử bằng Playwright trên `wrangler dev`, **nhưng chưa lên
 production**. Deploy theo đúng thứ tự:
 
 ```bash
 npx wrangler r2 bucket create hbac-media          # 1. bucket ảnh (một lần)
-npm run db:migrate:remote                         # 2. migration 0005 → 0007
+npm run db:migrate:remote                         # 2. migration 0005 → 0008
 npm run deploy                                    # 3. code mới
 ```
 
@@ -46,23 +46,21 @@ mọi request đều lỗi (bảng `member_roles` chưa có). Migration 0005 t�
 admin hiện tại sang vai trò **Quản trị viên**, nên không ai mất quyền, và token
 cũ vẫn dùng được nên không ai bị đăng xuất.
 
-## ⚠️ Nội dung trên trang công khai hiện là chữ mẫu
+## Nội dung trang công khai — sửa trên web
 
-Số thành viên, năm thành lập, lịch trình cuộc thi, giải thưởng, FAQ — **toàn bộ do
-Claude bịa ra để dựng khung**. Phải sửa cho đúng trước khi công bố. Đều là hằng số ở
-đầu file:
+Số liệu, hoạt động, đợt tuyển thành viên và toàn bộ thông tin HBAAC sửa tại
+**Nội dung trang** (`/noi-dung`), cho người có quyền `site.manage` (Quản trị
+viên, Ban truyền thông). Không cần deploy.
 
-| File | Hằng số |
-|---|---|
-| `frontend/src/public/sections/About.tsx` | `STATS` |
-| `frontend/src/public/sections/Activities.tsx` | `ACTIVITIES` |
-| `frontend/src/public/sections/Recruitment.tsx` | `SEASON`, `OPEN`, `APPLY_URL`, `STEPS` |
-| `frontend/src/public/CompetitionPage.tsx` | `HBAAC`, `TIMELINE`, `PRIZES`, `FAQ` |
-| `frontend/src/public/components/PublicFooter.tsx` | `CLUB` (địa chỉ) |
-
-Email (`hustbusinessanalyticsclub@gmail.com`) và link Facebook, Instagram, TikTok,
-LinkedIn, Discord là **thông tin thật** do CLB cung cấp, ở
-`frontend/src/public/components/SocialLinks.tsx`.
+- **Đợt tuyển có công tắc bật/tắt.** Đến mùa thì nhập ngày mở/đóng đơn và các
+  mốc, rồi bật; hết mùa thì tắt. Nút "Đăng ký ngay" và trạng thái các mốc tự
+  chạy theo giờ Việt Nam.
+- ⚠️ Nội dung đang seed vẫn là **chữ mẫu** do Claude dựng khung (số thành viên,
+  năm thành lập, lịch và giải thưởng HBAAC, FAQ, link form `https://forms.gle/`).
+  Sửa lại trên web trước khi công bố.
+- Còn trong code: địa chỉ ở footer (`PublicFooter.tsx`, `CLUB.address`) và
+  đoạn văn "HBAC là gì?" (`About.tsx`). Email và link mạng xã hội là thông tin
+  thật (`SocialLinks.tsx`).
 
 ## Việc tiếp theo, theo thứ tự
 
@@ -104,7 +102,13 @@ LinkedIn, Discord là **thông tin thật** do CLB cung cấp, ở
   lai xem được ảnh bìa và ảnh trong bài; `og:image` là URL tuyệt đối; ảnh đang
   dùng không xoá được; chặn path traversal.
 
-**239 test**: 193 api · 33 frontend · 13 công cụ di trú.
+- **Nội dung trang** (local, Playwright): Ban truyền thông sửa số liệu, thêm thẻ
+  hoạt động, sửa HBAAC; khách vãng lai thấy ngay. Công tắc tuyển gen ẩn/hiện cả
+  mục lẫn link trên menu. Nút đăng ký đi đúng ba trạng thái (chưa mở / đang mở /
+  đã đóng) theo ngày; mốc "đang diễn ra" đúng. Link `http` bị từ chối; thành
+  viên thường bị 403; endpoint công khai không lộ tên người sửa.
+
+**293 test**: 235 api · 45 frontend · 13 công cụ di trú.
 
 ## Chưa làm
 

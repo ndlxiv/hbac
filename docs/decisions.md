@@ -8,6 +8,26 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-25 — Nội dung trang công khai lưu trong D1, sửa trên web
+
+Landing and HBAAC copy moved from constants in code to the `site_content`
+table, edited under the new permission `site.manage` (given to the system role
+and "Ban truyền thông").
+
+- **A sixth public action**, `GET /public/site-content`, added deliberately.
+  It reads only `site_content`; the member count stays a typed-in number so the
+  public surface still never touches `members`.
+- **Dates are full Vietnam wall-clock times**, and milestone state and the
+  register button are computed from them at view time. Nobody flips a "done"
+  or "open" flag by hand any more, so a page left alone cannot claim
+  applications are open after the deadline.
+- **Recruitment has an on/off switch.** It happens once a year; outside the
+  season the section and its menu link disappear instead of showing an old
+  calendar. The switch saves on its own, on top of the saved copy, so it never
+  publishes half-finished edits.
+- One JSON document per section, saved per section, so two editors on
+  different tabs do not overwrite each other.
+
 ## 2026-09-25 — Ảnh bài viết lưu trên R2, upload qua contract
 
 Replaces relying on pasted links (Drive hotlinks get rate-limited exactly when

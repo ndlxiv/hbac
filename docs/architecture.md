@@ -3,7 +3,7 @@
 ```
                          ┌───────────────────────────────┐
                          │  shared/contract              │
-                         │  59 actions: method, path,     │
+                         │  62 actions: method, path,     │
                          │  args, auth level              │
                          └──────┬───────────────┬─────────┘
                         generates│               │generates
@@ -47,7 +47,7 @@ itself, and `seo.ts` never gets to write the meta tags for a shared article.
 
 **`shared/contract`** — the frontend and the API never describe the API to each
 other; both read it from one file. Tests assert the invariants the router
-relies on (path params are the leading args, no duplicate routes, exactly five
+relies on (path params are the leading args, no duplicate routes, exactly six
 public actions).
 
 **`Transport`** (`frontend/src/api/transport.ts`) — no screen knows what the

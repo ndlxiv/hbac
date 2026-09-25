@@ -1,5 +1,7 @@
 import type { Permission } from '@hbac/contract';
-import { Bell, ClipboardCheck, FileText, Home, List, PieChart, Plus, Settings, type LucideIcon } from 'lucide-react';
+import {
+  Bell, ClipboardCheck, FileText, Home, LayoutTemplate, List, PieChart, Plus, Settings, type LucideIcon,
+} from 'lucide-react';
 
 /**
  * Route table.
@@ -30,6 +32,7 @@ export const paths = {
   posts: '/bai-viet',
   logs: '/logs',
   notifications: '/thong-bao',
+  siteContent: '/noi-dung',
 } as const;
 
 export type PathKey = keyof typeof paths;
@@ -50,6 +53,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'approvals', path: paths.approvals, icon: ClipboardCheck, label: 'Duyệt' },
   { key: 'notifications', path: paths.notifications, icon: Bell, label: 'Thông báo' },
   { key: 'posts', path: paths.posts, icon: FileText, label: 'Bài viết', permission: 'posts.manage' },
+  { key: 'siteContent', path: paths.siteContent, icon: LayoutTemplate, label: 'Nội dung trang', permission: 'site.manage' },
   { key: 'settings', path: paths.settings, icon: Settings, label: 'Cài đặt' },
   { key: 'logs', path: paths.logs, icon: List, label: 'Logs', permission: 'logs.view' },
 ];

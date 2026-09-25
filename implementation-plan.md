@@ -1,7 +1,7 @@
 # Implementation Plan — Nội dung trang công khai sửa được trên web
 
-> **Trạng thái:** CHỜ DUYỆT. Chưa sửa dòng code nào.
-> Branch: `feat/site-content` (mở khi plan được duyệt).
+> **Trạng thái:** ĐÃ HOÀN THÀNH (25/09/2026) trên branch `feat/site-content`, kiểm thử bằng Playwright trên `wrangler dev`. Chưa deploy.
+> Đã chốt: gán `site.manage` cho Ban truyền thông; seed đợt tuyển ở trạng thái tắt.
 
 ## Vấn đề
 

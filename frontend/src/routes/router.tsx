@@ -22,6 +22,9 @@ import { RequireAuth } from './RequireAuth';
 const Dashboard = lazy(() =>
   import('../pages/dashboard/Dashboard').then((m) => ({ default: m.Dashboard })),
 );
+const SiteContentPage = lazy(() =>
+  import('../pages/site-content/SiteContentPage').then((m) => ({ default: m.SiteContentPage })),
+);
 const PostsAdmin = lazy(() =>
   import('../pages/posts/PostsAdmin').then((m) => ({ default: m.PostsAdmin })),
 );
@@ -94,6 +97,10 @@ export const router = createBrowserRouter([
         element: needs('posts.manage', <Suspense fallback={<Loading />}><PostsAdmin /></Suspense>),
       },
       { path: paths.logs.slice(1), element: needs('logs.view', <Logs />) },
+      {
+        path: paths.siteContent.slice(1),
+        element: needs('site.manage', <Suspense fallback={<Loading />}><SiteContentPage /></Suspense>),
+      },
     ],
   },
 

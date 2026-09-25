@@ -1,19 +1,17 @@
 import { BarChart3, GraduationCap, Users2 } from 'lucide-react';
+import { usePublicSiteContent } from '../../services/public-queries';
+import { Skeleton } from '../components/Skeleton';
 
 /**
- * Figures are declared here rather than counted from the database.
- *
- * Reading them live would mean a public endpoint touching the members table,
- * which is precisely the boundary the whole public surface is built to avoid.
- * They change once a year; editing a constant is the cheaper trade.
+ * The figures are typed in by an editor (Nội dung trang), never counted from
+ * the database: counting members live would mean a public endpoint touching
+ * the members table, which is precisely the boundary the public surface is
+ * built to avoid. Each position keeps its own icon.
  */
-const STATS = [
-  { icon: Users2, value: '120+', label: 'Thành viên' },
-  { icon: GraduationCap, value: '2019', label: 'Năm thành lập' },
-  { icon: BarChart3, value: '30+', label: 'Dự án & hoạt động' },
-];
+const STAT_ICONS = [Users2, GraduationCap, BarChart3];
 
 export function About() {
+  const { content } = usePublicSiteContent();
   return (
     <section id="ve-hbac" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-16 md:px-6 md:py-24">
       <div className="grid gap-10 md:grid-cols-2 md:items-center">
@@ -34,14 +32,19 @@ export function About() {
             </p>
           </div>
 
-          <div className="mt-8 grid grid-cols-3 gap-4">
-            {STATS.map((s) => (
-              <div key={s.label}>
-                <s.icon size={18} className="text-brand-500" />
-                <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{s.value}</p>
-                <p className="text-xs text-slate-400">{s.label}</p>
-              </div>
-            ))}
+          <div className="mt-8 grid grid-cols-3 gap-4" data-testid="about-stats">
+            {content
+              ? content.about.stats.map((s, i) => {
+                  const Icon = STAT_ICONS[i] ?? BarChart3;
+                  return (
+                    <div key={i}>
+                      <Icon size={18} className="text-brand-500" />
+                      <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{s.value}</p>
+                      <p className="text-xs text-slate-400">{s.label}</p>
+                    </div>
+                  );
+                })
+              : STAT_ICONS.map((_, i) => <Skeleton key={i} className="h-20" />)}
           </div>
         </div>
 

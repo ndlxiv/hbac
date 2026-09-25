@@ -16,7 +16,7 @@ invariant in this codebase.
 
 ## The rules
 
-1. **`posts` is the only table a public handler may read.** Not `members`, not
+1. **`posts` and `site_content` are the only tables a public handler may read.** Not `members`, not
    `bills`, not `splits`. The author's display name is joined from `members`
    and that is the entire permitted overlap.
 
@@ -61,7 +61,16 @@ That is allowed, but it should be a decision someone made on purpose.
 
 ## Content on public pages
 
-Figures on the landing page (member count, founding year) are **hard-coded
-constants**, not read from the database. Reading them live would mean a public
-endpoint touching `members`, which is the thing this rule exists to prevent.
-They change once a year; editing a constant is the cheaper trade.
+Landing and HBAAC copy (figures, activities, recruitment round, competition
+schedule, prizes, FAQ) lives in the `site_content` table, edited on the web by
+holders of `site.manage` and read by the public action `getSiteContent`
+(`api/src/domain/site-content.ts`).
+
+- That file reads `site_content` and **nothing else**; a test asserts its only
+  `FROM` is `site_content` and that it never mentions members, money tables,
+  email or `updated_by`. Who edited a section is editor-only
+  (`site-content-admin.ts`).
+- The member count is **typed in by an editor**, never counted from `members`
+  — counting it live is exactly the public-to-members path this rule forbids.
+- Everything is validated on write and again on read (https-only links,
+  bounded lengths, valid dates) and rendered as text, never as HTML.

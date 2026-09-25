@@ -1,41 +1,41 @@
-import { Award, CalendarDays, ExternalLink, HelpCircle, Target, Trophy, Users } from 'lucide-react';
+import { registrationState, timelineState, vnDayMonth } from '@hbac/contract';
+import { Award, CalendarDays, CheckCircle2, ExternalLink, HelpCircle, Target, Trophy, Users } from 'lucide-react';
+import { useNow } from '../hooks/use-now';
+import { usePublicSiteContent } from '../services/public-queries';
+import { Skeleton } from './components/Skeleton';
 
 /**
  * HBAAC — the club's annual business-analytics competition.
  *
- * Information only for this release: the registration button points at a
- * Google Form. Taking sign-ups in-app means a public write endpoint, which
- * needs its own spam protection — a separate decision, deliberately not
- * bundled into a landing page.
+ * All copy is edited on the web (Nội dung trang → HBAAC); the registration
+ * button and the timeline state follow the dates, in Vietnam time.
+ *
+ * The registration button points at an external form. Taking sign-ups in-app
+ * means a public write endpoint, which needs its own spam protection — a
+ * separate decision, deliberately not bundled into a landing page.
  */
-const HBAAC = {
-  season: '2026',
-  tagline: 'Giải phân tích kinh doanh dành cho sinh viên toàn quốc',
-  registerUrl: 'https://forms.gle/',
-  registrationOpen: false,
-} as const;
 
-const TIMELINE = [
-  { date: '01/10', title: 'Mở đăng ký', detail: 'Đăng ký theo đội 3–4 người' },
-  { date: '20/10', title: 'Vòng loại', detail: 'Bài test trắc nghiệm và tình huống ngắn' },
-  { date: '05/11', title: 'Vòng bán kết', detail: 'Giải case thật từ doanh nghiệp tài trợ' },
-  { date: '25/11', title: 'Chung kết', detail: 'Trình bày trước hội đồng giám khảo' },
-];
-
-const PRIZES = [
-  { place: 'Quán quân', value: '20.000.000đ', cls: 'from-amber-400 to-amber-600' },
-  { place: 'Á quân', value: '10.000.000đ', cls: 'from-slate-300 to-slate-500' },
-  { place: 'Quý quân', value: '5.000.000đ', cls: 'from-orange-400 to-orange-700' },
-];
-
-const FAQ = [
-  { q: 'Ai được tham gia?', a: 'Sinh viên đang theo học tại các trường đại học, cao đẳng trên toàn quốc. Không giới hạn ngành học.' },
-  { q: 'Cần kiến thức gì trước?', a: 'Tư duy logic và sự quan tâm tới dữ liệu. Ban tổ chức có buổi training trước vòng loại cho tất cả thí sinh.' },
-  { q: 'Đội thi bao nhiêu người?', a: 'Mỗi đội 3–4 thành viên, có thể đến từ nhiều trường khác nhau.' },
-  { q: 'Chi phí tham gia?', a: 'Hoàn toàn miễn phí.' },
-];
+/** Each highlight position keeps its icon; each prize place keeps its colour. */
+const HIGHLIGHT_ICONS = [Target, Users, Award];
+const PRIZE_COLOURS = ['from-amber-400 to-amber-600', 'from-slate-300 to-slate-500', 'from-orange-400 to-orange-700'];
 
 export function CompetitionPage() {
+  const { content } = usePublicSiteContent();
+  const now = useNow();
+
+  if (!content) {
+    return (
+      <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-16 md:px-6">
+        <Skeleton className="h-64" />
+        <Skeleton className="h-40" />
+      </div>
+    );
+  }
+
+  const HBAAC = content.competition;
+  const reg = registrationState(HBAAC.opensAt, HBAAC.closesAt, now);
+  const states = timelineState(HBAAC.timeline, now);
+
   return (
     <>
       <section className="relative overflow-hidden bg-gradient-to-br from-navy-900 via-navy-800 to-brand-700">
@@ -49,8 +49,8 @@ export function CompetitionPage() {
           <h1 className="mt-5 text-4xl font-extrabold tracking-tight text-white md:text-6xl">HBAAC</h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-brand-100/90 md:text-lg">{HBAAC.tagline}</p>
 
-          <div className="mt-8">
-            {HBAAC.registrationOpen ? (
+          <div className="mt-8" data-testid="competition-cta" data-state={reg}>
+            {reg === 'open' ? (
               <a
                 href={HBAAC.registerUrl}
                 target="_blank"
@@ -61,7 +61,7 @@ export function CompetitionPage() {
               </a>
             ) : (
               <span className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-6 py-3 text-sm font-bold text-white ring-1 ring-white/25">
-                Đăng ký sẽ mở vào tháng 10
+                {reg === 'before' ? `Mở đăng ký từ ${vnDayMonth(HBAAC.opensAt)}` : 'Đã đóng đăng ký'}
               </span>
             )}
           </div>
@@ -70,17 +70,16 @@ export function CompetitionPage() {
 
       <section className="mx-auto w-full max-w-5xl px-4 py-16 md:px-6 md:py-20">
         <div className="grid gap-5 sm:grid-cols-3">
-          {[
-            { icon: Target, title: 'Đề bài thật', body: 'Case do doanh nghiệp tài trợ cung cấp, có dữ liệu thật.' },
-            { icon: Users, title: 'Thi theo đội', body: '3–4 thành viên, khuyến khích đội liên trường.' },
-            { icon: Award, title: 'Được training', body: 'Buổi hướng dẫn miễn phí trước vòng loại.' },
-          ].map((c) => (
-            <div key={c.title} className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <c.icon size={20} className="text-brand-500" />
+          {HBAAC.highlights.map((c, i) => {
+            const Icon = HIGHLIGHT_ICONS[i] ?? Award;
+            return (
+            <div key={i} className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+              <Icon size={20} className="text-brand-500" />
               <h3 className="mt-3 text-base font-bold text-slate-800 dark:text-slate-100">{c.title}</h3>
               <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">{c.body}</p>
             </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 
@@ -90,18 +89,29 @@ export function CompetitionPage() {
             <CalendarDays size={22} className="text-brand-500" /> Lịch trình
           </h2>
           <ol className="mt-8 space-y-3">
-            {TIMELINE.map((t) => (
+            {HBAAC.timeline.map((t, i) => (
               <li
-                key={t.date}
-                className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-100 bg-white p-5 dark:border-navy-700 dark:bg-navy-800"
+                key={i}
+                data-state={states[i]}
+                className={`flex flex-wrap items-center gap-4 rounded-2xl border bg-white p-5 dark:bg-navy-800 ${
+                  states[i] === 'current'
+                    ? 'border-brand-300 ring-2 ring-brand-500/20 dark:border-brand-500/50'
+                    : 'border-slate-100 dark:border-navy-700'
+                } ${states[i] === 'done' ? 'opacity-60' : ''}`}
               >
                 <span className="w-16 shrink-0 text-lg font-bold tabular-nums text-brand-600 dark:text-brand-400">
-                  {t.date}
+                  {vnDayMonth(t.at)}
                 </span>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-base font-bold text-slate-800 dark:text-slate-100">{t.title}</p>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">{t.detail}</p>
+                  {t.detail && <p className="text-sm text-slate-500 dark:text-slate-400">{t.detail}</p>}
                 </div>
+                {states[i] === 'done' && <CheckCircle2 size={20} className="shrink-0 text-emerald-500" />}
+                {states[i] === 'current' && (
+                  <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+                    Đang diễn ra
+                  </span>
+                )}
               </li>
             ))}
           </ol>
@@ -113,9 +123,9 @@ export function CompetitionPage() {
           <Trophy size={22} className="text-brand-500" /> Giải thưởng
         </h2>
         <div className="mt-8 grid gap-5 sm:grid-cols-3">
-          {PRIZES.map((p) => (
-            <div key={p.place} className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <div className={`h-1.5 bg-gradient-to-r ${p.cls}`} />
+          {HBAAC.prizes.map((p, i) => (
+            <div key={i} className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800">
+              <div className={`h-1.5 bg-gradient-to-r ${PRIZE_COLOURS[i] ?? PRIZE_COLOURS[2]}`} />
               <div className="p-6">
                 <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{p.place}</p>
                 <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{p.value}</p>
@@ -125,15 +135,16 @@ export function CompetitionPage() {
         </div>
       </section>
 
+      {HBAAC.faq.length > 0 && (
       <section className="bg-slate-50 py-16 md:py-20 dark:bg-navy-950">
         <div className="mx-auto w-full max-w-3xl px-4 md:px-6">
           <h2 className="flex items-center gap-2 text-2xl font-bold text-slate-900 md:text-3xl dark:text-white">
             <HelpCircle size={22} className="text-brand-500" /> Câu hỏi thường gặp
           </h2>
           <div className="mt-8 space-y-3">
-            {FAQ.map((f) => (
+            {HBAAC.faq.map((f, i) => (
               <details
-                key={f.q}
+                key={i}
                 className="group rounded-2xl border border-slate-100 bg-white p-5 dark:border-navy-700 dark:bg-navy-800"
               >
                 <summary className="cursor-pointer list-none text-base font-bold text-slate-800 marker:hidden dark:text-slate-100">
@@ -145,6 +156,7 @@ export function CompetitionPage() {
           </div>
         </div>
       </section>
+      )}
     </>
   );
 }

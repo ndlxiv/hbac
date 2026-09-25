@@ -29,6 +29,7 @@ import type {
 import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { Announcement, AnnouncementInput, NotificationFilter, NotificationPage } from './notifications.js';
 import type { MediaItem, UploadImageInput } from './media.js';
+import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 
 /**
  * public = no credential. session = any signed-in member. A Permission = a
@@ -65,6 +66,8 @@ export const ACTIONS = {
   // --- Public site: articles. The ONLY unauthenticated reads in the system. ---
   listPublishedPosts:   { method: 'GET', path: '/public/posts',        args: ['filter'], auth: 'public' },
   getPublishedPost:     { method: 'GET', path: '/public/posts/:slug',  args: ['slug'],   auth: 'public' },
+  // Landing and HBAAC page copy. Reads the site_content table and nothing else.
+  getSiteContent:       { method: 'GET', path: '/public/site-content', args: [],       auth: 'public' },
 
   // --- Session: own account ---
   getData:              { method: 'GET',   path: '/app-data',            args: [],                                  auth: 'session' },
@@ -145,6 +148,10 @@ export const ACTIONS = {
   listMedia:            { method: 'GET',    path: '/media',            args: [],                                 auth: 'posts.manage' },
   deleteMedia:          { method: 'DELETE', path: '/media/:mediaId',   args: ['mediaId'],                        auth: 'posts.manage' },
 
+  // --- Public site copy: editing (reading is the public getSiteContent) ---
+  getSiteContentForEdit:{ method: 'GET',   path: '/site-content',           args: [],                        auth: 'site.manage' },
+  updateSiteContent:    { method: 'PATCH', path: '/site-content/:section',  args: ['section', 'data'],       auth: 'site.manage' },
+
   // --- Email configuration ---
   getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: [],                                 auth: 'settings.manage' },
   updateMailSettings:   { method: 'PATCH', path: '/settings/mail',        args: ['settings'],                       auth: 'settings.manage' },
@@ -165,6 +172,10 @@ export const ACTION_NAMES = Object.keys(ACTIONS) as ActionName[];
 export interface ApiSignatures {
   listPublishedPosts: [[filter: { category?: PostCategory; limit?: number; offset?: number }], PostListResult];
   getPublishedPost: [[slug: string], PublicPostDetail];
+  getSiteContent: [[], SiteContent];
+  getSiteContentForEdit: [[], SiteContentForEdit];
+  /** Returns the section as saved (validated and normalised). */
+  updateSiteContent: [[section: SiteSection, data: unknown], SiteContent];
 
   listAllPosts: [[], AdminPost[]];
   getPostForEdit: [[postId: number], AdminPost];
