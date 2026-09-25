@@ -1,15 +1,15 @@
 # Implementation Plans
 
-- **Plan D:** Hoàn thiện hệ thống: vòng đời thành viên qua các gen, bàn giao, danh bạ (ĐANG LÀM, gộp C và B)
-- **Plan C:** Màn Cài đặt (gộp vào D, làm theo lựa chọn khuyến nghị)
-- **Plan B:** Video recap HBAAC (gộp vào D: YouTube + Facebook, một video)
+- **Plan D:** Hoàn thiện hệ thống: vòng đời thành viên qua các gen, bàn giao, danh bạ (ĐÃ CODE + TEST, commit local, chưa push/deploy)
+- **Plan C:** Màn Cài đặt (ĐÃ CODE trong D, theo lựa chọn khuyến nghị)
+- **Plan B:** Video recap HBAAC (ĐÃ CODE trong D: YouTube + Facebook, một video)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy 26/09/2026)
 
 ---
 
 # Plan D: Hoàn thiện hệ thống cho người dùng, và vòng đời qua các gen
 
-> **Trạng thái:** ĐANG LÀM trên branch `feat/generations-handover`.
+> **Trạng thái:** ĐÃ CODE VÀ TEST trên branch `feat/generations-handover`.
 > **Chỉ commit local.** Không push, không deploy cho tới khi bạn kiểm tra xong.
 > Tài liệu hệ thống (diagram, User Story, Use Case): `docs/system/`.
 

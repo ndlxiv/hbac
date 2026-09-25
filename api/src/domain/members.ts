@@ -40,7 +40,10 @@ export async function addMember(env: Env, actor: Member, info: NewMemberInput): 
   try {
     // No roles on creation: granting one is a separate, escalation-checked
     // step (setMemberRoles), so adding a person can never also empower them.
-    result = await env.DB.prepare('INSERT INTO members (full_name, email) VALUES (?, ?)')
+    // Joins the current gen, the same as someone added through a gen change.
+    result = await env.DB.prepare(
+      "INSERT INTO members (full_name, email, gen_id) VALUES (?, ?, (SELECT id FROM generations WHERE status = 'current'))",
+    )
       .bind(fullName, email)
       .run();
   } catch (e) {

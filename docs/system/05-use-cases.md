@@ -136,7 +136,7 @@ User Story liên quan.
 
 **Luồng thay thế A1: lần đầu hoặc quên mật khẩu**
 
-1. Người dùng bấm "Lần đầu / Quên mật khẩu", nhập email.
+1. Người dùng bấm "Quên mật khẩu?" ở màn đăng nhập, nhập email.
 2. Hệ thống kiểm tra chờ 60 giây giữa hai lần và trần 30 mã mỗi giờ toàn hệ
    thống.
 3. Nếu email hợp lệ và đang hoạt động, hệ thống lưu mã 6 số (10 phút) và gửi
@@ -159,7 +159,7 @@ User Story liên quan.
 Nhật ký ghi `LOGIN` hoặc `PASSWORD_SET`.
 
 **Quy tắc nghiệp vụ**: quyền không nằm trong token, được nạp lại từ D1 ở mỗi
-request. Cựu thành viên đăng nhập bình thường (Plan D). Đổi mật khẩu hoặc khoá
+request. Cựu thành viên đăng nhập bình thường. Đổi mật khẩu hoặc khoá
 tài khoản thu hồi mọi token cũ.
 
 **User Story**: US-01-01, US-01-02, US-01-03, US-01-05.
@@ -172,7 +172,7 @@ tài khoản thu hồi mọi token cũ.
 |---|---|
 | **Tác nhân** | Thành viên (không phải cựu thành viên) |
 | **Mục tiêu** | Ghi một khoản đã ứng và chia cho người tham gia |
-| **Tiền điều kiện** | Đã đăng nhập; `status = active` (Plan D). Người ứng nên đã khai tài khoản ngân hàng để QR đúng |
+| **Tiền điều kiện** | Đã đăng nhập; `status = active`. Người ứng nên đã khai tài khoản ngân hàng để QR đúng |
 | **Kích hoạt** | Mở `/create-bill` |
 
 **Luồng chính**
@@ -185,7 +185,7 @@ tài khoản thu hồi mọi token cũ.
 4. Người tạo chọn có gửi email hay không, rồi bấm Tạo.
 5. Hệ thống kiểm tra: nội dung có, tổng lớn hơn 0, có ít nhất một người, có người
    ứng; chia tuỳ chỉnh thì tổng các phần bằng tổng bill và không phần nào âm.
-6. Hệ thống kiểm tra (Plan D): người tạo không phải cựu thành viên; người ứng và
+6. Hệ thống kiểm tra: người tạo không phải cựu thành viên; người ứng và
    mọi người tham gia là thành viên đang hoạt động.
 7. Hệ thống chia đều (phần dư cộng cho người đầu danh sách) nếu cần.
 8. Hệ thống ghi bill và mọi phần trong một batch; phần của người ứng ghi `PAID`.
@@ -205,8 +205,8 @@ tài khoản thu hồi mọi token cũ.
 | Mã | Tình huống | Kết quả |
 |---|---|---|
 | E1 | Dữ liệu thiếu hoặc sai (bước 5) | 400 kèm lý do cụ thể |
-| E2 | Người tạo là cựu thành viên (Plan D) | 403 |
-| E3 | Có cựu thành viên hoặc người bị khoá trong danh sách hoặc làm người ứng (Plan D) | 400 |
+| E2 | Người tạo là cựu thành viên | 400 "Cựu thành viên không tạo bill mới được." Giao diện đã ẩn mục Tạo bill và đưa `/create-bill` về `/portal` |
+| E3 | Có cựu thành viên hoặc người bị khoá trong danh sách hoặc làm người ứng | 400 |
 | E4 | Có id thành viên không tồn tại | 400 "Có thành viên không tồn tại." |
 
 **Hậu điều kiện**: một bill và đủ số phần, tổng các phần bằng tổng bill. Nhật ký
@@ -306,7 +306,7 @@ chờ họ.
 **Hậu điều kiện**: phần `PAID` có ngày trả; bill có thể `DONE`.
 
 **Quy tắc nghiệp vụ**: chỉ người ứng xác nhận được. Trạng thái cựu thành viên
-không làm mất quyền này của cả hai phía (Plan D).
+không làm mất quyền này của cả hai phía.
 
 **User Story**: US-03-01, US-03-02, US-03-03.
 
@@ -388,10 +388,10 @@ lời báo (`SETTLE_DIRECT` và `APPROVE_PAYMENT`), để đối soát phân bi�
 | E3 | Huỷ khi đã có người `PAID` | 400: hoàn tiền và bỏ ghi nhận trước |
 | E4 | Thiếu lý do huỷ | 400 |
 
-> **Giả định (Plan D):** khi sửa toàn bộ, luật "không chọn cựu thành viên hoặc
-> người bị khoá" áp dụng cho người **mới thêm** vào bill; người đã có trong bill
-> từ trước mà nay thành cựu thì được giữ nguyên. Một cựu thành viên là người tạo
-> bill vẫn sửa, huỷ được bill đó theo đúng các luật trên.
+Luật cựu thành viên khi sửa toàn bộ: không được **thêm mới** cựu thành
+viên hoặc người bị khoá vào bill; người đã có trong bill từ trước mà nay thành cựu
+thì được giữ nguyên. Một cựu thành viên là người tạo bill vẫn sửa, huỷ được bill
+đó theo đúng các luật trên.
 
 **Hậu điều kiện**: tổng các phần luôn bằng tổng bill; bill huỷ ra khỏi sổ nợ và
 khỏi nhắc nợ.
@@ -413,8 +413,9 @@ khỏi nhắc nợ.
 
 1. Người gửi nhập tiêu đề (tối đa 120 ký tự) và nội dung (tối đa 2000 ký tự).
 2. Người gửi chọn người nhận: cả CLB, theo vai trò, hoặc từng người (tối đa 90).
-3. Hệ thống quy nhóm nhận ra danh sách người: chỉ tài khoản `active = 1`; với
-   "cả CLB", chỉ thành viên, không gồm cựu thành viên (Plan D).
+3. Hệ thống quy nhóm nhận ra danh sách người: chỉ tài khoản `active = 1` và
+   `status = active`. Cựu thành viên không nhận thông báo thủ công ở bất kỳ nhóm
+   nào, kể cả khi được chọn đích danh.
 4. Hệ thống lưu thông báo và tạo một dòng trong hộp thư mỗi người nhận.
 5. Người gửi thấy thông báo trong danh sách đã gửi, kèm số người nhận và số đã
    đọc.
@@ -429,10 +430,6 @@ thì xoá luôn bản ghi thông báo và báo lỗi.
 
 **Quy tắc nghiệp vụ**: thông báo thủ công chỉ trong app, không gửi email, để dành
 hạn mức email cho nhắc nợ. Người gia nhập sau không thấy thông báo cũ.
-
-> **Giả định (Plan D):** gửi theo vai trò hoặc từng người vẫn có thể chọn cựu
-> thành viên nếu chọn đích danh; chỉ "cả CLB" loại cựu thành viên. Cựu thành
-> viên không giữ vai trò nên gửi theo vai trò tự nhiên không tới họ.
 
 **User Story**: US-04-02.
 
@@ -466,9 +463,10 @@ xoá vai trò hệ thống (400).
 
 **Hậu điều kiện**: quyền của người giữ vai trò đổi ngay ở request tiếp theo.
 
-> **Giả định (Plan D):** xoá vai trò đóng các dòng `role_history` đang mở của
-> vai trò đó (ghi `revoked_at`) và giữ lịch sử bằng `role_name`; ghi chú bàn
-> giao của vai trò bị xoá theo. Cần chốt có giữ ghi chú hay không.
+Xoá vai trò: trước khi xoá, hệ thống ghi một dòng `revoke` vào `role_history` cho
+mọi người đang giữ vai trò đó (ở gen hiện tại). Lịch sử được giữ vì `role_history`
+lưu `role_name` và không có khoá ngoại tới `roles`; ghi chú bàn giao của vai trò
+đó thì bị xoá theo.
 
 **User Story**: US-05-01, US-05-02.
 
@@ -480,7 +478,7 @@ xoá vai trò hệ thống (400).
 |---|---|
 | **Tác nhân** | Người có `members.manage` |
 | **Mục tiêu** | Cho một thành viên giữ đúng tập vai trò |
-| **Tiền điều kiện** | Người được gán là thành viên (không phải cựu, Plan D) |
+| **Tiền điều kiện** | Người được gán là thành viên (không phải cựu) |
 | **Kích hoạt** | Cài đặt, tab Thành viên, bấm vào chip vai trò của một người |
 
 **Luồng chính**
@@ -490,12 +488,12 @@ xoá vai trò hệ thống (400).
 3. Với mỗi vai trò thay đổi, hệ thống kiểm tra người dùng có mọi quyền của nó.
 4. Nếu người được gán mất vai trò Quản trị viên, hệ thống kiểm tra còn Quản trị
    viên khác đang hoạt động, không phải cựu.
-5. Hệ thống thay tập vai trò trong một batch; ghi `role_history` (đóng dòng của
-   vai trò bị thu, mở dòng của vai trò được cấp, ở gen hiện tại) (Plan D).
-6. Người được gán nhận thông báo vai trò được cấp hoặc bị thu (Plan D).
+5. Hệ thống thay tập vai trò trong một batch; ghi `role_history` (`revoke` cho
+   vai trò bị thu, `grant` cho vai trò được cấp, ở gen hiện tại).
+6. Người được gán nhận `ROLE_GRANTED` hoặc `ROLE_REVOKED`.
 
 **Ngoại lệ**: vai trò không tồn tại (400); vượt quyền (403); gỡ Quản trị viên cuối
-(400); người được gán là cựu thành viên (400, Plan D).
+(400); người được gán là cựu thành viên (400).
 
 **Hậu điều kiện**: quyền đổi ngay; menu của người được gán cập nhật trong vòng 5
 phút mà không cần đăng nhập lại.
@@ -504,81 +502,89 @@ phút mà không cần đăng nhập lại.
 
 ---
 
-### UC-10. Chuyển gen (Plan D)
+### UC-10. Chuyển gen
 
 | | |
 |---|---|
 | **Tác nhân** | Quản trị viên (`generations.manage`); thành viên và cựu thành viên nhận thông báo |
 | **Mục tiêu** | Bắt đầu gen mới trong một lần xác nhận: thêm người mới, cho người rời, bàn giao vai trò |
 | **Tiền điều kiện** | Có đúng một gen hiện tại; email đã cấu hình nếu muốn gửi lời mời |
-| **Kích hoạt** | `/generations`, bấm "Chuyển gen" |
+| **Kích hoạt** | `/generations`, bấm "Chuyển gen" (mở `/generations/new`) |
 
 **Luồng chính**
 
-1. **Bước 1, gen mới**: nhập tên, nhiệm kỳ, ngày bắt đầu. Hệ thống báo ngay nếu
-   tên trống hoặc trùng.
-2. **Bước 2, thành viên mới**: dán danh sách "Họ tên, email" hoặc thêm từng
-   người. Hệ thống chuẩn hoá (bỏ khoảng trắng, bỏ dòng trống) và đánh dấu dòng
-   lỗi: email sai, trùng trong danh sách, trùng người đã có kể cả cựu thành viên.
-3. **Bước 3, ở lại hay rời đi**: mọi thành viên mặc định ở lại. Người dùng đánh
-   dấu người rời kèm lý do. Hệ thống hiện số tiền còn nợ và còn được nợ của mỗi
-   người rời, kèm cảnh báo "vẫn đăng nhập được với tư cách cựu thành viên để tất
-   toán".
-4. **Bước 4, chuyển giao vai trò**: với mỗi vai trò, chọn người giữ ở gen mới
-   (từ người ở lại và người mới). Mặc định giữ người cũ nếu họ ở lại. Chỉ thao
-   tác được vai trò mình đủ quyền.
-5. **Bước 5, xem lại và xác nhận**: tóm tắt thay đổi, chọn có gửi lời mời cho
-   người mới, soạn lời chào gửi cả CLB. Hệ thống gọi xem trước và hiện lỗi, cảnh
-   báo.
-6. Người dùng bấm Xác nhận.
-7. Hệ thống kiểm tra lại toàn bộ trên dữ liệu hiện tại.
-8. Hệ thống thực hiện một `db.batch`: tạo gen mới `current`, gen cũ `archived`;
+1. Hệ thống tải ngữ cảnh (`getHandoverContext`): gen hiện tại, các gen, thành
+   viên kèm vai trò và công nợ từng người.
+2. **Bước 1, gen mới**: nhập tên (tối đa 40 ký tự), nhiệm kỳ, ngày bắt đầu.
+3. **Bước 2, thành viên mới**: dán danh sách (mỗi dòng "Họ tên, email", "Họ tên
+   <email>" hoặc dán từ bảng tính) hoặc thêm từng người. Dòng không đọc được bị
+   đánh dấu ngay; email trùng người đã có được báo khi xem trước (với cựu thành
+   viên thì gợi ý kích hoạt lại).
+4. **Bước 3, ở lại hay rời đi**: mọi thành viên mặc định ở lại. Người dùng đánh
+   dấu người rời, lý do tuỳ chọn. Hệ thống hiện số tiền còn nợ và còn được nợ
+   (tính cả khoản đang chờ xác nhận) của mỗi người rời.
+5. **Bước 4, chuyển giao vai trò**: bước này điền sẵn người đang giữ từng vai
+   trò (trừ người vừa đánh dấu rời). Người dùng chọn tập vai trò của từng người
+   ở gen mới (người ở lại theo id, người mới theo email). Người không được nhắc tới
+   giữ nguyên vai trò; người rời luôn mất hết.
+6. **Bước 5, xem lại và xác nhận**: tóm tắt, chọn có gửi lời mời cho người mới,
+   soạn lời chào (tối đa 1000 ký tự). Hệ thống gọi `previewHandover` và hiện lỗi,
+   cảnh báo.
+7. Người dùng bấm Xác nhận; SPA gọi `startNewGeneration`.
+8. Hệ thống kiểm tra lại toàn bộ bằng cùng hàm trên dữ liệu hiện tại.
+9. Hệ thống thực hiện một `db.batch`: gen cũ `archived`, tạo gen mới `current`;
    thêm người mới vào gen mới; người rời thành `alumni`, ghi lý do, thu mọi vai
-   trò; gán vai trò theo bước 4; ghi `role_history`; tạo thông báo (vai trò được
-   cấp, bị thu, bị chuyển thành cựu kèm nhắc tất toán nếu còn nợ, lời chào gen
-   mới cho thành viên đang hoạt động); ghi nhật ký.
-9. Sau khi batch thành công, nếu đã chọn, hệ thống gửi email mời người mới.
-10. Hệ thống hiện kết quả.
+   trò; gán vai trò theo bước 4; ghi `role_history` (`grant`, `keep`, `revoke`);
+   tạo thông báo `ROLE_GRANTED`, `ROLE_REVOKED`, `MEMBER_LEFT`, `GEN_STARTED`
+   (lời chào tới thành viên đang hoạt động); ghi nhật ký.
+10. Sau khi batch thành công, nếu đã chọn, hệ thống gửi mỗi người mới một email
+    chào mừng (`sendInviteEmails`, mẫu `templates.invite`): **không kèm mã**, có
+    nút tới `/login` và hướng dẫn bấm "Quên mật khẩu?" để nhận mã rồi đặt mật
+    khẩu.
+11. Hệ thống hiện kết quả: gen mới, số người thêm, số người rời, số thay đổi vai
+    trò, số lời mời gửi được và thất bại.
 
 **Luồng thay thế**
 
 - A1. Người dùng quay lại bước trước: dữ liệu các bước đã nhập được giữ.
 - A2. Không có người mới hoặc không ai rời: hợp lệ.
-- A3. Gửi email mời thất bại cho một số người: chuyển gen vẫn giữ; kết quả liệt
-  kê người chưa nhận được, Quản trị viên gửi lại bằng "Mời / đặt lại mật khẩu".
+- A3. Gửi email mời thất bại cho một số người (`invitesFailed > 0`, chỉ đếm email
+  gửi không được): chuyển gen vẫn giữ; Quản trị viên gửi mã bằng "Gửi mã đặt mật
+  khẩu" ở tab Thành viên, hoặc người mới tự bấm "Quên mật khẩu?".
 
 **Ngoại lệ**
 
 | Mã | Tình huống | Kết quả |
 |---|---|---|
-| E1 | Tên gen trống hoặc trùng | Lỗi, chặn xác nhận |
-| E2 | Email người mới sai, trùng trong danh sách, trùng người đã có | Lỗi, chặn |
-| E3 | Sau khi chuyển không còn Quản trị viên đang hoạt động, không phải cựu | Lỗi, chặn |
-| E4 | Cấp hoặc thu vai trò vượt quyền người thực hiện | Lỗi, chặn |
-| E5 | Giao vai trò cho người đang được đánh dấu rời | Lỗi, chặn |
-| E6 | Dữ liệu đổi giữa xem trước và xác nhận làm phát sinh lỗi | 400 kèm danh sách, không ghi gì |
+| E1 | Tên gen trống, quá dài hoặc trùng; ngày bắt đầu sai | Lỗi, chặn xác nhận |
+| E2 | Người mới thiếu tên, email sai, trùng trong danh sách, trùng người đã có; quá 200 người | Lỗi, chặn |
+| E3 | Sau khi chuyển không còn thành viên **cũ**, ở lại, không bị khoá, giữ Quản trị viên (người mới không được tính) | Lỗi `NO_ADMIN_LEFT`, chặn |
+| E4 | Cấp hoặc thu vai trò vượt quyền người thực hiện | Lỗi `ROLE_ESCALATION`, chặn |
+| E5 | Giao vai trò cho người rời hoặc cựu thành viên | Lỗi `ROLE_FOR_ALUMNI`, chặn |
+| E6 | Dữ liệu đổi giữa xem trước và xác nhận làm phát sinh lỗi | 400 kèm lỗi đầu tiên, không ghi gì |
 | E7 | Một lệnh trong batch lỗi | Không có thay đổi nào được lưu |
 
-Cảnh báo (không chặn): người rời còn nợ hoặc còn được nợ; vai trò thường không
-còn ai giữ; người thực hiện tự thu vai trò của chính mình.
+Cảnh báo (không chặn): người rời còn nợ hoặc còn được nợ; người thực hiện tự
+chuyển mình thành cựu; vai trò đang có người giữ sẽ không còn ai; vai trò đổi
+người mà chưa có ghi chú bàn giao. Bảng mã đầy đủ ở
+[03-luong-nghiep-vu.md, mục 9](03-luong-nghiep-vu.md#9-chuyển-gen-wizard-5-bước).
 
 **Hậu điều kiện**: đúng một gen hiện tại; cựu thành viên không còn vai trò; luôn
 còn Quản trị viên; `role_history` phản ánh đủ; không bao giờ có trạng thái nửa
 vời.
 
-**Quy tắc nghiệp vụ**: Luật an toàn 1 đến 5 của Plan D. Xem trước và thực thi dùng
-chung một hàm kiểm tra. Nợ của người rời **không** chuyển sang ai và **không**
+**Quy tắc nghiệp vụ**: luôn còn Quản trị viên đang hoạt động; chống leo thang
+quyền (`assertCanGrant`); cựu thành viên không giữ vai trò; toàn bộ là một
+`db.batch`; email và tên gen không trùng. Xem trước và thực thi dùng chung một
+hàm kiểm tra. Email mời không phát mã, nên không bị hạn 10 phút của OTP hay trần
+30 mã mỗi giờ. Nợ của người rời **không** chuyển sang ai và **không**
 được xoá.
-
-> **Giả định:** lời mời gửi người mới là email hướng dẫn vào `/login` và dùng
-> "Lần đầu / Quên mật khẩu", không phát OTP ngay (xem
-> [03-luong-nghiep-vu.md, mục 9](03-luong-nghiep-vu.md#9-chuyển-gen-wizard-5-bước-plan-d)).
 
 **User Story**: US-06-01 đến US-06-06, US-04-04.
 
 ---
 
-### UC-11. Chuyển một người thành cựu thành viên, kích hoạt lại (Plan D)
+### UC-11. Chuyển một người thành cựu thành viên, kích hoạt lại
 
 | | |
 |---|---|
@@ -589,24 +595,26 @@ chung một hàm kiểm tra. Nợ của người rời **không** chuyển sang 
 
 **Luồng chính (chuyển thành cựu)**
 
-1. Người dùng chọn "Chuyển thành cựu thành viên".
-2. Hệ thống hiện số tiền người đó còn nợ và còn được nợ, cùng các vai trò sẽ bị
-   thu.
-3. Người dùng nhập lý do và xác nhận.
+1. Người dùng chọn "Chuyển thành cựu thành viên" trong menu thao tác của dòng
+   (Cài đặt, tab Thành viên).
+2. Một bảng mở ra, hiện trước tiên số tiền người đó còn nợ và còn được nợ
+   (`getMemberStanding`), cùng các vai trò sẽ bị thu.
+3. Người dùng nhập lý do (tuỳ chọn, tối đa 200 ký tự) và xác nhận.
 4. Hệ thống kiểm tra: sau khi thu vai trò vẫn còn Quản trị viên đang hoạt động;
    người dùng đủ quyền thu từng vai trò (`assertCanGrant`).
 5. Hệ thống trong một batch: `status = alumni`, ghi lý do và thời điểm, thu mọi
-   vai trò, đóng dòng `role_history`, tạo thông báo cho người đó (kèm nhắc tất
-   toán nếu còn nợ), ghi nhật ký.
+   vai trò, ghi `revoke` vào `role_history`; sau đó gửi `MEMBER_LEFT` cho người
+   đó (kèm số tiền còn nợ nếu có) và ghi nhật ký.
 
 **Luồng thay thế A1: kích hoạt lại**
 
-1. Người dùng chọn "Kích hoạt lại" ở một cựu thành viên.
-2. Hệ thống đặt `status = active`, giữ `gen_id`, không trả lại vai trò.
+1. Người dùng chọn "Kích hoạt lại thành viên" ở một cựu thành viên và xác nhận.
+2. Hệ thống đặt `status = active`, xoá thời điểm và lý do rời, giữ `gen_id`,
+   không trả lại vai trò; gửi `MEMBER_RETURNED`.
 3. Người đó lại được chọn vào bill mới và nhận thông báo cả CLB.
 
-**Ngoại lệ**: người đó là Quản trị viên cuối (400); vượt quyền thu vai trò (403);
-thiếu lý do (400); người đó đã ở trạng thái đích (400).
+**Ngoại lệ**: người đó là Quản trị viên cuối (400); vượt quyền thu vai trò (400
+kèm lý do); lý do quá 200 ký tự (400); người đó đã ở trạng thái đích (400).
 
 **Hậu điều kiện**: cựu thành viên vẫn đăng nhập, trả nợ, xác nhận tiền đã nhận;
 không tạo bill, không giữ vai trò.
@@ -618,28 +626,29 @@ riêng chặn đăng nhập.
 
 ---
 
-### UC-12. Viết và đọc ghi chú bàn giao (Plan D)
+### UC-12. Viết và đọc ghi chú bàn giao
 
 | | |
 |---|---|
-| **Tác nhân** | Người đang giữ một vai trò |
+| **Tác nhân** | Người đang giữ một vai trò; người có `generations.manage` |
 | **Mục tiêu** | Truyền lại việc đang dở và thông tin vận hành cho người kế nhiệm |
 | **Tiền điều kiện** | Người dùng đang giữ ít nhất một vai trò |
-| **Kích hoạt** | Hồ sơ, Vai trò của tôi; hoặc thông báo vừa được cấp vai trò |
+| **Kích hoạt** | Hồ sơ của mình (`/members/:memberId`), mục "Ghi chú bàn giao"; thông báo `ROLE_GRANTED` (dẫn tới hồ sơ); hoặc, với người có `generations.manage`, màn "Gen & bàn giao" |
 
 **Luồng chính**
 
-1. Hệ thống liệt kê các vai trò người dùng đang giữ, với mỗi vai trò: quyền, ghi
-   chú của gen hiện tại (sửa được) và ghi chú các gen trước (chỉ đọc), mới nhất
-   trước.
+1. Với mỗi vai trò, hệ thống trả (`getHandoverNotes`) ghi chú mọi gen, mới nhất
+   trước, và cờ `canEdit`; chỉ ghi chú của gen hiện tại sửa được.
 2. Người dùng viết hoặc sửa ghi chú của gen hiện tại và lưu.
-3. Hệ thống kiểm tra người dùng đang giữ vai trò đó, lưu (một ghi chú mỗi vai
-   trò mỗi gen), ghi người sửa và thời điểm.
+3. Hệ thống kiểm tra người dùng đang giữ vai trò đó hoặc có
+   `generations.manage`, lưu (một ghi chú mỗi vai trò mỗi gen), ghi người sửa và
+   thời điểm.
 
 **Luồng thay thế A1: người kế nhiệm**: sau khi được giao vai trò (UC-09 hoặc
-UC-10), người kế nhiệm mở Vai trò của tôi và đọc ngay ghi chú các gen trước.
+UC-10), người kế nhiệm mở hồ sơ của mình và đọc ngay ghi chú các gen trước.
 
-**Ngoại lệ**: không giữ vai trò (403); sửa ghi chú của gen đã lưu trữ (400).
+**Ngoại lệ**: không giữ vai trò và không có `generations.manage` (403); nội dung
+quá dài (400).
 
 **Hậu điều kiện**: ghi chú gắn với vai trò và gen, không gắn với người, nên không
 mất khi người viết rời CLB.
@@ -647,8 +656,8 @@ mất khi người viết rời CLB.
 **Quy tắc nghiệp vụ**: ghi chú không đi vào email, thông báo hay danh bạ. Không
 nên ghi mật khẩu thật, chỉ ghi nơi để mật khẩu.
 
-> **Giả định:** quyền đọc như ở [02-du-lieu.md, mục 3](02-du-lieu.md#3-dữ-liệu-nào-công-khai-dữ-liệu-nào-chỉ-thành-viên-thấy):
-> chỉ người đang giữ vai trò.
+Quyền đọc chi tiết ở [02-du-lieu.md, mục 3](02-du-lieu.md#3-dữ-liệu-nào-công-khai-dữ-liệu-nào-chỉ-thành-viên-thấy).
+Người đã thôi giữ vai trò không đọc được nữa; Quản trị viên đọc được mọi vai trò.
 
 **User Story**: US-06-09, US-07-04.
 
@@ -671,8 +680,12 @@ nên ghi mật khẩu thật, chỉ ghi nơi để mật khẩu.
 3. Hệ thống kiểm tra mục đó: số mục đúng giới hạn (vd. đúng 3 số liệu, 1 đến 3
    giải), chữ không trống và không quá dài, link chỉ `https://`, ngày giờ đúng
    dạng giờ Việt Nam và tồn tại, biểu tượng thuộc danh sách cho phép.
-4. Với HBAAC (Plan B): link video recap được chuẩn hoá về nền tảng và mã video;
-   chỉ nhận YouTube hoặc Facebook.
+4. Với HBAAC: link video recap (`recapVideoUrl`, để trống là không có video) phải
+   qua được `parseVideoUrl` (`shared/contract/src/video.ts`): chỉ link `https` của
+   YouTube (`watch?v=`, `youtu.be/`, `/shorts/`, `/live/`, `/embed/`) hoặc
+   Facebook (`/<trang>/videos/<số>`, `/watch/?v=<số>`, `/reel/<số>`,
+   `fb.watch/<mã>`). Tiêu đề `recapTitle` tuỳ chọn, tối đa 120 ký tự. Editor
+   kiểm tra cùng hàm này và hiện khung xem trước ngay khi dán.
 5. Hệ thống lưu mục đó, ghi người sửa, ghi nhật ký.
 6. Khách vãng lai thấy nội dung mới ở lần tải trang sau.
 
@@ -692,11 +705,9 @@ sửa không bao giờ ra trang công khai.
 **Quy tắc nghiệp vụ**: trạng thái nút đăng ký và các mốc tính lúc xem theo giờ
 Việt Nam, không ai bật tay "đã mở" hay "đã xong". Trang chỉ nhúng URL tự dựng từ
 nền tảng và mã video, không nhúng nguyên chuỗi người dùng dán. Iframe chỉ nạp khi
-khách bấm phát.
-
-> **Giả định (Plan B):** theo mục D9 của Plan D, HBAAC có **một** video
-> (`recapVideoUrl`), không phải danh sách tối đa 6 như bản Plan B gốc. Để trống
-> là ẩn mục video.
+khách bấm phát. CSP `frame-src` chỉ cho phép `https://www.youtube-nocookie.com`
+và `https://www.facebook.com`. HBAAC có **một** video recap; mục "Nhìn lại mùa
+trước" nằm trước FAQ và ẩn khi không có video.
 
 **User Story**: US-09-01 đến US-09-05.
 
@@ -741,7 +752,7 @@ D1.
 
 ---
 
-### UC-15. Cấu hình email Gmail bằng App Password (Plan C)
+### UC-15. Cấu hình email Gmail bằng App Password
 
 | | |
 |---|---|
@@ -754,11 +765,14 @@ D1.
 
 1. Người dùng mở hướng dẫn "Lấy App Password ở đâu?" (3 bước, link
    `myaccount.google.com/apppasswords`) và tạo App Password trên Google.
-2. Người dùng nhập Gmail gửi, App Password (dán nguyên, có dấu cách cũng được),
-   tên người gửi; bấm Lưu.
-3. Hệ thống bỏ dấu cách, kiểm tra đủ 16 ký tự, tự điền máy chủ
-   `smtp.gmail.com`, cổng 465, tài khoản đăng nhập bằng Gmail gửi.
-4. Hệ thống mã hoá App Password (AES-256-GCM) và lưu vào `system_config`.
+2. Người dùng nhập "Gmail gửi", "App Password" (dán nguyên, có dấu cách cũng
+   được), "Tên người gửi"; bấm Lưu.
+3. Giao diện gửi `updateMailSettings` với provider `smtp`, máy chủ
+   `smtp.gmail.com`, cổng 465, tài khoản đăng nhập bằng chính Gmail gửi.
+4. Server bỏ dấu cách trong App Password khi máy chủ là `smtp.gmail.com`
+   (`normaliseSmtpPassword`), mã hoá (AES-256-GCM) và lưu vào `system_config`.
+   Không có bước kiểm tra độ dài 16 ký tự; App Password sai chỉ lộ ra khi gửi
+   thử.
 5. Người dùng bấm "Gửi thử cho tôi".
 6. Hệ thống gửi một email thật tới chính địa chỉ của người dùng và báo kết quả.
 
@@ -769,8 +783,9 @@ D1.
 
 | Mã | Tình huống | Kết quả |
 |---|---|---|
-| E1 | App Password không đủ 16 ký tự | Form báo lỗi, không lưu |
-| E2 | Gmail từ chối đăng nhập | "Gmail từ chối App Password", không hiện mã `535 5.7.8` |
+| E1 | Để trống ô App Password khi lưu | Giữ App Password đã lưu trước đó |
+| E2 | Gmail từ chối đăng nhập (mã 535) | "Gmail từ chối đăng nhập: App Password sai, hoặc tài khoản chưa bật xác minh 2 bước. Tạo App Password mới tại myaccount.google.com/apppasswords." kèm nguyên văn lỗi của Gmail trong ngoặc đơn |
+| E2b | Gmail đòi App Password (mã 534, dùng nhầm mật khẩu thường) | "Gmail yêu cầu App Password, không dùng mật khẩu đăng nhập thường." kèm nguyên văn lỗi |
 | E3 | Hết hạn mức gửi | Báo rõ là hết hạn mức, khác lỗi thông thường |
 | E4 | Người gọi không có `settings.manage` | 403 |
 
@@ -781,9 +796,10 @@ chối chúng); mật khẩu không bao giờ trả về giao diện, chỉ hi�
 không ổn định trên Workers; cổng 25 bị chặn. Email từ `workers.dev` dễ vào Spam vì
 không có SPF/DKIM cho tên miền này.
 
-> **Giả định:** chế độ Gmail lưu `MAIL_PROVIDER = smtp` với các giá trị tự điền,
-> không thêm giá trị provider mới `gmail`. Banner "Đang dùng cấu hình từ biến môi
-> trường" bị bỏ, nhưng cơ chế dự phòng về secret vẫn giữ.
+Chế độ Gmail không phải một provider riêng: nó lưu `MAIL_PROVIDER = smtp` với
+các giá trị tự điền. Nếu cấu hình đang lưu không phải Gmail qua SMTP, mục "Nâng
+cao" tự mở. Khi chưa lưu gì qua màn này, hệ thống vẫn dùng các secret triển khai
+(`MAIL_FROM`, `SMTP_*`), nhưng giao diện không còn banner báo điều đó.
 
 **User Story**: US-10-02, US-10-01.
 

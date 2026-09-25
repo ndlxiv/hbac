@@ -8,6 +8,26 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-26: Gen, cựu thành viên và chuyển gen một lần
+
+The club changes gen once a year: newcomers join, some members stay (maybe in
+new roles), some leave. Modelled explicitly instead of by hand-editing members.
+
+- **Leaving is not locking.** A leaver becomes *alumni*: still able to sign in,
+  because they may still owe money or be owed it. Off new bills, no roles, out
+  of club-wide news. `active = 0` remains "locked out" and is a separate act.
+- **One batch.** The whole change (archive the gen, add newcomers, turn leavers
+  into alumni, move roles, write history) commits together or not at all; the
+  wizard's review step calls a preview that runs the very same rule function.
+- **Newcomers do not count as the remaining administrator**: they have no
+  password yet. The system role must stay with someone who can sign in today.
+- **Handover notes** are per role per gen, written by the outgoing holder
+  before the change; the wizard warns when a role changes hands without one.
+- **Invites carry no code.** An OTP expires in 10 minutes and is capped per
+  hour; a welcome email opened days later must still work.
+- **Bank details are the owner's only** in the bootstrap payload: nothing in
+  the app shows another member's account, and alumni still sign in.
+
 ## 2026-09-26 — Đường dẫn tiếng Anh
 
 Pages moved from Vietnamese to English paths (`/tin-tuc` → `/news`,

@@ -3,7 +3,7 @@
 ```
                          ┌───────────────────────────────┐
                          │  shared/contract              │
-                         │  62 actions: method, path,     │
+                         │  72 actions: method, path,     │
                          │  args, auth level              │
                          └──────┬───────────────┬─────────┘
                         generates│               │generates
@@ -91,13 +91,15 @@ difference of the migration: cost no longer grows with the size of history.
 ## Auth
 
 Stateless HMAC-SHA256 tokens: `base64url(payload).base64url(signature)`, where
-the payload carries member id, role, `token_version` and an expiry.
+the payload carries member id, `token_version` and an expiry. It says nothing
+about access.
 
 Verification checks the signature and expiry locally, then compares
-`token_version` against the database — that second half is the revocation
-mechanism. Changing a password, changing a role and deactivating a member all
-bump it, so a demoted admin does not keep admin access until their token
-expires.
+`token_version` against the database: that second half is the revocation
+mechanism, bumped by a password change and by locking an account. Roles and
+permissions are **not** in the token; they are read from D1 on every request,
+so a role change (or becoming alumni) applies on the next call without anyone
+being logged out.
 
 Passwords: PBKDF2-SHA256, 100k iterations, 16-byte salt, stored as
 `pbkdf2$<iterations>$<salt>$<hash>`. A successful login with an older hash

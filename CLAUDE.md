@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 62 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 72 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -210,6 +210,34 @@ Passwords are PBKDF2-SHA256, 100k iterations, per-password salt.
 
 OTP codes and login throttling live in KV, which has native TTL.
 
+### Generations and the membership lifecycle
+
+The club runs in **gens** (khoá), one `generations` row is `current`. A member
+carries the gen they joined and a `status`: `active` or `alumni` (left the
+club). `members.active = 0` stays the separate "locked out" switch.
+
+| | Sign in | New bills | Roles | Club-wide news | Settle old bills |
+|---|---|---|---|---|---|
+| member (`active`) | yes | yes | yes | yes | yes |
+| alumni | yes | **no** | **no** | no | **yes** |
+| locked (`active = 0`) | no | no | no | no | no |
+
+- **Changing gen** is a 5-step wizard (`/generations/new`, permission
+  `generations.manage`): new gen, new members (pasted list), who leaves,
+  role handover, review. The rules live in `domain/membership.ts` as pure
+  functions (`evaluateHandover`: errors + warnings, shared by preview and
+  execute); `domain/generations.ts` applies the plan in **one `db.batch`**.
+- Safety: at least one existing, staying, able-to-sign-in member keeps the
+  system role (newcomers have no password yet, so they do not count); every
+  role granted or taken goes through the escalation guard.
+- `role_history` records grant / keep / revoke per gen (profiles show it);
+  `handover_notes` holds one note per role per gen, written by the holder for
+  their successor (`/members/:id` for yourself).
+- Invites for newcomers are a welcome email without a code (`templates.invite`),
+  never an OTP: codes expire in 10 minutes and are capped per hour.
+- D1 limits: 100 bound parameters per statement and a per-request query cap,
+  so bulk inserts (notifications, new members) are multi-row statements.
+
 ### Notifications (in-app)
 
 One inbox per member (`notifications` table, bell in the header, `/notifications`).
@@ -225,6 +253,8 @@ members. Fan-out at write time: one row per recipient.
   people's inboxes live in `db/notification-delivery.ts`.
 - `link` is an in-app path only (`safeInternalLink`).
 - The unread count rides the existing 60 s `getPendingCounts` poll.
+- Alumni are excluded from announcements (every audience) and from approver
+  notifications; they still get what concerns their own money.
 - Read notifications older than 90 days are purged by the 09:00 cron.
 
 ### Images (R2)

@@ -10,8 +10,8 @@ Cho trước, Khi, Thì, Và**).
 - **Should**: quan trọng, có cách làm tạm nếu chưa có.
 - **Could**: tiện hơn, làm khi có thời gian.
 
-Story đánh dấu (Plan D), (Plan C), (Plan B) thuộc các kế hoạch đang làm trên
-branch `feat/generations-handover`.
+Mọi story mô tả hành vi của code hiện có trên branch `feat/generations-handover`.
+Câu chữ trong ngoặc kép là chữ thật trên giao diện hoặc trong thông báo lỗi.
 
 ## Danh sách Epic
 
@@ -42,7 +42,7 @@ mã gửi qua email, **để** không ai khác phải biết mật khẩu của 
 ```gherkin
 Kịch bản: Đặt mật khẩu thành công
   Cho trước email "an@hust.edu.vn" thuộc một thành viên chưa có mật khẩu
-  Khi tôi chọn "Lần đầu / Quên mật khẩu" và nhập email đó
+  Khi tôi bấm "Quên mật khẩu?" ở màn đăng nhập và nhập email đó
   Thì tôi nhận được email chứa mã 6 số, có hạn 10 phút
   Khi tôi nhập đúng mã và mật khẩu mới dài ít nhất 8 ký tự
   Thì tôi được đăng nhập ngay và vào trang Cá nhân
@@ -90,14 +90,14 @@ Kịch bản: Quay lại trang đang định mở
 Kịch bản: Sai mật khẩu 5 lần
   Cho trước tôi đã nhập sai mật khẩu 5 lần trong 15 phút
   Khi tôi thử lần thứ 6, kể cả với mật khẩu đúng
-  Thì tôi thấy thông báo đăng nhập sai quá nhiều lần và gợi ý dùng "Lần đầu / Quên mật khẩu"
+  Thì tôi thấy thông báo đăng nhập sai quá nhiều lần và gợi ý bấm "Quên mật khẩu?" để đặt lại
 
 Kịch bản: Tài khoản bị khoá
   Cho trước tài khoản của tôi bị khoá (active = 0)
   Khi tôi nhập đúng email và mật khẩu
   Thì tôi thấy "Tài khoản đã ngừng hoạt động, vui lòng liên hệ admin."
 
-Kịch bản: Cựu thành viên vẫn đăng nhập được (Plan D)
+Kịch bản: Cựu thành viên vẫn đăng nhập được
   Cho trước tôi đã được chuyển thành cựu thành viên và còn nợ 150.000đ
   Khi tôi đăng nhập
   Thì tôi vào được trang Cá nhân
@@ -134,11 +134,15 @@ Kịch bản: Lưu tài khoản ngân hàng
   Thì mã QR trên mọi khoản người khác nợ tôi dùng tài khoản mới
   # QR dựng lúc đọc, không lưu sẵn, nên sửa số tài khoản không để lại QR cũ sai
 
-Kịch bản: Thành viên mới chưa khai (Plan D)
-  Cho trước tôi là thành viên mới, chưa có số tài khoản
+Kịch bản: Thành viên chưa khai
+  Cho trước tôi là thành viên (không phải cựu), chưa có số tài khoản
   Khi tôi mở trang Cá nhân
-  Thì tôi thấy thẻ "Hoàn thiện hồ sơ" dẫn tới phần khai ngân hàng
+  Thì tôi thấy thẻ "Hoàn thiện hồ sơ" dẫn tới Cài đặt, tab Tài khoản
   Và thẻ biến mất sau khi tôi lưu số tài khoản
+
+Kịch bản: Người khác không thấy số tài khoản của tôi
+  Khi một thành viên khác tải dữ liệu khởi động (getData)
+  Thì phần của tôi trong danh sách thành viên có bankCode, bankNumber, bankOwner rỗng
 ```
 
 ### US-01-05. Đăng xuất khi phiên hết hiệu lực
@@ -163,8 +167,8 @@ một thành viên, **để** họ vào được khi quên hoặc chưa từng �
 ```gherkin
 Kịch bản: Gửi lời mời
   Cho trước email đã được cấu hình
-  Khi tôi bấm "Mời / đặt lại mật khẩu" ở dòng của thành viên B
-  Thì B nhận email hướng dẫn đặt mật khẩu
+  Khi tôi chọn "Gửi mã đặt mật khẩu" trong menu thao tác ở dòng của thành viên B
+  Thì B nhận email chứa mã OTP (hạn 10 phút) để đặt mật khẩu
   Và nhật ký ghi INVITE_RESET kèm tên tôi
 
 Kịch bản: Chưa cấu hình email
@@ -219,7 +223,7 @@ Kịch bản: Số âm
   Thì server từ chối "Số tiền chia không được âm."
 ```
 
-### US-02-03. Chọn người vào bill mới (Plan D)
+### US-02-03. Chọn người vào bill mới
 
 **Là** người tạo bill, **tôi muốn** chỉ thấy thành viên đang sinh hoạt trong danh
 sách chọn, **để** không chia tiền nhầm cho người đã rời CLB.
@@ -237,7 +241,7 @@ Kịch bản: Gọi API thẳng với cựu thành viên
   Thì server trả 400 và không tạo bill
 ```
 
-### US-02-04. Cựu thành viên không tạo bill (Plan D)
+### US-02-04. Cựu thành viên không tạo bill
 
 **Là** ban chủ nhiệm, **tôi muốn** cựu thành viên không tạo được bill mới, **để**
 người đã rời không phát sinh thêm nợ cho CLB.
@@ -252,12 +256,13 @@ Kịch bản: Menu
 Kịch bản: Mở thẳng đường dẫn
   Cho trước tôi là cựu thành viên
   Khi tôi mở "/create-bill"
-  Thì tôi thấy thông báo cựu thành viên không tạo bill được
+  Thì tôi được đưa về "/portal"
 
 Kịch bản: Gọi API thẳng
   Cho trước tôi là cựu thành viên
   Khi tôi gửi request createBill
-  Thì server trả 403 và nhật ký ghi REQUEST_REJECTED kèm tên tôi
+  Thì server trả 400 "Cựu thành viên không tạo bill mới được."
+  Và nhật ký ghi REQUEST_REJECTED kèm tên tôi
 ```
 
 ### US-02-05. Xem chi tiết bill
@@ -341,7 +346,7 @@ Kịch bản: Trang Cá nhân
   Thì tôi thấy tổng nợ, từng khoản, người ứng, số ngày quá hạn
   Và mỗi khoản có mã QR chứa đúng số tiền và nội dung chuyển khoản
 
-Kịch bản: Cựu thành viên còn nợ vẫn trả được (Plan D)
+Kịch bản: Cựu thành viên còn nợ vẫn trả được
   Cho trước tôi là cựu thành viên còn nợ bill 5
   Khi tôi đăng nhập và mở khoản đó
   Thì tôi thấy QR và bấm được "Tôi đã chuyển"
@@ -388,7 +393,7 @@ Kịch bản: Quản trị viên không xác nhận thay
   Khi tôi gửi reviewPayment cho bill 12
   Thì server trả 403
 
-Kịch bản: Người ứng đã là cựu thành viên (Plan D)
+Kịch bản: Người ứng đã là cựu thành viên
   Cho trước tôi đã rời CLB và còn người nợ tôi trên bill 12
   Khi tôi đăng nhập
   Thì tôi vẫn thấy và xác nhận được các khoản chờ trên bill 12
@@ -490,7 +495,7 @@ Kịch bản: Gửi cả CLB
   Thì mọi thành viên đang hoạt động nhận được
   Và tôi thấy số người nhận và số người đã đọc
 
-Kịch bản: Cả CLB không gồm cựu thành viên (Plan D)
+Kịch bản: Cả CLB không gồm cựu thành viên
   Cho trước có 3 cựu thành viên
   Khi tôi gửi tới "Cả CLB"
   Thì 3 người đó không nhận
@@ -504,7 +509,7 @@ Kịch bản: Thiếu tiêu đề hoặc nhóm nhận rỗng
   Thì server từ chối kèm lý do
 ```
 
-### US-04-03. Thông báo khi vai trò thay đổi (Plan D)
+### US-04-03. Thông báo khi vai trò thay đổi
 
 **Là** thành viên, **tôi muốn** được báo khi tôi được cấp hoặc bị thu một vai
 trò, **để** biết mình vừa có hoặc mất quyền gì.
@@ -513,15 +518,15 @@ trò, **để** biết mình vừa có hoặc mất quyền gì.
 ```gherkin
 Kịch bản: Được cấp vai trò
   Khi Quản trị viên gán cho tôi vai trò "Thủ quỹ"
-  Thì tôi nhận thông báo "Bạn được giao vai trò Thủ quỹ" dẫn tới Hồ sơ, Vai trò của tôi
+  Thì tôi nhận thông báo "Bạn nhận vai trò Thủ quỹ" dẫn tới hồ sơ của tôi, nơi có ghi chú bàn giao của vai trò
   Và menu của tôi có thêm mục Thống kê trong vòng 5 phút mà không cần đăng nhập lại
 
 Kịch bản: Bị thu vai trò
   Khi vai trò "Thủ quỹ" của tôi bị thu
-  Thì tôi nhận thông báo vai trò đã được thu
+  Thì tôi nhận thông báo "Bạn thôi giữ vai trò Thủ quỹ"
 ```
 
-### US-04-04. Thông báo chào gen mới và chuyển thành cựu (Plan D)
+### US-04-04. Thông báo chào gen mới và chuyển thành cựu
 
 **Là** ban chủ nhiệm, **tôi muốn** hệ thống tự báo khi chuyển gen, **để** mọi
 người biết mà không phải nhắn từng người.
@@ -530,12 +535,16 @@ người biết mà không phải nhắn từng người.
 ```gherkin
 Kịch bản: Chào mừng gen mới
   Khi chuyển gen hoàn tất với lời chào đã soạn ở bước 5
-  Thì mọi thành viên đang hoạt động (kể cả người mới) nhận lời chào
+  Thì mọi thành viên đang hoạt động, không phải cựu, nhận thông báo GEN_STARTED kèm lời chào
 
 Kịch bản: Bị chuyển thành cựu và còn nợ
   Cho trước E còn nợ 80.000đ
   Khi E được chuyển thành cựu thành viên
-  Thì E nhận thông báo kèm lời nhắc tất toán 80.000đ
+  Thì E nhận thông báo MEMBER_LEFT kèm lời nhắc còn 80.000đ chưa trả
+
+Kịch bản: Quay lại CLB
+  Khi E được kích hoạt lại
+  Thì E nhận thông báo MEMBER_RETURNED
 ```
 
 ### US-04-05. Nhắc nợ vẫn tới khi email hỏng
@@ -609,9 +618,9 @@ thành viên, **để** họ làm được việc của ban mình.
 Kịch bản: Gán vai trò
   Khi tôi gán "Thủ quỹ" cho B
   Thì B có ngay các quyền của Thủ quỹ ở request tiếp theo
-  Và role_history ghi B giữ Thủ quỹ ở gen hiện tại từ hôm nay (Plan D)
+  Và role_history ghi B giữ Thủ quỹ ở gen hiện tại từ hôm nay
 
-Kịch bản: Gán vai trò cho cựu thành viên (Plan D)
+Kịch bản: Gán vai trò cho cựu thành viên
   Cho trước D là cựu thành viên
   Khi tôi gán bất kỳ vai trò nào cho D
   Thì server từ chối: cựu thành viên không giữ vai trò
@@ -633,7 +642,7 @@ Kịch bản: Khoá Quản trị viên cuối
   Khi ai đó khoá tài khoản của A
   Thì server từ chối "Không thể ngừng hoạt động Quản trị viên cuối cùng."
 
-Kịch bản: Chuyển Quản trị viên cuối thành cựu (Plan D)
+Kịch bản: Chuyển Quản trị viên cuối thành cựu
   Khi ai đó chuyển A thành cựu thành viên, lẻ hoặc trong wizard
   Thì server từ chối vì sau đó không còn Quản trị viên đang hoạt động
 ```
@@ -647,17 +656,22 @@ diện gọn và không bấm vào chỗ báo lỗi quyền.
 ```gherkin
 Kịch bản: Thành viên thường
   Cho trước tôi không có vai trò nào
-  Thì menu có Cá nhân, Tạo bill, Duyệt, Thông báo, Danh bạ, Cài đặt
+  Thì menu có Cá nhân, Tạo bill, Duyệt, Thông báo, Thành viên (danh bạ), Cài đặt
   Và không có Thống kê, Bài viết, Nội dung trang, Logs, Gen & bàn giao
 
 Kịch bản: Mở thẳng trang không có quyền
   Khi tôi mở "/logs"
-  Thì tôi thấy thông báo không có quyền, không thấy dữ liệu
+  Thì tôi được đưa về "/portal" và không thấy dữ liệu nhật ký
+  Và nếu gọi thẳng API getLogs thì server trả 403
+
+Kịch bản: Cựu thành viên
+  Cho trước tôi là cựu thành viên
+  Thì menu không có "Tạo bill"
 ```
 
 ---
 
-## E06. Gen, thành viên mới/rời đi & bàn giao (Plan D)
+## E06. Gen, thành viên mới/rời đi & bàn giao
 
 ### US-06-01. Xem và sửa danh sách gen
 
@@ -667,7 +681,7 @@ và nhiệm kỳ, **để** lịch sử CLB có tên đúng.
 
 ```gherkin
 Kịch bản: Lần đầu sau khi cập nhật
-  Cho trước hệ thống vừa chạy migration Plan D
+  Cho trước hệ thống vừa chạy migration 0010_generations
   Khi tôi mở "/generations"
   Thì có đúng một gen "Gen hiện tại" chứa mọi thành viên đang có
   Khi tôi đổi tên thành "Gen 7" với nhiệm kỳ "2025-2026"
@@ -679,8 +693,8 @@ Kịch bản: Tên trùng
 
 Kịch bản: Không có quyền
   Cho trước tôi không có "generations.manage"
-  Khi tôi mở "/generations"
-  Thì tôi thấy thông báo không có quyền
+  Thì menu không có "Gen & bàn giao"
+  Và khi tôi mở thẳng "/generations" thì được đưa về "/portal"
 ```
 
 ### US-06-02. Chuyển gen bằng wizard
@@ -704,6 +718,19 @@ Kịch bản: Toàn bộ hoặc không gì cả
   Cho trước một lệnh ghi trong lần chuyển gen bị lỗi
   Khi tôi xác nhận
   Thì không có thay đổi nào được lưu: gen cũ vẫn là hiện tại, không ai thành cựu
+
+Kịch bản: Gửi lời mời cho người mới
+  Cho trước ở bước 5 tôi chọn gửi lời mời
+  Khi chuyển gen hoàn tất
+  Thì mỗi người mới nhận email chào mừng không kèm mã, có nút tới "/login"
+  Và email hướng dẫn bấm "Quên mật khẩu?" để nhận mã rồi đặt mật khẩu
+  Và kết quả hiện số lời mời gửi được và số gửi lỗi
+
+Kịch bản: Gửi lời mời lỗi
+  Cho trước email chưa cấu hình
+  Khi chuyển gen hoàn tất
+  Thì gen mới vẫn được lưu, kết quả báo số lời mời gửi lỗi
+  Và người mới vẫn tự đặt được mật khẩu bằng "Quên mật khẩu?" khi email chạy lại
 ```
 
 ### US-06-03. Thêm thành viên mới bằng cách dán danh sách
@@ -715,7 +742,8 @@ người, **để** thêm cả gen mới trong một lần.
 ```gherkin
 Kịch bản: Dán danh sách
   Khi tôi dán 3 dòng "Nguyễn Văn An, an@hust.edu.vn"
-  Thì wizard hiện 3 người mới, bỏ khoảng trắng thừa
+  Thì wizard hiện 3 người mới, bỏ khoảng trắng thừa, email viết thường
+  Và các dạng "Họ tên <email>" và dán từ bảng tính (cách nhau bằng tab) cũng đọc được
 
 Kịch bản: Email sai hoặc trùng
   Khi danh sách có một dòng email "an@", hai dòng cùng một email, và một email của cựu thành viên
@@ -734,7 +762,7 @@ trước khi xác nhận, **để** nhắc họ tất toán và không ai bị q
 Kịch bản: Người rời còn nợ
   Cho trước C còn nợ 120.000đ và còn được người khác nợ 60.000đ
   Khi tôi đánh dấu C rời, lý do "Tốt nghiệp"
-  Thì wizard hiện "Còn nợ 120.000đ, còn được nợ 60.000đ"
+  Thì wizard hiện "Còn nợ 120.000đ, còn được nợ 60.000đ" (tính cả khoản đang chờ xác nhận)
   Và cảnh báo "vẫn đăng nhập được với tư cách cựu thành viên để tất toán"
   Và cảnh báo không chặn việc xác nhận
 
@@ -753,12 +781,19 @@ ban chủ nhiệm mới có quyền ngay khi gen bắt đầu.
 Kịch bản: Mặc định giữ người cũ
   Cho trước T giữ Thủ quỹ và ở lại
   Khi tôi tới bước 4
-  Thì Thủ quỹ mặc định vẫn là T
+  Thì bước 4 đã điền sẵn người đang giữ từng vai trò, trừ người vừa đánh dấu rời ở bước 3
+  Và Thủ quỹ mặc định vẫn là T
 
 Kịch bản: Không còn Quản trị viên
   Khi kế hoạch làm không còn ai đang hoạt động giữ "Quản trị viên"
-  Thì bước 4 báo lỗi và không cho xác nhận
+  Thì bước 5 báo lỗi NO_ADMIN_LEFT và không cho xác nhận
   Và server cũng từ chối nếu kế hoạch được gửi thẳng
+
+Kịch bản: Chỉ người mới giữ Quản trị viên
+  Cho trước Quản trị viên duy nhất A đang được đánh dấu rời
+  Khi tôi giao "Quản trị viên" cho một người mới của gen 2
+  Thì kế hoạch vẫn bị báo lỗi NO_ADMIN_LEFT
+  Vì người mới chưa đặt mật khẩu nên chưa được tính là quản trị viên dùng được
 
 Kịch bản: Vai trò vượt quyền mình
   Cho trước tôi có "generations.manage" nhưng không có "settings.manage"
@@ -803,8 +838,15 @@ Kịch bản: Chuyển thành cựu
   Thì E là cựu thành viên, mất vai trò "Ban truyền thông", role_history ghi thời điểm thu
   Và E vẫn đăng nhập được để trả 80.000đ
 
-Kịch bản: Thiếu lý do
+Kịch bản: Lý do là tuỳ chọn
   Khi tôi xác nhận mà không nhập lý do
+  Thì E vẫn được chuyển thành cựu thành viên
+  Khi lý do dài quá 200 ký tự
+  Thì server từ chối "Lý do tối đa 200 ký tự."
+
+Kịch bản: Chuyển Quản trị viên cuối
+  Cho trước E là người cuối cùng đang hoạt động giữ "Quản trị viên"
+  Khi tôi chuyển E thành cựu thành viên
   Thì server từ chối
 ```
 
@@ -833,29 +875,39 @@ khoản CLB để ở đâu.
 ```gherkin
 Kịch bản: Viết ghi chú
   Cho trước tôi đang giữ "Thủ quỹ"
-  Khi tôi mở Hồ sơ, Vai trò của tôi và lưu ghi chú cho "Thủ quỹ"
+  Khi tôi mở hồ sơ của mình, mục "Ghi chú bàn giao", và lưu ghi chú cho "Thủ quỹ"
   Thì ghi chú được lưu cho "Thủ quỹ" ở gen hiện tại
 
 Kịch bản: Người kế nhiệm đọc
   Cho trước N vừa nhận "Thủ quỹ" ở gen 2
-  Khi N mở Vai trò của tôi
+  Khi N mở mục "Ghi chú bàn giao" trong hồ sơ của mình
   Thì N thấy ghi chú "Thủ quỹ" của gen 1 và các gen trước, chỉ đọc
   Và N viết được ghi chú cho gen 2
 
 Kịch bản: Không giữ vai trò
-  Cho trước tôi không giữ "Thủ quỹ"
+  Cho trước tôi không giữ "Thủ quỹ" và không có "generations.manage"
   Khi tôi gửi request lưu ghi chú cho "Thủ quỹ"
   Thì server trả 403
 
 Kịch bản: Người cũ hết quyền đọc
-  Cho trước T đã bàn giao "Thủ quỹ" cho N
-  Khi T mở Vai trò của tôi
+  Cho trước T đã bàn giao "Thủ quỹ" cho N và T không có "generations.manage"
+  Khi T mở hồ sơ của mình
   Thì T không còn thấy ghi chú của "Thủ quỹ"
+
+Kịch bản: Người quản lý gen
+  Cho trước tôi có "generations.manage" nhưng không giữ "Thủ quỹ"
+  Khi tôi chọn "Thủ quỹ" trong phần ghi chú bàn giao của màn "Gen & bàn giao"
+  Thì tôi đọc được mọi gen và sửa được ghi chú của gen hiện tại
+
+Kịch bản: Nhắc viết ghi chú trước khi chuyển gen
+  Cho trước "Thủ quỹ" sẽ đổi người ở gen mới và chưa có ghi chú cho gen hiện tại
+  Khi tôi tới bước 5 của wizard
+  Thì tôi thấy cảnh báo NOTE_MISSING nhắc người đang giữ viết ghi chú trước
 ```
 
 ---
 
-## E07. Danh bạ & hồ sơ (Plan D)
+## E07. Danh bạ & hồ sơ
 
 ### US-07-01. Danh bạ thành viên
 
@@ -865,13 +917,16 @@ biết ai đang giữ vai trò gì và liên lạc bằng email.
 
 ```gherkin
 Kịch bản: Tìm và lọc
-  Khi tôi mở "/members", gõ "an" và lọc "Gen 7", "Thành viên"
-  Thì tôi thấy những người tên chứa "an", thuộc gen 7, đang là thành viên
-  Và mỗi dòng có gen, vai trò, email
+  Khi tôi mở "/members" (menu "Thành viên"), gõ "an" và lọc "Gen 7", "Thành viên"
+  Thì tôi thấy những người có tên hoặc email chứa "an", thuộc gen 7, đang là thành viên
+  Và mỗi dòng có gen, trạng thái, vai trò, email
+  Và bộ lọc trạng thái mặc định là thành viên đang sinh hoạt
 
 Kịch bản: Không lộ số tài khoản
-  Khi tôi xem danh bạ
-  Thì không có số tài khoản ngân hàng nào hiện ra, kể cả trong dữ liệu trả về của API danh bạ
+  Khi tôi xem danh bạ hoặc hồ sơ một người
+  Thì không có số tài khoản ngân hàng nào hiện ra
+  Và getMemberProfile không có trường số tài khoản
+  Và getData trả số tài khoản rỗng cho mọi người trừ tôi
 
 Kịch bản: Khách vãng lai
   Cho trước tôi chưa đăng nhập
@@ -887,10 +942,15 @@ nào và đã giữ vai trò gì qua các gen.
 
 ```gherkin
 Kịch bản: Lịch sử vai trò
-  Cho trước T giữ "Thủ quỹ" ở gen 1 rồi bàn giao ở gen 2
+  Cho trước T giữ "Thủ quỹ" ở gen 1 rồi bàn giao khi chuyển sang gen 2
   Khi tôi mở hồ sơ của T
-  Thì tôi thấy gen gia nhập, trạng thái
-  Và dòng "Thủ quỹ, Gen 1, từ ngày X tới ngày Y"
+  Thì tôi thấy gen gia nhập, trạng thái, vai trò đang giữ
+  Và mục "Vai trò qua các gen" liệt kê theo thời gian "Nhận vai trò Thủ quỹ · Gen 1" rồi "Thôi giữ Thủ quỹ · Gen 2", kèm ngày và người thực hiện
+
+Kịch bản: Hồ sơ cựu thành viên
+  Cho trước C đã rời CLB với lý do "Tốt nghiệp"
+  Khi tôi mở hồ sơ của C
+  Thì tôi thấy "Rời CLB <ngày>: Tốt nghiệp"
 ```
 
 ### US-07-03. Portal hiện gen và banner cựu thành viên
@@ -903,25 +963,40 @@ gì, **để** biết mình vào hệ thống để làm gì.
 Kịch bản: Banner
   Cho trước tôi là cựu thành viên còn nợ 2 khoản
   Khi tôi mở trang Cá nhân
-  Thì tôi thấy banner cựu thành viên, gen của tôi, và 2 khoản cần tất toán
+  Thì tôi thấy tên gen của tôi ở đầu trang
+  Và banner "Bạn là cựu thành viên. Bạn vẫn trả được các khoản còn nợ và xác nhận tiền người khác trả cho bạn, nhưng không tạo hoặc tham gia bill mới."
+  Và 2 khoản cần trả kèm QR
 
-Kịch bản: Đã tất toán
-  Cho trước tôi là cựu thành viên không còn nợ và không còn ai nợ tôi
-  Thì banner báo tôi đã tất toán xong
+Kịch bản: Không còn nợ
+  Cho trước tôi là cựu thành viên không còn nợ khoản nào
+  Thì banner có thêm câu "Bạn không còn nợ khoản nào."
+
+Kịch bản: Thành viên thấy gen của mình
+  Cho trước tôi là thành viên gen 7
+  Khi tôi mở trang Cá nhân
+  Thì tôi thấy nhãn "Gen 7" ở đầu trang
 ```
 
 ### US-07-04. Vai trò của tôi
 
-**Là** người giữ vai trò, **tôi muốn** một chỗ xem mình đang giữ vai trò nào, có
-quyền gì, **để** biết trách nhiệm của mình.
+**Là** người giữ vai trò, **tôi muốn** một chỗ xem mình đang giữ vai trò nào và
+ghi chú bàn giao của từng vai trò, **để** biết trách nhiệm của mình.
 Ưu tiên: **Should**
 
 ```gherkin
 Kịch bản: Xem vai trò
   Cho trước tôi giữ "Thủ quỹ" và "Ban truyền thông"
-  Khi tôi mở Hồ sơ, Vai trò của tôi
-  Thì mỗi vai trò có danh sách quyền và ghi chú bàn giao của vai trò đó
+  Khi tôi mở hồ sơ của mình
+  Thì tôi thấy hai vai trò đó
+  Và mục "Ghi chú bàn giao" có một thẻ cho mỗi vai trò
+
+Kịch bản: Hồ sơ người khác
+  Khi tôi mở hồ sơ của một người khác
+  Thì tôi không thấy mục "Ghi chú bàn giao"
 ```
+
+> **Lưu ý hiện trạng:** hồ sơ chưa liệt kê các quyền mà vai trò mang lại; danh
+> sách quyền chỉ xem được ở Cài đặt, tab Vai trò (cần `roles.manage`).
 
 ---
 
@@ -1088,7 +1163,7 @@ Kịch bản: Đăng ký dự thi
   Thì họ được đưa sang Google Form, hệ thống không lưu gì
 ```
 
-### US-09-04. Nhúng video recap HBAAC (Plan B)
+### US-09-04. Nhúng video recap HBAAC
 
 **Là** Ban truyền thông, **tôi muốn** dán một link video recap YouTube hoặc
 Facebook, **để** khách xem lại mùa trước ngay trên trang HBAAC.
@@ -1096,26 +1171,29 @@ Facebook, **để** khách xem lại mùa trước ngay trên trang HBAAC.
 
 ```gherkin
 Kịch bản: Dán link YouTube
-  Khi tôi dán "https://youtu.be/abc123XYZ00" vào ô Video recap
-  Thì tôi thấy ngay thumbnail xem trước
-  Khi tôi lưu
-  Thì "/hbaac" có mục video giữa phần giải thưởng và FAQ
+  Khi tôi dán "https://youtu.be/abc123XYZ00" vào thẻ "Video recap" ở tab HBAAC
+  Và nhập tiêu đề "Recap HBAAC 2025" (không bắt buộc, tối đa 120 ký tự)
+  Thì tôi thấy ngay khung xem trước có thumbnail
+  Khi tôi lưu mục HBAAC
+  Thì "/hbaac" có mục "Nhìn lại mùa trước" nằm sau phần giải thưởng, trước FAQ
 
 Kịch bản: Các dạng link được nhận
-  Khi tôi dán link dạng youtube.com/watch, youtu.be, youtube.com/shorts, youtube.com/live, facebook.com/.../videos/..., facebook.com/watch, fb.watch
-  Thì link được chấp nhận và chuẩn hoá
+  Khi tôi dán một link https dạng youtube.com/watch?v=, youtu.be/, youtube.com/shorts/, youtube.com/live/, youtube.com/embed/
+  Hoặc facebook.com/<trang>/videos/<số>, facebook.com/watch/?v=<số>, facebook.com/reel/<số>, fb.watch/<mã>
+  Thì link được chấp nhận
+  Và Shorts, Reels hiện khung dọc 9:16, các dạng khác khung 16:9
 
 Kịch bản: Link bị từ chối
   Khi tôi dán "javascript:alert(1)", "http://youtube.com/...", "https://youtube.com.evil.xyz/watch?v=1" hoặc link Vimeo
-  Thì editor báo lỗi tại chỗ trước khi lưu
-  Và server cũng từ chối nếu request được gửi thẳng
+  Thì editor báo tại chỗ "Chưa nhận ra link này. Dùng link YouTube (youtube.com, youtu.be) hoặc link video Facebook."
+  Và nếu request được gửi thẳng thì server từ chối "Video recap: chỉ nhận link YouTube (youtube.com, youtu.be) hoặc video Facebook, bắt đầu bằng https://"
 
 Kịch bản: Xoá video
   Khi tôi xoá link và lưu
-  Thì mục video biến mất khỏi "/hbaac"
+  Thì mục "Nhìn lại mùa trước" biến mất khỏi "/hbaac"
 ```
 
-### US-09-05. Video chỉ nạp khi khách bấm phát (Plan B)
+### US-09-05. Video chỉ nạp khi khách bấm phát
 
 **Là** khách vãng lai, **tôi muốn** trang HBAAC tải nhanh và không gọi sang nền
 tảng khác khi tôi chưa bấm xem, **để** tiết kiệm dữ liệu và riêng tư.
@@ -1124,21 +1202,22 @@ tảng khác khi tôi chưa bấm xem, **để** tiết kiệm dữ liệu và r
 ```gherkin
 Kịch bản: Trước khi bấm
   Khi tôi mở "/hbaac"
-  Thì chỉ có thumbnail (YouTube) hoặc khung màu CLB kèm tiêu đề (Facebook) và nút phát
-  Và chưa có iframe nào được tạo
+  Thì chỉ có ảnh xem trước từ i.ytimg.com (YouTube) hoặc khung màu CLB (Facebook), tiêu đề nếu có, và nút phát
+  Và chưa có iframe nào được tạo, chưa tải trình phát của YouTube hay Facebook
 
 Kịch bản: Bấm phát
   Khi tôi bấm nút phát
-  Thì iframe từ "www.youtube-nocookie.com" hoặc "www.facebook.com" được nạp
-  Và console không có lỗi vi phạm CSP
-  Và khung giữ tỷ lệ 16:9 (Shorts 9:16) trên điện thoại
+  Thì trang tự dựng URL nhúng từ mã video (youtube-nocookie.com/embed/<mã> hoặc facebook.com/plugins/video.php?href=...)
+  Và iframe được nạp, không nhúng nguyên chuỗi người sửa đã dán
+  Và console không có lỗi vi phạm CSP, vì frame-src cho phép đúng "https://www.youtube-nocookie.com" và "https://www.facebook.com"
+  Và khung giữ tỷ lệ 16:9 (Shorts, Reels 9:16) trên điện thoại
 ```
 
 ---
 
 ## E10. Cấu hình hệ thống & email
 
-### US-10-01. Màn Cài đặt chia tab (Plan C)
+### US-10-01. Màn Cài đặt chia tab
 
 **Là** người vận hành, **tôi muốn** màn Cài đặt chia thành các tab theo việc,
 **để** không phải cuộn một trang dài để tìm một ô.
@@ -1156,12 +1235,18 @@ Kịch bản: Tab theo quyền
   Thì tôi thấy tab Tài khoản và Công cụ, không thấy Hệ thống, Email, Thành viên, Vai trò
 
 Kịch bản: Link thẳng tới tab
+  Cho trước tôi có "settings.manage"
   Khi tôi mở "/settings?tab=email" và tải lại trang
   Thì tab Email vẫn đang mở
   Và dữ liệu vai trò không bị tải khi tôi chỉ mở tab Tài khoản
+
+Kịch bản: Tab không được phép
+  Cho trước tôi không có "settings.manage"
+  Khi tôi mở "/settings?tab=email"
+  Thì tab Tài khoản được mở thay vào đó
 ```
 
-### US-10-02. Cấu hình Gmail bằng App Password (Plan C)
+### US-10-02. Cấu hình Gmail bằng App Password
 
 **Là** Quản trị viên, **tôi muốn** chỉ nhập Gmail, App Password và tên người gửi,
 **để** bật email mà không cần biết máy chủ và cổng SMTP.
@@ -1169,31 +1254,39 @@ Kịch bản: Link thẳng tới tab
 
 ```gherkin
 Kịch bản: Lưu và gửi thử
-  Khi tôi nhập "hustbusinessanalyticsclub@gmail.com", App Password "abcd efgh ijkl mnop" và tên "HBAC"
+  Khi tôi nhập "Gmail gửi" là "hustbusinessanalyticsclub@gmail.com", App Password "abcd efgh ijkl mnop" và "Tên người gửi" là "HBAC"
   Và bấm Lưu rồi "Gửi thử cho tôi"
-  Thì máy chủ smtp.gmail.com cổng 465 và tài khoản đăng nhập được điền tự động
-  Và dấu cách trong App Password được bỏ
+  Thì cấu hình được lưu với provider smtp, máy chủ smtp.gmail.com, cổng 465, tài khoản đăng nhập là chính địa chỉ Gmail
+  Và server bỏ dấu cách trong App Password trước khi mã hoá và lưu
   Và tôi nhận email thử ở chính địa chỉ của tôi
 
-Kịch bản: App Password sai độ dài
-  Khi tôi nhập App Password 12 ký tự
-  Thì form báo App Password cần đủ 16 ký tự
+Kịch bản: Hướng dẫn lấy App Password
+  Khi tôi mở "Lấy App Password ở đâu?"
+  Thì tôi thấy các bước bật xác minh 2 bước và link myaccount.google.com/apppasswords
 
 Kịch bản: Gmail từ chối
-  Cho trước App Password đã bị thu hồi
+  Cho trước App Password sai hoặc đã bị thu hồi
   Khi tôi gửi thử
-  Thì tôi thấy "Gmail từ chối App Password", không thấy mã lỗi "535 5.7.8"
+  Thì tôi thấy "Gmail từ chối đăng nhập: App Password sai, hoặc tài khoản chưa bật xác minh 2 bước. Tạo App Password mới tại myaccount.google.com/apppasswords."
+  Và ngay sau đó, trong ngoặc đơn, là nguyên văn lỗi của Gmail (vd. "535 5.7.8 ...")
 
 Kịch bản: Mật khẩu không bao giờ trả về
   Khi tôi mở lại tab Email
-  Thì ô App Password hiện "đã lưu", không hiện giá trị
+  Thì ô App Password có gợi ý "•••• •••• •••• •••• (đã lưu)", không hiện giá trị
+  Và để trống ô đó khi lưu thì App Password cũ được giữ
 
 Kịch bản: Nâng cao
-  Khi tôi mở mục "Nâng cao" (mặc định thu gọn)
-  Thì tôi chọn được SMTP khác hoặc Resend
+  Khi tôi mở mục "Nâng cao: máy chủ SMTP khác hoặc Resend" (mặc định thu gọn)
+  Thì tôi nhập được máy chủ, cổng, tài khoản SMTP khác, hoặc chọn Resend với API key
+  Và nếu cấu hình đang lưu không phải Gmail qua SMTP thì mục này tự mở khi vào tab
+
+Kịch bản: Không có chế độ kiểm tra độ dài
+  Khi tôi dán một App Password không đủ 16 ký tự
+  Thì form vẫn cho lưu
+  Và lỗi chỉ lộ ra khi "Gửi thử cho tôi" bị Gmail từ chối
 ```
 
-### US-10-03. Cấu hình hệ thống được kiểm tra (Plan C)
+### US-10-03. Cấu hình hệ thống được kiểm tra
 
 **Là** Quản trị viên, **tôi muốn** server từ chối giá trị cấu hình sai, **để**
 một lần gõ nhầm không làm hỏng nhắc nợ hay link trong email.
@@ -1201,18 +1294,24 @@ một lần gõ nhầm không làm hỏng nhắc nợ hay link trong email.
 
 ```gherkin
 Kịch bản: Giá trị ngoài khoảng
-  Khi tôi lưu ngưỡng nhắc nợ "-5", hoặc số lần nhắc tối đa "50", hoặc tên CLB 60 ký tự
-  Thì server từ chối và nêu khoảng hợp lệ (0 đến 60 ngày, 0 đến 20 lần, 1 đến 50 ký tự)
+  Khi tôi lưu ngưỡng nhắc nợ "-5"
+  Thì server từ chối "Ngưỡng nhắc nợ phải là số nguyên."
+  Khi tôi lưu số lần nhắc tối đa "50"
+  Thì server từ chối "Số lần nhắc tối đa phải từ 0 đến 20."
+  Khi tôi lưu tên CLB 60 ký tự hoặc để trống
+  Thì server từ chối "Tên CLB phải từ 1 đến 50 ký tự."
 
-Kịch bản: Khoá lạ hoặc khoá email
-  Khi request updateSettings có khoá "MAIL_PROVIDER" hoặc "SMTP_PASSWORD_ENC" hoặc một khoá không tồn tại
-  Thì server từ chối cả request
+Kịch bản: Khoá không được phép
+  Khi request updateSettings có khoá "MAIL_PROVIDER", "SMTP_PASSWORD_ENC", "AUTO_REMINDER_ENABLED" hoặc một khoá không tồn tại
+  Thì server từ chối cả request "Không sửa được cấu hình "<khoá>" ở đây."
+  # Chỉ nhận CLUB_NAME, REMINDER_DAYS_THRESHOLD, MAX_REMINDERS, PUBLIC_APP_URL
 
 Kịch bản: Địa chỉ website
-  Khi tôi đặt PUBLIC_APP_URL là "http://hbac.ndlxiv.workers.dev"
-  Thì server từ chối, bắt buộc "https://"
-  Khi tôi đặt "https://hbac.ndlxiv.workers.dev"
-  Thì mọi link trong email mới trỏ về địa chỉ này
+  Khi tôi đặt "Địa chỉ website" là "http://hbac.ndlxiv.workers.dev"
+  Thì server từ chối "Địa chỉ website phải bắt đầu bằng https://"
+  Khi tôi đặt "https://hbac.ndlxiv.workers.dev/portal"
+  Thì server lưu gốc "https://hbac.ndlxiv.workers.dev"
+  Và mọi link trong email mới trỏ về địa chỉ này
 
 Kịch bản: Màn khác thấy giá trị mới
   Khi tôi lưu tên CLB mới
@@ -1245,20 +1344,26 @@ trong một bảng, **để** giữ danh sách đúng người.
 
 ```gherkin
 Kịch bản: Thêm một người
-  Khi tôi thêm "Trần Bình, binh@hust.edu.vn"
+  Khi tôi thêm "Trần Bình, binh@hust.edu.vn" ở tab Thành viên
   Thì Bình là thành viên của gen hiện tại, không có vai trò nào
 
 Kịch bản: Email trùng
   Khi tôi thêm người có email trùng một người đã có, kể cả khác hoa thường
   Thì server từ chối "Email đã được dùng bởi thành viên khác."
 
-Kịch bản: Tìm kiếm (Plan C)
+Kịch bản: Tìm kiếm
   Khi tôi gõ "bình" vào ô tìm kiếm
   Thì bảng chỉ còn những dòng khớp, bảng không có thanh cuộn lồng
 
 Kịch bản: Khoá tài khoản
-  Khi tôi khoá tài khoản của F
+  Khi tôi chọn "Khoá tài khoản" ở dòng của F
+  Thì hộp xác nhận nhắc: F sẽ không đăng nhập được nữa, kể cả để trả nợ; nếu F chỉ rời CLB thì dùng "Chuyển thành cựu thành viên"
+  Khi tôi xác nhận
   Thì F bị đăng xuất ở request tiếp theo và không đăng nhập lại được
+
+Kịch bản: Chuyển thành cựu từ bảng thành viên
+  Khi tôi chọn "Chuyển thành cựu thành viên" ở dòng của E
+  Thì một bảng hiện trước số tiền E còn nợ và còn được nợ, rồi mới cho nhập lý do và xác nhận
 ```
 
 ---
@@ -1333,7 +1438,7 @@ Kịch bản: Lần bị từ chối có tên người
   Cho trước B (thành viên thường) vừa gọi approveBill
   Thì nhật ký có dòng WARN REQUEST_REJECTED ghi tên B và quyền còn thiếu
 
-Kịch bản: Chuyển gen được ghi lại (Plan D)
+Kịch bản: Chuyển gen được ghi lại
   Khi một lần chuyển gen hoàn tất
   Thì nhật ký có dòng ghi tên gen mới, số người mới, số người rời và các vai trò đã chuyển
 ```

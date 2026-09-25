@@ -31,8 +31,25 @@ npm run deploy                           # build + wrangler deploy
 
 ## Bản đang chạy
 
-Production chạy đúng `main` (deploy 25/09/2026, version `1128ca99`, migration tới
-`0008`). Đã kiểm tra trên production: trang công khai, ranh giới 401 của API
+Production chạy `main` tới commit đường dẫn tiếng Anh (deploy 26/09/2026,
+version `66c3b688`, migration tới `0009`).
+
+⚠️ **Branch `feat/generations-handover` chưa push, chưa deploy** (gen, cựu thành
+viên, chuyển gen, danh bạ, màn Cài đặt theo tab, email Gmail, video recap). Khi
+quyết định deploy:
+
+```bash
+git switch main && git merge --ff-only feat/generations-handover
+npm run db:migrate:remote        # migration 0010_generations
+npm run deploy
+```
+
+Sau đó: vào Cài đặt → Hệ thống sửa **Địa chỉ website** thành
+`https://hbac.ndlxiv.workers.dev` (production đang là `hbac-finance.pages.dev`,
+link trong email sẽ sai); Gen & bàn giao → đổi tên "Gen hiện tại" thành tên
+thật; Cài đặt → Email nhập App Password.
+
+Trước đó (25/09): Đã kiểm tra trên production: trang công khai, ranh giới 401 của API
 thành viên, admin đăng nhập được với vai trò Quản trị viên sau khi chuyển sang
 RBAC. Bản sao lưu D1 trước khi chạy `0008` nằm ngoài repo, không commit.
 
@@ -98,7 +115,18 @@ viên, Ban truyền thông). Không cần deploy.
   đã đóng) theo ngày; mốc "đang diễn ra" đúng. Link `http` bị từ chối; thành
   viên thường bị 403; endpoint công khai không lộ tên người sửa.
 
-**293 test**: 235 api · 45 frontend · 13 công cụ di trú.
+- **Gen & chuyển gen** (local, Playwright, branch chưa deploy): Thủ quỹ viết ghi
+  chú bàn giao; admin chạy wizard (dán danh sách người mới có dòng lỗi, 2 người
+  rời trong đó 1 người còn được nợ, chuyển Thủ quỹ cho người mới); người mới
+  nhận vai trò, thấy menu theo quyền, đọc được ghi chú; người rời thành cựu
+  thành viên: vẫn thu tiền được, không có Tạo bill, bị từ chối nếu cố tạo; danh
+  bạ lọc gen/cựu, tìm không dấu; lịch sử vai trò đúng; không tự khoá được quyền
+  quản trị.
+- **Cài đặt theo tab, email Gmail, video recap** (local, Playwright): quyền từng
+  tab, giá trị sai bị từ chối, App Password sai được giải thích; video chỉ nạp
+  iframe khi bấm phát, không vi phạm CSP.
+
+**404 test**: 340 api · 51 frontend · 13 công cụ di trú.
 
 ## Chưa làm
 
@@ -107,7 +135,7 @@ viên, Ban truyền thông). Không cần deploy.
 - Đăng ký dự thi HBAAC trên web (hiện trỏ Google Form)
 - Gửi kèm email cho thông báo thủ công; Web Push khi không mở app
 - Xoá cột cũ `members.role` (không còn đọc, cần dựng lại bảng)
-- Tab cho màn Cài đặt (đã phân tích, khuyến nghị tab trong trang — xem lịch sử
-  `implementation-plan.md`)
+- Trả một phần một khoản nợ; chuyển khoản nợ của người rời sang người khác
+- Thành viên tự bấm "xin rời CLB" (hiện admin làm thay)
 - Trả một phần, phân trang bill, tìm kiếm bill
 - e2e Playwright commit được

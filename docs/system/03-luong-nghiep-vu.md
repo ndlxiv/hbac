@@ -81,12 +81,12 @@ Quản trị viên cũng không duyệt thay. Tiền chuyển vào tài khoản 
 chỉ họ biết tiền đã tới hay chưa. Người có `bills.approve` chỉ **xem** được mọi
 khoản đang chờ.
 
-Luật này giữ nguyên khi người ứng đã thành cựu thành viên (Plan D): họ vẫn đăng
+Luật này giữ nguyên khi người ứng đã thành cựu thành viên: họ vẫn đăng
 nhập để xác nhận.
 
 ### 3. Vòng đời thành viên
 
-Hai thuộc tính độc lập: `status` (thành viên hay cựu thành viên, Plan D) và
+Hai thuộc tính độc lập: `status` (thành viên hay cựu thành viên) và
 `active` (được đăng nhập hay bị khoá).
 
 ```mermaid
@@ -130,6 +130,8 @@ Ghi chú:
   xoá `left_at` và lý do, giữ nguyên `gen_id` (gen gia nhập ban đầu). Nó là thao
   tác riêng với "Mở khoá" (`setMemberActive`).
 - Lý do rời là **tuỳ chọn** (tối đa 200 ký tự).
+- Người được thêm, dù từng người ở Cài đặt, tab Thành viên (`addMember`) hay cả
+  loạt qua wizard chuyển gen, đều thuộc gen hiện tại lúc được thêm.
 
 ### 4. Vòng đời gen (`generations.status`)
 
@@ -214,7 +216,7 @@ sequenceDiagram
     participant KV as KV CACHE
     participant M as Máy chủ email
 
-    U->>S: Bấm "Lần đầu / Quên mật khẩu", nhập email
+    U->>S: Bấm "Quên mật khẩu?", nhập email
     S->>W: POST /api/auth/request-code
     W->>KV: Kiểm tra chờ 60 giây và trần 30 mã mỗi giờ
     alt Email không tồn tại hoặc bị khoá
@@ -249,7 +251,7 @@ sequenceDiagram
 
     A->>W: createBill (nội dung, tổng, ngày, người ứng, danh sách, cách chia)
     W->>W: Kiểm tra: tổng lớn hơn 0, có người, chia tuỳ chỉnh phải khớp tổng
-    W->>DB: Plan D: người tạo không phải cựu, người ứng và người tham gia đều là thành viên đang hoạt động
+    W->>DB: Người tạo không phải cựu, người ứng và người tham gia đều là thành viên đang hoạt động
     alt Vi phạm
         W-->>A: 400 kèm lý do
     else Hợp lệ
@@ -360,7 +362,7 @@ sequenceDiagram
 Nhắc tay: người có `bills.approve` bấm "Nhắc nợ" trên một bill (`triggerBillAction`
 với `REMIND_UNPAID`). Nhắc tay bỏ qua `MAX_REMINDERS` nhưng vẫn tăng bộ đếm.
 
-### 9. Chuyển gen: wizard 5 bước (Plan D)
+### 9. Chuyển gen: wizard 5 bước
 
 ```mermaid
 sequenceDiagram
@@ -395,7 +397,7 @@ sequenceDiagram
             Note over W,DB: gen cũ archived, tạo gen mới current<br/>thêm thành viên mới vào gen mới<br/>người rời: status alumni, thu mọi vai trò<br/>gán vai trò theo bước 4<br/>role_history: grant, keep, revoke<br/>thông báo ROLE_GRANTED, ROLE_REVOKED, MEMBER_LEFT, GEN_STARTED<br/>system_log
             W-->>S: Gen mới, số người thêm, số người rời, số thay đổi vai trò
             opt Chọn gửi lời mời
-                W->>M: Gửi mã OTP đặt mật khẩu cho từng người mới (ngoài batch)
+                W->>M: Email chào mừng cho từng người mới (ngoài batch, không kèm mã)
                 W-->>S: invitesSent, invitesFailed
             end
         end
@@ -424,13 +426,14 @@ Hệ quả của `NO_ADMIN_LEFT`: muốn giao Quản trị viên cho người c�
 chuyển gen trước (giữ Quản trị viên cũ), đợi người mới đặt mật khẩu, rồi mới gán
 và gỡ vai trò lẻ.
 
-> **Lưu ý (email mời):** lời mời dùng luồng OTP (`requestPasswordCode`). Mã chỉ
-> sống 10 phút và toàn hệ thống giới hạn 30 mã mỗi giờ, nên một gen mới hơn 30
-> người sẽ có lời mời thất bại (`invitesFailed`), và người mở email muộn sẽ gặp mã
-> hết hạn, phải tự bấm "Lần đầu / Quên mật khẩu" ở `/login`. Nên ghi rõ điều này
-> trong email chào, hoặc đổi lời mời thành email hướng dẫn không kèm mã.
+**Email mời** (`sendInviteEmails` trong `api/src/mail/send.ts`, mẫu
+`templates.invite`) là email chào mừng **không kèm mã**: nó báo người mới đã được
+thêm vào gen nào, có nút tới `/login` và hướng dẫn bấm "Quên mật khẩu?" để nhận mã
+rồi đặt mật khẩu. Vì không phát mã lúc mời, lời mời không bị hạn 10 phút của OTP
+hay trần 30 mã mỗi giờ; `invitesFailed` chỉ đếm email gửi không được (kể cả khi
+nhà cung cấp báo hết hạn mức giữa chừng). Mời lỗi thì chuyển gen vẫn giữ nguyên.
 
-### 10. Bàn giao vai trò và ghi chú bàn giao (Plan D)
+### 10. Bàn giao vai trò và ghi chú bàn giao
 
 ```mermaid
 sequenceDiagram
@@ -482,7 +485,7 @@ sequenceDiagram
     E->>S: Lưu mục HBAAC
     S->>W: updateSiteContent("competition", data)
     W->>W: Kiểm tra: link chỉ https, số mục đúng giới hạn, ngày giờ hợp lệ
-    W->>W: Plan B: parseVideoUrl, chỉ nhận YouTube hoặc Facebook
+    W->>W: parseVideoUrl: chỉ nhận link https của YouTube hoặc Facebook, tiêu đề video tối đa 120 ký tự
     alt Không hợp lệ
         W-->>S: 400 kèm vị trí lỗi
     else Hợp lệ
@@ -497,7 +500,8 @@ sequenceDiagram
     W->>DB: Chỉ đọc site_content, kiểm tra lại từng mục
     W-->>K: Nội dung (không có tên người sửa)
     K->>K: Nút Đăng ký và trạng thái các mốc tính theo giờ Việt Nam
-    K->>K: Bấm phát video: lúc này mới nạp iframe youtube-nocookie.com hoặc facebook.com
+    K->>K: Mục "Nhìn lại mùa trước" (trước FAQ): ảnh xem trước từ i.ytimg.com (YouTube) hoặc khung màu CLB (Facebook), kèm nút phát
+    K->>K: Bấm phát: trang tự dựng URL nhúng từ mã video rồi mới nạp iframe youtube-nocookie.com hoặc facebook.com
 ```
 
 Mỗi mục lưu riêng, nên hai người sửa hai tab khác nhau không ghi đè nhau. Công

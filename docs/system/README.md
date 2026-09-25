@@ -52,21 +52,21 @@ viên hay cựu thành viên. Khoá khác với rời CLB: xem
 | [04-user-stories.md](04-user-stories.md) | User Story theo Epic, kèm tiêu chí chấp nhận dạng Gherkin |
 | [05-use-cases.md](05-use-cases.md) | Sơ đồ tổng quan use case và đặc tả chi tiết các use case quan trọng |
 
-## Tình trạng các phần được mô tả
+## Nguồn gốc các phần
 
-Tài liệu mô tả hệ thống **ở trạng thái sau khi branch `feat/generations-handover`
-được gộp**, tức là gồm cả ba kế hoạch đang làm trong
-[`implementation-plan.md`](../../implementation-plan.md):
+Tài liệu mô tả code trên branch `feat/generations-handover`. Ba kế hoạch trong
+[`implementation-plan.md`](../../implementation-plan.md) đã được làm xong trên
+branch này; bảng dưới chỉ để biết phần nào đến từ đâu.
 
-| Kế hoạch | Nội dung | Ghi chú trong tài liệu |
+| Kế hoạch | Nội dung | Commit |
 |---|---|---|
-| Plan D | Gen, chuyển gen (wizard 5 bước), cựu thành viên, ghi chú bàn giao, danh bạ, hồ sơ, thông báo mới | Đánh dấu **(Plan D)** ở chỗ lần đầu xuất hiện |
-| Plan C | Màn Cài đặt chia tab, cấu hình Gmail + App Password, kiểm tra giá trị cấu hình, sửa `PUBLIC_APP_URL` trên giao diện | Đánh dấu **(Plan C)** |
-| Plan B | Một video recap HBAAC (YouTube hoặc Facebook), nạp iframe khi bấm phát | Đánh dấu **(Plan B)** |
+| Plan D | Gen, chuyển gen (wizard 5 bước), cựu thành viên, lịch sử vai trò, ghi chú bàn giao, danh bạ, hồ sơ, 5 loại thông báo mới | `11de73c` (server), `71383ee` (giao diện) |
+| Plan C | Màn Cài đặt chia tab, cấu hình Gmail + App Password, kiểm tra giá trị cấu hình, sửa `PUBLIC_APP_URL` trên giao diện | `795badc` |
+| Plan B | Một video recap trên trang HBAAC (YouTube hoặc Facebook), iframe chỉ nạp khi bấm phát | `795badc` |
 
-Chi tiết mà kế hoạch chưa chốt (tên action API, tên cột mới, tên loại thông
-báo…) được ghi thành **Giả định** ngay tại chỗ. Khi code xong, người làm cần đối
-chiếu và sửa tài liệu cho khớp.
+Tên action, tên cột, mã lỗi, loại thông báo và câu chữ trên giao diện lấy thẳng từ
+code. Chỗ nào code chưa nói rõ được ghi thành **Giả định** ngay tại chỗ; chỗ code
+lệch với kế hoạch được ghi là **Lưu ý hiện trạng**.
 
 ## Thứ tự ưu tiên khi các nguồn mâu thuẫn
 

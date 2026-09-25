@@ -6,8 +6,9 @@ tạm (KV). Migration nằm ở `api/migrations/`; code SQL chỉ nằm trong
 
 ## 1. Sơ đồ ER
 
-Các bảng và cột đánh dấu (Plan D) là phần thêm mới của branch
-`feat/generations-handover`. Cột chỉ ghi những cột quan trọng, không đủ mọi cột.
+Bảng `generations`, `role_history`, `handover_notes` và các cột `gen_id`,
+`status`, `left_at`, `left_reason` của `members` đến từ migration
+`0010_generations.sql`. Cột chỉ ghi những cột quan trọng, không đủ mọi cột.
 
 ```mermaid
 erDiagram
@@ -41,7 +42,7 @@ erDiagram
 
     generations {
         INTEGER id PK
-        TEXT name UK "Plan D, không phân biệt hoa thường"
+        TEXT name UK "không phân biệt hoa thường"
         TEXT term "nhiệm kỳ, ví dụ 2026-2027"
         TEXT started_at "ngày bắt đầu"
         TEXT ended_at
@@ -55,10 +56,10 @@ erDiagram
         TEXT bank_number
         TEXT bank_owner
         INTEGER active "1 hoặc 0, 0 là bị khoá"
-        TEXT status "Plan D: active hoặc alumni"
-        INTEGER gen_id FK "Plan D"
-        TEXT left_at "Plan D"
-        TEXT left_reason "Plan D"
+        TEXT status "active hoặc alumni"
+        INTEGER gen_id FK "gen gia nhập"
+        TEXT left_at "lúc rời CLB"
+        TEXT left_reason "lý do rời, có thể rỗng"
         TEXT password_hash "PBKDF2, NULL khi chưa đặt"
         INTEGER token_version "tăng để thu hồi token"
         TEXT role "cột cũ, không còn đọc"
@@ -189,7 +190,7 @@ erDiagram
     }
 ```
 
-Các cột Plan D lấy từ migration `0010_generations.sql`. Những điểm thiết kế
+Những điểm thiết kế
 đáng chú ý:
 
 - `generations` có chỉ số duy nhất một phần trên `status = 'current'`, nên
@@ -211,13 +212,13 @@ khách vãng lai không đăng nhập đọc được.
 
 | Bảng | Một dòng là gì | Ai đọc được |
 |---|---|---|
-| `generations` (Plan D) | Một gen (khoá) của CLB. Luôn có đúng một gen hiện tại, các gen trước được lưu trữ | Thành viên (tên gen hiện trong danh bạ, hồ sơ). Sửa: `generations.manage` |
-| `members` | Một người có tài khoản: họ tên, email, tài khoản ngân hàng, trạng thái, gen gia nhập, mật khẩu băm | Thành viên và cựu thành viên đã đăng nhập. **Không bao giờ công khai**. `password_hash` không bao giờ rời server. Tên tác giả bài viết là phần duy nhất đi ra trang công khai |
+| `generations` | Một gen (khoá) của CLB. Luôn có đúng một gen hiện tại, các gen trước được lưu trữ | Thành viên (tên gen hiện trong danh bạ, hồ sơ). Sửa: `generations.manage` |
+| `members` | Một người có tài khoản: họ tên, email, tài khoản ngân hàng, trạng thái, gen gia nhập, mật khẩu băm | Thành viên và cựu thành viên đã đăng nhập, **trừ tài khoản ngân hàng** (mỗi người chỉ nhận của chính mình). **Không bao giờ công khai**. `password_hash` không bao giờ rời server. Tên tác giả bài viết là phần duy nhất đi ra trang công khai |
 | `roles` | Một vai trò (Quản trị viên, Thủ quỹ, Ban truyền thông, hoặc vai trò CLB tự tạo) | Thành viên (tên vai trò không bí mật). Sửa: `roles.manage` |
 | `role_permissions` | Một quyền thuộc một vai trò. Vai trò hệ thống không có dòng ở đây: nó luôn có mọi quyền | Thành viên. Sửa: `roles.manage` |
 | `member_roles` | Người X **đang** giữ vai trò Y | Thành viên. Sửa: `members.manage` hoặc wizard chuyển gen |
-| `role_history` (Plan D) | Người X đã giữ vai trò Y ở gen Z, cấp lúc nào, thu lúc nào | Thành viên (hồ sơ hiện "vai trò qua các gen"). Chỉ server ghi |
-| `handover_notes` (Plan D) | Ghi chú bàn giao của vai trò Y ở gen Z: việc đang dở, tài khoản CLB để ở đâu | **Hạn chế**: người đang giữ vai trò Y, và người có `generations.manage` (xem mục 3) |
+| `role_history` | Người X đã giữ vai trò Y ở gen Z, cấp lúc nào, thu lúc nào | Thành viên (hồ sơ hiện "vai trò qua các gen"). Chỉ server ghi |
+| `handover_notes` | Ghi chú bàn giao của vai trò Y ở gen Z: việc đang dở, tài khoản CLB để ở đâu | **Hạn chế**: người đang giữ vai trò Y, và người có `generations.manage` (xem mục 3) |
 | `bills` | Một khoản chi do một người ứng tiền trước, cần chia cho nhiều người | Người trong bill, người ứng, người tạo, người có `bills.approve` |
 | `splits` | Phần một người phải trả trên một bill, và trạng thái trả | Như `bills`. Người ứng thấy mọi phần của bill mình |
 | `rejection_history` | Lý do một bill chờ duyệt bị từ chối | Người tạo bill (hiện lý do), người có `bills.approve` |
@@ -246,7 +247,7 @@ flowchart LR
         M4["notifications của chính mình"]
     end
     subgraph RESTRICTED["Theo quyền hoặc theo người"]
-        R1["Số tài khoản ngân hàng của người khác"]
+        R1["Số tài khoản ngân hàng: chỉ chủ tài khoản thấy,<br/>server dùng để dựng QR cho người trả"]
         R2N["handover_notes"]
         R3["Mọi bill, báo cáo nợ: bills.approve, reports.view"]
         R4["Cấu hình email: settings.manage"]
@@ -259,12 +260,11 @@ Một số điểm cần chú ý:
 
 - **Số tài khoản ngân hàng.** Mã QR chuyển khoản được dựng ở server từ tài khoản
   của người ứng tiền, nên người trả nợ không cần tự đọc số tài khoản. Danh bạ
-  và hồ sơ (Plan D) **không hiện số tài khoản**, và `getMemberProfile` không trả
-  nó.
-  **Lưu ý hiện trạng:** màn danh bạ lọc danh sách từ `getData`, mà `getData` trả
-  mọi thành viên kèm `bankCode`, `bankNumber`, `bankOwner` cho mọi người đã đăng
-  nhập (kể cả cựu thành viên). Nếu CLB muốn số tài khoản thật sự không ai khác
-  thấy, cần thu hẹp payload này; hiện chỉ giao diện là không hiện.
+  và hồ sơ **không hiện số tài khoản**, và không API nào trả số tài khoản của
+  người khác: `getMemberProfile` không có trường này, còn `getData` (nguồn của
+  danh bạ và màn Tạo bill) xoá trắng `bankCode`, `bankNumber`, `bankOwner` của
+  mọi người trừ chính người gọi (`withoutOthersBank` trong
+  `api/src/domain/members.ts`).
 - **Ghi chú bàn giao** có thể chứa nơi để mật khẩu tài khoản CLB. Không gửi
   qua email, không hiện trong danh bạ, không đưa vào thông báo.
 
@@ -293,10 +293,10 @@ có unit test:
 
 - Sau mọi thay đổi, còn ít nhất một người **đang hoạt động, không phải cựu
   thành viên** giữ vai trò Quản trị viên.
-- Cựu thành viên không giữ vai trò nào (Plan D).
+- Cựu thành viên không giữ vai trò nào.
 - Tổng các phần của một bill luôn bằng tổng bill (phần dư khi chia đều cộng
   cho người đầu danh sách).
-- Tên gen không trùng; email thành viên mới không trùng người đã có (Plan D).
+- Tên gen không trùng; email thành viên mới không trùng người đã có.
 
 ## 5. Dữ liệu ngoài D1
 
