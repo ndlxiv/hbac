@@ -17,17 +17,31 @@ export function DiscordIcon({ size = 16, className = '' }: { size?: number; clas
 
 const external = { target: '_blank', rel: 'noreferrer noopener' } as const;
 
-/** Two pill buttons, for dark hero backgrounds. */
+/** Two icon-only buttons, for dark hero backgrounds. The name lives in aria-label and title. */
 export function SocialButtons() {
-  const pill =
-    'inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/20 transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60';
+  const icon =
+    'inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-white ring-1 ring-white/20 transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60';
   return (
     <div className="flex flex-wrap gap-2">
-      <a href={SOCIAL.facebook.href} {...external} className={pill} data-testid="social-facebook">
-        <Facebook size={16} /> Theo dõi Fanpage
+      <a
+        href={SOCIAL.facebook.href}
+        {...external}
+        aria-label={SOCIAL.facebook.label}
+        title={SOCIAL.facebook.label}
+        className={icon}
+        data-testid="social-facebook"
+      >
+        <Facebook size={20} />
       </a>
-      <a href={SOCIAL.discord.href} {...external} className={pill} data-testid="social-discord">
-        <DiscordIcon size={16} /> Tham gia Discord
+      <a
+        href={SOCIAL.discord.href}
+        {...external}
+        aria-label={SOCIAL.discord.label}
+        title={SOCIAL.discord.label}
+        className={icon}
+        data-testid="social-discord"
+      >
+        <DiscordIcon size={20} />
       </a>
     </div>
   );

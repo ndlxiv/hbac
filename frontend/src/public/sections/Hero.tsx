@@ -23,8 +23,7 @@ export function Hero() {
         </h1>
 
         <p className="mt-5 max-w-xl text-base leading-relaxed text-brand-100/90 md:text-lg">
-          Cộng đồng sinh viên Bách khoa yêu thích phân tích kinh doanh và khoa học dữ liệu — nơi học,
-          làm dự án thật và cùng nhau đi xa hơn.
+          Cộng đồng sinh viên Bách khoa yêu thích phân tích kinh doanh và khoa học dữ liệu.
         </p>
 
         <div className="mt-8 flex flex-wrap gap-3">
