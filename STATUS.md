@@ -29,24 +29,14 @@ npm run build && npm run dev             # http://127.0.0.1:8787
 npm run deploy                           # build + wrangler deploy
 ```
 
-## ⚠️ `main` đã đi trước bản đang chạy — chưa deploy
+## Bản đang chạy
 
-Phân quyền RBAC, thông báo, upload ảnh R2, nội dung trang sửa trên web và link mạng xã hội đã merge vào
-`main` và kiểm thử bằng Playwright trên `wrangler dev`, **nhưng chưa lên
-production**. Deploy theo đúng thứ tự:
+Production chạy đúng `main` (deploy 25/09/2026, version `1128ca99`, migration tới
+`0008`). Đã kiểm tra trên production: trang công khai, ranh giới 401 của API
+thành viên, admin đăng nhập được với vai trò Quản trị viên sau khi chuyển sang
+RBAC. Bản sao lưu D1 trước khi chạy `0008` nằm ngoài repo, không commit.
 
-```bash
-npx wrangler r2 bucket create hbac-media          # 1. bucket ảnh (một lần)
-npm run db:migrate:remote                         # 2. migration 0005 → 0008
-npm run deploy                                    # 3. code mới
-```
-
-Bỏ bước 1 thì Worker không deploy được (thiếu binding `MEDIA`). Bỏ bước 2 thì
-mọi request đều lỗi (bảng `member_roles` chưa có). Migration 0005 tự chuyển
-admin hiện tại sang vai trò **Quản trị viên**, nên không ai mất quyền, và token
-cũ vẫn dùng được nên không ai bị đăng xuất.
-
-## Nội dung trang công khai — sửa trên web
+## Nội dung trang công khai: sửa trên web
 
 Số liệu, hoạt động, đợt tuyển thành viên và toàn bộ thông tin HBAAC sửa tại
 **Nội dung trang** (`/noi-dung`), cho người có quyền `site.manage` (Quản trị
@@ -64,8 +54,8 @@ viên, Ban truyền thông). Không cần deploy.
 
 ## Việc tiếp theo, theo thứ tự
 
-1. **Đổi mật khẩu admin.** Mật khẩu tạm sinh lúc deploy, nằm ở `/tmp/adminpw.txt`
-   trên máy đã deploy. Đăng nhập rồi đổi ở Cài đặt.
+1. ~~Đổi mật khẩu admin~~: đã đổi (25/09 12:57 UTC). `/tmp/adminpw.txt` không
+   còn đúng, nên xoá file đó.
 2. **Cấu hình email** (Cài đặt → Cấu hình email), bấm "Gửi thử cho tôi" để xác
    nhận. **Bắt buộc trước khi mời thành viên** — họ đặt mật khẩu qua OTP.
    Lưu ý: `workers.dev` không cấu hình được SPF/DKIM nên thư dễ vào Spam.
