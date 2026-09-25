@@ -1,135 +1,171 @@
-# Implementation Plan — Ba thiếu sót nghiệp vụ còn lại
+# Implementation Plan — Repo `hbac`: landing page công khai + CMS bài viết
 
-> **Trạng thái:** A, B, C ĐÃ XONG. Phần tab UI/UX của màn Cài đặt vẫn để sau (xem mục cuối).
->
-> D1–D4 chưa có phản hồi nên chạy theo khuyến nghị đã nêu: **D1 (a)** thêm
-> `CANCELLED` vào CHECK, rebuild bảng · **D2 (b)** người tạo và admin ·
-> **D3** bill đã có người trả thì chỉ sửa mô tả + ngày · **D4** không làm bảng
-> `bill_history` riêng.
-> Nhánh hiện tại `refactor/cloudflare`, 101 test xanh.
+> **Trạng thái:** chờ duyệt. Chưa viết dòng code nào, chưa tạo repo nào.
 
-## Vì sao ba việc này
+## Tóm tắt yêu cầu
 
-Vòng đời chính đã chạy đủ. Khoảng trống còn lại nằm gọn ở một nhóm: **không có đường thoát khi làm sai**. Với app xử lý tiền giữa người quen, đó là thứ quyết định người ta có dám dùng tiếp hay không — một bill sai số tiền không xoá được sẽ phá niềm tin nhanh hơn bất kỳ tính năng thiếu nào.
-
-Đề nghị làm theo thứ tự **A → B → C** (rẻ trước, và C dùng lại màn chi tiết bill mà B dựng).
+1. Repo mới tên `hbac`, lấy dự án này làm nền
+2. Deploy một bản hoàn toàn mới, clone DB
+3. Landing page công khai giới thiệu CLB (tham chiếu `fintech.hust.edu.vn`)
+4. Trang đăng nhập dẫn vào phần chức năng nội bộ
+5. Đăng bài / cập nhật tin tức dạng bài viết
 
 ---
 
-## A. Hiện lý do từ chối bill  ·  ~1 giờ
+## 0. Ba điều đã kiểm, cần nói trước
 
-**Hiện trạng:** `rejectBill` có ghi vào bảng `rejection_history`, nhưng **không chỗ nào đọc**. Người tạo bill chỉ thấy badge "Đã từ chối", muốn biết vì sao phải đi lục email. Bảng đó đang là dữ liệu chết.
+**① Tôi deploy được không? — KHÔNG.** `wrangler whoami` báo chưa đăng nhập. Deploy cần `wrangler login` mở trình duyệt, việc đó phải là bạn. Tôi chuẩn bị sẵn toàn bộ và đưa lệnh chính xác; hoặc bạn login trước rồi tôi chạy tiếp.
 
-**Làm:**
-- `getMyCreatedBills` LEFT JOIN lấy lý do mới nhất theo `bill_id`.
-- Thêm `rejectionReason?: string` vào `MyCreatedBill`.
-- UI: hiện lý do ngay dưới badge trong mục "Bill bạn tạo".
+**② "Clone DB" — không có nguồn để clone.** `database_id` trong `wrangler.toml` vẫn là placeholder: **dự án này chưa từng deploy lần nào**, nên không tồn tại D1 remote. Hai thứ đang tồn tại là:
+- D1 **local** của tôi — toàn dữ liệu test, không đáng mang lên production
+- **Google Sheet cũ** — nơi dữ liệu thật đang nằm, hệ thống Apps Script vẫn đang chạy
 
-Không cần migration, không cần endpoint mới.
+Nên "clone DB" thực chất là: tạo D1 mới → chạy migration → **import từ Sheet bằng `tools/migrate-sheets-to-d1.mjs`** (công cụ đã có, 12 test, có bước đối soát tổng nợ). Xem [`docs/migration.md`](docs/migration.md). Nếu ý bạn là thứ khác, nói tôi rõ.
 
----
-
-## B. Chủ bill tự đánh dấu "đã nhận tiền"  ·  ~3 giờ
-
-**Hiện trạng:** luồng bắt buộc là member bấm "đã chuyển khoản" → chủ bill duyệt. Ai trả **tiền mặt**, hoặc đơn giản không mở app, thì khoản đó kẹt `UNPAID` vĩnh viễn. CLB nào cũng có người như vậy.
-
-Tệ hơn: các khoản `UNPAID` trên bill của mình **không hiện ở đâu cả** cho chủ bill — màn Duyệt chỉ liệt kê `PENDING`.
-
-**Làm:**
-- Action mới `settlePayment` — `POST /bills/:billId/payments/:memberId/settle`.
-  Quyền **y hệt `reviewPayment`: chỉ người ứng tiền**. Chuyển `UNPAID`/`PENDING` → `PAID`.
-- Action đối ứng `unsettlePayment` để sửa khi bấm nhầm (`PAID` → `UNPAID`).
-- Ghi log bằng action **riêng** (`SETTLE_DIRECT`) để sổ audit phân biệt được
-  "member tự báo rồi chủ bill duyệt" với "chủ bill tự đánh dấu".
-- Query mới: các khoản chưa thu trên bill mình ứng tiền.
-- UI: thêm mục "Chưa thu trên bill của tôi" trong màn Duyệt, mỗi dòng một nút
-  **Đã nhận tiền**.
+**③ Repo `hbac` tạo được.** Token GitHub có scope `repo`.
 
 ---
 
-## C. Sửa và huỷ bill  ·  ~1,5 ngày
+## 1. Landing page — tham chiếu nói gì
 
-**Hiện trạng — đây là lỗ hổng vận hành lớn nhất.** Không có endpoint nào sửa hoặc xoá bill. Và nghiêm trọng hơn vẻ ngoài: admin tạo bill thì bill vào thẳng `OPEN`, mà `rejectBill` chỉ chạy được trên `PENDING_APPROVAL`. Tức là **admin gõ nhầm số tiền thì bill đó nằm đó mãi mãi**, và cron vẫn nhắc nợ nó mỗi ngày.
+`fintech.hust.edu.vn` có cấu trúc: nav (Home · Research · Application · Education · Get Involved · News · About) → hero có CTA → logo đối tác → danh sách nghiên cứu → **News & Events dạng card có ảnh + ngày** → lưới sản phẩm → khoá học → footer liên hệ.
 
-**Làm:**
-- Màn **chi tiết bill** (modal): ai đã trả, ai chưa, tổng, người ứng, người tạo — mở từ "Bill bạn tạo" và từ danh sách chờ duyệt.
-- `updateBill` và `cancelBill`, đặt nút ngay trong modal đó.
-- Ghi log kèm **giá trị trước/sau**, vì đây là thao tác đụng thẳng vào sổ nợ.
+Bản cho CLB sinh viên nên gọn hơn:
 
-### Quy tắc đề xuất
-
-| Tình huống | Sửa | Huỷ |
+| Khối | Nội dung | Nguồn dữ liệu |
 |---|---|---|
-| `PENDING_APPROVAL` | Toàn bộ | Được |
-| `OPEN`, chưa ai trả | Toàn bộ (xoá split cũ, chia lại) | Được |
-| `OPEN`, có người `PENDING` | Chỉ mô tả + ngày | Được, kèm cảnh báo |
-| `OPEN`/`DONE`, **có người đã `PAID`** | Chỉ mô tả + ngày | **Từ chối** |
+| Hero | Tên CLB, một câu định vị, CTA "Tìm hiểu" / "Đăng nhập" | tĩnh |
+| Về HBAC | Giới thiệu, sứ mệnh, con số (số thành viên, năm thành lập, số hoạt động) | tĩnh + đếm từ DB |
+| Hoạt động | 3–4 mảng hoạt động chính | tĩnh |
+| **Tin tức & sự kiện** | 3 bài mới nhất, card có ảnh + ngày + danh mục | **DB (bảng posts)** |
+| Ban điều hành | Ảnh + tên + vai trò | tĩnh (hoặc từ bảng members, xem D4) |
+| Đối tác | Logo | tĩnh |
+| Liên hệ + Footer | Email, địa chỉ, mạng xã hội | tĩnh |
 
-Lý do dòng cuối: tiền đã thật sự chuyển. Huỷ bill lúc đó là xoá bằng chứng của một giao dịch có thật, và hệ thống không có cách nào hoàn tiền. Thông báo nên nêu đích danh ai đã trả để người dùng tự xử lý ngoài hệ thống trước.
-
----
-
-## Quyết định cần bạn chốt
-
-**D1 — Lưu trạng thái huỷ thế nào?**
-`bills.status` đang có `CHECK (status IN ('OPEN','DONE','PENDING_APPROVAL','REJECTED'))`. SQLite **không sửa được CHECK constraint** — phải tạo bảng mới, copy, drop, rename, dựng lại index. Mà `splits` lại có khoá ngoại trỏ sang `bills`, nên thao tác này tế nhị.
-
-- **(a)** Thêm `CANCELLED` vào CHECK, rebuild bảng — *mô hình đúng hơn, rủi ro migration cao hơn*
-- **(b)** Thêm cột `cancelled_at` (ALTER TABLE ADD COLUMN chạy bình thường), coi non-null là đã huỷ — *migration an toàn, nhưng mọi query phải nhớ thêm `AND cancelled_at IS NULL`; quên một chỗ là nợ ma xuất hiện lại*
-
-*Khuyến nghị: (a).* Cái giá của (b) là một cái bẫy lặp lại mãi về sau, còn (a) chỉ đau một lần và có test canh.
-
-**D2 — Ai được sửa/huỷ?**
-- **(a)** Chỉ người tạo bill
-- **(b)** Người tạo **và** admin
-
-*Khuyến nghị: (b)* — người tạo có thể đã rời CLB hoặc bị ngừng hoạt động, lúc đó (a) tạo ra ngõ cụt không ai gỡ được. Nhưng lưu ý điều này **khác** với quy tắc duyệt thanh toán bạn vừa chốt: ở đó admin không được duyệt thay vì admin không thể biết tiền đã về tài khoản người khác hay chưa. Còn sửa/huỷ bill là thao tác trên dữ liệu, admin kiểm chứng được.
-
-**D3 — Sửa bill đã có người trả thì sao?**
-Bảng trên đề xuất *chỉ cho sửa mô tả + ngày*. Phương án khác là cấm hẳn. Cho sửa mô tả thì tiện (sửa lỗi chính tả) mà không đụng số tiền.
-
-**D4 — Có cần nhật ký thay đổi cho bill không?**
-Hiện mọi thứ ghi vào `system_log` chung. Có thể làm bảng `bill_history` riêng để hiện "đã sửa 2 lần" ngay trong modal. *Khuyến nghị: chưa cần* — `system_log` đủ dùng ở quy mô này, thêm bảng là thêm chi phí không tương xứng.
+Tài sản có sẵn: `ava.png`, `ava-white.png`, `cover.png`, `logo-text.png`, palette `brand`/`navy` — đủ để dựng mà không cần thiết kế mới.
 
 ---
 
-## Rủi ro
+## 2. Kiến trúc: công khai vs nội bộ
+
+Hiện **toàn bộ app nằm sau đăng nhập**. Phải tách đôi:
+
+```
+CÔNG KHAI (không cần đăng nhập)
+  /                     landing
+  /tin-tuc              danh sách bài viết
+  /tin-tuc/:slug        chi tiết bài
+  /gioi-thieu           về CLB
+  /dang-nhap            đăng nhập
+
+NỘI BỘ (cần đăng nhập)  — giữ nguyên như hiện tại
+  /portal /dashboard /create /approvals /settings /logs
+  /quan-ly-bai-viet     ← CMS mới
+```
+
+Việc này kéo theo hai thay đổi ở tầng dưới:
+
+- **`AppLayout` hiện tại tự render `LoginScreen` khi chưa có token.** Phải đổi: chưa đăng nhập mà vào route nội bộ thì chuyển hướng sang `/dang-nhap`, còn route công khai thì hiển thị bình thường.
+- **Contract phải có nhóm action `public`** cho việc đọc bài viết — hiện chỉ có 3 action public, đều thuộc auth.
+
+---
+
+## 3. CMS bài viết
+
+### Schema (migration 0004)
+
+```sql
+CREATE TABLE posts (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug          TEXT NOT NULL UNIQUE,
+  title         TEXT NOT NULL,
+  excerpt       TEXT NOT NULL DEFAULT '',
+  body          TEXT NOT NULL,              -- Markdown
+  cover_url     TEXT,
+  category      TEXT NOT NULL DEFAULT 'tin-tuc',
+  status        TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','PUBLISHED')),
+  published_at  TEXT,
+  author_id     INTEGER NOT NULL REFERENCES members (id),
+  created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+```
+
+`slug` `UNIQUE` vì nó là URL công khai. `DRAFT/PUBLISHED` để soạn trước rồi mới đăng.
+
+### Action
+
+| Action | Auth | Ghi chú |
+|---|---|---|
+| `listPublishedPosts` | **public** | Có phân trang; chỉ trả `PUBLISHED` |
+| `getPostBySlug` | **public** | Chỉ trả `PUBLISHED` |
+| `listAllPosts` | admin | Gồm cả nháp |
+| `createPost` / `updatePost` | admin | |
+| `publishPost` / `unpublishPost` | admin | Tách riêng để đăng/gỡ không cần sửa nội dung |
+| `deletePost` | admin | |
+
+### Soạn thảo
+
+Markdown + xem trước, **không** dùng rich-text editor. Lý do: rich text đưa HTML người dùng nhập thẳng vào trang công khai — phải khử XSS cho HTML tuỳ ý, việc đó khó làm đúng. Markdown thì chỉ cần render an toàn với một thư viện nhỏ và cấm HTML thô.
+
+---
+
+## 4. SEO và chia sẻ link — quyết định đáng cân nhắc nhất
+
+Landing page và bài viết **sẽ được chia sẻ lên Facebook/Zalo**. App hiện là SPA thuần: crawler nhận về HTML rỗng → **thẻ preview trắng trơn, không tiêu đề không ảnh**. Với một trang tin CLB thì đó là mất mát thật.
+
+| | Cách làm | Công | SEO / preview |
+|---|---|---|---|
+| **(a)** | Giữ SPA thuần | 0 | Preview trắng |
+| **(b)** | Worker chèn `<meta og:*>` vào `index.html` theo slug, phần còn lại vẫn SPA | ~0,5 ngày | Preview đúng; SEO khá |
+| **(c)** | SSR hẳn các trang công khai bằng Hono | ~1,5 ngày | Tốt nhất |
+
+**Khuyến nghị (b).** Worker đã đứng trước mọi request rồi, nên tra bài viết trong D1 rồi thay mấy thẻ meta là việc nhỏ. (c) tốt hơn nhưng phải duy trì hai đường render cho cùng một nội dung — chi phí dài hạn không tương xứng ở quy mô này.
+
+---
+
+## 5. Lộ trình
+
+| Bước | Việc | Công |
+|---|---|---|
+| 1 | Tạo repo `hbac`, chuyển code, đổi tên, dựng CI | 1h |
+| 2 | Tách route công khai / nội bộ, `/dang-nhap` | 0,5 ngày |
+| 3 | Migration 0004 + API bài viết + CMS admin | 1,5 ngày |
+| 4 | Landing page (các khối ở mục 1) | 1,5 ngày |
+| 5 | Trang tin tức + chi tiết bài + meta OG | 0,5 ngày |
+| 6 | Tạo D1/KV mới, chạy migration, import từ Sheet | 0,5 ngày ⚠️ cần bạn |
+| 7 | Deploy | ⚠️ **cần bạn `wrangler login`** |
+
+**~4,5 ngày công**, chưa kể chờ quyền truy cập.
+
+---
+
+## 6. Quyết định cần bạn chốt
+
+**D1 — Lịch sử git.** Repo `hbac` nên (a) **mang theo toàn bộ 138 commit** *(khuyến nghị)* hay (b) bắt đầu lại từ commit đầu tiên? (a) giữ được lý do của mọi quyết định kiến trúc — kể cả hai sự cố migration và bài học từ chúng. `.git` chỉ 4,4 MB.
+
+**D2 — Số phận repo `hbac-finance` cũ.** Lưu trữ (archive), hay vẫn phát triển song song? Duy trì hai bản là tự chuốc lấy việc merge về sau.
+
+**D3 — Ảnh bài viết.** (a) Dán URL ảnh có sẵn *(khuyến nghị cho bản đầu)* hay (b) upload lên **Cloudflare R2**? (b) tiện hơn cho người dùng nhưng thêm một binding, thêm quản lý dung lượng — nên làm sau khi CMS đã chạy.
+
+**D4 — Trang "Ban điều hành".** Lấy từ bảng `members` (tự cập nhật, nhưng **lộ danh sách thành viên ra công khai**) hay khai báo tĩnh (an toàn, phải sửa tay)? *Khuyến nghị: tĩnh.* Bảng `members` chứa email và số tài khoản; không nên để bất kỳ đường nào từ nó ra trang công khai.
+
+**D5 — Ngôn ngữ.** Chỉ tiếng Việt *(khuyến nghị)* hay song ngữ như trang tham chiếu? Song ngữ kéo theo i18n cho cả CMS (mỗi bài hai bản dịch) — chi phí gấp đôi cho nội dung.
+
+**D6 — Tên miền.** Có domain riêng chưa? Ảnh hưởng tới `PUBLIC_APP_URL`, link trong email, và cấu hình SPF/DKIM cho mail.
+
+---
+
+## 7. Rủi ro
 
 | Rủi ro | Xử lý |
 |---|---|
-| Migration rebuild bảng `bills` làm hỏng khoá ngoại của `splits` | Viết migration theo đúng recipe SQLite, test trên D1 local với dữ liệu thật trước; có bước đối soát tổng nợ trước/sau |
-| Sửa bill làm lệch tổng split và tổng bill | Dùng lại `splitEqually` và validate tổng y như lúc tạo; đã có property test canh |
-| Huỷ nhầm bill | Modal xác nhận nêu rõ số tiền và số người bị ảnh hưởng; ghi log kèm giá trị trước |
-| Bill đã huỷ vẫn bị cron nhắc nợ | Thêm điều kiện loại trừ vào **cùng** một hằng số dùng chung, không rải `status IN (...)` khắp nơi |
+| **Trang công khai rò rỉ dữ liệu nội bộ** | Action public **chỉ** đọc bảng `posts`. Thêm test canh: không action public nào chạm `members`/`bills`/`splits` |
+| XSS qua nội dung bài viết | Markdown, cấm HTML thô, render bằng thư viện có khử |
+| Import dữ liệu thật từ Sheet | Dùng công cụ đã có; đối soát tổng nợ trước/sau; Sheet giữ nguyên chỉ-đọc |
+| Bot quét trang công khai làm tốn quota D1 | Cache HTTP cho danh sách/chi tiết bài; phân trang bắt buộc |
+| Hệ thống cũ vẫn chạy song song | Chỉ tắt trigger Apps Script **sau khi** đối soát xong, tránh gửi nhắc nợ hai lần |
 
 ---
 
-## Tổng: ~2 ngày công
-
-Chốt D1–D4 là tôi bắt đầu từ A.
-
----
-
-## Đã xong
-
-| | Việc | Kiểm chứng |
-|---|---|---|
-| A | Lý do từ chối hiện trong app | Cường tạo bill → admin từ chối kèm lý do → Cường thấy ngay trên giao diện |
-| B | Chủ bill tự ghi nhận đã nhận tiền | Chặn double-settle, chặn sai quyền, gỡ lại được, log phân biệt SETTLE_DIRECT với APPROVE_PAYMENT |
-| C | Sửa/huỷ bill + màn chi tiết | Nút hiện đúng theo 4 trạng thái; bill huỷ biến khỏi sổ nợ và khỏi cron |
-
-**76 test api + 14 frontend + 12 migration.**
-
-### Hai sự cố đáng ghi lại
-
-**Migration suýt xoá sạch sổ nợ.** Recipe rebuild bảng thông thường khiến `DROP TABLE bills` kích hoạt `ON DELETE CASCADE` của `splits` và xoá 26/26 bản ghi chia tiền, trong khi bills vẫn nguyên. D1 không cho dùng `PRAGMA foreign_keys` nên bản sửa phải copy child rows ra bảng tạm rồi phục hồi. **Bài học: migration đụng bảng có khoá ngoại phải test trên dữ liệu thật, đếm số dòng trước/sau, trước khi chạm production.**
-
-**Cửa thoát không bao giờ mở.** Mọi bill đều có sẵn một split `PAID` của chính người ứng tiền. `permissions()` đếm cả nó nên `canEditFully` và `canCancel` luôn false. Chỉ lộ ra khi chạy thật, không thể thấy bằng typecheck.
-
-**Và một lỗi quy trình của tôi:** khối UI của A không được áp dụng (phép thay thế chuỗi im lặng không khớp) nhưng tôi đã commit A là xong vì chỉ kiểm qua API. Từ đây kiểm chứng tính năng có phần hiển thị thì phải xem giao diện, không chỉ endpoint.
-
-## Còn lại
-
-- **UI/UX màn Cài đặt** — đã phân tích 3 phương án, khuyến nghị **tab trong trang** (`/settings`, `/settings/system`, `/settings/email`, `/settings/members`). Chưa làm theo yêu cầu "để sau".
-- "Thao tác trên Bill" trong Công cụ Admin giờ đã thừa: gửi lại mail / nhắc nợ nên chuyển vào modal chi tiết bill thay vì bắt gõ ID vào ô riêng.
-- Trả một phần, phân trang, tìm kiếm bill — chưa làm.
+Chốt D1–D6 là tôi bắt đầu từ bước 1.
