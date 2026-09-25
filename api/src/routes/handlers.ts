@@ -9,6 +9,10 @@ import { approveBill, confirmMyPayment, rejectBill, reviewPayment, settlePayment
 import { cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
 import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
 import {
+  createPost, deletePost, getPostForEdit, getPublishedPost, listAllPosts, listPublishedPosts,
+  setPostStatus, updatePost,
+} from '../domain/posts';
+import {
   addMember, adminInviteReset, getAppData, setMemberActive, setMemberRole, updateMemberInfo, updateMyBank,
 } from '../domain/members';
 import {
@@ -31,6 +35,18 @@ function must(member: Member | null): Member {
 }
 
 export const handlers: Record<ActionName, Handler> = {
+  // --- Public site: articles. No member is resolved for these. ---
+  listPublishedPosts: (env, _m, [filter]) => listPublishedPosts(env, (filter ?? {}) as never),
+  getPublishedPost: (env, _m, [slug]) => getPublishedPost(env, String(slug)),
+
+  // --- Admin: articles ---
+  listAllPosts: (env) => listAllPosts(env),
+  getPostForEdit: (env, _m, [postId]) => getPostForEdit(env, Number(postId)),
+  createPost: (env, m, [data]) => createPost(env, must(m), data as never),
+  updatePost: (env, m, [postId, data]) => updatePost(env, must(m), Number(postId), data as never),
+  setPostStatus: (env, m, [postId, published]) => setPostStatus(env, must(m), Number(postId), Boolean(published)),
+  deletePost: (env, m, [postId]) => deletePost(env, must(m), Number(postId)),
+
   // --- Auth ---
   // appData rides along with the session so signing in costs one round-trip
   // rather than login-then-getData. A failure to build it is non-fatal: the

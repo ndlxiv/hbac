@@ -22,7 +22,8 @@ import type {
   AppData, Bank, BankUpdate, BillAction, BillActionResult, BillDetail, CreateBillInput, CreateBillResult,
   DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult,
   Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok,
-  PasswordChanged, PendingBill, PendingCounts, PendingPayment, Role, Session, Settings,
+  AdminPost, PasswordChanged, PendingBill, PendingCounts, PendingPayment, PostCategory,
+  PostInput, PostListResult, PublicPostDetail, Role, Session, Settings,
   UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput,
 } from './types.js';
 
@@ -54,6 +55,10 @@ export const ACTIONS = {
   login:                { method: 'POST', path: '/auth/login',           args: ['email', 'password'],            auth: 'public' },
   requestPasswordCode:  { method: 'POST', path: '/auth/request-code',    args: ['email'],                        auth: 'public' },
   setPasswordWithCode:  { method: 'POST', path: '/auth/set-password',    args: ['email', 'code', 'newPassword'], auth: 'public' },
+
+  // --- Public site: articles. The ONLY unauthenticated reads in the system. ---
+  listPublishedPosts:   { method: 'GET', path: '/public/posts',        args: ['filter'], auth: 'public' },
+  getPublishedPost:     { method: 'GET', path: '/public/posts/:slug',  args: ['slug'],   auth: 'public' },
 
   // --- Session: own account ---
   getData:              { method: 'GET',   path: '/app-data',            args: [],                                  auth: 'session' },
@@ -101,6 +106,14 @@ export const ACTIONS = {
   getUnpaidDebtSummary: { method: 'GET',   path: '/reports/unpaid-debts', args: [],                                 auth: 'admin' },
 
   // --- Admin: email configuration ---
+  // --- Admin: articles ---
+  listAllPosts:         { method: 'GET',    path: '/posts',            args: [],                                 auth: 'admin' },
+  getPostForEdit:       { method: 'GET',    path: '/posts/:postId',    args: ['postId'],                         auth: 'admin' },
+  createPost:           { method: 'POST',   path: '/posts',            args: ['data'],                           auth: 'admin' },
+  updatePost:           { method: 'PATCH',  path: '/posts/:postId',    args: ['postId', 'data'],                 auth: 'admin' },
+  setPostStatus:        { method: 'POST',   path: '/posts/:postId/status', args: ['postId', 'published'],        auth: 'admin' },
+  deletePost:           { method: 'DELETE', path: '/posts/:postId',    args: ['postId'],                         auth: 'admin' },
+
   getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: [],                                 auth: 'admin' },
   updateMailSettings:   { method: 'PATCH', path: '/settings/mail',        args: ['settings'],                       auth: 'admin' },
   sendTestEmail:        { method: 'POST',  path: '/settings/mail/test',   args: [],                                 auth: 'admin' },
@@ -118,6 +131,16 @@ export const ACTION_NAMES = Object.keys(ACTIONS) as ActionName[];
  * arity, not the types, and arity alone is what we already have at runtime.
  */
 export interface ApiSignatures {
+  listPublishedPosts: [[filter: { category?: PostCategory; limit?: number; offset?: number }], PostListResult];
+  getPublishedPost: [[slug: string], PublicPostDetail];
+
+  listAllPosts: [[], AdminPost[]];
+  getPostForEdit: [[postId: number], AdminPost];
+  createPost: [[data: PostInput], { id: number; slug: string }];
+  updatePost: [[postId: number, data: PostInput], Ok];
+  setPostStatus: [[postId: number, published: boolean], Ok];
+  deletePost: [[postId: number], Ok];
+
   login: [[email: string, password: string], Session];
   requestPasswordCode: [[email: string], Ok];
   setPasswordWithCode: [[email: string, code: string, newPassword: string], Session];

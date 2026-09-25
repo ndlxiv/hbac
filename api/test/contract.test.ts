@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { ACTIONS, ACTION_NAMES, pathParams } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import { handlers } from '../src/routes/handlers';
@@ -43,11 +44,7 @@ describe('API contract', () => {
     }
   });
 
-  it('exposes exactly three public actions', () => {
-    // Anything accidentally marked public is unauthenticated on the internet.
-    const publicOnes = ACTION_NAMES.filter((n) => ACTIONS[n].auth === 'public').sort();
-    expect(publicOnes).toEqual(['login', 'requestPasswordCode', 'setPasswordWithCode']);
-  });
+  // The public surface is asserted in full by the 'public endpoints' suite below.
 
   it('gives GET actions no body parameters beyond the path', () => {
     for (const name of ACTION_NAMES) {
@@ -82,5 +79,57 @@ describe('stated business rules', () => {
     expect(ACTIONS.getAllPendingPayments.auth).toBe('admin');
     expect(ACTIONS.getPendingPaymentsForOwner.auth).toBe('session');
     expect(ACTIONS.getAllPendingPayments.path).not.toBe(ACTIONS.getPendingPaymentsForOwner.path);
+  });
+});
+
+/**
+ * The public surface.
+ *
+ * Adding a public action is the single most dangerous edit in this codebase:
+ * it is reachable by anyone on the internet with no credential at all. These
+ * tests make that edit impossible to make by accident.
+ */
+describe('public endpoints', () => {
+  const publicActions = () => ACTION_NAMES.filter((n) => ACTIONS[n].auth === 'public');
+
+  it('has exactly the five actions we intend to expose', () => {
+    // Three for authentication, two for reading published articles. Anything
+    // else appearing here is either a deliberate decision or a mistake — and
+    // this test forces someone to decide which.
+    expect(publicActions().sort()).toEqual([
+      'getPublishedPost',
+      'listPublishedPosts',
+      'login',
+      'requestPasswordCode',
+      'setPasswordWithCode',
+    ]);
+  });
+
+  it('keeps every public read under /public/', () => {
+    // A shared prefix means the boundary is visible in a routing table, a log
+    // line or a CDN rule — not only in this file.
+    for (const name of publicActions()) {
+      if (ACTIONS[name].method !== 'GET') continue;
+      expect(ACTIONS[name].path.startsWith('/public/'), `${name}: ${ACTIONS[name].path}`).toBe(true);
+    }
+  });
+
+  it('never lets a public handler touch members, bills or splits', async () => {
+    // The public article queries join `members` for a display name, which is
+    // fine; what must not happen is a public path reaching the financial
+    // tables. posts.ts is the only module public handlers may call into.
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('../src/domain/posts.ts', import.meta.url), 'utf8');
+
+    expect(src).not.toMatch(/FROM\s+bills/i);
+    expect(src).not.toMatch(/FROM\s+splits/i);
+    expect(src).not.toMatch(/JOIN\s+bills/i);
+    expect(src).not.toMatch(/JOIN\s+splits/i);
+  });
+
+  it('never selects an email or bank column into a public response', () => {
+    // The author is exposed by display name only.
+    const src = readFileSync(new URL('../src/domain/posts.ts', import.meta.url), 'utf8');
+    expect(src).not.toMatch(/m\.email|bank_number|bank_owner|password_hash/);
   });
 });

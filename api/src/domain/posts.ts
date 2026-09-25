@@ -1,0 +1,222 @@
+import type {
+  AdminPost, Member, PostCategory, PostInput, PostListResult, PublicPost, PublicPostDetail,
+} from '@hbac/contract';
+import { logEvent } from '../db/log';
+import type { Env } from '../env';
+import { badRequest, notFound } from '../lib/errors';
+
+/**
+ * Articles for the public site.
+ *
+ * `posts` is the only table an unauthenticated request may read, and the
+ * public-facing selects below are written to make that visible: they name
+ * their columns explicitly and join to `members` for nothing but a display
+ * name. No query here can widen into member emails or bank details.
+ */
+
+const MAX_LIMIT = 50;
+
+interface PostRow {
+  id: number;
+  slug: string;
+  title: string;
+  excerpt: string;
+  body: string;
+  cover_url: string | null;
+  category: PostCategory;
+  status: 'DRAFT' | 'PUBLISHED';
+  published_at: string | null;
+  author_name: string;
+}
+
+/** Only ever the author's display name — never their id or email. */
+const PUBLIC_COLUMNS = `
+  p.slug, p.title, p.excerpt, p.cover_url, p.category, p.published_at,
+  m.full_name AS author_name`;
+
+function toPublic(r: PostRow): PublicPost {
+  return {
+    slug: r.slug,
+    title: r.title,
+    excerpt: r.excerpt,
+    coverUrl: r.cover_url,
+    category: r.category,
+    publishedAt: r.published_at ?? '',
+    authorName: r.author_name,
+  };
+}
+
+export async function listPublishedPosts(
+  env: Env,
+  filter: { category?: PostCategory; limit?: number; offset?: number } = {},
+): Promise<PostListResult> {
+  // Clamped so an anonymous caller cannot ask for the whole table; the public
+  // endpoint is the one place with no rate limit in front of it.
+  const limit = Math.min(Math.max(Number(filter.limit) || 9, 1), MAX_LIMIT);
+  const offset = Math.max(Number(filter.offset) || 0, 0);
+
+  const byCategory = filter.category ? 'AND p.category = ?' : '';
+  const binds = filter.category ? [filter.category] : [];
+
+  const [rows, count] = await env.DB.batch<any>([
+    env.DB.prepare(`
+      SELECT ${PUBLIC_COLUMNS}
+      FROM posts p JOIN members m ON m.id = p.author_id
+      WHERE p.status = 'PUBLISHED' ${byCategory}
+      ORDER BY p.published_at DESC, p.id DESC
+      LIMIT ? OFFSET ?`).bind(...binds, limit, offset),
+    env.DB.prepare(`
+      SELECT COUNT(*) AS n FROM posts p
+      WHERE p.status = 'PUBLISHED' ${byCategory}`).bind(...binds),
+  ]);
+
+  return {
+    posts: (rows?.results ?? []).map(toPublic),
+    total: Number(count?.results?.[0]?.n ?? 0),
+  };
+}
+
+export async function getPublishedPost(env: Env, slug: string): Promise<PublicPostDetail> {
+  const row = await env.DB.prepare(`
+    SELECT ${PUBLIC_COLUMNS}, p.body
+    FROM posts p JOIN members m ON m.id = p.author_id
+    WHERE p.slug = ? AND p.status = 'PUBLISHED'`).bind(String(slug)).first<PostRow>();
+
+  // A draft must 404 exactly like a missing article: distinguishing them would
+  // tell an anonymous visitor that an unpublished piece exists at that slug.
+  if (!row) throw notFound('Không tìm thấy bài viết.');
+
+  return { ...toPublic(row), body: row.body };
+}
+
+// --- Admin -----------------------------------------------------------------
+
+const ADMIN_SELECT = `
+  p.id, p.slug, p.title, p.excerpt, p.body, p.cover_url, p.category, p.status,
+  p.published_at, m.full_name AS author_name`;
+
+function toAdmin(r: PostRow): AdminPost {
+  return { ...toPublic(r), id: r.id, body: r.body, status: r.status };
+}
+
+export async function listAllPosts(env: Env): Promise<AdminPost[]> {
+  const { results } = await env.DB.prepare(`
+    SELECT ${ADMIN_SELECT}
+    FROM posts p JOIN members m ON m.id = p.author_id
+    ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC
+    LIMIT 200`).all<PostRow>();
+  return results.map(toAdmin);
+}
+
+export async function getPostForEdit(env: Env, postId: number): Promise<AdminPost> {
+  const row = await env.DB.prepare(`
+    SELECT ${ADMIN_SELECT}
+    FROM posts p JOIN members m ON m.id = p.author_id
+    WHERE p.id = ?`).bind(postId).first<PostRow>();
+  if (!row) throw notFound('Không tìm thấy bài viết.');
+  return toAdmin(row);
+}
+
+/** Vietnamese-aware slug: strips diacritics so URLs stay ASCII. */
+export function slugify(input: string): string {
+  return String(input ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+}
+
+const CATEGORIES: PostCategory[] = ['tin-tuc', 'thong-bao', 'su-kien'];
+
+function validate(data: PostInput) {
+  const title = String(data?.title ?? '').trim();
+  if (!title) throw badRequest('Thiếu tiêu đề.');
+
+  const body = String(data?.body ?? '').trim();
+  if (!body) throw badRequest('Thiếu nội dung.');
+
+  const category = CATEGORIES.includes(data?.category) ? data.category : 'tin-tuc';
+
+  // Fall back to the title so an author never has to think about URLs.
+  const slug = slugify(data?.slug || title);
+  if (!slug) throw badRequest('Không tạo được đường dẫn từ tiêu đề.');
+
+  return {
+    title,
+    body,
+    category,
+    slug,
+    excerpt: String(data?.excerpt ?? '').trim().slice(0, 400),
+    coverUrl: String(data?.coverUrl ?? '').trim() || null,
+  };
+}
+
+export async function createPost(env: Env, actor: Member, data: PostInput) {
+  const v = validate(data);
+  let result: D1Result;
+  try {
+    result = await env.DB.prepare(
+      `INSERT INTO posts (slug, title, excerpt, body, cover_url, category, author_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(v.slug, v.title, v.excerpt, v.body, v.coverUrl, v.category, Number(actor.memberId)).run();
+  } catch (e) {
+    if (String(e).includes('UNIQUE')) throw badRequest(`Đường dẫn "${v.slug}" đã được dùng cho bài khác.`);
+    throw e;
+  }
+
+  await logEvent(env.DB, 'INFO', 'CREATE_POST', `${v.slug} — ${v.title}`, actor.fullName);
+  return { id: Number(result.meta.last_row_id), slug: v.slug };
+}
+
+export async function updatePost(env: Env, actor: Member, postId: number, data: PostInput) {
+  const v = validate(data);
+  try {
+    const res = await env.DB.prepare(
+      `UPDATE posts SET slug = ?, title = ?, excerpt = ?, body = ?, cover_url = ?, category = ?,
+              updated_at = datetime('now')
+       WHERE id = ?`,
+    ).bind(v.slug, v.title, v.excerpt, v.body, v.coverUrl, v.category, postId).run();
+    if (res.meta.changes === 0) throw notFound('Không tìm thấy bài viết.');
+  } catch (e) {
+    if (String(e).includes('UNIQUE')) throw badRequest(`Đường dẫn "${v.slug}" đã được dùng cho bài khác.`);
+    throw e;
+  }
+
+  await logEvent(env.DB, 'INFO', 'UPDATE_POST', `${v.slug} — ${v.title}`, actor.fullName);
+  return { success: true as const };
+}
+
+export async function setPostStatus(env: Env, actor: Member, postId: number, published: boolean) {
+  // published_at is set on FIRST publish only (COALESCE): re-publishing after
+  // an edit should not reshuffle the article to the top of the list.
+  const res = published
+    ? await env.DB.prepare(
+        `UPDATE posts SET status = 'PUBLISHED',
+                published_at = COALESCE(published_at, datetime('now')),
+                updated_at = datetime('now')
+         WHERE id = ?`,
+      ).bind(postId).run()
+    : await env.DB.prepare(
+        `UPDATE posts SET status = 'DRAFT', updated_at = datetime('now') WHERE id = ?`,
+      ).bind(postId).run();
+
+  if (res.meta.changes === 0) throw notFound('Không tìm thấy bài viết.');
+
+  await logEvent(env.DB, 'INFO', published ? 'PUBLISH_POST' : 'UNPUBLISH_POST', `#${postId}`, actor.fullName);
+  return { success: true as const };
+}
+
+export async function deletePost(env: Env, actor: Member, postId: number) {
+  const post = await env.DB.prepare('SELECT slug, title FROM posts WHERE id = ?').bind(postId).first<{ slug: string; title: string }>();
+  if (!post) throw notFound('Không tìm thấy bài viết.');
+
+  await env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(postId).run();
+  // The title goes in the log because the row is gone: without it the entry
+  // would say only that something numbered 12 was deleted.
+  await logEvent(env.DB, 'WARN', 'DELETE_POST', `${post.slug} — ${post.title}`, actor.fullName);
+  return { success: true as const };
+}

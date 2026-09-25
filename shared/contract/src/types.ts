@@ -383,6 +383,58 @@ export interface MailTestResult {
   quotaExceeded?: boolean;
 }
 
+// --- Public site: articles ------------------------------------------------
+
+export type PostCategory = 'tin-tuc' | 'thong-bao' | 'su-kien';
+export type PostStatus = 'DRAFT' | 'PUBLISHED';
+
+export const POST_CATEGORY_LABELS: Record<PostCategory, string> = {
+  'tin-tuc': 'Tin tức',
+  'thong-bao': 'Thông báo',
+  'su-kien': 'Sự kiện',
+};
+
+/**
+ * An article as the PUBLIC site sees it.
+ *
+ * There is no author email, no member id — only a display name. This shape is
+ * the boundary: anything not on it cannot leak to an unauthenticated visitor.
+ */
+export interface PublicPost {
+  slug: string;
+  title: string;
+  excerpt: string;
+  coverUrl: string | null;
+  category: PostCategory;
+  publishedAt: string;
+  authorName: string;
+}
+
+/** A single article, with its Markdown body. */
+export interface PublicPostDetail extends PublicPost {
+  body: string;
+}
+
+export interface PostListResult {
+  posts: PublicPost[];
+  total: number;
+}
+
+/** The admin view: includes drafts and the fields needed to edit. */
+export interface AdminPost extends PublicPostDetail {
+  id: number;
+  status: PostStatus;
+}
+
+export interface PostInput {
+  title: string;
+  slug: string;
+  excerpt: string;
+  body: string;
+  coverUrl?: string;
+  category: PostCategory;
+}
+
 export interface Ok {
   success: true;
 }
