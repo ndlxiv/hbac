@@ -31,7 +31,7 @@ const DEFAULTS: Meta = {
 };
 
 const STATIC_PAGES: Record<string, Partial<Meta>> = {
-  '/tin-tuc': { title: `Tin tức | ${SITE}`, description: 'Hoạt động, thông báo và sự kiện của câu lạc bộ HBAC.' },
+  '/news': { title: `Tin tức | ${SITE}`, description: 'Hoạt động, thông báo và sự kiện của câu lạc bộ HBAC.' },
   '/hbaac': {
     title: `HBAAC | Giải phân tích kinh doanh sinh viên`,
     description: 'Cuộc thi phân tích kinh doanh thường niên do HBAC tổ chức, mở cho sinh viên toàn quốc.',
@@ -47,7 +47,7 @@ function escapeAttr(v: string): string {
 }
 
 async function metaFor(env: Env, pathname: string, origin: string): Promise<Meta> {
-  const article = pathname.match(/^\/tin-tuc\/([^/]+)\/?$/);
+  const article = pathname.match(/^\/news\/([^/]+)\/?$/);
   if (article?.[1]) {
     const slug = decodeURIComponent(article[1]);
     const row = await env.DB.prepare(
@@ -108,5 +108,5 @@ export function needsMeta(pathname: string): boolean {
   if (pathname.startsWith('/api/')) return false;
   // Anything with a file extension is a real asset.
   if (/\.[a-z0-9]+$/i.test(pathname)) return false;
-  return pathname === '/' || pathname.startsWith('/tin-tuc') || pathname === '/hbaac';
+  return pathname === '/' || pathname === '/news' || pathname.startsWith('/news/') || pathname === '/hbaac';
 }

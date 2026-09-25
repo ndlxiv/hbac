@@ -28,7 +28,7 @@ export function Hero() {
 
         <div className="mt-8 flex flex-wrap gap-3">
           <a
-            href="#ve-hbac"
+            href="#about"
             className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-navy-900 transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
           >
             Tìm hiểu về CLB <ArrowRight size={16} />

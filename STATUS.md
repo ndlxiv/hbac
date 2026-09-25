@@ -39,7 +39,7 @@ RBAC. Bản sao lưu D1 trước khi chạy `0008` nằm ngoài repo, không com
 ## Nội dung trang công khai: sửa trên web
 
 Số liệu, hoạt động, đợt tuyển thành viên và toàn bộ thông tin HBAAC sửa tại
-**Nội dung trang** (`/noi-dung`), cho người có quyền `site.manage` (Quản trị
+**Nội dung trang** (`/site-content`), cho người có quyền `site.manage` (Quản trị
 viên, Ban truyền thông). Không cần deploy.
 
 - **Đợt tuyển có công tắc bật/tắt.** Đến mùa thì nhập ngày mở/đóng đơn và các

@@ -13,7 +13,7 @@ export const CLUB = {
 
 export function PublicFooter() {
   return (
-    <footer id="lien-he" className="border-t border-slate-200 bg-slate-50 dark:border-navy-800 dark:bg-navy-950">
+    <footer id="contact" className="border-t border-slate-200 bg-slate-50 dark:border-navy-800 dark:bg-navy-950">
       <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-12 md:grid-cols-3 md:px-6">
         <div>
           <div className="flex items-center gap-2.5">

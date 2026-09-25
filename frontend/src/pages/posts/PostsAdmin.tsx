@@ -118,7 +118,7 @@ export function PostsAdmin() {
                     </span>
                   </div>
                   <p className="mt-1 truncate text-sm font-bold text-slate-800 dark:text-slate-100">{p.title}</p>
-                  <p className="truncate font-mono text-xs text-slate-400">/tin-tuc/{p.slug}</p>
+                  <p className="truncate font-mono text-xs text-slate-400">/news/{p.slug}</p>
                 </div>
 
                 <div className="flex shrink-0 gap-1.5">

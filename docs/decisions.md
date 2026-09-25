@@ -8,6 +8,16 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-26 — Đường dẫn tiếng Anh
+
+Pages moved from Vietnamese to English paths (`/tin-tuc` → `/news`,
+`/dang-nhap` → `/login`, `/create` → `/create-bill`, …), anchors and the news
+filter too. The home page stays at `/`, as on most sites, and the competition
+page keeps its own name `/hbaac`.
+
+Old addresses are permanent redirects (301), not removed: articles are already
+shared on Facebook and Zalo, and reminder emails already sit in inboxes.
+
 ## 2026-09-25 — Nội dung trang công khai lưu trong D1, sửa trên web
 
 Landing and HBAAC copy moved from constants in code to the `site_content`

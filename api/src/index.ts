@@ -1,4 +1,4 @@
-import { ACTIONS, ACTION_NAMES, MEDIA_PATH_PREFIX, pathParams, type ActionName, type HttpMethod, type Me } from '@hbac/contract';
+import { ACTIONS, ACTION_NAMES, MEDIA_PATH_PREFIX, legacyPath, pathParams, type ActionName, type HttpMethod, type Me } from '@hbac/contract';
 import { Hono } from 'hono';
 import { logEvent } from './db/log';
 import type { LogLevel } from '@hbac/contract';
@@ -154,6 +154,11 @@ app.all('/api/*', (c) => c.json({ success: false, error: 'Không tìm thấy end
  */
 app.get('*', async (c) => {
   const url = new URL(c.req.url);
+
+  // Pages renamed to English (26/09/2026). A permanent redirect, so search
+  // engines and link previews update the address they have stored.
+  const renamed = legacyPath(url.pathname);
+  if (renamed) return c.redirect(`${renamed}${url.search}`, 301);
 
   // Public pages get their title and social tags written in server-side, so a
   // shared link renders a real preview card instead of a blank one.

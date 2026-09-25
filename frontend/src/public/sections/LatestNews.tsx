@@ -13,7 +13,7 @@ export function LatestNews() {
   if (!isPending && posts.length === 0) return null;
 
   return (
-    <section id="tin-tuc" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-16 md:px-6 md:py-24">
+    <section id="news" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-16 md:px-6 md:py-24">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-brand-600 dark:text-brand-400">Tin tức</p>

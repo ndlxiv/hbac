@@ -7,6 +7,14 @@
  */
 
 /** Escapes text before it goes into an HTML body. Member names are user input. */
+/**
+ * An in-app link for an email: a real path, not the old hash-router form;
+ * PUBLIC_APP_URL may or may not end in a slash, so never produce `//portal`.
+ */
+export function appLink(appUrl: string, path: string): string {
+  return `${String(appUrl ?? '').replace(/\/+$/, '')}${path}`;
+}
+
 export function escapeHtml(v: unknown): string {
   return String(v ?? '')
     .replace(/&/g, '&amp;')
@@ -75,7 +83,7 @@ export const templates = {
          </table>
          ${v.qrUrl ? `<p style="text-align:center;"><img src="${escapeHtml(v.qrUrl)}" alt="VietQR" style="max-width:240px; width:100%;" /></p>` : ''}
          <p style="text-align:center; margin-top:20px;">
-           <a href="${escapeHtml(v.appUrl)}#/portal?bill=${v.billId}" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Xem chi tiết</a>
+           <a href="${escapeHtml(appLink(v.appUrl, `/portal?bill=${v.billId}`))}" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Xem chi tiết</a>
          </p>`,
       ),
     };
@@ -96,7 +104,7 @@ export const templates = {
          </table>
          ${v.qrUrl ? `<p style="text-align:center;"><img src="${escapeHtml(v.qrUrl)}" alt="VietQR" style="max-width:240px; width:100%;" /></p>` : ''}
          <p style="text-align:center; margin-top:20px;">
-           <a href="${escapeHtml(v.appUrl)}#/portal?bill=${v.billId}" style="background-color:${DANGER}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Thanh toán ngay</a>
+           <a href="${escapeHtml(appLink(v.appUrl, `/portal?bill=${v.billId}`))}" style="background-color:${DANGER}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Thanh toán ngay</a>
          </p>`,
       ),
     };
@@ -139,7 +147,7 @@ export const templates = {
          <p>Có ${v.items.length} khoản đang chờ bạn xác nhận đã nhận tiền:</p>
          <table style="width:100%; border-collapse:collapse; margin:16px 0;">${rows}</table>
          <p style="text-align:center; margin-top:20px;">
-           <a href="${escapeHtml(v.appUrl)}#/approvals" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Duyệt ngay</a>
+           <a href="${escapeHtml(appLink(v.appUrl, '/approvals'))}" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Duyệt ngay</a>
          </p>`,
       ),
     };

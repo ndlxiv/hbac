@@ -1,6 +1,7 @@
-import { POST_CATEGORY_LABELS, type PostCategory } from '@hbac/contract';
+import { CATEGORY_SLUGS, POST_CATEGORY_LABELS, categoryFromSlug, type PostCategory } from '@hbac/contract';
 import { Inbox } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { usePublicPosts } from '../services/public-queries';
 import { PostCard } from './components/PostCard';
 
@@ -13,8 +14,19 @@ const FILTERS: Array<{ key: PostCategory | 'all'; label: string }> = [
 ];
 
 export function NewsListPage() {
-  const [category, setCategory] = useState<PostCategory | 'all'>('all');
+  // The filter lives in the URL (?category=events) so a filtered list can be
+  // shared. English slugs; the stored category values are unchanged.
+  const [params, setParams] = useSearchParams();
+  const raw = params.get('category');
+  const category: PostCategory | 'all' = categoryFromSlug(raw) ?? 'all';
   const [page, setPage] = useState(0);
+
+  // An old link carrying the stored value (?category=tin-tuc) is rewritten to its slug.
+  useEffect(() => {
+    if (category !== 'all' && raw !== CATEGORY_SLUGS[category]) {
+      setParams({ category: CATEGORY_SLUGS[category] }, { replace: true });
+    }
+  }, [category, raw, setParams]);
 
   const { data, isPending, isFetching } = usePublicPosts({
     ...(category === 'all' ? {} : { category }),
@@ -27,7 +39,7 @@ export function NewsListPage() {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const pick = (key: PostCategory | 'all') => {
-    setCategory(key);
+    setParams(key === 'all' ? {} : { category: CATEGORY_SLUGS[key] });
     setPage(0); // a filter change invalidates the current page number
   };
 

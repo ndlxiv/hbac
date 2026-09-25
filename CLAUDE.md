@@ -119,12 +119,26 @@ The router splits in two. `frontend/src/routes/router.tsx`:
 
 - **Public branch** wrapped in `PublicLayout` — no auth anywhere in it. A
   visitor reading the news has no account and must never meet a login wall.
-- **Member branch** wrapped in `RequireAuth` — redirects to `/dang-nhap`,
+- **Member branch** wrapped in `RequireAuth` — redirects to `/login`,
   carrying the attempted path so signing in returns you there.
 
 `AppLayout` no longer renders the login screen inline. It did before the split,
 which is why signing in used to work without any navigation; `LoginScreen` now
 navigates itself.
+
+### Paths
+
+Page paths are English: `/`, `/news`, `/news/:slug`, `/hbaac`, `/login`, and in
+the member area `/portal`, `/create-bill`, `/approvals`, `/notifications`,
+`/posts`, `/site-content`, `/settings`, `/dashboard`, `/logs`. Landing anchors
+are `#about #activities #news #join #contact`; the news filter is
+`/news?category=news|announcements|events`.
+
+The Vietnamese paths used before 26/09/2026 are still out there (shared links,
+sent emails). `legacyPath()` in `shared/contract/src/legacy-paths.ts` is the one
+table of old → new: the Worker answers old paths with a 301, and the SPA's
+catch-all route and landing page map them the same way. Renaming a page again
+means adding a row there, never dropping one.
 
 ### Layer rules
 
@@ -198,7 +212,7 @@ OTP codes and login throttling live in KV, which has native TTL.
 
 ### Notifications (in-app)
 
-One inbox per member (`notifications` table, bell in the header, `/thong-bao`).
+One inbox per member (`notifications` table, bell in the header, `/notifications`).
 Two sources: `domain/events.ts` raises one after each bill/payment change
 (the in-app twin of `notify.ts`, which does email), and members holding
 `notifications.send` write announcements to everyone, to roles or to chosen

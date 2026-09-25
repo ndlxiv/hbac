@@ -23,7 +23,7 @@ export const ACTIVITY_ICON_COMPONENTS: Record<ActivityIcon, LucideIcon> = {
 export function Activities() {
   const { content } = usePublicSiteContent();
   return (
-    <section id="hoat-dong" className="scroll-mt-20 bg-slate-50 py-16 md:py-24 dark:bg-navy-950">
+    <section id="activities" className="scroll-mt-20 bg-slate-50 py-16 md:py-24 dark:bg-navy-950">
       <div className="mx-auto w-full max-w-6xl px-4 md:px-6">
         <p className="text-xs font-bold uppercase tracking-widest text-brand-600 dark:text-brand-400">Hoạt động</p>
         <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 md:text-4xl dark:text-white">

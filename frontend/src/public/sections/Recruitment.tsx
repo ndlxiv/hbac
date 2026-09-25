@@ -24,7 +24,7 @@ export function Recruitment() {
   const reg = registrationState(r.opensAt, r.closesAt, now);
 
   return (
-    <section id="tuyen-thanh-vien" className="scroll-mt-20 bg-slate-50 py-16 md:py-24 dark:bg-navy-950">
+    <section id="join" className="scroll-mt-20 bg-slate-50 py-16 md:py-24 dark:bg-navy-950">
       <div className="mx-auto w-full max-w-6xl px-4 md:px-6">
         <div className="grid gap-10 md:grid-cols-2 md:items-center">
           <div>

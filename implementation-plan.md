@@ -1,4 +1,77 @@
-# Implementation Plan — Nhúng video recap vào trang HBAAC
+# Implementation Plans
+
+- **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH 26/09/2026)
+- **Plan B:** Nhúng video recap vào trang HBAAC (ĐÃ DUYỆT: YouTube + Facebook, một video)
+
+---
+
+# Plan A: Đường dẫn tiếng Anh, đầy đủ cho mọi trang
+
+> **Trạng thái:** ĐÃ DUYỆT 26/09/2026. Branch `feat/english-paths`.
+> Đã chốt: trang chủ giữ `/`; cuộc thi giữ `/hbaac`; đổi anchor sang tiếng Anh;
+> bộ lọc tin tức lên URL bằng tên tiếng Anh.
+
+## Đổi gì
+
+| Trang | Hiện tại | Mới |
+|---|---|---|
+| Trang chủ | `/` | `/` (giữ) |
+| Tin tức | `/tin-tuc` | `/news` |
+| Bài viết | `/tin-tuc/:slug` | `/news/:slug` |
+| Cuộc thi | `/hbaac` | `/hbaac` (giữ) |
+| Đăng nhập | `/dang-nhap` | `/login` |
+| Cá nhân | `/portal` | `/portal` (giữ) |
+| Thống kê | `/dashboard` | `/dashboard` (giữ) |
+| Tạo bill | `/create` | `/create-bill` |
+| Duyệt | `/approvals` | `/approvals` (giữ) |
+| Thông báo | `/thong-bao` | `/notifications` |
+| Bài viết (quản trị) | `/bai-viet` | `/posts` |
+| Nội dung trang | `/noi-dung` | `/site-content` |
+| Cài đặt | `/settings` | `/settings` (giữ) |
+| Nhật ký | `/logs` | `/logs` (giữ) |
+
+API (`/api/...`) không đổi.
+
+## Không làm hỏng link cũ
+
+Link cũ đang nằm ở nhiều nơi không sửa được: bài đã chia sẻ lên Facebook/Zalo,
+email nhắc nợ đã gửi, thông báo trong hộp thư, bookmark.
+
+1. **Worker trả 301 từ đường dẫn cũ sang mới**, giữ nguyên query
+   (`/tin-tuc/abc?x=1` → `/news/abc?x=1`). Dùng 301 để Google và Facebook cập
+   nhật link đã lưu. Bảng đối chiếu cũ → mới nằm ở một chỗ duy nhất, có test.
+2. **Link trong thông báo đã lưu ở D1** được đổi bằng migration `0009`
+   (`/thong-bao` → `/notifications`); code mới chỉ tạo link mới.
+3. **Email:** link trong mẫu email chuyển sang dạng mới (`/portal?bill=12`,
+   `/approvals`). Link dạng cũ `#/portal?bill=12` trong email đã gửi vẫn chạy
+   như hiện nay.
+4. **SEO:** `seo.ts` nhận đường dẫn mới cho `<title>`, `og:` và `canonical`.
+   Chuyển hướng 301 giúp preview link cũ trên Facebook vẫn đúng.
+
+## Test
+
+- **Unit:** bảng chuyển hướng (mọi đường dẫn cũ ra đúng đường dẫn mới, giữ
+  query, không lặp vô hạn); `seo.ts` với đường dẫn mới; link trong thông báo và
+  email dùng đường dẫn mới.
+- **Playwright:** đi qua mọi trang bằng đường dẫn mới; mở từng đường dẫn cũ và
+  kiểm tra được 301 tới đúng trang; bấm thông báo cũ trong hộp thư vẫn tới
+  đúng chỗ; `og:url` trỏ đường dẫn mới.
+
+## Cần bạn chốt
+
+1. **Trang chủ:** `/home` là địa chỉ chính và `/` tự chuyển sang `/home`, đúng ý
+   bạn chứ? (Thông thường trang chủ nằm ở `/`; để `/home` thì link gốc của site
+   sẽ luôn nhảy thêm một bước.)
+2. **Trang cuộc thi:** `/competition` hay giữ tên riêng `/hbaac`?
+3. **Anchor trên trang chủ** (phần sau dấu `#` khi bấm menu): hiện là
+   `#ve-hbac`, `#hoat-dong`, `#tin-tuc`, `#tuyen-thanh-vien`, `#lien-he`. Đổi
+   luôn thành `#about`, `#activities`, `#news`, `#join`, `#contact` không?
+4. **Bộ lọc tin tức:** `/news?category=tin-tuc` đổi thành
+   `?category=news | announcements | events` không?
+
+---
+
+# Plan B: Nhúng video recap vào trang HBAAC
 
 > **Trạng thái:** CHỜ DUYỆT. Chưa sửa dòng code nào.
 > Branch: `feat/hbaac-recap-video` (mở khi plan được duyệt).

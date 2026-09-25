@@ -1,4 +1,5 @@
 import { LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, User } from 'lucide-react';
+import { legacyPath } from '@hbac/contract';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AppSkeleton } from './components/AppSkeleton';
@@ -55,8 +56,11 @@ export function AppLayout() {
     if (!hash.startsWith('#/')) return;
     const [tab, query] = hash.slice(2).split('?');
     if (!tab) return;
-    window.history.replaceState(null, '', `/${tab}${query ? `?${query}` : ''}`);
-    navigate(`/${tab}${query ? `?${query}` : ''}`, { replace: true });
+    // Old tab names were renamed to English paths; map them the same way the
+    // Worker does for full page loads.
+    const target = `${legacyPath(`/${tab}`) ?? `/${tab}`}${query ? `?${query}` : ''}`;
+    window.history.replaceState(null, '', target);
+    navigate(target, { replace: true });
   }, [navigate]);
 
   // Close the mobile sheet whenever the route changes.

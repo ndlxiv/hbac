@@ -17,22 +17,22 @@ import {
  */
 export const publicPaths = {
   home: '/',
-  news: '/tin-tuc',
-  newsDetail: '/tin-tuc/:slug',
+  news: '/news',
+  newsDetail: '/news/:slug',
   competition: '/hbaac',
-  login: '/dang-nhap',
+  login: '/login',
 } as const;
 
 export const paths = {
   portal: '/portal',
   dashboard: '/dashboard',
-  create: '/create',
+  create: '/create-bill',
   approvals: '/approvals',
   settings: '/settings',
-  posts: '/bai-viet',
+  posts: '/posts',
   logs: '/logs',
-  notifications: '/thong-bao',
-  siteContent: '/noi-dung',
+  notifications: '/notifications',
+  siteContent: '/site-content',
 } as const;
 
 export type PathKey = keyof typeof paths;
@@ -63,9 +63,9 @@ export const navFor = (can: (p: Permission) => boolean): NavItem[] =>
 
 /** Anchors on the club landing page, used by its own header. */
 export const homeAnchors = [
-  { id: 've-hbac', label: 'Về HBAC' },
-  { id: 'hoat-dong', label: 'Hoạt động' },
-  { id: 'tin-tuc', label: 'Tin tức' },
-  { id: 'tuyen-thanh-vien', label: 'Tuyển thành viên' },
-  { id: 'lien-he', label: 'Liên hệ' },
+  { id: 'about', label: 'Về HBAC' },
+  { id: 'activities', label: 'Hoạt động' },
+  { id: 'news', label: 'Tin tức' },
+  { id: 'join', label: 'Tuyển thành viên' },
+  { id: 'contact', label: 'Liên hệ' },
 ] as const;

@@ -168,7 +168,7 @@ export function PostEditor({ post, onClose }: { post: AdminPost | null; onClose:
                 onChange={(e) => { setSlug(e.target.value); setSlugTouched(true); }}
                 className={`${FIELD} font-mono text-xs`}
               />
-              <p className="mt-1 truncate text-[11px] text-slate-400">/tin-tuc/{slug || '…'}</p>
+              <p className="mt-1 truncate text-[11px] text-slate-400">/news/{slug || '…'}</p>
             </div>
             <div>
               <label htmlFor="post-cat" className={LABEL}>Danh mục</label>

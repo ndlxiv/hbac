@@ -157,7 +157,7 @@ export async function sendAnnouncement(env: Env, me: Me, raw: unknown): Promise<
       kind: 'ANNOUNCEMENT',
       title: input.title,
       body: input.body,
-      link: '/thong-bao',
+      link: '/notifications',
       announcementId: id,
     });
   } catch (e) {

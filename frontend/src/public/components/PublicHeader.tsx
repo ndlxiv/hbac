@@ -21,7 +21,7 @@ export function PublicHeader() {
   const { content } = usePublicSiteContent();
 
   // The recruitment link only exists while its section does.
-  const anchors = homeAnchors.filter((a) => a.id !== 'tuyen-thanh-vien' || Boolean(content?.recruitment.enabled));
+  const anchors = homeAnchors.filter((a) => a.id !== 'join' || Boolean(content?.recruitment.enabled));
 
   const onHome = pathname === publicPaths.home;
 

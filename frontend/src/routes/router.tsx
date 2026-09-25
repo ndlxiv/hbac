@@ -1,6 +1,6 @@
 import type { Permission } from '@hbac/contract';
 import { lazy, Suspense } from 'react';
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter } from 'react-router-dom';
 import { AppLayout } from '../AppLayout';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Approvals } from '../pages/approvals/Approvals';
@@ -17,6 +17,7 @@ import { PublicLayout } from '../public/PublicLayout';
 import { paths, publicPaths } from './paths';
 import { RequirePermission } from './RequirePermission';
 import { RequireAuth } from './RequireAuth';
+import { UnknownPath } from './UnknownPath';
 
 /** The only screen pulling in Recharts (~150 kB gzipped); loaded on demand. */
 const Dashboard = lazy(() =>
@@ -60,7 +61,7 @@ export const router = createBrowserRouter([
       { index: true, element: guard(<LandingPage />) },
       { path: publicPaths.news.slice(1), element: guard(<NewsListPage />) },
       {
-        path: 'tin-tuc/:slug',
+        path: publicPaths.newsDetail.slice(1),
         element: guard(<Suspense fallback={<Loading />}><NewsDetailPage /></Suspense>),
       },
       { path: publicPaths.competition.slice(1), element: guard(<CompetitionPage />) },
@@ -104,6 +105,7 @@ export const router = createBrowserRouter([
     ],
   },
 
-  // Unknown paths go to the landing page, not a dead end.
-  { path: '*', element: <Navigate to={publicPaths.home} replace /> },
+  // Old Vietnamese paths reached by in-app navigation map to their new
+  // names; anything else unknown goes to the landing page, not a dead end.
+  { path: '*', element: <UnknownPath /> },
 ]);

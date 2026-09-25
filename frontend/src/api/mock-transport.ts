@@ -76,7 +76,7 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
   listMyNotifications: {
     items: [
       { id: 2, kind: 'BILL_NEW', title: 'Khoản cần trả: Tiền sân cầu lông tháng 6', body: 'Bạn cần trả 200.000đ cho Nguyễn Văn An.', link: '/portal?bill=12', createdAt: '2026-09-25T02:00:00Z', read: false },
-      { id: 1, kind: 'ANNOUNCEMENT', title: 'Họp CLB tối thứ 6', body: '19h tại D9.', link: '/thong-bao', createdAt: '2026-09-24T12:00:00Z', read: true },
+      { id: 1, kind: 'ANNOUNCEMENT', title: 'Họp CLB tối thứ 6', body: '19h tại D9.', link: '/notifications', createdAt: '2026-09-24T12:00:00Z', read: true },
     ],
     unread: 1,
     hasMore: false,

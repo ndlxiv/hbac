@@ -1,3 +1,6 @@
+import { LEGACY_ANCHORS } from '@hbac/contract';
+import { useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { About } from './sections/About';
 import { Activities } from './sections/Activities';
 import { Hero } from './sections/Hero';
@@ -13,6 +16,28 @@ import { Recruitment } from './sections/Recruitment';
  * than hunting through a seven-item menu.
  */
 export function LandingPage() {
+  const { hash } = useLocation();
+  const navigate = useNavigate();
+
+  // Section anchors were renamed (#tin-tuc → #news, …). A fragment never
+  // reaches the server, so old links are mapped here. Sections that render
+  // after their content loads (recruitment) may not exist yet, hence the retry.
+  useEffect(() => {
+    const id = decodeURIComponent(hash.slice(1));
+    const target = LEGACY_ANCHORS[id] ?? (id || null);
+    if (!target) return;
+    if (target !== id) navigate({ hash: target }, { replace: true });
+    let tries = 0;
+    const timer = setInterval(() => {
+      const el = document.getElementById(target);
+      if (el || ++tries > 20) {
+        clearInterval(timer);
+        el?.scrollIntoView();
+      }
+    }, 100);
+    return () => clearInterval(timer);
+  }, [hash, navigate]);
+
   return (
     <>
       <Hero />
