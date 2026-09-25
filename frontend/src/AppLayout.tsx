@@ -83,7 +83,7 @@ export function AppLayout() {
 
   const { can, isAdministrator } = auth;
   const approver = can('bills.approve');
-  const visibleNav = navFor(can);
+  const visibleNav = navFor(can, auth.isAlumni);
   // The mobile bar keeps to 5 slots; the rest go in "Thêm".
   const primaryKeys: NavItem['key'][] = can('reports.view')
     ? ['portal', 'dashboard', 'create', 'approvals']

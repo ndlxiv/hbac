@@ -22,6 +22,8 @@ export interface AuthValue {
   can: (permission: Permission) => boolean;
   /** Holds the built-in administrator role. For labels, never for access. */
   isAdministrator: boolean;
+  /** Left the club: can settle old bills, cannot start new ones. The server enforces it too. */
+  isAlumni: boolean;
   login: (token: string, member: Me) => void;
   logout: () => void;
   setMember: (member: Me) => void;
@@ -113,6 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       member: auth?.member ?? null,
       can: (permission: Permission) => Boolean(auth?.member?.permissions?.includes(permission)),
       isAdministrator: Boolean(auth?.member?.roles?.some((r) => r.isSystem)),
+      isAlumni: auth?.member?.status === 'alumni',
       login,
       logout,
       setMember,

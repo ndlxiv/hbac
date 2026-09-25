@@ -1,7 +1,7 @@
 import type { AppNotification, NotificationKind } from '@hbac/contract';
 import {
-  AlarmClock, BadgeCheck, Ban, Bell, CircleDollarSign, ClipboardCheck, FilePlus2, Megaphone, PencilLine, Undo2,
-  XCircle, type LucideIcon,
+  AlarmClock, BadgeCheck, Ban, Bell, CircleDollarSign, ClipboardCheck, FilePlus2, GitBranch, GraduationCap, Megaphone,
+  PencilLine, Tag, Undo2, UserCheck, XCircle, type LucideIcon,
 } from 'lucide-react';
 import { timeAgo } from '../../lib/time-ago';
 
@@ -20,6 +20,11 @@ const LOOK: Record<NotificationKind, { icon: LucideIcon; tint: string }> = {
   PAYMENT_UNSETTLED: { icon: Undo2, tint: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
   DEBT_REMINDER: { icon: AlarmClock, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' },
   ANNOUNCEMENT: { icon: Megaphone, tint: 'bg-navy-100 text-navy-700 dark:bg-white/10 dark:text-white' },
+  ROLE_GRANTED: { icon: Tag, tint: 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300' },
+  ROLE_REVOKED: { icon: Tag, tint: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
+  GEN_STARTED: { icon: GitBranch, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  MEMBER_LEFT: { icon: GraduationCap, tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' },
+  MEMBER_RETURNED: { icon: UserCheck, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300' },
 };
 
 export function NotificationIcon({ kind }: { kind: NotificationKind }) {

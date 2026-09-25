@@ -1,6 +1,6 @@
 import type {
-  AnnouncementInput, LogFilter, MailSettingsInput, PostInput, RoleInput, SiteSection, UpdateBillInput,
-  UploadImageInput,
+  AnnouncementInput, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
+  SiteSection, UpdateBillInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
@@ -391,6 +391,91 @@ export function useCancelBill() {
 export function useAllPosts() {
   const { can } = useAuth();
   return useQuery({ queryKey: qk.allPosts, queryFn: () => api().listAllPosts(), enabled: can('posts.manage') });
+}
+
+// --- Generations, membership lifecycle, directory ----------------------------
+
+export function useGenerations() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: qk.generations, queryFn: () => api().listGenerations(), enabled: Boolean(token) });
+}
+
+export function useUpdateGeneration() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { genId: number; data: GenerationInput }) => api().updateGeneration(v.genId, v.data),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: qk.generations }), qc.invalidateQueries({ queryKey: qk.appData })]),
+  });
+}
+
+export function useHandoverContext() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: qk.handoverContext,
+    queryFn: () => api().getHandoverContext(),
+    enabled: can('generations.manage'),
+    // The wizard edits against this snapshot; refetching mid-edit would shuffle it.
+    staleTime: Infinity,
+  });
+}
+
+export function usePreviewHandover() {
+  return useMutation({ mutationFn: (plan: HandoverPlan) => api().previewHandover(plan) });
+}
+
+/** A gen change touches nearly everything a member sees. */
+export function useStartNewGeneration() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (plan: HandoverPlan) => api().startNewGeneration(plan),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+export function useSetMemberStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { memberId: string; status: MemberStatus; reason: string }) => api().setMemberStatus(v.memberId, v.status, v.reason),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: qk.appData }),
+        qc.invalidateQueries({ queryKey: ['members'] }),
+        qc.invalidateQueries({ queryKey: qk.roles }),
+      ]),
+  });
+}
+
+export function useMemberStanding(memberId: string | null) {
+  return useQuery({
+    queryKey: qk.memberStanding(memberId ?? ''),
+    queryFn: () => api().getMemberStanding(memberId as string),
+    enabled: Boolean(memberId),
+  });
+}
+
+export function useMemberProfile(memberId: string | undefined) {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: qk.memberProfile(memberId ?? ''),
+    queryFn: () => api().getMemberProfile(memberId as string),
+    enabled: Boolean(token && memberId),
+  });
+}
+
+export function useHandoverNotes(roleId: number | null) {
+  return useQuery({
+    queryKey: qk.handoverNotes(roleId ?? 0),
+    queryFn: () => api().getHandoverNotes(roleId as number),
+    enabled: roleId !== null,
+  });
+}
+
+export function useSaveHandoverNote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { roleId: number; content: string }) => api().saveHandoverNote(v.roleId, v.content),
+    onSuccess: (data) => qc.setQueryData(qk.handoverNotes(data.roleId), data),
+  });
 }
 
 // --- Public site copy (editing) --------------------------------------------

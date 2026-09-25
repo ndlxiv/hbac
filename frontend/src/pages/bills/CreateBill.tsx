@@ -29,8 +29,8 @@ export function CreateBill() {
   const [memberSearch, setMemberSearch] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
-  /** Only active members can go on a new bill — hidden from picker and payer alike. */
-  const activeMembers = useMemo(() => members.filter((m) => m.active !== false), [members]);
+  /** Only current members who can sign in go on a new bill: alumni and locked accounts are hidden from picker and payer alike. */
+  const activeMembers = useMemo(() => members.filter((m) => m.active && m.status === 'active'), [members]);
 
   const filteredMembers = useMemo(
     () => activeMembers.filter((m) => m.fullName.toLowerCase().includes(memberSearch.toLowerCase())),

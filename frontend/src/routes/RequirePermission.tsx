@@ -15,3 +15,10 @@ export function RequirePermission({ permission, children }: { permission: Permis
   if (!can(permission)) return <Navigate to={paths.portal} replace />;
   return <>{children}</>;
 }
+
+/** Current members only: alumni settle old bills but do not start new ones (the server refuses too). */
+export function RequireMember({ children }: { children: React.ReactNode }) {
+  const { isAlumni } = useAuth();
+  if (isAlumni) return <Navigate to={paths.portal} replace />;
+  return <>{children}</>;
+}

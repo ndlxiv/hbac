@@ -1,12 +1,15 @@
 import { friendlyError, isEmail, type Member } from '@hbac/contract';
 import {
-  CheckCircle, FileText, KeyRound, Loader2, MoreVertical, ShieldCheck, Tag, User, Users, XCircle,
+  CheckCircle, FileText, GraduationCap, KeyRound, Loader2, MoreVertical, ShieldCheck, Tag, User, Users, XCircle,
 } from 'lucide-react';
 import { useState } from 'react';
 import { getApi } from '../../api';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { GenChip, StatusBadge } from '../../components/ui/MemberBadges';
+import { useSetMemberStatus } from '../../services/queries';
+import { LeaveSheet } from './LeaveSheet';
 import { RoleAssignSheet } from './RoleAssignSheet';
 
 interface Props {
@@ -34,6 +37,8 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
   const [newMember, setNewMember] = useState({ fullName: '', email: '' });
   const [actionMember, setActionMember] = useState<Member | null>(null);
   const [rolesFor, setRolesFor] = useState<Member | null>(null);
+  const [leaving, setLeaving] = useState<Member | null>(null);
+  const setStatus = useSetMemberStatus();
 
   const isBusy = (id: string) => inviteBusyId === id || activeBusyId === id;
 
@@ -70,15 +75,15 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
     const makeInactive = m.active !== false;
     if (makeInactive) {
       const ok = await confirm(
-        `Ngừng hoạt động thành viên "${m.fullName}"? Họ sẽ không đăng nhập được và bị ẩn khỏi danh sách tạo bill, nhưng bill cũ vẫn giữ nguyên.`,
-        { title: 'Ngừng hoạt động', danger: true, confirmText: 'Ngừng' },
+        `Khoá tài khoản "${m.fullName}"? Họ không đăng nhập được nữa, kể cả để trả nợ. Nếu họ chỉ rời CLB, dùng "Chuyển thành cựu thành viên".`,
+        { title: 'Khoá tài khoản', danger: true, confirmText: 'Khoá' },
       );
       if (!ok) return;
     }
     setActiveBusyId(m.memberId);
     try {
       await api.setMemberActive(m.memberId, !makeInactive);
-      toast.success(makeInactive ? 'Đã ngừng hoạt động' : 'Đã kích hoạt lại');
+      toast.success(makeInactive ? 'Đã khoá tài khoản' : 'Đã mở khoá tài khoản');
       onMembersChanged();
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
@@ -107,9 +112,21 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
     }
   };
 
+  const handleReturn = async (m: Member) => {
+    const ok = await confirm(`Kích hoạt lại "${m.fullName}" thành thành viên?`, { title: 'Kích hoạt lại', confirmText: 'Kích hoạt' });
+    if (!ok) return;
+    try {
+      await setStatus.mutateAsync({ memberId: m.memberId, status: 'active', reason: '' });
+      toast.success(`${m.fullName} đã là thành viên trở lại`);
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+
   const statusBadge = (m: Member) => (
-    <span className={m.active === false ? INACTIVE_BADGE : ACTIVE_BADGE}>
-      {m.active === false ? 'Ngừng' : 'Đang hoạt động'}
+    <span className="ml-2 inline-flex gap-1 align-middle">
+      <GenChip name={m.genName} />
+      {m.active && m.status === 'active' ? <span className={ACTIVE_BADGE}>Đang hoạt động</span> : <StatusBadge status={m.status} active={m.active} />}
     </span>
   );
 
@@ -287,14 +304,26 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
                   >
                     <KeyRound size={16} /> Gửi mã đặt mật khẩu
                   </button>
+                  {m.status === 'active' && (
+                    <button
+                      onClick={() => {
+                        setActionMember(null);
+                        setRolesFor(m);
+                      }}
+                      className={`${item} text-slate-600 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700`}
+                    >
+                      <Tag size={16} /> Phân vai trò
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       setActionMember(null);
-                      setRolesFor(m);
+                      if (m.status === 'alumni') void handleReturn(m);
+                      else setLeaving(m);
                     }}
-                    className={`${item} text-slate-600 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700`}
+                    className={`${item} ${m.status === 'alumni' ? 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10' : 'text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/10'}`}
                   >
-                    <Tag size={16} /> Phân vai trò
+                    <GraduationCap size={16} /> {m.status === 'alumni' ? 'Kích hoạt lại thành viên' : 'Chuyển thành cựu thành viên'}
                   </button>
                   <button
                     onClick={() => {
@@ -309,7 +338,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
                     }
                   >
                     {m.active === false ? <CheckCircle size={16} /> : <XCircle size={16} />}{' '}
-                    {m.active === false ? 'Kích hoạt lại' : 'Ngừng hoạt động'}
+                    {m.active === false ? 'Mở khoá tài khoản' : 'Khoá tài khoản'}
                   </button>
                 </div>
                 <button
@@ -324,6 +353,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
         })()}
 
       {rolesFor && <RoleAssignSheet member={rolesFor} onClose={() => setRolesFor(null)} />}
+      {leaving && <LeaveSheet member={leaving} onClose={() => setLeaving(null)} />}
     </div>
   );
 }

@@ -28,4 +28,9 @@ export const qk = {
   announcements: ['announcements'] as const,
   media: ['media'] as const,
   siteContentEdit: ['site-content', 'edit'] as const,
+  generations: ['generations'] as const,
+  handoverContext: ['generations', 'handover-context'] as const,
+  memberProfile: (id: string) => ['members', 'profile', id] as const,
+  memberStanding: (id: string) => ['members', 'standing', id] as const,
+  handoverNotes: (roleId: number) => ['handover-notes', roleId] as const,
 };

@@ -1,6 +1,6 @@
 import type { Permission } from '@hbac/contract';
 import {
-  Bell, ClipboardCheck, FileText, Home, LayoutTemplate, List, PieChart, Plus, Settings, type LucideIcon,
+  Bell, ClipboardCheck, FileText, GitBranch, Home, LayoutTemplate, List, PieChart, Plus, Settings, Users, type LucideIcon,
 } from 'lucide-react';
 
 /**
@@ -33,6 +33,10 @@ export const paths = {
   logs: '/logs',
   notifications: '/notifications',
   siteContent: '/site-content',
+  members: '/members',
+  memberProfile: '/members/:memberId',
+  generations: '/generations',
+  handover: '/generations/new',
 } as const;
 
 export type PathKey = keyof typeof paths;
@@ -44,22 +48,26 @@ export interface NavItem {
   label: string;
   /** Routes needing a permission are hidden from the nav AND blocked by the guard. */
   permission?: Permission;
+  /** Hidden from alumni (they settle old bills, they do not start new ones). */
+  membersOnly?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
   { key: 'portal', path: paths.portal, icon: Home, label: 'Cá nhân' },
   { key: 'dashboard', path: paths.dashboard, icon: PieChart, label: 'Thống kê', permission: 'reports.view' },
-  { key: 'create', path: paths.create, icon: Plus, label: 'Tạo bill' },
+  { key: 'create', path: paths.create, icon: Plus, label: 'Tạo bill', membersOnly: true },
   { key: 'approvals', path: paths.approvals, icon: ClipboardCheck, label: 'Duyệt' },
   { key: 'notifications', path: paths.notifications, icon: Bell, label: 'Thông báo' },
+  { key: 'members', path: paths.members, icon: Users, label: 'Thành viên' },
   { key: 'posts', path: paths.posts, icon: FileText, label: 'Bài viết', permission: 'posts.manage' },
   { key: 'siteContent', path: paths.siteContent, icon: LayoutTemplate, label: 'Nội dung trang', permission: 'site.manage' },
+  { key: 'generations', path: paths.generations, icon: GitBranch, label: 'Gen & bàn giao', permission: 'generations.manage' },
   { key: 'settings', path: paths.settings, icon: Settings, label: 'Cài đặt' },
   { key: 'logs', path: paths.logs, icon: List, label: 'Logs', permission: 'logs.view' },
 ];
 
-export const navFor = (can: (p: Permission) => boolean): NavItem[] =>
-  NAV_ITEMS.filter((i) => !i.permission || can(i.permission));
+export const navFor = (can: (p: Permission) => boolean, isAlumni = false): NavItem[] =>
+  NAV_ITEMS.filter((i) => (!i.permission || can(i.permission)) && !(isAlumni && i.membersOnly));
 
 /** Anchors on the club landing page, used by its own header. */
 export const homeAnchors = [

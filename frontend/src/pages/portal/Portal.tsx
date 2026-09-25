@@ -1,7 +1,8 @@
 import { friendlyError } from '@hbac/contract';
-import { CheckCircle, Clock, Copy, Inbox, Loader2, Mail, ShieldCheck, User } from 'lucide-react';
+import { CheckCircle, ChevronRight, Clock, Copy, GraduationCap, Inbox, Landmark, Loader2, Mail, ShieldCheck, User } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, Link } from 'react-router-dom';
+import { paths } from '../../routes/paths';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -117,7 +118,14 @@ export function Portal() {
         <p className="mb-1 text-xs font-medium text-brand-100">Xin chào,</p>
         <h2 className="break-words text-2xl font-bold">{member?.fullName}</h2>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          {roleBadge}
+          {member?.genName && (
+            <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-100">{member.genName}</span>
+          )}
+          {member?.status === 'alumni' ? (
+            <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-100">Cựu thành viên</span>
+          ) : (
+            roleBadge
+          )}
           {member?.email && (
             <span className="inline-flex items-center gap-1 text-xs text-brand-100/90">
               <Mail size={12} /> {member.email}
@@ -178,6 +186,30 @@ export function Portal() {
   return (
     <div className="w-full space-y-4">
       {hero}
+
+      {member?.status === 'alumni' && (
+        <div data-testid="alumni-banner" className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          <GraduationCap size={20} className="mt-0.5 shrink-0" />
+          <p>
+            Bạn là cựu thành viên. Bạn vẫn trả được các khoản còn nợ và xác nhận tiền người khác trả cho bạn, nhưng không tạo hoặc tham gia bill mới.
+            {(debts?.totalDebt ?? 0) === 0 ? ' Bạn không còn nợ khoản nào.' : ''}
+          </p>
+        </div>
+      )}
+
+      {member?.status === 'active' && !member.bankNumber && (
+        <Link
+          to={paths.settings}
+          data-testid="onboarding-bank"
+          className="flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800 transition-colors hover:bg-brand-100 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200"
+        >
+          <Landmark size={20} className="shrink-0" />
+          <span className="flex-1">
+            <strong>Hoàn thiện hồ sơ:</strong> thêm số tài khoản ngân hàng để mọi người chuyển trả tiền cho bạn khi bạn ứng trước.
+          </span>
+          <ChevronRight size={18} className="shrink-0" />
+        </Link>
+      )}
 
       <div className="flex gap-2 rounded-xl border border-slate-100 bg-white p-1 shadow-sm dark:border-navy-700 dark:bg-navy-800 sm:max-w-sm">
         <button

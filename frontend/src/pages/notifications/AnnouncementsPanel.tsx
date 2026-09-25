@@ -27,7 +27,7 @@ export function AnnouncementsPanel() {
   const { data: sent, isPending } = useAnnouncements();
   const { data: roles } = useRoles();
   const { data: appData } = useAppData();
-  const activeMembers = useMemo(() => (appData?.members ?? []).filter((m) => m.active), [appData]);
+  const activeMembers = useMemo(() => (appData?.members ?? []).filter((m) => m.active && m.status === 'active'), [appData]);
 
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');

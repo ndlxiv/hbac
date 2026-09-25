@@ -28,7 +28,9 @@ const money = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
 export function BillDetailModal({ billId, onClose }: { billId: number; onClose: () => void }) {
   const { data: bill, isPending } = useBillDetail(billId);
   const { data: appData } = useAppData();
-  const members = appData?.members.filter((m) => m.active !== false) ?? [];
+  // Anyone already on the bill stays selectable; nobody who has left can be added.
+  const members =
+    appData?.members.filter((m) => (m.active && m.status === 'active') || bill?.splits.some((s) => s.memberId === m.memberId)) ?? [];
 
   const toast = useToast();
   const confirm = useConfirm();

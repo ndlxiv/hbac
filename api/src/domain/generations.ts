@@ -181,7 +181,6 @@ export async function startNewGeneration(env: Env, me: Me, plan: HandoverPlan): 
     for (const rid of k.roleIds) stmts.push(history('?', Number(k.memberId), rid, 'new', 'keep'));
   }
 
-  let roleChanges = 0;
   for (const c of clean.roleChanges) {
     if (c.memberId !== null) {
       if (leavingIds.has(c.memberId)) continue;
@@ -189,12 +188,10 @@ export async function startNewGeneration(env: Env, me: Me, plan: HandoverPlan): 
       for (const rid of c.before.filter((r) => !c.after.includes(r))) {
         stmts.push(history('?', id, rid, 'old', 'revoke'));
         stmts.push(db.prepare('DELETE FROM member_roles WHERE member_id = ? AND role_id = ?').bind(id, rid));
-        roleChanges++;
       }
       for (const rid of c.after.filter((r) => !c.before.includes(r))) {
         stmts.push(db.prepare('INSERT INTO member_roles (member_id, role_id) VALUES (?, ?)').bind(id, rid));
         stmts.push(history('?', id, rid, 'new', 'grant'));
-        roleChanges++;
       }
     } else {
       // New members are identified by email: their id only exists inside this batch.
@@ -203,7 +200,6 @@ export async function startNewGeneration(env: Env, me: Me, plan: HandoverPlan): 
           db.prepare('INSERT INTO member_roles (member_id, role_id) SELECT id, ? FROM members WHERE email = ? COLLATE NOCASE').bind(rid, c.email),
         );
         stmts.push(history('(SELECT id FROM members WHERE email = ? COLLATE NOCASE)', c.email, rid, 'new', 'grant'));
-        roleChanges++;
       }
     }
   }
@@ -215,7 +211,7 @@ export async function startNewGeneration(env: Env, me: Me, plan: HandoverPlan): 
   const generation = await currentGeneration(db);
   await logEvent(
     db, 'INFO', 'START_GENERATION',
-    `${generation.name}: +${clean.newMembers.length} mới, ${clean.leaving.length} rời, ${roleChanges} thay đổi vai trò`,
+    `${generation.name}: +${clean.newMembers.length} mới, ${clean.leaving.length} rời, ${clean.roleChanges.length} người đổi vai trò`,
     me.fullName,
   );
 
@@ -235,7 +231,15 @@ export async function startNewGeneration(env: Env, me: Me, plan: HandoverPlan): 
     }
   }
 
-  return { generation, created: clean.newMembers.length, leftCount: clean.leaving.length, roleChanges, invitesSent, invitesFailed };
+  // Same count as the preview's summary: people whose roles change, leavers included.
+  return {
+    generation,
+    created: clean.newMembers.length,
+    leftCount: clean.leaving.length,
+    roleChanges: clean.roleChanges.length,
+    invitesSent,
+    invitesFailed,
+  };
 }
 
 /** After the batch: welcome, role and leaving notices. Never throws (deliver does not). */

@@ -6,6 +6,8 @@ import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Approvals } from '../pages/approvals/Approvals';
 import { LoginScreen } from '../pages/auth/LoginScreen';
 import { CreateBill } from '../pages/bills/CreateBill';
+import { MemberDirectory } from '../pages/members/MemberDirectory';
+import { MemberProfilePage } from '../pages/members/MemberProfilePage';
 import { Logs } from '../pages/logs/Logs';
 import { Portal } from '../pages/portal/Portal';
 import { NotificationsPage } from '../pages/notifications/NotificationsPage';
@@ -15,7 +17,7 @@ import { LandingPage } from '../public/LandingPage';
 import { NewsListPage } from '../public/NewsListPage';
 import { PublicLayout } from '../public/PublicLayout';
 import { paths, publicPaths } from './paths';
-import { RequirePermission } from './RequirePermission';
+import { RequireMember, RequirePermission } from './RequirePermission';
 import { RequireAuth } from './RequireAuth';
 import { UnknownPath } from './UnknownPath';
 
@@ -25,6 +27,12 @@ const Dashboard = lazy(() =>
 );
 const SiteContentPage = lazy(() =>
   import('../pages/site-content/SiteContentPage').then((m) => ({ default: m.SiteContentPage })),
+);
+const GenerationsPage = lazy(() =>
+  import('../pages/generations/GenerationsPage').then((m) => ({ default: m.GenerationsPage })),
+);
+const HandoverWizard = lazy(() =>
+  import('../pages/generations/HandoverWizard').then((m) => ({ default: m.HandoverWizard })),
 );
 const PostsAdmin = lazy(() =>
   import('../pages/posts/PostsAdmin').then((m) => ({ default: m.PostsAdmin })),
@@ -85,7 +93,9 @@ export const router = createBrowserRouter([
     ),
     children: [
       { path: paths.portal.slice(1), element: guard(<Portal />) },
-      { path: paths.create.slice(1), element: guard(<CreateBill />) },
+      { path: paths.create.slice(1), element: guard(<RequireMember><CreateBill /></RequireMember>) },
+      { path: paths.members.slice(1), element: guard(<MemberDirectory />) },
+      { path: paths.memberProfile.slice(1), element: guard(<MemberProfilePage />) },
       { path: paths.approvals.slice(1), element: guard(<Approvals />) },
       { path: paths.settings.slice(1), element: guard(<SettingsTab />) },
       { path: paths.notifications.slice(1), element: guard(<NotificationsPage />) },
@@ -98,6 +108,14 @@ export const router = createBrowserRouter([
         element: needs('posts.manage', <Suspense fallback={<Loading />}><PostsAdmin /></Suspense>),
       },
       { path: paths.logs.slice(1), element: needs('logs.view', <Logs />) },
+      {
+        path: paths.generations.slice(1),
+        element: needs('generations.manage', <Suspense fallback={<Loading />}><GenerationsPage /></Suspense>),
+      },
+      {
+        path: paths.handover.slice(1),
+        element: needs('generations.manage', <Suspense fallback={<Loading />}><HandoverWizard /></Suspense>),
+      },
       {
         path: paths.siteContent.slice(1),
         element: needs('site.manage', <Suspense fallback={<Loading />}><SiteContentPage /></Suspense>),
