@@ -51,7 +51,6 @@ export function PublicFooter() {
           <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
             <li><Link to={publicPaths.news} className="hover:text-brand-600 dark:hover:text-brand-400">Tin tức</Link></li>
             <li><Link to={publicPaths.competition} className="hover:text-brand-600 dark:hover:text-brand-400">Cuộc thi HBAAC</Link></li>
-            <li><Link to={publicPaths.login} className="hover:text-brand-600 dark:hover:text-brand-400">Đăng nhập hệ thống</Link></li>
           </ul>
         </div>
       </div>

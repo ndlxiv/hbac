@@ -71,7 +71,7 @@ export function PublicHeader() {
             to={token ? paths.portal : publicPaths.login}
             className="hidden items-center gap-1.5 rounded-xl bg-navy-900 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 md:flex dark:bg-brand-600 dark:hover:bg-brand-700"
           >
-            <LogIn size={15} /> {token ? 'Vào hệ thống' : 'Đăng nhập'}
+            <LogIn size={15} /> Đăng nhập
           </Link>
           <button
             onClick={() => setOpen((v) => !v)}
@@ -107,7 +107,7 @@ export function PublicHeader() {
               to={token ? paths.portal : publicPaths.login}
               className="mt-1 flex items-center justify-center gap-1.5 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-bold text-white dark:bg-brand-600"
             >
-              <LogIn size={15} /> {token ? 'Vào hệ thống' : 'Đăng nhập'}
+              <LogIn size={15} /> Đăng nhập
             </Link>
           </div>
         </div>
