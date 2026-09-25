@@ -1,6 +1,7 @@
 import { Facebook, Mail, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { publicPaths } from '../../routes/paths';
+import { DiscordIcon, SOCIAL, externalLinkProps } from './SocialLinks';
 
 export const CLUB = {
   name: 'HBAC',
@@ -8,7 +9,6 @@ export const CLUB = {
   tagline: 'Data speak, we listen',
   email: 'hbac@hust.edu.vn',
   address: 'Đại học Bách khoa Hà Nội, số 1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội',
-  facebook: 'https://www.facebook.com/hbac.hust',
 } as const;
 
 export function PublicFooter() {
@@ -43,12 +43,21 @@ export function PublicFooter() {
             <li className="flex items-start gap-2">
               <Facebook size={15} className="mt-0.5 shrink-0 text-brand-500" />
               <a
-                href={CLUB.facebook}
-                target="_blank"
-                rel="noreferrer noopener"
+                href={SOCIAL.facebook.href}
+                {...externalLinkProps}
                 className="hover:text-brand-600 dark:hover:text-brand-400"
               >
-                facebook.com/hbac.hust
+                {SOCIAL.facebook.handle}
+              </a>
+            </li>
+            <li className="flex items-start gap-2">
+              <DiscordIcon size={15} className="mt-0.5 shrink-0 text-brand-500" />
+              <a
+                href={SOCIAL.discord.href}
+                {...externalLinkProps}
+                className="hover:text-brand-600 dark:hover:text-brand-400"
+              >
+                Discord HBAC
               </a>
             </li>
           </ul>

@@ -1,6 +1,7 @@
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { publicPaths } from '../../routes/paths';
+import { SocialButtons } from '../components/SocialLinks';
 
 export function Hero() {
   return (
@@ -39,6 +40,10 @@ export function Hero() {
           >
             Cuộc thi HBAAC
           </Link>
+        </div>
+
+        <div className="mt-6">
+          <SocialButtons />
         </div>
       </div>
     </section>
