@@ -1,18 +1,15 @@
-import { Facebook, Mail, MapPin } from 'lucide-react';
+import { Mail, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { publicPaths } from '../../routes/paths';
-import { DiscordIcon, SOCIAL, externalLinkProps } from './SocialLinks';
+import { CLUB_EMAIL, SocialButtons } from './SocialLinks';
 
 export const CLUB = {
   name: 'HBAC',
   fullName: 'HUST Business Analytics Club',
   tagline: 'Data speak, we listen',
-  email: 'hbac@hust.edu.vn',
+  email: CLUB_EMAIL,
   address: 'Đại học Bách khoa Hà Nội, số 1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội',
 } as const;
-
-const SOCIAL_ICON =
-  'inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white text-slate-500 ring-1 ring-slate-200 transition-colors hover:text-brand-600 hover:ring-brand-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-900 dark:text-slate-300 dark:ring-navy-700 dark:hover:text-brand-300 dark:hover:ring-brand-500/40';
 
 export function PublicFooter() {
   return (
@@ -44,27 +41,8 @@ export function PublicFooter() {
               <span>{CLUB.address}</span>
             </li>
           </ul>
-          <div className="mt-4 flex gap-2">
-            <a
-              href={SOCIAL.facebook.href}
-              {...externalLinkProps}
-              aria-label={SOCIAL.facebook.label}
-              title={SOCIAL.facebook.label}
-              data-testid="footer-facebook"
-              className={SOCIAL_ICON}
-            >
-              <Facebook size={18} />
-            </a>
-            <a
-              href={SOCIAL.discord.href}
-              {...externalLinkProps}
-              aria-label={SOCIAL.discord.label}
-              title={SOCIAL.discord.label}
-              data-testid="footer-discord"
-              className={SOCIAL_ICON}
-            >
-              <DiscordIcon size={18} />
-            </a>
+          <div className="mt-4">
+            <SocialButtons variant="light" testIdPrefix="footer" />
           </div>
         </div>
 

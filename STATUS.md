@@ -58,9 +58,10 @@ Claude bịa ra để dựng khung**. Phải sửa cho đúng trước khi công
 | `frontend/src/public/sections/Activities.tsx` | `ACTIVITIES` |
 | `frontend/src/public/sections/Recruitment.tsx` | `SEASON`, `OPEN`, `APPLY_URL`, `STEPS` |
 | `frontend/src/public/CompetitionPage.tsx` | `HBAAC`, `TIMELINE`, `PRIZES`, `FAQ` |
-| `frontend/src/public/components/PublicFooter.tsx` | `CLUB` (email, địa chỉ) |
+| `frontend/src/public/components/PublicFooter.tsx` | `CLUB` (địa chỉ) |
 
-Link Fanpage (`facebook.com/hbac.bkhn`) và Discord là **link thật**, ở
+Email (`hustbusinessanalyticsclub@gmail.com`) và link Facebook, Instagram, TikTok,
+LinkedIn, Discord là **thông tin thật** do CLB cung cấp, ở
 `frontend/src/public/components/SocialLinks.tsx`.
 
 ## Việc tiếp theo, theo thứ tự

@@ -1,10 +1,4 @@
-import { Facebook } from 'lucide-react';
-
-/** The club's real community links. Edited here only. */
-export const SOCIAL = {
-  facebook: { href: 'https://www.facebook.com/hbac.bkhn', label: 'Fanpage HBAC' },
-  discord: { href: 'https://discord.gg/jRRy5eHskw', label: 'Discord HBAC' },
-} as const;
+import { Facebook, Instagram, Linkedin } from 'lucide-react';
 
 /** Discord's mark. lucide ships no brand icons for it, so it is inlined. */
 export function DiscordIcon({ size = 16, className = '' }: { size?: number; className?: string }) {
@@ -15,36 +9,54 @@ export function DiscordIcon({ size = 16, className = '' }: { size?: number; clas
   );
 }
 
-const external = { target: '_blank', rel: 'noreferrer noopener' } as const;
-
-/** Two icon-only buttons, for dark hero backgrounds. The name lives in aria-label and title. */
-export function SocialButtons() {
-  const icon =
-    'inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white/10 text-white ring-1 ring-white/20 transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60';
+/** TikTok's mark, inlined for the same reason. */
+export function TikTokIcon({ size = 16, className = '' }: { size?: number; className?: string }) {
   return (
-    <div className="flex flex-wrap gap-2">
-      <a
-        href={SOCIAL.facebook.href}
-        {...external}
-        aria-label={SOCIAL.facebook.label}
-        title={SOCIAL.facebook.label}
-        className={icon}
-        data-testid="social-facebook"
-      >
-        <Facebook size={20} />
-      </a>
-      <a
-        href={SOCIAL.discord.href}
-        {...external}
-        aria-label={SOCIAL.discord.label}
-        title={SOCIAL.discord.label}
-        className={icon}
-        data-testid="social-discord"
-      >
-        <DiscordIcon size={20} />
-      </a>
-    </div>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
+      <path d="M16.6 2h-3.4v13.3a2.9 2.9 0 1 1-2.9-2.9c.3 0 .6 0 .9.1V9.1a6.3 6.3 0 1 0 5.4 6.2V8.6a8.1 8.1 0 0 0 4.8 1.5V6.7a4.8 4.8 0 0 1-4.8-4.7Z" />
+    </svg>
   );
 }
 
-export { external as externalLinkProps };
+type IconComponent = (p: { size?: number; className?: string }) => JSX.Element | null;
+
+/** The club's real community links, in display order. Edited here only. */
+export const SOCIAL: ReadonlyArray<{ key: string; href: string; label: string; Icon: IconComponent }> = [
+  { key: 'facebook', href: 'https://www.facebook.com/hbac.bkhn', label: 'Fanpage HBAC', Icon: Facebook as IconComponent },
+  { key: 'instagram', href: 'https://www.instagram.com/humansofhbac', label: 'Instagram HBAC', Icon: Instagram as IconComponent },
+  { key: 'tiktok', href: 'https://www.tiktok.com/@hbac.2021', label: 'TikTok HBAC', Icon: TikTokIcon },
+  { key: 'linkedin', href: 'https://www.linkedin.com/company/hust-business-analytics-club-hbac', label: 'LinkedIn HBAC', Icon: Linkedin as IconComponent },
+  { key: 'discord', href: 'https://discord.gg/jRRy5eHskw', label: 'Discord HBAC', Icon: DiscordIcon },
+];
+
+export const CLUB_EMAIL = 'hustbusinessanalyticsclub@gmail.com';
+
+const external = { target: '_blank', rel: 'noreferrer noopener' } as const;
+
+/** Full class strings per surface: Tailwind cannot see built ones. */
+const VARIANT = {
+  dark: 'bg-white/10 text-white ring-1 ring-white/20 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/60',
+  light:
+    'bg-white text-slate-500 ring-1 ring-slate-200 hover:text-brand-600 hover:ring-brand-300 focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-900 dark:text-slate-300 dark:ring-navy-700 dark:hover:text-brand-300 dark:hover:ring-brand-500/40',
+} as const;
+
+/** Icon-only links. The name lives in aria-label and title. */
+export function SocialButtons({ variant = 'dark', testIdPrefix = 'social' }: { variant?: keyof typeof VARIANT; testIdPrefix?: string }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {SOCIAL.map(({ key, href, label, Icon }) => (
+        <a
+          key={key}
+          href={href}
+          {...external}
+          aria-label={label}
+          title={label}
+          data-testid={`${testIdPrefix}-${key}`}
+          className={`inline-flex h-10 w-10 items-center justify-center rounded-xl transition-colors focus-visible:outline-none ${VARIANT[variant]}`}
+        >
+          <Icon size={18} />
+        </a>
+      ))}
+    </div>
+  );
+}
