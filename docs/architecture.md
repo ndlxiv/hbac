@@ -3,7 +3,7 @@
 ```
                          ┌───────────────────────────────┐
                          │  shared/contract              │
-                         │  30 actions: method, path,     │
+                         │  46 actions: method, path,     │
                          │  args, auth level              │
                          └──────┬───────────────┬─────────┘
                         generates│               │generates
@@ -38,15 +38,16 @@ and the `Content-Type: text/plain` workaround the Apps Script version needed to
 avoid a preflight it could not answer. It also means one deploy instead of
 three.
 
-`run_worker_first = ["/api/*"]` keeps the SPA fallback from swallowing API
-routes: without it, `not_found_handling = "single-page-application"` would
-answer `/api/anything` with `index.html`.
+Every request reaches the Worker first: `[assets]` sets `run_worker_first = true`
+together with `html_handling = "none"` and `not_found_handling = "none"`. All
+three are needed. Otherwise the assets layer answers navigation requests
+itself, and `seo.ts` never gets to write the meta tags for a shared article.
 
 ## The seams
 
 **`shared/contract`** — the frontend and the API never describe the API to each
 other; both read it from one file. Tests assert the invariants the router
-relies on (path params are the leading args, no duplicate routes, exactly three
+relies on (path params are the leading args, no duplicate routes, exactly five
 public actions).
 
 **`Transport`** (`frontend/src/api/transport.ts`) — no screen knows what the

@@ -23,8 +23,10 @@ table is maintained by hand.
   path segment.
 - **No two actions may share a method and path.** One would silently shadow the
   other at startup.
-- **Exactly three actions are `public`.** Anything else marked public is
-  unauthenticated on the open internet.
+- **Exactly five actions are `public`**: three for authentication, two for
+  reading published articles. The list is asserted by name, so adding one
+  fails the build. Anything else marked public is unauthenticated on the open
+  internet; see [`public-surface.md`](public-surface.md).
 
 ## Auth
 
