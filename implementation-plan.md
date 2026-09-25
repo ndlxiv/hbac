@@ -1,238 +1,280 @@
-# Implementation Plan — Repo `hbac`: landing page công khai + CMS bài viết
+# Implementation Plan — Phân quyền RBAC · Thông báo · Upload ảnh R2
 
-> **Trạng thái:** ĐÃ CHỐT QUYẾT ĐỊNH, bắt đầu thi công.
+> **Trạng thái:** CHỜ DUYỆT. Chưa sửa dòng code nào.
 
-## Định hướng: ba trụ
+Ba tính năng, một plan, **ba giai đoạn giao riêng**. Mỗi giai đoạn test và deploy
+được một mình, và giai đoạn sau dựa trên giai đoạn trước.
 
-| Trụ | Nội dung | Trạng thái |
-|---|---|---|
-| 1 | **Quản lý thành viên** + các tính năng đi kèm, mở rộng được | Nền đã có (thành viên, phân quyền, tài chính). Hồ sơ đầy đủ / điểm danh / cơ cấu ban theo khoá là **định hướng, chưa dev** |
-| 2 | **Landing page CLB** | Làm ngay |
-| 3 | **Landing page cuộc thi HBAAC** tại `/hbaac` | Làm ngay, **chỉ giới thiệu** (đăng ký trỏ Google Form) |
+| # | Giai đoạn | Branch | Vì sao đứng ở vị trí này |
+|---|---|---|---|
+| 1 | Phân quyền RBAC | `feat/rbac` | Đổi cơ chế auth mà mọi action dựa vào. Hai giai đoạn sau đều cần tên quyền |
+| 2 | Thông báo | `feat/notifications` | Cần RBAC để báo "những ai có quyền duyệt bill" |
+| 3 | Upload ảnh R2 | `feat/r2-media` | Độc lập nhất. Chỉ cần quyền `posts.manage` |
 
-Trụ 1 đổi cách nhìn: quản lý thành viên là lõi, tài chính là **một module** chứ không phải toàn bộ hệ thống. Nên khi thêm tính năng thành viên về sau, chúng phải nằm cạnh module tài chính chứ không nhét vào trong nó.
-
-## Quyết định đã chốt
-
-| # | Vấn đề | Chốt |
-|---|---|---|
-| 1 | "Clone DB" | **Import từ Google Sheet cũ** bằng `tools/migrate-sheets-to-d1.mjs` |
-| 2 | Deploy | **Bạn chạy `npx wrangler login`**, sau đó tôi tạo D1/KV và deploy |
-| 3 | Lịch sử git | **Mang toàn bộ 138 commit** |
-| 4 | Repo `hbac-finance` cũ | **Giữ nguyên, phát triển song song** |
-| 5 | Ngôn ngữ | **Chỉ tiếng Việt** |
-| 6 | Ảnh bài viết | **Dán URL**, chưa dùng R2 |
-| 7 | Ban điều hành | **Bỏ hẳn khối này** khỏi landing page |
-| 8 | Tên miền | **workers.dev** trước, domain riêng sau |
-| 9 | Cuộc thi HBAAC | **Chỉ giới thiệu**, nút đăng ký trỏ Google Form |
-| 10 | Đường dẫn cuộc thi | **`/hbaac`** trên cùng site, dùng chung CMS |
-| 11 | Tính năng thành viên mở rộng | Định hướng, **chưa dev trong đợt này** |
-
-### Hệ quả của quyết định 4 và 8, ghi lại để không quên
-
-**Hai repo song song** nghĩa là mọi sửa lỗi ở `hbac-finance` phải tự tay mang sang `hbac` (và ngược lại). Không có cơ chế nào tự đồng bộ. Nếu về sau thấy phiền thì archive `hbac-finance` là xong.
-
-**`workers.dev` không cấu hình được SPF/DKIM**, nên email nhắc nợ **dễ vào Spam**. Cấu hình mail vẫn chạy, chỉ là tỉ lệ vào hộp thư chính thấp. Khi có domain riêng thì đổi `PUBLIC_APP_URL` trong `system_config` và trỏ DNS là xong — không phải sửa code.
-
-**Bỏ khối ban điều hành** cũng loại luôn rủi ro lớn nhất tôi nêu ở mục 7: không còn bất kỳ lý do nào để một endpoint công khai chạm vào bảng `members`.
-
-## Tóm tắt yêu cầu
-
-1. Repo mới tên `hbac`, lấy dự án này làm nền
-2. Deploy một bản hoàn toàn mới, clone DB
-3. Landing page công khai giới thiệu CLB (tham chiếu `fintech.hust.edu.vn`)
-4. Trang đăng nhập dẫn vào phần chức năng nội bộ
-5. Đăng bài / cập nhật tin tức dạng bài viết
+**Git:** mỗi giai đoạn một branch mở từ `main`. Merge xong giai đoạn trước mới mở
+branch sau, không xếp chồng branch. Phần sửa tài liệu đang dở (số action) được commit
+riêng trên `docs/fix-action-counts` trước giai đoạn 1.
 
 ---
 
-## 0. Ba điều đã kiểm, cần nói trước
+## Giai đoạn 1 — Phân quyền RBAC (vai trò tuỳ biến)
 
-**① Tôi deploy được không? — KHÔNG.** `wrangler whoami` báo chưa đăng nhập. Deploy cần `wrangler login` mở trình duyệt, việc đó phải là bạn. Tôi chuẩn bị sẵn toàn bộ và đưa lệnh chính xác; hoặc bạn login trước rồi tôi chạy tiếp.
+### Mô hình
 
-**② "Clone DB" — không có nguồn để clone.** `database_id` trong `wrangler.toml` vẫn là placeholder: **dự án này chưa từng deploy lần nào**, nên không tồn tại D1 remote. Hai thứ đang tồn tại là:
-- D1 **local** của tôi — toàn dữ liệu test, không đáng mang lên production
-- **Google Sheet cũ** — nơi dữ liệu thật đang nằm, hệ thống Apps Script vẫn đang chạy
+```
+permissions (danh mục cố định, khai báo trong code)
+     ▲
+role_permissions ── roles (admin tự tạo) ── member_roles ── members
+```
 
-Nên "clone DB" thực chất là: tạo D1 mới → chạy migration → **import từ Sheet bằng `tools/migrate-sheets-to-d1.mjs`** (công cụ đã có, 12 test, có bước đối soát tổng nợ). Xem [`docs/migration.md`](docs/migration.md). Nếu ý bạn là thứ khác, nói tôi rõ.
+- **Quyền là danh mục cố định trong code.** Admin không tạo được quyền mới, vì mỗi
+  quyền phải có code kiểm tra nó. Admin chỉ **gộp quyền thành vai trò** rồi gán vai
+  trò cho thành viên.
+- **Một thành viên có thể mang nhiều vai trò.** Quyền thực tế là hợp của các vai trò.
+  Ví dụ một người vừa là "Thủ quỹ" vừa là "Ban truyền thông". Mô hình này cũng khớp
+  với cơ cấu ban theo khoá đã định hướng.
+- **Thành viên không có vai trò nào vẫn làm được mọi việc hiện nay của `member`**:
+  tạo bill, trả nợ, duyệt khoản mình ứng tiền. Những việc đó thuộc mức `session`,
+  không cần quyền.
 
-**③ Repo `hbac` tạo được.** Token GitHub có scope `repo`.
+### Danh mục quyền (`shared/contract/src/permissions.ts`)
 
----
-
-## 1. Hai trang tham chiếu — lấy gì, bỏ gì
-
-### `fintech.hust.edu.vn` — trang viện nghiên cứu
-Nhiều trang, nav 7 mục (Home · Research · Application · Education · Get Involved · News · About), hero có CTA, logo đối tác, danh sách công bố, **News & Events dạng card có ảnh + ngày**, lưới sản phẩm, khoá học, footer liên hệ. Quy mô một viện — với CLB sinh viên là thừa.
-
-### `banvannghethethao.vercel.app` — CLB sinh viên Bách khoa
-Gần với HBAC hơn hẳn. Đã render thật bằng trình duyệt để xem (fetch thường chỉ nhận được cái title — xem mục 4):
-
-**Cấu trúc: một trang, điều hướng bằng neo** (`#hero`, `#events`, `#organization`, `#recruitment`), 7 section, 24 ảnh:
-
-1. Hero — tên ban, cỡ chữ lớn kiểu poster
-2. **SỰ KIỆN NỔI BẬT** — 6 sự kiện định kỳ có tên riêng, mỗi cái một card "Xem chi tiết"
-3. **CƠ CẤU** — 4 mảng chuyên môn (Tổ chức · Truyền thông · Media-Design · Đối ngoại) + 7 CLB trực thuộc
-4. **TUYỂN THÀNH VIÊN 2026** — mốc thời gian theo ngày (01/09 · 16/09 · 19/09), có trạng thái "Cổng đăng ký đã đóng"
-5. **TIN TỨC & SỰ KIỆN** — có bộ lọc danh mục: Thông báo · Tin tức · Sự kiện
-6. CTA tuyển thành viên
-7. Liên hệ → Facebook
-
-Không có đăng nhập (`hasLogin: false`) — khác HBAC, vốn cần cổng vào phần tài chính.
-
-### Lấy gì
-
-| Lấy | Vì sao |
+| Quyền | Thay cho các action đang là `admin` |
 |---|---|
-| **Một trang + neo** thay vì nhiều trang | Đúng quy mô CLB. Sửa plan: bỏ `/gioi-thieu` riêng |
-| **Mốc tuyển thành viên** | HBAC cũng tuyển theo mùa — tôi đã bỏ sót khối này ở bản plan trước |
-| **Bộ lọc danh mục tin** | Khớp sẵn với cột `category` trong bảng `posts` |
-| **Sự kiện định kỳ có tên riêng** | Khác với tin tức: sự kiện lặp theo năm, tin tức thì không |
-| **Cơ cấu tổ chức** | HBAC cũng có ban/mảng |
+| `members.manage` | addMember, updateMemberInfo, setMemberActive, adminInviteReset, **gán vai trò** |
+| `roles.manage` | CRUD vai trò (action mới) |
+| `bills.approve` | getPendingBills, approveBill, rejectBill, getAllPendingPayments, triggerBillAction. Kèm theo: bill tự duyệt khi tạo, sửa và huỷ bill của người khác |
+| `reports.view` | getDashboardData, getUnpaidDebtSummary |
+| `posts.manage` | 6 action bài viết, cộng upload ảnh ở giai đoạn 3 |
+| `settings.manage` | updateSettings, toggleReminderTrigger, toggleApprovalReport, getMailSettings, updateMailSettings, sendTestEmail |
+| `logs.view` | getLogs |
+| `notifications.send` | Gửi thông báo thủ công (giai đoạn 2) |
 
-### Không lấy
+Không đổi: **duyệt thanh toán vẫn chỉ người ứng tiền làm được**, admin không duyệt
+thay (xem STATUS.md). Luật này không phụ thuộc quyền nào.
 
-**Bảng màu tối tím** (`#07040d`, nhấn `#d6b9ff`, chữ League Gothic). Đẹp và hợp với ban văn nghệ, nhưng HBAC đã có bản sắc riêng — palette `brand` (xanh trời) + `navy` lấy từ logo CLB. Lý do y hệt lúc tôi không lấy MUI từ ediploma: thay bản sắc là phá thứ đang đúng.
-
-**Bài viết mở trong modal, không có URL riêng.** Đây là điểm quan trọng nhất. Tôi đã kiểm: mở bài thì URL vẫn là `/`, và mọi đường dẫn — kể cả `/khong-ton-tai-abc` — đều trả 200 vì là SPA fallback thuần. Hệ quả: **không gửi được link tới một bài cụ thể**, và máy tìm kiếm không thấy gì. Với một trang có mục đích đăng tin thì như vậy là tự vô hiệu hoá chính mục đích đó.
-
-HBAC nên làm khác: `/tin-tuc/:slug` là URL thật, chia sẻ được, có thẻ preview.
-
-### Cấu trúc landing đề xuất cho HBAC
-
-| # | Khối | Nguồn |
-|---|---|---|
-| 1 | Hero — tên CLB, câu định vị, CTA "Tìm hiểu" / "Đăng nhập" | tĩnh |
-| 2 | Về HBAC — giới thiệu, sứ mệnh, vài con số | tĩnh |
-| 3 | Hoạt động & sự kiện thường niên | tĩnh |
-| 4 | Cơ cấu — các ban/mảng | tĩnh |
-| 5 | **Tin tức** — 3 bài mới nhất, lọc theo danh mục | **DB** |
-| 6 | Tuyển thành viên — mốc thời gian + trạng thái | tĩnh (hoặc config) |
-| 7 | Đối tác · Liên hệ · Footer | tĩnh |
-
-Tài sản sẵn có: `ava.png`, `ava-white.png`, `cover.png`, `logo-text.png` + palette `brand`/`navy`. Đủ dựng, không cần thiết kế mới.
-
-## 2. Kiến trúc: công khai vs nội bộ
-
-Hiện **toàn bộ app nằm sau đăng nhập**. Phải tách đôi:
-
-```
-CÔNG KHAI (không cần đăng nhập)
-  /                     landing (một trang, điều hướng bằng neo #ve-hbac, #tin-tuc…)
-  /tin-tuc              danh sách bài viết đầy đủ, lọc theo danh mục
-  /tin-tuc/:slug        chi tiết bài — URL THẬT, chia sẻ được
-  /dang-nhap            đăng nhập
-
-NỘI BỘ (cần đăng nhập)  — giữ nguyên như hiện tại
-  /portal /dashboard /create /approvals /settings /logs
-  /quan-ly-bai-viet     ← CMS mới
-```
-
-Việc này kéo theo hai thay đổi ở tầng dưới:
-
-- **`AppLayout` hiện tại tự render `LoginScreen` khi chưa có token.** Phải đổi: chưa đăng nhập mà vào route nội bộ thì chuyển hướng sang `/dang-nhap`, còn route công khai thì hiển thị bình thường.
-- **Contract phải có nhóm action `public`** cho việc đọc bài viết — hiện chỉ có 3 action public, đều thuộc auth.
-
----
-
-## 3. CMS bài viết
-
-### Schema (migration 0004)
+### Database — `api/migrations/0005_rbac.sql`
 
 ```sql
-CREATE TABLE posts (
-  id            INTEGER PRIMARY KEY AUTOINCREMENT,
-  slug          TEXT NOT NULL UNIQUE,
-  title         TEXT NOT NULL,
-  excerpt       TEXT NOT NULL DEFAULT '',
-  body          TEXT NOT NULL,              -- Markdown
-  cover_url     TEXT,
-  category      TEXT NOT NULL DEFAULT 'tin-tuc',
-  status        TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','PUBLISHED')),
-  published_at  TEXT,
-  author_id     INTEGER NOT NULL REFERENCES members (id),
-  created_at    TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at    TEXT NOT NULL DEFAULT (datetime('now'))
-);
+CREATE TABLE roles (id, name UNIQUE, description, is_system 0/1, created_at);
+CREATE TABLE role_permissions (role_id FK CASCADE, permission TEXT, PK(role_id, permission));
+CREATE TABLE member_roles (member_id FK CASCADE, role_id FK CASCADE, PK(member_id, role_id));
 ```
 
-`slug` `UNIQUE` vì nó là URL công khai. `DRAFT/PUBLISHED` để soạn trước rồi mới đăng.
+Chuyển dữ liệu trong cùng migration:
+- Tạo vai trò hệ thống **"Quản trị viên"** (`is_system = 1`) mang **mọi** quyền.
+- Gán vai trò đó cho mọi member đang có `role = 'admin'`.
+- **Cột `members.role` được giữ nhưng không còn đọc.** Xoá cột này cần dựng lại bảng
+  `members`, và bảng này đang bị `bills` và `splits` tham chiếu, nên không đáng rủi ro.
+  Sẽ xoá ở một migration sau khi RBAC đã chạy ổn.
 
-### Action
+### Chống tự khoá và leo thang quyền (phần quan trọng nhất)
 
-| Action | Auth | Ghi chú |
-|---|---|---|
-| `listPublishedPosts` | **public** | Có phân trang; chỉ trả `PUBLISHED` |
-| `getPostBySlug` | **public** | Chỉ trả `PUBLISHED` |
-| `listAllPosts` | admin | Gồm cả nháp |
-| `createPost` / `updatePost` | admin | |
-| `publishPost` / `unpublishPost` | admin | Tách riêng để đăng/gỡ không cần sửa nội dung |
-| `deletePost` | admin | |
+1. **Vai trò hệ thống "Quản trị viên"** không xoá được, không bớt quyền được và luôn
+   mang đủ mọi quyền, kể cả quyền thêm vào danh mục sau này. Quyền được tính động
+   theo danh mục, không lưu thành từng dòng.
+2. **Luôn còn ít nhất 1 thành viên đang hoạt động mang vai trò "Quản trị viên".**
+   Luật này thay cho kiểm tra "admin cuối cùng" hiện có trong `members.ts`, và áp dụng
+   khi gỡ vai trò, vô hiệu hoá thành viên hoặc xoá vai trò.
+3. **Không cấp được thứ mình không có:** chỉ gán, sửa hoặc tạo được vai trò có tập
+   quyền nằm trong tập quyền của chính mình. Không có luật này thì một người chỉ có
+   `members.manage` có thể tự gán cho mình vai trò "Quản trị viên".
+4. Mọi thao tác thay đổi vai trò hoặc quyền đều ghi `system_log`.
 
-### Soạn thảo
+### Auth trên server
 
-Markdown + xem trước, **không** dùng rich-text editor. Lý do: rich text đưa HTML người dùng nhập thẳng vào trang công khai — phải khử XSS cho HTML tuỳ ý, việc đó khó làm đúng. Markdown thì chỉ cần render an toàn với một thư viện nhỏ và cấm HTML thô.
+- `ActionSpec.auth` đổi từ `'public' | 'session' | 'admin'` thành
+  `'public' | 'session' | Permission`. Router ở `api/src/index.ts:58` gọi
+  `requirePermission(member, spec.auth)`.
+- `requireSession` nạp quyền **mỗi request** (thêm 1 truy vấn JOIN). Đổi vai trò vì vậy
+  **có hiệu lực ngay**, không cần tăng `token_version` hay bắt đăng xuất. Hiện nay đổi
+  role phải tăng `token_version`, tức bắt người đó đăng nhập lại.
+- Gỡ `role` khỏi `TokenPayload`. **Hệ quả khi deploy:** token cũ vẫn verify được (trường
+  thừa bị bỏ qua), nên không ai bị đăng xuất.
+- Thay 5 chỗ đang kiểm tra `role === 'admin'` trong handler: `bills.ts:62`,
+  `bill-edit.ts:52/109/111`, `queries.ts:341` → `can(member, 'bills.approve')`.
 
----
+### Contract
 
-## 4. SEO và chia sẻ link — quyết định đáng cân nhắc nhất
+- `Member.role` → `Member.roles: { id, name }[]`. Profile của chính mình có thêm
+  `permissions: Permission[]`.
+- Bỏ `setMemberRole`. Thêm `listRoles`, `createRole`, `updateRole`, `deleteRole`
+  (`roles.manage`) và `setMemberRoles(memberId, roleIds[])` (`members.manage` + luật 3).
+- Test contract: mọi `auth` không phải `public`/`session` phải thuộc danh mục quyền.
+  Danh sách 5 action public **không đổi**.
 
-Landing page và bài viết **sẽ được chia sẻ lên Facebook/Zalo**. App hiện là SPA thuần: crawler nhận về HTML rỗng → **thẻ preview trắng trơn, không tiêu đề không ảnh**.
+### Frontend
 
-Không phải lo hão: `banvannghethethao.vercel.app` đang dính đúng lỗi này. Khi tôi fetch bằng công cụ đọc trang thông thường, thứ duy nhất lấy được là `<title>` — toàn bộ 6.000 ký tự nội dung chỉ xuất hiện sau khi JavaScript chạy. Facebook crawler cũng thấy đúng như vậy.
+- `useAuth()`: bỏ `isAdmin`, thêm `can(permission)`. Khoảng 20 chỗ đang dùng `isAdmin`
+  được đổi theo.
+- `NavItem.adminOnly` → `permission?: Permission`. `RequireAdmin` → `RequirePermission`.
+- **Cài đặt → Vai trò** (màn mới): danh sách vai trò kèm số người mang; tạo và sửa gồm
+  tên, mô tả và checkbox quyền nhóm theo khu vực; xoá kèm xác nhận.
+- **Cài đặt → Thành viên**: chip vai trò, và nút "Đặt làm Admin" đổi thành chọn nhiều
+  vai trò.
+- Nhãn "Admin/Thành viên" ở Portal và sidebar đổi thành tên vai trò.
+- `mock-transport.ts` cập nhật theo.
 
-| | Cách làm | Công | SEO / preview |
-|---|---|---|---|
-| **(a)** | Giữ SPA thuần | 0 | Preview trắng |
-| **(b)** | Worker chèn `<meta og:*>` vào `index.html` theo slug, phần còn lại vẫn SPA | ~0,5 ngày | Preview đúng; SEO khá |
-| **(c)** | SSR hẳn các trang công khai bằng Hono | ~1,5 ngày | Tốt nhất |
+### Công cụ di trú
 
-**Khuyến nghị (b).** Worker đã đứng trước mọi request rồi, nên tra bài viết trong D1 rồi thay mấy thẻ meta là việc nhỏ. (c) tốt hơn nhưng phải duy trì hai đường render cho cùng một nội dung — chi phí dài hạn không tương xứng ở quy mô này.
-
----
-
-## 5. Lộ trình
-
-| Bước | Việc | Công |
-|---|---|---|
-| 1 | Tạo repo `hbac`, chuyển code, đổi tên, dựng CI | 1h |
-| 2 | Tách route công khai / nội bộ, `/dang-nhap` | 0,5 ngày |
-| 3 | Migration 0004 + API bài viết + CMS admin | 1,5 ngày |
-| 4 | Landing page (các khối ở mục 1) | 1,5 ngày |
-| 5 | Trang tin tức + chi tiết bài + meta OG | 0,5 ngày |
-| 6 | Tạo D1/KV mới, chạy migration, import từ Sheet | 0,5 ngày ⚠️ cần bạn |
-| 7 | Deploy | ⚠️ **cần bạn `wrangler login`** |
-
-**~4,5 ngày công**, chưa kể chờ quyền truy cập.
-
----
-
-## 6. Quyết định cần bạn chốt
-
-**D1 — Lịch sử git.** Repo `hbac` nên (a) **mang theo toàn bộ 138 commit** *(khuyến nghị)* hay (b) bắt đầu lại từ commit đầu tiên? (a) giữ được lý do của mọi quyết định kiến trúc — kể cả hai sự cố migration và bài học từ chúng. `.git` chỉ 4,4 MB.
-
-**D2 — Số phận repo `hbac-finance` cũ.** Lưu trữ (archive), hay vẫn phát triển song song? Duy trì hai bản là tự chuốc lấy việc merge về sau.
-
-**D3 — Ảnh bài viết.** (a) Dán URL ảnh có sẵn *(khuyến nghị cho bản đầu)* hay (b) upload lên **Cloudflare R2**? (b) tiện hơn cho người dùng nhưng thêm một binding, thêm quản lý dung lượng — nên làm sau khi CMS đã chạy.
-
-**D4 — Trang "Ban điều hành".** Lấy từ bảng `members` (tự cập nhật, nhưng **lộ danh sách thành viên ra công khai**) hay khai báo tĩnh (an toàn, phải sửa tay)? *Khuyến nghị: tĩnh.* Bảng `members` chứa email và số tài khoản; không nên để bất kỳ đường nào từ nó ra trang công khai.
-
-**D5 — Ngôn ngữ.** Chỉ tiếng Việt *(khuyến nghị)* hay song ngữ như trang tham chiếu? Song ngữ kéo theo i18n cho cả CMS (mỗi bài hai bản dịch) — chi phí gấp đôi cho nội dung.
-
-**D6 — Tên miền.** Có domain riêng chưa? Ảnh hưởng tới `PUBLIC_APP_URL`, link trong email, và cấu hình SPF/DKIM cho mail.
+`tools/migrate-sheets-to-d1.mjs` vẫn ghi `members.role`. Thêm câu SQL gán vai trò
+"Quản trị viên" cho các dòng admin, kèm test.
 
 ---
 
-## 7. Rủi ro
+## Giai đoạn 2 — Thông báo
 
-| Rủi ro | Xử lý |
+Có hai nguồn, đổ về chung **một hộp thông báo cho từng người**:
+(a) hệ thống tự sinh khi có sự kiện, (b) người có quyền `notifications.send` soạn và gửi.
+
+### Database — `api/migrations/0006_notifications.sql`
+
+```sql
+CREATE TABLE announcements (id, title, body, audience_json, created_by FK, created_at);
+CREATE TABLE notifications (
+  id, member_id FK members ON DELETE CASCADE,
+  kind TEXT,             -- BILL_NEW, PAYMENT_APPROVED, ANNOUNCEMENT, ...
+  title, body, link,     -- link: đường dẫn nội bộ, vd /portal?bill=12
+  announcement_id FK announcements ON DELETE CASCADE NULL,
+  created_at, read_at NULL
+);
+CREATE INDEX idx_notif_member ON notifications (member_id, read_at, id DESC);
+```
+
+**Fan-out lúc gửi:** mỗi người nhận có một dòng riêng, ghi bằng `db.batch`. CLB chỉ
+vài chục đến vài trăm người nên số dòng không đáng kể, và việc đọc, đánh dấu đã đọc
+hay xoá của từng người chỉ là một câu truy vấn đơn giản. Đổi lại, người vào CLB sau
+sẽ không thấy thông báo cũ.
+
+### Sự kiện tự sinh
+
+Gắn vào đúng những chỗ trong `notify.ts`, `approvals.ts` và `bill-edit.ts` đang gửi email:
+
+| Sự kiện | Người nhận |
 |---|---|
-| **Trang công khai rò rỉ dữ liệu nội bộ** | Action public **chỉ** đọc bảng `posts`. Thêm test canh: không action public nào chạm `members`/`bills`/`splits` |
-| XSS qua nội dung bài viết | Markdown, cấm HTML thô, render bằng thư viện có khử |
-| Import dữ liệu thật từ Sheet | Dùng công cụ đã có; đối soát tổng nợ trước/sau; Sheet giữ nguyên chỉ-đọc |
-| Bot quét trang công khai làm tốn quota D1 | Cache HTTP cho danh sách/chi tiết bài; phân trang bắt buộc |
-| Hệ thống cũ vẫn chạy song song | Chỉ tắt trigger Apps Script **sau khi** đối soát xong, tránh gửi nhắc nợ hai lần |
+| Bill mới (đã OPEN) có phần của bạn | Người tham gia, trừ người ứng tiền |
+| Bill chờ duyệt | Mọi người có `bills.approve` |
+| Bill được duyệt / bị từ chối (kèm lý do) | Người tạo |
+| Bill bị sửa số tiền / bị huỷ | Người tham gia |
+| A báo đã chuyển tiền | Người ứng tiền |
+| Thanh toán được xác nhận / bị từ chối | Người trả |
+| Người ứng tiền tự đánh dấu đã thu | Người trả |
+| Nhắc nợ quá hạn (cron 09:00) | Người nợ |
+
+**Thông báo trong app được ghi kể cả khi email lỗi hoặc hết quota**, vì hai kênh độc
+lập với nhau. Thông báo được ghi *sau* khi bill hoặc thanh toán đã commit. Ghi thông
+báo lỗi thì ghi log WARN và **không làm hỏng thao tác chính**.
+
+### API
+
+| Action | Auth |
+|---|---|
+| `listMyNotifications({ before?, unreadOnly?, limit })` | session |
+| `markNotificationsRead(ids \| 'all')` | session |
+| `deleteMyNotification(id)` | session |
+| `sendAnnouncement({ title, body, audience })` với audience = `all` · `members[]` · `roles[]` | `notifications.send` |
+| `listAnnouncements()` · `deleteAnnouncement(id)` (xoá luôn khỏi hộp của người nhận) | `notifications.send` |
+
+- Số chưa đọc được **gộp vào `getPendingCounts`**, vốn đã poll mỗi 60 giây, nên không
+  sinh thêm request nào.
+- Mọi truy vấn của hộp thông báo đều bind `member_id` của người gọi. Có test canh:
+  mọi câu SQL trong `db/notifications.ts` phải chứa `member_id = ?`.
+- `link` chỉ nhận đường dẫn bắt đầu bằng `/` và không phải `//`, để tránh open redirect.
+- Dọn dẹp: cron 09:00 hằng ngày xoá thông báo **đã đọc** cũ hơn 90 ngày.
+
+### Frontend
+
+- **Icon chuông** ở header (sidebar desktop và thanh trên mobile) có badge số chưa đọc,
+  bấm vào mở panel 10 thông báo mới nhất. Bấm một dòng thì đánh dấu đã đọc và điều
+  hướng tới link của nó.
+- Route mới **`/thong-bao`**:
+  - Tab "Hộp thư": danh sách đầy đủ, lọc chưa đọc, đánh dấu tất cả đã đọc, xoá.
+  - Tab "Đã gửi" (cần `notifications.send`): soạn thông báo, chọn người nhận (tất
+    cả / theo vai trò / từng người), xem lịch sử, xoá.
+- Không thêm slot ở bottom nav mobile vì đã đủ 5; truy cập qua icon chuông.
 
 ---
 
-Chốt D1–D6 là tôi bắt đầu từ bước 1.
+## Giai đoạn 3 — Upload ảnh lên R2
+
+Nối tiếp commit `01d6613` (CSP + Drive). **Dán link ngoài và link Drive vẫn được giữ
+nguyên**; upload là thêm một cách, không thay thế.
+
+### Lưu trữ
+
+- R2 bucket `hbac-media`, binding `MEDIA`. Tạo bằng `wrangler r2 bucket create` (cần
+  bạn đồng ý lúc chạy vì đây là tài nguyên thật trên Cloudflare).
+- **Key theo nội dung:** `img/<sha256 16 ký tự>.<ext>`. Cùng một ảnh upload hai lần
+  chỉ lưu một bản.
+- Bảng `media (id, key UNIQUE, content_type, size, uploaded_by FK, created_at)` phục vụ
+  thư viện ảnh và xoá (migration `0007_media.sql`).
+
+### Upload — đi qua contract như mọi action khác
+
+- `uploadImage({ filename, dataBase64 })` với quyền `posts.manage`. Dùng JSON base64
+  thay vì multipart để giữ nguyên luật "contract là nơi duy nhất khai báo API". Ảnh
+  lớn hơn khoảng 33% khi mã hoá, nhưng đã nén ở client nên không đáng kể.
+- **Client nén trước khi gửi:** canvas thu về cạnh dài tối đa 1600px, xuất WebP với
+  chất lượng 0.85 (trình duyệt không hỗ trợ thì JPEG). Ảnh điện thoại 5MB còn khoảng
+  200–400KB.
+- **Server kiểm tra magic bytes**, không tin phần đuôi tên file hay header: chỉ nhận
+  JPEG, PNG, WebP, GIF. **Từ chối SVG** vì SVG chạy được script. Giới hạn 5MB sau
+  khi giải mã.
+- `listMedia()` và `deleteMedia(id)` (`posts.manage`). Ảnh đang được bài viết dùng thì
+  không cho xoá, và thông báo lỗi nêu tên bài.
+
+### Phục vụ ảnh
+
+- Route **`GET /api/public/media/:key`**, nằm dưới `/public/` đúng luật public-surface
+  số 2. Route này **chỉ đọc R2, không chạm D1**. Test canh: module phục vụ ảnh không
+  được nhắc tới `env.DB`.
+- Header trả về: `Cache-Control: public, max-age=31536000, immutable` (key đã là hash
+  nên không bao giờ đổi nội dung), `X-Content-Type-Options: nosniff` và
+  `Content-Type` lấy từ metadata R2.
+- Route này **không phải contract action** vì trả về bytes chứ không phải JSON, nên
+  danh sách 5 action public không đổi. Nó được ghi vào
+  `.claude/rules/public-surface.md` như một ngoại lệ có chủ đích.
+- Ghi chú rủi ro: ảnh trong bài **nháp** vẫn xem được nếu biết key. Key là hash nên
+  không đoán được, và mức này chấp nhận được với ảnh bài viết.
+
+### Editor
+
+- Ảnh bìa: nút **"Tải ảnh lên"** cạnh ô URL, có xem trước.
+- Nội dung: nút **"Chèn ảnh"**, và dán hoặc kéo-thả ảnh vào ô Markdown. Ảnh được
+  upload rồi chèn `![](…)` tại vị trí con trỏ.
+- `seo.ts`: đổi `cover_url` tương đối thành URL tuyệt đối cho `og:image`, vì Facebook
+  và Zalo cần URL đầy đủ.
+
+---
+
+## Test mới (tóm tắt)
+
+- **RBAC:** mỗi action được bảo vệ bằng quyền trả 403 khi thiếu quyền; hợp quyền khi
+  có nhiều vai trò; 3 luật chống tự khoá và leo thang (test từng đường từ chối);
+  migration chuyển admin cũ sang đúng vai trò.
+- **Thông báo:** mọi truy vấn đều scope theo `member_id`; ghi thông báo lỗi không làm
+  hỏng thao tác chính; fan-out gửi đúng người nhận theo audience; `link` bị kiểm tra.
+- **R2:** magic bytes (SVG, HTML đổi đuôi .png, file quá cỡ đều bị từ chối); không
+  xoá được ảnh đang dùng; route phục vụ ảnh không chạm D1.
+- Chạy `npm run typecheck` và `npm run test` sau mỗi giai đoạn, rồi kiểm tay trên
+  `wrangler dev` trước khi merge.
+
+## Tài liệu cập nhật cùng code
+
+`docs/decisions.md` thêm 3 mục ghi ngày (RBAC, thông báo fan-out, R2 upload qua
+contract) · `CLAUDE.md` (auth, số action) · `.claude/rules/api-contract.md` (auth
+level) · `.claude/rules/public-surface.md` (route media) · `STATUS.md`.
+
+## Ngoài phạm vi (làm sau nếu cần)
+
+- Gửi kèm email khi admin gửi thông báo thủ công, vì tốn quota SMTP.
+- Web Push (thông báo khi không mở app).
+- Để user tự chọn loại email muốn nhận.
+- Xoá cột `members.role`.
+- Thu hẹp CSP `img-src` về `'self'` khi đã bỏ hẳn link ngoài.
+
+## Cần bạn chốt
+
+1. **Danh mục 8 quyền ở trên** đã đủ và đúng mức chi tiết chưa? Ví dụ có cần tách
+   "xem báo cáo nợ" khỏi "xem dashboard" không?
+2. **Deploy từng giai đoạn** (khuyến nghị), hay gom cả ba rồi deploy một lần?
