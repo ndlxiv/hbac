@@ -31,7 +31,14 @@ invariant in this codebase.
 4. **A draft is a 404, not a 403.** Distinguishing them tells a stranger that
    an unpublished article exists at that address.
 
-5. **Public pages take no user input that writes.** Registration for the
+5. **Uploaded images are the one public route outside the contract.**
+   `GET /api/public/media/<key>` (`api/src/media-serve.ts`) returns bytes, not
+   JSON, so it is registered by hand. It reads **R2 only — never D1** — and
+   serves only keys matching `MEDIA_KEY_PATTERN` (content-addressed hashes),
+   with `nosniff` and a sandboxing CSP. Uploads are sniffed by magic bytes;
+   SVG is refused because it can carry script. Uploading is `posts.manage`.
+
+6. **Public pages take no user input that writes.** Registration for the
    competition points at an external form precisely so there is no
    unauthenticated write path to protect.
 
@@ -45,6 +52,9 @@ invariant in this codebase.
 - `posts.ts` may not mention `bills` or `splits`
 - `posts.ts` may not mention `email`, `bank_number`, `bank_owner` or
   `password_hash`
+
+`api/test/media.test.ts`, suite `public media route`: `media-serve.ts` may not
+touch the database, must check the key pattern, and must send `nosniff`.
 
 If you are changing any of those tests, you are changing the security boundary.
 That is allowed, but it should be a decision someone made on purpose.

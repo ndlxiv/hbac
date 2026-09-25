@@ -213,6 +213,17 @@ members. Fan-out at write time: one row per recipient.
 - The unread count rides the existing 60 s `getPendingCounts` poll.
 - Read notifications older than 90 days are purged by the 09:00 cron.
 
+### Images (R2)
+
+Article images upload to the R2 bucket `hbac-media` (binding `MEDIA`). The
+browser shrinks them first (1600 px, WebP); the server sniffs magic bytes
+(JPEG/PNG/WebP/GIF only, **no SVG**), caps at 5 MB and stores them under a
+content-addressed key `img/<sha256>.<ext>`, so re-uploads dedupe and the URL is
+cacheable forever. The `media` table is the library index. They are served
+anonymously by `media-serve.ts` at `/api/public/media/*`, which reads R2 and
+nothing else. An image a post uses cannot be deleted. Pasting an external
+https or Google Drive link as a cover still works.
+
 ### Email
 
 `api/src/mail/send.ts` is the single seam. It picks a `MailProvider` from the

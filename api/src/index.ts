@@ -1,4 +1,4 @@
-import { ACTIONS, ACTION_NAMES, pathParams, type ActionName, type HttpMethod, type Me } from '@hbac/contract';
+import { ACTIONS, ACTION_NAMES, MEDIA_PATH_PREFIX, pathParams, type ActionName, type HttpMethod, type Me } from '@hbac/contract';
 import { Hono } from 'hono';
 import { logEvent } from './db/log';
 import type { LogLevel } from '@hbac/contract';
@@ -7,6 +7,7 @@ import type { Env } from './env';
 import { AppError, forbidden } from './lib/errors';
 import { handlers } from './routes/handlers';
 import { runScheduled } from './scheduled';
+import { serveMedia } from './media-serve';
 import { needsMeta, renderShellWithMeta } from './seo';
 
 /**
@@ -140,6 +141,10 @@ app.onError(async (err, c) => {
   }
   return c.json({ success: false, error: 'Đã xảy ra lỗi, vui lòng thử lại.' }, 500);
 });
+
+// Uploaded images: bytes from R2, not a JSON action, so registered by hand.
+// Under /public/ with the other anonymous routes (see rules/public-surface.md).
+app.on(['GET', 'HEAD'], `${MEDIA_PATH_PREFIX}*`, (c) => serveMedia(c.env, c.req.raw));
 
 app.all('/api/*', (c) => c.json({ success: false, error: 'Không tìm thấy endpoint.' }, 404));
 

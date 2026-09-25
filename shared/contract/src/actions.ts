@@ -28,6 +28,7 @@ import type {
 } from './types.js';
 import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { Announcement, AnnouncementInput, NotificationFilter, NotificationPage } from './notifications.js';
+import type { MediaItem, UploadImageInput } from './media.js';
 
 /**
  * public = no credential. session = any signed-in member. A Permission = a
@@ -138,6 +139,12 @@ export const ACTIONS = {
   setPostStatus:        { method: 'POST',   path: '/posts/:postId/status', args: ['postId', 'published'],        auth: 'posts.manage' },
   deletePost:           { method: 'DELETE', path: '/posts/:postId',    args: ['postId'],                         auth: 'posts.manage' },
 
+  // --- Media: uploading and managing images. Serving them is NOT an action —
+  //     it returns bytes, not JSON — see GET /api/public/media/* in index.ts. ---
+  uploadImage:          { method: 'POST',   path: '/media',            args: ['data'],                           auth: 'posts.manage' },
+  listMedia:            { method: 'GET',    path: '/media',            args: [],                                 auth: 'posts.manage' },
+  deleteMedia:          { method: 'DELETE', path: '/media/:mediaId',   args: ['mediaId'],                        auth: 'posts.manage' },
+
   // --- Email configuration ---
   getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: [],                                 auth: 'settings.manage' },
   updateMailSettings:   { method: 'PATCH', path: '/settings/mail',        args: ['settings'],                       auth: 'settings.manage' },
@@ -190,6 +197,11 @@ export interface ApiSignatures {
   /** 'all' marks the whole inbox read. Returns the unread count after. */
   markNotificationsRead: [[ids: number[] | 'all'], { unread: number }];
   deleteMyNotification: [[notificationId: number], Ok];
+  /** Same bytes uploaded twice return the existing item rather than a copy. */
+  uploadImage: [[data: UploadImageInput], MediaItem];
+  listMedia: [[], MediaItem[]];
+  deleteMedia: [[mediaId: number], Ok];
+
   listAnnouncements: [[], Announcement[]];
   sendAnnouncement: [[data: AnnouncementInput], Announcement];
   deleteAnnouncement: [[announcementId: number], Ok];

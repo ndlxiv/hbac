@@ -8,6 +8,20 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-25 — Ảnh bài viết lưu trên R2, upload qua contract
+
+Replaces relying on pasted links (Drive hotlinks get rate-limited exactly when
+an article is popular). External links keep working alongside.
+
+- **Upload is a normal contract action** carrying base64 JSON, not a separate
+  multipart endpoint: the contract stays the only place the API is declared.
+  The ~33 % base64 overhead is paid on an image the browser already shrank.
+- **Served by the Worker** at `/api/public/media/*` (not an r2.dev URL, which
+  is rate-limited and meant for development). Keeps images same-origin, so the
+  CSP `img-src 'self'` covers them.
+- **Content-addressed keys**: dedupe for free and a safe immutable cache.
+- **No SVG**: served from our origin it could run script.
+
 ## 2026-09-25 — Thông báo trong app: fan-out lúc gửi
 
 One inbox per member, fed by system events and by hand-written announcements

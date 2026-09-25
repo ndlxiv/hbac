@@ -2,6 +2,8 @@ export interface Env {
   DB: D1Database;
   CACHE: KVNamespace;
   ASSETS: Fetcher;
+  /** Uploaded images (bucket hbac-media). Served by media-serve.ts, written by domain/media.ts. */
+  MEDIA: R2Bucket;
 
   ENVIRONMENT: string;
 

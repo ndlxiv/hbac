@@ -3,6 +3,7 @@ import type {
 } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
+import { MEDIA_KEY_PATTERN, MEDIA_PATH_PREFIX } from '@hbac/contract';
 import { badRequest, notFound } from '../lib/errors';
 
 /**
@@ -146,6 +147,12 @@ const CATEGORIES: PostCategory[] = ['tin-tuc', 'thong-bao', 'su-kien'];
 export function normaliseCoverUrl(raw: string): string | null {
   const url = String(raw ?? '').trim();
   if (!url) return null;
+
+  // An image uploaded to our own storage: a same-origin path, not a URL.
+  if (url.startsWith(MEDIA_PATH_PREFIX)) {
+    if (!MEDIA_KEY_PATTERN.test(url.slice(MEDIA_PATH_PREFIX.length))) throw badRequest('Link ảnh đã tải lên không hợp lệ.');
+    return url;
+  }
 
   let parsed: URL;
   try {

@@ -1,0 +1,161 @@
+import { friendlyError, type MediaItem } from '@hbac/contract';
+import { Check, Copy, ImagePlus, Images, Loader2, Trash2, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { useConfirm } from '../../contexts/confirm';
+import { useToast } from '../../contexts/toast';
+import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { copyToClipboard } from '../../lib/format';
+import { useDeleteMedia, useMedia } from '../../services/queries';
+import { useImageUploader } from './use-image-uploader';
+
+const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
+
+/**
+ * The club's uploaded images. Opened from the posts screen to manage them, or
+ * from the editor with `onPick` to choose one.
+ */
+export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?: (m: MediaItem) => void }) {
+  const { data: items, isPending } = useMedia();
+  const del = useDeleteMedia();
+  const { upload, busy } = useImageUploader();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const handleAuthError = useAuthGuard();
+  const input = useRef<HTMLInputElement>(null);
+  const [deleteBusy, setDeleteBusy] = useState<number | null>(null);
+  const [copied, setCopied] = useState<number | null>(null);
+
+  const onFiles = async (files: FileList | null) => {
+    for (const f of Array.from(files ?? [])) {
+      const m = await upload(f);
+      if (m) toast.success(`Đã tải lên ${m.originalName || 'ảnh'}`);
+    }
+    if (input.current) input.current.value = '';
+  };
+
+  const remove = async (m: MediaItem) => {
+    const ok = await confirm(`Xoá ảnh "${m.originalName || m.key}"? Không khôi phục được.`, {
+      title: 'Xoá ảnh',
+      danger: true,
+      confirmText: 'Xoá',
+    });
+    if (!ok) return;
+    setDeleteBusy(m.id);
+    try {
+      await del.mutateAsync(m.id);
+      toast.success('Đã xoá ảnh');
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    } finally {
+      setDeleteBusy(null);
+    }
+  };
+
+  const copy = async (m: MediaItem) => {
+    if (await copyToClipboard(`${window.location.origin}${m.url}`)) {
+      setCopied(m.id);
+      setTimeout(() => setCopied(null), 1500);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4">
+      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-label="Thư viện ảnh"
+        className="modal-in relative flex max-h-[90vh] w-full max-w-3xl flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl"
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+          <p className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
+            <Images size={18} className="text-brand-600 dark:text-brand-400" /> {onPick ? 'Chọn ảnh' : 'Thư viện ảnh'}
+          </p>
+          <div className="flex items-center gap-2">
+            <input
+              ref={input}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              multiple
+              className="hidden"
+              data-testid="library-file-input"
+              onChange={(e) => void onFiles(e.target.files)}
+            />
+            <button
+              onClick={() => input.current?.click()}
+              disabled={busy}
+              className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
+            >
+              {busy ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />} Tải ảnh lên
+            </button>
+            <button
+              onClick={onClose}
+              aria-label="Đóng"
+              className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:bg-navy-700"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4">
+          {isPending && <Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-500" />}
+          {!isPending && (items?.length ?? 0) === 0 && (
+            <p className="rounded-xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-400 dark:border-navy-700">
+              Chưa có ảnh nào. Bấm “Tải ảnh lên”.
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {items?.map((m) => (
+              <div
+                key={m.id}
+                data-testid="media-item"
+                className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-navy-700 dark:bg-navy-900"
+              >
+                <button
+                  onClick={() => onPick?.(m)}
+                  disabled={!onPick}
+                  aria-label={onPick ? `Chọn ${m.originalName || m.key}` : undefined}
+                  className="block aspect-[4/3] w-full bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 enabled:hover:opacity-90 dark:bg-navy-700"
+                >
+                  <img src={m.url} alt={m.originalName} loading="lazy" className="h-full w-full object-cover" />
+                </button>
+                <div className="space-y-1 p-2">
+                  <p className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200" title={m.originalName}>
+                    {m.originalName || m.key}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    {kb(m.size)} · {m.uploadedByName}
+                  </p>
+                  {m.usedBy.length > 0 && (
+                    <p className="truncate text-[11px] text-brand-600 dark:text-brand-300" title={m.usedBy.join(', ')}>
+                      Đang dùng: {m.usedBy.join(', ')}
+                    </p>
+                  )}
+                  <div className="flex justify-end gap-1 pt-1">
+                    <button
+                      onClick={() => void copy(m)}
+                      aria-label="Copy link ảnh"
+                      title="Copy link"
+                      className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-slate-300 dark:hover:bg-navy-700"
+                    >
+                      {copied === m.id ? <Check size={14} /> : <Copy size={14} />}
+                    </button>
+                    <button
+                      onClick={() => void remove(m)}
+                      disabled={deleteBusy === m.id || m.usedBy.length > 0}
+                      aria-label={`Xoá ảnh ${m.originalName || m.key}`}
+                      title={m.usedBy.length > 0 ? 'Đang được dùng, gỡ khỏi bài trước' : 'Xoá'}
+                      className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-30 dark:hover:bg-rose-500/10"
+                    >
+                      {deleteBusy === m.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

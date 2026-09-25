@@ -1,10 +1,13 @@
 import { POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
-import { Eye, Loader2, Pencil, Save, X } from 'lucide-react';
-import { useState } from 'react';
+import { Eye, ImagePlus, Images, Loader2, Pencil, Save, X } from 'lucide-react';
+import { useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { insertAtCursor, markdownImage } from '../../lib/image-upload';
 import { useCreatePost, useUpdatePost } from '../../services/queries';
+import { MediaLibrary } from './MediaLibrary';
+import { useImageUploader } from './use-image-uploader';
 
 const FIELD =
   'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100';
@@ -39,6 +42,54 @@ export function PostEditor({ post, onClose }: { post: AdminPost | null; onClose:
   const [coverUrl, setCoverUrl] = useState(post?.coverUrl ?? '');
   const [category, setCategory] = useState<PostCategory>((post?.category as PostCategory) ?? 'tin-tuc');
   const [preview, setPreview] = useState(false);
+  // Which field the media library is choosing for, when open.
+  const [library, setLibrary] = useState<null | 'cover' | 'body'>(null);
+  const { upload, busy: uploading } = useImageUploader();
+  const coverFile = useRef<HTMLInputElement>(null);
+  const bodyFile = useRef<HTMLInputElement>(null);
+  const bodyArea = useRef<HTMLTextAreaElement>(null);
+
+  /** Puts Markdown for an image where the caret is (or at the end). */
+  const insertImage = (url: string, name: string) => {
+    const el = bodyArea.current;
+    const start = el?.selectionStart ?? body.length;
+    const end = el?.selectionEnd ?? body.length;
+    const next = insertAtCursor(body, start, end, markdownImage(url, name));
+    setBody(next.text);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(next.caret, next.caret);
+    });
+  };
+
+  const uploadCover = async (files: FileList | null) => {
+    const f = files?.[0];
+    if (!f) return;
+    const m = await upload(f);
+    if (m) {
+      setCoverUrl(m.url);
+      toast.success('Đã tải ảnh bìa lên');
+    }
+    if (coverFile.current) coverFile.current.value = '';
+  };
+
+  const uploadIntoBody = async (files: File[]) => {
+    for (const f of files) {
+      const m = await upload(f);
+      if (m) insertImage(m.url, m.originalName || f.name);
+    }
+    if (bodyFile.current) bodyFile.current.value = '';
+  };
+
+  // Pasting a screenshot or dropping a file uploads it and inserts it in place.
+  const imagesFrom = (list: DataTransferItemList | FileList | null | undefined): File[] => {
+    if (!list) return [];
+    const files: Array<File | null> =
+      list instanceof FileList
+        ? Array.from(list)
+        : Array.from(list).map((it) => (it.kind === 'file' ? it.getAsFile() : null));
+    return files.filter((f): f is File => Boolean(f && f.type.startsWith('image/')));
+  };
 
   const busy = create.isPending || update.isPending;
 
@@ -135,16 +186,52 @@ export function PostEditor({ post, onClose }: { post: AdminPost | null; onClose:
           </div>
 
           <div>
-            <label htmlFor="post-cover" className={LABEL}>Ảnh bìa (URL)</label>
-            <input
-              id="post-cover"
-              value={coverUrl}
-              onChange={(e) => setCoverUrl(e.target.value)}
-              placeholder="https://…"
-              className={FIELD}
-            />
+            <label htmlFor="post-cover" className={LABEL}>Ảnh bìa</label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                id="post-cover"
+                value={coverUrl}
+                onChange={(e) => setCoverUrl(e.target.value)}
+                placeholder="Tải ảnh lên, hoặc dán link https://…"
+                className={FIELD}
+              />
+              <input
+                ref={coverFile}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="hidden"
+                data-testid="cover-file-input"
+                onChange={(e) => void uploadCover(e.target.files)}
+              />
+              <div className="flex shrink-0 gap-2">
+                <button
+                  type="button"
+                  onClick={() => coverFile.current?.click()}
+                  disabled={uploading}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
+                >
+                  {uploading ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />} Tải ảnh lên
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLibrary('cover')}
+                  className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
+                >
+                  <Images size={14} /> Thư viện
+                </button>
+              </div>
+            </div>
+            {coverUrl.trim() && (
+              <img
+                src={coverUrl.trim()}
+                alt="Xem trước ảnh bìa"
+                data-testid="cover-preview"
+                className="mt-2 aspect-[16/9] w-full max-w-xs rounded-xl border border-slate-200 object-cover dark:border-navy-700"
+              />
+            )}
             <p className="mt-1 text-[11px] text-slate-400">
-              Phải là link https. Link chia sẻ Google Drive được tự chuyển sang dạng ảnh trực tiếp.
+              Ảnh tải lên được thu nhỏ và lưu trên hệ thống của CLB. Dán link thì phải là https; link chia sẻ Google
+              Drive được tự chuyển sang dạng ảnh trực tiếp.
             </p>
           </div>
 
@@ -161,7 +248,39 @@ export function PostEditor({ post, onClose }: { post: AdminPost | null; onClose:
           </div>
 
           <div>
-            <label htmlFor="post-body" className={LABEL}>Nội dung (Markdown)</label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label htmlFor="post-body" className="block text-xs font-medium text-slate-500 dark:text-slate-400">
+                Nội dung (Markdown)
+              </label>
+              {!preview && (
+                <div className="flex gap-1">
+                  <input
+                    ref={bodyFile}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    multiple
+                    className="hidden"
+                    data-testid="body-file-input"
+                    onChange={(e) => void uploadIntoBody(Array.from(e.target.files ?? []))}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => bodyFile.current?.click()}
+                    disabled={uploading}
+                    className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50 dark:text-brand-300 dark:hover:bg-brand-500/10"
+                  >
+                    {uploading ? <Loader2 size={13} className="animate-spin" /> : <ImagePlus size={13} />} Chèn ảnh
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLibrary('body')}
+                    className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-slate-300 dark:hover:bg-navy-700"
+                  >
+                    <Images size={13} /> Từ thư viện
+                  </button>
+                </div>
+              )}
+            </div>
             {preview ? (
               <div className="min-h-[240px] rounded-xl border border-slate-200 bg-white p-4 text-sm leading-relaxed text-slate-700 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300 [&_h2]:mt-4 [&_h2]:text-xl [&_h2]:font-bold [&_li]:ml-5 [&_ul]:list-disc [&_a]:text-brand-600 [&_a]:underline">
                 <ReactMarkdown>{body || '_Chưa có nội dung_'}</ReactMarkdown>
@@ -169,15 +288,30 @@ export function PostEditor({ post, onClose }: { post: AdminPost | null; onClose:
             ) : (
               <textarea
                 id="post-body"
+                ref={bodyArea}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
+                onPaste={(e) => {
+                  const files = imagesFrom(e.clipboardData?.items);
+                  if (files.length === 0) return;
+                  e.preventDefault();
+                  void uploadIntoBody(files);
+                }}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  const files = imagesFrom(e.dataTransfer?.files);
+                  if (files.length === 0) return;
+                  e.preventDefault();
+                  void uploadIntoBody(files);
+                }}
                 rows={14}
                 placeholder={'## Tiêu đề mục\n\nNội dung. **In đậm**, *nghiêng*, [liên kết](https://...).\n\n- Gạch đầu dòng'}
                 className={`${FIELD} font-mono text-xs leading-relaxed`}
               />
             )}
             <p className="mt-1 text-[11px] text-slate-400">
-              Dùng Markdown. HTML thô bị bỏ qua để tránh rủi ro bảo mật trên trang công khai.
+              Dùng Markdown. Dán hoặc kéo thả ảnh vào đây để tải lên. HTML thô bị bỏ qua để tránh rủi ro bảo mật trên
+              trang công khai.
             </p>
           </div>
         </div>
@@ -198,6 +332,16 @@ export function PostEditor({ post, onClose }: { post: AdminPost | null; onClose:
           </button>
         </div>
       </div>
+      {library && (
+        <MediaLibrary
+          onClose={() => setLibrary(null)}
+          onPick={(m) => {
+            if (library === 'cover') setCoverUrl(m.url);
+            else insertImage(m.url, m.originalName);
+            setLibrary(null);
+          }}
+        />
+      )}
     </div>
   );
 }

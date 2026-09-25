@@ -1,4 +1,6 @@
-import type { AnnouncementInput, LogFilter, MailSettingsInput, PostInput, RoleInput, UpdateBillInput } from '@hbac/contract';
+import type {
+  AnnouncementInput, LogFilter, MailSettingsInput, PostInput, RoleInput, UpdateBillInput, UploadImageInput,
+} from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
@@ -390,6 +392,29 @@ export function useAllPosts() {
   return useQuery({ queryKey: qk.allPosts, queryFn: () => api().listAllPosts(), enabled: can('posts.manage') });
 }
 
+// --- Media (uploaded images) ----------------------------------------------
+
+export function useMedia(enabled = true) {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.media, queryFn: () => api().listMedia(), enabled: enabled && can('posts.manage') });
+}
+
+export function useUploadImage() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: UploadImageInput) => api().uploadImage(data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.media }),
+  });
+}
+
+export function useDeleteMedia() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api().deleteMedia(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.media }),
+  });
+}
+
 /** Publishing changes what anonymous visitors see, so the public caches go too. */
 function useInvalidatePosts() {
   const qc = useQueryClient();
@@ -397,6 +422,8 @@ function useInvalidatePosts() {
     Promise.all([
       qc.invalidateQueries({ queryKey: qk.allPosts }),
       qc.invalidateQueries({ queryKey: ['public'] }),
+      // Which posts use an image decides whether it can be deleted.
+      qc.invalidateQueries({ queryKey: qk.media }),
     ]);
 }
 
