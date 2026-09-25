@@ -16,4 +16,5 @@ export const qk = {
   logs: (filter: unknown) => ['logs', filter] as const,
   unpaidSummary: ['reports', 'unpaid'] as const,
   mailSettings: ['settings', 'mail'] as const,
+  unsettled: ['me', 'bills', 'unsettled'] as const,
 };

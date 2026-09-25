@@ -118,3 +118,57 @@ export async function rejectBill(
 
   return { success: true };
 }
+
+/**
+ * The payer records a share as settled — or undoes that.
+ *
+ * Separate from reviewPayment on purpose. reviewPayment answers a member's
+ * claim ("I transferred"); this is the payer asserting receipt with no claim
+ * to answer, which is how cash gets recorded. They are logged under different
+ * actions so the audit trail can tell the two apart: one was member-initiated
+ * and acknowledged, the other was entered unilaterally.
+ *
+ * Same authorisation rule as reviewPayment: only the person whose account the
+ * money belongs in.
+ */
+export async function settlePayment(
+  env: Env,
+  actor: Member,
+  billId: number,
+  memberId: string,
+  settled: boolean,
+): Promise<{ success: true }> {
+  const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(billId).first<BillRow>();
+  if (!bill) throw notFound(`Không tìm thấy Bill #${billId}.`);
+
+  if (String(bill.paid_by_member_id) !== String(actor.memberId)) {
+    throw forbidden(`bill #${billId} do thành viên ${bill.paid_by_member_id} ứng tiền`);
+  }
+
+  // Settling accepts UNPAID or PENDING; un-settling only reverses PAID. The
+  // WHERE clause carries that rule so a double-click cannot flip it twice.
+  const res = settled
+    ? await env.DB.prepare(
+        `UPDATE splits SET paid_status = 'PAID', paid_date = ?
+         WHERE bill_id = ? AND member_id = ? AND paid_status IN ('UNPAID', 'PENDING')`,
+      ).bind(new Date().toISOString().slice(0, 10), billId, Number(memberId)).run()
+    : await env.DB.prepare(
+        `UPDATE splits SET paid_status = 'UNPAID', paid_date = NULL
+         WHERE bill_id = ? AND member_id = ? AND paid_status = 'PAID'`,
+      ).bind(billId, Number(memberId)).run();
+
+  if (res.meta.changes === 0) {
+    throw badRequest(settled ? 'Khoản này đã được ghi nhận rồi.' : 'Khoản này chưa được ghi nhận là đã trả.');
+  }
+
+  await syncBillStatusIfDone(env.DB, billId);
+
+  await logEvent(
+    env.DB,
+    'INFO',
+    settled ? 'SETTLE_DIRECT' : 'UNSETTLE_DIRECT',
+    `#${billId} member=${memberId}`,
+    actor.fullName,
+  );
+  return { success: true };
+}

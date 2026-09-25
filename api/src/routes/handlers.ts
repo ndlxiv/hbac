@@ -5,14 +5,14 @@ import { sendTestEmail } from '../mail/send';
 import { getLogs } from '../db/log';
 import type { Env } from '../env';
 import { changePassword, login, requestPasswordCode, setPasswordWithCode } from '../domain/auth';
-import { approveBill, confirmMyPayment, rejectBill, reviewPayment } from '../domain/approvals';
+import { approveBill, confirmMyPayment, rejectBill, reviewPayment, settlePayment } from '../domain/approvals';
 import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
 import {
   addMember, adminInviteReset, getAppData, setMemberActive, setMemberRole, updateMemberInfo, updateMyBank,
 } from '../domain/members';
 import {
   getAllPendingPayments, getDashboardData, getMyDebts, getPendingBills, getPendingCounts,
-  getPendingPaymentsForOwner, getUnpaidDebtSummary,
+  getPendingPaymentsForOwner, getUnpaidDebtSummary, getUnsettledShares,
 } from '../domain/queries';
 
 /**
@@ -58,6 +58,9 @@ export const handlers: Record<ActionName, Handler> = {
   getPendingCounts: (env, m) => getPendingCounts(env, must(m)),
   reviewPayment: (env, m, [billId, memberId, approve]) =>
     reviewPayment(env, must(m), Number(billId), String(memberId), Boolean(approve)),
+  getUnsettledShares: (env, m) => getUnsettledShares(env, must(m)),
+  settlePayment: (env, m, [billId, memberId, settled]) =>
+    settlePayment(env, must(m), Number(billId), String(memberId), Boolean(settled)),
   getPendingBills: (env) => getPendingBills(env),
   approveBill: (env, m, [billId]) => approveBill(env, must(m), Number(billId)),
   rejectBill: (env, m, [billId, reason]) => rejectBill(env, must(m), Number(billId), String(reason)),

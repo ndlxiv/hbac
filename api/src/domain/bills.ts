@@ -123,12 +123,20 @@ export async function createBill(env: Env, actor: Member, data: CreateBillInput)
 }
 
 export async function getMyCreatedBills(env: Env, member: Member): Promise<MyCreatedBill[]> {
+  // The correlated subquery picks the LATEST rejection: a bill can be
+  // rejected, resubmitted and rejected again, and only the current reason is
+  // useful to the creator.
   const { results } = await env.DB.prepare(
-    `SELECT id, description, total_amount, bill_date, status
-     FROM bills WHERE created_by = ? ORDER BY id DESC LIMIT 100`,
+    `SELECT b.id, b.description, b.total_amount, b.bill_date, b.status,
+            (SELECT r.reason FROM rejection_history r
+              WHERE r.bill_id = b.id ORDER BY r.id DESC LIMIT 1) AS rejection_reason
+     FROM bills b WHERE b.created_by = ? ORDER BY b.id DESC LIMIT 100`,
   )
     .bind(Number(member.memberId))
-    .all<{ id: number; description: string; total_amount: number; bill_date: string; status: MyCreatedBill['status'] }>();
+    .all<{
+      id: number; description: string; total_amount: number; bill_date: string;
+      status: MyCreatedBill['status']; rejection_reason: string | null;
+    }>();
 
   return results.map((r) => ({
     billId: String(r.id),
@@ -136,6 +144,7 @@ export async function getMyCreatedBills(env: Env, member: Member): Promise<MyCre
     total: r.total_amount,
     date: r.bill_date,
     status: r.status,
+    ...(r.rejection_reason ? { rejectionReason: r.rejection_reason } : {}),
   }));
 }
 

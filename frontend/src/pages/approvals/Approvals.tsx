@@ -1,5 +1,5 @@
 import { friendlyError, type BillStatus } from '@hbac/contract';
-import { CheckCircle, ClipboardCheck, Loader2, XCircle } from 'lucide-react';
+import { CheckCircle, ClipboardCheck, Loader2, MessageSquareWarning, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
@@ -7,7 +7,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import {
   useAllPendingPayments, useApproveBill, useMyCreatedBills, usePendingBills, usePendingPayments,
-  useRejectBill, useReviewPayment,
+  useRejectBill, useReviewPayment, useSettlePayment, useUnsettledShares,
 } from '../../services/queries';
 
 const STATUS_BADGE: Record<BillStatus, { label: string; cls: string }> = {
@@ -28,6 +28,7 @@ export function Approvals() {
   const bills = usePendingBills();
   const payments = usePendingPayments();
   const allPayments = useAllPendingPayments();
+  const unsettled = useUnsettledShares();
   const createdBills = useMyCreatedBills();
 
   const approveBillMut = useApproveBill();
@@ -38,6 +39,8 @@ export function Approvals() {
 
   const [billBusy, setBillBusy] = useState<string | null>(null);
   const [payBusy, setPayBusy] = useState<string | null>(null);
+  const [settleBusy, setSettleBusy] = useState<string | null>(null);
+  const settleMut = useSettlePayment();
 
   const handleBill = async (billId: string, approve: boolean) => {
     let reason: string | undefined;
@@ -85,6 +88,24 @@ export function Approvals() {
     }
   };
 
+  const handleSettle = async (billId: number, memberId: string, memberName: string, amount: number) => {
+    const ok = await confirm(
+      `Xác nhận đã nhận ${amount.toLocaleString('vi-VN')}đ từ ${memberName} cho bill #${billId}?`,
+      { title: 'Đã nhận tiền', confirmText: 'Đã nhận' },
+    );
+    if (!ok) return;
+    const key = `${billId}:${memberId}`;
+    setSettleBusy(key);
+    try {
+      await settleMut.mutateAsync({ billId, memberId, settled: true });
+      toast.success('Đã ghi nhận thanh toán');
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error('Lỗi: ' + friendlyError(e));
+    } finally {
+      setSettleBusy(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="mx-auto max-w-4xl animate-pulse space-y-3">
@@ -102,6 +123,7 @@ export function Approvals() {
   );
   const billList = bills.data ?? [];
   const createdList = createdBills.data ?? [];
+  const unsettledList = unsettled.data ?? [];
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
@@ -157,6 +179,54 @@ export function Approvals() {
           );
         })}
       </div>
+
+      {/* Everything still owed on bills I paid for — including shares nobody
+          has claimed yet, which had no home on this screen before. */}
+      {unsettledList.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">
+            Chưa thu trên bill của tôi ({unsettledList.length})
+          </h3>
+          <p className="text-xs text-slate-400">
+            Dùng khi người ta trả tiền mặt hoặc không dùng app. Bạn tự xác nhận đã nhận được tiền.
+          </p>
+          {unsettledList.map((u) => {
+            const key = `${u.billId}:${u.memberId}`;
+            const busy = settleBusy === key;
+            return (
+              <div
+                key={key}
+                className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">
+                    {u.memberName}{' '}
+                    <span className="font-bold text-brand-600 dark:text-brand-400">
+                      {u.amount.toLocaleString('vi-VN')}đ
+                    </span>
+                    {u.paidStatus === 'PENDING' && (
+                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                        Đã báo chuyển
+                      </span>
+                    )}
+                  </p>
+                  <p className="truncate text-xs text-slate-400">
+                    #{u.billId} · {u.description}
+                    {u.daysOverdue > 0 && ` · ${u.daysOverdue} ngày`}
+                  </p>
+                </div>
+                <button
+                  onClick={() => void handleSettle(u.billId, u.memberId, u.memberName, u.amount)}
+                  disabled={busy}
+                  className="flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={15} />} Đã nhận tiền
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {isAdmin && othersPending.length > 0 && (
         <div className="space-y-3">

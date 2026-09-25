@@ -1,6 +1,11 @@
 # Implementation Plan — Ba thiếu sót nghiệp vụ còn lại
 
-> **Trạng thái:** chờ duyệt. Chưa viết dòng code nào.
+> **Trạng thái:** ĐANG THI CÔNG (A → B → C). Phần tab UI/UX của màn Cài đặt để sau.
+>
+> D1–D4 chưa có phản hồi nên chạy theo khuyến nghị đã nêu: **D1 (a)** thêm
+> `CANCELLED` vào CHECK, rebuild bảng · **D2 (b)** người tạo và admin ·
+> **D3** bill đã có người trả thì chỉ sửa mô tả + ngày · **D4** không làm bảng
+> `bill_history` riêng.
 > Nhánh hiện tại `refactor/cloudflare`, 101 test xanh.
 
 ## Vì sao ba việc này

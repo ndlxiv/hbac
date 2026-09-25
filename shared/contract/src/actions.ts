@@ -23,7 +23,7 @@ import type {
   DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult,
   Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok,
   PasswordChanged, PendingBill, PendingCounts, PendingPayment, Role, Session, Settings,
-  UnpaidDebtSummaryRow,
+  UnpaidDebtSummaryRow, UnsettledShare,
 } from './types.js';
 
 /** public = no credential. session = any signed-in member. admin = role admin. */
@@ -68,6 +68,10 @@ export const ACTIONS = {
   getPendingPaymentsForOwner: { method: 'GET', path: '/approvals/payments/mine', args: [],                          auth: 'session' },
   getPendingCounts:     { method: 'GET',   path: '/approvals/counts',    args: [],                                  auth: 'session' },
   reviewPayment:        { method: 'POST',  path: '/bills/:billId/payments/:memberId/review', args: ['billId', 'memberId', 'approve'], auth: 'session' },
+  // Unsettled shares on bills the caller paid for, and the payer's own way to
+  // settle one directly (cash, or a member who never opens the app).
+  getUnsettledShares:   { method: 'GET',   path: '/me/bills/unsettled', args: [],                                auth: 'session' },
+  settlePayment:        { method: 'POST',  path: '/bills/:billId/payments/:memberId/settle', args: ['billId', 'memberId', 'settled'], auth: 'session' },
 
   // --- Admin: members ---
   setMemberRole:        { method: 'PATCH',  path: '/members/:memberId/role',   args: ['memberId', 'role'],          auth: 'admin' },
@@ -126,6 +130,8 @@ export interface ApiSignatures {
   getPendingPaymentsForOwner: [[], PendingPayment[]];
   getPendingCounts: [[], PendingCounts];
   reviewPayment: [[billId: number, memberId: string, approve: boolean], Ok];
+  getUnsettledShares: [[], UnsettledShare[]];
+  settlePayment: [[billId: number, memberId: string, settled: boolean], Ok];
 
   setMemberRole: [[memberId: string, role: Role], Ok];
   addMember: [[info: NewMemberInput], Member];

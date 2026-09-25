@@ -220,9 +220,35 @@ export interface MyCreatedBill {
   total: number;
   date: string;
   status: BillStatus;
+  /**
+   * Why an admin rejected it. Present only for REJECTED bills.
+   *
+   * The reason was already being recorded and emailed, but never shown in the
+   * app — the creator saw a bare "Đã từ chối" badge and had to go hunting
+   * through their inbox to find out what to fix.
+   */
+  rejectionReason?: string;
 }
 
 /** Drives the red dot on the Duyệt tab. */
+/**
+ * An unsettled share on a bill the caller paid for.
+ *
+ * These were previously invisible: the Duyệt screen only listed PENDING, so a
+ * member who paid in cash — or who simply never opens the app — left a share
+ * stuck at UNPAID with nowhere for the payer to act on it.
+ */
+export interface UnsettledShare {
+  billId: number;
+  memberId: string;
+  memberName: string;
+  description: string;
+  amount: number;
+  /** PENDING means the member has claimed they transferred; UNPAID means nothing yet. */
+  paidStatus: 'UNPAID' | 'PENDING';
+  daysOverdue: number;
+}
+
 export interface PendingCounts {
   /** Payments awaiting approval by the caller as bill owner. */
   ownerPending: number;

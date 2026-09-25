@@ -1,6 +1,6 @@
 import type {
   AgingBucket, DashboardData, DebtItem, Member, MemberDebts, MonthlyPoint, PendingBill,
-  PendingCounts, PendingPayment, UnpaidDebtSummaryRow,
+  PendingCounts, PendingPayment, UnpaidDebtSummaryRow, UnsettledShare,
 } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import type { Env } from '../env';
@@ -358,4 +358,34 @@ export async function getPendingCounts(env: Env, member: Member): Promise<Pendin
     pendingBills: isAdmin ? count(bills) : 0,
     adminPending: isAdmin ? count(all) : 0,
   };
+}
+
+/**
+ * Everything still owed on bills the caller paid for.
+ *
+ * Includes PENDING as well as UNPAID so the payer has one list to work
+ * through rather than two screens for the same job.
+ */
+export async function getUnsettledShares(env: Env, member: Member): Promise<UnsettledShare[]> {
+  const { results } = await env.DB.prepare(`
+    SELECT s.bill_id, s.member_id, m.full_name, b.description, s.amount, s.paid_status, b.bill_date
+    FROM splits s
+    JOIN bills   b ON b.id = s.bill_id
+    JOIN members m ON m.id = s.member_id
+    WHERE b.paid_by_member_id = ?
+      AND s.paid_status != 'PAID'
+      AND b.status IN ('OPEN', 'DONE')
+    ORDER BY b.bill_date ASC, s.bill_id DESC`)
+    .bind(Number(member.memberId))
+    .all<any>();
+
+  return results.map((r: any) => ({
+    billId: Number(r.bill_id),
+    memberId: String(r.member_id),
+    memberName: r.full_name,
+    description: r.description,
+    amount: Number(r.amount),
+    paidStatus: r.paid_status,
+    daysOverdue: daysSince(r.bill_date),
+  }));
 }

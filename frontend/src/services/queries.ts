@@ -81,6 +81,21 @@ export function useAllPendingPayments() {
   });
 }
 
+/** Everything still owed on bills this member paid for. */
+export function useUnsettledShares() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: qk.unsettled, queryFn: () => api().getUnsettledShares(), enabled: Boolean(token) });
+}
+
+export function useSettlePayment() {
+  const invalidate = useInvalidateApprovals();
+  return useMutation({
+    mutationFn: (v: { billId: number; memberId: string; settled: boolean }) =>
+      api().settlePayment(v.billId, v.memberId, v.settled),
+    onSuccess: invalidate,
+  });
+}
+
 export function usePendingCounts() {
   const { token } = useAuth();
   return useQuery({
@@ -112,6 +127,7 @@ export function useInvalidateApprovals() {
       qc.invalidateQueries({ queryKey: ['approvals'] }),
       qc.invalidateQueries({ queryKey: qk.myDebts }),
       qc.invalidateQueries({ queryKey: qk.dashboard }),
+      qc.invalidateQueries({ queryKey: qk.unsettled }),
     ]);
 }
 
