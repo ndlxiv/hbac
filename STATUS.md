@@ -29,6 +29,23 @@ npm run build && npm run dev             # http://127.0.0.1:8787
 npm run deploy                           # build + wrangler deploy
 ```
 
+## ⚠️ `main` đã đi trước bản đang chạy — chưa deploy
+
+Phân quyền RBAC, thông báo, upload ảnh R2 và link Fanpage/Discord đã merge vào
+`main` và kiểm thử bằng Playwright trên `wrangler dev`, **nhưng chưa lên
+production**. Deploy theo đúng thứ tự:
+
+```bash
+npx wrangler r2 bucket create hbac-media          # 1. bucket ảnh (một lần)
+npm run db:migrate:remote                         # 2. migration 0005 → 0007
+npm run deploy                                    # 3. code mới
+```
+
+Bỏ bước 1 thì Worker không deploy được (thiếu binding `MEDIA`). Bỏ bước 2 thì
+mọi request đều lỗi (bảng `member_roles` chưa có). Migration 0005 tự chuyển
+admin hiện tại sang vai trò **Quản trị viên**, nên không ai mất quyền, và token
+cũ vẫn dùng được nên không ai bị đăng xuất.
+
 ## ⚠️ Nội dung trên trang công khai hiện là chữ mẫu
 
 Số thành viên, năm thành lập, lịch trình cuộc thi, giải thưởng, FAQ — **toàn bộ do
@@ -41,7 +58,10 @@ Claude bịa ra để dựng khung**. Phải sửa cho đúng trước khi công
 | `frontend/src/public/sections/Activities.tsx` | `ACTIVITIES` |
 | `frontend/src/public/sections/Recruitment.tsx` | `SEASON`, `OPEN`, `APPLY_URL`, `STEPS` |
 | `frontend/src/public/CompetitionPage.tsx` | `HBAAC`, `TIMELINE`, `PRIZES`, `FAQ` |
-| `frontend/src/public/components/PublicFooter.tsx` | `CLUB` (email, địa chỉ, Facebook) |
+| `frontend/src/public/components/PublicFooter.tsx` | `CLUB` (email, địa chỉ) |
+
+Link Fanpage (`facebook.com/hbac.bkhn`) và Discord là **link thật**, ở
+`frontend/src/public/components/SocialLinks.tsx`.
 
 ## Việc tiếp theo, theo thứ tự
 
@@ -70,15 +90,28 @@ Claude bịa ra để dựng khung**. Phải sửa cho đúng trước khi công
 - Sửa/huỷ bill theo trạng thái; bill đã có người trả thì không huỷ được.
 - Mọi lỗi (401/403/429/5xx) đều vào `system_log` kèm tên người gây ra.
 - Mật khẩu SMTP mã hoá AES-256-GCM trong D1.
+- **Phân quyền RBAC** (local, Playwright): ma trận quyền từng action đúng theo vai
+  trò; không tự cấp được vai trò Quản trị viên, không gỡ được vai trò mạnh hơn
+  mình; không bỏ/ngừng được Quản trị viên cuối cùng; đổi vai trò có hiệu lực
+  ngay trong tab đang mở, không cần đăng nhập lại.
+- **Thông báo** (local, Playwright): đủ 12 loại sự kiện đến đúng người; thông
+  báo theo vai trò chỉ tới đúng vai trò; thu hồi xoá khỏi hộp thư người nhận;
+  không xoá/đánh dấu được thông báo của người khác; nhắc nợ vẫn vào hộp thư khi
+  email lỗi; cron dọn thông báo đã đọc > 90 ngày.
+- **Ảnh R2** (local, Playwright): ảnh 8,8 MB được thu về WebP 1600px rồi tải lên;
+  HTML đổi đuôi .png và SVG bị từ chối; ảnh trùng không lưu hai lần; khách vãng
+  lai xem được ảnh bìa và ảnh trong bài; `og:image` là URL tuyệt đối; ảnh đang
+  dùng không xoá được; chặn path traversal.
 
-**105 test**: 79 api · 14 frontend · 12 công cụ di trú.
+**239 test**: 193 api · 33 frontend · 13 công cụ di trú.
 
 ## Chưa làm
 
 - Tính năng thành viên mở rộng (hồ sơ đầy đủ, điểm danh, cơ cấu ban theo khoá) —
   đã chốt là **định hướng, chưa dev**
 - Đăng ký dự thi HBAAC trên web (hiện trỏ Google Form)
-- Upload ảnh lên R2 (hiện dán URL)
+- Gửi kèm email cho thông báo thủ công; Web Push khi không mở app
+- Xoá cột cũ `members.role` (không còn đọc, cần dựng lại bảng)
 - Tab cho màn Cài đặt (đã phân tích, khuyến nghị tab trong trang — xem lịch sử
   `implementation-plan.md`)
 - Trả một phần, phân trang bill, tìm kiếm bill

@@ -3,7 +3,7 @@
 ```
                          ┌───────────────────────────────┐
                          │  shared/contract              │
-                         │  46 actions: method, path,     │
+                         │  59 actions: method, path,     │
                          │  args, auth level              │
                          └──────┬───────────────┬─────────┘
                         generates│               │generates

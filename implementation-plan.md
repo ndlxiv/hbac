@@ -1,6 +1,6 @@
 # Implementation Plan — Phân quyền RBAC · Thông báo · Upload ảnh R2
 
-> **Trạng thái:** CHỜ DUYỆT. Chưa sửa dòng code nào.
+> **Trạng thái:** ĐÃ HOÀN THÀNH (25/09/2026) — cả 3 giai đoạn đã merge vào `main`, kiểm thử bằng Playwright trên `wrangler dev`. Chưa deploy.
 
 Ba tính năng, một plan, **ba giai đoạn giao riêng**. Mỗi giai đoạn test và deploy
 được một mình, và giai đoạn sau dựa trên giai đoạn trước.
