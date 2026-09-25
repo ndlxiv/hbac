@@ -5,6 +5,7 @@ import { AppSkeleton } from './components/AppSkeleton';
 import { NavIcon } from './components/ui/NavIcon';
 import { ThemeToggle } from './components/ui/ThemeToggle';
 import { useAuth } from './contexts/auth';
+import { NotificationBell } from './pages/notifications/NotificationBell';
 import { navFor, paths, type NavItem } from './routes/paths';
 import { useMyProfile, usePendingCounts } from './services/queries';
 
@@ -96,7 +97,9 @@ export function AppLayout() {
    * approval as bill owner.
    */
   const badgeFor = (key: NavItem['key']) => {
-    if (key !== 'approvals' || !counts) return 0;
+    if (!counts) return 0;
+    if (key === 'notifications') return counts.unreadNotifications;
+    if (key !== 'approvals') return 0;
     return approver ? counts.pendingBills + counts.adminPending : counts.ownerPending;
   };
 
@@ -218,13 +221,14 @@ export function AppLayout() {
               <p className="text-xs font-medium text-slate-400 md:hidden">HBAC Finance</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 md:hidden">
-            <ThemeToggle className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
+          <div className="flex items-center gap-2">
+            <NotificationBell className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
+            <ThemeToggle className="bg-slate-100 text-slate-600 hover:bg-slate-200 md:hidden dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
             <button
               onClick={auth.logout}
               aria-label="Đăng xuất"
               title="Đăng xuất"
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-rose-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
+              className="flex h-10 w-10 items-center md:hidden justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-rose-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
             >
               <LogOut size={18} />
             </button>

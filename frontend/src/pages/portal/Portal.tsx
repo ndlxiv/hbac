@@ -39,14 +39,19 @@ export function Portal() {
   );
 
   /**
-   * Deep link from email (?bill=<id>): once debts load, switch to the
-   * view that actually contains the bill, then scroll to it and flash a ring.
-   * One-shot — dlDoneRef stops it from re-firing when the user navigates.
+   * Deep link (?bill=<id>) from an email or a notification: once debts load,
+   * switch to the view that actually contains the bill, then scroll to it and
+   * flash a ring. One-shot per bill id — dlDoneRef stops it re-firing when the
+   * user changes view, and resets when a new id arrives (a notification
+   * clicked while already on this screen).
    */
   const [searchParams] = useSearchParams();
-  const [dlBill] = useState(() => searchParams.get('bill'));
+  const dlBill = searchParams.get('bill');
   const [dlHighlight, setDlHighlight] = useState<string | null>(null);
   const dlDoneRef = useRef(false);
+  useEffect(() => {
+    dlDoneRef.current = false;
+  }, [dlBill]);
 
   useEffect(() => {
     if (!dlBill || loading || !debts || dlDoneRef.current) return;

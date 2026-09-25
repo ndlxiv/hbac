@@ -27,6 +27,7 @@ import type {
   UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput,
 } from './types.js';
 import type { Permission, RoleInput, RoleSummary } from './permissions.js';
+import type { Announcement, AnnouncementInput, NotificationFilter, NotificationPage } from './notifications.js';
 
 /**
  * public = no credential. session = any signed-in member. A Permission = a
@@ -110,6 +111,17 @@ export const ACTIONS = {
   updateRole:           { method: 'PATCH',  path: '/roles/:roleId',      args: ['roleId', 'data'],                 auth: 'roles.manage' },
   deleteRole:           { method: 'DELETE', path: '/roles/:roleId',      args: ['roleId'],                         auth: 'roles.manage' },
 
+  // --- Notifications: the caller's own inbox. Every query is scoped to the
+  //     caller in SQL; there is no way to name another member's inbox. ---
+  listMyNotifications:  { method: 'GET',    path: '/me/notifications',                  args: ['filter'],          auth: 'session' },
+  markNotificationsRead:{ method: 'POST',   path: '/me/notifications/read',             args: ['ids'],             auth: 'session' },
+  deleteMyNotification: { method: 'DELETE', path: '/me/notifications/:notificationId',  args: ['notificationId'],  auth: 'session' },
+
+  // --- Announcements: hand-written notifications ---
+  listAnnouncements:    { method: 'GET',    path: '/announcements',                     args: [],                  auth: 'notifications.send' },
+  sendAnnouncement:     { method: 'POST',   path: '/announcements',                     args: ['data'],            auth: 'notifications.send' },
+  deleteAnnouncement:   { method: 'DELETE', path: '/announcements/:announcementId',     args: ['announcementId'],  auth: 'notifications.send' },
+
   // --- Operations: reports, settings, logs ---
   getDashboardData:     { method: 'GET',   path: '/dashboard',            args: [],                                 auth: 'reports.view' },
   updateSettings:       { method: 'PATCH', path: '/settings',             args: ['settings'],                       auth: 'settings.manage' },
@@ -173,6 +185,14 @@ export interface ApiSignatures {
   settlePayment: [[billId: number, memberId: string, settled: boolean], Ok];
 
   setMemberRoles: [[memberId: string, roleIds: number[]], Ok];
+
+  listMyNotifications: [[filter: NotificationFilter], NotificationPage];
+  /** 'all' marks the whole inbox read. Returns the unread count after. */
+  markNotificationsRead: [[ids: number[] | 'all'], { unread: number }];
+  deleteMyNotification: [[notificationId: number], Ok];
+  listAnnouncements: [[], Announcement[]];
+  sendAnnouncement: [[data: AnnouncementInput], Announcement];
+  deleteAnnouncement: [[announcementId: number], Ok];
 
   listRoles: [[], RoleSummary[]];
   createRole: [[data: RoleInput], RoleSummary];

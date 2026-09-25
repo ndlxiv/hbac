@@ -87,7 +87,7 @@ export function CreateBill() {
         ),
       });
       toast.success(
-        res?.status === 'PENDING_APPROVAL' ? 'Đã gửi bill, chờ admin duyệt!' : 'Tạo Bill thành công!',
+        res?.status === 'PENDING_APPROVAL' ? 'Đã gửi bill, chờ duyệt!' : 'Tạo Bill thành công!',
       );
       setDesc('');
       setAmount('');

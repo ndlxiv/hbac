@@ -5,6 +5,7 @@ import type { MailMessage } from '../mail/provider';
 import { sendBatch } from '../mail/send';
 import { templates } from '../mail/templates';
 import { vietQrUrl } from '../lib/qr';
+import { debtReminded } from './events';
 
 /**
  * Turning bills into emails.
@@ -134,6 +135,18 @@ export async function remindBill(env: Env, billId: number, opts: { respectMaxRem
   });
 
   const result = await sendBatch(env, messages);
+
+  // In-app goes to everyone due, whatever happened to the email: a quota stop
+  // or a bad address is exactly when the other channel matters.
+  await debtReminded(
+    env,
+    billId,
+    due.map((r) => ({
+      memberId: r.member_id,
+      amount: r.amount,
+      daysOverdue: Math.floor((Date.now() - new Date(r.bill_date).getTime()) / 86_400_000),
+    })),
+  );
 
   // Only bump the counter for the ones actually attempted before any quota
   // stop, so a halted batch does not mark un-notified members as reminded.

@@ -1,5 +1,6 @@
 import type { BillAction, BillActionResult, CreateBillInput, CreateBillResult, Me, MyCreatedBill } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
+import { billOpened, billPendingApproval } from './events';
 import { can } from './rbac';
 import { logEvent } from '../db/log';
 import type { BillRow } from '../db/types';
@@ -114,7 +115,11 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
 
   await logEvent(env.DB, 'INFO', 'CREATE_BILL', `#${billId} ${description} ${total}`, actor.fullName);
 
-  // Notifications only go out for a bill that is actually live.
+  // In-app always; email only when asked. Either way only for a live bill —
+  // a pending one goes to the approvers instead.
+  if (status === 'OPEN') await billOpened(env, billId);
+  else await billPendingApproval(env, billId);
+
   if (data.sendEmail && status === 'OPEN') {
     const { notifyBill } = await import('./notify');
     await notifyBill(env, billId);

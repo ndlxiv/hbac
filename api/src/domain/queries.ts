@@ -341,7 +341,7 @@ export async function getAllPendingPayments(env: Env): Promise<PendingPayment[]>
 export async function getPendingCounts(env: Env, member: Me): Promise<PendingCounts> {
   const approver = can(member, 'bills.approve');
 
-  const [owner, bills, all] = await env.DB.batch<{ n: number }>([
+  const [owner, bills, all, unread] = await env.DB.batch<{ n: number }>([
     env.DB.prepare(
       `SELECT COUNT(*) AS n FROM splits s JOIN bills b ON b.id = s.bill_id
        WHERE s.paid_status = 'PENDING' AND b.status IN ('OPEN','DONE') AND b.paid_by_member_id = ?`,
@@ -351,6 +351,9 @@ export async function getPendingCounts(env: Env, member: Me): Promise<PendingCou
       `SELECT COUNT(*) AS n FROM splits s JOIN bills b ON b.id = s.bill_id
        WHERE s.paid_status = 'PENDING' AND b.status IN ('OPEN','DONE')`,
     ),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM notifications WHERE member_id = ? AND read_at IS NULL').bind(
+      Number(member.memberId),
+    ),
   ]);
 
   return {
@@ -358,6 +361,7 @@ export async function getPendingCounts(env: Env, member: Me): Promise<PendingCou
     // A member must not learn the club-wide queue depth.
     pendingBills: approver ? count(bills) : 0,
     adminPending: approver ? count(all) : 0,
+    unreadNotifications: count(unread),
   };
 }
 

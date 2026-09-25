@@ -21,4 +21,9 @@ export const qk = {
   allPosts: ['posts'] as const,
   me: ['me', 'profile'] as const,
   roles: ['roles'] as const,
+  /** Everything inbox-shaped shares this prefix so one invalidation covers the bell and the page. */
+  notifications: ['notifications'] as const,
+  notificationFeed: (unreadOnly: boolean) => ['notifications', 'feed', { unreadOnly }] as const,
+  notificationPreview: ['notifications', 'preview'] as const,
+  announcements: ['announcements'] as const,
 };

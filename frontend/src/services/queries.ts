@@ -1,5 +1,5 @@
-import type { LogFilter, MailSettingsInput, PostInput, RoleInput, UpdateBillInput } from '@hbac/contract';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AnnouncementInput, LogFilter, MailSettingsInput, PostInput, RoleInput, UpdateBillInput } from '@hbac/contract';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
 import { qk } from './keys';
@@ -194,6 +194,82 @@ export function useMyProfile() {
     // Off app-wide, but this is the one query where coming back to the tab is
     // exactly when a stale answer would show the wrong nav.
     refetchOnWindowFocus: true,
+  });
+}
+
+// --- Notifications ---------------------------------------------------------
+
+/** The bell's dropdown: the latest few, read or not. Only fetched while open. */
+export function useNotificationPreview(open: boolean) {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: qk.notificationPreview,
+    queryFn: () => api().listMyNotifications({ limit: 8 }),
+    enabled: Boolean(token) && open,
+    staleTime: 0,
+  });
+}
+
+/** The full inbox, newest first, paged by id. */
+export function useNotificationFeed(unreadOnly: boolean) {
+  const { token } = useAuth();
+  return useInfiniteQuery({
+    queryKey: qk.notificationFeed(unreadOnly),
+    queryFn: ({ pageParam }) => api().listMyNotifications({ unreadOnly, limit: 20, before: pageParam }),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: (last) => (last.hasMore ? last.items[last.items.length - 1]?.id : undefined),
+    enabled: Boolean(token),
+  });
+}
+
+/** The unread count lives on the pending-counts poll, so refresh that too. */
+function useInvalidateInbox() {
+  const qc = useQueryClient();
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: qk.notifications }),
+      qc.invalidateQueries({ queryKey: qk.pendingCounts }),
+    ]);
+}
+
+export function useMarkNotificationsRead() {
+  const invalidate = useInvalidateInbox();
+  return useMutation({
+    mutationFn: (ids: number[] | 'all') => api().markNotificationsRead(ids),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteNotification() {
+  const invalidate = useInvalidateInbox();
+  return useMutation({ mutationFn: (id: number) => api().deleteMyNotification(id), onSuccess: invalidate });
+}
+
+export function useAnnouncements() {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: qk.announcements,
+    queryFn: () => api().listAnnouncements(),
+    enabled: can('notifications.send'),
+  });
+}
+
+/** Sending one lands in the sender's own inbox too, when they are in the audience. */
+export function useSendAnnouncement() {
+  const qc = useQueryClient();
+  const invalidateInbox = useInvalidateInbox();
+  return useMutation({
+    mutationFn: (data: AnnouncementInput) => api().sendAnnouncement(data),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: qk.announcements }), invalidateInbox()]),
+  });
+}
+
+export function useDeleteAnnouncement() {
+  const qc = useQueryClient();
+  const invalidateInbox = useInvalidateInbox();
+  return useMutation({
+    mutationFn: (id: number) => api().deleteAnnouncement(id),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: qk.announcements }), invalidateInbox()]),
   });
 }
 

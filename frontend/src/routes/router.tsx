@@ -8,6 +8,7 @@ import { LoginScreen } from '../pages/auth/LoginScreen';
 import { CreateBill } from '../pages/bills/CreateBill';
 import { Logs } from '../pages/logs/Logs';
 import { Portal } from '../pages/portal/Portal';
+import { NotificationsPage } from '../pages/notifications/NotificationsPage';
 import { SettingsTab } from '../pages/settings/SettingsTab';
 import { CompetitionPage } from '../public/CompetitionPage';
 import { LandingPage } from '../public/LandingPage';
@@ -83,6 +84,7 @@ export const router = createBrowserRouter([
       { path: paths.create.slice(1), element: guard(<CreateBill />) },
       { path: paths.approvals.slice(1), element: guard(<Approvals />) },
       { path: paths.settings.slice(1), element: guard(<SettingsTab />) },
+      { path: paths.notifications.slice(1), element: guard(<NotificationsPage />) },
       {
         path: paths.dashboard.slice(1),
         element: needs('reports.view', <Suspense fallback={<Loading />}><Dashboard /></Suspense>),

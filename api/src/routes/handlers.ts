@@ -17,6 +17,10 @@ import {
 } from '../domain/members';
 import { createRole, deleteRole, listRoles, setMemberRoles, updateRole } from '../domain/roles';
 import {
+  deleteAnnouncement, deleteMyNotification, listAnnouncements, listMyNotifications, markNotificationsRead,
+  sendAnnouncement,
+} from '../domain/inbox';
+import {
   getAllPendingPayments, getDashboardData, getMyDebts, getPendingBills, getPendingCounts,
   getPendingPaymentsForOwner, getUnpaidDebtSummary, getUnsettledShares,
 } from '../domain/queries';
@@ -98,6 +102,14 @@ export const handlers: Record<ActionName, Handler> = {
   updateBill: (env, m, [billId, data]) => updateBill(env, must(m), Number(billId), data as never),
   cancelBill: (env, m, [billId, reason]) => cancelBill(env, must(m), Number(billId), String(reason)),
   triggerBillAction: (env, m, [billId, action]) => triggerBillAction(env, must(m), Number(billId), action as never),
+
+  // --- Notifications ---
+  listMyNotifications: (env, m, [filter]) => listMyNotifications(env, must(m), (filter ?? {}) as never),
+  markNotificationsRead: (env, m, [ids]) => markNotificationsRead(env, must(m), ids),
+  deleteMyNotification: (env, m, [id]) => deleteMyNotification(env, must(m), Number(id)),
+  listAnnouncements: (env) => listAnnouncements(env),
+  sendAnnouncement: (env, m, [data]) => sendAnnouncement(env, must(m), data),
+  deleteAnnouncement: (env, m, [id]) => deleteAnnouncement(env, must(m), Number(id)),
 
   // --- Roles ---
   listRoles: (env) => listRoles(env),

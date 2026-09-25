@@ -7,6 +7,7 @@ import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { transferContent } from '../lib/qr';
 import { splitEqually } from './bills';
+import { billCancelled, billChanged } from './events';
 
 /**
  * Editing and cancelling bills.
@@ -169,12 +170,14 @@ export async function updateBill(
   }
 
   const before = `"${bill.description}" ${bill.total_amount} ${bill.bill_date}`;
+  const wasLive = bill.status === 'OPEN' || bill.status === 'DONE';
 
   if (!wantsAmountChange) {
     await env.DB.prepare('UPDATE bills SET description = ?, bill_date = ? WHERE id = ?')
       .bind(description, date, billId)
       .run();
     await logEvent(env.DB, 'INFO', 'UPDATE_BILL', `#${billId} ${before} → "${description}" ${date}`, actor.fullName);
+    await billChanged(env, billId, actor.memberId, wasLive);
     return { success: true };
   }
 
@@ -232,6 +235,7 @@ export async function updateBill(
     `#${billId} ${before} → "${description}" ${total} ${date} (${memberIds.length} người)`,
     actor.fullName,
   );
+  await billChanged(env, billId, actor.memberId, wasLive);
   return { success: true };
 }
 
@@ -265,5 +269,6 @@ export async function cancelBill(
     `#${billId} "${bill.description}" ${bill.total_amount} · ${splits.length} người · lý do: ${text}`,
     actor.fullName,
   );
+  await billCancelled(env, billId, text, actor.memberId, bill.status !== 'PENDING_APPROVAL');
   return { success: true };
 }

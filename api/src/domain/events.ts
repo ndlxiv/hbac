@@ -1,0 +1,233 @@
+import { logEvent } from '../db/log';
+import { activeHoldersOf } from '../db/notification-delivery';
+import type { Env } from '../env';
+import { deliver, deliverEach } from './inbox';
+
+/**
+ * Turning what just happened into in-app notifications.
+ *
+ * The in-app twin of notify.ts (which does email). Every function here is
+ * called AFTER the change it describes has committed, and none of them throws:
+ * a notification that fails to arrive must never undo, or appear to undo, a
+ * payment or a bill.
+ */
+
+const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
+
+interface BillFacts {
+  id: number;
+  description: string;
+  total_amount: number;
+  paid_by_member_id: number;
+  created_by: number;
+  status: string;
+  payer_name: string;
+  creator_name: string;
+}
+
+async function facts(env: Env, billId: number): Promise<BillFacts | null> {
+  return env.DB.prepare(
+    `SELECT b.id, b.description, b.total_amount, b.paid_by_member_id, b.created_by, b.status,
+            p.full_name AS payer_name, c.full_name AS creator_name
+     FROM bills b JOIN members p ON p.id = b.paid_by_member_id JOIN members c ON c.id = b.created_by
+     WHERE b.id = ?`,
+  )
+    .bind(billId)
+    .first<BillFacts>();
+}
+
+/** Everyone with a share on the bill, the payer excluded (they owe themselves nothing). */
+async function participants(env: Env, bill: BillFacts): Promise<Array<{ member_id: number; amount: number; paid_status: string }>> {
+  const { results } = await env.DB.prepare(
+    `SELECT s.member_id, s.amount, s.paid_status FROM splits s JOIN members m ON m.id = s.member_id
+     WHERE s.bill_id = ? AND s.member_id != ? AND m.active = 1`,
+  )
+    .bind(bill.id, bill.paid_by_member_id)
+    .all<{ member_id: number; amount: number; paid_status: string }>();
+  return results;
+}
+
+/** Runs an event, swallowing and logging any failure. */
+async function safely(env: Env, label: string, fn: () => Promise<void>): Promise<void> {
+  try {
+    await fn();
+  } catch (e) {
+    try {
+      await logEvent(env.DB, 'WARN', 'NOTIFY_INAPP_FAILED', `${label}: ${String(e)}`);
+    } catch {
+      // Nothing left to do.
+    }
+  }
+}
+
+const except = (ids: number[], ...excluded: Array<number | string>) =>
+  ids.filter((id) => !excluded.map(Number).includes(id));
+
+/** A bill went live: each participant learns what they owe and to whom. */
+export function billOpened(env: Env, billId: number): Promise<void> {
+  return safely(env, `billOpened #${billId}`, async () => {
+    const bill = await facts(env, billId);
+    if (!bill) return;
+    const owed = (await participants(env, bill)).filter((p) => p.paid_status === 'UNPAID');
+    await deliverEach(
+      env,
+      owed.map((p) => ({
+        memberId: p.member_id,
+        kind: 'BILL_NEW' as const,
+        title: `Khoản cần trả: ${bill.description}`,
+        body: `Bạn cần trả ${vnd(p.amount)} cho ${bill.payer_name}. Mở để xem mã QR chuyển khoản.`,
+        link: `/portal?bill=${bill.id}`,
+      })),
+    );
+  });
+}
+
+/** A bill entered the approval queue: everyone who can approve it hears about it. */
+export function billPendingApproval(env: Env, billId: number): Promise<void> {
+  return safely(env, `billPendingApproval #${billId}`, async () => {
+    const bill = await facts(env, billId);
+    if (!bill) return;
+    const approvers = except(await activeHoldersOf(env.DB, 'bills.approve'), bill.created_by);
+    await deliver(env, approvers, {
+      kind: 'BILL_PENDING_APPROVAL',
+      title: `Bill chờ duyệt: ${bill.description}`,
+      body: `${bill.creator_name} tạo bill ${vnd(bill.total_amount)}, cần duyệt trước khi chia tiền.`,
+      link: '/approvals',
+    });
+  });
+}
+
+export function billApproved(env: Env, billId: number, actorId: string): Promise<void> {
+  return safely(env, `billApproved #${billId}`, async () => {
+    const bill = await facts(env, billId);
+    if (!bill) return;
+    await deliver(env, except([bill.created_by], actorId), {
+      kind: 'BILL_APPROVED',
+      title: `Bill đã được duyệt: ${bill.description}`,
+      body: `Bill #${bill.id} (${vnd(bill.total_amount)}) đã được duyệt và chia tiền cho mọi người.`,
+      link: '/approvals',
+    });
+    await billOpened(env, billId);
+  });
+}
+
+export function billRejected(env: Env, billId: number, reason: string, actorId: string): Promise<void> {
+  return safely(env, `billRejected #${billId}`, async () => {
+    const bill = await facts(env, billId);
+    if (!bill) return;
+    await deliver(env, except([bill.created_by], actorId), {
+      kind: 'BILL_REJECTED',
+      title: `Bill bị từ chối: ${bill.description}`,
+      body: `Lý do: ${reason}`,
+      link: '/approvals',
+    });
+  });
+}
+
+/** Only for a live bill: participants of a pending one were never told it existed. */
+export function billChanged(env: Env, billId: number, actorId: string, wasLive: boolean): Promise<void> {
+  if (!wasLive) return Promise.resolve();
+  return safely(env, `billChanged #${billId}`, async () => {
+    const bill = await facts(env, billId);
+    if (!bill) return;
+    const who = except((await participants(env, bill)).map((p) => p.member_id), actorId);
+    await deliver(env, who, {
+      kind: 'BILL_CHANGED',
+      title: `Bill đã được sửa: ${bill.description}`,
+      body: `Bill #${bill.id} vừa được cập nhật. Kiểm tra lại số tiền của bạn.`,
+      link: `/portal?bill=${bill.id}`,
+    });
+  });
+}
+
+export function billCancelled(env: Env, billId: number, reason: string, actorId: string, wasLive: boolean): Promise<void> {
+  return safely(env, `billCancelled #${billId}`, async () => {
+    const bill = await facts(env, billId);
+    if (!bill) return;
+    const who = wasLive ? (await participants(env, bill)).map((p) => p.member_id) : [bill.created_by];
+    await deliver(env, except(who, actorId), {
+      kind: 'BILL_CANCELLED',
+      title: `Bill đã huỷ: ${bill.description}`,
+      body: `Bill #${bill.id} đã bị huỷ, bạn không còn nợ khoản này. Lý do: ${reason}`,
+      link: '/portal',
+    });
+  });
+}
+
+/** A member says they transferred: the payer has something to confirm. */
+export function paymentClaimed(env: Env, billId: number, memberId: string, memberName: string): Promise<void> {
+  return safely(env, `paymentClaimed #${billId}`, async () => {
+    const bill = await facts(env, billId);
+    if (!bill) return;
+    const share = await env.DB.prepare('SELECT amount FROM splits WHERE bill_id = ? AND member_id = ?')
+      .bind(billId, Number(memberId))
+      .first<{ amount: number }>();
+    await deliver(env, [bill.paid_by_member_id], {
+      kind: 'PAYMENT_CLAIMED',
+      title: `${memberName} báo đã chuyển tiền`,
+      body: `${share ? vnd(share.amount) : 'Một khoản'} cho "${bill.description}". Kiểm tra tài khoản rồi xác nhận.`,
+      link: '/approvals',
+    });
+  });
+}
+
+export function paymentReviewed(env: Env, billId: number, memberId: string, approved: boolean): Promise<void> {
+  return safely(env, `paymentReviewed #${billId}`, async () => {
+    const bill = await facts(env, billId);
+    if (!bill) return;
+    await deliver(env, [Number(memberId)], approved
+      ? {
+          kind: 'PAYMENT_APPROVED',
+          title: `Đã xác nhận thanh toán: ${bill.description}`,
+          body: `${bill.payer_name} đã xác nhận nhận được tiền của bạn.`,
+          link: '/portal',
+        }
+      : {
+          kind: 'PAYMENT_REJECTED',
+          title: `Chưa nhận được tiền: ${bill.description}`,
+          body: `${bill.payer_name} chưa thấy khoản chuyển của bạn. Kiểm tra lại giao dịch hoặc liên hệ họ.`,
+          link: `/portal?bill=${bill.id}`,
+        });
+  });
+}
+
+export function paymentSettled(env: Env, billId: number, memberId: string, settled: boolean): Promise<void> {
+  return safely(env, `paymentSettled #${billId}`, async () => {
+    const bill = await facts(env, billId);
+    if (!bill) return;
+    await deliver(env, [Number(memberId)], settled
+      ? {
+          kind: 'PAYMENT_SETTLED',
+          title: `Đã ghi nhận bạn trả: ${bill.description}`,
+          body: `${bill.payer_name} ghi nhận đã nhận tiền của bạn (tiền mặt hoặc chuyển trực tiếp).`,
+          link: '/portal',
+        }
+      : {
+          kind: 'PAYMENT_UNSETTLED',
+          title: `Khoản đã trả bị huỷ ghi nhận: ${bill.description}`,
+          body: `${bill.payer_name} bỏ ghi nhận khoản này; nó lại hiện là chưa trả.`,
+          link: `/portal?bill=${bill.id}`,
+        });
+  });
+}
+
+export function debtReminded(
+  env: Env,
+  billId: number,
+  due: Array<{ memberId: number; amount: number; daysOverdue: number }>,
+): Promise<void> {
+  return safely(env, `debtReminded #${billId}`, async () => {
+    const bill = await facts(env, billId);
+    if (!bill) return;
+    await deliverEach(
+      env,
+      due.map((d) => ({
+        memberId: d.memberId,
+        kind: 'DEBT_REMINDER' as const,
+        title: `Nhắc nợ: ${bill.description}`,
+        body: `Bạn còn nợ ${vnd(d.amount)} cho ${bill.payer_name}, quá hạn ${d.daysOverdue} ngày.`,
+        link: `/portal?bill=${bill.id}`,
+      })),
+    );
+  });
+}

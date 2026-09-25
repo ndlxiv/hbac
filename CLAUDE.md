@@ -143,7 +143,8 @@ frontend/src/
 api/src/
   index.ts       Hono app: route registration from the contract, error boundary
   routes/        one handler per action; auth already resolved by the router
-  domain/        auth, rbac (pure access rules), roles, members, bills, queries, approvals, notify
+  domain/        auth, rbac (pure access rules), roles, members, bills, queries, approvals,
+                 notify (email), events + inbox (in-app notifications)
   db/            D1 access; the only place SQL lives
   mail/          provider strategy, templates, quota detection
   lib/           crypto (PBKDF2 + HMAC), QR, errors
@@ -194,6 +195,23 @@ no longer read.
 Passwords are PBKDF2-SHA256, 100k iterations, per-password salt.
 
 OTP codes and login throttling live in KV, which has native TTL.
+
+### Notifications (in-app)
+
+One inbox per member (`notifications` table, bell in the header, `/thong-bao`).
+Two sources: `domain/events.ts` raises one after each bill/payment change
+(the in-app twin of `notify.ts`, which does email), and members holding
+`notifications.send` write announcements to everyone, to roles or to chosen
+members. Fan-out at write time: one row per recipient.
+
+- Events are delivered **after** the change commits and **never throw** — a
+  failed notification must not look like a failed payment.
+- `db/notifications.ts` is the inbox and every statement in it is scoped by
+  `member_id = ?`; a test reads the file and enforces that. Writes into other
+  people's inboxes live in `db/notification-delivery.ts`.
+- `link` is an in-app path only (`safeInternalLink`).
+- The unread count rides the existing 60 s `getPendingCounts` poll.
+- Read notifications older than 90 days are purged by the 09:00 cron.
 
 ### Email
 

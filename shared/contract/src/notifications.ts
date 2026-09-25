@@ -1,0 +1,85 @@
+/**
+ * Per-member notifications.
+ *
+ * Two sources feed one inbox per member: events the system raises (a bill you
+ * owe on opened, a payment you claimed was confirmed…) and announcements a
+ * member holding `notifications.send` writes by hand.
+ */
+
+export type NotificationKind =
+  | 'BILL_NEW'
+  | 'BILL_PENDING_APPROVAL'
+  | 'BILL_APPROVED'
+  | 'BILL_REJECTED'
+  | 'BILL_CHANGED'
+  | 'BILL_CANCELLED'
+  | 'PAYMENT_CLAIMED'
+  | 'PAYMENT_APPROVED'
+  | 'PAYMENT_REJECTED'
+  | 'PAYMENT_SETTLED'
+  | 'PAYMENT_UNSETTLED'
+  | 'DEBT_REMINDER'
+  | 'ANNOUNCEMENT';
+
+export interface AppNotification {
+  id: number;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  /** In-app path to open, always starting with a single "/". */
+  link: string | null;
+  createdAt: string;
+  read: boolean;
+}
+
+export interface NotificationFilter {
+  /** Return items older than this id: keyset pagination, newest first. */
+  before?: number;
+  unreadOnly?: boolean;
+  /** Server clamps to 1..50. */
+  limit?: number;
+}
+
+export interface NotificationPage {
+  items: AppNotification[];
+  unread: number;
+  hasMore: boolean;
+}
+
+/** Who a hand-written announcement goes to. Resolved to members at send time. */
+export type Audience =
+  | { kind: 'all' }
+  | { kind: 'members'; memberIds: string[] }
+  | { kind: 'roles'; roleIds: number[] };
+
+export interface AnnouncementInput {
+  title: string;
+  body: string;
+  audience: Audience;
+}
+
+export interface Announcement {
+  id: number;
+  title: string;
+  body: string;
+  audience: Audience;
+  /** Human description of the audience, e.g. "Vai trò: Thủ quỹ". */
+  audienceLabel: string;
+  /** Members it was delivered to. Fixed at send time. */
+  recipientCount: number;
+  /** How many of those have read it. Falls as members delete it. */
+  readCount: number;
+  createdByName: string;
+  createdAt: string;
+}
+
+/**
+ * Accepts only an in-app path: a single leading slash, no scheme, no "//".
+ * Anything else becomes null rather than a link someone could be sent through.
+ */
+export function safeInternalLink(raw: unknown): string | null {
+  const s = String(raw ?? '').trim();
+  if (!s.startsWith('/') || s.startsWith('//') || s.startsWith('/\\')) return null;
+  if (/[\s\u0000-\u001f]/.test(s)) return null;
+  return s;
+}

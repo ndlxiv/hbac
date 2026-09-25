@@ -4,6 +4,7 @@ import type { BillRow } from '../db/types';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { syncBillStatusIfDone } from './bills';
+import { billApproved, billRejected, paymentClaimed, paymentReviewed, paymentSettled } from './events';
 
 /** A member marks their own share as transferred; the bill owner confirms. */
 export async function confirmMyPayment(env: Env, member: Member, billId: number): Promise<{ success: true }> {
@@ -24,6 +25,7 @@ export async function confirmMyPayment(env: Env, member: Member, billId: number)
   }
 
   await logEvent(env.DB, 'INFO', 'CONFIRM_PAYMENT', `#${billId}`, member.fullName);
+  await paymentClaimed(env, billId, member.memberId, member.fullName);
   return { success: true };
 }
 
@@ -69,6 +71,7 @@ export async function reviewPayment(
     `#${billId} member=${memberId}`,
     actor.fullName,
   );
+  await paymentReviewed(env, billId, memberId, approve);
   return { success: true };
 }
 
@@ -80,6 +83,8 @@ export async function approveBill(env: Env, actor: Member, billId: number): Prom
   if (res.meta.changes === 0) throw badRequest(`Bill #${billId} không ở trạng thái chờ duyệt.`);
 
   await logEvent(env.DB, 'INFO', 'APPROVE_BILL', `#${billId}`, actor.fullName);
+
+  await billApproved(env, billId, actor.memberId);
 
   const { notifyBill } = await import('./notify');
   await notifyBill(env, billId);
@@ -112,6 +117,7 @@ export async function rejectBill(
   ]);
 
   await logEvent(env.DB, 'INFO', 'REJECT_BILL', `#${billId}: ${text}`, actor.fullName);
+  await billRejected(env, billId, text, actor.memberId);
 
   const { notifyRejection } = await import('./notify');
   await notifyRejection(env, billId, text);
@@ -170,5 +176,6 @@ export async function settlePayment(
     `#${billId} member=${memberId}`,
     actor.fullName,
   );
+  await paymentSettled(env, billId, memberId, settled);
   return { success: true };
 }

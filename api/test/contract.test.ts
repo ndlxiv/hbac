@@ -105,11 +105,25 @@ describe('permissions', () => {
     expect(ACTIONS.setMemberRoles.auth).toBe('members.manage');
   });
 
-  it('uses every catalogued permission somewhere, except those checked in-handler only', () => {
+  it('uses every catalogued permission on at least one action', () => {
     // A permission nothing checks is a checkbox that does nothing.
     const used = new Set(ACTION_NAMES.map((n) => ACTIONS[n].auth));
-    const unused = PERMISSION_NAMES.filter((p) => !used.has(p));
-    expect(unused.filter((p) => p !== 'notifications.send')).toEqual([]);
+    expect(PERMISSION_NAMES.filter((p) => !used.has(p))).toEqual([]);
+  });
+
+  it('keeps every inbox action at session level and scoped to the caller', () => {
+    // Inbox actions take no member id at all: the caller IS the inbox.
+    for (const name of ['listMyNotifications', 'markNotificationsRead', 'deleteMyNotification'] as const) {
+      expect(ACTIONS[name].auth).toBe('session');
+      expect(ACTIONS[name].path.startsWith('/me/'), name).toBe(true);
+      expect(ACTIONS[name].args as readonly string[]).not.toContain('memberId');
+    }
+  });
+
+  it('gates hand-written announcements', () => {
+    for (const name of ['listAnnouncements', 'sendAnnouncement', 'deleteAnnouncement'] as const) {
+      expect(ACTIONS[name].auth).toBe('notifications.send');
+    }
   });
 });
 

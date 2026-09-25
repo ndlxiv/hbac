@@ -1,0 +1,76 @@
+import type { AppNotification, NotificationKind } from '@hbac/contract';
+import {
+  AlarmClock, BadgeCheck, Ban, Bell, CircleDollarSign, ClipboardCheck, FilePlus2, Megaphone, PencilLine, Undo2,
+  XCircle, type LucideIcon,
+} from 'lucide-react';
+import { timeAgo } from '../../lib/time-ago';
+
+/** Icon and tint per kind. Full class strings: Tailwind cannot see built ones. */
+const LOOK: Record<NotificationKind, { icon: LucideIcon; tint: string }> = {
+  BILL_NEW: { icon: FilePlus2, tint: 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300' },
+  BILL_PENDING_APPROVAL: { icon: ClipboardCheck, tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' },
+  BILL_APPROVED: { icon: BadgeCheck, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  BILL_REJECTED: { icon: XCircle, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' },
+  BILL_CHANGED: { icon: PencilLine, tint: 'bg-navy-100 text-navy-600 dark:bg-navy-700 dark:text-navy-200' },
+  BILL_CANCELLED: { icon: Ban, tint: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
+  PAYMENT_CLAIMED: { icon: CircleDollarSign, tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' },
+  PAYMENT_APPROVED: { icon: BadgeCheck, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  PAYMENT_REJECTED: { icon: XCircle, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' },
+  PAYMENT_SETTLED: { icon: BadgeCheck, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  PAYMENT_UNSETTLED: { icon: Undo2, tint: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
+  DEBT_REMINDER: { icon: AlarmClock, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' },
+  ANNOUNCEMENT: { icon: Megaphone, tint: 'bg-navy-100 text-navy-700 dark:bg-white/10 dark:text-white' },
+};
+
+export function NotificationIcon({ kind }: { kind: NotificationKind }) {
+  const look = LOOK[kind] ?? { icon: Bell, tint: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300' };
+  const Icon = look.icon;
+  return (
+    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${look.tint}`}>
+      <Icon size={17} />
+    </span>
+  );
+}
+
+/** One row. Body is plain text: rendered as text, never as HTML. */
+export function NotificationItem({
+  n,
+  onOpen,
+  compact = false,
+  trailing,
+}: {
+  n: AppNotification;
+  onOpen: (n: AppNotification) => void;
+  compact?: boolean;
+  trailing?: React.ReactNode;
+}) {
+  return (
+    <div
+      data-testid="notification"
+      data-read={n.read ? '1' : '0'}
+      className={`group flex items-start gap-3 rounded-xl px-3 py-3 transition-colors ${
+        n.read ? '' : 'bg-brand-50/70 dark:bg-brand-500/10'
+      }`}
+    >
+      <button
+        onClick={() => onOpen(n)}
+        className="flex min-w-0 flex-1 items-start gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+      >
+        <NotificationIcon kind={n.kind} />
+        <span className="min-w-0 flex-1">
+          <span className={`block text-sm ${n.read ? 'font-medium text-slate-600 dark:text-slate-300' : 'font-bold text-slate-800 dark:text-white'}`}>
+            {n.title}
+          </span>
+          {n.body && (
+            <span className={`mt-0.5 block whitespace-pre-line text-xs text-slate-500 dark:text-slate-400 ${compact ? 'line-clamp-2' : ''}`}>
+              {n.body}
+            </span>
+          )}
+          <span className="mt-1 block text-[11px] font-medium text-slate-400">{timeAgo(n.createdAt)}</span>
+        </span>
+        {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-label="Chưa đọc" />}
+      </button>
+      {trailing}
+    </div>
+  );
+}

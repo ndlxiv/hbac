@@ -8,6 +8,22 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-25 — Thông báo trong app: fan-out lúc gửi
+
+One inbox per member, fed by system events and by hand-written announcements
+(permission `notifications.send`).
+
+- **Fan-out at write time** (a row per recipient) rather than a shared
+  broadcast row joined at read time: with tens to hundreds of members the row
+  count is trivial, and read / mark-read / delete stay single-table queries
+  scoped by `member_id`. Cost accepted: someone joining later does not see
+  older announcements.
+- **In-app only for announcements**, no email: SMTP quota is shared with the
+  debt reminders, which matter more.
+- **In-app is independent of email.** A reminder that fails to send by email
+  still lands in the inbox.
+- Unread count piggybacks on the existing 60 s pending-counts poll; no push.
+
 ## 2026-09-25 — Phân quyền theo vai trò tuỳ biến (RBAC)
 
 `admin | member` replaced by roles the club composes itself. The permission

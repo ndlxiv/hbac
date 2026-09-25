@@ -268,6 +268,8 @@ export interface PendingCounts {
   pendingBills: number;
   /** All pending payments club-wide (holders of bills.approve only; 0 otherwise). */
   adminPending: number;
+  /** Unread notifications in the caller's own inbox. Rides this poll to avoid a second one. */
+  unreadNotifications: number;
 }
 
 export interface UnpaidDebtSummaryRow {

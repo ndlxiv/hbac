@@ -1,0 +1,179 @@
+import {
+  safeInternalLink, type Announcement, type AnnouncementInput, type Audience, type Me, type NotificationFilter,
+  type NotificationPage, type Ok, type RoleSummary,
+} from '@hbac/contract';
+import { logEvent } from '../db/log';
+import {
+  deleteAnnouncementRow, insertAnnouncement, insertNotifications, insertNotificationsEach, listAnnouncementRows,
+  resolveAudience, type NewNotification,
+} from '../db/notification-delivery';
+import { countUnread, deleteOne, listInbox, markRead } from '../db/notifications';
+import { listRoleSummaries } from '../db/roles';
+import type { Env } from '../env';
+import { badRequest, notFound } from '../lib/errors';
+
+// --- The caller's inbox ------------------------------------------------------
+
+export function clampLimit(raw: unknown): number {
+  const n = Math.floor(Number(raw));
+  if (!Number.isFinite(n) || n <= 0) return 20;
+  return Math.min(n, 50);
+}
+
+export async function listMyNotifications(env: Env, me: Me, filter: NotificationFilter): Promise<NotificationPage> {
+  const memberId = Number(me.memberId);
+  const before = Number(filter?.before);
+  const [page, unread] = await Promise.all([
+    listInbox(env.DB, memberId, {
+      before: Number.isInteger(before) && before > 0 ? before : undefined,
+      unreadOnly: Boolean(filter?.unreadOnly),
+      limit: clampLimit(filter?.limit),
+    }),
+    countUnread(env.DB, memberId),
+  ]);
+  return { ...page, unread };
+}
+
+export function sanitizeIds(raw: unknown): number[] | 'all' {
+  if (raw === 'all') return 'all';
+  if (!Array.isArray(raw)) throw badRequest('Danh sách thông báo không hợp lệ.');
+  const ids = raw.map(Number);
+  if (ids.some((n) => !Number.isInteger(n) || n <= 0)) throw badRequest('Danh sách thông báo không hợp lệ.');
+  // D1 binds at most 100 parameters per statement, one of which is member_id.
+  if (ids.length > 90) throw badRequest('Quá nhiều thông báo trong một lần.');
+  return [...new Set(ids)];
+}
+
+export async function markNotificationsRead(env: Env, me: Me, raw: unknown): Promise<{ unread: number }> {
+  const memberId = Number(me.memberId);
+  await markRead(env.DB, memberId, sanitizeIds(raw));
+  return { unread: await countUnread(env.DB, memberId) };
+}
+
+export async function deleteMyNotification(env: Env, me: Me, id: number): Promise<Ok> {
+  if (!(await deleteOne(env.DB, Number(me.memberId), id))) throw notFound('Không tìm thấy thông báo.');
+  return { success: true };
+}
+
+// --- Delivery ----------------------------------------------------------------
+
+/**
+ * Puts a notification in each recipient's inbox. NEVER throws.
+ *
+ * Called after the real work (a bill, a payment) has committed. A failure to
+ * notify must not turn a successful payment into an error the member retries —
+ * so it is logged and swallowed. Email is a separate channel and does not
+ * depend on this.
+ */
+export async function deliver(env: Env, memberIds: number[], n: NewNotification): Promise<void> {
+  try {
+    await insertNotifications(env.DB, memberIds, { ...n, link: safeInternalLink(n.link) });
+  } catch (e) {
+    try {
+      await logEvent(env.DB, 'WARN', 'NOTIFY_INAPP_FAILED', `${n.kind} → ${memberIds.length} người: ${String(e)}`);
+    } catch {
+      // Logging is best-effort too.
+    }
+  }
+}
+
+/** Like deliver(), with different content per recipient. NEVER throws. */
+export async function deliverEach(env: Env, items: Array<{ memberId: number } & NewNotification>): Promise<void> {
+  try {
+    await insertNotificationsEach(env.DB, items.map((n) => ({ ...n, link: safeInternalLink(n.link) })));
+  } catch (e) {
+    try {
+      await logEvent(env.DB, 'WARN', 'NOTIFY_INAPP_FAILED', `${items[0]?.kind ?? '?'} → ${items.length} người: ${String(e)}`);
+    } catch {
+      // Logging is best-effort too.
+    }
+  }
+}
+
+// --- Announcements -----------------------------------------------------------
+
+const TITLE_MAX = 120;
+const BODY_MAX = 2000;
+
+export function sanitizeAnnouncement(raw: unknown): AnnouncementInput {
+  const data = (raw ?? {}) as Partial<Record<keyof AnnouncementInput, unknown>>;
+  const title = String(data.title ?? '').trim();
+  const body = String(data.body ?? '').trim();
+  if (!title) throw badRequest('Thông báo cần có tiêu đề.');
+  if (title.length > TITLE_MAX) throw badRequest(`Tiêu đề tối đa ${TITLE_MAX} ký tự.`);
+  if (body.length > BODY_MAX) throw badRequest(`Nội dung tối đa ${BODY_MAX} ký tự.`);
+  return { title, body, audience: sanitizeAudience(data.audience) };
+}
+
+export function sanitizeAudience(raw: unknown): Audience {
+  const a = (raw ?? {}) as { kind?: unknown; memberIds?: unknown; roleIds?: unknown };
+  if (a.kind === 'all') return { kind: 'all' };
+  const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map(Number))] : []);
+  if (a.kind === 'members') {
+    const memberIds = ids(a.memberIds);
+    if (memberIds.length === 0 || memberIds.some((n) => !Number.isInteger(n) || n <= 0)) {
+      throw badRequest('Chọn ít nhất một người nhận.');
+    }
+    if (memberIds.length > 90) throw badRequest('Quá nhiều người nhận; hãy gửi cho cả CLB hoặc theo vai trò.');
+    return { kind: 'members', memberIds: memberIds.map(String) };
+  }
+  if (a.kind === 'roles') {
+    const roleIds = ids(a.roleIds);
+    if (roleIds.length === 0 || roleIds.some((n) => !Number.isInteger(n) || n <= 0)) {
+      throw badRequest('Chọn ít nhất một vai trò.');
+    }
+    return { kind: 'roles', roleIds };
+  }
+  throw badRequest('Người nhận không hợp lệ.');
+}
+
+export function audienceLabel(a: Audience, roles: Pick<RoleSummary, 'id' | 'name'>[]): string {
+  if (a.kind === 'all') return 'Cả CLB';
+  if (a.kind === 'members') return `${a.memberIds.length} thành viên`;
+  const names = a.roleIds.map((id) => roles.find((r) => r.id === id)?.name ?? `#${id} (đã xoá)`);
+  return `Vai trò: ${names.join(', ')}`;
+}
+
+export async function listAnnouncements(env: Env): Promise<Announcement[]> {
+  const [rows, roles] = await Promise.all([listAnnouncementRows(env.DB), listRoleSummaries(env.DB)]);
+  return rows.map((r) => ({ ...r, audienceLabel: audienceLabel(r.audience, roles) }));
+}
+
+export async function sendAnnouncement(env: Env, me: Me, raw: unknown): Promise<Announcement> {
+  const input = sanitizeAnnouncement(raw);
+  const recipients = await resolveAudience(env.DB, input.audience);
+  if (recipients.length === 0) throw badRequest('Không có thành viên đang hoạt động nào thuộc nhóm người nhận này.');
+
+  const id = await insertAnnouncement(env.DB, {
+    ...input,
+    recipientCount: recipients.length,
+    createdBy: Number(me.memberId),
+  });
+
+  // Unlike event notifications, delivery IS the action here, so a failure
+  // surfaces — and the empty announcement record is removed with it.
+  try {
+    await insertNotifications(env.DB, recipients, {
+      kind: 'ANNOUNCEMENT',
+      title: input.title,
+      body: input.body,
+      link: '/thong-bao',
+      announcementId: id,
+    });
+  } catch (e) {
+    await deleteAnnouncementRow(env.DB, id);
+    throw e;
+  }
+
+  await logEvent(env.DB, 'INFO', 'SEND_ANNOUNCEMENT', `"${input.title}" → ${recipients.length} người`, me.fullName);
+  const created = (await listAnnouncements(env)).find((a) => a.id === id);
+  if (!created) throw notFound('Không tìm thấy thông báo vừa gửi.');
+  return created;
+}
+
+export async function deleteAnnouncement(env: Env, me: Me, id: number): Promise<Ok> {
+  const row = await deleteAnnouncementRow(env.DB, id);
+  if (!row) throw notFound('Không tìm thấy thông báo.');
+  await logEvent(env.DB, 'INFO', 'DELETE_ANNOUNCEMENT', `"${row.title}"`, me.fullName);
+  return { success: true };
+}
