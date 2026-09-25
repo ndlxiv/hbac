@@ -1,8 +1,151 @@
 # Implementation Plans
 
-- **Plan C:** Màn Cài đặt: sửa lỗi, gọn lại, cấu hình email kiểu Gmail + App Password (CHỜ DUYỆT, bên dưới)
-- **Plan B:** Nhúng video recap vào trang HBAAC (ĐÃ DUYỆT: YouTube + Facebook, một video; làm sau Plan C)
+- **Plan D:** Hoàn thiện hệ thống: vòng đời thành viên qua các gen, bàn giao, danh bạ (ĐANG LÀM, gộp C và B)
+- **Plan C:** Màn Cài đặt (gộp vào D, làm theo lựa chọn khuyến nghị)
+- **Plan B:** Video recap HBAAC (gộp vào D: YouTube + Facebook, một video)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy 26/09/2026)
+
+---
+
+# Plan D: Hoàn thiện hệ thống cho người dùng, và vòng đời qua các gen
+
+> **Trạng thái:** ĐANG LÀM trên branch `feat/generations-handover`.
+> **Chỉ commit local.** Không push, không deploy cho tới khi bạn kiểm tra xong.
+> Tài liệu hệ thống (diagram, User Story, Use Case): `docs/system/`.
+
+## Bài toán
+
+CLB sinh hoạt theo **gen** (khoá). Mỗi năm có một lần chuyển gen:
+
+- **thành viên mới** của gen mới vào;
+- một phần **thành viên cũ ở lại**, có thể đổi vai trò (thành viên thường lên
+  ban chủ nhiệm, chủ nhiệm cũ thành cựu…);
+- một phần **rời đi**, nhưng có thể **vẫn còn nợ** hoặc **vẫn đang được nợ** tiền
+  trên các bill cũ;
+- **vai trò phải được chuyển giao** cho người kế nhiệm, kèm **ghi chú bàn giao**
+  (việc đang dở, mật khẩu các tài khoản CLB để ở đâu…).
+
+Hiện hệ thống không có khái niệm gen. Thành viên chỉ có hai trạng thái bật/tắt,
+và vai trò được gán tay từng người, nên một lần chuyển gen phải làm thủ công vài
+chục thao tác, dễ sót và dễ khoá nhầm quyền.
+
+## Mô hình
+
+```
+generations ──< members (gen_id: gen gia nhập)
+     │              │ status: active | alumni     (active=0 vẫn là "khoá đăng nhập")
+     │              └──< member_roles  (vai trò hiện tại)
+     ├──< role_history   (ai giữ vai trò gì, ở gen nào, cấp/thu lúc nào)
+     └──< handover_notes (mỗi vai trò × mỗi gen một ghi chú bàn giao)
+```
+
+| Trạng thái | Đăng nhập | Vào bill mới | Vai trò | Nhận thông báo "cả CLB" | Xem/trả nợ cũ, xác nhận tiền đã nhận |
+|---|---|---|---|---|---|
+| **Thành viên** (`active`) | Có | Có | Có | Có | Có |
+| **Cựu thành viên** (`alumni`) | Có | **Không** | **Không** | Không | **Có** |
+| **Bị khoá** (`active = 0`) | Không | Không | Không | Không | Không |
+
+Cựu thành viên vẫn đăng nhập được **để tất toán**: trả nốt nợ, và xác nhận đã
+nhận tiền trên các bill mình đã ứng. Đây là lý do "rời CLB" khác với "khoá tài
+khoản".
+
+## Tính năng
+
+### D1. Gen (khoá)
+- Bảng `generations`, luôn có đúng một gen hiện tại. Migration tạo "Gen hiện
+  tại" và gán cho mọi thành viên đang có; admin đổi tên sau.
+- Màn **Gen & bàn giao** (`/generations`, quyền mới `generations.manage`): danh
+  sách các gen, số thành viên mỗi gen, sửa tên/nhiệm kỳ.
+
+### D2. Chuyển gen: wizard 5 bước
+1. **Gen mới:** tên, nhiệm kỳ, ngày bắt đầu.
+2. **Thành viên mới:** dán danh sách "Họ tên, email" (mỗi dòng một người) hoặc
+   thêm từng người; kiểm tra email sai hoặc trùng ngay khi dán.
+3. **Ai ở lại, ai rời đi:** mặc định mọi người ở lại; đánh dấu người rời kèm lý
+   do. Mỗi người rời hiện **số tiền còn nợ** và **số tiền còn được nợ**, kèm cảnh
+   báo "vẫn đăng nhập được với tư cách cựu thành viên để tất toán".
+4. **Chuyển giao vai trò:** với mỗi vai trò, chọn người giữ ở gen mới. Mặc định
+   giữ nguyên người cũ nếu họ ở lại. Chặn nếu không còn ai giữ vai trò Quản trị
+   viên. Chỉ cấp hoặc thu được vai trò mà mình có đủ quyền.
+5. **Xem lại & xác nhận:** tóm tắt, danh sách cảnh báo, có hay không gửi lời mời
+   đặt mật khẩu cho người mới, lời chào gửi cả CLB.
+
+Bấm xác nhận là thực hiện **một lần, toàn bộ hoặc không gì cả**: tạo gen mới,
+lưu trữ gen cũ, thêm người mới, chuyển người rời sang cựu và thu vai trò, gán vai
+trò mới, ghi lịch sử, gửi thông báo, ghi log. Server kiểm tra lại mọi điều kiện;
+bước 5 gọi API **xem trước** trả về cùng danh sách lỗi và cảnh báo mà lúc thực
+hiện sẽ kiểm tra.
+
+### D3. Rời CLB / quay lại, từng người, bất kỳ lúc nào
+Ở tab Thành viên có thao tác **"Chuyển thành cựu thành viên"** (kèm lý do, thấy
+công nợ trước khi xác nhận) và **"Kích hoạt lại"**. Cùng luật với wizard.
+
+### D4. Ghi chú bàn giao
+Mỗi vai trò có một ghi chú bàn giao cho mỗi gen. Người đang giữ vai trò viết
+ghi chú cho gen hiện tại; người kế nhiệm đọc được ghi chú của các gen trước. Xem
+trong **Hồ sơ → Vai trò của tôi**.
+
+### D5. Danh bạ & hồ sơ thành viên
+- **Danh bạ** (`/members`, mọi thành viên): tìm theo tên, lọc theo gen, theo
+  thành viên hoặc cựu thành viên. Hiện gen, vai trò, email. Không hiện số tài
+  khoản ngân hàng.
+- **Hồ sơ** một người: gen gia nhập, trạng thái, **vai trò qua các gen** (lịch sử).
+- Portal của chính mình hiện gen, và banner riêng cho cựu thành viên.
+
+### D6. Trải nghiệm cho cựu thành viên và thành viên mới
+- **Cựu thành viên:** không có menu Tạo bill; server từ chối nếu họ tạo bill,
+  và từ chối chọn cựu thành viên hoặc người bị khoá vào bill mới; không nhận
+  thông báo gửi "cả CLB".
+- **Thành viên mới:** portal hiện thẻ "Hoàn thiện hồ sơ" khi chưa có số tài khoản
+  ngân hàng, vì người khác cần nó để chuyển tiền trả lại.
+
+### D7. Thông báo mới
+- Được cấp hoặc bị thu vai trò.
+- Chào mừng gen mới (gửi thành viên đang hoạt động).
+- Bị chuyển thành cựu thành viên (kèm lời nhắc tất toán nếu còn nợ).
+
+### D8. Gộp Plan C (màn Cài đặt): theo lựa chọn khuyến nghị
+- Giữ mục "Nâng cao" (SMTP khác, Resend), thu gọn mặc định.
+- `PUBLIC_APP_URL` sửa được trên giao diện.
+- Chi tiết ở mục Plan C bên dưới.
+
+### D9. Gộp Plan B (video recap): YouTube + Facebook, **một** video
+- Thêm trường `recapVideoUrl` cho HBAAC; `frame-src` chỉ mở cho
+  `youtube-nocookie.com` và `facebook.com`.
+- Iframe chỉ nạp khi khách bấm phát.
+- Chi tiết ở mục Plan B bên dưới.
+
+## Luật an toàn (kiểm tra ở server, có unit test)
+1. Sau mọi thay đổi, luôn còn **ít nhất một thành viên đang hoạt động (không
+   phải cựu) giữ vai trò Quản trị viên**.
+2. Chống leo thang quyền như cũ: cấp hoặc thu vai trò đều qua `assertCanGrant`.
+3. Cựu thành viên không giữ vai trò nào.
+4. Chuyển gen là một `db.batch`: không bao giờ có trạng thái nửa vời.
+5. Email thành viên mới không trùng người đã có (kể cả cựu thành viên); tên gen
+   không trùng.
+
+## Không làm (ghi lại để quyết sau)
+- Trả một phần một khoản nợ, và chuyển khoản nợ từ người rời sang người khác.
+- Tự động xoá tài khoản cựu thành viên sau N năm.
+- Thành viên tự bấm "xin rời CLB" (hiện admin làm thay).
+
+## Test
+- **Unit:**
+  - kiểm tra kế hoạch chuyển gen: mọi lỗi và cảnh báo (tự khoá, trùng email,
+    tên gen trùng, người rời còn nợ, vai trò không còn ai giữ);
+  - chuẩn hoá danh sách dán vào;
+  - luật cho cựu thành viên;
+  - validate cấu hình, App Password, link video.
+- **Playwright** trên `wrangler dev`, chạy trọn một lần chuyển gen:
+  - gen 1 có admin, thủ quỹ, 3 thành viên (trong đó 2 người còn nợ);
+  - chuyển sang gen 2: 2 người mới, 2 người rời, thủ quỹ bàn giao cho người mới;
+  - kiểm tra: người rời đăng nhập vẫn trả được nợ nhưng không tạo được bill;
+  - người mới nhận vai trò và đọc được ghi chú bàn giao;
+  - danh bạ và hồ sơ hiện đúng lịch sử vai trò;
+  - thông báo đến đúng người;
+  - không còn cách nào để tự khoá quyền quản trị.
+
+---
 
 ---
 
