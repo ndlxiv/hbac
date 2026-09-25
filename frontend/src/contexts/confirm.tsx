@@ -52,8 +52,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   return (
     <ConfirmContext.Provider value={confirm}>
       {children}
+      {/* Above every modal (z-110) and the media library (z-120): a confirm is
+          usually asked FROM a modal, and must not open underneath it. */}
       {state && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[130] flex items-center justify-center p-4">
           <div
             className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm"
             onClick={() => close(cancelValue)}
