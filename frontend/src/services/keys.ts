@@ -15,4 +15,5 @@ export const qk = {
   pendingCounts: ['approvals', 'counts'] as const,
   logs: (filter: unknown) => ['logs', filter] as const,
   unpaidSummary: ['reports', 'unpaid'] as const,
+  mailSettings: ['settings', 'mail'] as const,
 };

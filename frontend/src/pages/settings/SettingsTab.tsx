@@ -10,6 +10,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useInvalidateAppData } from '../../services/queries';
 import { AccountSettings } from './AccountSettings';
 import { DebtReportModal } from './DebtReportModal';
+import { MailSettingsPanel } from './MailSettingsPanel';
 import { MembersPanel } from './MembersPanel';
 
 type ConfigMap = Record<string, string | number | boolean>;
@@ -258,6 +259,8 @@ export function SettingsTab() {
               </div>
             </div>
           </div>
+
+          <MailSettingsPanel />
 
           <MembersPanel members={members} onMembersChanged={onMembersChanged} />
 

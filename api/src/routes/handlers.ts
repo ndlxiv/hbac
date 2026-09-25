@@ -1,5 +1,7 @@
 import type { ActionName, Member } from '@hbac/contract';
 import { getSettings, setConfigValue } from '../db/config';
+import { getMailSettings, updateMailSettings } from '../db/mail-config';
+import { sendTestEmail } from '../mail/send';
 import { getLogs } from '../db/log';
 import type { Env } from '../env';
 import { changePassword, login, requestPasswordCode, setPasswordWithCode } from '../domain/auth';
@@ -96,6 +98,13 @@ export const handlers: Record<ActionName, Handler> = {
     await setConfigValue(env.DB, 'ADMIN_REPORT_ENABLED', enable ? 'true' : 'false');
     return { success: true as const };
   },
+
+  // --- Email configuration ---
+  getMailSettings: (env) => getMailSettings(env),
+  updateMailSettings: (env, _m, [settings]) => updateMailSettings(env, settings as never),
+  // Always to the caller's own address: a test must never be a way to mail
+  // someone else from the club's account.
+  sendTestEmail: (env, m) => sendTestEmail(env, must(m)),
 };
 
 export { getSettings };

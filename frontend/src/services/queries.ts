@@ -1,4 +1,4 @@
-import type { LogFilter } from '@hbac/contract';
+import type { LogFilter, MailSettingsInput } from '@hbac/contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
@@ -165,4 +165,24 @@ export function useCreateBill() {
 export function useInvalidateAppData() {
   const qc = useQueryClient();
   return () => qc.invalidateQueries({ queryKey: qk.appData });
+}
+
+// --- Email configuration (admin) -------------------------------------------
+
+export function useMailSettings() {
+  const { isAdmin } = useAuth();
+  return useQuery({ queryKey: qk.mailSettings, queryFn: () => api().getMailSettings(), enabled: isAdmin });
+}
+
+export function useUpdateMailSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (settings: MailSettingsInput) => api().updateMailSettings(settings),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.mailSettings }),
+  });
+}
+
+/** Deliberately not a query: a test must only fire when someone asks for it. */
+export function useSendTestEmail() {
+  return useMutation({ mutationFn: () => api().sendTestEmail() });
 }

@@ -1,4 +1,6 @@
+import type { MailTestResult, Member } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
+import { resolveMailConfig } from '../db/mail-config';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import type { MailMessage, MailProvider, SendOutcome } from './provider';
@@ -14,16 +16,25 @@ import { templates } from './templates';
  * implementation from configuration, then delegate. Nothing else in the
  * codebase constructs a provider.
  */
-export function resolveProvider(env: Env, providerName: string): MailProvider {
-  switch (providerName) {
-    case 'resend': {
-      if (!env.RESEND_API_KEY || !env.MAIL_FROM) throw new Error('RESEND_API_KEY/MAIL_FROM not configured');
-      return new ResendProvider(env.RESEND_API_KEY, env.MAIL_FROM);
-    }
-    case 'smtp':
-    default:
-      return new SmtpProvider(readSmtpConfig(env as unknown as Record<string, string | undefined>));
+export async function resolveProvider(env: Env): Promise<MailProvider> {
+  const cfg = await resolveMailConfig(env);
+
+  if (!cfg.fromAddress) throw new Error('Chưa cấu hình địa chỉ gửi (Cài đặt → Email).');
+
+  if (cfg.provider === 'resend') {
+    if (!cfg.resendApiKey) throw new Error('Chưa cấu hình Resend API key (Cài đặt → Email).');
+    return new ResendProvider(cfg.resendApiKey, cfg.fromAddress);
   }
+
+  return new SmtpProvider(
+    readSmtpConfig({
+      SMTP_HOST: cfg.smtpHost,
+      SMTP_PORT: String(cfg.smtpPort),
+      SMTP_USER: cfg.smtpUser,
+      SMTP_PASS: cfg.smtpPassword,
+      MAIL_FROM: cfg.fromAddress,
+    }),
+  );
 }
 
 /**
@@ -39,7 +50,7 @@ export async function sendMail(env: Env, message: MailMessage): Promise<SendOutc
 
   let provider: MailProvider;
   try {
-    provider = resolveProvider(env, providerName);
+    provider = await resolveProvider(env);
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     await logEvent(env.DB, 'ERROR', 'MAIL_CONFIG', error);
@@ -102,4 +113,55 @@ export async function sendBatch(
   }
 
   return { sent, failed, stoppedOnQuota: false };
+}
+
+/**
+ * Sends a real email to the admin who asked for it, and reports what happened.
+ *
+ * The point is the failure path: before this, a misconfigured mailer only
+ * showed up as a WARN buried in the log after somebody noticed a reminder had
+ * not arrived. Here the provider's own error text comes straight back to the
+ * screen.
+ */
+export async function sendTestEmail(env: Env, admin: Member): Promise<MailTestResult> {
+  const club = await clubName(env);
+
+  if (!admin.email) {
+    return { ok: false, provider: '-', to: '', error: 'Tài khoản của bạn chưa có email.' };
+  }
+
+  const cfg = await resolveMailConfig(env);
+  const when = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+
+  const outcome = await sendMail(env, {
+    to: admin.email,
+    subject: `[${club}] Email thử cấu hình`,
+    fromName: cfg.fromName,
+    html: `
+<div style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;max-width:560px;margin:0 auto;color:#333;line-height:1.6;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;">
+  <div style="background-color:#0ea5e9;padding:20px;text-align:center;">
+    <h2 style="color:white;margin:0;font-size:20px;">CẤU HÌNH EMAIL HOẠT ĐỘNG</h2>
+  </div>
+  <div style="padding:28px;">
+    <p>Nếu bạn đọc được email này, hệ thống đã gửi thư thành công.</p>
+    <table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:14px;">
+      <tr><td style="padding:6px 0;color:#64748b;">Kênh gửi</td><td style="padding:6px 0;text-align:right;font-weight:600;">${cfg.provider}</td></tr>
+      <tr><td style="padding:6px 0;color:#64748b;">Địa chỉ gửi</td><td style="padding:6px 0;text-align:right;font-weight:600;">${cfg.fromAddress}</td></tr>
+      <tr><td style="padding:6px 0;color:#64748b;">Thời điểm</td><td style="padding:6px 0;text-align:right;">${when}</td></tr>
+    </table>
+  </div>
+</div>`.trim(),
+  });
+
+  await logEvent(
+    env.DB,
+    outcome.ok ? 'INFO' : 'ERROR',
+    'MAIL_TEST',
+    outcome.ok ? `OK qua ${outcome.provider} → ${admin.email}` : `Lỗi: ${outcome.error}`,
+    admin.fullName,
+  );
+
+  return outcome.ok
+    ? { ok: true, provider: outcome.provider, to: admin.email }
+    : { ok: false, provider: outcome.provider, to: admin.email, error: outcome.error, quotaExceeded: outcome.quotaExceeded };
 }

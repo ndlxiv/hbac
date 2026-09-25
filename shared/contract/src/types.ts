@@ -262,6 +262,53 @@ export interface NewMemberInput {
  */
 export type BillAction = 'RESEND_ALL' | 'REMIND_UNPAID';
 
+export type MailProviderName = 'smtp' | 'resend';
+
+/**
+ * Mail configuration as the admin screen sees it.
+ *
+ * Secrets are never returned — `hasPassword` / `hasApiKey` say whether one is
+ * stored, which is all the UI needs to render "•••• (đã lưu)" versus an empty
+ * field.
+ */
+export interface MailSettings {
+  provider: MailProviderName;
+  fromAddress: string;
+  fromName: string;
+  smtpHost: string;
+  smtpPort: number;
+  smtpUser: string;
+  hasPassword: boolean;
+  hasApiKey: boolean;
+  /**
+   * True when the values shown come from deployment secrets rather than the
+   * database — i.e. nothing has been configured through this screen yet.
+   */
+  usingEnvFallback: boolean;
+}
+
+/** Omitted secret fields mean "keep what is stored"; empty string means "clear". */
+export interface MailSettingsInput {
+  provider: MailProviderName;
+  fromAddress: string;
+  fromName: string;
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUser?: string;
+  smtpPassword?: string;
+  resendApiKey?: string;
+}
+
+/** Outcome of a real send, including the provider's own error text. */
+export interface MailTestResult {
+  ok: boolean;
+  provider: string;
+  /** Always the caller's own address — a test never mails anyone else. */
+  to: string;
+  error?: string;
+  quotaExceeded?: boolean;
+}
+
 export interface Ok {
   success: true;
 }

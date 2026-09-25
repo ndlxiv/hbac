@@ -20,7 +20,8 @@
 
 import type {
   AppData, Bank, BankUpdate, BillAction, BillActionResult, CreateBillInput, CreateBillResult,
-  DashboardData, LogFilter, LogsResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok,
+  DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult,
+  Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok,
   PasswordChanged, PendingBill, PendingCounts, PendingPayment, Role, Session, Settings,
   UnpaidDebtSummaryRow,
 } from './types.js';
@@ -91,6 +92,11 @@ export const ACTIONS = {
   toggleReminderTrigger:{ method: 'POST',  path: '/settings/auto-reminder', args: ['enable'],                       auth: 'admin' },
   toggleApprovalReport: { method: 'POST',  path: '/settings/approval-report', args: ['enable'],                     auth: 'admin' },
   getUnpaidDebtSummary: { method: 'GET',   path: '/reports/unpaid-debts', args: [],                                 auth: 'admin' },
+
+  // --- Admin: email configuration ---
+  getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: [],                                 auth: 'admin' },
+  updateMailSettings:   { method: 'PATCH', path: '/settings/mail',        args: ['settings'],                       auth: 'admin' },
+  sendTestEmail:        { method: 'POST',  path: '/settings/mail/test',   args: [],                                 auth: 'admin' },
   triggerBillAction:    { method: 'POST',  path: '/bills/:billId/action', args: ['billId', 'action'],               auth: 'admin' },
 } as const satisfies Record<string, ActionSpec>;
 
@@ -140,6 +146,10 @@ export interface ApiSignatures {
   toggleReminderTrigger: [[enable: boolean], Ok];
   toggleApprovalReport: [[enable: boolean], Ok];
   getUnpaidDebtSummary: [[], UnpaidDebtSummaryRow[]];
+
+  getMailSettings: [[], MailSettings];
+  updateMailSettings: [[settings: MailSettingsInput], Ok];
+  sendTestEmail: [[], MailTestResult];
   triggerBillAction: [[billId: number, action: BillAction], BillActionResult];
 }
 

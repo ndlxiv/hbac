@@ -1,4 +1,3 @@
-import { WorkerMailer } from 'worker-mailer';
 import type { MailMessage, MailProvider } from './provider';
 
 /**
@@ -59,6 +58,16 @@ export class SmtpProvider implements MailProvider {
 
   async send(message: MailMessage): Promise<void> {
     const { host, port, user, pass, from } = this.config;
+
+    /**
+     * Imported here, not at module scope: worker-mailer pulls in
+     * `cloudflare:sockets` as soon as it loads, which only exists inside the
+     * Workers runtime. A top-level import made every module that merely
+     * *reaches* this file — including the route registry — unloadable in a
+     * plain Node test. It also means a deployment using the HTTP provider
+     * never evaluates the SMTP client at all.
+     */
+    const { WorkerMailer } = await import('worker-mailer');
 
     const mailer = await WorkerMailer.connect({
       host,

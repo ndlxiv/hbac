@@ -8,6 +8,13 @@ export interface Env {
   /** Signing key for session tokens. `wrangler secret put AUTH_SECRET`. */
   AUTH_SECRET: string;
 
+  /**
+   * Encrypts secrets stored in system_config (SMTP password, Resend key), so
+   * the Settings screen can manage them without putting them in the clear.
+   * Separate from AUTH_SECRET on purpose: one key, one job.
+   */
+  CONFIG_ENCRYPTION_KEY?: string;
+
   // Mail. Which of these matter depends on the MAIL_PROVIDER config value.
   SMTP_HOST?: string;
   SMTP_PORT?: string;
