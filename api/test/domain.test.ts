@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { splitEqually } from '../src/domain/bills';
+import { normaliseCoverUrl } from '../src/domain/posts';
 import { recentMonths } from '../src/domain/queries';
 import { isQuotaExceeded } from '../src/mail/quota';
 import { removeVietnamese, transferContent, vietQrUrl } from '../src/lib/qr';
@@ -162,5 +163,43 @@ describe('bill status vocabulary', () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('normaliseCoverUrl', () => {
+  it('keeps an ordinary https image URL', () => {
+    expect(normaliseCoverUrl('https://i.imgur.com/abc.png')).toBe('https://i.imgur.com/abc.png');
+  });
+
+  it('treats an empty value as "no cover"', () => {
+    expect(normaliseCoverUrl('')).toBeNull();
+    expect(normaliseCoverUrl('   ')).toBeNull();
+  });
+
+  it('rejects http, which the browser blocks as mixed content', () => {
+    // Left alone, this fails silently: the author sees a broken image and no
+    // explanation anywhere.
+    expect(() => normaliseCoverUrl('http://example.com/a.png')).toThrow(/https:\/\//);
+  });
+
+  it('rejects something that is not a URL at all', () => {
+    expect(() => normaliseCoverUrl('anh-cua-toi.png')).toThrow(/không hợp lệ/);
+  });
+
+  it.each([
+    ['https://drive.google.com/file/d/1AbC_dEf/view?usp=sharing', '1AbC_dEf'],
+    ['https://drive.google.com/file/d/1AbC_dEf/view', '1AbC_dEf'],
+    ['https://drive.google.com/open?id=1AbC_dEf', '1AbC_dEf'],
+    ['https://drive.google.com/uc?export=view&id=1AbC_dEf', '1AbC_dEf'],
+  ])('rewrites the Drive share link %s to the direct image URL', (input, id) => {
+    // The link the share dialog hands you points at an HTML viewer page, so it
+    // can never render inside an <img>. Rewriting it is the difference between
+    // "works" and "broken picture with no clue why".
+    expect(normaliseCoverUrl(input)).toBe(`https://lh3.googleusercontent.com/d/${id}`);
+  });
+
+  it('leaves other Google hosts alone', () => {
+    const direct = 'https://lh3.googleusercontent.com/d/1AbC_dEf';
+    expect(normaliseCoverUrl(direct)).toBe(direct);
   });
 });

@@ -132,6 +132,45 @@ export function slugify(input: string): string {
 
 const CATEGORIES: PostCategory[] = ['tin-tuc', 'thong-bao', 'su-kien'];
 
+/**
+ * Accepts a cover image URL, or throws with a reason someone can act on.
+ *
+ * Only https: — the page is served over https, so an http: image is blocked as
+ * mixed content and the author would see a silent breakage with no clue why.
+ *
+ * Google Drive gets special handling: the link people copy from the share
+ * dialog points at an HTML viewer page, not the image bytes, so it can never
+ * render in an <img>. Rewriting it is far kinder than letting them paste the
+ * obvious thing and get a broken picture.
+ */
+export function normaliseCoverUrl(raw: string): string | null {
+  const url = String(raw ?? '').trim();
+  if (!url) return null;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw badRequest('Link ảnh không hợp lệ. Dán URL đầy đủ, bắt đầu bằng https://');
+  }
+
+  if (parsed.protocol !== 'https:') {
+    throw badRequest('Link ảnh phải bắt đầu bằng https:// — ảnh http:// sẽ bị trình duyệt chặn.');
+  }
+
+  if (parsed.hostname === 'drive.google.com') {
+    // https://drive.google.com/file/d/<ID>/view → the direct image endpoint
+    const fromPath = parsed.pathname.match(/^\/file\/d\/([^/]+)/);
+    if (fromPath?.[1]) return `https://lh3.googleusercontent.com/d/${fromPath[1]}`;
+
+    // https://drive.google.com/open?id=<ID> and ?export=view&id=<ID>
+    const fromQuery = parsed.searchParams.get('id');
+    if (fromQuery) return `https://lh3.googleusercontent.com/d/${fromQuery}`;
+  }
+
+  return url;
+}
+
 function validate(data: PostInput) {
   const title = String(data?.title ?? '').trim();
   if (!title) throw badRequest('Thiếu tiêu đề.');
@@ -151,7 +190,7 @@ function validate(data: PostInput) {
     category,
     slug,
     excerpt: String(data?.excerpt ?? '').trim().slice(0, 400),
-    coverUrl: String(data?.coverUrl ?? '').trim() || null,
+    coverUrl: normaliseCoverUrl(String(data?.coverUrl ?? '')),
   };
 }
 

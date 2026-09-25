@@ -143,6 +143,9 @@ export function PostEditor({ post, onClose }: { post: AdminPost | null; onClose:
               placeholder="https://…"
               className={FIELD}
             />
+            <p className="mt-1 text-[11px] text-slate-400">
+              Phải là link https. Link chia sẻ Google Drive được tự chuyển sang dạng ảnh trực tiếp.
+            </p>
           </div>
 
           <div>
