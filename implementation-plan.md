@@ -1,6 +1,27 @@
 # Implementation Plan — Repo `hbac`: landing page công khai + CMS bài viết
 
-> **Trạng thái:** chờ duyệt. Chưa viết dòng code nào, chưa tạo repo nào.
+> **Trạng thái:** ĐÃ CHỐT QUYẾT ĐỊNH, bắt đầu thi công.
+
+## Quyết định đã chốt
+
+| # | Vấn đề | Chốt |
+|---|---|---|
+| 1 | "Clone DB" | **Import từ Google Sheet cũ** bằng `tools/migrate-sheets-to-d1.mjs` |
+| 2 | Deploy | **Bạn chạy `npx wrangler login`**, sau đó tôi tạo D1/KV và deploy |
+| 3 | Lịch sử git | **Mang toàn bộ 138 commit** |
+| 4 | Repo `hbac-finance` cũ | **Giữ nguyên, phát triển song song** |
+| 5 | Ngôn ngữ | **Chỉ tiếng Việt** |
+| 6 | Ảnh bài viết | **Dán URL**, chưa dùng R2 |
+| 7 | Ban điều hành | **Bỏ hẳn khối này** khỏi landing page |
+| 8 | Tên miền | **workers.dev** trước, domain riêng sau |
+
+### Hệ quả của quyết định 4 và 8, ghi lại để không quên
+
+**Hai repo song song** nghĩa là mọi sửa lỗi ở `hbac-finance` phải tự tay mang sang `hbac` (và ngược lại). Không có cơ chế nào tự đồng bộ. Nếu về sau thấy phiền thì archive `hbac-finance` là xong.
+
+**`workers.dev` không cấu hình được SPF/DKIM**, nên email nhắc nợ **dễ vào Spam**. Cấu hình mail vẫn chạy, chỉ là tỉ lệ vào hộp thư chính thấp. Khi có domain riêng thì đổi `PUBLIC_APP_URL` trong `system_config` và trỏ DNS là xong — không phải sửa code.
+
+**Bỏ khối ban điều hành** cũng loại luôn rủi ro lớn nhất tôi nêu ở mục 7: không còn bất kỳ lý do nào để một endpoint công khai chạm vào bảng `members`.
 
 ## Tóm tắt yêu cầu
 
