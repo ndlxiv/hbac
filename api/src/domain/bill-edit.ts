@@ -8,6 +8,7 @@ import { badRequest, forbidden, notFound } from '../lib/errors';
 import { transferContent } from '../lib/qr';
 import { splitEqually } from './bills';
 import { billCancelled, billChanged } from './events';
+import { ineligibleForNewBill } from './membership';
 
 /**
  * Editing and cancelling bills.
@@ -202,9 +203,13 @@ export async function updateBill(
   }
 
   const { results: memberRows } = await env.DB.prepare(
-    `SELECT id, full_name FROM members WHERE id IN (${memberIds.map(() => '?').join(',')})`,
-  ).bind(...memberIds.map(Number)).all<{ id: number; full_name: string }>();
+    `SELECT id, full_name, status, active FROM members WHERE id IN (${memberIds.map(() => '?').join(',')})`,
+  ).bind(...memberIds.map(Number)).all<{ id: number; full_name: string; status: string; active: number }>();
   if (memberRows.length !== memberIds.length) throw badRequest('Có thành viên không tồn tại.');
+  // Someone already on the bill may stay on it; nobody new who has left the club may be added.
+  const onBill = new Set(splits.map((s) => String(s.member_id)));
+  const offBill = ineligibleForNewBill(memberRows.filter((r) => !onBill.has(String(r.id))));
+  if (offBill.length > 0) throw badRequest(`Không thể thêm cựu thành viên hoặc tài khoản bị khoá vào bill: ${offBill.join(', ')}.`);
 
   const club = await getConfigValue(env.DB, 'CLUB_NAME', 'HBAC');
   const nameById = new Map(memberRows.map((r) => [String(r.id), r.full_name]));

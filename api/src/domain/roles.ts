@@ -3,6 +3,7 @@ import { logEvent } from '../db/log';
 import { getRoleSummary, listRoleSummaries, otherActiveAdministrators, roleIdsOf } from '../db/roles';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
+import { deliver } from './inbox';
 import { assertCanGrant, changedRoleIds, sanitizeRoleIds, sanitizeRoleInput } from './rbac';
 
 /**
@@ -105,10 +106,11 @@ export async function deleteRole(env: Env, actor: Me, roleId: number): Promise<O
 
 export async function setMemberRoles(env: Env, actor: Me, memberId: string, roleIdsInput: unknown): Promise<Ok> {
   const id = Number(memberId);
-  const target = await env.DB.prepare('SELECT id, full_name, active FROM members WHERE id = ?')
+  const target = await env.DB.prepare('SELECT id, full_name, active, status FROM members WHERE id = ?')
     .bind(id)
-    .first<{ id: number; full_name: string; active: number }>();
+    .first<{ id: number; full_name: string; active: number; status: string }>();
   if (!target) throw notFound('Không tìm thấy thành viên.');
+  if (target.status === 'alumni') throw badRequest(`${target.full_name} là cựu thành viên nên không giữ vai trò được. Kích hoạt lại trước.`);
 
   const next = sanitizeRoleIds(roleIdsInput);
   const all = new Map((await listRoleSummaries(env.DB)).map((r) => [r.id, r]));
@@ -128,12 +130,39 @@ export async function setMemberRoles(env: Env, actor: Me, memberId: string, role
     throw badRequest('Không thể bỏ vai trò Quản trị viên của người cuối cùng đang giữ nó.');
   }
 
+  const granted = next.filter((rid) => !current.includes(rid));
+  const revoked = current.filter((rid) => !next.includes(rid));
+  const history = (rid: number, action: 'grant' | 'revoke') =>
+    env.DB.prepare(
+      `INSERT INTO role_history (member_id, role_id, role_name, gen_id, action, by_member_id)
+       SELECT ?, r.id, r.name, (SELECT id FROM generations WHERE status = 'current'), ?, ? FROM roles r WHERE r.id = ?`,
+    ).bind(id, action, Number(actor.memberId), rid);
+
   await env.DB.batch([
     env.DB.prepare('DELETE FROM member_roles WHERE member_id = ?').bind(id),
     ...next.map((rid) => env.DB.prepare('INSERT INTO member_roles (member_id, role_id) VALUES (?, ?)').bind(id, rid)),
+    ...granted.map((rid) => history(rid, 'grant')),
+    ...revoked.map((rid) => history(rid, 'revoke')),
   ]);
 
   const names = next.map((rid) => all.get(rid)!.name);
   await logEvent(env.DB, 'INFO', 'SET_ROLES', `${target.full_name} → [${names.join(', ') || 'không có'}]`, actor.fullName);
+
+  if (granted.length) {
+    await deliver(env, [id], {
+      kind: 'ROLE_GRANTED',
+      title: `Bạn nhận vai trò ${granted.map((rid) => all.get(rid)!.name).join(', ')}`,
+      body: `${actor.fullName} vừa gán. Xem ghi chú bàn giao của người tiền nhiệm trong hồ sơ của bạn.`,
+      link: `/members/${id}`,
+    });
+  }
+  if (revoked.length) {
+    await deliver(env, [id], {
+      kind: 'ROLE_REVOKED',
+      title: `Bạn thôi giữ vai trò ${revoked.map((rid) => all.get(rid)!.name).join(', ')}`,
+      body: `${actor.fullName} vừa cập nhật vai trò của bạn.`,
+      link: `/members/${id}`,
+    });
+  }
   return { success: true };
 }

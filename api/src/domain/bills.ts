@@ -1,6 +1,7 @@
 import type { BillAction, BillActionResult, CreateBillInput, CreateBillResult, Me, MyCreatedBill } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { billOpened, billPendingApproval } from './events';
+import { ineligibleForNewBill } from './membership';
 import { can } from './rbac';
 import { logEvent } from '../db/log';
 import type { BillRow } from '../db/types';
@@ -61,22 +62,28 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
     amounts = splitEqually(total, memberIds);
   }
 
+  // Alumni still sign in to settle old bills, but do not start new ones.
+  if (actor.status === 'alumni') throw badRequest('Cựu thành viên không tạo bill mới được.');
+
   // Someone who could approve the bill anyway skips the queue.
   const status = can(actor, 'bills.approve') ? 'OPEN' : 'PENDING_APPROVAL';
   const club = await getConfigValue(env.DB, 'CLUB_NAME', 'HBAC');
 
   const { results: memberRows } = await env.DB.prepare(
-    `SELECT id, full_name, bank_code, bank_number, bank_owner FROM members WHERE id IN (${memberIds.map(() => '?').join(',')})`,
+    `SELECT id, full_name, bank_code, bank_number, bank_owner, status, active FROM members WHERE id IN (${memberIds.map(() => '?').join(',')})`,
   )
     .bind(...memberIds.map(Number))
-    .all<{ id: number; full_name: string; bank_code: string; bank_number: string; bank_owner: string }>();
+    .all<{ id: number; full_name: string; bank_code: string; bank_number: string; bank_owner: string; status: string; active: number }>();
 
   if (memberRows.length !== memberIds.length) throw badRequest('Có thành viên không tồn tại.');
+  const offBill = ineligibleForNewBill(memberRows);
+  if (offBill.length > 0) throw badRequest(`Không thể thêm cựu thành viên hoặc tài khoản bị khoá vào bill mới: ${offBill.join(', ')}.`);
 
-  const payer = await env.DB.prepare('SELECT id FROM members WHERE id = ?')
+  const payer = await env.DB.prepare('SELECT id, full_name, status, active FROM members WHERE id = ?')
     .bind(Number(data.paidByMemberId))
-    .first<{ id: number }>();
+    .first<{ id: number; full_name: string; status: string; active: number }>();
   if (!payer) throw badRequest('Người ứng tiền không tồn tại.');
+  if (ineligibleForNewBill([payer]).length > 0) throw badRequest(`${payer.full_name} không còn là thành viên nên không ứng tiền cho bill mới được.`);
 
   const billInsert = await env.DB.prepare(
     `INSERT INTO bills (description, total_amount, paid_by_member_id, split_type, bill_date, status, created_by)

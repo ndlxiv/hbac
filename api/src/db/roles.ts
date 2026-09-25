@@ -107,7 +107,7 @@ export async function otherActiveAdministrators(db: D1Database, excludeMemberId:
        FROM members m
        JOIN member_roles mr ON mr.member_id = m.id
        JOIN roles r ON r.id = mr.role_id
-       WHERE r.is_system = 1 AND m.active = 1 AND m.id != ?`,
+       WHERE r.is_system = 1 AND m.active = 1 AND m.status = 'active' AND m.id != ?`,
     )
     .bind(excludeMemberId)
     .first<{ n: number }>();

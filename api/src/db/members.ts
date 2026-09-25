@@ -20,16 +20,20 @@ export function toMember(row: MemberRow, roles: RoleRef[] = []): Member {
     bankOwner: row.bank_owner,
     roles,
     active: row.active === 1,
+    status: row.status === 'alumni' ? 'alumni' : 'active',
+    genName: row.gen_name ?? null,
   };
 }
 
 // members.role is deliberately not selected: roles come from member_roles now,
 // and reading the old column anywhere would let it quietly regain meaning.
-const MEMBER_COLUMNS = 'id, full_name, email, bank_code, bank_number, bank_owner, active';
+const MEMBER_COLUMNS =
+  'm.id, m.full_name, m.email, m.bank_code, m.bank_number, m.bank_owner, m.active, m.status, m.gen_id, g.name AS gen_name';
+const FROM_MEMBERS = 'FROM members m LEFT JOIN generations g ON g.id = m.gen_id';
 
 export async function listMembers(db: D1Database): Promise<Member[]> {
   const [{ results }, roles] = await Promise.all([
-    db.prepare(`SELECT ${MEMBER_COLUMNS} FROM members ORDER BY id`).all<MemberRow>(),
+    db.prepare(`SELECT ${MEMBER_COLUMNS} ${FROM_MEMBERS} ORDER BY m.id`).all<MemberRow>(),
     roleRefsByMember(db),
   ]);
   return results.map((r) => toMember(r, roles.get(r.id)));
@@ -37,7 +41,7 @@ export async function listMembers(db: D1Database): Promise<Member[]> {
 
 export async function getMemberById(db: D1Database, id: number): Promise<Member | null> {
   const row = await db
-    .prepare(`SELECT ${MEMBER_COLUMNS} FROM members WHERE id = ?`)
+    .prepare(`SELECT ${MEMBER_COLUMNS} ${FROM_MEMBERS} WHERE m.id = ?`)
     .bind(id)
     .first<MemberRow>();
   if (!row) return null;
@@ -50,11 +54,11 @@ export async function getMemberById(db: D1Database, id: number): Promise<Member 
  */
 export async function getAuthRowByEmail(db: D1Database, email: string): Promise<MemberRow | null> {
   return db
-    .prepare('SELECT * FROM members WHERE email = ? COLLATE NOCASE')
+    .prepare(`SELECT m.*, g.name AS gen_name ${FROM_MEMBERS} WHERE m.email = ? COLLATE NOCASE`)
     .bind(email.trim())
     .first<MemberRow>();
 }
 
 export async function getAuthRowById(db: D1Database, id: number): Promise<MemberRow | null> {
-  return db.prepare('SELECT * FROM members WHERE id = ?').bind(id).first<MemberRow>();
+  return db.prepare(`SELECT m.*, g.name AS gen_name ${FROM_MEMBERS} WHERE m.id = ?`).bind(id).first<MemberRow>();
 }

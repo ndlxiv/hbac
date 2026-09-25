@@ -6,6 +6,7 @@
  * that pairing is the whole reason the types live outside both apps.
  */
 
+import type { MemberStatus } from './generations.js';
 import type { Permission, RoleRef } from './permissions.js';
 
 /** Bill lifecycle. PENDING_APPROVAL only ever applies to member-created bills. */
@@ -32,7 +33,12 @@ export interface Member {
   bankOwner: string;
   /** Empty for an ordinary member. Permissions are the union over these. */
   roles: RoleRef[];
+  /** False = locked out (cannot sign in). Independent of `status`. */
   active: boolean;
+  /** 'alumni' = left the club: can sign in to settle up, but is off new bills and holds no roles. */
+  status: MemberStatus;
+  /** The gen this member joined in. */
+  genName: string | null;
 }
 
 /**

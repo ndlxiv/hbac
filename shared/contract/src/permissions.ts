@@ -15,6 +15,11 @@ export const PERMISSIONS = {
     description: 'Thêm, sửa, mời, ngừng/kích hoạt thành viên và gán vai trò.',
     group: 'Thành viên',
   },
+  'generations.manage': {
+    label: 'Quản lý gen & bàn giao',
+    description: 'Chuyển sang gen mới: thêm thành viên mới, chuyển người rời đi thành cựu thành viên, chuyển giao vai trò.',
+    group: 'Thành viên',
+  },
   'roles.manage': {
     label: 'Quản lý vai trò',
     description: 'Tạo, sửa, xoá vai trò và chọn quyền cho từng vai trò.',

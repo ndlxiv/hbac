@@ -14,14 +14,33 @@ export interface NewNotification {
   announcementId?: number;
 }
 
+/**
+ * D1 binds at most 100 parameters per statement and counts every statement
+ * toward a per-request query limit, so rows go in as multi-row INSERTs of 16
+ * (16 × 6 = 96 parameters): a club-wide message to 300 people is 19
+ * statements, not 300.
+ */
+const ROWS_PER_INSERT = 16;
+const COLUMNS = '(member_id, kind, title, body, link, announcement_id)';
+
+function insertRows(db: D1Database, rows: Array<[number, string, string, string, string | null, number | null]>): D1PreparedStatement[] {
+  const out: D1PreparedStatement[] = [];
+  for (let i = 0; i < rows.length; i += ROWS_PER_INSERT) {
+    const chunk = rows.slice(i, i + ROWS_PER_INSERT);
+    out.push(
+      db
+        .prepare(`INSERT INTO notifications ${COLUMNS} VALUES ${chunk.map(() => '(?, ?, ?, ?, ?, ?)').join(', ')}`)
+        .bind(...chunk.flat()),
+    );
+  }
+  return out;
+}
+
 /** One row per recipient, in a single atomic batch. */
 export async function insertNotifications(db: D1Database, memberIds: number[], n: NewNotification): Promise<void> {
   const unique = [...new Set(memberIds)];
   if (unique.length === 0) return;
-  const stmt = db.prepare(
-    'INSERT INTO notifications (member_id, kind, title, body, link, announcement_id) VALUES (?, ?, ?, ?, ?, ?)',
-  );
-  await db.batch(unique.map((id) => stmt.bind(id, n.kind, n.title, n.body, n.link, n.announcementId ?? null)));
+  await db.batch(insertRows(db, unique.map((id) => [id, n.kind, n.title, n.body, n.link, n.announcementId ?? null])));
 }
 
 /** Different content per recipient (e.g. each member's own amount), one batch. */
@@ -30,10 +49,7 @@ export async function insertNotificationsEach(
   items: Array<{ memberId: number } & NewNotification>,
 ): Promise<void> {
   if (items.length === 0) return;
-  const stmt = db.prepare(
-    'INSERT INTO notifications (member_id, kind, title, body, link, announcement_id) VALUES (?, ?, ?, ?, ?, ?)',
-  );
-  await db.batch(items.map((n) => stmt.bind(n.memberId, n.kind, n.title, n.body, n.link, n.announcementId ?? null)));
+  await db.batch(insertRows(db, items.map((n) => [n.memberId, n.kind, n.title, n.body, n.link, n.announcementId ?? null])));
 }
 
 /** Retention: read notifications older than `days` go. Unread ones stay until read. */
@@ -53,7 +69,7 @@ export async function activeHoldersOf(db: D1Database, permission: Permission): P
        JOIN member_roles mr ON mr.member_id = m.id
        JOIN roles r ON r.id = mr.role_id
        LEFT JOIN role_permissions rp ON rp.role_id = r.id AND rp.permission = ?
-       WHERE m.active = 1 AND (r.is_system = 1 OR rp.permission IS NOT NULL)`,
+       WHERE m.active = 1 AND m.status = 'active' AND (r.is_system = 1 OR rp.permission IS NOT NULL)`,
     )
     .bind(permission)
     .all<{ id: number }>();
@@ -63,7 +79,8 @@ export async function activeHoldersOf(db: D1Database, permission: Permission): P
 /** Resolves an audience to active member ids. Inactive members never receive anything. */
 export async function resolveAudience(db: D1Database, audience: Audience): Promise<number[]> {
   if (audience.kind === 'all') {
-    const { results } = await db.prepare('SELECT id FROM members WHERE active = 1').all<{ id: number }>();
+    // Alumni are out of club-wide news; they still get what concerns their own money.
+    const { results } = await db.prepare("SELECT id FROM members WHERE active = 1 AND status = 'active'").all<{ id: number }>();
     return results.map((r) => r.id);
   }
   const ids = audience.kind === 'members' ? audience.memberIds.map(Number) : audience.roleIds;
@@ -71,9 +88,9 @@ export async function resolveAudience(db: D1Database, audience: Audience): Promi
   const marks = ids.map(() => '?').join(',');
   const sql =
     audience.kind === 'members'
-      ? `SELECT id FROM members WHERE active = 1 AND id IN (${marks})`
+      ? `SELECT id FROM members WHERE active = 1 AND status = 'active' AND id IN (${marks})`
       : `SELECT DISTINCT m.id FROM members m JOIN member_roles mr ON mr.member_id = m.id
-         WHERE m.active = 1 AND mr.role_id IN (${marks})`;
+         WHERE m.active = 1 AND m.status = 'active' AND mr.role_id IN (${marks})`;
   const { results } = await db.prepare(sql).bind(...ids).all<{ id: number }>();
   return results.map((r) => r.id);
 }

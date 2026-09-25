@@ -17,6 +17,10 @@ import {
 } from '../domain/members';
 import { createRole, deleteRole, listRoles, setMemberRoles, updateRole } from '../domain/roles';
 import { deleteMedia, listMedia, uploadImage } from '../domain/media';
+import {
+  getHandoverContext, getHandoverNotes, getMemberProfile, getMemberStanding, listAllGenerations, previewHandover,
+  saveHandoverNote, setMemberStatus, startNewGeneration, updateGeneration,
+} from '../domain/generations';
 import { getSiteContent } from '../domain/site-content';
 import { getSiteContentForEdit, updateSiteContent } from '../domain/site-content-admin';
 import {
@@ -123,6 +127,18 @@ export const handlers: Record<ActionName, Handler> = {
   listAnnouncements: (env) => listAnnouncements(env),
   sendAnnouncement: (env, m, [data]) => sendAnnouncement(env, must(m), data),
   deleteAnnouncement: (env, m, [id]) => deleteAnnouncement(env, must(m), Number(id)),
+
+  // --- Generations and membership lifecycle ---
+  listGenerations: (env) => listAllGenerations(env),
+  updateGeneration: (env, m, [genId, data]) => updateGeneration(env, must(m), Number(genId), data),
+  getHandoverContext: (env) => getHandoverContext(env),
+  previewHandover: (env, m, [plan]) => previewHandover(env, must(m), plan as never),
+  startNewGeneration: (env, m, [plan]) => startNewGeneration(env, must(m), plan as never),
+  setMemberStatus: (env, m, [memberId, status, reason]) => setMemberStatus(env, must(m), String(memberId), status, reason),
+  getMemberStanding: (env, _m, [memberId]) => getMemberStanding(env, String(memberId)),
+  getMemberProfile: (env, _m, [memberId]) => getMemberProfile(env, String(memberId)),
+  getHandoverNotes: (env, m, [roleId]) => getHandoverNotes(env, must(m), Number(roleId)),
+  saveHandoverNote: (env, m, [roleId, content]) => saveHandoverNote(env, must(m), Number(roleId), content),
 
   // --- Roles ---
   listRoles: (env) => listRoles(env),

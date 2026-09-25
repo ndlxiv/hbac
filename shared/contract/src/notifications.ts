@@ -19,7 +19,12 @@ export type NotificationKind =
   | 'PAYMENT_SETTLED'
   | 'PAYMENT_UNSETTLED'
   | 'DEBT_REMINDER'
-  | 'ANNOUNCEMENT';
+  | 'ANNOUNCEMENT'
+  | 'ROLE_GRANTED'
+  | 'ROLE_REVOKED'
+  | 'GEN_STARTED'
+  | 'MEMBER_LEFT'
+  | 'MEMBER_RETURNED';
 
 export interface AppNotification {
   id: number;

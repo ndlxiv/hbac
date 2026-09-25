@@ -49,6 +49,12 @@ export function assertCanGrant(actor: Pick<Me, 'permissions' | 'fullName'>, role
   }
 }
 
+/** The permissions `actor` lacks to grant or revoke `role`; empty when allowed. The non-throwing twin of assertCanGrant. */
+export function missingToGrant(actorPermissions: readonly Permission[], role: RoleGrant): Permission[] {
+  const needed = role.isSystem ? PERMISSION_NAMES : role.permissions.filter(isPermission);
+  return needed.filter((p) => !actorPermissions.includes(p));
+}
+
 /** The roles that differ between two assignments: added ∪ removed. */
 export function changedRoleIds(current: readonly number[], next: readonly number[]): number[] {
   const a = new Set(current);

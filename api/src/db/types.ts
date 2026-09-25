@@ -10,6 +10,13 @@ export interface MemberRow {
   /** Legacy column, no longer read. Roles live in member_roles. */
   role?: 'admin' | 'member';
   active: number;
+  /** 'alumni' = left the club. */
+  status: 'active' | 'alumni';
+  gen_id: number | null;
+  /** Joined from generations where the query selects it. */
+  gen_name?: string | null;
+  left_at?: string | null;
+  left_reason?: string;
   password_hash: string | null;
   token_version: number;
 }

@@ -30,6 +30,10 @@ import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { Announcement, AnnouncementInput, NotificationFilter, NotificationPage } from './notifications.js';
 import type { MediaItem, UploadImageInput } from './media.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
+import type {
+  Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
+  MemberStanding, MemberStatus, RoleHandoverNotes,
+} from './generations.js';
 
 /**
  * public = no credential. session = any signed-in member. A Permission = a
@@ -107,6 +111,21 @@ export const ACTIONS = {
   getBillDetail:        { method: 'GET',   path: '/bills/:billId',        args: ['billId'],                         auth: 'session' },
   updateBill:           { method: 'PATCH', path: '/bills/:billId',        args: ['billId', 'data'],                 auth: 'session' },
   cancelBill:           { method: 'POST',  path: '/bills/:billId/cancel', args: ['billId', 'reason'],               auth: 'session' },
+
+  // --- Generations and the membership lifecycle ---
+  listGenerations:      { method: 'GET',   path: '/generations',                   args: [],                                  auth: 'session' },
+  updateGeneration:     { method: 'PATCH', path: '/generations/:genId',            args: ['genId', 'data'],                   auth: 'generations.manage' },
+  getHandoverContext:   { method: 'GET',   path: '/generations/handover/context',  args: [],                                  auth: 'generations.manage' },
+  previewHandover:      { method: 'POST',  path: '/generations/handover/preview',  args: ['plan'],                            auth: 'generations.manage' },
+  startNewGeneration:   { method: 'POST',  path: '/generations/handover',          args: ['plan'],                            auth: 'generations.manage' },
+  // One member leaving (→ alumni) or coming back, outside a gen change.
+  setMemberStatus:      { method: 'PATCH', path: '/members/:memberId/status',      args: ['memberId', 'status', 'reason'],    auth: 'members.manage' },
+  getMemberStanding:    { method: 'GET',   path: '/members/:memberId/standing',    args: ['memberId'],                        auth: 'members.manage' },
+  // Directory profile: any member may look up any other (no bank details).
+  getMemberProfile:     { method: 'GET',   path: '/members/:memberId/profile',     args: ['memberId'],                        auth: 'session' },
+  // Handover notes: role holders and generation managers, checked in-handler.
+  getHandoverNotes:     { method: 'GET',   path: '/roles/:roleId/handover-notes',  args: ['roleId'],                          auth: 'session' },
+  saveHandoverNote:     { method: 'PATCH', path: '/roles/:roleId/handover-notes',  args: ['roleId', 'content'],               auth: 'session' },
 
   // --- Roles. Listing is open to every member: role names are not secret,
   //     and the members screen needs them to render chips. ---
@@ -216,6 +235,17 @@ export interface ApiSignatures {
   listAnnouncements: [[], Announcement[]];
   sendAnnouncement: [[data: AnnouncementInput], Announcement];
   deleteAnnouncement: [[announcementId: number], Ok];
+
+  listGenerations: [[], Generation[]];
+  updateGeneration: [[genId: number, data: GenerationInput], Generation];
+  getHandoverContext: [[], HandoverContext];
+  previewHandover: [[plan: HandoverPlan], HandoverPreview];
+  startNewGeneration: [[plan: HandoverPlan], HandoverResult];
+  setMemberStatus: [[memberId: string, status: MemberStatus, reason: string], Ok];
+  getMemberStanding: [[memberId: string], MemberStanding];
+  getMemberProfile: [[memberId: string], MemberProfile];
+  getHandoverNotes: [[roleId: number], RoleHandoverNotes];
+  saveHandoverNote: [[roleId: number, content: string], RoleHandoverNotes];
 
   listRoles: [[], RoleSummary[]];
   createRole: [[data: RoleInput], RoleSummary];
