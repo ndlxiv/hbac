@@ -1,9 +1,10 @@
-import { ACTIONS, ACTION_NAMES, pathParams, type ActionName, type HttpMethod } from '@hbac/contract';
+import { ACTIONS, ACTION_NAMES, pathParams, type ActionName, type HttpMethod, type Member } from '@hbac/contract';
 import { Hono } from 'hono';
 import { logEvent } from './db/log';
-import { requireAdmin, requireSession } from './domain/auth';
+import type { LogLevel } from '@hbac/contract';
+import { requireSession } from './domain/auth';
 import type { Env } from './env';
-import { AppError } from './lib/errors';
+import { AppError, forbidden } from './lib/errors';
 import { handlers } from './routes/handlers';
 import { runScheduled } from './scheduled';
 
@@ -14,7 +15,9 @@ import { runScheduled } from './scheduled';
  * trickery the Apps Script deployment needed to dodge a preflight it could not
  * answer.
  */
-const app = new Hono<{ Bindings: Env }>();
+/** `member` is stashed on the context so the error handler can name who a
+ *  rejected request came from. */
+const app = new Hono<{ Bindings: Env; Variables: { member: Member | null } }>();
 
 app.get('/api/health', (c) => c.json({ ok: true, environment: c.env.ENVIRONMENT }));
 
@@ -38,12 +41,23 @@ for (const name of ACTION_NAMES) {
     const header = c.req.header('Authorization') ?? '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : null;
 
-    const member =
-      spec.auth === 'admin'
-        ? await requireAdmin(env, token)
-        : spec.auth === 'session'
-          ? await requireSession(env, token)
-          : null;
+    /**
+     * Resolve the session BEFORE checking the role, and stash the member as
+     * soon as it is known.
+     *
+     * Doing the admin check inside requireAdmin threw before the member
+     * reached the context, so every refused admin request was logged against
+     * "Ẩn danh" — the audit trail lost exactly the name it most needed.
+     */
+    let member: Member | null = null;
+    if (spec.auth !== 'public') {
+      member = await requireSession(env, token);
+      c.set('member', member);
+
+      if (spec.auth === 'admin' && member.role !== 'admin') {
+        throw forbidden(`${member.fullName} không phải admin`);
+      }
+    }
 
     // Rebuild the positional argument list the handler expects.
     const args: unknown[] = params.map((p) => c.req.param(p));
@@ -83,16 +97,44 @@ for (const name of ACTION_NAMES) {
  * infrastructure fault and returns a generic message while the detail goes to
  * the log. Same rule the Apps Script gateway had, enforced by type here.
  */
+/**
+ * Error boundary — and the place every failure gets recorded.
+ *
+ * Successes were already logged by the handlers; failures were not, so a
+ * rejected login, a forbidden action or a refused payment confirmation left no
+ * trace at all. Those are precisely the lines an audit log exists for, so they
+ * are written here, once, for every path.
+ *
+ * Only AppError messages reach the client. Anything else is a bug or an
+ * infrastructure fault: the client gets a generic message, the detail goes to
+ * the log.
+ */
 app.onError(async (err, c) => {
+  const where = `${c.req.method} ${c.req.path}`;
+  const actor = c.get('member')?.fullName ?? 'Ẩn danh';
+
   if (err instanceof AppError) {
+    // 4xx that indicate a blocked attempt (auth, permission, throttling) are
+    // WARN — someone tried something they could not do. Plain validation
+    // failures are INFO: expected, but still worth a trail.
+    const level: LogLevel =
+      err.status >= 500 ? 'ERROR' : [401, 403, 429].includes(err.status) ? 'WARN' : 'INFO';
+
+    const detail = err.context ? `${where} → ${err.code} (${err.context})` : `${where} → ${err.code}`;
+    try {
+      await logEvent(c.env.DB, level, 'REQUEST_REJECTED', detail, actor);
+    } catch {
+      // Never let a logging failure replace the response.
+    }
     return c.json({ success: false, error: err.code }, err.status as never);
   }
+
   const message = err instanceof Error ? err.message : String(err);
   console.error('unhandled:', message, err);
   try {
-    await logEvent(c.env.DB, 'ERROR', 'UNHANDLED', `${c.req.method} ${c.req.path}: ${message}`);
+    await logEvent(c.env.DB, 'ERROR', 'UNHANDLED', `${where}: ${message}`, actor);
   } catch {
-    // Never let a logging failure replace the response.
+    // As above.
   }
   return c.json({ success: false, error: 'Đã xảy ra lỗi, vui lòng thử lại.' }, 500);
 });

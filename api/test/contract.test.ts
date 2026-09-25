@@ -59,3 +59,28 @@ describe('API contract', () => {
     }
   });
 });
+
+/**
+ * Guards for the two rules the business stated explicitly.
+ * They are enforced server-side; these pin the declarations that make that
+ * enforcement reachable.
+ */
+describe('stated business rules', () => {
+  it('keeps the audit log admin-only', () => {
+    // The log contains member emails and every rejected attempt; a member must
+    // not be able to read it.
+    expect(ACTIONS.getLogs.auth).toBe('admin');
+  });
+
+  it('routes payment review through the bill, so the payer can be checked', () => {
+    // The billId must be in the path: the handler looks up the bill's payer and
+    // compares it to the caller. Without it there is nothing to check against.
+    expect(pathParams(ACTIONS.reviewPayment.path)).toContain('billId');
+  });
+
+  it('keeps the club-wide payment list admin-only and separate from the actionable one', () => {
+    expect(ACTIONS.getAllPendingPayments.auth).toBe('admin');
+    expect(ACTIONS.getPendingPaymentsForOwner.auth).toBe('session');
+    expect(ACTIONS.getAllPendingPayments.path).not.toBe(ACTIONS.getPendingPaymentsForOwner.path);
+  });
+});

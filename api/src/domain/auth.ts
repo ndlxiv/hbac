@@ -48,7 +48,7 @@ export async function requireSession(env: Env, token: string | null): Promise<Me
 
 export async function requireAdmin(env: Env, token: string | null): Promise<Member> {
   const member = await requireSession(env, token);
-  if (member.role !== 'admin') throw forbidden();
+  if (member.role !== 'admin') throw forbidden(`${member.fullName} không phải admin`);
   return member;
 }
 
@@ -62,7 +62,7 @@ export async function login(env: Env, email: string, password: string): Promise<
 
   const attemptsKey = kLoginAttempts(email);
   const attempts = Number((await env.CACHE.get(attemptsKey)) ?? 0);
-  if (attempts >= AUTH.LOGIN_MAX_ATTEMPTS) throw tooManyRequests('LOGIN_LOCKED');
+  if (attempts >= AUTH.LOGIN_MAX_ATTEMPTS) throw tooManyRequests('LOGIN_LOCKED', email);
 
   const row = await getAuthRowByEmail(env.DB, email);
 
@@ -75,11 +75,13 @@ export async function login(env: Env, email: string, password: string): Promise<
 
   if (!row || !ok) {
     await env.CACHE.put(attemptsKey, String(attempts + 1), { expirationTtl: AUTH.LOGIN_LOCKOUT_SECONDS });
-    if (row && !row.password_hash) throw new AppError('NO_PASSWORD_SET', 401);
-    throw unauthorized('LOGIN_FAILED');
+    if (row && !row.password_hash) throw new AppError('NO_PASSWORD_SET', 401, email);
+    // The email is the point of this log line: five of these for one address
+    // is someone guessing, five for five addresses is someone scanning.
+    throw unauthorized('LOGIN_FAILED', `attempt ${attempts + 1}/${AUTH.LOGIN_MAX_ATTEMPTS} · ${email}`);
   }
 
-  if (row.active !== 1) throw unauthorized('ACCOUNT_INACTIVE');
+  if (row.active !== 1) throw unauthorized('ACCOUNT_INACTIVE', email);
 
   await env.CACHE.delete(attemptsKey);
 
@@ -97,11 +99,12 @@ export async function login(env: Env, email: string, password: string): Promise<
 export async function requestPasswordCode(env: Env, email: string): Promise<{ success: true }> {
   if (!isEmail(email)) throw badRequest('Email không hợp lệ.');
 
-  if (await env.CACHE.get(kOtpCooldown(email))) throw tooManyRequests('OTP_COOLDOWN');
+  if (await env.CACHE.get(kOtpCooldown(email))) throw tooManyRequests('OTP_COOLDOWN', email);
 
   const globalKey = kOtpGlobal();
   const issued = Number((await env.CACHE.get(globalKey)) ?? 0);
-  if (issued >= AUTH.OTP_GLOBAL_PER_HOUR) throw tooManyRequests('OTP_COOLDOWN');
+  // Account-wide cap hit: this is an email-bomb attempt, not a user mistake.
+  if (issued >= AUTH.OTP_GLOBAL_PER_HOUR) throw tooManyRequests('OTP_COOLDOWN', `global cap ${issued} · ${email}`);
 
   const row = await getAuthRowByEmail(env.DB, email);
 

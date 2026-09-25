@@ -6,7 +6,8 @@ import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import {
-  useApproveBill, useMyCreatedBills, usePendingBills, usePendingPayments, useRejectBill, useReviewPayment,
+  useAllPendingPayments, useApproveBill, useMyCreatedBills, usePendingBills, usePendingPayments,
+  useRejectBill, useReviewPayment,
 } from '../../services/queries';
 
 const STATUS_BADGE: Record<BillStatus, { label: string; cls: string }> = {
@@ -26,6 +27,7 @@ export function Approvals() {
   // admin-only requests — rather than the component branching around them.
   const bills = usePendingBills();
   const payments = usePendingPayments();
+  const allPayments = useAllPendingPayments();
   const createdBills = useMyCreatedBills();
 
   const approveBillMut = useApproveBill();
@@ -93,6 +95,11 @@ export function Approvals() {
   }
 
   const paymentList = payments.data ?? [];
+  // Oversight only. Excludes the ones already actionable above, so the admin
+  // does not see the same row twice.
+  const othersPending = (allPayments.data ?? []).filter(
+    (p) => !paymentList.some((mine) => mine.billId === p.billId && mine.memberId === p.memberId),
+  );
   const billList = bills.data ?? [];
   const createdList = createdBills.data ?? [];
 
@@ -104,11 +111,11 @@ export function Approvals() {
 
       <div className="space-y-3">
         <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">
-          {isAdmin ? 'Thanh toán chờ duyệt' : 'Thanh toán chờ bạn duyệt'} ({paymentList.length})
+          Thanh toán chờ bạn duyệt ({paymentList.length})
         </h3>
         {paymentList.length === 0 && (
           <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">
-            {isAdmin ? 'Không có khoản nào chờ duyệt' : 'Không có khoản nào chờ bạn duyệt'}
+            Không có khoản nào chờ bạn duyệt
           </p>
         )}
         {paymentList.map((p) => {
@@ -128,7 +135,6 @@ export function Approvals() {
                 </p>
                 <p className="truncate text-xs text-slate-400">
                   #{p.billId} · {p.description}
-                  {isAdmin && <> · Chủ bill: {p.payerName}</>}
                 </p>
               </div>
               <div className="flex shrink-0 gap-1.5">
@@ -151,6 +157,38 @@ export function Approvals() {
           );
         })}
       </div>
+
+      {isAdmin && othersPending.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">
+            Chờ người khác duyệt ({othersPending.length})
+          </h3>
+          <p className="text-xs text-slate-400">
+            Chỉ để theo dõi. Tiền vào tài khoản của người ứng nên chỉ họ xác nhận được.
+          </p>
+          {othersPending.map((p) => (
+            <div
+              key={`${p.billId}:${p.memberId}`}
+              className="flex items-center justify-between gap-2 rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-3 dark:border-navy-700 dark:bg-navy-900/40"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-slate-600 dark:text-slate-300">
+                  {p.memberName}{' '}
+                  <span className="font-bold text-slate-500 dark:text-slate-400">
+                    {p.amount.toLocaleString('vi-VN')}đ
+                  </span>
+                </p>
+                <p className="truncate text-xs text-slate-400">
+                  #{p.billId} · {p.description} · Chờ {p.payerName} duyệt
+                </p>
+              </div>
+              <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                Chờ duyệt
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {isAdmin && (
         <div className="space-y-3">

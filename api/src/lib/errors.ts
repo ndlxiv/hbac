@@ -12,14 +12,23 @@ export class AppError extends Error {
   constructor(
     public readonly code: ErrorCode | string,
     public readonly status: number = 400,
+    /**
+     * Extra detail for the audit log only — never sent to the client.
+     *
+     * Use it for the thing that makes a log line worth reading: the email a
+     * failed login was for, the bill a forbidden action targeted. Never put a
+     * password, token or other secret here.
+     */
+    public readonly context?: string,
   ) {
     super(code);
     this.name = 'AppError';
   }
 }
 
-export const unauthorized = (code: ErrorCode = 'AUTH_INVALID') => new AppError(code, 401);
-export const forbidden = () => new AppError('AUTH_FORBIDDEN', 403);
+export const unauthorized = (code: ErrorCode = 'AUTH_INVALID', context?: string) =>
+  new AppError(code, 401, context);
+export const forbidden = (context?: string) => new AppError('AUTH_FORBIDDEN', 403, context);
 export const notFound = (message: string) => new AppError(message, 404);
 export const badRequest = (message: string) => new AppError(message, 400);
-export const tooManyRequests = (code: ErrorCode) => new AppError(code, 429);
+export const tooManyRequests = (code: ErrorCode, context?: string) => new AppError(code, 429, context);

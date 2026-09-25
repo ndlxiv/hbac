@@ -53,14 +53,31 @@ export function usePendingBills() {
   return useQuery({ queryKey: qk.pendingBills, queryFn: () => api().getPendingBills(), enabled: isAdmin });
 }
 
+/**
+ * Payments this member can actually act on: the ones on bills they paid for.
+ *
+ * The same for an admin as for anyone else — approving means asserting the
+ * money reached your own account, which only the payer can know.
+ */
 export function usePendingPayments() {
-  const { isAdmin, token } = useAuth();
-  // An admin sees the club-wide queue; a member sees only bills they own.
-  // Separate cache keys so switching role cannot serve the wrong list.
+  const { token } = useAuth();
   return useQuery({
-    queryKey: qk.pendingPayments(isAdmin ? 'all' : 'mine'),
-    queryFn: () => (isAdmin ? api().getAllPendingPayments() : api().getPendingPaymentsForOwner()),
+    queryKey: qk.pendingPayments('mine'),
+    queryFn: () => api().getPendingPaymentsForOwner(),
     enabled: Boolean(token),
+  });
+}
+
+/**
+ * Club-wide pending payments, for admin oversight only. Read-only: an admin
+ * can see a payment is stuck but cannot confirm it on the payer's behalf.
+ */
+export function useAllPendingPayments() {
+  const { isAdmin } = useAuth();
+  return useQuery({
+    queryKey: qk.pendingPayments('all'),
+    queryFn: () => api().getAllPendingPayments(),
+    enabled: isAdmin,
   });
 }
 

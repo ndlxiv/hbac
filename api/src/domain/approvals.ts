@@ -27,7 +27,15 @@ export async function confirmMyPayment(env: Env, member: Member, billId: number)
   return { success: true };
 }
 
-/** Bill owner (or an admin) accepts or rejects a claimed payment. */
+/**
+ * The bill's payer accepts or rejects a claimed payment.
+ *
+ * ONLY the payer — not an admin. The money is supposed to land in the payer's
+ * own bank account, so they are the only person who can actually know whether
+ * it arrived. An admin approving on their behalf would be recording a fact
+ * nobody has verified, which is exactly the kind of entry that makes a debt
+ * ledger untrustworthy.
+ */
 export async function reviewPayment(
   env: Env,
   actor: Member,
@@ -38,8 +46,9 @@ export async function reviewPayment(
   const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(billId).first<BillRow>();
   if (!bill) throw notFound(`Không tìm thấy Bill #${billId}.`);
 
-  const isOwner = String(bill.paid_by_member_id) === String(actor.memberId);
-  if (!isOwner && actor.role !== 'admin') throw forbidden();
+  if (String(bill.paid_by_member_id) !== String(actor.memberId)) {
+    throw forbidden(`bill #${billId} do thành viên ${bill.paid_by_member_id} ứng tiền`);
+  }
 
   const next = approve ? 'PAID' : 'UNPAID';
   const res = await env.DB.prepare(
