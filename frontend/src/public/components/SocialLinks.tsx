@@ -2,8 +2,8 @@ import { Facebook } from 'lucide-react';
 
 /** The club's real community links. Edited here only. */
 export const SOCIAL = {
-  facebook: { href: 'https://www.facebook.com/hbac.bkhn', label: 'Fanpage HBAC', handle: 'facebook.com/hbac.bkhn' },
-  discord: { href: 'https://discord.gg/jRRy5eHskw', label: 'Discord HBAC', handle: 'discord.gg/jRRy5eHskw' },
+  facebook: { href: 'https://www.facebook.com/hbac.bkhn', label: 'Fanpage HBAC' },
+  discord: { href: 'https://discord.gg/jRRy5eHskw', label: 'Discord HBAC' },
 } as const;
 
 /** Discord's mark. lucide ships no brand icons for it, so it is inlined. */

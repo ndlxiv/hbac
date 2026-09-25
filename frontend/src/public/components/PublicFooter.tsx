@@ -11,6 +11,9 @@ export const CLUB = {
   address: 'Đại học Bách khoa Hà Nội, số 1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội',
 } as const;
 
+const SOCIAL_ICON =
+  'inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white text-slate-500 ring-1 ring-slate-200 transition-colors hover:text-brand-600 hover:ring-brand-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-900 dark:text-slate-300 dark:ring-navy-700 dark:hover:text-brand-300 dark:hover:ring-brand-500/40';
+
 export function PublicFooter() {
   return (
     <footer id="lien-he" className="border-t border-slate-200 bg-slate-50 dark:border-navy-800 dark:bg-navy-950">
@@ -40,27 +43,29 @@ export function PublicFooter() {
               <MapPin size={15} className="mt-0.5 shrink-0 text-brand-500" />
               <span>{CLUB.address}</span>
             </li>
-            <li className="flex items-start gap-2">
-              <Facebook size={15} className="mt-0.5 shrink-0 text-brand-500" />
-              <a
-                href={SOCIAL.facebook.href}
-                {...externalLinkProps}
-                className="hover:text-brand-600 dark:hover:text-brand-400"
-              >
-                {SOCIAL.facebook.handle}
-              </a>
-            </li>
-            <li className="flex items-start gap-2">
-              <DiscordIcon size={15} className="mt-0.5 shrink-0 text-brand-500" />
-              <a
-                href={SOCIAL.discord.href}
-                {...externalLinkProps}
-                className="hover:text-brand-600 dark:hover:text-brand-400"
-              >
-                Discord HBAC
-              </a>
-            </li>
           </ul>
+          <div className="mt-4 flex gap-2">
+            <a
+              href={SOCIAL.facebook.href}
+              {...externalLinkProps}
+              aria-label={SOCIAL.facebook.label}
+              title={SOCIAL.facebook.label}
+              data-testid="footer-facebook"
+              className={SOCIAL_ICON}
+            >
+              <Facebook size={18} />
+            </a>
+            <a
+              href={SOCIAL.discord.href}
+              {...externalLinkProps}
+              aria-label={SOCIAL.discord.label}
+              title={SOCIAL.discord.label}
+              data-testid="footer-discord"
+              className={SOCIAL_ICON}
+            >
+              <DiscordIcon size={18} />
+            </a>
+          </div>
         </div>
 
         <div>
