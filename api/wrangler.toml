@@ -1,4 +1,4 @@
-name = "hbac-finance"
+name = "hbac"
 main = "src/index.ts"
 compatibility_date = "2026-09-01"
 # nodejs_compat is required by worker-mailer (it uses node:buffer internally).
@@ -31,14 +31,14 @@ run_worker_first = true
 
 [[d1_databases]]
 binding = "DB"
-database_name = "hbac-finance"
-database_id = "PLACEHOLDER_RUN_WRANGLER_D1_CREATE"
+database_name = "hbac"
+database_id = "034adf7d-3b4d-4fc7-8c27-3167fcce6a86"
 migrations_dir = "migrations"
 
 # Short-lived state with native TTL: OTP codes, login throttling, OTP issuance caps.
 [[kv_namespaces]]
 binding = "CACHE"
-id = "PLACEHOLDER_RUN_WRANGLER_KV_NAMESPACE_CREATE"
+id = "f55b12e2bb5c4d93a40c42aa1ea41321"
 
 [triggers]
 # 02:00 UTC = 09:00 Asia/Ho_Chi_Minh — overdue reminders.
