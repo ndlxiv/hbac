@@ -77,7 +77,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   const handleCancel = async () => {
     if (!bill) return;
     const reason = await confirm(
-      `Huỷ bill #${billId} — ${bill.description} (${money(bill.total)})? ${bill.splits.length} người đang trong bill này.`,
+      `Huỷ bill #${billId}: ${bill.description} (${money(bill.total)})? ${bill.splits.length} người đang trong bill này.`,
       {
         title: 'Huỷ bill',
         danger: true,
@@ -165,7 +165,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                   </div>
                   <div>
                     <p className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">
-                      Thành viên ({selected.length}) — chia đều
+                      Thành viên ({selected.length}), chia đều
                     </p>
                     <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-navy-700">
                       {members.map((m) => (

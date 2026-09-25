@@ -42,14 +42,11 @@ export function Field({
   );
 }
 
-export function Card({ title, hint, children, action }: { title: string; hint?: string; children: ReactNode; action?: ReactNode }) {
+export function Card({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
     <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800 sm:p-5">
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">{title}</h3>
-          {hint && <p className="mt-0.5 text-xs text-slate-400">{hint}</p>}
-        </div>
+        <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">{title}</h3>
         {action}
       </div>
       {children}

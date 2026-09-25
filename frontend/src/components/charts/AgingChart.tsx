@@ -68,7 +68,7 @@ export function AgingChart({ data, isFetching }: { data: AgingBucket[]; isFetchi
               dataKey="amount"
               position="right"
               offset={8}
-              formatter={(v: number) => (v > 0 ? compactVnd(v) : '—')}
+              formatter={(v: number) => (v > 0 ? compactVnd(v) : '')}
               style={{ fill: 'var(--viz-ink-muted)', fontSize: 11, fontVariantNumeric: 'tabular-nums' }}
             />
           </Bar>

@@ -120,7 +120,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
       {
         icon: 'presentation',
         title: 'Workshop & Training',
-        body: 'Chuỗi buổi học về SQL, Python, Power BI, tư duy phân tích — do thành viên và khách mời từ doanh nghiệp dẫn dắt.',
+        body: 'Chuỗi buổi học về SQL, Python, Power BI, tư duy phân tích, do thành viên và khách mời từ doanh nghiệp dẫn dắt.',
       },
       {
         icon: 'trophy',

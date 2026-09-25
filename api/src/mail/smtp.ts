@@ -39,7 +39,7 @@ export function readSmtpConfig(env: Record<string, string | undefined>): SmtpCon
 
   const port = Number(env.SMTP_PORT);
   if (port === 25) {
-    throw new Error('Port 25 is blocked on Cloudflare Workers — use 465 (implicit TLS) or 587.');
+    throw new Error('Port 25 is blocked on Cloudflare Workers; use 465 (implicit TLS) or 587.');
   }
 
   return {

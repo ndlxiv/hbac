@@ -26,7 +26,7 @@ function layout(accent: string, heading: string, body: string): string {
   </div>
   <div style="padding: 30px;">${body}</div>
   <div style="background-color: #f8fafc; padding: 16px; text-align: center; font-size: 12px; color: #94a3b8;">
-    Email tự động từ HBAC Finance Hub — vui lòng không trả lời.
+    Email tự động từ HBAC Finance Hub, vui lòng không trả lời.
   </div>
 </div>`.trim();
 }
@@ -109,7 +109,7 @@ export const templates = {
         DANGER,
         'BILL BỊ TỪ CHỐI',
         `<p>Chào <strong>${escapeHtml(v.creatorName)}</strong>,</p>
-         <p>Bill <strong>#${v.billId} — ${escapeHtml(v.description)}</strong> (${money(v.total)}) đã bị admin từ chối.</p>
+         <p>Bill <strong>#${v.billId}: ${escapeHtml(v.description)}</strong> (${money(v.total)}) đã bị admin từ chối.</p>
          <div style="background:#fef2f2; border-left:4px solid ${DANGER}; padding:12px 16px; margin:16px 0;">
            <p style="margin:0; color:#64748b; font-size:13px;">Lý do</p>
            <p style="margin:4px 0 0; font-weight:600;">${escapeHtml(v.reason)}</p>

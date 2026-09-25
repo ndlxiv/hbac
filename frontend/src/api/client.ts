@@ -35,6 +35,6 @@ export function installApi(transport: Transport): Api {
 }
 
 export function getApi(): Api {
-  if (!current) throw new Error('API not installed — call installApi() in main.tsx first.');
+  if (!current) throw new Error('API not installed: call installApi() in main.tsx first.');
   return current;
 }

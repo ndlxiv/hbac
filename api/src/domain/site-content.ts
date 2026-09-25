@@ -74,8 +74,8 @@ function when(v: unknown, where: string): string {
 }
 
 function window_(opens: unknown, closes: unknown, where: string): { opensAt: string; closesAt: string } {
-  const opensAt = when(opens, `${where} — mở`);
-  const closesAt = when(closes, `${where} — đóng`);
+  const opensAt = when(opens, `${where} (mở)`);
+  const closesAt = when(closes, `${where} (đóng)`);
   if (vnTime(closesAt) <= vnTime(opensAt)) throw badRequest(`${where}: thời điểm đóng phải sau thời điểm mở.`);
   return { opensAt, closesAt };
 }
@@ -84,10 +84,10 @@ function steps(v: unknown, where: string, withDetail: boolean): TimelineStep[] {
   const out = list(v, where, 1, 10).map((raw, i) => {
     const o = obj(raw, `${where} #${i + 1}`);
     const step: TimelineStep = {
-      title: text(o.title, `${where} #${i + 1} — tên`, 80),
-      at: when(o.at, `${where} #${i + 1} — ngày`),
+      title: text(o.title, `${where} #${i + 1} (tên)`, 80),
+      at: when(o.at, `${where} #${i + 1} (ngày)`),
     };
-    if (withDetail) step.detail = text(o.detail, `${where} #${i + 1} — mô tả`, 200, false);
+    if (withDetail) step.detail = text(o.detail, `${where} #${i + 1} (mô tả)`, 200, false);
     return step;
   });
   // The page reads the timeline top to bottom as time passing.
@@ -104,7 +104,7 @@ export function sanitizeAbout(v: unknown): AboutContent {
   return {
     stats: list(o.stats, 'Số liệu', 3, 3).map((raw, i) => {
       const s = obj(raw, `Số liệu #${i + 1}`);
-      return { value: text(s.value, `Số liệu #${i + 1} — giá trị`, 12), label: text(s.label, `Số liệu #${i + 1} — nhãn`, 40) };
+      return { value: text(s.value, `Số liệu #${i + 1} (giá trị)`, 12), label: text(s.label, `Số liệu #${i + 1} (nhãn)`, 40) };
     }),
   };
 }
@@ -118,8 +118,8 @@ export function sanitizeActivities(v: unknown): ActivitiesContent {
       if (!(ACTIVITY_ICONS as readonly string[]).includes(icon)) throw badRequest(`Hoạt động #${i + 1}: icon không hợp lệ.`);
       return {
         icon: icon as ActivitiesContent['items'][number]['icon'],
-        title: text(a.title, `Hoạt động #${i + 1} — tiêu đề`, 60),
-        body: text(a.body, `Hoạt động #${i + 1} — mô tả`, 300),
+        title: text(a.title, `Hoạt động #${i + 1} (tiêu đề)`, 60),
+        body: text(a.body, `Hoạt động #${i + 1} (mô tả)`, 300),
       };
     }),
   };
@@ -147,16 +147,16 @@ export function sanitizeCompetition(v: unknown): CompetitionContent {
     ...window_(o.opensAt, o.closesAt, 'Đăng ký'),
     highlights: list(o.highlights, 'Điểm nổi bật', 3, 3).map((raw, i) => {
       const h = obj(raw, `Điểm nổi bật #${i + 1}`);
-      return { title: text(h.title, `Điểm nổi bật #${i + 1} — tiêu đề`, 60), body: text(h.body, `Điểm nổi bật #${i + 1} — mô tả`, 200) };
+      return { title: text(h.title, `Điểm nổi bật #${i + 1} (tiêu đề)`, 60), body: text(h.body, `Điểm nổi bật #${i + 1} (mô tả)`, 200) };
     }),
     timeline: steps(o.timeline, 'Lịch trình', true),
     prizes: list(o.prizes, 'Giải thưởng', 1, 3).map((raw, i) => {
       const p = obj(raw, `Giải #${i + 1}`);
-      return { place: text(p.place, `Giải #${i + 1} — hạng`, 40), value: text(p.value, `Giải #${i + 1} — giá trị`, 40) };
+      return { place: text(p.place, `Giải #${i + 1} (hạng)`, 40), value: text(p.value, `Giải #${i + 1} (giá trị)`, 40) };
     }),
     faq: list(o.faq, 'FAQ', 0, 20).map((raw, i) => {
       const f = obj(raw, `FAQ #${i + 1}`);
-      return { q: text(f.q, `FAQ #${i + 1} — câu hỏi`, 200), a: text(f.a, `FAQ #${i + 1} — trả lời`, 1000) };
+      return { q: text(f.q, `FAQ #${i + 1} (câu hỏi)`, 200), a: text(f.a, `FAQ #${i + 1} (trả lời)`, 1000) };
     }),
   };
 }

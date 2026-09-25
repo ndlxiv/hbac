@@ -33,7 +33,7 @@ export function recruitmentStatus(r: Pick<RecruitmentContent, 'enabled' | 'opens
   tone: 'off' | 'waiting' | 'open' | 'closed';
   text: string;
 } {
-  if (!r.enabled) return { tone: 'off', text: 'Đang tắt — mục Tuyển thành viên không hiện trên trang chủ' };
+  if (!r.enabled) return { tone: 'off', text: 'Đang tắt: mục Tuyển thành viên không hiện trên trang chủ' };
   const state = registrationState(r.opensAt, r.closesAt, now);
   if (state === 'before') {
     return { tone: 'waiting', text: `Đang bật · chưa mở đơn, mở từ ${vnDayMonth(r.opensAt)} (${remaining(vnTime(r.opensAt) - now)})` };

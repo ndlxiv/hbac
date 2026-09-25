@@ -86,7 +86,7 @@ function useDraft<S extends SiteSection>(data: SiteContentForEdit, section: S) {
   const update = useUpdateSiteContent();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
-  const save = async (value: SiteContent[S] = draft, message = 'Đã lưu — trang công khai đã cập nhật') => {
+  const save = async (value: SiteContent[S] = draft, message = 'Đã lưu, trang công khai đã cập nhật') => {
     try {
       await update.mutateAsync({ section, data: value });
       toast.success(message);
@@ -108,7 +108,7 @@ function AboutTab({ data }: { data: SiteContentForEdit }) {
   const set = (stats: AboutContent['stats']) => setDraft({ ...draft, stats });
   return (
     <div className="space-y-4">
-      <Card title="Số liệu" hint="Ba con số dưới đoạn “HBAC là gì?”. Nhập tay, không tự đếm từ danh sách thành viên.">
+      <Card title="Số liệu">
         <div className="grid gap-3 sm:grid-cols-3">
           {draft.stats.map((s, i) => (
             <div key={i} className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
@@ -128,7 +128,7 @@ function ActivitiesTab({ data }: { data: SiteContentForEdit }) {
   const set = (items: ActivitiesContent['items']) => setDraft({ ...draft, items });
   return (
     <div className="space-y-4">
-      <Card title="Thẻ hoạt động" hint="Mục “CLB làm gì?” trên trang chủ. Tối đa 8 thẻ.">
+      <Card title="Thẻ hoạt động">
         <div className="space-y-2">
           {draft.items.map((a, i) => (
             <Row
@@ -194,14 +194,14 @@ function RecruitmentTab({ data }: { data: SiteContentForEdit }) {
   // never publishes half-finished edits sitting in the form.
   const toggle = async () => {
     const next = !saved.enabled;
-    if (await save({ ...saved, enabled: next }, next ? 'Đã bật — mục Tuyển thành viên hiện trên trang chủ' : 'Đã tắt — mục Tuyển thành viên đã ẩn')) {
+    if (await save({ ...saved, enabled: next }, next ? 'Đã bật mục Tuyển thành viên trên trang chủ' : 'Đã ẩn mục Tuyển thành viên')) {
       setDraft((d) => ({ ...d, enabled: next }));
     }
   };
 
   return (
     <div className="space-y-4">
-      <Card title="Đợt tuyển thành viên" hint="Mỗi năm một đợt. Hết mùa thì tắt để trang chủ không hiện lịch cũ.">
+      <Card title="Đợt tuyển thành viên">
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
           <div>
             <p className="text-sm font-bold text-slate-700 dark:text-slate-100">Hiện mục Tuyển thành viên</p>
@@ -233,12 +233,9 @@ function RecruitmentTab({ data }: { data: SiteContentForEdit }) {
           <Field label="Đóng nhận đơn (giờ VN)" type="datetime-local" value={draft.closesAt} onChange={(closesAt) => set({ closesAt })} />
         </div>
         <Field label="Đoạn giới thiệu" value={draft.intro} max={500} multiline onChange={(intro) => set({ intro })} />
-        <p className="text-[11px] text-slate-400">
-          Nút “Đăng ký ngay” tự hiện trong khoảng mở–đóng, trước đó hiện “Mở đơn từ …”, sau đó hiện “Cổng đăng ký đã đóng”.
-        </p>
       </Card>
 
-      <Card title="Các mốc" hint="Theo thứ tự thời gian. Trang tự đánh dấu mốc đã qua và mốc đang diễn ra.">
+      <Card title="Các mốc">
         <div className="space-y-2">
           {draft.steps.map((s, i) => (
             <Row
@@ -283,7 +280,7 @@ function CompetitionTab({ data }: { data: SiteContentForEdit }) {
         <Field label="Khẩu hiệu" value={draft.tagline} max={200} onChange={(tagline) => set({ tagline })} />
       </Card>
 
-      <Card title="Ba điểm nổi bật" hint="Ba thẻ ngay dưới banner, mỗi vị trí có icon cố định.">
+      <Card title="Ba điểm nổi bật">
         <div className="grid gap-3 sm:grid-cols-3">
           {draft.highlights.map((h, i) => (
             <div key={i} className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
@@ -294,7 +291,7 @@ function CompetitionTab({ data }: { data: SiteContentForEdit }) {
         </div>
       </Card>
 
-      <Card title="Lịch trình" hint="Theo thứ tự thời gian. Trang tự đánh dấu vòng đã qua và vòng đang diễn ra.">
+      <Card title="Lịch trình">
         <div className="space-y-2">
           {draft.timeline.map((t, i) => (
             <Row
@@ -320,7 +317,7 @@ function CompetitionTab({ data }: { data: SiteContentForEdit }) {
         </div>
       </Card>
 
-      <Card title="Giải thưởng" hint="Tối đa 3 giải; màu theo thứ tự vàng, bạc, đồng.">
+      <Card title="Giải thưởng">
         <div className="space-y-2">
           {draft.prizes.map((p, i) => (
             <Row
@@ -341,7 +338,7 @@ function CompetitionTab({ data }: { data: SiteContentForEdit }) {
         </div>
       </Card>
 
-      <Card title="Câu hỏi thường gặp" hint="Để trống cả danh sách thì mục FAQ ẩn khỏi trang. Tối đa 20.">
+      <Card title="Câu hỏi thường gặp">
         <div className="space-y-2">
           {draft.faq.map((f, i) => (
             <Row

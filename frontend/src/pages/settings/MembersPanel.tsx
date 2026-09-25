@@ -187,7 +187,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
                     {m.fullName}
                     {statusBadge(m)}
                   </p>
-                  <p className="text-xs text-slate-400">{m.email || '—'}</p>
+                  <p className="text-xs text-slate-400">{m.email || 'Chưa có email'}</p>
                 </td>
                 <td className="px-3 py-2">{roleChip(m, 11)}</td>
                 <td className="px-3 py-2 text-right">
@@ -263,7 +263,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
                     {statusBadge(m)}
                   </p>
                   <p className="text-xs text-slate-400">
-                    {m.email || '—'} · {roleNames(m)}
+                    {m.email || 'Chưa có email'} · {roleNames(m)}
                   </p>
                 </div>
                 <div className="space-y-0.5 p-1">

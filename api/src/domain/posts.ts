@@ -162,7 +162,7 @@ export function normaliseCoverUrl(raw: string): string | null {
   }
 
   if (parsed.protocol !== 'https:') {
-    throw badRequest('Link ảnh phải bắt đầu bằng https:// — ảnh http:// sẽ bị trình duyệt chặn.');
+    throw badRequest('Link ảnh phải bắt đầu bằng https://. Ảnh http:// sẽ bị trình duyệt chặn.');
   }
 
   if (parsed.hostname === 'drive.google.com') {
@@ -214,7 +214,7 @@ export async function createPost(env: Env, actor: Member, data: PostInput) {
     throw e;
   }
 
-  await logEvent(env.DB, 'INFO', 'CREATE_POST', `${v.slug} — ${v.title}`, actor.fullName);
+  await logEvent(env.DB, 'INFO', 'CREATE_POST', `${v.slug}: ${v.title}`, actor.fullName);
   return { id: Number(result.meta.last_row_id), slug: v.slug };
 }
 
@@ -232,7 +232,7 @@ export async function updatePost(env: Env, actor: Member, postId: number, data: 
     throw e;
   }
 
-  await logEvent(env.DB, 'INFO', 'UPDATE_POST', `${v.slug} — ${v.title}`, actor.fullName);
+  await logEvent(env.DB, 'INFO', 'UPDATE_POST', `${v.slug}: ${v.title}`, actor.fullName);
   return { success: true as const };
 }
 
@@ -263,6 +263,6 @@ export async function deletePost(env: Env, actor: Member, postId: number) {
   await env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(postId).run();
   // The title goes in the log because the row is gone: without it the entry
   // would say only that something numbered 12 was deleted.
-  await logEvent(env.DB, 'WARN', 'DELETE_POST', `${post.slug} — ${post.title}`, actor.fullName);
+  await logEvent(env.DB, 'WARN', 'DELETE_POST', `${post.slug}: ${post.title}`, actor.fullName);
   return { success: true as const };
 }

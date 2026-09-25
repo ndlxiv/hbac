@@ -14,7 +14,7 @@ import type { Env } from './env';
  * into Facebook, Zalo or a search result.
  */
 
-const SITE = 'HBAC — HUST Business Analytics Club';
+const SITE = 'HBAC | HUST Business Analytics Club';
 
 interface Meta {
   title: string;
@@ -31,9 +31,9 @@ const DEFAULTS: Meta = {
 };
 
 const STATIC_PAGES: Record<string, Partial<Meta>> = {
-  '/tin-tuc': { title: `Tin tức — ${SITE}`, description: 'Hoạt động, thông báo và sự kiện của câu lạc bộ HBAC.' },
+  '/tin-tuc': { title: `Tin tức | ${SITE}`, description: 'Hoạt động, thông báo và sự kiện của câu lạc bộ HBAC.' },
   '/hbaac': {
-    title: `HBAAC — Giải phân tích kinh doanh sinh viên`,
+    title: `HBAAC | Giải phân tích kinh doanh sinh viên`,
     description: 'Cuộc thi phân tích kinh doanh thường niên do HBAC tổ chức, mở cho sinh viên toàn quốc.',
   },
 };
@@ -60,7 +60,7 @@ async function metaFor(env: Env, pathname: string, origin: string): Promise<Meta
     // than leaking that a draft exists at that address.
     if (row) {
       return {
-        title: `${row.title} — HBAC`,
+        title: `${row.title} | HBAC`,
         description: row.excerpt || DEFAULTS.description,
         ...(row.cover_url ? { image: row.cover_url } : {}),
         type: 'article',

@@ -28,7 +28,7 @@ export function About() {
             </p>
             <p>
               Chúng tôi tin rằng dữ liệu chỉ có giá trị khi trở thành quyết định. Vì vậy mọi hoạt động của CLB đều xoay
-              quanh việc <em>làm thật</em> — từ workshop, dự án cộng đồng tới các cuộc thi phân tích quy mô toàn quốc.
+              quanh việc <em>làm thật</em>: từ workshop, dự án cộng đồng tới các cuộc thi phân tích quy mô toàn quốc.
             </p>
           </div>
 
