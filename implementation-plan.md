@@ -1,6 +1,6 @@
 # Implementation Plan — Ba thiếu sót nghiệp vụ còn lại
 
-> **Trạng thái:** ĐANG THI CÔNG (A → B → C). Phần tab UI/UX của màn Cài đặt để sau.
+> **Trạng thái:** A, B, C ĐÃ XONG. Phần tab UI/UX của màn Cài đặt vẫn để sau (xem mục cuối).
 >
 > D1–D4 chưa có phản hồi nên chạy theo khuyến nghị đã nêu: **D1 (a)** thêm
 > `CANCELLED` vào CHECK, rebuild bảng · **D2 (b)** người tạo và admin ·
@@ -107,3 +107,29 @@ Hiện mọi thứ ghi vào `system_log` chung. Có thể làm bảng `bill_hist
 ## Tổng: ~2 ngày công
 
 Chốt D1–D4 là tôi bắt đầu từ A.
+
+---
+
+## Đã xong
+
+| | Việc | Kiểm chứng |
+|---|---|---|
+| A | Lý do từ chối hiện trong app | Cường tạo bill → admin từ chối kèm lý do → Cường thấy ngay trên giao diện |
+| B | Chủ bill tự ghi nhận đã nhận tiền | Chặn double-settle, chặn sai quyền, gỡ lại được, log phân biệt SETTLE_DIRECT với APPROVE_PAYMENT |
+| C | Sửa/huỷ bill + màn chi tiết | Nút hiện đúng theo 4 trạng thái; bill huỷ biến khỏi sổ nợ và khỏi cron |
+
+**76 test api + 14 frontend + 12 migration.**
+
+### Hai sự cố đáng ghi lại
+
+**Migration suýt xoá sạch sổ nợ.** Recipe rebuild bảng thông thường khiến `DROP TABLE bills` kích hoạt `ON DELETE CASCADE` của `splits` và xoá 26/26 bản ghi chia tiền, trong khi bills vẫn nguyên. D1 không cho dùng `PRAGMA foreign_keys` nên bản sửa phải copy child rows ra bảng tạm rồi phục hồi. **Bài học: migration đụng bảng có khoá ngoại phải test trên dữ liệu thật, đếm số dòng trước/sau, trước khi chạm production.**
+
+**Cửa thoát không bao giờ mở.** Mọi bill đều có sẵn một split `PAID` của chính người ứng tiền. `permissions()` đếm cả nó nên `canEditFully` và `canCancel` luôn false. Chỉ lộ ra khi chạy thật, không thể thấy bằng typecheck.
+
+**Và một lỗi quy trình của tôi:** khối UI của A không được áp dụng (phép thay thế chuỗi im lặng không khớp) nhưng tôi đã commit A là xong vì chỉ kiểm qua API. Từ đây kiểm chứng tính năng có phần hiển thị thì phải xem giao diện, không chỉ endpoint.
+
+## Còn lại
+
+- **UI/UX màn Cài đặt** — đã phân tích 3 phương án, khuyến nghị **tab trong trang** (`/settings`, `/settings/system`, `/settings/email`, `/settings/members`). Chưa làm theo yêu cầu "để sau".
+- "Thao tác trên Bill" trong Công cụ Admin giờ đã thừa: gửi lại mail / nhắc nợ nên chuyển vào modal chi tiết bill thay vì bắt gõ ID vào ô riêng.
+- Trả một phần, phân trang, tìm kiếm bill — chưa làm.
