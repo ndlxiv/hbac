@@ -26,25 +26,57 @@ Nên "clone DB" thực chất là: tạo D1 mới → chạy migration → **imp
 
 ---
 
-## 1. Landing page — tham chiếu nói gì
+## 1. Hai trang tham chiếu — lấy gì, bỏ gì
 
-`fintech.hust.edu.vn` có cấu trúc: nav (Home · Research · Application · Education · Get Involved · News · About) → hero có CTA → logo đối tác → danh sách nghiên cứu → **News & Events dạng card có ảnh + ngày** → lưới sản phẩm → khoá học → footer liên hệ.
+### `fintech.hust.edu.vn` — trang viện nghiên cứu
+Nhiều trang, nav 7 mục (Home · Research · Application · Education · Get Involved · News · About), hero có CTA, logo đối tác, danh sách công bố, **News & Events dạng card có ảnh + ngày**, lưới sản phẩm, khoá học, footer liên hệ. Quy mô một viện — với CLB sinh viên là thừa.
 
-Bản cho CLB sinh viên nên gọn hơn:
+### `banvannghethethao.vercel.app` — CLB sinh viên Bách khoa
+Gần với HBAC hơn hẳn. Đã render thật bằng trình duyệt để xem (fetch thường chỉ nhận được cái title — xem mục 4):
 
-| Khối | Nội dung | Nguồn dữ liệu |
+**Cấu trúc: một trang, điều hướng bằng neo** (`#hero`, `#events`, `#organization`, `#recruitment`), 7 section, 24 ảnh:
+
+1. Hero — tên ban, cỡ chữ lớn kiểu poster
+2. **SỰ KIỆN NỔI BẬT** — 6 sự kiện định kỳ có tên riêng, mỗi cái một card "Xem chi tiết"
+3. **CƠ CẤU** — 4 mảng chuyên môn (Tổ chức · Truyền thông · Media-Design · Đối ngoại) + 7 CLB trực thuộc
+4. **TUYỂN THÀNH VIÊN 2026** — mốc thời gian theo ngày (01/09 · 16/09 · 19/09), có trạng thái "Cổng đăng ký đã đóng"
+5. **TIN TỨC & SỰ KIỆN** — có bộ lọc danh mục: Thông báo · Tin tức · Sự kiện
+6. CTA tuyển thành viên
+7. Liên hệ → Facebook
+
+Không có đăng nhập (`hasLogin: false`) — khác HBAC, vốn cần cổng vào phần tài chính.
+
+### Lấy gì
+
+| Lấy | Vì sao |
+|---|---|
+| **Một trang + neo** thay vì nhiều trang | Đúng quy mô CLB. Sửa plan: bỏ `/gioi-thieu` riêng |
+| **Mốc tuyển thành viên** | HBAC cũng tuyển theo mùa — tôi đã bỏ sót khối này ở bản plan trước |
+| **Bộ lọc danh mục tin** | Khớp sẵn với cột `category` trong bảng `posts` |
+| **Sự kiện định kỳ có tên riêng** | Khác với tin tức: sự kiện lặp theo năm, tin tức thì không |
+| **Cơ cấu tổ chức** | HBAC cũng có ban/mảng |
+
+### Không lấy
+
+**Bảng màu tối tím** (`#07040d`, nhấn `#d6b9ff`, chữ League Gothic). Đẹp và hợp với ban văn nghệ, nhưng HBAC đã có bản sắc riêng — palette `brand` (xanh trời) + `navy` lấy từ logo CLB. Lý do y hệt lúc tôi không lấy MUI từ ediploma: thay bản sắc là phá thứ đang đúng.
+
+**Bài viết mở trong modal, không có URL riêng.** Đây là điểm quan trọng nhất. Tôi đã kiểm: mở bài thì URL vẫn là `/`, và mọi đường dẫn — kể cả `/khong-ton-tai-abc` — đều trả 200 vì là SPA fallback thuần. Hệ quả: **không gửi được link tới một bài cụ thể**, và máy tìm kiếm không thấy gì. Với một trang có mục đích đăng tin thì như vậy là tự vô hiệu hoá chính mục đích đó.
+
+HBAC nên làm khác: `/tin-tuc/:slug` là URL thật, chia sẻ được, có thẻ preview.
+
+### Cấu trúc landing đề xuất cho HBAC
+
+| # | Khối | Nguồn |
 |---|---|---|
-| Hero | Tên CLB, một câu định vị, CTA "Tìm hiểu" / "Đăng nhập" | tĩnh |
-| Về HBAC | Giới thiệu, sứ mệnh, con số (số thành viên, năm thành lập, số hoạt động) | tĩnh + đếm từ DB |
-| Hoạt động | 3–4 mảng hoạt động chính | tĩnh |
-| **Tin tức & sự kiện** | 3 bài mới nhất, card có ảnh + ngày + danh mục | **DB (bảng posts)** |
-| Ban điều hành | Ảnh + tên + vai trò | tĩnh (hoặc từ bảng members, xem D4) |
-| Đối tác | Logo | tĩnh |
-| Liên hệ + Footer | Email, địa chỉ, mạng xã hội | tĩnh |
+| 1 | Hero — tên CLB, câu định vị, CTA "Tìm hiểu" / "Đăng nhập" | tĩnh |
+| 2 | Về HBAC — giới thiệu, sứ mệnh, vài con số | tĩnh |
+| 3 | Hoạt động & sự kiện thường niên | tĩnh |
+| 4 | Cơ cấu — các ban/mảng | tĩnh |
+| 5 | **Tin tức** — 3 bài mới nhất, lọc theo danh mục | **DB** |
+| 6 | Tuyển thành viên — mốc thời gian + trạng thái | tĩnh (hoặc config) |
+| 7 | Đối tác · Liên hệ · Footer | tĩnh |
 
-Tài sản có sẵn: `ava.png`, `ava-white.png`, `cover.png`, `logo-text.png`, palette `brand`/`navy` — đủ để dựng mà không cần thiết kế mới.
-
----
+Tài sản sẵn có: `ava.png`, `ava-white.png`, `cover.png`, `logo-text.png` + palette `brand`/`navy`. Đủ dựng, không cần thiết kế mới.
 
 ## 2. Kiến trúc: công khai vs nội bộ
 
@@ -52,10 +84,9 @@ Hiện **toàn bộ app nằm sau đăng nhập**. Phải tách đôi:
 
 ```
 CÔNG KHAI (không cần đăng nhập)
-  /                     landing
-  /tin-tuc              danh sách bài viết
-  /tin-tuc/:slug        chi tiết bài
-  /gioi-thieu           về CLB
+  /                     landing (một trang, điều hướng bằng neo #ve-hbac, #tin-tuc…)
+  /tin-tuc              danh sách bài viết đầy đủ, lọc theo danh mục
+  /tin-tuc/:slug        chi tiết bài — URL THẬT, chia sẻ được
   /dang-nhap            đăng nhập
 
 NỘI BỘ (cần đăng nhập)  — giữ nguyên như hiện tại
@@ -112,7 +143,9 @@ Markdown + xem trước, **không** dùng rich-text editor. Lý do: rich text đ
 
 ## 4. SEO và chia sẻ link — quyết định đáng cân nhắc nhất
 
-Landing page và bài viết **sẽ được chia sẻ lên Facebook/Zalo**. App hiện là SPA thuần: crawler nhận về HTML rỗng → **thẻ preview trắng trơn, không tiêu đề không ảnh**. Với một trang tin CLB thì đó là mất mát thật.
+Landing page và bài viết **sẽ được chia sẻ lên Facebook/Zalo**. App hiện là SPA thuần: crawler nhận về HTML rỗng → **thẻ preview trắng trơn, không tiêu đề không ảnh**.
+
+Không phải lo hão: `banvannghethethao.vercel.app` đang dính đúng lỗi này. Khi tôi fetch bằng công cụ đọc trang thông thường, thứ duy nhất lấy được là `<title>` — toàn bộ 6.000 ký tự nội dung chỉ xuất hiện sau khi JavaScript chạy. Facebook crawler cũng thấy đúng như vậy.
 
 | | Cách làm | Công | SEO / preview |
 |---|---|---|---|
