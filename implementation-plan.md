@@ -2,6 +2,16 @@
 
 > **Trạng thái:** ĐÃ CHỐT QUYẾT ĐỊNH, bắt đầu thi công.
 
+## Định hướng: ba trụ
+
+| Trụ | Nội dung | Trạng thái |
+|---|---|---|
+| 1 | **Quản lý thành viên** + các tính năng đi kèm, mở rộng được | Nền đã có (thành viên, phân quyền, tài chính). Hồ sơ đầy đủ / điểm danh / cơ cấu ban theo khoá là **định hướng, chưa dev** |
+| 2 | **Landing page CLB** | Làm ngay |
+| 3 | **Landing page cuộc thi HBAAC** tại `/hbaac` | Làm ngay, **chỉ giới thiệu** (đăng ký trỏ Google Form) |
+
+Trụ 1 đổi cách nhìn: quản lý thành viên là lõi, tài chính là **một module** chứ không phải toàn bộ hệ thống. Nên khi thêm tính năng thành viên về sau, chúng phải nằm cạnh module tài chính chứ không nhét vào trong nó.
+
 ## Quyết định đã chốt
 
 | # | Vấn đề | Chốt |
@@ -14,6 +24,9 @@
 | 6 | Ảnh bài viết | **Dán URL**, chưa dùng R2 |
 | 7 | Ban điều hành | **Bỏ hẳn khối này** khỏi landing page |
 | 8 | Tên miền | **workers.dev** trước, domain riêng sau |
+| 9 | Cuộc thi HBAAC | **Chỉ giới thiệu**, nút đăng ký trỏ Google Form |
+| 10 | Đường dẫn cuộc thi | **`/hbaac`** trên cùng site, dùng chung CMS |
+| 11 | Tính năng thành viên mở rộng | Định hướng, **chưa dev trong đợt này** |
 
 ### Hệ quả của quyết định 4 và 8, ghi lại để không quên
 
