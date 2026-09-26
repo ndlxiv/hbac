@@ -87,8 +87,18 @@ describe('validation refuses what could break or abuse the public page', () => {
     ['no milestones', { ...r, steps: [] }, 'ít nhất'],
     ['milestones out of order', { ...r, steps: [r.steps[1], r.steps[0]] }, 'thứ tự'],
     ['empty intro', { ...r, intro: '  ' }, 'để trống'],
+    ['seven benefits', { ...r, benefits: Array(7).fill(r.benefits[0]) }, 'tối đa 6'],
+    ['benefit without a title', { ...r, benefits: [{ title: ' ', body: 'x' }] }, 'để trống'],
+    ['nine audience lines', { ...r, audience: Array(9).fill('a') }, 'tối đa 8'],
+    ['audience line too long', { ...r, audience: ['x'.repeat(161)] }, 'tối đa 160'],
+    ['21 FAQ', { ...r, faq: Array(21).fill(r.faq[0]) }, 'tối đa 20'],
   ])('recruitment: %s', (_n, data, message) => {
     expect(() => sanitizeRecruitment(data)).toThrow(message);
+  });
+
+  it('recruitment saved before the /join fields existed reads as empty lists', () => {
+    const { benefits: _b, audience: _a, faq: _f, ...older } = r;
+    expect(sanitizeRecruitment(older)).toMatchObject({ benefits: [], audience: [], faq: [] });
   });
 
   it.each([

@@ -1,5 +1,5 @@
 import {
-  ACTIVITY_ICONS, DEFAULT_SITE_CONTENT, MAX_PRIZES, SITE_SECTIONS, parseVideoUrl, vnTime,
+  ACTIVITY_ICONS, DEFAULT_SITE_CONTENT, MAX_AUDIENCE, MAX_BENEFITS, MAX_PRIZES, SITE_SECTIONS, parseVideoUrl, vnTime,
   type AboutContent, type ActivitiesContent, type CompetitionContent, type RecruitmentContent, type SiteContent,
   type SiteSection, type TimelineStep,
 } from '@hbac/contract';
@@ -135,7 +135,21 @@ export function sanitizeRecruitment(v: unknown): RecruitmentContent {
     applyUrl: httpsUrl(o.applyUrl, 'Link form đăng ký'),
     ...window_(o.opensAt, o.closesAt, 'Nhận đơn'),
     steps: steps(o.steps, 'Mốc tuyển', false),
+    // Added 27/09/2026 for the /join page: absent in content saved before, which reads as empty.
+    benefits: list(o.benefits ?? [], 'Được gì', 0, MAX_BENEFITS).map((raw, i) => {
+      const b = obj(raw, `Được gì #${i + 1}`);
+      return { title: text(b.title, `Được gì #${i + 1} (tiêu đề)`, 60), body: text(b.body, `Được gì #${i + 1} (mô tả)`, 200) };
+    }),
+    audience: list(o.audience ?? [], 'Tìm ai', 0, MAX_AUDIENCE).map((raw, i) => text(raw, `Tìm ai #${i + 1}`, 160)),
+    faq: faqList(o.faq ?? []),
   };
+}
+
+function faqList(v: unknown): CompetitionContent['faq'] {
+  return list(v, 'FAQ', 0, 20).map((raw, i) => {
+    const f = obj(raw, `FAQ #${i + 1}`);
+    return { q: text(f.q, `FAQ #${i + 1} (câu hỏi)`, 200), a: text(f.a, `FAQ #${i + 1} (trả lời)`, 1000) };
+  });
 }
 
 export function sanitizeCompetition(v: unknown): CompetitionContent {
@@ -154,10 +168,7 @@ export function sanitizeCompetition(v: unknown): CompetitionContent {
       const p = obj(raw, `Giải #${i + 1}`);
       return { place: text(p.place, `Giải #${i + 1} (hạng)`, 40), value: text(p.value, `Giải #${i + 1} (giá trị)`, 40) };
     }),
-    faq: list(o.faq, 'FAQ', 0, 20).map((raw, i) => {
-      const f = obj(raw, `FAQ #${i + 1}`);
-      return { q: text(f.q, `FAQ #${i + 1} (câu hỏi)`, 200), a: text(f.a, `FAQ #${i + 1} (trả lời)`, 1000) };
-    }),
+    faq: faqList(o.faq),
     ...recap(o),
   };
 }

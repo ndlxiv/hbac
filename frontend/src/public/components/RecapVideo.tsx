@@ -41,7 +41,6 @@ export function RecapVideo({ url, title }: { url: string; title: string }) {
             title={label}
             className="absolute inset-0 h-full w-full"
             allow="encrypted-media; picture-in-picture; fullscreen"
-            allowFullScreen
             loading="lazy"
             referrerPolicy="strict-origin-when-cross-origin"
           />

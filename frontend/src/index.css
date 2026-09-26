@@ -102,6 +102,13 @@
 }
 
 @layer utilities {
+  /* A row that scrolls sideways without a visible bar (touch and trackpad still work). */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom);
   }
@@ -333,6 +340,24 @@ html.dark {
   }
 }
 
+/* Event pages: a faint dot grid on the dark banners, a data-ish texture. */
+.event-grid {
+  background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+}
+
+/* A FAQ answer eases in when its question opens. */
+details[open] > .faq-body {
+  animation: faqOpen 0.22s ease-out;
+}
+@keyframes faqOpen {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
 /* The hero's "more below" arrow drifts a few pixels, slowly. */
 .hero-cue svg {
   animation: cueDrift 2.4s ease-in-out infinite;
@@ -344,7 +369,8 @@ html.dark {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-cue svg {
+  .hero-cue svg,
+  details[open] > .faq-body {
     animation: none;
   }
   .js-reveal [data-reveal] {
