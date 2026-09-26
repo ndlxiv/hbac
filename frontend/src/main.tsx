@@ -22,6 +22,31 @@ const transport =
 
 installApi(transport);
 
+/**
+ * After a deploy, a tab opened on the old version asks for code files that no
+ * longer exist (their names carry a content hash). Reload once to pick up the
+ * new version instead of showing an error; the flag stops a reload loop if
+ * the new version is broken too.
+ */
+window.addEventListener('vite:preloadError', (event) => {
+  try {
+    if (sessionStorage.getItem('hbac-reloaded-for-update')) return;
+    sessionStorage.setItem('hbac-reloaded-for-update', '1');
+  } catch {
+    return;
+  }
+  event.preventDefault();
+  window.location.reload();
+});
+window.addEventListener('load', () => {
+  try {
+    // A successful load means the page is current; allow the next update to reload.
+    window.setTimeout(() => sessionStorage.removeItem('hbac-reloaded-for-update'), 10_000);
+  } catch {
+    /* storage blocked: nothing to reset */
+  }
+});
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

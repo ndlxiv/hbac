@@ -15,38 +15,63 @@ export function Hero() {
         <div className="absolute -bottom-32 right-0 h-80 w-80 rounded-full bg-brand-500 blur-3xl" />
       </div>
 
-      <div className="relative mx-auto w-full max-w-6xl px-4 py-16 md:px-6 md:py-20">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brand-100 ring-1 ring-white/20">
-          <Sparkles size={12} /> HUST Business Analytics Club
-        </span>
+      {/* Text left, the members' photo right from lg. Below lg the photo is left
+          out so the first screen stays one screen on phones and tablets. */}
+      <div className="relative mx-auto grid w-full max-w-6xl items-center gap-12 px-4 py-16 md:px-6 md:py-20 lg:grid-cols-[1.05fr_1fr]">
+        <div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brand-100 ring-1 ring-white/20">
+            <Sparkles size={12} /> HUST Business Analytics Club
+          </span>
 
-        <h1 className="mt-5 max-w-3xl text-balance text-4xl font-extrabold leading-tight tracking-tight text-white md:text-6xl">
-          Biến dữ liệu thành
-          <span className="text-brand-300"> quyết định</span>
-        </h1>
+          <h1 className="mt-5 max-w-3xl text-balance text-4xl font-extrabold leading-tight tracking-tight text-white md:text-6xl lg:text-5xl xl:text-6xl">
+            Biến dữ liệu thành
+            <span className="text-brand-300"> quyết định</span>
+          </h1>
 
-        <p className="mt-5 max-w-xl text-base leading-relaxed text-brand-100/90 md:text-lg">
-          Cộng đồng sinh viên Bách khoa yêu thích phân tích kinh doanh và khoa học dữ liệu.
-        </p>
+          <p className="mt-5 max-w-xl text-base leading-relaxed text-brand-100/90 md:text-lg">
+            Cộng đồng sinh viên Bách khoa yêu thích phân tích kinh doanh và khoa học dữ liệu.
+          </p>
 
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-          <a
-            href="#about"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-navy-900 transition-transform hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-          >
-            Tìm hiểu về CLB <ArrowRight size={16} />
-          </a>
-          <Link
-            to={publicPaths.competition}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-5 py-3 text-sm font-bold text-white ring-1 ring-white/25 transition hover:bg-white/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-          >
-            Cuộc thi HBAAC
-          </Link>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <a
+              href="#about"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-navy-900 transition-transform hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            >
+              Tìm hiểu về CLB <ArrowRight size={16} />
+            </a>
+            <Link
+              to={publicPaths.competition}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-5 py-3 text-sm font-bold text-white ring-1 ring-white/25 transition hover:bg-white/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            >
+              Cuộc thi HBAAC
+            </Link>
+          </div>
+
+          <div className="mt-6">
+            <SocialButtons />
+          </div>
         </div>
 
-        <div className="mt-6">
-          <SocialButtons />
-        </div>
+        <figure className="relative hidden lg:block">
+          {/* <picture> with a media query, not just a hidden <img>: a hidden
+              img still downloads, and phones never show this photo. */}
+          <picture>
+            <source
+              media="(min-width: 1024px)"
+              srcSet="/images/hero-members-800.webp 800w, /images/hero-members-1200.webp 1200w"
+              sizes="(min-width: 1280px) 540px, 45vw"
+            />
+            <img
+              src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+              width={1200}
+              height={800}
+              alt="Thành viên HBAC trong buổi sinh hoạt chung của câu lạc bộ"
+              fetchPriority="high"
+              decoding="async"
+              className="aspect-[3/2] w-full rounded-3xl object-cover shadow-2xl shadow-navy-950/40 ring-1 ring-white/15"
+            />
+          </picture>
+        </figure>
       </div>
 
       <a

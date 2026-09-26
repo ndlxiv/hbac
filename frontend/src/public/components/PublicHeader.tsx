@@ -9,11 +9,13 @@ import { usePublicSiteContent } from '../../services/public-queries';
 
 /**
  * A menu entry. "Tin tức" opens the full news list; the others are sections
- * of the home page, reached by anchor.
+ * of the home page. Always a router Link, never a plain <a href="/#…">: from
+ * another page that would reload the whole site, which is what made moving
+ * between pages feel like pressing F5. PublicLayout scrolls to the hash.
  */
-function NavTarget({ id, href, ...rest }: { id: string; href: string } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
-  if (id === 'news') return <Link to={publicPaths.news} {...rest} />;
-  return <a href={href} {...rest} />;
+function NavTarget({ id, ...rest }: { id: string } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
+  const to = id === 'news' ? publicPaths.news : { pathname: publicPaths.home, hash: `#${id}` };
+  return <Link to={to} {...rest} />;
 }
 
 /**
@@ -51,7 +53,6 @@ export function PublicHeader() {
 
   useEffect(() => setOpen(false), [pathname]);
 
-  const anchorHref = (id: string) => (onHome ? `#${id}` : `${publicPaths.home}#${id}`);
 
   // On the home page, the section in the middle of the screen is the "current" link.
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -96,7 +97,7 @@ export function PublicHeader() {
 
         <nav className="hidden items-center gap-6 md:flex">
           {anchors.map((a) => (
-            <NavTarget key={a.id} id={a.id} href={anchorHref(a.id)} aria-current={current === a.id ? 'location' : undefined} className={navLink(current === a.id)}>
+            <NavTarget key={a.id} id={a.id} aria-current={current === a.id ? 'location' : undefined} className={navLink(current === a.id)}>
               {a.label}
             </NavTarget>
           ))}
@@ -133,7 +134,6 @@ export function PublicHeader() {
               <NavTarget
                 key={a.id}
                 id={a.id}
-                href={anchorHref(a.id)}
                 onClick={() => setOpen(false)}
                 className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-navy-800"
               >

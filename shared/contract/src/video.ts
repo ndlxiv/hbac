@@ -10,7 +10,8 @@ export interface ParsedVideo {
   provider: 'youtube' | 'facebook';
   /** YouTube: the 11-character id. Facebook: the canonical video URL. */
   id: string;
-  /** What the iframe loads, only after the visitor presses play. */
+  /** What the iframe loads, lazily, as the visitor scrolls near it. No autoplay:
+   *  the visitor presses the provider's own play button, one click everywhere. */
   embedUrl: string;
   /** A preview image, when the provider exposes one publicly (YouTube only). */
   thumbnail: string | null;
@@ -27,7 +28,7 @@ function youtube(id: string, vertical: boolean): ParsedVideo | null {
   return {
     provider: 'youtube',
     id,
-    embedUrl: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`,
+    embedUrl: `https://www.youtube-nocookie.com/embed/${id}?rel=0`,
     thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
     vertical,
   };
@@ -37,7 +38,7 @@ function facebook(href: string, vertical: boolean): ParsedVideo {
   return {
     provider: 'facebook',
     id: href,
-    embedUrl: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(href)}&show_text=false&autoplay=true`,
+    embedUrl: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(href)}&show_text=false`,
     thumbnail: null,
     vertical,
   };

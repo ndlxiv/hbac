@@ -8,6 +8,7 @@ describe('cacheControlFor', () => {
 
   it('gives unhashed logos a day', () => {
     expect(cacheControlFor('/logo/ava.webp')).toMatch(/^public, max-age=86400/);
+    expect(cacheControlFor('/images/hero-members-800.webp')).toMatch(/^public, max-age=86400/);
   });
 
   it('leaves the shell and unknown paths alone', () => {

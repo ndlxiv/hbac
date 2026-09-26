@@ -3,12 +3,12 @@
  *
  * Vite puts a content hash in every file under /assets/, so a changed file is
  * a new URL and the old one can be kept forever. Files in /logo/ keep their
- * names across deploys, so they get a day and are revalidated after that.
+ * names across deploys, and so do the photos in /images/: a day, then revalidated.
  * Anything else (the HTML shell) is left to the assets layer, which revalidates.
  */
 export function cacheControlFor(pathname: string): string | null {
   if (pathname.startsWith('/assets/')) return 'public, max-age=31536000, immutable';
-  if (pathname.startsWith('/logo/')) return 'public, max-age=86400, stale-while-revalidate=604800';
+  if (pathname.startsWith('/logo/') || pathname.startsWith('/images/')) return 'public, max-age=86400, stale-while-revalidate=604800';
   return null;
 }
 
