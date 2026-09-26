@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan F:** Nội dung thật cho trang HBAAC mùa 2026 (ĐANG LÀM: nội dung đã điền ở local, chờ giải thưởng, ngày Vòng 1 và chung kết; lịch trình chỉ hiện tên)
+- **Plan F:** Nội dung thật cho trang HBAAC mùa 2026 (ĐÃ LÊN PRODUCTION 26/09/2026; còn chờ mô tả Vòng 1 và video recap thật)
 - **Plan E:** Tối ưu hiệu năng và độ mượt (ĐÃ DUYỆT 26/09/2026, branch `perf/web-vitals`, chỉ commit local)
 - **Plan D:** Hoàn thiện hệ thống, vòng đời thành viên qua các gen (ĐÃ CODE + TEST, commit local)
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
@@ -11,7 +11,7 @@
 
 # Plan F: Nội dung thật cho trang HBAAC mùa 2026
 
-> **Trạng thái:** CHỜ DUYỆT. Chưa sửa gì.
+> **Trạng thái:** ĐÃ LÊN PRODUCTION 26/09/2026 (version `7eb7a888`, nội dung ghi vào `site_content`). Video recap đang là clip thử theo yêu cầu; mô tả Vòng 1 đang là câu tạm.
 
 ## Hiện trạng
 
