@@ -1,9 +1,40 @@
 # Implementation Plans
 
-- **Plan D:** Hoàn thiện hệ thống: vòng đời thành viên qua các gen, bàn giao, danh bạ (ĐÃ CODE + TEST, commit local, chưa push/deploy)
-- **Plan C:** Màn Cài đặt (ĐÃ CODE trong D, theo lựa chọn khuyến nghị)
-- **Plan B:** Video recap HBAAC (ĐÃ CODE trong D: YouTube + Facebook, một video)
-- **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy 26/09/2026)
+- **Plan E:** Tối ưu hiệu năng và độ mượt (ĐÃ DUYỆT 26/09/2026, branch `perf/web-vitals`, chỉ commit local)
+- **Plan D:** Hoàn thiện hệ thống, vòng đời thành viên qua các gen (ĐÃ CODE + TEST, commit local)
+- **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
+- **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
+- **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan E: Tối ưu hiệu năng và độ mượt
+
+## Đo trước khi sửa (production, giả lập điện thoại tầm trung: CPU chậm 4x, 4G)
+
+| Trang | FCP | LCP | CLS | JS | Ảnh |
+|---|---|---|---|---|---|
+| `/` | 2,2s | 2,2s | 0,001 | 159 KB | 823 KB |
+| `/news` | 1,4s | 3,2s | 0,37 | 159 KB | 312 KB |
+| `/hbaac` | 1,4s | 1,9s | 0,75 | 159 KB | 312 KB |
+
+## Việc làm
+1. **Ảnh:** logo đúng kích thước hiển thị (WebP), ảnh bìa WebP, khai báo
+   width/height, lazy-load ảnh dưới màn hình đầu.
+2. **Chống nhảy bố cục:** tìm đúng phần tử gây nhảy (Layout Instability API),
+   khung chờ cùng kích thước nội dung thật, giữ chỗ cho ảnh và thẻ bài.
+3. **Tách gói JS:** phần thành viên (layout + các màn) tải theo route; khách vãng
+   lai chỉ tải phần công khai. Sau khi đăng nhập, tải trước gói thành viên lúc rảnh.
+4. **Cache:** file có hash trong `/assets/` trả `immutable` một năm.
+5. **Phía thành viên:** đo sau khi đăng nhập (chuyển trang, tác vụ dài), sửa chỗ chậm.
+6. **Ngân sách hiệu năng:** script kiểm tra kích thước gói và ảnh sau mỗi lần build,
+   vượt ngưỡng thì báo lỗi; ghi số đo trước/sau vào `docs/performance.md`.
+
+## Mục tiêu
+CLS < 0,1 mọi trang công khai; LCP < 2,5s ở điều kiện đo trên; JS trang công khai
+giảm khoảng một nửa; ảnh trang chủ < 200 KB.
+
+---
 
 ---
 
