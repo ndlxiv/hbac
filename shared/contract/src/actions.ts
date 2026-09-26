@@ -28,6 +28,7 @@ import type {
 } from './types.js';
 import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { Announcement, AnnouncementInput, AnnouncementReceipts, NotificationFilter, NotificationPage } from './notifications.js';
+import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow, PresentState } from './events.js';
 import type { MediaItem, UploadImageInput } from './media.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 import type {
@@ -145,6 +146,19 @@ export const ACTIONS = {
   deleteAnnouncement:   { method: 'DELETE', path: '/announcements/:announcementId',     args: ['announcementId'],  auth: 'notifications.send' },
   getAnnouncementReceipts: { method: 'GET', path: '/announcements/:announcementId/receipts', args: ['announcementId'], auth: 'notifications.send' },
 
+  // --- Events & QR check-in (Plan J) ---
+  listEvents:           { method: 'GET',    path: '/events',                            args: [],                           auth: 'events.manage' },
+  createEvent:          { method: 'POST',   path: '/events',                            args: ['data'],                     auth: 'events.manage' },
+  updateEvent:          { method: 'PATCH',  path: '/events/:eventId',                   args: ['eventId', 'data'],          auth: 'events.manage' },
+  deleteEvent:          { method: 'DELETE', path: '/events/:eventId',                   args: ['eventId'],                  auth: 'events.manage' },
+  getEvent:             { method: 'GET',    path: '/events/:eventId',                   args: ['eventId'],                  auth: 'events.manage' },
+  /** live=true opens or keeps the presentation (every few seconds); false closes it. */
+  presentEvent:         { method: 'POST',   path: '/events/:eventId/present',           args: ['eventId', 'live'],          auth: 'events.manage' },
+  checkIn:              { method: 'POST',   path: '/events/:eventId/checkin',           args: ['eventId', 'code'],          auth: 'session' },
+  /** Check someone in by hand (present=true) or undo a check-in (false). */
+  setAttendance:        { method: 'POST',   path: '/events/:eventId/attendance/:memberId', args: ['eventId', 'memberId', 'present'], auth: 'events.manage' },
+  getMyAttendance:      { method: 'GET',    path: '/me/attendance',                     args: [],                           auth: 'session' },
+
   // --- Operations: reports, settings, logs ---
   getDashboardData:     { method: 'GET',   path: '/dashboard',            args: [],                                 auth: 'reports.view' },
   updateSettings:       { method: 'PATCH', path: '/settings',             args: ['settings'],                       auth: 'settings.manage' },
@@ -241,6 +255,15 @@ export interface ApiSignatures {
   sendAnnouncement: [[data: AnnouncementInput], Announcement];
   deleteAnnouncement: [[announcementId: number], Ok];
   getAnnouncementReceipts: [[announcementId: number], AnnouncementReceipts];
+  listEvents: [[], ClubEvent[]];
+  createEvent: [[data: EventInput], ClubEvent];
+  updateEvent: [[eventId: number, data: EventInput], ClubEvent];
+  deleteEvent: [[eventId: number], Ok];
+  getEvent: [[eventId: number], EventDetail];
+  presentEvent: [[eventId: number, live: boolean], PresentState];
+  checkIn: [[eventId: number, code: string], CheckInResult];
+  setAttendance: [[eventId: number, memberId: string, present: boolean], Ok];
+  getMyAttendance: [[], MyAttendanceRow[]];
 
   listGenerations: [[], Generation[]];
   updateGeneration: [[genId: number, data: GenerationInput], Generation];

@@ -14,6 +14,7 @@ import { UnknownPath } from './UnknownPath';
 const {
   AppLayout, Portal, CreateBill, MemberDirectory, MemberProfilePage, Approvals, SettingsTab,
   NotificationsPage, Logs, Dashboard, PostsAdmin, SiteContentPage, GenerationsPage, HandoverWizard,
+  EventsPage, EventDetailPage, PresentPage, CheckInPage,
   LoginScreen, NewsDetailPage, CompetitionPage, JoinPage,
 } = pages;
 
@@ -108,6 +109,11 @@ export const router = createBrowserRouter([
         path: paths.siteContent.slice(1),
         element: needs('site.manage', <SiteContentPage />),
       },
+      { path: paths.events.slice(1), element: needs('events.manage', <EventsPage />) },
+      { path: paths.eventDetail.slice(1), element: needs('events.manage', <EventDetailPage />) },
+      { path: paths.eventPresent.slice(1), element: needs('events.manage', <PresentPage />) },
+      // Any signed-in member: the page a scanned QR opens.
+      { path: paths.checkIn.slice(1), element: guard(<CheckInPage />) },
     ],
   },
 

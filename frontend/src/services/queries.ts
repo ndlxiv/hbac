@@ -1,5 +1,5 @@
 import type {
-  AnnouncementInput, BankInput, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
+  AnnouncementInput, BankInput, EventInput, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -594,4 +594,55 @@ export function useSetPostStatus() {
 export function useDeletePost() {
   const invalidate = useInvalidatePosts();
   return useMutation({ mutationFn: (postId: number) => api().deletePost(postId), onSuccess: invalidate });
+}
+
+// --- Events & QR check-in ----------------------------------------------------
+
+export function useEvents() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.events, queryFn: () => api().listEvents(), enabled: can('events.manage') });
+}
+
+/** The report; refreshed every few seconds while its page is open (poll), so check-ins appear as they happen. */
+export function useEvent(id: number, poll = true) {
+  return useQuery({ queryKey: qk.event(id), queryFn: () => api().getEvent(id), refetchInterval: poll ? 5000 : false });
+}
+
+export function useSaveEvent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number | null; data: EventInput }) =>
+      id === null ? api().createEvent(data) : api().updateEvent(id, data),
+    onSuccess: (e) => Promise.all([qc.invalidateQueries({ queryKey: qk.events }), qc.invalidateQueries({ queryKey: qk.event(e.id) })]),
+  });
+}
+
+export function useDeleteEvent() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (id: number) => api().deleteEvent(id), onSuccess: () => qc.invalidateQueries({ queryKey: qk.events }) });
+}
+
+export function useSetAttendance(eventId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ memberId, present }: { memberId: string; present: boolean }) => api().setAttendance(eventId, memberId, present),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.event(eventId) }),
+  });
+}
+
+export function useCheckIn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ eventId, code }: { eventId: number; code: string }) => api().checkIn(eventId, code),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.myAttendance }),
+  });
+}
+
+export function useMyAttendance() {
+  return useQuery({ queryKey: qk.myAttendance, queryFn: () => api().getMyAttendance() });
+}
+
+/** The presentation screen's keep-alive (live=true) and its close (live=false). */
+export function usePresentEvent(eventId: number) {
+  return useMutation({ mutationFn: (live: boolean) => api().presentEvent(eventId, live) });
 }

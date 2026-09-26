@@ -1,0 +1,75 @@
+import type { Audience } from './notifications.js';
+
+/**
+ * Events and meetings with QR check-in (Plan J).
+ *
+ * Who is expected is an Audience, the same shape and the same server rules as
+ * an announcement's recipients, resolved when asked (alumni are never in it).
+ * Times the editor types are Vietnam wall-clock strings, 'YYYY-MM-DDTHH:mm',
+ * like the site content; check-in times are ISO instants.
+ */
+
+export interface EventInput {
+  title: string;
+  location: string;
+  /** 'YYYY-MM-DDTHH:mm', Vietnam time. */
+  startsAt: string;
+  /** Checked in more than this many minutes after the start counts as late. */
+  lateMinutes: number;
+  audience: Audience;
+}
+
+export interface ClubEvent extends EventInput {
+  id: number;
+  /** e.g. "Cả CLB", "Vai trò: Ban truyền thông". */
+  audienceLabel: string;
+  checkedInCount: number;
+  /** The presentation screen is open right now (its QR works). */
+  live: boolean;
+  createdByName: string;
+}
+
+export type AttendanceStatus = 'present' | 'late' | 'absent';
+
+export interface AttendanceRow {
+  memberId: string;
+  fullName: string;
+  genName: string | null;
+  status: AttendanceStatus;
+  /** ISO instant; null when absent. */
+  checkedInAt: string | null;
+  /** How they were checked in; null when absent. */
+  method: 'qr' | 'manual' | null;
+}
+
+export interface EventDetail {
+  event: ClubEvent;
+  /** Everyone expected, plus anyone checked in who is no longer in the audience. */
+  rows: AttendanceRow[];
+}
+
+/** What the presentation screen shows, refreshed with each keep-alive. */
+export interface PresentState {
+  /** The code in the QR while the screen stays open; null once stopped. */
+  code: string | null;
+  checkedInCount: number;
+  expectedCount: number;
+  /** Most recent first. */
+  recent: Array<{ fullName: string; checkedInAt: string }>;
+}
+
+export interface CheckInResult {
+  eventTitle: string;
+  checkedInAt: string;
+  late: boolean;
+  /** Already checked in before this scan: nothing changed. */
+  already: boolean;
+}
+
+/** One line of a member's own attendance history. */
+export interface MyAttendanceRow {
+  eventId: number;
+  title: string;
+  startsAt: string;
+  status: AttendanceStatus;
+}

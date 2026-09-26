@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 76 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 85 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -261,6 +261,27 @@ members. Fan-out at write time: one row per recipient.
 - An announcement can require confirmation: "mark all as read" skips it; it counts
   as read only when opened or confirmed. Its sender sees who read it and when
   (`getAnnouncementReceipts`).
+
+### Events and QR check-in
+
+`/events` (permission `events.manage`): an event has a start time (Vietnam wall
+clock), a late mark in minutes and an audience, the same `Audience` and
+`sanitizeAudience` as announcements (the UI shares `components/AudiencePicker`).
+Alumni are never in it.
+
+- The QR is valid **only while the presentation screen is open**
+  (`/events/:id/present`): opening it makes a random code; the screen calls
+  `presentEvent(id, true)` every 5 s and gets the live count in the same call;
+  closing it (button, leaving, closing the tab) calls `presentEvent(id, false)`.
+  Without a keep-alive for 30 s the code dies anyway (sleep, lost network).
+- Small writes are sent with `keepalive` (http-transport) so that close still
+  reaches the server when the tab is closed.
+- The QR is drawn in the browser (`qrcode-generator`, only in the present
+  chunk); the code never goes to an outside QR service.
+- `event_checkins` has one row per member per event (primary key). Rules are pure
+  functions in `domain/checkin.ts`; `domain/club-events.ts` applies them
+  (`domain/events.ts` is the unrelated in-app notification events).
+- Members see their own attendance on their profile page, not a separate page.
 
 ### Images (R2)
 

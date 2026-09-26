@@ -8,6 +8,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { timeAgo } from '../../lib/time-ago';
 import { useHandoverNotes, useMemberProfile, useSaveHandoverNote } from '../../services/queries';
+import { MyAttendanceCard } from '../events/MyAttendanceCard';
 
 const ACTION_LABEL: Record<RoleHistoryEntry['action'], string> = {
   grant: 'Nhận vai trò',
@@ -55,6 +56,8 @@ export function MemberProfilePage() {
           {p.roles.length > 0 ? <RoleChips roles={p.roles} /> : <span className="text-xs text-slate-400">Không giữ vai trò nào</span>}
         </div>
       </div>
+
+      {isMe && <MyAttendanceCard />}
 
       {isMe && p.roles.length > 0 && (
         <div className="space-y-3">

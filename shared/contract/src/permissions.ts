@@ -45,6 +45,11 @@ export const PERMISSIONS = {
     description: 'Sửa nội dung landing page và trang HBAAC: số liệu, hoạt động, đợt tuyển thành viên, lịch thi, giải thưởng, FAQ.',
     group: 'Nội dung',
   },
+  'events.manage': {
+    label: 'Quản lý sự kiện & điểm danh',
+    description: 'Tạo sự kiện, cuộc họp; trình chiếu QR check-in; check-in hộ, huỷ và xem báo cáo điểm danh.',
+    group: 'Thành viên',
+  },
   'notifications.send': {
     label: 'Gửi thông báo',
     description: 'Soạn và gửi thông báo cho cả CLB, theo vai trò hoặc từng người.',

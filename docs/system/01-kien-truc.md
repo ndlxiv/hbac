@@ -206,7 +206,7 @@ hộp thư thông báo, đổi mật khẩu, sửa tài khoản ngân hàng, xem
 ## 5. Danh mục API
 
 API được khai báo **một lần** trong `shared/contract/src/actions.ts`; router của
-Worker và client của frontend đều sinh ra từ đó. Có **76 action**, trong đó **6
+Worker và client của frontend đều sinh ra từ đó. Có **85 action**, trong đó **6
 action công khai**. Nhóm theo mức xác thực:
 
 | Nhóm | Action (mức xác thực) |

@@ -29,6 +29,7 @@ import {
   deleteAnnouncement, getAnnouncementReceipts, listAnnouncements, listMyNotifications, markNotificationsRead,
   sendAnnouncement,
 } from '../domain/inbox';
+import { checkIn, createEvent, deleteEvent, getEvent, getMyAttendance, listEvents, presentEvent, setAttendance, updateEvent } from '../domain/club-events';
 import {
   getAllPendingPayments, getDashboardData, getMyDebts, getPendingBills, getPendingCounts,
   getPendingPaymentsForOwner, getUnpaidDebtSummary, getUnsettledShares,
@@ -129,6 +130,16 @@ export const handlers: Record<ActionName, Handler> = {
   sendAnnouncement: (env, m, [data]) => sendAnnouncement(env, must(m), data),
   deleteAnnouncement: (env, m, [id]) => deleteAnnouncement(env, must(m), Number(id)),
   getAnnouncementReceipts: (env, _m, [id]) => getAnnouncementReceipts(env, Number(id)),
+
+  listEvents: (env) => listEvents(env),
+  createEvent: (env, m, [data]) => createEvent(env, must(m), data),
+  updateEvent: (env, m, [id, data]) => updateEvent(env, must(m), Number(id), data),
+  deleteEvent: (env, m, [id]) => deleteEvent(env, must(m), Number(id)),
+  getEvent: (env, _m, [id]) => getEvent(env, Number(id)),
+  presentEvent: (env, _m, [id, live]) => presentEvent(env, Number(id), live === true),
+  checkIn: (env, m, [id, code]) => checkIn(env, must(m), Number(id), code),
+  setAttendance: (env, m, [id, memberId, present]) => setAttendance(env, must(m), Number(id), memberId, present),
+  getMyAttendance: (env, m) => getMyAttendance(env, must(m)),
 
   // --- Generations and membership lifecycle ---
   listGenerations: (env) => listAllGenerations(env),

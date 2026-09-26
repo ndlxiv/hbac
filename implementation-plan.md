@@ -1,7 +1,7 @@
 # Implementation Plans
 
 - **Plan I:** Thông báo biết ai đã đọc (ĐÃ CODE + TEST 27/09/2026, chưa deploy)
-- **Plan J:** Check-in sự kiện bằng QR (ĐÃ DUYỆT 27/09/2026, có chỉnh; tối giản)
+- **Plan J:** Check-in sự kiện bằng QR (ĐÃ CODE + TEST 27/09/2026)
 - **Plan H:** Thiết kế lại trang HBAAC và trang Tuyển thành viên riêng `/join` (ĐÃ CODE + TEST 27/09/2026, branch `feat/event-pages`, chưa deploy)
 - **Plan G:** Trang Tuyển thành viên riêng `/join` (GỘP VÀO PLAN H)
 - **Plan F:** Nội dung thật cho trang HBAAC mùa 2026 (ĐÃ LÊN PRODUCTION 26/09/2026; còn chờ mô tả Vòng 1 và video recap thật)

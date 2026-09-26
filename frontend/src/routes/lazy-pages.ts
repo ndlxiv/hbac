@@ -29,6 +29,11 @@ export const loaders = {
   SiteContentPage: pick(() => import('../pages/site-content/SiteContentPage'), 'SiteContentPage'),
   GenerationsPage: pick(() => import('../pages/generations/GenerationsPage'), 'GenerationsPage'),
   HandoverWizard: pick(() => import('../pages/generations/HandoverWizard'), 'HandoverWizard'),
+  EventsPage: pick(() => import('../pages/events/EventsPage'), 'EventsPage'),
+  EventDetailPage: pick(() => import('../pages/events/EventDetailPage'), 'EventDetailPage'),
+  /** Carries the QR encoder; nothing else loads it. */
+  PresentPage: pick(() => import('../pages/events/PresentPage'), 'PresentPage'),
+  CheckInPage: pick(() => import('../pages/events/CheckInPage'), 'CheckInPage'),
   LoginScreen: pick(() => import('../pages/auth/LoginScreen'), 'LoginScreen'),
   /** Renders Markdown, so it carries the markdown chunk. */
   NewsDetailPage: pick(() => import('../public/NewsDetailPage'), 'NewsDetailPage'),

@@ -1,0 +1,102 @@
+import type { Audience } from '@hbac/contract';
+import { useMemo } from 'react';
+import { useAppData, useRoles } from '../services/queries';
+
+/**
+ * Who something is for: the whole club, some roles, or chosen members.
+ * One picker for every place that needs it (announcements, events), matching
+ * the one server rule, sanitizeAudience; alumni are never offered.
+ */
+
+type Kind = Audience['kind'];
+
+const CHIP = 'flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors';
+const ON = 'border-brand-300 bg-brand-50 dark:border-brand-500/40 dark:bg-brand-500/10';
+const OFF = 'border-slate-200 dark:border-navy-700';
+
+/** Why an audience cannot be used yet, or null when it can. */
+export function audienceProblem(a: Audience): string | null {
+  if (a.kind === 'roles' && a.roleIds.length === 0) return 'Chọn ít nhất một vai trò';
+  if (a.kind === 'members' && a.memberIds.length === 0) return 'Chọn ít nhất một thành viên';
+  return null;
+}
+
+/** "toàn bộ thành viên đang hoạt động", "2 vai trò đã chọn", "5 thành viên". */
+export function audienceSummary(a: Audience): string {
+  if (a.kind === 'all') return 'toàn bộ thành viên đang hoạt động';
+  return a.kind === 'roles' ? `${a.roleIds.length} vai trò đã chọn` : `${a.memberIds.length} thành viên`;
+}
+
+export function AudiencePicker({ value, onChange, label }: { value: Audience; onChange: (a: Audience) => void; label: string }) {
+  const { data: roles } = useRoles();
+  const { data: appData } = useAppData();
+  const activeMembers = useMemo(() => (appData?.members ?? []).filter((m) => m.active && m.status === 'active'), [appData]);
+  const roleIds = value.kind === 'roles' ? value.roleIds : [];
+  const memberIds = value.kind === 'members' ? value.memberIds : [];
+
+  const setKind = (k: Kind) => {
+    if (k === value.kind) return;
+    onChange(k === 'all' ? { kind: 'all' } : k === 'roles' ? { kind: 'roles', roleIds: [] } : { kind: 'members', memberIds: [] });
+  };
+  const flip = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+
+  const kindButton = (k: Kind, text: string) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={value.kind === k}
+      onClick={() => setKind(k)}
+      className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+        value.kind === k
+          ? 'bg-brand-600 text-white'
+          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
+      }`}
+    >
+      {text}
+    </button>
+  );
+
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">{label}</p>
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+        {kindButton('all', 'Cả CLB')}
+        {kindButton('roles', 'Theo vai trò')}
+        {kindButton('members', 'Chọn thành viên')}
+      </div>
+
+      {value.kind === 'roles' && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {roles?.map((r) => (
+            <label key={r.id} className={`${CHIP} ${roleIds.includes(r.id) ? ON : OFF} text-slate-700 dark:text-slate-200`}>
+              <input
+                type="checkbox"
+                checked={roleIds.includes(r.id)}
+                onChange={() => onChange({ kind: 'roles', roleIds: flip(roleIds, r.id) })}
+                className="h-4 w-4 rounded text-brand-600"
+              />
+              <span className="flex-1">{r.name}</span>
+              <span className="text-xs text-slate-400">{r.memberCount} người</span>
+            </label>
+          ))}
+        </div>
+      )}
+
+      {value.kind === 'members' && (
+        <div className="grid max-h-60 gap-2 overflow-y-auto sm:grid-cols-2">
+          {activeMembers.map((m) => (
+            <label key={m.memberId} className={`${CHIP} ${memberIds.includes(m.memberId) ? ON : OFF} text-slate-700 dark:text-slate-200`}>
+              <input
+                type="checkbox"
+                checked={memberIds.includes(m.memberId)}
+                onChange={() => onChange({ kind: 'members', memberIds: flip(memberIds, m.memberId) })}
+                className="h-4 w-4 rounded text-brand-600"
+              />
+              {m.fullName}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

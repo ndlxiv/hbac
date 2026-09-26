@@ -49,6 +49,10 @@ export class HttpTransport implements Transport {
         // readable in devtools and in server logs.
         headers['Content-Type'] = 'application/json';
         init.body = JSON.stringify(Object.fromEntries(rest.map((key, i) => [key, restValues[i]])));
+        // A small write still reaches the server if the tab closes mid-request
+        // (e.g. the check-in screen saying it has closed). Browsers cap keepalive
+        // bodies at 64 KB in flight, so large ones (image uploads) go without.
+        if (init.body.length < 60_000) init.keepalive = true;
       }
     }
 

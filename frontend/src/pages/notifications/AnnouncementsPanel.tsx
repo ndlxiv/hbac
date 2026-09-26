@@ -1,22 +1,18 @@
 import { friendlyError, type Announcement, type Audience } from '@hbac/contract';
 import { BadgeCheck, Eye, Loader2, Megaphone, Send, Trash2, Users } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { timeAgo } from '../../lib/time-ago';
 import {
-  useAnnouncements, useAppData, useDeleteAnnouncement, useRoles, useSendAnnouncement,
+  useAnnouncements, useDeleteAnnouncement, useSendAnnouncement,
 } from '../../services/queries';
+import { AudiencePicker, audienceProblem, audienceSummary } from '../../components/AudiencePicker';
 import { ReceiptsDialog } from './ReceiptsDialog';
-
-type Kind = Audience['kind'];
 
 const INPUT =
   'w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-brand-500 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100';
-
-const CHIP =
-  'flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors';
 
 /** Compose a hand-written notification, and see / withdraw the ones already sent. */
 export function AnnouncementsPanel() {
@@ -26,42 +22,23 @@ export function AnnouncementsPanel() {
   const send = useSendAnnouncement();
   const del = useDeleteAnnouncement();
   const { data: sent, isPending } = useAnnouncements();
-  const { data: roles } = useRoles();
-  const { data: appData } = useAppData();
-  const activeMembers = useMemo(() => (appData?.members ?? []).filter((m) => m.active && m.status === 'active'), [appData]);
 
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
-  const [kind, setKind] = useState<Kind>('all');
-  const [roleIds, setRoleIds] = useState<Set<number>>(new Set());
-  const [memberIds, setMemberIds] = useState<Set<string>>(new Set());
+  const [audience, setAudience] = useState<Audience>({ kind: 'all' });
   const [deleteBusy, setDeleteBusy] = useState<number | null>(null);
   const [requireAck, setRequireAck] = useState(false);
   const [receiptsOf, setReceiptsOf] = useState<Announcement | null>(null);
 
-  const toggle = <T,>(set: Set<T>, v: T) => {
-    const next = new Set(set);
-    if (next.has(v)) next.delete(v);
-    else next.add(v);
-    return next;
-  };
-
-  const audience = (): Audience =>
-    kind === 'all'
-      ? { kind: 'all' }
-      : kind === 'roles'
-        ? { kind: 'roles', roleIds: [...roleIds] }
-        : { kind: 'members', memberIds: [...memberIds] };
-
   const submit = async () => {
     if (!title.trim()) return toast.error('Nhập tiêu đề thông báo');
-    if (kind === 'roles' && roleIds.size === 0) return toast.error('Chọn ít nhất một vai trò');
-    if (kind === 'members' && memberIds.size === 0) return toast.error('Chọn ít nhất một người nhận');
-    const who = kind === 'all' ? 'toàn bộ thành viên đang hoạt động' : kind === 'roles' ? `${roleIds.size} vai trò đã chọn` : `${memberIds.size} thành viên`;
+    const problem = audienceProblem(audience);
+    if (problem) return toast.error(problem);
+    const who = audienceSummary(audience);
     const ok = await confirm(`Gửi "${title.trim()}" tới ${who}?`, { title: 'Gửi thông báo', confirmText: 'Gửi' });
     if (!ok) return;
     try {
-      const a = await send.mutateAsync({ title, body, audience: audience(), requireAck });
+      const a = await send.mutateAsync({ title, body, audience, requireAck });
       toast.success(`Đã gửi tới ${a.recipientCount} người`);
       setTitle('');
       setBody('');
@@ -89,22 +66,6 @@ export function AnnouncementsPanel() {
     }
   };
 
-  const kindButton = (k: Kind, label: string) => (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={kind === k}
-      onClick={() => setKind(k)}
-      className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-        kind === k
-          ? 'bg-brand-600 text-white'
-          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600'
-      }`}
-    >
-      {label}
-    </button>
-  );
-
   return (
     <div className="space-y-4">
       <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
@@ -125,53 +86,7 @@ export function AnnouncementsPanel() {
           <p className="mt-1 text-right text-xs text-slate-400">{body.length}/2000</p>
         </div>
 
-        <div className="space-y-2">
-          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Người nhận</p>
-          <div role="radiogroup" aria-label="Người nhận" className="flex flex-wrap gap-2">
-            {kindButton('all', 'Cả CLB')}
-            {kindButton('roles', 'Theo vai trò')}
-            {kindButton('members', 'Chọn thành viên')}
-          </div>
-
-          {kind === 'roles' && (
-            <div className="grid gap-2 sm:grid-cols-2">
-              {roles?.map((r) => (
-                <label
-                  key={r.id}
-                  className={`${CHIP} ${roleIds.has(r.id) ? 'border-brand-300 bg-brand-50 dark:border-brand-500/40 dark:bg-brand-500/10' : 'border-slate-200 dark:border-navy-700'} text-slate-700 dark:text-slate-200`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={roleIds.has(r.id)}
-                    onChange={() => setRoleIds((s) => toggle(s, r.id))}
-                    className="h-4 w-4 rounded text-brand-600"
-                  />
-                  <span className="flex-1">{r.name}</span>
-                  <span className="text-xs text-slate-400">{r.memberCount} người</span>
-                </label>
-              ))}
-            </div>
-          )}
-
-          {kind === 'members' && (
-            <div className="grid max-h-60 gap-2 overflow-y-auto sm:grid-cols-2">
-              {activeMembers.map((m) => (
-                <label
-                  key={m.memberId}
-                  className={`${CHIP} ${memberIds.has(m.memberId) ? 'border-brand-300 bg-brand-50 dark:border-brand-500/40 dark:bg-brand-500/10' : 'border-slate-200 dark:border-navy-700'} text-slate-700 dark:text-slate-200`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={memberIds.has(m.memberId)}
-                    onChange={() => setMemberIds((s) => toggle(s, m.memberId))}
-                    className="h-4 w-4 rounded text-brand-600"
-                  />
-                  {m.fullName}
-                </label>
-              ))}
-            </div>
-          )}
-        </div>
+        <AudiencePicker label="Người nhận" value={audience} onChange={setAudience} />
 
         <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 dark:border-navy-700 dark:text-slate-200">
           <input
