@@ -1,11 +1,78 @@
 # Implementation Plans
 
+- **Plan G:** Trang Tuyển thành viên riêng `/join` (CHỜ DUYỆT)
 - **Plan F:** Nội dung thật cho trang HBAAC mùa 2026 (ĐÃ LÊN PRODUCTION 26/09/2026; còn chờ mô tả Vòng 1 và video recap thật)
 - **Plan E:** Tối ưu hiệu năng và độ mượt (ĐÃ DUYỆT 26/09/2026, branch `perf/web-vitals`, chỉ commit local)
 - **Plan D:** Hoàn thiện hệ thống, vòng đời thành viên qua các gen (ĐÃ CODE + TEST, commit local)
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan G: Trang Tuyển thành viên riêng `/join`
+
+> **Trạng thái:** CHỜ DUYỆT. Chưa sửa gì.
+
+## Vì sao đang không ổn (xem trên production 26/09)
+
+- Mục "Tuyển thành viên" nằm trên menu ngang hàng Tin tức, HBAAC, nhưng bấm vào
+  chỉ cuộn xuống một khối nhỏ ở cuối trang chủ, sát footer. Tin tức và HBAAC mở
+  trang riêng, mục này thì không: trải nghiệm không nhất quán, không mượt.
+- Khối quá mỏng để thuyết phục: một tiêu đề, một câu giới thiệu, bốn mốc. Không
+  có vào CLB làm gì, được gì, tìm người thế nào, câu hỏi thường gặp.
+- Đang bật nhưng đợt tháng 9 đã hết: bốn mốc gạch ngang, nút "Cổng đăng ký đã
+  đóng". Khách thấy một đợt tuyển đã kết thúc ngay trên trang chủ.
+
+## Đề xuất
+
+### 1. Trang `/join`, cùng khuôn với `/hbaac` (mỗi phần một màn hình)
+
+1. **Banner:** "Tham gia HBAC", mùa tuyển, câu giới thiệu, nút đăng ký theo trạng
+   thái (đang mở: "Đăng ký ngay" mở form; chưa mở: "Sắp mở đơn"; đã đóng: "Đợt
+   tuyển đã kết thúc, theo dõi fanpage để nhận thông báo đợt sau" kèm icon mạng xã hội).
+2. **Vào HBAC bạn được gì:** 3 đến 4 thẻ (học gì, làm dự án gì, kết nối ai).
+3. **Chúng tôi tìm ai:** vài dòng yêu cầu (sinh viên năm mấy, không cần kinh nghiệm...).
+4. **Quy trình:** các bước có ngày (ứng viên cần hạn nộp, khác HBAAC là cuộc thi đã qua),
+   bước hiện tại tô sáng.
+5. **Câu hỏi thường gặp.**
+
+Các phần 2, 3, 5 là nội dung mới: thêm vào mục Tuyển thành viên trong "Nội dung
+trang" (danh sách thẻ, danh sách yêu cầu, FAQ), có kiểm tra dữ liệu ở server và
+unit test, giống mục HBAAC. Phần nào để trống thì trang không hiện phần đó.
+
+### 2. Trang chủ và menu
+
+- Menu "Tuyển thành viên" mở `/join` (như Tin tức mở `/news`).
+- Trang chủ bỏ khối tuyển thành viên ở cuối. Khi **đang mở đơn**, thay bằng một dải
+  mỏng ngay dưới banner: "Đang tuyển thành viên {mùa}. Hạn nộp dd/mm · Xem chi tiết →".
+  Ngoài đợt tuyển thì không có gì.
+- Link cũ `/#join`, `/#tuyen-thanh-vien` chuyển về `/join`.
+- Tắt tuyển (công tắc hiện có): menu ẩn mục này như hiện nay; `/join` vẫn mở được
+  và hiện trạng thái "đã kết thúc" thay vì báo lỗi.
+
+### 3. Độ mượt
+
+- Cùng hệ hiệu ứng nhẹ đang dùng (hiện dần một lần, không lạm dụng), bố cục không
+  xê dịch, vừa màn laptop 1366×768 và iPhone như trang HBAAC.
+- Tiêu đề tab và thẻ chia sẻ riêng cho `/join` (link gửi qua Zalo/Facebook có tiêu đề
+  "Tuyển thành viên HBAC").
+
+## Không đổi
+
+Công tắc bật/tắt, form đăng ký bên ngoài (Google Form), ranh giới công khai:
+trang vẫn chỉ đọc `site_content`.
+
+## Test
+
+Unit test cho phần kiểm tra nội dung mới; Playwright: 3 trạng thái (chưa mở, đang
+mở, đã đóng) × laptop/iPhone × sáng/tối, link cũ chuyển đúng, không lỗi console.
+
+## Câu hỏi
+
+1. Quy trình tuyển có giữ ngày không (khuyến nghị giữ, ứng viên cần hạn nộp)?
+2. Nội dung phần "Được gì", "Tìm ai", FAQ: anh gửi, hay tôi viết bản nháp từ nội dung
+   trang chủ hiện có để anh sửa?
 
 ---
 
