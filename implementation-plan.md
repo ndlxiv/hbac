@@ -1,5 +1,7 @@
 # Implementation Plans
 
+- **Plan I:** Thông báo biết ai đã đọc (CHỜ DUYỆT)
+- **Plan J:** Check-in sự kiện bằng QR động (CHỜ DUYỆT, làm sau Plan I)
 - **Plan H:** Thiết kế lại trang HBAAC và trang Tuyển thành viên riêng `/join` (ĐÃ CODE + TEST 27/09/2026, branch `feat/event-pages`, chưa deploy)
 - **Plan G:** Trang Tuyển thành viên riêng `/join` (GỘP VÀO PLAN H)
 - **Plan F:** Nội dung thật cho trang HBAAC mùa 2026 (ĐÃ LÊN PRODUCTION 26/09/2026; còn chờ mô tả Vòng 1 và video recap thật)
@@ -8,6 +10,100 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan I: Thông báo biết ai đã đọc
+
+> **Trạng thái:** CHỜ DUYỆT. Yêu cầu 27/09/2026: "Post thông báo của quản trị viên
+> check được ai đã đọc. Đọc bằng cách ấn vào thông báo hoặc ấn vào đã đọc."
+
+## Đã có sẵn
+
+Mỗi thông báo quản trị viên gửi tạo một dòng `notifications` cho từng người nhận,
+có `read_at`; bấm mở thông báo đã đánh dấu đọc; màn quản lý đã có *số* người đọc.
+
+## Chỗ phải sửa để danh sách "ai đã đọc" không mất
+
+| Vấn đề | Sửa |
+|---|---|
+| Thành viên xoá thông báo là mất luôn dấu đã đọc | Với thông báo của quản trị viên: **ẩn** khỏi hộp thư người đó (cột `hidden_at`), không xoá dòng |
+| Cron 9h xoá thông báo đã đọc sau 90 ngày | Không xoá dòng thuộc thông báo quản trị viên; chúng mất khi chính thông báo bị xoá |
+| "Đánh dấu tất cả đã đọc" tính là đã đọc | Thêm tuỳ chọn **"Yêu cầu xác nhận"** khi gửi; thông báo loại này **không** bị "tất cả đã đọc" đánh dấu, chỉ tính khi người nhận mở ra hoặc bấm "Đã đọc" trên chính nó |
+
+## Làm gì
+
+- Migration `0011`: `announcements.require_ack`, `notifications.requires_ack`,
+  `notifications.hidden_at`.
+- Action mới `getAnnouncementReceipts` (quyền `notifications.send`): đã đọc (tên,
+  gen, giờ đọc) và chưa đọc (tên, gen), lấy từ các dòng của đúng thông báo đó.
+- Hộp thư: nút **"Đã đọc"** trên từng thông báo chưa đọc; thông báo yêu cầu xác nhận
+  có nhãn "Cần xác nhận" và nút **"Xác nhận đã đọc"**.
+- Màn gửi thông báo: ô chọn "Yêu cầu xác nhận đã đọc"; mỗi thông báo hiện
+  "Đã đọc 32/40", bấm vào mở bảng 2 tab **Đã đọc / Chưa đọc** (tìm theo tên).
+- Không đổi: phạm vi `member_id = ?` của `db/notifications.ts` (test đang giữ luật này).
+
+## Test
+
+Unit: "tất cả đã đọc" bỏ qua thông báo cần xác nhận; ẩn thay vì xoá; cron giữ dòng
+thông báo quản trị viên; danh sách đọc chỉ lấy đúng thông báo, chỉ người có quyền xem.
+Playwright: gửi (có và không yêu cầu xác nhận) → 2 thành viên đọc bằng 2 cách → quản
+trị viên thấy đúng tên và giờ; điện thoại + máy tính, sáng/tối.
+
+---
+
+# Plan J: Check-in sự kiện, cuộc họp bằng QR động
+
+> **Trạng thái:** CHỜ DUYỆT, làm sau Plan I.
+
+## Luồng
+
+1. Người có quyền mới **`events.manage` (Quản lý sự kiện & điểm danh)** tạo sự kiện:
+   tên, địa điểm, giờ bắt đầu/kết thúc, **ai phải có mặt** (cả CLB, theo vai trò, chọn
+   người: dùng lại bộ chọn người nhận của thông báo), mốc tính **muộn** (mặc định 15 phút).
+2. Đến giờ bấm **"Trình chiếu"** (`/events/:id/present`, toàn màn hình, nền tối): QR lớn
+   **đổi mỗi 20 giây** kèm vòng đếm ngược, số người đã check-in / tổng, tên người mới vào.
+3. Thành viên quét bằng camera → `/checkin/:id?c=…` (chưa đăng nhập thì đăng nhập rồi
+   quay lại đúng trang) → bấm **Check-in** → màn xác nhận ✓ kèm giờ.
+4. Sau buổi: có mặt / muộn / vắng; quản trị viên **check-in hộ** hoặc **huỷ**; xuất CSV.
+   Thành viên xem được lịch sử điểm danh của mình.
+
+## An toàn
+
+- Mã trong QR = HMAC(khoá bí mật riêng của sự kiện, số thứ tự khung 20 giây). Chỉ máy
+  chủ tính được; màn trình chiếu lấy mã mới qua API (quyền `events.manage`).
+  Nhận mã của khung hiện tại và khung trước (tối đa ~40 giây), nên ảnh QR gửi cho người
+  ở nhà sẽ hết hạn.
+- Chỉ check-in trong khoảng 30 phút trước giờ bắt đầu → giờ kết thúc; mỗi người một lần
+  (UNIQUE trong database); phải thuộc danh sách "ai phải có mặt"; cựu thành viên không
+  check-in được.
+- Lỗ hổng còn lại (không chặn tuyệt đối được): người đang ở đó chụp gửi ngay cho bạn.
+  Giảm bằng mã ngắn hạn, giờ check-in chính xác và quyền huỷ của quản trị viên.
+  Không dùng GPS (sai trong nhà, phải xin quyền vị trí).
+- QR tự vẽ trong trình duyệt (thư viện `qrcode-generator`, không phụ thuộc, chỉ tải ở
+  màn trình chiếu); **không** gửi mã sang dịch vụ vẽ QR bên ngoài như VietQR.
+
+## Làm gì
+
+- Migration `0012`: `events`, `event_checkins` (UNIQUE `event_id, member_id`).
+- Quyền `events.manage` (vai trò Quản trị viên tự có; gán cho vai trò khác ở Cài đặt).
+- Action: tạo/sửa/xoá/danh sách sự kiện, lấy mã QR + danh sách trực tiếp, check-in,
+  check-in hộ / huỷ, báo cáo, lịch sử của tôi. Luật đặt ở hàm thuần (`domain/checkin.ts`)
+  để test không cần database.
+- Menu **"Sự kiện"**: người quản lý thấy tạo và quản lý; thành viên thấy sự kiện của mình
+  và lịch sử điểm danh.
+
+## Mặc định đã chọn (theo đề xuất 27/09, đổi được)
+
+Mốc muộn 15 phút · cựu thành viên không check-in · QR đổi 20 giây, nhận tối đa 40 giây ·
+mở check-in từ 30 phút trước giờ bắt đầu.
+
+## Test
+
+Unit: ký/kiểm mã (đúng khung, khung trước, hết hạn, sửa mã), cửa sổ giờ, danh sách
+có mặt, trùng, cựu thành viên, tính muộn. Playwright: tạo sự kiện → màn trình chiếu →
+thành viên thứ hai (trình duyệt khác) mở link trong QR → check-in → màn trình chiếu
+cập nhật; mã cũ bị từ chối; check-in hộ, huỷ, xuất CSV; điện thoại + máy tính.
 
 ---
 
