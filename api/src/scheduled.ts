@@ -113,7 +113,7 @@ export async function sendApprovalDigest(env: Env): Promise<void> {
       { ownerName: owner.name, items: owner.items, appUrl },
       club,
     );
-    return { to: owner.email, subject, html, fromName: `${club} Finance` };
+    return { to: owner.email, subject, html };
   });
 
   if (messages.length === 0) return;

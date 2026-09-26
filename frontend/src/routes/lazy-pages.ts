@@ -1,0 +1,56 @@
+import { lazy, type ComponentType } from 'react';
+
+/**
+ * Screens loaded on demand. The landing page is where most visitors arrive
+ * and they never sign in, so nothing of the member area is in the entry
+ * bundle. Each loader is kept so the same chunk can be prefetched on idle
+ * once someone is signed in, and navigating then costs no download.
+ */
+type Loader = () => Promise<ComponentType>;
+
+const pick =
+  <M, K extends keyof M>(load: () => Promise<M>, key: K): Loader =>
+  () =>
+    load().then((m) => m[key] as ComponentType);
+
+export const loaders = {
+  AppLayout: pick(() => import('../AppLayout'), 'AppLayout'),
+  Portal: pick(() => import('../pages/portal/Portal'), 'Portal'),
+  CreateBill: pick(() => import('../pages/bills/CreateBill'), 'CreateBill'),
+  MemberDirectory: pick(() => import('../pages/members/MemberDirectory'), 'MemberDirectory'),
+  MemberProfilePage: pick(() => import('../pages/members/MemberProfilePage'), 'MemberProfilePage'),
+  Approvals: pick(() => import('../pages/approvals/Approvals'), 'Approvals'),
+  SettingsTab: pick(() => import('../pages/settings/SettingsTab'), 'SettingsTab'),
+  NotificationsPage: pick(() => import('../pages/notifications/NotificationsPage'), 'NotificationsPage'),
+  Logs: pick(() => import('../pages/logs/Logs'), 'Logs'),
+  /** The only screen pulling in Recharts (~150 kB gzipped). */
+  Dashboard: pick(() => import('../pages/dashboard/Dashboard'), 'Dashboard'),
+  PostsAdmin: pick(() => import('../pages/posts/PostsAdmin'), 'PostsAdmin'),
+  SiteContentPage: pick(() => import('../pages/site-content/SiteContentPage'), 'SiteContentPage'),
+  GenerationsPage: pick(() => import('../pages/generations/GenerationsPage'), 'GenerationsPage'),
+  HandoverWizard: pick(() => import('../pages/generations/HandoverWizard'), 'HandoverWizard'),
+  LoginScreen: pick(() => import('../pages/auth/LoginScreen'), 'LoginScreen'),
+  /** Renders Markdown, so it carries the markdown chunk. */
+  NewsDetailPage: pick(() => import('../public/NewsDetailPage'), 'NewsDetailPage'),
+};
+
+export type PageName = keyof typeof loaders;
+
+export const pages = Object.fromEntries(
+  Object.entries(loaders).map(([name, load]) => [name, lazy(() => load().then((c) => ({ default: c })))]),
+) as Record<PageName, React.LazyExoticComponent<ComponentType>>;
+
+/** What a signed-in member is likely to open next. Heavy admin-only screens
+ *  (Dashboard with its charts) are left to load when opened. */
+const MEMBER_SET: PageName[] = ['AppLayout', 'Portal', 'CreateBill', 'Approvals', 'NotificationsPage', 'MemberDirectory', 'SettingsTab'];
+
+let prefetched = false;
+
+export function prefetchMemberArea(): void {
+  if (prefetched || typeof window === 'undefined') return;
+  prefetched = true;
+  const run = () => MEMBER_SET.forEach((name) => void loaders[name]().catch(() => undefined));
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (idle) idle(run, { timeout: 3000 });
+  else setTimeout(run, 1500);
+}

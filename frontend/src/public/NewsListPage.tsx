@@ -72,7 +72,7 @@ export function NewsListPage() {
           ? [...Array(6)].map((_, i) => (
               <div key={i} className="h-80 animate-pulse rounded-2xl bg-slate-100 dark:bg-navy-800" />
             ))
-          : posts.map((p) => <PostCard key={p.slug} post={p} />)}
+          : posts.map((p, i) => <PostCard key={p.slug} post={p} priority={i === 0} />)}
       </div>
 
       {!isPending && posts.length === 0 && (

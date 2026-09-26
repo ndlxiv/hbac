@@ -220,3 +220,19 @@
 .viz .recharts-wrapper:focus {
   outline: none;
 }
+
+/* Native controls and scrollbars follow the theme too. */
+html.dark {
+  color-scheme: dark;
+}
+
+/* Theme switch: see ThemeProvider.toggle. */
+.theme-switching,
+.theme-switching * {
+  transition: none !important;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 280ms;
+  animation-timing-function: ease-out;
+}

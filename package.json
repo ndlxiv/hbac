@@ -14,11 +14,12 @@
     "dev": "npm run dev -w @hbac/api",
     "dev:frontend": "npm run dev -w @hbac/frontend",
     "build": "npm run build -w @hbac/contract && npm run build -w @hbac/frontend",
+    "budget": "node tools/perf-budget.mjs",
     "typecheck": "tsc -b --pretty",
     "test": "npm run test --workspaces --if-present",
     "db:migrate:local": "npm run db:migrate:local -w @hbac/api",
     "db:migrate:remote": "npm run db:migrate:remote -w @hbac/api",
-    "deploy": "npm run build && npm run deploy -w @hbac/api"
+    "deploy": "npm run build && npm run budget && npm run deploy -w @hbac/api"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

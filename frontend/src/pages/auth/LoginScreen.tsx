@@ -131,13 +131,13 @@ export function LoginScreen() {
       <div className="fade-in w-full max-w-sm space-y-5 rounded-3xl border border-slate-100 bg-white p-8 shadow-sm dark:border-navy-700 dark:bg-navy-800">
         <div className="flex flex-col items-center gap-2 text-center">
           <Link to={publicPaths.home} aria-label="Về trang chủ">
-            <img src="/logo/ava.png" alt="HBAC" className="h-14 w-14 rounded-full dark:hidden" />
+            <img src="/logo/ava.webp" alt="HBAC" width={56} height={56} decoding="async" className="h-14 w-14 rounded-full dark:hidden" />
           </Link>
           <Link to={publicPaths.home} aria-label="Về trang chủ" className="hidden dark:block">
-            <img src="/logo/ava-white.png" alt="HBAC" className="h-14 w-14 rounded-full" />
+            <img src="/logo/ava-white.webp" alt="HBAC" width={56} height={56} decoding="async" className="h-14 w-14 rounded-full" />
           </Link>
           <div>
-            <h1 className="text-lg font-bold text-slate-800 dark:text-white">HBAC Finance</h1>
+            <h1 className="text-lg font-bold text-slate-800 dark:text-white">HBAC Hub</h1>
             <p className="text-[11px] font-medium text-slate-400 dark:text-brand-200/80">
               HUST Business Analytics Club
             </p>
@@ -147,11 +147,15 @@ export function LoginScreen() {
         {mode === 'login' && (
           <div className="space-y-3">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Email</label>
+              <label htmlFor="login-email" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Email</label>
               <div className="relative">
                 <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
+                  id="login-email"
+                  name="email"
                   type="email"
+                  autoComplete="username"
+                  inputMode="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && void doLogin()}
@@ -161,10 +165,13 @@ export function LoginScreen() {
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Mật khẩu</label>
+              <label htmlFor="login-password" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Mật khẩu</label>
               <div className="relative">
                 <Lock size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
+                  id="login-password"
+                  name="password"
+                  autoComplete="current-password"
                   type={showPwd ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}

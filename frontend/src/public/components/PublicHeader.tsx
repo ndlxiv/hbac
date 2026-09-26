@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { useAuth } from '../../contexts/auth';
+import { loaders, prefetchMemberArea } from '../../routes/lazy-pages';
 import { homeAnchors, paths, publicPaths } from '../../routes/paths';
 import { usePublicSiteContent } from '../../services/public-queries';
 
@@ -18,6 +19,13 @@ export function PublicHeader() {
   const { token } = useAuth();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+
+  // A signed-in member reading the news will likely go back to the portal.
+  useEffect(() => {
+    if (token) prefetchMemberArea();
+  }, [token]);
+  // Start the download on hover so the click lands on a loaded screen.
+  const warmLogin = () => void (token ? loaders.AppLayout() : loaders.LoginScreen()).catch(() => undefined);
   const { content } = usePublicSiteContent();
 
   // The recruitment link only exists while its section does.
@@ -49,8 +57,8 @@ export function PublicHeader() {
     >
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 md:px-6">
         <Link to={publicPaths.home} className="flex items-center gap-2.5">
-          <img src="/logo/ava.png" alt="" className="h-9 w-9 rounded-full dark:hidden" />
-          <img src="/logo/ava-white.png" alt="" className="hidden h-9 w-9 rounded-full dark:block" />
+          <img src="/logo/ava.webp" alt="" width={36} height={36} decoding="async" className="h-9 w-9 rounded-full dark:hidden" />
+          <img src="/logo/ava-white.webp" alt="" width={36} height={36} decoding="async" className="hidden h-9 w-9 rounded-full dark:block" />
           <span className="text-base font-bold tracking-tight text-slate-800 dark:text-white">HBAC</span>
         </Link>
 
@@ -69,6 +77,8 @@ export function PublicHeader() {
           <ThemeToggle className="text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-800" />
           <Link
             to={token ? paths.portal : publicPaths.login}
+            onPointerEnter={warmLogin}
+            onFocus={warmLogin}
             className="hidden items-center gap-1.5 rounded-xl bg-navy-900 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 md:flex dark:bg-brand-600 dark:hover:bg-brand-700"
           >
             <LogIn size={15} /> Đăng nhập
@@ -105,6 +115,8 @@ export function PublicHeader() {
             </Link>
             <Link
               to={token ? paths.portal : publicPaths.login}
+            onPointerEnter={warmLogin}
+            onFocus={warmLogin}
               className="mt-1 flex items-center justify-center gap-1.5 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-bold text-white dark:bg-brand-600"
             >
               <LogIn size={15} /> Đăng nhập

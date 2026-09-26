@@ -49,7 +49,7 @@ export function About() {
         </div>
 
         <div className="overflow-hidden rounded-3xl shadow-xl ring-1 ring-slate-200 dark:ring-navy-700">
-          <img src="/logo/cover.png" alt="Hoạt động của CLB HBAC" className="h-full w-full object-cover" />
+          <img src="/logo/cover.webp" alt="Hoạt động của CLB HBAC" width={1200} height={457} loading="lazy" decoding="async" className="h-auto w-full object-cover" />
         </div>
       </div>
     </section>

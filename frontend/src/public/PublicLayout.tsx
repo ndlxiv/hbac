@@ -27,7 +27,9 @@ export function PublicLayout() {
   return (
     <div className="flex min-h-screen flex-col bg-white dark:bg-navy-900">
       <PublicHeader />
-      <main className="flex-1">
+      {/* At least a screen tall, so the footer starts below the fold and is not
+          pushed down (a layout shift) when the page's data arrives. */}
+      <main className="min-h-[100svh] flex-1">
         <Outlet />
       </main>
       <PublicFooter />

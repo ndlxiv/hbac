@@ -9,6 +9,7 @@ import { useAuth } from './contexts/auth';
 import { NotificationBell } from './pages/notifications/NotificationBell';
 import { navFor, paths, type NavItem } from './routes/paths';
 import { useMyProfile, usePendingCounts } from './services/queries';
+import { prefetchMemberArea } from './routes/lazy-pages';
 
 /**
  * The application shell: sidebar, header, mobile nav, and an <Outlet> for the
@@ -62,6 +63,9 @@ export function AppLayout() {
     window.history.replaceState(null, '', target);
     navigate(target, { replace: true });
   }, [navigate]);
+
+  // The screens a member opens next, fetched while the browser is idle.
+  useEffect(() => prefetchMemberArea(), []);
 
   // Close the mobile sheet whenever the route changes.
   useEffect(() => setShowMore(false), [location.pathname]);
@@ -121,10 +125,10 @@ export function AppLayout() {
         className={`relative hidden shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 transition-[width] duration-300 ease-in-out md:flex dark:border-navy-800 dark:bg-navy-900 dark:text-white ${collapsed ? 'w-[76px]' : 'w-60 lg:w-64'}`}
       >
         <div className="flex items-center gap-3 overflow-hidden px-[18px] py-6">
-          <img src="/logo/ava.png" alt="HBAC" className="h-11 w-11 shrink-0 rounded-full dark:hidden" />
-          <img src="/logo/ava-white.png" alt="HBAC" className="hidden h-11 w-11 shrink-0 rounded-full dark:block" />
+          <img src="/logo/ava.webp" alt="HBAC" width={44} height={44} decoding="async" className="h-11 w-11 shrink-0 rounded-full dark:hidden" />
+          <img src="/logo/ava-white.webp" alt="HBAC" width={44} height={44} decoding="async" className="hidden h-11 w-11 shrink-0 rounded-full dark:block" />
           <div className={`min-w-0 transition-opacity duration-200 ${collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
-            <p className="truncate text-base font-bold leading-tight text-slate-800 dark:text-white">HBAC Finance</p>
+            <p className="truncate text-base font-bold leading-tight text-slate-800 dark:text-white">HBAC Hub</p>
             <p className="truncate text-[11px] font-medium leading-snug text-slate-400 dark:text-brand-200/80">
               HUST Business Analytics Club
             </p>
@@ -217,12 +221,12 @@ export function AppLayout() {
       <div className="flex flex-1 flex-col overflow-hidden">
         <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-100 bg-white/80 px-4 py-3 backdrop-blur-md dark:border-navy-700 dark:bg-navy-900/80 md:px-8 md:py-4">
           <div className="flex items-center gap-3">
-            <img src="/logo/ava.png" alt="HBAC" className="h-9 w-9 rounded-full md:hidden" />
+            <img src="/logo/ava.webp" alt="HBAC" width={36} height={36} decoding="async" className="h-9 w-9 rounded-full md:hidden" />
             <div>
               <h1 className="text-lg font-bold tracking-tight text-slate-800 dark:text-slate-100 md:text-xl">
                 {activeLabel}
               </h1>
-              <p className="text-xs font-medium text-slate-400 md:hidden">HBAC Finance</p>
+              <p className="text-xs font-medium text-slate-400 md:hidden">HBAC Hub</p>
             </div>
           </div>
           <div className="flex items-center gap-2">

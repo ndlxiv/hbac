@@ -9,6 +9,7 @@ import { handlers } from './routes/handlers';
 import { runScheduled } from './scheduled';
 import { serveMedia } from './media-serve';
 import { needsMeta, renderShellWithMeta } from './seo';
+import { withCacheControl } from './cache';
 
 /**
  * One Worker serves the SPA and the API.
@@ -170,7 +171,7 @@ app.get('*', async (c) => {
   }
 
   const res = await c.env.ASSETS.fetch(c.req.raw);
-  if (res.status !== 404) return res;
+  if (res.status !== 404) return withCacheControl(url.pathname, res);
 
   const fallback = new URL(c.req.url);
   fallback.pathname = '/index.html';

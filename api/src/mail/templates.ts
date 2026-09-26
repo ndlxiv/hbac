@@ -34,7 +34,7 @@ function layout(accent: string, heading: string, body: string): string {
   </div>
   <div style="padding: 30px;">${body}</div>
   <div style="background-color: #f8fafc; padding: 16px; text-align: center; font-size: 12px; color: #94a3b8;">
-    Email tự động từ HBAC Finance Hub, vui lòng không trả lời.
+    Email tự động từ hệ thống thành viên HBAC, vui lòng không trả lời.
   </div>
 </div>`.trim();
 }

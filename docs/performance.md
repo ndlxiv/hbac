@@ -1,0 +1,74 @@
+# Hiệu năng
+
+Số đo và các quy tắc giữ cho trang nhanh. Đo bằng Playwright trên `wrangler dev`,
+giả lập máy yếu: CPU chậm 4 lần, mạng 1.6 Mbps, độ trễ 150 ms, màn 390 px.
+Script đo: `.playwright-mcp/vitals.js` (trang công khai) và `member.js` (khu thành
+viên), không commit vì chỉ chạy được trong Playwright MCP.
+
+## Trước và sau (Plan E, 26/09/2026)
+
+| Trang | Chỉ số | Trước | Sau | Mục tiêu |
+|---|---|---|---|---|
+| `/` | LCP | 2.2 s | 1.7 s | < 2.5 s |
+| `/` | Ảnh tải về | 823 KB | 29 KB | < 200 KB |
+| `/news` | CLS | 0.37 | 0.014 | < 0.1 |
+| `/hbaac` | CLS | 0.75 | 0 | < 0.1 |
+| Mọi trang công khai | JS tải về (gzip) | 159 KB | 114 KB | giảm mạnh |
+| Bundle chính | `index-*.js` | 411 KB (107 KB gz) | 198 KB (62 KB gz) | |
+
+Khu thành viên, sau khi đăng nhập: chuyển trang 35 đến 320 ms, không có long task,
+không có lỗi console.
+
+`/news` có LCP 4.1 s trên dữ liệu test vì ảnh bìa bài đầu là một ảnh gradient nhiễu
+414 KB, trường hợp xấu nhất của WebP. Ảnh chụp thật qua cùng đường upload (thu về
+1600 px, WebP) nhỏ hơn nhiều. Bài đầu tiên được tải ngay với `fetchpriority=high`,
+các bài sau tải lười.
+
+## Đã làm gì
+
+- **Ảnh logo đúng kích thước hiển thị.** `ava.png` 2917 px (224 KB) được hiển thị ở
+  36 đến 56 px. Giờ là `ava.webp` 192 px (3 KB). `cover.png` 8159 px (510 KB) giờ là
+  `cover.webp` 1200 px (11 KB). Favicon và apple-touch-icon là PNG riêng 64 px và
+  180 px. Ảnh chia sẻ mạng xã hội (`og:image`) là `og-cover.jpg` 1200x630, đúng tỷ lệ
+  Facebook và Zalo cắt. Các file `.png` cũ vẫn giữ tên (đã thu nhỏ) cho link bên ngoài.
+- **Mọi `<img>` có `width`/`height`**, nên trình duyệt giữ chỗ trước khi ảnh về.
+  Ảnh dưới màn hình đầu có `loading="lazy"`.
+- **CLS do footer.** Khi dữ liệu chưa về, trang ngắn nên footer nằm trong màn hình,
+  rồi bị đẩy xuống khi bài viết hiện ra. `main` ở `PublicLayout` giờ cao ít nhất một
+  màn hình (`min-h-[100svh]`), footer luôn bắt đầu dưới màn hình đầu.
+- **Tách khu thành viên khỏi bundle công khai.** Mọi màn khu thành viên, `AppLayout`
+  và `LoginScreen` tải theo nhu cầu (`frontend/src/routes/lazy-pages.ts`). Khách xem
+  trang chủ không tải code của bill hay cài đặt.
+- **Tải trước khi rảnh.** Người đã đăng nhập: khi trình duyệt rảnh, tải trước các màn
+  hay dùng (`prefetchMemberArea`), nên bấm menu không phải chờ. Rê chuột vào nút
+  "Đăng nhập" thì tải trước màn đăng nhập. Dashboard (kèm thư viện biểu đồ 103 KB gz)
+  chỉ tải khi mở.
+- **Cache dài cho file có hash.** `/assets/*` có hash nội dung trong tên, nên trả
+  `Cache-Control: public, max-age=31536000, immutable`. `/logo/*` không có hash, cache
+  1 ngày. Quy tắc ở `api/src/cache.ts`.
+- **Đổi giao diện sáng/tối** chuyển mọi phần tử trong cùng một khung hình, mờ dần cả
+  trang bằng View Transitions API. Trình duyệt không hỗ trợ, hoặc người dùng bật giảm
+  chuyển động, thì đổi ngay.
+
+## Ngân sách kích thước
+
+`npm run budget` (chạy tự động trong `npm run deploy`) đọc `frontend/dist` và dừng
+deploy nếu vượt:
+
+| | Giới hạn |
+|---|---|
+| JS + CSS trang đầu (gzip) | 135 KB |
+| Mỗi chunk tải lười (gzip) | 40 KB |
+| Chunk `charts` / `markdown` | 115 / 40 KB |
+| Mỗi file trong `public/logo` | 120 KB |
+
+Nếu vượt, xem file nào vừa bị kéo vào bundle chính. Thường là một màn khu thành viên
+bị import tĩnh thay vì qua `lazy-pages.ts`, hoặc một thư viện mới.
+
+## Quy tắc khi thêm tính năng
+
+- Màn mới của khu thành viên: thêm loader vào `lazy-pages.ts`, không import tĩnh
+  trong `router.tsx`.
+- Ảnh mới trong `public/`: xuất đúng kích thước hiển thị (gấp 2 cho màn retina),
+  WebP, kèm `width`/`height`.
+- Nội dung tải bất đồng bộ: skeleton cao gần bằng nội dung thật, để trang không nhảy.

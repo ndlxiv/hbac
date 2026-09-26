@@ -77,7 +77,7 @@ export async function renderShellWithMeta(env: Env, request: Request, shell: Res
   const url = new URL(request.url);
   const meta = await metaFor(env, url.pathname, url.origin);
   // Crawlers need an absolute URL; an uploaded cover is stored as a path.
-  const image = meta.image ? new URL(meta.image, url.origin).toString() : `${url.origin}/logo/cover.png`;
+  const image = meta.image ? new URL(meta.image, url.origin).toString() : `${url.origin}/logo/og-cover.jpg`;
 
   const tags = [
     `<title>${escapeAttr(meta.title)}</title>`,

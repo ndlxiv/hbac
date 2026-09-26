@@ -10,6 +10,9 @@
 
 # Plan E: Tối ưu hiệu năng và độ mượt
 
+> **Trạng thái:** ĐÃ CODE VÀ TEST trên branch `perf/web-vitals`. Số đo trước/sau ở
+> [docs/performance.md](docs/performance.md).
+
 ## Đo trước khi sửa (production, giả lập điện thoại tầm trung: CPU chậm 4x, 4G)
 
 | Trang | FCP | LCP | CLS | JS | Ảnh |

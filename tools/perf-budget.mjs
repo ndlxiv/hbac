@@ -1,0 +1,68 @@
+#!/usr/bin/env node
+/**
+ * Size budget for what a first-time visitor downloads, checked against a
+ * finished build (frontend/dist). Run after `npm run build`; exits 1 when a
+ * budget is exceeded so a deploy stops before shipping a regression.
+ *
+ * The entry set is read from index.html (the module script, its
+ * modulepreloads and the stylesheet), so a member-only screen that slips back
+ * into the entry bundle is caught here rather than on a phone.
+ * See docs/performance.md for where the numbers come from.
+ */
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+
+export const BUDGETS = {
+  /** gzip KB of JS + CSS in the entry set, what every visitor pays. */
+  entryGzipKB: 135,
+  /** gzip KB of any single lazy chunk, except the ones listed below. */
+  chunkGzipKB: 40,
+  /** Lazy chunks allowed to be big, with their own ceiling (gzip KB). */
+  bigChunks: { charts: 115, markdown: 40 },
+  /** Bytes of any one file in public/logo. */
+  logoKB: 120,
+};
+
+export function entryFiles(html) {
+  const refs = [...html.matchAll(/(?:src|href)="\/assets\/([^"]+\.(?:js|css))"/g)].map((m) => m[1]);
+  return [...new Set(refs)];
+}
+
+export function check(dist) {
+  const assets = join(dist, 'assets');
+  const gz = (f) => gzipSync(readFileSync(join(assets, f))).length / 1024;
+  const problems = [];
+  const report = [];
+
+  const entry = entryFiles(readFileSync(join(dist, 'index.html'), 'utf8'));
+  const entryKB = entry.reduce((a, f) => a + gz(f), 0);
+  report.push(`entry (${entry.length} files)`.padEnd(34) + `${entryKB.toFixed(1)} KB gz / ${BUDGETS.entryGzipKB}`);
+  if (entryKB > BUDGETS.entryGzipKB) problems.push(`entry bundle ${entryKB.toFixed(1)} KB gz > ${BUDGETS.entryGzipKB}`);
+
+  for (const f of readdirSync(assets).filter((n) => n.endsWith('.js') && !entry.includes(n))) {
+    const name = f.replace(/-[\w-]{8}\.js$/, '');
+    const limit = BUDGETS.bigChunks[name] ?? BUDGETS.chunkGzipKB;
+    const kb = gz(f);
+    if (kb > limit) problems.push(`chunk ${f} ${kb.toFixed(1)} KB gz > ${limit}`);
+    if (name in BUDGETS.bigChunks) report.push(`lazy ${name}`.padEnd(34) + `${kb.toFixed(1)} KB gz / ${limit}`);
+  }
+
+  const logo = join(dist, 'logo');
+  for (const f of readdirSync(logo)) {
+    const kb = statSync(join(logo, f)).size / 1024;
+    if (kb > BUDGETS.logoKB) problems.push(`logo/${f} ${kb.toFixed(0)} KB > ${BUDGETS.logoKB}`);
+  }
+  return { problems, report };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const dist = process.argv[2] ?? new URL('../frontend/dist', import.meta.url).pathname;
+  const { problems, report } = check(dist);
+  console.log(report.join('\n'));
+  if (problems.length) {
+    console.error(`\nOver budget:\n  ${problems.join('\n  ')}`);
+    process.exit(1);
+  }
+  console.log('\nWithin budget.');
+}

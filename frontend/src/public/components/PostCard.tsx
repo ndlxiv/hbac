@@ -15,7 +15,9 @@ export function formatPostDate(value: string): string {
   return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-export function PostCard({ post }: { post: PublicPost }) {
+/** `priority`: the card is above the fold, so its cover is the page's largest
+ *  paint and should not wait for the lazy-loading heuristic. */
+export function PostCard({ post, priority = false }: { post: PublicPost; priority?: boolean }) {
   return (
     <Link
       to={`/news/${post.slug}`}
@@ -26,13 +28,17 @@ export function PostCard({ post }: { post: PublicPost }) {
           <img
             src={post.coverUrl}
             alt=""
-            loading="lazy"
+            width={640}
+            height={360}
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : 'auto'}
+            decoding="async"
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           />
         ) : (
           // No cover: a branded placeholder rather than a broken image icon.
           <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-navy-800 to-brand-700">
-            <img src="/logo/ava-white.png" alt="" className="h-12 w-12 rounded-full opacity-70" />
+            <img src="/logo/ava-white.webp" alt="" width={48} height={48} loading="lazy" decoding="async" className="h-12 w-12 rounded-full opacity-70" />
           </div>
         )}
       </div>

@@ -1,8 +1,9 @@
-# HBAC Finance Hub
+# HBAC Hub
 
-Ứng dụng quản lý tài chính / chia tiền cho câu lạc bộ: tạo bill, chia tiền theo
-thành viên, sinh mã QR chuyển khoản (VietQR), gửi email thông báo & nhắc nợ,
-xác nhận thanh toán.
+Website và hệ thống nội bộ của CLB HBAC: trang giới thiệu, tin tức, trang cuộc
+thi HBAAC (công khai) và khu thành viên khi đăng nhập. Khu thành viên gồm quản
+lý thành viên, gen và bàn giao, vai trò, thông báo, và module tài chính (tạo
+bill, chia tiền, mã QR VietQR, nhắc nợ, xác nhận thanh toán).
 
 Chạy hoàn toàn trên **Cloudflare**.
 

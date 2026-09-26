@@ -77,7 +77,7 @@ export async function notifyBill(env: Env, billId: number) {
       },
       club,
     );
-    return { to: r.email, subject, html, fromName: `${club} Finance` };
+    return { to: r.email, subject, html };
   });
 
   const result = await sendBatch(env, messages);
@@ -131,7 +131,7 @@ export async function remindBill(env: Env, billId: number, opts: { respectMaxRem
       },
       club,
     );
-    return { to: r.email, subject, html, fromName: `${club} Finance` };
+    return { to: r.email, subject, html };
   });
 
   const result = await sendBatch(env, messages);
@@ -179,5 +179,5 @@ export async function notifyRejection(env: Env, billId: number, reason: string) 
     { creatorName: row.full_name, billId, description: row.description, total: row.total_amount, reason },
     club,
   );
-  return sendBatch(env, [{ to: row.email, subject, html, fromName: `${club} Finance` }]);
+  return sendBatch(env, [{ to: row.email, subject, html }]);
 }

@@ -17,8 +17,8 @@ export function PublicFooter() {
       <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-12 md:grid-cols-3 md:px-6">
         <div>
           <div className="flex items-center gap-2.5">
-            <img src="/logo/ava.png" alt="" className="h-10 w-10 rounded-full dark:hidden" />
-            <img src="/logo/ava-white.png" alt="" className="hidden h-10 w-10 rounded-full dark:block" />
+            <img src="/logo/ava.webp" alt="" width={40} height={40} loading="lazy" decoding="async" className="h-10 w-10 rounded-full dark:hidden" />
+            <img src="/logo/ava-white.webp" alt="" width={40} height={40} loading="lazy" decoding="async" className="hidden h-10 w-10 rounded-full dark:block" />
             <div>
               <p className="text-base font-bold text-slate-800 dark:text-white">{CLUB.name}</p>
               <p className="text-[11px] font-medium text-slate-400">{CLUB.fullName}</p>

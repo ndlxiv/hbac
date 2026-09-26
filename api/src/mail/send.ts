@@ -17,9 +17,7 @@ import { templates } from './templates';
  * implementation from configuration, then delegate. Nothing else in the
  * codebase constructs a provider.
  */
-export async function resolveProvider(env: Env): Promise<MailProvider> {
-  const cfg = await resolveMailConfig(env);
-
+function providerFor(cfg: Awaited<ReturnType<typeof resolveMailConfig>>): MailProvider {
   if (!cfg.fromAddress) throw new Error('Chưa cấu hình địa chỉ gửi (Cài đặt → Email).');
 
   if (cfg.provider === 'resend') {
@@ -50,8 +48,12 @@ export async function sendMail(env: Env, message: MailMessage): Promise<SendOutc
   const providerName = await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp');
 
   let provider: MailProvider;
+  let fromName: string;
   try {
-    provider = await resolveProvider(env);
+    const cfg = await resolveMailConfig(env);
+    provider = providerFor(cfg);
+    // "Tên người gửi" from Cài đặt → Email, unless the caller set one.
+    fromName = message.fromName ?? cfg.fromName;
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     await logEvent(env.DB, 'ERROR', 'MAIL_CONFIG', error);
@@ -59,7 +61,7 @@ export async function sendMail(env: Env, message: MailMessage): Promise<SendOutc
   }
 
   try {
-    await provider.send(message);
+    await provider.send({ ...message, fromName });
     return { ok: true, provider: provider.name };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
@@ -83,7 +85,7 @@ export async function clubName(env: Env): Promise<string> {
 export async function sendOtpEmail(env: Env, to: string, code: string): Promise<SendOutcome> {
   const club = await clubName(env);
   const { subject, html } = templates.otp(code, club);
-  return sendMail(env, { to, subject, html, fromName: `${club} Finance` });
+  return sendMail(env, { to, subject, html });
 }
 
 /**
@@ -108,7 +110,7 @@ export async function sendInviteEmails(
     env,
     people.map((p) => {
       const { subject, html } = templates.invite({ ...p, genName, appUrl }, club);
-      return { to: p.email, subject, html, fromName: club };
+      return { to: p.email, subject, html };
     }),
   );
   return { sent: r.sent, failed: people.length - r.sent };

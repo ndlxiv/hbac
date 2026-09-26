@@ -1,49 +1,28 @@
 import type { Permission } from '@hbac/contract';
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
-import { AppLayout } from '../AppLayout';
 import { ErrorBoundary } from '../components/ErrorBoundary';
-import { Approvals } from '../pages/approvals/Approvals';
-import { LoginScreen } from '../pages/auth/LoginScreen';
-import { CreateBill } from '../pages/bills/CreateBill';
-import { MemberDirectory } from '../pages/members/MemberDirectory';
-import { MemberProfilePage } from '../pages/members/MemberProfilePage';
-import { Logs } from '../pages/logs/Logs';
-import { Portal } from '../pages/portal/Portal';
-import { NotificationsPage } from '../pages/notifications/NotificationsPage';
-import { SettingsTab } from '../pages/settings/SettingsTab';
 import { CompetitionPage } from '../public/CompetitionPage';
 import { LandingPage } from '../public/LandingPage';
 import { NewsListPage } from '../public/NewsListPage';
 import { PublicLayout } from '../public/PublicLayout';
+import { pages } from './lazy-pages';
 import { paths, publicPaths } from './paths';
 import { RequireMember, RequirePermission } from './RequirePermission';
 import { RequireAuth } from './RequireAuth';
 import { UnknownPath } from './UnknownPath';
 
-/** The only screen pulling in Recharts (~150 kB gzipped); loaded on demand. */
-const Dashboard = lazy(() =>
-  import('../pages/dashboard/Dashboard').then((m) => ({ default: m.Dashboard })),
-);
-const SiteContentPage = lazy(() =>
-  import('../pages/site-content/SiteContentPage').then((m) => ({ default: m.SiteContentPage })),
-);
-const GenerationsPage = lazy(() =>
-  import('../pages/generations/GenerationsPage').then((m) => ({ default: m.GenerationsPage })),
-);
-const HandoverWizard = lazy(() =>
-  import('../pages/generations/HandoverWizard').then((m) => ({ default: m.HandoverWizard })),
-);
-const PostsAdmin = lazy(() =>
-  import('../pages/posts/PostsAdmin').then((m) => ({ default: m.PostsAdmin })),
-);
-/** Renders Markdown, so it carries the markdown chunk. Lazy keeps that off
- *  the landing page, which is where most visitors arrive. */
-const NewsDetailPage = lazy(() =>
-  import('../public/NewsDetailPage').then((m) => ({ default: m.NewsDetailPage })),
-);
+const {
+  AppLayout, Portal, CreateBill, MemberDirectory, MemberProfilePage, Approvals, SettingsTab,
+  NotificationsPage, Logs, Dashboard, PostsAdmin, SiteContentPage, GenerationsPage, HandoverWizard,
+  LoginScreen, NewsDetailPage,
+} = pages;
 
-const guard = (node: React.ReactNode) => <ErrorBoundary>{node}</ErrorBoundary>;
+const guard = (node: React.ReactNode) => (
+  <ErrorBoundary>
+    <Suspense fallback={<Loading />}>{node}</Suspense>
+  </ErrorBoundary>
+);
 const needs = (permission: Permission, node: React.ReactNode) =>
   guard(<RequirePermission permission={permission}>{node}</RequirePermission>);
 
@@ -55,6 +34,12 @@ function Loading() {
       ))}
     </div>
   );
+}
+
+/** Full-page stand-in while a layout chunk loads: the page colour, nothing
+ *  that would jump when the real layout paints over it. */
+function Blank() {
+  return <div className="min-h-screen bg-slate-50 dark:bg-navy-950" />;
 }
 
 export const router = createBrowserRouter([
@@ -70,7 +55,7 @@ export const router = createBrowserRouter([
       { path: publicPaths.news.slice(1), element: guard(<NewsListPage />) },
       {
         path: publicPaths.newsDetail.slice(1),
-        element: guard(<Suspense fallback={<Loading />}><NewsDetailPage /></Suspense>),
+        element: guard(<NewsDetailPage />),
       },
       { path: publicPaths.competition.slice(1), element: guard(<CompetitionPage />) },
     ],
@@ -78,7 +63,7 @@ export const router = createBrowserRouter([
 
   // The login screen stands alone: it has its own full-page layout and belongs
   // to neither the public shell nor the member shell.
-  { path: publicPaths.login.slice(1), element: guard(<LoginScreen />) },
+  { path: publicPaths.login.slice(1), element: <ErrorBoundary><Suspense fallback={<Blank />}><LoginScreen /></Suspense></ErrorBoundary> },
 
   /**
    * Member area. RequireAuth wraps the whole branch, so a signed-out visitor
@@ -88,7 +73,9 @@ export const router = createBrowserRouter([
     path: '/',
     element: (
       <RequireAuth>
-        <AppLayout />
+        <Suspense fallback={<Blank />}>
+          <AppLayout />
+        </Suspense>
       </RequireAuth>
     ),
     children: [
@@ -101,24 +88,24 @@ export const router = createBrowserRouter([
       { path: paths.notifications.slice(1), element: guard(<NotificationsPage />) },
       {
         path: paths.dashboard.slice(1),
-        element: needs('reports.view', <Suspense fallback={<Loading />}><Dashboard /></Suspense>),
+        element: needs('reports.view', <Dashboard />),
       },
       {
         path: paths.posts.slice(1),
-        element: needs('posts.manage', <Suspense fallback={<Loading />}><PostsAdmin /></Suspense>),
+        element: needs('posts.manage', <PostsAdmin />),
       },
       { path: paths.logs.slice(1), element: needs('logs.view', <Logs />) },
       {
         path: paths.generations.slice(1),
-        element: needs('generations.manage', <Suspense fallback={<Loading />}><GenerationsPage /></Suspense>),
+        element: needs('generations.manage', <GenerationsPage />),
       },
       {
         path: paths.handover.slice(1),
-        element: needs('generations.manage', <Suspense fallback={<Loading />}><HandoverWizard /></Suspense>),
+        element: needs('generations.manage', <HandoverWizard />),
       },
       {
         path: paths.siteContent.slice(1),
-        element: needs('site.manage', <Suspense fallback={<Loading />}><SiteContentPage /></Suspense>),
+        element: needs('site.manage', <SiteContentPage />),
       },
     ],
   },
