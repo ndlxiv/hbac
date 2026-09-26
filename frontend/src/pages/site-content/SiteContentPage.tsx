@@ -307,7 +307,6 @@ function CompetitionTab({ data }: { data: SiteContentForEdit }) {
                 <Field label="Tên vòng" value={t.title} max={80} onChange={(title) => set({ timeline: replaceItem(draft.timeline, i, { title }) })} />
                 <Field label="Ngày giờ (giờ VN)" type="datetime-local" value={t.at} onChange={(at) => set({ timeline: replaceItem(draft.timeline, i, { at }) })} />
               </div>
-              <Field label="Mô tả" value={t.detail ?? ''} max={200} onChange={(detail) => set({ timeline: replaceItem(draft.timeline, i, { detail }) })} />
             </Row>
           ))}
           <AddButton

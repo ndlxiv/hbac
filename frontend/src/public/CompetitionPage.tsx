@@ -1,4 +1,4 @@
-import { registrationState, timelineState, vnDayMonth } from '@hbac/contract';
+import { registrationState, timelineState } from '@hbac/contract';
 import { Award, CalendarDays, CheckCircle2, ExternalLink, Film, HelpCircle, Target, Trophy, Users } from 'lucide-react';
 import { useNow } from '../hooks/use-now';
 import { usePublicSiteContent } from '../services/public-queries';
@@ -67,7 +67,7 @@ export function CompetitionPage() {
               </a>
             ) : (
               <span className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-6 py-3 text-sm font-bold text-white ring-1 ring-white/25">
-                {reg === 'before' ? `Mở đăng ký từ ${vnDayMonth(HBAAC.opensAt)}` : 'Đã đóng đăng ký'}
+                {reg === 'before' ? 'Sắp mở đăng ký' : 'Đã đóng đăng ký'}
               </span>
             )}
           </div>
@@ -105,20 +105,19 @@ export function CompetitionPage() {
                     : 'border-slate-100 dark:border-navy-700'
                 } ${states[i] === 'done' ? 'opacity-60' : ''}`}
               >
-                <span className="w-16 shrink-0 text-lg font-bold tabular-nums text-brand-600 dark:text-brand-400">
-                  {vnDayMonth(t.at)}
+                {/* Names only, no dates: the step number stands where the date was.
+                    The dates are still stored and still decide done / in progress. */}
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-bold tabular-nums text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+                  {i + 1}
                 </span>
-                <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold text-slate-800 dark:text-slate-100">
-                    {t.title}
-                    {states[i] === 'current' && (
-                      <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
-                        Đang diễn ra
-                      </span>
-                    )}
-                  </p>
-                  {t.detail && <p className="text-sm text-slate-500 dark:text-slate-400">{t.detail}</p>}
-                </div>
+                <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold text-slate-800 dark:text-slate-100">
+                  {t.title}
+                  {states[i] === 'current' && (
+                    <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+                      Đang diễn ra
+                    </span>
+                  )}
+                </p>
                 {states[i] === 'done' && <CheckCircle2 size={20} className="shrink-0 text-emerald-500" />}
               </li>
             ))}

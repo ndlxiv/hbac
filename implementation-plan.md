@@ -1,10 +1,63 @@
 # Implementation Plans
 
+- **Plan F:** Nội dung thật cho trang HBAAC mùa 2026 (ĐANG LÀM: nội dung đã điền ở local, chờ giải thưởng, ngày Vòng 1 và chung kết; lịch trình chỉ hiện tên)
 - **Plan E:** Tối ưu hiệu năng và độ mượt (ĐÃ DUYỆT 26/09/2026, branch `perf/web-vitals`, chỉ commit local)
 - **Plan D:** Hoàn thiện hệ thống, vòng đời thành viên qua các gen (ĐÃ CODE + TEST, commit local)
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan F: Nội dung thật cho trang HBAAC mùa 2026
+
+> **Trạng thái:** CHỜ DUYỆT. Chưa sửa gì.
+
+## Hiện trạng
+
+Trang `/hbaac` đang hiện **dữ liệu mẫu** (mặc định trong `DEFAULT_SITE_CONTENT`):
+đăng ký tháng 10/2026, vòng loại / bán kết / chung kết, giải thưởng 20/10/5 triệu.
+Không có số nào đúng với cuộc thi thật.
+
+Cuộc thi thật (theo bài đăng mở đơn và đề Vòng 2, Vòng 3): **HUST Business
+Analytics & AI Challenge 2026**, đã diễn ra tháng 5/2026. Hôm nay 26/09 nên trang
+phải hiện mùa 2026 là **đã kết thúc** (nút đăng ký tự chuyển "Đã đóng đăng ký").
+
+## Cách làm
+
+Chỉ sửa **nội dung** (bảng `site_content`, mục `competition`), không sửa code:
+mọi trường cần thiết đã có trong trình chỉnh sửa "Nội dung trang".
+
+| Trường | Nội dung mới |
+|---|---|
+| Mùa | 2026 |
+| Khẩu hiệu | HUST Business Analytics & AI Challenge. Cuộc thi phân tích dữ liệu và ứng dụng AI cho sinh viên cao đẳng, đại học trên cả nước |
+| Mở / đóng đơn | 01/05/2026 00:00 → 15/05/2026 23:59 |
+| 3 thẻ dưới banner | **3 vòng thi** (vừa đúng 3 thẻ): Vòng 1 The Opening; Vòng 2 Data Modeling Hackathon (dự báo nhu cầu 56 ngày cho ~16.000 mã phụ tùng ô tô trên Kaggle, chấm WRMSSE); Vòng 3 Pitching & Demonstration (hoàn thiện mô hình thành sản phẩm dữ liệu, thuyết trình 15 phút + 5 phút hỏi đáp) |
+| Lịch trình | 01/05 Mở đơn · 15/05 Đóng đơn · (Vòng 1: ngày?) · 17/05 20:00 Vòng 2 bắt đầu · 21/05 23:59 Hạn nộp Vòng 2, công bố 5 đội vào chung kết · 28/05 20:00 Hạn nộp báo cáo, slide chung kết · (Đêm chung kết: ngày?) |
+| Giải thưởng | **Cần số thật**, hoặc ẩn mục này (xem câu hỏi) |
+| FAQ | Ai được tham gia · Đội mấy người (tối đa 4, mỗi người một đội) · Vào chung kết thế nào (top 5 theo 80% hạng WRMSSE + 20% bài trắc nghiệm) · Được dùng dữ liệu ngoài không (được) · Chung kết trình bày ra sao (tiếng Việt, báo cáo Việt/Anh, chấm 40% kỹ thuật, 30% sản phẩm, 20% lộ trình, 10% trình bày) |
+| Video recap | Giữ nguyên (đang trống) trừ khi có link |
+
+Không đưa lên trang: link form nộp bài, link Kaggle nội bộ, quy định chi tiết
+(chỉ còn giá trị trong mùa thi).
+
+## Nếu cần sửa code (chỉ khi chọn ẩn giải thưởng)
+
+Hiện mục Giải thưởng bắt buộc 1 đến 3 giải. Để ẩn khi chưa có số thật: cho phép
+danh sách rỗng (kiểm tra ở server + form sửa), trang không hiện mục khi rỗng.
+Nhỏ, có unit test cho phần kiểm tra dữ liệu.
+
+## Áp dụng
+
+Sửa trên **production** qua màn "Nội dung trang" (hoặc tôi ghi thẳng bằng API với
+tài khoản quản trị nếu anh cho phép). Local làm trước, chụp màn hình để duyệt.
+
+## Câu hỏi
+
+1. Vòng 1 The Opening: hình thức (bài trắc nghiệm?) và ngày?
+2. Đêm chung kết ngày nào?
+3. Giải thưởng thật là bao nhiêu, hay ẩn mục này?
 
 ---
 
