@@ -1,12 +1,81 @@
 # Implementation Plans
 
-- **Plan G:** Trang Tuyển thành viên riêng `/join` (CHỜ DUYỆT)
+- **Plan H:** Thiết kế lại trang HBAAC và trang Tuyển thành viên riêng `/join` (CHỜ DUYỆT; gộp và thay Plan G)
+- **Plan G:** Trang Tuyển thành viên riêng `/join` (GỘP VÀO PLAN H)
 - **Plan F:** Nội dung thật cho trang HBAAC mùa 2026 (ĐÃ LÊN PRODUCTION 26/09/2026; còn chờ mô tả Vòng 1 và video recap thật)
 - **Plan E:** Tối ưu hiệu năng và độ mượt (ĐÃ DUYỆT 26/09/2026, branch `perf/web-vitals`, chỉ commit local)
 - **Plan D:** Hoàn thiện hệ thống, vòng đời thành viên qua các gen (ĐÃ CODE + TEST, commit local)
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan H: Thiết kế lại trang HBAAC và trang Tuyển thành viên `/join`
+
+> **Trạng thái:** CHỜ DUYỆT. Gộp Plan G (trang tuyển riêng) và yêu cầu 27/09
+> "thiết kế lại màn hình tuyển thành viên riêng và màn hình hbaac".
+
+## Hướng thiết kế chung
+
+Hai trang cùng một khuôn, như trang sự kiện: mỗi phần một màn hình, nền xen kẽ,
+một điểm nhấn thị giác mỗi màn (không nhồi chữ), hiệu ứng nhẹ đã có. Dùng chung
+các khối để hai trang đồng bộ và dễ sửa:
+
+| Khối dùng chung | Dùng ở |
+|---|---|
+| `EventHero`: nhãn nhỏ, tiêu đề, câu dẫn, nút chính, **dải số liệu nhanh** | HBAAC, Tuyển |
+| `Journey`: các chặng nối nhau bằng một đường, chặng hiện tại sáng lên | Các vòng thi, Quy trình tuyển |
+| `FaqList`: hỏi đáp mở/đóng mượt, 2 cột trên máy tính | HBAAC, Tuyển |
+| `ClosingCta`: dải cuối trang kêu gọi hành động + mạng xã hội | HBAAC, Tuyển |
+
+## Trang HBAAC (`/hbaac`)
+
+1. **Banner:** tên đầy đủ gõ chữ (giữ), dưới là dải số liệu: *3 vòng thi · Top 5 vào
+   chung kết · 21.000.000đ tổng giải · Sinh viên toàn quốc*.
+2. **Hành trình 3 vòng** (gộp "Các vòng thi" và "Lịch trình" thành một màn): ba chặng
+   nối nhau theo chiều ngang (dọc trên điện thoại), mỗi chặng có tên vòng, hình thức,
+   đội làm gì; các mốc lịch trình gắn vào chặng tương ứng, chỉ hiện tên (như đã chốt).
+3. **Giải thưởng dạng bục:** Á quân, Quán quân (cao nhất, ở giữa), Quý quân; hàng dưới
+   là giải Khuyến khích và Đội được yêu thích nhất; tiêu đề "Tổng giải 21.000.000đ".
+4. **Video recap** (giữ cách mới: một lần bấm).
+5. **Hỏi đáp** 2 cột.
+6. **Dải cuối:** "Theo dõi HBAC để không bỏ lỡ mùa sau" + icon mạng xã hội.
+
+Tổng giải tính tự động từ các giải đã nhập (không gõ tay), giải "x/đội" nhân số đội.
+
+## Trang Tuyển thành viên (`/join`), nội dung như Plan G
+
+1. **Banner** "Tham gia HBAC", dải số liệu (số thành viên, năm thành lập, số dự án:
+   lấy từ mục Giới thiệu đang có), nút theo trạng thái đợt tuyển.
+2. **Vào HBAC bạn được gì:** 3 đến 4 thẻ.
+3. **Chúng tôi tìm ai.**
+4. **Quy trình tuyển** bằng khối `Journey`, **có ngày** (ứng viên cần hạn nộp).
+5. **Hỏi đáp.**
+6. **Dải cuối:** nút đăng ký hoặc theo dõi fanpage.
+
+Trang chủ bỏ khối tuyển ở cuối, thay bằng dải mỏng dưới banner khi đang mở đơn;
+menu "Tuyển thành viên" mở `/join`; link cũ `/#join` chuyển về `/join`.
+
+## Nội dung mới cần có (sửa được ở "Nội dung trang")
+
+- Tuyển: danh sách "được gì", "tìm ai", FAQ. **Tôi viết bản nháp** từ nội dung trang
+  chủ hiện có, anh sửa lại trên web.
+- HBAAC: thêm mô tả ngắn cho từng vòng (hình thức) nếu cần; phần còn lại đã có.
+
+Kiểm tra dữ liệu ở server + unit test cho các trường mới; phần nào trống thì ẩn.
+
+## Test
+
+Playwright: 2 trang × (laptop 1470/1366, iPhone) × sáng/tối; mỗi phần vừa một màn;
+CLS 0; không lỗi console; 3 trạng thái đợt tuyển (chưa mở, đang mở, đã đóng);
+link cũ chuyển đúng; ngân sách dung lượng vẫn đạt.
+
+## Làm theo thứ tự
+
+1. Khối dùng chung + trang HBAAC mới (xem được sớm).
+2. Trang `/join` + nội dung nháp + đổi trang chủ, menu.
+3. Chụp màn hình để anh duyệt, rồi mới deploy.
 
 ---
 
