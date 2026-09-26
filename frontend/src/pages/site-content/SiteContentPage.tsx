@@ -1,5 +1,5 @@
 import {
-  ACTIVITY_ICONS, friendlyError, parseVideoUrl, vnNowString, type AboutContent, type ActivitiesContent, type CompetitionContent,
+  ACTIVITY_ICONS, MAX_PRIZES, friendlyError, parseVideoUrl, vnNowString, type AboutContent, type ActivitiesContent, type CompetitionContent,
   type RecruitmentContent, type SiteContent, type SiteContentForEdit, type SiteSection,
 } from '@hbac/contract';
 import { ExternalLink, LayoutTemplate, Loader2 } from 'lucide-react';
@@ -334,7 +334,7 @@ function CompetitionTab({ data }: { data: SiteContentForEdit }) {
               </div>
             </Row>
           ))}
-          <AddButton label="Thêm giải" disabled={draft.prizes.length >= 3} onClick={() => set({ prizes: [...draft.prizes, { place: '', value: '' }] })} />
+          <AddButton label="Thêm giải" disabled={draft.prizes.length >= MAX_PRIZES} onClick={() => set({ prizes: [...draft.prizes, { place: '', value: '' }] })} />
         </div>
       </Card>
 

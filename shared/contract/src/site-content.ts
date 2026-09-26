@@ -74,6 +74,9 @@ export interface FaqItem {
   a: string;
 }
 
+/** Podium plus runners-up and special awards. */
+export const MAX_PRIZES = 6;
+
 export interface CompetitionContent {
   season: string;
   tagline: string;
@@ -83,7 +86,8 @@ export interface CompetitionContent {
   /** Exactly three cards under the banner; each position has its own icon. */
   highlights: Highlight[];
   timeline: TimelineStep[];
-  /** One to three; each place has its own colour. */
+  /** One to MAX_PRIZES. The first three are the podium (gold, silver, bronze);
+   *  any after that (runners-up, special awards) show as a smaller row. */
   prizes: Prize[];
   faq: FaqItem[];
   /** One recap video (YouTube or Facebook link), '' for none. */

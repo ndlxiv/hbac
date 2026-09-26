@@ -1,5 +1,5 @@
 import {
-  ACTIVITY_ICONS, DEFAULT_SITE_CONTENT, SITE_SECTIONS, parseVideoUrl, vnTime,
+  ACTIVITY_ICONS, DEFAULT_SITE_CONTENT, MAX_PRIZES, SITE_SECTIONS, parseVideoUrl, vnTime,
   type AboutContent, type ActivitiesContent, type CompetitionContent, type RecruitmentContent, type SiteContent,
   type SiteSection, type TimelineStep,
 } from '@hbac/contract';
@@ -150,7 +150,7 @@ export function sanitizeCompetition(v: unknown): CompetitionContent {
       return { title: text(h.title, `Điểm nổi bật #${i + 1} (tiêu đề)`, 60), body: text(h.body, `Điểm nổi bật #${i + 1} (mô tả)`, 200) };
     }),
     timeline: steps(o.timeline, 'Lịch trình', true),
-    prizes: list(o.prizes, 'Giải thưởng', 1, 3).map((raw, i) => {
+    prizes: list(o.prizes, 'Giải thưởng', 1, MAX_PRIZES).map((raw, i) => {
       const p = obj(raw, `Giải #${i + 1}`);
       return { place: text(p.place, `Giải #${i + 1} (hạng)`, 40), value: text(p.value, `Giải #${i + 1} (giá trị)`, 40) };
     }),

@@ -105,7 +105,7 @@ describe('validation refuses what could break or abuse the public page', () => {
   });
 
   it.each([
-    ['four prizes', { ...c, prizes: [...c.prizes, { place: 'KK', value: '1đ' }] }, 'tối đa 3'],
+    ['seven prizes', { ...c, prizes: Array(7).fill({ place: 'KK', value: '1đ' }) }, 'tối đa 6'],
     ['two highlights', { ...c, highlights: c.highlights.slice(0, 2) }, 'đúng 3'],
     ['21 FAQ', { ...c, faq: Array(21).fill(c.faq[0]) }, 'tối đa 20'],
     ['register link to http', { ...c, registerUrl: 'http://x.y' }, 'https://'],

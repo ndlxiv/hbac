@@ -129,10 +129,11 @@ export function CompetitionPage() {
         <h2 className="flex items-center gap-2 text-2xl font-bold text-slate-900 md:text-3xl dark:text-white">
           <Trophy size={22} className="text-brand-500" /> Giải thưởng
         </h2>
+        {/* The podium, then any further awards as a smaller row, so the order reads at a glance. */}
         <div className="mt-8 grid gap-5 sm:grid-cols-3">
-          {HBAAC.prizes.map((p, i) => (
+          {HBAAC.prizes.slice(0, 3).map((p, i) => (
             <div key={i} data-reveal style={revealDelay(i)} className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <div className={`h-1.5 bg-gradient-to-r ${PRIZE_COLOURS[i] ?? PRIZE_COLOURS[2]}`} />
+              <div className={`h-1.5 bg-gradient-to-r ${PRIZE_COLOURS[i]}`} />
               <div className="p-6">
                 <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{p.place}</p>
                 <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{p.value}</p>
@@ -140,6 +141,16 @@ export function CompetitionPage() {
             </div>
           ))}
         </div>
+        {HBAAC.prizes.length > 3 && (
+          <div className={`mt-4 grid gap-4 ${HBAAC.prizes.length - 3 === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+            {HBAAC.prizes.slice(3).map((p, i) => (
+              <div key={i} data-reveal style={revealDelay(i)} className="flex items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white px-5 py-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+                <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{p.place}</p>
+                <p className="shrink-0 text-base font-bold text-slate-900 dark:text-white">{p.value}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {HBAAC.recapVideoUrl && (
