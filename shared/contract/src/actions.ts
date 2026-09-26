@@ -19,7 +19,7 @@
  */
 
 import type {
-  AppData, Bank, BankUpdate, BillAction, BillActionResult, BillDetail, CreateBillInput, CreateBillResult,
+  AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, CreateBillInput, CreateBillResult,
   DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult,
   Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok,
   AdminPost, PasswordChanged, PendingBill, PendingCounts, PendingPayment, PostCategory,
@@ -171,6 +171,12 @@ export const ACTIONS = {
   getSiteContentForEdit:{ method: 'GET',   path: '/site-content',           args: [],                        auth: 'site.manage' },
   updateSiteContent:    { method: 'PATCH', path: '/site-content/:section',  args: ['section', 'data'],       auth: 'site.manage' },
 
+  // --- Banks offered in the member bank form and used for transfer QR codes ---
+  listBanksAdmin:       { method: 'GET',    path: '/banks',            args: [],                                 auth: 'settings.manage' },
+  createBank:           { method: 'POST',   path: '/banks',            args: ['data'],                           auth: 'settings.manage' },
+  updateBank:           { method: 'PATCH',  path: '/banks/:code',      args: ['code', 'data'],                   auth: 'settings.manage' },
+  deleteBank:           { method: 'DELETE', path: '/banks/:code',      args: ['code'],                           auth: 'settings.manage' },
+
   // --- Email configuration ---
   getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: [],                                 auth: 'settings.manage' },
   updateMailSettings:   { method: 'PATCH', path: '/settings/mail',        args: ['settings'],                       auth: 'settings.manage' },
@@ -274,6 +280,12 @@ export interface ApiSignatures {
   getUnpaidDebtSummary: [[], UnpaidDebtSummaryRow[]];
 
   // --- Email configuration ---
+  listBanksAdmin: [[], BankAdminRow[]];
+  createBank: [[data: BankInput], BankAdminRow];
+  /** The code is the key and cannot change: members' accounts refer to it. */
+  updateBank: [[code: string, data: BankInput], BankAdminRow];
+  deleteBank: [[code: string], Ok];
+
   getMailSettings: [[], MailSettings];
   updateMailSettings: [[settings: MailSettingsInput], Ok];
   sendTestEmail: [[], MailTestResult];

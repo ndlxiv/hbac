@@ -1,5 +1,5 @@
 import type {
-  AnnouncementInput, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
+  AnnouncementInput, BankInput, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -476,6 +476,34 @@ export function useSaveHandoverNote() {
     mutationFn: (v: { roleId: number; content: string }) => api().saveHandoverNote(v.roleId, v.content),
     onSuccess: (data) => qc.setQueryData(qk.handoverNotes(data.roleId), data),
   });
+}
+
+// --- Banks (admin) ---------------------------------------------------------
+
+export function useBanksAdmin() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.banksAdmin, queryFn: () => api().listBanksAdmin(), enabled: can('settings.manage') });
+}
+
+/** The member bank form reads the list from the bootstrap payload, so refresh both. */
+function useInvalidateBanks() {
+  const qc = useQueryClient();
+  return () => Promise.all([qc.invalidateQueries({ queryKey: qk.banksAdmin }), qc.invalidateQueries({ queryKey: qk.appData })]);
+}
+
+export function useCreateBank() {
+  const invalidate = useInvalidateBanks();
+  return useMutation({ mutationFn: (data: BankInput) => api().createBank(data), onSuccess: invalidate });
+}
+
+export function useUpdateBank() {
+  const invalidate = useInvalidateBanks();
+  return useMutation({ mutationFn: (v: { code: string; data: BankInput }) => api().updateBank(v.code, v.data), onSuccess: invalidate });
+}
+
+export function useDeleteBank() {
+  const invalidate = useInvalidateBanks();
+  return useMutation({ mutationFn: (code: string) => api().deleteBank(code), onSuccess: invalidate });
 }
 
 // --- Public site copy (editing) --------------------------------------------

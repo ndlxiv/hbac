@@ -10,18 +10,20 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useInvalidateAppData } from '../../services/queries';
 import { AccountSettings } from './AccountSettings';
+import { BanksPanel } from './BanksPanel';
 import { DebtReportModal } from './DebtReportModal';
 import { MailSettingsPanel } from './MailSettingsPanel';
 import { MembersPanel } from './MembersPanel';
 import { RolesPanel } from './RolesPanel';
 
-type TabKey = 'account' | 'system' | 'email' | 'tools' | 'members' | 'roles';
+type TabKey = 'account' | 'system' | 'email' | 'banks' | 'tools' | 'members' | 'roles';
 
 /** Each tab and who sees it. Account is everyone's; the rest follow permissions. */
 const TABS: Array<{ key: TabKey; label: string; needs?: Permission[] }> = [
   { key: 'account', label: 'Tài khoản' },
   { key: 'system', label: 'Hệ thống', needs: ['settings.manage'] },
   { key: 'email', label: 'Email', needs: ['settings.manage'] },
+  { key: 'banks', label: 'Ngân hàng', needs: ['settings.manage'] },
   { key: 'tools', label: 'Công cụ', needs: ['reports.view', 'bills.approve'] },
   { key: 'members', label: 'Thành viên', needs: ['members.manage'] },
   { key: 'roles', label: 'Vai trò', needs: ['roles.manage'] },
@@ -65,6 +67,7 @@ export function SettingsTab() {
       {tab === 'account' && <AccountSettings banks={appData?.banks ?? []} />}
       {tab === 'system' && <SystemTab />}
       {tab === 'email' && <MailSettingsPanel />}
+      {tab === 'banks' && <BanksPanel />}
       {tab === 'tools' && <ToolsTab />}
       {tab === 'members' && <MembersPanel members={appData?.members ?? []} onMembersChanged={onMembersChanged} />}
       {tab === 'roles' && <RolesPanel />}

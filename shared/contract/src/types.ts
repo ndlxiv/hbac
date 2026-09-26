@@ -57,6 +57,21 @@ export interface Bank {
   name: string;
 }
 
+/** A bank as the admin list shows it: with its VietQR BIN and how many members use it. */
+export interface BankAdminRow extends Bank {
+  /** NAPAS BIN (6 digits), '' when unknown. */
+  vietqrId: string;
+  /** Members (any status) whose account is at this bank. A bank in use cannot be deleted. */
+  memberCount: number;
+}
+
+export interface BankInput {
+  /** Short code used in transfer QR codes, e.g. "VCB". Fixed once created. */
+  code: string;
+  name: string;
+  vietqrId: string;
+}
+
 export interface BankUpdate {
   bankCode: string;
   bankNumber: string;

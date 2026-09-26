@@ -82,6 +82,10 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
     hasMore: false,
   },
   listAnnouncements: [],
+  listBanksAdmin: [
+    { code: 'VCB', name: 'Vietcombank', vietqrId: '970436', memberCount: 1 },
+    { code: 'TCB', name: 'Techcombank', vietqrId: '970407', memberCount: 1 },
+  ],
   getSiteContent: DEFAULT_SITE_CONTENT,
   getSiteContentForEdit: { content: DEFAULT_SITE_CONTENT, updated: { about: null, activities: null, recruitment: null, competition: null } },
   getDashboardData: {

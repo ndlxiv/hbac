@@ -1368,6 +1368,49 @@ Kịch bản: Chuyển thành cựu từ bảng thành viên
 
 ---
 
+### US-10-06. Quản lý danh sách ngân hàng
+
+**Là** người có `settings.manage`, **tôi muốn** thêm, sửa, xoá các ngân hàng mà
+thành viên chọn cho tài khoản của mình, **để** mã QR chuyển khoản luôn dựng từ
+một mã ngân hàng hợp lệ.
+Ưu tiên: **Must**
+
+```gherkin
+Kịch bản: Thêm ngân hàng
+  Cho trước tôi mở Cài đặt, tab Ngân hàng
+  Khi tôi thêm mã "vcb", tên "Vietcombank", BIN "970436"
+  Thì danh sách có "VCB Vietcombank 970436" với 0 người dùng
+  Và thành viên thấy Vietcombank trong ô chọn ngân hàng của mình
+
+Kịch bản: Mã trùng hoặc sai định dạng
+  Khi tôi thêm mã "Vcb" trong khi đã có "VCB"
+  Thì tôi thấy "Mã VCB đã có (Vietcombank)."
+  Khi tôi thêm mã "V C B" hoặc BIN "12345"
+  Thì hệ thống từ chối và nói rõ định dạng đúng
+
+Kịch bản: Sửa ngân hàng
+  Khi tôi sửa "MB"
+  Thì ô mã bị khoá vì tài khoản của thành viên trỏ tới mã này
+  Và tôi đổi được tên và BIN
+
+Kịch bản: Không xoá được ngân hàng đang có người dùng
+  Cho trước 2 thành viên đang dùng VCB
+  Thì nút xoá VCB bị tắt
+  Và nếu gọi thẳng API thì nhận "2 thành viên đang dùng VCB (…). Họ cần đổi ngân hàng trước khi xoá."
+
+Kịch bản: Xoá ngân hàng chưa ai dùng
+  Khi tôi xoá "VPB" và xác nhận
+  Thì VPB biến mất khỏi danh sách và khỏi ô chọn của thành viên
+
+Kịch bản: Thành viên chỉ chọn được ngân hàng trong danh sách
+  Khi một thành viên lưu tài khoản với mã "XYZ" không có trong danh sách
+  Thì hệ thống từ chối "Ngân hàng không có trong danh sách…"
+
+Kịch bản: Không có quyền
+  Cho trước tôi là thành viên thường
+  Thì tôi không thấy tab Ngân hàng và API trả 403
+```
+
 ## E11. Báo cáo & nhật ký
 
 ### US-11-01. Thống kê công nợ

@@ -18,6 +18,7 @@ import {
 } from '../domain/members';
 import { createRole, deleteRole, listRoles, setMemberRoles, updateRole } from '../domain/roles';
 import { deleteMedia, listMedia, uploadImage } from '../domain/media';
+import { createBank, deleteBank, listBanksAdmin, updateBank } from '../domain/banks';
 import {
   getHandoverContext, getHandoverNotes, getMemberProfile, getMemberStanding, listAllGenerations, previewHandover,
   saveHandoverNote, setMemberStatus, startNewGeneration, updateGeneration,
@@ -171,6 +172,12 @@ export const handlers: Record<ActionName, Handler> = {
     await setConfigValue(env.DB, 'ADMIN_REPORT_ENABLED', enable ? 'true' : 'false');
     return { success: true as const };
   },
+
+  // --- Banks ---
+  listBanksAdmin: (env) => listBanksAdmin(env),
+  createBank: (env, m, [data]) => createBank(env, must(m), data),
+  updateBank: (env, m, [code, data]) => updateBank(env, must(m), String(code), data),
+  deleteBank: (env, m, [code]) => deleteBank(env, must(m), String(code)),
 
   // --- Email configuration ---
   getMailSettings: (env) => getMailSettings(env),

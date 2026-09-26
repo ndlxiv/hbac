@@ -206,13 +206,14 @@ hộp thư thông báo, đổi mật khẩu, sửa tài khoản ngân hàng, xem
 ## 5. Danh mục API
 
 API được khai báo **một lần** trong `shared/contract/src/actions.ts`; router của
-Worker và client của frontend đều sinh ra từ đó. Có **72 action**, trong đó **6
+Worker và client của frontend đều sinh ra từ đó. Có **76 action**, trong đó **6
 action công khai**. Nhóm theo mức xác thực:
 
 | Nhóm | Action (mức xác thực) |
 |---|---|
 | Đăng nhập (công khai) | `login`, `requestPasswordCode`, `setPasswordWithCode` |
 | Trang công khai | `listPublishedPosts`, `getPublishedPost`, `getSiteContent` |
+| Ngân hàng (`settings.manage`) | `listBanksAdmin`, `createBank`, `updateBank`, `deleteBank`. Danh sách cho thành viên chọn đi kèm `getData` |
 | Tài khoản của tôi (`session`) | `getData`, `getMyProfile`, `getMyDebts`, `changePassword`, `updateMyBank`, `getMyCreatedBills` |
 | Gen, cựu thành viên, bàn giao | Xem bảng dưới |
 | Bill (`session`, kiểm tra thêm trong handler) | `createBill`, `getBillDetail`, `updateBill`, `cancelBill` |
@@ -304,6 +305,7 @@ khoản. Người chỉ thấy tab Tài khoản thì không có thanh tab.
 | Tài khoản | (không có) | Tài khoản ngân hàng, đổi mật khẩu | Mọi người |
 | Hệ thống | `system` | Công tắc nhắc nợ tự động và báo thanh toán chờ duyệt; tên CLB, ngưỡng nhắc nợ, số lần nhắc tối đa, địa chỉ website | `settings.manage` |
 | Email | `email` | Gmail gửi, App Password, tên người gửi, Gửi thử cho tôi; mục "Nâng cao" (SMTP khác, Resend) | `settings.manage` |
+| Ngân hàng | `banks` | Danh sách ngân hàng cho thành viên chọn: thêm, sửa tên và BIN, xoá (chặn khi còn người dùng), tìm kiếm | `settings.manage` |
 | Công cụ | `tools` | Báo cáo nợ (`reports.view`); gửi lại email hoặc nhắc nợ theo mã bill (`bills.approve`) | `reports.view` hoặc `bills.approve` |
 | Thành viên | `members` | Tìm kiếm, thêm, sửa, mời, gán vai trò, chuyển thành cựu thành viên hoặc kích hoạt lại, khoá hoặc mở khoá tài khoản | `members.manage` |
 | Vai trò | `roles` | Tạo, sửa, xoá vai trò | `roles.manage` |

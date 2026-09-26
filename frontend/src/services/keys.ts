@@ -33,4 +33,5 @@ export const qk = {
   memberProfile: (id: string) => ['members', 'profile', id] as const,
   memberStanding: (id: string) => ['members', 'standing', id] as const,
   handoverNotes: (roleId: number) => ['handover-notes', roleId] as const,
+  banksAdmin: ['banks', 'admin'] as const,
 };
