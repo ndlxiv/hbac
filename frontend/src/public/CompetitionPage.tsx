@@ -4,6 +4,8 @@ import { useNow } from '../hooks/use-now';
 import { usePublicSiteContent } from '../services/public-queries';
 import { RecapVideo } from './components/RecapVideo';
 import { Skeleton } from './components/Skeleton';
+import { useDocumentTitle } from '../hooks/use-document-title';
+import { Typewriter, revealDelay } from './components/motion';
 
 /**
  * HBAAC — the club's annual business-analytics competition.
@@ -21,6 +23,7 @@ const HIGHLIGHT_ICONS = [Target, Users, Award];
 const PRIZE_COLOURS = ['from-amber-400 to-amber-600', 'from-slate-300 to-slate-500', 'from-orange-400 to-orange-700'];
 
 export function CompetitionPage() {
+  useDocumentTitle('HBAAC | Giải phân tích kinh doanh sinh viên');
   const { content } = usePublicSiteContent();
   const now = useNow();
 
@@ -47,7 +50,9 @@ export function CompetitionPage() {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brand-100 ring-1 ring-white/20">
             <Trophy size={12} /> Mùa {HBAAC.season}
           </span>
-          <h1 className="mt-5 text-4xl font-extrabold tracking-tight text-white md:text-6xl">HBAAC</h1>
+          <h1 className="mt-5 text-4xl font-extrabold tracking-tight text-white md:text-6xl">
+            <Typewriter text="HBAAC" />
+          </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-brand-100/90 md:text-lg">{HBAAC.tagline}</p>
 
           <div className="mt-8" data-testid="competition-cta" data-state={reg}>
@@ -56,7 +61,7 @@ export function CompetitionPage() {
                 href={HBAAC.registerUrl}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-bold text-navy-900 transition-transform hover:scale-[1.02]"
+                className="inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-bold text-navy-900 transition-transform hover:scale-[1.02] active:scale-[0.98]"
               >
                 Đăng ký dự thi <ExternalLink size={15} />
               </a>
@@ -74,7 +79,7 @@ export function CompetitionPage() {
           {HBAAC.highlights.map((c, i) => {
             const Icon = HIGHLIGHT_ICONS[i] ?? Award;
             return (
-            <div key={i} className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+            <div key={i} data-reveal style={revealDelay(i)} className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm dark:border-navy-700 dark:bg-navy-800">
               <Icon size={20} className="text-brand-500" />
               <h3 className="mt-3 text-base font-bold text-slate-800 dark:text-slate-100">{c.title}</h3>
               <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">{c.body}</p>
@@ -127,7 +132,7 @@ export function CompetitionPage() {
         </h2>
         <div className="mt-8 grid gap-5 sm:grid-cols-3">
           {HBAAC.prizes.map((p, i) => (
-            <div key={i} className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800">
+            <div key={i} data-reveal style={revealDelay(i)} className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800">
               <div className={`h-1.5 bg-gradient-to-r ${PRIZE_COLOURS[i] ?? PRIZE_COLOURS[2]}`} />
               <div className="p-6">
                 <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{p.place}</p>

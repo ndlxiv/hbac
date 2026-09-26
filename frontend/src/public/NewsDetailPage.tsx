@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { publicPaths } from '../routes/paths';
 import { usePublicPost } from '../services/public-queries';
 import { formatPostDate } from './components/PostCard';
+import { useDocumentTitle } from '../hooks/use-document-title';
 
 /**
  * Article page.
@@ -16,6 +17,7 @@ import { formatPostDate } from './components/PostCard';
 export function NewsDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const { data: post, isPending, isError } = usePublicPost(slug);
+  useDocumentTitle(post ? `${post.title} | HBAC` : null);
 
   if (isPending) {
     return (

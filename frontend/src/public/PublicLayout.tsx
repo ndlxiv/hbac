@@ -1,10 +1,13 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { PublicFooter } from './components/PublicFooter';
 import { PublicHeader } from './components/PublicHeader';
+import { useRevealOnScroll } from './components/motion';
 
 export function PublicLayout() {
   const { pathname, hash } = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
+  useRevealOnScroll(mainRef, pathname);
 
   /**
    * Scroll behaviour for a site that mixes pages and in-page anchors.
@@ -29,7 +32,7 @@ export function PublicLayout() {
       <PublicHeader />
       {/* At least a screen tall, so the footer starts below the fold and is not
           pushed down (a layout shift) when the page's data arrives. */}
-      <main className="min-h-[100svh] flex-1">
+      <main ref={mainRef} className="min-h-[100svh] flex-1">
         <Outlet />
       </main>
       <PublicFooter />

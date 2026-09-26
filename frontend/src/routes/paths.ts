@@ -18,6 +18,7 @@ import {
 export const publicPaths = {
   home: '/',
   news: '/news',
+  newsPage: '/news/pages/:page',
   newsDetail: '/news/:slug',
   competition: '/hbaac',
   login: '/login',

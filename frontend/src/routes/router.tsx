@@ -53,6 +53,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: guard(<LandingPage />) },
       { path: publicPaths.news.slice(1), element: guard(<NewsListPage />) },
+      { path: publicPaths.newsPage.slice(1), element: guard(<NewsListPage />) },
       {
         path: publicPaths.newsDetail.slice(1),
         element: guard(<NewsDetailPage />),

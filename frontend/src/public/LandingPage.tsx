@@ -6,6 +6,7 @@ import { Activities } from './sections/Activities';
 import { Hero } from './sections/Hero';
 import { LatestNews } from './sections/LatestNews';
 import { Recruitment } from './sections/Recruitment';
+import { SITE_TITLE, useDocumentTitle } from '../hooks/use-document-title';
 
 /**
  * The club landing page: one page, navigated by anchors.
@@ -16,6 +17,7 @@ import { Recruitment } from './sections/Recruitment';
  * than hunting through a seven-item menu.
  */
 export function LandingPage() {
+  useDocumentTitle(SITE_TITLE);
   const { hash } = useLocation();
   const navigate = useNavigate();
 

@@ -44,8 +44,31 @@ export function PublicHeader() {
 
   const anchorHref = (id: string) => (onHome ? `#${id}` : `${publicPaths.home}#${id}`);
 
-  const navLink =
-    'text-sm font-semibold text-slate-600 transition-colors hover:text-brand-600 dark:text-slate-300 dark:hover:text-brand-400';
+  // On the home page, the section in the middle of the screen is the "current" link.
+  const [activeId, setActiveId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!onHome || !('IntersectionObserver' in window)) return setActiveId(null);
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) if (e.isIntersecting) setActiveId(e.target.id);
+      },
+      { rootMargin: '-45% 0px -50% 0px' },
+    );
+    const ids = [...homeAnchors.map((a) => a.id), 'hero'];
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) io.observe(el);
+    });
+    return () => io.disconnect();
+  }, [onHome, content]);
+
+  const current = onHome ? activeId : pathname.startsWith(publicPaths.news) ? 'news' : null;
+
+  // A thin underline slides in on hover and stays under the current section.
+  const navLink = (active: boolean) =>
+    `relative py-1 text-sm font-semibold transition-colors after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:rounded-full after:bg-brand-500 after:transition-transform after:duration-300 hover:text-brand-600 hover:after:scale-x-100 dark:hover:text-brand-400 ${
+      active ? 'text-brand-600 after:scale-x-100 dark:text-brand-400' : 'text-slate-600 after:scale-x-0 dark:text-slate-300'
+    }`;
 
   return (
     <header
@@ -64,11 +87,11 @@ export function PublicHeader() {
 
         <nav className="hidden items-center gap-6 md:flex">
           {anchors.map((a) => (
-            <a key={a.id} href={anchorHref(a.id)} className={navLink}>
+            <a key={a.id} href={anchorHref(a.id)} aria-current={current === a.id ? 'location' : undefined} className={navLink(current === a.id)}>
               {a.label}
             </a>
           ))}
-          <Link to={publicPaths.competition} className={navLink}>
+          <Link to={publicPaths.competition} className={navLink(pathname.startsWith(publicPaths.competition))}>
             HBAAC
           </Link>
         </nav>

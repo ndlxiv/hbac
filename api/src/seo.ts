@@ -47,6 +47,9 @@ function escapeAttr(v: string): string {
 }
 
 async function metaFor(env: Env, pathname: string, origin: string): Promise<Meta> {
+  const listPage = pathname.match(/^\/news\/pages\/(\d+)\/?$/);
+  if (listPage) return { ...DEFAULTS, ...STATIC_PAGES['/news'], title: `Tin tức, trang ${listPage[1]} | ${SITE}` };
+
   const article = pathname.match(/^\/news\/([^/]+)\/?$/);
   if (article?.[1]) {
     const slug = decodeURIComponent(article[1]);

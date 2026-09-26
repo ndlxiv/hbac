@@ -1,5 +1,5 @@
 import { DEFAULT_SITE_CONTENT, type PostCategory, type SiteContent } from '@hbac/contract';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
 
 /**
@@ -41,14 +41,30 @@ export function usePublicSiteContent(): { content: SiteContent | null; loading: 
   return { content: null, loading: true };
 }
 
+const POSTS_STALE = 5 * 60 * 1000;
+
 export function usePublicPosts(filter: PublicPostFilter = {}) {
   return useQuery({
     queryKey: publicKeys.posts(filter),
     queryFn: () => getApi().listPublishedPosts(filter),
     // Published articles change rarely; this keeps repeat visits instant and
     // keeps bots from hammering D1.
-    staleTime: 5 * 60 * 1000,
+    staleTime: POSTS_STALE,
+    // Changing page keeps the current cards on screen until the next ones
+    // arrive, instead of dropping back to skeletons.
+    placeholderData: keepPreviousData,
   });
+}
+
+/** Loads a page of posts into the cache ahead of the click. */
+export function usePrefetchPublicPosts() {
+  const client = useQueryClient();
+  return (filter: PublicPostFilter) =>
+    void client.prefetchQuery({
+      queryKey: publicKeys.posts(filter),
+      queryFn: () => getApi().listPublishedPosts(filter),
+      staleTime: POSTS_STALE,
+    });
 }
 
 export function usePublicPost(slug: string | undefined) {

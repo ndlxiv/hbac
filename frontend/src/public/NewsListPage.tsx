@@ -1,11 +1,13 @@
 import { CATEGORY_SLUGS, POST_CATEGORY_LABELS, categoryFromSlug, type PostCategory } from '@hbac/contract';
 import { Inbox } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { usePublicPosts } from '../services/public-queries';
+import { useEffect } from 'react';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { NEWS_PAGE_SIZE, newsPagePath, parsePageParam } from '../lib/pagination';
+import { usePrefetchPublicPosts, usePublicPosts } from '../services/public-queries';
+import { Pagination } from './components/Pagination';
 import { PostCard } from './components/PostCard';
+import { SITE_TITLE, useDocumentTitle } from '../hooks/use-document-title';
 
-const PAGE_SIZE = 9;
 const FILTERS: Array<{ key: PostCategory | 'all'; label: string }> = [
   { key: 'all', label: 'Tất cả' },
   { key: 'tin-tuc', label: POST_CATEGORY_LABELS['tin-tuc'] },
@@ -13,13 +15,20 @@ const FILTERS: Array<{ key: PostCategory | 'all'; label: string }> = [
   { key: 'su-kien', label: POST_CATEGORY_LABELS['su-kien'] },
 ];
 
+/**
+ * The news list, a fixed number of articles per page. /news is page 1,
+ * /news/pages/N the others; the category filter rides in the query string
+ * (?category=events) so a filtered page can be shared.
+ */
 export function NewsListPage() {
-  // The filter lives in the URL (?category=events) so a filtered list can be
-  // shared. English slugs; the stored category values are unchanged.
+  const navigate = useNavigate();
+  const { page: rawPage } = useParams();
   const [params, setParams] = useSearchParams();
   const raw = params.get('category');
   const category: PostCategory | 'all' = categoryFromSlug(raw) ?? 'all';
-  const [page, setPage] = useState(0);
+  const slug = category === 'all' ? null : CATEGORY_SLUGS[category];
+  const page = parsePageParam(rawPage);
+  useDocumentTitle(page && page > 1 ? `Tin tức, trang ${page} | ${SITE_TITLE}` : `Tin tức | ${SITE_TITLE}`);
 
   // An old link carrying the stored value (?category=tin-tuc) is rewritten to its slug.
   useEffect(() => {
@@ -28,20 +37,30 @@ export function NewsListPage() {
     }
   }, [category, raw, setParams]);
 
-  const { data, isPending, isFetching } = usePublicPosts({
-    ...(category === 'all' ? {} : { category }),
-    limit: PAGE_SIZE,
-    offset: page * PAGE_SIZE,
+  const filter = { ...(category === 'all' ? {} : { category }), limit: NEWS_PAGE_SIZE };
+  const { data, isPending, isFetching, isPlaceholderData } = usePublicPosts({
+    ...filter,
+    offset: ((page ?? 1) - 1) * NEWS_PAGE_SIZE,
   });
 
   const posts = data?.posts ?? [];
   const total = data?.total ?? 0;
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pages = Math.max(1, Math.ceil(total / NEWS_PAGE_SIZE));
 
-  const pick = (key: PostCategory | 'all') => {
-    setParams(key === 'all' ? {} : { category: CATEGORY_SLUGS[key] });
-    setPage(0); // a filter change invalidates the current page number
-  };
+  // The next page is fetched while the reader is on this one, so the click is instant.
+  const prefetch = usePrefetchPublicPosts();
+  useEffect(() => {
+    if (page && page < pages) prefetch({ ...filter, offset: page * NEWS_PAGE_SIZE });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, pages, category]);
+
+  // /news/pages/abc or /news/pages/1: the one canonical address for that page.
+  if (page === null || rawPage === '1') return <Navigate to={newsPagePath(1, slug)} replace />;
+  // Past the last page (an old link after posts were removed): the last page.
+  if (data && !isPlaceholderData && total > 0 && page > pages) return <Navigate to={newsPagePath(pages, slug)} replace />;
+
+  const hrefFor = (p: number) => newsPagePath(p, slug);
+  const pick = (key: PostCategory | 'all') => navigate(newsPagePath(1, key === 'all' ? null : CATEGORY_SLUGS[key]));
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-12 md:px-6 md:py-16">
@@ -67,12 +86,12 @@ export function NewsListPage() {
         ))}
       </div>
 
-      <div className={`mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 ${isFetching && !isPending ? 'opacity-60' : ''}`}>
+      <div className={`mt-8 grid gap-5 transition-opacity sm:grid-cols-2 lg:grid-cols-3 ${isFetching && isPlaceholderData ? 'opacity-60' : ''}`}>
         {isPending
-          ? [...Array(6)].map((_, i) => (
+          ? [...Array(NEWS_PAGE_SIZE)].map((_, i) => (
               <div key={i} className="h-80 animate-pulse rounded-2xl bg-slate-100 dark:bg-navy-800" />
             ))
-          : posts.map((p, i) => <PostCard key={p.slug} post={p} priority={i === 0} />)}
+          : posts.map((p, i) => <PostCard key={p.slug} post={p} priority={page === 1 && i === 0} />)}
       </div>
 
       {!isPending && posts.length === 0 && (
@@ -82,27 +101,7 @@ export function NewsListPage() {
         </div>
       )}
 
-      {pages > 1 && (
-        <div className="mt-10 flex items-center justify-center gap-2">
-          <button
-            onClick={() => setPage((p) => Math.max(0, p - 1))}
-            disabled={page === 0}
-            className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-600 disabled:opacity-40 dark:bg-navy-800 dark:text-slate-300"
-          >
-            Trước
-          </button>
-          <span className="px-3 text-sm tabular-nums text-slate-500 dark:text-slate-400">
-            {page + 1} / {pages}
-          </span>
-          <button
-            onClick={() => setPage((p) => Math.min(pages - 1, p + 1))}
-            disabled={page >= pages - 1}
-            className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-600 disabled:opacity-40 dark:bg-navy-800 dark:text-slate-300"
-          >
-            Sau
-          </button>
-        </div>
-      )}
+      <Pagination page={page} pages={pages} hrefFor={hrefFor} />
     </div>
   );
 }

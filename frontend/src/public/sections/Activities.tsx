@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { usePublicSiteContent } from '../../services/public-queries';
 import { Skeleton } from '../components/Skeleton';
+import { revealDelay } from '../components/motion';
 
 /** Every icon an editor may pick, by the key stored in site_content. */
 export const ACTIVITY_ICON_COMPONENTS: Record<ActivityIcon, LucideIcon> = {
@@ -37,6 +38,8 @@ export function Activities() {
                 return (
                   <div
                     key={i}
+                    data-reveal
+                    style={revealDelay(i)}
                     className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm transition-shadow hover:shadow-md dark:border-navy-700 dark:bg-navy-800"
                   >
                     <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">

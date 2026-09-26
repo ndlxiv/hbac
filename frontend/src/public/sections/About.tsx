@@ -1,6 +1,7 @@
 import { BarChart3, GraduationCap, Users2 } from 'lucide-react';
 import { usePublicSiteContent } from '../../services/public-queries';
 import { Skeleton } from '../components/Skeleton';
+import { CountUp } from '../components/motion';
 
 /**
  * The figures are typed in by an editor (Nội dung trang), never counted from
@@ -39,7 +40,9 @@ export function About() {
                   return (
                     <div key={i}>
                       <Icon size={18} className="text-brand-500" />
-                      <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{s.value}</p>
+                      <p className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
+                        <CountUp value={s.value} />
+                      </p>
                       <p className="text-xs text-slate-400">{s.label}</p>
                     </div>
                   );
@@ -48,7 +51,7 @@ export function About() {
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-3xl shadow-xl ring-1 ring-slate-200 dark:ring-navy-700">
+        <div data-reveal className="overflow-hidden rounded-3xl shadow-xl ring-1 ring-slate-200 dark:ring-navy-700">
           <img src="/logo/cover.webp" alt="Hoạt động của CLB HBAC" width={1200} height={457} loading="lazy" decoding="async" className="h-auto w-full object-cover" />
         </div>
       </div>

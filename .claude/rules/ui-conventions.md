@@ -53,3 +53,17 @@ viewport (1366x657, the visible area of a 1366x768 screen).
   error messages. 11px only for uppercase labels, badges and bottom-nav labels.
 - The sidebar has to fit 11 items on a 1366x768 laptop; items tighten below
   800px of height (`[@media(max-height:800px)]:py-2`).
+
+## Motion (public site)
+
+Just enough, never decorative. Helpers in `frontend/src/public/components/motion.tsx`.
+
+- Only `opacity` and `translate` move, so nothing shifts layout (CLS stays 0).
+- Everything switches off under `prefers-reduced-motion`.
+- **Hover lift only on things you can click** (news cards). A card that lifts
+  but goes nowhere reads as broken.
+- Fade-in on scroll (`data-reveal`) is for a few static groups only
+  (activities, HBAAC highlights and prizes, the About image). Never on lists
+  that change with navigation, like the news pages: those must appear at once.
+- Text effects keep the real text in the DOM (`Typewriter` hides letters, it
+  does not duplicate them), so headings stay correct for SEO and screen readers.
