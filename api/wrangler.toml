@@ -4,6 +4,16 @@ compatibility_date = "2026-09-01"
 # nodejs_compat is required by worker-mailer (it uses node:buffer internally).
 compatibility_flags = ["nodejs_compat"]
 
+# The custom domain, bought at Mắt Bão, DNS on Cloudflare. Cloudflare creates the
+# DNS records and the HTTPS certificate itself. The zone must be Active in
+# Cloudflare before a deploy with these lines succeeds.
+routes = [
+  { pattern = "hbac.io.vn", custom_domain = true },
+  { pattern = "www.hbac.io.vn", custom_domain = true },
+]
+# Keep the old address serving: links in emails already sent point there.
+workers_dev = true
+
 # One Worker serves both the SPA and the API. Same origin, so there is no CORS
 # and none of the text/plain preflight workaround the Apps Script setup needed.
 [assets]
@@ -54,6 +64,9 @@ crons = ["0 2 * * *", "0 13 * * *"]
 
 [vars]
 ENVIRONMENT = "production"
+# Uncomment once https://hbac.io.vn loads, then deploy: the old workers.dev
+# address starts redirecting page visits here (see src/host.ts).
+# CANONICAL_ORIGIN = "https://hbac.io.vn"
 
 # Secrets (wrangler secret put <NAME>), never in this file:
 #   AUTH_SECRET          signing key for session tokens

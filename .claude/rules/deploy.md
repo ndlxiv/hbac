@@ -70,3 +70,18 @@ See [`docs/migration.md`](../../docs/migration.md). The short version: the
 Google Sheet is never modified, the tool refuses rather than guesses, and the
 outstanding-per-member total it prints must match both the old app before the
 import and D1 after it.
+
+## Custom domain (hbac.io.vn)
+
+Bought at Mắt Bão; DNS lives on Cloudflare (nameservers changed at Mắt Bão), in
+the same account as the Worker. `routes` in `api/wrangler.toml` attaches
+`hbac.io.vn` and `www.hbac.io.vn`; Cloudflare makes the DNS records and the
+certificate. A deploy with those routes fails until the zone is Active.
+
+- `www` always 301s to the bare domain (`src/host.ts`).
+- Once `https://hbac.io.vn` loads, uncomment `CANONICAL_ORIGIN` in `[vars]` and
+  deploy: page visits to `*.workers.dev` then 301 to the domain. `/api/*` is
+  never redirected, so tabs open on the old address keep working.
+- Set `PUBLIC_APP_URL` (Cài đặt → Hệ thống) to `https://hbac.io.vn`: email
+  links are built from it.
+- Sessions are per origin, so members sign in once more on the new domain.

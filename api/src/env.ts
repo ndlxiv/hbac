@@ -7,6 +7,9 @@ export interface Env {
 
   ENVIRONMENT: string;
 
+  /** The site's one public address, e.g. https://hbac.io.vn. Set, other hosts redirect to it (host.ts). */
+  CANONICAL_ORIGIN?: string;
+
   /** Signing key for session tokens. `wrangler secret put AUTH_SECRET`. */
   AUTH_SECRET: string;
 

@@ -10,6 +10,7 @@ import { runScheduled } from './scheduled';
 import { serveMedia } from './media-serve';
 import { needsMeta, renderShellWithMeta } from './seo';
 import { withCacheControl } from './cache';
+import { hostRedirect } from './host';
 
 /**
  * One Worker serves the SPA and the API.
@@ -21,6 +22,13 @@ import { withCacheControl } from './cache';
 /** `member` is stashed on the context so the error handler can name who a
  *  rejected request came from. */
 const app = new Hono<{ Bindings: Env; Variables: { member: Me | null } }>();
+
+// www and the old workers.dev address move to the one canonical address.
+app.use('*', async (c, next) => {
+  const to = hostRedirect(new URL(c.req.url), c.req.method, c.env.CANONICAL_ORIGIN);
+  if (to) return c.redirect(to, 301);
+  await next();
+});
 
 app.get('/api/health', (c) => c.json({ ok: true, environment: c.env.ENVIRONMENT }));
 
