@@ -71,7 +71,7 @@ export function NotificationItem({
               {n.body}
             </span>
           )}
-          <span className="mt-1 block text-[11px] font-medium text-slate-400">{timeAgo(n.createdAt)}</span>
+          <span className="mt-1 block text-xs font-medium text-slate-400">{timeAgo(n.createdAt)}</span>
         </span>
         {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-label="Chưa đọc" />}
       </button>

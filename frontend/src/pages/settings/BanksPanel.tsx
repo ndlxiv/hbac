@@ -164,7 +164,7 @@ function BankEditor({ bank, onClose }: { bank: BankAdminRow | null; onClose: () 
             placeholder="VCB"
             className={`${FIELD} font-mono uppercase`}
           />
-          {bank && <span className="mt-1 block text-[11px] text-slate-400">Mã không đổi được vì tài khoản của thành viên đang trỏ tới nó.</span>}
+          {bank && <span className="mt-1 block text-xs text-slate-400">Mã không đổi được vì tài khoản của thành viên đang trỏ tới nó.</span>}
         </label>
         <label className="block">
           <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Tên hiển thị</span>

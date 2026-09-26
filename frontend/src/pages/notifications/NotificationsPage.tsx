@@ -82,7 +82,7 @@ function InboxList() {
   return (
     <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-        <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+        <label className="flex cursor-pointer items-center gap-2 py-1.5 text-sm text-slate-600 dark:text-slate-300">
           <input
             type="checkbox"
             checked={unreadOnly}

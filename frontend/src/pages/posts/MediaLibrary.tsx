@@ -123,11 +123,11 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
                   <p className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200" title={m.originalName}>
                     {m.originalName || m.key}
                   </p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-xs text-slate-400">
                     {kb(m.size)} · {m.uploadedByName}
                   </p>
                   {m.usedBy.length > 0 && (
-                    <p className="truncate text-[11px] text-brand-600 dark:text-brand-300" title={m.usedBy.join(', ')}>
+                    <p className="truncate text-xs text-brand-600 dark:text-brand-300" title={m.usedBy.join(', ')}>
                       Đang dùng: {m.usedBy.join(', ')}
                     </p>
                   )}

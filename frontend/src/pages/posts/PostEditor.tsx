@@ -168,7 +168,7 @@ export function PostEditor({ post, onClose }: { post: AdminPost | null; onClose:
                 onChange={(e) => { setSlug(e.target.value); setSlugTouched(true); }}
                 className={`${FIELD} font-mono text-xs`}
               />
-              <p className="mt-1 truncate text-[11px] text-slate-400">/news/{slug || '…'}</p>
+              <p className="mt-1 truncate text-xs text-slate-400">/news/{slug || '…'}</p>
             </div>
             <div>
               <label htmlFor="post-cat" className={LABEL}>Danh mục</label>
@@ -229,7 +229,7 @@ export function PostEditor({ post, onClose }: { post: AdminPost | null; onClose:
                 className="mt-2 aspect-[16/9] w-full max-w-xs rounded-xl border border-slate-200 object-cover dark:border-navy-700"
               />
             )}
-            <p className="mt-1 text-[11px] text-slate-400">
+            <p className="mt-1 text-xs text-slate-400">
               Ảnh tải lên được thu nhỏ và lưu trên hệ thống của CLB. Dán link thì phải là https; link chia sẻ Google
               Drive được tự chuyển sang dạng ảnh trực tiếp.
             </p>
@@ -309,7 +309,7 @@ export function PostEditor({ post, onClose }: { post: AdminPost | null; onClose:
                 className={`${FIELD} font-mono text-xs leading-relaxed`}
               />
             )}
-            <p className="mt-1 text-[11px] text-slate-400">
+            <p className="mt-1 text-xs text-slate-400">
               Dùng Markdown. Dán hoặc kéo thả ảnh vào đây để tải lên. HTML thô bị bỏ qua để tránh rủi ro bảo mật trên
               trang công khai.
             </p>

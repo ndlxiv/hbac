@@ -32,7 +32,7 @@ export function PublicFooter() {
           <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
             <li className="flex items-start gap-2">
               <Mail size={15} className="mt-0.5 shrink-0 text-brand-500" />
-              <a href={`mailto:${CLUB.email}`} className="hover:text-brand-600 dark:hover:text-brand-400">
+              <a href={`mailto:${CLUB.email}`} className="-my-1 inline-block break-all py-1 hover:text-brand-600 dark:hover:text-brand-400">
                 {CLUB.email}
               </a>
             </li>
@@ -48,9 +48,9 @@ export function PublicFooter() {
 
         <div>
           <p className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-400">Liên kết</p>
-          <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
-            <li><Link to={publicPaths.news} className="hover:text-brand-600 dark:hover:text-brand-400">Tin tức</Link></li>
-            <li><Link to={publicPaths.competition} className="hover:text-brand-600 dark:hover:text-brand-400">Cuộc thi HBAAC</Link></li>
+          <ul className="text-sm text-slate-600 dark:text-slate-300">
+            <li><Link to={publicPaths.news} className="inline-block py-1 hover:text-brand-600 dark:hover:text-brand-400">Tin tức</Link></li>
+            <li><Link to={publicPaths.competition} className="inline-block py-1 hover:text-brand-600 dark:hover:text-brand-400">Cuộc thi HBAAC</Link></li>
           </ul>
         </div>
       </div>

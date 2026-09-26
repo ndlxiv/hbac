@@ -35,3 +35,21 @@ content is width-capped (`max-w-md` … `max-w-5xl`), not one full-width column.
 Class names must be **literal strings**. `bg-${color}-500` does not work: the
 JIT compiler scans source text, so a dynamically built class is simply not
 generated. Write the full class in each branch of a conditional.
+
+## Responsive and iPhone
+
+Checked at 360, 390, 768, 1280 and 1920 px wide, plus laptops with a short
+viewport (1366x657, the visible area of a 1366x768 screen).
+
+- **Full-height layouts use `h-app` / `min-h-app`** (index.css), never
+  `h-screen`. On iPhone 100vh is the height with Safari's toolbar hidden, so a
+  100vh layout runs under the toolbar; `dvh` follows it.
+- **Fields are 16px on mobile** (global rule in index.css). Below 16px iOS
+  zooms the page when the field takes focus.
+- Fixed bars at the bottom take `pb-safe`; `body` pads the landscape notch.
+- **Tap targets at least 24px tall on mobile**, 44px for primary controls. A
+  small text link gets `-my-2 py-2`: a bigger hit area, same layout.
+- **Text sizes:** 12px (`text-xs`) is the floor for sentences, timestamps and
+  error messages. 11px only for uppercase labels, badges and bottom-nav labels.
+- The sidebar has to fit 11 items on a 1366x768 laptop; items tighten below
+  800px of height (`[@media(max-height:800px)]:py-2`).

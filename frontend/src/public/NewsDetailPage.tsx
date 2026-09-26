@@ -48,7 +48,7 @@ export function NewsDetailPage() {
     <article className="mx-auto w-full max-w-3xl px-4 py-12 md:px-6 md:py-16">
       <Link
         to={publicPaths.news}
-        className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400"
+        className="-my-2 inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400"
       >
         <ArrowLeft size={15} /> Tin tức
       </Link>

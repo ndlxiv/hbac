@@ -23,7 +23,7 @@ export function LatestNews() {
         </div>
         <Link
           to={publicPaths.news}
-          className="inline-flex items-center gap-1.5 text-sm font-bold text-brand-600 hover:underline dark:text-brand-400"
+          className="-my-2 inline-flex items-center gap-1.5 py-2 text-sm font-bold text-brand-600 hover:underline dark:text-brand-400"
         >
           Tất cả bài viết <ArrowRight size={15} />
         </Link>

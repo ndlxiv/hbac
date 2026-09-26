@@ -70,6 +70,23 @@
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom);
   }
+  /* The visible screen height. On iPhone 100vh is the height with Safari's
+     toolbar hidden, so a 100vh layout runs under the toolbar; dvh follows
+     the toolbar. 100vh stays as the fallback for older browsers. */
+  .h-app {
+    height: 100vh;
+    height: 100dvh;
+  }
+  .min-h-app {
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+}
+
+/* iPhone in landscape: keep content out from under the notch. */
+body {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
 
 .fade-in {

@@ -121,7 +121,7 @@ export function MailSettingsPanel() {
             className={`${FIELD} font-mono`}
           />
           <details className="mt-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600 dark:bg-navy-900 dark:text-slate-300">
-            <summary className="cursor-pointer font-semibold">Lấy App Password ở đâu?</summary>
+            <summary className="-my-1 cursor-pointer py-1 font-semibold">Lấy App Password ở đâu?</summary>
             <ol className="mt-2 list-decimal space-y-1 pl-4">
               <li>Đăng nhập Gmail của CLB, bật <strong>Xác minh 2 bước</strong> ở myaccount.google.com/security.</li>
               <li>

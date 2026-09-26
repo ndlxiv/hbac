@@ -88,7 +88,7 @@ export function RolesPanel() {
                 </span>
               </div>
               <div className="flex flex-wrap gap-1">
-                {r.permissions.length === 0 && <span className="text-[11px] italic text-slate-400">Chưa có quyền nào</span>}
+                {r.permissions.length === 0 && <span className="text-xs italic text-slate-400">Chưa có quyền nào</span>}
                 {r.permissions.map((p) => (
                   <span
                     key={p}
@@ -99,7 +99,7 @@ export function RolesPanel() {
                 ))}
               </div>
               <div className="mt-auto flex items-center justify-end gap-1 pt-1">
-                {blocked && <span className="mr-auto text-[11px] text-slate-400">{blocked}</span>}
+                {blocked && <span className="mr-auto text-xs text-slate-400">{blocked}</span>}
                 <button
                   onClick={() => setEditing(r)}
                   disabled={Boolean(blocked)}

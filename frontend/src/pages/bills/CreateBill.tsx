@@ -217,7 +217,7 @@ export function CreateBill() {
                   </span>
                 </div>
                 {mismatch && (
-                  <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                  <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
                     Tổng chia chưa khớp số tiền bill (lệch {(allocated - target).toLocaleString()} đ).
                   </p>
                 )}

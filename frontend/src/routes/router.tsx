@@ -39,7 +39,7 @@ function Loading() {
 /** Full-page stand-in while a layout chunk loads: the page colour, nothing
  *  that would jump when the real layout paints over it. */
 function Blank() {
-  return <div className="min-h-screen bg-slate-50 dark:bg-navy-950" />;
+  return <div className="min-h-app bg-slate-50 dark:bg-navy-950" />;
 }
 
 export const router = createBrowserRouter([

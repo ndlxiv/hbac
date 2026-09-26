@@ -209,7 +209,7 @@ export function Approvals() {
                       {u.amount.toLocaleString('vi-VN')}đ
                     </span>
                     {u.paidStatus === 'PENDING' && (
-                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold uppercase text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
                         Đã báo chuyển
                       </span>
                     )}

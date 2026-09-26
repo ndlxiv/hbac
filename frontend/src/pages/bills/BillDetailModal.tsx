@@ -111,7 +111,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
             <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Bill #{billId}</h3>
             {bill && (
               <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${chip!.cls}`}>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${chip!.cls}`}>
                   {chip!.label}
                 </span>
                 <span>Người ứng: {bill.payerName}</span>

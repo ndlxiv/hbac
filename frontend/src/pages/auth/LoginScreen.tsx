@@ -127,7 +127,7 @@ export function LoginScreen() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 dark:bg-navy-950">
+    <div className="min-h-app flex items-center justify-center bg-slate-50 p-4 dark:bg-navy-950">
       <div className="fade-in w-full max-w-sm space-y-5 rounded-3xl border border-slate-100 bg-white p-8 shadow-sm dark:border-navy-700 dark:bg-navy-800">
         <div className="flex flex-col items-center gap-2 text-center">
           <Link to={publicPaths.home} aria-label="Về trang chủ">

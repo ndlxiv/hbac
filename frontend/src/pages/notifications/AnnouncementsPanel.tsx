@@ -118,7 +118,7 @@ export function AnnouncementsPanel() {
             Nội dung
           </label>
           <textarea id="ann-body" value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} rows={4} className={INPUT} />
-          <p className="mt-1 text-right text-[11px] text-slate-400">{body.length}/2000</p>
+          <p className="mt-1 text-right text-xs text-slate-400">{body.length}/2000</p>
         </div>
 
         <div className="space-y-2">
@@ -143,7 +143,7 @@ export function AnnouncementsPanel() {
                     className="h-4 w-4 rounded text-brand-600"
                   />
                   <span className="flex-1">{r.name}</span>
-                  <span className="text-[11px] text-slate-400">{r.memberCount} người</span>
+                  <span className="text-xs text-slate-400">{r.memberCount} người</span>
                 </label>
               ))}
             </div>
@@ -176,7 +176,7 @@ export function AnnouncementsPanel() {
         >
           {send.isPending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Gửi thông báo
         </button>
-        <p className="text-[11px] text-slate-400">
+        <p className="text-xs text-slate-400">
           Chỉ gửi trong app (icon chuông), không gửi email. Người vào CLB sau sẽ không thấy thông báo đã gửi trước đó.
         </p>
       </div>
@@ -196,7 +196,7 @@ export function AnnouncementsPanel() {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-slate-700 dark:text-slate-100">{a.title}</p>
               {a.body && <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-xs text-slate-500 dark:text-slate-400">{a.body}</p>}
-              <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
                 <span className="flex items-center gap-1"><Users size={11} /> {a.audienceLabel} · {a.recipientCount} người</span>
                 <span className="flex items-center gap-1"><Eye size={11} /> {a.readCount} đã đọc</span>
                 <span>{a.createdByName} · {timeAgo(a.createdAt)}</span>

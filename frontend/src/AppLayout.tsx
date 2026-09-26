@@ -112,19 +112,19 @@ export function AppLayout() {
   };
 
   const sidebarLinkClass = (active: boolean) =>
-    `flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+    `flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold [@media(max-height:800px)]:py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
       active
         ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-white'
         : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
     }`;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50 dark:bg-navy-950">
+    <div className="h-app flex overflow-hidden bg-slate-50 dark:bg-navy-950">
       {/* ===== Desktop sidebar ===== */}
       <aside
         className={`relative hidden shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 transition-[width] duration-300 ease-in-out md:flex dark:border-navy-800 dark:bg-navy-900 dark:text-white ${collapsed ? 'w-[76px]' : 'w-60 lg:w-64'}`}
       >
-        <div className="flex items-center gap-3 overflow-hidden px-[18px] py-6">
+        <div className="flex items-center gap-3 overflow-hidden px-[18px] py-6 [@media(max-height:800px)]:py-4">
           <img src="/logo/ava.webp" alt="HBAC" width={44} height={44} decoding="async" className="h-11 w-11 shrink-0 rounded-full dark:hidden" />
           <img src="/logo/ava-white.webp" alt="HBAC" width={44} height={44} decoding="async" className="hidden h-11 w-11 shrink-0 rounded-full dark:block" />
           <div className={`min-w-0 transition-opacity duration-200 ${collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
@@ -170,7 +170,7 @@ export function AppLayout() {
           ))}
         </nav>
 
-        <div className="space-y-3 overflow-hidden border-t border-slate-200 px-4 py-4 dark:border-white/10">
+        <div className="overflow-hidden border-t border-slate-200 px-4 py-3 dark:border-white/10">
           {collapsed ? (
             <button
               onClick={auth.logout}
@@ -190,7 +190,7 @@ export function AppLayout() {
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold text-slate-700 dark:text-slate-100">{auth.member.fullName}</p>
-                  <p className="truncate text-[10px] font-medium uppercase tracking-wide text-slate-400" title={auth.member.roles?.map((r) => r.name).join(', ')}>
+                  <p className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-400" title={auth.member.roles?.map((r) => r.name).join(', ')}>
                     {roleLabel}
                     {(auth.member.roles?.length ?? 0) > 1 && ` +${auth.member.roles.length - 1}`}
                   </p>
@@ -206,14 +206,6 @@ export function AppLayout() {
               </button>
             </div>
           )}
-          <div className="flex items-center justify-between gap-2">
-            <p
-              className={`overflow-hidden whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400 transition-all duration-200 dark:text-brand-200/70 ${collapsed ? 'w-0 opacity-0' : 'w-auto opacity-100'}`}
-            >
-              Data speak, we listen
-            </p>
-            <ThemeToggle className="shrink-0 bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-white/10 dark:text-white dark:hover:bg-white/20" />
-          </div>
         </div>
       </aside>
 
@@ -231,7 +223,7 @@ export function AppLayout() {
           </div>
           <div className="flex items-center gap-2">
             <NotificationBell className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
-            <ThemeToggle className="bg-slate-100 text-slate-600 hover:bg-slate-200 md:hidden dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
+            <ThemeToggle className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
             <button
               onClick={auth.logout}
               aria-label="Đăng xuất"

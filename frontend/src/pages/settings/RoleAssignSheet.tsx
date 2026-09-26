@@ -86,7 +86,7 @@ export function RoleAssignSheet({ member, onClose }: { member: Member; onClose: 
                     {r.isSystem && <ShieldCheck size={14} className="text-amber-500" />} {r.name}
                   </span>
                   {r.description && <span className="block text-xs text-slate-500 dark:text-slate-400">{r.description}</span>}
-                  {blocked && <span className="mt-1 block text-[11px] text-rose-500 dark:text-rose-300">{blocked}</span>}
+                  {blocked && <span className="mt-1 block text-xs text-rose-500 dark:text-rose-300">{blocked}</span>}
                 </span>
               </label>
             );

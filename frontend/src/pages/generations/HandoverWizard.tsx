@@ -61,7 +61,7 @@ export function HandoverWizard() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <Link to={paths.generations} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-brand-600 dark:text-slate-400">
+      <Link to={paths.generations} className="-my-2 inline-flex items-center gap-1 py-2 text-xs font-semibold text-slate-500 hover:text-brand-600 dark:text-slate-400">
         <ArrowLeft size={14} /> Gen & bàn giao
       </Link>
       <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
@@ -330,13 +330,13 @@ function StepRoles({
               <p className="flex items-center gap-1.5 text-sm font-bold text-slate-700 dark:text-slate-100">
                 {r.isSystem && <ShieldCheck size={15} className="text-amber-500" />} {r.name}
               </p>
-              <p className="text-[11px] text-slate-400">{previous.length ? `Gen hiện tại: ${previous.join(', ')}` : 'Gen hiện tại: chưa ai giữ'}</p>
+              <p className="text-xs text-slate-400">{previous.length ? `Gen hiện tại: ${previous.join(', ')}` : 'Gen hiện tại: chưa ai giữ'}</p>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {holders.map((h) => (
                 <span key={h.key} className="inline-flex items-center gap-1 rounded-full bg-brand-50 py-1 pl-3 pr-1 text-xs font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
                   {nameOf.get(h.key)}
-                  {h.isNew && <span className="text-[10px] font-normal opacity-70">(mới)</span>}
+                  {h.isNew && <span className="text-[11px] font-normal opacity-70">(mới)</span>}
                   <button onClick={() => setHolder(h.key, r.id, false)} aria-label={`Bỏ ${h.name} khỏi ${r.name}`} className="rounded-full p-0.5 hover:bg-brand-100 dark:hover:bg-brand-500/25">
                     <X size={12} />
                   </button>
@@ -410,7 +410,7 @@ function StepReview({
             ].map(([label, n]) => (
               <div key={label} className="rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
                 <p className="text-xl font-bold text-slate-800 dark:text-slate-100">{n}</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">{label}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
               </div>
             ))}
           </div>

@@ -11,7 +11,7 @@ function Bar({ className = '' }: { className?: string }) {
 export function AppSkeleton() {
   return (
     <div
-      className="flex h-screen overflow-hidden bg-slate-50 dark:bg-navy-950"
+      className="h-app flex overflow-hidden bg-slate-50 dark:bg-navy-950"
       role="status"
       aria-label="Đang tải…"
     >

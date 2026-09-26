@@ -94,7 +94,7 @@ export function CompetitionPage() {
               <li
                 key={i}
                 data-state={states[i]}
-                className={`flex flex-wrap items-center gap-4 rounded-2xl border bg-white p-5 dark:bg-navy-800 ${
+                className={`flex items-center gap-4 rounded-2xl border bg-white p-4 sm:p-5 dark:bg-navy-800 ${
                   states[i] === 'current'
                     ? 'border-brand-300 ring-2 ring-brand-500/20 dark:border-brand-500/50'
                     : 'border-slate-100 dark:border-navy-700'
@@ -104,15 +104,17 @@ export function CompetitionPage() {
                   {vnDayMonth(t.at)}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-base font-bold text-slate-800 dark:text-slate-100">{t.title}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold text-slate-800 dark:text-slate-100">
+                    {t.title}
+                    {states[i] === 'current' && (
+                      <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+                        Đang diễn ra
+                      </span>
+                    )}
+                  </p>
                   {t.detail && <p className="text-sm text-slate-500 dark:text-slate-400">{t.detail}</p>}
                 </div>
                 {states[i] === 'done' && <CheckCircle2 size={20} className="shrink-0 text-emerald-500" />}
-                {states[i] === 'current' && (
-                  <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
-                    Đang diễn ra
-                  </span>
-                )}
               </li>
             ))}
           </ol>

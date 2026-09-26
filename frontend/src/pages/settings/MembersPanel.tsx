@@ -19,7 +19,7 @@ interface Props {
 }
 
 const ACTIVE_BADGE =
-  'ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300';
+  'ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300';
 
 /** Member roster: add, rename, invite, assign roles, deactivate. */
 export function MembersPanel({ members, onMembersChanged }: Props) {

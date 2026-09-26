@@ -32,7 +32,7 @@ export function MemberProfilePage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Link to="/members" className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-brand-600 dark:text-slate-400">
+      <Link to="/members" className="-my-2 inline-flex items-center gap-1 py-2 text-xs font-semibold text-slate-500 hover:text-brand-600 dark:text-slate-400">
         <ArrowLeft size={14} /> Danh bạ thành viên
       </Link>
 
@@ -42,7 +42,7 @@ export function MemberProfilePage() {
           <GenChip name={p.genName} />
           <StatusBadge status={p.status} active />
         </div>
-        <a href={`mailto:${p.email}`} className="mt-1 inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-brand-600 dark:text-slate-400">
+        <a href={`mailto:${p.email}`} className="mt-1 -mb-2 inline-flex items-center gap-1.5 pb-2 pt-1 text-sm text-slate-500 hover:text-brand-600 dark:text-slate-400">
           <Mail size={14} /> {p.email}
         </a>
         {p.status === 'alumni' && (
@@ -82,7 +82,7 @@ export function MemberProfilePage() {
                   <span className="font-semibold">{ACTION_LABEL[h.action]}</span> {h.roleName}
                   {h.genName && <span className="text-slate-400"> · {h.genName}</span>}
                 </p>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-xs text-slate-400">
                   {new Date(h.at).toLocaleDateString('vi-VN')}
                   {h.byName ? ` · bởi ${h.byName}` : ''}
                 </p>
@@ -155,7 +155,7 @@ export function HandoverNotesCard({ roleId }: { roleId: number }) {
             className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-brand-500 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
           />
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-slate-400">
+            <span className="text-xs text-slate-400">
               {current ? `Lưu lần cuối ${timeAgo(current.updatedAt)}${current.updatedByName ? ` bởi ${current.updatedByName}` : ''}` : 'Chưa có ghi chú cho gen này'}
             </span>
             <button

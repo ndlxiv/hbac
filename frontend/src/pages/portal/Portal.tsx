@@ -104,7 +104,7 @@ export function Portal() {
       {roles.map((r) => (
         <span
           key={r.id}
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${r.isSystem ? 'bg-amber-400/20 text-amber-100' : 'bg-white/15 text-brand-100'}`}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${r.isSystem ? 'bg-amber-400/20 text-amber-100' : 'bg-white/15 text-brand-100'}`}
         >
           {r.isSystem ? <ShieldCheck size={11} /> : <User size={11} />} {r.name}
         </span>
@@ -119,10 +119,10 @@ export function Portal() {
         <h2 className="break-words text-2xl font-bold">{member?.fullName}</h2>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {member?.genName && (
-            <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-100">{member.genName}</span>
+            <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-brand-100">{member.genName}</span>
           )}
           {member?.status === 'alumni' ? (
-            <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-100">Cựu thành viên</span>
+            <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-100">Cựu thành viên</span>
           ) : (
             roleBadge
           )}
@@ -154,7 +154,7 @@ export function Portal() {
 
   if (loading) {
     return (
-      <div className="w-full animate-pulse space-y-4">
+      <div className="mx-auto w-full max-w-5xl animate-pulse space-y-4">
         <div className="h-40 w-full rounded-2xl bg-slate-200 shadow-sm dark:bg-navy-800" />
         <div className="flex h-10 gap-2 sm:max-w-sm">
           <div className="flex-1 rounded-xl bg-slate-200 dark:bg-navy-800" />
@@ -184,7 +184,7 @@ export function Portal() {
   const listItems = (view === 'unpaid' ? debts?.debts : debts?.paidHistory) ?? [];
 
   return (
-    <div className="w-full space-y-4">
+    <div className="mx-auto w-full max-w-5xl space-y-4">
       {hero}
 
       {member?.status === 'alumni' && (
@@ -272,7 +272,7 @@ export function Portal() {
                       alt="VietQR"
                       className="h-auto w-full max-w-[200px] rounded-lg bg-white object-contain p-1"
                     />
-                    <p className="text-[11px] text-slate-400">Quét QR bằng app ngân hàng để chuyển</p>
+                    <p className="text-xs text-slate-400">Quét QR bằng app ngân hàng để chuyển</p>
                   </div>
                   <div className="mb-2 mt-2 flex items-center justify-between gap-2 rounded-lg border-t border-slate-100 bg-slate-50 p-2 dark:border-navy-700 dark:bg-navy-900">
                     <span className="min-w-0 truncate font-mono text-xs text-slate-500 dark:text-slate-300">
