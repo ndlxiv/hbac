@@ -32,6 +32,8 @@ export const loaders = {
   LoginScreen: pick(() => import('../pages/auth/LoginScreen'), 'LoginScreen'),
   /** Renders Markdown, so it carries the markdown chunk. */
   NewsDetailPage: pick(() => import('../public/NewsDetailPage'), 'NewsDetailPage'),
+  CompetitionPage: pick(() => import('../public/CompetitionPage'), 'CompetitionPage'),
+  JoinPage: pick(() => import('../public/JoinPage'), 'JoinPage'),
 };
 
 export type PageName = keyof typeof loaders;
@@ -43,6 +45,19 @@ export const pages = Object.fromEntries(
 /** What a signed-in member is likely to open next. Heavy admin-only screens
  *  (Dashboard with its charts) are left to load when opened. */
 const MEMBER_SET: PageName[] = ['AppLayout', 'Portal', 'CreateBill', 'Approvals', 'NotificationsPage', 'MemberDirectory', 'SettingsTab'];
+
+let publicPrefetched = false;
+
+/** The other public pages, fetched once the first one has settled, so a click
+ *  in the menu never waits for a download. */
+export function prefetchPublicPages(): void {
+  if (publicPrefetched || typeof window === 'undefined') return;
+  publicPrefetched = true;
+  const run = () => (['CompetitionPage', 'JoinPage'] as PageName[]).forEach((name) => void loaders[name]().catch(() => undefined));
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (idle) idle(run, { timeout: 4000 });
+  else setTimeout(run, 2000);
+}
 
 let prefetched = false;
 

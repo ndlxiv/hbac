@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan H:** Thiết kế lại trang HBAAC và trang Tuyển thành viên riêng `/join` (CHỜ DUYỆT; gộp và thay Plan G)
+- **Plan H:** Thiết kế lại trang HBAAC và trang Tuyển thành viên riêng `/join` (ĐÃ CODE + TEST 27/09/2026, branch `feat/event-pages`, chưa deploy)
 - **Plan G:** Trang Tuyển thành viên riêng `/join` (GỘP VÀO PLAN H)
 - **Plan F:** Nội dung thật cho trang HBAAC mùa 2026 (ĐÃ LÊN PRODUCTION 26/09/2026; còn chờ mô tả Vòng 1 và video recap thật)
 - **Plan E:** Tối ưu hiệu năng và độ mượt (ĐÃ DUYỆT 26/09/2026, branch `perf/web-vitals`, chỉ commit local)
@@ -13,7 +13,7 @@
 
 # Plan H: Thiết kế lại trang HBAAC và trang Tuyển thành viên `/join`
 
-> **Trạng thái:** CHỜ DUYỆT. Gộp Plan G (trang tuyển riêng) và yêu cầu 27/09
+> **Trạng thái:** ĐÃ CODE + TEST, chưa deploy. Gộp Plan G (trang tuyển riêng) và yêu cầu 27/09
 > "thiết kế lại màn hình tuyển thành viên riêng và màn hình hbaac".
 
 ## Hướng thiết kế chung

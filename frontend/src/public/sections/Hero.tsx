@@ -1,9 +1,17 @@
-import { ArrowRight, ChevronDown, Sparkles } from 'lucide-react';
+import { registrationState, vnDayMonth } from '@hbac/contract';
+import { ArrowRight, ChevronDown, Megaphone, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { publicPaths } from '../../routes/paths';
+import { useNow } from '../../hooks/use-now';
+import { usePublicSiteContent } from '../../services/public-queries';
 import { SocialButtons } from '../components/SocialLinks';
 
 export function Hero() {
+  const { content } = usePublicSiteContent();
+  const now = useNow();
+  const r = content?.recruitment;
+  // While a round is open (or about to open), a strip above the badge leads to /join.
+  const round = r?.enabled ? registrationState(r.opensAt, r.closesAt, now) : null;
   // The first screen is the hero and nothing else: it fills the viewport below
   // the header, content centred, so the next section starts below the fold
   // rather than peeking in.
@@ -19,6 +27,19 @@ export function Hero() {
           out so the first screen stays one screen on phones and tablets. */}
       <div className="relative mx-auto grid w-full max-w-6xl items-center gap-12 px-4 py-16 md:px-6 md:py-20 lg:grid-cols-[1.05fr_1fr]">
         <div>
+          {r && (round === 'open' || round === 'before') && (
+            <Link
+              to={publicPaths.join}
+              data-testid="join-strip"
+              className="mb-4 flex w-fit items-center gap-2 rounded-full bg-brand-400/15 py-1.5 pl-2 pr-3 text-sm font-semibold text-white ring-1 ring-brand-300/40 transition-colors hover:bg-brand-400/25"
+            >
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-400 text-navy-900">
+                <Megaphone size={13} />
+              </span>
+              {round === 'open' ? `Đang tuyển thành viên ${r.season} · Hạn nộp ${vnDayMonth(r.closesAt)}` : `Sắp mở đơn tuyển thành viên ${r.season} · ${vnDayMonth(r.opensAt)}`}
+              <ArrowRight size={14} />
+            </Link>
+          )}
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brand-100 ring-1 ring-white/20">
             <Sparkles size={12} /> HUST Business Analytics Club
           </span>

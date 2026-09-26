@@ -5,7 +5,6 @@ import { About } from './sections/About';
 import { Activities } from './sections/Activities';
 import { Hero } from './sections/Hero';
 import { LatestNews } from './sections/LatestNews';
-import { Recruitment } from './sections/Recruitment';
 import { SITE_TITLE, useDocumentTitle } from '../hooks/use-document-title';
 
 /**
@@ -23,11 +22,13 @@ export function LandingPage() {
 
   // Section anchors were renamed (#tin-tuc → #news, …). A fragment never
   // reaches the server, so old links are mapped here. Sections that render
-  // after their content loads (recruitment) may not exist yet, hence the retry.
+  // after their content loads may not exist yet, hence the retry.
   useEffect(() => {
     const id = decodeURIComponent(hash.slice(1));
     const target = LEGACY_ANCHORS[id] ?? (id || null);
     if (!target) return;
+    // Recruitment moved to a page of its own (27/09/2026).
+    if (target === 'join') return void navigate('/join', { replace: true });
     if (target !== id) navigate({ hash: target }, { replace: true });
     let tries = 0;
     const timer = setInterval(() => {
@@ -46,7 +47,6 @@ export function LandingPage() {
       <About />
       <Activities />
       <LatestNews />
-      <Recruitment />
     </>
   );
 }

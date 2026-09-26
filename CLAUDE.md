@@ -128,10 +128,10 @@ navigates itself.
 
 ### Paths
 
-Page paths are English: `/`, `/news`, `/news/:slug`, `/hbaac`, `/login`, and in
+Page paths are English: `/`, `/news`, `/news/pages/:n`, `/news/:slug`, `/hbaac`, `/join`, `/login`, and in
 the member area `/portal`, `/create-bill`, `/approvals`, `/notifications`,
 `/posts`, `/site-content`, `/settings`, `/dashboard`, `/logs`. Landing anchors
-are `#about #activities #news #join #contact`; the news filter is
+are `#about #activities #news #contact` (`#join` now redirects to `/join`); the news filter is
 `/news?category=news|announcements|events`.
 
 The Vietnamese paths used before 26/09/2026 are still out there (shared links,

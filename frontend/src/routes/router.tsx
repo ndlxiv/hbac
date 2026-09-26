@@ -2,7 +2,6 @@ import type { Permission } from '@hbac/contract';
 import { Suspense } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import { ErrorBoundary } from '../components/ErrorBoundary';
-import { CompetitionPage } from '../public/CompetitionPage';
 import { LandingPage } from '../public/LandingPage';
 import { NewsListPage } from '../public/NewsListPage';
 import { PublicLayout } from '../public/PublicLayout';
@@ -15,7 +14,7 @@ import { UnknownPath } from './UnknownPath';
 const {
   AppLayout, Portal, CreateBill, MemberDirectory, MemberProfilePage, Approvals, SettingsTab,
   NotificationsPage, Logs, Dashboard, PostsAdmin, SiteContentPage, GenerationsPage, HandoverWizard,
-  LoginScreen, NewsDetailPage,
+  LoginScreen, NewsDetailPage, CompetitionPage, JoinPage,
 } = pages;
 
 const guard = (node: React.ReactNode) => (
@@ -59,6 +58,7 @@ export const router = createBrowserRouter([
         element: guard(<NewsDetailPage />),
       },
       { path: publicPaths.competition.slice(1), element: guard(<CompetitionPage />) },
+      { path: publicPaths.join.slice(1), element: guard(<JoinPage />) },
     ],
   },
 

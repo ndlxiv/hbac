@@ -32,6 +32,10 @@ const DEFAULTS: Meta = {
 
 const STATIC_PAGES: Record<string, Partial<Meta>> = {
   '/news': { title: `Tin tức | ${SITE}`, description: 'Hoạt động, thông báo và sự kiện của câu lạc bộ HBAC.' },
+  '/join': {
+    title: `Tuyển thành viên | ${SITE}`,
+    description: 'Tham gia HBAC: học phân tích dữ liệu, làm dự án thật và tổ chức cuộc thi HBAAC cùng sinh viên Bách khoa.',
+  },
   '/hbaac': {
     title: `HBAAC | HUST Business Analytics & AI Challenge`,
     description: 'Cuộc thi phân tích dữ liệu và ứng dụng AI thường niên do HBAC tổ chức, dành cho sinh viên cao đẳng, đại học trên cả nước.',
@@ -111,5 +115,5 @@ export function needsMeta(pathname: string): boolean {
   if (pathname.startsWith('/api/')) return false;
   // Anything with a file extension is a real asset.
   if (/\.[a-z0-9]+$/i.test(pathname)) return false;
-  return pathname === '/' || pathname === '/news' || pathname.startsWith('/news/') || pathname === '/hbaac';
+  return pathname === '/' || pathname === '/news' || pathname.startsWith('/news/') || pathname === '/hbaac' || pathname === '/join';
 }

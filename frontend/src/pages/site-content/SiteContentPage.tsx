@@ -1,5 +1,5 @@
 import {
-  ACTIVITY_ICONS, MAX_PRIZES, friendlyError, parseVideoUrl, vnNowString, type AboutContent, type ActivitiesContent, type CompetitionContent,
+  ACTIVITY_ICONS, MAX_AUDIENCE, MAX_BENEFITS, MAX_PRIZES, friendlyError, parseVideoUrl, vnNowString, type AboutContent, type ActivitiesContent, type CompetitionContent,
   type RecruitmentContent, type SiteContent, type SiteContentForEdit, type SiteSection,
 } from '@hbac/contract';
 import { ExternalLink, LayoutTemplate, Loader2 } from 'lucide-react';
@@ -195,7 +195,7 @@ function RecruitmentTab({ data }: { data: SiteContentForEdit }) {
   // never publishes half-finished edits sitting in the form.
   const toggle = async () => {
     const next = !saved.enabled;
-    if (await save({ ...saved, enabled: next }, next ? 'Đã bật mục Tuyển thành viên trên trang chủ' : 'Đã ẩn mục Tuyển thành viên')) {
+    if (await save({ ...saved, enabled: next }, next ? 'Đã bật đợt tuyển: trang /join và mục trên menu đã hiện' : 'Đã tắt đợt tuyển')) {
       setDraft((d) => ({ ...d, enabled: next }));
     }
   };
@@ -260,6 +260,59 @@ function RecruitmentTab({ data }: { data: SiteContentForEdit }) {
           />
         </div>
       </Card>
+
+      <Card title="Vào HBAC bạn được gì">
+        <div className="space-y-2">
+          {draft.benefits.map((b, i) => (
+            <Row
+              key={i}
+              index={i}
+              count={draft.benefits.length}
+              onMove={(d) => set({ benefits: moveItem(draft.benefits, i, d) })}
+              onRemove={() => set({ benefits: removeItem(draft.benefits, i) })}
+            >
+              <Field label="Tiêu đề" value={b.title} max={60} onChange={(title) => set({ benefits: replaceItem(draft.benefits, i, { title }) })} />
+              <Field label="Mô tả" value={b.body} max={200} multiline onChange={(body) => set({ benefits: replaceItem(draft.benefits, i, { body }) })} />
+            </Row>
+          ))}
+          <AddButton label="Thêm ý" disabled={draft.benefits.length >= MAX_BENEFITS} onClick={() => set({ benefits: [...draft.benefits, { title: '', body: '' }] })} />
+        </div>
+      </Card>
+
+      <Card title="Chúng tôi tìm ai">
+        <div className="space-y-2">
+          {draft.audience.map((line, i) => (
+            <Row
+              key={i}
+              index={i}
+              count={draft.audience.length}
+              onMove={(d) => set({ audience: moveItem(draft.audience, i, d) })}
+              onRemove={() => set({ audience: draft.audience.filter((_, j) => j !== i) })}
+            >
+              <Field label={`Dòng ${i + 1}`} value={line} max={160} onChange={(v) => set({ audience: draft.audience.map((x, j) => (j === i ? v : x)) })} />
+            </Row>
+          ))}
+          <AddButton label="Thêm dòng" disabled={draft.audience.length >= MAX_AUDIENCE} onClick={() => set({ audience: [...draft.audience, ''] })} />
+        </div>
+      </Card>
+
+      <Card title="Câu hỏi thường gặp">
+        <div className="space-y-2">
+          {draft.faq.map((f, i) => (
+            <Row
+              key={i}
+              index={i}
+              count={draft.faq.length}
+              onMove={(d) => set({ faq: moveItem(draft.faq, i, d) })}
+              onRemove={() => set({ faq: removeItem(draft.faq, i) })}
+            >
+              <Field label="Câu hỏi" value={f.q} max={200} onChange={(q) => set({ faq: replaceItem(draft.faq, i, { q }) })} />
+              <Field label="Trả lời" value={f.a} max={1000} multiline onChange={(a) => set({ faq: replaceItem(draft.faq, i, { a }) })} />
+            </Row>
+          ))}
+          <AddButton label="Thêm câu hỏi" disabled={draft.faq.length >= 20} onClick={() => set({ faq: [...draft.faq, { q: '', a: '' }] })} />
+        </div>
+      </Card>
       {bar}
     </div>
   );
@@ -281,11 +334,11 @@ function CompetitionTab({ data }: { data: SiteContentForEdit }) {
         <Field label="Khẩu hiệu" value={draft.tagline} max={200} onChange={(tagline) => set({ tagline })} />
       </Card>
 
-      <Card title="Ba điểm nổi bật">
+      <Card title="Ba vòng thi">
         <div className="grid gap-3 sm:grid-cols-3">
           {draft.highlights.map((h, i) => (
             <div key={i} className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
-              <Field label={`Tiêu đề #${i + 1}`} value={h.title} max={60} onChange={(title) => set({ highlights: replaceItem(draft.highlights, i, { title }) })} />
+              <Field label={`Vòng ${i + 1}`} value={h.title} max={60} onChange={(title) => set({ highlights: replaceItem(draft.highlights, i, { title }) })} />
               <Field label="Mô tả" value={h.body} max={200} multiline onChange={(body) => set({ highlights: replaceItem(draft.highlights, i, { body }) })} />
             </div>
           ))}

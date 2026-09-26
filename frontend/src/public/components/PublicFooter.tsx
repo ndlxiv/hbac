@@ -1,6 +1,7 @@
 import { Mail, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { publicPaths } from '../../routes/paths';
+import { usePublicSiteContent } from '../../services/public-queries';
 import { CLUB_EMAIL, SocialButtons } from './SocialLinks';
 
 export const CLUB = {
@@ -24,6 +25,9 @@ const HEADING = 'mb-4 text-xs font-bold uppercase tracking-wider text-slate-400 
 const LINK = 'hover:text-brand-600 dark:hover:text-brand-400';
 
 export function PublicFooter() {
+  const { content } = usePublicSiteContent();
+  // Recruitment is listed only while a round is announced, as in the header.
+  const links = content?.recruitment.enabled ? [...LINKS, { to: publicPaths.join, label: 'Tuyển thành viên' }] : LINKS;
   return (
     <footer id="contact" className="border-t border-slate-200 bg-slate-50 dark:border-navy-800 dark:bg-navy-950">
       <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 md:grid-cols-12 md:gap-8 md:px-6 lg:py-14">
@@ -65,7 +69,7 @@ export function PublicFooter() {
         <nav aria-label="Liên kết cuối trang" className="md:col-span-5 lg:col-span-3">
           <p className={HEADING}>Liên kết</p>
           <ul className="grid grid-cols-2 gap-x-4 text-sm text-slate-600 md:grid-cols-1 dark:text-slate-300">
-            {LINKS.map((l) => (
+            {links.map((l) => (
               <li key={l.label}>
                 <Link to={l.to} className={`inline-block py-1.5 ${LINK}`}>
                   {l.label}

@@ -8,13 +8,13 @@ import { homeAnchors, paths, publicPaths } from '../../routes/paths';
 import { usePublicSiteContent } from '../../services/public-queries';
 
 /**
- * A menu entry. "Tin tức" opens the full news list; the others are sections
- * of the home page. Always a router Link, never a plain <a href="/#…">: from
+ * A menu entry. "Tin tức" and "Tuyển thành viên" open their own pages; the
+ * others are sections of the home page. Always a router Link, never a plain <a href="/#…">: from
  * another page that would reload the whole site, which is what made moving
  * between pages feel like pressing F5. PublicLayout scrolls to the hash.
  */
 function NavTarget({ id, ...rest }: { id: string } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
-  const to = id === 'news' ? publicPaths.news : { pathname: publicPaths.home, hash: `#${id}` };
+  const to = id === 'news' ? publicPaths.news : id === 'join' ? publicPaths.join : { pathname: publicPaths.home, hash: `#${id}` };
   return <Link to={to} {...rest} />;
 }
 
@@ -72,7 +72,7 @@ export function PublicHeader() {
     return () => io.disconnect();
   }, [onHome, content]);
 
-  const current = onHome ? activeId : pathname.startsWith(publicPaths.news) ? 'news' : null;
+  const current = onHome ? activeId : pathname.startsWith(publicPaths.news) ? 'news' : pathname === publicPaths.join ? 'join' : null;
 
   // A thin underline slides in on hover and stays under the current section.
   const navLink = (active: boolean) =>

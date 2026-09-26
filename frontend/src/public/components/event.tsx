@@ -159,14 +159,16 @@ export function Journey({ stages }: { stages: JourneyStage[] }) {
             </span>
             <div className="min-w-0 flex-1 md:mt-4">
               <p className="text-base font-bold text-slate-800 dark:text-slate-100">{s.title}</p>
-              {s.meta && (
-                <p className="mt-1 inline-block rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
-                  {s.meta}
-                </p>
-              )}
-              {s.state === 'current' && !s.meta && (
-                <p className="mt-1 inline-block rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
-                  Đang diễn ra
+              {(s.meta || s.state === 'current') && (
+                <p className="mt-1 flex flex-wrap gap-1.5 md:justify-center">
+                  {s.meta && (
+                    <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+                      {s.meta}
+                    </span>
+                  )}
+                  {s.state === 'current' && (
+                    <span className="rounded-full bg-brand-600 px-2.5 py-0.5 text-xs font-semibold text-white">Đang diễn ra</span>
+                  )}
                 </p>
               )}
               {s.body && <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{s.body}</p>}

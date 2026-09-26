@@ -3,11 +3,13 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { PublicFooter } from './components/PublicFooter';
 import { PublicHeader } from './components/PublicHeader';
 import { useRevealOnScroll } from './components/motion';
+import { prefetchPublicPages } from '../routes/lazy-pages';
 
 export function PublicLayout() {
   const { pathname, hash } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   useRevealOnScroll(mainRef, pathname);
+  useEffect(() => prefetchPublicPages(), []);
 
   /**
    * Scroll behaviour for a site that mixes pages and in-page anchors.

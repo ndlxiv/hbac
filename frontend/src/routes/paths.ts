@@ -21,6 +21,7 @@ export const publicPaths = {
   newsPage: '/news/pages/:page',
   newsDetail: '/news/:slug',
   competition: '/hbaac',
+  join: '/join',
   login: '/login',
 } as const;
 
