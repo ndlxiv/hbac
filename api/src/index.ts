@@ -23,8 +23,11 @@ import { hostRedirect } from './host';
  *  rejected request came from. */
 const app = new Hono<{ Bindings: Env; Variables: { member: Me | null } }>();
 
-// www and the old workers.dev address move to the one canonical address.
+// http, www and (once enabled) the old workers.dev address move to the one
+// canonical address. Production only: wrangler dev presents requests as
+// http://<first route>, which would otherwise redirect to itself forever.
 app.use('*', async (c, next) => {
+  if (c.env.ENVIRONMENT !== 'production') return next();
   const to = hostRedirect(new URL(c.req.url), c.req.method, c.env.CANONICAL_ORIGIN);
   if (to) return c.redirect(to, 301);
   await next();

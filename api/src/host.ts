@@ -1,6 +1,7 @@
 /**
  * One address per page, for search engines and for sessions.
  *
+ *   http://…      → https://…, always (outside local development).
  *   www.<domain>  → <domain>, always.
  *   any other host (the old *.workers.dev address) → CANONICAL_ORIGIN, once
  *   that variable is set in wrangler.toml. Unset, nothing is redirected, so
@@ -15,6 +16,10 @@ export function hostRedirect(url: URL, method: string, canonicalOrigin?: string)
   if (isLocal(url.hostname)) return null;
 
   const rest = `${url.pathname}${url.search}`;
+  if (url.protocol === 'http:') {
+    const host = url.hostname.startsWith('www.') ? url.hostname.slice(4) : url.hostname;
+    return `https://${host}${rest}`;
+  }
   if (url.hostname.startsWith('www.')) return `${url.protocol}//${url.hostname.slice(4)}${url.port ? `:${url.port}` : ''}${rest}`;
 
   if (!canonicalOrigin) return null;

@@ -19,7 +19,7 @@ Pillar 1 is the extensible core: richer member profiles, attendance and
 committee structure are **planned direction, not yet built**. When they arrive
 they belong beside the finance module, not inside it.
 
-**Live:** https://hbac.ndlxiv.workers.dev · trạng thái và việc tiếp theo: [STATUS.md](STATUS.md)
+**Live:** https://hbac.io.vn (địa chỉ cũ https://hbac.ndlxiv.workers.dev vẫn chạy) · trạng thái và việc tiếp theo: [STATUS.md](STATUS.md)
 
 ## Monorepo Layout
 

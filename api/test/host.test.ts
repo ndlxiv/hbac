@@ -9,6 +9,11 @@ describe('hostRedirect', () => {
     expect(hostRedirect(at('https://www.hbac.io.vn/news/pages/2?category=events'), 'GET')).toBe('https://hbac.io.vn/news/pages/2?category=events');
   });
 
+  it('upgrades plain http to https, dropping www in the same hop', () => {
+    expect(hostRedirect(at('http://hbac.io.vn/hbaac?x=1'), 'GET')).toBe('https://hbac.io.vn/hbaac?x=1');
+    expect(hostRedirect(at('http://www.hbac.io.vn/'), 'GET')).toBe('https://hbac.io.vn/');
+  });
+
   it('moves the old workers.dev address to the canonical origin once set', () => {
     expect(hostRedirect(at('https://hbac.ndlxiv.workers.dev/hbaac'), 'GET', CANON)).toBe('https://hbac.io.vn/hbaac');
   });

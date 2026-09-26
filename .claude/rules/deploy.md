@@ -78,10 +78,13 @@ the same account as the Worker. `routes` in `api/wrangler.toml` attaches
 `hbac.io.vn` and `www.hbac.io.vn`; Cloudflare makes the DNS records and the
 certificate. A deploy with those routes fails until the zone is Active.
 
-- `www` always 301s to the bare domain (`src/host.ts`).
-- Once `https://hbac.io.vn` loads, uncomment `CANONICAL_ORIGIN` in `[vars]` and
-  deploy: page visits to `*.workers.dev` then 301 to the domain. `/api/*` is
+- `http` → `https` and `www` → bare domain, always, in production only
+  (`src/host.ts`; local runs set `ENVIRONMENT=development` in `.dev.vars`,
+  because wrangler dev presents requests as `http://hbac.io.vn` and would loop).
+- `CANONICAL_ORIGIN` stays commented out (decided 27/09/2026: keep the old
+  address serving as is). Uncommenting it makes page visits to `*.workers.dev`
+  301 to the domain. `/api/*` is
   never redirected, so tabs open on the old address keep working.
-- Set `PUBLIC_APP_URL` (Cài đặt → Hệ thống) to `https://hbac.io.vn`: email
-  links are built from it.
+- `PUBLIC_APP_URL` is `https://hbac.io.vn` (set 27/09/2026): email links are
+  built from it.
 - Sessions are per origin, so members sign in once more on the new domain.
