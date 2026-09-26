@@ -8,6 +8,15 @@ import { homeAnchors, paths, publicPaths } from '../../routes/paths';
 import { usePublicSiteContent } from '../../services/public-queries';
 
 /**
+ * A menu entry. "Tin tức" opens the full news list; the others are sections
+ * of the home page, reached by anchor.
+ */
+function NavTarget({ id, href, ...rest }: { id: string; href: string } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
+  if (id === 'news') return <Link to={publicPaths.news} {...rest} />;
+  return <a href={href} {...rest} />;
+}
+
+/**
  * Header for the public site.
  *
  * On the home page the links are anchors into the one-page layout; anywhere
@@ -87,9 +96,9 @@ export function PublicHeader() {
 
         <nav className="hidden items-center gap-6 md:flex">
           {anchors.map((a) => (
-            <a key={a.id} href={anchorHref(a.id)} aria-current={current === a.id ? 'location' : undefined} className={navLink(current === a.id)}>
+            <NavTarget key={a.id} id={a.id} href={anchorHref(a.id)} aria-current={current === a.id ? 'location' : undefined} className={navLink(current === a.id)}>
               {a.label}
-            </a>
+            </NavTarget>
           ))}
           <Link to={publicPaths.competition} className={navLink(pathname.startsWith(publicPaths.competition))}>
             HBAAC
@@ -121,14 +130,15 @@ export function PublicHeader() {
         <div className="border-t border-slate-200 bg-white px-4 py-3 md:hidden dark:border-navy-700 dark:bg-navy-900">
           <div className="flex flex-col gap-1">
             {anchors.map((a) => (
-              <a
+              <NavTarget
                 key={a.id}
+                id={a.id}
                 href={anchorHref(a.id)}
                 onClick={() => setOpen(false)}
                 className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-navy-800"
               >
                 {a.label}
-              </a>
+              </NavTarget>
             ))}
             <Link
               to={publicPaths.competition}
