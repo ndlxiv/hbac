@@ -113,15 +113,19 @@ describe('permissions', () => {
 
   it('keeps every inbox action at session level and scoped to the caller', () => {
     // Inbox actions take no member id at all: the caller IS the inbox.
-    for (const name of ['listMyNotifications', 'markNotificationsRead', 'deleteMyNotification'] as const) {
+    for (const name of ['listMyNotifications', 'markNotificationsRead'] as const) {
       expect(ACTIONS[name].auth).toBe('session');
       expect(ACTIONS[name].path.startsWith('/me/'), name).toBe(true);
       expect(ACTIONS[name].args as readonly string[]).not.toContain('memberId');
     }
   });
 
+  it('gives members no way to delete a notification (decided 27/09/2026)', () => {
+    expect(ACTION_NAMES.filter((n) => ACTIONS[n].method === 'DELETE' && ACTIONS[n].path.startsWith('/me/notifications'))).toEqual([]);
+  });
+
   it('gates hand-written announcements', () => {
-    for (const name of ['listAnnouncements', 'sendAnnouncement', 'deleteAnnouncement'] as const) {
+    for (const name of ['listAnnouncements', 'sendAnnouncement', 'deleteAnnouncement', 'getAnnouncementReceipts'] as const) {
       expect(ACTIONS[name].auth).toBe('notifications.send');
     }
   });

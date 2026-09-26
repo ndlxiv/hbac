@@ -27,7 +27,7 @@ import type {
   UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput,
 } from './types.js';
 import type { Permission, RoleInput, RoleSummary } from './permissions.js';
-import type { Announcement, AnnouncementInput, NotificationFilter, NotificationPage } from './notifications.js';
+import type { Announcement, AnnouncementInput, AnnouncementReceipts, NotificationFilter, NotificationPage } from './notifications.js';
 import type { MediaItem, UploadImageInput } from './media.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 import type {
@@ -138,12 +138,12 @@ export const ACTIONS = {
   //     caller in SQL; there is no way to name another member's inbox. ---
   listMyNotifications:  { method: 'GET',    path: '/me/notifications',                  args: ['filter'],          auth: 'session' },
   markNotificationsRead:{ method: 'POST',   path: '/me/notifications/read',             args: ['ids'],             auth: 'session' },
-  deleteMyNotification: { method: 'DELETE', path: '/me/notifications/:notificationId',  args: ['notificationId'],  auth: 'session' },
 
   // --- Announcements: hand-written notifications ---
   listAnnouncements:    { method: 'GET',    path: '/announcements',                     args: [],                  auth: 'notifications.send' },
   sendAnnouncement:     { method: 'POST',   path: '/announcements',                     args: ['data'],            auth: 'notifications.send' },
   deleteAnnouncement:   { method: 'DELETE', path: '/announcements/:announcementId',     args: ['announcementId'],  auth: 'notifications.send' },
+  getAnnouncementReceipts: { method: 'GET', path: '/announcements/:announcementId/receipts', args: ['announcementId'], auth: 'notifications.send' },
 
   // --- Operations: reports, settings, logs ---
   getDashboardData:     { method: 'GET',   path: '/dashboard',            args: [],                                 auth: 'reports.view' },
@@ -232,7 +232,6 @@ export interface ApiSignatures {
   listMyNotifications: [[filter: NotificationFilter], NotificationPage];
   /** 'all' marks the whole inbox read. Returns the unread count after. */
   markNotificationsRead: [[ids: number[] | 'all'], { unread: number }];
-  deleteMyNotification: [[notificationId: number], Ok];
   /** Same bytes uploaded twice return the existing item rather than a copy. */
   uploadImage: [[data: UploadImageInput], MediaItem];
   listMedia: [[], MediaItem[]];
@@ -241,6 +240,7 @@ export interface ApiSignatures {
   listAnnouncements: [[], Announcement[]];
   sendAnnouncement: [[data: AnnouncementInput], Announcement];
   deleteAnnouncement: [[announcementId: number], Ok];
+  getAnnouncementReceipts: [[announcementId: number], AnnouncementReceipts];
 
   listGenerations: [[], Generation[]];
   updateGeneration: [[genId: number, data: GenerationInput], Generation];

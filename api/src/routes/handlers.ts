@@ -26,7 +26,7 @@ import {
 import { getSiteContent } from '../domain/site-content';
 import { getSiteContentForEdit, updateSiteContent } from '../domain/site-content-admin';
 import {
-  deleteAnnouncement, deleteMyNotification, listAnnouncements, listMyNotifications, markNotificationsRead,
+  deleteAnnouncement, getAnnouncementReceipts, listAnnouncements, listMyNotifications, markNotificationsRead,
   sendAnnouncement,
 } from '../domain/inbox';
 import {
@@ -125,10 +125,10 @@ export const handlers: Record<ActionName, Handler> = {
   // --- Notifications ---
   listMyNotifications: (env, m, [filter]) => listMyNotifications(env, must(m), (filter ?? {}) as never),
   markNotificationsRead: (env, m, [ids]) => markNotificationsRead(env, must(m), ids),
-  deleteMyNotification: (env, m, [id]) => deleteMyNotification(env, must(m), Number(id)),
   listAnnouncements: (env) => listAnnouncements(env),
   sendAnnouncement: (env, m, [data]) => sendAnnouncement(env, must(m), data),
   deleteAnnouncement: (env, m, [id]) => deleteAnnouncement(env, must(m), Number(id)),
+  getAnnouncementReceipts: (env, _m, [id]) => getAnnouncementReceipts(env, Number(id)),
 
   // --- Generations and membership lifecycle ---
   listGenerations: (env) => listAllGenerations(env),

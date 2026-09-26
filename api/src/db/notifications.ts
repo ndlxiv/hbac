@@ -7,8 +7,9 @@ import type { AppNotification, NotificationKind } from '@hbac/contract';
  * signed-in member by the caller. A test reads this file and fails if one is
  * not: an inbox query without that clause is someone else's inbox.
  *
- * Writes that are not about one member's inbox (fan-out inserts, retention,
- * announcements) live in db/notification-delivery.ts.
+ * Writes that are not about one member's inbox (fan-out inserts, announcements)
+ * live in db/notification-delivery.ts. Nothing deletes a notification from an
+ * inbox: members cannot, and there is no retention sweep (decided 27/09/2026).
  */
 
 interface NotificationRow {
@@ -19,6 +20,7 @@ interface NotificationRow {
   link: string | null;
   created_at: string;
   read_at: string | null;
+  requires_ack: number;
 }
 
 const toNotification = (r: NotificationRow): AppNotification => ({
@@ -30,6 +32,7 @@ const toNotification = (r: NotificationRow): AppNotification => ({
   // D1 returns 'YYYY-MM-DD HH:MM:SS' in UTC; make it unambiguous for the client.
   createdAt: `${r.created_at.replace(' ', 'T')}Z`,
   read: r.read_at !== null,
+  requiresAck: r.requires_ack === 1,
 });
 
 export async function listInbox(
@@ -39,7 +42,7 @@ export async function listInbox(
 ): Promise<{ items: AppNotification[]; hasMore: boolean }> {
   const { results } = await db
     .prepare(
-      `SELECT id, kind, title, body, link, created_at, read_at FROM notifications
+      `SELECT id, kind, title, body, link, created_at, read_at, requires_ack FROM notifications
        WHERE member_id = ? AND id < ? AND (? = 0 OR read_at IS NULL)
        ORDER BY id DESC LIMIT ?`,
     )
@@ -60,7 +63,8 @@ export async function countUnread(db: D1Database, memberId: number): Promise<num
 export async function markRead(db: D1Database, memberId: number, ids: number[] | 'all'): Promise<void> {
   if (ids === 'all') {
     await db
-      .prepare("UPDATE notifications SET read_at = datetime('now') WHERE member_id = ? AND read_at IS NULL")
+      // An announcement that asked for confirmation is read only when opened or confirmed.
+      .prepare("UPDATE notifications SET read_at = datetime('now') WHERE member_id = ? AND read_at IS NULL AND requires_ack = 0")
       .bind(memberId)
       .run();
     return;
@@ -73,10 +77,4 @@ export async function markRead(db: D1Database, memberId: number, ids: number[] |
     )
     .bind(memberId, ...ids)
     .run();
-}
-
-/** Returns false when there was nothing of this member's to delete. */
-export async function deleteOne(db: D1Database, memberId: number, id: number): Promise<boolean> {
-  const res = await db.prepare('DELETE FROM notifications WHERE member_id = ? AND id = ?').bind(memberId, id).run();
-  return res.meta.changes > 0;
 }

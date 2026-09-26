@@ -1,5 +1,5 @@
-import { friendlyError, type Audience } from '@hbac/contract';
-import { Eye, Loader2, Megaphone, Send, Trash2, Users } from 'lucide-react';
+import { friendlyError, type Announcement, type Audience } from '@hbac/contract';
+import { BadgeCheck, Eye, Loader2, Megaphone, Send, Trash2, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -8,6 +8,7 @@ import { timeAgo } from '../../lib/time-ago';
 import {
   useAnnouncements, useAppData, useDeleteAnnouncement, useRoles, useSendAnnouncement,
 } from '../../services/queries';
+import { ReceiptsDialog } from './ReceiptsDialog';
 
 type Kind = Audience['kind'];
 
@@ -35,6 +36,8 @@ export function AnnouncementsPanel() {
   const [roleIds, setRoleIds] = useState<Set<number>>(new Set());
   const [memberIds, setMemberIds] = useState<Set<string>>(new Set());
   const [deleteBusy, setDeleteBusy] = useState<number | null>(null);
+  const [requireAck, setRequireAck] = useState(false);
+  const [receiptsOf, setReceiptsOf] = useState<Announcement | null>(null);
 
   const toggle = <T,>(set: Set<T>, v: T) => {
     const next = new Set(set);
@@ -58,10 +61,11 @@ export function AnnouncementsPanel() {
     const ok = await confirm(`Gửi "${title.trim()}" tới ${who}?`, { title: 'Gửi thông báo', confirmText: 'Gửi' });
     if (!ok) return;
     try {
-      const a = await send.mutateAsync({ title, body, audience: audience() });
+      const a = await send.mutateAsync({ title, body, audience: audience(), requireAck });
       toast.success(`Đã gửi tới ${a.recipientCount} người`);
       setTitle('');
       setBody('');
+      setRequireAck(false);
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
@@ -169,6 +173,16 @@ export function AnnouncementsPanel() {
           )}
         </div>
 
+        <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 dark:border-navy-700 dark:text-slate-200">
+          <input
+            type="checkbox"
+            checked={requireAck}
+            onChange={(e) => setRequireAck(e.target.checked)}
+            className="h-4 w-4 rounded text-brand-600"
+          />
+          Yêu cầu xác nhận đã đọc
+        </label>
+
         <button
           onClick={() => void submit()}
           disabled={send.isPending}
@@ -197,8 +211,19 @@ export function AnnouncementsPanel() {
               <p className="text-sm font-bold text-slate-700 dark:text-slate-100">{a.title}</p>
               {a.body && <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-xs text-slate-500 dark:text-slate-400">{a.body}</p>}
               <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
-                <span className="flex items-center gap-1"><Users size={11} /> {a.audienceLabel} · {a.recipientCount} người</span>
-                <span className="flex items-center gap-1"><Eye size={11} /> {a.readCount} đã đọc</span>
+                <span className="flex items-center gap-1"><Users size={11} /> {a.audienceLabel}</span>
+                <button
+                  onClick={() => setReceiptsOf(a)}
+                  data-testid="receipts-open"
+                  className="-my-1 flex items-center gap-1 rounded-md py-1 font-semibold text-brand-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-brand-300"
+                >
+                  <Eye size={11} /> Đã đọc {a.readCount}/{a.recipientCount}
+                </button>
+                {a.requireAck && (
+                  <span className="flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-300">
+                    <BadgeCheck size={11} /> Yêu cầu xác nhận
+                  </span>
+                )}
                 <span>{a.createdByName} · {timeAgo(a.createdAt)}</span>
               </p>
             </div>
@@ -214,6 +239,7 @@ export function AnnouncementsPanel() {
           </div>
         ))}
       </div>
+      {receiptsOf && <ReceiptsDialog announcement={receiptsOf} onClose={() => setReceiptsOf(null)} />}
     </div>
   );
 }

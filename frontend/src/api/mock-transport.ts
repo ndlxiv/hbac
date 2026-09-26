@@ -75,13 +75,14 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
   getPendingCounts: { ownerPending: 1, pendingBills: 0, adminPending: 0, unreadNotifications: 1 },
   listMyNotifications: {
     items: [
-      { id: 2, kind: 'BILL_NEW', title: 'Khoản cần trả: Tiền sân cầu lông tháng 6', body: 'Bạn cần trả 200.000đ cho Nguyễn Văn An.', link: '/portal?bill=12', createdAt: '2026-09-25T02:00:00Z', read: false },
-      { id: 1, kind: 'ANNOUNCEMENT', title: 'Họp CLB tối thứ 6', body: '19h tại D9.', link: '/notifications', createdAt: '2026-09-24T12:00:00Z', read: true },
+      { id: 2, kind: 'BILL_NEW', title: 'Khoản cần trả: Tiền sân cầu lông tháng 6', body: 'Bạn cần trả 200.000đ cho Nguyễn Văn An.', link: '/portal?bill=12', createdAt: '2026-09-25T02:00:00Z', read: false, requiresAck: false },
+      { id: 1, kind: 'ANNOUNCEMENT', title: 'Họp CLB tối thứ 6', body: '19h tại D9.', link: '/notifications', createdAt: '2026-09-24T12:00:00Z', read: true, requiresAck: false },
     ],
     unread: 1,
     hasMore: false,
   },
   listAnnouncements: [],
+  getAnnouncementReceipts: { announcementId: 1, read: [], unread: [] },
   listBanksAdmin: [
     { code: 'VCB', name: 'Vietcombank', vietqrId: '970436', memberCount: 1 },
     { code: 'TCB', name: 'Techcombank', vietqrId: '970407', memberCount: 1 },

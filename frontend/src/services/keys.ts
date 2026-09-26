@@ -26,6 +26,7 @@ export const qk = {
   notificationFeed: (unreadOnly: boolean) => ['notifications', 'feed', { unreadOnly }] as const,
   notificationPreview: ['notifications', 'preview'] as const,
   announcements: ['announcements'] as const,
+  announcementReceipts: (id: number) => ['announcements', id, 'receipts'] as const,
   media: ['media'] as const,
   siteContentEdit: ['site-content', 'edit'] as const,
   generations: ['generations'] as const,

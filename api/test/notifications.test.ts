@@ -26,7 +26,11 @@ describe('the inbox is scoped to its owner', () => {
   ].map((m) => m[1] ?? m[2] ?? m[3] ?? '');
 
   it('finds the statements it is guarding', () => {
-    expect(statements.length).toBeGreaterThanOrEqual(5);
+    expect(statements.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('never deletes: members cannot remove notifications (decided 27/09/2026)', () => {
+    expect(src).not.toMatch(/\bDELETE\s+FROM\b/i);
   });
 
   it.each(statements.map((s) => [s.replace(/\s+/g, ' ').slice(0, 70), s]))('%s… is filtered by member_id', (_label, sql) => {
@@ -68,7 +72,14 @@ describe('sanitizeAnnouncement', () => {
       title: 'Họp CLB',
       body: '19h thứ 6',
       audience: { kind: 'all' },
+      requireAck: false,
     });
+  });
+
+  it('keeps the confirmation flag only when it is exactly true', () => {
+    const base = { title: 'Họp CLB', body: '', audience: { kind: 'all' } };
+    expect(sanitizeAnnouncement({ ...base, requireAck: true }).requireAck).toBe(true);
+    expect(sanitizeAnnouncement({ ...base, requireAck: 'yes' }).requireAck).toBe(false);
   });
 
   it.each([

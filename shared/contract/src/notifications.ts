@@ -35,6 +35,8 @@ export interface AppNotification {
   link: string | null;
   createdAt: string;
   read: boolean;
+  /** An announcement that asked for confirmation: "mark all as read" skips it. */
+  requiresAck: boolean;
 }
 
 export interface NotificationFilter {
@@ -61,6 +63,8 @@ export interface AnnouncementInput {
   title: string;
   body: string;
   audience: Audience;
+  /** Ask for confirmation: only opening it or confirming it counts as read. */
+  requireAck?: boolean;
 }
 
 export interface Announcement {
@@ -72,8 +76,9 @@ export interface Announcement {
   audienceLabel: string;
   /** Members it was delivered to. Fixed at send time. */
   recipientCount: number;
-  /** How many of those have read it. Falls as members delete it. */
+  /** How many of those have read it. */
   readCount: number;
+  requireAck: boolean;
   createdByName: string;
   createdAt: string;
 }
@@ -87,4 +92,21 @@ export function safeInternalLink(raw: unknown): string | null {
   if (!s.startsWith('/') || s.startsWith('//') || s.startsWith('/\\')) return null;
   if (/[\s\u0000-\u001f]/.test(s)) return null;
   return s;
+}
+
+/** One recipient of an announcement, for the sender's read list. */
+export interface ReceiptRow {
+  memberId: string;
+  fullName: string;
+  genName: string | null;
+  /** ISO time it was read; null while unread. */
+  readAt: string | null;
+}
+
+export interface AnnouncementReceipts {
+  announcementId: number;
+  /** Most recent reader first. */
+  read: ReceiptRow[];
+  /** By name. */
+  unread: ReceiptRow[];
 }

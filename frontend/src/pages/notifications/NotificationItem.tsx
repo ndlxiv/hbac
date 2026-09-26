@@ -1,6 +1,6 @@
 import type { AppNotification, NotificationKind } from '@hbac/contract';
 import {
-  AlarmClock, BadgeCheck, Ban, Bell, CircleDollarSign, ClipboardCheck, FilePlus2, GitBranch, GraduationCap, Megaphone,
+  AlarmClock, BadgeCheck, Ban, Bell, Check, CircleDollarSign, ClipboardCheck, FilePlus2, GitBranch, GraduationCap, Loader2, Megaphone,
   PencilLine, Tag, Undo2, UserCheck, XCircle, type LucideIcon,
 } from 'lucide-react';
 import { timeAgo } from '../../lib/time-ago';
@@ -42,18 +42,22 @@ export function NotificationItem({
   n,
   onOpen,
   compact = false,
-  trailing,
+  onMarkRead,
+  marking = false,
 }: {
   n: AppNotification;
   onOpen: (n: AppNotification) => void;
   compact?: boolean;
-  trailing?: React.ReactNode;
+  /** Shown on unread rows: "Đánh dấu là đã đọc", or "Xác nhận đã đọc" when the sender asked for it. */
+  onMarkRead?: (n: AppNotification) => void;
+  marking?: boolean;
 }) {
+  const needsAck = n.requiresAck && !n.read;
   return (
     <div
       data-testid="notification"
       data-read={n.read ? '1' : '0'}
-      className={`group flex items-start gap-3 rounded-xl px-3 py-3 transition-colors ${
+      className={`group flex flex-col gap-2 rounded-xl px-3 py-3 transition-colors sm:flex-row sm:items-start sm:gap-3 ${
         n.read ? '' : 'bg-brand-50/70 dark:bg-brand-500/10'
       }`}
     >
@@ -64,6 +68,11 @@ export function NotificationItem({
         <NotificationIcon kind={n.kind} />
         <span className="min-w-0 flex-1">
           <span className={`block text-sm ${n.read ? 'font-medium text-slate-600 dark:text-slate-300' : 'font-bold text-slate-800 dark:text-white'}`}>
+            {needsAck && (
+              <span className="mr-1.5 inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 align-[1px] text-[11px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                Cần xác nhận
+              </span>
+            )}
             {n.title}
           </span>
           {n.body && (
@@ -75,7 +84,21 @@ export function NotificationItem({
         </span>
         {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-label="Chưa đọc" />}
       </button>
-      {trailing}
+      {!n.read && onMarkRead && (
+        <button
+          onClick={() => onMarkRead(n)}
+          disabled={marking}
+          // Under the text on phones (aligned with it, past the icon), beside it from sm.
+          className={`ml-12 flex w-fit shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors sm:ml-0 sm:self-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 ${
+            needsAck
+              ? 'bg-amber-500 text-white hover:bg-amber-600'
+              : 'text-brand-700 hover:bg-brand-100 dark:text-brand-300 dark:hover:bg-brand-500/15'
+          }`}
+        >
+          {marking ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+          {needsAck ? 'Xác nhận đã đọc' : 'Đánh dấu là đã đọc'}
+        </button>
+      )}
     </div>
   );
 }

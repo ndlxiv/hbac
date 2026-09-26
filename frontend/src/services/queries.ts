@@ -243,9 +243,14 @@ export function useMarkNotificationsRead() {
   });
 }
 
-export function useDeleteNotification() {
-  const invalidate = useInvalidateInbox();
-  return useMutation({ mutationFn: (id: number) => api().deleteMyNotification(id), onSuccess: invalidate });
+/** Who has and has not read one announcement; fetched fresh each time the list opens. */
+export function useAnnouncementReceipts(id: number | null) {
+  return useQuery({
+    queryKey: qk.announcementReceipts(id ?? 0),
+    queryFn: () => api().getAnnouncementReceipts(id!),
+    enabled: id !== null,
+    staleTime: 0,
+  });
 }
 
 export function useAnnouncements() {

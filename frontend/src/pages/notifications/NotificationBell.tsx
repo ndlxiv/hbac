@@ -79,7 +79,7 @@ export function NotificationBell({ className = '' }: { className?: string }) {
               <p className="py-10 text-center text-sm text-slate-400">Chưa có thông báo nào</p>
             )}
             {items.map((n) => (
-              <NotificationItem key={n.id} n={n} onOpen={openNotification} compact />
+              <NotificationItem key={n.id} n={n} onOpen={openNotification} compact onMarkRead={(x) => markRead.mutate([x.id])} marking={markRead.isPending && markRead.variables !== 'all'} />
             ))}
           </div>
           <Link

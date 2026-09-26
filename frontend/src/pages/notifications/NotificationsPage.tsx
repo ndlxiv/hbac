@@ -1,11 +1,11 @@
 import { friendlyError } from '@hbac/contract';
-import { Bell, CheckCheck, Inbox, Loader2, Megaphone, Trash2 } from 'lucide-react';
+import { Bell, CheckCheck, Inbox, Loader2, Megaphone } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import {
-  useDeleteNotification, useMarkNotificationsRead, useNotificationFeed, usePendingCounts,
+  useMarkNotificationsRead, useNotificationFeed, usePendingCounts,
 } from '../../services/queries';
 import { AnnouncementsPanel } from './AnnouncementsPanel';
 import { NotificationItem } from './NotificationItem';
@@ -59,23 +59,32 @@ function InboxList() {
   const feed = useNotificationFeed(unreadOnly);
   const { data: counts } = usePendingCounts();
   const markRead = useMarkNotificationsRead();
-  const del = useDeleteNotification();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const openNotification = useOpenNotification();
-  const [deleteBusy, setDeleteBusy] = useState<number | null>(null);
+  const [markBusy, setMarkBusy] = useState<number | null>(null);
 
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
   const unread = counts?.unreadNotifications ?? feed.data?.pages[0]?.unread ?? 0;
 
-  const remove = async (id: number) => {
-    setDeleteBusy(id);
+  const markOne = async (id: number) => {
+    setMarkBusy(id);
     try {
-      await del.mutateAsync(id);
+      await markRead.mutateAsync([id]);
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     } finally {
-      setDeleteBusy(null);
+      setMarkBusy(null);
+    }
+  };
+
+  // Announcements that ask for confirmation are left unread on purpose.
+  const markAll = async () => {
+    try {
+      const { unread: left } = await markRead.mutateAsync('all');
+      if (left > 0) toast.info(`Còn ${left} thông báo cần bạn xác nhận đã đọc`);
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
   };
 
@@ -92,7 +101,7 @@ function InboxList() {
           Chỉ chưa đọc {unread > 0 && <span className="font-bold text-brand-600 dark:text-brand-300">({unread})</span>}
         </label>
         <button
-          onClick={() => markRead.mutate('all')}
+          onClick={() => void markAll()}
           disabled={unread === 0 || markRead.isPending}
           className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold text-brand-600 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-40 dark:text-brand-300 dark:hover:bg-brand-500/10"
         >
@@ -113,17 +122,8 @@ function InboxList() {
             key={n.id}
             n={n}
             onOpen={openNotification}
-            trailing={
-              <button
-                onClick={() => void remove(n.id)}
-                disabled={deleteBusy === n.id}
-                aria-label={`Xoá thông báo: ${n.title}`}
-                title="Xoá"
-                className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
-              >
-                {deleteBusy === n.id ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
-              </button>
-            }
+            onMarkRead={(x) => void markOne(x.id)}
+            marking={markBusy === n.id}
           />
         ))}
       </div>

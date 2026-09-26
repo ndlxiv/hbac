@@ -1,13 +1,13 @@
 import {
-  safeInternalLink, type Announcement, type AnnouncementInput, type Audience, type Me, type NotificationFilter,
+  safeInternalLink, type Announcement, type AnnouncementInput, type AnnouncementReceipts, type Audience, type Me, type NotificationFilter,
   type NotificationPage, type Ok, type RoleSummary,
 } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import {
-  deleteAnnouncementRow, insertAnnouncement, insertNotifications, insertNotificationsEach, listAnnouncementRows,
+  deleteAnnouncementRow, insertAnnouncement, insertNotifications, insertNotificationsEach, listAnnouncementRows, listReceipts,
   resolveAudience, type NewNotification,
 } from '../db/notification-delivery';
-import { countUnread, deleteOne, listInbox, markRead } from '../db/notifications';
+import { countUnread, listInbox, markRead } from '../db/notifications';
 import { listRoleSummaries } from '../db/roles';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
@@ -50,10 +50,6 @@ export async function markNotificationsRead(env: Env, me: Me, raw: unknown): Pro
   return { unread: await countUnread(env.DB, memberId) };
 }
 
-export async function deleteMyNotification(env: Env, me: Me, id: number): Promise<Ok> {
-  if (!(await deleteOne(env.DB, Number(me.memberId), id))) throw notFound('Không tìm thấy thông báo.');
-  return { success: true };
-}
 
 // --- Delivery ----------------------------------------------------------------
 
@@ -102,7 +98,7 @@ export function sanitizeAnnouncement(raw: unknown): AnnouncementInput {
   if (!title) throw badRequest('Thông báo cần có tiêu đề.');
   if (title.length > TITLE_MAX) throw badRequest(`Tiêu đề tối đa ${TITLE_MAX} ký tự.`);
   if (body.length > BODY_MAX) throw badRequest(`Nội dung tối đa ${BODY_MAX} ký tự.`);
-  return { title, body, audience: sanitizeAudience(data.audience) };
+  return { title, body, audience: sanitizeAudience(data.audience), requireAck: data.requireAck === true };
 }
 
 export function sanitizeAudience(raw: unknown): Audience {
@@ -148,6 +144,7 @@ export async function sendAnnouncement(env: Env, me: Me, raw: unknown): Promise<
     ...input,
     recipientCount: recipients.length,
     createdBy: Number(me.memberId),
+    requireAck: input.requireAck === true,
   });
 
   // Unlike event notifications, delivery IS the action here, so a failure
@@ -159,6 +156,7 @@ export async function sendAnnouncement(env: Env, me: Me, raw: unknown): Promise<
       body: input.body,
       link: '/notifications',
       announcementId: id,
+      requiresAck: input.requireAck === true,
     });
   } catch (e) {
     await deleteAnnouncementRow(env.DB, id);
@@ -176,4 +174,10 @@ export async function deleteAnnouncement(env: Env, me: Me, id: number): Promise<
   if (!row) throw notFound('Không tìm thấy thông báo.');
   await logEvent(env.DB, 'INFO', 'DELETE_ANNOUNCEMENT', `"${row.title}"`, me.fullName);
   return { success: true };
+}
+
+export async function getAnnouncementReceipts(env: Env, id: number): Promise<AnnouncementReceipts> {
+  const receipts = await listReceipts(env.DB, id);
+  if (!receipts) throw notFound('Không tìm thấy thông báo.');
+  return receipts;
 }

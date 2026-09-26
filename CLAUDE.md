@@ -255,7 +255,12 @@ members. Fan-out at write time: one row per recipient.
 - The unread count rides the existing 60 s `getPendingCounts` poll.
 - Alumni are excluded from announcements (every audience) and from approver
   notifications; they still get what concerns their own money.
-- Read notifications older than 90 days are purged by the 09:00 cron.
+- Nothing deletes a notification: members cannot delete their own and there is
+  no retention sweep (decided 27/09/2026), so the read list of an announcement
+  stays. Withdrawing an announcement (its sender) removes its inbox copies.
+- An announcement can require confirmation: "mark all as read" skips it; it counts
+  as read only when opened or confirmed. Its sender sees who read it and when
+  (`getAnnouncementReceipts`).
 
 ### Images (R2)
 

@@ -1,6 +1,5 @@
 import { getConfigValue } from './db/config';
 import { logEvent } from './db/log';
-import { purgeReadNotifications } from './db/notification-delivery';
 import { remindBill } from './domain/notify';
 import type { Env } from './env';
 import { sendBatch } from './mail/send';
@@ -18,23 +17,10 @@ import { templates } from './mail/templates';
  * trigger toggles had, minus the trigger-management API calls.
  */
 export async function runScheduled(cron: string, env: Env): Promise<void> {
-  if (cron === '0 2 * * *') {
-    await purgeOldNotifications(env);
-    return sendOverdueReminders(env);
-  }
+  // No notification cleanup: nothing deletes notifications (decided 27/09/2026).
+  if (cron === '0 2 * * *') return sendOverdueReminders(env);
   if (cron === '0 13 * * *') return sendApprovalDigest(env);
   console.warn('unrecognised cron schedule:', cron);
-}
-
-/** Read notifications are kept 90 days; unread ones until someone reads them. */
-export async function purgeOldNotifications(env: Env): Promise<void> {
-  try {
-    const removed = await purgeReadNotifications(env.DB, 90);
-    if (removed > 0) await logEvent(env.DB, 'INFO', 'CRON_PURGE_NOTIFICATIONS', `removed=${removed}`);
-  } catch (e) {
-    // Housekeeping must never stop the reminder run that follows it.
-    await logEvent(env.DB, 'WARN', 'CRON_PURGE_NOTIFICATIONS', String(e));
-  }
 }
 
 export async function sendOverdueReminders(env: Env): Promise<void> {

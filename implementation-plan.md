@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan I:** Thông báo biết ai đã đọc (CHỜ DUYỆT)
+- **Plan I:** Thông báo biết ai đã đọc (ĐÃ CODE + TEST 27/09/2026, chưa deploy)
 - **Plan J:** Check-in sự kiện bằng QR động (CHỜ DUYỆT, làm sau Plan I)
 - **Plan H:** Thiết kế lại trang HBAAC và trang Tuyển thành viên riêng `/join` (ĐÃ CODE + TEST 27/09/2026, branch `feat/event-pages`, chưa deploy)
 - **Plan G:** Trang Tuyển thành viên riêng `/join` (GỘP VÀO PLAN H)
@@ -23,25 +23,24 @@
 Mỗi thông báo quản trị viên gửi tạo một dòng `notifications` cho từng người nhận,
 có `read_at`; bấm mở thông báo đã đánh dấu đọc; màn quản lý đã có *số* người đọc.
 
-## Chỗ phải sửa để danh sách "ai đã đọc" không mất
+## Đã duyệt 27/09/2026, với các chỉnh của anh
 
-| Vấn đề | Sửa |
-|---|---|
-| Thành viên xoá thông báo là mất luôn dấu đã đọc | Với thông báo của quản trị viên: **ẩn** khỏi hộp thư người đó (cột `hidden_at`), không xoá dòng |
-| Cron 9h xoá thông báo đã đọc sau 90 ngày | Không xoá dòng thuộc thông báo quản trị viên; chúng mất khi chính thông báo bị xoá |
-| "Đánh dấu tất cả đã đọc" tính là đã đọc | Thêm tuỳ chọn **"Yêu cầu xác nhận"** khi gửi; thông báo loại này **không** bị "tất cả đã đọc" đánh dấu, chỉ tính khi người nhận mở ra hoặc bấm "Đã đọc" trên chính nó |
+- Nút trên từng thông báo chưa đọc: **"Đánh dấu là đã đọc"**.
+- **Thành viên không xoá được thông báo nào** trong hộp thư (bỏ hẳn chức năng xoá).
+- **Không xoá thông báo tự động gì hết** (bỏ lượt dọn 90 ngày ở cron 9h).
+- Vì không còn gì bị xoá, không cần cơ chế "ẩn thay vì xoá".
 
 ## Làm gì
 
-- Migration `0011`: `announcements.require_ack`, `notifications.requires_ack`,
-  `notifications.hidden_at`.
-- Action mới `getAnnouncementReceipts` (quyền `notifications.send`): đã đọc (tên,
-  gen, giờ đọc) và chưa đọc (tên, gen), lấy từ các dòng của đúng thông báo đó.
-- Hộp thư: nút **"Đã đọc"** trên từng thông báo chưa đọc; thông báo yêu cầu xác nhận
-  có nhãn "Cần xác nhận" và nút **"Xác nhận đã đọc"**.
-- Màn gửi thông báo: ô chọn "Yêu cầu xác nhận đã đọc"; mỗi thông báo hiện
-  "Đã đọc 32/40", bấm vào mở bảng 2 tab **Đã đọc / Chưa đọc** (tìm theo tên).
-- Không đổi: phạm vi `member_id = ?` của `db/notifications.ts` (test đang giữ luật này).
+- Migration `0011`: `announcements.require_ack`, `notifications.requires_ack`.
+- Bỏ action `deleteMyNotification` và lượt dọn `purgeOldNotifications`.
+- "Đánh dấu tất cả đã đọc" bỏ qua thông báo cần xác nhận.
+- Action mới `getAnnouncementReceipts` (quyền `notifications.send`): đã đọc (tên, gen,
+  giờ đọc) và chưa đọc (tên, gen) của đúng thông báo đó.
+- Hộp thư: nút **"Đánh dấu là đã đọc"**; thông báo cần xác nhận có nhãn "Cần xác nhận"
+  và nút **"Xác nhận đã đọc"**.
+- Màn gửi: ô "Yêu cầu xác nhận đã đọc"; mỗi thông báo hiện "Đã đọc 32/40", bấm vào mở
+  2 tab **Đã đọc / Chưa đọc** có ô tìm theo tên.
 
 ## Test
 
