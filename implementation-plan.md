@@ -1,7 +1,7 @@
 # Implementation Plans
 
 - **Plan I:** Thông báo biết ai đã đọc (ĐÃ CODE + TEST 27/09/2026, chưa deploy)
-- **Plan J:** Check-in sự kiện bằng QR động (CHỜ DUYỆT, làm sau Plan I)
+- **Plan J:** Check-in sự kiện bằng QR (ĐÃ DUYỆT 27/09/2026, có chỉnh; tối giản)
 - **Plan H:** Thiết kế lại trang HBAAC và trang Tuyển thành viên riêng `/join` (ĐÃ CODE + TEST 27/09/2026, branch `feat/event-pages`, chưa deploy)
 - **Plan G:** Trang Tuyển thành viên riêng `/join` (GỘP VÀO PLAN H)
 - **Plan F:** Nội dung thật cho trang HBAAC mùa 2026 (ĐÃ LÊN PRODUCTION 26/09/2026; còn chờ mô tả Vòng 1 và video recap thật)
@@ -51,58 +51,38 @@ trị viên thấy đúng tên và giờ; điện thoại + máy tính, sáng/t�
 
 ---
 
-# Plan J: Check-in sự kiện, cuộc họp bằng QR động
+# Plan J: Check-in sự kiện, cuộc họp bằng QR
 
-> **Trạng thái:** CHỜ DUYỆT, làm sau Plan I.
+> **Trạng thái:** ĐÃ DUYỆT 27/09/2026 với các chỉnh của anh; nguyên tắc chung
+> "tối giản, không trùng lặp tính năng, tối ưu nhất có thể".
 
-## Luồng
+## Đã chốt
 
-1. Người có quyền mới **`events.manage` (Quản lý sự kiện & điểm danh)** tạo sự kiện:
-   tên, địa điểm, giờ bắt đầu/kết thúc, **ai phải có mặt** (cả CLB, theo vai trò, chọn
-   người: dùng lại bộ chọn người nhận của thông báo), mốc tính **muộn** (mặc định 15 phút).
-2. Đến giờ bấm **"Trình chiếu"** (`/events/:id/present`, toàn màn hình, nền tối): QR lớn
-   **đổi mỗi 20 giây** kèm vòng đếm ngược, số người đã check-in / tổng, tên người mới vào.
-3. Thành viên quét bằng camera → `/checkin/:id?c=…` (chưa đăng nhập thì đăng nhập rồi
-   quay lại đúng trang) → bấm **Check-in** → màn xác nhận ✓ kèm giờ.
-4. Sau buổi: có mặt / muộn / vắng; quản trị viên **check-in hộ** hoặc **huỷ**; xuất CSV.
-   Thành viên xem được lịch sử điểm danh của mình.
+- Tạo sự kiện hoặc cuộc họp, chọn ai phải có mặt: cả CLB, theo vai trò, chọn từng người.
+- Màn trình chiếu toàn màn hình: QR lớn **có hiệu lực trong lúc được trình chiếu**, số
+  người đã check-in, tên người vừa vào, cập nhật trực tiếp.
+- Thành viên quét QR, đăng nhập nếu chưa, bấm Check-in là xong.
+- Mã chỉ có hiệu lực trong lúc mở trực tiếp (đóng lại là hết hiệu lực), chỉ máy chủ tạo.
+- Mỗi người một lần, phải thuộc danh sách phải có mặt; cựu thành viên không check-in được.
+- QR vẽ ngay trên máy, không gửi ra dịch vụ ngoài.
+- Sau buổi: có mặt / muộn / vắng; check-in hộ hoặc huỷ; xuất CSV. Thành viên xem lịch sử
+  điểm danh của mình.
+- Quyền mới "Quản lý sự kiện & điểm danh" (Quản trị viên tự có).
+- Muộn: sau giờ bắt đầu hơn 15 phút, chỉnh được theo từng sự kiện.
+- Không còn giới hạn "mở check-in từ 30 phút trước": chỉ cần màn trình chiếu đang mở.
 
-## An toàn
+## Tối giản, dùng lại cái đã có
 
-- Mã trong QR = HMAC(khoá bí mật riêng của sự kiện, số thứ tự khung 20 giây). Chỉ máy
-  chủ tính được; màn trình chiếu lấy mã mới qua API (quyền `events.manage`).
-  Nhận mã của khung hiện tại và khung trước (tối đa ~40 giây), nên ảnh QR gửi cho người
-  ở nhà sẽ hết hạn.
-- Chỉ check-in trong khoảng 30 phút trước giờ bắt đầu → giờ kết thúc; mỗi người một lần
-  (UNIQUE trong database); phải thuộc danh sách "ai phải có mặt"; cựu thành viên không
-  check-in được.
-- Lỗ hổng còn lại (không chặn tuyệt đối được): người đang ở đó chụp gửi ngay cho bạn.
-  Giảm bằng mã ngắn hạn, giờ check-in chính xác và quyền huỷ của quản trị viên.
-  Không dùng GPS (sai trong nhà, phải xin quyền vị trí).
-- QR tự vẽ trong trình duyệt (thư viện `qrcode-generator`, không phụ thuộc, chỉ tải ở
-  màn trình chiếu); **không** gửi mã sang dịch vụ vẽ QR bên ngoài như VietQR.
-
-## Làm gì
-
-- Migration `0012`: `events`, `event_checkins` (UNIQUE `event_id, member_id`).
-- Quyền `events.manage` (vai trò Quản trị viên tự có; gán cho vai trò khác ở Cài đặt).
-- Action: tạo/sửa/xoá/danh sách sự kiện, lấy mã QR + danh sách trực tiếp, check-in,
-  check-in hộ / huỷ, báo cáo, lịch sử của tôi. Luật đặt ở hàm thuần (`domain/checkin.ts`)
-  để test không cần database.
-- Menu **"Sự kiện"**: người quản lý thấy tạo và quản lý; thành viên thấy sự kiện của mình
-  và lịch sử điểm danh.
-
-## Mặc định đã chọn (theo đề xuất 27/09, đổi được)
-
-Mốc muộn 15 phút · cựu thành viên không check-in · QR đổi 20 giây, nhận tối đa 40 giây ·
-mở check-in từ 30 phút trước giờ bắt đầu.
-
-## Test
-
-Unit: ký/kiểm mã (đúng khung, khung trước, hết hạn, sửa mã), cửa sổ giờ, danh sách
-có mặt, trùng, cựu thành viên, tính muộn. Playwright: tạo sự kiện → màn trình chiếu →
-thành viên thứ hai (trình duyệt khác) mở link trong QR → check-in → màn trình chiếu
-cập nhật; mã cũ bị từ chối; check-in hộ, huỷ, xuất CSV; điện thoại + máy tính.
+- "Ai phải có mặt" dùng **đúng** bộ chọn người nhận của Thông báo (tách thành một component
+  chung) và cùng luật ở máy chủ (`sanitizeAudience`); cựu thành viên tự bị loại.
+- Lịch sử điểm danh nằm trên **trang hồ sơ đang có**, không thêm trang.
+- Xuất CSV dùng lại bộ tạo CSV đang có (đã chống chèn công thức).
+- 9 action: danh sách, tạo, sửa, xoá, chi tiết + báo cáo, trình chiếu (bắt đầu, giữ, dừng
+  gộp một), check-in, check-in hộ / huỷ (gộp một), lịch sử của tôi.
+- Trình chiếu: mở màn thì máy chủ sinh mã ngẫu nhiên; màn báo "còn mở" mỗi 5 giây và nhận
+  luôn danh sách check-in trong cùng một lần gọi; đóng màn thì mã hết hiệu lực ngay, mất
+  mạng hoặc gập máy thì hết sau 30 giây.
+- Thư viện vẽ QR chỉ tải ở màn trình chiếu.
 
 ---
 

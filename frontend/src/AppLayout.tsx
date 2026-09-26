@@ -124,9 +124,9 @@ export function AppLayout() {
       <aside
         className={`relative hidden shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 transition-[width] duration-300 ease-in-out md:flex dark:border-navy-800 dark:bg-navy-900 dark:text-white ${collapsed ? 'w-[76px]' : 'w-60 lg:w-64'}`}
       >
-        <div className="flex items-center gap-3 overflow-hidden px-[18px] py-6 [@media(max-height:800px)]:py-4">
-          <img src="/logo/ava.webp" alt="HBAC" width={44} height={44} decoding="async" className="h-11 w-11 shrink-0 rounded-full dark:hidden" />
-          <img src="/logo/ava-white.webp" alt="HBAC" width={44} height={44} decoding="async" className="hidden h-11 w-11 shrink-0 rounded-full dark:block" />
+        <div className={`flex items-center gap-3 overflow-hidden py-6 transition-[padding] duration-300 [@media(max-height:800px)]:py-4 ${collapsed ? 'px-4' : 'px-[18px]'}`}>
+          <img src="/logo/ava.webp" alt="HBAC" width={44} height={44} decoding="async" className="h-11 w-11 max-w-none shrink-0 rounded-full dark:hidden" />
+          <img src="/logo/ava-white.webp" alt="HBAC" width={44} height={44} decoding="async" className="hidden h-11 w-11 max-w-none shrink-0 rounded-full dark:block" />
           <div className={`min-w-0 transition-opacity duration-200 ${collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
             <p className="truncate text-base font-bold leading-tight text-slate-800 dark:text-white">HBAC Hub</p>
             <p className="truncate text-[11px] font-medium leading-snug text-slate-400 dark:text-brand-200/80">
