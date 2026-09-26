@@ -26,11 +26,14 @@ import { Typewriter, revealDelay } from './components/motion';
 const SCREEN = 'min-h-hero flex flex-col justify-center scroll-mt-16 md:[@media(max-height:800px)]:py-10';
 
 /** Each highlight position keeps its icon; each prize place keeps its colour. */
+/** The competition's full name, the banner heading. */
+export const HBAAC_FULL_NAME = 'HUST Business Analytics & AI Challenge';
+
 const HIGHLIGHT_ICONS = [Target, Users, Award];
 const PRIZE_COLOURS = ['from-amber-400 to-amber-600', 'from-slate-300 to-slate-500', 'from-orange-400 to-orange-700'];
 
 export function CompetitionPage() {
-  useDocumentTitle('HBAAC | Giải phân tích kinh doanh sinh viên');
+  useDocumentTitle(`HBAAC | ${HBAAC_FULL_NAME}`);
   const { content } = usePublicSiteContent();
   const now = useNow();
 
@@ -55,10 +58,10 @@ export function CompetitionPage() {
         </div>
         <div className="relative mx-auto w-full max-w-5xl px-4 py-16 text-center md:px-6 md:py-20">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brand-100 ring-1 ring-white/20">
-            <Trophy size={12} /> Mùa {HBAAC.season}
+            <Trophy size={12} /> HBAAC · Mùa {HBAAC.season}
           </span>
-          <h1 className="mt-5 text-4xl font-extrabold tracking-tight text-white md:text-6xl">
-            <Typewriter text="HBAAC" />
+          <h1 className="mx-auto mt-5 max-w-4xl text-balance text-3xl font-extrabold leading-tight tracking-tight text-white sm:text-4xl md:text-5xl lg:text-6xl">
+            <Typewriter text={HBAAC_FULL_NAME} speed={45} />
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-base text-brand-100/90 md:text-lg">{HBAAC.tagline}</p>
 

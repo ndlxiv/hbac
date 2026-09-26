@@ -310,11 +310,8 @@ html.dark {
 }
 
 .typewriter-caret {
-  /* Cap height of the heading font, from the cap line to the baseline,
-     measured from the top of the letter's box. */
+  /* Cap height of the heading font; left and top are measured in script. */
   position: absolute;
-  top: 0.32em;
-  left: calc(100% + 0.05em);
   width: 0.07em;
   height: 0.74em;
   background: currentColor;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
 /**
  * Small, quiet motion for the public site. Everything here does nothing when
@@ -52,11 +52,19 @@ export function useRevealOnScroll(root: React.RefObject<HTMLElement>, key: strin
 /**
  * Types `text` out one letter at a time, with a caret that blinks and then
  * fades. Every letter is in the DOM from the start (hidden until typed), so
- * the heading has its final size on the first frame and its text content is
- * the plain word, for search engines, screen readers and copy-paste.
+ * the heading has its final size and line breaks on the first frame, and its
+ * text content is the plain words, for search engines, screen readers and
+ * copy-paste.
+ *
+ * The caret is one element placed by measuring the last typed letter, so it
+ * follows the text across line breaks. After a space it waits at the start
+ * of the next word, which is on the next line when the line wraps there.
  */
 export function Typewriter({ text, speed = 110, delay = 300 }: { text: string; speed?: number; delay?: number }) {
   const [shown, setShown] = useState(() => (prefersReducedMotion() ? text.length : 0));
+  const [caret, setCaret] = useState<{ left: number; top: number } | null>(null);
+  const box = useRef<HTMLSpanElement>(null);
+  const letters = useRef<Array<HTMLSpanElement | null>>([]);
   const done = shown >= text.length;
 
   useEffect(() => {
@@ -71,18 +79,34 @@ export function Typewriter({ text, speed = 110, delay = 300 }: { text: string; s
     return () => window.clearTimeout(timer);
   }, [text, speed, delay]);
 
-  // The caret hangs off the edge of the last typed letter, outside the text
-  // flow: nothing is inserted between letters, so kerning and the centred
-  // word stay exactly as they will be when typing ends.
-  const caretCls = `typewriter-caret ${done ? 'is-done' : ''}`;
+  useLayoutEffect(() => {
+    const place = () => {
+      const root = box.current;
+      if (!root || shown === 0) return setCaret(null);
+      const origin = root.getBoundingClientRect();
+      const em = parseFloat(getComputedStyle(root).fontSize);
+      const last = letters.current[shown - 1];
+      const next = letters.current[shown];
+      // After a space, sit where the next word starts (maybe the next line).
+      const anchor = text[shown - 1] === ' ' && next ? next.getBoundingClientRect() : null;
+      const r = anchor ?? last?.getBoundingClientRect();
+      if (!r) return;
+      setCaret({ left: (anchor ? r.left : r.right) - origin.left + 0.05 * em, top: r.top - origin.top + 0.32 * em });
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    if (box.current) ro.observe(box.current);
+    return () => ro.disconnect();
+  }, [shown, text]);
+
   return (
-    <span className="inline-block whitespace-nowrap">
+    <span ref={box} className="relative block">
       {[...text].map((ch, i) => (
-        <span key={i} className={`relative ${i < shown ? '' : 'text-transparent'}`}>
+        <span key={i} ref={(el) => void (letters.current[i] = el)} className={i < shown ? undefined : 'text-transparent'}>
           {ch}
-          {i === shown - 1 && <span aria-hidden className={caretCls} />}
         </span>
       ))}
+      {caret && <span aria-hidden className={`typewriter-caret ${done ? 'is-done' : ''}`} style={caret} />}
     </span>
   );
 }
