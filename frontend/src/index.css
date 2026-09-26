@@ -269,11 +269,13 @@ html.dark {
 }
 
 .typewriter-caret {
-  display: inline-block;
-  width: 0.08em;
-  height: 0.9em;
-  margin-left: 0.06em;
-  vertical-align: -0.08em;
+  /* Cap height of the heading font, from the cap line to the baseline,
+     measured from the top of the letter's box. */
+  position: absolute;
+  top: 0.32em;
+  left: calc(100% + 0.05em);
+  width: 0.07em;
+  height: 0.74em;
   background: currentColor;
   animation: caretBlink 0.9s steps(1) infinite;
 }

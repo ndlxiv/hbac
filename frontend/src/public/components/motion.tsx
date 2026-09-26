@@ -71,14 +71,16 @@ export function Typewriter({ text, speed = 110, delay = 300 }: { text: string; s
     return () => window.clearTimeout(timer);
   }, [text, speed, delay]);
 
-  const caret = <span aria-hidden className={`typewriter-caret ${done ? 'is-done' : ''}`} />;
+  // The caret hangs off the edge of the last typed letter, outside the text
+  // flow: nothing is inserted between letters, so kerning and the centred
+  // word stay exactly as they will be when typing ends.
+  const caretCls = `typewriter-caret ${done ? 'is-done' : ''}`;
   return (
-    <span className="relative inline-block">
-      {shown === 0 && <span className="absolute left-0 top-0">{caret}</span>}
+    <span className="inline-block whitespace-nowrap">
       {[...text].map((ch, i) => (
-        <span key={i} className={`relative ${i < shown ? '' : 'opacity-0'}`}>
+        <span key={i} className={`relative ${i < shown ? '' : 'text-transparent'}`}>
           {ch}
-          {i === shown - 1 && <span className="absolute left-full top-0">{caret}</span>}
+          {i === shown - 1 && <span aria-hidden className={caretCls} />}
         </span>
       ))}
     </span>
