@@ -1,23 +1,26 @@
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, ChevronDown, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { publicPaths } from '../../routes/paths';
 import { SocialButtons } from '../components/SocialLinks';
 
 export function Hero() {
+  // The first screen is the hero and nothing else: it fills the viewport below
+  // the header, content centred, so the next section starts below the fold
+  // rather than peeking in.
   return (
-    <section id="hero" className="relative overflow-hidden bg-gradient-to-br from-navy-900 via-navy-800 to-brand-800">
+    <section id="hero" className="min-h-hero relative flex items-center overflow-hidden bg-gradient-to-br from-navy-900 via-navy-800 to-brand-800">
       {/* Decorative only — hidden from assistive tech and never carrying meaning. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-20">
         <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-brand-400 blur-3xl" />
         <div className="absolute -bottom-32 right-0 h-80 w-80 rounded-full bg-brand-500 blur-3xl" />
       </div>
 
-      <div className="relative mx-auto w-full max-w-6xl px-4 py-20 md:px-6 md:py-28">
+      <div className="relative mx-auto w-full max-w-6xl px-4 py-16 md:px-6 md:py-20">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brand-100 ring-1 ring-white/20">
           <Sparkles size={12} /> HUST Business Analytics Club
         </span>
 
-        <h1 className="mt-5 max-w-3xl text-4xl font-extrabold leading-tight tracking-tight text-white md:text-6xl">
+        <h1 className="mt-5 max-w-3xl text-balance text-4xl font-extrabold leading-tight tracking-tight text-white md:text-6xl">
           Biến dữ liệu thành
           <span className="text-brand-300"> quyết định</span>
         </h1>
@@ -45,6 +48,14 @@ export function Hero() {
           <SocialButtons />
         </div>
       </div>
+
+      <a
+        href="#about"
+        aria-label="Xem tiếp"
+        className="hero-cue absolute bottom-5 left-1/2 flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full text-white/50 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+      >
+        <ChevronDown size={22} />
+      </a>
     </section>
   );
 }

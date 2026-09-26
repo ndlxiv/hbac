@@ -116,6 +116,12 @@
     min-height: 100vh;
     min-height: 100dvh;
   }
+  /* The home hero: the screen below the 4rem header. svh is the height with
+     the mobile browser's toolbars showing, so it never spills past them. */
+  .min-h-hero {
+    min-height: calc(100vh - 4rem);
+    min-height: calc(100svh - 4rem);
+  }
 }
 
 /* iPhone in landscape: keep content out from under the notch. */
@@ -330,7 +336,20 @@ html.dark {
   }
 }
 
+/* The hero's "more below" arrow drifts a few pixels, slowly. */
+.hero-cue svg {
+  animation: cueDrift 2.4s ease-in-out infinite;
+}
+@keyframes cueDrift {
+  50% {
+    translate: 0 4px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .hero-cue svg {
+    animation: none;
+  }
   .js-reveal [data-reveal] {
     opacity: 1;
     translate: none;

@@ -77,7 +77,7 @@ export function PublicFooter() {
       </div>
 
       <div className="border-t border-slate-200 dark:border-navy-800">
-        <p className="mx-auto w-full max-w-6xl px-4 py-5 text-center text-xs text-slate-400 md:px-6 md:text-left dark:text-slate-500">
+        <p className="mx-auto w-full max-w-6xl px-4 py-5 text-center text-xs text-slate-400 md:px-6 dark:text-slate-500">
           © {new Date().getFullYear()} {CLUB.fullName}
         </p>
       </div>
