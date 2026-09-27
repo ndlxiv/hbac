@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan R:** Hoàn ứng cho CLB kèm minh chứng, và thống kê hoạt động của thành viên (yêu cầu 28/09/2026, CHỜ DUYỆT)
 - **Plan Q:** Đồng nhất UI (ô nhập, nút, checkbox, dropdown, cỡ chữ) và làm lại màn Tạo bill (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/ui-kit`)
 - **Plan P:** Bình luận task: tách tab Bình luận / Lịch sử, gộp tin liên tiếp, nhắc tên @ (yêu cầu 27/09/2026, TẠM DỪNG theo ý anh)
 - **Plan O:** Nhiều dự án: dự án ban theo năm, sự kiện liên ban, lưu trữ (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
@@ -17,6 +18,102 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan R: Hoàn ứng cho CLB, và thống kê hoạt động thành viên
+
+> **Trạng thái:** CHỜ DUYỆT. Yêu cầu 28/09/2026: "thành viên ứng tiền cá nhân để đi mua đồ cho các sự
+> kiện của CLB, sau đó cần được hoàn lại khoản đó kèm minh chứng mua đồ nếu có (bill…). Core vẫn là chia
+> tiền, tích hợp vào luôn thì càng tốt. Thống kê cho thành viên về hiệu suất hoạt động ở CLB: các khoản
+> chi, công việc hoàn thành, tỉ lệ tham gia, họp…"
+
+## Phần 1. Hoàn ứng cho CLB
+
+### Tình huống
+
+An ứng 450.000 đ mua băng rôn cho HBAAC. Hiện chỉ làm được "bill chia cho các thành viên", không có
+cách nói "CLB nợ An" và không có chỗ đính kèm hoá đơn.
+
+### Cách làm: nằm ngay trong Tạo bill
+
+Màn Tạo bill thêm lựa chọn **Ai trả lại**:
+
+- **Các thành viên** (như hiện nay): chia đều hoặc tuỳ chỉnh.
+- **Quỹ CLB** (hoàn ứng): không chia cho ai; CLB nợ người ứng toàn bộ số tiền.
+
+Cả hai loại đều **đính kèm được minh chứng** (không bắt buộc) và **gắn được với một sự kiện hoặc dự án**
+(ví dụ "HBAAC 2026") để sau này thống kê chi phí theo sự kiện.
+
+### Luồng hoàn ứng
+
+1. An tạo "Hoàn ứng": số tiền, nội dung, ngày, sự kiện hoặc dự án (tuỳ chọn), ảnh hoá đơn (tuỳ chọn).
+2. Người có quyền duyệt bill xem minh chứng rồi **duyệt** hoặc **từ chối kèm lý do** (luồng duyệt như bill
+   hiện nay).
+3. Sau khi duyệt, khoản này nằm trong mục **"Quỹ CLB cần hoàn"** ở trang Duyệt của Thủ quỹ, có sẵn **mã QR
+   chuyển khoản tới tài khoản của An** (dùng cách tạo QR có sẵn).
+4. Thủ quỹ chuyển tiền rồi bấm **"Đã hoàn"**. An nhận thông báo; khoản chuyển sang Hoàn tất.
+
+Mỗi bước có thông báo trong app, như bill thường. Luật an toàn cũ giữ nguyên: sửa số tiền sau khi duyệt
+thì phải duyệt lại; cựu thành viên không tạo được.
+
+### Minh chứng (hoá đơn, ảnh chụp, hoá đơn điện tử PDF)
+
+- Tối đa 5 file mỗi bill. Ảnh được thu nhỏ trong trình duyệt trước khi tải lên (như ảnh bài viết); PDF
+  tối đa 5 MB. Server kiểm tra đúng loại file bằng nội dung, không tin đuôi file.
+- **Riêng tư**: lưu trong R2 ở vùng riêng (`receipt/…`), **không** qua đường dẫn ảnh công khai của trang
+  tin tức. Chỉ người tạo, người trong bill và người có quyền duyệt mở xem được; mọi lượt xem đều phải đăng
+  nhập. (Quy tắc public-surface giữ nguyên: đường dẫn công khai chỉ phục vụ ảnh bài viết.)
+- Xem ngay trong chi tiết bill: ảnh thu nhỏ, bấm để phóng to; PDF mở tab mới.
+
+### Kỹ thuật
+
+- Migration mới:
+  - `bills` thêm `kind` (`split` hoặc `reimburse`) và `event_id`, `project_id` (tuỳ chọn).
+  - Bảng mới `bill_attachments` (bill, khoá R2, loại, dung lượng, tên, người tải, thời điểm).
+- Hoàn ứng dùng lại trạng thái bill có sẵn (chờ duyệt → đã duyệt, chờ hoàn → hoàn tất / từ chối / huỷ);
+  không có dòng chia tiền nên mọi truy vấn công nợ giữa thành viên không bị ảnh hưởng.
+- 2 đến 3 action mới (tải minh chứng, xem minh chứng, đánh dấu đã hoàn) và 3 loại thông báo mới.
+- Trang Thống kê (người có `reports.view`) thêm: tổng CLB đã hoàn và đang nợ hoàn, **chi phí theo sự
+  kiện hoặc dự án**.
+- **Công sức: khoảng 3 ngày.**
+
+## Phần 2. Thống kê hoạt động của thành viên
+
+### Ai xem gì
+
+- **Mỗi thành viên** có trang **"Hoạt động của tôi"** (tab mới trong hồ sơ cá nhân).
+- **Người quản lý** (`members.manage` hoặc `reports.view`) xem được của từng người, và có **bảng tổng hợp
+  cả CLB** (sắp xếp theo từng chỉ số, xuất CSV).
+
+### Chỉ số (lọc theo gen, mặc định gen hiện tại; hoặc 3 tháng, 6 tháng gần nhất)
+
+| Nhóm | Chỉ số |
+|---|---|
+| Tham gia | Số sự kiện được mời, có mặt, muộn, vắng, **tỉ lệ có mặt**; tách riêng **họp** |
+| Công việc | Được giao, hoàn thành, **tỉ lệ đúng hạn**, đang làm, quá hạn, số dự án tham gia |
+| Chi tiêu | Phần mình đã trả trong các bill chung, tiền đã ứng cho người khác, tiền đã ứng cho CLB và đã được hoàn, còn nợ, số ngày trả nợ trung bình |
+
+- Thẻ số lớn cho từng nhóm và biểu đồ theo tháng (dùng thư viện biểu đồ trang Thống kê đang dùng, chỉ
+  tải khi mở trang).
+- Tính từ dữ liệu sẵn có (điểm danh, task, bill): **không thêm bảng**. Một lần gọi gom khoảng 6 truy vấn
+  tổng hợp, rất nhẹ với quy mô CLB.
+- Để tách **họp** khỏi sự kiện khác, sự kiện cần thêm **loại** (Họp / Sự kiện / Khác), chọn khi tạo sự
+  kiện. Sự kiện cũ mặc định là "Sự kiện".
+- **Công sức: khoảng 2 đến 3 ngày.**
+
+## Thứ tự đề xuất
+
+Phần 1 trước (liên quan tiền, cần sớm), rồi Phần 2 (dùng luôn dữ liệu hoàn ứng và gắn sự kiện của Phần 1).
+Mỗi phần test bằng Playwright (máy tính, điện thoại, sáng, tối) và có unit test cho phần tính toán.
+
+## Cần anh chốt
+
+1. **Ai trả lại khoản hoàn ứng**: Quỹ CLB qua Thủ quỹ (đề xuất), hay chia cho người tham gia sự kiện?
+2. **Minh chứng**: tuỳ chọn (đề xuất, như anh nói "nếu có"), hay bắt buộc với khoản từ một mức tiền trở lên?
+3. **Thống kê của người khác**: chỉ bản thân và ban quản lý xem (đề xuất), hay công khai cả CLB như bảng
+   xếp hạng?
+4. **Thêm loại sự kiện** (Họp / Sự kiện / Khác) để tính riêng tỉ lệ đi họp: có (đề xuất) hay không?
 
 ---
 
