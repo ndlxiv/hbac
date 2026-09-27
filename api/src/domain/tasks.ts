@@ -1,17 +1,17 @@
 import {
-  type Me, type Ok, type Task, type TaskActivity, type TaskCard, type TaskDetail, type TaskInput,
+  type Me, type Ok, type Task, type TaskActivity, type TaskBoard, type TaskCard, type TaskDetail, type TaskInput,
   type TaskLink, type TaskPerson, taskMoveProblem,
 } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import {
-  currentMemberIds, deleteTaskRow, getTaskRow, insertComment, insertTask, listActivity, listTaskRows, memberNames, moveTaskRow,
+  boardRev, commenterIds, currentMemberIds, deleteTaskRow, getTaskRow, insertComment, insertTask, listActivity, listTaskRows, memberNames, moveTaskRow,
   tasksDueOn, updateTaskRow, type AssigneeRow, type TaskRow,
 } from '../db/tasks';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { deliver, deliverEach } from './inbox';
 import { can } from './rbac';
-import { editSummary, moveEvent, sanitizeComment, sanitizeMove, sanitizeTask, vnDate } from './task-rules';
+import { changedFields, editSummary, moveEvent, sanitizeComment, sanitizeMove, sanitizeTask, vnDate } from './task-rules';
 
 /**
  * The task board (Plan L). The rules are in task-rules.ts; this file reads,
@@ -64,12 +64,14 @@ async function checkAssignees(env: Env, input: TaskInput, keep: number[] = []): 
   if (ids.some((id) => !ok.has(id))) throw badRequest('Chỉ giao việc được cho thành viên đang sinh hoạt.');
 }
 
-export async function listTasks(env: Env, me: Me): Promise<TaskCard[]> {
+/** The board, or only its revision when the caller already holds that revision (the usual poll). */
+export async function listTasks(env: Env, me: Me, since: unknown): Promise<TaskBoard> {
   mustBeCurrent(me);
-  const { tasks, assignees } = await listTaskRows(env.DB);
+  if (typeof since === 'number' && since === (await boardRev(env.DB))) return { rev: since, cards: null };
+  const { rev, tasks, assignees } = await listTaskRows(env.DB);
   const byTask = new Map<number, AssigneeRow[]>();
   for (const a of assignees) byTask.set(a.task_id, [...(byTask.get(a.task_id) ?? []), a]);
-  return tasks.map((t) => toCard(t, byTask.get(t.id) ?? []));
+  return { rev, cards: tasks.map((t) => toCard(t, byTask.get(t.id) ?? [])) };
 }
 
 export async function getTask(env: Env, me: Me, id: number): Promise<TaskDetail> {
@@ -132,20 +134,44 @@ export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Pr
   const added = input.assigneeIds.filter((m) => !before.assigneeIds.includes(m));
   for (const [mid, name] of await memberNames(env.DB, added.map(Number))) names.set(String(mid), name);
   await updateTaskRow(env.DB, id, input, Number(me.memberId), editSummary(before, input, names));
-  const newcomers = added.map(Number).filter((m) => m !== Number(me.memberId));
+
+  // Everyone the task concerns hears about it, the editor excepted: newcomers get
+  // "Việc mới", people taken off are told, and the rest learn what changed.
+  const meId = Number(me.memberId);
+  const newcomers = added.map(Number).filter((m) => m !== meId);
   if (newcomers.length) {
     const notice = assignedNotice({ id, title: input.title, dueDate: input.dueDate }, me.fullName, newcomers);
     await deliver(env, notice.ids, notice.n);
+  }
+  const removed = before.assigneeIds.filter((m) => !input.assigneeIds.includes(m)).map(Number).filter((m) => m !== meId);
+  if (removed.length) {
+    await deliver(env, removed, {
+      kind: 'TASK_UPDATED', title: `Không còn được giao: ${input.title}`, body: `${me.fullName} đã bỏ bạn khỏi task.`, link: linkTo(id),
+    });
+  }
+  const fields = changedFields(before, input);
+  const staying = [...new Set([row.created_by, ...input.assigneeIds.map(Number)])].filter(
+    (m) => m !== meId && !newcomers.includes(m),
+  );
+  if (fields.length && staying.length) {
+    await deliver(env, staying, {
+      kind: 'TASK_UPDATED', title: `Task được sửa: ${input.title}`, body: `${me.fullName} sửa ${fields.join(', ')}.`, link: linkTo(id),
+    });
   }
   return one(env, id);
 }
 
 export async function deleteTask(env: Env, me: Me, id: number): Promise<Ok> {
   mustBeCurrent(me);
-  const { row } = await load(env, id);
+  const { row, assignees } = await load(env, id);
   if (!isReviewer(me, row)) throw forbidden(`deleteTask #${id}`);
   await deleteTaskRow(env.DB, id);
   await logEvent(env.DB, 'INFO', 'DELETE_TASK', `#${id} "${row.title}"`, me.fullName);
+  const concerned = [...new Set([row.created_by, ...assignees.map((a) => a.member_id)])].filter((m) => m !== Number(me.memberId));
+  if (concerned.length) {
+    // No link: the task is gone.
+    await deliver(env, concerned, { kind: 'TASK_UPDATED', title: `Đã xoá task: ${row.title}`, body: `${me.fullName} đã xoá task.`, link: null });
+  }
   return { success: true };
 }
 
@@ -178,6 +204,9 @@ export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Prom
     case 'approved':
       if (workers.length) await deliver(env, workers, { kind: 'TASK_APPROVED', title: `Đã duyệt: ${row.title}`, body: `${me.fullName} đã duyệt task.`, link: linkTo(id) });
       break;
+    case 'reopened':
+      if (workers.length) await deliver(env, workers, { kind: 'TASK_UPDATED', title: `Mở lại: ${row.title}`, body: `${me.fullName} mở lại task.${note}`, link: linkTo(id) });
+      break;
     case 'returned':
       if (workers.length) await deliver(env, workers, {
         kind: 'TASK_RETURNED', title: `Cần sửa: ${row.title}`, body: `${me.fullName} trả lại task.${note}`, link: linkTo(id),
@@ -190,10 +219,11 @@ export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Prom
 export async function commentTask(env: Env, me: Me, id: number, raw: unknown): Promise<Ok> {
   mustBeCurrent(me);
   const body = sanitizeComment(raw);
-  const { row, assignees } = await load(env, id);
+  const [{ row, assignees }, commenters] = await Promise.all([load(env, id), commenterIds(env.DB, id)]);
   const meId = Number(me.memberId);
   await insertComment(env.DB, id, meId, body);
-  const concerned = [...new Set([row.created_by, ...assignees.map((a) => a.member_id)])].filter((m) => m !== meId);
+  // The task's people (creator, assignees) and anyone already in the discussion; never the writer.
+  const concerned = [...new Set([row.created_by, ...assignees.map((a) => a.member_id), ...commenters])].filter((m) => m !== meId);
   if (concerned.length) await deliver(env, concerned, { kind: 'TASK_COMMENT', title: `${me.fullName} bình luận: ${row.title}`, body: clip(body), link: linkTo(id) });
   return { success: true };
 }

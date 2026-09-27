@@ -90,26 +90,36 @@ export function sanitizeMove(raw: unknown): TaskMove {
   return { from: d.from, to: d.to, note };
 }
 
-/** The notification a move raises, if any. */
-export function moveEvent(from: TaskStatus, to: TaskStatus): 'submitted' | 'approved' | 'returned' | null {
+/**
+ * The notification a move raises, if any. Starting or pausing work (Cần làm ↔
+ * Đang làm) tells nobody: it is the assignee's own business and would be noise.
+ */
+export function moveEvent(from: TaskStatus, to: TaskStatus): 'submitted' | 'approved' | 'returned' | 'reopened' | null {
   if (to === 'review') return 'submitted';
   if (to === 'done') return 'approved';
   if (from === 'review') return 'returned';
+  if (from === 'done') return 'reopened';
   return null;
 }
 
 /** What an edit changed, in words, for the timeline. Empty when nothing did. */
-export function editSummary(
-  before: TaskInput,
-  after: TaskInput,
-  names: Map<string, string>,
-): string {
+/** Which details an edit changed, in words ('tiêu đề', 'hạn chót', ...). Assignees are not details. */
+export function changedFields(before: TaskInput, after: TaskInput): string[] {
   const parts: string[] = [];
   if (before.title !== after.title) parts.push('tiêu đề');
   if (before.description !== after.description) parts.push('mô tả');
   if (before.dueDate !== after.dueDate) parts.push('hạn chót');
   if (before.priority !== after.priority) parts.push('ưu tiên');
   if (JSON.stringify(before.links) !== JSON.stringify(after.links)) parts.push('link');
+  return parts;
+}
+
+export function editSummary(
+  before: TaskInput,
+  after: TaskInput,
+  names: Map<string, string>,
+): string {
+  const parts = changedFields(before, after);
   const added = after.assigneeIds.filter((id) => !before.assigneeIds.includes(id));
   const removed = before.assigneeIds.filter((id) => !after.assigneeIds.includes(id));
   const who = (ids: string[]) => ids.map((id) => names.get(id) ?? `#${id}`).join(', ');

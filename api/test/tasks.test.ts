@@ -1,7 +1,7 @@
 import { taskLinkKind, taskMoveProblem, type TaskInput, type TaskStatus } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import {
-  ASSIGNEES_MAX, LINKS_MAX, editSummary, isCalendarDate, moveEvent, sanitizeComment, sanitizeMove, sanitizeTask, vnDate,
+  ASSIGNEES_MAX, LINKS_MAX, changedFields, editSummary, isCalendarDate, moveEvent, sanitizeComment, sanitizeMove, sanitizeTask, vnDate,
 } from '../src/domain/task-rules';
 
 const assignee = { isAssignee: true, isReviewer: false };
@@ -49,7 +49,8 @@ describe('moveEvent: which moves notify someone', () => {
     expect(moveEvent('review', 'done')).toBe('approved');
     expect(moveEvent('review', 'doing')).toBe('returned');
     expect(moveEvent('todo', 'doing')).toBeNull();
-    expect(moveEvent('done', 'doing')).toBeNull();
+    expect(moveEvent('done', 'doing')).toBe('reopened');
+    expect(moveEvent('doing', 'todo')).toBeNull();
   });
 });
 
@@ -126,6 +127,11 @@ describe('editSummary', () => {
 
   it('says nothing when nothing changed', () => {
     expect(editSummary(before, { ...before }, names)).toBe('');
+  });
+
+  it('counts only details as changed fields, not who is assigned', () => {
+    expect(changedFields(before, { ...before, assigneeIds: ['3'] })).toEqual([]);
+    expect(changedFields(before, { ...before, priority: 'high', links: [{ url: 'https://a.io', title: '' }] })).toEqual(['ưu tiên', 'link']);
   });
 
   it('lists changed fields and who was added or removed', () => {

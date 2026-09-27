@@ -45,13 +45,29 @@ const SELECT_ASSIGNEES = `
   SELECT ta.task_id, ta.member_id, m.full_name
   FROM task_assignees ta JOIN members m ON m.id = ta.member_id`;
 
-/** The whole board with its assignees, in one round trip. */
-export async function listTaskRows(db: D1Database, limit = 1000): Promise<{ tasks: TaskRow[]; assignees: AssigneeRow[] }> {
-  const [tasks, assignees] = await db.batch([
+/** Every write below appends this to its batch, so the board's number moves whenever anything on it does. */
+const bump = (db: D1Database) => db.prepare('UPDATE task_board SET rev = rev + 1 WHERE id = 1');
+
+/** The board's current number: one row. */
+export async function boardRev(db: D1Database): Promise<number> {
+  return (await db.prepare('SELECT rev FROM task_board WHERE id = 1').first<{ rev: number }>())?.rev ?? 0;
+}
+
+/** The whole board with its assignees and its number, in one round trip. */
+export async function listTaskRows(
+  db: D1Database,
+  limit = 1000,
+): Promise<{ rev: number; tasks: TaskRow[]; assignees: AssigneeRow[] }> {
+  const [rev, tasks, assignees] = await db.batch([
+    db.prepare('SELECT rev FROM task_board WHERE id = 1'),
     db.prepare(`${SELECT_TASK} ORDER BY t.updated_at DESC, t.id DESC LIMIT ?`).bind(limit),
     db.prepare(`${SELECT_ASSIGNEES} ORDER BY m.full_name`),
   ]);
-  return { tasks: (tasks?.results ?? []) as TaskRow[], assignees: (assignees?.results ?? []) as AssigneeRow[] };
+  return {
+    rev: ((rev?.results ?? [])[0] as { rev: number } | undefined)?.rev ?? 0,
+    tasks: (tasks?.results ?? []) as TaskRow[],
+    assignees: (assignees?.results ?? []) as AssigneeRow[],
+  };
 }
 
 export async function getTaskRow(db: D1Database, id: number): Promise<{ task: TaskRow | null; assignees: AssigneeRow[] }> {
@@ -108,6 +124,7 @@ export async function insertTask(db: D1Database, t: TaskInput, createdBy: number
       .bind(t.title, t.description, t.priority, t.dueDate, JSON.stringify(t.links), createdBy),
     db.prepare(`INSERT INTO task_assignees (task_id, member_id) VALUES ${ids.map(() => `(${NEW_ID}, ?)`).join(', ')}`).bind(...ids),
     db.prepare(`INSERT INTO task_activity (task_id, member_id, kind) VALUES (${NEW_ID}, ?, 'created')`).bind(createdBy),
+    bump(db),
   ]);
   return Number(res[0]?.meta.last_row_id);
 }
@@ -128,6 +145,7 @@ export async function updateTaskRow(db: D1Database, id: number, t: TaskInput, by
     db
       .prepare(`INSERT OR IGNORE INTO task_assignees (task_id, member_id) VALUES ${ids.map(() => '(?, ?)').join(', ')}`)
       .bind(...ids.flatMap((m) => [id, m])),
+    bump(db),
   ];
   if (summary) {
     stmts.push(db.prepare("INSERT INTO task_activity (task_id, member_id, kind, body) VALUES (?, ?, 'edit', ?)").bind(id, by, summary));
@@ -162,20 +180,32 @@ export async function moveTaskRow(
          SELECT ?, ?, 'status', ?, ?, ? WHERE changes() > 0`,
       )
       .bind(id, by, note, from, to),
+    // Only when the task actually moved (the line above was written).
+    db.prepare('UPDATE task_board SET rev = rev + 1 WHERE id = 1 AND changes() > 0'),
   ]);
   return (update?.meta.changes ?? 0) > 0;
+}
+
+/** Everyone who has commented on a task: they follow the discussion. */
+export async function commenterIds(db: D1Database, taskId: number): Promise<number[]> {
+  const { results } = await db
+    .prepare("SELECT DISTINCT member_id FROM task_activity WHERE task_id = ? AND kind = 'comment'")
+    .bind(taskId)
+    .all<{ member_id: number }>();
+  return results.map((r) => r.member_id);
 }
 
 export async function insertComment(db: D1Database, taskId: number, by: number, body: string): Promise<void> {
   await db.batch([
     db.prepare("INSERT INTO task_activity (task_id, member_id, kind, body) VALUES (?, ?, 'comment', ?)").bind(taskId, by, body),
     db.prepare("UPDATE tasks SET updated_at = datetime('now') WHERE id = ?").bind(taskId),
+    bump(db),
   ]);
 }
 
 /** Removes the task and, by cascade, its assignees and timeline. */
 export async function deleteTaskRow(db: D1Database, id: number): Promise<void> {
-  await db.prepare('DELETE FROM tasks WHERE id = ?').bind(id).run();
+  await db.batch([db.prepare('DELETE FROM tasks WHERE id = ?').bind(id), bump(db)]);
 }
 
 /** Tasks due on `date` that nobody has submitted yet, with who is on them. */

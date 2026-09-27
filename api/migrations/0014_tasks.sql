@@ -20,6 +20,17 @@ CREATE TABLE tasks (
 );
 -- The daily due-date reminder.
 CREATE INDEX idx_tasks_due ON tasks (due_date) WHERE status != 'done';
+-- The nav count, polled by every signed-in member: "my tasks awaiting review".
+CREATE INDEX idx_tasks_review ON tasks (created_by) WHERE status = 'review';
+
+-- One number, bumped by every write to the board. A poll that sends the number
+-- it already has gets nothing back: an unchanged board costs one row, not the
+-- whole board.
+CREATE TABLE task_board (
+  id   INTEGER PRIMARY KEY CHECK (id = 1),
+  rev  INTEGER NOT NULL
+);
+INSERT INTO task_board (id, rev) VALUES (1, 0);
 
 CREATE TABLE task_assignees (
   task_id    INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,

@@ -303,12 +303,24 @@ server refuses them too).
 - Links are https only; their icon (Sheet, Doc, Slides, Form, Drive) comes from
   the address alone (`taskLinkKind`). Files are never read.
 - Comments and history share one table, `task_activity`.
-- In-app notifications only: assigned, comment, submitted, approved, sent back,
-  and due tomorrow (the 09:00 cron). The nav count (`tasksForMe`) rides
-  `getPendingCounts`.
-- Drag and drop is the browser's own (no library), from the `lg` breakpoint;
-  below it the columns are tabs and moves are buttons in the task. The open
-  task is in the URL (`/tasks?task=12`), which is what notification links use.
+- In-app notifications only, to the task's people (creator, assignees) and, for
+  comments, anyone who has commented; never to the person acting: assigned,
+  comment, submitted, approved, sent back, reopened, details edited, taken off,
+  deleted, and due tomorrow (the 09:00 cron). Starting or pausing work tells
+  nobody. The nav count (`tasksForMe`) rides `getPendingCounts`.
+- **Free tier.** The board polls every 15 s, so a poll must be nearly free:
+  `task_board.rev` is bumped by every write batch, the client sends the rev it
+  holds (`listTasks(since)`), and an unchanged board answers `{ rev, cards: null }`
+  (1 row, ~50 bytes) instead of the whole board. Any new write to tasks must
+  bump it too, or open boards will not see the change.
+- Drag and drop is the browser's own (no library; OpenProject's board uses
+  Pragmatic drag-and-drop, the same native API), from the `lg` breakpoint; only
+  the layout that fits is rendered. While dragging, columns the rules refuse are
+  dimmed and do not accept the drop. Below `lg` the columns are tabs and moves
+  are buttons in the task. The open task is in the URL (`/tasks?task=12`), which
+  is what notification links use.
+- Comments: Enter sends; Ctrl+Enter, Cmd+Enter or Shift+Enter start a new line;
+  Enter during IME composition (Telex, VNI) never sends.
 
 ### Images (R2)
 

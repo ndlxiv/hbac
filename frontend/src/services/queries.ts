@@ -1,5 +1,5 @@
 import type {
-  AnnouncementInput, BankInput, EventInput, TaskCard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
+  AnnouncementInput, BankInput, EventInput, TaskBoard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -660,9 +660,16 @@ export function useEmailAnnouncement() {
  */
 export function useTasks() {
   const { token, isAlumni } = useAuth();
+  const qc = useQueryClient();
   return useQuery({
     queryKey: qk.tasks,
-    queryFn: () => api().listTasks(),
+    // Send the revision we hold: an unchanged board answers with no cards, and
+    // returning the same object means nothing on screen re-renders.
+    queryFn: async () => {
+      const held = qc.getQueryData<TaskBoard>(qk.tasks);
+      const next = await api().listTasks(held?.cards ? held.rev : null);
+      return next.cards || !held ? next : held;
+    },
     enabled: Boolean(token) && !isAlumni,
     refetchInterval: 15_000,
     refetchOnWindowFocus: true,
@@ -707,8 +714,10 @@ export function useMoveTask() {
     mutationFn: ({ id, move }: { id: number; move: TaskMove }) => api().moveTask(id, move),
     onMutate: async ({ id, move }) => {
       await qc.cancelQueries({ queryKey: qk.tasks, exact: true });
-      const before = qc.getQueryData<TaskCard[]>(qk.tasks);
-      qc.setQueryData<TaskCard[]>(qk.tasks, (cards) => cards?.map((c) => (c.id === id ? { ...c, status: move.to } : c)));
+      const before = qc.getQueryData<TaskBoard>(qk.tasks);
+      qc.setQueryData<TaskBoard>(qk.tasks, (b) =>
+        b?.cards ? { ...b, cards: b.cards.map((c) => (c.id === id ? { ...c, status: move.to } : c)) } : b,
+      );
       return { before };
     },
     onError: (_e, _v, ctx) => {

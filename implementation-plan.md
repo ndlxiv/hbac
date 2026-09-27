@@ -98,6 +98,25 @@
   - Kiểm tra sidebar vẫn vừa màn laptop 1366x768 khi thêm mục thứ 13.
 - **Budget:** trang Kanban tải riêng, entry không tăng.
 
+## Tối ưu sau khi đo (27/09/2026)
+
+Đo với 303 task, 1.480 dòng hoạt động, rồi tối ưu "vừa đủ" cho quy mô CLB và gói Cloudflare free:
+
+| | Trước | Sau |
+|---|---|---|
+| Mỗi lượt tải 15 giây khi bảng không đổi | 118 KB, ~3.300 dòng D1 | 47 byte, 1 dòng (+ phần đăng nhập) |
+| Script mỗi lượt tải đó | 27 ms | 2 ms |
+| Hai lần kéo thả | 67 ms script | 16 ms |
+| DOM | 11,7k node (vẽ cả 2 bố cục) | 9k (chỉ bố cục đang dùng) |
+| Đếm "việc chờ tôi duyệt" | quét cả bảng tasks | dùng index |
+
+Học từ OpenProject: cột không nhận thẻ thì mờ đi khi kéo. Không làm: sắp thứ tự
+trong cột, cuộn ảo, thư viện kéo thả (không cần ở quy mô này).
+
+Thêm theo yêu cầu: Enter gửi bình luận, Ctrl/Cmd+Enter xuống dòng; khung chi tiết
+task căn đều; thông báo cho người liên quan khi có bình luận (kể cả người đã bình
+luận), khi sửa chi tiết, bỏ giao, mở lại, xoá task.
+
 ## Để đợt 2 (không làm lúc này)
 
 Bảng theo ban, nhãn, thống kê khối lượng việc từng người, gửi email khi giao việc, việc con (checklist).

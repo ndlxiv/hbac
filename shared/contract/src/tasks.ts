@@ -111,6 +111,15 @@ export interface TaskCard {
   linkCount: number;
 }
 
+/**
+ * The board and its revision. Polls send the revision they hold; when nothing
+ * has changed since, `cards` is null and the client keeps what it has.
+ */
+export interface TaskBoard {
+  rev: number;
+  cards: TaskCard[] | null;
+}
+
 export interface Task extends TaskCard {
   description: string;
   links: TaskLink[];

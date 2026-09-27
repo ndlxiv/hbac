@@ -1,15 +1,17 @@
 import {
   friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type TaskActivity, type TaskDetail, type TaskStatus,
 } from '@hbac/contract';
-import { Check, Loader2, Pencil, Play, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import {
+  ArrowRight, CalendarClock, Check, Flag, Loader2, Pencil, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
+} from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { vnClock } from '../../lib/format';
 import { useCommentTask, useDeleteTask, useTask } from '../../services/queries';
 import { dueState, initial, vnToday } from './task-board';
-import { DueBadge, STATUS_PILL, TaskLinkRow } from './TaskBits';
+import { STATUS_PILL, TaskLinkRow } from './TaskBits';
 import { TaskEditor } from './TaskEditor';
 import { useTaskActor, useTaskMover } from './use-task-mover';
 
@@ -30,46 +32,73 @@ const ACTIONS: Record<TaskStatus, Array<{ to: TaskStatus; label: string; icon: L
   done: [{ to: 'doing', label: 'Mở lại', icon: RotateCcw }],
 };
 
+/** The icon and tint of a timeline event, in the same 28px column as a commenter's avatar. */
+function eventLook(a: TaskActivity): { icon: LucideIcon; tint: string; what: string } {
+  const slate = 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300';
+  if (a.kind === 'created') return { icon: Plus, tint: slate, what: 'tạo task' };
+  if (a.kind === 'edit') return { icon: PencilLine, tint: slate, what: a.body.charAt(0).toLowerCase() + a.body.slice(1) };
+  if (a.toStatus === 'review') return { icon: Send, tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300', what: 'nộp task' };
+  if (a.toStatus === 'done') return { icon: Check, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300', what: 'duyệt task' };
+  if (a.fromStatus === 'review') return { icon: Undo2, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300', what: 'yêu cầu sửa' };
+  if (a.fromStatus === 'done') return { icon: RotateCcw, tint: slate, what: 'mở lại task' };
+  return {
+    icon: ArrowRight,
+    tint: 'bg-brand-100 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300',
+    what: `chuyển sang ${TASK_STATUS_LABEL[a.toStatus ?? 'todo']}`,
+  };
+}
+
+/**
+ * One line of the timeline. Every line has the same shape: a 28px mark (an
+ * avatar for a comment, an icon for an event), a header line, and an optional
+ * body box, so names, text and boxes line up down the whole list.
+ */
 function ActivityLine({ a }: { a: TaskActivity }) {
-  const when = <span className="text-xs tabular-nums text-slate-400">{vnClock(a.at)}</span>;
-  if (a.kind === 'comment') {
-    return (
-      <li data-testid="task-comment" className="flex gap-2.5">
-        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700 dark:bg-brand-500/20 dark:text-brand-200">
+  const comment = a.kind === 'comment';
+  const look = comment ? null : eventLook(a);
+  const body = comment || (a.kind === 'status' && a.body) ? a.body : '';
+  return (
+    <li data-testid={comment ? 'task-comment' : 'task-event'} className="flex gap-3">
+      {look ? (
+        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${look.tint}`}>
+          <look.icon size={14} />
+        </span>
+      ) : (
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
           {initial(a.by.fullName)}
         </span>
-        <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-slate-50 px-3 py-2 dark:bg-navy-900/60">
-          <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
-            {a.by.fullName} {when}
-          </p>
-          <p className="whitespace-pre-wrap break-words text-sm text-slate-600 dark:text-slate-300">{a.body}</p>
-        </div>
-      </li>
-    );
-  }
-  const what =
-    a.kind === 'created'
-      ? 'tạo task'
-      : a.kind === 'edit'
-        ? a.body
-        : a.toStatus === 'review'
-          ? 'nộp task'
-          : a.toStatus === 'done'
-            ? 'duyệt task'
-            : a.fromStatus === 'review'
-              ? 'yêu cầu sửa'
-              : `chuyển ${TASK_STATUS_LABEL[a.fromStatus ?? 'todo']} → ${TASK_STATUS_LABEL[a.toStatus ?? 'todo']}`;
-  return (
-    <li data-testid="task-event" className="text-xs text-slate-500 dark:text-slate-400">
-      <span className="font-semibold text-slate-600 dark:text-slate-300">{a.by.fullName}</span> {what} · {when}
-      {a.kind === 'status' && a.body && (
-        <span className="mt-1 block whitespace-pre-wrap break-words rounded-lg border-l-2 border-amber-400 bg-amber-50 px-2.5 py-1.5 text-sm text-slate-700 dark:bg-amber-500/10 dark:text-slate-200">
-          {a.body}
-        </span>
       )}
+      <div className="min-w-0 flex-1">
+        <p className="flex min-h-7 flex-wrap items-center gap-x-1.5 text-sm text-slate-500 dark:text-slate-400">
+          <span className="font-semibold text-slate-700 dark:text-slate-200">{a.by.fullName}</span>
+          {look && <span>{look.what}</span>}
+          <span className="text-xs tabular-nums text-slate-400">{vnClock(a.at)}</span>
+        </p>
+        {body && (
+          <p
+            className={`mt-1 whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm text-slate-700 dark:text-slate-200 ${
+              comment ? 'bg-slate-50 dark:bg-navy-900/60' : 'bg-amber-50 dark:bg-amber-500/10'
+            }`}
+          >
+            {body}
+          </p>
+        )}
+      </div>
     </li>
   );
 }
+
+/** A labelled value in the details panel: every field the same label, size and height. */
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs font-semibold text-slate-400">{label}</dt>
+      <dd className="mt-1 flex min-h-5 items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">{children}</dd>
+    </div>
+  );
+}
+
+const SECTION = 'mb-2 text-xs font-bold uppercase tracking-wide text-slate-400';
 
 /** One task: details, links, the moves this member may make, and the timeline with a comment box. */
 export function TaskDialog({ id, onClose }: { id: number; onClose: () => void }) {
@@ -118,8 +147,27 @@ function Body({ detail, onClose, onEdit }: { detail: TaskDetail; onClose: () => 
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const [text, setText] = useState('');
+  const box = useRef<HTMLTextAreaElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const sent = useRef(false);
+
+  // The box grows with what is typed, up to about eight lines, then scrolls.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
+  }, [text]);
+
+  // After sending, show the new comment: the timeline scrolls to its end once it has refreshed.
+  useEffect(() => {
+    if (!sent.current) return;
+    sent.current = false;
+    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' });
+  }, [detail.activity.length]);
   const [moving, setMoving] = useState<TaskStatus | null>(null);
   const actions = ACTIONS[t.status].filter((a) => canMove(t, a.to));
+  const due = dueState(t, vnToday());
 
   const run = async (to: TaskStatus) => {
     setMoving(to);
@@ -140,16 +188,30 @@ function Body({ detail, onClose, onEdit }: { detail: TaskDetail; onClose: () => 
 
   const send = async () => {
     const body = text.trim();
-    if (!body) return;
+    if (!body || comment.isPending) return;
     try {
+      sent.current = true;
       await comment.mutateAsync({ id: t.id, body });
       setText('');
     } catch (e) {
+      sent.current = false;
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
   };
 
-  const meta = 'text-xs font-semibold text-slate-400';
+  /** Enter sends; Ctrl+Enter or Cmd+Enter (and Shift+Enter) start a new line. Never mid-word while an IME (Telex, VNI) is composing. */
+  const onKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.shiftKey) return;
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) {
+      const el = e.currentTarget;
+      el.setRangeText('\n', el.selectionStart, el.selectionEnd, 'end');
+      setText(el.value);
+      return;
+    }
+    void send();
+  };
 
   return (
     <>
@@ -175,36 +237,45 @@ function Body({ detail, onClose, onEdit }: { detail: TaskDetail; onClose: () => 
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
-          <div className="col-span-2">
-            <dt className={meta}>Người được giao</dt>
-            <dd className="mt-0.5 font-semibold text-slate-700 dark:text-slate-200">{t.assignees.map((a) => a.fullName).join(', ')}</dd>
-          </div>
-          <div>
-            <dt className={meta}>Hạn chót</dt>
-            <dd className="mt-1">{t.dueDate ? <DueBadge date={t.dueDate} state={dueState(t, vnToday())} /> : <span className="text-slate-400">Không</span>}</dd>
-          </div>
-          <div>
-            <dt className={meta}>Ưu tiên</dt>
-            <dd className={`mt-0.5 font-semibold ${t.priority === 'high' ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200'}`}>
-              {TASK_PRIORITY_LABEL[t.priority]}
-            </dd>
-          </div>
-          <div className="col-span-2 sm:col-span-4">
-            <dt className={meta}>Người giao</dt>
-            <dd className="mt-0.5 text-slate-600 dark:text-slate-300">{t.createdBy.fullName}</dd>
-          </div>
+      <div ref={scroller} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-slate-50 p-4 dark:bg-navy-900/50">
+          <Field label="Người được giao">
+            <span className="min-w-0 break-words">{t.assignees.map((a) => a.fullName).join(', ')}</span>
+          </Field>
+          <Field label="Người giao">
+            <span className="min-w-0 truncate">{t.createdBy.fullName}</span>
+          </Field>
+          <Field label="Hạn chót">
+            <CalendarClock size={15} className={`shrink-0 ${due === 'overdue' ? 'text-rose-500' : due === 'today' ? 'text-amber-500' : 'text-slate-400'}`} />
+            <span
+              data-testid="task-due"
+              className={`tabular-nums ${due === 'overdue' ? 'text-rose-600 dark:text-rose-400' : due === 'today' ? 'text-amber-600 dark:text-amber-400' : ''}`}
+            >
+              {t.dueDate ? `${t.dueDate.split('-').reverse().join('/')}${due === 'overdue' ? ' · quá hạn' : due === 'today' ? ' · hôm nay' : ''}` : 'Không có'}
+            </span>
+          </Field>
+          <Field label="Ưu tiên">
+            <Flag size={15} className={`shrink-0 ${t.priority === 'high' ? 'fill-rose-500 text-rose-500' : 'text-slate-400'}`} />
+            <span className={t.priority === 'high' ? 'text-rose-600 dark:text-rose-400' : ''}>{TASK_PRIORITY_LABEL[t.priority]}</span>
+          </Field>
         </dl>
 
-        {t.description && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700 dark:text-slate-200">{t.description}</p>}
+        {t.description && (
+          <section>
+            <h4 className={SECTION}>Mô tả</h4>
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700 dark:text-slate-200">{t.description}</p>
+          </section>
+        )}
 
         {t.links.length > 0 && (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {t.links.map((l, i) => (
-              <TaskLinkRow key={i} link={l} />
-            ))}
-          </div>
+          <section>
+            <h4 className={SECTION}>Link</h4>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {t.links.map((l, i) => (
+                <TaskLinkRow key={i} link={l} />
+              ))}
+            </div>
+          </section>
         )}
 
         {actions.length > 0 && (
@@ -214,7 +285,7 @@ function Body({ detail, onClose, onEdit }: { detail: TaskDetail; onClose: () => 
                 key={a.to}
                 onClick={() => void run(a.to)}
                 disabled={busy}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 sm:flex-none ${
+                className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 sm:flex-none ${
                   a.primary
                     ? 'bg-brand-600 text-white hover:bg-brand-700'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600'
@@ -227,7 +298,7 @@ function Body({ detail, onClose, onEdit }: { detail: TaskDetail; onClose: () => 
         )}
 
         <section>
-          <h4 className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-400">Hoạt động</h4>
+          <h4 className={SECTION}>Hoạt động</h4>
           <ul className="space-y-3">
             {detail.activity.map((a) => (
               <ActivityLine key={a.id} a={a} />
@@ -246,18 +317,15 @@ function Body({ detail, onClose, onEdit }: { detail: TaskDetail; onClose: () => 
         <label className="min-w-0 flex-1">
           <span className="sr-only">Bình luận</span>
           <textarea
+            ref={box}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                e.preventDefault();
-                void send();
-              }
-            }}
+            onKeyDown={onKey}
             rows={1}
             maxLength={2000}
+            enterKeyHint="send"
             placeholder="Viết bình luận"
-            className="max-h-32 min-h-[44px] w-full resize-y rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
+            className="block min-h-[44px] w-full resize-none overflow-y-auto rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
           />
         </label>
         <button

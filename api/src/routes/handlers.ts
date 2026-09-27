@@ -143,7 +143,7 @@ export const handlers: Record<ActionName, Handler> = {
   setAttendance: (env, m, [id, memberId, present]) => setAttendance(env, must(m), Number(id), memberId, present),
   getMyAttendance: (env, m) => getMyAttendance(env, must(m)),
 
-  listTasks: (env, m) => listTasks(env, must(m)),
+  listTasks: (env, m, [since]) => listTasks(env, must(m), since),
   getTask: (env, m, [id]) => getTask(env, must(m), Number(id)),
   createTask: (env, m, [data]) => createTask(env, must(m), data),
   updateTask: (env, m, [id, data]) => updateTask(env, must(m), Number(id), data),

@@ -30,7 +30,7 @@ import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, NotificationFilter, NotificationPage } from './notifications.js';
 import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow, PresentState } from './events.js';
 import type { MediaItem, UploadImageInput } from './media.js';
-import type { Task, TaskCard, TaskDetail, TaskInput, TaskMove } from './tasks.js';
+import type { Task, TaskBoard, TaskDetail, TaskInput, TaskMove } from './tasks.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 import type {
   Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
@@ -164,7 +164,8 @@ export const ACTIONS = {
 
   // --- Tasks: the Kanban board (Plan L). Current members only; editing, deleting
   //     and reviewing a task is its creator's or a tasks.manage holder's, checked per task. ---
-  listTasks:            { method: 'GET',    path: '/tasks',                             args: [],                           auth: 'session' },
+  /** `since`: the revision the caller already has; the cards come back only if the board changed. */
+  listTasks:            { method: 'GET',    path: '/tasks',                             args: ['since'],                    auth: 'session' },
   getTask:              { method: 'GET',    path: '/tasks/:taskId',                     args: ['taskId'],                   auth: 'session' },
   createTask:           { method: 'POST',   path: '/tasks',                             args: ['data'],                     auth: 'tasks.manage' },
   updateTask:           { method: 'PATCH',  path: '/tasks/:taskId',                     args: ['taskId', 'data'],           auth: 'session' },
@@ -278,7 +279,7 @@ export interface ApiSignatures {
   checkIn: [[eventId: number, code: string], CheckInResult];
   setAttendance: [[eventId: number, memberId: string, present: boolean], Ok];
   getMyAttendance: [[], MyAttendanceRow[]];
-  listTasks: [[], TaskCard[]];
+  listTasks: [[since: number | null], TaskBoard];
   getTask: [[taskId: number], TaskDetail];
   createTask: [[data: TaskInput], Task];
   updateTask: [[taskId: number, data: TaskInput], Task];
