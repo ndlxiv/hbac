@@ -5,6 +5,7 @@ import { sendTestEmail } from '../mail/send';
 import { getLogs, logEvent } from '../db/log';
 import { sanitizeSettings } from '../domain/settings';
 import type { Env } from '../env';
+import { verifyHuman } from '../lib/turnstile';
 import { changePassword, login, requestPasswordCode, setPasswordWithCode } from '../domain/auth';
 import { approveBill, confirmMyPayment, rejectBill, reviewPayment, settlePayment } from '../domain/approvals';
 import { cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
@@ -79,12 +80,18 @@ export const handlers: Record<ActionName, Handler> = {
   // appData rides along with the session so signing in costs one round-trip
   // rather than login-then-getData. A failure to build it is non-fatal: the
   // client falls back to calling getData itself.
-  login: async (env, _m, [email, password]) => {
+  // The bot check comes first: a bot never reaches the password check, the lockout counter or the mail.
+  login: async (env, _m, [email, password, captcha]) => {
+    await verifyHuman(env, captcha, 'login');
     const session = await login(env, String(email), String(password));
     return { ...session, appData: await getAppData(env, session.profile.memberId).catch(() => null) };
   },
-  requestPasswordCode: (env, _m, [email]) => requestPasswordCode(env, String(email)),
-  setPasswordWithCode: async (env, _m, [email, code, pw]) => {
+  requestPasswordCode: async (env, _m, [email, captcha]) => {
+    await verifyHuman(env, captcha, 'requestPasswordCode');
+    return requestPasswordCode(env, String(email));
+  },
+  setPasswordWithCode: async (env, _m, [email, code, pw, captcha]) => {
+    await verifyHuman(env, captcha, 'setPasswordWithCode');
     const session = await setPasswordWithCode(env, String(email), String(code), String(pw));
     return { ...session, appData: await getAppData(env, session.profile.memberId).catch(() => null) };
   },

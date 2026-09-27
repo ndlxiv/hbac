@@ -1,9 +1,10 @@
 import { ERROR_MESSAGES, errorCodeOf, friendlyError, isEmail } from '@hbac/contract';
 import { Eye, EyeOff, KeyRound, Loader2, LogIn, Lock, Mail } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getApi } from '../../api';
 import { OtpInput } from '../../components/ui/OtpInput';
+import { TurnstileBox, type TurnstileHandle } from '../../components/ui/TurnstileBox';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { writeCachedAppData } from '../../lib/app-data-cache';
@@ -51,6 +52,9 @@ export function LoginScreen() {
   const [confirmPass, setConfirmPass] = useState('');
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  // One bot check for the whole screen; its token is spent by each request, so it is reset after every one.
+  const bot = useRef<TurnstileHandle>(null);
+  const captcha = () => bot.current?.token() ?? Promise.resolve('');
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -64,7 +68,7 @@ export function LoginScreen() {
     if (!password) return toast.error('Vui lòng nhập mật khẩu.');
     setBusy(true);
     try {
-      const res = await api.login(email.trim(), password);
+      const res = await api.login(email.trim(), password, await captcha());
       // Reuse login's payload so signing in costs one round-trip, not two.
       if (res.appData) {
         bootstrap.data = res.appData;
@@ -80,6 +84,7 @@ export function LoginScreen() {
         toast.error(friendlyError(e));
       }
     } finally {
+      bot.current?.reset();
       setBusy(false);
     }
   };
@@ -89,7 +94,7 @@ export function LoginScreen() {
     if (!isEmail(email)) return toast.error('Email không đúng định dạng.');
     setBusy(true);
     try {
-      await api.requestPasswordCode(email.trim());
+      await api.requestPasswordCode(email.trim(), await captcha());
       toast.success('Đã gửi mã tới email (nếu email tồn tại). Kiểm tra hộp thư.');
       setStep(2);
       setCooldown(60);
@@ -101,6 +106,7 @@ export function LoginScreen() {
       }
       toast.error(friendlyError(e));
     } finally {
+      bot.current?.reset();
       setBusy(false);
     }
   };
@@ -112,7 +118,7 @@ export function LoginScreen() {
     if (newPass !== confirmPass) return toast.error('Mật khẩu xác nhận không khớp.');
     setBusy(true);
     try {
-      const res = await api.setPasswordWithCode(email.trim(), code.trim(), newPass);
+      const res = await api.setPasswordWithCode(email.trim(), code.trim(), newPass, await captcha());
       toast.success('Đặt mật khẩu thành công!');
       if (res.appData) {
         bootstrap.data = res.appData;
@@ -122,6 +128,7 @@ export function LoginScreen() {
     } catch (e) {
       toast.error(friendlyError(e));
     } finally {
+      bot.current?.reset();
       setBusy(false);
     }
   };
@@ -275,6 +282,7 @@ export function LoginScreen() {
             </button>
           </div>
         )}
+        <TurnstileBox ref={bot} />
         <Link
           to={publicPaths.home}
           className="block text-center text-xs font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"

@@ -21,13 +21,16 @@
       cannot execute anything, and Markdown here has raw HTML disabled, so the
       only way to introduce one is to be an admin authoring a post.
 
+      challenges.cloudflare.com (script and frame) is the Turnstile bot check,
+      loaded only by the sign-in screen.
+
       frame-src allows exactly the two hosts the HBAAC recap video can come
       from. The page builds the embed URL itself from a parsed id, so the
       pasted link never becomes an iframe source directly.
     -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'sha256-REPLACED_AT_BUILD'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https:; frame-src https://www.youtube-nocookie.com https://www.facebook.com; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+      content="default-src 'self'; script-src 'self' 'sha256-REPLACED_AT_BUILD' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https:; frame-src https://www.youtube-nocookie.com https://www.facebook.com https://challenges.cloudflare.com; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0a2540" />

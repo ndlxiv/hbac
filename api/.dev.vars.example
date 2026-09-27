@@ -15,3 +15,10 @@ CONFIG_ENCRYPTION_KEY=
 
 # Local runs are not production: no host redirects (src/host.ts).
 ENVIRONMENT=development
+
+# Cloudflare Turnstile (bot check on the sign-in screen). Unset = check off.
+# Cloudflare's public test secrets, paired with the test site key the SPA uses on localhost:
+#   1x0000000000000000000000000000000AA  always passes
+#   2x0000000000000000000000000000000AA  always fails
+# Production: npx wrangler secret put TURNSTILE_SECRET --config api/wrangler.toml
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA

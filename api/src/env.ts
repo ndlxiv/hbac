@@ -10,6 +10,12 @@ export interface Env {
   /** The site's one public address, e.g. https://hbac.io.vn. Set, other hosts redirect to it (host.ts). */
   CANONICAL_ORIGIN?: string;
 
+  /**
+   * Cloudflare Turnstile secret (`wrangler secret put TURNSTILE_SECRET`). Unset,
+   * the bot check is off, so deploying before the widget exists locks nobody out.
+   */
+  TURNSTILE_SECRET?: string;
+
   /** Signing key for session tokens. `wrangler secret put AUTH_SECRET`. */
   AUTH_SECRET: string;
 

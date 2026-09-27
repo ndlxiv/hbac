@@ -54,11 +54,14 @@ describe('HBAAC recap video in site content', () => {
 describe('CSP', () => {
   const html = readFileSync(new URL('../../frontend/index.html', import.meta.url), 'utf8');
   const csp = /content="(default-src[^"]*)"/.exec(html)![1]!;
-  it('allows frames from exactly the two video hosts', () => {
-    expect(/frame-src ([^;]*)/.exec(csp)![1]!.trim().split(/\s+/).sort()).toEqual(['https://www.facebook.com', 'https://www.youtube-nocookie.com']);
+  it('allows frames from exactly the two video hosts and the Turnstile bot check', () => {
+    expect(/frame-src ([^;]*)/.exec(csp)![1]!.trim().split(/\s+/).sort()).toEqual([
+      'https://challenges.cloudflare.com', 'https://www.facebook.com', 'https://www.youtube-nocookie.com',
+    ]);
   });
-  it('still allows scripts only from the site itself', () => {
+  it('allows scripts only from the site itself and the Turnstile bot check', () => {
     expect(csp).toMatch(/script-src 'self' 'sha256-/);
+    expect(/script-src ([^;]*)/.exec(csp)![1]!.trim().split(/\s+/).filter((s) => s.startsWith('https:'))).toEqual(['https://challenges.cloudflare.com']);
     expect(csp).not.toMatch(/script-src[^;]*(youtube|facebook)/);
   });
 });

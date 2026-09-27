@@ -65,9 +65,10 @@ export function pathParams(path: string): string[] {
 
 export const ACTIONS = {
   // --- Auth (public) ---
-  login:                { method: 'POST', path: '/auth/login',           args: ['email', 'password'],            auth: 'public' },
-  requestPasswordCode:  { method: 'POST', path: '/auth/request-code',    args: ['email'],                        auth: 'public' },
-  setPasswordWithCode:  { method: 'POST', path: '/auth/set-password',    args: ['email', 'code', 'newPassword'], auth: 'public' },
+  // `captcha`: the Cloudflare Turnstile token from the login screen (see api/src/lib/turnstile.ts).
+  login:                { method: 'POST', path: '/auth/login',           args: ['email', 'password', 'captcha'],            auth: 'public' },
+  requestPasswordCode:  { method: 'POST', path: '/auth/request-code',    args: ['email', 'captcha'],                        auth: 'public' },
+  setPasswordWithCode:  { method: 'POST', path: '/auth/set-password',    args: ['email', 'code', 'newPassword', 'captcha'], auth: 'public' },
 
   // --- Public site: articles. The ONLY unauthenticated reads in the system. ---
   listPublishedPosts:   { method: 'GET', path: '/public/posts',        args: ['filter'], auth: 'public' },
@@ -240,9 +241,9 @@ export interface ApiSignatures {
   setPostStatus: [[postId: number, published: boolean], Ok];
   deletePost: [[postId: number], Ok];
 
-  login: [[email: string, password: string], Session];
-  requestPasswordCode: [[email: string], Ok];
-  setPasswordWithCode: [[email: string, code: string, newPassword: string], Session];
+  login: [[email: string, password: string, captcha?: string], Session];
+  requestPasswordCode: [[email: string, captcha?: string], Ok];
+  setPasswordWithCode: [[email: string, code: string, newPassword: string, captcha?: string], Session];
 
   getData: [[], AppData];
   getMyProfile: [[], Me];

@@ -1,5 +1,7 @@
 # Implementation Plans
 
+- **Plan O:** Nhiều dự án: dự án ban theo năm, sự kiện liên ban, lưu trữ (yêu cầu 27/09/2026, CHỜ DUYỆT)
+- **Plan N:** Hiện trên Google (index) và xác thực chống bot khi đăng nhập (yêu cầu 27/09/2026, CHỜ DUYỆT, branch `feat/seo-turnstile`)
 - **Plan M:** Dự án cho bảng công việc: thành viên cùng dự án thấy task của nhau, như OpenProject (yêu cầu 27/09/2026, ĐÃ CODE + TEST, branch `feat/task-projects`, chưa deploy)
 - **Plan L:** Giao việc kiểu Kanban, đợt 1 (yêu cầu 27/09/2026, ĐÃ CODE + TEST theo 3 đề xuất, branch `feat/kanban`, chưa deploy)
 - **Plan K:** Gửi thông báo kèm email (yêu cầu 27/09/2026, xong)
@@ -13,6 +15,136 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan O: Nhiều dự án (ban theo năm + sự kiện liên ban)
+
+> **Trạng thái:** CHỜ DUYỆT. Yêu cầu 27/09/2026: "Khi có nhiều prj thì sao... có 1 prj chung
+> coi là các task mặc định từng ban (tồn tại từ đầu năm đến cuối năm của từng ban). Trong
+> năm có các sự kiện và công việc chung kết hợp nhiều ban (HBAAC, Workshop, Prj chung...)".
+
+## Vấn đề với Plan M
+
+Dự án là một hàng nút ngang. Mỗi năm có khoảng 5 dự án ban cộng vài sự kiện, cộng dồn qua
+các năm thành hàng chục dự án: hàng nút phải cuộn, không phân biệt ban với sự kiện, dự án
+đã xong vẫn nằm đó.
+
+## Đề xuất
+
+**1. Hai loại dự án** (chọn khi tạo):
+
+| | Dự án ban | Sự kiện / dự án chung |
+|---|---|---|
+| Ví dụ | Ban Truyền thông 2026 | HBAAC 2026, Workshop Power BI |
+| Thời gian | Cả năm (gắn với gen hiện tại) | Có ngày bắt đầu, kết thúc (tuỳ chọn) |
+| Thành viên | Người trong ban | Người từ nhiều ban |
+
+**2. Lưu trữ thay vì xoá:** sự kiện xong, hoặc hết năm, thì quản lý bấm **"Lưu trữ"**. Dự án
+lưu trữ biến khỏi danh sách chính, chỉ còn đọc, vẫn xem lại được ở mục "Đã lưu trữ" (không
+mất task, bình luận). Mở lại được nếu cần. Sự kiện đã qua ngày kết thúc sẽ có gợi ý lưu trữ.
+
+**3. Trang Công việc mở vào "Tổng quan dự án"** thay cho hàng nút:
+
+```
+Việc của tôi (5)                               [+ Dự án mới]
+
+DỰ ÁN BAN · Gen 8
+ ┌ Ban Truyền thông ──┐ ┌ Ban Sự kiện ───────┐ ┌ Ban Học thuật ──┐
+ │ 12/20 xong  ▓▓▓░   │ │ 4/9 xong ▓▓░░      │ │ Chỉ xem         │
+ │ 2 việc của tôi     │ │                    │ │ 7/7 xong        │
+ └────────────────────┘ └────────────────────┘ └─────────────────┘
+SỰ KIỆN & DỰ ÁN CHUNG
+ ┌ HBAAC 2026 ─────────────┐ ┌ Workshop Power BI ──┐
+ │ 01/10 → 30/11 · 3 ban   │ │ 15/10 · 1 việc quá hạn│
+ └─────────────────────────┘ └─────────────────────┘
+Đã lưu trữ (6) ▸
+```
+
+- Mỗi thẻ dự án: tiến độ (x/y task xong), số việc của mình, việc quá hạn, thời gian (sự
+  kiện), nhãn "Chỉ xem" nếu mình không thuộc dự án.
+- Dự án mình tham gia xếp trước trong mỗi nhóm.
+- Bấm thẻ thì vào bảng Kanban của dự án (như hiện tại). Trên bảng có **nút chọn dự án dạng
+  danh sách thả xuống có ô tìm kiếm** (như OpenProject) để chuyển nhanh, thay cho hàng nút.
+- "Việc của tôi" giữ như cũ: gom việc của mình ở mọi dự án chưa lưu trữ.
+
+**4. Thêm người nhanh cho sự kiện liên ban:** trong màn thành viên dự án có nút **"Thêm cả
+ban"**, chọn một vai trò (ví dụ Ban Truyền thông) là thêm một lần tất cả người đang giữ vai
+trò đó. Sau đó vẫn chỉnh từng người như Plan M (không tự đồng bộ).
+
+## Kỹ thuật (sửa thẳng migration 0014, vẫn chưa lên production)
+
+- `projects` thêm: `kind` (`team` hoặc `event`), `gen_id` (dự án ban), `starts_on`, `ends_on`
+  (sự kiện), `archived_at`.
+- Dự án lưu trữ: server từ chối mọi thao tác ghi (chỉ đọc cho tất cả), không nhắc hạn task,
+  không tính vào số việc chờ mình.
+- Thẻ tổng quan tính từ dữ liệu bảng đã tải, không thêm request, vẫn giữ lượt tải 15 giây
+  chỉ 1 dòng khi không đổi.
+- Action mới: `archiveProject` (lưu trữ hoặc mở lại). Tổng 97.
+
+## Cần anh chốt (em ghi đề xuất)
+
+1. **Dự án ban hết năm:** lưu trữ và tạo dự án ban mới cho gen sau (đề xuất: tách rõ việc
+   từng năm, người mới không thấy việc cũ lẫn vào), hay giữ một dự án ban dùng mãi?
+2. **Nút "Thêm cả ban":** thêm một lần rồi chỉnh tay (đề xuất), hay tự đồng bộ theo vai trò
+   (đổi gen, đổi ban thì tự vào/ra dự án)?
+3. **Mở trang Công việc:** vào Tổng quan dự án (đề xuất), hay vào thẳng "Việc của tôi"?
+
+---
+
+# Plan N: Hiện trên Google và xác thực chống bot
+
+> **Trạng thái:** CHỜ DUYỆT. Yêu cầu 27/09/2026: "Làm phần index để hiển thị search trên
+> trình duyệt đi và bật xác thực bot ở tính năng đăng nhập hoặc nghi ngờ là bot".
+
+## A. Hiện trên Google
+
+**Đã có:** tiêu đề, mô tả, ảnh chia sẻ và `canonical` cho các trang công khai (`seo.ts`).
+
+**Còn thiếu, sẽ làm:**
+1. **`/robots.txt`:** cho Google đọc trang công khai; chặn `/api/` và các trang thành
+   viên (`/portal`, `/tasks`, ...); chỉ đường tới sitemap.
+2. **`/sitemap.xml`:** tự sinh: trang chủ, `/news` và các trang phân trang, từng bài viết
+   đã xuất bản (kèm ngày sửa), `/hbaac`, `/join`. Chỉ đọc bảng `posts` (đúng luật trang
+   công khai). Cache 1 giờ.
+3. **Một địa chỉ chuẩn:** `canonical` và `og:url` luôn là `https://hbac.io.vn/...`, kể cả
+   khi mở bằng địa chỉ cũ `hbac.ndlxiv.workers.dev`. Địa chỉ cũ vẫn chạy như đã chốt, nhưng
+   báo Google không index nó (tránh bị coi là trang trùng lặp).
+4. **Dữ liệu có cấu trúc (JSON-LD):** CLB (tên, logo, mạng xã hội) và website cho trang chủ;
+   bài báo (tiêu đề, ngày đăng, ảnh) cho từng bài viết. Giúp Google hiện logo và tên CLB đẹp hơn.
+5. **Trang thành viên và trang đăng nhập:** gắn `noindex`, không bao giờ lên Google.
+
+**Anh cần làm sau khi deploy (em hướng dẫn từng bước):** vào Google Search Console, thêm
+tên miền `hbac.io.vn`, xác minh bằng bản ghi DNS trên Cloudflare, rồi gửi sitemap. Google
+thường mất vài ngày đến vài tuần mới hiện kết quả; không ép nhanh hơn được.
+
+## B. Xác thực chống bot (Cloudflare Turnstile)
+
+- **Chế độ Managed:** người dùng thật gần như không phải làm gì (chỉ thoáng thấy "Đang xác
+  minh..."). Chỉ khi Cloudflare **nghi ngờ là bot** mới hiện ô tick để xác minh. Miễn phí,
+  không theo dõi người dùng như reCAPTCHA.
+- **Áp dụng ở 3 chỗ:** Đăng nhập, Gửi mã quên mật khẩu (có gửi email nên dễ bị lạm dụng),
+  Đặt mật khẩu bằng mã.
+- Server kiểm tra mã xác minh với Cloudflare **trước** khi kiểm tra mật khẩu; không qua thì
+  báo "Xác minh chống bot không thành công, thử lại". Giữ nguyên việc khoá tạm khi nhập sai
+  nhiều lần.
+- Script của Turnstile chỉ tải ở màn đăng nhập, không làm nặng trang khác.
+- **Chỉ bật khi đã có đủ 2 khoá.** Deploy trước khi có khoá thì đăng nhập vẫn như cũ, không
+  khoá ai ra ngoài. Ở máy local em dùng khoá thử của Cloudflare để test cả trường hợp qua
+  và không qua.
+
+**Anh cần làm (em làm phần còn lại):**
+1. Cloudflare Dashboard → **Turnstile** → **Add widget**: tên `HBAC Hub`, hostname
+   `hbac.io.vn` và `hbac.ndlxiv.workers.dev`, Widget mode **Managed**.
+2. Gửi em **Site Key** (công khai, em đưa vào cấu hình).
+3. **Secret Key** thì anh tự chạy, không dán vào chat:
+   `npx wrangler secret put TURNSTILE_SECRET --config api/wrangler.toml`
+
+## Cần anh chốt
+
+1. **Xác minh bot:** chạy ngầm ở mọi lần đăng nhập, Cloudflare tự quyết khi nào mới bắt
+   tick (đề xuất), hay chỉ bật sau khi nhập sai mật khẩu 2 lần? Cách thứ hai không chặn
+   được bot đoán đúng ngay lần đầu.
 
 ---
 
