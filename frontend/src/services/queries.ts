@@ -1,5 +1,5 @@
 import type {
-  AnnouncementInput, BankInput, EventInput, TaskBoard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
+  AnnouncementInput, BankInput, EventInput, ProjectInput, TaskBoard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -676,6 +676,20 @@ export function useTasks() {
   });
 }
 
+export function useSaveProject() {
+  const invalidate = useInvalidateTasks();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number | null; data: ProjectInput }) =>
+      id === null ? api().createProject(data) : api().updateProject(id, data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteProject() {
+  const invalidate = useInvalidateTasks();
+  return useMutation({ mutationFn: (id: number) => api().deleteProject(id), onSuccess: invalidate });
+}
+
 export function useTask(id: number | null) {
   return useQuery({
     queryKey: qk.task(id ?? 0),
@@ -695,8 +709,9 @@ function useInvalidateTasks() {
 export function useSaveTask() {
   const invalidate = useInvalidateTasks();
   return useMutation({
-    mutationFn: ({ id, data }: { id: number | null; data: TaskInput }) =>
-      id === null ? api().createTask(data) : api().updateTask(id, data),
+    // A new task goes into a project; an existing one stays in its own.
+    mutationFn: ({ id, projectId, data }: { id: number | null; projectId: number; data: TaskInput }) =>
+      id === null ? api().createTask(projectId, data) : api().updateTask(id, data),
     onSuccess: invalidate,
   });
 }

@@ -30,7 +30,7 @@ import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, NotificationFilter, NotificationPage } from './notifications.js';
 import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow, PresentState } from './events.js';
 import type { MediaItem, UploadImageInput } from './media.js';
-import type { Task, TaskBoard, TaskDetail, TaskInput, TaskMove } from './tasks.js';
+import type { Project, ProjectInput, Task, TaskBoard, TaskDetail, TaskInput, TaskMove } from './tasks.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 import type {
   Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
@@ -162,12 +162,15 @@ export const ACTIONS = {
   setAttendance:        { method: 'POST',   path: '/events/:eventId/attendance/:memberId', args: ['eventId', 'memberId', 'present'], auth: 'events.manage' },
   getMyAttendance:      { method: 'GET',    path: '/me/attendance',                     args: [],                           auth: 'session' },
 
-  // --- Tasks: the Kanban board (Plan L). Current members only; editing, deleting
-  //     and reviewing a task is its creator's or a tasks.manage holder's, checked per task. ---
+  // --- Projects and tasks: the Kanban board (Plans L, M). Current members read every
+  //     project; what they may change depends on their role in it, checked per project. ---
+  createProject:        { method: 'POST',   path: '/projects',                          args: ['data'],                     auth: 'tasks.manage' },
+  updateProject:        { method: 'PATCH',  path: '/projects/:projectId',               args: ['projectId', 'data'],        auth: 'session' },
+  deleteProject:        { method: 'DELETE', path: '/projects/:projectId',               args: ['projectId'],                auth: 'session' },
   /** `since`: the revision the caller already has; the cards come back only if the board changed. */
   listTasks:            { method: 'GET',    path: '/tasks',                             args: ['since'],                    auth: 'session' },
   getTask:              { method: 'GET',    path: '/tasks/:taskId',                     args: ['taskId'],                   auth: 'session' },
-  createTask:           { method: 'POST',   path: '/tasks',                             args: ['data'],                     auth: 'tasks.manage' },
+  createTask:           { method: 'POST',   path: '/projects/:projectId/tasks',         args: ['projectId', 'data'],        auth: 'session' },
   updateTask:           { method: 'PATCH',  path: '/tasks/:taskId',                     args: ['taskId', 'data'],           auth: 'session' },
   deleteTask:           { method: 'DELETE', path: '/tasks/:taskId',                     args: ['taskId'],                   auth: 'session' },
   moveTask:             { method: 'POST',   path: '/tasks/:taskId/status',              args: ['taskId', 'move'],           auth: 'session' },
@@ -279,9 +282,12 @@ export interface ApiSignatures {
   checkIn: [[eventId: number, code: string], CheckInResult];
   setAttendance: [[eventId: number, memberId: string, present: boolean], Ok];
   getMyAttendance: [[], MyAttendanceRow[]];
+  createProject: [[data: ProjectInput], Project];
+  updateProject: [[projectId: number, data: ProjectInput], Project];
+  deleteProject: [[projectId: number], Ok];
   listTasks: [[since: number | null], TaskBoard];
   getTask: [[taskId: number], TaskDetail];
-  createTask: [[data: TaskInput], Task];
+  createTask: [[projectId: number, data: TaskInput], Task];
   updateTask: [[taskId: number, data: TaskInput], Task];
   deleteTask: [[taskId: number], Ok];
   moveTask: [[taskId: number, move: TaskMove], Task];

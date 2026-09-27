@@ -1,7 +1,7 @@
-import { taskLinkKind, taskMoveProblem, type TaskInput, type TaskStatus } from '@hbac/contract';
+import { canManageProject, taskAccess, taskLinkKind, taskMoveProblem, type TaskInput, type TaskStatus } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import {
-  ASSIGNEES_MAX, LINKS_MAX, changedFields, editSummary, isCalendarDate, moveEvent, sanitizeComment, sanitizeMove, sanitizeTask, vnDate,
+  ASSIGNEES_MAX, LINKS_MAX, changedFields, editSummary, sanitizeProject, isCalendarDate, moveEvent, sanitizeComment, sanitizeMove, sanitizeTask, vnDate,
 } from '../src/domain/task-rules';
 
 const assignee = { isAssignee: true, isReviewer: false };
@@ -152,5 +152,60 @@ describe('dates', () => {
     const now = Date.parse('2026-09-30T23:30:00Z');
     expect(vnDate(now)).toBe('2026-10-01');
     expect(vnDate(now, 1)).toBe('2026-10-02');
+  });
+});
+
+describe('taskAccess: what a project role allows (Plan M)', () => {
+  it('lets anyone outside the project only read', () => {
+    expect(taskAccess(null, false, false)).toEqual({ isAssignee: false, isReviewer: false, canComment: false });
+    // Even if they were once assigned: outside the project, they only read.
+    expect(taskAccess(null, false, true).isAssignee).toBe(false);
+  });
+
+  it('lets a member comment and work on what they are assigned, but not review', () => {
+    expect(taskAccess('member', false, true)).toEqual({ isAssignee: true, isReviewer: false, canComment: true });
+    expect(taskAccess('member', false, false).isAssignee).toBe(false);
+  });
+
+  it('makes managers and tasks.manage holders reviewers', () => {
+    expect(taskAccess('manager', false, false)).toEqual({ isAssignee: false, isReviewer: true, canComment: true });
+    expect(taskAccess(null, true, false)).toEqual({ isAssignee: false, isReviewer: true, canComment: true });
+  });
+
+  it('lets only managers and tasks.manage holders manage a project', () => {
+    expect(canManageProject('manager', false)).toBe(true);
+    expect(canManageProject(null, true)).toBe(true);
+    expect(canManageProject('member', false)).toBe(false);
+    expect(canManageProject(null, false)).toBe(false);
+  });
+
+  it('combines with the move rule: a reader cannot move anything', () => {
+    const reader = taskAccess(null, false, false);
+    expect(taskMoveProblem('todo', 'doing', reader)).not.toBeNull();
+  });
+});
+
+describe('sanitizeProject', () => {
+  const base = { name: '  Truyền   thông HBAAC ', description: ' Poster, video ', members: [{ memberId: '3', role: 'manager' }, { memberId: '4', role: 'member' }] };
+
+  it('trims, collapses spaces and keeps members with their roles', () => {
+    expect(sanitizeProject(base)).toEqual({
+      name: 'Truyền thông HBAAC',
+      description: 'Poster, video',
+      members: [{ memberId: '3', role: 'manager' }, { memberId: '4', role: 'member' }],
+    });
+  });
+
+  it('keeps one entry per member, the last role winning', () => {
+    const p = sanitizeProject({ ...base, members: [...base.members, { memberId: '4', role: 'manager' }] });
+    expect(p.members).toEqual([{ memberId: '3', role: 'manager' }, { memberId: '4', role: 'manager' }]);
+  });
+
+  it('refuses no name, no manager, bad roles and bad ids', () => {
+    expect(() => sanitizeProject({ ...base, name: ' ' })).toThrow('tên');
+    expect(() => sanitizeProject({ ...base, members: [{ memberId: '4', role: 'member' }] })).toThrow('người quản lý');
+    expect(() => sanitizeProject({ ...base, members: [{ memberId: '4', role: 'owner' }] })).toThrow('không hợp lệ');
+    expect(() => sanitizeProject({ ...base, members: [{ memberId: '4; DROP', role: 'manager' }] })).toThrow('không hợp lệ');
+    expect(() => sanitizeProject({ ...base, name: 'x'.repeat(81) })).toThrow('80');
   });
 });

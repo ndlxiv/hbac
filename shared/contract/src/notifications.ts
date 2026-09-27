@@ -31,7 +31,8 @@ export type NotificationKind =
   | 'TASK_APPROVED'
   | 'TASK_RETURNED'
   | 'TASK_DUE'
-  | 'TASK_UPDATED';
+  | 'TASK_UPDATED'
+  | 'PROJECT_ADDED';
 
 export interface AppNotification {
   id: number;

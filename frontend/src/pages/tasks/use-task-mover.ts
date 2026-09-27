@@ -1,20 +1,31 @@
-import { friendlyError, TASK_STATUS_LABEL, taskMoveProblem, type TaskActor, type TaskCard, type TaskStatus } from '@hbac/contract';
+import {
+  friendlyError, TASK_STATUS_LABEL, taskAccess, taskMoveProblem, type TaskAccess, type TaskCard, type TaskStatus,
+} from '@hbac/contract';
+import { useCallback, useMemo } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useMoveTask } from '../../services/queries';
+import { useMoveTask, useTasks } from '../../services/queries';
 
-type Movable = Pick<TaskCard, 'id' | 'title' | 'status' | 'assignees' | 'createdBy'>;
+type Movable = Pick<TaskCard, 'id' | 'title' | 'status' | 'assignees' | 'createdBy' | 'projectId'>;
 
-/** How the signed-in member relates to a task: the same test the server makes. */
-export function useTaskActor(): (t: Pick<TaskCard, 'assignees' | 'createdBy'>) => TaskActor {
+const READ_ONLY = 'Bạn không thuộc dự án này nên chỉ xem được.';
+
+/** What the signed-in member may do on a task, from their role in its project: the server's own rule. */
+export function useTaskAccess(): (t: Pick<TaskCard, 'assignees' | 'projectId'>) => TaskAccess {
   const { member, can } = useAuth();
+  const { data } = useTasks();
   const me = member?.memberId ?? '';
-  return (t) => ({
-    isAssignee: t.assignees.some((a) => a.memberId === me),
-    isReviewer: t.createdBy.memberId === me || can('tasks.manage'),
-  });
+  const manageAll = can('tasks.manage');
+  const roles = useMemo(
+    () => new Map((data?.projects ?? []).map((p) => [p.id, p.members.find((m) => m.memberId === me)?.role ?? null])),
+    [data, me],
+  );
+  return useCallback(
+    (t) => taskAccess(roles.get(t.projectId) ?? null, manageAll, t.assignees.some((a) => a.memberId === me)),
+    [roles, manageAll, me],
+  );
 }
 
 /**
@@ -24,22 +35,26 @@ export function useTaskActor(): (t: Pick<TaskCard, 'assignees' | 'createdBy'>) =
  */
 export function useTaskMover() {
   const move = useMoveTask();
-  const actorOf = useTaskActor();
+  const accessOf = useTaskAccess();
   const confirm = useConfirm();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
 
-  const canMove = (t: Movable, to: TaskStatus) => taskMoveProblem(t.status, to, actorOf(t), 'note') === null;
+  const problemOf = (t: Movable, to: TaskStatus) => {
+    const access = accessOf(t);
+    return access.canComment ? taskMoveProblem(t.status, to, access, 'note') : READ_ONLY;
+  };
+  const canMove = (t: Movable, to: TaskStatus) => problemOf(t, to) === null;
 
   const moveTo = async (t: Movable, to: TaskStatus): Promise<boolean> => {
-    const problem = taskMoveProblem(t.status, to, actorOf(t), 'note');
+    const problem = problemOf(t, to);
     if (problem) {
       if (t.status !== to) toast.error(problem);
       return false;
     }
     let note: string | undefined;
     if (to === 'review') {
-      const r = await confirm(`Nộp "${t.title}" cho ${t.createdBy.fullName} duyệt?`, {
+      const r = await confirm(`Nộp "${t.title}" để quản lý dự án duyệt?`, {
         title: 'Nộp task',
         confirmText: 'Nộp',
         withInput: true,

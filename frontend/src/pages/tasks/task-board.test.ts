@@ -5,6 +5,7 @@ import { dueState, filterCards, groupByStatus, initial, shortDate, vnToday } fro
 const person = (memberId: string, fullName: string) => ({ memberId, fullName });
 const card = (over: Partial<TaskCard>): TaskCard => ({
   id: 1,
+  projectId: 1,
   title: 'Việc',
   status: 'todo',
   priority: 'normal',
@@ -23,25 +24,25 @@ const NOW = Date.parse('2026-09-27T05:00:00Z');
 describe('filterCards', () => {
   const cards = [
     card({ id: 1, title: 'Poster HBAAC' }),
-    card({ id: 2, title: 'Báo cáo quỹ', assignees: [person('1', 'Nguyễn Văn An')], createdBy: person('3', 'Phạm Thu Dung') }),
+    card({ id: 2, projectId: 2, title: 'Báo cáo quỹ', assignees: [person('1', 'Nguyễn Văn An')], createdBy: person('3', 'Phạm Thu Dung') }),
     card({ id: 3, title: 'Việc cũ', status: 'done', doneAt: '2026-07-01T00:00:00Z' }),
     card({ id: 4, title: 'Việc mới xong', status: 'done', doneAt: '2026-09-20T00:00:00Z' }),
   ];
   const ids = (cs: TaskCard[]) => cs.map((c) => c.id);
 
-  it('hides work finished more than 30 days ago, unless searched for', () => {
-    expect(ids(filterCards(cards, { scope: 'all', q: '', meId: '1', now: NOW }))).toEqual([1, 2, 4]);
-    expect(ids(filterCards(cards, { scope: 'all', q: 'viec cu', meId: '1', now: NOW }))).toEqual([3]);
+  it('shows one project, hiding work finished more than 30 days ago unless searched for', () => {
+    expect(ids(filterCards(cards, { view: 1, q: '', meId: '1', now: NOW }))).toEqual([1, 4]);
+    expect(ids(filterCards(cards, { view: 1, q: 'viec cu', meId: '1', now: NOW }))).toEqual([3]);
   });
 
   it('searches titles and assignees without accents', () => {
-    expect(ids(filterCards(cards, { scope: 'all', q: 'bao cao', meId: '1', now: NOW }))).toEqual([2]);
-    expect(ids(filterCards(cards, { scope: 'all', q: 'cuong', meId: '1', now: NOW }))).toEqual([1, 3, 4]);
+    expect(ids(filterCards(cards, { view: 2, q: 'bao cao', meId: '1', now: NOW }))).toEqual([2]);
+    expect(ids(filterCards(cards, { view: 1, q: 'cuong', meId: '1', now: NOW }))).toEqual([1, 3, 4]);
   });
 
-  it('narrows to my tasks or the ones I created', () => {
-    expect(ids(filterCards(cards, { scope: 'mine', q: '', meId: '1', now: NOW }))).toEqual([2]);
-    expect(ids(filterCards(cards, { scope: 'created', q: '', meId: '1', now: NOW }))).toEqual([1, 4]);
+  it('"Việc của tôi" gathers what is assigned to me across projects', () => {
+    expect(ids(filterCards(cards, { view: 'mine', q: '', meId: '1', now: NOW }))).toEqual([2]);
+    expect(ids(filterCards(cards, { view: 'mine', q: '', meId: '2', now: NOW }))).toEqual([1, 4]);
   });
 });
 

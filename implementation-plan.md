@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan M:** Dự án cho bảng công việc: thành viên cùng dự án thấy task của nhau, như OpenProject (yêu cầu 27/09/2026, ĐÃ CODE + TEST, branch `feat/task-projects`, chưa deploy)
 - **Plan L:** Giao việc kiểu Kanban, đợt 1 (yêu cầu 27/09/2026, ĐÃ CODE + TEST theo 3 đề xuất, branch `feat/kanban`, chưa deploy)
 - **Plan K:** Gửi thông báo kèm email (yêu cầu 27/09/2026, xong)
 - **Plan I:** Thông báo biết ai đã đọc (ĐÃ CODE + TEST 27/09/2026, chưa deploy)
@@ -12,6 +13,86 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan M: Dự án cho bảng công việc (giống OpenProject)
+
+> **Trạng thái:** ĐÃ DUYỆT 27/09/2026 với 1 thay đổi: **người ngoài dự án xem được
+> nhưng chỉ đọc** (không bình luận, không chuyển cột, không được giao). Thêm thành viên:
+> chọn từng người. Tạo dự án: người có quyền "Giao việc".
+>
+> Yêu cầu 27/09/2026: "những người trong cùng 1 prj thì
+> vẫn có thể nhìn thấy các task của thành viên khác tương tự trên openproject".
+
+## Hiện tại (Plan L)
+
+- Một bảng chung. **Mọi thành viên đang sinh hoạt thấy mọi task**; cựu thành viên không thấy.
+- Tạo và giao task: quyền "Giao việc" (`tasks.manage`).
+- Duyệt, trả lại, sửa, xoá: người tạo task, hoặc người có quyền "Giao việc".
+- Chuyển cột và nộp: người được giao.
+
+## OpenProject làm thế nào
+
+Dự án → thành viên dự án, mỗi người một vai trò trong dự án → quyền theo vai trò đó.
+Người trong dự án thấy mọi work package của dự án; người ngoài không thấy (trừ dự án
+để công khai). Admin thấy tất cả. Người được giao phải là thành viên dự án.
+
+## Đề xuất
+
+**Dự án** có tên, mô tả, danh sách thành viên. Mỗi thành viên dự án có một trong 2 vai trò:
+
+| Vai trò trong dự án | Được làm |
+|---|---|
+| **Quản lý dự án** | Mọi việc của Thành viên, cộng: tạo và giao task, sửa, xoá, duyệt, trả lại, mở lại task; thêm/bớt thành viên dự án, đổi vai trò |
+| **Thành viên** | Thấy **toàn bộ task của dự án** (kể cả của người khác), bình luận, được giao việc, chuyển cột và nộp task mình được giao |
+
+- ~~Người ngoài dự án không thấy dự án đó~~ → **Đã chốt: người ngoài dự án xem được mọi
+  task và bình luận nhưng chỉ đọc.** Bình luận, chuyển cột, được giao: chỉ thành viên dự án.
+- **Người có quyền "Giao việc"** (đổi tên thành "Quản lý dự án & công việc"): tạo dự án
+  mới (tự thành Quản lý của dự án đó) và thấy, quản lý mọi dự án, như admin OpenProject.
+- Người được giao **phải là thành viên dự án**: ô chọn người chỉ hiện thành viên dự án.
+- Bỏ một người khỏi dự án: họ không thấy dự án nữa; task đang giao cho họ phải giao lại
+  trước (hệ thống báo tên các task đó).
+- Cựu thành viên: không thấy dự án nào; tên vẫn giữ trong lịch sử task.
+- Xoá dự án: chỉ khi dự án không còn task (tránh mất dữ liệu).
+
+## Giao diện
+
+- `/tasks`: chọn dự án ở đầu trang (danh sách các dự án mình thuộc) cùng mục
+  **"Việc của tôi"** gom task được giao cho mình ở mọi dự án.
+- Trong dự án: nút **"Thành viên dự án"** (Quản lý mới sửa được), nút **"Tạo task"**
+  (Quản lý dự án).
+- Dự án đang xem nằm trên URL (`/tasks?project=3&task=12`), nên link trong thông báo
+  mở đúng dự án và đúng task.
+- Bảng, kéo thả, chi tiết task, bình luận giữ nguyên như Plan L.
+
+## Thông báo
+
+Giữ như Plan L, chỉ tới người trong dự án. Thêm: "Bạn được thêm vào dự án X".
+
+## Kỹ thuật
+
+- `0014_tasks` **chưa chạy trên production**, nên sửa thẳng vào đó:
+  - thêm bảng `projects` và `project_members` (`project_id`, `member_id`, `role` là
+    `manager` hoặc `member`, khoá chính `(project_id, member_id)`);
+  - `tasks.project_id` bắt buộc.
+- Luật "ai được làm gì trong dự án" là hàm thuần trong contract, dùng chung server và
+  giao diện (giống `taskMoveProblem`).
+- Mọi thành viên đang sinh hoạt đọc được mọi dự án (đã chốt: chỉ đọc cho người ngoài);
+  mọi thao tác ghi kiểm tra vai trò trong dự án ở server. Test kiểm tra người ngoài dự án
+  bị từ chối bình luận, chuyển cột, tạo task.
+- Action mới: `listProjects`, `createProject`, `updateProject` (tên, mô tả, thành viên
+  và vai trò), `deleteProject`. `listTasks`, `createTask` nhận `projectId`.
+- Gói free: vẫn giữ số phiên bản bảng; lượt tải khi không đổi vẫn 1 dòng.
+
+## Cần anh chốt (em ghi đề xuất)
+
+1. **Người ngoài dự án:** không thấy gì (đề xuất, như dự án riêng của OpenProject), hay
+   xem được nhưng chỉ đọc?
+2. **Thêm thành viên dự án:** chọn từng người (đề xuất, như OpenProject), hay theo vai
+   trò/ban (tự cập nhật khi chuyển gen)?
+3. **Ai tạo dự án:** người có quyền "Giao việc" (đề xuất), hay mọi thành viên?
 
 ---
 

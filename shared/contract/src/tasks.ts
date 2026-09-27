@@ -1,10 +1,11 @@
 /**
- * Tasks on the club's Kanban board (Plan L).
+ * Projects and their tasks on a Kanban board (Plans L and M).
  *
- * Created by holders of `tasks.manage`, assigned to one or more current
- * members, reviewed by their creator: assignees submit ('review'), the
- * creator approves ('done') or sends the task back with a note. Every
- * current member sees the whole board; alumni do not.
+ * Like OpenProject: a project has members, each a manager or a member. Every
+ * current club member can READ every project; only its members comment, move
+ * tasks and are assigned; only its managers create, edit, review and delete
+ * tasks and manage its members. Holders of `tasks.manage` create projects and
+ * act as a manager everywhere. Alumni see nothing.
  */
 
 export type TaskStatus = 'todo' | 'doing' | 'review' | 'done';
@@ -53,11 +54,37 @@ export function taskLinkKind(url: string): TaskLinkKind {
   return 'link';
 }
 
-/** How the caller relates to a task. A reviewer is its creator or a holder of tasks.manage. */
+export type ProjectRole = 'manager' | 'member';
+
+export const PROJECT_ROLE_LABEL: Record<ProjectRole, string> = { manager: 'Quản lý', member: 'Thành viên' };
+
+/** How the caller relates to a task. A reviewer is a manager of its project or a holder of tasks.manage. */
 export interface TaskActor {
   isAssignee: boolean;
   isReviewer: boolean;
 }
+
+/** Everything the caller may do on one task, from their role in its project. */
+export interface TaskAccess extends TaskActor {
+  /** Members of the project (and tasks.manage holders) comment; everyone else only reads. */
+  canComment: boolean;
+}
+
+/**
+ * The one access rule, used by the server to decide and by the UI to offer
+ * only what will succeed. `role` is the caller's role in the task's project
+ * (null when not a member); `manageAll` is holding tasks.manage.
+ */
+export function taskAccess(role: ProjectRole | null, manageAll: boolean, assigned: boolean): TaskAccess {
+  return {
+    isAssignee: assigned && role !== null,
+    isReviewer: role === 'manager' || manageAll,
+    canComment: role !== null || manageAll,
+  };
+}
+
+/** Create tasks in a project, edit its details and members: its managers and tasks.manage holders. */
+export const canManageProject = (role: ProjectRole | null, manageAll: boolean) => role === 'manager' || manageAll;
 
 /**
  * Why this move is not allowed, or null when it is.
@@ -95,9 +122,31 @@ export interface TaskPerson {
   fullName: string;
 }
 
+export interface ProjectMember {
+  memberId: string;
+  fullName: string;
+  role: ProjectRole;
+}
+
+export interface Project {
+  id: number;
+  name: string;
+  description: string;
+  /** Managers first, then by name. */
+  members: ProjectMember[];
+  createdBy: TaskPerson;
+}
+
+export interface ProjectInput {
+  name: string;
+  description: string;
+  members: Array<{ memberId: string; role: ProjectRole }>;
+}
+
 /** A card on the board: what the board needs, without the description or timeline. */
 export interface TaskCard {
   id: number;
+  projectId: number;
   title: string;
   status: TaskStatus;
   priority: TaskPriority;
@@ -118,6 +167,7 @@ export interface TaskCard {
 export interface TaskBoard {
   rev: number;
   cards: TaskCard[] | null;
+  projects: Project[] | null;
 }
 
 export interface Task extends TaskCard {

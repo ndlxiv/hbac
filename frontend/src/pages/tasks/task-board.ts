@@ -3,8 +3,8 @@ import { fold } from '../members/directory-filter';
 
 /** The board's pure logic: which cards show, in which column, in what order. */
 
-/** Tất cả, Của tôi (assigned to me), Tôi giao (created by me). */
-export type Scope = 'all' | 'mine' | 'created';
+/** What the board shows: one project, or "Việc của tôi" (assigned to me, across projects). */
+export type View = number | 'mine';
 
 /** Finished tasks stay on the board this long; older ones are found by searching. */
 export const DONE_VISIBLE_DAYS = 30;
@@ -29,12 +29,11 @@ export function shortDate(date: string): string {
   return `${d}/${m}`;
 }
 
-export function filterCards(cards: readonly TaskCard[], opts: { scope: Scope; q: string; meId: string; now?: number }): TaskCard[] {
+export function filterCards(cards: readonly TaskCard[], opts: { view: View; q: string; meId: string; now?: number }): TaskCard[] {
   const needle = fold(opts.q.trim());
   const cutoff = (opts.now ?? Date.now()) - DONE_VISIBLE_DAYS * 86_400_000;
   return cards.filter((c) => {
-    if (opts.scope === 'mine' && !c.assignees.some((a) => a.memberId === opts.meId)) return false;
-    if (opts.scope === 'created' && c.createdBy.memberId !== opts.meId) return false;
+    if (opts.view === 'mine' ? !c.assignees.some((a) => a.memberId === opts.meId) : c.projectId !== opts.view) return false;
     if (needle) return fold(c.title).includes(needle) || c.assignees.some((a) => fold(a.fullName).includes(needle));
     return c.status !== 'done' || !c.doneAt || Date.parse(c.doneAt) >= cutoff;
   });

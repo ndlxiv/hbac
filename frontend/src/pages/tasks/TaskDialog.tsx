@@ -2,18 +2,18 @@ import {
   friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type TaskActivity, type TaskDetail, type TaskStatus,
 } from '@hbac/contract';
 import {
-  ArrowRight, CalendarClock, Check, Flag, Loader2, Pencil, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
+  ArrowRight, CalendarClock, Check, Eye, Flag, Loader2, Pencil, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { vnClock } from '../../lib/format';
-import { useCommentTask, useDeleteTask, useTask } from '../../services/queries';
+import { useCommentTask, useDeleteTask, useTask, useTasks } from '../../services/queries';
 import { dueState, initial, vnToday } from './task-board';
 import { STATUS_PILL, TaskLinkRow } from './TaskBits';
 import { TaskEditor } from './TaskEditor';
-import { useTaskActor, useTaskMover } from './use-task-mover';
+import { useTaskAccess, useTaskMover } from './use-task-mover';
 
 /** The moves offered as buttons, per column, before the rules filter them for this member. */
 const ACTIONS: Record<TaskStatus, Array<{ to: TaskStatus; label: string; icon: LucideIcon; primary?: boolean }>> = {
@@ -103,6 +103,8 @@ const SECTION = 'mb-2 text-xs font-bold uppercase tracking-wide text-slate-400';
 /** One task: details, links, the moves this member may make, and the timeline with a comment box. */
 export function TaskDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const { data, isPending, isError } = useTask(id);
+  const { data: board } = useTasks();
+  const project = board?.projects?.find((p) => p.id === data?.task.projectId) ?? null;
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {
@@ -130,16 +132,17 @@ export function TaskDialog({ id, onClose }: { id: number; onClose: () => void })
             </button>
           </div>
         )}
-        {data && <Body detail={data} onClose={onClose} onEdit={() => setEditing(true)} />}
+        {data && <Body detail={data} projectName={project?.name ?? ''} onClose={onClose} onEdit={() => setEditing(true)} />}
       </div>
-      {editing && data && <TaskEditor task={data.task} onClose={() => setEditing(false)} />}
+      {editing && data && project && <TaskEditor project={project} task={data.task} onClose={() => setEditing(false)} />}
     </div>
   );
 }
 
-function Body({ detail, onClose, onEdit }: { detail: TaskDetail; onClose: () => void; onEdit: () => void }) {
+function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; projectName: string; onClose: () => void; onEdit: () => void }) {
   const t = detail.task;
-  const actor = useTaskActor()(t);
+  // Outside the task's project: everything reads, nothing is offered.
+  const actor = useTaskAccess()(t);
   const { moveTo, canMove, busy } = useTaskMover();
   const del = useDeleteTask();
   const comment = useCommentTask();
@@ -217,9 +220,17 @@ function Body({ detail, onClose, onEdit }: { detail: TaskDetail; onClose: () => 
     <>
       <div className="flex items-start gap-3 border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
         <div className="min-w-0 flex-1">
-          <span data-testid="task-status" className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_PILL[t.status]}`}>
-            {TASK_STATUS_LABEL[t.status]}
-          </span>
+          <p className="flex min-w-0 flex-wrap items-center gap-2">
+            <span data-testid="task-status" className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_PILL[t.status]}`}>
+              {TASK_STATUS_LABEL[t.status]}
+            </span>
+            {projectName && <span className="truncate text-xs font-semibold text-slate-400">{projectName}</span>}
+            {!actor.canComment && (
+              <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-navy-700 dark:text-slate-300">
+                <Eye size={12} /> Chỉ xem
+              </span>
+            )}
+          </p>
           <h3 className="mt-1.5 break-words text-lg font-bold leading-snug text-slate-800 dark:text-slate-100">{t.title}</h3>
         </div>
         {actor.isReviewer && (
@@ -307,36 +318,38 @@ function Body({ detail, onClose, onEdit }: { detail: TaskDetail; onClose: () => 
         </section>
       </div>
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void send();
-        }}
-        className="flex items-end gap-2 border-t border-slate-100 p-3 sm:p-4 dark:border-navy-700"
-      >
-        <label className="min-w-0 flex-1">
-          <span className="sr-only">Bình luận</span>
-          <textarea
-            ref={box}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={onKey}
-            rows={1}
-            maxLength={2000}
-            enterKeyHint="send"
-            placeholder="Viết bình luận"
-            className="block min-h-[44px] w-full resize-none overflow-y-auto rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={!text.trim() || comment.isPending}
-          aria-label="Gửi bình luận"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-40"
+      {actor.canComment && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send();
+          }}
+          className="flex items-end gap-2 border-t border-slate-100 p-3 sm:p-4 dark:border-navy-700"
         >
-          {comment.isPending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
-        </button>
-      </form>
+          <label className="min-w-0 flex-1">
+            <span className="sr-only">Bình luận</span>
+            <textarea
+              ref={box}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={onKey}
+              rows={1}
+              maxLength={2000}
+              enterKeyHint="send"
+              placeholder="Viết bình luận"
+              className="block min-h-[44px] w-full resize-none overflow-y-auto rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={!text.trim() || comment.isPending}
+            aria-label="Gửi bình luận"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-40"
+          >
+            {comment.isPending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+          </button>
+        </form>
+      )}
     </>
   );
 }

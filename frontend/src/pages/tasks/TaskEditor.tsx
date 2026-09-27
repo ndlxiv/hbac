@@ -1,4 +1,4 @@
-import { friendlyError, TASK_PRIORITY_LABEL, type Task, type TaskInput, type TaskLink, type TaskPriority } from '@hbac/contract';
+import { friendlyError, TASK_PRIORITY_LABEL, type Project, type Task, type TaskInput, type TaskLink, type TaskPriority } from '@hbac/contract';
 import { Loader2, Plus, Search, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useToast } from '../../contexts/toast';
@@ -11,8 +11,13 @@ const FIELD =
 const LABEL = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300';
 const PRIORITIES: TaskPriority[] = ['low', 'normal', 'high'];
 
-/** Create a task (task = null) or edit one. */
-export function TaskEditor({ task, onClose, onSaved }: { task: Task | null; onClose: () => void; onSaved?: (t: Task) => void }) {
+/** Create a task in a project (task = null) or edit one. Only the project's members can be assigned. */
+export function TaskEditor({ project, task, onClose, onSaved }: {
+  project: Project;
+  task: Task | null;
+  onClose: () => void;
+  onSaved?: (t: Task) => void;
+}) {
   const save = useSaveTask();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -25,14 +30,14 @@ export function TaskEditor({ task, onClose, onSaved }: { task: Task | null; onCl
   const [links, setLinks] = useState<TaskLink[]>(task?.links ?? []);
   const [q, setQ] = useState('');
 
-  // Current members, plus anyone already on the task (so an edit never silently drops them).
+  // The project's members who are current club members, plus anyone already on
+  // the task (so an edit never silently drops them).
   const people = useMemo(() => {
-    const current = (appData?.members ?? []).filter((m) => m.active && m.status === 'active');
-    const extra = (task?.assignees ?? []).filter((a) => !current.some((m) => m.memberId === a.memberId));
-    return [...current.map((m) => ({ memberId: m.memberId, fullName: m.fullName })), ...extra].sort((a, b) =>
-      a.fullName.localeCompare(b.fullName, 'vi'),
-    );
-  }, [appData, task]);
+    const current = new Set((appData?.members ?? []).filter((m) => m.active && m.status === 'active').map((m) => m.memberId));
+    const inProject = project.members.filter((m) => current.has(m.memberId)).map((m) => ({ memberId: m.memberId, fullName: m.fullName }));
+    const extra = (task?.assignees ?? []).filter((a) => !inProject.some((m) => m.memberId === a.memberId));
+    return [...inProject, ...extra].sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi'));
+  }, [appData, project, task]);
   const shown = useMemo(() => {
     const needle = fold(q.trim());
     return needle ? people.filter((p) => fold(p.fullName).includes(needle)) : people;
@@ -48,7 +53,7 @@ export function TaskEditor({ task, onClose, onSaved }: { task: Task | null; onCl
     if (cleanLinks.some((l) => !l.url.startsWith('https://'))) return toast.error('Link phải bắt đầu bằng https://');
     const data: TaskInput = { title, description, assigneeIds, dueDate: dueDate || null, priority, links: cleanLinks };
     try {
-      const saved = await save.mutateAsync({ id: task?.id ?? null, data });
+      const saved = await save.mutateAsync({ id: task?.id ?? null, projectId: project.id, data });
       toast.success(task ? 'Đã lưu task' : 'Đã tạo task');
       onSaved?.(saved);
       onClose();
@@ -68,7 +73,10 @@ export function TaskEditor({ task, onClose, onSaved }: { task: Task | null; onCl
         className="modal-in relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800"
       >
         <div className="flex items-center justify-between border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
-          <p className="font-bold text-slate-800 dark:text-slate-100">{task ? 'Sửa task' : 'Tạo task'}</p>
+          <div className="min-w-0">
+            <p className="font-bold text-slate-800 dark:text-slate-100">{task ? 'Sửa task' : 'Tạo task'}</p>
+            <p className="truncate text-xs text-slate-500 dark:text-slate-400">{project.name}</p>
+          </div>
           <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
             <X size={18} />
           </button>

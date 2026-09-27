@@ -1,5 +1,5 @@
 import {
-  TASK_STATUSES, type TaskInput, type TaskLink, type TaskMove, type TaskPriority, type TaskStatus,
+  TASK_STATUSES, type ProjectInput, type ProjectRole, type TaskInput, type TaskLink, type TaskMove, type TaskPriority, type TaskStatus,
 } from '@hbac/contract';
 import { badRequest } from '../lib/errors';
 
@@ -73,6 +73,32 @@ export function sanitizeTask(raw: unknown): TaskInput {
   if (assigneeIds.length === 0) throw badRequest('Giao cho ít nhất một người.');
   if (assigneeIds.length > ASSIGNEES_MAX) throw badRequest(`Tối đa ${ASSIGNEES_MAX} người được giao.`);
   return { title, description, assigneeIds, dueDate: dueRaw || null, priority, links: sanitizeLinks(d.links) };
+}
+
+export const PROJECT_NAME_MAX = 80;
+export const PROJECT_DESCRIPTION_MAX = 500;
+export const PROJECT_MEMBERS_MAX = 200;
+
+/** A project: a name, a description, and its members with their roles (at least one manager). */
+export function sanitizeProject(raw: unknown): ProjectInput {
+  const d = (raw ?? {}) as Partial<Record<keyof ProjectInput, unknown>>;
+  const name = String(d.name ?? '').trim().replace(/\s+/g, ' ');
+  const description = String(d.description ?? '').trim();
+  if (!name) throw badRequest('Dự án cần có tên.');
+  if (name.length > PROJECT_NAME_MAX) throw badRequest(`Tên dự án tối đa ${PROJECT_NAME_MAX} ký tự.`);
+  if (description.length > PROJECT_DESCRIPTION_MAX) throw badRequest(`Mô tả tối đa ${PROJECT_DESCRIPTION_MAX} ký tự.`);
+  if (!Array.isArray(d.members)) throw badRequest('Danh sách thành viên dự án không hợp lệ.');
+  const byId = new Map<string, ProjectRole>();
+  for (const m of d.members as Array<Record<string, unknown>>) {
+    const memberId = String(m?.memberId ?? '');
+    const role = m?.role;
+    if (!/^\d+$/.test(memberId) || (role !== 'manager' && role !== 'member')) throw badRequest('Thành viên dự án không hợp lệ.');
+    byId.set(memberId, role);
+  }
+  if (byId.size > PROJECT_MEMBERS_MAX) throw badRequest(`Tối đa ${PROJECT_MEMBERS_MAX} thành viên mỗi dự án.`);
+  const members = [...byId].map(([memberId, role]) => ({ memberId, role }));
+  if (!members.some((m) => m.role === 'manager')) throw badRequest('Dự án cần ít nhất một người quản lý.');
+  return { name, description, members };
 }
 
 export function sanitizeComment(raw: unknown): string {

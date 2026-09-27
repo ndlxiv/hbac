@@ -1,22 +1,27 @@
 import {
-  type Me, type Ok, type Task, type TaskActivity, type TaskBoard, type TaskCard, type TaskDetail, type TaskInput,
-  type TaskLink, type TaskPerson, taskMoveProblem,
+  canManageProject, taskAccess, taskMoveProblem,
+  type Me, type Ok, type Project, type ProjectInput, type ProjectRole, type Task, type TaskAccess, type TaskActivity,
+  type TaskBoard, type TaskCard, type TaskDetail, type TaskInput, type TaskLink, type TaskPerson,
 } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import {
-  boardRev, commenterIds, currentMemberIds, deleteTaskRow, getTaskRow, insertComment, insertTask, listActivity, listTaskRows, memberNames, moveTaskRow,
-  tasksDueOn, updateTaskRow, type AssigneeRow, type TaskRow,
+  boardRev, commenterIds, currentMemberIds, deleteProjectRow, deleteTaskRow, getProjectRow, getTaskRow, insertComment,
+  insertProject, insertTask, listActivity, listTaskRows, memberNames, moveTaskRow, openAssignments, projectManagerIds,
+  projectRoleOf, tasksDueOn, updateProjectRow, updateTaskRow,
+  type AssigneeRow, type ProjectMemberRow, type ProjectRow, type TaskRow,
 } from '../db/tasks';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { deliver, deliverEach } from './inbox';
 import { can } from './rbac';
-import { changedFields, editSummary, moveEvent, sanitizeComment, sanitizeMove, sanitizeTask, vnDate } from './task-rules';
+import { changedFields, editSummary, moveEvent, sanitizeComment, sanitizeMove, sanitizeProject, sanitizeTask, vnDate } from './task-rules';
 
 /**
- * The task board (Plan L). The rules are in task-rules.ts; this file reads,
- * decides with them, writes, and then tells the people concerned through the
- * in-app inbox (after the write, never throwing).
+ * Projects and their task boards (Plans L, M). Every current member reads
+ * everything; what they may change comes from their role in the task's project
+ * (taskAccess, in the contract). The rules are pure (task-rules.ts, contract);
+ * this file reads, decides with them, writes, and then tells the people
+ * concerned through the in-app inbox (after the write, never throwing).
  */
 
 const iso = (utc: string) => `${utc.replace(' ', 'T')}Z`;
@@ -27,6 +32,7 @@ const clip = (s: string, n = 200) => (s.length > n ? `${s.slice(0, n - 1)}…` :
 function toCard(r: TaskRow, assignees: AssigneeRow[]): TaskCard {
   return {
     id: r.id,
+    projectId: r.project_id,
     title: r.title,
     status: r.status,
     priority: r.priority,
@@ -44,6 +50,16 @@ function toTask(r: TaskRow, assignees: AssigneeRow[]): Task {
   return { ...toCard(r, assignees), description: r.description, links: JSON.parse(r.links) as TaskLink[], createdAt: iso(r.created_at) };
 }
 
+function toProject(p: ProjectRow, members: ProjectMemberRow[]): Project {
+  return {
+    id: p.id,
+    name: p.name,
+    description: p.description,
+    members: members.map((m) => ({ memberId: String(m.member_id), fullName: m.full_name, role: m.role })),
+    createdBy: person(p.created_by, p.created_by_name),
+  };
+}
+
 /** The board is for current members; alumni settle old bills, they do not take on work. */
 function mustBeCurrent(me: Me): void {
   if (me.status !== 'active') throw forbidden('tasks: alumni');
@@ -55,23 +71,46 @@ async function load(env: Env, id: number): Promise<{ row: TaskRow; assignees: As
   return { row: task, assignees };
 }
 
-const isReviewer = (me: Me, row: TaskRow) => row.created_by === Number(me.memberId) || can(me, 'tasks.manage');
+async function loadProject(env: Env, id: number): Promise<{ project: ProjectRow; members: ProjectMemberRow[] }> {
+  const { project, members } = await getProjectRow(env.DB, id);
+  if (!project) throw notFound('Không tìm thấy dự án.');
+  return { project, members };
+}
 
-/** Only current members can be given work; `keep` are people already on the task. */
-async function checkAssignees(env: Env, input: TaskInput, keep: number[] = []): Promise<void> {
+/** What the caller may do on this task, from their role in its project. */
+async function accessTo(env: Env, me: Me, row: TaskRow, assignees: AssigneeRow[]): Promise<TaskAccess> {
+  const meId = Number(me.memberId);
+  const role = await projectRoleOf(env.DB, row.project_id, meId);
+  return taskAccess(role, can(me, 'tasks.manage'), assignees.some((a) => a.member_id === meId));
+}
+
+/**
+ * Assignees must be members of the project and current club members; `keep` are
+ * people already on the task (allowed to stay even if they have since left the club).
+ */
+async function checkAssignees(env: Env, projectId: number, input: TaskInput, keep: number[] = []): Promise<void> {
   const ids = input.assigneeIds.map(Number);
+  const { members } = await getProjectRow(env.DB, projectId);
+  const inProject = new Set(members.map((m) => m.member_id));
+  if (ids.some((id) => !inProject.has(id))) throw badRequest('Chỉ giao việc được cho thành viên của dự án.');
   const ok = new Set([...(await currentMemberIds(env.DB, ids)), ...keep]);
   if (ids.some((id) => !ok.has(id))) throw badRequest('Chỉ giao việc được cho thành viên đang sinh hoạt.');
 }
 
-/** The board, or only its revision when the caller already holds that revision (the usual poll). */
+/** Projects and cards, or only the revision when the caller already holds it (the usual poll). */
 export async function listTasks(env: Env, me: Me, since: unknown): Promise<TaskBoard> {
   mustBeCurrent(me);
-  if (typeof since === 'number' && since === (await boardRev(env.DB))) return { rev: since, cards: null };
-  const { rev, tasks, assignees } = await listTaskRows(env.DB);
+  if (typeof since === 'number' && since === (await boardRev(env.DB))) return { rev: since, cards: null, projects: null };
+  const { rev, projects, members, tasks, assignees } = await listTaskRows(env.DB);
   const byTask = new Map<number, AssigneeRow[]>();
   for (const a of assignees) byTask.set(a.task_id, [...(byTask.get(a.task_id) ?? []), a]);
-  return { rev, cards: tasks.map((t) => toCard(t, byTask.get(t.id) ?? [])) };
+  const byProject = new Map<number, ProjectMemberRow[]>();
+  for (const m of members) byProject.set(m.project_id, [...(byProject.get(m.project_id) ?? []), m]);
+  return {
+    rev,
+    cards: tasks.map((t) => toCard(t, byTask.get(t.id) ?? [])),
+    projects: projects.map((p) => toProject(p, byProject.get(p.id) ?? [])),
+  };
 }
 
 export async function getTask(env: Env, me: Me, id: number): Promise<TaskDetail> {
@@ -103,11 +142,92 @@ function assignedNotice(task: { id: number; title: string; dueDate: string | nul
   return { ids: to, n: { kind: 'TASK_ASSIGNED' as const, title: `Việc mới: ${task.title}`, body: `${by} giao cho bạn.${due}`, link: linkTo(task.id) } };
 }
 
-export async function createTask(env: Env, me: Me, raw: unknown): Promise<Task> {
+// --- Projects ----------------------------------------------------------------
+
+/** Members of a project must be current club members; `keep` are people already in it. */
+async function checkProjectMembers(env: Env, input: ProjectInput, keep: number[] = []): Promise<void> {
+  const ids = input.members.map((m) => Number(m.memberId));
+  const ok = new Set([...(await currentMemberIds(env.DB, ids)), ...keep]);
+  if (ids.some((id) => !ok.has(id))) throw badRequest('Chỉ thêm được thành viên đang sinh hoạt vào dự án.');
+}
+
+async function tellAdded(env: Env, me: Me, projectId: number, name: string, ids: number[]): Promise<void> {
+  const to = ids.filter((m) => m !== Number(me.memberId));
+  if (to.length) {
+    await deliver(env, to, { kind: 'PROJECT_ADDED', title: `Bạn được thêm vào dự án: ${name}`, body: `${me.fullName} đã thêm bạn.`, link: `/tasks?project=${projectId}` });
+  }
+}
+
+async function projectOut(env: Env, id: number): Promise<Project> {
+  const { project, members } = await loadProject(env, id);
+  return toProject(project, members);
+}
+
+/** tasks.manage (checked by the router). The creator is always a manager of what they create. */
+export async function createProject(env: Env, me: Me, raw: unknown): Promise<Project> {
   mustBeCurrent(me);
+  const draft = sanitizeProject({ ...(raw as object), members: [...(((raw as ProjectInput | null)?.members) ?? []), { memberId: me.memberId, role: 'manager' }] });
+  await checkProjectMembers(env, draft);
+  let id: number;
+  try {
+    id = await insertProject(env.DB, draft, Number(me.memberId));
+  } catch (e) {
+    if (String(e).includes('UNIQUE')) throw badRequest('Đã có dự án cùng tên.');
+    throw e;
+  }
+  await logEvent(env.DB, 'INFO', 'CREATE_PROJECT', `#${id} "${draft.name}"`, me.fullName);
+  await tellAdded(env, me, id, draft.name, draft.members.map((m) => Number(m.memberId)));
+  return projectOut(env, id);
+}
+
+/** Its managers or tasks.manage. Someone with unfinished tasks cannot be removed until they are reassigned. */
+export async function updateProject(env: Env, me: Me, id: number, raw: unknown): Promise<Project> {
+  mustBeCurrent(me);
+  const { members } = await loadProject(env, id);
+  const role = members.find((m) => m.member_id === Number(me.memberId))?.role ?? null;
+  if (!canManageProject(role, can(me, 'tasks.manage'))) throw forbidden(`updateProject #${id}`);
+  const input = sanitizeProject(raw);
+  const before = members.map((m) => m.member_id);
+  await checkProjectMembers(env, input, before);
+  const after = new Set(input.members.map((m) => Number(m.memberId)));
+  const removed = before.filter((m) => !after.has(m));
+  const stuck = await openAssignments(env.DB, id, removed);
+  if (stuck.length) throw badRequest(`Giao lại các task sau trước khi bỏ người khỏi dự án: ${stuck.join(', ')}.`);
+  try {
+    await updateProjectRow(env.DB, id, input);
+  } catch (e) {
+    if (String(e).includes('UNIQUE')) throw badRequest('Đã có dự án cùng tên.');
+    throw e;
+  }
+  await logEvent(env.DB, 'INFO', 'UPDATE_PROJECT', `#${id} "${input.name}"`, me.fullName);
+  await tellAdded(env, me, id, input.name, [...after].filter((m) => !before.includes(m)));
+  return projectOut(env, id);
+}
+
+/** Its managers or tasks.manage, and only once it has no tasks left. */
+export async function deleteProject(env: Env, me: Me, id: number): Promise<Ok> {
+  mustBeCurrent(me);
+  const { project, members } = await loadProject(env, id);
+  const role = members.find((m) => m.member_id === Number(me.memberId))?.role ?? null;
+  if (!canManageProject(role, can(me, 'tasks.manage'))) throw forbidden(`deleteProject #${id}`);
+  const left = await deleteProjectRow(env.DB, id);
+  if (left > 0) throw badRequest(`Dự án còn ${left} task. Xoá hết task trước khi xoá dự án.`);
+  await logEvent(env.DB, 'INFO', 'DELETE_PROJECT', `#${id} "${project.name}"`, me.fullName);
+  return { success: true };
+}
+
+// --- Tasks -------------------------------------------------------------------
+
+/** A project's managers or tasks.manage; assignees must be in the project. */
+export async function createTask(env: Env, me: Me, projectId: number, raw: unknown): Promise<Task> {
+  mustBeCurrent(me);
+  if (!Number.isInteger(projectId) || projectId <= 0) throw badRequest('Dự án không hợp lệ.');
+  const { members } = await loadProject(env, projectId);
+  const role: ProjectRole | null = members.find((m) => m.member_id === Number(me.memberId))?.role ?? null;
+  if (!canManageProject(role, can(me, 'tasks.manage'))) throw forbidden(`createTask in project #${projectId}`);
   const input = sanitizeTask(raw);
-  await checkAssignees(env, input);
-  const id = await insertTask(env.DB, input, Number(me.memberId));
+  await checkAssignees(env, projectId, input);
+  const id = await insertTask(env.DB, projectId, input, Number(me.memberId));
   await logEvent(env.DB, 'INFO', 'CREATE_TASK', `#${id} "${input.title}"`, me.fullName);
   const others = input.assigneeIds.map(Number).filter((m) => m !== Number(me.memberId));
   const notice = assignedNotice({ id, title: input.title, dueDate: input.dueDate }, me.fullName, others);
@@ -118,7 +238,7 @@ export async function createTask(env: Env, me: Me, raw: unknown): Promise<Task> 
 export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Promise<Task> {
   mustBeCurrent(me);
   const { row, assignees } = await load(env, id);
-  if (!isReviewer(me, row)) throw forbidden(`updateTask #${id}`);
+  if (!(await accessTo(env, me, row, assignees)).isReviewer) throw forbidden(`updateTask #${id}`);
   const input = sanitizeTask(raw);
   const before: TaskInput = {
     title: row.title,
@@ -128,10 +248,10 @@ export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Pr
     priority: row.priority,
     links: JSON.parse(row.links) as TaskLink[],
   };
-  // Someone already on the task stays allowed even if they have since left: removing them is the editor's call.
-  await checkAssignees(env, input, assignees.map((a) => a.member_id));
-  const names = new Map(assignees.map((a) => [String(a.member_id), a.full_name]));
   const added = input.assigneeIds.filter((m) => !before.assigneeIds.includes(m));
+  // Newcomers must be in the project; people already on the task may stay.
+  await checkAssignees(env, row.project_id, { ...input, assigneeIds: added }, []);
+  const names = new Map(assignees.map((a) => [String(a.member_id), a.full_name]));
   for (const [mid, name] of await memberNames(env.DB, added.map(Number))) names.set(String(mid), name);
   await updateTaskRow(env.DB, id, input, Number(me.memberId), editSummary(before, input, names));
 
@@ -164,7 +284,7 @@ export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Pr
 export async function deleteTask(env: Env, me: Me, id: number): Promise<Ok> {
   mustBeCurrent(me);
   const { row, assignees } = await load(env, id);
-  if (!isReviewer(me, row)) throw forbidden(`deleteTask #${id}`);
+  if (!(await accessTo(env, me, row, assignees)).isReviewer) throw forbidden(`deleteTask #${id}`);
   await deleteTaskRow(env.DB, id);
   await logEvent(env.DB, 'INFO', 'DELETE_TASK', `#${id} "${row.title}"`, me.fullName);
   const concerned = [...new Set([row.created_by, ...assignees.map((a) => a.member_id)])].filter((m) => m !== Number(me.memberId));
@@ -181,11 +301,11 @@ export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Prom
   const { row, assignees } = await load(env, id);
   const meId = Number(me.memberId);
   if (row.status !== move.from) throw badRequest('Task vừa được người khác chuyển cột. Bảng đã được tải lại.');
-  const problem = taskMoveProblem(move.from, move.to, {
-    isAssignee: assignees.some((a) => a.member_id === meId),
-    isReviewer: isReviewer(me, row),
-  }, move.note);
+  const access = await accessTo(env, me, row, assignees);
   // Rules of this task, not permissions: a 400 keeps the exact reason on screen.
+  const problem = access.canComment
+    ? taskMoveProblem(move.from, move.to, access, move.note)
+    : 'Bạn không thuộc dự án này nên chỉ xem được.';
   if (problem) throw badRequest(problem);
   if (!(await moveTaskRow(env.DB, id, move.from, move.to, meId, move.note ?? ''))) {
     throw badRequest('Task vừa được người khác chuyển cột. Bảng đã được tải lại.');
@@ -194,13 +314,16 @@ export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Prom
   const note = move.note ? ` "${clip(move.note)}"` : '';
   const workers = assignees.map((a) => a.member_id).filter((m) => m !== meId);
   switch (moveEvent(move.from, move.to)) {
-    case 'submitted':
-      if (row.created_by !== meId) {
-        await deliver(env, [row.created_by], {
+    case 'submitted': {
+      // The task's creator and the project's managers review it.
+      const reviewers = [...new Set([row.created_by, ...(await projectManagerIds(env.DB, row.project_id))])].filter((m) => m !== meId);
+      if (reviewers.length) {
+        await deliver(env, reviewers, {
           kind: 'TASK_SUBMITTED', title: `Chờ duyệt: ${row.title}`, body: `${me.fullName} đã nộp.${note}`, link: linkTo(id),
         });
       }
       break;
+    }
     case 'approved':
       if (workers.length) await deliver(env, workers, { kind: 'TASK_APPROVED', title: `Đã duyệt: ${row.title}`, body: `${me.fullName} đã duyệt task.`, link: linkTo(id) });
       break;
@@ -216,10 +339,12 @@ export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Prom
   return one(env, id);
 }
 
+/** Members of the task's project (and tasks.manage holders) only; everyone else reads. */
 export async function commentTask(env: Env, me: Me, id: number, raw: unknown): Promise<Ok> {
   mustBeCurrent(me);
   const body = sanitizeComment(raw);
   const [{ row, assignees }, commenters] = await Promise.all([load(env, id), commenterIds(env.DB, id)]);
+  if (!(await accessTo(env, me, row, assignees)).canComment) throw badRequest('Chỉ thành viên dự án mới bình luận được.');
   const meId = Number(me.memberId);
   await insertComment(env.DB, id, meId, body);
   // The task's people (creator, assignees) and anyone already in the discussion; never the writer.
@@ -251,4 +376,3 @@ export async function remindTasksDue(env: Env, nowMs = Date.now()): Promise<void
     }
   }
 }
-

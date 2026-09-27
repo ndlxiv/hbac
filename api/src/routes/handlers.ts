@@ -29,7 +29,9 @@ import {
   deleteAnnouncement, emailAnnouncement, getAnnouncementReceipts, listAnnouncements, listMyNotifications, markNotificationsRead,
   sendAnnouncement,
 } from '../domain/inbox';
-import { commentTask, createTask, deleteTask, getTask, listTasks, moveTask, updateTask } from '../domain/tasks';
+import {
+  commentTask, createProject, createTask, deleteProject, deleteTask, getTask, listTasks, moveTask, updateProject, updateTask,
+} from '../domain/tasks';
 import { checkIn, createEvent, deleteEvent, getEvent, getMyAttendance, listEvents, presentEvent, setAttendance, updateEvent } from '../domain/club-events';
 import {
   getAllPendingPayments, getDashboardData, getMyDebts, getPendingBills, getPendingCounts,
@@ -145,7 +147,10 @@ export const handlers: Record<ActionName, Handler> = {
 
   listTasks: (env, m, [since]) => listTasks(env, must(m), since),
   getTask: (env, m, [id]) => getTask(env, must(m), Number(id)),
-  createTask: (env, m, [data]) => createTask(env, must(m), data),
+  createProject: (env, m, [data]) => createProject(env, must(m), data),
+  updateProject: (env, m, [id, data]) => updateProject(env, must(m), Number(id), data),
+  deleteProject: (env, m, [id]) => deleteProject(env, must(m), Number(id)),
+  createTask: (env, m, [projectId, data]) => createTask(env, must(m), Number(projectId), data),
   updateTask: (env, m, [id, data]) => updateTask(env, must(m), Number(id), data),
   deleteTask: (env, m, [id]) => deleteTask(env, must(m), Number(id)),
   moveTask: (env, m, [id, move]) => moveTask(env, must(m), Number(id), move),

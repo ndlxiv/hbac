@@ -86,12 +86,15 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
   emailAnnouncement: { sent: 0, failed: 0, pending: 0, stopped: null },
   listTasks: {
     rev: 1,
+    projects: [
+      { id: 1, name: 'Truyền thông HBAAC', description: 'Poster, video, fanpage', members: [{ memberId: '1', fullName: 'Nguyễn Văn An', role: 'manager' }], createdBy: { memberId: '1', fullName: 'Nguyễn Văn An' } },
+    ],
     cards: [
-      { id: 1, title: 'Thiết kế poster HBAAC', status: 'doing', priority: 'high', dueDate: '2026-10-05', assignees: [{ memberId: '1', fullName: 'Nguyễn Văn An' }], createdBy: { memberId: '1', fullName: 'Nguyễn Văn An' }, updatedAt: '2026-09-26T02:00:00Z', doneAt: null, commentCount: 1, linkCount: 1 },
+      { id: 1, projectId: 1, title: 'Thiết kế poster HBAAC', status: 'doing', priority: 'high', dueDate: '2026-10-05', assignees: [{ memberId: '1', fullName: 'Nguyễn Văn An' }], createdBy: { memberId: '1', fullName: 'Nguyễn Văn An' }, updatedAt: '2026-09-26T02:00:00Z', doneAt: null, commentCount: 1, linkCount: 1 },
     ],
   },
   getTask: {
-    task: { id: 1, title: 'Thiết kế poster HBAAC', status: 'doing', priority: 'high', dueDate: '2026-10-05', assignees: [{ memberId: '1', fullName: 'Nguyễn Văn An' }], createdBy: { memberId: '1', fullName: 'Nguyễn Văn An' }, updatedAt: '2026-09-26T02:00:00Z', doneAt: null, commentCount: 1, linkCount: 1, description: 'Khổ A3.', links: [{ url: 'https://docs.google.com/presentation/d/x/edit', title: 'Bản nháp' }], createdAt: '2026-09-25T02:00:00Z' },
+    task: { id: 1, projectId: 1, title: 'Thiết kế poster HBAAC', status: 'doing', priority: 'high', dueDate: '2026-10-05', assignees: [{ memberId: '1', fullName: 'Nguyễn Văn An' }], createdBy: { memberId: '1', fullName: 'Nguyễn Văn An' }, updatedAt: '2026-09-26T02:00:00Z', doneAt: null, commentCount: 1, linkCount: 1, description: 'Khổ A3.', links: [{ url: 'https://docs.google.com/presentation/d/x/edit', title: 'Bản nháp' }], createdAt: '2026-09-25T02:00:00Z' },
     activity: [{ id: 1, kind: 'created', by: { memberId: '1', fullName: 'Nguyễn Văn An' }, body: '', fromStatus: null, toStatus: null, at: '2026-09-25T02:00:00Z' }],
   },
   listBanksAdmin: [

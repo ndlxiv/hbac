@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 93 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 96 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -290,24 +290,32 @@ Alumni are never in it.
   (`domain/events.ts` is the unrelated in-app notification events).
 - Members see their own attendance on their profile page, not a separate page.
 
-### Tasks (Kanban)
+### Projects and tasks (Kanban)
 
-`/tasks`: one board for the club, four columns (Cần làm, Đang làm, Chờ duyệt,
-Hoàn thành). Every current member sees every task; alumni have no board (the
-server refuses them too).
+`/tasks`: projects, each with a board of four columns (Cần làm, Đang làm, Chờ
+duyệt, Hoàn thành), and "Việc của tôi" across projects. Modelled on OpenProject.
 
-- Creating is `tasks.manage`. The **creator reviews**: assignees move Cần làm ↔
-  Đang làm and submit; only the creator or a `tasks.manage` holder approves,
-  reopens, edits, deletes, or sends a submitted task back (a note is required).
-  The rule is one pure function, `taskMoveProblem` in the contract, used by the
-  server and by the UI to offer only the moves that will succeed.
+| | Read | Comment, be assigned, move own tasks | Create/edit/review/delete tasks, edit members |
+|---|---|---|---|
+| Not in the project | yes (**read-only**, decided 27/09/2026) | no | no |
+| Project member | yes | yes | no |
+| Project manager, or `tasks.manage` | yes | yes | yes |
+
+- `tasks.manage` ("Quản lý dự án & công việc") also creates projects; the
+  creator becomes a manager. Members are chosen one by one; a project keeps at
+  least one manager; someone with unfinished tasks cannot be removed until they
+  are reassigned; only an empty project can be deleted. Alumni see nothing.
+- The rules are pure functions in the contract (`taskAccess`,
+  `canManageProject`, `taskMoveProblem`), used by the server to decide and by the
+  UI to offer only what will succeed. Assignees must be project members.
 - A move carries the column the caller saw (`from`); if the task has moved
   since, it is refused instead of applied to a state nobody saw.
 - Links are https only; their icon (Sheet, Doc, Slides, Form, Drive) comes from
   the address alone (`taskLinkKind`). Files are never read.
 - Comments and history share one table, `task_activity`.
-- In-app notifications only, to the task's people (creator, assignees) and, for
-  comments, anyone who has commented; never to the person acting: assigned,
+- In-app notifications only, to the task's people (creator, assignees; managers
+  too when a task is submitted) and, for comments, anyone who has commented;
+  never to the person acting: added to a project, assigned,
   comment, submitted, approved, sent back, reopened, details edited, taken off,
   deleted, and due tomorrow (the 09:00 cron). Starting or pausing work tells
   nobody. The nav count (`tasksForMe`) rides `getPendingCounts`.

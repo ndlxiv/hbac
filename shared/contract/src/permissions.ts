@@ -51,8 +51,8 @@ export const PERMISSIONS = {
     group: 'Thành viên',
   },
   'tasks.manage': {
-    label: 'Giao việc',
-    description: 'Tạo task, giao cho thành viên; sửa, xoá, duyệt hoặc trả lại mọi task trên bảng công việc.',
+    label: 'Quản lý dự án & công việc',
+    description: 'Tạo dự án; làm quản lý ở mọi dự án: thành viên dự án, tạo, giao, sửa, xoá, duyệt task.',
     group: 'Thành viên',
   },
   'notifications.send': {
