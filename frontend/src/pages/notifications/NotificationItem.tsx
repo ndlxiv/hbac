@@ -48,7 +48,8 @@ export function NotificationItem({
   n: AppNotification;
   onOpen: (n: AppNotification) => void;
   compact?: boolean;
-  /** Shown on unread rows: "Đánh dấu là đã đọc", or "Xác nhận đã đọc" when the sender asked for it. */
+  /** "Xác nhận đã đọc", only on an unread announcement whose sender asked for confirmation.
+   *  Other notifications are read by opening them, or by "mark all as read". */
   onMarkRead?: (n: AppNotification) => void;
   marking?: boolean;
 }) {
@@ -84,19 +85,15 @@ export function NotificationItem({
         </span>
         {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-label="Chưa đọc" />}
       </button>
-      {!n.read && onMarkRead && (
+      {needsAck && onMarkRead && (
         <button
           onClick={() => onMarkRead(n)}
           disabled={marking}
           // Under the text on phones (aligned with it, past the icon), beside it from sm.
-          className={`ml-12 flex w-fit shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors sm:ml-0 sm:self-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 ${
-            needsAck
-              ? 'bg-amber-500 text-white hover:bg-amber-600'
-              : 'text-brand-700 hover:bg-brand-100 dark:text-brand-300 dark:hover:bg-brand-500/15'
-          }`}
+          className="ml-12 flex w-fit shrink-0 items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 sm:ml-0 sm:self-center"
         >
           {marking ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
-          {needsAck ? 'Xác nhận đã đọc' : 'Đánh dấu là đã đọc'}
+          Xác nhận đã đọc
         </button>
       )}
     </div>
