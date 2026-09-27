@@ -1,6 +1,6 @@
 import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, User, X } from 'lucide-react';
 import { legacyPath } from '@hbac/contract';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AppSkeleton } from './components/AppSkeleton';
 import { NavIcon } from './components/ui/NavIcon';
@@ -8,6 +8,7 @@ import { ThemeToggle } from './components/ui/ThemeToggle';
 import { useAuth } from './contexts/auth';
 import { NotificationBell } from './pages/notifications/NotificationBell';
 import { navFor, paths, type NavItem } from './routes/paths';
+import { useSidebarState } from './routes/sidebar-state';
 import { useMyProfile, usePendingCounts } from './services/queries';
 import { prefetchMemberArea } from './routes/lazy-pages';
 import * as ui from './components/ui/styles';
@@ -28,13 +29,20 @@ export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [collapsed, setCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem('hbac-sidebar') === 'collapsed';
-    } catch {
-      return false;
-    }
-  });
+  // Narrow or full by screen width and page (routes/sidebar-state.ts); a click wins where it was made.
+  const { collapsed, toggle: toggleSidebar } = useSidebarState(location.pathname);
+  // A narrow sidebar opens over the page while the pointer (or keyboard focus) is on it.
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<number | undefined>(undefined);
+  const startPeek = () => {
+    window.clearTimeout(peekTimer.current);
+    if (collapsed) peekTimer.current = window.setTimeout(() => setPeek(true), 200);
+  };
+  const endPeek = () => {
+    window.clearTimeout(peekTimer.current);
+    setPeek(false);
+  };
+  const narrow = collapsed && !peek;
   const [showMore, setShowMore] = useState(false);
 
   const { data: counts } = usePendingCounts();
@@ -72,18 +80,12 @@ export function AppLayout() {
   useEffect(() => prefetchMemberArea(), []);
 
   // Close the mobile sheet whenever the route changes.
-  useEffect(() => setShowMore(false), [location.pathname]);
+  useEffect(() => {
+    setShowMore(false);
+    setPeek(false);
+  }, [location.pathname]);
 
-  const toggleSidebar = () =>
-    setCollapsed((c) => {
-      const next = !c;
-      try {
-        localStorage.setItem('hbac-sidebar', next ? 'collapsed' : 'expanded');
-      } catch {
-        // Blocked storage: the choice just does not persist.
-      }
-      return next;
-    });
+
 
   // Auth is handled by RequireAuth above this layout; by the time we render,
   // a token exists. A missing profile only means the payload is still loading.
@@ -125,13 +127,22 @@ export function AppLayout() {
   return (
     <div className="h-app flex overflow-hidden bg-slate-50 dark:bg-navy-950">
       {/* ===== Desktop sidebar ===== */}
+      {/* The outer box holds the sidebar's place in the layout; the sidebar itself can
+          open wider than it (peek) and then lies over the page instead of pushing it. */}
+      <div className={`relative hidden shrink-0 transition-[width] duration-300 ease-in-out md:block ${collapsed ? 'w-[76px]' : 'w-60 lg:w-64'}`}>
       <aside
-        className={`relative hidden shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 transition-[width] duration-300 ease-in-out md:flex dark:border-navy-800 dark:bg-navy-900 dark:text-white ${collapsed ? 'w-[76px]' : 'w-60 lg:w-64'}`}
+        onMouseEnter={startPeek}
+        onMouseLeave={endPeek}
+        onFocus={startPeek}
+        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && endPeek()}
+        className={`absolute inset-y-0 left-0 z-40 flex flex-col border-r border-slate-200 bg-white text-slate-700 transition-[width,box-shadow] duration-300 ease-in-out dark:border-navy-800 dark:bg-navy-900 dark:text-white ${
+          narrow ? 'w-[76px]' : 'w-60 lg:w-64'
+        } ${collapsed && peek ? 'shadow-2xl' : ''}`}
       >
-        <div className={`flex items-center gap-3 overflow-hidden py-6 transition-[padding] duration-300 [@media(max-height:800px)]:py-4 ${collapsed ? 'px-4' : 'px-[18px]'}`}>
+        <div className={`flex items-center gap-3 overflow-hidden py-6 transition-[padding] duration-300 [@media(max-height:800px)]:py-4 ${narrow ? 'px-4' : 'px-[18px]'}`}>
           <img src="/logo/ava.webp" alt="HBAC" width={44} height={44} decoding="async" className="h-11 w-11 max-w-none shrink-0 rounded-full dark:hidden" />
           <img src="/logo/ava-white.webp" alt="HBAC" width={44} height={44} decoding="async" className="hidden h-11 w-11 max-w-none shrink-0 rounded-full dark:block" />
-          <div className={`min-w-0 transition-opacity duration-200 ${collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
+          <div className={`min-w-0 transition-opacity duration-200 ${narrow ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
             <p className="truncate text-base font-bold leading-tight text-slate-800 dark:text-white">HBAC Hub</p>
             <p className="truncate text-[11px] font-medium leading-snug text-slate-400 dark:text-brand-200/80">
               HUST Business Analytics Club
@@ -153,7 +164,7 @@ export function AppLayout() {
             <NavLink
               key={item.key}
               to={item.path}
-              title={collapsed ? item.label : undefined}
+              title={narrow ? item.label : undefined}
               className={({ isActive }) => sidebarLinkClass(isActive)}
             >
               {({ isActive }) => (
@@ -165,7 +176,7 @@ export function AppLayout() {
                     className={isActive ? 'text-brand-600 dark:text-brand-300' : ''}
                     badge={badgeFor(item.key)}
                   />
-                  <span className={`whitespace-nowrap transition-opacity duration-200 ${collapsed ? 'opacity-0' : 'opacity-100'}`}>
+                  <span className={`whitespace-nowrap transition-opacity duration-200 ${narrow ? 'opacity-0' : 'opacity-100'}`}>
                     {item.label}
                   </span>
                 </>
@@ -175,7 +186,7 @@ export function AppLayout() {
         </nav>
 
         <div className="overflow-hidden border-t border-slate-200 px-4 py-3 dark:border-white/10">
-          {collapsed ? (
+          {narrow ? (
             <button
               onClick={auth.logout}
               title={`Đăng xuất (${auth.member.fullName})`}
@@ -212,6 +223,7 @@ export function AppLayout() {
           )}
         </div>
       </aside>
+      </div>
 
       {/* ===== Main column ===== */}
       <div className="flex flex-1 flex-col overflow-hidden">

@@ -1,0 +1,68 @@
+import { useCallback, useEffect, useState } from 'react';
+
+/**
+ * When the desktop sidebar is narrow (icons only) or full (28/09/2026):
+ *
+ * - by width: icons only below 1280px, full from 1280px;
+ * - the task board wants the room: icons only there below 1536px;
+ * - a click on the toggle wins, but only in the situation it was made in
+ *   (same width band, board or not): move to another and it is automatic again.
+ */
+
+export type Band = 'narrow' | 'mid' | 'wide';
+
+export const bandOf = (width: number): Band => (width < 1280 ? 'narrow' : width < 1536 ? 'mid' : 'wide');
+
+const isBoard = (path: string) => path === '/tasks' || path.startsWith('/tasks/');
+
+/** Where a choice applies: the width band, and whether this is the board. */
+export const situationOf = (width: number, path: string) => `${bandOf(width)}:${isBoard(path) ? 'board' : 'page'}`;
+
+export function autoCollapsed(width: number, path: string): boolean {
+  const band = bandOf(width);
+  return band === 'narrow' || (band === 'mid' && isBoard(path));
+}
+
+export type Overrides = Record<string, boolean>;
+
+export function collapsedFor(width: number, path: string, overrides: Overrides): boolean {
+  return overrides[situationOf(width, path)] ?? autoCollapsed(width, path);
+}
+
+const KEY = 'hbac-sidebar-v2';
+const read = (): Overrides => {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? '{}') as unknown;
+    return v && typeof v === 'object' ? (v as Overrides) : {};
+  } catch {
+    return {};
+  }
+};
+
+export function useSidebarState(path: string): { collapsed: boolean; toggle: () => void } {
+  const [width, setWidth] = useState(() => window.innerWidth);
+  const [overrides, setOverrides] = useState<Overrides>(read);
+
+  useEffect(() => {
+    // Only the band matters, so re-render when a band edge is crossed, not on every pixel.
+    const queries = [window.matchMedia('(min-width: 1280px)'), window.matchMedia('(min-width: 1536px)')];
+    const update = () => setWidth(window.innerWidth);
+    queries.forEach((q) => q.addEventListener('change', update));
+    return () => queries.forEach((q) => q.removeEventListener('change', update));
+  }, []);
+
+  const collapsed = collapsedFor(width, path, overrides);
+  const toggle = useCallback(() => {
+    setOverrides((o) => {
+      const next = { ...o, [situationOf(width, path)]: !collapsed };
+      try {
+        localStorage.setItem(KEY, JSON.stringify(next));
+      } catch {
+        // Blocked storage: the choice lasts until the page is reloaded.
+      }
+      return next;
+    });
+  }, [width, path, collapsed]);
+
+  return { collapsed, toggle };
+}
