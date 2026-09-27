@@ -1,9 +1,10 @@
 # Implementation Plans
 
-- **Plan O:** Nhiều dự án: dự án ban theo năm, sự kiện liên ban, lưu trữ (yêu cầu 27/09/2026, ĐÃ LÀM)
-- **Plan N:** Hiện trên Google (index) và xác thực chống bot khi đăng nhập (yêu cầu 27/09/2026, ĐÃ CODE + TEST, branch `feat/seo-turnstile`, chưa deploy)
-- **Plan M:** Dự án cho bảng công việc: thành viên cùng dự án thấy task của nhau, như OpenProject (yêu cầu 27/09/2026, ĐÃ CODE + TEST, branch `feat/task-projects`, chưa deploy)
-- **Plan L:** Giao việc kiểu Kanban, đợt 1 (yêu cầu 27/09/2026, ĐÃ CODE + TEST theo 3 đề xuất, branch `feat/kanban`, chưa deploy)
+- **Plan P:** Bình luận task: tách tab Bình luận / Lịch sử, gộp tin liên tiếp, nhắc tên @ (yêu cầu 27/09/2026, CHỜ DUYỆT)
+- **Plan O:** Nhiều dự án: dự án ban theo năm, sự kiện liên ban, lưu trữ (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
+- **Plan N:** Hiện trên Google (index) và xác thực chống bot khi đăng nhập (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
+- **Plan M:** Dự án cho bảng công việc: thành viên cùng dự án thấy task của nhau, như OpenProject (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
+- **Plan L:** Giao việc kiểu Kanban, đợt 1 (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan K:** Gửi thông báo kèm email (yêu cầu 27/09/2026, xong)
 - **Plan I:** Thông báo biết ai đã đọc (ĐÃ CODE + TEST 27/09/2026, chưa deploy)
 - **Plan J:** Check-in sự kiện bằng QR (ĐÃ CODE + TEST 27/09/2026)
@@ -15,6 +16,84 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan P: Bình luận trong task
+
+> **Trạng thái:** CHỜ DUYỆT. Yêu cầu 27/09/2026: "1 tab là xem lịch sử xử lý của task đó, ai chuyển, ai
+> đánh dấu gì. Các tin nhắn gần nhau về thời gian thì hiện tên người 1 lần thôi. Có thể tag tên các
+> thành viên (phân tích khả thi và effort)".
+
+## Hiện tại
+
+Một danh sách "Hoạt động" trộn cả bình luận lẫn sự kiện (tạo task, chuyển cột kèm ghi chú, sửa chi
+tiết). Mỗi bình luận đều lặp lại avatar, tên và giờ. Dữ liệu đã đủ cho cả hai tab: bảng `task_activity`
+ghi `kind` (created, comment, status, edit), người làm, cột cũ, cột mới, ghi chú và thời điểm.
+
+## 1. Hai tab: Bình luận / Lịch sử
+
+- **Bình luận (n)**, mở mặc định: chỉ các bình luận, ô viết ở dưới như bây giờ.
+- **Lịch sử (n)**: mọi thay đổi theo thời gian, mỗi dòng một câu có icon:
+  - "An tạo task" · "An giao cho Bình, Cường"
+  - "Bình chuyển Cần làm → Đang làm" · "Bình nộp, chờ duyệt: 'Đã xong phần poster'"
+  - "An trả lại: 'Sửa màu nền'" · "An duyệt, Hoàn thành" · "An mở lại"
+  - "An sửa hạn chót 05/10 → 08/10" · "An đổi ưu tiên Vừa → Cao" · "An bỏ giao: Cường"
+- Để có "cũ → mới" cho hạn chót và ưu tiên, dòng lịch sử "sửa" ghi thêm giá trị cũ và mới (hiện chỉ
+  ghi "Sửa hạn chót"). Chỉ đổi chữ ghi vào `body`, không đổi bảng, không migration.
+- Kỹ thuật: chỉ phía giao diện và một chỗ nhỏ ở `task-rules.ts` (`editSummary`). Không thêm request:
+  cả hai tab dùng chung dữ liệu `getTask` đang có.
+- **Công sức: khoảng nửa ngày**, kèm unit test cho câu chữ lịch sử.
+
+## 2. Gộp bình luận liên tiếp
+
+- Cùng một người, cách nhau **dưới 5 phút**, và không có sự kiện nào xen giữa: chỉ hiện avatar và tên
+  một lần, các tin sau xếp ngay bên dưới (như Messenger, Slack). Giờ hiện ở tin đầu nhóm; các tin sau
+  hiện giờ nhỏ khi rê chuột hoặc bấm giữ.
+- Qua ngày mới thì có dòng phân cách "Hôm nay", "Hôm qua", "05/10".
+- Kỹ thuật: một hàm thuần `groupComments()` cạnh màn hình, có unit test.
+- **Công sức: khoảng 2 đến 3 giờ.**
+
+## 3. Nhắc tên thành viên (@)
+
+**Khả thi: có**, không cần thêm bảng hay migration.
+
+- Gõ `@` trong ô bình luận: hiện danh sách **thành viên của dự án** (tìm không dấu, "@cuong" ra
+  "Lê Minh Cường"), chọn bằng chuột, chạm hoặc phím mũi tên và Enter. Danh sách nằm ngay trên ô viết,
+  nên dùng tốt trên điện thoại (không phải tính vị trí con trỏ).
+- Lưu trong nội dung dưới dạng mã `<@12>` (id thành viên), hiển thị thành tên in đậm màu brand. Đổi tên
+  thì bình luận cũ hiện tên mới; người đã rời CLB hiện tên nhưng không bấm được.
+- **Server**: đọc các mã `<@id>` trong bình luận, chỉ giữ người **đang là thành viên dự án và đang sinh
+  hoạt**, tối đa 20 người mỗi bình luận. Người được nhắc nhận thông báo riêng **"An nhắc đến bạn:
+  Poster vòng 1"** (loại mới `TASK_MENTION`), thay cho thông báo "bình luận" chung để không bị hai
+  thông báo cho cùng một tin. Người không được nhắc vẫn nhận thông báo như hiện nay.
+- An toàn: nội dung vẫn hiển thị dạng chữ (không HTML); mã nhắc tên không hợp lệ hoặc của người ngoài
+  dự án hiện như chữ thường và không gửi thông báo.
+- Gõ tiếng Việt (Telex, VNI): danh sách gợi ý đọc theo nội dung ô viết, không theo phím bấm, nên không
+  vướng bộ gõ. Enter khi đang mở gợi ý thì chọn người, không gửi tin.
+- **Công sức: khoảng 1,5 đến 2 ngày** (server nửa ngày: đọc mã, kiểm tra, thông báo, test; giao diện 1
+  đến 1,5 ngày: gợi ý khi gõ, bàn phím, điện thoại, hiển thị). Phần khó nhất là ô gợi ý trên điện thoại,
+  đã tránh bằng cách đặt danh sách cố định trên ô viết.
+- Chi phí Cloudflare: không đáng kể (không thêm request khi đọc; mỗi bình luận có nhắc tên thêm 1 câu
+  lệnh ghi thông báo).
+
+## Tổng
+
+| Phần | Công sức | Đụng tới |
+|---|---|---|
+| 1. Tab Bình luận / Lịch sử | ~0,5 ngày | giao diện, câu chữ lịch sử |
+| 2. Gộp tin liên tiếp | ~0,25 ngày | giao diện |
+| 3. Nhắc tên @ | ~1,5 đến 2 ngày | giao diện, server, 1 loại thông báo mới |
+
+Làm theo thứ tự 1 → 2 → 3, mỗi phần test riêng (Playwright ở laptop và iPhone).
+
+## Cần anh chốt
+
+1. **Ghi chú khi nộp hoặc trả lại task** ("Sửa màu nền") nằm ở tab nào: chỉ Lịch sử, hay **cả hai**
+   (hiện thành một dòng nhỏ trong Bình luận để cuộc trao đổi đủ ý, đề xuất)?
+2. **Nhắc tên được ai**: chỉ thành viên dự án (đề xuất, vì người ngoài dự án chỉ xem được), hay mọi
+   thành viên CLB?
+3. **Làm cả 3 phần**, hay làm 1 và 2 trước rồi tính phần nhắc tên sau?
 
 ---
 
