@@ -1,4 +1,4 @@
-import type { Announcement, AnnouncementReceipts, Audience, NotificationKind, Permission, ReceiptRow } from '@hbac/contract';
+import type { Announcement, AnnouncementEmail, AnnouncementReceipts, Audience, NotificationKind, Permission, ReceiptRow } from '@hbac/contract';
 
 /**
  * Writing notifications INTO inboxes, and the announcement records behind the
@@ -13,21 +13,23 @@ export interface NewNotification {
   link: string | null;
   announcementId?: number;
   requiresAck?: boolean;
+  /** Queue an email for this recipient (email_status 'pending'). */
+  emailPending?: boolean;
 }
 
 /**
  * D1 binds at most 100 parameters per statement and counts every statement
  * toward a per-request query limit, so rows go in as multi-row INSERTs of 16
- * (14 × 7 = 98 parameters): a club-wide message to 300 people is 22
+ * (12 × 8 = 96 parameters): a club-wide message to 300 people is 25
  * statements, not 300.
  */
-const ROWS_PER_INSERT = 14;
-const COLUMNS = '(member_id, kind, title, body, link, announcement_id, requires_ack)';
+const ROWS_PER_INSERT = 12;
+const COLUMNS = '(member_id, kind, title, body, link, announcement_id, requires_ack, email_status)';
 
-type Row = [number, string, string, string, string | null, number | null, number];
+type Row = [number, string, string, string, string | null, number | null, number, string | null];
 
 const row = (memberId: number, n: NewNotification): Row => [
-  memberId, n.kind, n.title, n.body, n.link, n.announcementId ?? null, n.requiresAck ? 1 : 0,
+  memberId, n.kind, n.title, n.body, n.link, n.announcementId ?? null, n.requiresAck ? 1 : 0, n.emailPending ? 'pending' : null,
 ];
 
 function insertRows(db: D1Database, rows: Row[]): D1PreparedStatement[] {
@@ -36,7 +38,7 @@ function insertRows(db: D1Database, rows: Row[]): D1PreparedStatement[] {
     const chunk = rows.slice(i, i + ROWS_PER_INSERT);
     out.push(
       db
-        .prepare(`INSERT INTO notifications ${COLUMNS} VALUES ${chunk.map(() => '(?, ?, ?, ?, ?, ?, ?)').join(', ')}`)
+        .prepare(`INSERT INTO notifications ${COLUMNS} VALUES ${chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}`)
         .bind(...chunk.flat()),
     );
   }
@@ -112,6 +114,9 @@ interface AnnouncementRow {
   recipient_count: number;
   read_count: number;
   require_ack: number;
+  email_sent: number;
+  email_failed: number;
+  email_pending: number;
   created_by_name: string;
   created_at: string;
 }
@@ -122,7 +127,10 @@ export async function listAnnouncementRows(db: D1Database, limit = 100): Promise
     .prepare(
       `SELECT a.id, a.title, a.body, a.audience, a.recipient_count, a.created_at, a.require_ack,
               m.full_name AS created_by_name,
-              (SELECT COUNT(*) FROM notifications n WHERE n.announcement_id = a.id AND n.read_at IS NOT NULL) AS read_count
+              (SELECT COUNT(*) FROM notifications n WHERE n.announcement_id = a.id AND n.read_at IS NOT NULL) AS read_count,
+              (SELECT COUNT(*) FROM notifications n WHERE n.announcement_id = a.id AND n.email_status = 'sent') AS email_sent,
+              (SELECT COUNT(*) FROM notifications n WHERE n.announcement_id = a.id AND n.email_status = 'failed') AS email_failed,
+              (SELECT COUNT(*) FROM notifications n WHERE n.announcement_id = a.id AND n.email_status = 'pending') AS email_pending
        FROM announcements a JOIN members m ON m.id = a.created_by
        ORDER BY a.id DESC LIMIT ?`,
     )
@@ -136,6 +144,10 @@ export async function listAnnouncementRows(db: D1Database, limit = 100): Promise
     recipientCount: r.recipient_count,
     readCount: r.read_count,
     requireAck: r.require_ack === 1,
+    email:
+      r.email_sent + r.email_failed + r.email_pending > 0
+        ? { sent: r.email_sent, failed: r.email_failed, pending: r.email_pending }
+        : null,
     createdByName: r.created_by_name,
     createdAt: `${r.created_at.replace(' ', 'T')}Z`,
   }));
@@ -179,4 +191,41 @@ export async function listReceipts(db: D1Database, announcementId: number): Prom
     read: rows.filter((r) => r.readAt !== null),
     unread: rows.filter((r) => r.readAt === null).sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi')),
   };
+}
+
+/** The next recipients of an announcement still waiting for its email. */
+export async function nextEmailBatch(
+  db: D1Database,
+  announcementId: number,
+  limit: number,
+): Promise<Array<{ id: number; fullName: string; email: string }>> {
+  const { results } = await db
+    .prepare(
+      `SELECT n.id, m.full_name, m.email FROM notifications n JOIN members m ON m.id = n.member_id
+       WHERE n.announcement_id = ? AND n.email_status = 'pending' ORDER BY n.id LIMIT ?`,
+    )
+    .bind(announcementId, limit)
+    .all<{ id: number; full_name: string; email: string | null }>();
+  return results.map((r) => ({ id: r.id, fullName: r.full_name, email: r.email ?? '' }));
+}
+
+/** Records how each inbox copy's email went. */
+export async function setEmailStatus(db: D1Database, ids: number[], status: 'sent' | 'failed'): Promise<void> {
+  if (ids.length === 0) return;
+  await db
+    .prepare(`UPDATE notifications SET email_status = ? WHERE id IN (${ids.map(() => '?').join(',')})`)
+    .bind(status, ...ids)
+    .run();
+}
+
+export async function emailCounts(db: D1Database, announcementId: number): Promise<AnnouncementEmail> {
+  const r = await db
+    .prepare(
+      `SELECT COALESCE(SUM(email_status = 'sent'), 0) AS sent, COALESCE(SUM(email_status = 'failed'), 0) AS failed,
+              COALESCE(SUM(email_status = 'pending'), 0) AS pending
+       FROM notifications WHERE announcement_id = ?`,
+    )
+    .bind(announcementId)
+    .first<AnnouncementEmail>();
+  return { sent: r?.sent ?? 0, failed: r?.failed ?? 0, pending: r?.pending ?? 0 };
 }

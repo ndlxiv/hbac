@@ -60,7 +60,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm"
             onClick={() => close(cancelValue)}
           />
-          <div className="modal-in relative w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl dark:bg-navy-800">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="confirm-title"
+            aria-describedby="confirm-message"
+            className="modal-in relative w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl dark:bg-navy-800"
+          >
             <div
               className={`mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full ${
                 state.danger
@@ -70,10 +76,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             >
               <AlertTriangle size={24} />
             </div>
-            <h3 className="text-center text-base font-bold text-slate-800 dark:text-slate-100">
+            <h3 id="confirm-title" className="text-center text-base font-bold text-slate-800 dark:text-slate-100">
               {state.title || 'Xác nhận'}
             </h3>
-            <p className="mt-2 text-center text-sm text-slate-500 dark:text-slate-400">{state.message}</p>
+            <p id="confirm-message" className="mt-2 text-center text-sm text-slate-500 dark:text-slate-400">{state.message}</p>
             {state.withInput && (
               <div className="mt-4 text-left">
                 {state.inputLabel && (

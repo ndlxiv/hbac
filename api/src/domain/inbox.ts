@@ -1,16 +1,20 @@
 import {
-  safeInternalLink, type Announcement, type AnnouncementInput, type AnnouncementReceipts, type Audience, type Me, type NotificationFilter,
+  safeInternalLink, type Announcement, type AnnouncementInput, type AnnouncementReceipts, type Audience, type EmailRound, type Me, type NotificationFilter,
   type NotificationPage, type Ok, type RoleSummary,
 } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import {
-  deleteAnnouncementRow, insertAnnouncement, insertNotifications, insertNotificationsEach, listAnnouncementRows, listReceipts,
+  deleteAnnouncementRow, emailCounts, insertAnnouncement, insertNotifications, insertNotificationsEach, listAnnouncementRows,
+  listReceipts, nextEmailBatch, setEmailStatus,
   resolveAudience, type NewNotification,
 } from '../db/notification-delivery';
 import { countUnread, listInbox, markRead } from '../db/notifications';
+import { getConfigValue } from '../db/config';
 import { listRoleSummaries } from '../db/roles';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
+import { clubName, mailProblem, sendMail } from '../mail/send';
+import { templates } from '../mail/templates';
 
 // --- The caller's inbox ------------------------------------------------------
 
@@ -98,7 +102,7 @@ export function sanitizeAnnouncement(raw: unknown): AnnouncementInput {
   if (!title) throw badRequest('Thông báo cần có tiêu đề.');
   if (title.length > TITLE_MAX) throw badRequest(`Tiêu đề tối đa ${TITLE_MAX} ký tự.`);
   if (body.length > BODY_MAX) throw badRequest(`Nội dung tối đa ${BODY_MAX} ký tự.`);
-  return { title, body, audience: sanitizeAudience(data.audience), requireAck: data.requireAck === true };
+  return { title, body, audience: sanitizeAudience(data.audience), requireAck: data.requireAck === true, sendEmail: data.sendEmail === true };
 }
 
 export function sanitizeAudience(raw: unknown): Audience {
@@ -157,6 +161,7 @@ export async function sendAnnouncement(env: Env, me: Me, raw: unknown): Promise<
       link: '/notifications',
       announcementId: id,
       requiresAck: input.requireAck === true,
+      emailPending: input.sendEmail === true,
     });
   } catch (e) {
     await deleteAnnouncementRow(env.DB, id);
@@ -180,4 +185,48 @@ export async function getAnnouncementReceipts(env: Env, id: number): Promise<Ann
   const receipts = await listReceipts(env.DB, id);
   if (!receipts) throw notFound('Không tìm thấy thông báo.');
   return receipts;
+}
+
+/**
+ * Recipients emailed per call. Each email is its own SMTP connection (1 to 2 s),
+ * and one request must finish well inside Cloudflare's 100 s, so the screen
+ * calls this repeatedly, showing progress, until nothing is pending.
+ */
+const EMAIL_ROUND = 15;
+
+export async function emailAnnouncement(env: Env, me: Me, id: number): Promise<EmailRound> {
+  const announcement = (await listAnnouncementRows(env.DB)).find((a) => a.id === id);
+  if (!announcement) throw notFound('Không tìm thấy thông báo.');
+
+  // Not configured: stop without touching anyone, so it can carry on once it is.
+  const problem = await mailProblem(env);
+  if (problem) return { ...(await emailCounts(env.DB, id)), stopped: problem };
+
+  const [club, appUrl, batch] = await Promise.all([
+    clubName(env),
+    getConfigValue(env.DB, 'PUBLIC_APP_URL', ''),
+    nextEmailBatch(env.DB, id, EMAIL_ROUND),
+  ]);
+  const sent: number[] = [];
+  const failed: number[] = [];
+  let stopped: string | null = null;
+  for (const r of batch) {
+    if (!r.email) {
+      failed.push(r.id);
+      continue;
+    }
+    const { subject, html } = templates.announcement({ fullName: r.fullName, title: announcement.title, body: announcement.body, appUrl }, club);
+    const outcome = await sendMail(env, { to: r.email, subject, html });
+    if (outcome.ok) sent.push(r.id);
+    else if (outcome.quotaExceeded) {
+      // This one and the rest stay pending for tomorrow's "Gửi tiếp email".
+      stopped = 'Đã hết hạn mức gửi email trong ngày của tài khoản gửi. Bấm "Gửi tiếp email" sau.';
+      break;
+    } else failed.push(r.id);
+  }
+  await Promise.all([setEmailStatus(env.DB, sent, 'sent'), setEmailStatus(env.DB, failed, 'failed')]);
+  if (sent.length || failed.length) {
+    await logEvent(env.DB, 'INFO', 'EMAIL_ANNOUNCEMENT', `#${id} sent=${sent.length} failed=${failed.length}`, me.fullName);
+  }
+  return { ...(await emailCounts(env.DB, id)), stopped };
 }

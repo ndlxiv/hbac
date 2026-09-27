@@ -646,3 +646,8 @@ export function useMyAttendance() {
 export function usePresentEvent(eventId: number) {
   return useMutation({ mutationFn: (live: boolean) => api().presentEvent(eventId, live) });
 }
+
+/** One round of an announcement's email (the dialog calls it until nothing is pending). */
+export function useEmailAnnouncement() {
+  return useMutation({ mutationFn: (id: number) => api().emailAnnouncement(id) });
+}

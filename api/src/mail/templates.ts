@@ -72,6 +72,25 @@ export const templates = {
    * an OTP lives 10 minutes, and people open a welcome email days later. It
    * sends them to sign in, where "Lần đầu / Quên mật khẩu" issues a fresh code.
    */
+  /** A hand-written announcement, by email. The body is text: escaped, line breaks kept. */
+  announcement(v: { fullName: string; title: string; body: string; appUrl: string }, clubName: string) {
+    const inbox = appLink(v.appUrl, '/notifications');
+    const body = escapeHtml(v.body).replace(/\r?\n/g, '<br>');
+    return {
+      subject: `[${clubName}] ${v.title}`,
+      html: layout(
+        BRAND,
+        'THÔNG BÁO',
+        `<p>Chào <strong>${escapeHtml(v.fullName)}</strong>,</p>
+         <p style="font-size:17px; font-weight:bold; margin:16px 0 8px;">${escapeHtml(v.title)}</p>
+         ${body ? `<p>${body}</p>` : ''}
+         <p style="text-align:center; margin:24px 0;">
+           <a href="${escapeHtml(inbox)}" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Xem trên HBAC Hub</a>
+         </p>`,
+      ),
+    };
+  },
+
   invite(v: { fullName: string; email: string; genName: string; appUrl: string }, clubName: string) {
     const login = appLink(v.appUrl, '/login');
     return {

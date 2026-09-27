@@ -1,5 +1,5 @@
 import { friendlyError, type Announcement, type Audience } from '@hbac/contract';
-import { BadgeCheck, Eye, Loader2, Megaphone, Send, Trash2, Users } from 'lucide-react';
+import { BadgeCheck, Eye, Loader2, Mail, Megaphone, Send, Trash2, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -9,6 +9,7 @@ import {
   useAnnouncements, useDeleteAnnouncement, useSendAnnouncement,
 } from '../../services/queries';
 import { AudiencePicker, audienceProblem, audienceSummary } from '../../components/AudiencePicker';
+import { EmailProgressDialog } from './EmailProgressDialog';
 import { ReceiptsDialog } from './ReceiptsDialog';
 
 const INPUT =
@@ -29,20 +30,29 @@ export function AnnouncementsPanel() {
   const [deleteBusy, setDeleteBusy] = useState<number | null>(null);
   const [requireAck, setRequireAck] = useState(false);
   const [receiptsOf, setReceiptsOf] = useState<Announcement | null>(null);
+  const [sendEmail, setSendEmail] = useState(false);
+  const [emailing, setEmailing] = useState<Announcement | null>(null);
 
   const submit = async () => {
     if (!title.trim()) return toast.error('Nhập tiêu đề thông báo');
     const problem = audienceProblem(audience);
     if (problem) return toast.error(problem);
     const who = audienceSummary(audience);
-    const ok = await confirm(`Gửi "${title.trim()}" tới ${who}?`, { title: 'Gửi thông báo', confirmText: 'Gửi' });
+    const ok = sendEmail
+      ? await confirm(`Gửi "${title.trim()}" tới ${who} trên HBAC Hub và gửi email tới từng người?`, {
+          title: 'Xác nhận gửi email',
+          confirmText: 'Gửi kèm email',
+        })
+      : await confirm(`Gửi "${title.trim()}" tới ${who}?`, { title: 'Gửi thông báo', confirmText: 'Gửi' });
     if (!ok) return;
     try {
-      const a = await send.mutateAsync({ title, body, audience, requireAck });
+      const a = await send.mutateAsync({ title, body, audience, requireAck, sendEmail });
       toast.success(`Đã gửi tới ${a.recipientCount} người`);
+      if (sendEmail) setEmailing(a);
       setTitle('');
       setBody('');
       setRequireAck(false);
+      setSendEmail(false);
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
@@ -97,6 +107,15 @@ export function AnnouncementsPanel() {
           />
           Yêu cầu xác nhận đã đọc
         </label>
+        <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 dark:border-navy-700 dark:text-slate-200">
+          <input
+            type="checkbox"
+            checked={sendEmail}
+            onChange={(e) => setSendEmail(e.target.checked)}
+            className="h-4 w-4 rounded text-brand-600"
+          />
+          Gửi kèm email
+        </label>
 
         <button
           onClick={() => void submit()}
@@ -134,6 +153,19 @@ export function AnnouncementsPanel() {
                 >
                   <Eye size={11} /> Đã đọc {a.readCount}/{a.recipientCount}
                 </button>
+                {a.email && (
+                  <span className="flex items-center gap-1" data-testid="announcement-email">
+                    <Mail size={11} /> Email {a.email.sent}/{a.email.sent + a.email.failed + a.email.pending}
+                    {a.email.pending > 0 && (
+                      <button
+                        onClick={() => setEmailing(a)}
+                        className="-my-1 ml-1 rounded-md py-1 font-semibold text-brand-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-brand-300"
+                      >
+                        Gửi tiếp email
+                      </button>
+                    )}
+                  </span>
+                )}
                 {a.requireAck && (
                   <span className="flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-300">
                     <BadgeCheck size={11} /> Yêu cầu xác nhận
@@ -154,6 +186,7 @@ export function AnnouncementsPanel() {
           </div>
         ))}
       </div>
+      {emailing && <EmailProgressDialog announcement={emailing} onClose={() => setEmailing(null)} />}
       {receiptsOf && <ReceiptsDialog announcement={receiptsOf} onClose={() => setReceiptsOf(null)} />}
     </div>
   );

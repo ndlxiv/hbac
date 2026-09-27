@@ -65,6 +65,21 @@ export interface AnnouncementInput {
   audience: Audience;
   /** Ask for confirmation: only opening it or confirming it counts as read. */
   requireAck?: boolean;
+  /** Also email every recipient (sent in rounds by emailAnnouncement). */
+  sendEmail?: boolean;
+}
+
+/** Email progress of one announcement; null on Announcement when it was not emailed. */
+export interface AnnouncementEmail {
+  sent: number;
+  failed: number;
+  pending: number;
+}
+
+/** One round of emailAnnouncement. */
+export interface EmailRound extends AnnouncementEmail {
+  /** Why sending stopped with people still pending (no mail settings, daily quota); null otherwise. */
+  stopped: string | null;
 }
 
 export interface Announcement {
@@ -79,6 +94,7 @@ export interface Announcement {
   /** How many of those have read it. */
   readCount: number;
   requireAck: boolean;
+  email: AnnouncementEmail | null;
   createdByName: string;
   createdAt: string;
 }

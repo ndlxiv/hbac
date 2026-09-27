@@ -1,0 +1,94 @@
+import { friendlyError, type Announcement, type EmailRound } from '@hbac/contract';
+import { useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, CheckCircle2, Loader2, Mail } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { useEmailAnnouncement } from '../../services/queries';
+import { qk } from '../../services/keys';
+
+/**
+ * Sends an announcement's email in rounds and shows how far it got. Each round
+ * is one request (a few recipients), so a club-wide email never hits the
+ * request time limit. Closing stops after the current round; the rest stay
+ * pending for "Gửi tiếp email".
+ */
+export function EmailProgressDialog({ announcement, onClose }: { announcement: Announcement; onClose: () => void }) {
+  const round = useEmailAnnouncement();
+  const qc = useQueryClient();
+  const [state, setState] = useState<EmailRound | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [running, setRunning] = useState(true);
+  const stop = useRef(false);
+  const roundRef = useRef(round);
+  roundRef.current = round;
+
+  useEffect(() => {
+    stop.current = false;
+    void (async () => {
+      try {
+        for (;;) {
+          const r = await roundRef.current.mutateAsync(announcement.id);
+          setState(r);
+          if (r.stopped || r.pending === 0 || stop.current) break;
+        }
+      } catch (e) {
+        setError(friendlyError(e));
+      } finally {
+        setRunning(false);
+        void qc.invalidateQueries({ queryKey: qk.announcements });
+      }
+    })();
+    return () => {
+      stop.current = true;
+    };
+  }, [announcement.id, qc]);
+
+  const total = state ? state.sent + state.failed + state.pending : announcement.recipientCount;
+  const done = state ? state.sent + state.failed : 0;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+
+  return (
+    <div className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center sm:p-4">
+      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={running ? undefined : onClose} />
+      <div role="dialog" aria-label="Gửi email thông báo" data-testid="email-progress" className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl dark:bg-navy-800">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
+            {running ? <Loader2 size={20} className="animate-spin" /> : state?.stopped || error ? <AlertTriangle size={20} /> : <CheckCircle2 size={20} />}
+          </span>
+          <div className="min-w-0">
+            <p className="font-bold text-slate-800 dark:text-slate-100">{running ? 'Đang gửi email…' : state?.stopped || error ? 'Email chưa gửi hết' : 'Đã gửi email xong'}</p>
+            <p className="truncate text-xs text-slate-500 dark:text-slate-400">{announcement.title}</p>
+          </div>
+        </div>
+
+        <div>
+          <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-900">
+            <div className="h-full rounded-full bg-brand-500 transition-[width] duration-500" style={{ width: `${pct}%` }} />
+          </div>
+          <p className="mt-2 flex justify-between text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400" data-testid="email-progress-count">
+            <span>
+              <Mail size={12} className="-mt-0.5 mr-1 inline" />
+              {state?.sent ?? 0}/{total} đã gửi
+            </span>
+            {(state?.failed ?? 0) > 0 && <span className="text-rose-600 dark:text-rose-300">{state?.failed} lỗi</span>}
+          </p>
+        </div>
+
+        {(state?.stopped || error) && (
+          <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+            {state?.stopped ?? error}
+          </p>
+        )}
+
+        <button
+          onClick={() => {
+            stop.current = true;
+            onClose();
+          }}
+          className="w-full rounded-xl bg-slate-100 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
+        >
+          {running ? 'Dừng lại' : 'Đóng'}
+        </button>
+      </div>
+    </div>
+  );
+}

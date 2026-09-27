@@ -83,6 +83,7 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
   },
   listAnnouncements: [],
   getAnnouncementReceipts: { announcementId: 1, read: [], unread: [] },
+  emailAnnouncement: { sent: 0, failed: 0, pending: 0, stopped: null },
   listBanksAdmin: [
     { code: 'VCB', name: 'Vietcombank', vietqrId: '970436', memberCount: 1 },
     { code: 'TCB', name: 'Techcombank', vietqrId: '970407', memberCount: 1 },

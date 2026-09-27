@@ -26,7 +26,7 @@ import {
 import { getSiteContent } from '../domain/site-content';
 import { getSiteContentForEdit, updateSiteContent } from '../domain/site-content-admin';
 import {
-  deleteAnnouncement, getAnnouncementReceipts, listAnnouncements, listMyNotifications, markNotificationsRead,
+  deleteAnnouncement, emailAnnouncement, getAnnouncementReceipts, listAnnouncements, listMyNotifications, markNotificationsRead,
   sendAnnouncement,
 } from '../domain/inbox';
 import { checkIn, createEvent, deleteEvent, getEvent, getMyAttendance, listEvents, presentEvent, setAttendance, updateEvent } from '../domain/club-events';
@@ -130,6 +130,7 @@ export const handlers: Record<ActionName, Handler> = {
   sendAnnouncement: (env, m, [data]) => sendAnnouncement(env, must(m), data),
   deleteAnnouncement: (env, m, [id]) => deleteAnnouncement(env, must(m), Number(id)),
   getAnnouncementReceipts: (env, _m, [id]) => getAnnouncementReceipts(env, Number(id)),
+  emailAnnouncement: (env, m, [id]) => emailAnnouncement(env, must(m), Number(id)),
 
   listEvents: (env) => listEvents(env),
   createEvent: (env, m, [data]) => createEvent(env, must(m), data),

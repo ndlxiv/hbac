@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan K:** Gửi thông báo kèm email (yêu cầu 27/09/2026, xong)
 - **Plan I:** Thông báo biết ai đã đọc (ĐÃ CODE + TEST 27/09/2026, chưa deploy)
 - **Plan J:** Check-in sự kiện bằng QR (ĐÃ CODE + TEST 27/09/2026)
 - **Plan H:** Thiết kế lại trang HBAAC và trang Tuyển thành viên riêng `/join` (ĐÃ CODE + TEST 27/09/2026, branch `feat/event-pages`, chưa deploy)
@@ -48,6 +49,23 @@ Unit: "tất cả đã đọc" bỏ qua thông báo cần xác nhận; ẩn thay
 thông báo quản trị viên; danh sách đọc chỉ lấy đúng thông báo, chỉ người có quyền xem.
 Playwright: gửi (có và không yêu cầu xác nhận) → 2 thành viên đọc bằng 2 cách → quản
 trị viên thấy đúng tên và giờ; điện thoại + máy tính, sáng/tối.
+
+---
+
+# Plan K: Gửi thông báo kèm email
+
+> Yêu cầu 27/09/2026: ô "Gửi kèm email" trong màn gửi thông báo; tích và bấm gửi thì
+> hiện popup xác nhận gửi email.
+
+- Ô chọn **"Gửi kèm email"**. Khi tích, popup xác nhận nói rõ sẽ gửi email tới bao nhiêu người.
+- Mỗi email mở một kết nối SMTP (1 đến 2 giây), gửi cả CLB trong một request vượt giới hạn
+  100 giây của Cloudflare. Nên popup là **thanh tiến độ**: app gọi máy chủ gửi từng đợt
+  15 người, hiện "Đang gửi email 45/150".
+- Máy chủ đánh dấu từng người nhận (`notifications.email_status`: chờ / đã gửi / lỗi) và đếm
+  trên thông báo. Dừng khi chưa cấu hình email hoặc hết hạn mức gửi trong ngày (dùng lại
+  `sendBatch`); danh sách hiện "Email: 38/150" và nút **"Gửi tiếp email"** chỉ gửi người còn chờ.
+- Dùng lại khung email chung; nút trong email mở hộp thư thông báo trên HBAC Hub.
+- Migration `0013`; 1 action mới `emailAnnouncement` (quyền `notifications.send`).
 
 ---
 

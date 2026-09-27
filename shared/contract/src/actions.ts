@@ -27,7 +27,7 @@ import type {
   UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput,
 } from './types.js';
 import type { Permission, RoleInput, RoleSummary } from './permissions.js';
-import type { Announcement, AnnouncementInput, AnnouncementReceipts, NotificationFilter, NotificationPage } from './notifications.js';
+import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, NotificationFilter, NotificationPage } from './notifications.js';
 import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow, PresentState } from './events.js';
 import type { MediaItem, UploadImageInput } from './media.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
@@ -145,6 +145,8 @@ export const ACTIONS = {
   sendAnnouncement:     { method: 'POST',   path: '/announcements',                     args: ['data'],            auth: 'notifications.send' },
   deleteAnnouncement:   { method: 'DELETE', path: '/announcements/:announcementId',     args: ['announcementId'],  auth: 'notifications.send' },
   getAnnouncementReceipts: { method: 'GET', path: '/announcements/:announcementId/receipts', args: ['announcementId'], auth: 'notifications.send' },
+  /** Emails the next few recipients still pending; the screen calls it until none are left. */
+  emailAnnouncement:    { method: 'POST',   path: '/announcements/:announcementId/email',  args: ['announcementId'],  auth: 'notifications.send' },
 
   // --- Events & QR check-in (Plan J) ---
   listEvents:           { method: 'GET',    path: '/events',                            args: [],                           auth: 'events.manage' },
@@ -255,6 +257,7 @@ export interface ApiSignatures {
   sendAnnouncement: [[data: AnnouncementInput], Announcement];
   deleteAnnouncement: [[announcementId: number], Ok];
   getAnnouncementReceipts: [[announcementId: number], AnnouncementReceipts];
+  emailAnnouncement: [[announcementId: number], EmailRound];
   listEvents: [[], ClubEvent[]];
   createEvent: [[data: EventInput], ClubEvent];
   updateEvent: [[eventId: number, data: EventInput], ClubEvent];

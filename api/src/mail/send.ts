@@ -78,6 +78,17 @@ export async function sendMail(env: Env, message: MailMessage): Promise<SendOutc
   }
 }
 
+/** Null when email can be sent, else why not (shown to the admin as is). */
+export async function mailProblem(env: Env): Promise<string | null> {
+  try {
+    providerFor(await resolveMailConfig(env));
+    return null;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    return msg.startsWith('Missing SMTP configuration') ? 'Chưa cấu hình đủ email gửi đi (Cài đặt → Email).' : msg;
+  }
+}
+
 export async function clubName(env: Env): Promise<string> {
   return getConfigValue(env.DB, 'CLUB_NAME', 'HBAC');
 }

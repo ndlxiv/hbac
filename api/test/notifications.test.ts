@@ -73,6 +73,7 @@ describe('sanitizeAnnouncement', () => {
       body: '19h thứ 6',
       audience: { kind: 'all' },
       requireAck: false,
+      sendEmail: false,
     });
   });
 
