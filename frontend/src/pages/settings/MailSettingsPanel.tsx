@@ -5,10 +5,10 @@ import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMailSettings, useSendTestEmail, useUpdateMailSettings } from '../../services/queries';
+import * as ui from '../../components/ui/styles';
 
-const FIELD =
-  'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition-shadow focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100';
-const LABEL = 'mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400';
+const FIELD = ui.field;
+const LABEL = ui.label;
 
 const GMAIL_HOST = 'smtp.gmail.com';
 /** A stored secret shows as a placeholder; leaving the box empty keeps it. */
@@ -229,7 +229,7 @@ export function MailSettingsPanel() {
         <button
           onClick={() => void handleSave()}
           disabled={save.isPending}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
+          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
         >
           {save.isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu
         </button>
@@ -237,7 +237,7 @@ export function MailSettingsPanel() {
           onClick={() => void handleTest()}
           disabled={test.isPending}
           title={member?.email ? `Gửi tới ${member.email}` : undefined}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-100 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
+          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
         >
           {test.isPending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Gửi thử cho tôi
         </button>

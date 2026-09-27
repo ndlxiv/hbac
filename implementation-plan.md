@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan Q:** Đồng nhất UI (ô nhập, nút, checkbox, dropdown, cỡ chữ) và làm lại màn Tạo bill (yêu cầu 28/09/2026, CHỜ DUYỆT)
+- **Plan Q:** Đồng nhất UI (ô nhập, nút, checkbox, dropdown, cỡ chữ) và làm lại màn Tạo bill (yêu cầu 28/09/2026, ĐÃ DUYỆT: A rồi B, checkbox vẽ lại)
 - **Plan P:** Bình luận task: tách tab Bình luận / Lịch sử, gộp tin liên tiếp, nhắc tên @ (yêu cầu 27/09/2026, TẠM DỪNG theo ý anh)
 - **Plan O:** Nhiều dự án: dự án ban theo năm, sự kiện liên ban, lưu trữ (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan N:** Hiện trên Google (index) và xác thực chống bot khi đăng nhập (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
@@ -22,7 +22,7 @@
 
 # Plan Q: Đồng nhất UI và làm lại màn Tạo bill
 
-> **Trạng thái:** CHỜ DUYỆT. Yêu cầu 28/09/2026: "kiểm tra UI component của các tab đã đồng nhất theo 1
+> **Trạng thái:** ĐÃ DUYỆT 28/09/2026 (làm A rồi B; checkbox vẽ lại bằng CSS). Yêu cầu 28/09/2026: "kiểm tra UI component của các tab đã đồng nhất theo 1
 > format chưa, nhất là phần tạo bill làm sao để nó đẹp, thân thiện và dễ sử dụng nhưng vẫn nhẹ nhàng
 > nhất", kèm "các size của checkbox", "size và font", "các menu dropdown".
 

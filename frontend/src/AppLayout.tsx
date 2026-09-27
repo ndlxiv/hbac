@@ -10,6 +10,7 @@ import { NotificationBell } from './pages/notifications/NotificationBell';
 import { navFor, paths, type NavItem } from './routes/paths';
 import { useMyProfile, usePendingCounts } from './services/queries';
 import { prefetchMemberArea } from './routes/lazy-pages';
+import * as ui from './components/ui/styles';
 
 /** The phone bar's four slots around "+", in order of preference among what the member can see. */
 const BAR_ORDER: NavItem['key'][] = ['portal', 'tasks', 'approvals', 'dashboard', 'events', 'members'];
@@ -299,7 +300,7 @@ export function AppLayout() {
             role="dialog"
             aria-label="Menu"
             data-testid="mobile-menu"
-            className="modal-in absolute right-3 top-16 max-h-[calc(100dvh-5rem)] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl dark:border-navy-700 dark:bg-navy-900"
+            className={`modal-in absolute right-3 top-16 max-h-[calc(100dvh-5rem)] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto ${ui.popover}`}
           >
             <nav className="grid grid-cols-3 gap-1">
               {visibleNav.map((item) => (

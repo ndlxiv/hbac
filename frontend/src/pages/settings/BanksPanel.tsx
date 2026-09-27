@@ -6,9 +6,9 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { fold } from '../members/directory-filter';
 import { useBanksAdmin, useCreateBank, useDeleteBank, useUpdateBank } from '../../services/queries';
+import * as ui from '../../components/ui/styles';
 
-const FIELD =
-  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:bg-slate-100 disabled:text-slate-500 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100 dark:disabled:bg-navy-800';
+const FIELD = ui.field;
 
 /** null = closed, 'new' = adding, a row = editing it. */
 type Editing = null | 'new' | BankAdminRow;
@@ -155,7 +155,7 @@ function BankEditor({ bank, onClose }: { bank: BankAdminRow | null; onClose: () 
           </button>
         </div>
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Mã (dùng trong mã QR chuyển khoản)</span>
+          <span className={ui.label}>Mã (dùng trong mã QR chuyển khoản)</span>
           <input
             value={form.code}
             onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
@@ -167,11 +167,11 @@ function BankEditor({ bank, onClose }: { bank: BankAdminRow | null; onClose: () 
           {bank && <span className="mt-1 block text-xs text-slate-400">Mã không đổi được vì tài khoản của thành viên đang trỏ tới nó.</span>}
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Tên hiển thị</span>
+          <span className={ui.label}>Tên hiển thị</span>
           <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={100} placeholder="Vietcombank" className={FIELD} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">BIN VietQR (không bắt buộc)</span>
+          <span className={ui.label}>BIN VietQR (không bắt buộc)</span>
           <input
             value={form.vietqrId}
             onChange={(e) => setForm({ ...form, vietqrId: e.target.value.replace(/\D/g, '') })}
@@ -182,13 +182,13 @@ function BankEditor({ bank, onClose }: { bank: BankAdminRow | null; onClose: () 
           />
         </label>
         <div className="grid grid-cols-2 gap-2">
-          <button onClick={onClose} className="rounded-xl bg-slate-100 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
+          <button onClick={onClose} className="rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
             Huỷ
           </button>
           <button
             onClick={() => void save()}
             disabled={busy}
-            className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+            className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
           >
             {busy && <Loader2 size={16} className="animate-spin" />} {bank ? 'Lưu' : 'Thêm'}
           </button>

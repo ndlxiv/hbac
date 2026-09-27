@@ -2,6 +2,7 @@ import { Filter, Inbox, List, RefreshCw, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useLogs } from '../../services/queries';
 import { filterLogs, type LevelFilter } from './filter-logs';
+import * as ui from '../../components/ui/styles';
 
 export function Logs() {
   const [search, setSearch] = useState('');
@@ -41,7 +42,7 @@ export function Logs() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Tìm kiếm..."
-              className="w-full rounded-xl border border-slate-200 py-2 pl-8 pr-3 text-sm shadow-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-100"
+              className={`${ui.field} pl-8 pr-3 shadow-sm`}
             />
             <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />
           </div>
@@ -53,7 +54,7 @@ export function Logs() {
               id="logs-level"
               value={level}
               onChange={(e) => setLevel(e.target.value as LevelFilter)}
-              className="appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-9 text-sm shadow-sm outline-none focus:border-brand-500 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-100"
+              className={`${ui.field} appearance-none pl-8 pr-9 shadow-sm`}
             >
               <option value="ALL">Tất cả</option>
               <option value="INFO">INFO</option>

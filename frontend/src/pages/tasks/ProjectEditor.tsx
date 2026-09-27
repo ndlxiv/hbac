@@ -8,10 +8,10 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useArchiveProject, useDeleteProject, useSaveProject } from '../../services/queries';
 import { fold } from '../members/directory-filter';
 import { initial, projectMeta } from './task-board';
+import * as ui from '../../components/ui/styles';
 
-const FIELD =
-  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100';
-const LABEL = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300';
+const FIELD = ui.field;
+const LABEL = ui.label;
 const ROLES: ProjectRole[] = ['manager', 'member'];
 const KINDS: ProjectKind[] = ['team', 'event'];
 
@@ -276,7 +276,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
                       aria-label="Thêm cả ban"
                       value=""
                       onChange={(e) => e.target.value && addTeam(Number(e.target.value))}
-                      className="w-40 shrink-0 rounded-xl border border-slate-200 bg-white py-2.5 pl-3 pr-9 text-sm font-semibold text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
+                      className={`${ui.fieldBox} w-40 shrink-0 pl-3 pr-9 font-semibold`}
                     >
                       <option value="">Thêm cả ban</option>
                       {teams.map((t) => (
@@ -299,7 +299,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
                         }`}
                       >
                         <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-                          <input type="checkbox" checked={Boolean(role)} onChange={() => toggle(p.memberId)} className="h-4 w-4 rounded text-brand-600" />
+                          <input type="checkbox" checked={Boolean(role)} onChange={() => toggle(p.memberId)} />
                           <span className="truncate">{p.fullName}</span>
                         </label>
                         {role && (
@@ -327,13 +327,13 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-5 pt-4 dark:border-navy-700">
-              <button onClick={onClose} className="rounded-xl bg-slate-100 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
+              <button onClick={onClose} className="rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
                 Huỷ
               </button>
               <button
                 onClick={() => void submit()}
                 disabled={save.isPending}
-                className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+                className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
               >
                 {save.isPending && <Loader2 size={16} className="animate-spin" />} {project ? 'Lưu' : 'Tạo dự án'}
               </button>

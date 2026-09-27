@@ -12,6 +12,7 @@ import { Avatars, DueBadge, HighFlag, STATUS_DOT } from './TaskBits';
 import { TaskDialog } from './TaskDialog';
 import { TaskEditor } from './TaskEditor';
 import { useTaskMover } from './use-task-mover';
+import * as ui from '../../components/ui/styles';
 
 /** Memoised: a drag, a column highlight or a refetch re-renders only the cards that changed. */
 const Card = memo(function Card({ card, projectName, today, dragging, locked, onOpen, onDragStart, onDragEnd }: {
@@ -383,7 +384,7 @@ function TaskSearch({ value, onChange }: { value: string; onChange: (q: string) 
         onKeyDown={(e) => e.key === 'Escape' && close()}
         onBlur={() => !value && setOpen(false)}
         placeholder="Tìm task"
-        className="h-9 w-44 rounded-xl border border-slate-200 bg-white pl-8 pr-8 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 sm:w-60 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
+        className={`${ui.fieldBox} h-9 w-44 pl-8 pr-8 sm:w-60`}
       />
       <button
         type="button"

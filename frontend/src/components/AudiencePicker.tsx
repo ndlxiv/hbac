@@ -73,7 +73,6 @@ export function AudiencePicker({ value, onChange, label }: { value: Audience; on
                 type="checkbox"
                 checked={roleIds.includes(r.id)}
                 onChange={() => onChange({ kind: 'roles', roleIds: flip(roleIds, r.id) })}
-                className="h-4 w-4 rounded text-brand-600"
               />
               <span className="flex-1">{r.name}</span>
               <span className="text-xs text-slate-400">{r.memberCount} người</span>
@@ -90,7 +89,6 @@ export function AudiencePicker({ value, onChange, label }: { value: Audience; on
                 type="checkbox"
                 checked={memberIds.includes(m.memberId)}
                 onChange={() => onChange({ kind: 'members', memberIds: flip(memberIds, m.memberId) })}
-                className="h-4 w-4 rounded text-brand-600"
               />
               {m.fullName}
             </label>

@@ -10,6 +10,7 @@ import { vnClock, wallTime } from '../../lib/format';
 import { fold } from '../members/directory-filter';
 import { useDeleteEvent, useEvent, useSetAttendance } from '../../services/queries';
 import { EventEditor } from './EventEditor';
+import * as ui from '../../components/ui/styles';
 
 const STATUS: Record<AttendanceStatus, { label: string; cls: string }> = {
   present: { label: 'Có mặt', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
@@ -139,7 +140,7 @@ export function EventDetailPage() {
           </ul>
           <Link
             to={`/events/${e.id}/present`}
-            className="flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 sm:w-auto"
+            className="flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 min-h-11 py-2 text-sm font-bold text-white shadow-sm hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 sm:w-auto"
           >
             <Presentation size={17} /> Trình chiếu QR check-in
           </Link>
@@ -160,7 +161,7 @@ export function EventDetailPage() {
             value={q}
             onChange={(ev) => setQ(ev.target.value)}
             placeholder="Tìm theo tên"
-            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
+            className={`${ui.field} pl-9 pr-3`}
           />
         </label>
 

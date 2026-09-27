@@ -6,6 +6,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useCreateBill } from '../../services/queries';
 import { createBillSchema } from './schema';
+import * as ui from '../../components/ui/styles';
 
 export function CreateBill() {
   const { member, can } = useAuth();
@@ -126,7 +127,7 @@ export function CreateBill() {
           <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
             <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Thông tin bill</p>
             <div>
-              <label htmlFor="bill-desc" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+              <label htmlFor="bill-desc" className={ui.label}>
                 Nội dung chi
               </label>
               <input
@@ -139,7 +140,7 @@ export function CreateBill() {
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
               <div className="min-w-0 sm:flex-1">
-                <label htmlFor="bill-amount" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                <label htmlFor="bill-amount" className={ui.label}>
                   Số tiền
                 </label>
                 <input
@@ -152,7 +153,7 @@ export function CreateBill() {
                 />
               </div>
               <div className="sm:w-44 sm:shrink-0">
-                <label htmlFor="bill-date" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+                <label htmlFor="bill-date" className={ui.label}>
                   Ngày
                 </label>
                 <input
@@ -165,7 +166,7 @@ export function CreateBill() {
               </div>
             </div>
             <div>
-              <label htmlFor="bill-payer" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">
+              <label htmlFor="bill-payer" className={ui.label}>
                 Người ứng tiền
               </label>
               <select
@@ -188,7 +189,6 @@ export function CreateBill() {
                   type="checkbox"
                   checked={sendEmail}
                   onChange={(e) => setSendEmail(e.target.checked)}
-                  className="h-4 w-4 rounded text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500/60"
                 />
                 <span className="ml-3 flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">
                   <Mail size={16} className="text-brand-500" /> Gửi email thông báo ngay
@@ -269,7 +269,7 @@ export function CreateBill() {
               value={memberSearch}
               onChange={(e) => setMemberSearch(e.target.value)}
               placeholder="Tìm thành viên..."
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 p-2 pl-8 text-xs outline-none focus:border-brand-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100"
+              className={`${ui.field} p-2 pl-8 text-xs`}
             />
             <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />
           </div>
@@ -302,7 +302,6 @@ export function CreateBill() {
                       type="checkbox"
                       checked={selectedMembers.includes(m.memberId)}
                       onChange={() => toggleMember(m.memberId)}
-                      className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                     />
                     <span className="ml-3 text-sm font-medium text-slate-700 dark:text-slate-200">{m.fullName}</span>
                   </div>
@@ -314,7 +313,7 @@ export function CreateBill() {
                       onChange={(e) =>
                         setCustomAmounts((prev) => ({ ...prev, [m.memberId]: e.target.value }))
                       }
-                      className="ml-2 w-20 rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-right text-xs outline-none focus:border-brand-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100 sm:w-24"
+                      className={`${ui.fieldBox} ml-2 w-20 p-1.5 text-right text-xs sm:w-24`}
                       onClick={(e) => e.stopPropagation()}
                     />
                   )}

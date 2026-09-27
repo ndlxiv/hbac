@@ -96,7 +96,6 @@ function InboxList() {
             type="checkbox"
             checked={unreadOnly}
             onChange={(e) => setUnreadOnly(e.target.checked)}
-            className="h-4 w-4 rounded text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500/60"
           />
           Chỉ chưa đọc {unread > 0 && <span className="font-bold text-brand-600 dark:text-brand-300">({unread})</span>}
         </label>
@@ -132,7 +131,7 @@ function InboxList() {
         <button
           onClick={() => void feed.fetchNextPage()}
           disabled={feed.isFetchingNextPage}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-100 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
         >
           {feed.isFetchingNextPage && <Loader2 size={15} className="animate-spin" />} Xem thêm
         </button>

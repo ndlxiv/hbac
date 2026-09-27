@@ -59,7 +59,7 @@ export function NotificationBell({ className = '' }: { className?: string }) {
         <div
           role="dialog"
           aria-label="Thông báo mới"
-          className="modal-in fixed inset-x-3 top-16 z-50 flex max-h-[75vh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-navy-700 dark:bg-navy-800 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-96"
+          className="modal-in fixed inset-x-3 top-16 z-50 flex max-h-[75vh] flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-xl dark:border-navy-700 dark:bg-navy-800 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-96"
         >
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-navy-700">
             <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Thông báo</p>

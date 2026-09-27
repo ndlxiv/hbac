@@ -6,6 +6,7 @@ import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useBillDetail, useCancelBill, useUpdateBill } from '../../services/queries';
+import * as ui from '../../components/ui/styles';
 
 const STATUS_CHIP: Record<string, { label: string; cls: string }> = {
   PENDING_APPROVAL: { label: 'Chờ duyệt', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
@@ -21,8 +22,7 @@ const PAID_CHIP: Record<PaidStatus, { label: string; cls: string }> = {
   UNPAID: { label: 'Chưa trả', cls: 'text-slate-400' },
 };
 
-const FIELD =
-  'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100';
+const FIELD = ui.field;
 
 const money = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
 
@@ -155,18 +155,18 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
           ) : editing ? (
             <div className="space-y-3">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Nội dung chi</label>
+                <label className={ui.label}>Nội dung chi</label>
                 <input value={desc} onChange={(e) => setDesc(e.target.value)} className={FIELD} />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Ngày</label>
+                <label className={ui.label}>Ngày</label>
                 <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={FIELD} />
               </div>
 
               {bill.canEditFully ? (
                 <>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Số tiền</label>
+                    <label className={ui.label}>Số tiền</label>
                     <input
                       type="number"
                       value={amount}
@@ -175,7 +175,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Người ứng tiền</label>
+                    <label className={ui.label}>Người ứng tiền</label>
                     <select value={payer} onChange={(e) => setPayer(e.target.value)} className={`${FIELD} pr-9`}>
                       {members.map((m) => (
                         <option key={m.memberId} value={m.memberId}>{m.fullName}</option>
@@ -197,7 +197,6 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                                 prev.includes(m.memberId) ? prev.filter((x) => x !== m.memberId) : [...prev, m.memberId],
                               )
                             }
-                            className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                           />
                           <span className="text-sm text-slate-700 dark:text-slate-200">{m.fullName}</span>
                         </label>
@@ -264,14 +263,14 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
               <>
                 <button
                   onClick={() => setEditing(false)}
-                  className="flex-1 rounded-xl bg-slate-100 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200"
+                  className="flex-1 rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200"
                 >
                   Huỷ sửa
                 </button>
                 <button
                   onClick={() => void handleSave()}
                   disabled={update.isPending}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
                 >
                   {update.isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu
                 </button>
@@ -290,7 +289,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                 {bill.canEditBasics && (
                   <button
                     onClick={() => setEditing(true)}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700"
                   >
                     <Pencil size={16} /> Sửa
                   </button>

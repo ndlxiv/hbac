@@ -181,7 +181,7 @@ function SystemTab() {
         <button
           onClick={() => void save()}
           disabled={saving}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
         >
           {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu cấu hình
         </button>
@@ -239,7 +239,7 @@ function ToolsTab() {
           <button
             onClick={() => void openReport()}
             disabled={loadingReport}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
           >
             {loadingReport ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />} Xem báo cáo
           </button>

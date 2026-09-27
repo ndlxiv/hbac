@@ -14,6 +14,7 @@ import { dueState, initial, vnToday } from './task-board';
 import { STATUS_PILL, TaskLinkRow } from './TaskBits';
 import { TaskEditor } from './TaskEditor';
 import { useTaskAccess, useTaskMover } from './use-task-mover';
+import * as ui from '../../components/ui/styles';
 
 /** The moves offered as buttons, per column, before the rules filter them for this member. */
 const ACTIONS: Record<TaskStatus, Array<{ to: TaskStatus; label: string; icon: LucideIcon; primary?: boolean }>> = {
@@ -296,11 +297,7 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
                 key={a.to}
                 onClick={() => void run(a.to)}
                 disabled={busy}
-                className={`flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 sm:flex-none ${
-                  a.primary
-                    ? 'bg-brand-600 text-white hover:bg-brand-700'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600'
-                }`}
+                className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 sm:flex-none ${ a.primary ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600' }`}
               >
                 {moving === a.to ? <Loader2 size={16} className="animate-spin" /> : <a.icon size={16} />} {a.label}
               </button>
@@ -337,7 +334,7 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
               maxLength={2000}
               enterKeyHint="send"
               placeholder="Viết bình luận"
-              className="block min-h-[44px] w-full resize-none overflow-y-auto rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
+              className={`${ui.field} min-h-[44px] resize-none overflow-y-auto`}
             />
           </label>
           <button

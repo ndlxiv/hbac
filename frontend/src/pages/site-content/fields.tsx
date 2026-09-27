@@ -1,10 +1,10 @@
 import { ArrowDown, ArrowUp, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import * as ui from '../../components/ui/styles';
 
 /** Small form building blocks for the site-content editor. */
 
-export const INPUT =
-  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100';
+export const INPUT = ui.field;
 
 export function Field({
   label,

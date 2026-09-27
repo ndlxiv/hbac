@@ -3,6 +3,7 @@ import { Archive, Check, ChevronDown, ChevronRight, Eye, Search, UserRound } fro
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fold } from '../members/directory-filter';
 import type { View } from './task-board';
+import * as ui from '../../components/ui/styles';
 
 interface Option {
   view: View;
@@ -109,7 +110,7 @@ export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChang
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-slate-100 bg-white p-2 shadow-xl dark:border-navy-700 dark:bg-navy-800">
+        <div className={`absolute left-0 top-full z-40 mt-2 w-[min(22rem,calc(100vw-2rem))] ${ui.popover}`}>
           <label className="relative block">
             <span className="sr-only">Tìm dự án</span>
             <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -119,7 +120,7 @@ export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChang
               onChange={(e) => setQ(e.target.value)}
               placeholder="Tìm dự án"
               aria-controls="project-options"
-              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
+              className={`${ui.field} pl-8 pr-3`}
             />
           </label>
           <ul id="project-options" role="listbox" aria-label="Dự án" className="mt-2 max-h-[min(55dvh,24rem)] overflow-y-auto">

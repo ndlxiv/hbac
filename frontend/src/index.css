@@ -70,6 +70,89 @@
     }
   }
 
+  /* Checkboxes and radios, drawn here so they look the same on every system and
+     in the HBAC colours (without @tailwindcss/forms, colour classes on a native
+     checkbox do nothing). 18px; the label beside it should be part of the hit area. */
+  input[type='checkbox'],
+  input[type='radio'] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: inline-grid;
+    place-content: center;
+    flex-shrink: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    border: 1.5px solid theme('colors.slate.300');
+    border-radius: 5px;
+    background-color: theme('colors.white');
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  input[type='radio'] {
+    border-radius: 9999px;
+  }
+  input[type='checkbox']::before {
+    content: '';
+    width: 0.7rem;
+    height: 0.7rem;
+    background-color: theme('colors.white');
+    clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+    transform: scale(0);
+    transition: transform 0.12s ease-out;
+  }
+  input[type='checkbox']:indeterminate::before {
+    clip-path: inset(40% 10% 40% 10% round 2px);
+    transform: scale(1);
+  }
+  input[type='radio']::before {
+    content: '';
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background-color: theme('colors.white');
+    transform: scale(0);
+    transition: transform 0.12s ease-out;
+  }
+  input[type='checkbox']:checked,
+  input[type='checkbox']:indeterminate,
+  input[type='radio']:checked {
+    border-color: theme('colors.brand.600');
+    background-color: theme('colors.brand.600');
+  }
+  input[type='checkbox']:checked::before,
+  input[type='radio']:checked::before {
+    transform: scale(1);
+  }
+  input[type='checkbox']:hover:not(:disabled),
+  input[type='radio']:hover:not(:disabled) {
+    border-color: theme('colors.brand.500');
+  }
+  input[type='checkbox']:focus-visible,
+  input[type='radio']:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(14 165 233 / 0.35);
+  }
+  input[type='checkbox']:disabled,
+  input[type='radio']:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  .dark input[type='checkbox'],
+  .dark input[type='radio'] {
+    border-color: theme('colors.navy.500');
+    background-color: theme('colors.navy.900');
+  }
+  .dark input[type='checkbox']:checked,
+  .dark input[type='checkbox']:indeterminate,
+  .dark input[type='radio']:checked {
+    border-color: theme('colors.brand.500');
+    background-color: theme('colors.brand.500');
+  }
+
   /* Hide number input spinners. */
   input[type='number']::-webkit-inner-spin-button,
   input[type='number']::-webkit-outer-spin-button {

@@ -79,7 +79,7 @@ export function RoleAssignSheet({ member, onClose }: { member: Member; onClose: 
                   checked={checked}
                   disabled={Boolean(blocked) || setRoles.isPending}
                   onChange={() => toggle(r.id)}
-                  className="mt-0.5 h-4 w-4 rounded text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500/60"
+                  className="mt-0.5"
                 />
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-100">
@@ -96,14 +96,14 @@ export function RoleAssignSheet({ member, onClose }: { member: Member; onClose: 
         <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-4 dark:border-navy-700">
           <button
             onClick={onClose}
-            className="rounded-xl bg-slate-100 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
+            className="rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
           >
             Huỷ
           </button>
           <button
             onClick={() => void save()}
             disabled={setRoles.isPending}
-            className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
+            className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
           >
             {setRoles.isPending && <Loader2 size={16} className="animate-spin" />} Lưu vai trò
           </button>

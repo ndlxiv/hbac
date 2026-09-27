@@ -5,10 +5,10 @@ import { getApi } from '../../api';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
+import * as ui from '../../components/ui/styles';
 
-const FIELD =
-  'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm outline-none transition-shadow focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100';
-const LABEL = 'mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400';
+const FIELD = ui.field;
+const LABEL = ui.label;
 
 /** Personal account settings — bank details and password. Available to both roles. */
 export function AccountSettings({ banks }: { banks: Bank[] }) {
@@ -110,7 +110,7 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
         <button
           onClick={() => void saveBank()}
           disabled={savingBank}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
         >
           {savingBank ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu thông tin
         </button>
@@ -156,7 +156,7 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
         <button
           onClick={() => void savePassword()}
           disabled={savingPwd}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 py-2.5 text-sm font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700"
         >
           {savingPwd ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />} Đổi mật khẩu
         </button>

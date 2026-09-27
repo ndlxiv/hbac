@@ -69,13 +69,13 @@ export function PostsAdmin() {
         <div className="flex gap-2">
           <button
             onClick={() => setShowLibrary(true)}
-            className="flex items-center gap-2 rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-600 transition-colors hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
+            className="flex items-center gap-2 rounded-xl bg-slate-100 px-4 min-h-11 py-2 text-sm font-bold text-slate-600 transition-colors hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
           >
             <Images size={16} /> Thư viện ảnh
           </button>
           <button
             onClick={() => setEditing('new')}
-            className="flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-700"
+            className="flex items-center gap-2 rounded-xl bg-brand-600 px-4 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700"
           >
             <Plus size={16} /> Viết bài mới
           </button>

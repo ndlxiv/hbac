@@ -7,9 +7,9 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { paths } from '../../routes/paths';
 import { useGenerations, useRoles, useUpdateGeneration } from '../../services/queries';
 import { HandoverNotesCard } from '../members/MemberProfilePage';
+import * as ui from '../../components/ui/styles';
 
-const INPUT =
-  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-brand-500 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100';
+const INPUT = ui.field;
 
 /** Gens of the club, and the entry point to moving to the next one. */
 export function GenerationsPage() {

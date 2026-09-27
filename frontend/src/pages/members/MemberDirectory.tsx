@@ -5,9 +5,9 @@ import { GenChip, RoleChips, StatusBadge } from '../../components/ui/MemberBadge
 import { useAuth } from '../../contexts/auth';
 import { useAppData, useGenerations } from '../../services/queries';
 import { filterDirectory, type StatusFilter } from './directory-filter';
+import * as ui from '../../components/ui/styles';
 
-const INPUT =
-  'rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-brand-500 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100';
+const INPUT = ui.field;
 
 /** Everyone in the club, current and former. Names, gens, roles, email; never bank details. */
 export function MemberDirectory() {

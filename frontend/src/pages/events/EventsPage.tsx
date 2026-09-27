@@ -19,7 +19,7 @@ export function EventsPage() {
         </h2>
         <button
           onClick={() => setCreating(true)}
-          className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+          className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
         >
           <Plus size={16} /> Tạo sự kiện
         </button>

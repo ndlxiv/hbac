@@ -36,7 +36,7 @@ export function LeaveSheet({ member, onClose }: { member: Member; onClose: () =>
           <li>Vẫn đăng nhập được để thanh toán khoản còn dở.</li>
         </ul>
         <div className="grid grid-cols-2 gap-2">
-          <button onClick={onClose} className="rounded-xl bg-slate-100 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
+          <button onClick={onClose} className="rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
             Huỷ
           </button>
           <button

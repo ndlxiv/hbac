@@ -3,6 +3,7 @@ import { CheckCircle2, Circle, Loader2, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { fold } from '../members/directory-filter';
 import { useAnnouncementReceipts } from '../../services/queries';
+import * as ui from '../../components/ui/styles';
 
 type Tab = 'read' | 'unread';
 
@@ -82,7 +83,7 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Tìm theo tên"
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
+              className={`${ui.field} pl-9 pr-3`}
             />
           </label>
         </div>

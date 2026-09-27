@@ -7,9 +7,9 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCreateRole, useDeleteRole, useRoles, useUpdateRole } from '../../services/queries';
 import { grantBlockedReason, permissionGroups } from './role-grant';
+import * as ui from '../../components/ui/styles';
 
-const INPUT =
-  'w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-brand-500 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100';
+const INPUT = ui.field;
 
 /** null = closed, 'new' = creating, a role = editing it. */
 type Editing = null | 'new' | RoleSummary;
@@ -176,13 +176,13 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
 
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
           <div>
-            <label htmlFor="role-name" className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <label htmlFor="role-name" className={ui.label}>
               Tên vai trò
             </label>
             <input id="role-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={50} className={INPUT} />
           </div>
           <div>
-            <label htmlFor="role-desc" className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+            <label htmlFor="role-desc" className={ui.label}>
               Mô tả
             </label>
             <input
@@ -219,7 +219,7 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
                         checked={locked || perms.has(p)}
                         disabled={locked || lacking || busy}
                         onChange={() => toggle(p)}
-                        className="mt-0.5 h-4 w-4 rounded text-brand-600 focus-visible:ring-2 focus-visible:ring-brand-500/60"
+                        className="mt-0.5"
                       />
                       <span>
                         <span className="block text-sm font-semibold text-slate-700 dark:text-slate-100">{PERMISSIONS[p].label}</span>
@@ -236,14 +236,14 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
         <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-4 dark:border-navy-700">
           <button
             onClick={onClose}
-            className="rounded-xl bg-slate-100 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
+            className="rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
           >
             Huỷ
           </button>
           <button
             onClick={() => void save()}
             disabled={busy}
-            className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
+            className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
           >
             {busy && <Loader2 size={16} className="animate-spin" />} {role ? 'Lưu' : 'Tạo vai trò'}
           </button>

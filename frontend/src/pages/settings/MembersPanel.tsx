@@ -12,6 +12,7 @@ import { useSetMemberStatus } from '../../services/queries';
 import { filterDirectory, fold } from '../members/directory-filter';
 import { LeaveSheet } from './LeaveSheet';
 import { RoleAssignSheet } from './RoleAssignSheet';
+import * as ui from '../../components/ui/styles';
 
 interface Props {
   members: Member[];
@@ -167,19 +168,19 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
           onChange={(e) => setNewMember({ ...newMember, fullName: e.target.value })}
           placeholder="Họ tên"
           aria-label="Họ tên thành viên mới"
-          className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-700 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100"
+          className={ui.field}
         />
         <input
           value={newMember.email}
           onChange={(e) => setNewMember({ ...newMember, email: e.target.value })}
           placeholder="Email"
           aria-label="Email thành viên mới"
-          className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-700 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100"
+          className={ui.field}
         />
         <button
           onClick={() => void handleAddMember()}
           disabled={addBusy}
-          className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 sm:col-span-2"
+          className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 sm:col-span-2"
         >
           {addBusy ? <Loader2 size={16} className="animate-spin" /> : <User size={16} />} Thêm thành viên
         </button>
@@ -192,7 +193,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={`Tìm trong ${members.length} người`}
-          className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-sm text-slate-700 outline-none focus:border-brand-500 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
+          className={`${ui.field} pl-9 pr-3`}
         />
       </label>
 
@@ -353,7 +354,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
                 </div>
                 <button
                   onClick={() => setActionMember(null)}
-                  className="mt-1 w-full rounded-xl bg-slate-100 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
+                  className="mt-1 w-full rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
                 >
                   Đóng
                 </button>

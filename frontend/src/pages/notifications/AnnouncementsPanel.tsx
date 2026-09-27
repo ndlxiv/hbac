@@ -12,9 +12,9 @@ import {
 import { AudiencePicker, audienceProblem, audienceSummary } from '../../components/AudiencePicker';
 import { EmailProgressDialog } from './EmailProgressDialog';
 import { ReceiptsDialog } from './ReceiptsDialog';
+import * as ui from '../../components/ui/styles';
 
-const INPUT =
-  'w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-brand-500 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100';
+const INPUT = ui.field;
 
 /** Compose a hand-written notification, and see / withdraw the ones already sent. */
 export function AnnouncementsPanel() {
@@ -88,13 +88,13 @@ export function AnnouncementsPanel() {
           <Megaphone size={16} className="text-brand-600 dark:text-brand-400" /> Soạn thông báo
         </h3>
         <div>
-          <label htmlFor="ann-title" className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+          <label htmlFor="ann-title" className={ui.label}>
             Tiêu đề
           </label>
           <input id="ann-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className={INPUT} />
         </div>
         <div>
-          <label htmlFor="ann-body" className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+          <label htmlFor="ann-body" className={ui.label}>
             Nội dung
           </label>
           <textarea id="ann-body" value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} rows={4} className={INPUT} />
@@ -108,7 +108,6 @@ export function AnnouncementsPanel() {
             type="checkbox"
             checked={requireAck}
             onChange={(e) => setRequireAck(e.target.checked)}
-            className="h-4 w-4 rounded text-brand-600"
           />
           Yêu cầu xác nhận đã đọc
         </label>
@@ -117,7 +116,6 @@ export function AnnouncementsPanel() {
             type="checkbox"
             checked={sendEmail}
             onChange={(e) => setSendEmail(e.target.checked)}
-            className="h-4 w-4 rounded text-brand-600"
           />
           Gửi kèm email
         </label>
@@ -125,7 +123,7 @@ export function AnnouncementsPanel() {
         <button
           onClick={() => void submit()}
           disabled={send.isPending}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
         >
           {send.isPending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Gửi thông báo
         </button>

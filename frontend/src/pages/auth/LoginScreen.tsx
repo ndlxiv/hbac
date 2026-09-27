@@ -10,9 +10,9 @@ import { useToast } from '../../contexts/toast';
 import { writeCachedAppData } from '../../lib/app-data-cache';
 import { bootstrap } from '../../lib/bootstrap';
 import { paths, publicPaths } from '../../routes/paths';
+import * as ui from '../../components/ui/styles';
 
-const FIELD =
-  'w-full rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none transition-shadow focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100';
+const FIELD = ui.field;
 const PRIMARY_BTN =
   'flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 py-3 font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700';
 
@@ -154,7 +154,7 @@ export function LoginScreen() {
         {mode === 'login' && (
           <div className="space-y-3">
             <div>
-              <label htmlFor="login-email" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Email</label>
+              <label htmlFor="login-email" className={ui.label}>Email</label>
               <div className="relative">
                 <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
@@ -172,7 +172,7 @@ export function LoginScreen() {
               </div>
             </div>
             <div>
-              <label htmlFor="login-password" className="mb-1 block text-xs font-medium text-slate-500 dark:text-slate-400">Mật khẩu</label>
+              <label htmlFor="login-password" className={ui.label}>Mật khẩu</label>
               <div className="relative">
                 <Lock size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input

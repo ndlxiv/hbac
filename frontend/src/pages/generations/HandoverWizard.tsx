@@ -12,12 +12,12 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { paths } from '../../routes/paths';
 import { useAppData, useHandoverContext, usePreviewHandover, useRoles, useStartNewGeneration } from '../../services/queries';
 import { buildPlan, initialRoles, keyOfEmail, peopleInNewGen, type PersonKey, type WizardState } from './wizard-plan';
+import * as ui from '../../components/ui/styles';
 
 const STEPS = ['Gen mới', 'Thành viên mới', 'Ở lại / rời đi', 'Chuyển giao vai trò', 'Xem lại'] as const;
 
-const INPUT =
-  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100';
-const CARD = 'space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800 sm:p-5';
+const INPUT = ui.field;
+const CARD = ui.card;
 const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
 
 /**
@@ -101,14 +101,14 @@ export function HandoverWizard() {
           <button
             onClick={() => setStep((s) => Math.max(0, s - 1))}
             disabled={step === 0}
-            className="flex items-center gap-1.5 rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 disabled:opacity-40 dark:bg-navy-700 dark:text-slate-200"
+            className="flex items-center gap-1.5 rounded-xl bg-slate-100 px-4 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 disabled:opacity-40 dark:bg-navy-700 dark:text-slate-200"
           >
             <ArrowLeft size={16} /> Quay lại
           </button>
           <button
             onClick={next}
             disabled={!canNext}
-            className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-40"
+            className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-40"
           >
             Tiếp <ArrowRight size={16} />
           </button>
@@ -139,15 +139,15 @@ function StepGen({ state, set, current }: StepProps & { current: string }) {
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Tên gen mới</span>
+          <span className={ui.label}>Tên gen mới</span>
           <input value={g.name} onChange={(e) => set({ gen: { ...g, name: e.target.value } })} maxLength={40} placeholder="Gen 8" className={INPUT} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Nhiệm kỳ</span>
+          <span className={ui.label}>Nhiệm kỳ</span>
           <input value={g.term} onChange={(e) => set({ gen: { ...g, term: e.target.value } })} maxLength={40} placeholder="2027-2028" className={INPUT} />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Ngày bắt đầu</span>
+          <span className={ui.label}>Ngày bắt đầu</span>
           <input type="date" value={g.startedAt} onChange={(e) => set({ gen: { ...g, startedAt: e.target.value } })} className={INPUT} />
         </label>
       </div>
@@ -451,11 +451,11 @@ function StepReview({
 
       <div className={CARD}>
         <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-          <input type="checkbox" checked={state.sendInvites} onChange={(e) => set({ sendInvites: e.target.checked })} className="h-4 w-4 rounded text-brand-600" />
+          <input type="checkbox" checked={state.sendInvites} onChange={(e) => set({ sendInvites: e.target.checked })} />
           Gửi email mời đặt mật khẩu cho {state.newMembers.length} thành viên mới
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300">Lời chào gửi cả CLB (không bắt buộc)</span>
+          <span className={ui.label}>Lời chào gửi cả CLB (không bắt buộc)</span>
           <textarea value={state.welcome} onChange={(e) => set({ welcome: e.target.value })} rows={3} maxLength={1000} className={INPUT} />
         </label>
       </div>
@@ -463,7 +463,7 @@ function StepReview({
       <button
         onClick={() => void go()}
         disabled={!report || report.errors.length > 0 || start.isPending}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3 text-sm font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-40"
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-40"
       >
         {start.isPending ? <Loader2 size={16} className="animate-spin" /> : <GitBranch size={16} />} Chuyển sang {state.gen.name}
       </button>
@@ -481,10 +481,10 @@ function Done({ result }: { result: HandoverResult }) {
         {result.invitesSent + result.invitesFailed > 0 && ` · đã gửi ${result.invitesSent} lời mời${result.invitesFailed ? `, ${result.invitesFailed} lỗi` : ''}`}
       </p>
       <div className="flex justify-center gap-2">
-        <Link to={paths.generations} className="rounded-xl bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
+        <Link to={paths.generations} className="rounded-xl bg-slate-100 px-4 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
           Gen & bàn giao
         </Link>
-        <Link to={paths.members} className="rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
+        <Link to={paths.members} className="rounded-xl bg-brand-600 px-4 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700">
           Xem danh bạ
         </Link>
       </div>

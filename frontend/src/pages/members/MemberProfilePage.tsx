@@ -9,6 +9,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { timeAgo } from '../../lib/time-ago';
 import { useHandoverNotes, useMemberProfile, useSaveHandoverNote } from '../../services/queries';
 import { MyAttendanceCard } from '../events/MyAttendanceCard';
+import * as ui from '../../components/ui/styles';
 
 const ACTION_LABEL: Record<RoleHistoryEntry['action'], string> = {
   grant: 'Nhận vai trò',
@@ -157,7 +158,7 @@ export function HandoverNotesCard({ roleId }: { roleId: number }) {
             rows={5}
             maxLength={5000}
             placeholder="Việc đang dở, tài khoản và tài liệu của vai trò này để ở đâu, liên hệ quan trọng…"
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-brand-500 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
+            className={ui.field}
           />
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-slate-400">
