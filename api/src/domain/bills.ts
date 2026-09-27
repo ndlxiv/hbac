@@ -8,6 +8,7 @@ import type { BillRow } from '../db/types';
 import type { Env } from '../env';
 import { transferContent } from '../lib/qr';
 import { badRequest, notFound } from '../lib/errors';
+import { isCalendarDate } from './task-rules';
 
 /*
  * NOTE ON QR CODES: the VietQR url is derived at read time (see domain/queries)
@@ -44,14 +45,30 @@ export async function checkTag(env: Env, eventRaw: unknown, projectRaw: unknown)
   return { eventId, projectId };
 }
 
+export const BILL_DESCRIPTION_MAX = 500;
+
+/**
+ * A bill's description and date, or throws. The date is a real calendar day
+ * 'YYYY-MM-DD': it drives days overdue, reminders and the monthly figures, so
+ * anything else stored there would silently break them.
+ */
+export function sanitizeBillBasics(descriptionRaw: unknown, dateRaw: unknown): { description: string; date: string } {
+  const description = String(descriptionRaw ?? '').trim();
+  const date = String(dateRaw ?? '').trim();
+  if (!description) throw badRequest('Thiếu nội dung chi.');
+  if (description.length > BILL_DESCRIPTION_MAX) throw badRequest(`Nội dung chi tối đa ${BILL_DESCRIPTION_MAX} ký tự.`);
+  if (!date) throw badRequest('Thiếu ngày.');
+  if (!isCalendarDate(date)) throw badRequest('Ngày không hợp lệ.');
+  return { description, date };
+}
+
 export async function createBill(env: Env, actor: Me, data: CreateBillInput): Promise<CreateBillResult> {
-  const description = String(data?.description ?? '').trim();
+  const { description, date } = sanitizeBillBasics(data?.description, data?.date);
   const total = Math.round(Number(data?.totalAmount));
   // A reimbursement is owed by the club fund, not split among members.
   const kind = data?.kind === 'reimburse' ? 'reimburse' : 'split';
   const memberIds = kind === 'split' ? [...new Set((data?.selectedMembers ?? []).map(String))] : [];
 
-  if (!description) throw badRequest('Thiếu nội dung chi.');
   if (!Number.isFinite(total) || total <= 0) throw badRequest('Số tiền phải lớn hơn 0.');
   if (kind === 'split' && memberIds.length === 0) throw badRequest('Chưa chọn thành viên nào.');
   if (!data?.paidByMemberId) throw badRequest('Chưa chọn người ứng tiền.');
@@ -101,7 +118,7 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
     `INSERT INTO bills (description, total_amount, paid_by_member_id, split_type, bill_date, status, created_by, kind, event_id, project_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(description, total, Number(data.paidByMemberId), splitType, String(data.date), status, Number(actor.memberId), kind, tag.eventId, tag.projectId)
+    .bind(description, total, Number(data.paidByMemberId), splitType, date, status, Number(actor.memberId), kind, tag.eventId, tag.projectId)
     .run();
 
   const billId = Number(billInsert.meta.last_row_id);

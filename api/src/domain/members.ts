@@ -19,12 +19,12 @@ export async function updateMyBank(
   member: Me,
   bank: { bankCode: string; bankNumber: string; bankOwner: string },
 ): Promise<Me> {
-  const code = String(bank.bankCode ?? '').trim();
+  const { assertKnownBank, sanitizeMemberBank } = await import('./banks');
+  const clean = sanitizeMemberBank(bank);
   // A code outside the list would build a transfer QR that no bank app can read.
-  const { assertKnownBank } = await import('./banks');
-  await assertKnownBank(env, code);
+  if (clean.bankCode) await assertKnownBank(env, clean.bankCode);
   await env.DB.prepare('UPDATE members SET bank_code = ?, bank_number = ?, bank_owner = ? WHERE id = ?')
-    .bind(code, String(bank.bankNumber ?? '').trim(), String(bank.bankOwner ?? '').trim(), Number(member.memberId))
+    .bind(clean.bankCode, clean.bankNumber, clean.bankOwner, Number(member.memberId))
     .run();
 
   await logEvent(env.DB, 'INFO', 'UPDATE_BANK', member.memberId, member.fullName);

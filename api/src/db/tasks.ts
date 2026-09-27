@@ -356,7 +356,13 @@ export async function tasksDueOn(db: D1Database, date: string): Promise<Array<{ 
       `SELECT t.id, t.title, ta.member_id
        FROM tasks t JOIN projects p ON p.id = t.project_id AND p.archived_at IS NULL
             JOIN task_assignees ta ON ta.task_id = t.id JOIN members m ON m.id = ta.member_id
-       WHERE t.due_date = ? AND t.status IN ('todo', 'doing') AND m.active = 1 AND m.status = 'active'`,
+       WHERE t.due_date = ? AND t.status IN ('todo', 'doing') AND m.active = 1 AND m.status = 'active'
+         -- A cron run is not exactly-once (retries, a manual run): whoever was
+         -- reminded of this task in the last 20 hours is not reminded again.
+         AND NOT EXISTS (
+           SELECT 1 FROM notifications n
+           WHERE n.member_id = ta.member_id AND n.kind = 'TASK_DUE' AND n.link = '/tasks?task=' || t.id
+             AND n.created_at > datetime('now', '-20 hours'))`,
     )
     .bind(date)
     .all<{ id: number; title: string; member_id: number }>();

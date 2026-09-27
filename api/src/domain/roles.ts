@@ -1,5 +1,6 @@
 import type { Me, Ok, RoleSummary } from '@hbac/contract';
 import { logEvent } from '../db/log';
+import { nameTaken } from '../db/names';
 import { getRoleSummary, listRoleSummaries, otherActiveAdministrators, roleIdsOf } from '../db/roles';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
@@ -35,6 +36,10 @@ export function listRoles(env: Env): Promise<RoleSummary[]> {
   return listRoleSummaries(env.DB);
 }
 
+async function assertNameFree(env: Env, name: string, exceptId: number | null): Promise<void> {
+  if (await nameTaken(env.DB, 'roles', name, exceptId)) throw badRequest('Đã có vai trò trùng tên.');
+}
+
 function uniqueNameError(e: unknown): never {
   if (String(e).includes('UNIQUE')) throw badRequest('Đã có vai trò trùng tên.');
   throw e;
@@ -49,6 +54,7 @@ async function mustGetRole(env: Env, roleId: number): Promise<RoleSummary> {
 export async function createRole(env: Env, actor: Me, data: unknown): Promise<RoleSummary> {
   const input = sanitizeRoleInput(data);
   assertCanGrant(actor, { ...input, isSystem: false });
+  await assertNameFree(env, input.name, null);
 
   let id: number;
   try {
@@ -80,6 +86,7 @@ export async function updateRole(env: Env, actor: Me, roleId: number, data: unkn
   // cover both what it grants now and what it will grant after.
   assertCanGrant(actor, current);
   assertCanGrant(actor, { ...input, isSystem: current.isSystem });
+  await assertNameFree(env, input.name, roleId);
 
   try {
     const statements = [

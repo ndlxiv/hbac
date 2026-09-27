@@ -1,6 +1,6 @@
 import { ACTIONS } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { sanitizeBank } from '../src/domain/banks';
+import { sanitizeBank, sanitizeMemberBank } from '../src/domain/banks';
 
 describe('sanitizeBank', () => {
   it('upper-cases the code, tidies the name, keeps an optional 6-digit BIN', () => {
@@ -21,6 +21,27 @@ describe('sanitizeBank', () => {
     [{ code: 'VCB', name: 'x', vietqrId: 'abcdef' }, 'BIN'],
   ])('refuses %j', (input, message) => {
     expect(() => sanitizeBank(input)).toThrow(message);
+  });
+});
+
+describe('sanitizeMemberBank: the account every transfer QR is built from', () => {
+  it('drops spaces and dashes, upper-cases, and lets all-empty clear the account', () => {
+    expect(sanitizeMemberBank({ bankCode: 'vcb', bankNumber: ' 0123 456-789 ', bankOwner: ' NGUYEN  VAN AN ' })).toEqual({
+      bankCode: 'VCB', bankNumber: '0123456789', bankOwner: 'NGUYEN VAN AN',
+    });
+    expect(sanitizeMemberBank({ bankCode: 'MB', bankNumber: 'hbacclub', bankOwner: 'HBAC' }).bankNumber).toBe('HBACCLUB');
+    expect(sanitizeMemberBank({ bankCode: '', bankNumber: '', bankOwner: '' })).toEqual({ bankCode: '', bankNumber: '', bankOwner: '' });
+  });
+
+  it.each([
+    [{ bankCode: 'VCB', bankNumber: '12ab<script>', bankOwner: 'X' }, 'Số tài khoản'],
+    [{ bankCode: 'VCB', bankNumber: '123', bankOwner: 'X' }, 'Số tài khoản'],
+    [{ bankCode: 'VCB', bankNumber: '0123456789/', bankOwner: 'X' }, 'Số tài khoản'],
+    [{ bankCode: '', bankNumber: '0123456789', bankOwner: 'X' }, 'Chọn ngân hàng'],
+    [{ bankCode: 'VCB', bankNumber: '0123456789', bankOwner: ' ' }, 'chủ tài khoản'],
+    [{ bankCode: 'VCB', bankNumber: '0123456789', bankOwner: '<b>X</b>' }, 'chủ tài khoản'],
+  ])('refuses %j', (input, message) => {
+    expect(() => sanitizeMemberBank(input)).toThrow(message);
   });
 });
 

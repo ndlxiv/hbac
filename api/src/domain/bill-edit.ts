@@ -6,7 +6,7 @@ import type { BillRow } from '../db/types';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { transferContent } from '../lib/qr';
-import { splitEqually } from './bills';
+import { sanitizeBillBasics, splitEqually } from './bills';
 import { billCancelled, billChanged, billPendingApproval } from './events';
 import { ineligibleForNewBill } from './membership';
 import { TAG_COLUMNS, TAG_JOINS, listAttachments, mayAttach, ownReimbursementProblem, toTag, type TagRow } from './reimburse';
@@ -187,10 +187,7 @@ export async function updateBill(
   const perms = permissions(bill, splits);
   if (!perms.canEditBasics) throw badRequest(perms.lockedReason ?? 'Bill này không sửa được.');
 
-  const description = String(data?.description ?? '').trim();
-  const date = String(data?.date ?? '').trim();
-  if (!description) throw badRequest('Thiếu nội dung chi.');
-  if (!date) throw badRequest('Thiếu ngày.');
+  const { description, date } = sanitizeBillBasics(data?.description, data?.date);
 
   // Money changes only when the total, the payer or someone's share actually
   // differs: re-sending the same figures with a new description is not one.

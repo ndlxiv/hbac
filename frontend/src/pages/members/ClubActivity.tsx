@@ -58,7 +58,7 @@ export function ClubActivity() {
             <thead className="border-b border-slate-100 text-left text-xs text-slate-400 dark:border-navy-700">
               <tr>
                 {COLUMNS.map((c) => (
-                  <th key={c.key} className={`px-3 py-2.5 font-semibold ${c.right ? 'text-right' : ''}`}>
+                  <th key={c.key} className={`whitespace-nowrap px-3 py-2.5 font-semibold ${c.right ? 'text-right' : ''}`}>
                     <button
                       type="button"
                       onClick={() => setSort((s) => ({ key: c.key, desc: s.key === c.key ? !s.desc : c.key !== 'name' }))}
@@ -78,7 +78,7 @@ export function ClubActivity() {
                     <Link to={`/members/${r.memberId}?tab=activity`} className="font-semibold text-slate-700 hover:text-brand-600 dark:text-slate-200">
                       {r.fullName}
                     </Link>
-                    {r.genName && <span className="ml-1.5 text-xs text-slate-400">{r.genName}</span>}
+                    {r.genName && <span className="ml-1.5 whitespace-nowrap text-xs text-slate-400">{r.genName}</span>}
                   </td>
                   <td className={`px-3 py-2 text-right font-semibold ${TONE[rateTone(r.attendance.rate)]}`} title={`${r.attendance.present + r.attendance.late}/${r.attendance.invited}`}>
                     {pct(r.attendance.rate)}

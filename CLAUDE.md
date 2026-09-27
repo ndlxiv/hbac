@@ -199,6 +199,14 @@ A bill re-split (amount, people or payer) after approval goes back to
 a current member; alumni edit only the description and date; approving
 re-checks that nobody on the bill has left or been locked.
 
+A bill's date must be a real calendar day and its description at most 500
+characters (`sanitizeBillBasics`); a member's own bank number is digits (or
+the letters of an alias account), spaces and dashes dropped
+(`sanitizeMemberBank`), because it goes into every transfer QR built for them.
+
+Role and project names are unique ignoring case **in Vietnamese** too
+(`db/names.ts`): `COLLATE NOCASE` folds ASCII only, so "Đội" and "đội" slipped past it.
+
 Runtime behaviour is read from the `system_config` table (`CLUB_NAME`,
 `MAX_REMINDERS`, `MAIL_PROVIDER`, …). **Change behaviour there, not in code.**
 
@@ -366,7 +374,8 @@ read-only) switches project. Modelled on OpenProject.
   too when a task is submitted) and, for comments, anyone who has commented;
   never to the person acting: added to a project, assigned,
   comment, submitted, approved, sent back, reopened, details edited, taken off,
-  deleted, and due tomorrow (the 09:00 cron). Starting or pausing work tells
+  deleted, and due tomorrow (the 09:00 cron, at most once per task and person in
+  20 hours, so a retried run does not repeat it). Starting or pausing work tells
   nobody. The nav count (`tasksForMe`) rides `getPendingCounts`.
 - **Free tier.** The board polls every 15 s, so a poll must be nearly free:
   `task_board.rev` is bumped by every write batch, the client sends the rev it
@@ -450,6 +459,15 @@ cacheable forever. The `media` table is the library index. They are served
 anonymously by `media-serve.ts` at `/api/public/media/*`, which reads R2 and
 nothing else. An image a post uses cannot be deleted. Pasting an external
 https or Google Drive link as a cover still works.
+
+### Scheduled jobs
+
+`scheduled.ts`: `0 2 * * *` (09:00 VN) reminds tasks due tomorrow and, when
+`AUTO_REMINDER_ENABLED`, overdue debts; `0 13 * * *` (20:00) sends the approval
+digest. A cron run is not exactly-once, so both reminders skip what was
+reminded in the last 20 hours instead of repeating it (and using up
+`MAX_REMINDERS`). Locally, start with `wrangler dev --test-scheduled` and call
+`/__scheduled?cron=0+2+*+*+*`.
 
 ### Email
 

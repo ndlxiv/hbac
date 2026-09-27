@@ -4,6 +4,7 @@ import {
   type TaskBoard, type TaskCard, type TaskDetail, type TaskInput, type TaskLink, type TaskPerson,
 } from '@hbac/contract';
 import { logEvent } from '../db/log';
+import { nameTaken } from '../db/names';
 import {
   boardRev, commenterIds, currentMemberIds, deleteProjectRow, deleteTaskRow, getProjectRow, getTaskRow, insertComment,
   insertProject, insertTask, listActivity, listTaskRows, memberNames, moveTaskRow, openAssignments, projectManagerIds,
@@ -184,6 +185,7 @@ export async function createProject(env: Env, me: Me, raw: unknown): Promise<Pro
   mustBeCurrent(me);
   const draft = sanitizeProject({ ...(raw as object), members: [...(((raw as ProjectInput | null)?.members) ?? []), { memberId: me.memberId, role: 'manager' }] });
   await checkProjectMembers(env, draft);
+  if (await nameTaken(env.DB, 'projects', draft.name, null)) throw badRequest('Đã có dự án cùng tên.');
   let id: number;
   try {
     id = await insertProject(env.DB, draft, Number(me.memberId));
@@ -210,6 +212,7 @@ export async function updateProject(env: Env, me: Me, id: number, raw: unknown):
   const removed = before.filter((m) => !after.has(m));
   const stuck = await openAssignments(env.DB, id, removed);
   if (stuck.length) throw badRequest(`Giao lại các task sau trước khi bỏ người khỏi dự án: ${stuck.join(', ')}.`);
+  if (await nameTaken(env.DB, 'projects', input.name, id)) throw badRequest('Đã có dự án cùng tên.');
   try {
     await updateProjectRow(env.DB, id, input);
   } catch (e) {

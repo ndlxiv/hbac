@@ -1,4 +1,4 @@
-import { friendlyError, type BillKind } from '@hbac/contract';
+import { friendlyError, type BillKind, vnNowString } from '@hbac/contract';
 import { Calculator, Clock, HandCoins, Loader2, Search } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import * as ui from '../../components/ui/styles';
@@ -32,7 +32,8 @@ export function CreateBill() {
 
   const [desc, setDesc] = useState('');
   const [amount, setAmount] = useState(0);
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0] ?? '');
+  // Vietnam's today, not UTC's: before 07:00 the UTC date is still yesterday.
+  const [date, setDate] = useState(() => vnNowString().slice(0, 10));
   const [payer, setPayer] = useState(member?.memberId ?? ''); // default payer = creator
   // In the order they were ticked: the server gives any remainder to the first ones.
   const [selected, setSelected] = useState<string[]>([]);

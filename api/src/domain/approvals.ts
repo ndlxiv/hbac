@@ -7,6 +7,7 @@ import { syncBillStatusIfDone } from './bills';
 import { ineligibleForNewBill } from './membership';
 import { ownReimbursementProblem, reimbursementToPay } from './reimburse';
 import { billApproved, billRejected, paymentClaimed, paymentReviewed, paymentSettled } from './events';
+import { vnDate } from './task-rules';
 
 /** A member marks their own share as transferred; the bill owner confirms. */
 export async function confirmMyPayment(env: Env, member: Member, billId: number): Promise<{ success: true }> {
@@ -65,7 +66,7 @@ export async function reviewPayment(
     `UPDATE splits SET paid_status = ?, paid_date = ?
      WHERE bill_id = ? AND member_id = ? AND paid_status = 'PENDING'`,
   )
-    .bind(next, approve ? new Date().toISOString().slice(0, 10) : null, billId, Number(memberId))
+    .bind(next, approve ? vnDate(Date.now()) : null, billId, Number(memberId))
     .run();
 
   if (res.meta.changes === 0) throw badRequest('Khoản này không còn ở trạng thái chờ duyệt.');
@@ -190,7 +191,7 @@ export async function settlePayment(
     ? await env.DB.prepare(
         `UPDATE splits SET paid_status = 'PAID', paid_date = ?
          WHERE bill_id = ? AND member_id = ? AND paid_status IN ('UNPAID', 'PENDING')`,
-      ).bind(new Date().toISOString().slice(0, 10), billId, Number(memberId)).run()
+      ).bind(vnDate(Date.now()), billId, Number(memberId)).run()
     : await env.DB.prepare(
         `UPDATE splits SET paid_status = 'UNPAID', paid_date = NULL
          WHERE bill_id = ? AND member_id = ? AND paid_status = 'PAID'`,

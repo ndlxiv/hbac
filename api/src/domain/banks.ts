@@ -28,6 +28,26 @@ export function sanitizeBank(raw: unknown): BankInput {
   return { code, name, vietqrId };
 }
 
+/**
+ * A member's own account, or throws. The number goes into every transfer QR
+ * built for them, so a typo (a letter for a digit, a stray symbol) would send
+ * people who owe them money to a code no bank app reads. Digits, or the
+ * letters some banks allow in alias accounts; spaces and dashes are dropped.
+ * All three empty clears the account.
+ */
+export function sanitizeMemberBank(raw: unknown): { bankCode: string; bankNumber: string; bankOwner: string } {
+  const d = (raw ?? {}) as Record<string, unknown>;
+  const bankCode = String(d.bankCode ?? '').trim().toUpperCase();
+  const bankNumber = String(d.bankNumber ?? '').replace(/[\s.-]/g, '').toUpperCase();
+  const bankOwner = String(d.bankOwner ?? '').trim().replace(/\s+/g, ' ');
+  if (!bankCode && !bankNumber && !bankOwner) return { bankCode, bankNumber, bankOwner };
+  if (!bankCode) throw badRequest('Chọn ngân hàng.');
+  if (!/^[A-Z0-9]{4,30}$/.test(bankNumber)) throw badRequest('Số tài khoản chỉ gồm chữ số (hoặc chữ cái với tài khoản định danh), 4 đến 30 ký tự.');
+  if (!bankOwner) throw badRequest('Thiếu tên chủ tài khoản.');
+  if (bankOwner.length > 100 || /[<>{}]/.test(bankOwner)) throw badRequest('Tên chủ tài khoản không hợp lệ.');
+  return { bankCode, bankNumber, bankOwner };
+}
+
 interface Row {
   code: string;
   name: string;

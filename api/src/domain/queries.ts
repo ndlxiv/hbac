@@ -9,6 +9,7 @@ import type { Env } from '../env';
 import { TAG_COLUMNS, TAG_JOINS, toTag } from './reimburse';
 import { count, firstRow, rows } from '../db/rows';
 import { vietQrUrl } from '../lib/qr';
+import { vnDate } from './task-rules';
 
 /**
  * Read models.
@@ -111,9 +112,8 @@ const AGING_LABELS: Record<AgingBucket['key'], string> = {
 
 export async function getDashboardData(env: Env): Promise<DashboardData> {
   const threshold = Number(await getConfigValue(env.DB, 'REMINDER_DAYS_THRESHOLD', '2'));
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  const monthStartStr = monthStart.toISOString().slice(0, 10);
+  // The first of this month in Vietnam, not in UTC (which lags 7 hours).
+  const monthStartStr = `${vnDate(Date.now()).slice(0, 8)}01`;
 
   const [owedRows, paidRow, overdueRows] = await env.DB.batch<any>([
     // Outstanding per member, biggest first.

@@ -39,6 +39,10 @@ export async function sendOverdueReminders(env: Env): Promise<void> {
     FROM bills b
     JOIN splits s ON s.bill_id = b.id
     WHERE b.status = 'OPEN' AND s.paid_status = 'UNPAID'
+      -- A cron run is not exactly-once (retries, a manual run): a bill reminded
+      -- in the last 20 hours waits for tomorrow instead of using up another of
+      -- its MAX_REMINDERS. The manual "nhắc nợ" button is not held back.
+      AND (b.reminder_sent_at IS NULL OR b.reminder_sent_at <= datetime('now', '-20 hours'))
     ORDER BY b.id`).all<{ id: number }>();
 
   let sent = 0;

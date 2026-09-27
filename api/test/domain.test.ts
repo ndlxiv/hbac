@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { splitEqually } from '../src/domain/bills';
+import { sanitizeBillBasics, splitEqually } from '../src/domain/bills';
 import { normaliseCoverUrl } from '../src/domain/posts';
 import { recentMonths } from '../src/domain/queries';
 import { isQuotaExceeded } from '../src/mail/quota';
@@ -201,5 +201,22 @@ describe('normaliseCoverUrl', () => {
   it('leaves other Google hosts alone', () => {
     const direct = 'https://lh3.googleusercontent.com/d/1AbC_dEf';
     expect(normaliseCoverUrl(direct)).toBe(direct);
+  });
+});
+
+describe('sanitizeBillBasics: description and date of a bill', () => {
+  it('trims and keeps a real calendar date', () => {
+    expect(sanitizeBillBasics('  Ăn tối  ', '2026-09-28')).toEqual({ description: 'Ăn tối', date: '2026-09-28' });
+  });
+
+  it.each([
+    ['', '2026-09-28', 'Thiếu nội dung'],
+    ['x'.repeat(501), '2026-09-28', 'tối đa 500'],
+    ['Ăn', '', 'Thiếu ngày'],
+    ['Ăn', '2026-02-30', 'Ngày không hợp lệ'],
+    ['Ăn', '28/09/2026', 'Ngày không hợp lệ'],
+    ['Ăn', '<script>', 'Ngày không hợp lệ'],
+  ])('refuses %j / %j', (d, date, msg) => {
+    expect(() => sanitizeBillBasics(d, date)).toThrow(msg);
   });
 });
