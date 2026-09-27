@@ -116,7 +116,7 @@ function InboxList() {
         </p>
       )}
 
-      <div className="divide-y divide-slate-100 dark:divide-navy-700/60">
+      <div className="space-y-1">
         {items.map((n) => (
           <NotificationItem
             key={n.id}

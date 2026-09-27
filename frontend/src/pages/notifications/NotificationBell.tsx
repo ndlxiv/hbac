@@ -73,7 +73,7 @@ export function NotificationBell({ className = '' }: { className?: string }) {
               </button>
             )}
           </div>
-          <div className="flex-1 overflow-y-auto p-1.5">
+          <div className="flex-1 space-y-1 overflow-y-auto p-1.5">
             {preview.isPending && <Loader2 size={20} className="mx-auto my-6 animate-spin text-brand-500" />}
             {!preview.isPending && items.length === 0 && (
               <p className="py-10 text-center text-sm text-slate-400">Chưa có thông báo nào</p>

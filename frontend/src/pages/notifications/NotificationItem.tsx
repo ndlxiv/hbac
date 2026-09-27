@@ -67,7 +67,8 @@ export function NotificationItem({
       data-testid="notification"
       data-read={n.read ? '1' : '0'}
       className={`group flex flex-col gap-2 rounded-xl px-3 py-3 transition-colors sm:flex-row sm:items-start sm:gap-3 ${
-        n.read ? '' : 'bg-brand-50/70 dark:bg-brand-500/10'
+        // Separate tiles with a gap, not dividers: a divider under rounded rows bends at the corners.
+        n.read ? 'hover:bg-slate-50 dark:hover:bg-navy-700/40' : 'bg-brand-50/70 dark:bg-brand-500/10'
       }`}
     >
       <button
