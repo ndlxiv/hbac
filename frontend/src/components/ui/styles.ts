@@ -33,6 +33,8 @@ export const button = {
   primary: `${buttonBase} min-h-11 px-4 text-sm bg-brand-600 text-white hover:bg-brand-700`,
   secondary: `${buttonBase} min-h-11 px-4 text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`,
   danger: `${buttonBase} min-h-11 px-4 text-sm bg-rose-600 text-white hover:bg-rose-700`,
+  /** Money that has actually moved: paid back, received. */
+  success: `${buttonBase} min-h-11 px-4 text-sm bg-emerald-600 text-white hover:bg-emerald-700`,
   primarySm: `${buttonBase} min-h-9 px-3 text-sm bg-brand-600 text-white hover:bg-brand-700`,
   secondarySm: `${buttonBase} min-h-9 px-3 text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`,
 } as const;

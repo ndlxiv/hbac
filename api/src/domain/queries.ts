@@ -6,6 +6,7 @@ import { tasksForMeStatement } from '../db/tasks';
 import { getConfigValue } from '../db/config';
 import { can } from './rbac';
 import type { Env } from '../env';
+import { TAG_COLUMNS, TAG_JOINS, toTag } from './reimburse';
 import { count, firstRow, rows } from '../db/rows';
 import { vietQrUrl } from '../lib/qr';
 
@@ -157,9 +158,22 @@ export async function getDashboardData(env: Env): Promise<DashboardData> {
     .filter((d) => d.daysOverdue > threshold)
     .slice(0, 20);
 
-  const [monthly, aging] = await Promise.all([
+  const [monthly, aging, [owedR, paidR, tagRows]] = await Promise.all([
     getMonthlyTrend(env, threshold),
     getAging(env, threshold),
+    env.DB.batch<any>([
+      env.DB.prepare("SELECT COALESCE(SUM(total_amount), 0) AS total, COUNT(*) AS n FROM bills WHERE kind = 'reimburse' AND status = 'OPEN'"),
+      env.DB.prepare(
+        "SELECT COALESCE(SUM(total_amount), 0) AS total FROM bills WHERE kind = 'reimburse' AND status = 'DONE' AND reimbursed_at >= ?",
+      ).bind(monthStartStr),
+      // Money per event or project: bills and reimbursements that went live.
+      env.DB.prepare(
+        `SELECT ${TAG_COLUMNS}, SUM(b.total_amount) AS total, COUNT(*) AS n
+         FROM bills b ${TAG_JOINS}
+         WHERE b.status IN ('OPEN', 'DONE') AND (b.event_id IS NOT NULL OR b.project_id IS NOT NULL)
+         GROUP BY b.event_id, b.project_id ORDER BY total DESC LIMIT 20`,
+      ),
+    ]),
   ]);
 
   return {
@@ -172,6 +186,17 @@ export async function getDashboardData(env: Env): Promise<DashboardData> {
     byMember,
     monthly,
     aging,
+    reimburse: {
+      owed: Number(firstRow<any>(owedR)?.total ?? 0),
+      owedCount: Number(firstRow<any>(owedR)?.n ?? 0),
+      paidThisMonth: Number(firstRow<any>(paidR)?.total ?? 0),
+    },
+    byTag: rows<any>(tagRows)
+      .map((r: any) => {
+        const tag = toTag(r);
+        return tag ? { ...tag, total: Number(r.total), bills: Number(r.n) } : null;
+      })
+      .filter((t): t is NonNullable<typeof t> => t !== null),
   };
 }
 
@@ -268,11 +293,13 @@ export async function getUnpaidDebtSummary(env: Env): Promise<UnpaidDebtSummaryR
 
 export async function getPendingBills(env: Env): Promise<PendingBill[]> {
   const { results: bills } = await env.DB.prepare(`
-    SELECT b.id, b.description, b.total_amount, b.bill_date,
-           p.full_name AS payer_name, c.full_name AS created_by_name
+    SELECT b.id, b.kind, b.description, b.total_amount, b.bill_date,
+           p.full_name AS payer_name, c.full_name AS created_by_name, ${TAG_COLUMNS},
+           (SELECT COUNT(*) FROM bill_attachments a WHERE a.bill_id = b.id) AS attachment_count
     FROM bills b
     JOIN members p ON p.id = b.paid_by_member_id
     JOIN members c ON c.id = b.created_by
+    ${TAG_JOINS}
     WHERE b.status = 'PENDING_APPROVAL'
     ORDER BY b.id DESC`).all<any>();
 
@@ -295,6 +322,9 @@ export async function getPendingBills(env: Env): Promise<PendingBill[]> {
 
   return bills.map((b: any) => ({
     billId: String(b.id),
+    kind: b.kind,
+    tag: toTag(b),
+    attachmentCount: Number(b.attachment_count),
     description: b.description,
     total: Number(b.total_amount),
     payerName: b.payer_name,
@@ -342,7 +372,7 @@ export async function getAllPendingPayments(env: Env): Promise<PendingPayment[]>
 export async function getPendingCounts(env: Env, member: Me): Promise<PendingCounts> {
   const approver = can(member, 'bills.approve');
 
-  const [owner, bills, all, unread, tasks] = await env.DB.batch<{ n: number }>([
+  const [owner, bills, all, unread, tasks, reimburse] = await env.DB.batch<{ n: number }>([
     env.DB.prepare(
       `SELECT COUNT(*) AS n FROM splits s JOIN bills b ON b.id = s.bill_id
        WHERE s.paid_status = 'PENDING' AND b.status IN ('OPEN','DONE') AND b.paid_by_member_id = ?`,
@@ -356,6 +386,7 @@ export async function getPendingCounts(env: Env, member: Me): Promise<PendingCou
       Number(member.memberId),
     ),
     tasksForMeStatement(env.DB, Number(member.memberId)),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM bills WHERE kind = 'reimburse' AND status = 'OPEN'"),
   ]);
 
   return {
@@ -366,6 +397,7 @@ export async function getPendingCounts(env: Env, member: Me): Promise<PendingCou
     unreadNotifications: count(unread),
     // Alumni have no board.
     tasksForMe: member.status === 'active' ? count(tasks) : 0,
+    reimbursePending: approver ? count(reimburse) : 0,
   };
 }
 

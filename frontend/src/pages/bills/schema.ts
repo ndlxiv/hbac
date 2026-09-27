@@ -14,13 +14,19 @@ export const createBillSchema = z
     description: z.string().trim().min(1, 'Nhập nội dung chi'),
     paidByMemberId: z.string().min(1, 'Chọn người ứng tiền'),
     date: z.string().min(1, 'Chọn ngày'),
-    selectedMembers: z.array(z.string()).min(1, 'Chọn người chia'),
+    // Required for a shared bill only; a reimbursement is owed by the club fund.
+    selectedMembers: z.array(z.string()),
+    kind: z.union([z.literal('split'), z.literal('reimburse')]),
     splitType: z.union([z.literal(1), z.literal(2)]),
     sendEmail: z.boolean(),
     customAmounts: z.record(z.string(), z.string()),
   })
   .superRefine((v, ctx) => {
-    if (v.splitType !== 2) return;
+    if (v.kind === 'split' && v.selectedMembers.length === 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['selectedMembers'], message: 'Chọn người chia' });
+      return;
+    }
+    if (v.kind !== 'split' || v.splitType !== 2) return;
     const sum = v.selectedMembers.reduce((acc, id) => acc + (Number(v.customAmounts[id]) || 0), 0);
     // The server rejects a mismatch outright, so warning here and submitting
     // anyway — which the old form did — could only ever produce a failed

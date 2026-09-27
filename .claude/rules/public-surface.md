@@ -37,6 +37,8 @@ invariant in this codebase.
    serves only keys matching `MEDIA_KEY_PATTERN` (content-addressed hashes),
    with `nosniff` and a sandboxing CSP. Uploads are sniffed by magic bytes;
    SVG is refused because it can carry script. Uploading is `posts.manage`.
+   Bill receipts share the bucket under `receipt/…` and must never match
+   `MEDIA_KEY_PATTERN`; a test in `reimburse.test.ts` holds that.
 
 6. **`/robots.txt` and `/sitemap.xml` are the other hand-registered public
    routes** (`api/src/sitemap.ts`, text not JSON). The sitemap reads `posts`

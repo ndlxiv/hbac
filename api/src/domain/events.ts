@@ -16,6 +16,7 @@ const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
 
 interface BillFacts {
   id: number;
+  kind: 'split' | 'reimburse';
   description: string;
   total_amount: number;
   paid_by_member_id: number;
@@ -27,7 +28,7 @@ interface BillFacts {
 
 async function facts(env: Env, billId: number): Promise<BillFacts | null> {
   return env.DB.prepare(
-    `SELECT b.id, b.description, b.total_amount, b.paid_by_member_id, b.created_by, b.status,
+    `SELECT b.id, b.kind, b.description, b.total_amount, b.paid_by_member_id, b.created_by, b.status,
             p.full_name AS payer_name, c.full_name AS creator_name
      FROM bills b JOIN members p ON p.id = b.paid_by_member_id JOIN members c ON c.id = b.created_by
      WHERE b.id = ?`,
@@ -90,8 +91,11 @@ export function billPendingApproval(env: Env, billId: number): Promise<void> {
     const approvers = except(await activeHoldersOf(env.DB, 'bills.approve'), bill.created_by);
     await deliver(env, approvers, {
       kind: 'BILL_PENDING_APPROVAL',
-      title: `Bill chờ duyệt: ${bill.description}`,
-      body: `${bill.creator_name} tạo bill ${vnd(bill.total_amount)}, cần duyệt trước khi chia tiền.`,
+      title: bill.kind === 'reimburse' ? `Hoàn ứng chờ duyệt: ${bill.description}` : `Bill chờ duyệt: ${bill.description}`,
+      body:
+        bill.kind === 'reimburse'
+          ? `${bill.creator_name} đề nghị quỹ CLB hoàn ${vnd(bill.total_amount)} cho ${bill.payer_name}.`
+          : `${bill.creator_name} tạo bill ${vnd(bill.total_amount)}, cần duyệt trước khi chia tiền.`,
       link: '/approvals',
     });
   });
@@ -103,8 +107,11 @@ export function billApproved(env: Env, billId: number, actorId: string): Promise
     if (!bill) return;
     await deliver(env, except([bill.created_by], actorId), {
       kind: 'BILL_APPROVED',
-      title: `Bill đã được duyệt: ${bill.description}`,
-      body: `Bill #${bill.id} (${vnd(bill.total_amount)}) đã được duyệt và chia tiền cho mọi người.`,
+      title: bill.kind === 'reimburse' ? `Khoản hoàn ứng đã được duyệt: ${bill.description}` : `Bill đã được duyệt: ${bill.description}`,
+      body:
+        bill.kind === 'reimburse'
+          ? `${vnd(bill.total_amount)} sẽ được quỹ CLB chuyển khoản hoàn lại cho ${bill.payer_name}.`
+          : `Bill #${bill.id} (${vnd(bill.total_amount)}) đã được duyệt và chia tiền cho mọi người.`,
       link: '/approvals',
     });
     await billOpened(env, billId);
@@ -117,7 +124,7 @@ export function billRejected(env: Env, billId: number, reason: string, actorId: 
     if (!bill) return;
     await deliver(env, except([bill.created_by], actorId), {
       kind: 'BILL_REJECTED',
-      title: `Bill bị từ chối: ${bill.description}`,
+      title: bill.kind === 'reimburse' ? `Khoản hoàn ứng bị từ chối: ${bill.description}` : `Bill bị từ chối: ${bill.description}`,
       body: `Lý do: ${reason}`,
       link: '/approvals',
     });

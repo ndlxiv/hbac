@@ -72,7 +72,7 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
   getPendingBills: [],
   getPendingPaymentsForOwner: [],
   getAllPendingPayments: [],
-  getPendingCounts: { ownerPending: 1, pendingBills: 0, adminPending: 0, unreadNotifications: 1, tasksForMe: 1 },
+  getPendingCounts: { ownerPending: 1, pendingBills: 0, adminPending: 0, unreadNotifications: 1, tasksForMe: 1, reimbursePending: 0 },
   listMyNotifications: {
     items: [
       { id: 2, kind: 'BILL_NEW', title: 'Khoản cần trả: Tiền sân cầu lông tháng 6', body: 'Bạn cần trả 200.000đ cho Nguyễn Văn An.', link: '/portal?bill=12', createdAt: '2026-09-25T02:00:00Z', read: false, requiresAck: false },
@@ -112,6 +112,10 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
       { memberId: '3', memberName: 'Lê Minh Cường', totalDebt: 700000 },
       { memberId: '2', memberName: 'Trần Thị Bình', totalDebt: 550000 },
     ],
+    monthly: [],
+    aging: [],
+    reimburse: { owed: 450000, owedCount: 1, paidThisMonth: 0 },
+    byTag: [{ kind: 'event', id: 1, name: 'HBAAC 2026', total: 450000, bills: 1 }],
   },
   getUnpaidDebtSummary: [
     { memberId: '3', memberName: 'Lê Minh Cường', totalDebt: 700000 },

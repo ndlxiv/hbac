@@ -1,14 +1,15 @@
-import { friendlyError } from '@hbac/contract';
-import { Calculator, Clock, Loader2, Search } from 'lucide-react';
+import { friendlyError, type BillKind } from '@hbac/contract';
+import { Calculator, Clock, HandCoins, Loader2, Search } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useAppData, useCreateBill } from '../../services/queries';
+import { useAppData, useBillTags, useCreateBill, useUploadBillAttachment } from '../../services/queries';
 import { fold } from '../members/directory-filter';
 import { initial } from '../tasks/task-board';
 import { formatVnd, shares, summary, toAmount, type SplitMode } from './bill-form';
+import { prepareReceipt, ReceiptPicker } from './Receipts';
 import { createBillSchema } from './schema';
 
 /**
@@ -25,7 +26,9 @@ export function CreateBill() {
   const handleAuthError = useAuthGuard();
 
   const { data: appData } = useAppData();
+  const { data: tags } = useBillTags();
   const createBillMut = useCreateBill();
+  const uploadMut = useUploadBillAttachment();
 
   const [desc, setDesc] = useState('');
   const [amount, setAmount] = useState(0);
@@ -37,6 +40,11 @@ export function CreateBill() {
   const [custom, setCustom] = useState<Record<string, number>>({});
   const [sendEmail, setSendEmail] = useState(true);
   const [q, setQ] = useState('');
+  // Who pays it back: the members on it (split), or the club fund (reimbursement, Plan R).
+  const [kind, setKind] = useState<BillKind>('split');
+  const [tag, setTag] = useState(''); // '' | 'event:12' | 'project:4'
+  const [files, setFiles] = useState<File[]>([]);
+  const [uploading, setUploading] = useState(false);
 
   /** Only current members who can sign in go on a new bill: alumni and locked accounts are hidden from picker and payer alike. */
   const people = useMemo(() => (appData?.members ?? []).filter((m) => m.active && m.status === 'active'), [appData]);
@@ -54,19 +62,30 @@ export function CreateBill() {
 
   const each = useMemo(() => shares(amount, selected, mode, custom), [amount, selected, mode, custom]);
   const form = {
+    kind,
     description: desc,
     totalAmount: String(amount || ''),
     date,
     paidByMemberId: payer,
-    selectedMembers: selected,
+    selectedMembers: kind === 'split' ? selected : [],
     splitType: mode,
-    sendEmail: approver && sendEmail,
+    sendEmail: kind === 'split' && approver && sendEmail,
     customAmounts: Object.fromEntries(Object.entries(custom).map(([k, v]) => [k, String(v)])),
   };
   const check = createBillSchema.safeParse(form);
   // The first thing still missing, in the order of the page.
   const missing = check.success ? null : (check.error.issues[0]?.message ?? 'Chưa đủ thông tin');
-  const line = amount > 0 && selected.length > 0 ? summary(amount, selected, mode, custom) : null;
+  const payerName = people.find((m) => m.memberId === payer)?.fullName ?? '';
+  const line =
+    kind === 'reimburse'
+      ? amount > 0 && payerName
+        ? { text: `Quỹ CLB hoàn ${formatVnd(amount)} đ cho ${payerName}`, off: false }
+        : null
+      : amount > 0 && selected.length > 0
+        ? summary(amount, selected, mode, custom)
+        : null;
+  // A reimbursement always waits for someone else to approve it.
+  const needsApproval = kind === 'reimburse' || !approver;
 
   const reset = () => {
     setDesc('');
@@ -74,17 +93,33 @@ export function CreateBill() {
     setSelected([]);
     setCustom({});
     setQ('');
+    setFiles([]);
+    setTag('');
   };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!check.success) return toast.error(missing ?? 'Chưa đủ thông tin');
     try {
+      const [tagKind, tagId] = tag.split(':');
       const res = await createBillMut.mutateAsync({
         ...check.data,
         customAmounts: Object.fromEntries(Object.entries(check.data.customAmounts).map(([k, v]) => [k, Number(v)])),
+        eventId: tagKind === 'event' ? Number(tagId) : null,
+        projectId: tagKind === 'project' ? Number(tagId) : null,
       });
-      toast.success(res?.status === 'PENDING_APPROVAL' ? 'Đã gửi bill, chờ duyệt' : 'Đã tạo bill');
+      // Receipts go up once the bill exists; one that fails leaves the bill, and it can be added from the bill later.
+      if (files.length) {
+        setUploading(true);
+        try {
+          for (const f of files) await uploadMut.mutateAsync({ billId: res.billId, data: await prepareReceipt(f) });
+        } catch (err) {
+          toast.error(`Bill đã tạo nhưng chưa tải được minh chứng: ${friendlyError(err)}. Mở bill để thêm lại.`);
+        } finally {
+          setUploading(false);
+        }
+      }
+      toast.success(kind === 'reimburse' ? 'Đã gửi đề nghị hoàn ứng' : res?.status === 'PENDING_APPROVAL' ? 'Đã gửi bill, chờ duyệt' : 'Đã tạo bill');
       reset();
     } catch (err) {
       if (!handleAuthError(err)) toast.error(friendlyError(err));
@@ -145,12 +180,64 @@ export function CreateBill() {
               <input id="bill-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={ui.field} />
             </div>
           </div>
+          {(tags?.length ?? 0) > 0 && (
+            <div>
+              <label htmlFor="bill-tag" className={ui.label}>Gắn với sự kiện hoặc dự án</label>
+              <select id="bill-tag" value={tag} onChange={(e) => setTag(e.target.value)} className={`${ui.field} pr-9`}>
+                <option value="">Không gắn</option>
+                <optgroup label="Sự kiện">
+                  {tags!.filter((t) => t.kind === 'event').map((t) => (
+                    <option key={`e${t.id}`} value={`event:${t.id}`}>{t.name}</option>
+                  ))}
+                </optgroup>
+                <optgroup label="Dự án">
+                  {tags!.filter((t) => t.kind === 'project').map((t) => (
+                    <option key={`p${t.id}`} value={`project:${t.id}`}>{t.name}</option>
+                  ))}
+                </optgroup>
+              </select>
+            </div>
+          )}
+          <div>
+            <p className={ui.label}>Minh chứng (hoá đơn, ảnh, PDF)</p>
+            <ReceiptPicker files={files} onChange={setFiles} />
+          </div>
         </section>
 
         {/* 2. Who shares it, and how much each */}
         <section className={`${ui.card} space-y-3`}>
+          <p className={ui.sectionTitle}>Ai trả lại</p>
+          <div role="radiogroup" aria-label="Ai trả lại" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
+            {([
+              ['split', 'Các thành viên'],
+              ['reimburse', 'Quỹ CLB hoàn ứng'],
+            ] as const).map(([k, text]) => (
+              <button
+                key={k}
+                type="button"
+                role="radio"
+                aria-checked={kind === k}
+                onClick={() => setKind(k)}
+                className={`min-h-10 rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                  kind === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+
+          {kind === 'reimburse' ? (
+            <p className="flex items-start gap-2.5 rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" data-testid="reimburse-note">
+              <HandCoins size={18} className="mt-px shrink-0" />
+              <span>
+                Người ứng tiền đã chi cho CLB. Sau khi được duyệt, Thủ quỹ chuyển khoản hoàn lại toàn bộ số tiền từ quỹ CLB. Không chia cho thành viên.
+              </span>
+            </p>
+          ) : (
+          <>
           <div className="flex items-center justify-between gap-3">
-            <p className={ui.sectionTitle}>Chia cho ai</p>
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Cách chia</p>
             <div role="radiogroup" aria-label="Cách chia" className="flex rounded-lg bg-slate-100 p-0.5 dark:bg-navy-900">
               {([
                 [1, 'Chia đều'],
@@ -225,6 +312,8 @@ export function CreateBill() {
             })}
             {shown.length === 0 && <li className="py-6 text-center text-sm text-slate-400">Không tìm thấy</li>}
           </ul>
+          </>
+          )}
         </section>
       </div>
 
@@ -241,16 +330,16 @@ export function CreateBill() {
             {line && missing ? (
               <p className="mt-1 truncate text-xs font-semibold text-amber-600 dark:text-amber-400">{missing}</p>
             ) : (
-              approver && (
+              kind === 'split' && approver && (
                 <label className="mt-1 flex w-fit cursor-pointer items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                   <input type="checkbox" checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)} /> Gửi email cho mọi người
                 </label>
               )
             )}
           </div>
-          <button type="submit" disabled={!check.success || createBillMut.isPending} title={missing ?? undefined} className={`${ui.button.primary} shrink-0 px-5`}>
-            {createBillMut.isPending && <Loader2 size={16} className="animate-spin" />}
-            {approver ? 'Tạo bill' : 'Gửi duyệt'}
+          <button type="submit" disabled={!check.success || createBillMut.isPending || uploading} title={missing ?? undefined} className={`${ui.button.primary} shrink-0 px-5`}>
+            {(createBillMut.isPending || uploading) && <Loader2 size={16} className="animate-spin" />}
+            {needsApproval ? 'Gửi duyệt' : 'Tạo bill'}
           </button>
         </div>
       </div>

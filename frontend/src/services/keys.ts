@@ -41,4 +41,7 @@ export const qk = {
   memberStanding: (id: string) => ['members', 'standing', id] as const,
   handoverNotes: (roleId: number) => ['handover-notes', roleId] as const,
   banksAdmin: ['banks', 'admin'] as const,
+  billTags: ['bills', 'tags'] as const,
+  /** Under the approvals prefix, so an approval or a payback refreshes it with the rest. */
+  reimbursements: ['approvals', 'reimbursements'] as const,
 };

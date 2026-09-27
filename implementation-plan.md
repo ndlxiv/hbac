@@ -1,7 +1,7 @@
 # Implementation Plans
 
 - **Plan S:** Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn nội bộ; thêm, sửa, xoá, phân quyền sửa (yêu cầu 28/09/2026, ĐÃ CHỐT, chờ lệnh làm)
-- **Plan R:** Hoàn ứng cho CLB kèm minh chứng, và thống kê hoạt động của thành viên (yêu cầu 28/09/2026, ĐÃ CHỐT, chờ lệnh làm)
+- **Plan R:** Hoàn ứng cho CLB kèm minh chứng, và thống kê hoạt động của thành viên (yêu cầu 28/09/2026, phần 1 ĐÃ LÀM ở `feat/reimburse`, phần 2 đang làm)
 - **Plan Q:** Đồng nhất UI (ô nhập, nút, checkbox, dropdown, cỡ chữ) và làm lại màn Tạo bill (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/ui-kit`)
 - **Plan P:** Bình luận task: tách tab Bình luận / Lịch sử, gộp tin liên tiếp, nhắc tên @ (yêu cầu 27/09/2026, TẠM DỪNG theo ý anh)
 - **Plan O:** Nhiều dự án: dự án ban theo năm, sự kiện liên ban, lưu trữ (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)

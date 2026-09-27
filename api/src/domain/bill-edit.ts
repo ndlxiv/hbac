@@ -9,6 +9,7 @@ import { transferContent } from '../lib/qr';
 import { splitEqually } from './bills';
 import { billCancelled, billChanged, billPendingApproval } from './events';
 import { ineligibleForNewBill } from './membership';
+import { TAG_COLUMNS, TAG_JOINS, listAttachments, mayAttach, ownReimbursementProblem, toTag, type TagRow } from './reimburse';
 
 /**
  * Editing and cancelling bills.
@@ -133,13 +134,23 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
   const mayEdit = isCreator || approver;
   const perms = permissions(bill, splits);
 
-  const names = await env.DB.prepare(`
-    SELECT p.full_name AS payer, c.full_name AS creator
-    FROM bills b JOIN members p ON p.id = b.paid_by_member_id JOIN members c ON c.id = b.created_by
-    WHERE b.id = ?`).bind(billId).first<{ payer: string; creator: string }>();
+  const [names, attachments] = await Promise.all([
+    env.DB.prepare(`
+      SELECT p.full_name AS payer, c.full_name AS creator, r.full_name AS reimbursed_by_name, ${TAG_COLUMNS}
+      FROM bills b JOIN members p ON p.id = b.paid_by_member_id JOIN members c ON c.id = b.created_by
+      LEFT JOIN members r ON r.id = b.reimbursed_by ${TAG_JOINS}
+      WHERE b.id = ?`).bind(billId).first<TagRow & { payer: string; creator: string; reimbursed_by_name: string | null }>(),
+    listAttachments(env, billId),
+  ]);
 
   const detail: BillDetail = {
     billId: bill.id,
+    kind: bill.kind,
+    tag: names ? toTag(names) : null,
+    attachments,
+    canAttach: mayAttach(actor, bill),
+    ...(bill.reimbursed_at ? { reimbursedAt: `${bill.reimbursed_at.replace(' ', 'T')}Z`, reimbursedByName: names?.reimbursed_by_name ?? '' } : {}),
+    canMarkReimbursed: approver && bill.kind === 'reimburse' && bill.status === 'OPEN' && !ownReimbursementProblem(actor, bill),
     description: bill.description,
     total: bill.total_amount,
     date: bill.bill_date,
@@ -204,6 +215,20 @@ export async function updateBill(
       .run();
     await logEvent(env.DB, 'INFO', 'UPDATE_BILL', `#${billId} ${before} → "${description}" ${date}`, actor.fullName);
     await billChanged(env, billId, actor.memberId, wasLive);
+    return { success: true };
+  }
+
+  // A reimbursement has no splits: only its total changes, and a new total on an
+  // approved one goes back to approval (its owner can never approve it).
+  if (bill.kind === 'reimburse') {
+    const total = Math.round(Number(data.totalAmount ?? bill.total_amount));
+    if (!Number.isFinite(total) || total <= 0) throw badRequest('Số tiền phải lớn hơn 0.');
+    const status = bill.status === 'OPEN' && (!can(actor, 'bills.approve') || ownReimbursementProblem(actor, bill)) ? 'PENDING_APPROVAL' : bill.status;
+    await env.DB.prepare('UPDATE bills SET description = ?, bill_date = ?, total_amount = ?, status = ? WHERE id = ?')
+      .bind(description, date, total, status, billId)
+      .run();
+    await logEvent(env.DB, 'INFO', 'UPDATE_REIMBURSE', `#${billId} ${before} → "${description}" ${total} ${date}${status !== bill.status ? ' · chờ duyệt lại' : ''}`, actor.fullName);
+    if (status !== bill.status) await billPendingApproval(env, billId);
     return { success: true };
   }
 

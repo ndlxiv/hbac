@@ -1,11 +1,12 @@
 import { friendlyError, type PaidStatus } from '@hbac/contract';
-import { AlertTriangle, Ban, Loader2, Lock, Pencil, Save, X } from 'lucide-react';
+import { AlertTriangle, Ban, HandCoins, Loader2, Lock, Pencil, Save, Tag, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useAppData, useBillDetail, useCancelBill, useUpdateBill } from '../../services/queries';
+import { useAppData, useBillDetail, useCancelBill, useMarkReimbursed, useUpdateBill } from '../../services/queries';
+import { BillReceipts } from './Receipts';
 import * as ui from '../../components/ui/styles';
 
 const STATUS_CHIP: Record<string, { label: string; cls: string }> = {
@@ -14,6 +15,12 @@ const STATUS_CHIP: Record<string, { label: string; cls: string }> = {
   CANCELLED: { label: 'Đã huỷ', cls: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
   DONE: { label: 'Hoàn tất', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
   OPEN: { label: 'Đang mở', cls: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
+};
+
+/** A reimbursement reads in its own words: approved means the club still owes, done means paid back. */
+const REIMBURSE_CHIP: Record<string, { label: string; cls: string }> = {
+  OPEN: { label: 'Chờ hoàn', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
+  DONE: { label: 'Đã hoàn', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
 };
 
 const PAID_CHIP: Record<PaidStatus, { label: string; cls: string }> = {
@@ -39,6 +46,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   const { can } = useAuth();
   const update = useUpdateBill();
   const cancel = useCancelBill();
+  const reimbursed = useMarkReimbursed();
 
   const [editing, setEditing] = useState(false);
   const [desc, setDesc] = useState('');
@@ -58,11 +66,14 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
 
   const handleSave = async () => {
     if (!bill) return;
+    const reimburse = bill.kind === 'reimburse';
     const before = bill.splits.map((s) => s.memberId);
-    const sameMoney =
-      Number(amount) === bill.total && payer === bill.payerId && selected.length === before.length && selected.every((id) => before.includes(id));
+    const sameMoney = reimburse
+      ? Number(amount) === bill.total
+      : Number(amount) === bill.total && payer === bill.payerId && selected.length === before.length && selected.every((id) => before.includes(id));
     // Changed figures on an approved bill send it back to approval (unless you can approve it): say so first.
-    const reapproval = bill.canEditFully && !sameMoney && bill.status === 'OPEN' && !can('bills.approve');
+    // A reimbursement always goes back: its owner never approves it.
+    const reapproval = bill.canEditFully && !sameMoney && bill.status === 'OPEN' && (reimburse || !can('bills.approve'));
     if (
       reapproval &&
       !(await confirm('Đổi số tiền, người ứng hoặc người chia sẽ đưa bill về chờ duyệt lại. Tiếp tục?', {
@@ -73,7 +84,9 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
       return;
     }
     // Unchanged figures travel as a description/date edit, so a custom split is never re-split.
-    const data = bill.canEditFully && !sameMoney
+    const data = bill.canEditFully && !sameMoney && reimburse
+      ? { description: desc, date, totalAmount: Number(amount) }
+      : bill.canEditFully && !sameMoney
       ? {
           description: desc,
           date,
@@ -117,7 +130,19 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
     }
   };
 
-  const chip = bill ? (STATUS_CHIP[bill.status] ?? STATUS_CHIP.OPEN) : null;
+  const markReimbursed = async () => {
+    if (!bill) return;
+    const ok = await confirm(`Xác nhận đã chuyển khoản hoàn ${money(bill.total)} cho ${bill.payerName}?`, { title: 'Đã hoàn tiền', confirmText: 'Đã hoàn' });
+    if (!ok) return;
+    try {
+      await reimbursed.mutateAsync(billId);
+      toast.success('Đã ghi nhận hoàn tiền');
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+
+  const chip = bill ? ((bill.kind === 'reimburse' ? REIMBURSE_CHIP[bill.status] : undefined) ?? STATUS_CHIP[bill.status] ?? STATUS_CHIP.OPEN) : null;
 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
@@ -131,6 +156,11 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${chip!.cls}`}>
                   {chip!.label}
                 </span>
+                {bill.kind === 'reimburse' && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-bold uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+                    <HandCoins size={11} /> Hoàn ứng
+                  </span>
+                )}
                 <span>Người ứng: {bill.payerName}</span>
                 <span>· Người tạo: {bill.createdByName}</span>
               </p>
@@ -174,6 +204,8 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                       className={`${FIELD} font-bold text-brand-600 dark:text-brand-400`}
                     />
                   </div>
+                  {bill.kind === 'split' && (
+                  <>
                   <div>
                     <label className={ui.label}>Người ứng tiền</label>
                     <select value={payer} onChange={(e) => setPayer(e.target.value)} className={`${FIELD} pr-9`}>
@@ -203,6 +235,8 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                       ))}
                     </div>
                   </div>
+                  </>
+                  )}
                 </>
               ) : (
                 <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
@@ -218,12 +252,34 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                 {bill.date} · <span className="font-bold text-brand-600 dark:text-brand-400">{money(bill.total)}</span>
               </p>
 
+              {bill.tag && (
+                <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
+                  <Tag size={12} /> {bill.tag.kind === 'event' ? 'Sự kiện' : 'Dự án'}: {bill.tag.name}
+                </p>
+              )}
+
               {bill.cancelReason && (
                 <p className="mt-3 flex items-start gap-2 rounded-xl border-l-4 border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-300">
                   <Ban size={14} className="mt-0.5 shrink-0" /> Lý do huỷ: {bill.cancelReason}
                 </p>
               )}
 
+              {bill.kind === 'reimburse' ? (
+                <div className="mt-4 rounded-xl border border-slate-100 p-3 text-sm dark:border-navy-700" data-testid="reimburse-box">
+                  <p className="text-slate-700 dark:text-slate-200">
+                    Quỹ CLB hoàn cho <strong>{bill.payerName}</strong>: <strong className="tabular-nums">{money(bill.total)}</strong>
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    {bill.reimbursedAt
+                      ? `Đã hoàn ngày ${new Date(bill.reimbursedAt).toLocaleDateString('vi-VN')} bởi ${bill.reimbursedByName}.`
+                      : bill.status === 'OPEN'
+                        ? 'Đã duyệt, chờ Thủ quỹ chuyển khoản.'
+                        : bill.status === 'PENDING_APPROVAL'
+                          ? 'Đang chờ duyệt.'
+                          : ''}
+                  </p>
+                </div>
+              ) : (
               <div className="mt-4 overflow-hidden rounded-xl border border-slate-100 dark:border-navy-700">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-400 dark:bg-navy-900">
@@ -246,6 +302,11 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                   </tbody>
                 </table>
               </div>
+              )}
+
+              <div className="mt-4">
+                <BillReceipts billId={bill.billId} attachments={bill.attachments} canAttach={bill.canAttach} />
+              </div>
 
               {bill.lockedReason && (
                 <p className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
@@ -257,7 +318,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
           )}
         </div>
 
-        {bill && (bill.canEditBasics || bill.canCancel) && (
+        {bill && (bill.canEditBasics || bill.canCancel || bill.canMarkReimbursed) && (
           <div className="flex gap-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700">
             {editing ? (
               <>
@@ -284,6 +345,15 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                     className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-100 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-200 disabled:opacity-60 dark:bg-rose-500/15 dark:text-rose-300"
                   >
                     {cancel.isPending ? <Loader2 size={16} className="animate-spin" /> : <Ban size={16} />} Huỷ bill
+                  </button>
+                )}
+                {bill.canMarkReimbursed && (
+                  <button
+                    onClick={() => void markReimbursed()}
+                    disabled={reimbursed.isPending}
+                    className={`${ui.button.success} flex-1`}
+                  >
+                    {reimbursed.isPending ? <Loader2 size={16} className="animate-spin" /> : <HandCoins size={16} />} Đã hoàn tiền
                   </button>
                 )}
                 {bill.canEditBasics && (

@@ -1,4 +1,4 @@
-import { AlertTriangle, PieChart, RefreshCw, TrendingUp } from 'lucide-react';
+import { AlertTriangle, HandCoins, PieChart, RefreshCw, Tag, TrendingUp } from 'lucide-react';
 import { useMemo } from 'react';
 import { AgingChart } from '../../components/charts/AgingChart';
 import { MonthlyTrendChart } from '../../components/charts/MonthlyTrendChart';
@@ -79,6 +79,47 @@ export function Dashboard() {
             Người còn nợ
           </p>
           <p className="mt-1 text-lg font-bold text-slate-800 dark:text-slate-100">{topDebtors.length}</p>
+        </div>
+      </div>
+
+      {/* The club fund (reimbursements) and money per event or project (Plan R). */}
+      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+        <div className="grid grid-cols-2 gap-3 lg:col-span-5">
+          <div className="rounded-2xl border border-amber-100 bg-amber-50 p-4 dark:border-amber-500/20 dark:bg-amber-500/10">
+            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-amber-600 dark:text-amber-400">
+              <HandCoins size={13} /> Quỹ CLB cần hoàn
+            </p>
+            <p className="mt-1 text-lg font-bold text-amber-700 dark:text-amber-300">{data.reimburse.owed.toLocaleString('vi-VN')} đ</p>
+            <p className="text-xs text-amber-600/80 dark:text-amber-300/70">{data.reimburse.owedCount} khoản</p>
+          </div>
+          <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-400">Đã hoàn (tháng này)</p>
+            <p className="mt-1 text-lg font-bold text-slate-800 dark:text-slate-100">{data.reimburse.paidThisMonth.toLocaleString('vi-VN')} đ</p>
+          </div>
+        </div>
+        <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm lg:col-span-7 dark:border-navy-700 dark:bg-navy-800" data-testid="by-tag">
+          <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-slate-700 dark:text-slate-200">
+            <Tag size={14} className="text-brand-500" /> Chi theo sự kiện, dự án
+          </h3>
+          {data.byTag.length === 0 ? (
+            <p className="py-4 text-center text-xs text-slate-400">Chưa có bill nào gắn với sự kiện hoặc dự án</p>
+          ) : (
+            <ul className="space-y-2.5">
+              {data.byTag.map((t) => (
+                <li key={`${t.kind}-${t.id}`}>
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="min-w-0 truncate font-semibold text-slate-700 dark:text-slate-200">
+                      {t.name} <span className="text-xs font-normal text-slate-400">· {t.kind === 'event' ? 'sự kiện' : 'dự án'}, {t.bills} khoản</span>
+                    </span>
+                    <span className="shrink-0 font-bold tabular-nums text-slate-800 dark:text-slate-100">{t.total.toLocaleString('vi-VN')} đ</span>
+                  </div>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700">
+                    <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.max(3, (t.total / data.byTag[0]!.total) * 100)}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
 

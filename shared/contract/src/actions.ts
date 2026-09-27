@@ -25,6 +25,7 @@ import type {
   AdminPost, PasswordChanged, PendingBill, PendingCounts, PendingPayment, PostCategory,
   Me, PostInput, PostListResult, PublicPostDetail, Session, Settings,
   UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput,
+  AttachmentFile, BillAttachment, BillTag, Reimbursement, UploadAttachmentInput,
 } from './types.js';
 import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, NotificationFilter, NotificationPage } from './notifications.js';
@@ -180,6 +181,15 @@ export const ACTIONS = {
 
   // --- Operations: reports, settings, logs ---
   getDashboardData:     { method: 'GET',   path: '/dashboard',            args: [],                                 auth: 'reports.view' },
+  // --- Reimbursements and receipts (Plan R). Receipts are private: read through
+  //     getBillAttachment (JSON, signed-in, per-bill check), never a public URL. ---
+  /** Events and projects a new bill can be linked to. */
+  listBillTags:         { method: 'GET',    path: '/bill-tags',                                   args: [],                              auth: 'session' },
+  uploadBillAttachment: { method: 'POST',   path: '/bills/:billId/attachments',                   args: ['billId', 'data'],              auth: 'session' },
+  getBillAttachment:    { method: 'GET',    path: '/bills/:billId/attachments/:attachmentId',     args: ['billId', 'attachmentId'],      auth: 'session' },
+  deleteBillAttachment: { method: 'DELETE', path: '/bills/:billId/attachments/:attachmentId',     args: ['billId', 'attachmentId'],      auth: 'session' },
+  getReimbursements:    { method: 'GET',    path: '/approvals/reimbursements',                    args: [],                              auth: 'bills.approve' },
+  markReimbursed:       { method: 'POST',   path: '/bills/:billId/reimbursed',                    args: ['billId'],                      auth: 'bills.approve' },
   updateSettings:       { method: 'PATCH', path: '/settings',             args: ['settings'],                       auth: 'settings.manage' },
   getLogs:              { method: 'GET',   path: '/logs',                 args: ['filter'],                         auth: 'logs.view' },
   toggleReminderTrigger:{ method: 'POST',  path: '/settings/auto-reminder', args: ['enable'],                       auth: 'settings.manage' },
@@ -327,6 +337,12 @@ export interface ApiSignatures {
   cancelBill: [[billId: number, reason: string], Ok];
 
   getDashboardData: [[], DashboardData];
+  listBillTags: [[], BillTag[]];
+  uploadBillAttachment: [[billId: number, data: UploadAttachmentInput], BillAttachment];
+  getBillAttachment: [[billId: number, attachmentId: number], AttachmentFile];
+  deleteBillAttachment: [[billId: number, attachmentId: number], Ok];
+  getReimbursements: [[], Reimbursement[]];
+  markReimbursed: [[billId: number], Ok];
   updateSettings: [[settings: Record<string, unknown>], Ok];
   getLogs: [[filter: LogFilter], LogsResult];
   toggleReminderTrigger: [[enable: boolean], Ok];

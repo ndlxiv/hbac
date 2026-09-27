@@ -34,6 +34,11 @@ export interface BillRow {
   cancel_reason?: string | null;
   reminder_sent_at: string | null;
   created_by: number;
+  kind: 'split' | 'reimburse';
+  event_id: number | null;
+  project_id: number | null;
+  reimbursed_at: string | null;
+  reimbursed_by: number | null;
 }
 
 export interface SplitRow {

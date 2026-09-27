@@ -8,6 +8,18 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-28: Reimbursements from the club fund
+
+- A member who spends for the club asks the **club fund** to pay back, from the
+  create-bill screen ("Quỹ CLB hoàn ứng"). Approved like any bill; a holder of
+  `bills.approve` then transfers the money and marks it paid back.
+- **Never self-approved, never self-paid**, and never skipping the queue, even
+  for an approver: money leaving the fund gets a second pair of eyes.
+- To pay it back, approvers see the requester's **bank details and QR**. This is
+  the one exception to "bank details are the owner's only", on purpose.
+- Receipts are optional, private (not the public media route), and kept once
+  the money has been paid back.
+
 ## 2026-09-27: RBAC review: acting on people, bills after approval, leaving
 
 From a full review of access control:

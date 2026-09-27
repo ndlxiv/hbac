@@ -136,6 +136,10 @@ export interface DashboardData {
   /** Oldest first, most recent last. Up to 6 months. */
   monthly: MonthlyPoint[];
   aging: AgingBucket[];
+  /** The club fund's reimbursements: approved and not yet paid back, and paid back this month. */
+  reimburse: { owed: number; owedCount: number; paidThisMonth: number };
+  /** Money per event or project (bills and reimbursements that are live or done), biggest first. */
+  byTag: Array<BillTag & { total: number; bills: number }>;
 }
 
 /** Runtime config keys mirrored from CONFIG.DEFAULT_CONFIG. */
@@ -195,7 +199,22 @@ export interface LogFilter {
  * `customAmounts` is only read when splitType is 2 (custom); for an equal split
  * the server divides totalAmount across selectedMembers itself.
  */
+/** 'split': shared among members. 'reimburse': the club fund pays the payer back (no splits). */
+export type BillKind = 'split' | 'reimburse';
+
+/** What a bill was spent on: an event or a project, for costs per event. */
+export interface BillTag {
+  kind: 'event' | 'project';
+  id: number;
+  name: string;
+}
+
 export interface CreateBillInput {
+  /** Defaults to 'split'. A reimbursement ignores selectedMembers, splitType and customAmounts. */
+  kind?: BillKind;
+  /** Optional link to an event or a project (one of the two). */
+  eventId?: number | null;
+  projectId?: number | null;
   description: string;
   totalAmount: number;
   /** ISO yyyy-mm-dd, as produced by <input type="date">. */
@@ -221,6 +240,9 @@ export interface CreateBillResult {
  */
 export interface PendingBill {
   billId: string;
+  kind: BillKind;
+  tag: BillTag | null;
+  attachmentCount: number;
   description: string;
   total: number;
   payerName: string;
@@ -249,6 +271,7 @@ export interface PendingPayment {
  */
 export interface MyCreatedBill {
   billId: string;
+  kind: BillKind;
   description: string;
   total: number;
   date: string;
@@ -293,6 +316,52 @@ export interface PendingCounts {
   unreadNotifications: number;
   /** Tasks waiting on the caller: assigned and not yet submitted, plus their own tasks awaiting review. */
   tasksForMe: number;
+  /** Approved reimbursements the club still has to pay back (holders of bills.approve only; 0 otherwise). */
+  reimbursePending: number;
+}
+
+/** A receipt or other proof on a bill. The bytes are fetched with getBillAttachment. */
+export interface BillAttachment {
+  id: number;
+  name: string;
+  contentType: string;
+  size: number;
+  uploadedByName: string;
+  createdAt: string;
+}
+
+export interface UploadAttachmentInput {
+  filename: string;
+  /** The file's bytes, base64 (no data: prefix). Images are shrunk in the browser first. */
+  dataBase64: string;
+}
+
+export interface AttachmentFile {
+  name: string;
+  contentType: string;
+  dataBase64: string;
+}
+
+/**
+ * An approved reimbursement the club fund still owes, as the treasurer sees it:
+ * with the transfer details into the requester's account (the one place a
+ * member's bank details reach someone else, and only holders of bills.approve).
+ */
+export interface Reimbursement {
+  billId: number;
+  description: string;
+  amount: number;
+  date: string;
+  requesterId: string;
+  requesterName: string;
+  bankCode: string;
+  bankNumber: string;
+  bankOwner: string;
+  /** '' when the requester has not filled in their bank details. */
+  qrUrl: string;
+  transferContent: string;
+  tag: BillTag | null;
+  attachmentCount: number;
 }
 
 export interface UnpaidDebtSummaryRow {
@@ -340,6 +409,16 @@ export interface BillSplitDetail {
  */
 export interface BillDetail {
   billId: number;
+  kind: BillKind;
+  tag: BillTag | null;
+  attachments: BillAttachment[];
+  /** The caller may add receipts. */
+  canAttach: boolean;
+  /** Reimbursement paid back: when and by whom. */
+  reimbursedAt?: string;
+  reimbursedByName?: string;
+  /** The caller may mark this reimbursement as paid back. */
+  canMarkReimbursed: boolean;
   description: string;
   total: number;
   date: string;

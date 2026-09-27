@@ -20,14 +20,40 @@ import { badRequest, notFound } from '../lib/errors';
 /** Lives in the contract so the create-bill screen previews the same shares. */
 export { splitEqually };
 
+interface MemberRowForBill {
+  id: number;
+  full_name: string;
+  bank_code: string;
+  bank_number: string;
+  bank_owner: string;
+  status: string;
+  active: number;
+}
+
+/** A bill's optional link: an existing event or project, never both. */
+export async function checkTag(env: Env, eventRaw: unknown, projectRaw: unknown): Promise<{ eventId: number | null; projectId: number | null }> {
+  const eventId = eventRaw == null || eventRaw === '' ? null : Number(eventRaw);
+  const projectId = projectRaw == null || projectRaw === '' ? null : Number(projectRaw);
+  if (eventId !== null && projectId !== null) throw badRequest('Chỉ gắn bill với một sự kiện hoặc một dự án.');
+  if (eventId !== null) {
+    if (!Number.isInteger(eventId) || !(await env.DB.prepare('SELECT 1 FROM events WHERE id = ?').bind(eventId).first())) throw badRequest('Sự kiện không tồn tại.');
+  }
+  if (projectId !== null) {
+    if (!Number.isInteger(projectId) || !(await env.DB.prepare('SELECT 1 FROM projects WHERE id = ?').bind(projectId).first())) throw badRequest('Dự án không tồn tại.');
+  }
+  return { eventId, projectId };
+}
+
 export async function createBill(env: Env, actor: Me, data: CreateBillInput): Promise<CreateBillResult> {
   const description = String(data?.description ?? '').trim();
   const total = Math.round(Number(data?.totalAmount));
-  const memberIds = [...new Set((data?.selectedMembers ?? []).map(String))];
+  // A reimbursement is owed by the club fund, not split among members.
+  const kind = data?.kind === 'reimburse' ? 'reimburse' : 'split';
+  const memberIds = kind === 'split' ? [...new Set((data?.selectedMembers ?? []).map(String))] : [];
 
   if (!description) throw badRequest('Thiếu nội dung chi.');
   if (!Number.isFinite(total) || total <= 0) throw badRequest('Số tiền phải lớn hơn 0.');
-  if (memberIds.length === 0) throw badRequest('Chưa chọn thành viên nào.');
+  if (kind === 'split' && memberIds.length === 0) throw badRequest('Chưa chọn thành viên nào.');
   if (!data?.paidByMemberId) throw badRequest('Chưa chọn người ứng tiền.');
 
   const splitType = data.splitType === 2 ? 2 : 1;
@@ -49,15 +75,17 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
   // Alumni still sign in to settle old bills, but do not start new ones.
   if (actor.status === 'alumni') throw badRequest('Cựu thành viên không tạo bill mới được.');
 
-  // Someone who could approve the bill anyway skips the queue.
-  const status = can(actor, 'bills.approve') ? 'OPEN' : 'PENDING_APPROVAL';
+  // Someone who could approve the bill anyway skips the queue. Not so for a
+  // reimbursement: money leaves the club fund, so someone else always looks first.
+  const status = kind === 'split' && can(actor, 'bills.approve') ? 'OPEN' : 'PENDING_APPROVAL';
   const club = await getConfigValue(env.DB, 'CLUB_NAME', 'HBAC');
+  const tag = await checkTag(env, data?.eventId, data?.projectId);
 
-  const { results: memberRows } = await env.DB.prepare(
+  const { results: memberRows } = kind === 'reimburse' ? { results: [] as MemberRowForBill[] } : await env.DB.prepare(
     `SELECT id, full_name, bank_code, bank_number, bank_owner, status, active FROM members WHERE id IN (${memberIds.map(() => '?').join(',')})`,
   )
     .bind(...memberIds.map(Number))
-    .all<{ id: number; full_name: string; bank_code: string; bank_number: string; bank_owner: string; status: string; active: number }>();
+    .all<MemberRowForBill>();
 
   if (memberRows.length !== memberIds.length) throw badRequest('Có thành viên không tồn tại.');
   const offBill = ineligibleForNewBill(memberRows);
@@ -70,10 +98,10 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
   if (ineligibleForNewBill([payer]).length > 0) throw badRequest(`${payer.full_name} không còn là thành viên nên không ứng tiền cho bill mới được.`);
 
   const billInsert = await env.DB.prepare(
-    `INSERT INTO bills (description, total_amount, paid_by_member_id, split_type, bill_date, status, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO bills (description, total_amount, paid_by_member_id, split_type, bill_date, status, created_by, kind, event_id, project_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(description, total, Number(data.paidByMemberId), splitType, String(data.date), status, Number(actor.memberId))
+    .bind(description, total, Number(data.paidByMemberId), splitType, String(data.date), status, Number(actor.memberId), kind, tag.eventId, tag.projectId)
     .run();
 
   const billId = Number(billInsert.meta.last_row_id);
@@ -102,9 +130,9 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
     );
   });
 
-  await env.DB.batch(statements);
+  if (statements.length) await env.DB.batch(statements);
 
-  await logEvent(env.DB, 'INFO', 'CREATE_BILL', `#${billId} ${description} ${total}`, actor.fullName);
+  await logEvent(env.DB, 'INFO', kind === 'reimburse' ? 'CREATE_REIMBURSE' : 'CREATE_BILL', `#${billId} ${description} ${total}`, actor.fullName);
 
   // In-app always; email only when asked. Either way only for a live bill —
   // a pending one goes to the approvers instead.
@@ -124,19 +152,20 @@ export async function getMyCreatedBills(env: Env, member: Me): Promise<MyCreated
   // rejected, resubmitted and rejected again, and only the current reason is
   // useful to the creator.
   const { results } = await env.DB.prepare(
-    `SELECT b.id, b.description, b.total_amount, b.bill_date, b.status,
+    `SELECT b.id, b.kind, b.description, b.total_amount, b.bill_date, b.status,
             (SELECT r.reason FROM rejection_history r
               WHERE r.bill_id = b.id ORDER BY r.id DESC LIMIT 1) AS rejection_reason
      FROM bills b WHERE b.created_by = ? ORDER BY b.id DESC LIMIT 100`,
   )
     .bind(Number(member.memberId))
     .all<{
-      id: number; description: string; total_amount: number; bill_date: string;
+      id: number; kind: MyCreatedBill['kind']; description: string; total_amount: number; bill_date: string;
       status: MyCreatedBill['status']; rejection_reason: string | null;
     }>();
 
   return results.map((r) => ({
     billId: String(r.id),
+    kind: r.kind,
     description: r.description,
     total: r.total_amount,
     date: r.bill_date,
@@ -153,8 +182,9 @@ export async function syncBillStatusIfDone(db: D1Database, billId: number): Prom
     .first<{ n: number }>();
 
   const status = (row?.n ?? 0) === 0 ? 'DONE' : 'OPEN';
+  // A reimbursement has no splits: it is done when the club pays it back, not when none are unpaid.
   await db
-    .prepare("UPDATE bills SET status = ? WHERE id = ? AND status IN ('OPEN', 'DONE')")
+    .prepare("UPDATE bills SET status = ? WHERE id = ? AND status IN ('OPEN', 'DONE') AND kind = 'split'")
     .bind(status, billId)
     .run();
 }

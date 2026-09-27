@@ -28,6 +28,24 @@ describe('API contract', () => {
     }
   });
 
+  it('never lets a path parameter swallow a fixed path', () => {
+    // GET /bills/:billId registered before GET /bills/tags would read "tags" as a
+    // bill id (it did, 28/09/2026). A fixed path must not fit another action's
+    // pattern for the same method.
+    const segs = (p: string) => p.split('/').filter(Boolean);
+    for (const a of ACTION_NAMES) {
+      for (const b of ACTION_NAMES) {
+        if (a === b || ACTIONS[a].method !== ACTIONS[b].method) continue;
+        const pa = segs(ACTIONS[a].path);
+        const pb = segs(ACTIONS[b].path);
+        if (pa.length !== pb.length || !pa.some((s) => s.startsWith(':'))) continue;
+        const swallows =
+          pa.every((s, i) => s.startsWith(':') || s === pb[i]) && pa.some((s, i) => s.startsWith(':') && !pb[i]!.startsWith(':'));
+        expect(swallows, `${ACTIONS[a].method} ${ACTIONS[a].path} (${a}) would also match ${ACTIONS[b].path} (${b})`).toBe(false);
+      }
+    }
+  });
+
   it('names every path parameter in args, in leading order', () => {
     // The router fills :params from the FIRST arguments; a mismatch would
     // silently pass a body value as a path segment.

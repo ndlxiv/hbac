@@ -1,10 +1,11 @@
-import type { Member } from '@hbac/contract';
+import type { Me, Member } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import type { BillRow } from '../db/types';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { syncBillStatusIfDone } from './bills';
 import { ineligibleForNewBill } from './membership';
+import { ownReimbursementProblem, reimbursementToPay } from './reimburse';
 import { billApproved, billRejected, paymentClaimed, paymentReviewed, paymentSettled } from './events';
 
 /** A member marks their own share as transferred; the bill owner confirms. */
@@ -82,7 +83,13 @@ export async function reviewPayment(
   return { success: true };
 }
 
-export async function approveBill(env: Env, actor: Member, billId: number): Promise<{ success: true }> {
+export async function approveBill(env: Env, actor: Me, billId: number): Promise<{ success: true }> {
+  const bill = await env.DB.prepare('SELECT kind, created_by, paid_by_member_id FROM bills WHERE id = ?')
+    .bind(billId)
+    .first<Pick<BillRow, 'kind' | 'created_by' | 'paid_by_member_id'>>();
+  if (!bill) throw notFound(`Không tìm thấy Bill #${billId}.`);
+  const own = ownReimbursementProblem(actor, bill);
+  if (own) throw badRequest(own);
   // People may have left or been locked while the bill waited: approving would hand them a new debt.
   const { results: people } = await env.DB.prepare(
     `SELECT m.full_name, m.status, m.active FROM members m
@@ -104,8 +111,13 @@ export async function approveBill(env: Env, actor: Member, billId: number): Prom
 
   await billApproved(env, billId, actor.memberId);
 
-  const { notifyBill } = await import('./notify');
-  await notifyBill(env, billId);
+  if (bill.kind === 'reimburse') {
+    // Nobody owes anything among members; whoever pays the club's money back is told.
+    await reimbursementToPay(env, billId, actor.memberId);
+  } else {
+    const { notifyBill } = await import('./notify');
+    await notifyBill(env, billId);
+  }
 
   return { success: true };
 }

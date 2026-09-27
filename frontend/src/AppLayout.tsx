@@ -114,7 +114,8 @@ export function AppLayout() {
     if (key === 'notifications') return counts.unreadNotifications;
     if (key === 'tasks') return counts.tasksForMe;
     if (key !== 'approvals') return 0;
-    return approver ? counts.pendingBills + counts.adminPending : counts.ownerPending;
+    // Approvers also see the club's reimbursements still to pay back (Plan R).
+    return approver ? counts.pendingBills + counts.adminPending + (counts.reimbursePending ?? 0) : counts.ownerPending;
   };
 
   const sidebarLinkClass = (active: boolean) =>

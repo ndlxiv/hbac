@@ -380,6 +380,28 @@ read-only) switches project. Modelled on OpenProject.
 - Comments: Enter sends; Ctrl+Enter, Cmd+Enter or Shift+Enter start a new line;
   Enter during IME composition (Telex, VNI) never sends.
 
+### Reimbursements and receipts (Plan R)
+
+A bill has a `kind`: `split` (shared among members, as always) or
+`reimburse` (a member spent for the club; **the club fund pays them back**).
+A reimbursement has no splits, so every member-debt query, all of which join
+`splits`, ignores it. Its life: PENDING_APPROVAL → OPEN ("chờ hoàn") → DONE
+("đã hoàn", `reimbursed_at`/`reimbursed_by`), or REJECTED / CANCELLED.
+
+- It **never skips the queue**, and **nobody approves or pays back their own**
+  (`ownReimbursementProblem`); the system role is the escape hatch for a club
+  whose only approver spent the money.
+- Approvers see "Quỹ CLB cần hoàn" on /approvals with a VietQR code into the
+  requester's account: the one place a member's bank details reach someone else,
+  and only holders of `bills.approve` (decided 28/09/2026).
+- Any bill can carry up to 5 **receipts** (images shrunk in the browser, or
+  PDF; sniffed by bytes) and a link to an **event or a project** (costs per
+  event on the dashboard).
+- **Receipts are private**: R2 keys `receipt/<sha256>.<ext>`, which the public
+  media route (`img/…` only) never serves; read through `getBillAttachment`
+  (JSON, signed in, creator / payer / people on the bill / approvers). They are
+  kept once a reimbursement is paid back.
+
 ### Images (R2)
 
 Article images upload to the R2 bucket `hbac-media` (binding `MEDIA`). The

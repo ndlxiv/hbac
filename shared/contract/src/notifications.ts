@@ -32,7 +32,9 @@ export type NotificationKind =
   | 'TASK_RETURNED'
   | 'TASK_DUE'
   | 'TASK_UPDATED'
-  | 'PROJECT_ADDED';
+  | 'PROJECT_ADDED'
+  | 'REIMBURSE_TO_PAY'
+  | 'REIMBURSED';
 
 export interface AppNotification {
   id: number;

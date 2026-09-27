@@ -1,6 +1,6 @@
 import type {
   AnnouncementInput, BankInput, EventInput, ProjectInput, TaskBoard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
-  SiteSection, UpdateBillInput, UploadImageInput,
+  SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
@@ -381,6 +381,47 @@ export function useUpdateBill() {
     mutationFn: (v: { billId: number; data: UpdateBillInput }) => api().updateBill(v.billId, v.data),
     onSuccess: (_r, v) => invalidate(v.billId),
   });
+}
+
+/** Events and projects a new bill can be linked to. */
+export function useBillTags() {
+  return useQuery({ queryKey: qk.billTags, queryFn: () => api().listBillTags(), staleTime: 60_000 });
+}
+
+export function useUploadBillAttachment() {
+  const invalidate = useInvalidateBill();
+  return useMutation({
+    mutationFn: (v: { billId: number; data: UploadAttachmentInput }) => api().uploadBillAttachment(v.billId, v.data),
+    onSuccess: (_r, v) => invalidate(v.billId),
+  });
+}
+
+export function useDeleteBillAttachment() {
+  const invalidate = useInvalidateBill();
+  return useMutation({
+    mutationFn: (v: { billId: number; attachmentId: number }) => api().deleteBillAttachment(v.billId, v.attachmentId),
+    onSuccess: (_r, v) => invalidate(v.billId),
+  });
+}
+
+/** A receipt's bytes, fetched only when shown (they are private, so never a plain URL). */
+export function useBillAttachmentFile(billId: number, attachmentId: number, enabled = true) {
+  return useQuery({
+    queryKey: ['bills', billId, 'attachments', attachmentId],
+    queryFn: () => api().getBillAttachment(billId, attachmentId),
+    enabled,
+    staleTime: Infinity,
+  });
+}
+
+export function useReimbursements() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.reimbursements, queryFn: () => api().getReimbursements(), enabled: can('bills.approve') });
+}
+
+export function useMarkReimbursed() {
+  const invalidate = useInvalidateBill();
+  return useMutation({ mutationFn: (billId: number) => api().markReimbursed(billId), onSuccess: (_r, billId) => invalidate(billId) });
 }
 
 export function useCancelBill() {

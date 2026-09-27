@@ -1,6 +1,7 @@
 import { friendlyError, type BillStatus } from '@hbac/contract';
-import { CheckCircle, ClipboardCheck, Loader2, MessageSquareWarning, XCircle } from 'lucide-react';
-import { useState } from 'react';
+import { CheckCircle, ClipboardCheck, HandCoins, Loader2, MessageSquareWarning, Paperclip, Tag, XCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { BillDetailModal } from '../bills/BillDetailModal';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
@@ -10,6 +11,7 @@ import {
   useAllPendingPayments, useApproveBill, useMyCreatedBills, usePendingBills, usePendingPayments,
   useRejectBill, useReviewPayment, useSettlePayment, useUnsettledShares,
 } from '../../services/queries';
+import { ReimbursementsPanel } from './ReimbursementsPanel';
 
 const STATUS_BADGE: Record<BillStatus, { label: string; cls: string }> = {
   PENDING_APPROVAL: { label: 'Chờ duyệt', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
@@ -18,6 +20,18 @@ const STATUS_BADGE: Record<BillStatus, { label: string; cls: string }> = {
   OPEN: { label: 'Đã duyệt', cls: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
   CANCELLED: { label: 'Đã huỷ', cls: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
 };
+
+/** A reimbursement in its own words: approved means the club still owes it. */
+const REIMBURSE_BADGE: Partial<Record<BillStatus, { label: string; cls: string }>> = {
+  OPEN: { label: 'Chờ hoàn', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
+  DONE: { label: 'Đã hoàn', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
+};
+
+const REIMBURSE_TAG = (
+  <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-bold uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+    <HandCoins size={11} /> Hoàn ứng
+  </span>
+);
 
 export function Approvals() {
   const { can } = useAuth();
@@ -44,6 +58,12 @@ export function Approvals() {
   const [payBusy, setPayBusy] = useState<string | null>(null);
   const [settleBusy, setSettleBusy] = useState<string | null>(null);
   const [openBillId, setOpenBillId] = useState<number | null>(null);
+  // Notification links point here with ?bill=12: open that bill.
+  const [params] = useSearchParams();
+  useEffect(() => {
+    const id = Number(params.get('bill'));
+    if (id) setOpenBillId(id);
+  }, [params]);
   const settleMut = useSettlePayment();
 
   const handleBill = async (billId: string, approve: boolean) => {
@@ -296,6 +316,24 @@ export function Approvals() {
                     {b.total.toLocaleString()} đ
                   </span>
                 </div>
+                {(b.kind === 'reimburse' || b.tag || b.attachmentCount > 0) && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    {b.kind === 'reimburse' && REIMBURSE_TAG}
+                    {b.tag && (
+                      <span className="inline-flex items-center gap-1">
+                        <Tag size={11} /> {b.tag.name}
+                      </span>
+                    )}
+                    <button type="button" onClick={() => setOpenBillId(Number(b.billId))} className="inline-flex items-center gap-1 font-semibold text-brand-600 hover:underline dark:text-brand-400">
+                      <Paperclip size={11} /> {b.attachmentCount > 0 ? `Xem ${b.attachmentCount} minh chứng` : 'Xem chi tiết'}
+                    </button>
+                  </div>
+                )}
+                {b.kind === 'reimburse' && (
+                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+                    Quỹ CLB hoàn cho <strong>{b.payerName}</strong> toàn bộ số tiền.
+                  </p>
+                )}
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {b.members.map((m, i) => (
                     <span
@@ -328,6 +366,8 @@ export function Approvals() {
         </div>
       )}
 
+      {approver && <ReimbursementsPanel onOpen={setOpenBillId} />}
+
       <div className="space-y-3">
         <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">
           Bill bạn tạo ({createdList.length})
@@ -338,7 +378,7 @@ export function Approvals() {
           </p>
         )}
         {createdList.map((b) => {
-          const st = STATUS_BADGE[b.status] ?? STATUS_BADGE.OPEN;
+          const st = (b.kind === 'reimburse' ? REIMBURSE_BADGE[b.status] : undefined) ?? STATUS_BADGE[b.status] ?? STATUS_BADGE.OPEN;
           return (
             <div
               key={b.billId}
@@ -350,8 +390,9 @@ export function Approvals() {
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">
-                    #{b.billId} · {b.description}
+                  <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-100">
+                    <span className="truncate">#{b.billId} · {b.description}</span>
+                    {b.kind === 'reimburse' && REIMBURSE_TAG}
                   </p>
                   <p className="truncate text-xs text-slate-400">
                     {b.date} ·{' '}

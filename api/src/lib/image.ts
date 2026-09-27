@@ -27,19 +27,19 @@ export function sniffImage(bytes: Uint8Array): ImageType | null {
 }
 
 /** Base64 → bytes, refusing anything over the limit BEFORE decoding it. */
-export function decodeUpload(b64: unknown): Uint8Array {
+export function decodeUpload(b64: unknown, what = 'Ảnh'): Uint8Array {
   const s = String(b64 ?? '').replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
-  if (!s) throw badRequest('Chưa chọn ảnh.');
+  if (!s) throw badRequest(`Chưa chọn ${what.toLowerCase()}.`);
   // 4 base64 chars carry 3 bytes; checking the length first keeps a 100 MB
   // body from being decoded just to be refused.
   if (Math.floor((s.length * 3) / 4) > MEDIA_MAX_BYTES + 3) {
-    throw badRequest(`Ảnh quá lớn (tối đa ${MEDIA_MAX_BYTES / 1024 / 1024} MB).`);
+    throw badRequest(`${what} quá lớn (tối đa ${MEDIA_MAX_BYTES / 1024 / 1024} MB).`);
   }
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(s)) throw badRequest('Dữ liệu ảnh không hợp lệ.');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(s)) throw badRequest(`Dữ liệu ${what.toLowerCase()} không hợp lệ.`);
   const bin = atob(s);
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  if (out.length > MEDIA_MAX_BYTES) throw badRequest(`Ảnh quá lớn (tối đa ${MEDIA_MAX_BYTES / 1024 / 1024} MB).`);
+  if (out.length > MEDIA_MAX_BYTES) throw badRequest(`${what} quá lớn (tối đa ${MEDIA_MAX_BYTES / 1024 / 1024} MB).`);
   return out;
 }
 
