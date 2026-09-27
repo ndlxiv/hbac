@@ -1,5 +1,5 @@
 import { friendlyError, type AttendanceRow, type AttendanceStatus } from '@hbac/contract';
-import { ChevronLeft, Download, Loader2, MapPin, Pencil, Presentation, Search, Trash2, Users } from 'lucide-react';
+import { ChevronLeft, Clock, Download, Loader2, MapPin, Pencil, Presentation, Search, Timer, Trash2, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useConfirm } from '../../contexts/confirm';
@@ -99,8 +99,8 @@ export function EventDetailPage() {
     </button>
   );
 
-  const secondary =
-    'flex items-center justify-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600';
+  const iconButton =
+    'grid h-9 w-9 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:bg-navy-700 dark:hover:text-slate-200';
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
@@ -108,33 +108,39 @@ export function EventDetailPage() {
         <ChevronLeft size={14} /> Sự kiện
       </Link>
 
-      <div className="space-y-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <div>
-          <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">{e.title}</h2>
-          <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
-            <span className="tabular-nums">{wallTime(e.startsAt)}</span>
-            {e.location && <span className="flex items-center gap-1"><MapPin size={14} /> {e.location}</span>}
-            <span className="flex items-center gap-1"><Users size={14} /> {e.audienceLabel}</span>
-            <span>Muộn sau {e.lateMinutes} phút</span>
-          </p>
+      <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="min-w-0 break-words text-xl font-bold text-slate-800 dark:text-slate-100">{e.title}</h2>
+          {/* Occasional actions stay small; presenting the QR is what this page is for. */}
+          <div className="-mr-1.5 -mt-1 flex shrink-0 items-center">
+            <button onClick={() => setEditing(true)} aria-label="Sửa sự kiện" title="Sửa" className={iconButton}>
+              <Pencil size={17} />
+            </button>
+            <button onClick={exportCsv} aria-label="Xuất CSV" title="Xuất CSV" className={iconButton}>
+              <Download size={17} />
+            </button>
+            <button
+              onClick={() => void remove()}
+              aria-label="Xoá sự kiện"
+              title="Xoá"
+              className={`${iconButton} hover:!bg-rose-50 hover:!text-rose-600 dark:hover:!bg-rose-500/10 dark:hover:!text-rose-300`}
+            >
+              <Trash2 size={17} />
+            </button>
+          </div>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-          <Link
-            to={`/events/${e.id}/present`}
-            className="col-span-2 flex items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 sm:col-span-1"
-          >
-            <Presentation size={16} /> Trình chiếu QR check-in
-          </Link>
-          <button onClick={exportCsv} className={secondary}>
-            <Download size={16} /> Xuất CSV
-          </button>
-          <button onClick={() => setEditing(true)} className={secondary}>
-            <Pencil size={16} /> Sửa
-          </button>
-          <button onClick={() => void remove()} aria-label="Xoá sự kiện" className={`${secondary} col-span-2 text-rose-600 sm:col-span-1 dark:text-rose-300`}>
-            <Trash2 size={16} /> Xoá
-          </button>
-        </div>
+        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-slate-500 dark:text-slate-400">
+          <li className="flex items-center gap-1.5 tabular-nums"><Clock size={15} className="text-slate-400" /> {wallTime(e.startsAt)}</li>
+          {e.location && <li className="flex items-center gap-1.5"><MapPin size={15} className="text-slate-400" /> {e.location}</li>}
+          <li className="flex items-center gap-1.5"><Users size={15} className="text-slate-400" /> {e.audienceLabel}</li>
+          <li className="flex items-center gap-1.5"><Timer size={15} className="text-slate-400" /> Muộn sau {e.lateMinutes} phút</li>
+        </ul>
+        <Link
+          to={`/events/${e.id}/present`}
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 sm:inline-flex sm:w-auto"
+        >
+          <Presentation size={17} /> Trình chiếu QR check-in
+        </Link>
       </div>
 
       <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-5 dark:border-navy-700 dark:bg-navy-800">
