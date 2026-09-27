@@ -1,5 +1,5 @@
 import { friendlyError, type PresentState } from '@hbac/contract';
-import { Maximize2, Users, X } from 'lucide-react';
+import { Clock, MapPin, Maximize2, Minimize2, ScanLine, Users, X } from 'lucide-react';
 import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -8,6 +8,64 @@ import { useEvent, usePresentEvent } from '../../services/queries';
 
 /** How often the screen tells the server it is still open (the code dies 30 s after the last one). */
 const KEEPALIVE_MS = 5000;
+
+/** Whether the page is in full screen, kept in step with Esc and the browser's own controls. */
+function useFullscreen(): [boolean, () => void] {
+  const [on, setOn] = useState(() => Boolean(document.fullscreenElement));
+  useEffect(() => {
+    const sync = () => setOn(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  const toggle = () =>
+    void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch(() => undefined);
+  return [on, toggle];
+}
+
+/**
+ * Everyone checked in, newest on top: a new name slides in and pushes the rest
+ * down, and the list goes back to the top so the projector always shows it.
+ */
+function LiveList({ list }: { list: PresentState['recent'] | null }) {
+  const people = list ?? [];
+  const box = useRef<HTMLOListElement>(null);
+  // Names seen on the previous refresh; only the others animate in (none on the first load).
+  const seen = useRef<Set<string> | null>(null);
+  const keyOf = (p: PresentState['recent'][number]) => `${p.fullName}-${p.checkedInAt}`;
+  const fresh = seen.current === null ? new Set<string>() : new Set(people.map(keyOf).filter((k) => !seen.current!.has(k)));
+  useEffect(() => {
+    // The first list that arrives is the baseline: nobody on it is "new".
+    if (list === null) return;
+    seen.current = new Set(people.map(keyOf));
+    if (fresh.size) box.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  return (
+    <section className="flex min-h-0 flex-col rounded-3xl bg-white/5 ring-1 ring-white/10 lg:h-full">
+      <p className="flex items-baseline justify-between gap-3 px-5 pb-2 pt-4 text-sm font-bold uppercase tracking-widest text-brand-300">
+        Đã check-in <span className="tabular-nums text-white/60">{people.length}</span>
+      </p>
+      {people.length === 0 ? (
+        <p className="px-5 pb-6 pt-2 text-white/40">Chưa có ai</p>
+      ) : (
+        <ol ref={box} aria-live="polite" className="max-h-[40vh] min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-3 lg:max-h-none" data-testid="present-list">
+          {people.map((r) => (
+            <li
+              key={keyOf(r)}
+              data-testid="present-recent"
+              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${fresh.has(keyOf(r)) ? 'toast-in bg-emerald-400/15' : ''}`}
+            >
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+              <span className="min-w-0 flex-1 truncate text-lg font-semibold">{r.fullName}</span>
+              {r.late && <span className="shrink-0 rounded-full bg-amber-400/20 px-2 py-0.5 text-xs font-bold text-amber-200">Muộn</span>}
+              <span className="shrink-0 text-sm tabular-nums text-white/50">{vnClock(r.checkedInAt).slice(0, 5)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
 
 /** A QR as SVG path, drawn here: the code never goes to an outside QR service. */
 function Qr({ text }: { text: string }) {
@@ -41,6 +99,7 @@ export function PresentPage() {
   const present = usePresentEvent(id);
   const [state, setState] = useState<PresentState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fullscreen, toggleFullscreen] = useFullscreen();
   const presentRef = useRef(present);
   presentRef.current = present;
 
@@ -79,16 +138,20 @@ export function PresentPage() {
 
   const url = state?.code ? `${window.location.origin}/checkin/${id}?c=${state.code}` : null;
   const event = detail?.event;
+  const checkedIn = state?.checkedInCount ?? 0;
+  const expected = state?.expectedCount;
+  const progress = expected ? Math.min(100, Math.round((checkedIn / expected) * 100)) : 0;
 
   return (
     <div className="fixed inset-0 z-[150] flex flex-col bg-gradient-to-br from-navy-950 via-navy-900 to-brand-900 text-white" data-testid="present-screen">
       <div className="flex items-center justify-end gap-2 p-4">
         <button
-          onClick={() => void document.documentElement.requestFullscreen?.().catch(() => undefined)}
-          aria-label="Toàn màn hình"
+          onClick={toggleFullscreen}
+          aria-label={fullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}
+          title={fullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}
           className="rounded-xl p-2.5 text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
         >
-          <Maximize2 size={20} />
+          {fullscreen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
         </button>
         <button
           onClick={() => navigate(`/events/${id}`)}
@@ -98,40 +161,48 @@ export function PresentPage() {
         </button>
       </div>
 
-      <div className="grid flex-1 items-center gap-8 overflow-y-auto px-6 pb-10 lg:grid-cols-[auto_1fr] lg:gap-16 lg:px-16">
-        <div className="mx-auto aspect-square w-[min(78vw,60vh)] overflow-hidden rounded-3xl bg-white p-3 shadow-2xl lg:w-[min(44vw,74vh)]">
+      {/* QR left, the event in the middle, the live list on the right (stacked on small screens). */}
+      <div className="grid min-h-0 flex-1 auto-rows-max content-start items-start gap-8 overflow-y-auto lg:auto-rows-auto lg:content-center lg:items-center px-6 pb-8 lg:grid-cols-[auto_minmax(0,1fr)_minmax(16rem,24rem)] lg:gap-12 lg:overflow-hidden lg:px-12">
+        <div className="mx-auto aspect-square w-[min(78vw,60vh)] overflow-hidden rounded-3xl bg-white p-3 shadow-2xl lg:w-[min(36vw,74vh)]">
           {url ? <Qr text={url} /> : <div className="h-full w-full animate-pulse rounded-2xl bg-slate-200" />}
         </div>
 
-        <div className="space-y-6 text-center lg:text-left">
-          <div>
-            <p className="text-sm font-bold uppercase tracking-widest text-brand-300">Quét mã để check-in</p>
-            <h1 className="mt-2 text-balance text-3xl font-extrabold leading-tight lg:text-5xl">{event?.title ?? ''}</h1>
-            {event && (
-              <p className="mt-2 text-base text-brand-100/80 lg:text-lg">
-                {wallTime(event.startsAt)}
-                {event.location && ` · ${event.location}`}
-              </p>
-            )}
-          </div>
+        <div className="flex flex-col items-center gap-7 text-center lg:items-start lg:text-left">
+          <p className="inline-flex items-center gap-2 rounded-full bg-brand-400/15 px-4 py-1.5 text-sm font-bold uppercase tracking-[0.2em] text-brand-200 ring-1 ring-brand-300/30">
+            <ScanLine size={16} /> Quét mã để check-in
+          </p>
+          <h1 className="max-w-[16ch] text-balance text-4xl font-extrabold leading-[1.1] tracking-tight lg:text-6xl">{event?.title ?? ''}</h1>
+          {event && (
+            <div className="flex flex-wrap justify-center gap-2 text-base font-semibold text-white/80 lg:justify-start lg:text-lg">
+              <span className="inline-flex items-center gap-2 rounded-xl bg-white/5 px-3.5 py-2 ring-1 ring-white/10">
+                <Clock size={18} className="text-brand-300" /> {wallTime(event.startsAt)}
+              </span>
+              {event.location && (
+                <span className="inline-flex items-center gap-2 rounded-xl bg-white/5 px-3.5 py-2 ring-1 ring-white/10">
+                  <MapPin size={18} className="text-brand-300" /> {event.location}
+                </span>
+              )}
+            </div>
+          )}
 
-          <div className="inline-flex items-center gap-4 rounded-2xl bg-white/5 px-6 py-4 ring-1 ring-white/10" data-testid="present-count">
-            <Users size={28} className="text-brand-300" />
-            <span className="text-5xl font-extrabold tabular-nums">{state?.checkedInCount ?? 0}</span>
-            <span className="text-2xl font-bold tabular-nums text-white/50">/ {state?.expectedCount ?? '…'}</span>
+          <div className="w-full max-w-sm" data-testid="present-count">
+            <p className="flex items-baseline justify-center gap-2 lg:justify-start">
+              <span className="text-7xl font-extrabold leading-none tabular-nums lg:text-8xl">{checkedIn}</span>
+              <span className="text-2xl font-bold tabular-nums text-white/40 lg:text-3xl">/ {expected ?? '…'}</span>
+            </p>
+            <p className="mt-2 flex items-center justify-center gap-2 text-sm font-semibold uppercase tracking-widest text-white/50 lg:justify-start">
+              <Users size={16} /> đã có mặt
+            </p>
+            <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full rounded-full bg-gradient-to-r from-brand-400 to-emerald-400 transition-[width] duration-700" style={{ width: `${progress}%` }} />
+            </div>
           </div>
 
           {error && <p className="rounded-xl bg-rose-500/20 px-4 py-3 text-sm font-semibold text-rose-100">{error}</p>}
+        </div>
 
-          <ul className="space-y-2" aria-live="polite">
-            {state?.recent.map((r) => (
-              <li key={`${r.fullName}-${r.checkedInAt}`} className="flex items-center justify-center gap-3 text-lg lg:justify-start" data-testid="present-recent">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                <span className="font-semibold">{r.fullName}</span>
-                <span className="text-sm tabular-nums text-white/50">{vnClock(r.checkedInAt).slice(0, 5)}</span>
-              </li>
-            ))}
-          </ul>
+        <div className="min-h-0 lg:h-full lg:py-2">
+          <LiveList list={state?.recent ?? null} />
         </div>
       </div>
     </div>

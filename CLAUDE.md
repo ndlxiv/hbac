@@ -317,6 +317,9 @@ Alumni are never in it.
   reaches the server when the tab is closed.
 - The QR is drawn in the browser (`qrcode-generator`, only in the present
   chunk); the code never goes to an outside QR service.
+- The screen is QR | event and count | live list of everyone checked in
+  (up to 200, newest on top, late ones marked); a new name slides in and the
+  list returns to the top. The full-screen button turns into "Thu nhỏ".
 - `event_checkins` has one row per member per event (primary key). Rules are pure
   functions in `domain/checkin.ts`; `domain/club-events.ts` applies them
   (`domain/events.ts` is the unrelated in-app notification events).

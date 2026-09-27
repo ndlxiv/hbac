@@ -120,13 +120,18 @@ export async function presentEvent(env: Env, id: number, live: boolean): Promise
   await setPresentation(env.DB, id, code, now);
   const [expected, recent] = await Promise.all([
     resolveAudience(env.DB, JSON.parse(row.audience) as Audience),
-    listCheckins(env.DB, id, 6),
+    // The whole list for the screen's right-hand column; 200 covers any club event.
+    listCheckins(env.DB, id, 200),
   ]);
   return {
     code,
     checkedInCount: row.checked_in_count,
     expectedCount: expected.length,
-    recent: recent.map((c) => ({ fullName: c.full_name, checkedInAt: iso(c.checked_in_at) })),
+    recent: recent.map((c) => ({
+      fullName: c.full_name,
+      checkedInAt: iso(c.checked_in_at),
+      late: attendanceStatus(Date.parse(iso(c.checked_in_at)), row.starts_at, row.late_minutes) === 'late',
+    })),
   };
 }
 

@@ -54,8 +54,8 @@ export interface PresentState {
   code: string | null;
   checkedInCount: number;
   expectedCount: number;
-  /** Most recent first. */
-  recent: Array<{ fullName: string; checkedInAt: string }>;
+  /** Everyone checked in so far (up to 200), most recent first: the screen's live list. */
+  recent: Array<{ fullName: string; checkedInAt: string; late: boolean }>;
 }
 
 export interface CheckInResult {
