@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan S:** Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn nội bộ; thêm, sửa, xoá, phân quyền sửa (yêu cầu 28/09/2026, CHỜ DUYỆT)
 - **Plan R:** Hoàn ứng cho CLB kèm minh chứng, và thống kê hoạt động của thành viên (yêu cầu 28/09/2026, CHỜ DUYỆT)
 - **Plan Q:** Đồng nhất UI (ô nhập, nút, checkbox, dropdown, cỡ chữ) và làm lại màn Tạo bill (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/ui-kit`)
 - **Plan P:** Bình luận task: tách tab Bình luận / Lịch sử, gộp tin liên tiếp, nhắc tên @ (yêu cầu 27/09/2026, TẠM DỪNG theo ý anh)
@@ -18,6 +19,78 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan S: Trang Tài liệu (quy trình, biểu mẫu, hướng dẫn)
+
+> **Trạng thái:** CHỜ DUYỆT. Yêu cầu 28/09/2026: "Trang docs là nơi tập hợp các biểu mẫu và quy trình
+> của CLB (VD: quy trình mượn phòng…), tập hợp các bài viết hoặc hướng dẫn chung để thành viên xem và
+> thực hiện nhanh theo hướng dẫn, đầy đủ CRUD, RBAC quyền sửa…"
+
+## Là gì
+
+Mục **Tài liệu** (`/docs`) trong khu thành viên, **không công khai**: thành viên mở ra là tìm được
+"Quy trình mượn phòng", "Mẫu đề xuất kinh phí", "Hướng dẫn tạo bill"… và làm theo ngay.
+
+Tách hẳn khỏi **Bài viết** (tin tức công khai trên trang chủ): bảng riêng, đường dẫn riêng, không vào
+sitemap. Nhờ vậy quy tắc public-surface giữ nguyên, trang công khai vẫn chỉ đọc `posts` và `site_content`.
+
+## Xem
+
+- **Danh sách**:
+  - Ô tìm kiếm không dấu (tìm trong tiêu đề, tóm tắt và nội dung).
+  - Lọc theo nhóm: **Quy trình / Biểu mẫu / Hướng dẫn / Quy định / Khác**.
+  - Tài liệu **ghim** lên đầu. Mỗi dòng có tiêu đề, tóm tắt một dòng, nhóm, "cập nhật 3 ngày trước".
+- **Trang tài liệu**:
+  - Nội dung viết bằng Markdown (tiêu đề, danh sách bước, bảng, checklist), dùng lại bộ hiển thị của Bài
+    viết, chỉ tải khi mở.
+  - Có **mục lục** tự tạo từ các tiêu đề.
+  - Khối **Biểu mẫu và link** (Google Form, Docs, Sheet, Drive) có icon theo loại, dùng lại cách nhận
+    diện link của Công việc.
+  - Dòng "Cập nhật lần cuối ngày … bởi …" và nút **Sao chép link** để gửi nhanh qua Messenger.
+- Tìm nhanh từ trang khác: link `/docs/quy-trinh-muon-phong` dễ nhớ (tự tạo từ tiêu đề).
+
+## Thêm, sửa, xoá
+
+- Soạn trong một trang: tiêu đề, nhóm, tóm tắt, nội dung Markdown có xem trước, danh sách link biểu mẫu
+  (https), ghim hay không, **ai được sửa**.
+- Xoá có hỏi xác nhận. Lưu người tạo, người sửa cuối và thời điểm. Lịch sử phiên bản chưa làm (xem câu 4).
+
+## Phân quyền
+
+- Quyền mới **`docs.manage`** ("Quản lý tài liệu"): tạo tài liệu, sửa và xoá mọi tài liệu. Quản trị viên
+  có sẵn quyền này.
+- Mỗi tài liệu chọn thêm **vai trò được sửa** (ví dụ "Quy trình mượn phòng" cho Ban Nhân sự sửa), để các
+  ban tự cập nhật quy trình của mình mà không cần quyền toàn bộ.
+- Luật chặn vượt quyền như vai trò hiện nay: chỉ gán được vai trò mà mình đang có đủ quyền.
+- Người xem: mọi thành viên đang sinh hoạt. Có thể giới hạn một tài liệu cho vài vai trò (ví dụ "Quy trình
+  quyết toán" chỉ cho Thủ quỹ, Ban điều hành); người khác không thấy tài liệu đó trong danh sách, mở link
+  trực tiếp thì báo không tìm thấy.
+
+## Kỹ thuật
+
+- Migration mới:
+  - Bảng `docs`: slug, tiêu đề, nhóm, tóm tắt, nội dung, links JSON, ghim, người tạo, người sửa cuối, thời
+    điểm.
+  - 2 bảng nhỏ `doc_editor_roles` và `doc_reader_roles`.
+- 5 action: `listDocs`, `getDoc`, `createDoc`, `updateDoc`, `deleteDoc` (auth `session`; quyền sửa theo
+  từng tài liệu kiểm ở server, như dự án của Công việc).
+- Nội dung chỉ hiển thị như Markdown đã tắt HTML thô (giống Bài viết), link chỉ nhận https.
+- Menu: mục **Tài liệu** (icon quyển sách) đặt sau Thành viên; trên điện thoại nằm trong menu ☰.
+- Unit test cho luật quyền đọc và sửa; Playwright: tạo, sửa, xoá, người không có quyền chỉ đọc, tài liệu
+  giới hạn vai trò bị ẩn, iPhone, giao diện tối.
+- **Công sức: khoảng 2 đến 2,5 ngày.**
+
+## Cần anh chốt
+
+1. **Quyền sửa**: `docs.manage` sửa mọi tài liệu **và** gán thêm vai trò được sửa cho từng tài liệu (đề
+   xuất), hay chỉ `docs.manage`?
+2. **Giới hạn người đọc** theo vai trò cho từng tài liệu: có (đề xuất), hay mọi thành viên đều đọc mọi tài
+   liệu?
+3. **Biểu mẫu**: link tới Google Form, Docs, Drive (đề xuất, nhẹ, luôn là bản mới nhất), hay tải file lên
+   hệ thống?
+4. **Lịch sử phiên bản** (xem ai sửa gì, khôi phục bản cũ): làm sau (đề xuất), hay làm luôn (+1 ngày)?
 
 ---
 
