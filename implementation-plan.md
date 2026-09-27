@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan Q:** Đồng nhất UI (ô nhập, nút, checkbox, dropdown, cỡ chữ) và làm lại màn Tạo bill (yêu cầu 28/09/2026, CHỜ DUYỆT)
 - **Plan P:** Bình luận task: tách tab Bình luận / Lịch sử, gộp tin liên tiếp, nhắc tên @ (yêu cầu 27/09/2026, TẠM DỪNG theo ý anh)
 - **Plan O:** Nhiều dự án: dự án ban theo năm, sự kiện liên ban, lưu trữ (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan N:** Hiện trên Google (index) và xác thực chống bot khi đăng nhập (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
@@ -16,6 +17,75 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan Q: Đồng nhất UI và làm lại màn Tạo bill
+
+> **Trạng thái:** CHỜ DUYỆT. Yêu cầu 28/09/2026: "kiểm tra UI component của các tab đã đồng nhất theo 1
+> format chưa, nhất là phần tạo bill làm sao để nó đẹp, thân thiện và dễ sử dụng nhưng vẫn nhẹ nhàng
+> nhất", kèm "các size của checkbox", "size và font", "các menu dropdown".
+
+## Kết quả rà (28/09/2026)
+
+Chưa đồng nhất. Mỗi màn tự khai báo style riêng:
+
+| Thành phần | Hiện trạng |
+|---|---|
+| Ô nhập | 15 bản khai báo, **10 kiểu khác nhau**: nền trắng hoặc xám nhạt, cao `py-2` hoặc `py-2.5`, có hoặc không viền sáng khi bấm vào |
+| Nhãn ô nhập | 2 kiểu: chữ vừa màu xám nhạt, và chữ đậm hơn màu xám đậm |
+| Nút chính | ít nhất 6 kích thước: `py-2`, `py-2.5`, `py-4`, `h-10`, `h-11`, chữ `text-xs` hoặc `text-sm` |
+| Checkbox | cùng cỡ 16px nhưng **không theo màu HBAC**: dự án không có plugin `@tailwindcss/forms` nên class màu trên checkbox vô tác dụng, checkbox hiện kiểu mặc định của máy (xanh của Apple, xám trên Windows); ở giao diện tối ô chưa chọn có màu nâu xám lạc tông. 16px cũng nhỏ khi bấm trên điện thoại |
+| Dropdown gốc (`<select>`) | 10 chỗ, đã cùng mũi tên (quy tắc chung trong CSS), nhưng cao và nền theo ô nhập của từng màn nên cũng lệch nhau |
+| Dropdown tự làm | chọn dự án, menu ☰, gợi ý nhập, tooltip: bo góc, bóng đổ và khoảng đệm mỗi nơi một kiểu (`p-2`/`p-3`, `shadow-lg`/`shadow-xl`/`shadow-2xl`) |
+| Khung (card) | chủ yếu `rounded-2xl border shadow-sm`, nhưng đệm `p-3`, `p-4`, `p-5` lẫn lộn |
+| Tiêu đề trang | đã đồng nhất (11 trang cùng một kiểu) |
+
+## A. Bộ style dùng chung
+
+- Một file `components/ui/styles.ts` giữ các class chuẩn; mọi màn dùng lại thay vì tự khai báo:
+  - **Ô nhập, select**: cao 44px, bo `rounded-xl`, viền `slate-200`, nền trắng (tối: `navy-900`), chữ 14px
+    (16px trên điện thoại như quy tắc sẵn có), viền và vòng sáng màu brand khi bấm vào.
+  - **Nhãn**: 12px, đậm vừa, `slate-600` (tối: `slate-300`), cách ô 4px.
+  - **Nút**: một chiều cao 44px cho nút thường, 36px cho nút nhỏ; chữ 14px đậm; 4 loại: chính (brand),
+    phụ (xám), nguy hiểm (đỏ), icon.
+  - **Khung**: `rounded-2xl`, đệm 16px trên điện thoại, 20px từ tablet.
+  - **Dropdown tự làm**: bo `rounded-2xl`, viền mảnh, `shadow-xl`, đệm 6px; mỗi dòng cao 40px, chữ 14px,
+    bo `rounded-lg`, nền sáng khi rê chuột hoặc chọn bằng phím.
+- **Checkbox và radio**: vẽ lại bằng CSS (không thêm thư viện): 18px, bo 5px, viền `slate-300`; khi chọn
+  nền brand, dấu tích trắng; giao diện tối có màu riêng; vùng bấm tính cả dòng chữ bên cạnh. Giống nhau
+  trên mọi máy.
+- Thay dần ở khoảng 20 file; không đổi bố cục, chỉ đổi cỡ và kiểu cho khớp.
+- Kiểm chứng: chạy lại bộ quét 28 màn × 6 cỡ màn hình, chụp so sánh trước và sau.
+- **Công sức: khoảng 1 ngày.**
+
+## B. Màn Tạo bill
+
+Vấn đề hiện tại:
+- Trên điện thoại nút "Xác nhận tạo Bill" nằm **trước** phần chọn người chia: dễ bấm tạo khi chưa chọn ai.
+- Không thấy mỗi người phải trả bao nhiêu cho tới khi tạo xong.
+- Danh sách thành viên cuộn bên trong khung (cuộn lồng cuộn), bị cắt ở dưới.
+- Tiêu đề "Tạo khoản chi" khác tên menu "Tạo bill"; ô tìm thành viên chữ nhỏ hơn các ô khác.
+
+Đề xuất (vẫn một trang, không thêm bước, không thêm thư viện):
+1. **Khoản chi**: Nội dung, **Số tiền** to và rõ (tự thêm dấu chấm hàng nghìn khi gõ, "đ" cố định bên
+   phải), Ngày, Người ứng tiền.
+2. **Chia cho ai**: ô tìm, "Chọn tất cả / Bỏ chọn", mỗi người một dòng có avatar chữ cái và checkbox;
+   người đã chọn hiện **số tiền của họ ngay bên cạnh** ("30.000 đ"). Chế độ "Tuỳ chỉnh" hiện ô nhập tiền
+   cho từng người và dòng "còn thiếu / thừa X đ" cập nhật khi gõ. Danh sách cuộn theo trang, không cuộn
+   lồng.
+3. **Thanh tóm tắt dính đáy** (trên điện thoại nằm trên thanh menu dưới): "4 người · mỗi người 30.000 đ"
+   và nút **Tạo bill**. Nút mờ kèm lý do ngắn khi còn thiếu ("Chọn người chia", "Nhập số tiền"). Tuỳ
+   chọn gửi email thành công tắc nhỏ ngay đó.
+- Máy tính: 2 cột (trái Khoản chi, phải Chia cho ai), thanh tóm tắt dưới cùng hai cột.
+- Giữ nguyên API và luật chia tiền (phần dư cho người đầu; tổng luôn khớp).
+- **Công sức: khoảng 1 ngày.**
+
+## Cần anh chốt
+
+1. Làm **A rồi B** (đề xuất: B dùng luôn bộ style mới), hay chỉ B trước?
+2. Checkbox **vẽ lại bằng CSS** (đề xuất, giống nhau mọi máy), hay chỉ đổi màu checkbox mặc định của máy
+   (nhanh hơn, nhưng mỗi hệ điều hành vẫn một kiểu)?
 
 ---
 
