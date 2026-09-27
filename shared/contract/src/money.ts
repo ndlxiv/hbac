@@ -1,0 +1,21 @@
+/**
+ * Splits a total across members.
+ *
+ * The remainder from integer division is handed to the first members rather
+ * than dropped, so the parts always sum to exactly the total. The Apps Script
+ * version used Math.floor per member and let the difference vanish, which is
+ * how a bill's splits could add up to less than the bill.
+ *
+ * Shared so the create-bill screen shows each share to the đồng before the
+ * server stores the very same numbers.
+ */
+export function splitEqually(total: number, memberIds: string[]): Map<string, number> {
+  const out = new Map<string, number>();
+  if (memberIds.length === 0) return out;
+
+  const base = Math.floor(total / memberIds.length);
+  const remainder = total - base * memberIds.length;
+
+  memberIds.forEach((id, i) => out.set(id, base + (i < remainder ? 1 : 0)));
+  return out;
+}

@@ -16,6 +16,18 @@
   flag previously made unrelated buttons spin. Keep a busy id (`roleBusyId`,
   `payBusy`, …) when several rows can act independently.
 
+## Shared styles (Plan Q, 28/09/2026)
+
+- **Fields, labels, buttons, cards and dropdown panels come from
+  `components/ui/styles.ts`** (`ui.field`, `ui.fieldBox` for a field with its own
+  width, `ui.label`, `ui.button.primary` …, `ui.iconButton`, `ui.card`, `ui.popover`).
+  Do not declare a local `FIELD`/`INPUT` string: that is how 10 kinds of input crept in.
+- Sizes: fields about 42px, buttons 44px (`min-h-11`), 36px only in toolbars; text
+  14px, labels 12px.
+- **Checkboxes and radios are drawn in `index.css`** (18px, brand colour, dark
+  variant). Put no size or colour classes on them: without `@tailwindcss/forms`
+  such classes did nothing, and `h-4 w-4` would now shrink the drawn box.
+
 ## Structure
 
 - Screens live in `features/<area>/`. Shared widgets in `components/ui/`.

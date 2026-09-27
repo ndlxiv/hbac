@@ -9,11 +9,12 @@ import { z } from 'zod';
  */
 export const createBillSchema = z
   .object({
+    // In the order of the page: the first issue is what the bar says is missing.
+    totalAmount: z.coerce.number().positive('Nhập số tiền'),
     description: z.string().trim().min(1, 'Nhập nội dung chi'),
-    totalAmount: z.coerce.number().positive('Số tiền phải lớn hơn 0'),
-    date: z.string().min(1, 'Chọn ngày'),
     paidByMemberId: z.string().min(1, 'Chọn người ứng tiền'),
-    selectedMembers: z.array(z.string()).min(1, 'Chọn ít nhất một thành viên'),
+    date: z.string().min(1, 'Chọn ngày'),
+    selectedMembers: z.array(z.string()).min(1, 'Chọn người chia'),
     splitType: z.union([z.literal(1), z.literal(2)]),
     sendEmail: z.boolean(),
     customAmounts: z.record(z.string(), z.string()),

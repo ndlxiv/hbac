@@ -1,4 +1,4 @@
-import type { BillAction, BillActionResult, CreateBillInput, CreateBillResult, Me, MyCreatedBill } from '@hbac/contract';
+import { splitEqually, type BillAction, type BillActionResult, type CreateBillInput, type CreateBillResult, type Me, type MyCreatedBill } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { billOpened, billPendingApproval } from './events';
 import { ineligibleForNewBill } from './membership';
@@ -17,24 +17,8 @@ import { badRequest, notFound } from '../lib/errors';
  * Deriving it means it is always current.
  */
 
-/**
- * Splits a total across members.
- *
- * The remainder from integer division is handed to the first member rather
- * than dropped, so the parts always sum to exactly the total. The Apps Script
- * version used Math.floor per member and let the difference vanish, which is
- * how a bill's splits could add up to less than the bill.
- */
-export function splitEqually(total: number, memberIds: string[]): Map<string, number> {
-  const out = new Map<string, number>();
-  if (memberIds.length === 0) return out;
-
-  const base = Math.floor(total / memberIds.length);
-  const remainder = total - base * memberIds.length;
-
-  memberIds.forEach((id, i) => out.set(id, base + (i < remainder ? 1 : 0)));
-  return out;
-}
+/** Lives in the contract so the create-bill screen previews the same shares. */
+export { splitEqually };
 
 export async function createBill(env: Env, actor: Me, data: CreateBillInput): Promise<CreateBillResult> {
   const description = String(data?.description ?? '').trim();
