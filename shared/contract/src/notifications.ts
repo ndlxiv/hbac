@@ -24,7 +24,13 @@ export type NotificationKind =
   | 'ROLE_REVOKED'
   | 'GEN_STARTED'
   | 'MEMBER_LEFT'
-  | 'MEMBER_RETURNED';
+  | 'MEMBER_RETURNED'
+  | 'TASK_ASSIGNED'
+  | 'TASK_COMMENT'
+  | 'TASK_SUBMITTED'
+  | 'TASK_APPROVED'
+  | 'TASK_RETURNED'
+  | 'TASK_DUE';
 
 export interface AppNotification {
   id: number;

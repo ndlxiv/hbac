@@ -1,5 +1,5 @@
 import type {
-  AnnouncementInput, BankInput, EventInput, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
+  AnnouncementInput, BankInput, EventInput, TaskCard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -650,4 +650,75 @@ export function usePresentEvent(eventId: number) {
 /** One round of an announcement's email (the dialog calls it until nothing is pending). */
 export function useEmailAnnouncement() {
   return useMutation({ mutationFn: (id: number) => api().emailAnnouncement(id) });
+}
+
+// --- Tasks (Kanban) ---------------------------------------------------------
+
+/**
+ * The board. Refreshed every 15 s while the tab is visible and when the member
+ * comes back to it, so a card someone else moved shows up without a reload.
+ */
+export function useTasks() {
+  const { token, isAlumni } = useAuth();
+  return useQuery({
+    queryKey: qk.tasks,
+    queryFn: () => api().listTasks(),
+    enabled: Boolean(token) && !isAlumni,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+export function useTask(id: number | null) {
+  return useQuery({
+    queryKey: qk.task(id ?? 0),
+    queryFn: () => api().getTask(id!),
+    enabled: id !== null,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
+/** After any task change: the board, the open task and the nav count. */
+function useInvalidateTasks() {
+  const qc = useQueryClient();
+  return () => Promise.all([qc.invalidateQueries({ queryKey: qk.tasks }), qc.invalidateQueries({ queryKey: qk.pendingCounts })]);
+}
+
+export function useSaveTask() {
+  const invalidate = useInvalidateTasks();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number | null; data: TaskInput }) =>
+      id === null ? api().createTask(data) : api().updateTask(id, data),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteTask() {
+  const invalidate = useInvalidateTasks();
+  return useMutation({ mutationFn: (id: number) => api().deleteTask(id), onSuccess: invalidate });
+}
+
+/** Moves the card at once (a drop should not wait for the network) and puts it back if the server refuses. */
+export function useMoveTask() {
+  const qc = useQueryClient();
+  const invalidate = useInvalidateTasks();
+  return useMutation({
+    mutationFn: ({ id, move }: { id: number; move: TaskMove }) => api().moveTask(id, move),
+    onMutate: async ({ id, move }) => {
+      await qc.cancelQueries({ queryKey: qk.tasks, exact: true });
+      const before = qc.getQueryData<TaskCard[]>(qk.tasks);
+      qc.setQueryData<TaskCard[]>(qk.tasks, (cards) => cards?.map((c) => (c.id === id ? { ...c, status: move.to } : c)));
+      return { before };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.before) qc.setQueryData(qk.tasks, ctx.before);
+    },
+    onSettled: invalidate,
+  });
+}
+
+export function useCommentTask() {
+  const invalidate = useInvalidateTasks();
+  return useMutation({ mutationFn: ({ id, body }: { id: number; body: string }) => api().commentTask(id, body), onSuccess: invalidate });
 }

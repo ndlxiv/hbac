@@ -1,7 +1,7 @@
 import type { AppNotification, NotificationKind } from '@hbac/contract';
 import {
   AlarmClock, BadgeCheck, Ban, Bell, Check, CircleDollarSign, ClipboardCheck, FilePlus2, GitBranch, GraduationCap, Loader2, Megaphone,
-  PencilLine, Tag, Undo2, UserCheck, XCircle, type LucideIcon,
+  MessageSquare, PencilLine, Send, SquareKanban, Tag, Undo2, UserCheck, XCircle, type LucideIcon,
 } from 'lucide-react';
 import { timeAgo } from '../../lib/time-ago';
 
@@ -25,6 +25,12 @@ const LOOK: Record<NotificationKind, { icon: LucideIcon; tint: string }> = {
   GEN_STARTED: { icon: GitBranch, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300' },
   MEMBER_LEFT: { icon: GraduationCap, tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' },
   MEMBER_RETURNED: { icon: UserCheck, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  TASK_ASSIGNED: { icon: SquareKanban, tint: 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300' },
+  TASK_COMMENT: { icon: MessageSquare, tint: 'bg-navy-100 text-navy-600 dark:bg-navy-700 dark:text-navy-200' },
+  TASK_SUBMITTED: { icon: Send, tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' },
+  TASK_APPROVED: { icon: BadgeCheck, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  TASK_RETURNED: { icon: Undo2, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' },
+  TASK_DUE: { icon: AlarmClock, tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' },
 };
 
 export function NotificationIcon({ kind }: { kind: NotificationKind }) {

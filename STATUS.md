@@ -126,6 +126,14 @@ viên, Ban truyền thông). Không cần deploy.
   tab, giá trị sai bị từ chối, App Password sai được giải thích; video chỉ nạp
   iframe khi bấm phát, không vi phạm CSP.
 
+- **Kanban giao việc** (27/09/2026, local, Playwright, branch `feat/kanban`, chưa
+  deploy, cần migration `0014_tasks`): tạo task giao 2 người kèm link Sheet/Drive;
+  người được giao kéo sang Đang làm, kéo sang Hoàn thành bị từ chối, nộp kèm ghi
+  chú, bình luận; người giao mở từ thông báo, trả lại (bắt buộc ghi chú), duyệt;
+  hộp thư đủ các loại thông báo; nhắc hạn ngày mai qua cron 9h; cựu thành viên
+  không thấy mục và bị chuyển về Cá nhân; iPhone không tràn ngang; sidebar 13 mục
+  vừa màn 1366x768.
+
 **404 test**: 340 api · 51 frontend · 13 công cụ di trú.
 
 ## Chưa làm

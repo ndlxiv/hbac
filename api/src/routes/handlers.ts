@@ -29,6 +29,7 @@ import {
   deleteAnnouncement, emailAnnouncement, getAnnouncementReceipts, listAnnouncements, listMyNotifications, markNotificationsRead,
   sendAnnouncement,
 } from '../domain/inbox';
+import { commentTask, createTask, deleteTask, getTask, listTasks, moveTask, updateTask } from '../domain/tasks';
 import { checkIn, createEvent, deleteEvent, getEvent, getMyAttendance, listEvents, presentEvent, setAttendance, updateEvent } from '../domain/club-events';
 import {
   getAllPendingPayments, getDashboardData, getMyDebts, getPendingBills, getPendingCounts,
@@ -141,6 +142,14 @@ export const handlers: Record<ActionName, Handler> = {
   checkIn: (env, m, [id, code]) => checkIn(env, must(m), Number(id), code),
   setAttendance: (env, m, [id, memberId, present]) => setAttendance(env, must(m), Number(id), memberId, present),
   getMyAttendance: (env, m) => getMyAttendance(env, must(m)),
+
+  listTasks: (env, m) => listTasks(env, must(m)),
+  getTask: (env, m, [id]) => getTask(env, must(m), Number(id)),
+  createTask: (env, m, [data]) => createTask(env, must(m), data),
+  updateTask: (env, m, [id, data]) => updateTask(env, must(m), Number(id), data),
+  deleteTask: (env, m, [id]) => deleteTask(env, must(m), Number(id)),
+  moveTask: (env, m, [id, move]) => moveTask(env, must(m), Number(id), move),
+  commentTask: (env, m, [id, body]) => commentTask(env, must(m), Number(id), body),
 
   // --- Generations and membership lifecycle ---
   listGenerations: (env) => listAllGenerations(env),

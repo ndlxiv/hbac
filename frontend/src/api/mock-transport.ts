@@ -72,7 +72,7 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
   getPendingBills: [],
   getPendingPaymentsForOwner: [],
   getAllPendingPayments: [],
-  getPendingCounts: { ownerPending: 1, pendingBills: 0, adminPending: 0, unreadNotifications: 1 },
+  getPendingCounts: { ownerPending: 1, pendingBills: 0, adminPending: 0, unreadNotifications: 1, tasksForMe: 1 },
   listMyNotifications: {
     items: [
       { id: 2, kind: 'BILL_NEW', title: 'Khoản cần trả: Tiền sân cầu lông tháng 6', body: 'Bạn cần trả 200.000đ cho Nguyễn Văn An.', link: '/portal?bill=12', createdAt: '2026-09-25T02:00:00Z', read: false, requiresAck: false },
@@ -84,6 +84,13 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
   listAnnouncements: [],
   getAnnouncementReceipts: { announcementId: 1, read: [], unread: [] },
   emailAnnouncement: { sent: 0, failed: 0, pending: 0, stopped: null },
+  listTasks: [
+    { id: 1, title: 'Thiết kế poster HBAAC', status: 'doing', priority: 'high', dueDate: '2026-10-05', assignees: [{ memberId: '1', fullName: 'Nguyễn Văn An' }], createdBy: { memberId: '1', fullName: 'Nguyễn Văn An' }, updatedAt: '2026-09-26T02:00:00Z', doneAt: null, commentCount: 1, linkCount: 1 },
+  ],
+  getTask: {
+    task: { id: 1, title: 'Thiết kế poster HBAAC', status: 'doing', priority: 'high', dueDate: '2026-10-05', assignees: [{ memberId: '1', fullName: 'Nguyễn Văn An' }], createdBy: { memberId: '1', fullName: 'Nguyễn Văn An' }, updatedAt: '2026-09-26T02:00:00Z', doneAt: null, commentCount: 1, linkCount: 1, description: 'Khổ A3.', links: [{ url: 'https://docs.google.com/presentation/d/x/edit', title: 'Bản nháp' }], createdAt: '2026-09-25T02:00:00Z' },
+    activity: [{ id: 1, kind: 'created', by: { memberId: '1', fullName: 'Nguyễn Văn An' }, body: '', fromStatus: null, toStatus: null, at: '2026-09-25T02:00:00Z' }],
+  },
   listBanksAdmin: [
     { code: 'VCB', name: 'Vietcombank', vietqrId: '970436', memberCount: 1 },
     { code: 'TCB', name: 'Techcombank', vietqrId: '970407', memberCount: 1 },

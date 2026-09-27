@@ -1,0 +1,150 @@
+import { taskLinkKind, taskMoveProblem, type TaskInput, type TaskStatus } from '@hbac/contract';
+import { describe, expect, it } from 'vitest';
+import {
+  ASSIGNEES_MAX, LINKS_MAX, editSummary, isCalendarDate, moveEvent, sanitizeComment, sanitizeMove, sanitizeTask, vnDate,
+} from '../src/domain/task-rules';
+
+const assignee = { isAssignee: true, isReviewer: false };
+const reviewer = { isAssignee: false, isReviewer: true };
+const both = { isAssignee: true, isReviewer: true };
+const stranger = { isAssignee: false, isReviewer: false };
+
+describe('taskMoveProblem: who may move a task where', () => {
+  const ok = (from: TaskStatus, to: TaskStatus, actor = assignee, note = '') => taskMoveProblem(from, to, actor, note) === null;
+
+  it('lets an assignee start, pause and submit', () => {
+    expect(ok('todo', 'doing')).toBe(true);
+    expect(ok('doing', 'todo')).toBe(true);
+    expect(ok('doing', 'review')).toBe(true);
+    expect(ok('todo', 'review')).toBe(true);
+  });
+
+  it('keeps approving and reopening to the reviewer', () => {
+    expect(ok('review', 'done')).toBe(false);
+    expect(ok('doing', 'done')).toBe(false);
+    expect(ok('done', 'doing')).toBe(false);
+    expect(ok('review', 'done', reviewer)).toBe(true);
+    expect(ok('done', 'doing', reviewer)).toBe(true);
+  });
+
+  it('lets only the reviewer send a submitted task back, and only with a note', () => {
+    expect(ok('review', 'doing')).toBe(false);
+    expect(ok('review', 'doing', reviewer)).toBe(false);
+    expect(ok('review', 'doing', reviewer, '   ')).toBe(false);
+    expect(ok('review', 'doing', reviewer, 'Thiếu số liệu tháng 9')).toBe(true);
+    expect(ok('review', 'todo', both, 'Làm lại')).toBe(true);
+  });
+
+  it('refuses anyone not on the task, and a move to the same column', () => {
+    for (const [f, t] of [['todo', 'doing'], ['doing', 'review'], ['review', 'done']] as const) {
+      expect(ok(f, t, stranger)).toBe(false);
+    }
+    expect(taskMoveProblem('doing', 'doing', both)).toBe('Task đã ở cột này.');
+  });
+});
+
+describe('moveEvent: which moves notify someone', () => {
+  it('names submissions, approvals and returns, and nothing else', () => {
+    expect(moveEvent('doing', 'review')).toBe('submitted');
+    expect(moveEvent('review', 'done')).toBe('approved');
+    expect(moveEvent('review', 'doing')).toBe('returned');
+    expect(moveEvent('todo', 'doing')).toBeNull();
+    expect(moveEvent('done', 'doing')).toBeNull();
+  });
+});
+
+describe('sanitizeTask', () => {
+  const base = { title: ' Báo cáo quý ', description: '', assigneeIds: ['3', '3', '5'], dueDate: '2026-10-05', priority: 'high', links: [] };
+
+  it('trims, de-duplicates assignees and keeps a valid task', () => {
+    expect(sanitizeTask(base)).toEqual({
+      title: 'Báo cáo quý', description: '', assigneeIds: ['3', '5'], dueDate: '2026-10-05', priority: 'high', links: [],
+    });
+  });
+
+  it('defaults priority and treats an empty due date as none', () => {
+    const t = sanitizeTask({ ...base, priority: undefined, dueDate: '' });
+    expect(t.priority).toBe('normal');
+    expect(t.dueDate).toBeNull();
+  });
+
+  it('refuses a missing title, nobody assigned, bad ids, bad dates and bad priorities', () => {
+    expect(() => sanitizeTask({ ...base, title: '  ' })).toThrow('tiêu đề');
+    expect(() => sanitizeTask({ ...base, assigneeIds: [] })).toThrow('ít nhất một người');
+    expect(() => sanitizeTask({ ...base, assigneeIds: ['1 OR 1=1'] })).toThrow('không hợp lệ');
+    expect(() => sanitizeTask({ ...base, dueDate: '2026-02-31' })).toThrow('Hạn chót');
+    expect(() => sanitizeTask({ ...base, priority: 'urgent' })).toThrow('ưu tiên');
+    expect(() => sanitizeTask({ ...base, title: 'x'.repeat(121) })).toThrow('120');
+    const many = Array.from({ length: ASSIGNEES_MAX + 1 }, (_, i) => String(i + 1));
+    expect(() => sanitizeTask({ ...base, assigneeIds: many })).toThrow(String(ASSIGNEES_MAX));
+  });
+
+  it('accepts https links only, at most ten', () => {
+    const sheet = { url: 'https://docs.google.com/spreadsheets/d/abc/edit', title: 'Số liệu' };
+    expect(sanitizeTask({ ...base, links: [sheet] }).links).toEqual([sheet]);
+    for (const url of ['http://example.com', 'javascript:alert(1)', 'data:text/html,x', 'ftp://x', 'docs.google.com/x', '']) {
+      expect(() => sanitizeTask({ ...base, links: [{ url, title: '' }] }), url).toThrow('https://');
+    }
+    const eleven = Array.from({ length: LINKS_MAX + 1 }, () => sheet);
+    expect(() => sanitizeTask({ ...base, links: eleven })).toThrow(String(LINKS_MAX));
+  });
+});
+
+describe('taskLinkKind', () => {
+  it('recognises Google files from the address alone', () => {
+    expect(taskLinkKind('https://docs.google.com/spreadsheets/d/1/edit')).toBe('sheet');
+    expect(taskLinkKind('https://docs.google.com/document/d/1/edit')).toBe('doc');
+    expect(taskLinkKind('https://docs.google.com/presentation/d/1/edit')).toBe('slides');
+    expect(taskLinkKind('https://docs.google.com/forms/d/e/1/viewform')).toBe('form');
+    expect(taskLinkKind('https://forms.gle/abc')).toBe('form');
+    expect(taskLinkKind('https://drive.google.com/drive/folders/1')).toBe('drive');
+  });
+
+  it('falls back to a plain link, including look-alike hosts', () => {
+    expect(taskLinkKind('https://docs.google.com.evil.io/spreadsheets/1')).toBe('link');
+    expect(taskLinkKind('https://github.com/x')).toBe('link');
+    expect(taskLinkKind('not a url')).toBe('link');
+  });
+});
+
+describe('comments and moves', () => {
+  it('refuses empty and over-long comments', () => {
+    expect(sanitizeComment('  Xong phần 1 ')).toBe('Xong phần 1');
+    expect(() => sanitizeComment('   ')).toThrow('trống');
+    expect(() => sanitizeComment('x'.repeat(2001))).toThrow('2000');
+  });
+
+  it('accepts only known columns', () => {
+    expect(sanitizeMove({ from: 'doing', to: 'review' })).toEqual({ from: 'doing', to: 'review', note: '' });
+    expect(() => sanitizeMove({ from: 'doing', to: 'archived' })).toThrow('Trạng thái');
+  });
+});
+
+describe('editSummary', () => {
+  const before: TaskInput = { title: 'A', description: '', assigneeIds: ['1', '2'], dueDate: null, priority: 'normal', links: [] };
+  const names = new Map([['1', 'An'], ['2', 'Bình'], ['3', 'Cường']]);
+
+  it('says nothing when nothing changed', () => {
+    expect(editSummary(before, { ...before }, names)).toBe('');
+  });
+
+  it('lists changed fields and who was added or removed', () => {
+    const after = { ...before, title: 'B', dueDate: '2026-10-01', assigneeIds: ['2', '3'] };
+    expect(editSummary(before, after, names)).toBe('Sửa tiêu đề, hạn chót. Giao thêm: Cường. Bỏ giao: An');
+  });
+});
+
+describe('dates', () => {
+  it('checks real calendar dates', () => {
+    expect(isCalendarDate('2026-02-28')).toBe(true);
+    expect(isCalendarDate('2026-02-29')).toBe(false);
+    expect(isCalendarDate('2026-9-1')).toBe(false);
+  });
+
+  it('computes tomorrow in Vietnam time, not UTC', () => {
+    // 23:30 UTC on 30/09 is already 06:30 on 01/10 in Vietnam.
+    const now = Date.parse('2026-09-30T23:30:00Z');
+    expect(vnDate(now)).toBe('2026-10-01');
+    expect(vnDate(now, 1)).toBe('2026-10-02');
+  });
+});

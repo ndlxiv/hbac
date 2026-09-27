@@ -14,7 +14,7 @@ import { UnknownPath } from './UnknownPath';
 const {
   AppLayout, Portal, CreateBill, MemberDirectory, MemberProfilePage, Approvals, SettingsTab,
   NotificationsPage, Logs, Dashboard, PostsAdmin, SiteContentPage, GenerationsPage, HandoverWizard,
-  EventsPage, EventDetailPage, PresentPage, CheckInPage,
+  EventsPage, EventDetailPage, PresentPage, CheckInPage, TasksPage,
   LoginScreen, NewsDetailPage, CompetitionPage, JoinPage,
 } = pages;
 
@@ -88,6 +88,7 @@ export const router = createBrowserRouter([
       { path: paths.approvals.slice(1), element: guard(<Approvals />) },
       { path: paths.settings.slice(1), element: guard(<SettingsTab />) },
       { path: paths.notifications.slice(1), element: guard(<NotificationsPage />) },
+      { path: paths.tasks.slice(1), element: guard(<RequireMember><TasksPage /></RequireMember>) },
       {
         path: paths.dashboard.slice(1),
         element: needs('reports.view', <Dashboard />),

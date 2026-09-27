@@ -50,6 +50,11 @@ export const PERMISSIONS = {
     description: 'Tạo sự kiện, cuộc họp; trình chiếu QR check-in; check-in hộ, huỷ và xem báo cáo điểm danh.',
     group: 'Thành viên',
   },
+  'tasks.manage': {
+    label: 'Giao việc',
+    description: 'Tạo task, giao cho thành viên; sửa, xoá, duyệt hoặc trả lại mọi task trên bảng công việc.',
+    group: 'Thành viên',
+  },
   'notifications.send': {
     label: 'Gửi thông báo',
     description: 'Soạn và gửi thông báo cho cả CLB, theo vai trò hoặc từng người.',

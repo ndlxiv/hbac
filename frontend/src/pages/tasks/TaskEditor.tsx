@@ -1,0 +1,202 @@
+import { friendlyError, TASK_PRIORITY_LABEL, type Task, type TaskInput, type TaskLink, type TaskPriority } from '@hbac/contract';
+import { Loader2, Plus, Search, Trash2, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useToast } from '../../contexts/toast';
+import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useAppData, useSaveTask } from '../../services/queries';
+import { fold } from '../members/directory-filter';
+
+const FIELD =
+  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100';
+const LABEL = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300';
+const PRIORITIES: TaskPriority[] = ['low', 'normal', 'high'];
+
+/** Create a task (task = null) or edit one. */
+export function TaskEditor({ task, onClose, onSaved }: { task: Task | null; onClose: () => void; onSaved?: (t: Task) => void }) {
+  const save = useSaveTask();
+  const toast = useToast();
+  const handleAuthError = useAuthGuard();
+  const { data: appData } = useAppData();
+  const [title, setTitle] = useState(task?.title ?? '');
+  const [description, setDescription] = useState(task?.description ?? '');
+  const [assigneeIds, setAssigneeIds] = useState<string[]>(task?.assignees.map((a) => a.memberId) ?? []);
+  const [dueDate, setDueDate] = useState(task?.dueDate ?? '');
+  const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? 'normal');
+  const [links, setLinks] = useState<TaskLink[]>(task?.links ?? []);
+  const [q, setQ] = useState('');
+
+  // Current members, plus anyone already on the task (so an edit never silently drops them).
+  const people = useMemo(() => {
+    const current = (appData?.members ?? []).filter((m) => m.active && m.status === 'active');
+    const extra = (task?.assignees ?? []).filter((a) => !current.some((m) => m.memberId === a.memberId));
+    return [...current.map((m) => ({ memberId: m.memberId, fullName: m.fullName })), ...extra].sort((a, b) =>
+      a.fullName.localeCompare(b.fullName, 'vi'),
+    );
+  }, [appData, task]);
+  const shown = useMemo(() => {
+    const needle = fold(q.trim());
+    return needle ? people.filter((p) => fold(p.fullName).includes(needle)) : people;
+  }, [people, q]);
+  const nameOf = (id: string) => people.find((p) => p.memberId === id)?.fullName ?? `#${id}`;
+  const flip = (id: string) => setAssigneeIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  const setLink = (i: number, patch: Partial<TaskLink>) => setLinks((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+
+  const submit = async () => {
+    if (!title.trim()) return toast.error('Nhập tiêu đề task');
+    if (assigneeIds.length === 0) return toast.error('Chọn ít nhất một người được giao');
+    const cleanLinks = links.map((l) => ({ url: l.url.trim(), title: l.title.trim() })).filter((l) => l.url);
+    if (cleanLinks.some((l) => !l.url.startsWith('https://'))) return toast.error('Link phải bắt đầu bằng https://');
+    const data: TaskInput = { title, description, assigneeIds, dueDate: dueDate || null, priority, links: cleanLinks };
+    try {
+      const saved = await save.mutateAsync({ id: task?.id ?? null, data });
+      toast.success(task ? 'Đã lưu task' : 'Đã tạo task');
+      onSaved?.(saved);
+      onClose();
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center sm:p-4">
+      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={task ? `Sửa ${task.title}` : 'Tạo task'}
+        data-testid="task-editor"
+        className="modal-in relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800"
+      >
+        <div className="flex items-center justify-between border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
+          <p className="font-bold text-slate-800 dark:text-slate-100">{task ? 'Sửa task' : 'Tạo task'}</p>
+          <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="space-y-4 overflow-y-auto p-5">
+          <div>
+            <label htmlFor="task-title" className={LABEL}>Tiêu đề</label>
+            <input id="task-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="Thiết kế poster HBAAC" className={FIELD} />
+          </div>
+          <div>
+            <label htmlFor="task-desc" className={LABEL}>Mô tả</label>
+            <textarea id="task-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} rows={3} className={`${FIELD} resize-y`} />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="task-due" className={LABEL}>Hạn chót</label>
+              <input id="task-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={FIELD} />
+            </div>
+            <div>
+              <p className={LABEL}>Ưu tiên</p>
+              <div role="radiogroup" aria-label="Ưu tiên" className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
+                {PRIORITIES.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    role="radio"
+                    aria-checked={priority === p}
+                    onClick={() => setPriority(p)}
+                    className={`rounded-lg py-1.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                      priority === p ? 'bg-white text-slate-800 shadow-sm dark:bg-navy-700 dark:text-white' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                    }`}
+                  >
+                    {TASK_PRIORITY_LABEL[p]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p className={LABEL}>Người được giao {assigneeIds.length > 0 && <span className="text-brand-600 dark:text-brand-400">({assigneeIds.length})</span>}</p>
+            {assigneeIds.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {assigneeIds.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => flip(id)}
+                    aria-label={`Bỏ ${nameOf(id)}`}
+                    className="inline-flex items-center gap-1 rounded-full bg-brand-50 py-1 pl-2.5 pr-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-200"
+                  >
+                    {nameOf(id)} <X size={12} />
+                  </button>
+                ))}
+              </div>
+            )}
+            <label className="relative block">
+              <span className="sr-only">Tìm thành viên</span>
+              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm thành viên" className={`${FIELD} pl-9`} />
+            </label>
+            <div className="grid max-h-48 gap-1.5 overflow-y-auto sm:grid-cols-2">
+              {shown.map((p) => (
+                <label
+                  key={p.memberId}
+                  className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm text-slate-700 transition-colors dark:text-slate-200 ${
+                    assigneeIds.includes(p.memberId)
+                      ? 'border-brand-300 bg-brand-50 dark:border-brand-500/40 dark:bg-brand-500/10'
+                      : 'border-slate-200 dark:border-navy-700'
+                  }`}
+                >
+                  <input type="checkbox" checked={assigneeIds.includes(p.memberId)} onChange={() => flip(p.memberId)} className="h-4 w-4 rounded text-brand-600" />
+                  <span className="truncate">{p.fullName}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p className={LABEL}>Link Sheet, Drive, Doc, Slides, Form</p>
+            {links.map((l, i) => (
+              <div key={i} className="grid grid-cols-[1fr_auto] gap-2 rounded-xl border border-slate-100 p-2 dark:border-navy-700 sm:grid-cols-[1fr_10rem_auto]">
+                <input
+                  value={l.url}
+                  onChange={(e) => setLink(i, { url: e.target.value })}
+                  placeholder="https://docs.google.com/…"
+                  aria-label={`Link ${i + 1}`}
+                  inputMode="url"
+                  className={`${FIELD} col-span-2 sm:col-span-1`}
+                />
+                <input value={l.title} onChange={(e) => setLink(i, { title: e.target.value })} placeholder="Tên (tuỳ chọn)" aria-label={`Tên link ${i + 1}`} maxLength={120} className={FIELD} />
+                <button
+                  type="button"
+                  onClick={() => setLinks((ls) => ls.filter((_, j) => j !== i))}
+                  aria-label={`Xoá link ${i + 1}`}
+                  className="rounded-lg px-2.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            ))}
+            {links.length < 10 && (
+              <button
+                type="button"
+                onClick={() => setLinks((ls) => [...ls, { url: '', title: '' }])}
+                className="-my-1 inline-flex items-center gap-1 py-1 text-sm font-bold text-brand-600 hover:text-brand-700 dark:text-brand-400"
+              >
+                <Plus size={15} /> Thêm link
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-5 pt-4 dark:border-navy-700">
+          <button onClick={onClose} className="rounded-xl bg-slate-100 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
+            Huỷ
+          </button>
+          <button
+            onClick={() => void submit()}
+            disabled={save.isPending}
+            className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 py-2.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+          >
+            {save.isPending && <Loader2 size={16} className="animate-spin" />} {task ? 'Lưu' : 'Tạo task'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

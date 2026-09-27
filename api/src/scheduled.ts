@@ -1,6 +1,7 @@
 import { getConfigValue } from './db/config';
 import { logEvent } from './db/log';
 import { remindBill } from './domain/notify';
+import { remindTasksDue } from './domain/tasks';
 import type { Env } from './env';
 import { sendBatch } from './mail/send';
 import { templates } from './mail/templates';
@@ -9,7 +10,7 @@ import { templates } from './mail/templates';
  * Cron Triggers. Replaces the Apps Script time-based triggers.
  *
  * Cron expressions are UTC:
- *   "0 2 * * *"  = 09:00 Asia/Ho_Chi_Minh — overdue reminders
+ *   "0 2 * * *"  = 09:00 Asia/Ho_Chi_Minh — overdue reminders, tasks due tomorrow
  *   "0 13 * * *" = 20:00 Asia/Ho_Chi_Minh — pending-approval digest
  *
  * Both are gated on a config flag, so an operator turns them off from the
@@ -18,7 +19,11 @@ import { templates } from './mail/templates';
  */
 export async function runScheduled(cron: string, env: Env): Promise<void> {
   // No notification cleanup: nothing deletes notifications (decided 27/09/2026).
-  if (cron === '0 2 * * *') return sendOverdueReminders(env);
+  if (cron === '0 2 * * *') {
+    // In-app only and never throws, so it runs whatever the email reminder flag says.
+    await remindTasksDue(env);
+    return sendOverdueReminders(env);
+  }
   if (cron === '0 13 * * *') return sendApprovalDigest(env);
   console.warn('unrecognised cron schedule:', cron);
 }

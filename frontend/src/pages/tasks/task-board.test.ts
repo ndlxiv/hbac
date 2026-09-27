@@ -1,0 +1,82 @@
+import type { TaskCard } from '@hbac/contract';
+import { describe, expect, it } from 'vitest';
+import { dueState, filterCards, groupByStatus, initial, shortDate, vnToday } from './task-board';
+
+const person = (memberId: string, fullName: string) => ({ memberId, fullName });
+const card = (over: Partial<TaskCard>): TaskCard => ({
+  id: 1,
+  title: 'Việc',
+  status: 'todo',
+  priority: 'normal',
+  dueDate: null,
+  assignees: [person('2', 'Lê Minh Cường')],
+  createdBy: person('1', 'Nguyễn Văn An'),
+  updatedAt: '2026-09-20T00:00:00Z',
+  doneAt: null,
+  commentCount: 0,
+  linkCount: 0,
+  ...over,
+});
+
+const NOW = Date.parse('2026-09-27T05:00:00Z');
+
+describe('filterCards', () => {
+  const cards = [
+    card({ id: 1, title: 'Poster HBAAC' }),
+    card({ id: 2, title: 'Báo cáo quỹ', assignees: [person('1', 'Nguyễn Văn An')], createdBy: person('3', 'Phạm Thu Dung') }),
+    card({ id: 3, title: 'Việc cũ', status: 'done', doneAt: '2026-07-01T00:00:00Z' }),
+    card({ id: 4, title: 'Việc mới xong', status: 'done', doneAt: '2026-09-20T00:00:00Z' }),
+  ];
+  const ids = (cs: TaskCard[]) => cs.map((c) => c.id);
+
+  it('hides work finished more than 30 days ago, unless searched for', () => {
+    expect(ids(filterCards(cards, { scope: 'all', q: '', meId: '1', now: NOW }))).toEqual([1, 2, 4]);
+    expect(ids(filterCards(cards, { scope: 'all', q: 'viec cu', meId: '1', now: NOW }))).toEqual([3]);
+  });
+
+  it('searches titles and assignees without accents', () => {
+    expect(ids(filterCards(cards, { scope: 'all', q: 'bao cao', meId: '1', now: NOW }))).toEqual([2]);
+    expect(ids(filterCards(cards, { scope: 'all', q: 'cuong', meId: '1', now: NOW }))).toEqual([1, 3, 4]);
+  });
+
+  it('narrows to my tasks or the ones I created', () => {
+    expect(ids(filterCards(cards, { scope: 'mine', q: '', meId: '1', now: NOW }))).toEqual([2]);
+    expect(ids(filterCards(cards, { scope: 'created', q: '', meId: '1', now: NOW }))).toEqual([1, 4]);
+  });
+});
+
+describe('groupByStatus', () => {
+  it('puts the nearest deadline first, then priority, and the latest finished first', () => {
+    const g = groupByStatus([
+      card({ id: 1, dueDate: null, priority: 'high' }),
+      card({ id: 2, dueDate: '2026-10-01', priority: 'low' }),
+      card({ id: 3, dueDate: '2026-10-01', priority: 'high' }),
+      card({ id: 4, dueDate: '2026-09-28' }),
+      card({ id: 5, status: 'done', doneAt: '2026-09-01T00:00:00Z' }),
+      card({ id: 6, status: 'done', doneAt: '2026-09-10T00:00:00Z' }),
+    ]);
+    expect(g.todo.map((c) => c.id)).toEqual([4, 3, 2, 1]);
+    expect(g.done.map((c) => c.id)).toEqual([6, 5]);
+    expect(g.doing).toEqual([]);
+  });
+});
+
+describe('dates', () => {
+  it('knows overdue, today and upcoming, and never flags finished work', () => {
+    expect(dueState({ dueDate: '2026-09-26', status: 'doing' }, '2026-09-27')).toBe('overdue');
+    expect(dueState({ dueDate: '2026-09-27', status: 'todo' }, '2026-09-27')).toBe('today');
+    expect(dueState({ dueDate: '2026-09-30', status: 'review' }, '2026-09-27')).toBe('upcoming');
+    expect(dueState({ dueDate: '2026-09-01', status: 'done' }, '2026-09-27')).toBeNull();
+    expect(dueState({ dueDate: null, status: 'todo' }, '2026-09-27')).toBeNull();
+  });
+
+  it('reads today in Vietnam time and formats short dates', () => {
+    expect(vnToday(Date.parse('2026-09-27T18:00:00Z'))).toBe('2026-09-28');
+    expect(shortDate('2026-10-05')).toBe('05/10');
+  });
+
+  it('takes the given name for an avatar', () => {
+    expect(initial('Lê Minh Cường')).toBe('C');
+    expect(initial('  ')).toBe('?');
+  });
+});

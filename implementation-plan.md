@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan L:** Giao việc kiểu Kanban, đợt 1 (yêu cầu 27/09/2026, ĐÃ CODE + TEST theo 3 đề xuất, branch `feat/kanban`, chưa deploy)
 - **Plan K:** Gửi thông báo kèm email (yêu cầu 27/09/2026, xong)
 - **Plan I:** Thông báo biết ai đã đọc (ĐÃ CODE + TEST 27/09/2026, chưa deploy)
 - **Plan J:** Check-in sự kiện bằng QR (ĐÃ CODE + TEST 27/09/2026)
@@ -11,6 +12,95 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan L: Giao việc kiểu Kanban (đợt 1)
+
+> **Trạng thái:** ĐÃ CODE + TEST 27/09/2026 (duyệt qua /goal, theo cả 3 đề xuất). Yêu cầu: "tạo task và assign cho thành viên (Kanban) có khả
+> năng cmt và cf công việc gắn link sheet drive doc". Branch `feat/kanban`.
+
+## 3 câu cần anh chốt (em ghi sẵn đề xuất)
+
+| Câu hỏi | Đề xuất |
+|---|---|
+| Ai thấy task nào? | **Mọi thành viên đang sinh hoạt thấy mọi task.** Minh bạch, đơn giản, không phải tính quyền xem từng task. Có bộ lọc "Việc của tôi". Cựu thành viên không thấy mục này. |
+| Một bảng chung hay mỗi ban một bảng? | **Một bảng chung.** Lọc theo người là đủ ở quy mô CLB; bảng theo ban để đợt 2 nếu cần. |
+| Ai được tạo và giao task? | **Quyền mới `tasks.manage` ("Giao việc")**, gán cho vai trò trưởng ban, như quyền Sự kiện. Người tạo task là người duyệt task đó. |
+
+## Cách chạy
+
+- **Task:** tiêu đề, mô tả, **nhiều người được giao**, hạn chót (ngày), ưu tiên (Thấp, Vừa, Cao), tối đa 10 link.
+- **4 cột:** Cần làm, Đang làm, Chờ duyệt, Hoàn thành.
+- **Ai chuyển được gì** (luật thuần, có unit test):
+
+| Ai | Được làm |
+|---|---|
+| Người được giao | Cần làm ↔ Đang làm; **Nộp** (Đang làm → Chờ duyệt), kèm ghi chú tuỳ chọn |
+| Người tạo task, hoặc người có `tasks.manage` | **Duyệt** (Chờ duyệt → Hoàn thành); **Yêu cầu sửa** (Chờ duyệt → Đang làm, bắt buộc nhận xét); mở lại task đã xong; sửa, xoá task |
+
+  Kéo thả sai luật thì thẻ quay về chỗ cũ, kèm toast lý do.
+- **Link Sheet, Drive, Doc, Slides, Form:** chỉ nhận https. Icon theo loại, nhận từ đường dẫn: `docs.google.com/spreadsheets` là Sheet, `/document` là Doc, `/presentation` là Slides, `/forms` là Form, `drive.google.com` là Drive, còn lại là link thường. Hệ thống chỉ lưu link, không đọc file, không cần kết nối Google.
+- **Bình luận và lịch sử chung một dòng thời gian:** bình luận, ai chuyển trạng thái lúc nào, ai sửa task.
+- **Báo trong hòm thư có sẵn** (không gửi email ở đợt này):
+  - Được giao việc.
+  - Có bình luận mới (báo người được giao và người tạo, trừ người viết).
+  - Task được nộp (báo người tạo).
+  - Được duyệt, bị yêu cầu sửa (báo người được giao).
+  - **Sắp đến hạn:** lịch chạy 9h sáng có sẵn báo cho task hạn ngày mai mà chưa xong.
+- **Việc cần mình làm:** số task cần mình làm hiện cạnh mục menu. Số này đi chung lượt tải 60 giây đang có, không thêm request.
+- **Cập nhật:** bảng tự tải lại mỗi 15 giây khi tab đang mở và khi quay lại tab. Không làm thời gian thực (đã thống nhất ở phân tích khả thi).
+
+## Giao diện
+
+- Mục menu **"Công việc"** ở `/tasks`. Trên điện thoại nằm trong sheet "Thêm".
+- **Máy tính:** 4 cột, kéo thả bằng HTML5 có sẵn của trình duyệt, **không thêm thư viện**, không làm nặng web.
+- **Điện thoại:** 4 tab có số đếm, mỗi tab một danh sách. Mở task để đổi trạng thái bằng nút.
+- **Thẻ task:** tiêu đề, avatar người được giao, hạn chót (đỏ khi quá hạn), ưu tiên, số bình luận, số link.
+- **Mở task:** hộp thoại chi tiết qua `/tasks?task=12`, cùng kiểu với `/portal?bill=`. Link trong thông báo mở thẳng đúng task.
+- **Tìm kiếm và lọc:** ô tìm kiếm (không cần gõ dấu) và bộ lọc Tất cả, Của tôi, Tôi giao.
+- **Cột Hoàn thành:** chỉ hiện task xong trong 30 ngày gần nhất, cho bảng gọn. Task cũ hơn vẫn tìm thấy bằng ô tìm kiếm.
+- **Chọn người được giao:** dùng lại danh sách thành viên có sẵn, không làm picker mới.
+
+## Kỹ thuật
+
+- **Migration `0014_tasks.sql`:**
+  - `tasks`: status và priority có `CHECK`, `due_date` dạng `YYYY-MM-DD`, `links` JSON, `created_by`, `done_at`.
+  - `task_assignees`: khoá chính `(task_id, member_id)`.
+  - `task_activity`: `kind` là `comment`, `status` hoặc `edit`.
+  - Xoá task thì xoá theo tất cả (`ON DELETE CASCADE`).
+- **Contract:** 7 action mới (86 thành 93) là listTasks, getTask, createTask, updateTask, deleteTask, moveTask, commentTask.
+  - Xem và bình luận: mức `session`. Server từ chối cựu thành viên.
+  - Tạo task: `tasks.manage`.
+  - Sửa, xoá, duyệt: người tạo hoặc `tasks.manage`, kiểm tra trong handler theo từng task.
+- **Server:**
+  - `domain/task-rules.ts`: luật thuần (chuyển trạng thái, kiểm tra link, giới hạn độ dài).
+  - `domain/tasks.ts`: áp dụng luật.
+  - `db/tasks.ts`: toàn bộ SQL.
+  - Tạo task và gán người chạy trong một `db.batch`.
+- **Thông báo:** thêm các loại `TASK_*` vào `NotificationKind`, gửi bằng `deliverEach`, sau khi ghi xong và không bao giờ throw.
+- **Giới hạn:** tiêu đề 120 ký tự, mô tả 4000, bình luận 2000, tối đa 10 link và 30 người được giao.
+- **Không đụng trang công khai.**
+
+## Kiểm thử
+
+- **Unit test:**
+  - Ma trận ai chuyển được trạng thái nào.
+  - Phân loại link và từ chối link không phải https.
+  - Giới hạn độ dài.
+  - Cựu thành viên bị từ chối.
+  - Contract test cập nhật số action.
+- **Playwright** trên laptop và iPhone:
+  - Tạo task, giao 2 người, kéo thả.
+  - Người được giao nộp; người tạo yêu cầu sửa kèm nhận xét, rồi duyệt.
+  - Bình luận, kiểm tra thông báo ở hòm thư, mở link.
+  - Thử kéo sai luật.
+  - Kiểm tra sidebar vẫn vừa màn laptop 1366x768 khi thêm mục thứ 13.
+- **Budget:** trang Kanban tải riêng, entry không tăng.
+
+## Để đợt 2 (không làm lúc này)
+
+Bảng theo ban, nhãn, thống kê khối lượng việc từng người, gửi email khi giao việc, việc con (checklist).
 
 ---
 

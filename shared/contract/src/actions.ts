@@ -30,6 +30,7 @@ import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, NotificationFilter, NotificationPage } from './notifications.js';
 import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow, PresentState } from './events.js';
 import type { MediaItem, UploadImageInput } from './media.js';
+import type { Task, TaskCard, TaskDetail, TaskInput, TaskMove } from './tasks.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 import type {
   Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
@@ -161,6 +162,16 @@ export const ACTIONS = {
   setAttendance:        { method: 'POST',   path: '/events/:eventId/attendance/:memberId', args: ['eventId', 'memberId', 'present'], auth: 'events.manage' },
   getMyAttendance:      { method: 'GET',    path: '/me/attendance',                     args: [],                           auth: 'session' },
 
+  // --- Tasks: the Kanban board (Plan L). Current members only; editing, deleting
+  //     and reviewing a task is its creator's or a tasks.manage holder's, checked per task. ---
+  listTasks:            { method: 'GET',    path: '/tasks',                             args: [],                           auth: 'session' },
+  getTask:              { method: 'GET',    path: '/tasks/:taskId',                     args: ['taskId'],                   auth: 'session' },
+  createTask:           { method: 'POST',   path: '/tasks',                             args: ['data'],                     auth: 'tasks.manage' },
+  updateTask:           { method: 'PATCH',  path: '/tasks/:taskId',                     args: ['taskId', 'data'],           auth: 'session' },
+  deleteTask:           { method: 'DELETE', path: '/tasks/:taskId',                     args: ['taskId'],                   auth: 'session' },
+  moveTask:             { method: 'POST',   path: '/tasks/:taskId/status',              args: ['taskId', 'move'],           auth: 'session' },
+  commentTask:          { method: 'POST',   path: '/tasks/:taskId/comments',            args: ['taskId', 'body'],           auth: 'session' },
+
   // --- Operations: reports, settings, logs ---
   getDashboardData:     { method: 'GET',   path: '/dashboard',            args: [],                                 auth: 'reports.view' },
   updateSettings:       { method: 'PATCH', path: '/settings',             args: ['settings'],                       auth: 'settings.manage' },
@@ -267,6 +278,13 @@ export interface ApiSignatures {
   checkIn: [[eventId: number, code: string], CheckInResult];
   setAttendance: [[eventId: number, memberId: string, present: boolean], Ok];
   getMyAttendance: [[], MyAttendanceRow[]];
+  listTasks: [[], TaskCard[]];
+  getTask: [[taskId: number], TaskDetail];
+  createTask: [[data: TaskInput], Task];
+  updateTask: [[taskId: number, data: TaskInput], Task];
+  deleteTask: [[taskId: number], Ok];
+  moveTask: [[taskId: number, move: TaskMove], Task];
+  commentTask: [[taskId: number, body: string], Ok];
 
   listGenerations: [[], Generation[]];
   updateGeneration: [[genId: number, data: GenerationInput], Generation];

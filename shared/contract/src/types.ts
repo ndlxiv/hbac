@@ -291,6 +291,8 @@ export interface PendingCounts {
   adminPending: number;
   /** Unread notifications in the caller's own inbox. Rides this poll to avoid a second one. */
   unreadNotifications: number;
+  /** Tasks waiting on the caller: assigned and not yet submitted, plus their own tasks awaiting review. */
+  tasksForMe: number;
 }
 
 export interface UnpaidDebtSummaryRow {

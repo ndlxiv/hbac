@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 86 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 93 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -130,7 +130,7 @@ navigates itself.
 
 Page paths are English: `/`, `/news`, `/news/pages/:n`, `/news/:slug`, `/hbaac`, `/join`, `/login`, and in
 the member area `/portal`, `/create-bill`, `/approvals`, `/notifications`,
-`/posts`, `/site-content`, `/settings`, `/dashboard`, `/logs`. Landing anchors
+`/posts`, `/site-content`, `/settings`, `/dashboard`, `/logs`, `/events`, `/tasks`. Landing anchors
 are `#about #activities #news #contact` (`#join` now redirects to `/join`); the news filter is
 `/news?category=news|announcements|events`.
 
@@ -286,6 +286,29 @@ Alumni are never in it.
   functions in `domain/checkin.ts`; `domain/club-events.ts` applies them
   (`domain/events.ts` is the unrelated in-app notification events).
 - Members see their own attendance on their profile page, not a separate page.
+
+### Tasks (Kanban)
+
+`/tasks`: one board for the club, four columns (Cần làm, Đang làm, Chờ duyệt,
+Hoàn thành). Every current member sees every task; alumni have no board (the
+server refuses them too).
+
+- Creating is `tasks.manage`. The **creator reviews**: assignees move Cần làm ↔
+  Đang làm and submit; only the creator or a `tasks.manage` holder approves,
+  reopens, edits, deletes, or sends a submitted task back (a note is required).
+  The rule is one pure function, `taskMoveProblem` in the contract, used by the
+  server and by the UI to offer only the moves that will succeed.
+- A move carries the column the caller saw (`from`); if the task has moved
+  since, it is refused instead of applied to a state nobody saw.
+- Links are https only; their icon (Sheet, Doc, Slides, Form, Drive) comes from
+  the address alone (`taskLinkKind`). Files are never read.
+- Comments and history share one table, `task_activity`.
+- In-app notifications only: assigned, comment, submitted, approved, sent back,
+  and due tomorrow (the 09:00 cron). The nav count (`tasksForMe`) rides
+  `getPendingCounts`.
+- Drag and drop is the browser's own (no library), from the `lg` breakpoint;
+  below it the columns are tabs and moves are buttons in the task. The open
+  task is in the URL (`/tasks?task=12`), which is what notification links use.
 
 ### Images (R2)
 

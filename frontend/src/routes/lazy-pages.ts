@@ -34,6 +34,7 @@ export const loaders = {
   /** Carries the QR encoder; nothing else loads it. */
   PresentPage: pick(() => import('../pages/events/PresentPage'), 'PresentPage'),
   CheckInPage: pick(() => import('../pages/events/CheckInPage'), 'CheckInPage'),
+  TasksPage: pick(() => import('../pages/tasks/TasksPage'), 'TasksPage'),
   LoginScreen: pick(() => import('../pages/auth/LoginScreen'), 'LoginScreen'),
   /** Renders Markdown, so it carries the markdown chunk. */
   NewsDetailPage: pick(() => import('../public/NewsDetailPage'), 'NewsDetailPage'),

@@ -1,0 +1,121 @@
+import {
+  TASK_STATUSES, type TaskInput, type TaskLink, type TaskMove, type TaskPriority, type TaskStatus,
+} from '@hbac/contract';
+import { badRequest } from '../lib/errors';
+
+/**
+ * The rules of the task board, as pure functions: no database, so they are
+ * tested directly. db/tasks.ts stores; domain/tasks.ts puts them together.
+ */
+
+export const TITLE_MAX = 120;
+export const DESCRIPTION_MAX = 4000;
+export const COMMENT_MAX = 2000;
+export const LINKS_MAX = 10;
+export const ASSIGNEES_MAX = 30;
+const URL_MAX = 2000;
+const LINK_TITLE_MAX = 120;
+
+const PRIORITIES: readonly TaskPriority[] = ['low', 'normal', 'high'];
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export const isTaskStatus = (s: unknown): s is TaskStatus => TASK_STATUSES.includes(s as TaskStatus);
+
+/** A real calendar date 'YYYY-MM-DD' (31/02 refused). */
+export function isCalendarDate(s: string): boolean {
+  const m = DATE.exec(s);
+  if (!m) return false;
+  const [y, mo, d] = m.slice(1).map(Number) as [number, number, number];
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
+}
+
+/** Today's date in Vietnam, 'YYYY-MM-DD', shifted by `days`. */
+export function vnDate(nowMs: number, days = 0): string {
+  return new Date(nowMs + 7 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+function sanitizeLinks(raw: unknown): TaskLink[] {
+  if (raw == null) return [];
+  if (!Array.isArray(raw)) throw badRequest('Danh sách link không hợp lệ.');
+  const links = raw.map((l) => {
+    const d = (l ?? {}) as Partial<Record<keyof TaskLink, unknown>>;
+    const url = String(d.url ?? '').trim();
+    const title = String(d.title ?? '').trim();
+    let ok = false;
+    try {
+      ok = url.length <= URL_MAX && new URL(url).protocol === 'https:';
+    } catch {
+      ok = false;
+    }
+    if (!ok) throw badRequest('Link phải bắt đầu bằng https://');
+    if (title.length > LINK_TITLE_MAX) throw badRequest(`Tên link tối đa ${LINK_TITLE_MAX} ký tự.`);
+    return { url, title };
+  });
+  if (links.length > LINKS_MAX) throw badRequest(`Tối đa ${LINKS_MAX} link.`);
+  return links;
+}
+
+export function sanitizeTask(raw: unknown): TaskInput {
+  const d = (raw ?? {}) as Partial<Record<keyof TaskInput, unknown>>;
+  const title = String(d.title ?? '').trim();
+  const description = String(d.description ?? '').trim();
+  const dueRaw = d.dueDate == null ? '' : String(d.dueDate).trim();
+  const priority = (d.priority ?? 'normal') as TaskPriority;
+  if (!title) throw badRequest('Task cần có tiêu đề.');
+  if (title.length > TITLE_MAX) throw badRequest(`Tiêu đề tối đa ${TITLE_MAX} ký tự.`);
+  if (description.length > DESCRIPTION_MAX) throw badRequest(`Mô tả tối đa ${DESCRIPTION_MAX} ký tự.`);
+  if (dueRaw && !isCalendarDate(dueRaw)) throw badRequest('Hạn chót không hợp lệ.');
+  if (!PRIORITIES.includes(priority)) throw badRequest('Mức ưu tiên không hợp lệ.');
+  if (!Array.isArray(d.assigneeIds)) throw badRequest('Chọn người được giao.');
+  const assigneeIds = [...new Set(d.assigneeIds.map((x) => String(x)))];
+  if (assigneeIds.some((x) => !/^\d+$/.test(x))) throw badRequest('Người được giao không hợp lệ.');
+  if (assigneeIds.length === 0) throw badRequest('Giao cho ít nhất một người.');
+  if (assigneeIds.length > ASSIGNEES_MAX) throw badRequest(`Tối đa ${ASSIGNEES_MAX} người được giao.`);
+  return { title, description, assigneeIds, dueDate: dueRaw || null, priority, links: sanitizeLinks(d.links) };
+}
+
+export function sanitizeComment(raw: unknown): string {
+  const body = String(raw ?? '').trim();
+  if (!body) throw badRequest('Bình luận trống.');
+  if (body.length > COMMENT_MAX) throw badRequest(`Bình luận tối đa ${COMMENT_MAX} ký tự.`);
+  return body;
+}
+
+export function sanitizeMove(raw: unknown): TaskMove {
+  const d = (raw ?? {}) as Partial<Record<keyof TaskMove, unknown>>;
+  if (!isTaskStatus(d.from) || !isTaskStatus(d.to)) throw badRequest('Trạng thái không hợp lệ.');
+  const note = String(d.note ?? '').trim();
+  if (note.length > COMMENT_MAX) throw badRequest(`Ghi chú tối đa ${COMMENT_MAX} ký tự.`);
+  return { from: d.from, to: d.to, note };
+}
+
+/** The notification a move raises, if any. */
+export function moveEvent(from: TaskStatus, to: TaskStatus): 'submitted' | 'approved' | 'returned' | null {
+  if (to === 'review') return 'submitted';
+  if (to === 'done') return 'approved';
+  if (from === 'review') return 'returned';
+  return null;
+}
+
+/** What an edit changed, in words, for the timeline. Empty when nothing did. */
+export function editSummary(
+  before: TaskInput,
+  after: TaskInput,
+  names: Map<string, string>,
+): string {
+  const parts: string[] = [];
+  if (before.title !== after.title) parts.push('tiêu đề');
+  if (before.description !== after.description) parts.push('mô tả');
+  if (before.dueDate !== after.dueDate) parts.push('hạn chót');
+  if (before.priority !== after.priority) parts.push('ưu tiên');
+  if (JSON.stringify(before.links) !== JSON.stringify(after.links)) parts.push('link');
+  const added = after.assigneeIds.filter((id) => !before.assigneeIds.includes(id));
+  const removed = before.assigneeIds.filter((id) => !after.assigneeIds.includes(id));
+  const who = (ids: string[]) => ids.map((id) => names.get(id) ?? `#${id}`).join(', ');
+  const lines: string[] = [];
+  if (parts.length) lines.push(`Sửa ${parts.join(', ')}`);
+  if (added.length) lines.push(`Giao thêm: ${who(added)}`);
+  if (removed.length) lines.push(`Bỏ giao: ${who(removed)}`);
+  return lines.join('. ');
+}

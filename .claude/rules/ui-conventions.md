@@ -51,8 +51,9 @@ viewport (1366x657, the visible area of a 1366x768 screen).
   small text link gets `-my-2 py-2`: a bigger hit area, same layout.
 - **Text sizes:** 12px (`text-xs`) is the floor for sentences, timestamps and
   error messages. 11px only for uppercase labels, badges and bottom-nav labels.
-- The sidebar has to fit 11 items on a 1366x768 laptop; items tighten below
-  800px of height (`[@media(max-height:800px)]:py-2`).
+- The sidebar has to fit 13 items (an admin's full menu) on a 1366x768 laptop;
+  items tighten below 800px of height (`[@media(max-height:800px)]:py-2`) and
+  again below 700px (`!py-1.5`, `space-y-0.5`; the `!` because the 800px rule is emitted later).
 
 ## Motion (public site)
 
