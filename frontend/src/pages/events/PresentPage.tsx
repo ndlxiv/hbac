@@ -53,12 +53,17 @@ function LiveList({ list }: { list: PresentState['recent'] | null }) {
             <li
               key={keyOf(r)}
               data-testid="present-recent"
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${fresh.has(keyOf(r)) ? 'toast-in bg-emerald-400/15' : ''}`}
+              className={`flex items-start gap-3 rounded-xl px-3 py-2 ${fresh.has(keyOf(r)) ? 'toast-in bg-emerald-400/15' : ''}`}
             >
-              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
-              <span className="min-w-0 flex-1 truncate text-lg font-semibold">{r.fullName}</span>
-              {r.late && <span className="shrink-0 rounded-full bg-amber-400/20 px-2 py-0.5 text-xs font-bold text-amber-200">Muộn</span>}
-              <span className="shrink-0 text-sm tabular-nums text-white/50">{vnClock(r.checkedInAt).slice(0, 5)}</span>
+              <span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+              {/* The name gets the whole line: it is what people look for on the screen. */}
+              <span className="min-w-0 flex-1">
+                <span className="block break-words text-lg font-semibold leading-snug">{r.fullName}</span>
+                <span className="mt-0.5 flex items-center gap-2 text-sm tabular-nums text-white/50">
+                  {vnClock(r.checkedInAt).slice(0, 5)}
+                  {r.late && <span className="rounded-full bg-amber-400/20 px-2 py-px text-xs font-bold text-amber-200">Muộn</span>}
+                </span>
+              </span>
             </li>
           ))}
         </ol>
@@ -162,28 +167,30 @@ export function PresentPage() {
       </div>
 
       {/* QR left, the event in the middle, the live list on the right (stacked on small screens). */}
-      <div className="grid min-h-0 flex-1 auto-rows-max content-start items-start gap-8 overflow-y-auto lg:auto-rows-auto lg:content-center lg:items-center px-6 pb-8 lg:grid-cols-[auto_minmax(0,1fr)_minmax(16rem,24rem)] lg:gap-12 lg:overflow-hidden lg:px-12">
-        <div className="mx-auto aspect-square w-[min(78vw,60vh)] overflow-hidden rounded-3xl bg-white p-3 shadow-2xl lg:w-[min(36vw,74vh)]">
+      <div className="grid min-h-0 flex-1 auto-rows-max content-start items-start gap-8 overflow-y-auto lg:auto-rows-auto lg:content-center lg:items-center px-6 pb-8 lg:grid-cols-[auto_minmax(0,1fr)_17rem] lg:gap-10 lg:overflow-hidden lg:px-10 2xl:grid-cols-[auto_minmax(0,1fr)_22rem] 2xl:gap-14 2xl:px-14">
+        <div className="mx-auto aspect-square w-[min(78vw,60vh)] overflow-hidden rounded-3xl bg-white p-3 shadow-2xl lg:w-[min(32vw,70vh)]">
           {url ? <Qr text={url} /> : <div className="h-full w-full animate-pulse rounded-2xl bg-slate-200" />}
         </div>
 
-        <div className="flex flex-col items-center gap-7 text-center lg:items-start lg:text-left">
-          <p className="inline-flex items-center gap-2 rounded-full bg-brand-400/15 px-4 py-1.5 text-sm font-bold uppercase tracking-[0.2em] text-brand-200 ring-1 ring-brand-300/30">
-            <ScanLine size={16} /> Quét mã để check-in
-          </p>
-          <h1 className="max-w-[16ch] text-balance text-4xl font-extrabold leading-[1.1] tracking-tight lg:text-6xl">{event?.title ?? ''}</h1>
-          {event && (
-            <div className="flex flex-wrap justify-center gap-2 text-base font-semibold text-white/80 lg:justify-start lg:text-lg">
-              <span className="inline-flex items-center gap-2 rounded-xl bg-white/5 px-3.5 py-2 ring-1 ring-white/10">
-                <Clock size={18} className="text-brand-300" /> {wallTime(event.startsAt)}
-              </span>
-              {event.location && (
-                <span className="inline-flex items-center gap-2 rounded-xl bg-white/5 px-3.5 py-2 ring-1 ring-white/10">
-                  <MapPin size={18} className="text-brand-300" /> {event.location}
+        <div className="flex min-w-0 flex-col items-center gap-8 text-center lg:items-start lg:text-left">
+          <div className="space-y-4">
+            <p className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-brand-400/15 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-brand-200 ring-1 ring-brand-300/30 lg:text-sm">
+              <ScanLine size={15} /> Quét mã để check-in
+            </p>
+            <h1 className="text-balance break-words text-4xl font-extrabold leading-[1.1] tracking-tight lg:text-5xl 2xl:text-6xl">{event?.title ?? ''}</h1>
+            {event && (
+              <p className="flex flex-wrap justify-center gap-x-5 gap-y-1.5 text-base font-medium text-white/70 lg:justify-start lg:text-lg">
+                <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                  <Clock size={18} className="text-brand-300" /> {wallTime(event.startsAt)}
                 </span>
-              )}
-            </div>
-          )}
+                {event.location && (
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <MapPin size={18} className="shrink-0 text-brand-300" /> {event.location}
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
 
           <div className="w-full max-w-sm" data-testid="present-count">
             <p className="flex items-baseline justify-center gap-2 lg:justify-start">
