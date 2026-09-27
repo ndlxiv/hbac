@@ -6,6 +6,7 @@ import { useAuth } from '../../contexts/auth';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { useTasks } from '../../services/queries';
 import { ProjectEditor } from './ProjectEditor';
+import { ProjectPicker } from './ProjectPicker';
 import { dueState, filterCards, groupByStatus, vnToday, type View } from './task-board';
 import { Avatars, DueBadge, HighFlag, STATUS_DOT } from './TaskBits';
 import { TaskDialog } from './TaskDialog';
@@ -71,8 +72,8 @@ const chip = (on: boolean) =>
   }`;
 
 /**
- * Projects and their boards (Plans L, M). One project at a time, or "Việc của
- * tôi" across projects. Every current member reads every project; its members
+ * Projects and their boards (Plans L, M). Opens on "Việc của tôi" (what is
+ * assigned to me, across projects); a searchable dropdown switches to any project. Every current member reads every project; its members
  * work in it and its managers run it. Four columns with drag and drop from the
  * lg breakpoint; below it, one column at a time behind tabs. The project and
  * the open task live in the URL (?project=3&task=12), so notification links
@@ -98,13 +99,8 @@ export function TasksPage() {
   const [over, setOver] = useState<TaskStatus | null>(null);
   const today = vnToday();
 
-  // Projects I am in first, then the rest (read-only for me).
-  const ordered = useMemo(() => {
-    const mineFirst = (p: (typeof projects)[number]) => (p.members.some((m) => m.memberId === me) ? 0 : 1);
-    return [...projects].sort((a, b) => mineFirst(a) - mineFirst(b));
-  }, [projects, me]);
-
-  // What to show: the URL's choice, else the open task's project, else my first project.
+  // What to show: the URL's choice, else the open task's project, else "Việc của tôi"
+  // (what is assigned to me, the page's default, decided 27/09/2026).
   const param = params.get('project');
   const view: View = useMemo(() => {
     if (param === 'mine') return 'mine';
@@ -112,8 +108,20 @@ export function TasksPage() {
     if (n && projects.some((p) => p.id === n)) return n;
     const task = openId ? cards?.find((c) => c.id === openId) : undefined;
     if (task) return task.projectId;
-    return ordered[0]?.id ?? 'mine';
-  }, [param, projects, openId, cards, ordered]);
+    return 'mine';
+  }, [param, projects, openId, cards]);
+
+  // Unfinished tasks per project, and mine, for the picker.
+  const { openCount, myOpen } = useMemo(() => {
+    const counts = new Map<number, number>();
+    let mine = 0;
+    for (const c of cards ?? []) {
+      if (c.status === 'done') continue;
+      counts.set(c.projectId, (counts.get(c.projectId) ?? 0) + 1);
+      if (c.assignees.some((a) => a.memberId === me)) mine += 1;
+    }
+    return { openCount: counts, myOpen: mine };
+  }, [cards, me]);
   const project = typeof view === 'number' ? (projects.find((p) => p.id === view) ?? null) : null;
   const myRole = project?.members.find((m) => m.memberId === me)?.role ?? null;
   const canManage = canManageProject(myRole, manageAll);
@@ -188,30 +196,27 @@ export function TasksPage() {
 
       {!isPending && (
         <>
-          <div role="tablist" aria-label="Dự án" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
-            <button role="tab" aria-selected={view === 'mine'} onClick={() => setParam('project', 'mine')} className={chip(view === 'mine')}>
-              Việc của tôi
-            </button>
-            {ordered.map((p) => (
-              <button key={p.id} role="tab" aria-selected={view === p.id} onClick={() => setParam('project', String(p.id))} className={chip(view === p.id)}>
-                {p.name}
-              </button>
-            ))}
-          </div>
-
-          {project && (
-            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-              <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
-                  {project.name}
-                  {readOnly && (
-                    <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-navy-700 dark:text-slate-300">
-                      <Eye size={12} /> Chỉ xem
-                    </span>
-                  )}
-                </p>
-                {project.description && <p className="mt-0.5 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">{project.description}</p>}
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+            {/* At least 16rem for the name: on a phone the buttons wrap below it rather than cut it short. */}
+            <div className="min-w-[min(100%,16rem)] flex-1">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <ProjectPicker
+                  view={view}
+                  projects={projects}
+                  meId={me}
+                  openCount={openCount}
+                  myOpen={myOpen}
+                  onChange={(v) => setParam('project', String(v))}
+                />
+                {readOnly && (
+                  <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-navy-700 dark:text-slate-300">
+                    <Eye size={12} /> Chỉ xem
+                  </span>
+                )}
               </div>
+              {project?.description && <p className="mt-0.5 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">{project.description}</p>}
+            </div>
+            {project && (
               <button
                 onClick={() => setProjectDialog('current')}
                 aria-label="Thành viên dự án"
@@ -219,13 +224,13 @@ export function TasksPage() {
               >
                 <Users size={16} /> <Avatars people={project.members} max={3} />
               </button>
-              {canManage && (
-                <button onClick={() => setCreatingTask(true)} className={`${button} bg-brand-600 text-white hover:bg-brand-700`}>
-                  <Plus size={16} /> Tạo task
-                </button>
-              )}
-            </div>
-          )}
+            )}
+            {project && canManage && (
+              <button onClick={() => setCreatingTask(true)} className={`${button} bg-brand-600 text-white hover:bg-brand-700`}>
+                <Plus size={16} /> Tạo task
+              </button>
+            )}
+          </div>
 
           {projects.length === 0 && view !== 'mine' ? (
             <p className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-400 dark:border-navy-700">Chưa có dự án nào</p>

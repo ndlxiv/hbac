@@ -82,13 +82,19 @@ trò đó. Sau đó vẫn chỉnh từng người như Plan M (không tự đồ
   chỉ 1 dòng khi không đổi.
 - Action mới: `archiveProject` (lưu trữ hoặc mở lại). Tổng 97.
 
-## Cần anh chốt (em ghi đề xuất)
+## Đã chốt / đã làm (27/09/2026)
+
+- **Mở trang Công việc: vào thẳng "Việc của tôi"** (anh chốt), chuyển dự án bằng
+  **dropdown có tìm kiếm** (anh gợi ý), chia nhóm "Dự án của tôi" / "Dự án khác", kèm số
+  task chưa xong. Đã làm, thay cho hàng nút (tràn khi có 14 dự án).
+- Tổng quan dự án dạng thẻ: không làm (câu 3 đã chốt theo hướng khác).
+
+## Còn cần anh chốt
 
 1. **Dự án ban hết năm:** lưu trữ và tạo dự án ban mới cho gen sau (đề xuất: tách rõ việc
    từng năm, người mới không thấy việc cũ lẫn vào), hay giữ một dự án ban dùng mãi?
 2. **Nút "Thêm cả ban":** thêm một lần rồi chỉnh tay (đề xuất), hay tự đồng bộ theo vai trò
    (đổi gen, đổi ban thì tự vào/ra dự án)?
-3. **Mở trang Công việc:** vào Tổng quan dự án (đề xuất), hay vào thẳng "Việc của tôi"?
 
 ---
 

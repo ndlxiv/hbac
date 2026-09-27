@@ -308,7 +308,9 @@ Alumni are never in it.
 ### Projects and tasks (Kanban)
 
 `/tasks`: projects, each with a board of four columns (Cần làm, Đang làm, Chờ
-duyệt, Hoàn thành), and "Việc của tôi" across projects. Modelled on OpenProject.
+duyệt, Hoàn thành). The page opens on "Việc của tôi" (assigned to me, across
+projects); a searchable dropdown (`ProjectPicker`: mine, then the others
+read-only) switches project. Modelled on OpenProject.
 
 | | Read | Comment, be assigned, move own tasks | Create/edit/review/delete tasks, edit members |
 |---|---|---|---|
