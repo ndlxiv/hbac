@@ -189,7 +189,7 @@ tự ghép quyền thành vai trò và gán vai trò cho người.
 | `site.manage` | Sửa nội dung trang | Nội dung landing page và HBAAC, công tắc tuyển thành viên, video recap | Có | | Có |
 | `notifications.send` | Gửi thông báo | Soạn thông báo gửi cả CLB, theo vai trò hoặc từng người | Có | | Có |
 | `settings.manage` | Cấu hình hệ thống | Cấu hình chung, bật/tắt tác vụ tự động, cấu hình email | Có | | |
-| `logs.view` | Xem nhật ký | Xem nhật ký hệ thống | Có | | |
+| `logs.view` | Xem nhật ký | Xem nhật ký hệ thống. **Chỉ Quản trị viên**: không gán được cho vai trò khác (từ 27/09/2026) | Có | | |
 
 Vai trò "Quản trị viên" là **vai trò hệ thống**: luôn có toàn bộ danh mục (kể cả
 quyền thêm sau này), không xoá được, không bớt quyền được. Thủ quỹ và Ban truyền

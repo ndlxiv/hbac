@@ -201,7 +201,10 @@ roles to members (several per member, union of permissions). Every action's
 `auth` is `public`, `session` or a permission name. Roles and permissions are
 loaded from D1 on **every request**, so a role change takes effect immediately
 with no re-login. The built-in "Quản trị viên" role holds every permission,
-computed rather than stored. Two invariants, enforced in `domain/roles.ts`:
+computed rather than stored. `logs.view` is **admin-only** (`adminOnly` in the
+catalogue, `isGrantable()`): it cannot be put in any other role, and a custom
+role carrying it is ignored, so only "Quản trị viên" reads the log. Two
+invariants, enforced in `domain/roles.ts`:
 nobody can grant or revoke a role holding a permission they lack, and at least
 one active member always holds the system role. `members.role` is legacy and
 no longer read.

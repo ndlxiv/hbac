@@ -1,4 +1,4 @@
-import { PERMISSION_NAMES } from '@hbac/contract';
+import { PERMISSION_NAMES, isGrantable } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import { grantBlockedReason, missingFor, permissionGroups } from './role-grant';
 
@@ -29,8 +29,9 @@ describe('grantBlockedReason', () => {
 });
 
 describe('permissionGroups', () => {
-  it('covers every permission exactly once', () => {
+  it('offers every grantable permission exactly once, and never an admin-only one', () => {
     const flat = permissionGroups().flatMap((g) => g.permissions);
-    expect(flat.sort()).toEqual([...PERMISSION_NAMES].sort());
+    expect(flat.sort()).toEqual(PERMISSION_NAMES.filter(isGrantable).sort());
+    expect(flat).not.toContain('logs.view');
   });
 });

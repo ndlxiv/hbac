@@ -1,4 +1,4 @@
-import { PERMISSIONS, PERMISSION_NAMES, type Permission, type RoleSummary } from '@hbac/contract';
+import { PERMISSIONS, PERMISSION_NAMES, isGrantable, type Permission, type RoleSummary } from '@hbac/contract';
 
 /**
  * Mirrors the server's escalation guard so the UI can grey out what would be
@@ -16,10 +16,10 @@ export function grantBlockedReason(mine: readonly Permission[], role: Pick<RoleS
   return `Bạn thiếu quyền: ${missing.map((p) => PERMISSIONS[p].label).join(', ')}`;
 }
 
-/** The catalogue grouped for display, in catalogue order. */
+/** The grantable catalogue grouped for display, in catalogue order (admin-only permissions are never offered). */
 export function permissionGroups(): Array<{ group: string; permissions: Permission[] }> {
   const groups = new Map<string, Permission[]>();
-  for (const p of PERMISSION_NAMES) {
+  for (const p of PERMISSION_NAMES.filter(isGrantable)) {
     const g = PERMISSIONS[p].group;
     groups.set(g, [...(groups.get(g) ?? []), p]);
   }

@@ -1,4 +1,4 @@
-import { PERMISSIONS, friendlyError, type Permission, type RoleSummary } from '@hbac/contract';
+import { PERMISSIONS, friendlyError, isGrantable, type Permission, type RoleSummary } from '@hbac/contract';
 import { Loader2, Pencil, Plus, ShieldCheck, Tag, Trash2, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../../contexts/auth';
@@ -138,7 +138,7 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
 
   const [name, setName] = useState(role?.name ?? '');
   const [description, setDescription] = useState(role?.description ?? '');
-  const [perms, setPerms] = useState<Set<Permission>>(() => new Set(role?.permissions ?? []));
+  const [perms, setPerms] = useState<Set<Permission>>(() => new Set((role?.permissions ?? []).filter(isGrantable)));
   const locked = Boolean(role?.isSystem);
 
   const toggle = (p: Permission) =>

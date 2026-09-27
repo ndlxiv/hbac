@@ -69,8 +69,10 @@ export const PERMISSIONS = {
     label: 'Xem nhật ký',
     description: 'Xem nhật ký hệ thống.',
     group: 'Hệ thống',
+    // The log names who did what, including refused attempts: only administrators read it.
+    adminOnly: true,
   },
-} as const satisfies Record<string, { label: string; description: string; group: string }>;
+} as const satisfies Record<string, { label: string; description: string; group: string; adminOnly?: true }>;
 
 export type Permission = keyof typeof PERMISSIONS;
 
@@ -78,6 +80,15 @@ export const PERMISSION_NAMES = Object.keys(PERMISSIONS) as Permission[];
 
 export function isPermission(p: unknown): p is Permission {
   return typeof p === 'string' && Object.prototype.hasOwnProperty.call(PERMISSIONS, p);
+}
+
+/**
+ * Whether a permission can be put in an ordinary role. Admin-only ones are held
+ * through the built-in "Quản trị viên" role alone: never offered, never granted,
+ * and ignored if a custom role somehow carries one.
+ */
+export function isGrantable(p: Permission): boolean {
+  return !('adminOnly' in PERMISSIONS[p]);
 }
 
 /** A role as it appears on a member: enough to render a chip. */

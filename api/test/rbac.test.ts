@@ -1,4 +1,4 @@
-import { PERMISSION_NAMES, type Permission } from '@hbac/contract';
+import { PERMISSION_NAMES, isGrantable, type Permission } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import {
   assertCanGrant, can, changedRoleIds, effectivePermissions, sanitizeRoleIds, sanitizeRoleInput,
@@ -81,10 +81,10 @@ describe('changedRoleIds', () => {
 
 describe('sanitizeRoleInput', () => {
   it('trims, collapses whitespace and orders permissions by the catalogue', () => {
-    expect(sanitizeRoleInput({ name: '  Ban   nội dung ', description: ' x ', permissions: ['posts.manage', 'logs.view', 'posts.manage'] })).toEqual({
+    expect(sanitizeRoleInput({ name: '  Ban   nội dung ', description: ' x ', permissions: ['posts.manage', 'reports.view', 'posts.manage'] })).toEqual({
       name: 'Ban nội dung',
       description: 'x',
-      permissions: PERMISSION_NAMES.filter((p) => p === 'posts.manage' || p === 'logs.view'),
+      permissions: PERMISSION_NAMES.filter((p) => p === 'posts.manage' || p === 'reports.view'),
     });
   });
 
@@ -109,5 +109,20 @@ describe('sanitizeRoleIds', () => {
 
   it.each([[null], ['1,2'], [[0]], [[-1]], [[1.5]], [['x']]])('refuses %j', (input) => {
     expect(() => sanitizeRoleIds(input)).toThrow('vai trò');
+  });
+});
+
+describe('logs are for administrators only', () => {
+  it('is admin-only in the catalogue, and nothing else is', () => {
+    expect(PERMISSION_NAMES.filter((p) => !isGrantable(p))).toEqual(['logs.view']);
+  });
+
+  it('comes only with the system role, never through a custom role that carries it', () => {
+    expect(effectivePermissions([{ isSystem: false, permissions: ['logs.view', 'posts.manage'] }])).toEqual(['posts.manage']);
+    expect(effectivePermissions([{ isSystem: true, permissions: [] }])).toContain('logs.view');
+  });
+
+  it('cannot be put in a role', () => {
+    expect(() => sanitizeRoleInput({ name: 'Kiểm soát viên', permissions: ['logs.view'] })).toThrow('Chỉ Quản trị viên');
   });
 });

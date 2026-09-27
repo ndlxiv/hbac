@@ -1,4 +1,4 @@
-import { PERMISSION_NAMES, isPermission, type Me, type Permission, type RoleInput } from '@hbac/contract';
+import { PERMISSIONS, PERMISSION_NAMES, isGrantable, isPermission, type Me, type Permission, type RoleInput } from '@hbac/contract';
 import { badRequest, forbidden } from '../lib/errors';
 
 /**
@@ -24,7 +24,7 @@ export interface RoleGrant {
 export function effectivePermissions(roles: readonly RoleGrant[]): Permission[] {
   if (roles.some((r) => r.isSystem)) return [...PERMISSION_NAMES];
   const held = new Set<Permission>();
-  for (const r of roles) for (const p of r.permissions) if (isPermission(p)) held.add(p);
+  for (const r of roles) for (const p of r.permissions) if (isPermission(p) && isGrantable(p)) held.add(p);
   // Catalogue order, so the list is stable for the UI and for tests.
   return PERMISSION_NAMES.filter((p) => held.has(p));
 }
@@ -78,6 +78,11 @@ export function sanitizeRoleInput(input: unknown): RoleInput {
   const raw = Array.isArray(data.permissions) ? data.permissions : [];
   const unknown = raw.filter((p) => !isPermission(p));
   if (unknown.length > 0) throw badRequest(`Quyền không tồn tại: ${unknown.map(String).join(', ')}`);
+
+  const adminOnly = (raw as Permission[]).filter((p) => !isGrantable(p));
+  if (adminOnly.length > 0) {
+    throw badRequest(`Chỉ Quản trị viên có quyền: ${adminOnly.map((p) => PERMISSIONS[p].label).join(', ')}.`);
+  }
 
   const chosen = new Set(raw as Permission[]);
   return { name, description, permissions: PERMISSION_NAMES.filter((p) => chosen.has(p)) };
