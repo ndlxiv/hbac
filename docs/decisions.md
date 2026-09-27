@@ -8,6 +8,21 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-27: RBAC review: acting on people, bills after approval, leaving
+
+From a full review of access control:
+
+- **Acting on a person needs every permission they hold**, as granting a role
+  does. `members.manage` alone could otherwise change an administrator's email
+  and take the account through "Quên mật khẩu".
+- **An approved bill that is re-split goes back to approval** unless the editor
+  could approve it; a new payer must be a current member; alumni cannot re-split.
+- **Announcements are their sender's** (and the administrators'): withdraw,
+  receipts and emailing.
+- **Leaving releases a member's work**: out of every project, off unfinished
+  tasks, managers told about tasks left with nobody. A self-service "xin rời
+  CLB" is not wanted for now; an admin still does it.
+
 ## 2026-09-27: Dự án theo năm, lưu trữ, analytics, triển khai từ main
 
 - **Team projects live one year.** When the gen changes, a team's project is

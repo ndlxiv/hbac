@@ -1,6 +1,7 @@
 import { friendlyError, type Announcement, type Audience } from '@hbac/contract';
 import { BadgeCheck, Eye, Loader2, Mail, Megaphone, Send, Trash2, Users } from 'lucide-react';
 import { useState } from 'react';
+import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
@@ -19,6 +20,10 @@ const INPUT =
 export function AnnouncementsPanel() {
   const toast = useToast();
   const confirm = useConfirm();
+  const { member } = useAuth();
+  // Only the sender (and administrators) withdraw, see readers, send emails; the server checks the same.
+  const isAdmin = member?.roles.some((r) => r.isSystem) ?? false;
+  const owns = (a: Announcement) => isAdmin || a.createdById === member?.memberId;
   const handleAuthError = useAuthGuard();
   const send = useSendAnnouncement();
   const del = useDeleteAnnouncement();
@@ -146,17 +151,21 @@ export function AnnouncementsPanel() {
               {a.body && <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-xs text-slate-500 dark:text-slate-400">{a.body}</p>}
               <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
                 <span className="flex items-center gap-1"><Users size={11} /> {a.audienceLabel}</span>
-                <button
-                  onClick={() => setReceiptsOf(a)}
-                  data-testid="receipts-open"
-                  className="-my-1 flex items-center gap-1 rounded-md py-1 font-semibold text-brand-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-brand-300"
-                >
-                  <Eye size={11} /> Đã đọc {a.readCount}/{a.recipientCount}
-                </button>
+                {owns(a) ? (
+                  <button
+                    onClick={() => setReceiptsOf(a)}
+                    data-testid="receipts-open"
+                    className="-my-1 flex items-center gap-1 rounded-md py-1 font-semibold text-brand-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-brand-300"
+                  >
+                    <Eye size={11} /> Đã đọc {a.readCount}/{a.recipientCount}
+                  </button>
+                ) : (
+                  <span className="flex items-center gap-1"><Eye size={11} /> Đã đọc {a.readCount}/{a.recipientCount}</span>
+                )}
                 {a.email && (
                   <span className="flex items-center gap-1" data-testid="announcement-email">
                     <Mail size={11} /> Email {a.email.sent}/{a.email.sent + a.email.failed + a.email.pending}
-                    {a.email.pending > 0 && (
+                    {a.email.pending > 0 && owns(a) && (
                       <button
                         onClick={() => setEmailing(a)}
                         className="-my-1 ml-1 rounded-md py-1 font-semibold text-brand-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-brand-300"
@@ -174,6 +183,7 @@ export function AnnouncementsPanel() {
                 <span>{a.createdByName} · {timeAgo(a.createdAt)}</span>
               </p>
             </div>
+            {owns(a) && (
             <button
               onClick={() => void withdraw(a.id, a.title)}
               disabled={deleteBusy === a.id}
@@ -183,6 +193,7 @@ export function AnnouncementsPanel() {
             >
               {deleteBusy === a.id ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
             </button>
+            )}
           </div>
         ))}
       </div>

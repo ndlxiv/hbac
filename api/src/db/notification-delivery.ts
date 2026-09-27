@@ -117,6 +117,7 @@ interface AnnouncementRow {
   email_sent: number;
   email_failed: number;
   email_pending: number;
+  created_by: number;
   created_by_name: string;
   created_at: string;
 }
@@ -126,7 +127,7 @@ export async function listAnnouncementRows(db: D1Database, limit = 100): Promise
   const { results } = await db
     .prepare(
       `SELECT a.id, a.title, a.body, a.audience, a.recipient_count, a.created_at, a.require_ack,
-              m.full_name AS created_by_name,
+              a.created_by, m.full_name AS created_by_name,
               (SELECT COUNT(*) FROM notifications n WHERE n.announcement_id = a.id AND n.read_at IS NOT NULL) AS read_count,
               (SELECT COUNT(*) FROM notifications n WHERE n.announcement_id = a.id AND n.email_status = 'sent') AS email_sent,
               (SELECT COUNT(*) FROM notifications n WHERE n.announcement_id = a.id AND n.email_status = 'failed') AS email_failed,
@@ -148,9 +149,15 @@ export async function listAnnouncementRows(db: D1Database, limit = 100): Promise
       r.email_sent + r.email_failed + r.email_pending > 0
         ? { sent: r.email_sent, failed: r.email_failed, pending: r.email_pending }
         : null,
+    createdById: String(r.created_by),
     createdByName: r.created_by_name,
     createdAt: `${r.created_at.replace(' ', 'T')}Z`,
   }));
+}
+
+/** Who sent an announcement, or null when there is no such announcement. */
+export async function announcementSender(db: D1Database, id: number): Promise<number | null> {
+  return (await db.prepare('SELECT created_by FROM announcements WHERE id = ?').bind(id).first<{ created_by: number }>())?.created_by ?? null;
 }
 
 /** Removes the announcement and, by cascade, every inbox copy of it. */

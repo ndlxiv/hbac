@@ -139,7 +139,7 @@ export const handlers: Record<ActionName, Handler> = {
   listAnnouncements: (env) => listAnnouncements(env),
   sendAnnouncement: (env, m, [data]) => sendAnnouncement(env, must(m), data),
   deleteAnnouncement: (env, m, [id]) => deleteAnnouncement(env, must(m), Number(id)),
-  getAnnouncementReceipts: (env, _m, [id]) => getAnnouncementReceipts(env, Number(id)),
+  getAnnouncementReceipts: (env, m, [id]) => getAnnouncementReceipts(env, must(m), Number(id)),
   emailAnnouncement: (env, m, [id]) => emailAnnouncement(env, must(m), Number(id)),
 
   listEvents: (env) => listEvents(env),

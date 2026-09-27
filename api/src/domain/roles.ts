@@ -17,6 +17,20 @@ import { assertCanGrant, changedRoleIds, sanitizeRoleIds, sanitizeRoleInput } fr
  *   2. No lockout — at least one ACTIVE member always holds the system role.
  */
 
+/**
+ * The escalation guard applied to a person rather than a role: you may not
+ * edit, lock or send a sign-in code for someone holding a permission you lack.
+ * Without it, members.manage could change an administrator's email to its
+ * holder's own and take the account over through "Quên mật khẩu".
+ */
+export async function assertMayManageMember(env: Env, actor: Me, memberId: number): Promise<{ full_name: string }> {
+  const target = await env.DB.prepare('SELECT full_name FROM members WHERE id = ?').bind(memberId).first<{ full_name: string }>();
+  if (!target) throw notFound('Không tìm thấy thành viên.');
+  const [held, all] = await Promise.all([roleIdsOf(env.DB, memberId), listRoleSummaries(env.DB)]);
+  for (const role of all) if (held.includes(role.id)) assertCanGrant(actor, role);
+  return target;
+}
+
 export function listRoles(env: Env): Promise<RoleSummary[]> {
   return listRoleSummaries(env.DB);
 }

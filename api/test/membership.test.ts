@@ -18,8 +18,8 @@ const m = (id: number, fullName: string, roleIds: number[] = [], extra: Partial<
 
 function snapshot(over: Partial<HandoverSnapshot> = {}): HandoverSnapshot {
   const standings = new Map<string, MemberStanding>([
-    ['4', { memberId: '4', owes: 150_000, owesBills: 2, owed: 0, owedBills: 0 }],
-    ['5', { memberId: '5', owes: 0, owesBills: 0, owed: 90_000, owedBills: 1 }],
+    ['4', { memberId: '4', owes: 150_000, owesBills: 2, owed: 0, owedBills: 0, openTasks: 2, projects: 1 }],
+    ['5', { memberId: '5', owes: 0, owesBills: 0, owed: 90_000, owedBills: 1, openTasks: 0, projects: 0 }],
   ]);
   return {
     members: [
@@ -83,6 +83,10 @@ describe('evaluateHandover — a normal gen change', () => {
   it('warns about a leaver who still owes money, without blocking', () => {
     expect(codes(r.warnings)).toContain('LEAVER_OWES');
     expect(r.warnings.find((w) => w.code === 'LEAVER_OWES')!.message).toContain('150.000đ');
+  });
+
+  it('says a leaver will be taken out of their projects and unfinished tasks', () => {
+    expect(r.warnings.find((w) => w.code === 'LEAVER_TASKS')!.message).toContain('1 dự án và 2 task chưa xong');
   });
 });
 

@@ -194,6 +194,11 @@ D1 (SQLite). Constraints live in the schema, not only in code: `UNIQUE(email)`,
 Money-touching writes use `db.batch()` so a bill and its splits commit together
 — a partial write used to leave an "orphan bill".
 
+A bill re-split (amount, people or payer) after approval goes back to
+`PENDING_APPROVAL` unless the editor holds `bills.approve`; a new payer must be
+a current member; alumni edit only the description and date; approving
+re-checks that nobody on the bill has left or been locked.
+
 Runtime behaviour is read from the `system_config` table (`CLUB_NAME`,
 `MAX_REMINDERS`, `MAIL_PROVIDER`, …). **Change behaviour there, not in code.**
 
@@ -209,7 +214,10 @@ roles to members (several per member, union of permissions). Every action's
 `auth` is `public`, `session` or a permission name. Roles and permissions are
 loaded from D1 on **every request**, so a role change takes effect immediately
 with no re-login. The built-in "Quản trị viên" role holds every permission,
-computed rather than stored. `logs.view` is **admin-only** (`adminOnly` in the
+computed rather than stored. The same guard covers acting on a **person**
+(`assertMayManageMember`): editing, locking or sending a sign-in code to
+someone holding a permission you lack is refused, otherwise `members.manage`
+could change an administrator's email and reset the password. `logs.view` is **admin-only** (`adminOnly` in the
 catalogue, `isGrantable()`): it cannot be put in any other role, and a custom
 role carrying it is ignored, so only "Quản trị viên" reads the log. Two
 invariants, enforced in `domain/roles.ts`:
@@ -251,6 +259,10 @@ club). `members.active = 0` stays the separate "locked out" switch.
 - `role_history` records grant / keep / revoke per gen (profiles show it);
   `handover_notes` holds one note per role per gen, written by the holder for
   their successor (`/members/:id` for yourself).
+- Leaving (wizard or one person) also takes the member out of every project
+  and off their unfinished tasks in the same batch (finished tasks keep them);
+  tasks left with nobody are announced to the project's current managers, or
+  to `tasks.manage` holders. Task notifications only ever reach current members.
 - Invites for newcomers are a welcome email without a code (`templates.invite`),
   never an OTP: codes expire in 10 minutes and are capped per hour.
 - D1 limits: 100 bound parameters per statement and a per-request query cap,
@@ -273,6 +285,8 @@ members. Fan-out at write time: one row per recipient.
 - The unread count rides the existing 60 s `getPendingCounts` poll.
 - Alumni are excluded from announcements (every audience) and from approver
   notifications; they still get what concerns their own money.
+- Withdrawing, reading receipts and emailing an announcement are its sender's
+  and the administrators' only (`mustOwnAnnouncement`).
 - Nothing deletes a notification: members cannot delete their own and there is
   no retention sweep (decided 27/09/2026), so the read list of an announcement
   stays. Withdrawing an announcement (its sender) removes its inbox copies.

@@ -103,6 +103,7 @@ export interface Announcement {
   readCount: number;
   requireAck: boolean;
   email: AnnouncementEmail | null;
+  createdById: string;
   createdByName: string;
   createdAt: string;
 }

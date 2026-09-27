@@ -7,7 +7,7 @@ import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { transferContent } from '../lib/qr';
 import { splitEqually } from './bills';
-import { billCancelled, billChanged } from './events';
+import { billCancelled, billChanged, billPendingApproval } from './events';
 import { ineligibleForNewBill } from './membership';
 
 /**
@@ -169,6 +169,10 @@ export async function updateBill(
   if (wantsAmountChange && !perms.canEditFully) {
     throw badRequest(perms.lockedReason ?? 'Không đổi được số tiền khi đã có người thanh toán.');
   }
+  // Alumni settle old bills; re-splitting one is starting a new debt, which createBill refuses them.
+  if (wantsAmountChange && actor.status === 'alumni') {
+    throw badRequest('Cựu thành viên chỉ sửa được nội dung và ngày của bill, không đổi số tiền hay người chia.');
+  }
 
   const before = `"${bill.description}" ${bill.total_amount} ${bill.bill_date}`;
   const wasLive = bill.status === 'OPEN' || bill.status === 'DONE';
@@ -187,6 +191,18 @@ export async function updateBill(
   const memberIds = [...new Set((data.selectedMembers ?? []).map(String))];
   const splitType = data.splitType === 2 ? 2 : 1;
   const payerId = String(data.paidByMemberId ?? bill.paid_by_member_id);
+  // A new payer is checked like one on a new bill; the one already on it may stay.
+  if (payerId !== String(bill.paid_by_member_id)) {
+    const payer = await env.DB.prepare('SELECT full_name, status, active FROM members WHERE id = ?')
+      .bind(Number(payerId))
+      .first<{ full_name: string; status: string; active: number }>();
+    if (!payer) throw badRequest('Người ứng tiền không tồn tại.');
+    if (ineligibleForNewBill([payer]).length > 0) throw badRequest(`${payer.full_name} không còn là thành viên nên không ứng tiền được.`);
+  }
+  // New amounts or people on an approved bill go back through approval, unless
+  // the editor could approve it anyway (the same rule as createBill). Otherwise
+  // a 50k bill, once approved, could be turned into any debt at all.
+  const status = bill.status === 'OPEN' && !can(actor, 'bills.approve') ? 'PENDING_APPROVAL' : bill.status;
 
   if (!Number.isFinite(total) || total <= 0) throw badRequest('Số tiền phải lớn hơn 0.');
   if (memberIds.length === 0) throw badRequest('Chưa chọn thành viên nào.');
@@ -217,8 +233,8 @@ export async function updateBill(
   // Bill row, split removal and split recreation in one batch: a half-applied
   // edit would leave a bill whose parts no longer sum to its total.
   await env.DB.batch([
-    env.DB.prepare('UPDATE bills SET description = ?, total_amount = ?, bill_date = ?, paid_by_member_id = ?, split_type = ? WHERE id = ?')
-      .bind(description, total, date, Number(payerId), splitType, billId),
+    env.DB.prepare('UPDATE bills SET description = ?, total_amount = ?, bill_date = ?, paid_by_member_id = ?, split_type = ?, status = ? WHERE id = ?')
+      .bind(description, total, date, Number(payerId), splitType, status, billId),
     env.DB.prepare('DELETE FROM splits WHERE bill_id = ?').bind(billId),
     ...memberIds.map((id) =>
       env.DB.prepare(
@@ -237,10 +253,11 @@ export async function updateBill(
     env.DB,
     'INFO',
     'UPDATE_BILL',
-    `#${billId} ${before} → "${description}" ${total} ${date} (${memberIds.length} người)`,
+    `#${billId} ${before} → "${description}" ${total} ${date} (${memberIds.length} người)${status !== bill.status ? ' · chờ duyệt lại' : ''}`,
     actor.fullName,
   );
   await billChanged(env, billId, actor.memberId, wasLive);
+  if (status !== bill.status) await billPendingApproval(env, billId);
   return { success: true };
 }
 

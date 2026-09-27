@@ -4,6 +4,7 @@ import type { BillRow } from '../db/types';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { syncBillStatusIfDone } from './bills';
+import { ineligibleForNewBill } from './membership';
 import { billApproved, billRejected, paymentClaimed, paymentReviewed, paymentSettled } from './events';
 
 /** A member marks their own share as transferred; the bill owner confirms. */
@@ -76,6 +77,17 @@ export async function reviewPayment(
 }
 
 export async function approveBill(env: Env, actor: Member, billId: number): Promise<{ success: true }> {
+  // People may have left or been locked while the bill waited: approving would hand them a new debt.
+  const { results: people } = await env.DB.prepare(
+    `SELECT m.full_name, m.status, m.active FROM members m
+     WHERE m.id IN (SELECT member_id FROM splits WHERE bill_id = ?) OR m.id = (SELECT paid_by_member_id FROM bills WHERE id = ?)`,
+  )
+    .bind(billId, billId)
+    .all<{ full_name: string; status: string; active: number }>();
+  const gone = ineligibleForNewBill(people);
+  if (gone.length > 0) {
+    throw badRequest(`Bill có người đã rời CLB hoặc bị khoá: ${gone.join(', ')}. Sửa bill trước khi duyệt.`);
+  }
   const res = await env.DB.prepare("UPDATE bills SET status = 'OPEN' WHERE id = ? AND status = 'PENDING_APPROVAL'")
     .bind(billId)
     .run();

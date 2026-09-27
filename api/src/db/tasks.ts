@@ -363,13 +363,63 @@ export async function tasksDueOn(db: D1Database, date: string): Promise<Array<{ 
   return results;
 }
 
-/** Managers of a project: they review its submitted tasks. */
+/** Managers of a project who are still current members: they review its submitted tasks. */
 export async function projectManagerIds(db: D1Database, projectId: number): Promise<number[]> {
   const { results } = await db
-    .prepare("SELECT member_id FROM project_members WHERE project_id = ? AND role = 'manager'")
+    .prepare(
+      `SELECT pm.member_id FROM project_members pm JOIN members m ON m.id = pm.member_id
+       WHERE pm.project_id = ? AND pm.role = 'manager' AND m.active = 1 AND m.status = 'active'`,
+    )
     .bind(projectId)
     .all<{ member_id: number }>();
   return results.map((r) => r.member_id);
+}
+
+/**
+ * Someone leaving the club, as statements for the caller's batch: out of every
+ * project, and off the unfinished tasks they were on. Finished tasks keep them,
+ * as the record of who did the work.
+ */
+export function releaseMemberStatements(db: D1Database, memberIds: number[]): D1PreparedStatement[] {
+  const out: D1PreparedStatement[] = [];
+  // 90 ids per statement: under D1's 100-parameter limit.
+  for (let i = 0; i < memberIds.length; i += 90) {
+    const ids = memberIds.slice(i, i + 90);
+    const list = ids.map(() => '?').join(', ');
+    out.push(
+      db.prepare(`DELETE FROM task_assignees WHERE member_id IN (${list}) AND task_id IN (SELECT id FROM tasks WHERE status != 'done')`).bind(...ids),
+      db.prepare(`DELETE FROM project_members WHERE member_id IN (${list})`).bind(...ids),
+    );
+  }
+  if (out.length) out.push(bump(db));
+  return out;
+}
+
+/** Unfinished tasks, in open projects, that nobody is on any more: their managers must reassign them. */
+export async function unassignedOpenTasks(db: D1Database, taskIds: number[]): Promise<Array<{ id: number; title: string; project_id: number }>> {
+  if (taskIds.length === 0) return [];
+  const { results } = await db
+    .prepare(
+      `SELECT t.id, t.title, t.project_id FROM tasks t JOIN projects p ON p.id = t.project_id AND p.archived_at IS NULL
+       WHERE t.status != 'done' AND t.id IN (${taskIds.map(() => '?').join(', ')})
+         AND NOT EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = t.id)`,
+    )
+    .bind(...taskIds)
+    .all<{ id: number; title: string; project_id: number }>();
+  return results;
+}
+
+/** The unfinished tasks these members are on, before they leave. */
+export async function openTaskIdsOf(db: D1Database, memberIds: number[]): Promise<number[]> {
+  if (memberIds.length === 0) return [];
+  const { results } = await db
+    .prepare(
+      `SELECT DISTINCT ta.task_id FROM task_assignees ta JOIN tasks t ON t.id = ta.task_id
+       WHERE t.status != 'done' AND ta.member_id IN (${memberIds.map(() => '?').join(', ')})`,
+    )
+    .bind(...memberIds)
+    .all<{ task_id: number }>();
+  return results.map((r) => r.task_id);
 }
 
 /** The nav count: assigned and not yet submitted, plus submitted tasks in projects the caller manages. Archived projects do not count. */

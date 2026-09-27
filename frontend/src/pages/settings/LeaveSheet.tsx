@@ -40,6 +40,7 @@ export function LeaveSheet({ member, onClose }: { member: Member; onClose: () =>
           <li>Thành cựu thành viên, mất mọi vai trò đang giữ.</li>
           <li>Không được thêm vào bill mới, không nhận thông báo chung.</li>
           <li>Vẫn đăng nhập được để trả nợ và xác nhận tiền còn dở.</li>
+          <li>Rời mọi dự án và task chưa xong; task không còn ai làm được báo cho quản lý dự án.</li>
         </ul>
         <div className="rounded-xl bg-slate-50 p-3 text-sm dark:bg-navy-900" data-testid="leave-standing">
           {isPending || !s ? (
@@ -51,6 +52,11 @@ export function LeaveSheet({ member, onClose }: { member: Member; onClose: () =>
               {s.owes > 0 && <p className="text-rose-600 dark:text-rose-300">Còn nợ {vnd(s.owes)} ({s.owesBills} khoản)</p>}
               {s.owed > 0 && <p className="text-emerald-700 dark:text-emerald-300">Còn được nợ {vnd(s.owed)} ({s.owedBills} khoản)</p>}
             </>
+          )}
+          {s && (s.openTasks > 0 || s.projects > 0) && (
+            <p data-testid="leave-tasks" className="mt-1 text-slate-600 dark:text-slate-300">
+              Đang ở {s.projects} dự án{s.openTasks > 0 ? `, ${s.openTasks} task chưa xong` : ''}
+            </p>
           )}
         </div>
         <label className="block">

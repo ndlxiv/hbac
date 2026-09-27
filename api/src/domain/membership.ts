@@ -156,6 +156,13 @@ export function evaluateHandover(raw: HandoverPlan, snap: HandoverSnapshot, acto
     if (s && s.owed > 0) {
       warn('LEAVER_OWED', `${m.fullName} còn được nợ ${vnd(s.owed)} trên ${s.owedBills} khoản. Vẫn xác nhận được khi nhận tiền.`, id);
     }
+    if (s && (s.openTasks > 0 || s.projects > 0)) {
+      warn(
+        'LEAVER_TASKS',
+        `${m.fullName} sẽ được gỡ khỏi ${s.projects} dự án${s.openTasks > 0 ? ` và ${s.openTasks} task chưa xong; task không còn ai làm sẽ được báo cho quản lý dự án để giao lại` : ''}.`,
+        id,
+      );
+    }
     if (id === actor.memberId) {
       warn('SELF_LEAVING', 'Bạn đang tự chuyển mình thành cựu thành viên: sau bước này bạn mất mọi vai trò.', id);
     }

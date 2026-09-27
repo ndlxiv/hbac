@@ -5,6 +5,7 @@ import { getMemberById, listMembers, toMember } from '../db/members';
 import { otherActiveAdministrators } from '../db/roles';
 import type { MemberRow } from '../db/types';
 import type { Env } from '../env';
+import { assertMayManageMember } from './roles';
 import { badRequest, notFound } from '../lib/errors';
 
 export async function listBanks(db: D1Database): Promise<Bank[]> {
@@ -67,10 +68,11 @@ export async function addMember(env: Env, actor: Member, info: NewMemberInput): 
 
 export async function setMemberActive(
   env: Env,
-  actor: Member,
+  actor: Me,
   memberId: string,
   active: boolean,
 ): Promise<{ success: true }> {
+  await assertMayManageMember(env, actor, Number(memberId));
   // Deactivating the last active administrator locks everyone out of the
   // admin screens with no way back in through the UI.
   if (!active) {
@@ -94,11 +96,12 @@ export async function setMemberActive(
 
 export async function updateMemberInfo(
   env: Env,
-  actor: Member,
+  actor: Me,
   memberId: string,
   fullName: string,
   email: string,
 ): Promise<{ success: true }> {
+  await assertMayManageMember(env, actor, Number(memberId));
   const name = String(fullName ?? '').trim();
   const mail = String(email ?? '').trim();
   if (!name) throw badRequest('Thiếu họ tên.');
@@ -118,7 +121,8 @@ export async function updateMemberInfo(
 }
 
 /** Sends the member an OTP so they can set a password themselves. */
-export async function adminInviteReset(env: Env, actor: Member, memberId: string): Promise<{ success: true }> {
+export async function adminInviteReset(env: Env, actor: Me, memberId: string): Promise<{ success: true }> {
+  await assertMayManageMember(env, actor, Number(memberId));
   const row = await env.DB.prepare('SELECT * FROM members WHERE id = ?').bind(Number(memberId)).first<MemberRow>();
   if (!row) throw notFound('Không tìm thấy thành viên.');
   if (!row.email) throw badRequest('Thành viên chưa có email.');

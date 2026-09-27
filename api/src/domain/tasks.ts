@@ -7,11 +7,12 @@ import { logEvent } from '../db/log';
 import {
   boardRev, commenterIds, currentMemberIds, deleteProjectRow, deleteTaskRow, getProjectRow, getTaskRow, insertComment,
   insertProject, insertTask, listActivity, listTaskRows, memberNames, moveTaskRow, openAssignments, projectManagerIds,
-  projectRoleOf, setProjectArchived, tasksDueOn, updateProjectRow, updateTaskRow,
+  projectRoleOf, setProjectArchived, tasksDueOn, unassignedOpenTasks, updateProjectRow, updateTaskRow,
   type AssigneeRow, type ProjectMemberRow, type ProjectRow, type TaskRow,
 } from '../db/tasks';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
+import { activeHoldersOf } from '../db/notification-delivery';
 import { deliver, deliverEach } from './inbox';
 import { can } from './rbac';
 import { changedFields, editSummary, moveEvent, sanitizeComment, sanitizeMove, sanitizeProject, sanitizeTask, vnDate } from './task-rules';
@@ -65,6 +66,15 @@ function toProject(p: ProjectRow, members: ProjectMemberRow[]): Project {
     members: members.map((m) => ({ memberId: String(m.member_id), fullName: m.full_name, role: m.role })),
     createdBy: person(p.created_by, p.created_by_name),
   };
+}
+
+/**
+ * The inbox, for current members only: someone who has left (or is locked out)
+ * cannot open a task, so a notice about one would lead nowhere.
+ */
+async function tell(env: Env, ids: number[], n: Parameters<typeof deliver>[2]): Promise<void> {
+  const to = await currentMemberIds(env.DB, ids);
+  if (to.length) await deliver(env, to, n);
 }
 
 /** The board is for current members; alumni settle old bills, they do not take on work. */
@@ -161,7 +171,7 @@ async function checkProjectMembers(env: Env, input: ProjectInput, keep: number[]
 async function tellAdded(env: Env, me: Me, projectId: number, name: string, ids: number[]): Promise<void> {
   const to = ids.filter((m) => m !== Number(me.memberId));
   if (to.length) {
-    await deliver(env, to, { kind: 'PROJECT_ADDED', title: `Bạn được thêm vào dự án: ${name}`, body: `${me.fullName} đã thêm bạn.`, link: `/tasks?project=${projectId}` });
+    await tell(env, to, { kind: 'PROJECT_ADDED', title: `Bạn được thêm vào dự án: ${name}`, body: `${me.fullName} đã thêm bạn.`, link: `/tasks?project=${projectId}` });
   }
 }
 
@@ -257,7 +267,7 @@ export async function createTask(env: Env, me: Me, projectId: number, raw: unkno
   await logEvent(env.DB, 'INFO', 'CREATE_TASK', `#${id} "${input.title}"`, me.fullName);
   const others = input.assigneeIds.map(Number).filter((m) => m !== Number(me.memberId));
   const notice = assignedNotice({ id, title: input.title, dueDate: input.dueDate }, me.fullName, others);
-  if (others.length) await deliver(env, notice.ids, notice.n);
+  if (others.length) await tell(env, notice.ids, notice.n);
   return one(env, id);
 }
 
@@ -289,11 +299,11 @@ export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Pr
   const newcomers = added.map(Number).filter((m) => m !== meId);
   if (newcomers.length) {
     const notice = assignedNotice({ id, title: input.title, dueDate: input.dueDate }, me.fullName, newcomers);
-    await deliver(env, notice.ids, notice.n);
+    await tell(env, notice.ids, notice.n);
   }
   const removed = before.assigneeIds.filter((m) => !input.assigneeIds.includes(m)).map(Number).filter((m) => m !== meId);
   if (removed.length) {
-    await deliver(env, removed, {
+    await tell(env, removed, {
       kind: 'TASK_UPDATED', title: `Không còn được giao: ${input.title}`, body: `${me.fullName} đã bỏ bạn khỏi task.`, link: linkTo(id),
     });
   }
@@ -302,7 +312,7 @@ export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Pr
     (m) => m !== meId && !newcomers.includes(m),
   );
   if (fields.length && staying.length) {
-    await deliver(env, staying, {
+    await tell(env, staying, {
       kind: 'TASK_UPDATED', title: `Task được sửa: ${input.title}`, body: `${me.fullName} sửa ${fields.join(', ')}.`, link: linkTo(id),
     });
   }
@@ -320,7 +330,7 @@ export async function deleteTask(env: Env, me: Me, id: number): Promise<Ok> {
   const concerned = [...new Set([row.created_by, ...assignees.map((a) => a.member_id)])].filter((m) => m !== Number(me.memberId));
   if (concerned.length) {
     // No link: the task is gone.
-    await deliver(env, concerned, { kind: 'TASK_UPDATED', title: `Đã xoá task: ${row.title}`, body: `${me.fullName} đã xoá task.`, link: null });
+    await tell(env, concerned, { kind: 'TASK_UPDATED', title: `Đã xoá task: ${row.title}`, body: `${me.fullName} đã xoá task.`, link: null });
   }
   return { success: true };
 }
@@ -350,20 +360,20 @@ export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Prom
       // The task's creator and the project's managers review it.
       const reviewers = [...new Set([row.created_by, ...(await projectManagerIds(env.DB, row.project_id))])].filter((m) => m !== meId);
       if (reviewers.length) {
-        await deliver(env, reviewers, {
+        await tell(env, reviewers, {
           kind: 'TASK_SUBMITTED', title: `Chờ duyệt: ${row.title}`, body: `${me.fullName} đã nộp.${note}`, link: linkTo(id),
         });
       }
       break;
     }
     case 'approved':
-      if (workers.length) await deliver(env, workers, { kind: 'TASK_APPROVED', title: `Đã duyệt: ${row.title}`, body: `${me.fullName} đã duyệt task.`, link: linkTo(id) });
+      if (workers.length) await tell(env, workers, { kind: 'TASK_APPROVED', title: `Đã duyệt: ${row.title}`, body: `${me.fullName} đã duyệt task.`, link: linkTo(id) });
       break;
     case 'reopened':
-      if (workers.length) await deliver(env, workers, { kind: 'TASK_UPDATED', title: `Mở lại: ${row.title}`, body: `${me.fullName} mở lại task.${note}`, link: linkTo(id) });
+      if (workers.length) await tell(env, workers, { kind: 'TASK_UPDATED', title: `Mở lại: ${row.title}`, body: `${me.fullName} mở lại task.${note}`, link: linkTo(id) });
       break;
     case 'returned':
-      if (workers.length) await deliver(env, workers, {
+      if (workers.length) await tell(env, workers, {
         kind: 'TASK_RETURNED', title: `Cần sửa: ${row.title}`, body: `${me.fullName} trả lại task.${note}`, link: linkTo(id),
       });
       break;
@@ -383,8 +393,40 @@ export async function commentTask(env: Env, me: Me, id: number, raw: unknown): P
   await insertComment(env.DB, id, meId, body);
   // The task's people (creator, assignees) and anyone already in the discussion; never the writer.
   const concerned = [...new Set([row.created_by, ...assignees.map((a) => a.member_id), ...commenters])].filter((m) => m !== meId);
-  if (concerned.length) await deliver(env, concerned, { kind: 'TASK_COMMENT', title: `${me.fullName} bình luận: ${row.title}`, body: clip(body), link: linkTo(id) });
+  if (concerned.length) await tell(env, concerned, { kind: 'TASK_COMMENT', title: `${me.fullName} bình luận: ${row.title}`, body: clip(body), link: linkTo(id) });
   return { success: true };
+}
+
+/**
+ * After members have left the club (and been taken off their unfinished
+ * tasks): tasks nobody is on any more go to their project's managers to
+ * reassign, or to tasks.manage holders when the project has no current
+ * manager left. Never throws: the leaving has already committed.
+ */
+export async function tellUnassigned(env: Env, taskIds: number[], leavers: string): Promise<void> {
+  try {
+    const orphans = await unassignedOpenTasks(env.DB, taskIds);
+    const byProject = new Map<number, typeof orphans>();
+    for (const t of orphans) byProject.set(t.project_id, [...(byProject.get(t.project_id) ?? []), t]);
+    for (const [projectId, tasks] of byProject) {
+      let to = await projectManagerIds(env.DB, projectId);
+      if (to.length === 0) to = await activeHoldersOf(env.DB, 'tasks.manage');
+      if (to.length === 0) continue;
+      const titles = tasks.map((t) => t.title);
+      await tell(env, to, {
+        kind: 'TASK_UPDATED',
+        title: tasks.length === 1 ? `Cần giao lại: ${titles[0]}` : `Cần giao lại ${tasks.length} task`,
+        body: `${leavers} đã rời CLB, task không còn ai làm.${tasks.length > 1 ? ` ${clip(titles.join(', '))}` : ''}`,
+        link: tasks.length === 1 ? linkTo(tasks[0]!.id) : `/tasks?project=${projectId}`,
+      });
+    }
+  } catch (e) {
+    try {
+      await logEvent(env.DB, 'WARN', 'TASKS_RELEASE_NOTICE_FAILED', String(e));
+    } catch {
+      // Nothing left to do.
+    }
+  }
 }
 
 /** The 09:00 cron: tasks due tomorrow that nobody has submitted. Never throws. */

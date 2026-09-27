@@ -4,7 +4,7 @@ import {
 } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import {
-  deleteAnnouncementRow, emailCounts, insertAnnouncement, insertNotifications, insertNotificationsEach, listAnnouncementRows,
+  announcementSender, deleteAnnouncementRow, emailCounts, insertAnnouncement, insertNotifications, insertNotificationsEach, listAnnouncementRows,
   listReceipts, nextEmailBatch, setEmailStatus,
   resolveAudience, type NewNotification,
 } from '../db/notification-delivery';
@@ -12,7 +12,7 @@ import { countUnread, listInbox, markRead } from '../db/notifications';
 import { getConfigValue } from '../db/config';
 import { listRoleSummaries } from '../db/roles';
 import type { Env } from '../env';
-import { badRequest, notFound } from '../lib/errors';
+import { badRequest, forbidden, notFound } from '../lib/errors';
 import { clubName, mailProblem, sendMail } from '../mail/send';
 import { templates } from '../mail/templates';
 
@@ -174,14 +174,29 @@ export async function sendAnnouncement(env: Env, me: Me, raw: unknown): Promise<
   return created;
 }
 
+/**
+ * An announcement belongs to its sender (and the administrators): only they
+ * withdraw it, see who has read it and send its emails. Everyone holding
+ * notifications.send sees the list; nobody acts on someone else's.
+ */
+async function mustOwnAnnouncement(env: Env, me: Me, id: number): Promise<void> {
+  const sender = await announcementSender(env.DB, id);
+  if (sender === null) throw notFound('Không tìm thấy thông báo.');
+  if (String(sender) !== me.memberId && !me.roles.some((r) => r.isSystem)) {
+    throw forbidden(`announcement #${id} do thành viên ${sender} gửi`);
+  }
+}
+
 export async function deleteAnnouncement(env: Env, me: Me, id: number): Promise<Ok> {
+  await mustOwnAnnouncement(env, me, id);
   const row = await deleteAnnouncementRow(env.DB, id);
   if (!row) throw notFound('Không tìm thấy thông báo.');
   await logEvent(env.DB, 'INFO', 'DELETE_ANNOUNCEMENT', `"${row.title}"`, me.fullName);
   return { success: true };
 }
 
-export async function getAnnouncementReceipts(env: Env, id: number): Promise<AnnouncementReceipts> {
+export async function getAnnouncementReceipts(env: Env, me: Me, id: number): Promise<AnnouncementReceipts> {
+  await mustOwnAnnouncement(env, me, id);
   const receipts = await listReceipts(env.DB, id);
   if (!receipts) throw notFound('Không tìm thấy thông báo.');
   return receipts;
@@ -195,6 +210,7 @@ export async function getAnnouncementReceipts(env: Env, id: number): Promise<Ann
 const EMAIL_ROUND = 15;
 
 export async function emailAnnouncement(env: Env, me: Me, id: number): Promise<EmailRound> {
+  await mustOwnAnnouncement(env, me, id);
   const announcement = (await listAnnouncementRows(env.DB)).find((a) => a.id === id);
   if (!announcement) throw notFound('Không tìm thấy thông báo.');
 
