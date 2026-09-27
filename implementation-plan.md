@@ -1,7 +1,7 @@
 # Implementation Plans
 
-- **Plan S:** Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn nội bộ; thêm, sửa, xoá, phân quyền sửa (yêu cầu 28/09/2026, CHỜ DUYỆT)
-- **Plan R:** Hoàn ứng cho CLB kèm minh chứng, và thống kê hoạt động của thành viên (yêu cầu 28/09/2026, CHỜ DUYỆT)
+- **Plan S:** Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn nội bộ; thêm, sửa, xoá, phân quyền sửa (yêu cầu 28/09/2026, ĐÃ CHỐT, chờ lệnh làm)
+- **Plan R:** Hoàn ứng cho CLB kèm minh chứng, và thống kê hoạt động của thành viên (yêu cầu 28/09/2026, ĐÃ CHỐT, chờ lệnh làm)
 - **Plan Q:** Đồng nhất UI (ô nhập, nút, checkbox, dropdown, cỡ chữ) và làm lại màn Tạo bill (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/ui-kit`)
 - **Plan P:** Bình luận task: tách tab Bình luận / Lịch sử, gộp tin liên tiếp, nhắc tên @ (yêu cầu 27/09/2026, TẠM DỪNG theo ý anh)
 - **Plan O:** Nhiều dự án: dự án ban theo năm, sự kiện liên ban, lưu trữ (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
@@ -24,7 +24,7 @@
 
 # Plan S: Trang Tài liệu (quy trình, biểu mẫu, hướng dẫn)
 
-> **Trạng thái:** CHỜ DUYỆT. Yêu cầu 28/09/2026: "Trang docs là nơi tập hợp các biểu mẫu và quy trình
+> **Trạng thái:** ĐÃ CHỐT 28/09/2026, chờ lệnh làm. Yêu cầu 28/09/2026: "Trang docs là nơi tập hợp các biểu mẫu và quy trình
 > của CLB (VD: quy trình mượn phòng…), tập hợp các bài viết hoặc hướng dẫn chung để thành viên xem và
 > thực hiện nhanh theo hướng dẫn, đầy đủ CRUD, RBAC quyền sửa…"
 
@@ -82,21 +82,18 @@ sitemap. Nhờ vậy quy tắc public-surface giữ nguyên, trang công khai v�
   giới hạn vai trò bị ẩn, iPhone, giao diện tối.
 - **Công sức: khoảng 2 đến 2,5 ngày.**
 
-## Cần anh chốt
+## Anh đã chốt (28/09/2026)
 
-1. **Quyền sửa**: `docs.manage` sửa mọi tài liệu **và** gán thêm vai trò được sửa cho từng tài liệu (đề
-   xuất), hay chỉ `docs.manage`?
-2. **Giới hạn người đọc** theo vai trò cho từng tài liệu: có (đề xuất), hay mọi thành viên đều đọc mọi tài
-   liệu?
-3. **Biểu mẫu**: link tới Google Form, Docs, Drive (đề xuất, nhẹ, luôn là bản mới nhất), hay tải file lên
-   hệ thống?
-4. **Lịch sử phiên bản** (xem ai sửa gì, khôi phục bản cũ): làm sau (đề xuất), hay làm luôn (+1 ngày)?
+1. Sửa: **`docs.manage` sửa mọi tài liệu, và gán thêm vai trò được sửa cho từng tài liệu**.
+2. **Có giới hạn người đọc** theo vai trò cho từng tài liệu (mặc định mọi thành viên đọc được).
+3. Biểu mẫu là **link** Google Form, Docs, Drive; không tải file lên.
+4. Lịch sử phiên bản **làm sau**.
 
 ---
 
 # Plan R: Hoàn ứng cho CLB, và thống kê hoạt động thành viên
 
-> **Trạng thái:** CHỜ DUYỆT. Yêu cầu 28/09/2026: "thành viên ứng tiền cá nhân để đi mua đồ cho các sự
+> **Trạng thái:** ĐÃ CHỐT 28/09/2026, chờ lệnh làm. Yêu cầu 28/09/2026: "thành viên ứng tiền cá nhân để đi mua đồ cho các sự
 > kiện của CLB, sau đó cần được hoàn lại khoản đó kèm minh chứng mua đồ nếu có (bill…). Core vẫn là chia
 > tiền, tích hợp vào luôn thì càng tốt. Thống kê cho thành viên về hiệu suất hoạt động ở CLB: các khoản
 > chi, công việc hoàn thành, tỉ lệ tham gia, họp…"
@@ -180,13 +177,12 @@ thì phải duyệt lại; cựu thành viên không tạo được.
 Phần 1 trước (liên quan tiền, cần sớm), rồi Phần 2 (dùng luôn dữ liệu hoàn ứng và gắn sự kiện của Phần 1).
 Mỗi phần test bằng Playwright (máy tính, điện thoại, sáng, tối) và có unit test cho phần tính toán.
 
-## Cần anh chốt
+## Anh đã chốt (28/09/2026)
 
-1. **Ai trả lại khoản hoàn ứng**: Quỹ CLB qua Thủ quỹ (đề xuất), hay chia cho người tham gia sự kiện?
-2. **Minh chứng**: tuỳ chọn (đề xuất, như anh nói "nếu có"), hay bắt buộc với khoản từ một mức tiền trở lên?
-3. **Thống kê của người khác**: chỉ bản thân và ban quản lý xem (đề xuất), hay công khai cả CLB như bảng
-   xếp hạng?
-4. **Thêm loại sự kiện** (Họp / Sự kiện / Khác) để tính riêng tỉ lệ đi họp: có (đề xuất) hay không?
+1. Hoàn ứng do **Quỹ CLB trả qua Thủ quỹ**.
+2. Minh chứng **tuỳ chọn**.
+3. Thống kê của một người: **người đó và ban quản lý** xem (`members.manage` hoặc `reports.view`).
+4. **Thêm loại sự kiện** (Họp / Sự kiện / Khác).
 
 ---
 
