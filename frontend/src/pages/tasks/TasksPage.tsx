@@ -1,6 +1,6 @@
 import { canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
-import { Eye, FolderPlus, Link2, Loader2, MessageSquare, Plus, Search, SquareKanban, Users } from 'lucide-react';
-import { memo, useCallback, useMemo, useState } from 'react';
+import { Eye, FolderPlus, Link2, Loader2, MessageSquare, Plus, Search, SquareKanban, Users, X } from 'lucide-react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useMediaQuery } from '../../hooks/use-media-query';
@@ -185,11 +185,14 @@ export function TasksPage() {
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
           <SquareKanban size={20} className="text-brand-600 dark:text-brand-400" /> Công việc
         </h2>
-        {manageAll && (
-          <button onClick={() => setProjectDialog('new')} className={`${button} bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`}>
-            <FolderPlus size={16} /> Dự án mới
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {!isPending && <TaskSearch value={q} onChange={setQ} />}
+          {manageAll && (
+            <button onClick={() => setProjectDialog('new')} className={`${button} bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`}>
+              <FolderPlus size={16} /> Dự án mới
+            </button>
+          )}
+        </div>
       </div>
 
       {isPending && <Loader2 size={22} className="mx-auto my-10 animate-spin text-brand-500" />}
@@ -236,17 +239,6 @@ export function TasksPage() {
             <p className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-400 dark:border-navy-700">Chưa có dự án nào</p>
           ) : (
             <>
-              <label className="relative block">
-                <span className="sr-only">Tìm task</span>
-                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  placeholder="Tìm theo tên task hoặc người"
-                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
-                />
-              </label>
-
               {/* Phones and tablets: one column at a time. */}
               {!wide && (
                 <div>
@@ -314,5 +306,56 @@ export function TasksPage() {
       )}
       {projectDialog === 'current' && project && <ProjectEditor project={project} canEdit={canManage} onClose={() => setProjectDialog(null)} />}
     </div>
+  );
+}
+
+/** Task search as a small button; it opens into a field and stays open while it holds text. */
+function TaskSearch({ value, onChange }: { value: string; onChange: (q: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const close = () => {
+    onChange('');
+    setOpen(false);
+  };
+
+  if (!open && !value)
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+          requestAnimationFrame(() => input.current?.focus());
+        }}
+        aria-label="Tìm task"
+        title="Tìm task"
+        className="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600"
+      >
+        <Search size={16} />
+      </button>
+    );
+
+  return (
+    <label className="relative block">
+      <span className="sr-only">Tìm task</span>
+      <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+      <input
+        ref={input}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => e.key === 'Escape' && close()}
+        onBlur={() => !value && setOpen(false)}
+        placeholder="Tìm task"
+        className="h-9 w-44 rounded-xl border border-slate-200 bg-white pl-8 pr-8 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 sm:w-60 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
+      />
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={close}
+        aria-label="Xoá tìm kiếm"
+        className="absolute right-1 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700 dark:hover:text-slate-200"
+      >
+        <X size={14} />
+      </button>
+    </label>
   );
 }

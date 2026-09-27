@@ -110,7 +110,7 @@ export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChang
               className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
             />
           </label>
-          <ul id="project-options" role="listbox" aria-label="Dự án" className="mt-2 max-h-[min(60dvh,24rem)] overflow-y-auto">
+          <ul id="project-options" role="listbox" aria-label="Dự án" className="mt-2 max-h-[min(55dvh,24rem)] overflow-y-auto">
             {flat.length === 0 && <li className="py-6 text-center text-sm text-slate-400">Không có dự án khớp</li>}
             {groups.map((g) => (
               <li key={g.title ?? 'mine'} role="presentation">
