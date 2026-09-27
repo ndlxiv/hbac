@@ -59,9 +59,15 @@ describe('CSP', () => {
       'https://challenges.cloudflare.com', 'https://www.facebook.com', 'https://www.youtube-nocookie.com',
     ]);
   });
-  it('allows scripts only from the site itself and the Turnstile bot check', () => {
+  it('allows scripts only from the site itself, the Turnstile bot check and Cloudflare Web Analytics', () => {
     expect(csp).toMatch(/script-src 'self' 'sha256-/);
-    expect(/script-src ([^;]*)/.exec(csp)![1]!.trim().split(/\s+/).filter((s) => s.startsWith('https:'))).toEqual(['https://challenges.cloudflare.com']);
+    expect(/script-src ([^;]*)/.exec(csp)![1]!.trim().split(/\s+/).filter((s) => s.startsWith('https:'))).toEqual([
+      'https://challenges.cloudflare.com', 'https://static.cloudflareinsights.com',
+    ]);
     expect(csp).not.toMatch(/script-src[^;]*(youtube|facebook)/);
+    expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
+  });
+  it('sends data only to the site itself and the analytics endpoint', () => {
+    expect(/connect-src ([^;]*)/.exec(csp)![1]!.trim().split(/\s+/)).toEqual(["'self'", 'https://cloudflareinsights.com']);
   });
 });

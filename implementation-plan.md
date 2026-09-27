@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan O:** Nhiều dự án: dự án ban theo năm, sự kiện liên ban, lưu trữ (yêu cầu 27/09/2026, CHỜ DUYỆT)
+- **Plan O:** Nhiều dự án: dự án ban theo năm, sự kiện liên ban, lưu trữ (yêu cầu 27/09/2026, ĐÃ DUYỆT)
 - **Plan N:** Hiện trên Google (index) và xác thực chống bot khi đăng nhập (yêu cầu 27/09/2026, ĐÃ CODE + TEST, branch `feat/seo-turnstile`, chưa deploy)
 - **Plan M:** Dự án cho bảng công việc: thành viên cùng dự án thấy task của nhau, như OpenProject (yêu cầu 27/09/2026, ĐÃ CODE + TEST, branch `feat/task-projects`, chưa deploy)
 - **Plan L:** Giao việc kiểu Kanban, đợt 1 (yêu cầu 27/09/2026, ĐÃ CODE + TEST theo 3 đề xuất, branch `feat/kanban`, chưa deploy)
@@ -20,7 +20,7 @@
 
 # Plan O: Nhiều dự án (ban theo năm + sự kiện liên ban)
 
-> **Trạng thái:** CHỜ DUYỆT. Yêu cầu 27/09/2026: "Khi có nhiều prj thì sao... có 1 prj chung
+> **Trạng thái:** ĐÃ DUYỆT 27/09/2026. Yêu cầu 27/09/2026: "Khi có nhiều prj thì sao... có 1 prj chung
 > coi là các task mặc định từng ban (tồn tại từ đầu năm đến cuối năm của từng ban). Trong
 > năm có các sự kiện và công việc chung kết hợp nhiều ban (HBAAC, Workshop, Prj chung...)".
 
@@ -89,12 +89,13 @@ trò đó. Sau đó vẫn chỉnh từng người như Plan M (không tự đồ
   task chưa xong. Đã làm, thay cho hàng nút (tràn khi có 14 dự án).
 - Tổng quan dự án dạng thẻ: không làm (câu 3 đã chốt theo hướng khác).
 
-## Còn cần anh chốt
+## Anh đã chốt (27/09/2026)
 
-1. **Dự án ban hết năm:** lưu trữ và tạo dự án ban mới cho gen sau (đề xuất: tách rõ việc
-   từng năm, người mới không thấy việc cũ lẫn vào), hay giữ một dự án ban dùng mãi?
-2. **Nút "Thêm cả ban":** thêm một lần rồi chỉnh tay (đề xuất), hay tự đồng bộ theo vai trò
-   (đổi gen, đổi ban thì tự vào/ra dự án)?
+1. **Dự án ban hết năm:** lưu trữ, rồi tạo dự án ban mới cho gen sau.
+2. **"Thêm cả ban":** thêm một lần rồi chỉnh tay, không tự đồng bộ theo vai trò.
+
+0014 đã lên production cùng lần deploy này, nên phần kỹ thuật ở trên đi vào
+migration mới `0016_project_kinds.sql` thay vì sửa 0014.
 
 ---
 

@@ -8,6 +8,22 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-27: Dự án theo năm, lưu trữ, analytics, triển khai từ main
+
+- **Team projects live one year.** When the gen changes, a team's project is
+  archived (read-only, hidden under "Đã lưu trữ", still readable) and a new one
+  is created for the next gen, so newcomers do not inherit last year's work.
+- **"Thêm cả ban" adds once.** It adds everyone currently holding a role; after
+  that members are adjusted by hand. No automatic sync with roles: a role
+  change must never pull someone with unfinished tasks out of a project.
+- **Cloudflare Web Analytics is allowed** in the CSP (script from
+  static.cloudflareinsights.com, beacon to cloudflareinsights.com). Cookie-free
+  visit counts; no inline script is allowed for it.
+- **Bot Fight Mode is off.** Its injected inline script would need
+  `'unsafe-inline'` for scripts site-wide; Turnstile already guards sign-in.
+- **`main` is what runs.** All branches were merged into `main` and deploys go
+  from `main`.
+
 ## 2026-09-26: Gen, cựu thành viên và chuyển gen một lần
 
 The club changes gen once a year: newcomers join, some members stay (maybe in

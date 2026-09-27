@@ -98,6 +98,10 @@ and lives in `frontend/src/lib/turnstile.ts`; the secret is
 27/09/2026). Unset, the check is off. CSP allows `challenges.cloudflare.com`
 for script and frame; a test pins that.
 
+Bot Fight Mode stays **off** (Security → Bots): it injects an inline script
+the CSP rightly refuses. Cloudflare Web Analytics stays on; the CSP allows
+`static.cloudflareinsights.com` (script) and `cloudflareinsights.com` (connect).
+
 ## Search engines
 
 `PUBLIC_ORIGIN` in `[vars]` is the address that gets indexed (sitemap,
