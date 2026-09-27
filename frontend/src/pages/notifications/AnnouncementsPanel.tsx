@@ -129,9 +129,6 @@ export function AnnouncementsPanel() {
         >
           {send.isPending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Gửi thông báo
         </button>
-        <p className="text-xs text-slate-400">
-          Chỉ gửi trong app (icon chuông), không gửi email. Người vào CLB sau sẽ không thấy thông báo đã gửi trước đó.
-        </p>
       </div>
 
       <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">

@@ -59,18 +59,23 @@ export interface NavItem {
   membersOnly?: boolean;
 }
 
+/**
+ * Sidebar order, by how often it is used: yourself and what is new, the club's
+ * work (tasks, events), money (bills, approvals, figures), people, then the
+ * content and administration screens. The "Thêm" sheet on phones follows it.
+ */
 export const NAV_ITEMS: NavItem[] = [
   { key: 'portal', path: paths.portal, icon: Home, label: 'Cá nhân' },
-  { key: 'dashboard', path: paths.dashboard, icon: PieChart, label: 'Thống kê', permission: 'reports.view' },
-  { key: 'create', path: paths.create, icon: Plus, label: 'Tạo bill', membersOnly: true },
-  { key: 'approvals', path: paths.approvals, icon: ClipboardCheck, label: 'Duyệt' },
   { key: 'notifications', path: paths.notifications, icon: Bell, label: 'Thông báo' },
   { key: 'tasks', path: paths.tasks, icon: SquareKanban, label: 'Công việc', membersOnly: true },
+  { key: 'events', path: paths.events, icon: CalendarCheck, label: 'Sự kiện', permission: 'events.manage' },
+  { key: 'create', path: paths.create, icon: Plus, label: 'Tạo bill', membersOnly: true },
+  { key: 'approvals', path: paths.approvals, icon: ClipboardCheck, label: 'Duyệt' },
+  { key: 'dashboard', path: paths.dashboard, icon: PieChart, label: 'Thống kê', permission: 'reports.view' },
   { key: 'members', path: paths.members, icon: Users, label: 'Thành viên' },
   { key: 'posts', path: paths.posts, icon: FileText, label: 'Bài viết', permission: 'posts.manage' },
   { key: 'siteContent', path: paths.siteContent, icon: LayoutTemplate, label: 'Nội dung trang', permission: 'site.manage' },
   { key: 'generations', path: paths.generations, icon: GitBranch, label: 'Gen & bàn giao', permission: 'generations.manage' },
-  { key: 'events', path: paths.events, icon: CalendarCheck, label: 'Sự kiện', permission: 'events.manage' },
   { key: 'settings', path: paths.settings, icon: Settings, label: 'Cài đặt' },
   { key: 'logs', path: paths.logs, icon: List, label: 'Logs', permission: 'logs.view' },
 ];

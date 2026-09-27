@@ -5,6 +5,7 @@ import { getMemberById, listMembers, toMember } from '../db/members';
 import { otherActiveAdministrators } from '../db/roles';
 import type { MemberRow } from '../db/types';
 import type { Env } from '../env';
+import { can } from './rbac';
 import { assertMayManageMember } from './roles';
 import { badRequest, notFound } from '../lib/errors';
 
@@ -140,16 +141,27 @@ export async function adminInviteReset(env: Env, actor: Me, memberId: string): P
  * Bank details are the caller's own only. Nothing in the app shows another
  * member's account (transfer QR codes are built server-side), and sending the
  * whole club's account numbers to every signed-in browser, alumni included,
- * was exposure for no purpose.
+ * was exposure for no purpose. Emails likewise: the caller's own, or everyone's
+ * for those who manage membership (decided 27/09/2026).
  */
-export async function getAppData(env: Env, callerId: string) {
+export async function getAppData(env: Env, caller: Pick<Me, 'memberId' | 'permissions'>) {
   const { getSettings } = await import('../db/config');
   const [members, banks, settings] = await Promise.all([
     listMembers(env.DB),
     listBanks(env.DB),
     getSettings(env.DB),
   ]);
-  return { members: members.map((m) => withoutOthersBank(m, callerId)), banks, settings };
+  const emails = seesEmails(caller);
+  return { members: members.map((m) => forCaller(m, caller.memberId, emails)), banks, settings };
+}
+
+/** Who sees other members' emails: those who add, edit and invite members, and run the gen change. */
+export const seesEmails = (caller: Pick<Me, 'permissions'>) => can(caller, 'members.manage') || can(caller, 'generations.manage');
+
+/** A member as one caller may see them: someone else's bank never, their email only for `emails`. */
+export function forCaller(m: Member, callerId: string, emails: boolean): Member {
+  const out = withoutOthersBank(m, callerId);
+  return emails || m.memberId === callerId ? out : { ...out, email: '' };
 }
 
 export function withoutOthersBank(m: Member, callerId: string): Member {

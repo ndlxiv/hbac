@@ -42,6 +42,24 @@ async function loadBill(env: Env, billId: number) {
   return { bill, splits };
 }
 
+/** Whether an edit would change the total, the payer, who is on the bill or anyone's share. */
+export function moneyDiffers(
+  bill: Pick<BillRow, 'total_amount' | 'paid_by_member_id'>,
+  splits: ReadonlyArray<{ member_id: number | string; amount: number }>,
+  data: Pick<UpdateBillInput, 'totalAmount' | 'paidByMemberId' | 'selectedMembers' | 'splitType' | 'customAmounts'>,
+): boolean {
+  const total = data.totalAmount === undefined ? bill.total_amount : Math.round(Number(data.totalAmount));
+  if (total !== bill.total_amount) return true;
+  if (String(data.paidByMemberId ?? bill.paid_by_member_id) !== String(bill.paid_by_member_id)) return true;
+  const ids = data.selectedMembers ? [...new Set(data.selectedMembers.map(String))] : splits.map((s) => String(s.member_id));
+  const now = new Map(splits.map((s) => [String(s.member_id), s.amount]));
+  if (ids.length !== now.size || ids.some((id) => !now.has(id))) return true;
+  const next = data.splitType === 2
+    ? new Map(ids.map((id) => [id, Math.round(Number(data.customAmounts?.[id]) || 0)]))
+    : data.splitType === 1 ? splitEqually(total, ids) : now;
+  return ids.some((id) => next.get(id) !== now.get(id));
+}
+
 /**
  * Who may touch a bill.
  *
@@ -163,8 +181,11 @@ export async function updateBill(
   if (!description) throw badRequest('Thiếu nội dung chi.');
   if (!date) throw badRequest('Thiếu ngày.');
 
+  // Money changes only when the total, the payer or someone's share actually
+  // differs: re-sending the same figures with a new description is not one.
   const wantsAmountChange =
-    data.totalAmount !== undefined || data.selectedMembers !== undefined || data.paidByMemberId !== undefined;
+    (data.totalAmount !== undefined || data.selectedMembers !== undefined || data.paidByMemberId !== undefined) &&
+    moneyDiffers(bill, splits, data);
 
   if (wantsAmountChange && !perms.canEditFully) {
     throw badRequest(perms.lockedReason ?? 'Không đổi được số tiền khi đã có người thanh toán.');

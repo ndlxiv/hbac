@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { moneyDiffers } from '../src/domain/bill-edit';
+import { forCaller, seesEmails } from '../src/domain/members';
 
 /**
  * Guards that need D1 to run, pinned by reading the source (as the inbox
@@ -44,19 +46,63 @@ describe('bills', () => {
     expect(edit).toContain("ineligibleForNewBill([payer])");
     expect(edit).toContain("actor.status === 'alumni'");
   });
+  it('moves payments on live bills only, and never the payer\'s own share', () => {
+    const code = src('domain/approvals.ts');
+    expect(body(code, 'reviewPayment')).toContain('assertLive(bill)');
+    const settle = body(code, 'settlePayment');
+    expect(settle).toContain('assertLive(bill)');
+    expect(settle).toContain('String(memberId) === String(bill.paid_by_member_id)');
+  });
   it('re-checks who is on a bill when approving it', () => {
     expect(body(src('domain/approvals.ts'), 'approveBill')).toContain('ineligibleForNewBill(people)');
   });
 });
 
-describe('leaving the club releases a member\'s work', () => {
+describe('leaving the club revokes access to the work too', () => {
   const gen = src('domain/generations.ts');
-  it.each(['setMemberStatus', 'startNewGeneration'])('%s takes leavers out of projects and open tasks, then tells managers', (fn) => {
-    const code = body(gen, fn);
-    expect(code).toContain('releaseMemberStatements(');
-    expect(code).toContain('tellUnassigned(env, releasedTasks');
+  it.each(['setMemberStatus', 'startNewGeneration'])('%s takes leavers out of projects and open tasks', (fn) => {
+    expect(body(gen, fn)).toContain('releaseMemberStatements(');
   });
   it('finished tasks keep the people who did them', () => {
     expect(body(src('db/tasks.ts').replace('export function releaseMemberStatements', 'export async function releaseMemberStatements'), 'releaseMemberStatements')).toContain("status != 'done'");
+  });
+});
+
+
+describe('moneyDiffers: only a real change of figures sends a bill back to approval', () => {
+  const bill = { total_amount: 90_000, paid_by_member_id: 1 };
+  const custom = [{ member_id: 1, amount: 10_000 }, { member_id: 2, amount: 80_000 }];
+  const equal = [{ member_id: 1, amount: 45_000 }, { member_id: 2, amount: 45_000 }];
+
+  it('ignores the same figures sent again, and a description-only edit', () => {
+    expect(moneyDiffers(bill, equal, { totalAmount: 90_000, paidByMemberId: '1', selectedMembers: ['2', '1'], splitType: 1 })).toBe(false);
+    expect(moneyDiffers(bill, custom, {})).toBe(false);
+    expect(moneyDiffers(bill, custom, { totalAmount: 90_000, paidByMemberId: '1', selectedMembers: ['1', '2'], splitType: 2, customAmounts: { 1: 10_000, 2: 80_000 } })).toBe(false);
+  });
+
+  it('sees a new total, payer, person or share', () => {
+    expect(moneyDiffers(bill, equal, { totalAmount: 5_000_000 })).toBe(true);
+    expect(moneyDiffers(bill, equal, { paidByMemberId: '2' })).toBe(true);
+    expect(moneyDiffers(bill, equal, { selectedMembers: ['1', '2', '3'], splitType: 1 })).toBe(true);
+    // Re-splitting a custom bill equally changes the shares.
+    expect(moneyDiffers(bill, custom, { totalAmount: 90_000, selectedMembers: ['1', '2'], splitType: 1 })).toBe(true);
+  });
+});
+
+describe('other members\' emails', () => {
+  const m = { memberId: '2', fullName: 'B', email: 'b@x.vn', bankCode: 'VCB', bankNumber: '1', bankOwner: 'B', roles: [], active: true, status: 'active' as const, genName: null };
+  it('are for those who manage membership; everyone sees their own', () => {
+    expect(forCaller(m, '1', false).email).toBe('');
+    expect(forCaller(m, '2', false).email).toBe('b@x.vn');
+    expect(forCaller(m, '1', true).email).toBe('b@x.vn');
+    expect(forCaller(m, '1', true).bankNumber).toBe('');
+    expect(seesEmails({ permissions: ['members.manage'] })).toBe(true);
+    expect(seesEmails({ permissions: ['generations.manage'] })).toBe(true);
+    expect(seesEmails({ permissions: ['bills.approve', 'notifications.send'] })).toBe(false);
+  });
+  it('the profile leaves out the email for others and never sends a reason for leaving', () => {
+    const code = src('domain/generations.ts');
+    expect(body(code, 'getMemberProfile')).toContain("email: privateToo ? row.email : ''");
+    expect(body(code, 'getMemberProfile')).toContain("leftReason: ''");
   });
 });

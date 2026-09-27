@@ -19,9 +19,13 @@ From a full review of access control:
   could approve it; a new payer must be a current member; alumni cannot re-split.
 - **Announcements are their sender's** (and the administrators'): withdraw,
   receipts and emailing.
-- **Leaving releases a member's work**: out of every project, off unfinished
-  tasks, managers told about tasks left with nobody. A self-service "xin rời
-  CLB" is not wanted for now; an admin still does it.
+- **Leaving is a soft delete and a revocation, nothing more.** The leaving
+  itself happens off the system: no reason shown, no task summary, no notices.
+  Alumni status, every role gone, out of every project and off unfinished tasks.
+  A self-service "xin rời CLB" is not wanted; an admin does it.
+- **Members' emails are for those who manage membership** (`members.manage`,
+  `generations.manage`); the directory shows names, gens and roles. This
+  overrides Plan D's directory, which showed emails to everyone.
 
 ## 2026-09-27: Dự án theo năm, lưu trữ, analytics, triển khai từ main
 

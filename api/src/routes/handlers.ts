@@ -84,7 +84,7 @@ export const handlers: Record<ActionName, Handler> = {
   login: async (env, _m, [email, password, captcha]) => {
     await verifyHuman(env, captcha, 'login');
     const session = await login(env, String(email), String(password));
-    return { ...session, appData: await getAppData(env, session.profile.memberId).catch(() => null) };
+    return { ...session, appData: await getAppData(env, session.profile).catch(() => null) };
   },
   requestPasswordCode: async (env, _m, [email, captcha]) => {
     await verifyHuman(env, captcha, 'requestPasswordCode');
@@ -93,11 +93,11 @@ export const handlers: Record<ActionName, Handler> = {
   setPasswordWithCode: async (env, _m, [email, code, pw, captcha]) => {
     await verifyHuman(env, captcha, 'setPasswordWithCode');
     const session = await setPasswordWithCode(env, String(email), String(code), String(pw));
-    return { ...session, appData: await getAppData(env, session.profile.memberId).catch(() => null) };
+    return { ...session, appData: await getAppData(env, session.profile).catch(() => null) };
   },
 
   // --- Own account ---
-  getData: (env, m) => getAppData(env, must(m).memberId),
+  getData: (env, m) => getAppData(env, must(m)),
   getMyProfile: async (_env, m) => must(m),
   getMyDebts: (env, m) => getMyDebts(env, must(m)),
   changePassword: (env, m, [oldPw, newPw]) => changePassword(env, must(m), String(oldPw), String(newPw)),
@@ -172,7 +172,7 @@ export const handlers: Record<ActionName, Handler> = {
   startNewGeneration: (env, m, [plan]) => startNewGeneration(env, must(m), plan as never),
   setMemberStatus: (env, m, [memberId, status, reason]) => setMemberStatus(env, must(m), String(memberId), status, reason),
   getMemberStanding: (env, _m, [memberId]) => getMemberStanding(env, String(memberId)),
-  getMemberProfile: (env, _m, [memberId]) => getMemberProfile(env, String(memberId)),
+  getMemberProfile: (env, m, [memberId]) => getMemberProfile(env, must(m), String(memberId)),
   getHandoverNotes: (env, m, [roleId]) => getHandoverNotes(env, must(m), Number(roleId)),
   saveHandoverNote: (env, m, [roleId, content]) => saveHandoverNote(env, must(m), Number(roleId), content),
 

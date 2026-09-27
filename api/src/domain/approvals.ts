@@ -30,6 +30,11 @@ export async function confirmMyPayment(env: Env, member: Member, billId: number)
   return { success: true };
 }
 
+/** Payments move only on a live bill: not one waiting for approval, rejected or cancelled. */
+function assertLive(bill: BillRow): void {
+  if (bill.status !== 'OPEN' && bill.status !== 'DONE') throw badRequest(`Bill #${bill.id} không còn hiệu lực nên không ghi nhận thanh toán được.`);
+}
+
 /**
  * The bill's payer accepts or rejects a claimed payment.
  *
@@ -52,6 +57,7 @@ export async function reviewPayment(
   if (String(bill.paid_by_member_id) !== String(actor.memberId)) {
     throw forbidden(`bill #${billId} do thành viên ${bill.paid_by_member_id} ứng tiền`);
   }
+  assertLive(bill);
 
   const next = approve ? 'PAID' : 'UNPAID';
   const res = await env.DB.prepare(
@@ -162,6 +168,9 @@ export async function settlePayment(
   if (String(bill.paid_by_member_id) !== String(actor.memberId)) {
     throw forbidden(`bill #${billId} do thành viên ${bill.paid_by_member_id} ứng tiền`);
   }
+  assertLive(bill);
+  // The payer's own share is paid by definition: un-settling it would make them owe themselves.
+  if (String(memberId) === String(bill.paid_by_member_id)) throw badRequest('Phần của người ứng tiền luôn tính là đã trả.');
 
   // Settling accepts UNPAID or PENDING; un-settling only reverses PAID. The
   // WHERE clause carries that rule so a double-click cannot flip it twice.

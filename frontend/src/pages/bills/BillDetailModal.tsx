@@ -1,6 +1,7 @@
 import { friendlyError, type PaidStatus } from '@hbac/contract';
 import { AlertTriangle, Ban, Loader2, Lock, Pencil, Save, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
@@ -35,6 +36,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   const toast = useToast();
   const confirm = useConfirm();
   const handleAuthError = useAuthGuard();
+  const { can } = useAuth();
   const update = useUpdateBill();
   const cancel = useCancelBill();
 
@@ -56,7 +58,22 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
 
   const handleSave = async () => {
     if (!bill) return;
-    const data = bill.canEditFully
+    const before = bill.splits.map((s) => s.memberId);
+    const sameMoney =
+      Number(amount) === bill.total && payer === bill.payerId && selected.length === before.length && selected.every((id) => before.includes(id));
+    // Changed figures on an approved bill send it back to approval (unless you can approve it): say so first.
+    const reapproval = bill.canEditFully && !sameMoney && bill.status === 'OPEN' && !can('bills.approve');
+    if (
+      reapproval &&
+      !(await confirm('Đổi số tiền, người ứng hoặc người chia sẽ đưa bill về chờ duyệt lại. Tiếp tục?', {
+        title: 'Cần duyệt lại',
+        confirmText: 'Lưu',
+      }))
+    ) {
+      return;
+    }
+    // Unchanged figures travel as a description/date edit, so a custom split is never re-split.
+    const data = bill.canEditFully && !sameMoney
       ? {
           description: desc,
           date,
@@ -69,7 +86,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
       : { description: desc, date };
     try {
       await update.mutateAsync({ billId, data });
-      toast.success('Đã lưu thay đổi');
+      toast.success(reapproval ? 'Đã lưu, bill đang chờ duyệt lại' : 'Đã lưu thay đổi');
       setEditing(false);
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));

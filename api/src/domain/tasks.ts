@@ -7,12 +7,11 @@ import { logEvent } from '../db/log';
 import {
   boardRev, commenterIds, currentMemberIds, deleteProjectRow, deleteTaskRow, getProjectRow, getTaskRow, insertComment,
   insertProject, insertTask, listActivity, listTaskRows, memberNames, moveTaskRow, openAssignments, projectManagerIds,
-  projectRoleOf, setProjectArchived, tasksDueOn, unassignedOpenTasks, updateProjectRow, updateTaskRow,
+  projectRoleOf, setProjectArchived, tasksDueOn, updateProjectRow, updateTaskRow,
   type AssigneeRow, type ProjectMemberRow, type ProjectRow, type TaskRow,
 } from '../db/tasks';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
-import { activeHoldersOf } from '../db/notification-delivery';
 import { deliver, deliverEach } from './inbox';
 import { can } from './rbac';
 import { changedFields, editSummary, moveEvent, sanitizeComment, sanitizeMove, sanitizeProject, sanitizeTask, vnDate } from './task-rules';
@@ -395,38 +394,6 @@ export async function commentTask(env: Env, me: Me, id: number, raw: unknown): P
   const concerned = [...new Set([row.created_by, ...assignees.map((a) => a.member_id), ...commenters])].filter((m) => m !== meId);
   if (concerned.length) await tell(env, concerned, { kind: 'TASK_COMMENT', title: `${me.fullName} bình luận: ${row.title}`, body: clip(body), link: linkTo(id) });
   return { success: true };
-}
-
-/**
- * After members have left the club (and been taken off their unfinished
- * tasks): tasks nobody is on any more go to their project's managers to
- * reassign, or to tasks.manage holders when the project has no current
- * manager left. Never throws: the leaving has already committed.
- */
-export async function tellUnassigned(env: Env, taskIds: number[], leavers: string): Promise<void> {
-  try {
-    const orphans = await unassignedOpenTasks(env.DB, taskIds);
-    const byProject = new Map<number, typeof orphans>();
-    for (const t of orphans) byProject.set(t.project_id, [...(byProject.get(t.project_id) ?? []), t]);
-    for (const [projectId, tasks] of byProject) {
-      let to = await projectManagerIds(env.DB, projectId);
-      if (to.length === 0) to = await activeHoldersOf(env.DB, 'tasks.manage');
-      if (to.length === 0) continue;
-      const titles = tasks.map((t) => t.title);
-      await tell(env, to, {
-        kind: 'TASK_UPDATED',
-        title: tasks.length === 1 ? `Cần giao lại: ${titles[0]}` : `Cần giao lại ${tasks.length} task`,
-        body: `${leavers} đã rời CLB, task không còn ai làm.${tasks.length > 1 ? ` ${clip(titles.join(', '))}` : ''}`,
-        link: tasks.length === 1 ? linkTo(tasks[0]!.id) : `/tasks?project=${projectId}`,
-      });
-    }
-  } catch (e) {
-    try {
-      await logEvent(env.DB, 'WARN', 'TASKS_RELEASE_NOTICE_FAILED', String(e));
-    } catch {
-      // Nothing left to do.
-    }
-  }
 }
 
 /** The 09:00 cron: tasks due tomorrow that nobody has submitted. Never throws. */

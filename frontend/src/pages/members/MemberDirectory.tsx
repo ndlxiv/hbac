@@ -2,6 +2,7 @@ import { ChevronRight, Search, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GenChip, RoleChips, StatusBadge } from '../../components/ui/MemberBadges';
+import { useAuth } from '../../contexts/auth';
 import { useAppData, useGenerations } from '../../services/queries';
 import { filterDirectory, type StatusFilter } from './directory-filter';
 
@@ -12,6 +13,9 @@ const INPUT =
 export function MemberDirectory() {
   const { data: appData, isPending } = useAppData();
   const { data: gens } = useGenerations();
+  const { can } = useAuth();
+  // Others' emails reach only those who manage membership (the server leaves them out for everyone else).
+  const byEmail = can('members.manage') || can('generations.manage');
   const [q, setQ] = useState('');
   const [gen, setGen] = useState('');
   const [status, setStatus] = useState<StatusFilter>('active');
@@ -28,7 +32,7 @@ export function MemberDirectory() {
         <label className="relative">
           <span className="sr-only">Tìm thành viên</span>
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên hoặc email" className={`${INPUT} w-full pl-9`} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={byEmail ? 'Tìm theo tên hoặc email' : 'Tìm theo tên'} className={`${INPUT} w-full pl-9`} />
         </label>
         <label>
           <span className="sr-only">Lọc theo gen</span>
@@ -42,7 +46,8 @@ export function MemberDirectory() {
             ))}
           </select>
         </label>
-        <div role="radiogroup" aria-label="Trạng thái" className="flex rounded-xl bg-slate-100 p-1 dark:bg-navy-800">
+        {/* Same height and type size as the fields beside it (border + p-1 + py-1.5 = 42px). */}
+        <div role="radiogroup" aria-label="Trạng thái" className="flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-navy-600 dark:bg-navy-900">
           {(
             [
               ['active', 'Thành viên'],
@@ -55,7 +60,7 @@ export function MemberDirectory() {
               role="radio"
               aria-checked={status === key}
               onClick={() => setStatus(key)}
-              className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+              className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                 status === key ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-white' : 'text-slate-500 dark:text-slate-300'
               }`}
             >
@@ -86,7 +91,7 @@ export function MemberDirectory() {
                 <GenChip name={m.genName} />
                 <StatusBadge status={m.status} active={m.active} />
               </span>
-              <span className="mt-0.5 block truncate text-xs text-slate-400">{m.email}</span>
+              {m.email && <span className="mt-0.5 block truncate text-xs text-slate-400">{m.email}</span>}
               {m.roles.length > 0 && (
                 <span className="mt-1 block">
                   <RoleChips roles={m.roles} />

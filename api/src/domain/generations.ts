@@ -4,14 +4,14 @@ import type {
 } from '@hbac/contract';
 import { currentGeneration, listGenerations, standingOf, standings } from '../db/generations';
 import { logEvent } from '../db/log';
-import { openTaskIdsOf, releaseMemberStatements } from '../db/tasks';
+import { releaseMemberStatements } from '../db/tasks';
 import { listRoleSummaries } from '../db/roles';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { deliver } from './inbox';
 import { checkLeave, evaluateHandover, type HandoverSnapshot, type SnapshotMember } from './membership';
 import { can } from './rbac';
-import { tellUnassigned } from './tasks';
+import { seesEmails } from './members';
 
 /**
  * Generations and the membership lifecycle: the D1 half. Every decision is
@@ -206,10 +206,8 @@ export async function startNewGeneration(env: Env, me: Me, plan: HandoverPlan): 
     }
   }
 
-  // Leavers also leave their projects and their unfinished tasks (decided 27/09/2026).
-  const leaverIds = clean.leaving.map((l) => Number(l.memberId));
-  const releasedTasks = await openTaskIdsOf(db, leaverIds);
-  stmts.push(...releaseMemberStatements(db, leaverIds));
+  // Leavers also lose their projects and unfinished tasks: access to the work goes with the roles.
+  stmts.push(...releaseMemberStatements(db, clean.leaving.map((l) => Number(l.memberId))));
 
   // All or nothing: a half-applied handover would leave two current gens, or
   // leavers still holding roles.
@@ -223,10 +221,6 @@ export async function startNewGeneration(env: Env, me: Me, plan: HandoverPlan): 
   );
 
   await notifyHandover(env, snap, clean, generation);
-  if (releasedTasks.length) {
-    const names = clean.leaving.map((l) => snap.members.find((m) => m.id === l.memberId)?.fullName ?? '').filter(Boolean);
-    await tellUnassigned(env, releasedTasks, names.length > 3 ? `${names.slice(0, 3).join(', ')} và ${names.length - 3} người khác` : names.join(', '));
-  }
 
   let invitesSent = 0;
   let invitesFailed = 0;
@@ -328,7 +322,6 @@ export async function setMemberStatus(env: Env, me: Me, memberId: string, status
     const refusal = checkLeave(member, snap, actorOf(me));
     if (refusal) throw badRequest(refusal);
     const id = Number(member.id);
-    const releasedTasks = await openTaskIdsOf(env.DB, [id]);
     await env.DB.batch([
       env.DB
         .prepare(
@@ -339,11 +332,10 @@ export async function setMemberStatus(env: Env, me: Me, memberId: string, status
         .bind(snap.current.id, Number(me.memberId), id),
       env.DB.prepare('DELETE FROM member_roles WHERE member_id = ?').bind(id),
       env.DB.prepare("UPDATE members SET status = 'alumni', left_at = datetime('now'), left_reason = ? WHERE id = ?").bind(reason, id),
-      // Out of their projects and unfinished tasks, with the rest (decided 27/09/2026).
+      // Out of their projects and unfinished tasks: access to the work goes with the roles.
       ...releaseMemberStatements(env.DB, [id]),
     ]);
     await logEvent(env.DB, 'INFO', 'MEMBER_LEFT', `${member.fullName}${reason ? `: ${reason}` : ''}`, me.fullName);
-    await tellUnassigned(env, releasedTasks, member.fullName);
     const s = standingOf(snap.standings, member.id);
     await deliver(env, [id], {
       kind: 'MEMBER_LEFT',
@@ -372,7 +364,8 @@ export async function setMemberStatus(env: Env, me: Me, memberId: string, status
 
 // --- Directory profile ----------------------------------------------------
 
-export async function getMemberProfile(env: Env, memberId: string): Promise<MemberProfile> {
+/** Anyone signed in reads a profile; the email is for that person and those who manage members. The leaving itself happens off the system. */
+export async function getMemberProfile(env: Env, me: Me, memberId: string): Promise<MemberProfile> {
   const id = Number(memberId);
   const row = await env.DB
     .prepare(
@@ -398,14 +391,15 @@ export async function getMemberProfile(env: Env, memberId: string): Promise<Memb
       .all<{ role_name: string; action: RoleHistoryEntry['action']; at: string; gen_name: string | null; by_name: string | null }>(),
   ]);
 
+  const privateToo = me.memberId === String(row.id) || seesEmails(me);
   return {
     memberId: String(row.id),
     fullName: row.full_name,
-    email: row.email,
+    email: privateToo ? row.email : '',
     status: row.status,
     genName: row.gen_name,
     leftAt: row.left_at ? toDay(row.left_at) : null,
-    leftReason: row.left_reason,
+    leftReason: '',
     roles: roles.results.map((r) => ({ id: r.id, name: r.name, isSystem: r.is_system === 1 })),
     roleHistory: history.results.map((h) => ({ roleName: h.role_name, genName: h.gen_name, action: h.action, at: toDay(h.at), byName: h.by_name })),
   };

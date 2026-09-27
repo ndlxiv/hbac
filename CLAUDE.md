@@ -259,10 +259,13 @@ club). `members.active = 0` stays the separate "locked out" switch.
 - `role_history` records grant / keep / revoke per gen (profiles show it);
   `handover_notes` holds one note per role per gen, written by the holder for
   their successor (`/members/:id` for yourself).
-- Leaving (wizard or one person) also takes the member out of every project
-  and off their unfinished tasks in the same batch (finished tasks keep them);
-  tasks left with nobody are announced to the project's current managers, or
-  to `tasks.manage` holders. Task notifications only ever reach current members.
+- **Leaving is a soft delete plus revocation, nothing more** (decided
+  27/09/2026: the leaving itself happens off the system). Wizard or one person:
+  alumni, every role gone, out of every project and off unfinished tasks in the
+  same batch (finished tasks keep them). No reason is shown, no notice about
+  their tasks is sent. Task notifications only ever reach current members.
+- Other members' **emails** reach only holders of `members.manage` or
+  `generations.manage` (`forCaller` in `domain/members.ts`); everyone sees their own.
 - Invites for newcomers are a welcome email without a code (`templates.invite`),
   never an OTP: codes expire in 10 minutes and are capped per hour.
 - D1 limits: 100 bound parameters per statement and a per-request query cap,

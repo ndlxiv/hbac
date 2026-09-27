@@ -43,13 +43,15 @@ export function MemberProfilePage() {
           <GenChip name={p.genName} />
           <StatusBadge status={p.status} active />
         </div>
-        <a href={`mailto:${p.email}`} className="mt-1 -mb-2 inline-flex items-center gap-1.5 pb-2 pt-1 text-sm text-slate-500 hover:text-brand-600 dark:text-slate-400">
-          <Mail size={14} /> {p.email}
-        </a>
+        {/* Empty unless it is you, or you manage members: the server leaves it out. */}
+        {p.email && (
+          <a href={`mailto:${p.email}`} className="mt-1 -mb-2 inline-flex items-center gap-1.5 pb-2 pt-1 text-sm text-slate-500 hover:text-brand-600 dark:text-slate-400">
+            <Mail size={14} /> {p.email}
+          </a>
+        )}
         {p.status === 'alumni' && (
           <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
             Rời CLB {p.leftAt ? new Date(p.leftAt).toLocaleDateString('vi-VN') : ''}
-            {p.leftReason ? `: ${p.leftReason}` : ''}
           </p>
         )}
         <div className="mt-3">

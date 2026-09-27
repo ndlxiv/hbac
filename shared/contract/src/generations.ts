@@ -37,10 +37,6 @@ export interface MemberStanding {
   /** Unsettled shares others owe this member on bills they fronted. */
   owed: number;
   owedBills: number;
-  /** Unfinished tasks assigned to them, in projects still open: leaving takes them off. */
-  openTasks: number;
-  /** Open projects they are in: leaving takes them out. */
-  projects: number;
 }
 
 export interface HandoverNewMember {

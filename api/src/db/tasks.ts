@@ -395,33 +395,6 @@ export function releaseMemberStatements(db: D1Database, memberIds: number[]): D1
   return out;
 }
 
-/** Unfinished tasks, in open projects, that nobody is on any more: their managers must reassign them. */
-export async function unassignedOpenTasks(db: D1Database, taskIds: number[]): Promise<Array<{ id: number; title: string; project_id: number }>> {
-  if (taskIds.length === 0) return [];
-  const { results } = await db
-    .prepare(
-      `SELECT t.id, t.title, t.project_id FROM tasks t JOIN projects p ON p.id = t.project_id AND p.archived_at IS NULL
-       WHERE t.status != 'done' AND t.id IN (${taskIds.map(() => '?').join(', ')})
-         AND NOT EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = t.id)`,
-    )
-    .bind(...taskIds)
-    .all<{ id: number; title: string; project_id: number }>();
-  return results;
-}
-
-/** The unfinished tasks these members are on, before they leave. */
-export async function openTaskIdsOf(db: D1Database, memberIds: number[]): Promise<number[]> {
-  if (memberIds.length === 0) return [];
-  const { results } = await db
-    .prepare(
-      `SELECT DISTINCT ta.task_id FROM task_assignees ta JOIN tasks t ON t.id = ta.task_id
-       WHERE t.status != 'done' AND ta.member_id IN (${memberIds.map(() => '?').join(', ')})`,
-    )
-    .bind(...memberIds)
-    .all<{ task_id: number }>();
-  return results.map((r) => r.task_id);
-}
-
 /** The nav count: assigned and not yet submitted, plus submitted tasks in projects the caller manages. Archived projects do not count. */
 export function tasksForMeStatement(db: D1Database, memberId: number): D1PreparedStatement {
   return db
