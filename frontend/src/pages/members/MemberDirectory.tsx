@@ -1,9 +1,10 @@
 import { ChevronRight, Search, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { GenChip, RoleChips, StatusBadge } from '../../components/ui/MemberBadges';
 import { useAuth } from '../../contexts/auth';
 import { useAppData, useGenerations } from '../../services/queries';
+import { ClubActivity } from './ClubActivity';
 import { filterDirectory, type StatusFilter } from './directory-filter';
 import * as ui from '../../components/ui/styles';
 
@@ -16,6 +17,10 @@ export function MemberDirectory() {
   const { can } = useAuth();
   // Others' emails reach only those who manage membership (the server leaves them out for everyone else).
   const byEmail = can('members.manage') || can('generations.manage');
+  // The club's activity table is for those who manage members or read the reports.
+  const seesActivity = can('members.manage') || can('reports.view');
+  const [params, setParams] = useSearchParams();
+  const tab = seesActivity && params.get('tab') === 'activity' ? 'activity' : 'list';
   const [q, setQ] = useState('');
   const [gen, setGen] = useState('');
   const [status, setStatus] = useState<StatusFilter>('active');
@@ -23,11 +28,36 @@ export function MemberDirectory() {
   const list = useMemo(() => filterDirectory(appData?.members ?? [], q, gen, status), [appData, q, gen, status]);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className="mx-auto max-w-5xl space-y-4">
       <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
         <Users size={20} className="text-brand-600 dark:text-brand-400" /> Thành viên
       </h2>
 
+      {seesActivity && (
+        <div role="tablist" aria-label="Thành viên" className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-800">
+          {([
+            ['list', 'Danh bạ'],
+            ['activity', 'Hoạt động'],
+          ] as const).map(([k, text]) => (
+            <button
+              key={k}
+              role="tab"
+              aria-selected={tab === k}
+              onClick={() => setParams(k === 'activity' ? { tab: 'activity' } : {}, { replace: true })}
+              className={`min-h-9 flex-1 rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                tab === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tab === 'activity' ? (
+        <ClubActivity />
+      ) : (
+        <>
       <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
         <label className="relative">
           <span className="sr-only">Tìm thành viên</span>
@@ -103,6 +133,8 @@ export function MemberDirectory() {
         ))}
         {!isPending && list.length === 0 && <p className="px-4 py-10 text-center text-sm text-slate-400">Không có ai khớp bộ lọc.</p>}
       </div>
+        </>
+      )}
     </div>
   );
 }

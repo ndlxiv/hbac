@@ -1,7 +1,7 @@
 # Implementation Plans
 
 - **Plan S:** Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn nội bộ; thêm, sửa, xoá, phân quyền sửa (yêu cầu 28/09/2026, ĐÃ CHỐT, chờ lệnh làm)
-- **Plan R:** Hoàn ứng cho CLB kèm minh chứng, và thống kê hoạt động của thành viên (yêu cầu 28/09/2026, phần 1 ĐÃ LÀM ở `feat/reimburse`, phần 2 đang làm)
+- **Plan R:** Hoàn ứng cho CLB kèm minh chứng, và thống kê hoạt động của thành viên (yêu cầu 28/09/2026, ĐÃ LÀM: phần 1 ở `feat/reimburse`, phần 2 ở `feat/member-stats`)
 - **Plan Q:** Đồng nhất UI (ô nhập, nút, checkbox, dropdown, cỡ chữ) và làm lại màn Tạo bill (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/ui-kit`)
 - **Plan P:** Bình luận task: tách tab Bình luận / Lịch sử, gộp tin liên tiếp, nhắc tên @ (yêu cầu 27/09/2026, TẠM DỪNG theo ý anh)
 - **Plan O:** Nhiều dự án: dự án ban theo năm, sự kiện liên ban, lưu trữ (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
@@ -93,7 +93,7 @@ sitemap. Nhờ vậy quy tắc public-surface giữ nguyên, trang công khai v�
 
 # Plan R: Hoàn ứng cho CLB, và thống kê hoạt động thành viên
 
-> **Trạng thái:** ĐÃ CHỐT 28/09/2026, chờ lệnh làm. Yêu cầu 28/09/2026: "thành viên ứng tiền cá nhân để đi mua đồ cho các sự
+> **Trạng thái:** ĐÃ LÀM 28/09/2026 (phần 1 `feat/reimburse` migration `0018`, phần 2 `feat/member-stats` migration `0019`). Yêu cầu 28/09/2026: "thành viên ứng tiền cá nhân để đi mua đồ cho các sự
 > kiện của CLB, sau đó cần được hoàn lại khoản đó kèm minh chứng mua đồ nếu có (bill…). Core vẫn là chia
 > tiền, tích hợp vào luôn thì càng tốt. Thống kê cho thành viên về hiệu suất hoạt động ở CLB: các khoản
 > chi, công việc hoàn thành, tỉ lệ tham gia, họp…"

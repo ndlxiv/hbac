@@ -11,6 +11,7 @@ import { approveBill, confirmMyPayment, rejectBill, reviewPayment, settlePayment
 import {
   deleteBillAttachment, getBillAttachment, getReimbursements, listBillTags, markReimbursed, uploadBillAttachment,
 } from '../domain/reimburse';
+import { getClubActivity, getMemberActivity } from '../domain/activity';
 import { cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
 import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
 import {
@@ -124,6 +125,8 @@ export const handlers: Record<ActionName, Handler> = {
   deleteBillAttachment: (env, m, [billId, id]) => deleteBillAttachment(env, must(m), Number(billId), Number(id)),
   getReimbursements: (env) => getReimbursements(env),
   markReimbursed: (env, m, [billId]) => markReimbursed(env, must(m), Number(billId)),
+  getMemberActivity: (env, m, [memberId, period]) => getMemberActivity(env, must(m), String(memberId), period),
+  getClubActivity: (env, m, [period]) => getClubActivity(env, must(m), period),
   rejectBill: (env, m, [billId, reason]) => rejectBill(env, must(m), Number(billId), String(reason)),
   getAllPendingPayments: (env) => getAllPendingPayments(env),
 

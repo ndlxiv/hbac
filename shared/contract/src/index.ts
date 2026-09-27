@@ -11,3 +11,4 @@ export * from './legacy-paths.js';
 export * from './generations.js';
 export * from './video.js';
 export * from './money.js';
+export * from './activity.js';

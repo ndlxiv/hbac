@@ -1,4 +1,4 @@
-import { friendlyError, vnNowString, type Audience, type ClubEvent, type EventInput } from '@hbac/contract';
+import { EVENT_KIND_LABEL, friendlyError, vnNowString, type Audience, type ClubEvent, type EventInput, type EventKind } from '@hbac/contract';
 import { Loader2, X } from 'lucide-react';
 import { useState } from 'react';
 import { AudiencePicker, audienceProblem } from '../../components/AudiencePicker';
@@ -16,6 +16,7 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const [title, setTitle] = useState(event?.title ?? '');
+  const [kind, setKind] = useState<EventKind>(event?.kind ?? 'event');
   const [location, setLocation] = useState(event?.location ?? '');
   const [startsAt, setStartsAt] = useState(event?.startsAt ?? vnNowString().slice(0, 14) + '00');
   const [lateMinutes, setLateMinutes] = useState(String(event?.lateMinutes ?? 15));
@@ -25,7 +26,7 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
     if (!title.trim()) return toast.error('Nhập tên sự kiện');
     const problem = audienceProblem(audience);
     if (problem) return toast.error(problem);
-    const data: EventInput = { title, location, startsAt, lateMinutes: Number(lateMinutes), audience };
+    const data: EventInput = { title, kind, location, startsAt, lateMinutes: Number(lateMinutes), audience };
     try {
       const saved = await save.mutateAsync({ id: event?.id ?? null, data });
       toast.success(event ? 'Đã lưu sự kiện' : 'Đã tạo sự kiện');
@@ -54,6 +55,26 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
           <div>
             <label htmlFor="ev-title" className={LABEL}>Tên sự kiện</label>
             <input id="ev-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="Họp toàn CLB" className={FIELD} />
+          </div>
+          <div>
+            <p className={LABEL}>Loại</p>
+            {/* Meetings get their own attendance rate in the members' statistics. */}
+            <div role="radiogroup" aria-label="Loại sự kiện" className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
+              {(Object.keys(EVENT_KIND_LABEL) as EventKind[]).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={kind === k}
+                  onClick={() => setKind(k)}
+                  className={`min-h-9 rounded-lg px-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                    kind === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {EVENT_KIND_LABEL[k]}
+                </button>
+              ))}
+            </div>
           </div>
           <div>
             <label htmlFor="ev-location" className={LABEL}>Địa điểm</label>

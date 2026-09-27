@@ -1,4 +1,4 @@
-import { friendlyError, type AttendanceRow, type AttendanceStatus } from '@hbac/contract';
+import { EVENT_KIND_LABEL, friendlyError, type AttendanceRow, type AttendanceStatus } from '@hbac/contract';
 import { ChevronLeft, Clock, Download, Loader2, MapPin, Pencil, Presentation, Search, Timer, Trash2, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -136,6 +136,7 @@ export function EventDetailPage() {
             <li className="flex items-center gap-1.5 tabular-nums"><Clock size={15} className="text-slate-400" /> {wallTime(e.startsAt)}</li>
             {e.location && <li className="flex items-center gap-1.5"><MapPin size={15} className="text-slate-400" /> {e.location}</li>}
             <li className="flex items-center gap-1.5"><Users size={15} className="text-slate-400" /> {e.audienceLabel}</li>
+            {e.kind !== 'event' && <li className="font-semibold text-violet-600 dark:text-violet-300">{EVENT_KIND_LABEL[e.kind]}</li>}
             <li className="flex items-center gap-1.5"><Timer size={15} className="text-slate-400" /> Muộn sau {e.lateMinutes} phút</li>
           </ul>
           <Link

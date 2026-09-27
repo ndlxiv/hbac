@@ -64,5 +64,7 @@ export function sanitizeEvent(raw: unknown): EventInput {
   if (!Number.isInteger(lateMinutes) || lateMinutes < 0 || lateMinutes > 240) {
     throw badRequest('Mốc tính muộn phải từ 0 đến 240 phút.');
   }
-  return { title, location, startsAt, lateMinutes, audience: sanitizeAudience(d.audience) };
+  const kind = (d.kind ?? 'event') as EventInput['kind'];
+  if (kind !== 'meeting' && kind !== 'event' && kind !== 'other') throw badRequest('Loại sự kiện không hợp lệ.');
+  return { title, kind, location, startsAt, lateMinutes, audience: sanitizeAudience(d.audience) };
 }

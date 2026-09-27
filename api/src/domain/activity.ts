@@ -1,0 +1,249 @@
+import {
+  vnTime, type ActivityMonth, type ActivityPeriod, type AttendanceStats, type Audience, type ClubActivityRow, type Me, type MemberActivity,
+  type TaskStats,
+} from '@hbac/contract';
+import { resolveAudience } from '../db/notification-delivery';
+import type { Env } from '../env';
+import { badRequest, forbidden, notFound } from '../lib/errors';
+import { attendanceStatus } from './checkin';
+import { recentMonths } from './queries';
+import { can } from './rbac';
+import { vnDate } from './task-rules';
+
+/**
+ * A member's activity (Plan R part 2), computed from what is already recorded:
+ * check-ins, tasks and bills. Nothing is stored for it.
+ *
+ * The pure parts (attendance, tasks) take plain rows so they are tested
+ * without a database; the rest reads, then calls them.
+ */
+
+export interface EventFacts {
+  id: number;
+  kind: 'meeting' | 'event' | 'other';
+  starts_at: string;
+  late_minutes: number;
+}
+
+export interface CheckinFacts {
+  event_id: number;
+  member_id: number;
+  /** UTC 'YYYY-MM-DD HH:MM:SS', as D1 stores it. */
+  checked_in_at: string;
+}
+
+const utcMs = (s: string) => Date.parse(`${s.replace(' ', 'T')}Z`);
+const empty = (): AttendanceStats => ({ invited: 0, present: 0, late: 0, absent: 0, rate: null });
+
+/**
+ * Attendance over past events: expected (in the audience) or checked in anyway.
+ * `expected` maps an event to the ids its audience resolves to.
+ */
+export function attendanceFor(
+  memberId: number,
+  events: readonly EventFacts[],
+  expected: ReadonlyMap<number, ReadonlySet<number>>,
+  checkins: readonly CheckinFacts[],
+  onlyKind?: EventFacts['kind'],
+): AttendanceStats {
+  const out = empty();
+  const mine = new Map(checkins.filter((c) => c.member_id === memberId).map((c) => [c.event_id, c]));
+  for (const e of events) {
+    if (onlyKind && e.kind !== onlyKind) continue;
+    const c = mine.get(e.id);
+    if (!c && !expected.get(e.id)?.has(memberId)) continue;
+    out.invited += 1;
+    const status = attendanceStatus(c ? utcMs(c.checked_in_at) : null, e.starts_at, e.late_minutes);
+    out[status] += 1;
+  }
+  out.rate = out.invited ? (out.present + out.late) / out.invited : null;
+  return out;
+}
+
+export interface TaskFacts {
+  status: 'todo' | 'doing' | 'review' | 'done';
+  due_date: string | null;
+  /** UTC, as D1 stores it. */
+  done_at: string | null;
+}
+
+/** `today` and deadlines are Vietnam calendar dates, 'YYYY-MM-DD'. */
+export function taskStatsFor(rows: readonly TaskFacts[], today: string, projects: number): TaskStats {
+  const out: TaskStats = { assigned: rows.length, done: 0, doneWithDue: 0, doneOnTime: 0, open: 0, overdue: 0, projects };
+  for (const t of rows) {
+    if (t.status === 'done') {
+      out.done += 1;
+      if (t.due_date && t.done_at) {
+        out.doneWithDue += 1;
+        if (vnDate(utcMs(t.done_at)) <= t.due_date) out.doneOnTime += 1;
+      }
+    } else {
+      out.open += 1;
+      if (t.due_date && t.due_date < today) out.overdue += 1;
+    }
+  }
+  return out;
+}
+
+export function sanitizePeriod(raw: unknown): ActivityPeriod {
+  return raw === '3m' || raw === '6m' || raw === 'all' ? raw : 'gen';
+}
+
+/** Where a period starts, as a Vietnam calendar date. */
+async function periodStart(env: Env, period: ActivityPeriod, nowMs: number): Promise<string> {
+  if (period === '3m') return vnDate(nowMs, -91);
+  if (period === '6m') return vnDate(nowMs, -182);
+  if (period === 'all') return '2000-01-01';
+  const gen = await env.DB.prepare("SELECT started_at FROM generations WHERE status = 'current'").first<{ started_at: string }>();
+  return gen?.started_at?.slice(0, 10) ?? vnDate(nowMs, -365);
+}
+
+/** Past events since `from`, who was expected at each, and every check-in. */
+async function eventsSince(env: Env, from: string, nowMs: number) {
+  const { results } = await env.DB.prepare(
+    'SELECT id, kind, starts_at, late_minutes, audience FROM events WHERE starts_at >= ? ORDER BY starts_at',
+  )
+    .bind(`${from}T00:00`)
+    .all<EventFacts & { audience: string }>();
+  const events = results.filter((e) => vnTime(e.starts_at) <= nowMs);
+
+  // Events with the same audience resolve once.
+  const byAudience = new Map<string, Set<number>>();
+  const expected = new Map<number, Set<number>>();
+  for (const e of events) {
+    let set = byAudience.get(e.audience);
+    if (!set) {
+      set = new Set(await resolveAudience(env.DB, JSON.parse(e.audience) as Audience));
+      byAudience.set(e.audience, set);
+    }
+    expected.set(e.id, set);
+  }
+
+  const checkins: CheckinFacts[] = [];
+  const ids = events.map((e) => e.id);
+  for (let i = 0; i < ids.length; i += 90) {
+    const chunk = ids.slice(i, i + 90);
+    const { results: rows } = await env.DB.prepare(
+      `SELECT event_id, member_id, checked_in_at FROM event_checkins WHERE event_id IN (${chunk.map(() => '?').join(', ')})`,
+    )
+      .bind(...chunk)
+      .all<CheckinFacts>();
+    checkins.push(...rows);
+  }
+  return { events, expected, checkins };
+}
+
+const TASKS_SQL = `
+  SELECT ta.member_id, t.status, t.due_date, t.done_at, t.created_at
+  FROM tasks t JOIN task_assignees ta ON ta.task_id = t.id
+  WHERE (t.created_at >= ? OR t.done_at >= ? OR t.status != 'done')`;
+
+/** Yourself; anyone's for members.manage or reports.view. */
+const seesOthers = (me: Me) => can(me, 'members.manage') || can(me, 'reports.view');
+
+export async function getMemberActivity(env: Env, me: Me, memberIdRaw: string, periodRaw: unknown, nowMs = Date.now()): Promise<MemberActivity> {
+  const memberId = Number(memberIdRaw);
+  if (!Number.isInteger(memberId) || memberId <= 0) throw badRequest('Thành viên không hợp lệ.');
+  if (String(memberId) !== me.memberId && !seesOthers(me)) throw forbidden(`activity of member ${memberId}`);
+  const member = await env.DB.prepare('SELECT full_name FROM members WHERE id = ?').bind(memberId).first<{ full_name: string }>();
+  if (!member) throw notFound('Không tìm thấy thành viên.');
+
+  const period = sanitizePeriod(periodRaw);
+  const from = await periodStart(env, period, nowMs);
+  const today = vnDate(nowMs);
+  const { events, expected, checkins } = await eventsSince(env, from, nowMs);
+
+  const [tasks, projects, money] = await env.DB.batch<any>([
+    env.DB.prepare(`${TASKS_SQL} AND ta.member_id = ?`).bind(from, from, memberId),
+    env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM project_members pm JOIN projects p ON p.id = pm.project_id AND p.archived_at IS NULL WHERE pm.member_id = ?',
+    ).bind(memberId),
+    env.DB.prepare(
+      `SELECT
+         (SELECT COALESCE(SUM(s.amount), 0) FROM splits s JOIN bills b ON b.id = s.bill_id
+           WHERE s.member_id = ?1 AND b.paid_by_member_id != ?1 AND b.status IN ('OPEN','DONE') AND s.paid_status = 'PAID' AND b.bill_date >= ?2) AS share_paid,
+         (SELECT COALESCE(SUM(s.amount), 0) FROM splits s JOIN bills b ON b.id = s.bill_id
+           WHERE s.member_id = ?1 AND s.paid_status != 'PAID' AND b.status IN ('OPEN','DONE')) AS owes_now,
+         (SELECT COALESCE(SUM(s.amount), 0) FROM splits s JOIN bills b ON b.id = s.bill_id
+           WHERE b.paid_by_member_id = ?1 AND s.member_id != ?1 AND b.status IN ('OPEN','DONE') AND b.bill_date >= ?2) AS fronted,
+         (SELECT COALESCE(SUM(total_amount), 0) FROM bills
+           WHERE kind = 'reimburse' AND paid_by_member_id = ?1 AND status IN ('OPEN','DONE') AND bill_date >= ?2) AS reimburse_approved,
+         (SELECT COALESCE(SUM(total_amount), 0) FROM bills
+           WHERE kind = 'reimburse' AND paid_by_member_id = ?1 AND status = 'DONE' AND bill_date >= ?2) AS reimburse_paid,
+         (SELECT AVG(julianday(s.paid_date) - julianday(b.bill_date)) FROM splits s JOIN bills b ON b.id = s.bill_id
+           WHERE s.member_id = ?1 AND b.paid_by_member_id != ?1 AND s.paid_status = 'PAID' AND s.paid_date IS NOT NULL AND b.bill_date >= ?2) AS avg_days`,
+    ).bind(memberId, from),
+  ]);
+
+  const taskRows = (tasks?.results ?? []) as Array<TaskFacts & { created_at: string }>;
+  const m = ((money?.results ?? [])[0] ?? {}) as Record<string, number | null>;
+  const months: ActivityMonth[] = recentMonths(6, new Date(nowMs)).map((month) => {
+    const inMonth = events.filter((e) => e.starts_at.startsWith(month));
+    const att = attendanceFor(memberId, inMonth, expected, checkins);
+    return {
+      month,
+      invited: att.invited,
+      attended: att.present + att.late,
+      tasksDone: taskRows.filter((t) => t.status === 'done' && t.done_at && vnDate(utcMs(t.done_at)).startsWith(month)).length,
+    };
+  });
+
+  return {
+    memberId: String(memberId),
+    fullName: member.full_name,
+    period,
+    from,
+    attendance: attendanceFor(memberId, events, expected, checkins),
+    meetings: attendanceFor(memberId, events, expected, checkins, 'meeting'),
+    tasks: taskStatsFor(taskRows, today, Number(((projects?.results ?? [])[0] as { n?: number } | undefined)?.n ?? 0)),
+    money: {
+      sharePaid: Number(m.share_paid ?? 0),
+      owesNow: Number(m.owes_now ?? 0),
+      frontedForOthers: Number(m.fronted ?? 0),
+      reimburseApproved: Number(m.reimburse_approved ?? 0),
+      reimbursePaid: Number(m.reimburse_paid ?? 0),
+      avgDaysToPay: m.avg_days === null || m.avg_days === undefined ? null : Math.round(Number(m.avg_days) * 10) / 10,
+    },
+    months,
+  };
+}
+
+/** Every current member, for the managers' table. */
+export async function getClubActivity(env: Env, me: Me, periodRaw: unknown, nowMs = Date.now()): Promise<ClubActivityRow[]> {
+  if (!seesOthers(me)) throw forbidden('club activity');
+  const period = sanitizePeriod(periodRaw);
+  const from = await periodStart(env, period, nowMs);
+  const today = vnDate(nowMs);
+  const { events, expected, checkins } = await eventsSince(env, from, nowMs);
+
+  const [members, tasks, projects, shares] = await env.DB.batch<any>([
+    env.DB.prepare(
+      `SELECT m.id, m.full_name, g.name AS gen_name FROM members m LEFT JOIN generations g ON g.id = m.gen_id
+       WHERE m.active = 1 AND m.status = 'active' ORDER BY m.full_name`,
+    ),
+    env.DB.prepare(TASKS_SQL).bind(from, from),
+    env.DB.prepare(
+      'SELECT pm.member_id, COUNT(*) AS n FROM project_members pm JOIN projects p ON p.id = pm.project_id AND p.archived_at IS NULL GROUP BY pm.member_id',
+    ),
+    env.DB.prepare(
+      `SELECT s.member_id, SUM(s.amount) AS total FROM splits s JOIN bills b ON b.id = s.bill_id
+       WHERE b.paid_by_member_id != s.member_id AND b.status IN ('OPEN','DONE') AND s.paid_status = 'PAID' AND b.bill_date >= ?
+       GROUP BY s.member_id`,
+    ).bind(from),
+  ]);
+
+  const tasksBy = new Map<number, TaskFacts[]>();
+  for (const t of (tasks?.results ?? []) as Array<TaskFacts & { member_id: number }>) tasksBy.set(t.member_id, [...(tasksBy.get(t.member_id) ?? []), t]);
+  const projectsBy = new Map(((projects?.results ?? []) as Array<{ member_id: number; n: number }>).map((r) => [r.member_id, r.n]));
+  const sharesBy = new Map(((shares?.results ?? []) as Array<{ member_id: number; total: number }>).map((r) => [r.member_id, r.total]));
+
+  return ((members?.results ?? []) as Array<{ id: number; full_name: string; gen_name: string | null }>).map((r) => ({
+    memberId: String(r.id),
+    fullName: r.full_name,
+    genName: r.gen_name,
+    attendance: attendanceFor(r.id, events, expected, checkins),
+    meetings: attendanceFor(r.id, events, expected, checkins, 'meeting'),
+    tasks: taskStatsFor(tasksBy.get(r.id) ?? [], today, projectsBy.get(r.id) ?? 0),
+    sharePaid: Number(sharesBy.get(r.id) ?? 0),
+  }));
+}

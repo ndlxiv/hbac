@@ -69,8 +69,9 @@ describe('inAudience: who is expected', () => {
 describe('sanitizeEvent', () => {
   const ok = { title: ' Họp toàn CLB ', location: 'D9-201', startsAt: '2026-10-01T19:00', lateMinutes: 15, audience: { kind: 'all' } };
 
-  it('trims and keeps a valid event', () => {
-    expect(sanitizeEvent(ok)).toEqual({ ...ok, title: 'Họp toàn CLB' });
+  it('trims and keeps a valid event, an ordinary event unless told otherwise', () => {
+    expect(sanitizeEvent(ok)).toEqual({ ...ok, title: 'Họp toàn CLB', kind: 'event' });
+    expect(sanitizeEvent({ ...ok, kind: 'meeting' }).kind).toBe('meeting');
   });
 
   it.each([
@@ -78,6 +79,7 @@ describe('sanitizeEvent', () => {
     ['bad start', { ...ok, startsAt: '2026-02-30T19:00' }, 'Giờ bắt đầu'],
     ['negative late mark', { ...ok, lateMinutes: -1 }, 'Mốc tính muộn'],
     ['no audience', { ...ok, audience: { kind: 'roles', roleIds: [] } }, 'vai trò'],
+    ['unknown kind', { ...ok, kind: 'party' }, 'Loại sự kiện'],
   ])('refuses %s', (_n, data, msg) => {
     expect(() => sanitizeEvent(data)).toThrow(msg);
   });

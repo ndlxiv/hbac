@@ -25,6 +25,7 @@ function toEvent(r: EventRow, roles: Array<{ id: number; name: string }>, nowMs:
   return {
     id: r.id,
     title: r.title,
+    kind: r.kind,
     location: r.location,
     startsAt: r.starts_at,
     lateMinutes: r.late_minutes,

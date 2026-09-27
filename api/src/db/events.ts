@@ -5,6 +5,7 @@ import type { Audience } from '@hbac/contract';
 export interface EventRow {
   id: number;
   title: string;
+  kind: 'meeting' | 'event' | 'other';
   location: string;
   starts_at: string;
   late_minutes: number;
@@ -16,7 +17,7 @@ export interface EventRow {
 }
 
 const SELECT_EVENT = `
-  SELECT e.id, e.title, e.location, e.starts_at, e.late_minutes, e.audience, e.present_code, e.present_seen_ms,
+  SELECT e.id, e.title, e.kind, e.location, e.starts_at, e.late_minutes, e.audience, e.present_code, e.present_seen_ms,
          m.full_name AS created_by_name,
          (SELECT COUNT(*) FROM event_checkins c WHERE c.event_id = e.id) AS checked_in_count
   FROM events e JOIN members m ON m.id = e.created_by`;
@@ -33,11 +34,11 @@ export async function getEventRow(db: D1Database, id: number): Promise<EventRow 
 
 export async function insertEvent(
   db: D1Database,
-  e: { title: string; location: string; startsAt: string; lateMinutes: number; audience: Audience; createdBy: number },
+  e: { title: string; kind: string; location: string; startsAt: string; lateMinutes: number; audience: Audience; createdBy: number },
 ): Promise<number> {
   const res = await db
-    .prepare('INSERT INTO events (title, location, starts_at, late_minutes, audience, created_by) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(e.title, e.location, e.startsAt, e.lateMinutes, JSON.stringify(e.audience), e.createdBy)
+    .prepare('INSERT INTO events (title, kind, location, starts_at, late_minutes, audience, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(e.title, e.kind, e.location, e.startsAt, e.lateMinutes, JSON.stringify(e.audience), e.createdBy)
     .run();
   return Number(res.meta.last_row_id);
 }
@@ -45,11 +46,11 @@ export async function insertEvent(
 export async function updateEventRow(
   db: D1Database,
   id: number,
-  e: { title: string; location: string; startsAt: string; lateMinutes: number; audience: Audience },
+  e: { title: string; kind: string; location: string; startsAt: string; lateMinutes: number; audience: Audience },
 ): Promise<boolean> {
   const res = await db
-    .prepare('UPDATE events SET title = ?, location = ?, starts_at = ?, late_minutes = ?, audience = ? WHERE id = ?')
-    .bind(e.title, e.location, e.startsAt, e.lateMinutes, JSON.stringify(e.audience), id)
+    .prepare('UPDATE events SET title = ?, kind = ?, location = ?, starts_at = ?, late_minutes = ?, audience = ? WHERE id = ?')
+    .bind(e.title, e.kind, e.location, e.startsAt, e.lateMinutes, JSON.stringify(e.audience), id)
     .run();
   return res.meta.changes > 0;
 }

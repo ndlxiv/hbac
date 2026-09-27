@@ -33,6 +33,7 @@ import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow
 import type { MediaItem, UploadImageInput } from './media.js';
 import type { Project, ProjectInput, Task, TaskBoard, TaskDetail, TaskInput, TaskMove } from './tasks.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
+import type { ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type {
   Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
   MemberStanding, MemberStatus, RoleHandoverNotes,
@@ -190,6 +191,10 @@ export const ACTIONS = {
   deleteBillAttachment: { method: 'DELETE', path: '/bills/:billId/attachments/:attachmentId',     args: ['billId', 'attachmentId'],      auth: 'session' },
   getReimbursements:    { method: 'GET',    path: '/approvals/reimbursements',                    args: [],                              auth: 'bills.approve' },
   markReimbursed:       { method: 'POST',   path: '/bills/:billId/reimbursed',                    args: ['billId'],                      auth: 'bills.approve' },
+  // --- Activity statistics (Plan R part 2). Checked in the handler: yourself, or
+  //     members.manage / reports.view for anyone and for the club table. ---
+  getMemberActivity:    { method: 'GET',    path: '/members/:memberId/activity',                  args: ['memberId', 'period'],          auth: 'session' },
+  getClubActivity:      { method: 'GET',    path: '/reports/activity',                            args: ['period'],                      auth: 'session' },
   updateSettings:       { method: 'PATCH', path: '/settings',             args: ['settings'],                       auth: 'settings.manage' },
   getLogs:              { method: 'GET',   path: '/logs',                 args: ['filter'],                         auth: 'logs.view' },
   toggleReminderTrigger:{ method: 'POST',  path: '/settings/auto-reminder', args: ['enable'],                       auth: 'settings.manage' },
@@ -343,6 +348,8 @@ export interface ApiSignatures {
   deleteBillAttachment: [[billId: number, attachmentId: number], Ok];
   getReimbursements: [[], Reimbursement[]];
   markReimbursed: [[billId: number], Ok];
+  getMemberActivity: [[memberId: string, period: ActivityPeriod], MemberActivity];
+  getClubActivity: [[period: ActivityPeriod], ClubActivityRow[]];
   updateSettings: [[settings: Record<string, unknown>], Ok];
   getLogs: [[filter: LogFilter], LogsResult];
   toggleReminderTrigger: [[enable: boolean], Ok];

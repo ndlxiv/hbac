@@ -1,7 +1,7 @@
 import { friendlyError, type RoleHistoryEntry } from '@hbac/contract';
 import { ArrowLeft, History, Loader2, Mail, NotebookPen, Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { GenChip, RoleChips, StatusBadge } from '../../components/ui/MemberBadges';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
@@ -9,6 +9,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { timeAgo } from '../../lib/time-ago';
 import { useHandoverNotes, useMemberProfile, useSaveHandoverNote } from '../../services/queries';
 import { MyAttendanceCard } from '../events/MyAttendanceCard';
+import { ActivityPanel } from './ActivityPanel';
 import * as ui from '../../components/ui/styles';
 
 const ACTION_LABEL: Record<RoleHistoryEntry['action'], string> = {
@@ -25,9 +26,13 @@ const ACTION_DOT: Record<RoleHistoryEntry['action'], string> = {
 
 export function MemberProfilePage() {
   const { memberId } = useParams();
-  const { member: me } = useAuth();
+  const { member: me, can } = useAuth();
   const { data: p, isPending, isError } = useMemberProfile(memberId);
   const isMe = me?.memberId === memberId;
+  // Activity: your own, or anyone's for those who manage members or read the reports.
+  const seesActivity = isMe || can('members.manage') || can('reports.view');
+  const [params, setParams] = useSearchParams();
+  const tab = seesActivity && params.get('tab') === 'activity' ? 'activity' : 'profile';
 
   if (isPending) return <Loader2 size={24} className="mx-auto my-12 animate-spin text-brand-500" />;
   if (isError || !p) return <p className="py-12 text-center text-sm text-slate-400">Không tìm thấy thành viên.</p>;
@@ -60,43 +65,70 @@ export function MemberProfilePage() {
         </div>
       </div>
 
-      {isMe && <MyAttendanceCard />}
-
-      {isMe && p.roles.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-            <NotebookPen size={16} className="text-brand-600 dark:text-brand-400" /> Ghi chú bàn giao
-          </h3>
-          {p.roles.map((r) => (
-            <HandoverNotesCard key={r.id} roleId={r.id} />
+      {seesActivity && (
+        <div role="tablist" aria-label="Hồ sơ" className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-800">
+          {([
+            ['profile', 'Hồ sơ'],
+            ['activity', 'Hoạt động'],
+          ] as const).map(([k, text]) => (
+            <button
+              key={k}
+              role="tab"
+              aria-selected={tab === k}
+              onClick={() => setParams(k === 'activity' ? { tab: 'activity' } : {}, { replace: true })}
+              className={`min-h-9 flex-1 rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                tab === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              {text}
+            </button>
           ))}
         </div>
       )}
 
-      <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-          <History size={16} className="text-brand-600 dark:text-brand-400" /> Vai trò qua các gen
-        </h3>
-        {p.roleHistory.length === 0 ? (
-          <p className="mt-3 text-sm text-slate-400">Chưa từng giữ vai trò nào.</p>
-        ) : (
-          <ol className="mt-4 space-y-3 border-l border-slate-200 pl-4 dark:border-navy-700" data-testid="role-history">
-            {p.roleHistory.map((h, i) => (
-              <li key={i} className="relative">
-                <span className={`absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-navy-800 ${ACTION_DOT[h.action]}`} />
-                <p className="text-sm text-slate-700 dark:text-slate-200">
-                  <span className="font-semibold">{ACTION_LABEL[h.action]}</span> {h.roleName}
-                  {h.genName && <span className="text-slate-400"> · {h.genName}</span>}
-                </p>
-                <p className="text-xs text-slate-400">
-                  {new Date(h.at).toLocaleDateString('vi-VN')}
-                  {h.byName ? ` · bởi ${h.byName}` : ''}
-                </p>
-              </li>
+      {tab === 'activity' && memberId ? (
+        <ActivityPanel memberId={memberId} />
+      ) : (
+        <>
+        {isMe && <MyAttendanceCard />}
+
+        {isMe && p.roles.length > 0 && (
+          <div className="space-y-3">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
+              <NotebookPen size={16} className="text-brand-600 dark:text-brand-400" /> Ghi chú bàn giao
+            </h3>
+            {p.roles.map((r) => (
+              <HandoverNotesCard key={r.id} roleId={r.id} />
             ))}
-          </ol>
+          </div>
         )}
-      </div>
+
+        <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+          <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
+            <History size={16} className="text-brand-600 dark:text-brand-400" /> Vai trò qua các gen
+          </h3>
+          {p.roleHistory.length === 0 ? (
+            <p className="mt-3 text-sm text-slate-400">Chưa từng giữ vai trò nào.</p>
+          ) : (
+            <ol className="mt-4 space-y-3 border-l border-slate-200 pl-4 dark:border-navy-700" data-testid="role-history">
+              {p.roleHistory.map((h, i) => (
+                <li key={i} className="relative">
+                  <span className={`absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-navy-800 ${ACTION_DOT[h.action]}`} />
+                  <p className="text-sm text-slate-700 dark:text-slate-200">
+                    <span className="font-semibold">{ACTION_LABEL[h.action]}</span> {h.roleName}
+                    {h.genName && <span className="text-slate-400"> · {h.genName}</span>}
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    {new Date(h.at).toLocaleDateString('vi-VN')}
+                    {h.byName ? ` · bởi ${h.byName}` : ''}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+        </>
+      )}
     </div>
   );
 }

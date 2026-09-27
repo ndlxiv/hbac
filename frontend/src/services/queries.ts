@@ -1,5 +1,5 @@
 import type {
-  AnnouncementInput, BankInput, EventInput, ProjectInput, TaskBoard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, BankInput, EventInput, ProjectInput, TaskBoard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -422,6 +422,20 @@ export function useReimbursements() {
 export function useMarkReimbursed() {
   const invalidate = useInvalidateBill();
   return useMutation({ mutationFn: (billId: number) => api().markReimbursed(billId), onSuccess: (_r, billId) => invalidate(billId) });
+}
+
+/** A member's activity (yourself, or anyone for managers). Cheap to compute, fine to refetch on focus. */
+export function useMemberActivity(memberId: string | undefined, period: ActivityPeriod, enabled = true) {
+  return useQuery({
+    queryKey: qk.memberActivity(memberId ?? '', period),
+    queryFn: () => api().getMemberActivity(memberId!, period),
+    enabled: Boolean(memberId) && enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useClubActivity(period: ActivityPeriod, enabled = true) {
+  return useQuery({ queryKey: qk.clubActivity(period), queryFn: () => api().getClubActivity(period), enabled, staleTime: 60_000 });
 }
 
 export function useCancelBill() {

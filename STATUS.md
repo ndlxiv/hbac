@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật: 27/09/2026. File này nói **hiện tại đang ở đâu** và **việc gì tiếp theo**.
+Cập nhật: 28/09/2026. File này nói **hiện tại đang ở đâu** và **việc gì tiếp theo**.
 Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các quyết định nằm ở
 [docs/decisions.md](docs/decisions.md).
 
@@ -32,6 +32,17 @@ npm run build && npm run dev             # http://localhost:8787
 
 npm run deploy                           # build + wrangler deploy
 ```
+
+## Đã làm, chưa lên production
+
+Nối tiếp nhau trên các nhánh, chưa merge `main`, chưa deploy (cần anh duyệt, sao lưu D1 trước):
+
+| Nhánh | Nội dung | Migration |
+|---|---|---|
+| `feat/ui-kit` | Bộ style dùng chung, checkbox vẽ lại, màn Tạo bill mới | |
+| `feat/sidebar-auto` | Sidebar tự thu gọn theo độ rộng màn hình | |
+| `feat/reimburse` | Hoàn ứng từ quỹ CLB, minh chứng, gắn bill với sự kiện/dự án | `0018` |
+| `feat/member-stats` | Thống kê hoạt động thành viên, loại sự kiện (họp/sự kiện/khác) | `0019` |
 
 ## Việc tiếp theo, theo thứ tự
 

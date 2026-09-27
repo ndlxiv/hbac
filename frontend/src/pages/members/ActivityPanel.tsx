@@ -1,0 +1,155 @@
+import { ACTIVITY_PERIOD_LABEL, type ActivityPeriod, type MemberActivity } from '@hbac/contract';
+import { CalendarCheck, CheckCircle2, Loader2, Wallet } from 'lucide-react';
+import { useState } from 'react';
+import * as ui from '../../components/ui/styles';
+import { useMemberActivity } from '../../services/queries';
+import { monthLabel, onTimeRate, pct, rateTone, vnd } from './activity-format';
+
+const PERIODS = Object.keys(ACTIVITY_PERIOD_LABEL) as ActivityPeriod[];
+
+const TONE: Record<ReturnType<typeof rateTone>, string> = {
+  good: 'text-emerald-600 dark:text-emerald-400',
+  fair: 'text-amber-600 dark:text-amber-400',
+  low: 'text-rose-600 dark:text-rose-400',
+  none: 'text-slate-400',
+};
+
+/** Period chips, shared by the member panel and the club table. */
+export function PeriodPicker({ value, onChange }: { value: ActivityPeriod; onChange: (p: ActivityPeriod) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Khoảng thời gian" className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
+      {PERIODS.map((p) => (
+        <button
+          key={p}
+          type="button"
+          role="radio"
+          aria-checked={value === p}
+          onClick={() => onChange(p)}
+          className={`min-h-9 shrink-0 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+            value === p ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
+          }`}
+        >
+          {ACTIVITY_PERIOD_LABEL[p]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Line({ label, value, tone }: { label: string; value: string | number; tone?: string }) {
+  return (
+    <p className="flex items-baseline justify-between gap-3 text-sm">
+      <span className="min-w-0 text-slate-500 dark:text-slate-400">{label}</span>
+      <span className={`shrink-0 whitespace-nowrap font-semibold tabular-nums ${tone ?? 'text-slate-700 dark:text-slate-200'}`}>{value}</span>
+    </p>
+  );
+}
+
+function Card({ icon: Icon, title, big, bigTone, sub, children }: {
+  icon: typeof CalendarCheck;
+  title: string;
+  big: string;
+  bigTone?: string;
+  sub: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={`${ui.card} space-y-3`}>
+      <p className={`flex items-center gap-1.5 ${ui.sectionTitle}`}>
+        <Icon size={13} /> {title}
+      </p>
+      <div>
+        <p className={`text-3xl font-extrabold tabular-nums ${bigTone ?? 'text-slate-800 dark:text-slate-100'}`}>{big}</p>
+        <p className="text-xs text-slate-400">{sub}</p>
+      </div>
+      <div className="space-y-1.5 border-t border-slate-100 pt-3 dark:border-navy-700">{children}</div>
+    </section>
+  );
+}
+
+/** Six months at a glance: how many expected events were attended, and tasks finished. */
+function Months({ a }: { a: MemberActivity }) {
+  const maxTasks = Math.max(1, ...a.months.map((m) => m.tasksDone));
+  return (
+    <section className={ui.card}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className={ui.sectionTitle}>6 tháng gần nhất</p>
+        <p className="flex items-center gap-3 text-[11px] text-slate-400">
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-brand-500" /> Tỉ lệ có mặt</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-500" /> Task xong</span>
+        </p>
+      </div>
+      <div className="grid grid-cols-6 gap-2">
+        {a.months.map((m) => {
+          const rate = m.invited ? m.attended / m.invited : 0;
+          return (
+            <div key={m.month} className="flex flex-col items-center gap-1.5" title={`${m.attended}/${m.invited} buổi · ${m.tasksDone} task`}>
+              <div className="flex h-24 w-full items-end justify-center gap-1">
+                <div className="w-3 rounded-t bg-brand-500/90 sm:w-4" style={{ height: `${Math.max(m.invited ? 4 : 0, rate * 100)}%` }} />
+                <div className="w-3 rounded-t bg-emerald-500/90 sm:w-4" style={{ height: `${Math.max(m.tasksDone ? 4 : 0, (m.tasksDone / maxTasks) * 100)}%` }} />
+              </div>
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{monthLabel(m.month)}</span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** "Hoạt động": attendance, tasks and money for one member (Plan R part 2). */
+export function ActivityPanel({ memberId }: { memberId: string }) {
+  const [period, setPeriod] = useState<ActivityPeriod>('gen');
+  const { data: a, isPending, isError } = useMemberActivity(memberId, period);
+
+  return (
+    <div className="space-y-4" data-testid="activity-panel">
+      <PeriodPicker value={period} onChange={setPeriod} />
+      {isPending && <Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-500" />}
+      {isError && <p className="py-8 text-center text-sm text-slate-400">Không tải được số liệu</p>}
+      {a && (
+        <>
+          <div className="grid gap-4 md:grid-cols-3">
+            <Card
+              icon={CalendarCheck}
+              title="Tham gia"
+              big={pct(a.attendance.rate)}
+              bigTone={TONE[rateTone(a.attendance.rate)]}
+              sub={`có mặt ${a.attendance.present + a.attendance.late}/${a.attendance.invited} buổi`}
+            >
+              <Line label="Đúng giờ" value={a.attendance.present} />
+              <Line label="Muộn" value={a.attendance.late} tone={a.attendance.late ? 'text-amber-600 dark:text-amber-400' : undefined} />
+              <Line label="Vắng" value={a.attendance.absent} tone={a.attendance.absent ? 'text-rose-600 dark:text-rose-400' : undefined} />
+              <Line label={`Họp (${a.meetings.present + a.meetings.late}/${a.meetings.invited})`} value={pct(a.meetings.rate)} tone={TONE[rateTone(a.meetings.rate)]} />
+            </Card>
+            <Card
+              icon={CheckCircle2}
+              title="Công việc"
+              big={`${a.tasks.done}/${a.tasks.assigned}`}
+              sub="task đã xong"
+            >
+              <Line
+                label="Đúng hạn"
+                value={a.tasks.doneWithDue ? `${pct(onTimeRate(a.tasks))} (${a.tasks.doneOnTime}/${a.tasks.doneWithDue})` : '–'}
+                tone={TONE[rateTone(onTimeRate(a.tasks))]}
+              />
+              <Line label="Đang làm" value={a.tasks.open} />
+              <Line label="Quá hạn" value={a.tasks.overdue} tone={a.tasks.overdue ? 'text-rose-600 dark:text-rose-400' : undefined} />
+              <Line label="Dự án tham gia" value={a.tasks.projects} />
+            </Card>
+            <Card icon={Wallet} title="Chi tiêu" big={vnd(a.money.sharePaid)} sub="đã góp trong các bill chung">
+              <Line label="Ứng cho người khác" value={vnd(a.money.frontedForOthers)} />
+              <Line label="CLB hoàn / duyệt" value={`${vnd(a.money.reimbursePaid)} / ${vnd(a.money.reimburseApproved)}`} />
+              <Line label="Đang nợ" value={vnd(a.money.owesNow)} tone={a.money.owesNow ? 'text-rose-600 dark:text-rose-400' : undefined} />
+              <Line label="Trả sau trung bình" value={a.money.avgDaysToPay === null ? '–' : `${a.money.avgDaysToPay} ngày`} />
+            </Card>
+          </div>
+          <Months a={a} />
+          <p className="text-xs text-slate-400">
+            {period === 'all' ? 'Toàn bộ thời gian' : `Tính từ ${a.from.split('-').reverse().join('/')}`}. Chỉ bạn và ban quản lý xem được.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

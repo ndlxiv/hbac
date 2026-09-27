@@ -9,8 +9,14 @@ import type { Audience } from './notifications.js';
  * like the site content; check-in times are ISO instants.
  */
 
+export type EventKind = 'meeting' | 'event' | 'other';
+
+export const EVENT_KIND_LABEL: Record<EventKind, string> = { meeting: 'Họp', event: 'Sự kiện', other: 'Khác' };
+
 export interface EventInput {
   title: string;
+  /** Defaults to 'event'. Meetings get their own attendance rate in the statistics. */
+  kind: EventKind;
   location: string;
   /** 'YYYY-MM-DDTHH:mm', Vietnam time. */
   startsAt: string;

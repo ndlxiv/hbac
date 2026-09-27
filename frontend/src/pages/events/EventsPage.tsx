@@ -1,3 +1,4 @@
+import { EVENT_KIND_LABEL } from '@hbac/contract';
 import { CalendarCheck, Loader2, MapPin, Plus, Radio, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -41,6 +42,11 @@ export function EventsPage() {
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
                 {e.title}
+                {e.kind !== 'event' && (
+                  <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-bold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+                    {EVENT_KIND_LABEL[e.kind]}
+                  </span>
+                )}
                 {e.live && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                     <Radio size={11} /> Đang trình chiếu

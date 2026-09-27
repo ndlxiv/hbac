@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 97 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 105 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -323,6 +323,8 @@ Alumni are never in it.
 - `event_checkins` has one row per member per event (primary key). Rules are pure
   functions in `domain/checkin.ts`; `domain/club-events.ts` applies them
   (`domain/events.ts` is the unrelated in-app notification events).
+- An event has a `kind`: `meeting`, `event` or `other` (migration 0019).
+  Meetings get their own attendance rate in the statistics.
 - Members see their own attendance on their profile page, not a separate page.
 
 ### Projects and tasks (Kanban)
@@ -401,6 +403,21 @@ A reimbursement has no splits, so every member-debt query, all of which join
   media route (`img/…` only) never serves; read through `getBillAttachment`
   (JSON, signed in, creator / payer / people on the bill / approvers). They are
   kept once a reimbursement is paid back.
+
+### Member activity statistics (Plan R part 2)
+
+A "Hoạt động" tab on each profile (`/members/:id?tab=activity`) and, for
+managers, a club-wide table on `/members` (tab Hoạt động, CSV export).
+Periods: current gen (default), 3 months, 6 months, all time.
+
+- Computed on read from what already exists (check-ins, tasks, bills); no new
+  table. The pure parts (`attendanceFor`, `taskStatsFor`) live in
+  `domain/activity.ts` and are unit-tested.
+- Attendance counts only events the member was in the audience of and that
+  have started; "on time" counts only finished tasks that had a due date.
+- **Who sees what:** your own always; someone else's, and the club table,
+  only with `members.manage` or `reports.view`. Nobody else learns another
+  member's numbers (decided 28/09/2026).
 
 ### Images (R2)
 
