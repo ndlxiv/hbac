@@ -1,4 +1,4 @@
-import type { ProjectInput, ProjectRole, TaskActivityKind, TaskInput, TaskPriority, TaskStatus } from '@hbac/contract';
+import type { ProjectInput, ProjectKind, ProjectRole, TaskActivityKind, TaskInput, TaskPriority, TaskStatus } from '@hbac/contract';
 
 /** Projects, their members, tasks, assignees and timelines: the only place their SQL lives. */
 
@@ -6,6 +6,13 @@ export interface ProjectRow {
   id: number;
   name: string;
   description: string;
+  kind: ProjectKind;
+  gen_name: string | null;
+  /** 1 while its gen is the current one (always 1 for events). */
+  gen_current: number;
+  starts_on: string | null;
+  ends_on: string | null;
+  archived_at: string | null;
   created_by: number;
   created_by_name: string;
 }
@@ -58,8 +65,13 @@ const SELECT_TASK = `
   FROM tasks t JOIN members m ON m.id = t.created_by`;
 
 const SELECT_PROJECT = `
-  SELECT p.id, p.name, p.description, p.created_by, m.full_name AS created_by_name
-  FROM projects p JOIN members m ON m.id = p.created_by`;
+  SELECT p.id, p.name, p.description, p.kind, g.name AS gen_name,
+         CASE WHEN p.gen_id IS NULL OR g.status = 'current' THEN 1 ELSE 0 END AS gen_current,
+         p.starts_on, p.ends_on, p.archived_at, p.created_by, m.full_name AS created_by_name
+  FROM projects p JOIN members m ON m.id = p.created_by LEFT JOIN generations g ON g.id = p.gen_id`;
+
+/** A team project belongs to the gen it was made in; an event to none. */
+const GEN_OF = (kind: ProjectKind) => (kind === 'team' ? "(SELECT id FROM generations WHERE status = 'current')" : 'NULL');
 
 const SELECT_PROJECT_MEMBERS = `
   SELECT pm.project_id, pm.member_id, m.full_name, pm.role
@@ -109,13 +121,16 @@ export async function getProjectRow(db: D1Database, id: number): Promise<{ proje
   };
 }
 
-/** The caller's role in a project, or null when not a member. */
-export async function projectRoleOf(db: D1Database, projectId: number, memberId: number): Promise<ProjectRole | null> {
+/** The caller's role in a project (null when not a member) and whether it is archived. */
+export async function projectRoleOf(db: D1Database, projectId: number, memberId: number): Promise<{ role: ProjectRole | null; archived: boolean }> {
   const row = await db
-    .prepare('SELECT role FROM project_members WHERE project_id = ? AND member_id = ?')
-    .bind(projectId, memberId)
-    .first<{ role: ProjectRole }>();
-  return row?.role ?? null;
+    .prepare(
+      `SELECT (SELECT role FROM project_members WHERE project_id = p.id AND member_id = ?) AS role, p.archived_at
+       FROM projects p WHERE p.id = ?`,
+    )
+    .bind(memberId, projectId)
+    .first<{ role: ProjectRole | null; archived_at: string | null }>();
+  return { role: row?.role ?? null, archived: Boolean(row?.archived_at) };
 }
 
 /** 2 parameters per member row: 40 rows keeps a statement well under D1's 100-parameter limit. */
@@ -141,7 +156,9 @@ function memberUpserts(db: D1Database, projectId: number | string, members: Proj
 export async function insertProject(db: D1Database, p: ProjectInput, createdBy: number): Promise<number> {
   const NEW_ID = "(SELECT seq FROM sqlite_sequence WHERE name = 'projects')";
   const res = await db.batch([
-    db.prepare('INSERT INTO projects (name, description, created_by) VALUES (?, ?, ?)').bind(p.name, p.description, createdBy),
+    db
+      .prepare(`INSERT INTO projects (name, description, kind, gen_id, starts_on, ends_on, created_by) VALUES (?, ?, ?, ${GEN_OF(p.kind)}, ?, ?, ?)`)
+      .bind(p.name, p.description, p.kind, p.startsOn, p.endsOn, createdBy),
     ...memberUpserts(db, NEW_ID, p.members),
     bump(db),
   ]);
@@ -151,7 +168,14 @@ export async function insertProject(db: D1Database, p: ProjectInput, createdBy: 
 export async function updateProjectRow(db: D1Database, id: number, p: ProjectInput): Promise<void> {
   const keep = p.members.map((m) => Number(m.memberId));
   await db.batch([
-    db.prepare('UPDATE projects SET name = ?, description = ? WHERE id = ?').bind(p.name, p.description, id),
+    // A project turned into a team's joins the current gen; one that stays a team's keeps its gen.
+    db
+      .prepare(
+        `UPDATE projects SET name = ?, description = ?, kind = ?, starts_on = ?, ends_on = ?,
+                gen_id = CASE WHEN kind = ? AND gen_id IS NOT NULL THEN gen_id ELSE ${GEN_OF(p.kind)} END
+         WHERE id = ?`,
+      )
+      .bind(p.name, p.description, p.kind, p.startsOn, p.endsOn, p.kind, id),
     db.prepare(`DELETE FROM project_members WHERE project_id = ? AND member_id NOT IN (${keep.map(() => '?').join(', ')})`).bind(id, ...keep),
     ...memberUpserts(db, id, p.members),
     bump(db),
@@ -163,6 +187,14 @@ export async function deleteProjectRow(db: D1Database, id: number): Promise<numb
   const n = (await db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE project_id = ?').bind(id).first<{ n: number }>())?.n ?? 0;
   if (n === 0) await db.batch([db.prepare('DELETE FROM projects WHERE id = ?').bind(id), bump(db)]);
   return n;
+}
+
+/** Archives a project (read-only from now on) or reopens it. */
+export async function setProjectArchived(db: D1Database, id: number, archived: boolean): Promise<void> {
+  await db.batch([
+    db.prepare(`UPDATE projects SET archived_at = ${archived ? "datetime('now')" : 'NULL'} WHERE id = ?`).bind(id),
+    bump(db),
+  ]);
 }
 
 /** Unfinished tasks in a project still assigned to any of these members: they must be reassigned first. */
@@ -317,12 +349,13 @@ export async function deleteTaskRow(db: D1Database, id: number): Promise<void> {
   await db.batch([db.prepare('DELETE FROM tasks WHERE id = ?').bind(id), bump(db)]);
 }
 
-/** Tasks due on `date` that nobody has submitted yet, with who is on them. */
+/** Tasks due on `date` that nobody has submitted yet, with who is on them. Archived projects are left alone. */
 export async function tasksDueOn(db: D1Database, date: string): Promise<Array<{ id: number; title: string; member_id: number }>> {
   const { results } = await db
     .prepare(
       `SELECT t.id, t.title, ta.member_id
-       FROM tasks t JOIN task_assignees ta ON ta.task_id = t.id JOIN members m ON m.id = ta.member_id
+       FROM tasks t JOIN projects p ON p.id = t.project_id AND p.archived_at IS NULL
+            JOIN task_assignees ta ON ta.task_id = t.id JOIN members m ON m.id = ta.member_id
        WHERE t.due_date = ? AND t.status IN ('todo', 'doing') AND m.active = 1 AND m.status = 'active'`,
     )
     .bind(date)
@@ -339,14 +372,16 @@ export async function projectManagerIds(db: D1Database, projectId: number): Prom
   return results.map((r) => r.member_id);
 }
 
-/** The nav count: assigned and not yet submitted, plus submitted tasks in projects the caller manages. */
+/** The nav count: assigned and not yet submitted, plus submitted tasks in projects the caller manages. Archived projects do not count. */
 export function tasksForMeStatement(db: D1Database, memberId: number): D1PreparedStatement {
   return db
     .prepare(
       `SELECT
          (SELECT COUNT(*) FROM task_assignees ta JOIN tasks t ON t.id = ta.task_id
+            JOIN projects p ON p.id = t.project_id AND p.archived_at IS NULL
           WHERE ta.member_id = ? AND t.status IN ('todo', 'doing'))
        + (SELECT COUNT(*) FROM project_members pm JOIN tasks t ON t.project_id = pm.project_id AND t.status = 'review'
+            JOIN projects p ON p.id = pm.project_id AND p.archived_at IS NULL
           WHERE pm.member_id = ? AND pm.role = 'manager') AS n`,
     )
     .bind(memberId, memberId);

@@ -690,6 +690,14 @@ export function useDeleteProject() {
   return useMutation({ mutationFn: (id: number) => api().deleteProject(id), onSuccess: invalidate });
 }
 
+export function useArchiveProject() {
+  const invalidate = useInvalidateTasks();
+  return useMutation({
+    mutationFn: ({ id, archived }: { id: number; archived: boolean }) => api().archiveProject(id, archived),
+    onSuccess: invalidate,
+  });
+}
+
 export function useTask(id: number | null) {
   return useQuery({
     queryKey: qk.task(id ?? 0),

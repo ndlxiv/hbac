@@ -1,5 +1,5 @@
 import {
-  TASK_STATUSES, type ProjectInput, type ProjectRole, type TaskInput, type TaskLink, type TaskMove, type TaskPriority, type TaskStatus,
+  TASK_STATUSES, type ProjectInput, type ProjectKind, type ProjectRole, type TaskInput, type TaskLink, type TaskMove, type TaskPriority, type TaskStatus,
 } from '@hbac/contract';
 import { badRequest } from '../lib/errors';
 
@@ -79,7 +79,10 @@ export const PROJECT_NAME_MAX = 80;
 export const PROJECT_DESCRIPTION_MAX = 500;
 export const PROJECT_MEMBERS_MAX = 200;
 
-/** A project: a name, a description, and its members with their roles (at least one manager). */
+/**
+ * A project: a name, a description, its kind, and its members with their roles
+ * (at least one manager). Dates are for events only, both optional, in order.
+ */
 export function sanitizeProject(raw: unknown): ProjectInput {
   const d = (raw ?? {}) as Partial<Record<keyof ProjectInput, unknown>>;
   const name = String(d.name ?? '').trim().replace(/\s+/g, ' ');
@@ -87,6 +90,16 @@ export function sanitizeProject(raw: unknown): ProjectInput {
   if (!name) throw badRequest('Dự án cần có tên.');
   if (name.length > PROJECT_NAME_MAX) throw badRequest(`Tên dự án tối đa ${PROJECT_NAME_MAX} ký tự.`);
   if (description.length > PROJECT_DESCRIPTION_MAX) throw badRequest(`Mô tả tối đa ${PROJECT_DESCRIPTION_MAX} ký tự.`);
+  const kind = (d.kind ?? 'event') as ProjectKind;
+  if (kind !== 'team' && kind !== 'event') throw badRequest('Loại dự án không hợp lệ.');
+  const date = (v: unknown, what: string) => {
+    const s = v == null ? '' : String(v).trim();
+    if (s && !isCalendarDate(s)) throw badRequest(`Ngày ${what} không hợp lệ.`);
+    return s || null;
+  };
+  const startsOn = kind === 'event' ? date(d.startsOn, 'bắt đầu') : null;
+  const endsOn = kind === 'event' ? date(d.endsOn, 'kết thúc') : null;
+  if (startsOn && endsOn && endsOn < startsOn) throw badRequest('Ngày kết thúc phải sau ngày bắt đầu.');
   if (!Array.isArray(d.members)) throw badRequest('Danh sách thành viên dự án không hợp lệ.');
   const byId = new Map<string, ProjectRole>();
   for (const m of d.members as Array<Record<string, unknown>>) {
@@ -98,7 +111,7 @@ export function sanitizeProject(raw: unknown): ProjectInput {
   if (byId.size > PROJECT_MEMBERS_MAX) throw badRequest(`Tối đa ${PROJECT_MEMBERS_MAX} thành viên mỗi dự án.`);
   const members = [...byId].map(([memberId, role]) => ({ memberId, role }));
   if (!members.some((m) => m.role === 'manager')) throw badRequest('Dự án cần ít nhất một người quản lý.');
-  return { name, description, members };
+  return { name, description, kind, startsOn, endsOn, members };
 }
 
 export function sanitizeComment(raw: unknown): string {

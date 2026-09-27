@@ -7,7 +7,7 @@ import { logEvent } from '../db/log';
 import {
   boardRev, commenterIds, currentMemberIds, deleteProjectRow, deleteTaskRow, getProjectRow, getTaskRow, insertComment,
   insertProject, insertTask, listActivity, listTaskRows, memberNames, moveTaskRow, openAssignments, projectManagerIds,
-  projectRoleOf, tasksDueOn, updateProjectRow, updateTaskRow,
+  projectRoleOf, setProjectArchived, tasksDueOn, updateProjectRow, updateTaskRow,
   type AssigneeRow, type ProjectMemberRow, type ProjectRow, type TaskRow,
 } from '../db/tasks';
 import type { Env } from '../env';
@@ -28,6 +28,7 @@ const iso = (utc: string) => `${utc.replace(' ', 'T')}Z`;
 const person = (id: number, fullName: string): TaskPerson => ({ memberId: String(id), fullName });
 const linkTo = (id: number) => `/tasks?task=${id}`;
 const clip = (s: string, n = 200) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+const ARCHIVED = 'Dự án đã lưu trữ nên chỉ xem được.';
 
 function toCard(r: TaskRow, assignees: AssigneeRow[]): TaskCard {
   return {
@@ -55,6 +56,12 @@ function toProject(p: ProjectRow, members: ProjectMemberRow[]): Project {
     id: p.id,
     name: p.name,
     description: p.description,
+    kind: p.kind,
+    genName: p.gen_name,
+    genCurrent: p.gen_current === 1,
+    startsOn: p.starts_on,
+    endsOn: p.ends_on,
+    archivedAt: p.archived_at ? iso(p.archived_at) : null,
     members: members.map((m) => ({ memberId: String(m.member_id), fullName: m.full_name, role: m.role })),
     createdBy: person(p.created_by, p.created_by_name),
   };
@@ -77,11 +84,11 @@ async function loadProject(env: Env, id: number): Promise<{ project: ProjectRow;
   return { project, members };
 }
 
-/** What the caller may do on this task, from their role in its project. */
-async function accessTo(env: Env, me: Me, row: TaskRow, assignees: AssigneeRow[]): Promise<TaskAccess> {
+/** What the caller may do on this task, from their role in its project (nothing once it is archived). */
+async function accessTo(env: Env, me: Me, row: TaskRow, assignees: AssigneeRow[]): Promise<TaskAccess & { archived: boolean }> {
   const meId = Number(me.memberId);
-  const role = await projectRoleOf(env.DB, row.project_id, meId);
-  return taskAccess(role, can(me, 'tasks.manage'), assignees.some((a) => a.member_id === meId));
+  const { role, archived } = await projectRoleOf(env.DB, row.project_id, meId);
+  return { ...taskAccess(role, can(me, 'tasks.manage'), assignees.some((a) => a.member_id === meId), archived), archived };
 }
 
 /**
@@ -183,9 +190,10 @@ export async function createProject(env: Env, me: Me, raw: unknown): Promise<Pro
 /** Its managers or tasks.manage. Someone with unfinished tasks cannot be removed until they are reassigned. */
 export async function updateProject(env: Env, me: Me, id: number, raw: unknown): Promise<Project> {
   mustBeCurrent(me);
-  const { members } = await loadProject(env, id);
+  const { project, members } = await loadProject(env, id);
   const role = members.find((m) => m.member_id === Number(me.memberId))?.role ?? null;
   if (!canManageProject(role, can(me, 'tasks.manage'))) throw forbidden(`updateProject #${id}`);
+  if (project.archived_at) throw badRequest(ARCHIVED);
   const input = sanitizeProject(raw);
   const before = members.map((m) => m.member_id);
   await checkProjectMembers(env, input, before);
@@ -216,15 +224,33 @@ export async function deleteProject(env: Env, me: Me, id: number): Promise<Ok> {
   return { success: true };
 }
 
+/**
+ * Its managers or tasks.manage. Archiving keeps every task and comment, makes
+ * the project read-only for everyone and drops it from counts and reminders.
+ */
+export async function archiveProject(env: Env, me: Me, id: number, archived: unknown): Promise<Project> {
+  mustBeCurrent(me);
+  if (typeof archived !== 'boolean') throw badRequest('Yêu cầu không hợp lệ.');
+  const { project, members } = await loadProject(env, id);
+  const role = members.find((m) => m.member_id === Number(me.memberId))?.role ?? null;
+  if (!canManageProject(role, can(me, 'tasks.manage'))) throw forbidden(`archiveProject #${id}`);
+  if (Boolean(project.archived_at) !== archived) {
+    await setProjectArchived(env.DB, id, archived);
+    await logEvent(env.DB, 'INFO', archived ? 'ARCHIVE_PROJECT' : 'REOPEN_PROJECT', `#${id} "${project.name}"`, me.fullName);
+  }
+  return projectOut(env, id);
+}
+
 // --- Tasks -------------------------------------------------------------------
 
 /** A project's managers or tasks.manage; assignees must be in the project. */
 export async function createTask(env: Env, me: Me, projectId: number, raw: unknown): Promise<Task> {
   mustBeCurrent(me);
   if (!Number.isInteger(projectId) || projectId <= 0) throw badRequest('Dự án không hợp lệ.');
-  const { members } = await loadProject(env, projectId);
+  const { project, members } = await loadProject(env, projectId);
   const role: ProjectRole | null = members.find((m) => m.member_id === Number(me.memberId))?.role ?? null;
   if (!canManageProject(role, can(me, 'tasks.manage'))) throw forbidden(`createTask in project #${projectId}`);
+  if (project.archived_at) throw badRequest(ARCHIVED);
   const input = sanitizeTask(raw);
   await checkAssignees(env, projectId, input);
   const id = await insertTask(env.DB, projectId, input, Number(me.memberId));
@@ -238,7 +264,9 @@ export async function createTask(env: Env, me: Me, projectId: number, raw: unkno
 export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Promise<Task> {
   mustBeCurrent(me);
   const { row, assignees } = await load(env, id);
-  if (!(await accessTo(env, me, row, assignees)).isReviewer) throw forbidden(`updateTask #${id}`);
+  const access = await accessTo(env, me, row, assignees);
+  if (access.archived) throw badRequest(ARCHIVED);
+  if (!access.isReviewer) throw forbidden(`updateTask #${id}`);
   const input = sanitizeTask(raw);
   const before: TaskInput = {
     title: row.title,
@@ -284,7 +312,9 @@ export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Pr
 export async function deleteTask(env: Env, me: Me, id: number): Promise<Ok> {
   mustBeCurrent(me);
   const { row, assignees } = await load(env, id);
-  if (!(await accessTo(env, me, row, assignees)).isReviewer) throw forbidden(`deleteTask #${id}`);
+  const access = await accessTo(env, me, row, assignees);
+  if (access.archived) throw badRequest(ARCHIVED);
+  if (!access.isReviewer) throw forbidden(`deleteTask #${id}`);
   await deleteTaskRow(env.DB, id);
   await logEvent(env.DB, 'INFO', 'DELETE_TASK', `#${id} "${row.title}"`, me.fullName);
   const concerned = [...new Set([row.created_by, ...assignees.map((a) => a.member_id)])].filter((m) => m !== Number(me.memberId));
@@ -303,9 +333,11 @@ export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Prom
   if (row.status !== move.from) throw badRequest('Task vừa được người khác chuyển cột. Bảng đã được tải lại.');
   const access = await accessTo(env, me, row, assignees);
   // Rules of this task, not permissions: a 400 keeps the exact reason on screen.
-  const problem = access.canComment
-    ? taskMoveProblem(move.from, move.to, access, move.note)
-    : 'Bạn không thuộc dự án này nên chỉ xem được.';
+  const problem = access.archived
+    ? ARCHIVED
+    : access.canComment
+      ? taskMoveProblem(move.from, move.to, access, move.note)
+      : 'Bạn không thuộc dự án này nên chỉ xem được.';
   if (problem) throw badRequest(problem);
   if (!(await moveTaskRow(env.DB, id, move.from, move.to, meId, move.note ?? ''))) {
     throw badRequest('Task vừa được người khác chuyển cột. Bảng đã được tải lại.');
@@ -344,7 +376,9 @@ export async function commentTask(env: Env, me: Me, id: number, raw: unknown): P
   mustBeCurrent(me);
   const body = sanitizeComment(raw);
   const [{ row, assignees }, commenters] = await Promise.all([load(env, id), commenterIds(env.DB, id)]);
-  if (!(await accessTo(env, me, row, assignees)).canComment) throw badRequest('Chỉ thành viên dự án mới bình luận được.');
+  const access = await accessTo(env, me, row, assignees);
+  if (access.archived) throw badRequest(ARCHIVED);
+  if (!access.canComment) throw badRequest('Chỉ thành viên dự án mới bình luận được.');
   const meId = Number(me.memberId);
   await insertComment(env.DB, id, meId, body);
   // The task's people (creator, assignees) and anyone already in the discussion; never the writer.

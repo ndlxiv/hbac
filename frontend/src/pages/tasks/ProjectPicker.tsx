@@ -1,5 +1,5 @@
 import type { Project } from '@hbac/contract';
-import { Check, ChevronDown, Eye, Search, UserRound } from 'lucide-react';
+import { Archive, Check, ChevronDown, ChevronRight, Eye, Search, UserRound } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fold } from '../members/directory-filter';
 import type { View } from './task-board';
@@ -10,12 +10,14 @@ interface Option {
   /** Unfinished tasks: in the project, or assigned to me for "Việc của tôi". */
   open: number;
   readOnly: boolean;
+  archived: boolean;
 }
 
 /**
  * Which board to show: "Việc của tôi", then the projects I am in, then the
- * others (read-only for me). A searchable dropdown rather than a row of tabs,
- * so it stays one line however many projects the club has (as in OpenProject).
+ * others (read-only for me), then the archived ones (folded away unless
+ * searching). A searchable dropdown rather than a row of tabs, so it stays one
+ * line however many projects the club has (as in OpenProject).
  */
 export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChange }: {
   view: View;
@@ -29,22 +31,31 @@ export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChang
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
+  const [showArchived, setShowArchived] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
 
   const groups = useMemo(() => {
     const needle = fold(q.trim());
     const match = (s: string) => !needle || fold(s).includes(needle);
-    const option = (p: Project, readOnly: boolean): Option => ({ view: p.id, label: p.name, open: openCount.get(p.id) ?? 0, readOnly });
-    const mine = projects.filter((p) => p.members.some((m) => m.memberId === meId));
-    const others = projects.filter((p) => !mine.includes(p));
-    return [
-      { title: null, items: match('Việc của tôi') ? [{ view: 'mine' as const, label: 'Việc của tôi', open: myOpen, readOnly: false }] : [] },
-      { title: 'Dự án của tôi', items: mine.filter((p) => match(p.name)).map((p) => option(p, false)) },
-      { title: 'Dự án khác', items: others.filter((p) => match(p.name)).map((p) => option(p, true)) },
-    ].filter((g) => g.items.length > 0);
-  }, [projects, meId, openCount, myOpen, q]);
-  const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
+    const option = (p: Project, readOnly: boolean): Option => ({
+      view: p.id, label: p.name, open: p.archivedAt ? 0 : (openCount.get(p.id) ?? 0), readOnly, archived: Boolean(p.archivedAt),
+    });
+    const live = projects.filter((p) => !p.archivedAt);
+    const mine = live.filter((p) => p.members.some((m) => m.memberId === meId));
+    const others = live.filter((p) => !mine.includes(p));
+    const archived = projects.filter((p) => p.archivedAt && match(p.name));
+    return {
+      archivedCount: archived.length,
+      list: [
+        { title: null, items: match('Việc của tôi') ? [{ view: 'mine' as const, label: 'Việc của tôi', open: myOpen, readOnly: false, archived: false }] : [] },
+        { title: 'Dự án của tôi', items: mine.filter((p) => match(p.name)).map((p) => option(p, false)) },
+        { title: 'Dự án khác', items: others.filter((p) => match(p.name)).map((p) => option(p, true)) },
+        { title: 'Đã lưu trữ', items: needle || showArchived ? archived.map((p) => option(p, false)) : [] },
+      ].filter((g) => g.items.length > 0),
+    };
+  }, [projects, meId, openCount, myOpen, q, showArchived]);
+  const flat = useMemo(() => groups.list.flatMap((g) => g.items), [groups]);
 
   const current = view === 'mine' ? 'Việc của tôi' : (projects.find((p) => p.id === view)?.name ?? 'Chọn dự án');
 
@@ -52,6 +63,7 @@ export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChang
     if (!open) return;
     setQ('');
     setActive(0);
+    setShowArchived(false);
     // Phones: no auto-focus, so the keyboard does not cover the list on opening.
     if (window.matchMedia('(min-width: 640px)').matches) search.current?.focus();
     const outside = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
@@ -112,7 +124,7 @@ export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChang
           </label>
           <ul id="project-options" role="listbox" aria-label="Dự án" className="mt-2 max-h-[min(55dvh,24rem)] overflow-y-auto">
             {flat.length === 0 && <li className="py-6 text-center text-sm text-slate-400">Không có dự án khớp</li>}
-            {groups.map((g) => (
+            {groups.list.map((g) => (
               <li key={g.title ?? 'mine'} role="presentation">
                 {g.title && <p className="px-2.5 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-wide text-slate-400">{g.title}</p>}
                 <ul role="presentation">
@@ -133,6 +145,7 @@ export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChang
                       >
                         <span className="min-w-0 flex-1 truncate">{o.label}</span>
                         {o.readOnly && <Eye size={14} aria-label="Chỉ xem" className="shrink-0 text-slate-400" />}
+                        {o.archived && <Archive size={14} aria-label="Đã lưu trữ" className="shrink-0 text-slate-400" />}
                         {o.open > 0 && <span className="shrink-0 text-xs tabular-nums text-slate-400">{o.open}</span>}
                         <Check size={15} className={`shrink-0 ${selected ? 'text-brand-600 dark:text-brand-400' : 'invisible'}`} />
                       </li>
@@ -142,6 +155,15 @@ export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChang
               </li>
             ))}
           </ul>
+          {!q.trim() && !showArchived && groups.archivedCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowArchived(true)}
+              className="mt-1 flex w-full items-center gap-1.5 rounded-lg border-t border-slate-100 px-2.5 py-2 text-left text-xs font-bold text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:border-navy-700 dark:hover:bg-navy-700 dark:hover:text-slate-200"
+            >
+              <ChevronRight size={14} /> Đã lưu trữ ({groups.archivedCount})
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -2,7 +2,7 @@ import {
   friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type TaskActivity, type TaskDetail, type TaskStatus,
 } from '@hbac/contract';
 import {
-  ArrowRight, CalendarClock, Check, Eye, Flag, Loader2, Pencil, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
+  Archive, ArrowRight, CalendarClock, Check, Eye, Flag, Loader2, Pencil, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
@@ -227,7 +227,7 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
             {projectName && <span className="truncate text-xs font-semibold text-slate-400">{projectName}</span>}
             {!actor.canComment && (
               <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-navy-700 dark:text-slate-300">
-                <Eye size={12} /> Chỉ xem
+                {actor.archived ? <><Archive size={12} /> Đã lưu trữ</> : <><Eye size={12} /> Chỉ xem</>}
               </span>
             )}
           </p>

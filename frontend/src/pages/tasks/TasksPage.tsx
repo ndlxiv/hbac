@@ -1,25 +1,27 @@
 import { canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
-import { Eye, FolderPlus, Link2, Loader2, MessageSquare, Plus, Search, SquareKanban, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, Eye, FolderPlus, Link2, Loader2, MessageSquare, Plus, Search, SquareKanban, Users, X } from 'lucide-react';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { useTasks } from '../../services/queries';
-import { ProjectEditor } from './ProjectEditor';
+import { ProjectEditor, useProjectArchiver } from './ProjectEditor';
 import { ProjectPicker } from './ProjectPicker';
-import { dueState, filterCards, groupByStatus, vnToday, type View } from './task-board';
+import { archiveHint, dueState, filterCards, groupByStatus, projectMeta, vnToday, type View } from './task-board';
 import { Avatars, DueBadge, HighFlag, STATUS_DOT } from './TaskBits';
 import { TaskDialog } from './TaskDialog';
 import { TaskEditor } from './TaskEditor';
 import { useTaskMover } from './use-task-mover';
 
 /** Memoised: a drag, a column highlight or a refetch re-renders only the cards that changed. */
-const Card = memo(function Card({ card, projectName, today, dragging, onOpen, onDragStart, onDragEnd }: {
+const Card = memo(function Card({ card, projectName, today, dragging, locked, onOpen, onDragStart, onDragEnd }: {
   card: TaskCard;
   /** Shown in "Việc của tôi", where cards from several projects sit together. */
   projectName: string | null;
   today: string;
   dragging: boolean;
+  /** In an archived project: opens, never drags. */
+  locked: boolean;
   onOpen: (id: number) => void;
   onDragStart: (id: number) => void;
   onDragEnd: () => void;
@@ -27,7 +29,7 @@ const Card = memo(function Card({ card, projectName, today, dragging, onOpen, on
   return (
     <button
       type="button"
-      draggable
+      draggable={!locked}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', String(card.id));
@@ -87,6 +89,7 @@ export function TasksPage() {
   const me = member?.memberId ?? '';
   const manageAll = can('tasks.manage');
   const { moveTo, canMove } = useTaskMover();
+  const archiver = useProjectArchiver();
   // One layout in the DOM, not both: the board is ~4x the nodes of one tab.
   const wide = useMediaQuery('(min-width: 1024px)');
   const [params, setParams] = useSearchParams();
@@ -111,24 +114,33 @@ export function TasksPage() {
     return 'mine';
   }, [param, projects, openId, cards]);
 
-  // Unfinished tasks per project, and mine, for the picker.
+  const archivedIds = useMemo(() => new Set(projects.filter((p) => p.archivedAt).map((p) => p.id)), [projects]);
+  // Unfinished tasks per project, and mine (archived projects aside), for the picker.
   const { openCount, myOpen } = useMemo(() => {
     const counts = new Map<number, number>();
     let mine = 0;
     for (const c of cards ?? []) {
       if (c.status === 'done') continue;
       counts.set(c.projectId, (counts.get(c.projectId) ?? 0) + 1);
-      if (c.assignees.some((a) => a.memberId === me)) mine += 1;
+      if (c.assignees.some((a) => a.memberId === me) && !archivedIds.has(c.projectId)) mine += 1;
     }
     return { openCount: counts, myOpen: mine };
-  }, [cards, me]);
+  }, [cards, me, archivedIds]);
   const project = typeof view === 'number' ? (projects.find((p) => p.id === view) ?? null) : null;
   const myRole = project?.members.find((m) => m.memberId === me)?.role ?? null;
-  const canManage = canManageProject(myRole, manageAll);
+  const archived = Boolean(project?.archivedAt);
+  // Archiving and reopening are the managers'; while archived nobody changes anything else.
+  const canArchive = project !== null && canManageProject(myRole, manageAll);
+  const canManage = canArchive && !archived;
   const readOnly = project !== null && myRole === null && !manageAll;
+  const meta = project ? projectMeta(project) : '';
+  const hint = project && canArchive ? archiveHint(project, today) : null;
   const names = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects]);
 
-  const groups = useMemo(() => groupByStatus(filterCards(cards ?? [], { view, q, meId: me })), [cards, view, q, me]);
+  const groups = useMemo(
+    () => groupByStatus(filterCards(cards ?? [], { view, q, meId: me, archived: archivedIds })),
+    [cards, view, q, me, archivedIds],
+  );
 
   const setParam = useCallback(
     (key: string, value: string | null, replace = false) =>
@@ -168,6 +180,7 @@ export function TasksPage() {
         projectName={view === 'mine' ? (names.get(c.projectId) ?? null) : null}
         today={today}
         dragging={dragId === c.id}
+        locked={archivedIds.has(c.projectId)}
         onOpen={open}
         onDragStart={setDragId}
         onDragEnd={endDrag}
@@ -211,12 +224,13 @@ export function TasksPage() {
                   myOpen={myOpen}
                   onChange={(v) => setParam('project', String(v))}
                 />
-                {readOnly && (
+                {(archived || readOnly) && (
                   <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-navy-700 dark:text-slate-300">
-                    <Eye size={12} /> Chỉ xem
+                    {archived ? <><Archive size={12} /> Đã lưu trữ</> : <><Eye size={12} /> Chỉ xem</>}
                   </span>
                 )}
               </div>
+              {meta && <p className="mt-0.5 text-xs font-semibold text-slate-400">{meta}</p>}
               {project?.description && <p className="mt-0.5 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">{project.description}</p>}
             </div>
             {project && (
@@ -233,7 +247,29 @@ export function TasksPage() {
                 <Plus size={16} /> Tạo task
               </button>
             )}
+            {project && archived && canArchive && (
+              <button
+                onClick={() => void archiver.run(project, false)}
+                disabled={archiver.busy}
+                className={`${button} bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`}
+              >
+                <ArchiveRestore size={16} /> Mở lại
+              </button>
+            )}
           </div>
+
+          {project && hint && (
+            <div data-testid="archive-hint" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              <span className="min-w-0 flex-1">{hint} Lưu trữ để khỏi lẫn với việc đang làm.</span>
+              <button
+                onClick={() => void archiver.run(project, true)}
+                disabled={archiver.busy}
+                className="flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-amber-800 shadow-sm hover:bg-amber-100 disabled:opacity-60 dark:bg-navy-800 dark:text-amber-200 dark:hover:bg-navy-700"
+              >
+                <Archive size={14} /> Lưu trữ
+              </button>
+            </div>
+          )}
 
           {projects.length === 0 && view !== 'mine' ? (
             <p className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-400 dark:border-navy-700">Chưa có dự án nào</p>
@@ -304,7 +340,9 @@ export function TasksPage() {
       {projectDialog === 'new' && (
         <ProjectEditor project={null} canEdit onClose={() => setProjectDialog(null)} onSaved={(p) => setParam('project', String(p.id))} />
       )}
-      {projectDialog === 'current' && project && <ProjectEditor project={project} canEdit={canManage} onClose={() => setProjectDialog(null)} />}
+      {projectDialog === 'current' && project && (
+        <ProjectEditor project={project} canEdit={canManage} canArchive={canArchive} onClose={() => setProjectDialog(null)} />
+      )}
     </div>
   );
 }

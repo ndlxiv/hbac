@@ -1,4 +1,4 @@
-import { vnNowString, type TaskCard, type TaskPriority, type TaskStatus } from '@hbac/contract';
+import { vnNowString, type Project, type TaskCard, type TaskPriority, type TaskStatus } from '@hbac/contract';
 import { fold } from '../members/directory-filter';
 
 /** The board's pure logic: which cards show, in which column, in what order. */
@@ -29,11 +29,23 @@ export function shortDate(date: string): string {
   return `${d}/${m}`;
 }
 
-export function filterCards(cards: readonly TaskCard[], opts: { view: View; q: string; meId: string; now?: number }): TaskCard[] {
+/** '2026-10-05' as '05/10/2026'. */
+export const fullDate = (date: string) => date.split('-').reverse().join('/');
+
+/**
+ * `archived`: projects whose cards stay out of "Việc của tôi" (they are
+ * finished business); they still show on their own board.
+ */
+export function filterCards(
+  cards: readonly TaskCard[],
+  opts: { view: View; q: string; meId: string; archived?: ReadonlySet<number>; now?: number },
+): TaskCard[] {
   const needle = fold(opts.q.trim());
   const cutoff = (opts.now ?? Date.now()) - DONE_VISIBLE_DAYS * 86_400_000;
   return cards.filter((c) => {
-    if (opts.view === 'mine' ? !c.assignees.some((a) => a.memberId === opts.meId) : c.projectId !== opts.view) return false;
+    if (opts.view === 'mine') {
+      if (!c.assignees.some((a) => a.memberId === opts.meId) || opts.archived?.has(c.projectId)) return false;
+    } else if (c.projectId !== opts.view) return false;
     if (needle) return fold(c.title).includes(needle) || c.assignees.some((a) => fold(a.fullName).includes(needle));
     return c.status !== 'done' || !c.doneAt || Date.parse(c.doneAt) >= cutoff;
   });
@@ -61,4 +73,21 @@ export function groupByStatus(cards: readonly TaskCard[]): Record<TaskStatus, Ta
 export function initial(fullName: string): string {
   const parts = fullName.trim().split(/\s+/);
   return (parts[parts.length - 1]?.[0] ?? '?').toUpperCase();
+}
+
+/** One line under a project's name: which gen a team project is, or when an event runs. */
+export function projectMeta(p: Pick<Project, 'kind' | 'genName' | 'startsOn' | 'endsOn'>): string {
+  if (p.kind === 'team') return p.genName ? `Dự án ban · ${p.genName}` : 'Dự án ban';
+  if (p.startsOn && p.endsOn) return p.startsOn === p.endsOn ? fullDate(p.startsOn) : `${fullDate(p.startsOn)} → ${fullDate(p.endsOn)}`;
+  if (p.startsOn) return `Từ ${fullDate(p.startsOn)}`;
+  if (p.endsOn) return `Đến ${fullDate(p.endsOn)}`;
+  return '';
+}
+
+/** Why an open project looks finished (a team project of a past gen, an event past its end), or null. */
+export function archiveHint(p: Pick<Project, 'kind' | 'genCurrent' | 'endsOn' | 'archivedAt'>, today: string): string | null {
+  if (p.archivedAt) return null;
+  if (p.kind === 'team' && !p.genCurrent) return 'Dự án của gen trước.';
+  if (p.kind === 'event' && p.endsOn && p.endsOn < today) return `Sự kiện đã kết thúc ngày ${fullDate(p.endsOn)}.`;
+  return null;
 }

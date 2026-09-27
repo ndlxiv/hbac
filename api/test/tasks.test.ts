@@ -179,6 +179,12 @@ describe('taskAccess: what a project role allows (Plan M)', () => {
     expect(canManageProject(null, false)).toBe(false);
   });
 
+  it('lets nobody change anything in an archived project, managers included', () => {
+    for (const [role, all] of [['manager', false], ['member', false], [null, true]] as const) {
+      expect(taskAccess(role, all, true, true)).toEqual({ isAssignee: false, isReviewer: false, canComment: false });
+    }
+  });
+
   it('combines with the move rule: a reader cannot move anything', () => {
     const reader = taskAccess(null, false, false);
     expect(taskMoveProblem('todo', 'doing', reader)).not.toBeNull();
@@ -192,6 +198,9 @@ describe('sanitizeProject', () => {
     expect(sanitizeProject(base)).toEqual({
       name: 'Truyền thông HBAAC',
       description: 'Poster, video',
+      kind: 'event',
+      startsOn: null,
+      endsOn: null,
       members: [{ memberId: '3', role: 'manager' }, { memberId: '4', role: 'member' }],
     });
   });
@@ -207,5 +216,21 @@ describe('sanitizeProject', () => {
     expect(() => sanitizeProject({ ...base, members: [{ memberId: '4', role: 'owner' }] })).toThrow('không hợp lệ');
     expect(() => sanitizeProject({ ...base, members: [{ memberId: '4; DROP', role: 'manager' }] })).toThrow('không hợp lệ');
     expect(() => sanitizeProject({ ...base, name: 'x'.repeat(81) })).toThrow('80');
+  });
+
+  it('keeps an event\'s dates, in order, and drops dates from a team project', () => {
+    expect(sanitizeProject({ ...base, kind: 'event', startsOn: '2026-10-01', endsOn: '2026-11-30' })).toMatchObject({
+      kind: 'event', startsOn: '2026-10-01', endsOn: '2026-11-30',
+    });
+    expect(sanitizeProject({ ...base, kind: 'event', endsOn: '2026-11-30' })).toMatchObject({ startsOn: null, endsOn: '2026-11-30' });
+    expect(sanitizeProject({ ...base, kind: 'team', startsOn: '2026-10-01', endsOn: '2026-11-30' })).toMatchObject({
+      kind: 'team', startsOn: null, endsOn: null,
+    });
+  });
+
+  it('refuses an unknown kind, an impossible date and an end before the start', () => {
+    expect(() => sanitizeProject({ ...base, kind: 'club' })).toThrow('Loại dự án');
+    expect(() => sanitizeProject({ ...base, kind: 'event', startsOn: '2026-02-31' })).toThrow('bắt đầu');
+    expect(() => sanitizeProject({ ...base, kind: 'event', startsOn: '2026-11-30', endsOn: '2026-10-01' })).toThrow('sau ngày bắt đầu');
   });
 });

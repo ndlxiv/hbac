@@ -1,6 +1,6 @@
-import type { TaskCard } from '@hbac/contract';
+import type { Project, TaskCard } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { dueState, filterCards, groupByStatus, initial, shortDate, vnToday } from './task-board';
+import { archiveHint, dueState, filterCards, groupByStatus, initial, projectMeta, shortDate, vnToday } from './task-board';
 
 const person = (memberId: string, fullName: string) => ({ memberId, fullName });
 const card = (over: Partial<TaskCard>): TaskCard => ({
@@ -43,6 +43,36 @@ describe('filterCards', () => {
   it('"Việc của tôi" gathers what is assigned to me across projects', () => {
     expect(ids(filterCards(cards, { view: 'mine', q: '', meId: '1', now: NOW }))).toEqual([2]);
     expect(ids(filterCards(cards, { view: 'mine', q: '', meId: '2', now: NOW }))).toEqual([1, 4]);
+  });
+
+  it('leaves archived projects out of "Việc của tôi" but not off their own board', () => {
+    const archived = new Set([1]);
+    expect(ids(filterCards(cards, { view: 'mine', q: '', meId: '2', archived, now: NOW }))).toEqual([]);
+    expect(ids(filterCards(cards, { view: 1, q: '', meId: '2', archived, now: NOW }))).toEqual([1, 4]);
+  });
+});
+
+describe('project kinds and archiving', () => {
+  const p = (over: Partial<Project>): Project => ({
+    id: 1, name: 'P', description: '', kind: 'event', genName: null, genCurrent: true, startsOn: null, endsOn: null,
+    archivedAt: null, members: [], createdBy: person('1', 'An'), ...over,
+  });
+
+  it('describes a team project by its gen and an event by its dates', () => {
+    expect(projectMeta(p({ kind: 'team', genName: 'Gen 8' }))).toBe('Dự án ban · Gen 8');
+    expect(projectMeta(p({ startsOn: '2026-10-01', endsOn: '2026-11-30' }))).toBe('01/10/2026 → 30/11/2026');
+    expect(projectMeta(p({ startsOn: '2026-10-15', endsOn: '2026-10-15' }))).toBe('15/10/2026');
+    expect(projectMeta(p({ endsOn: '2026-11-30' }))).toBe('Đến 30/11/2026');
+    expect(projectMeta(p({}))).toBe('');
+  });
+
+  it('suggests archiving a past gen\'s team project and an event past its end, once', () => {
+    const today = '2026-12-01';
+    expect(archiveHint(p({ kind: 'team', genCurrent: false }), today)).toBe('Dự án của gen trước.');
+    expect(archiveHint(p({ kind: 'team', genCurrent: true }), today)).toBeNull();
+    expect(archiveHint(p({ endsOn: '2026-11-30' }), today)).toBe('Sự kiện đã kết thúc ngày 30/11/2026.');
+    expect(archiveHint(p({ endsOn: '2026-12-01' }), today)).toBeNull();
+    expect(archiveHint(p({ endsOn: '2026-11-30', archivedAt: '2026-12-01T00:00:00Z' }), today)).toBeNull();
   });
 });
 

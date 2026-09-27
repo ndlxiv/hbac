@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 96 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 97 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -318,6 +318,16 @@ read-only) switches project. Modelled on OpenProject.
 | Project member | yes | yes | no |
 | Project manager, or `tasks.manage` | yes | yes | yes |
 
+- A project is a **team's** ("Dự án ban": belongs to the gen it was made in)
+  or an **event / joint project** (optional start and end dates). When the gen
+  changes, or an event is over, its managers are offered **archiving**
+  (`archiveProject`): read-only for everyone, managers included (`taskAccess`
+  with `archived`), out of "Việc của tôi", the nav count and due reminders,
+  folded under "Đã lưu trữ" in the picker, reopenable. The next gen gets a new
+  team project (decided 27/09/2026).
+- "Thêm cả ban" in the project editor adds every current holder of a role at
+  once, as members; after that people are adjusted by hand. It never syncs with
+  roles (decided 27/09/2026).
 - `tasks.manage` ("Quản lý dự án & công việc") also creates projects; the
   creator becomes a manager. Members are chosen one by one; a project keeps at
   least one manager; someone with unfinished tasks cannot be removed until they

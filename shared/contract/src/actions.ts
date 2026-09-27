@@ -168,6 +168,7 @@ export const ACTIONS = {
   createProject:        { method: 'POST',   path: '/projects',                          args: ['data'],                     auth: 'tasks.manage' },
   updateProject:        { method: 'PATCH',  path: '/projects/:projectId',               args: ['projectId', 'data'],        auth: 'session' },
   deleteProject:        { method: 'DELETE', path: '/projects/:projectId',               args: ['projectId'],                auth: 'session' },
+  archiveProject:       { method: 'POST',   path: '/projects/:projectId/archive',       args: ['projectId', 'archived'],    auth: 'session' },
   /** `since`: the revision the caller already has; the cards come back only if the board changed. */
   listTasks:            { method: 'GET',    path: '/tasks',                             args: ['since'],                    auth: 'session' },
   getTask:              { method: 'GET',    path: '/tasks/:taskId',                     args: ['taskId'],                   auth: 'session' },
@@ -286,6 +287,7 @@ export interface ApiSignatures {
   createProject: [[data: ProjectInput], Project];
   updateProject: [[projectId: number, data: ProjectInput], Project];
   deleteProject: [[projectId: number], Ok];
+  archiveProject: [[projectId: number, archived: boolean], Project];
   listTasks: [[since: number | null], TaskBoard];
   getTask: [[taskId: number], TaskDetail];
   createTask: [[projectId: number, data: TaskInput], Task];

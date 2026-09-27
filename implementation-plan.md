@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan O:** Nhiều dự án: dự án ban theo năm, sự kiện liên ban, lưu trữ (yêu cầu 27/09/2026, ĐÃ DUYỆT)
+- **Plan O:** Nhiều dự án: dự án ban theo năm, sự kiện liên ban, lưu trữ (yêu cầu 27/09/2026, ĐÃ LÀM)
 - **Plan N:** Hiện trên Google (index) và xác thực chống bot khi đăng nhập (yêu cầu 27/09/2026, ĐÃ CODE + TEST, branch `feat/seo-turnstile`, chưa deploy)
 - **Plan M:** Dự án cho bảng công việc: thành viên cùng dự án thấy task của nhau, như OpenProject (yêu cầu 27/09/2026, ĐÃ CODE + TEST, branch `feat/task-projects`, chưa deploy)
 - **Plan L:** Giao việc kiểu Kanban, đợt 1 (yêu cầu 27/09/2026, ĐÃ CODE + TEST theo 3 đề xuất, branch `feat/kanban`, chưa deploy)
@@ -20,7 +20,7 @@
 
 # Plan O: Nhiều dự án (ban theo năm + sự kiện liên ban)
 
-> **Trạng thái:** ĐÃ DUYỆT 27/09/2026. Yêu cầu 27/09/2026: "Khi có nhiều prj thì sao... có 1 prj chung
+> **Trạng thái:** ĐÃ LÀM 27/09/2026 (branch `feat/project-archive`, migration `0016`). Yêu cầu 27/09/2026: "Khi có nhiều prj thì sao... có 1 prj chung
 > coi là các task mặc định từng ban (tồn tại từ đầu năm đến cuối năm của từng ban). Trong
 > năm có các sự kiện và công việc chung kết hợp nhiều ban (HBAAC, Workshop, Prj chung...)".
 

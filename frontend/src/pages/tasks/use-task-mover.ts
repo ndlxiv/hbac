@@ -11,20 +11,24 @@ import { useMoveTask, useTasks } from '../../services/queries';
 type Movable = Pick<TaskCard, 'id' | 'title' | 'status' | 'assignees' | 'createdBy' | 'projectId'>;
 
 const READ_ONLY = 'Bạn không thuộc dự án này nên chỉ xem được.';
+const ARCHIVED = 'Dự án đã lưu trữ nên chỉ xem được.';
 
 /** What the signed-in member may do on a task, from their role in its project: the server's own rule. */
-export function useTaskAccess(): (t: Pick<TaskCard, 'assignees' | 'projectId'>) => TaskAccess {
+export function useTaskAccess(): (t: Pick<TaskCard, 'assignees' | 'projectId'>) => TaskAccess & { archived: boolean } {
   const { member, can } = useAuth();
   const { data } = useTasks();
   const me = member?.memberId ?? '';
   const manageAll = can('tasks.manage');
-  const roles = useMemo(
-    () => new Map((data?.projects ?? []).map((p) => [p.id, p.members.find((m) => m.memberId === me)?.role ?? null])),
+  const projects = useMemo(
+    () => new Map((data?.projects ?? []).map((p) => [p.id, { role: p.members.find((m) => m.memberId === me)?.role ?? null, archived: Boolean(p.archivedAt) }])),
     [data, me],
   );
   return useCallback(
-    (t) => taskAccess(roles.get(t.projectId) ?? null, manageAll, t.assignees.some((a) => a.memberId === me)),
-    [roles, manageAll, me],
+    (t) => {
+      const archived = projects.get(t.projectId)?.archived ?? false;
+      return { ...taskAccess(projects.get(t.projectId)?.role ?? null, manageAll, t.assignees.some((a) => a.memberId === me), archived), archived };
+    },
+    [projects, manageAll, me],
   );
 }
 
@@ -42,6 +46,7 @@ export function useTaskMover() {
 
   const problemOf = (t: Movable, to: TaskStatus) => {
     const access = accessOf(t);
+    if (access.archived) return ARCHIVED;
     return access.canComment ? taskMoveProblem(t.status, to, access, 'note') : READ_ONLY;
   };
   const canMove = (t: Movable, to: TaskStatus) => problemOf(t, to) === null;

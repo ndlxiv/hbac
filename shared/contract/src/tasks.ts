@@ -6,6 +6,9 @@
  * tasks and are assigned; only its managers create, edit, review and delete
  * tasks and manage its members. Holders of `tasks.manage` create projects and
  * act as a manager everywhere. Alumni see nothing.
+ *
+ * A project is a team's (one gen, then archived and replaced) or an event /
+ * joint project (optional dates). An archived project is read-only for all.
  */
 
 export type TaskStatus = 'todo' | 'doing' | 'review' | 'done';
@@ -58,6 +61,10 @@ export type ProjectRole = 'manager' | 'member';
 
 export const PROJECT_ROLE_LABEL: Record<ProjectRole, string> = { manager: 'Quản lý', member: 'Thành viên' };
 
+export type ProjectKind = 'team' | 'event';
+
+export const PROJECT_KIND_LABEL: Record<ProjectKind, string> = { team: 'Dự án ban', event: 'Sự kiện, dự án chung' };
+
 /** How the caller relates to a task. A reviewer is a manager of its project or a holder of tasks.manage. */
 export interface TaskActor {
   isAssignee: boolean;
@@ -73,9 +80,11 @@ export interface TaskAccess extends TaskActor {
 /**
  * The one access rule, used by the server to decide and by the UI to offer
  * only what will succeed. `role` is the caller's role in the task's project
- * (null when not a member); `manageAll` is holding tasks.manage.
+ * (null when not a member); `manageAll` is holding tasks.manage. Nobody
+ * changes anything in an archived project.
  */
-export function taskAccess(role: ProjectRole | null, manageAll: boolean, assigned: boolean): TaskAccess {
+export function taskAccess(role: ProjectRole | null, manageAll: boolean, assigned: boolean, archived = false): TaskAccess {
+  if (archived) return { isAssignee: false, isReviewer: false, canComment: false };
   return {
     isAssignee: assigned && role !== null,
     isReviewer: role === 'manager' || manageAll,
@@ -83,7 +92,10 @@ export function taskAccess(role: ProjectRole | null, manageAll: boolean, assigne
   };
 }
 
-/** Create tasks in a project, edit its details and members: its managers and tasks.manage holders. */
+/**
+ * Create tasks in a project, edit its details and members, archive or reopen
+ * it: its managers and tasks.manage holders (only reopening while archived).
+ */
 export const canManageProject = (role: ProjectRole | null, manageAll: boolean) => role === 'manager' || manageAll;
 
 /**
@@ -132,6 +144,16 @@ export interface Project {
   id: number;
   name: string;
   description: string;
+  kind: ProjectKind;
+  /** A team project's gen, set when it is created (or turned into one). */
+  genName: string | null;
+  /** False once the club has moved to a newer gen: time to archive it. */
+  genCurrent: boolean;
+  /** Vietnam calendar dates 'YYYY-MM-DD'; events only. */
+  startsOn: string | null;
+  endsOn: string | null;
+  /** ISO instant, or null while open. */
+  archivedAt: string | null;
   /** Managers first, then by name. */
   members: ProjectMember[];
   createdBy: TaskPerson;
@@ -140,6 +162,10 @@ export interface Project {
 export interface ProjectInput {
   name: string;
   description: string;
+  kind: ProjectKind;
+  /** Ignored for a team project. */
+  startsOn: string | null;
+  endsOn: string | null;
   members: Array<{ memberId: string; role: ProjectRole }>;
 }
 

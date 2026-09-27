@@ -1,27 +1,61 @@
-import { friendlyError, PROJECT_ROLE_LABEL, type Project, type ProjectRole } from '@hbac/contract';
-import { Loader2, Search, Trash2, X } from 'lucide-react';
+import { friendlyError, PROJECT_KIND_LABEL, PROJECT_ROLE_LABEL, type Project, type ProjectKind, type ProjectRole } from '@hbac/contract';
+import { Archive, Loader2, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useAppData, useDeleteProject, useSaveProject } from '../../services/queries';
+import { useAppData, useArchiveProject, useDeleteProject, useSaveProject } from '../../services/queries';
 import { fold } from '../members/directory-filter';
-import { initial } from './task-board';
+import { initial, projectMeta } from './task-board';
 
 const FIELD =
   'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100';
 const LABEL = 'mb-1 block text-xs font-semibold text-slate-600 dark:text-slate-300';
 const ROLES: ProjectRole[] = ['manager', 'member'];
+const KINDS: ProjectKind[] = ['team', 'event'];
+
+/**
+ * Archiving (read-only for everyone, out of "Việc của tôi" and reminders) and
+ * reopening. Archiving asks first; reopening just does it.
+ */
+export function useProjectArchiver() {
+  const archive = useArchiveProject();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const handleAuthError = useAuthGuard();
+  const run = async (project: Project, archived: boolean): Promise<boolean> => {
+    if (
+      archived &&
+      !(await confirm(`Lưu trữ "${project.name}"? Dự án chỉ còn xem được, task và bình luận vẫn giữ nguyên. Mở lại được khi cần.`, {
+        title: 'Lưu trữ dự án',
+        confirmText: 'Lưu trữ',
+      }))
+    ) {
+      return false;
+    }
+    try {
+      await archive.mutateAsync({ id: project.id, archived });
+      toast.success(archived ? 'Đã lưu trữ dự án' : 'Đã mở lại dự án');
+      return true;
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+      return false;
+    }
+  };
+  return { run, busy: archive.isPending };
+}
 
 /**
  * A project's details and members. Its managers (and tasks.manage holders)
  * edit; everyone else sees who is in it. project = null creates one, with the
  * creator already a manager.
  */
-export function ProjectEditor({ project, canEdit, onClose, onSaved }: {
+export function ProjectEditor({ project, canEdit, canArchive = false, onClose, onSaved }: {
   project: Project | null;
   canEdit: boolean;
+  /** Its managers: archive it from here (reopening is on the board). */
+  canArchive?: boolean;
   onClose: () => void;
   onSaved?: (p: Project) => void;
 }) {
@@ -29,11 +63,15 @@ export function ProjectEditor({ project, canEdit, onClose, onSaved }: {
   const { data: appData } = useAppData();
   const save = useSaveProject();
   const del = useDeleteProject();
+  const archiver = useProjectArchiver();
   const toast = useToast();
   const confirm = useConfirm();
   const handleAuthError = useAuthGuard();
   const [name, setName] = useState(project?.name ?? '');
   const [description, setDescription] = useState(project?.description ?? '');
+  const [kind, setKind] = useState<ProjectKind>(project?.kind ?? 'team');
+  const [startsOn, setStartsOn] = useState(project?.startsOn ?? '');
+  const [endsOn, setEndsOn] = useState(project?.endsOn ?? '');
   const [roles, setRoles] = useState<Map<string, ProjectRole>>(
     () => new Map(project ? project.members.map((m) => [m.memberId, m.role]) : member ? [[member.memberId, 'manager' as const]] : []),
   );
@@ -51,6 +89,33 @@ export function ProjectEditor({ project, canEdit, onClose, onSaved }: {
     const extra = (project?.members ?? []).filter((m) => !current.some((c) => c.memberId === m.memberId));
     return [...current, ...extra].sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi'));
   }, [appData, project]);
+  // "Thêm cả ban": every role current members hold, with its holders.
+  const teams = useMemo(() => {
+    const byRole = new Map<number, { name: string; ids: string[] }>();
+    for (const m of appData?.members ?? []) {
+      if (!m.active || m.status !== 'active') continue;
+      for (const r of m.roles) {
+        const t = byRole.get(r.id) ?? { name: r.name, ids: [] };
+        t.ids.push(m.memberId);
+        byRole.set(r.id, t);
+      }
+    }
+    return [...byRole.entries()].map(([id, t]) => ({ id, ...t })).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  }, [appData]);
+  const addTeam = (roleId: number) => {
+    const team = teams.find((t) => t.id === roleId);
+    if (!team) return;
+    const fresh = team.ids.filter((id) => !roles.has(id));
+    if (fresh.length === 0) return toast.info(`Mọi người của ${team.name} đã có trong dự án`);
+    // Added once, as members; after that each person is adjusted by hand (decided 27/09/2026).
+    setRoles((r) => {
+      const next = new Map(r);
+      for (const id of fresh) next.set(id, 'member');
+      return next;
+    });
+    toast.success(`Đã thêm ${fresh.length} người của ${team.name}`);
+  };
+
   const shown = useMemo(() => {
     const needle = fold(q.trim());
     // Chosen people first, so the list reads as "who is in it" before "who could be".
@@ -70,7 +135,15 @@ export function ProjectEditor({ project, canEdit, onClose, onSaved }: {
   const submit = async () => {
     if (!name.trim()) return toast.error('Nhập tên dự án');
     if (![...roles.values()].includes('manager')) return toast.error('Dự án cần ít nhất một người quản lý');
-    const data = { name, description, members: [...roles].map(([memberId, role]) => ({ memberId, role })) };
+    if (kind === 'event' && startsOn && endsOn && endsOn < startsOn) return toast.error('Ngày kết thúc phải sau ngày bắt đầu');
+    const data = {
+      name,
+      description,
+      kind,
+      startsOn: kind === 'event' ? startsOn || null : null,
+      endsOn: kind === 'event' ? endsOn || null : null,
+      members: [...roles].map(([memberId, role]) => ({ memberId, role })),
+    };
     try {
       const saved = await save.mutateAsync({ id: project?.id ?? null, data });
       toast.success(project ? 'Đã lưu dự án' : 'Đã tạo dự án');
@@ -108,6 +181,17 @@ export function ProjectEditor({ project, canEdit, onClose, onSaved }: {
             {!project ? 'Tạo dự án' : canEdit ? 'Sửa dự án' : project.name}
           </p>
           <div className="flex shrink-0 items-center">
+            {project && canArchive && !project.archivedAt && (
+              <button
+                onClick={() => void archiver.run(project, true).then((done) => done && onClose())}
+                disabled={archiver.busy}
+                aria-label="Lưu trữ dự án"
+                title="Lưu trữ dự án"
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-60 dark:hover:bg-navy-700 dark:hover:text-slate-200"
+              >
+                <Archive size={17} />
+              </button>
+            )}
             {project && canEdit && (
               <button onClick={() => void remove()} aria-label="Xoá dự án" className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10">
                 <Trash2 size={17} />
@@ -121,6 +205,7 @@ export function ProjectEditor({ project, canEdit, onClose, onSaved }: {
 
         {!canEdit && project ? (
           <div className="space-y-4 overflow-y-auto p-5">
+            {projectMeta(project) && <p className="text-xs font-semibold text-slate-400">{projectMeta(project)}</p>}
             {project.description && <p className="whitespace-pre-wrap break-words text-sm text-slate-600 dark:text-slate-300">{project.description}</p>}
             <ul className="divide-y divide-slate-100 dark:divide-navy-700/60" data-testid="project-members">
               {project.members.map((m) => (
@@ -142,6 +227,37 @@ export function ProjectEditor({ project, canEdit, onClose, onSaved }: {
                 <input id="project-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Truyền thông HBAAC" className={FIELD} />
               </div>
               <div>
+                <p className={LABEL}>Loại dự án</p>
+                <div role="radiogroup" aria-label="Loại dự án" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
+                  {KINDS.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      role="radio"
+                      aria-checked={kind === k}
+                      onClick={() => setKind(k)}
+                      className={`rounded-lg px-2 py-2 text-xs font-bold transition-colors ${
+                        kind === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      {PROJECT_KIND_LABEL[k]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {kind === 'event' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="project-start" className={LABEL}>Bắt đầu</label>
+                    <input id="project-start" type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} className={FIELD} />
+                  </div>
+                  <div>
+                    <label htmlFor="project-end" className={LABEL}>Kết thúc</label>
+                    <input id="project-end" type="date" value={endsOn} min={startsOn || undefined} onChange={(e) => setEndsOn(e.target.value)} className={FIELD} />
+                  </div>
+                </div>
+              )}
+              <div>
                 <label htmlFor="project-desc" className={LABEL}>Mô tả</label>
                 <textarea id="project-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} rows={2} className={`${FIELD} resize-none`} />
               </div>
@@ -149,11 +265,28 @@ export function ProjectEditor({ project, canEdit, onClose, onSaved }: {
                 <p className={LABEL}>
                   Thành viên dự án <span className="text-brand-600 dark:text-brand-400">({roles.size})</span>
                 </p>
-                <label className="relative block">
-                  <span className="sr-only">Tìm thành viên</span>
-                  <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm thành viên" className={`${FIELD} pl-9`} />
-                </label>
+                <div className="flex gap-2">
+                  <label className="relative block min-w-0 flex-1">
+                    <span className="sr-only">Tìm thành viên</span>
+                    <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm thành viên" className={`${FIELD} pl-9`} />
+                  </label>
+                  {teams.length > 0 && (
+                    <select
+                      aria-label="Thêm cả ban"
+                      value=""
+                      onChange={(e) => e.target.value && addTeam(Number(e.target.value))}
+                      className="w-40 shrink-0 rounded-xl border border-slate-200 bg-white py-2.5 pl-3 pr-9 text-sm font-semibold text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
+                    >
+                      <option value="">Thêm cả ban</option>
+                      {teams.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name} ({t.ids.length})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
                 <ul className="max-h-72 space-y-1.5 overflow-y-auto">
                   {shown.map((p) => {
                     const role = roles.get(p.memberId);
