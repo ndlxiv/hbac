@@ -129,18 +129,21 @@ export function EventDetailPage() {
             </button>
           </div>
         </div>
-        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-slate-500 dark:text-slate-400">
-          <li className="flex items-center gap-1.5 tabular-nums"><Clock size={15} className="text-slate-400" /> {wallTime(e.startsAt)}</li>
-          {e.location && <li className="flex items-center gap-1.5"><MapPin size={15} className="text-slate-400" /> {e.location}</li>}
-          <li className="flex items-center gap-1.5"><Users size={15} className="text-slate-400" /> {e.audienceLabel}</li>
-          <li className="flex items-center gap-1.5"><Timer size={15} className="text-slate-400" /> Muộn sau {e.lateMinutes} phút</li>
-        </ul>
-        <Link
-          to={`/events/${e.id}/present`}
-          className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 sm:inline-flex sm:w-auto"
-        >
-          <Presentation size={17} /> Trình chiếu QR check-in
-        </Link>
+        {/* Details on the left, presenting the QR in the bottom-right corner (full width on phones). */}
+        <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <ul className="flex min-w-0 flex-wrap gap-x-4 gap-y-1.5 text-sm text-slate-500 dark:text-slate-400">
+            <li className="flex items-center gap-1.5 tabular-nums"><Clock size={15} className="text-slate-400" /> {wallTime(e.startsAt)}</li>
+            {e.location && <li className="flex items-center gap-1.5"><MapPin size={15} className="text-slate-400" /> {e.location}</li>}
+            <li className="flex items-center gap-1.5"><Users size={15} className="text-slate-400" /> {e.audienceLabel}</li>
+            <li className="flex items-center gap-1.5"><Timer size={15} className="text-slate-400" /> Muộn sau {e.lateMinutes} phút</li>
+          </ul>
+          <Link
+            to={`/events/${e.id}/present`}
+            className="flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 sm:w-auto"
+          >
+            <Presentation size={17} /> Trình chiếu QR check-in
+          </Link>
+        </div>
       </div>
 
       <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-5 dark:border-navy-700 dark:bg-navy-800">
