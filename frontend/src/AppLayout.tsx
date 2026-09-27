@@ -1,4 +1,4 @@
-import { LogOut, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, User } from 'lucide-react';
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, User, X } from 'lucide-react';
 import { legacyPath } from '@hbac/contract';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -10,6 +10,9 @@ import { NotificationBell } from './pages/notifications/NotificationBell';
 import { navFor, paths, type NavItem } from './routes/paths';
 import { useMyProfile, usePendingCounts } from './services/queries';
 import { prefetchMemberArea } from './routes/lazy-pages';
+
+/** The phone bar's four slots around "+", in order of preference among what the member can see. */
+const BAR_ORDER: NavItem['key'][] = ['portal', 'tasks', 'approvals', 'dashboard', 'events', 'members'];
 
 /**
  * The application shell: sidebar, header, mobile nav, and an <Outlet> for the
@@ -88,14 +91,13 @@ export function AppLayout() {
   const { can, isAdministrator } = auth;
   const approver = can('bills.approve');
   const visibleNav = navFor(can, auth.isAlumni);
-  // The mobile bar keeps to 5 slots; the rest go in "Thêm".
-  const primaryKeys: NavItem['key'][] = can('reports.view')
-    ? ['portal', 'dashboard', 'create', 'approvals']
-    : ['portal', 'create', 'approvals', 'settings'];
+  // Phones: every screen is in the ☰ menu at the top; the bottom bar keeps four
+  // frequent ones, two each side of "+" (Tạo bill) so the button sits in the middle.
+  const barSides = BAR_ORDER.flatMap((k) => visibleNav.filter((i) => i.key === k)).slice(0, 4);
+  const createItem = visibleNav.find((i) => i.key === 'create');
+  const mobileBar = createItem ? [...barSides.slice(0, 2), createItem, ...barSides.slice(2)] : barSides;
   // What the sidebar says you are: your first role, or plain member.
   const roleLabel = auth.member.roles?.[0]?.name ?? 'Thành viên';
-  const mobilePrimary = visibleNav.filter((i) => primaryKeys.includes(i.key));
-  const mobileMore = visibleNav.filter((i) => !primaryKeys.includes(i.key));
 
   const activeLabel = visibleNav.find((i) => location.pathname.startsWith(i.path))?.label ?? 'HBAC';
 
@@ -226,12 +228,15 @@ export function AppLayout() {
             <NotificationBell className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
             <ThemeToggle className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
             <button
-              onClick={auth.logout}
-              aria-label="Đăng xuất"
-              title="Đăng xuất"
-              className="flex h-10 w-10 items-center md:hidden justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-rose-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
+              onClick={() => setShowMore((v) => !v)}
+              aria-label="Menu"
+              aria-expanded={showMore}
+              className="relative flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700 md:hidden"
             >
-              <LogOut size={18} />
+              {showMore ? <X size={20} /> : <Menu size={20} />}
+              {!showMore && visibleNav.some((i) => badgeFor(i.key)) && (
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-navy-900" />
+              )}
             </button>
           </div>
         </header>
@@ -247,9 +252,9 @@ export function AppLayout() {
       {/* ===== Mobile bottom nav ===== */}
       <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur dark:border-navy-700 dark:bg-navy-900/95 md:hidden">
         <div className="relative flex h-16 items-stretch justify-around px-2">
-          {mobilePrimary.map((item) =>
+          {mobileBar.map((item) =>
             item.key === 'create' ? (
-              <div key={item.key} className="relative -top-6">
+              <div key={item.key} className="relative -top-6 flex flex-1 justify-center">
                 <NavLink
                   to={item.path}
                   aria-label="Tạo bill"
@@ -283,44 +288,48 @@ export function AppLayout() {
               </NavLink>
             ),
           )}
-          {mobileMore.length > 0 && (
-            <button
-              onClick={() => setShowMore(true)}
-              aria-label="Thêm"
-              className={`flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-                mobileMore.some((i) => location.pathname.startsWith(i.path))
-                  ? 'text-brand-600 dark:text-brand-400'
-                  : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
-              }`}
-            >
-              <MoreHorizontal size={24} />
-              <span className="text-[11px] font-semibold">Thêm</span>
-            </button>
-          )}
         </div>
       </nav>
 
+      {/* Phones: the whole menu, dropped from the ☰ button in the header. */}
       {showMore && (
         <div className="fixed inset-0 z-40 md:hidden">
           <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={() => setShowMore(false)} />
-          <div className="modal-in absolute bottom-0 left-0 right-0 rounded-t-3xl border-t border-slate-200 bg-white pb-safe shadow-2xl dark:border-navy-700 dark:bg-navy-900">
-            <div className="mx-auto mt-3 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-navy-700" />
-            <div className="p-3">
-              {mobileMore.map((item) => (
+          <div
+            role="dialog"
+            aria-label="Menu"
+            data-testid="mobile-menu"
+            className="modal-in absolute right-3 top-16 max-h-[calc(100dvh-5rem)] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl dark:border-navy-700 dark:bg-navy-900"
+          >
+            <nav className="grid grid-cols-3 gap-1">
+              {visibleNav.map((item) => (
                 <NavLink
                   key={item.key}
                   to={item.path}
                   className={({ isActive }) =>
-                    `flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                    `flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-center text-xs font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                       isActive
                         ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-white'
                         : 'text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5'
                     }`
                   }
                 >
-                  <NavIcon icon={item.icon} size={20} badge={badgeFor(item.key)} /> {item.label}
+                  <NavIcon icon={item.icon} size={22} badge={badgeFor(item.key)} />
+                  {item.label}
                 </NavLink>
               ))}
+            </nav>
+            <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 px-2 pt-2 dark:border-navy-700">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-slate-700 dark:text-slate-100">{auth.member.fullName}</p>
+                <p className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-400">{roleLabel}</p>
+              </div>
+              <button
+                onClick={auth.logout}
+                className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-slate-300 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
+              >
+                <LogOut size={16} /> Đăng xuất
+              </button>
             </div>
           </div>
         </div>
