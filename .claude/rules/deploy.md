@@ -88,3 +88,20 @@ certificate. A deploy with those routes fails until the zone is Active.
 - `PUBLIC_APP_URL` is `https://hbac.io.vn` (set 27/09/2026): email links are
   built from it.
 - Sessions are per origin, so members sign in once more on the new domain.
+
+## Bot check (Turnstile)
+
+The widget is "HBAC Hub" in the Cloudflare dashboard (Turnstile), Managed mode,
+hostnames `hbac.io.vn` and `hbac.ndlxiv.workers.dev`. Its site key is public
+and lives in `frontend/src/lib/turnstile.ts`; the secret is
+`npx wrangler secret put TURNSTILE_SECRET --config api/wrangler.toml` (set
+27/09/2026). Unset, the check is off. CSP allows `challenges.cloudflare.com`
+for script and frame; a test pins that.
+
+## Search engines
+
+`PUBLIC_ORIGIN` in `[vars]` is the address that gets indexed (sitemap,
+canonical links); it redirects nothing. After a deploy that changes public
+pages nothing needs doing: `/sitemap.xml` is generated from the posts table.
+Google Search Console: property `hbac.io.vn` (Domain), verified by a DNS TXT
+record on Cloudflare, sitemap `https://hbac.io.vn/sitemap.xml` submitted.

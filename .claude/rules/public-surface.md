@@ -38,7 +38,12 @@ invariant in this codebase.
    with `nosniff` and a sandboxing CSP. Uploads are sniffed by magic bytes;
    SVG is refused because it can carry script. Uploading is `posts.manage`.
 
-6. **Public pages take no user input that writes.** Registration for the
+6. **`/robots.txt` and `/sitemap.xml` are the other hand-registered public
+   routes** (`api/src/sitemap.ts`, text not JSON). The sitemap reads `posts`
+   and nothing else, published rows only, and only slugs and dates; a test
+   asserts its only `FROM` is `posts`.
+
+7. **Public pages take no user input that writes.** Registration for the
    competition points at an external form precisely so there is no
    unauthenticated write path to protect.
 

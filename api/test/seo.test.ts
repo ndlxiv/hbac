@@ -1,0 +1,103 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { Env } from '../src/env';
+import { renderShellWithMeta } from '../src/seo';
+import { isSecondaryHost, robotsTxt, sitemapXml } from '../src/sitemap';
+
+/** A D1 stand-in: every query answers with `rows` (first() gives the first). */
+function fakeEnv(rows: Array<Record<string, unknown>>, publicOrigin?: string): Env {
+  const stmt = {
+    bind: () => stmt,
+    all: async () => ({ results: rows }),
+    first: async () => rows[0] ?? null,
+  };
+  return { DB: { prepare: () => stmt }, PUBLIC_ORIGIN: publicOrigin } as unknown as Env;
+}
+
+const SHELL = '<html><head><title>HBAC Hub</title></head><body></body></html>';
+const shell = () => new Response(SHELL, { headers: { 'Content-Type': 'text/html' } });
+
+describe('sitemap.ts stays on the public side of the boundary', () => {
+  const src = readFileSync(new URL('../src/sitemap.ts', import.meta.url), 'utf8');
+  it('reads the posts table and nothing else', () => {
+    expect(src.match(/FROM\s+(\w+)/gi)).toEqual(['FROM posts']);
+    expect(src).toMatch(/status = 'PUBLISHED'/);
+  });
+  it('never mentions private columns', () => {
+    for (const word of ['email', 'bank_', 'password', 'body']) expect(src).not.toContain(word);
+  });
+});
+
+describe('robots.txt', () => {
+  it('lets the real address be crawled, blocks the API and member pages, and names the sitemap', async () => {
+    const txt = await robotsTxt(fakeEnv([], 'https://hbac.io.vn'), new URL('https://hbac.io.vn/robots.txt')).text();
+    expect(txt).toContain('Allow: /\n');
+    expect(txt).toContain('Allow: /api/public/media/');
+    expect(txt).toContain('Disallow: /api/');
+    expect(txt).toContain('Disallow: /tasks');
+    expect(txt).toContain('Sitemap: https://hbac.io.vn/sitemap.xml');
+  });
+
+  it('keeps the old address out entirely', async () => {
+    const env = fakeEnv([], 'https://hbac.io.vn');
+    const url = new URL('https://hbac.ndlxiv.workers.dev/robots.txt');
+    expect(isSecondaryHost(env, url)).toBe(true);
+    expect(await robotsTxt(env, url).text()).toBe('User-agent: *\nDisallow: /\n');
+  });
+
+  it('blocks every member-area page the SPA has', () => {
+    const paths = readFileSync(new URL('../../frontend/src/routes/paths.ts', import.meta.url), 'utf8');
+    const block = paths.slice(paths.indexOf('export const paths = {'), paths.indexOf('} as const;', paths.indexOf('export const paths = {')));
+    const firstSegments = [...new Set([...block.matchAll(/'(\/[a-z-]+)/g)].map((m) => m[1]))];
+    const robots = readFileSync(new URL('../src/sitemap.ts', import.meta.url), 'utf8');
+    expect(firstSegments.length).toBeGreaterThan(10);
+    for (const seg of firstSegments) expect(robots, `${seg} is not in PRIVATE_PATHS`).toContain(`'${seg}'`);
+  });
+});
+
+describe('sitemap.xml', () => {
+  it('lists the public pages and every published article, escaped, on the real address', async () => {
+    const env = fakeEnv(
+      [
+        { slug: 'hbaac-2026 & more', published_at: '2026-09-20 10:00:00', updated_at: '2026-09-25 08:00:00' },
+        { slug: 'workshop', published_at: '2026-08-01 10:00:00', updated_at: null },
+      ],
+      'https://hbac.io.vn',
+    );
+    const xml = await (await sitemapXml(env, new URL('https://hbac.ndlxiv.workers.dev/sitemap.xml'))).text();
+    expect(xml).toContain('<loc>https://hbac.io.vn/</loc><lastmod>2026-09-20</lastmod>');
+    expect(xml).toContain('<loc>https://hbac.io.vn/hbaac</loc>');
+    expect(xml).toContain('<loc>https://hbac.io.vn/news/hbaac-2026%20%26%20more</loc><lastmod>2026-09-25</lastmod>');
+    expect(xml).toContain('<loc>https://hbac.io.vn/news/workshop</loc><lastmod>2026-08-01</lastmod>');
+    expect(xml).not.toContain('workers.dev');
+  });
+});
+
+describe('seo.ts: canonical address, structured data, noindex', () => {
+  it('describes the club on the home page, with the real address as canonical', async () => {
+    const res = await renderShellWithMeta(fakeEnv([], 'https://hbac.io.vn'), new Request('https://hbac.ndlxiv.workers.dev/'), shell());
+    const html = await res.text();
+    expect(html).toContain('<link rel="canonical" href="https://hbac.io.vn/" />');
+    expect(html).toContain('"@type":"Organization"');
+    expect(html).toContain('"@type":"WebSite"');
+    // Served on the old address, it is kept out of the index.
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
+  });
+
+  it('describes an article, and a title cannot break out of the script tag', async () => {
+    const env = fakeEnv([{ title: 'Kết quả </script><script>alert(1)</script>', excerpt: 'Tóm tắt', cover_url: '/api/public/media/img/a.webp', published_at: '2026-09-20 10:00:00', updated_at: '2026-09-21 10:00:00' }], 'https://hbac.io.vn');
+    const res = await renderShellWithMeta(env, new Request('https://hbac.io.vn/news/ket-qua'), shell());
+    const html = await res.text();
+    expect(html).toContain('"@type":"NewsArticle"');
+    expect(html).toContain('"datePublished":"2026-09-20T10:00:00Z"');
+    expect(html).toContain('"image":["https://hbac.io.vn/api/public/media/img/a.webp"]');
+    expect(html.match(/<\/script>/g)).toHaveLength(1);
+    expect(res.headers.get('X-Robots-Tag')).toBeNull();
+  });
+
+  it('keeps a missing or unpublished article out of the index', async () => {
+    const res = await renderShellWithMeta(fakeEnv([], 'https://hbac.io.vn'), new Request('https://hbac.io.vn/news/ban-nhap'), shell());
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
+    expect(await res.text()).not.toContain('NewsArticle');
+  });
+});

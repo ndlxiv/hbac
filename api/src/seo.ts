@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import { isSecondaryHost, searchOrigin } from './sitemap';
 
 /**
  * Server-rendered metadata for public pages.
@@ -21,7 +22,20 @@ interface Meta {
   description: string;
   image?: string;
   type: 'website' | 'article';
+  /** Dates of an article, for its structured data. */
+  published?: string | null;
+  modified?: string | null;
+  /** An address that shows nothing real (a missing or unpublished article): keep it out of the index. */
+  noindex?: boolean;
 }
+
+/** The club's accounts elsewhere, for the Organization structured data (as on the site's footer). */
+const SAME_AS = [
+  'https://www.facebook.com/hbac.bkhn',
+  'https://www.instagram.com/humansofhbac',
+  'https://www.tiktok.com/@hbac.2021',
+  'https://www.linkedin.com/company/hust-business-analytics-club-hbac',
+];
 
 const DEFAULTS: Meta = {
   title: SITE,
@@ -50,7 +64,7 @@ function escapeAttr(v: string): string {
     .replace(/"/g, '&quot;');
 }
 
-async function metaFor(env: Env, pathname: string, origin: string): Promise<Meta> {
+async function metaFor(env: Env, pathname: string): Promise<Meta> {
   const listPage = pathname.match(/^\/news\/pages\/(\d+)\/?$/);
   if (listPage) return { ...DEFAULTS, ...STATIC_PAGES['/news'], title: `Tin tức, trang ${listPage[1]} | ${SITE}` };
 
@@ -58,33 +72,86 @@ async function metaFor(env: Env, pathname: string, origin: string): Promise<Meta
   if (article?.[1]) {
     const slug = decodeURIComponent(article[1]);
     const row = await env.DB.prepare(
-      `SELECT title, excerpt, cover_url FROM posts WHERE slug = ? AND status = 'PUBLISHED'`,
+      `SELECT title, excerpt, cover_url, published_at, updated_at FROM posts WHERE slug = ? AND status = 'PUBLISHED'`,
     )
       .bind(slug)
-      .first<{ title: string; excerpt: string; cover_url: string | null }>();
+      .first<{ title: string; excerpt: string; cover_url: string | null; published_at: string | null; updated_at: string | null }>();
 
     // An unpublished or missing slug falls back to the site defaults rather
-    // than leaking that a draft exists at that address.
+    // than leaking that a draft exists at that address; it is kept out of the index.
     if (row) {
       return {
         title: `${row.title} | HBAC`,
         description: row.excerpt || DEFAULTS.description,
         ...(row.cover_url ? { image: row.cover_url } : {}),
         type: 'article',
+        published: row.published_at,
+        modified: row.updated_at,
       };
     }
+    return { ...DEFAULTS, noindex: true };
   }
 
   const staticMeta = STATIC_PAGES[pathname.replace(/\/$/, '') || '/'];
   return { ...DEFAULTS, ...staticMeta, type: staticMeta ? 'website' : DEFAULTS.type };
 }
 
+/** D1's 'YYYY-MM-DD HH:MM:SS' (UTC) as ISO 8601. */
+const isoOf = (utc: string | null | undefined) => (utc ? `${utc.replace(' ', 'T')}Z` : undefined);
+
+/**
+ * Structured data (schema.org JSON-LD): who the club is on the home page, and
+ * what an article is on an article page. It is what lets a search result show
+ * the club's name and logo, and an article's date and picture.
+ */
+function structuredData(meta: Meta, pathname: string, origin: string, image: string): object[] {
+  const club = {
+    '@type': 'Organization',
+    name: 'HUST Business Analytics Club',
+    alternateName: 'HBAC',
+    url: `${origin}/`,
+    logo: `${origin}/logo/ava.png`,
+    sameAs: SAME_AS,
+  };
+  if (pathname === '/') {
+    return [
+      { '@context': 'https://schema.org', ...club },
+      { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE, alternateName: 'HBAC', url: `${origin}/`, inLanguage: 'vi' },
+    ];
+  }
+  if (meta.type === 'article') {
+    return [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'NewsArticle',
+        headline: meta.title.replace(/ \| HBAC$/, ''),
+        description: meta.description,
+        image: [image],
+        datePublished: isoOf(meta.published),
+        dateModified: isoOf(meta.modified ?? meta.published),
+        author: club,
+        publisher: club,
+        mainEntityOfPage: `${origin}${pathname}`,
+        inLanguage: 'vi',
+      },
+    ];
+  }
+  return [];
+}
+
+/** JSON inside a <script> must not be able to close it. */
+const jsonForScript = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
+
 /** Rewrites the shell's title and social tags for the requested path. */
 export async function renderShellWithMeta(env: Env, request: Request, shell: Response): Promise<Response> {
   const url = new URL(request.url);
-  const meta = await metaFor(env, url.pathname, url.origin);
+  const meta = await metaFor(env, url.pathname);
+  // Links and structured data name the address search engines should index,
+  // whichever one was asked (the old workers.dev address serves the same pages).
+  const origin = searchOrigin(env, url);
   // Crawlers need an absolute URL; an uploaded cover is stored as a path.
-  const image = meta.image ? new URL(meta.image, url.origin).toString() : `${url.origin}/logo/og-cover.jpg`;
+  const image = meta.image ? new URL(meta.image, origin).toString() : `${origin}/logo/og-cover.jpg`;
+  const page = origin + url.pathname;
 
   const tags = [
     `<title>${escapeAttr(meta.title)}</title>`,
@@ -94,9 +161,10 @@ export async function renderShellWithMeta(env: Env, request: Request, shell: Res
     `<meta property="og:title" content="${escapeAttr(meta.title)}" />`,
     `<meta property="og:description" content="${escapeAttr(meta.description)}" />`,
     `<meta property="og:image" content="${escapeAttr(image)}" />`,
-    `<meta property="og:url" content="${escapeAttr(url.origin + url.pathname)}" />`,
+    `<meta property="og:url" content="${escapeAttr(page)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
-    `<link rel="canonical" href="${escapeAttr(url.origin + url.pathname)}" />`,
+    `<link rel="canonical" href="${escapeAttr(page)}" />`,
+    ...structuredData(meta, url.pathname, origin, image).map((d) => `<script type="application/ld+json">${jsonForScript(d)}</script>`),
   ].join('\n    ');
 
   const html = (await shell.text()).replace(/<title>.*?<\/title>/s, tags);
@@ -106,6 +174,7 @@ export async function renderShellWithMeta(env: Env, request: Request, shell: Res
   const headers = new Headers(shell.headers);
   headers.set('Content-Type', 'text/html; charset=utf-8');
   headers.set('Cache-Control', 'public, max-age=60, s-maxage=300');
+  if (meta.noindex || isSecondaryHost(env, url)) headers.set('X-Robots-Tag', 'noindex');
 
   return new Response(html, { status: shell.status, headers });
 }

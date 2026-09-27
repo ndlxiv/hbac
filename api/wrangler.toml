@@ -64,6 +64,9 @@ crons = ["0 2 * * *", "0 13 * * *"]
 
 [vars]
 ENVIRONMENT = "production"
+# The address search engines index (sitemap, canonical links, noindex on other
+# hosts). Redirects nothing, unlike CANONICAL_ORIGIN below.
+PUBLIC_ORIGIN = "https://hbac.io.vn"
 # Uncomment once https://hbac.io.vn loads, then deploy: the old workers.dev
 # address starts redirecting page visits here (see src/host.ts).
 # CANONICAL_ORIGIN = "https://hbac.io.vn"

@@ -9,6 +9,7 @@ import { handlers } from './routes/handlers';
 import { runScheduled } from './scheduled';
 import { serveMedia } from './media-serve';
 import { needsMeta, renderShellWithMeta } from './seo';
+import { robotsTxt, sitemapXml } from './sitemap';
 import { withCacheControl } from './cache';
 import { hostRedirect } from './host';
 
@@ -160,6 +161,10 @@ app.on(['GET', 'HEAD'], `${MEDIA_PATH_PREFIX}*`, (c) => serveMedia(c.env, c.req.
 
 app.all('/api/*', (c) => c.json({ success: false, error: 'Không tìm thấy endpoint.' }, 404));
 
+// For search engines: text, not JSON, so registered by hand (see sitemap.ts).
+app.get('/robots.txt', (c) => robotsTxt(c.env, new URL(c.req.url)));
+app.get('/sitemap.xml', (c) => sitemapXml(c.env, new URL(c.req.url)));
+
 /**
  * Everything else is the SPA. Unknown paths return index.html so client-side
  * routes survive a hard refresh.
@@ -184,9 +189,14 @@ app.get('*', async (c) => {
   const res = await c.env.ASSETS.fetch(c.req.raw);
   if (res.status !== 404) return withCacheControl(url.pathname, res);
 
+  // Every other page is the member area, the sign-in screen or an unknown
+  // address: the same empty shell, never worth a place in search results.
   const fallback = new URL(c.req.url);
   fallback.pathname = '/index.html';
-  return c.env.ASSETS.fetch(new Request(fallback, c.req.raw));
+  const shell = await c.env.ASSETS.fetch(new Request(fallback, c.req.raw));
+  const out = new Response(shell.body, shell);
+  out.headers.set('X-Robots-Tag', 'noindex');
+  return out;
 });
 
 export default {

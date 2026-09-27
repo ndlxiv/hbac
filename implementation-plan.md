@@ -1,7 +1,7 @@
 # Implementation Plans
 
 - **Plan O:** Nhiều dự án: dự án ban theo năm, sự kiện liên ban, lưu trữ (yêu cầu 27/09/2026, CHỜ DUYỆT)
-- **Plan N:** Hiện trên Google (index) và xác thực chống bot khi đăng nhập (yêu cầu 27/09/2026, CHỜ DUYỆT, branch `feat/seo-turnstile`)
+- **Plan N:** Hiện trên Google (index) và xác thực chống bot khi đăng nhập (yêu cầu 27/09/2026, ĐÃ CODE + TEST, branch `feat/seo-turnstile`, chưa deploy)
 - **Plan M:** Dự án cho bảng công việc: thành viên cùng dự án thấy task của nhau, như OpenProject (yêu cầu 27/09/2026, ĐÃ CODE + TEST, branch `feat/task-projects`, chưa deploy)
 - **Plan L:** Giao việc kiểu Kanban, đợt 1 (yêu cầu 27/09/2026, ĐÃ CODE + TEST theo 3 đề xuất, branch `feat/kanban`, chưa deploy)
 - **Plan K:** Gửi thông báo kèm email (yêu cầu 27/09/2026, xong)
@@ -94,7 +94,10 @@ trò đó. Sau đó vẫn chỉnh từng người như Plan M (không tự đồ
 
 # Plan N: Hiện trên Google và xác thực chống bot
 
-> **Trạng thái:** CHỜ DUYỆT. Yêu cầu 27/09/2026: "Làm phần index để hiển thị search trên
+> **Trạng thái:** ĐÃ CODE + TEST 27/09/2026 theo đề xuất (xác minh chạy ngầm mọi lần,
+> Cloudflare tự quyết khi nào bắt tick). Site key đã có, secret đã đặt trên production.
+>
+> Yêu cầu 27/09/2026: "Làm phần index để hiển thị search trên
 > trình duyệt đi và bật xác thực bot ở tính năng đăng nhập hoặc nghi ngờ là bot".
 
 ## A. Hiện trên Google

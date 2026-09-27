@@ -172,6 +172,14 @@ The app is a SPA, so a crawler that does not run JavaScript sees an empty
 shell — which is how a link shared to Facebook or Zalo ends up as a blank card.
 `seo.ts` looks the article up in D1 and rewrites the shell's meta tags.
 
+It also writes the canonical link and schema.org JSON-LD (Organization and
+WebSite on the home page, NewsArticle on an article), always on
+`PUBLIC_ORIGIN` (`https://hbac.io.vn`), whichever address was asked.
+`/robots.txt` and `/sitemap.xml` come from `sitemap.ts`. Everything that is
+not a public page (member area, `/login`, unknown paths, missing articles, and
+any page on the old workers.dev address) is sent with `X-Robots-Tag: noindex`.
+A test fails if a member page in `routes/paths.ts` is missing from robots.txt.
+
 **It only works because `[assets]` in `wrangler.toml` sets BOTH
 `html_handling = "none"` and `not_found_handling = "none"`.** The assets layer
 special-cases navigation requests and answers them itself, which skips the
@@ -212,6 +220,13 @@ no longer read.
 Passwords are PBKDF2-SHA256, 100k iterations, per-password salt.
 
 OTP codes and login throttling live in KV, which has native TTL.
+
+**Bot check (Cloudflare Turnstile)** on login, request-code and set-password:
+the login screen renders an invisible managed widget (the checkbox appears only
+when Cloudflare suspects a bot) and sends its token as `captcha`;
+`lib/turnstile.ts` verifies it with Cloudflare in the handler, before the
+password, the lockout counter or any email. Off while `TURNSTILE_SECRET` is
+unset; localhost uses Cloudflare's test keys (`.dev.vars`).
 
 ### Generations and the membership lifecycle
 

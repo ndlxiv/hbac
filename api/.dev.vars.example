@@ -22,3 +22,7 @@ ENVIRONMENT=development
 #   2x0000000000000000000000000000000AA  always fails
 # Production: npx wrangler secret put TURNSTILE_SECRET --config api/wrangler.toml
 TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+
+# Empty = the address asked (localhost) is the one to index. Production sets
+# PUBLIC_ORIGIN=https://hbac.io.vn in wrangler.toml [vars].
+PUBLIC_ORIGIN=

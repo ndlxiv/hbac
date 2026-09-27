@@ -11,6 +11,13 @@ export interface Env {
   CANONICAL_ORIGIN?: string;
 
   /**
+   * The address search engines should index (sitemap, canonical links). Unlike
+   * CANONICAL_ORIGIN it redirects nothing: other hosts keep working and are
+   * sent with `noindex`. Unset (local development), the address asked is used.
+   */
+  PUBLIC_ORIGIN?: string;
+
+  /**
    * Cloudflare Turnstile secret (`wrangler secret put TURNSTILE_SECRET`). Unset,
    * the bot check is off, so deploying before the widget exists locks nobody out.
    */
