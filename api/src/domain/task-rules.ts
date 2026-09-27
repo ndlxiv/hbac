@@ -35,7 +35,7 @@ export function vnDate(nowMs: number, days = 0): string {
   return new Date(nowMs + 7 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
 }
 
-function sanitizeLinks(raw: unknown): TaskLink[] {
+export function sanitizeLinks(raw: unknown): TaskLink[] {
   if (raw == null) return [];
   if (!Array.isArray(raw)) throw badRequest('Danh sách link không hợp lệ.');
   const links = raw.map((l) => {

@@ -8,6 +8,21 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-28: Documents page and activity statistics
+
+- **Tài liệu** (`/docs`): the club's processes, forms, guides and rules, for
+  current members only, never public (not in the sitemap, not read by any
+  public handler). Separate from the news posts on purpose.
+- `docs.manage` creates, edits, pins and deletes any document. Each document
+  may also name **editor roles**, so a team keeps its own process up to date;
+  they change the content only, never who reads or edits it.
+- A document may be **limited to some roles**; anyone else gets a 404, as if it
+  did not exist. Its editors and `docs.manage` always read it.
+- Forms are **links** (Google Form, Doc, Sheet, Drive), never uploaded files.
+  Version history is left for later.
+- Activity statistics: your own numbers always; other members' and the club
+  table only with `members.manage` or `reports.view`.
+
 ## 2026-09-28: Reimbursements from the club fund
 
 - A member who spends for the club asks the **club fund** to pay back, from the

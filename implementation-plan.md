@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan S:** Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn nội bộ; thêm, sửa, xoá, phân quyền sửa (yêu cầu 28/09/2026, ĐÃ CHỐT, chờ lệnh làm)
+- **Plan S:** Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn nội bộ; thêm, sửa, xoá, phân quyền sửa (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/docs`)
 - **Plan R:** Hoàn ứng cho CLB kèm minh chứng, và thống kê hoạt động của thành viên (yêu cầu 28/09/2026, ĐÃ LÀM: phần 1 ở `feat/reimburse`, phần 2 ở `feat/member-stats`)
 - **Plan Q:** Đồng nhất UI (ô nhập, nút, checkbox, dropdown, cỡ chữ) và làm lại màn Tạo bill (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/ui-kit`)
 - **Plan P:** Bình luận task: tách tab Bình luận / Lịch sử, gộp tin liên tiếp, nhắc tên @ (yêu cầu 27/09/2026, TẠM DỪNG theo ý anh)
@@ -24,7 +24,7 @@
 
 # Plan S: Trang Tài liệu (quy trình, biểu mẫu, hướng dẫn)
 
-> **Trạng thái:** ĐÃ CHỐT 28/09/2026, chờ lệnh làm. Yêu cầu 28/09/2026: "Trang docs là nơi tập hợp các biểu mẫu và quy trình
+> **Trạng thái:** ĐÃ LÀM 28/09/2026 (branch `feat/docs`, migration `0020`). Yêu cầu 28/09/2026: "Trang docs là nơi tập hợp các biểu mẫu và quy trình
 > của CLB (VD: quy trình mượn phòng…), tập hợp các bài viết hoặc hướng dẫn chung để thành viên xem và
 > thực hiện nhanh theo hướng dẫn, đầy đủ CRUD, RBAC quyền sửa…"
 

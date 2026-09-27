@@ -35,6 +35,10 @@ export const loaders = {
   PresentPage: pick(() => import('../pages/events/PresentPage'), 'PresentPage'),
   CheckInPage: pick(() => import('../pages/events/CheckInPage'), 'CheckInPage'),
   TasksPage: pick(() => import('../pages/tasks/TasksPage'), 'TasksPage'),
+  DocsPage: pick(() => import('../pages/docs/DocsPage'), 'DocsPage'),
+  /** Renders Markdown (with GFM), like the news article. */
+  DocPage: pick(() => import('../pages/docs/DocPage'), 'DocPage'),
+  DocEditor: pick(() => import('../pages/docs/DocEditor'), 'DocEditor'),
   LoginScreen: pick(() => import('../pages/auth/LoginScreen'), 'LoginScreen'),
   /** Renders Markdown, so it carries the markdown chunk. */
   NewsDetailPage: pick(() => import('../public/NewsDetailPage'), 'NewsDetailPage'),

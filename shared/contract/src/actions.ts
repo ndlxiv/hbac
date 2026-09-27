@@ -34,6 +34,7 @@ import type { MediaItem, UploadImageInput } from './media.js';
 import type { Project, ProjectInput, Task, TaskBoard, TaskDetail, TaskInput, TaskMove } from './tasks.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 import type { ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
+import type { Doc, DocInput, DocSummary } from './docs.js';
 import type {
   Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
   MemberStanding, MemberStatus, RoleHandoverNotes,
@@ -195,6 +196,15 @@ export const ACTIONS = {
   //     members.manage / reports.view for anyone and for the club table. ---
   getMemberActivity:    { method: 'GET',    path: '/members/:memberId/activity',                  args: ['memberId', 'period'],          auth: 'session' },
   getClubActivity:      { method: 'GET',    path: '/reports/activity',                            args: ['period'],                      auth: 'session' },
+  // --- Documents (Plan S): members only, never public. Who reads and who edits one
+  //     document is checked in the handler (docAccess); a document the caller may not
+  //     read is a 404, as if it did not exist. ---
+  /** `q`: search in title, summary and body, diacritics ignored; '' for all. */
+  listDocs:             { method: 'GET',    path: '/docs',                                        args: ['q'],                           auth: 'session' },
+  getDoc:               { method: 'GET',    path: '/docs/:slug',                                  args: ['slug'],                        auth: 'session' },
+  createDoc:            { method: 'POST',   path: '/docs',                                        args: ['data'],                        auth: 'docs.manage' },
+  updateDoc:            { method: 'PATCH',  path: '/docs/:docId',                                 args: ['docId', 'data'],               auth: 'session' },
+  deleteDoc:            { method: 'DELETE', path: '/docs/:docId',                                 args: ['docId'],                       auth: 'docs.manage' },
   updateSettings:       { method: 'PATCH', path: '/settings',             args: ['settings'],                       auth: 'settings.manage' },
   getLogs:              { method: 'GET',   path: '/logs',                 args: ['filter'],                         auth: 'logs.view' },
   toggleReminderTrigger:{ method: 'POST',  path: '/settings/auto-reminder', args: ['enable'],                       auth: 'settings.manage' },
@@ -350,6 +360,11 @@ export interface ApiSignatures {
   markReimbursed: [[billId: number], Ok];
   getMemberActivity: [[memberId: string, period: ActivityPeriod], MemberActivity];
   getClubActivity: [[period: ActivityPeriod], ClubActivityRow[]];
+  listDocs: [[q: string], DocSummary[]];
+  getDoc: [[slug: string], Doc];
+  createDoc: [[data: DocInput], Doc];
+  updateDoc: [[docId: number, data: DocInput], Doc];
+  deleteDoc: [[docId: number], Ok];
   updateSettings: [[settings: Record<string, unknown>], Ok];
   getLogs: [[filter: LogFilter], LogsResult];
   toggleReminderTrigger: [[enable: boolean], Ok];

@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 105 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 110 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -130,7 +130,7 @@ navigates itself.
 
 Page paths are English: `/`, `/news`, `/news/pages/:n`, `/news/:slug`, `/hbaac`, `/join`, `/login`, and in
 the member area `/portal`, `/create-bill`, `/approvals`, `/notifications`,
-`/posts`, `/site-content`, `/settings`, `/dashboard`, `/logs`, `/events`, `/tasks`. Landing anchors
+`/posts`, `/site-content`, `/settings`, `/dashboard`, `/logs`, `/events`, `/tasks`, `/docs`. Landing anchors
 are `#about #activities #news #contact` (`#join` now redirects to `/join`); the news filter is
 `/news?category=news|announcements|events`.
 
@@ -418,6 +418,27 @@ Periods: current gen (default), 3 months, 6 months, all time.
 - **Who sees what:** your own always; someone else's, and the club table,
   only with `members.manage` or `reports.view`. Nobody else learns another
   member's numbers (decided 28/09/2026).
+
+### Documents (Plan S)
+
+`/docs`: processes, forms, guides and rules, written in Markdown (tables and
+checklists via `remark-gfm`, raw HTML off) with a table of contents from the
+`##`/`###` headings and a block of form links (icons from `taskLinkKind`).
+Members only: alumni see nothing, and no public handler, the sitemap or
+`seo.ts` touches the `docs` tables (a test reads those files).
+
+- Who reads and who edits one document is `docAccess` in the contract, pure,
+  used by the server to decide and by the UI to offer. `docs.manage` does
+  everything; holders of a document's **editor roles** change its content
+  only (pinning and the role lists are kept as they were); a document with
+  **reader roles** is a 404 for anyone else.
+- Adding or removing an editor role goes through the escalation guard
+  (`assertCanGrant`), like every other place roles are handed out.
+- The slug is made from the title once (`-2`, `-3` on a clash, `new` is
+  reserved for the editor page) and kept, so shared links survive a rename.
+- Search matches `search_text`, the title, summary, body and link titles
+  folded to ASCII lower case on write (`foldText`), so "muon phong" finds
+  "mượn phòng".
 
 ### Images (R2)
 

@@ -1,5 +1,5 @@
 import type {
-  ActivityPeriod, AnnouncementInput, BankInput, EventInput, ProjectInput, TaskBoard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, DocInput, BankInput, EventInput, ProjectInput, TaskBoard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -808,4 +808,32 @@ export function useMoveTask() {
 export function useCommentTask() {
   const invalidate = useInvalidateTasks();
   return useMutation({ mutationFn: ({ id, body }: { id: number; body: string }) => api().commentTask(id, body), onSuccess: invalidate });
+}
+
+// --- Documents (Plan S) ---
+
+export function useDocs(q: string) {
+  return useQuery({ queryKey: qk.docs(q), queryFn: () => api().listDocs(q), staleTime: 60_000, placeholderData: (prev) => prev });
+}
+
+export function useDoc(slug: string | undefined) {
+  return useQuery({ queryKey: qk.doc(slug ?? ''), queryFn: () => api().getDoc(slug!), enabled: Boolean(slug), staleTime: 60_000, retry: false });
+}
+
+function useInvalidateDocs() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: ['docs'] });
+}
+
+export function useSaveDoc() {
+  const invalidate = useInvalidateDocs();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number | null; data: DocInput }) => (id ? api().updateDoc(id, data) : api().createDoc(data)),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteDoc() {
+  const invalidate = useInvalidateDocs();
+  return useMutation({ mutationFn: (id: number) => api().deleteDoc(id), onSuccess: invalidate });
 }

@@ -49,6 +49,10 @@ invariant in this codebase.
    competition points at an external form precisely so there is no
    unauthenticated write path to protect.
 
+8. **Club documents (`docs`) are members only.** They may hold internal
+   processes limited to some roles; no public handler, `seo.ts` or the sitemap
+   reads them (`api/test/docs.test.ts` reads those files).
+
 ## The tests that enforce it
 
 `api/test/contract.test.ts`, suite `public endpoints`:

@@ -1,6 +1,6 @@
 import type { Permission } from '@hbac/contract';
 import {
-  Bell, CalendarCheck, ClipboardCheck, SquareKanban, FileText, GitBranch, Home, LayoutTemplate, List, PieChart, Plus, Settings, Users, type LucideIcon,
+  Bell, BookMarked, CalendarCheck, ClipboardCheck, SquareKanban, FileText, GitBranch, Home, LayoutTemplate, List, PieChart, Plus, Settings, Users, type LucideIcon,
 } from 'lucide-react';
 
 /**
@@ -44,6 +44,10 @@ export const paths = {
   eventPresent: '/events/:eventId/present',
   checkIn: '/checkin/:eventId',
   tasks: '/tasks',
+  docs: '/docs',
+  docNew: '/docs/new',
+  doc: '/docs/:slug',
+  docEdit: '/docs/:slug/edit',
 } as const;
 
 export type PathKey = keyof typeof paths;
@@ -73,6 +77,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'approvals', path: paths.approvals, icon: ClipboardCheck, label: 'Duyệt' },
   { key: 'dashboard', path: paths.dashboard, icon: PieChart, label: 'Thống kê', permission: 'reports.view' },
   { key: 'members', path: paths.members, icon: Users, label: 'Thành viên' },
+  { key: 'docs', path: paths.docs, icon: BookMarked, label: 'Tài liệu', membersOnly: true },
   { key: 'posts', path: paths.posts, icon: FileText, label: 'Bài viết', permission: 'posts.manage' },
   { key: 'siteContent', path: paths.siteContent, icon: LayoutTemplate, label: 'Nội dung trang', permission: 'site.manage' },
   { key: 'generations', path: paths.generations, icon: GitBranch, label: 'Gen & bàn giao', permission: 'generations.manage' },

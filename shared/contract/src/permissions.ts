@@ -55,6 +55,11 @@ export const PERMISSIONS = {
     description: 'Tạo dự án; làm quản lý ở mọi dự án: thành viên dự án, tạo, giao, sửa, xoá, duyệt task.',
     group: 'Thành viên',
   },
+  'docs.manage': {
+    label: 'Quản lý tài liệu',
+    description: 'Tạo, sửa, ghim, xoá mọi tài liệu (quy trình, biểu mẫu, hướng dẫn) và chọn ai được đọc, ai được sửa từng tài liệu.',
+    group: 'Nội dung',
+  },
   'notifications.send': {
     label: 'Gửi thông báo',
     description: 'Soạn và gửi thông báo cho cả CLB, theo vai trò hoặc từng người.',

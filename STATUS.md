@@ -43,6 +43,7 @@ Nối tiếp nhau trên các nhánh, chưa merge `main`, chưa deploy (cần anh
 | `feat/sidebar-auto` | Sidebar tự thu gọn theo độ rộng màn hình | |
 | `feat/reimburse` | Hoàn ứng từ quỹ CLB, minh chứng, gắn bill với sự kiện/dự án | `0018` |
 | `feat/member-stats` | Thống kê hoạt động thành viên, loại sự kiện (họp/sự kiện/khác) | `0019` |
+| `feat/docs` | Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn; vai trò được sửa, giới hạn người đọc | `0020` |
 
 ## Việc tiếp theo, theo thứ tự
 

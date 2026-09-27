@@ -1,0 +1,71 @@
+import { Children, isValidElement, type ReactNode } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { headingId, uniqueId } from './doc-outline';
+
+/** The text inside rendered children, for a heading's anchor. */
+function textOf(node: ReactNode): string {
+  return Children.toArray(node)
+    .map((c) => (typeof c === 'string' || typeof c === 'number' ? String(c) : isValidElement<{ children?: ReactNode }>(c) ? textOf(c.props.children) : ''))
+    .join('');
+}
+
+/**
+ * A document's body: Markdown with tables and checklists (GFM), raw HTML off
+ * (react-markdown's default), unsafe link schemes dropped. `##` and `###` get
+ * the anchors the table of contents points at.
+ */
+export function DocMarkdown({ body }: { body: string }) {
+  // Fresh per render: headings render in document order, like outline() reads them.
+  const seen = new Map<string, number>();
+  const heading = (Tag: 'h2' | 'h3') =>
+    function Heading({ children }: { children?: ReactNode }) {
+      return (
+        <Tag id={uniqueId(headingId(textOf(children)), seen)} className="scroll-mt-24">
+          {children}
+        </Tag>
+      );
+    };
+  return (
+    <div
+      className="space-y-3 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300 [&>*:first-child]:mt-0
+        [&_a]:font-medium [&_a]:text-brand-600 [&_a]:underline dark:[&_a]:text-brand-400
+        [&_blockquote]:border-l-4 [&_blockquote]:border-brand-200 [&_blockquote]:pl-4 [&_blockquote]:text-slate-500 dark:[&_blockquote]:border-brand-500/40 dark:[&_blockquote]:text-slate-400
+        [&_code]:rounded [&_code]:bg-slate-100 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-sm dark:[&_code]:bg-navy-900
+        [&_h1]:mt-6 [&_h1]:text-xl [&_h1]:font-bold [&_h1]:text-slate-900 dark:[&_h1]:text-white
+        [&_h2]:mt-7 [&_h2]:text-lg [&_h2]:font-bold [&_h2]:text-slate-900 dark:[&_h2]:text-white
+        [&_h3]:mt-5 [&_h3]:font-bold [&_h3]:text-slate-900 dark:[&_h3]:text-white
+        [&_hr]:my-6 [&_hr]:border-slate-100 dark:[&_hr]:border-navy-700
+        [&_img]:rounded-xl
+        [&_li]:ml-5 [&_li]:pl-1 [&_ol]:list-decimal [&_ol]:space-y-1 [&_ul]:list-disc [&_ul]:space-y-1
+        [&_li.task-list-item]:ml-0 [&_li.task-list-item]:list-none [&_li.task-list-item_input]:mr-2 [&_li.task-list-item_input]:align-[-3px]
+        [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-slate-900 [&_pre]:p-4 [&_pre]:text-sm [&_pre]:text-slate-100
+        [&_pre_code]:bg-transparent [&_pre_code]:p-0
+        [&_table]:w-full [&_table]:text-sm [&_td]:border-t [&_td]:border-slate-100 [&_td]:px-3 [&_td]:py-2 dark:[&_td]:border-navy-700
+        [&_th]:bg-slate-50 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold dark:[&_th]:bg-navy-900/60"
+    >
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          h2: heading('h2'),
+          h3: heading('h3'),
+          a: ({ href, children }) =>
+            href?.startsWith('#') || href?.startsWith('/') ? (
+              <a href={href}>{children}</a>
+            ) : (
+              <a href={href} target="_blank" rel="noreferrer noopener">
+                {children}
+              </a>
+            ),
+          table: ({ children }) => (
+            <div className="overflow-x-auto rounded-xl border border-slate-100 dark:border-navy-700">
+              <table>{children}</table>
+            </div>
+          ),
+        }}
+      >
+        {body}
+      </ReactMarkdown>
+    </div>
+  );
+}
