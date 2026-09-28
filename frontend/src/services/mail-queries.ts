@@ -1,7 +1,7 @@
 import type { CampaignInput, CampaignSummary, MailFormInput, RecipientsQuery } from '@hbac/contract';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
-import { every, jitter } from '../lib/jitter';
+import { every, spreadFor } from '../lib/jitter';
 import { useAuth } from '../contexts/auth';
 import { qk } from './keys';
 
@@ -29,8 +29,8 @@ export function useCampaign(id: number, fast = false) {
     enabled: can('mail.campaigns') && id > 0,
     refetchInterval: (q) => {
       const status = q.state.data?.status;
-      if (status === 'sending') return jitter(fast ? 3_000 : 15_000);
-      return status === 'paused' ? jitter(60_000) : false;
+      if (status === 'sending') return spreadFor(fast ? 3_000 : 15_000, q.state.dataUpdatedAt);
+      return status === 'paused' ? spreadFor(60_000, q.state.dataUpdatedAt) : false;
     },
   });
 }
