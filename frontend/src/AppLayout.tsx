@@ -28,6 +28,8 @@ export function AppLayout() {
   const auth = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  /** Screens with their own bottom action bar (Tạo bill): no mobile menu under it, no padding for one. */
+  const actionScreen = location.pathname === paths.create;
 
   // Narrow or full by screen width and page (routes/sidebar-state.ts); a click wins where it was made.
   const { collapsed, toggle: toggleSidebar } = useSidebarState(location.pathname);
@@ -255,7 +257,7 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto pb-28 md:pb-10">
+        <main className={`flex-1 overflow-y-auto ${actionScreen ? '' : 'pb-28 md:pb-10'}`}>
           {/* key on the path so the fade replays on navigation. */}
           <div key={location.pathname} className="tab-fade mx-auto w-full max-w-screen-2xl px-4 py-4 md:px-8 md:py-6">
             <Outlet />
@@ -264,7 +266,8 @@ export function AppLayout() {
       </div>
 
       {/* ===== Mobile bottom nav ===== */}
-      <nav className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur dark:border-navy-700 dark:bg-navy-900/95 md:hidden">
+      {/* Hidden on screens that dock their own action bar at the bottom: two stacked bars left a gap content slid through. */}
+      <nav className={`fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur dark:border-navy-700 dark:bg-navy-900/95 md:hidden ${actionScreen ? 'hidden' : ''}`}>
         <div className="relative flex h-16 items-stretch justify-around px-2">
           {mobileBar.map((item) =>
             item.key === 'create' ? (

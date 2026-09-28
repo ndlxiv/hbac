@@ -128,8 +128,7 @@ export function CreateBill() {
   };
 
   return (
-    // Room at the bottom for the pinned bar (above the phone's bottom menu and its "+").
-    <form onSubmit={submit} className="mx-auto max-w-5xl space-y-4 pb-24 md:pb-0">
+    <form onSubmit={submit} className="mx-auto max-w-5xl space-y-4">
       <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
         <Calculator size={20} className="text-brand-600 dark:text-brand-400" /> Tạo bill
       </h2>
@@ -318,9 +317,15 @@ export function CreateBill() {
         </section>
       </div>
 
-      {/* The bar: fixed above the phone's bottom menu (clear of its raised "+"), pinned in the page from md. */}
-      <div className="fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 px-4 md:sticky md:inset-x-auto md:bottom-4 md:px-0">
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white/95 p-3 shadow-xl backdrop-blur dark:border-navy-700 dark:bg-navy-800/95" data-testid="bill-bar">
+      {/* The bar: a dock stuck to the bottom of the scrolling area (the phone's bottom menu is hidden on this
+          screen). Sticky, not fixed: the page's fade-in uses a transform, which made a fixed bar jump on open.
+          The negative bottom margin (important: space-y-4 zeroes it) cancels the page padding, so at the end it rests where it was stuck
+          instead of lifting off. Solid, not see-through: text sliding under a blurred bar read as smudge. */}
+      <div className="sticky bottom-0 z-20 -mx-4 !-mb-4 md:mx-0 md:!-mb-6">
+        <div
+          className="flex items-center gap-3 border-t border-slate-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_16px_-8px_rgba(15,23,42,0.12)] dark:border-navy-700 dark:bg-navy-800 md:rounded-t-2xl md:border-x md:px-5 md:pb-3"
+          data-testid="bill-bar"
+        >
           <div className="min-w-0 flex-1">
             {line ? (
               <p className={`truncate text-sm font-bold ${line.off ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-slate-100'}`}>{line.text}</p>
