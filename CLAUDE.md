@@ -501,6 +501,17 @@ Members only: alumni see nothing, and no public handler, the sitemap or
   folded to ASCII lower case on write (`foldText`), so "muon phong" finds
   "mượn phòng".
 
+### Mail about one bill, by hand (Plan Y)
+
+"Nhắc người chưa trả" and "Gửi lại thông báo" live on the bill itself (its
+detail dialog) and next to each bill in Thống kê → Quỹ → Cần nhắc nhở; the
+per-person debt report (CSV) is a button on the Quỹ tab. `triggerBillAction` is
+`session` level and the record decides (`billMailRule`): approvers
+(`bills.approve`) resend and remind at any time; the bill's payer may remind
+the unpaid **once per Vietnam day** (a reminder that day by anyone, the
+automatic job included, makes them wait), and never resends. Cài đặt has no
+Công cụ tab any more.
+
 ### Writing articles (Plan X5)
 
 The editor is a page, `/posts/new` and `/posts/:id/edit` (`posts.manage`), not a
@@ -528,7 +539,8 @@ https or Google Drive link as a cover still works.
 ### Scheduled jobs
 
 One cron fires **every hour** (`0 * * * *`, Plan X1). `scheduled.ts` runs each
-job at the hour set for it in Cài đặt → Hệ thống (Vietnam time), when switched
+job at the hour set for it in **Thông báo → Tự động** (`/notifications?tab=auto`,
+`settings.manage`; moved out of Cài đặt, Plan Y), Vietnam time, when switched
 on; which jobs are due is the pure `jobsDue` in `domain/schedule.ts`:
 
 | Job | Keys in `system_config` |
@@ -540,7 +552,7 @@ on; which jobs are due is the pure `jobsDue` in `domain/schedule.ts`:
 A cron run is not exactly-once: each job claims the day in KV (`job:<name>`)
 before it starts, and the sweeps still skip what was reminded recently. Every
 run writes one `CRON_RUN` log line (counts only); `getScheduleRuns`
-(`settings.manage`) shows the last one per job in Cài đặt. Locally, start with
+(`settings.manage`) shows the last one per job on that tab. Locally, start with
 `wrangler dev --test-scheduled` and call `/__scheduled?cron=0+*+*+*+*` (only the
 jobs whose hour it is run).
 

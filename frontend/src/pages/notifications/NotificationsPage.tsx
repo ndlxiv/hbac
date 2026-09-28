@@ -1,55 +1,71 @@
 import { friendlyError } from '@hbac/contract';
-import { Bell, CheckCheck, Inbox, Loader2, Megaphone } from 'lucide-react';
+import { Bell, CheckCheck, Clock, Inbox, Loader2, Megaphone } from 'lucide-react';
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import {
-  useMarkNotificationsRead, useNotificationFeed, usePendingCounts,
+  useAppData, useMarkNotificationsRead, useNotificationFeed, usePendingCounts,
 } from '../../services/queries';
+import { SchedulesPanel } from '../settings/SchedulesPanel';
 import { AnnouncementsPanel } from './AnnouncementsPanel';
 import { NotificationItem } from './NotificationItem';
 import { useOpenNotification } from './use-open-notification';
 
-type Tab = 'inbox' | 'sent';
+type Tab = 'inbox' | 'sent' | 'auto';
 
 const TAB =
   'flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60';
 
+/**
+ * Everything members are told, in one place: the inbox (everyone), the
+ * announcements one sends (notifications.send), and the automatic reminders
+ * (settings.manage; moved here from Cài đặt, Plan Y). The tab is in the URL
+ * (?tab=auto) so a link can point at it.
+ */
 export function NotificationsPage() {
   const { can } = useAuth();
-  const [tab, setTab] = useState<Tab>('inbox');
-  const canSend = can('notifications.send');
+  const { data: appData } = useAppData();
+  const [params, setParams] = useSearchParams();
+  const tabs: Array<[Tab, string, typeof Inbox]> = [
+    ['inbox', 'Hộp thư', Inbox],
+    ...(can('notifications.send') ? [['sent', 'Gửi thông báo', Megaphone] as [Tab, string, typeof Inbox]] : []),
+    ...(can('settings.manage') ? [['auto', 'Tự động', Clock] as [Tab, string, typeof Inbox]] : []),
+  ];
+  const asked = params.get('tab') as Tab | null;
+  const tab: Tab = tabs.some(([k]) => k === asked) ? asked! : 'inbox';
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className={`mx-auto space-y-4 ${tab === 'auto' ? 'max-w-4xl' : 'max-w-3xl'}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
           <Bell size={20} className="text-slate-600 dark:text-slate-300" /> Thông báo
         </h2>
-        {canSend && (
+        {tabs.length > 1 && (
           <div role="tablist" className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-800">
-            <button
-              role="tab"
-              aria-selected={tab === 'inbox'}
-              onClick={() => setTab('inbox')}
-              className={`${TAB} ${tab === 'inbox' ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-white' : 'text-slate-500 dark:text-slate-300'}`}
-            >
-              <Inbox size={15} /> Hộp thư
-            </button>
-            <button
-              role="tab"
-              aria-selected={tab === 'sent'}
-              onClick={() => setTab('sent')}
-              className={`${TAB} ${tab === 'sent' ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-white' : 'text-slate-500 dark:text-slate-300'}`}
-            >
-              <Megaphone size={15} /> Gửi thông báo
-            </button>
+            {tabs.map(([k, label, Icon]) => (
+              <button
+                key={k}
+                role="tab"
+                aria-selected={tab === k}
+                onClick={() => setParams(k === 'inbox' ? {} : { tab: k }, { replace: true })}
+                className={`${TAB} ${tab === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-white' : 'text-slate-500 dark:text-slate-300'}`}
+              >
+                <Icon size={15} /> {label}
+              </button>
+            ))}
           </div>
         )}
       </div>
 
-      {tab === 'inbox' || !canSend ? <InboxList /> : <AnnouncementsPanel />}
+      {tab === 'sent' ? (
+        <AnnouncementsPanel />
+      ) : tab === 'auto' ? (
+        appData?.settings ? <SchedulesPanel settings={appData.settings} /> : <Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-500" />
+      ) : (
+        <InboxList />
+      )}
     </div>
   );
 }

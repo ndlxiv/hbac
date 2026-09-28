@@ -1,26 +1,23 @@
-import { friendlyError, type BillAction, type Permission, type UnpaidDebtSummaryRow } from '@hbac/contract';
-import { Bell, FileText, Loader2, Mail, Save } from 'lucide-react';
+import { friendlyError, type Permission } from '@hbac/contract';
+import { Loader2, Save } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
 import { TextField } from '../../components/ui/TextField';
 import { useAuth } from '../../contexts/auth';
-import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useInvalidateAppData } from '../../services/queries';
 import { AccountSettings } from './AccountSettings';
 import { BanksPanel } from './BanksPanel';
-import { DebtReportModal } from './DebtReportModal';
 import { MailSettingsPanel } from './MailSettingsPanel';
 import { MembersPanel } from './MembersPanel';
 import { RolesPanel } from './RolesPanel';
-import { SchedulesPanel } from './SchedulesPanel';
 
 // The public-site editor is big and only for site.manage: its own chunk, fetched when the tab opens.
 const SiteContentPage = lazy(() => import('../site-content/SiteContentPage').then((m) => ({ default: m.SiteContentPage })));
 
-type TabKey = 'account' | 'system' | 'email' | 'banks' | 'site' | 'tools' | 'members' | 'roles';
+type TabKey = 'account' | 'system' | 'email' | 'banks' | 'site' | 'members' | 'roles';
 
 /** Each tab and who sees it. Account is everyone's; the rest follow permissions. */
 const TABS: Array<{ key: TabKey; label: string; needs?: Permission[] }> = [
@@ -30,7 +27,6 @@ const TABS: Array<{ key: TabKey; label: string; needs?: Permission[] }> = [
   { key: 'banks', label: 'Ngân hàng', needs: ['settings.manage'] },
   // The landing and HBAAC copy, moved here from its own menu item (Plan X4).
   { key: 'site', label: 'Nội dung trang', needs: ['site.manage'] },
-  { key: 'tools', label: 'Công cụ', needs: ['reports.view', 'bills.approve'] },
   { key: 'members', label: 'Thành viên', needs: ['members.manage'] },
   { key: 'roles', label: 'Vai trò', needs: ['roles.manage'] },
 ];
@@ -79,7 +75,6 @@ export function SettingsTab() {
           <SiteContentPage embedded />
         </Suspense>
       )}
-      {tab === 'tools' && <ToolsTab />}
       {tab === 'members' && <MembersPanel members={appData?.members ?? []} onMembersChanged={onMembersChanged} />}
       {tab === 'roles' && <RolesPanel />}
     </div>
@@ -125,8 +120,6 @@ function SystemTab() {
 
   return (
     <div className="space-y-4">
-      <SchedulesPanel settings={settings} />
-
       <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
         <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Cấu hình</h3>
         <TextField label="Tên CLB" val={form.CLUB_NAME} onChange={(v) => setForm({ ...form, CLUB_NAME: v })} />
@@ -139,88 +132,6 @@ function SystemTab() {
           {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu cấu hình
         </button>
       </div>
-    </div>
-  );
-}
-
-function ToolsTab() {
-  const { can } = useAuth();
-  const toast = useToast();
-  const confirm = useConfirm();
-  const handleAuthError = useAuthGuard();
-  const api = getApi();
-  const [report, setReport] = useState<UnpaidDebtSummaryRow[] | null>(null);
-  const [loadingReport, setLoadingReport] = useState(false);
-  const [billId, setBillId] = useState('');
-  const [billBusy, setBillBusy] = useState(false);
-
-  const openReport = async () => {
-    setLoadingReport(true);
-    try {
-      setReport(await api.getUnpaidDebtSummary());
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
-    } finally {
-      setLoadingReport(false);
-    }
-  };
-
-  const billAction = async (action: BillAction) => {
-    const id = Number(billId);
-    if (!Number.isInteger(id) || id <= 0) return toast.error('Nhập mã bill là một số');
-    const label = action === 'RESEND_ALL' ? 'gửi lại email thông báo' : 'gửi nhắc nợ cho người chưa trả';
-    const ok = await confirm(`Xác nhận ${label} của Bill #${id}?`, { title: 'Thao tác trên bill' });
-    if (!ok) return;
-    setBillBusy(true);
-    try {
-      const res = await api.triggerBillAction(id, action);
-      if (res.success) toast.success(res.message);
-      else toast.error(res.message);
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
-    } finally {
-      setBillBusy(false);
-    }
-  };
-
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
-      {can('reports.view') && (
-        <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Báo cáo nợ</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Số tiền mỗi người còn nợ, xem hoặc tải CSV.</p>
-          <button
-            onClick={() => void openReport()}
-            disabled={loadingReport}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
-          >
-            {loadingReport ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />} Xem báo cáo
-          </button>
-        </div>
-      )}
-      {can('bills.approve') && (
-        <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Thao tác trên bill</h3>
-          <TextField label="Mã bill" type="number" val={billId} onChange={setBillId} />
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={() => void billAction('RESEND_ALL')}
-              disabled={billBusy}
-              className="flex items-center justify-center gap-1.5 rounded-xl bg-brand-50 py-2.5 text-xs font-bold text-brand-700 hover:bg-brand-100 disabled:opacity-60 dark:bg-brand-500/15 dark:text-brand-300"
-            >
-              <Mail size={14} /> Gửi lại email
-            </button>
-            <button
-              onClick={() => void billAction('REMIND_UNPAID')}
-              disabled={billBusy}
-              className="flex items-center justify-center gap-1.5 rounded-xl bg-rose-50 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-60 dark:bg-rose-500/15 dark:text-rose-300"
-            >
-              <Bell size={14} /> Gửi nhắc nợ
-            </button>
-          </div>
-        </div>
-      )}
-      {report && <DebtReportModal rows={report} onClose={() => setReport(null)} onDownloaded={() => toast.success('Đã tải file báo cáo (.csv)')} />}
     </div>
   );
 }

@@ -8,6 +8,15 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-28: Tools and automatic jobs moved to where they are used
+
+Out of Cài đặt: the debt report went to Thống kê → Quỹ (reports.view); resend
+and remind went onto the bill and the overdue list (bills.approve); the
+automatic jobs went to Thông báo → Tự động (settings.manage). No permission was
+widened, with one deliberate addition: a bill's **payer** may remind its unpaid
+people once per Vietnam day, since the money is theirs; the rule is checked on
+the record in the handler (Plan Y).
+
 ## 2026-09-28: Thống kê for everyone; the members directory removed
 
 Thống kê has two tabs: Thành viên and Quỹ. Everyone sees their own figures;

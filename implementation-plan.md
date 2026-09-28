@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan Y:** Đưa Công cụ và Tác vụ tự động ra khỏi Cài đặt, về đúng chỗ theo RBAC (yêu cầu 28/09/2026, CHỜ DUYỆT)
+- **Plan Y:** Đưa Công cụ và Tác vụ tự động ra khỏi Cài đặt, về đúng chỗ theo RBAC (yêu cầu 28/09/2026, ĐÃ DUYỆT, lên staging)
 - **Plan X:** Cấu hình tác vụ theo giờ, Thống kê 2 tab theo quyền và ban, trang Thành viên, Nội dung trang vào Cài đặt, làm lại màn đăng bài (yêu cầu 28/09/2026, ĐÃ DUYỆT; X1 X2-theo-quyền X4 X5 và bỏ trang Thành viên đã lên staging, phần theo ban chờ Plan U phần 1)
 - **Plan W:** Minh chứng nhận mọi định dạng ảnh phổ biến, chụp thẳng từ camera (yêu cầu 28/09/2026, ĐÃ LÀM, lên staging)
 - **Plan V:** Bản staging cho thành viên thử (mọi mail về một địa chỉ), và khoá Tạo bill khi chưa khai đủ tài khoản ngân hàng (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
@@ -62,6 +62,13 @@ trong cài đặt; phân tích xem có chỗ nào phù hợp hơn không, cần 
   chưa trả" cho bill của chính mình không? Tiền là của họ; hiện chỉ người duyệt bill làm được.
   Nếu có: luật theo bản ghi trong handler (như việc người ứng tiền xác nhận khoản trả), giới hạn
   1 lần mỗi 20 giờ mỗi bill để không spam mail.
+
+## Anh đã chốt (28/09/2026)
+
+- Tác vụ tự động ở **Thông báo → tab Tự động**.
+- Người ứng tiền **được** nhắc người chưa trả cho bill của mình, **1 lần mỗi ngày** (theo ngày giờ VN,
+  tính cả lần nhắc tự động trong ngày). Người có `bills.approve` không bị giới hạn.
+- Duyệt phần còn lại.
 
 ## Kiểm thử
 

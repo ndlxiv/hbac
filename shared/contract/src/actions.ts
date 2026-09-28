@@ -241,7 +241,8 @@ export const ACTIONS = {
   getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: [],                                 auth: 'settings.manage' },
   updateMailSettings:   { method: 'PATCH', path: '/settings/mail',        args: ['settings'],                       auth: 'settings.manage' },
   sendTestEmail:        { method: 'POST',  path: '/settings/mail/test',   args: [],                                 auth: 'settings.manage' },
-  triggerBillAction:    { method: 'POST',  path: '/bills/:billId/action', args: ['billId', 'action'],               auth: 'bills.approve' },
+  // Approvers, or the bill's payer reminding once a day (Plan Y): the record decides, in the handler.
+  triggerBillAction:    { method: 'POST',  path: '/bills/:billId/action', args: ['billId', 'action'],               auth: 'session' },
 } as const satisfies Record<string, ActionSpec>;
 
 export type ActionName = keyof typeof ACTIONS;

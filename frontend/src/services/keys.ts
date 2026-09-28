@@ -10,6 +10,7 @@ export const qk = {
   myDebts: ['me', 'debts'] as const,
   myCreatedBills: ['me', 'bills'] as const,
   dashboard: ['dashboard'] as const,
+  unpaidDebts: ['reports', 'unpaid-debts'] as const,
   scheduleRuns: ['settings', 'schedule-runs'] as const,
   pendingBills: ['approvals', 'bills'] as const,
   pendingPayments: (scope: 'mine' | 'all') => ['approvals', 'payments', scope] as const,

@@ -1,9 +1,16 @@
-import { AlertTriangle, HandCoins, PieChart, RefreshCw, Tag, TrendingUp } from 'lucide-react';
-import { useMemo } from 'react';
+import { friendlyError } from '@hbac/contract';
+import { AlertTriangle, Bell, FileText, HandCoins, Loader2, PieChart, RefreshCw, Tag, TrendingUp } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { AgingChart } from '../../components/charts/AgingChart';
 import { MonthlyTrendChart } from '../../components/charts/MonthlyTrendChart';
 import { TopDebtorsChart } from '../../components/charts/TopDebtorsChart';
-import { useDashboard } from '../../services/queries';
+import * as ui from '../../components/ui/styles';
+import { useAuth } from '../../contexts/auth';
+import { useConfirm } from '../../contexts/confirm';
+import { useToast } from '../../contexts/toast';
+import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useBillAction, useDashboard, useUnpaidDebtSummary } from '../../services/queries';
+import { DebtReportModal } from './DebtReportModal';
 
 /** The fund's figures. `embedded`: the Quỹ tab of Thống kê, which already names the page (Plan X2). */
 export function Dashboard({ embedded = false }: { embedded?: boolean }) {
@@ -12,6 +19,27 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
   const { data, isPending: loading, isFetching, refetch } = useDashboard();
 
   const topDebtors = useMemo(() => (data?.byMember ?? []).filter((m) => m.totalDebt > 0), [data]);
+  const { can } = useAuth();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const handleAuthError = useAuthGuard();
+  // The per-person debt report and the reminders by bill, moved here from Cài đặt → Công cụ (Plan Y).
+  const [reportOpen, setReportOpen] = useState(false);
+  const report = useUnpaidDebtSummary(reportOpen);
+  const mail = useBillAction();
+  const [reminded, setReminded] = useState<Set<number>>(new Set());
+  const remind = async (billId: number) => {
+    if (!(await confirm(`Gửi email nhắc những người chưa trả Bill #${billId}?`, { title: 'Nhắc nợ', confirmText: 'Gửi' }))) return;
+    try {
+      const r = await mail.mutateAsync({ billId, action: 'REMIND_UNPAID' });
+      if (r.success) {
+        toast.success(r.message);
+        setReminded((s) => new Set(s).add(billId));
+      } else toast.error(r.message);
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
 
   if (loading) {
     return (
@@ -47,6 +75,10 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
           )}
           <p className="text-xs text-slate-400 dark:text-slate-500">Số liệu tài chính quỹ</p>
         </div>
+        <div className="flex items-center gap-2">
+        <button type="button" onClick={() => setReportOpen(true)} disabled={report.isFetching} className={ui.button.secondarySm}>
+          {report.isFetching ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />} Báo cáo nợ
+        </button>
         <button
           onClick={() => void refetch()}
           disabled={isFetching}
@@ -55,6 +87,7 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
         >
           <RefreshCw size={16} className={isFetching ? 'animate-spin' : ''} />
         </button>
+        </div>
       </div>
 
       {/* Four stat tiles — one row on desktop, 2x2 on mobile. */}
@@ -154,8 +187,20 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
                   <div className="text-xs text-slate-500 dark:text-slate-400">
                     {d.description} • {d.amount.toLocaleString('vi-VN')} đ
                   </div>
-                  <div className="mt-0.5 flex items-center gap-1 text-xs font-bold text-rose-600 dark:text-rose-400">
-                    <AlertTriangle size={12} /> Quá hạn {d.daysOverdue} ngày
+                  <div className="mt-0.5 flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1 text-xs font-bold text-rose-600 dark:text-rose-400">
+                      <AlertTriangle size={12} /> Quá hạn {d.daysOverdue} ngày
+                    </span>
+                    {can('bills.approve') && (
+                      <button
+                        type="button"
+                        onClick={() => void remind(d.billId)}
+                        disabled={mail.isPending || reminded.has(d.billId)}
+                        className="-my-1 flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50 dark:text-rose-300 dark:hover:bg-rose-500/20"
+                      >
+                        <Bell size={12} /> {reminded.has(d.billId) ? 'Đã nhắc' : `Nhắc bill #${d.billId}`}
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -166,6 +211,9 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
           </div>
         </div>
       </div>
+      {reportOpen && report.data && (
+        <DebtReportModal rows={report.data} onClose={() => setReportOpen(false)} onDownloaded={() => toast.success('Đã tải file báo cáo (.csv)')} />
+      )}
     </div>
   );
 }

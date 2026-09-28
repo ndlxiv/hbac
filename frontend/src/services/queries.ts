@@ -1,5 +1,5 @@
 import type {
-  ActivityPeriod, AnnouncementInput, DocInput, BankInput, EventInput, ProjectInput, TaskBoard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, BillAction, DocInput, BankInput, EventInput, ProjectInput, TaskBoard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -374,6 +374,25 @@ export function useBillDetail(billId: number | null) {
     queryFn: () => api().getBillDetail(billId as number),
     enabled: billId !== null,
   });
+}
+
+/**
+ * Mail a bill's people by hand (Plan Y): resend its email (approvers) or remind
+ * the unpaid (approvers, or its payer once a day). Refreshes the bill so the
+ * page shows whether it can be reminded again today.
+ */
+export function useBillAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { billId: number; action: BillAction }) => api().triggerBillAction(v.billId, v.action),
+    onSuccess: (_r, v) => Promise.all([qc.invalidateQueries({ queryKey: qk.billDetail(v.billId) }), qc.invalidateQueries({ queryKey: qk.dashboard })]),
+  });
+}
+
+/** Each member's outstanding total (reports.view), fetched when the report is opened. */
+export function useUnpaidDebtSummary(open: boolean) {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.unpaidDebts, queryFn: () => api().getUnpaidDebtSummary(), enabled: open && can('reports.view') });
 }
 
 /** Editing or cancelling moves money around, so refresh everything that shows it. */

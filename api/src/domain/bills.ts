@@ -1,4 +1,4 @@
-import { bankComplete, splitEqually, type BillAction, type BillActionResult, type CreateBillInput, type CreateBillResult, type Me, type MyCreatedBill } from '@hbac/contract';
+import { bankComplete, splitEqually, vnDate, type BillAction, type BillActionResult, type CreateBillInput, type CreateBillResult, type Me, type MyCreatedBill } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { billOpened, billPendingApproval } from './events';
 import { ineligibleForNewBill } from './membership';
@@ -7,7 +7,7 @@ import { logEvent } from '../db/log';
 import type { BillRow } from '../db/types';
 import type { Env } from '../env';
 import { transferContent } from '../lib/qr';
-import { badRequest, notFound } from '../lib/errors';
+import { badRequest, forbidden, notFound } from '../lib/errors';
 import { isCalendarDate } from './task-rules';
 
 /*
@@ -225,6 +225,27 @@ export async function syncBillStatusIfDone(db: D1Database, billId: number): Prom
     .run();
 }
 
+/**
+ * Who may send a bill's mail by hand (Plan Y, decided 28/09/2026). Approvers
+ * (bills.approve) may resend and remind at any time. The bill's payer, whose
+ * money it is, may remind the unpaid once per Vietnam day: a reminder already
+ * sent today (by anyone, the automatic job included) makes them wait until
+ * tomorrow. `forbidden` = never allowed; `wait` = allowed, not yet.
+ */
+export function billMailRule(
+  actor: { memberId: string; approver: boolean },
+  bill: { status: string; kind: string; paid_by_member_id: number; reminder_sent_at: string | null },
+  action: BillAction,
+  today: string,
+): { forbidden?: string; wait?: string } {
+  if (bill.kind === 'reimburse') return { forbidden: 'Bill hoàn ứng không có ai phải trả.' };
+  if (actor.approver) return {};
+  if (action !== 'REMIND_UNPAID') return { forbidden: 'Chỉ người duyệt bill gửi lại thông báo được.' };
+  if (String(bill.paid_by_member_id) !== String(actor.memberId)) return { forbidden: 'Chỉ người ứng tiền hoặc người duyệt bill nhắc nợ được.' };
+  if (bill.reminder_sent_at && bill.reminder_sent_at.slice(0, 10) === today) return { wait: 'Bill này đã được nhắc hôm nay, ngày mai nhắc lại được.' };
+  return {};
+}
+
 export async function triggerBillAction(
   env: Env,
   actor: Me,
@@ -233,6 +254,9 @@ export async function triggerBillAction(
 ): Promise<BillActionResult> {
   const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(billId).first<BillRow>();
   if (!bill) throw notFound(`Không tìm thấy Bill #${billId}.`);
+  const rule = billMailRule({ memberId: actor.memberId, approver: can(actor, 'bills.approve') }, bill, action, vnDate(Date.now()));
+  if (rule.forbidden) throw forbidden(rule.forbidden);
+  if (rule.wait) throw badRequest(rule.wait);
 
   // Manual mail actions apply only to a live bill — never dun members of a
   // bill that is still pending approval or was rejected.
@@ -253,7 +277,13 @@ export async function triggerBillAction(
     // increments the counter, so the audit trail stays truthful.
     const r = await remindBill(env, billId, { respectMaxReminders: false });
     await logEvent(env.DB, 'INFO', 'MANUAL_REMIND', `#${billId} sent=${r.sent} failed=${r.failed}`, actor.fullName);
-    return { success: true, message: `Đã gửi nhắc nợ tới ${r.sent} người.` };
+    const due = r.sent + r.failed;
+    if (due === 0) return { success: true, message: 'Chưa có ai quá hạn để nhắc.' };
+    // In-app reminders reach everyone due whatever happened to the mail (notify.ts).
+    return {
+      success: r.failed === 0,
+      message: r.failed === 0 ? `Đã nhắc ${due} người qua email và trong app.` : `Đã nhắc ${due} người trong app; email gửi được ${r.sent}, lỗi ${r.failed}.`,
+    };
   }
 
   return { success: false, message: 'Unknown Action' };
