@@ -136,6 +136,8 @@ export async function sendMail(env: Env, message: MailMessage): Promise<SendOutc
 
 /** Null when email can be sent, else why not (shown to the admin as is). */
 export async function mailProblem(env: Env): Promise<string | null> {
+  // Local development with MAIL_PROVIDER = 'log' sends nothing, so nothing is missing.
+  if (env.ENVIRONMENT === 'development' && (await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp')) === 'log') return null;
   try {
     providerFor(await resolveMailConfig(env));
     return null;
