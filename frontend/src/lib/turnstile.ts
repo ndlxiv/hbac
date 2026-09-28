@@ -9,7 +9,7 @@
 /** The widget "HBAC Hub" (Cloudflare dashboard → Turnstile). */
 const SITE_KEY = '0x4AAAAAAFFNAhwNLMJRBBkM';
 /** The hostnames that widget lists. Anywhere else it would only error, so it is not shown. */
-const WIDGET_HOSTS = ['hbac.io.vn', 'hbac.ndlxiv.workers.dev'];
+const WIDGET_HOSTS = ['hbac.io.vn'];
 /** Cloudflare's always-passing test key, for local development (pairs with the test secret in .dev.vars). */
 const TEST_SITE_KEY = '1x00000000000000000000AA';
 

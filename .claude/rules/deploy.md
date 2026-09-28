@@ -111,10 +111,12 @@ certificate. A deploy with those routes fails until the zone is Active.
 - `http` → `https` and `www` → bare domain, always, in production only
   (`src/host.ts`; local runs set `ENVIRONMENT=development` in `.dev.vars`,
   because wrangler dev presents requests as `http://hbac.io.vn` and would loop).
-- `CANONICAL_ORIGIN` stays commented out (decided 27/09/2026: keep the old
-  address serving as is). Uncommenting it makes page visits to `*.workers.dev`
-  301 to the domain. `/api/*` is
-  never redirected, so tabs open on the old address keep working.
+- **The `*.workers.dev` address is off** (`workers_dev = false`, and
+  `preview_urls = false`, for production and staging; decided 28/09/2026 to save
+  bandwidth). The custom domains are the only way in: if `hbac.io.vn` ever
+  breaks (DNS, the domain lapsing at Mắt Bão), turning `workers_dev` back on and
+  deploying is the emergency door. `CANONICAL_ORIGIN` stays commented out;
+  nothing else answers for the Worker.
 - `PUBLIC_APP_URL` is `https://hbac.io.vn` (set 27/09/2026): email links are
   built from it.
 - Sessions are per origin, so members sign in once more on the new domain.
@@ -122,7 +124,7 @@ certificate. A deploy with those routes fails until the zone is Active.
 ## Bot check (Turnstile)
 
 The widget is "HBAC Hub" in the Cloudflare dashboard (Turnstile), Managed mode,
-hostnames `hbac.io.vn` and `hbac.ndlxiv.workers.dev`. Its site key is public
+hostname `hbac.io.vn` (the workers.dev one listed there is unused since 28/09/2026). Its site key is public
 and lives in `frontend/src/lib/turnstile.ts`; the secret is
 `npx wrangler secret put TURNSTILE_SECRET --config api/wrangler.toml` (set
 27/09/2026). Unset, the check is off. CSP allows `challenges.cloudflare.com`

@@ -13,7 +13,7 @@ export const DEFAULTS: Record<string, string> = {
   REMINDER_DAYS_THRESHOLD: '2',
   AUTO_REMINDER_TIME: '9',
   MAX_REMINDERS: '3',
-  PUBLIC_APP_URL: 'https://hbac.ndlxiv.workers.dev/',
+  PUBLIC_APP_URL: 'https://hbac.io.vn/',
   AUTO_REMINDER_ENABLED: 'false',
   ADMIN_REPORT_ENABLED: 'false',
   MAIL_PROVIDER: 'smtp',

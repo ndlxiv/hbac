@@ -11,8 +11,11 @@ routes = [
   { pattern = "hbac.io.vn", custom_domain = true },
   { pattern = "www.hbac.io.vn", custom_domain = true },
 ]
-# Keep the old address serving: links in emails already sent point there.
-workers_dev = true
+# The *.workers.dev address is off (decided 28/09/2026): hbac.io.vn is the only
+# way in, which saves Cloudflare bandwidth. No member was ever sent a link to the
+# old address. Preview URLs live on workers.dev too, so they go with it.
+workers_dev = false
+preview_urls = false
 
 # One Worker serves both the SPA and the API. Same origin, so there is no CORS
 # and none of the text/plain preflight workaround the Apps Script setup needed.
@@ -78,8 +81,8 @@ ENVIRONMENT = "production"
 # The address search engines index (sitemap, canonical links, noindex on other
 # hosts). Redirects nothing, unlike CANONICAL_ORIGIN below.
 PUBLIC_ORIGIN = "https://hbac.io.vn"
-# Uncomment once https://hbac.io.vn loads, then deploy: the old workers.dev
-# address starts redirecting page visits here (see src/host.ts).
+# Set, any other host answering for this Worker redirects page visits here
+# (src/host.ts). Unneeded while hbac.io.vn is the only address.
 # CANONICAL_ORIGIN = "https://hbac.io.vn"
 
 # Secrets (wrangler secret put <NAME>), never in this file:
@@ -97,7 +100,8 @@ PUBLIC_ORIGIN = "https://hbac.io.vn"
 # MAIL_REDIRECT_TO. Never TURNSTILE_SECRET: staging has no bot check, by decision.
 [env.staging]
 routes = [{ pattern = "staging.hbac.io.vn", custom_domain = true }]
-workers_dev = true
+workers_dev = false
+preview_urls = false
 
 [[env.staging.d1_databases]]
 binding = "DB"
@@ -128,5 +132,5 @@ crons = ["0 2 * * *", "0 13 * * *"]
 [env.staging.vars]
 ENVIRONMENT = "staging"
 # Production's address stays the indexed one, so every staging page is sent
-# with noindex (seo.ts, isSecondaryHost), exactly as on the old workers.dev address.
+# with noindex (seo.ts, isSecondaryHost).
 PUBLIC_ORIGIN = "https://hbac.io.vn"
