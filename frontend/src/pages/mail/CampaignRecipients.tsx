@@ -1,0 +1,212 @@
+import { RECIPIENTS_PAGE, friendlyError, type CampaignDetail, type RecipientStatus, type RecipientsResult } from '@hbac/contract';
+import { ChevronLeft, ChevronRight, ClipboardPaste, Eye, FileUp, Loader2, Search, Sheet, Users } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import * as ui from '../../components/ui/styles';
+import { useToast } from '../../contexts/toast';
+import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useCampaignRecipients, useGoogleStatus, useSetCampaignRecipients, useSetCampaignRecipientsFromSheet } from '../../services/mail-queries';
+
+type Source = 'paste' | 'csv' | 'sheet';
+
+/** Where a draft's list comes from: pasted, a CSV file, or a Google Sheet. Folds away once a list is loaded. */
+function ListInput({ c, onLoaded }: { c: CampaignDetail; onLoaded: () => void }) {
+  const toast = useToast();
+  const handleAuthError = useAuthGuard();
+  const setList = useSetCampaignRecipients();
+  const fromSheet = useSetCampaignRecipientsFromSheet();
+  const { data: google } = useGoogleStatus();
+  const [open, setOpen] = useState(c.total === 0);
+  const [source, setSource] = useState<Source>('paste');
+  const [listText, setListText] = useState('');
+  const [sheetUrl, setSheetUrl] = useState('');
+  // What the list was last loaded from, so another email column can be picked without pasting again.
+  const [last, setLast] = useState<{ kind: 'text'; text: string } | { kind: 'sheet'; url: string } | null>(null);
+  const [result, setResult] = useState<RecipientsResult | null>(null);
+  const csv = useRef<HTMLInputElement>(null);
+  const busy = setList.isPending || fromSheet.isPending;
+
+  const load = async (from: { kind: 'text'; text: string } | { kind: 'sheet'; url: string }, emailColumn?: string) => {
+    try {
+      const r = from.kind === 'text'
+        ? await setList.mutateAsync({ id: c.id, text: from.text, emailColumn })
+        : await fromSheet.mutateAsync({ id: c.id, url: from.url, emailColumn });
+      setResult(r);
+      setLast(from);
+      setOpen(false);
+      onLoaded();
+      toast.success(`Đã nạp ${r.total} người nhận`);
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+  const readFile = async (f: File | undefined) => {
+    if (!f) return;
+    const text = await f.text();
+    setListText(text);
+    await load({ kind: 'text', text });
+    if (csv.current) csv.current.value = '';
+  };
+
+  const sources: Array<[Source, string, typeof ClipboardPaste]> = [
+    ['paste', 'Dán danh sách', ClipboardPaste],
+    ['csv', 'File CSV', FileUp],
+    ...(google?.configured ? ([['sheet', 'Google Sheet', Sheet]] as Array<[Source, string, typeof Sheet]>) : []),
+  ];
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-slate-600 dark:text-slate-300" data-testid="recipient-count">
+          {c.total ? <><strong>{c.total}</strong> người nhận · cột email <strong>{c.emailColumn}</strong></> : 'Chưa có người nhận.'}
+        </p>
+        {c.total > 0 && !open && (
+          <button type="button" onClick={() => setOpen(true)} className={ui.button.secondarySm}>Thay danh sách</button>
+        )}
+      </div>
+
+      {open && (
+        <div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-navy-600">
+          <div role="tablist" aria-label="Nguồn danh sách" className="flex gap-1 rounded-lg bg-slate-100 p-1 dark:bg-navy-900">
+            {sources.map(([k, label, Icon]) => (
+              <button key={k} type="button" role="tab" aria-selected={source === k} onClick={() => setSource(k)}
+                className={`flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-bold transition-colors ${source === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'}`}>
+                <Icon size={14} /> {label}
+              </button>
+            ))}
+          </div>
+
+          {source === 'paste' && (
+            <>
+              <textarea value={listText} onChange={(e) => setListText(e.target.value)} rows={5} aria-label="Danh sách người nhận"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => { e.preventDefault(); void readFile(e.dataTransfer.files?.[0]); }}
+                placeholder={'Dán từ Excel hoặc Google Sheets, dòng đầu là tên cột.\nHọ tên\tEmail\tĐội'}
+                className={`${ui.field} font-mono text-xs`} />
+              <button type="button" onClick={() => void load({ kind: 'text', text: listText })} disabled={busy || !listText.trim()} className={ui.button.primary}>
+                {busy ? <Loader2 size={16} className="animate-spin" /> : <Users size={16} />} Nạp danh sách
+              </button>
+            </>
+          )}
+          {source === 'csv' && (
+            <button type="button" onClick={() => csv.current?.click()}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => { e.preventDefault(); void readFile(e.dataTransfer.files?.[0]); }}
+              className="flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed border-slate-200 px-4 py-6 text-sm text-slate-500 hover:border-brand-400 hover:text-brand-600 dark:border-navy-600 dark:text-slate-400">
+              {busy ? <Loader2 size={20} className="animate-spin" /> : <FileUp size={20} />}
+              Chọn hoặc kéo thả file CSV
+            </button>
+          )}
+          <input ref={csv} type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => void readFile(e.target.files?.[0])} />
+          {source === 'sheet' && (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} placeholder="Link Google Sheet (đã chia sẻ cho hệ thống)" aria-label="Link Google Sheet" className={`${ui.field} text-xs`} />
+              <button type="button" onClick={() => void load({ kind: 'sheet', url: sheetUrl.trim() })} disabled={!sheetUrl.trim() || busy} className={`${ui.button.secondary} shrink-0`}>
+                {busy ? <Loader2 size={16} className="animate-spin" /> : <Sheet size={16} />} Lấy từ Sheet
+              </button>
+            </div>
+          )}
+          {c.total > 0 && (
+            <button type="button" onClick={() => setOpen(false)} className="-my-2 py-2 text-xs font-semibold text-slate-500 hover:text-slate-700 dark:text-slate-400">Giữ danh sách hiện tại</button>
+          )}
+        </div>
+      )}
+
+      {c.columns.length > 1 && last && (
+        <label className="flex items-center gap-2 text-xs text-slate-500">
+          Cột email
+          <select value={c.emailColumn} onChange={(e) => void load(last, e.target.value)} disabled={busy} className={`${ui.fieldBox} w-48 pr-8 text-xs`}>
+            {c.columns.map((col) => <option key={col} value={col}>{col}</option>)}
+          </select>
+        </label>
+      )}
+      {result && result.skipped.length > 0 && (
+        <details className="text-xs text-amber-700 dark:text-amber-300">
+          <summary className="cursor-pointer">Bỏ qua {result.skipped.length} dòng</summary>
+          <ul className="mt-1 max-h-32 space-y-0.5 overflow-y-auto">{result.skipped.map((s) => <li key={s.row}>Dòng {s.row}: {s.reason}</li>)}</ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+const STATUS: Record<RecipientStatus, { label: string; cls: string }> = {
+  held: { label: 'Chưa gửi', cls: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
+  pending: { label: 'Chờ gửi', cls: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
+  sent: { label: 'Đã gửi', cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
+  failed: { label: 'Lỗi', cls: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' },
+};
+const FILTERS: Array<[RecipientStatus | '', string]> = [['', 'Tất cả'], ['pending', 'Chờ gửi'], ['sent', 'Đã gửi'], ['failed', 'Lỗi'], ['held', 'Chưa gửi']];
+const time = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+
+/** Everyone on the list: search, filter by what happened, open one in the preview. */
+function RecipientTable({ c, poll, previewId, onPreview }: { c: CampaignDetail; poll: number | false; previewId: number | null; onPreview: (id: number) => void }) {
+  const [typed, setTyped] = useState('');
+  const [q, setQ] = useState('');
+  const [status, setStatus] = useState<RecipientStatus | ''>(c.status === 'draft' ? '' : c.failed > 0 ? 'failed' : '');
+  const [offset, setOffset] = useState(0);
+  // The server is asked once typing pauses, not on every key.
+  useEffect(() => {
+    const t = window.setTimeout(() => { setQ(typed.trim()); setOffset(0); }, 250);
+    return () => window.clearTimeout(t);
+  }, [typed]);
+  const { data, isFetching } = useCampaignRecipients(c.id, { q, status, offset }, poll);
+  const items = data?.items ?? [];
+  const total = data?.total ?? 0;
+
+  return (
+    <div className="space-y-2" data-testid="recipient-table">
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="relative flex-1">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Tìm email, tên…" aria-label="Tìm người nhận" className={`${ui.field} pl-9 text-sm`} />
+        </div>
+        {c.status !== 'draft' && (
+          <select value={status} onChange={(e) => { setStatus(e.target.value as RecipientStatus | ''); setOffset(0); }} aria-label="Lọc theo trạng thái" className={`${ui.fieldBox} pr-8 text-sm sm:w-36`}>
+            {FILTERS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+          </select>
+        )}
+      </div>
+      <ul className={`max-h-96 divide-y divide-slate-100 overflow-y-auto overscroll-contain rounded-xl border border-slate-100 dark:divide-navy-700 dark:border-navy-700 ${isFetching && !data ? 'opacity-60' : ''}`}>
+        {items.length === 0 ? (
+          <li className="px-3 py-6 text-center text-sm text-slate-400">{data ? 'Không có ai.' : <Loader2 size={18} className="mx-auto animate-spin" />}</li>
+        ) : items.map((r) => (
+          <li key={r.id}>
+            <button type="button" onClick={() => onPreview(r.id)} aria-current={previewId === r.id}
+              className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-slate-50 dark:hover:bg-navy-700/50 ${previewId === r.id ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-slate-800 dark:text-slate-100">{r.name || r.email}</span>
+                {r.name && <span className="block truncate text-xs text-slate-400">{r.email}</span>}
+                {r.error && <span className="block text-xs text-rose-600 dark:text-rose-400">{r.error}</span>}
+              </span>
+              {r.sentAt && <span className="hidden text-xs tabular-nums text-slate-400 sm:inline">{time(r.sentAt)}</span>}
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
+              <Eye size={15} className={previewId === r.id ? 'text-brand-500' : 'text-slate-300 dark:text-slate-600'} aria-hidden />
+            </button>
+          </li>
+        ))}
+      </ul>
+      {total > RECIPIENTS_PAGE && (
+        <div className="flex items-center justify-end gap-2 text-xs text-slate-500">
+          <span className="tabular-nums">{offset + 1}–{Math.min(offset + RECIPIENTS_PAGE, total)} / {total}</span>
+          <button type="button" onClick={() => setOffset(Math.max(0, offset - RECIPIENTS_PAGE))} disabled={offset === 0} aria-label="Trang trước" className={ui.iconButton}><ChevronLeft size={16} /></button>
+          <button type="button" onClick={() => setOffset(offset + RECIPIENTS_PAGE)} disabled={offset + RECIPIENTS_PAGE >= total} aria-label="Trang sau" className={ui.iconButton}><ChevronRight size={16} /></button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Step 1 of a campaign: the list (Plan AD). */
+export function CampaignRecipients({ c, poll, previewId, onPreview, onLoaded }: {
+  c: CampaignDetail; poll: number | false; previewId: number | null; onPreview: (id: number) => void; onLoaded: () => void;
+}) {
+  return (
+    <section className={`${ui.card} space-y-3`}>
+      <p className={`flex items-center gap-1.5 ${ui.sectionTitle}`}><Users size={13} /> 1. Người nhận</p>
+      {c.status === 'draft' ? <ListInput c={c} onLoaded={onLoaded} /> : (
+        <p className="text-sm text-slate-600 dark:text-slate-300" data-testid="recipient-count"><strong>{c.total}</strong> người nhận · cột email <strong>{c.emailColumn}</strong></p>
+      )}
+      {c.total > 0 && <RecipientTable key={c.status === 'draft' ? 'draft' : 'sent'} c={c} poll={poll} previewId={previewId} onPreview={onPreview} />}
+    </section>
+  );
+}

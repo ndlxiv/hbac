@@ -21,7 +21,7 @@ import {
 } from '../domain/posts';
 import { deletePostDraft, getPostDraft, savePostDraft } from '../domain/post-drafts';
 import {
-  createCampaign, deleteCampaign, getCampaign, listCampaigns, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignTest, setCampaignRecipients,
+  createCampaign, deleteCampaign, duplicateCampaign, getCampaign, listCampaignRecipients, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignTest, setCampaignRecipients,
   setCampaignRecipientsFromSheet,
 } from '../domain/campaigns';
 import { checkMailFormNow, checkSheet, createMailForm, deleteMailForm, googleStatus, listMailForms, updateMailForm } from '../domain/mail-forms';
@@ -93,8 +93,11 @@ export const handlers: Record<ActionName, Handler> = {
   saveCampaign: (env, _m, [id, data]) => saveCampaign(env, Number(id), data),
   deleteCampaign: (env, m, [id]) => deleteCampaign(env, must(m), Number(id)),
   setCampaignRecipients: (env, _m, [id, text, column]) => setCampaignRecipients(env, Number(id), text, column),
-  previewCampaign: (env, _m, [id, index]) => previewCampaign(env, Number(id), index),
-  sendCampaignTest: (env, m, [id]) => sendCampaignTest(env, must(m), Number(id)),
+  previewCampaign: (env, _m, [id, recipientId]) => previewCampaign(env, Number(id), recipientId),
+  sendCampaignTest: (env, m, [id, recipientId]) => sendCampaignTest(env, must(m), Number(id), recipientId),
+  listCampaignRecipients: (env, _m, [id, query]) => listCampaignRecipients(env, Number(id), query),
+  pauseCampaign: (env, m, [id]) => pauseCampaign(env, must(m), Number(id)),
+  duplicateCampaign: (env, m, [id]) => duplicateCampaign(env, must(m), Number(id)),
   sendCampaign: (env, m, [id]) => sendCampaign(env, must(m), Number(id)),
   retryCampaign: (env, m, [id]) => retryCampaign(env, must(m), Number(id)),
   getGoogleStatus: async (env) => googleStatus(env),

@@ -2,8 +2,8 @@ import { loadConfig, getConfigValue } from './db/config';
 import { logEvent } from './db/log';
 import { remindBill } from './domain/notify';
 import { HOURLY_CRON, MAIL_CRON, jobsDue, remindGapHours, vnHour } from './domain/schedule';
-import { drainQueue, purgeOldRecipients } from './domain/campaigns';
-import { checkForms, composeFormMail } from './domain/mail-forms';
+import { CRON_ROUND, drainQueue, purgeOldRecipients } from './domain/campaigns';
+import { checkForms, formComposer } from './domain/mail-forms';
 import { remindTasksDue } from './domain/tasks';
 import { publishDuePosts } from './domain/posts';
 import type { Env } from './env';
@@ -157,7 +157,7 @@ export async function mailTick(env: Env): Promise<void> {
   try {
     // New answers to watched forms join the queue first (Plan AB part 2).
     await checkForms(env);
-    const r = await drainQueue(env, 20, undefined, (q) => composeFormMail(env, q));
+    const r = await drainQueue(env, CRON_ROUND, undefined, formComposer(env));
     if (r.sent || r.failed) await logEvent(env.DB, r.failed ? 'WARN' : 'INFO', 'MAIL_QUEUE', `sent=${r.sent} failed=${r.failed}${r.paused ? ' paused' : ''}`);
   } catch (e) {
     console.warn('mail queue failed:', e);

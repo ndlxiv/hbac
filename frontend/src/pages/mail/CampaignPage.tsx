@@ -1,18 +1,19 @@
-import { friendlyError, templateVariables, type CampaignDetail, type RecipientsResult } from '@hbac/contract';
+import { friendlyError, templateVariables, type CampaignDetail } from '@hbac/contract';
 import {
-  AlignCenter, ArrowLeft, Bold, FileUp, Heading2, Italic, Link2, List, Loader2, RotateCcw, Send, Sheet, Table, Trash2, Users, type LucideIcon,
+  AlignCenter, ArrowLeft, Bold, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Heading2, Italic, Link2, List, Loader2, Monitor, Pause, Play,
+  RotateCcw, Send, Smartphone, Table, Trash2, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { CampaignRecipients } from './CampaignRecipients';
+import { campaignChecks, canSend } from './campaign-checks';
 import * as ui from '../../components/ui/styles';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { alignLines, diffRange, insertBlock, isLinkTarget, prefixLines, wrap, type Edit } from '../../lib/markdown-edit';
 import { hasFormatting, htmlToMarkdown } from '../../lib/paste-markdown';
-import {
-  useCampaign, useCampaignAction, useCampaignPreview, useGoogleStatus, useSaveCampaign, useSetCampaignRecipients, useSetCampaignRecipientsFromSheet,
-} from '../../services/mail-queries';
+import { useCampaign, useCampaignAction, useCampaignPreview, useSaveCampaign } from '../../services/mail-queries';
 import { STATUS_CLASS, STATUS_LABEL } from './MailPage';
 
 function Tool({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
@@ -34,44 +35,124 @@ function VarChip({ name, missing, onClick }: { name: string; missing?: boolean; 
   );
 }
 
-function Editor({ c }: { c: CampaignDetail }) {
+/** Sent, failed and waiting as one bar, with what happens next. */
+function Progress({ c, busy, onRetry }: { c: CampaignDetail; busy: boolean; onRetry: () => void }) {
+  const pct = (n: number) => (c.total ? `${(n / c.total) * 100}%` : '0%');
+  return (
+    <section className={`${ui.card} space-y-3`} data-testid="campaign-progress">
+      <div className="flex items-center justify-between gap-2">
+        <p className={ui.sectionTitle}>Tiến độ</p>
+        {c.status === 'sending' && <Loader2 size={14} className="animate-spin text-brand-500" aria-label="Đang gửi" />}
+      </div>
+      <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700" role="progressbar" aria-valuemin={0} aria-valuemax={c.total} aria-valuenow={c.sent}>
+        <div className="h-full bg-brand-500 transition-[width] duration-500" style={{ width: pct(c.sent) }} />
+        <div className="h-full bg-rose-400 transition-[width] duration-500" style={{ width: pct(c.failed) }} />
+      </div>
+      <p className="text-sm text-slate-600 dark:text-slate-300">
+        Đã gửi <strong>{c.sent}</strong>/{c.total}
+        {c.failed ? <> · <span className="text-rose-600 dark:text-rose-400">{c.failed} lỗi</span></> : null}
+        {c.status === 'sending' && c.pending ? ` · ${c.pending} người còn lại tự gửi mỗi 5 phút` : ''}
+      </p>
+      {c.pausedReason && <p className="text-xs text-amber-600 dark:text-amber-400">{c.pausedReason}</p>}
+      {c.failed > 0 && c.status !== 'sending' && (
+        <button type="button" onClick={onRetry} disabled={busy} className={ui.button.secondarySm}><RotateCcw size={14} /> Gửi lại {c.failed} người lỗi</button>
+      )}
+    </section>
+  );
+}
+
+/** The mail one recipient gets, stepping through the list, at desktop or phone width. */
+function Preview({ id, recipientId, onPick, onTest, testing }: {
+  id: number; recipientId: number | null; onPick: (id: number) => void; onTest: (recipientId: number | null) => void; testing: boolean;
+}) {
+  const { data, isFetching } = useCampaignPreview(id, recipientId);
+  const [phone, setPhone] = useState(false);
+  return (
+    <section className={`${ui.card} space-y-3`} data-testid="campaign-preview">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className={ui.sectionTitle}>Xem trước</p>
+        <div className="flex items-center gap-1">
+          {data && data.total > 1 && (
+            <>
+              <button type="button" onClick={() => data.prevId && onPick(data.prevId)} disabled={!data.prevId} aria-label="Người trước" className={ui.iconButton}><ChevronLeft size={16} /></button>
+              <span className="min-w-14 text-center text-xs tabular-nums text-slate-500" data-testid="preview-position">{data.position}/{data.total}</span>
+              <button type="button" onClick={() => data.nextId && onPick(data.nextId)} disabled={!data.nextId} aria-label="Người sau" className={ui.iconButton}><ChevronRight size={16} /></button>
+            </>
+          )}
+          <div className="ml-1 flex rounded-lg bg-slate-100 p-0.5 dark:bg-navy-900" role="group" aria-label="Khổ xem trước">
+            {([[false, Monitor, 'Máy tính'], [true, Smartphone, 'Điện thoại']] as const).map(([v, Icon, label]) => (
+              <button key={label} type="button" onClick={() => setPhone(v)} aria-pressed={phone === v} aria-label={label} title={label}
+                className={`grid h-8 w-8 place-items-center rounded-md ${phone === v ? 'bg-white text-brand-600 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-400 hover:text-slate-600'}`}>
+                <Icon size={15} />
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      {data ? (
+        <>
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <p className="min-w-0 text-xs text-slate-500 dark:text-slate-400">
+              Tới: <strong className="break-all">{data.to || '(chưa có người nhận)'}</strong><br />Tiêu đề: <strong>{data.subject}</strong>
+            </p>
+            <button type="button" onClick={() => onTest(data.recipientId)} disabled={testing} className={ui.button.secondarySm}>
+              {testing ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Gửi thử cho tôi
+            </button>
+          </div>
+          {/* The mail's own HTML, shown sandboxed: no script runs, links do not navigate this page. */}
+          <div className={`rounded-xl bg-slate-100 p-2 transition-opacity dark:bg-navy-900 ${isFetching ? 'opacity-70' : ''}`}>
+            <iframe title="Xem trước mail" sandbox="" srcDoc={`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0;padding:12px;background:#f1f5f9">${data.html}</body>`}
+              className={`mx-auto block h-[70vh] max-h-[640px] rounded-lg border border-slate-200 bg-white transition-[width] dark:border-navy-700 ${phone ? 'w-[375px] max-w-full' : 'w-full'}`} />
+          </div>
+        </>
+      ) : (
+        <Loader2 size={20} className="mx-auto my-8 animate-spin text-brand-500" />
+      )}
+    </section>
+  );
+}
+
+function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const navigate = useNavigate();
   const toast = useToast();
   const confirm = useConfirm();
   const handleAuthError = useAuthGuard();
   const save = useSaveCampaign();
-  const setList = useSetCampaignRecipients();
   const action = useCampaignAction();
   const draft = c.status === 'draft';
 
   const [name, setName] = useState(c.name);
   const [subject, setSubject] = useState(c.subject);
   const [body, setBody] = useState(c.body);
-  const [listText, setListText] = useState('');
-  const [sheetUrl, setSheetUrl] = useState('');
-  const { data: google } = useGoogleStatus();
-  const fromSheet = useSetCampaignRecipientsFromSheet();
-  const [result, setResult] = useState<RecipientsResult | null>(null);
-  const [previewIndex, setPreviewIndex] = useState(0);
-  const preview = useCampaignPreview(c.id, previewIndex);
+  const [previewId, setPreviewId] = useState<number | null>(null);
+  // The content a test was last sent for: editing after it asks for a new test.
+  const [testedFor, setTestedFor] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const subjectRef = useRef<HTMLInputElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
   const lastField = useRef<'subject' | 'body'>('body');
-  const csv = useRef<HTMLInputElement>(null);
 
   // Saved a moment after each change while it is a draft; the preview follows.
   const changed = name !== c.name || subject !== c.subject || body !== c.body;
+  const onError = (e: unknown) => { if (!handleAuthError(e)) toast.error(friendlyError(e)); };
   useEffect(() => {
     if (!draft || !changed) return;
-    const t = window.setTimeout(() => {
-      save.mutate({ id: c.id, data: { name, subject, body } }, { onError: (e) => { if (!handleAuthError(e)) toast.error(friendlyError(e)); } });
-    }, 1000);
+    const t = window.setTimeout(() => save.mutate({ id: c.id, data: { name, subject, body } }, { onError }), 1000);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name, subject, body]);
+  // Leaving within that second still saves.
+  const pending = useRef({ changed, data: { name, subject, body } });
+  pending.current = { changed, data: { name, subject, body } };
+  useEffect(() => () => {
+    if (draft && pending.current.changed) save.mutate({ id: c.id, data: pending.current.data });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const used = templateVariables(`${subject}\n${body}`);
   const missing = c.total > 0 ? used.filter((v) => !c.columns.includes(v)) : [];
+  const checks = campaignChecks({ subject, body, total: c.total, used, missing, tested: testedFor === `${subject}\n${body}`, budgetLeft: c.budget.left });
 
   /** Edits through the browser's insert command, so Ctrl+Z works (as in the article editor). */
   const apply = (fn: (text: string, start: number, end: number) => Edit) => {
@@ -106,44 +187,43 @@ function Editor({ c }: { c: CampaignDetail }) {
     });
   };
 
-  const loadSheet = async (emailColumn?: string) => {
-    try {
-      setResult(await fromSheet.mutateAsync({ id: c.id, url: sheetUrl.trim(), emailColumn }));
-      setPreviewIndex(0);
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
-    }
-  };
-  const loadList = async (text: string, emailColumn?: string) => {
-    try {
-      setResult(await setList.mutateAsync({ id: c.id, text, emailColumn }));
-      setPreviewIndex(0);
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
-    }
-  };
-  const readCsv = async (f: File | undefined) => {
-    if (!f) return;
-    const text = await f.text();
-    setListText(text);
-    await loadList(text);
-    if (csv.current) csv.current.value = '';
+  const pick = (id: number) => {
+    setPreviewId(id);
+    // On a phone the preview is below: bring it into view.
+    if (window.matchMedia('(max-width: 1023px)').matches) previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const run = async (kind: 'test' | 'send' | 'retry' | 'delete') => {
-    if (kind === 'send' && !(await confirm(`Gửi "${subject}" tới ${c.total} người? Mail đi ngay 15 người, phần còn lại tự gửi mỗi 5 phút.`, { title: 'Gửi mail', confirmText: 'Gửi' }))) return;
+  const run = async (kind: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'delete', recipientId?: number | null) => {
+    if (kind === 'send' && !(await confirm(
+      c.status === 'paused'
+        ? `Gửi tiếp cho ${c.total - c.sent - c.failed} người chưa nhận?`
+        : `Gửi "${subject}" tới ${c.total} người? ${Math.min(20, c.total)} mail đi ngay, phần còn lại tự gửi mỗi 5 phút.`,
+      { title: c.status === 'paused' ? 'Gửi tiếp' : 'Gửi mail', confirmText: c.status === 'paused' ? 'Gửi tiếp' : 'Gửi' },
+    ))) return;
     if (kind === 'delete' && !(await confirm(`Xoá đợt gửi "${c.name}"?`, { title: 'Xoá đợt gửi', danger: true, confirmText: 'Xoá' }))) return;
+    setBusy(kind);
     try {
-      if (changed) await save.mutateAsync({ id: c.id, data: { name, subject, body } });
-      const r = await action.mutateAsync({ id: c.id, action: kind });
+      if (changed && draft) await save.mutateAsync({ id: c.id, data: { name, subject, body } });
+      const r = await action.mutateAsync({ id: c.id, action: kind, recipientId });
       if (kind === 'delete') return navigate('/mail');
-      toast.success(kind === 'test' ? `Đã gửi thử tới ${(r as { to: string }).to}` : kind === 'retry' ? 'Đã đưa người lỗi vào hàng gửi lại' : 'Đang gửi');
+      if (kind === 'duplicate') {
+        toast.success('Đã tạo bản sao');
+        return navigate(`/mail/${(r as { id: number }).id}`);
+      }
+      if (kind === 'test') {
+        setTestedFor(`${subject}\n${body}`);
+        return toast.success(`Đã gửi thử tới ${(r as { to: string }).to}`);
+      }
+      if (kind !== 'pause') onActed();
+      toast.success({ send: 'Đang gửi', retry: 'Đã đưa người lỗi vào hàng gửi lại', pause: 'Đã tạm dừng' }[kind]);
     } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
+      onError(e);
+    } finally {
+      setBusy(null);
     }
   };
 
-  const progress = c.total ? Math.round((c.sent / c.total) * 100) : 0;
+  const ready = canSend(checks);
 
   return (
     <div className="mx-auto max-w-screen-2xl space-y-4" data-testid="campaign-page">
@@ -152,63 +232,54 @@ function Editor({ c }: { c: CampaignDetail }) {
         <input value={name} onChange={(e) => setName(e.target.value)} disabled={!draft} aria-label="Tên đợt gửi"
           className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-1 text-lg font-bold text-slate-800 outline-none focus:bg-white focus:ring-2 focus:ring-brand-500/40 disabled:opacity-100 dark:text-slate-100 dark:focus:bg-navy-800" />
         <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>
-        <span className="text-xs text-slate-400">{save.isPending ? 'Đang lưu…' : changed ? 'Chưa lưu' : 'Đã lưu'}</span>
+        {draft && <span className="text-xs text-slate-400">{save.isPending ? 'Đang lưu…' : changed ? 'Chưa lưu' : 'Đã lưu'}</span>}
         <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
-          <button type="button" onClick={() => void run('test')} disabled={action.isPending} className={`${ui.button.secondary} flex-1 sm:flex-none`}>Gửi thử cho tôi</button>
-          {(draft || c.status === 'paused') && (
-            <button type="button" onClick={() => void run('send')} disabled={action.isPending || c.total === 0} className={`${ui.button.primary} flex-1 sm:flex-none`}>
-              {action.isPending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Gửi {c.total ? `${c.total} người` : ''}
+          {c.status === 'sending' && (
+            <button type="button" onClick={() => void run('pause')} disabled={busy !== null} className={`${ui.button.secondary} flex-1 sm:flex-none`}>
+              {busy === 'pause' ? <Loader2 size={16} className="animate-spin" /> : <Pause size={16} />} Tạm dừng
             </button>
           )}
+          {c.status === 'paused' && (
+            <button type="button" onClick={() => void run('send')} disabled={busy !== null} className={`${ui.button.primary} flex-1 sm:flex-none`}>
+              {busy === 'send' ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />} Gửi tiếp
+            </button>
+          )}
+          <button type="button" onClick={() => void run('duplicate')} disabled={busy !== null} className={`${ui.button.secondary} flex-1 sm:flex-none`} title="Tạo đợt mới cùng nội dung và danh sách">
+            {busy === 'duplicate' ? <Loader2 size={16} className="animate-spin" /> : <Copy size={16} />} Nhân bản
+          </button>
         </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         <div className="min-w-0 space-y-4">
-          {!draft && (
-            <section className={`${ui.card} space-y-3`} data-testid="campaign-progress">
-              <p className={ui.sectionTitle}>Tiến độ</p>
-              <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700">
-                <div className="h-full rounded-full bg-brand-500 transition-[width]" style={{ width: `${progress}%` }} />
-              </div>
-              <p className="text-sm text-slate-600 dark:text-slate-300">
-                Đã gửi <strong>{c.sent}</strong>/{c.total}{c.failed ? ` · ${c.failed} lỗi` : ''}{c.status === 'sending' ? ' · phần còn lại tự gửi mỗi 5 phút' : ''}
-              </p>
-              {c.pausedReason && <p className="text-xs text-amber-600 dark:text-amber-400">{c.pausedReason}</p>}
-              {c.failures.length > 0 && (
-                <>
-                  <ul className="max-h-40 space-y-1 overflow-y-auto text-xs text-slate-500 dark:text-slate-400">
-                    {c.failures.map((f) => <li key={f.email}><span className="font-medium text-slate-700 dark:text-slate-200">{f.email}</span>: {f.error}</li>)}
-                  </ul>
-                  <button type="button" onClick={() => void run('retry')} disabled={action.isPending} className={ui.button.secondarySm}><RotateCcw size={14} /> Gửi lại người lỗi</button>
-                </>
-              )}
-            </section>
-          )}
+          {!draft && <Progress c={c} busy={busy !== null} onRetry={() => void run('retry')} />}
+
+          <CampaignRecipients c={c} poll={c.status === 'sending' ? 15_000 : false} previewId={previewId} onPreview={pick} onLoaded={() => setPreviewId(null)} />
 
           <section className={`${ui.card} space-y-3`}>
-            <p className={ui.sectionTitle}>1. Nội dung</p>
+            <p className={ui.sectionTitle}>2. Nội dung</p>
             <div>
               <label htmlFor="campaign-subject" className={ui.label}>Tiêu đề mail</label>
               <input id="campaign-subject" ref={subjectRef} value={subject} onChange={(e) => setSubject(e.target.value)} onFocus={() => (lastField.current = 'subject')} disabled={!draft} className={ui.field} />
             </div>
-            {(c.columns.length > 0 || used.length > 0) && (
+            {draft && (c.columns.length > 0 || used.length > 0) && (
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs text-slate-400">Biến:</span>
+                <span className="text-xs text-slate-400">Chèn biến:</span>
                 {c.columns.map((col) => <VarChip key={col} name={col} onClick={() => insertVariable(col)} />)}
                 {missing.map((v) => <VarChip key={v} name={v} missing onClick={() => undefined} />)}
               </div>
             )}
-            {missing.length > 0 && <p className="text-xs text-rose-600 dark:text-rose-400">Nội dung dùng {missing.map((m) => `{{${m}}}`).join(', ')} nhưng danh sách không có cột đó: người nhận sẽ thấy nguyên chữ.</p>}
-            <div className="flex flex-wrap gap-0.5 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-navy-600 dark:bg-navy-900" role="toolbar" aria-label="Định dạng">
-              <Tool icon={Bold} label="In đậm" onClick={() => apply((t, s, e) => wrap(t, s, e, '**', 'chữ đậm'))} />
-              <Tool icon={Italic} label="In nghiêng" onClick={() => apply((t, s, e) => wrap(t, s, e, '_', 'chữ nghiêng'))} />
-              <Tool icon={Heading2} label="Tiêu đề mục" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '## '))} />
-              <Tool icon={List} label="Danh sách" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '- '))} />
-              <Tool icon={Table} label="Bảng" onClick={() => apply((t, s, e) => insertBlock(t, s, e, '| Mục | Thông tin |\n| --- | --- |\n|  |  |', 'Mục'))} />
-              <Tool icon={Link2} label="Liên kết" onClick={() => void addLink()} />
-              <Tool icon={AlignCenter} label="Căn giữa" onClick={() => apply((t, s, e) => alignLines(t, s, e, 'center'))} />
-            </div>
+            {draft && (
+              <div className="flex flex-wrap gap-0.5 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-navy-600 dark:bg-navy-900" role="toolbar" aria-label="Định dạng">
+                <Tool icon={Bold} label="In đậm" onClick={() => apply((t, s, e) => wrap(t, s, e, '**', 'chữ đậm'))} />
+                <Tool icon={Italic} label="In nghiêng" onClick={() => apply((t, s, e) => wrap(t, s, e, '_', 'chữ nghiêng'))} />
+                <Tool icon={Heading2} label="Tiêu đề mục" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '## '))} />
+                <Tool icon={List} label="Danh sách" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '- '))} />
+                <Tool icon={Table} label="Bảng" onClick={() => apply((t, s, e) => insertBlock(t, s, e, '| Mục | Thông tin |\n| --- | --- |\n|  |  |', 'Mục'))} />
+                <Tool icon={Link2} label="Liên kết" onClick={() => void addLink()} />
+                <Tool icon={AlignCenter} label="Căn giữa" onClick={() => apply((t, s, e) => alignLines(t, s, e, 'center'))} />
+              </div>
+            )}
             <textarea
               ref={bodyRef}
               value={body}
@@ -231,89 +302,52 @@ function Editor({ c }: { c: CampaignDetail }) {
             />
           </section>
 
-          <section className={`${ui.card} space-y-3`}>
-            <p className={`flex items-center gap-1.5 ${ui.sectionTitle}`}><Users size={13} /> 2. Người nhận</p>
-            {draft ? (
-              <>
-                <textarea value={listText} onChange={(e) => setListText(e.target.value)} rows={5} aria-label="Danh sách người nhận"
-                  placeholder={'Dán danh sách từ Excel hoặc Google Sheets, dòng đầu là tên cột, có một cột Email.\nHọ tên\tEmail\tĐội'}
-                  className={`${ui.field} font-mono text-xs`} />
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => void loadList(listText)} disabled={setList.isPending || !listText.trim()} className={ui.button.primary}>
-                    {setList.isPending ? <Loader2 size={16} className="animate-spin" /> : <Users size={16} />} Nạp danh sách
-                  </button>
-                  <button type="button" onClick={() => csv.current?.click()} className={ui.button.secondary}><FileUp size={16} /> Tải file CSV</button>
-                  <input ref={csv} type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => void readCsv(e.target.files?.[0])} />
-                </div>
-                {google?.configured && (
-                  <div className="flex gap-2">
-                    <input value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} placeholder="Hoặc link Google Sheet (đã chia sẻ cho hệ thống)" aria-label="Link Google Sheet" className={`${ui.field} text-xs`} />
-                    <button type="button" onClick={() => void loadSheet()} disabled={!sheetUrl.trim() || fromSheet.isPending} className={`${ui.button.secondary} shrink-0`}>
-                      {fromSheet.isPending ? <Loader2 size={16} className="animate-spin" /> : <Sheet size={16} />} Lấy từ Sheet
-                    </button>
-                  </div>
-                )}
-              </>
-            ) : null}
-            <p className="text-sm text-slate-600 dark:text-slate-300" data-testid="recipient-count">
-              {c.total ? <><strong>{c.total}</strong> người nhận · cột email: <strong>{c.emailColumn}</strong></> : 'Chưa có người nhận.'}
-            </p>
-            {draft && c.columns.length > 1 && (
-              <label className="flex items-center gap-2 text-xs text-slate-500">
-                Cột email
-                <select value={c.emailColumn} onChange={(e) => void (sheetUrl.trim() && !listText.trim() ? loadSheet(e.target.value) : loadList(listText, e.target.value))} disabled={!listText.trim() && !sheetUrl.trim()} className={`${ui.fieldBox} w-48 pr-8 text-xs`}>
-                  {c.columns.map((col) => <option key={col} value={col}>{col}</option>)}
-                </select>
-              </label>
-            )}
-            {result && result.skipped.length > 0 && (
-              <details className="text-xs text-amber-700 dark:text-amber-300">
-                <summary className="cursor-pointer">Bỏ qua {result.skipped.length} dòng</summary>
-                <ul className="mt-1 max-h-32 space-y-0.5 overflow-y-auto">{result.skipped.map((s) => <li key={s.row}>Dòng {s.row}: {s.reason}</li>)}</ul>
-              </details>
-            )}
-          </section>
-
           {c.status !== 'sending' && (
-            <button type="button" onClick={() => void run('delete')} className={`${ui.button.dangerSoft} w-full`}><Trash2 size={16} /> Xoá đợt gửi</button>
+            <button type="button" onClick={() => void run('delete')} disabled={busy !== null} className={`${ui.button.dangerSoft} hidden w-full lg:flex`}><Trash2 size={16} /> Xoá đợt gửi</button>
           )}
         </div>
 
-        <div className="min-w-0 lg:sticky lg:top-4">
-          <section className={`${ui.card} space-y-3`} data-testid="campaign-preview">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className={ui.sectionTitle}>3. Xem trước</p>
-              {c.sample.length > 1 && (
-                <select value={previewIndex} onChange={(e) => setPreviewIndex(Number(e.target.value))} aria-label="Xem theo người nhận" className={`${ui.fieldBox} w-56 pr-8 text-xs`}>
-                  {c.sample.map((row, i) => <option key={i} value={i}>{row[c.emailColumn] ?? `Người ${i + 1}`}</option>)}
-                </select>
-              )}
-            </div>
-            {preview.data ? (
-              <>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Tới: <strong>{preview.data.to || '(chưa có người nhận)'}</strong><br />Tiêu đề: <strong>{preview.data.subject}</strong>
-                </p>
-                {/* The mail's own HTML, shown sandboxed: no script runs, links do not navigate this page. */}
-                <iframe title="Xem trước mail" sandbox="" srcDoc={`<!doctype html><meta charset="utf-8"><body style="margin:0;padding:12px;background:#f1f5f9">${preview.data.html}</body>`}
-                  className="h-[640px] w-full rounded-xl border border-slate-200 bg-white dark:border-navy-700" />
-              </>
-            ) : (
-              <Loader2 size={20} className="mx-auto my-8 animate-spin text-brand-500" />
-            )}
-          </section>
+        <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
+          <div ref={previewRef} className="scroll-mt-4">
+            <Preview id={c.id} recipientId={previewId} onPick={setPreviewId} onTest={(rid) => void run('test', rid)} testing={busy === 'test'} />
+          </div>
+          {draft && (
+            <section className={`${ui.card} space-y-3 lg:order-first`} data-testid="campaign-checks">
+              <p className={ui.sectionTitle}>3. Kiểm tra và gửi</p>
+              <ul className="grid gap-1.5 sm:grid-cols-2">
+                {checks.map((k) => (
+                  <li key={k.key} className={`flex items-start gap-1.5 text-xs ${k.ok ? 'text-slate-600 dark:text-slate-300' : k.blocking ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                    {k.ok ? <Check size={14} className="mt-px shrink-0 text-emerald-500" /> : <CircleAlert size={14} className="mt-px shrink-0" />} {k.label}
+                  </li>
+                ))}
+              </ul>
+              <button type="button" onClick={() => void run('send')} disabled={!ready || busy !== null} className={`${ui.button.primary} w-full`} data-testid="campaign-send">
+                {busy === 'send' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Gửi {c.total ? `${c.total} người` : ''}
+              </button>
+            </section>
+          )}
+          {c.status !== 'sending' && (
+            <button type="button" onClick={() => void run('delete')} disabled={busy !== null} className={`${ui.button.dangerSoft} w-full lg:hidden`}><Trash2 size={16} /> Xoá đợt gửi</button>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-/** /mail/:campaignId (Plan AB). */
+/** /mail/:campaignId (Plan AB, Plan AD). */
 export function CampaignPage() {
   const { campaignId } = useParams<{ campaignId: string }>();
   const id = Number(campaignId);
-  const { data, isPending, isError } = useCampaign(id);
+  // Right after a send the progress is followed closely for a minute, then every 15 s.
+  const [fast, setFast] = useState(false);
+  useEffect(() => {
+    if (!fast) return;
+    const t = window.setTimeout(() => setFast(false), 60_000);
+    return () => window.clearTimeout(t);
+  }, [fast]);
+  const { data, isPending, isError } = useCampaign(id, fast);
   if (isPending) return <Loader2 size={24} className="mx-auto my-16 animate-spin text-brand-500" />;
   if (isError || !data) return <p className="py-16 text-center text-sm text-slate-400">Không tìm thấy đợt gửi.</p>;
-  return <Editor key={data.id} c={data} />;
+  return <Editor key={data.id} c={data} onActed={() => setFast(true)} />;
 }

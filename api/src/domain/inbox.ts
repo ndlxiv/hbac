@@ -13,7 +13,7 @@ import { getConfigValue } from '../db/config';
 import { listRoleSummaries } from '../db/roles';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
-import { clubName, mailProblem, sendMail } from '../mail/send';
+import { clubName, mailProblem, openMailSession } from '../mail/send';
 import { templates } from '../mail/templates';
 
 // --- The caller's inbox ------------------------------------------------------
@@ -203,9 +203,9 @@ export async function getAnnouncementReceipts(env: Env, me: Me, id: number): Pro
 }
 
 /**
- * Recipients emailed per call. Each email is its own SMTP connection (1 to 2 s),
- * and one request must finish well inside Cloudflare's 100 s, so the screen
- * calls this repeatedly, showing progress, until nothing is pending.
+ * Recipients emailed per call. They share one SMTP connection (Plan AD), and
+ * one request must finish well inside Cloudflare's 100 s, so the screen calls
+ * this repeatedly, showing progress, until nothing is pending.
  */
 const EMAIL_ROUND = 15;
 
@@ -226,19 +226,24 @@ export async function emailAnnouncement(env: Env, me: Me, id: number): Promise<E
   const sent: number[] = [];
   const failed: number[] = [];
   let stopped: string | null = null;
-  for (const r of batch) {
-    if (!r.email) {
-      failed.push(r.id);
-      continue;
+  const session = await openMailSession(env);
+  try {
+    for (const r of batch) {
+      if (!r.email) {
+        failed.push(r.id);
+        continue;
+      }
+      const { subject, html } = templates.announcement({ fullName: r.fullName, title: announcement.title, body: announcement.body, appUrl }, club);
+      const outcome = await session.send({ to: r.email, subject, html });
+      if (outcome.ok) sent.push(r.id);
+      else if (outcome.quotaExceeded) {
+        // This one and the rest stay pending for tomorrow's "Gửi tiếp email".
+        stopped = 'Đã hết hạn mức gửi email trong ngày của tài khoản gửi. Bấm "Gửi tiếp email" sau.';
+        break;
+      } else failed.push(r.id);
     }
-    const { subject, html } = templates.announcement({ fullName: r.fullName, title: announcement.title, body: announcement.body, appUrl }, club);
-    const outcome = await sendMail(env, { to: r.email, subject, html });
-    if (outcome.ok) sent.push(r.id);
-    else if (outcome.quotaExceeded) {
-      // This one and the rest stay pending for tomorrow's "Gửi tiếp email".
-      stopped = 'Đã hết hạn mức gửi email trong ngày của tài khoản gửi. Bấm "Gửi tiếp email" sau.';
-      break;
-    } else failed.push(r.id);
+  } finally {
+    await session.close();
   }
   await Promise.all([setEmailStatus(env.DB, sent, 'sent'), setEmailStatus(env.DB, failed, 'failed')]);
   if (sent.length || failed.length) {

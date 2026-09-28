@@ -13,6 +13,8 @@ export interface CampaignSummary {
   total: number;
   sent: number;
   failed: number;
+  /** Still in the queue (sending, or waiting for the next round). */
+  pending: number;
   createdAt: string;
   createdByName: string;
 }
@@ -21,11 +23,45 @@ export interface CampaignDetail extends CampaignSummary {
   body: string;
   columns: string[];
   emailColumn: string;
-  /** The first rows, for the preview picker. */
-  sample: Array<Record<string, string>>;
-  /** Addresses that failed, with why, so they can be retried or fixed. */
-  failures: Array<{ email: string; error: string }>;
+  /** The column read as each recipient's name in the list, if one looks like it. */
+  nameColumn: string;
   pausedReason?: string;
+  /** The rolling day's sending budget (MAIL_DAILY_BUDGET), shared by every mail the system sends from the queue. */
+  budget: { sent24h: number; budget: number; left: number };
+}
+
+export type RecipientStatus = 'held' | 'pending' | 'sent' | 'failed';
+
+/** One row of a campaign's recipient table (Plan AD). */
+export interface CampaignRecipient {
+  id: number;
+  email: string;
+  name: string;
+  status: RecipientStatus;
+  error?: string;
+  sentAt?: string;
+}
+
+export interface CampaignRecipientsPage {
+  items: CampaignRecipient[];
+  /** How many match the search and filter. */
+  total: number;
+  offset: number;
+}
+
+/** Search, status filter and page of the recipient table. */
+export interface RecipientsQuery {
+  q?: string;
+  status?: RecipientStatus | '';
+  offset?: number;
+}
+
+/** Rows per page of the recipient table. */
+export const RECIPIENTS_PAGE = 50;
+
+/** The column that most likely holds a person's name ("Họ tên", "Tên", "Name"), or ''. */
+export function detectNameColumn(columns: string[], emailColumn = ''): string {
+  return columns.find((c) => c !== emailColumn && /(họ\s*(và\s*)?tên|^tên|full\s*name|^name|tên người)/i.test(c.trim())) ?? '';
 }
 
 export interface CampaignInput {
@@ -46,6 +82,12 @@ export interface MailPreview {
   to: string;
   subject: string;
   html: string;
+  /** The recipient shown, their place in the list (1-based), and their neighbours for ‹ ›. */
+  recipientId: number | null;
+  position: number;
+  total: number;
+  prevId: number | null;
+  nextId: number | null;
 }
 
 export const MAX_RECIPIENTS = 1000;

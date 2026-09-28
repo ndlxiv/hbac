@@ -36,7 +36,7 @@ import type { SiteContent, SiteContentForEdit, SiteSection } from './site-conten
 import type { ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
 import type { ScheduleRun } from './schedules.js';
-import type { CampaignDetail, CampaignInput, CampaignSummary, GoogleStatus, MailForm, MailFormInput, MailPreview, RecipientsResult, SheetCheck } from './mail.js';
+import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleStatus, MailForm, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck } from './mail.js';
 import type {
   Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
   MemberStanding, MemberStatus, RoleHandoverNotes,
@@ -228,8 +228,12 @@ export const ACTIONS = {
   saveCampaign:         { method: 'PATCH',  path: '/mail/campaigns/:campaignId', args: ['campaignId', 'data'],   auth: 'mail.campaigns' },
   deleteCampaign:       { method: 'DELETE', path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'mail.campaigns' },
   setCampaignRecipients:{ method: 'POST',   path: '/mail/campaigns/:campaignId/recipients', args: ['campaignId', 'text', 'emailColumn'], auth: 'mail.campaigns' },
-  previewCampaign:      { method: 'GET',    path: '/mail/campaigns/:campaignId/preview', args: ['campaignId', 'index'], auth: 'mail.campaigns' },
-  sendCampaignTest:     { method: 'POST',   path: '/mail/campaigns/:campaignId/test', args: ['campaignId'],      auth: 'mail.campaigns' },
+  previewCampaign:      { method: 'GET',    path: '/mail/campaigns/:campaignId/preview', args: ['campaignId', 'recipientId'], auth: 'mail.campaigns' },
+  sendCampaignTest:     { method: 'POST',   path: '/mail/campaigns/:campaignId/test', args: ['campaignId', 'recipientId'], auth: 'mail.campaigns' },
+  // Plan AD: the recipient table, pausing a send, and a copy for a repeat mailing.
+  listCampaignRecipients: { method: 'GET',  path: '/mail/campaigns/:campaignId/recipients', args: ['campaignId', 'query'], auth: 'mail.campaigns' },
+  pauseCampaign:        { method: 'POST',   path: '/mail/campaigns/:campaignId/pause', args: ['campaignId'],     auth: 'mail.campaigns' },
+  duplicateCampaign:    { method: 'POST',   path: '/mail/campaigns/:campaignId/duplicate', args: ['campaignId'], auth: 'mail.campaigns' },
   sendCampaign:         { method: 'POST',   path: '/mail/campaigns/:campaignId/send', args: ['campaignId'],      auth: 'mail.campaigns' },
   retryCampaign:        { method: 'POST',   path: '/mail/campaigns/:campaignId/retry', args: ['campaignId'],     auth: 'mail.campaigns' },
   // Plan AB part 2: Google Sheets and forms that mail by themselves.
@@ -302,8 +306,11 @@ export interface ApiSignatures {
   saveCampaign: [[campaignId: number, data: CampaignInput], Ok];
   deleteCampaign: [[campaignId: number], Ok];
   setCampaignRecipients: [[campaignId: number, text: string, emailColumn?: string], RecipientsResult];
-  previewCampaign: [[campaignId: number, index: number], MailPreview];
-  sendCampaignTest: [[campaignId: number], { to: string }];
+  previewCampaign: [[campaignId: number, recipientId?: number | null], MailPreview];
+  sendCampaignTest: [[campaignId: number, recipientId?: number | null], { to: string }];
+  listCampaignRecipients: [[campaignId: number, query?: RecipientsQuery], CampaignRecipientsPage];
+  pauseCampaign: [[campaignId: number], CampaignSummary];
+  duplicateCampaign: [[campaignId: number], { id: number }];
   sendCampaign: [[campaignId: number], CampaignSummary];
   retryCampaign: [[campaignId: number], CampaignSummary];
   getGoogleStatus: [[], GoogleStatus];

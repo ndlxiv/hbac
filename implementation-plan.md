@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan AD:** Gửi mail: hoàn thiện UX theo luồng người dùng và tối ưu hiệu năng gửi (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM, test 28/28 trên bản local)
 - **Plan AC:** Chọn người trong Tạo bill gọn hơn, không hiện cả danh sách (yêu cầu 29/09/2026, CHỜ DUYỆT)
 - **Plan AB:** Gửi mail HTML theo danh sách, và tự gửi mail khi có người điền Google Form (yêu cầu 29/09/2026, ĐÃ DUYỆT, xong cả 2 phần, lên staging)
 - **Plan AA:** Ảnh đại diện cho từng thành viên (yêu cầu 29/09/2026, ĐÃ CHỐT: link không đoán được, chỉ chính người đó đổi)
@@ -29,6 +30,57 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AD: Gửi mail, hoàn thiện UX và hiệu năng
+
+Yêu cầu 29/09/2026 (/goal): "code hoàn thiện tính năng gửi mail hơn nữa (UI/UX) trong flow người dùng
+sẽ sử dụng (cần tối ưu về cả hiệu năng của tính năng)". Anh đặt làm mục tiêu nên em làm luôn, lên
+staging để anh thử, production chờ anh quyết.
+
+## Hiệu năng (đo trên code hiện tại)
+
+Mỗi mail hiện: 2 truy vấn đọc cấu hình + giải mã mật khẩu + **mở một kết nối SMTP mới (TLS, đăng
+nhập)** + dựng Markdown lại từ đầu + 1 UPDATE. Bấm Gửi phải chờ 15 mail xong mới trả lời; cron 20 mail
+mỗi 5 phút, nên 300 người mất khoảng 75 phút.
+
+1. **Một phiên gửi cho cả loạt**: cấu hình đọc 1 lần, **một kết nối SMTP dùng cho mọi mail** (như
+   listmonk giữ pool kết nối), lỗi thì đóng và mở lại cho mail sau.
+2. **Dựng nội dung 1 lần mỗi đợt**: Markdown thành HTML có chỗ đánh dấu biến, mỗi người chỉ điền giá
+   trị (đã escape, kiểm link lại như cũ).
+3. **Bấm Gửi trả lời ngay**, gửi chạy nền (`waitUntil`); màn hình cập nhật tiến độ mỗi 3 giây khi đang gửi.
+4. **Ghi trạng thái theo nhóm** (5 mail một câu lệnh) để ít truy vấn D1 hơn; nhờ 1-3, một lượt gửi
+   được 20 mail khi bấm và 40 mail mỗi 5 phút (300 người còn khoảng 40 phút, giới hạn Gmail 500/ngày giữ nguyên).
+5. **Kèm bản chữ thường** (text/plain) bên cạnh HTML: ít bị vào Spam hơn.
+
+## Trải nghiệm theo luồng
+
+1. **Thứ tự theo cách làm thật**: Người nhận, rồi Nội dung (biến lấy từ cột danh sách), rồi Kiểm tra và gửi.
+2. **Bảng người nhận**: tìm theo email, lọc theo trạng thái (chờ, đã gửi, lỗi), phân trang; lỗi ghi lý do.
+3. **Xem trước từng người**: chuyển ‹ › qua mọi người nhận (không chỉ 5 người đầu), chọn từ bảng;
+   khung Máy tính / Điện thoại; không nháy khi chuyển.
+4. **Gửi thử** dùng dữ liệu của người đang xem trước.
+5. **Danh sách kiểm tra trước khi gửi**: tiêu đề, nội dung, người nhận, biến thiếu cột, đã gửi thử;
+   nút Gửi nói rõ thiếu gì.
+6. **Tạm dừng / Gửi tiếp** khi đang gửi (phát hiện sai giữa chừng).
+7. **Nhân bản** một đợt (nội dung và danh sách) cho lần gửi lặp lại.
+8. **Trang danh sách đợt**: thanh tiến độ, ngày, ô tìm.
+9. Rời trang trong lúc chưa kịp tự lưu thì lưu nốt.
+
+API thêm 3 action (`mail.campaigns`): `listCampaignRecipients`, `pauseCampaign`, `duplicateCampaign`;
+`sendCampaignTest` nhận thêm người đang xem trước. Bảng dữ liệu chỉ thêm một cột `claimed_at` và một chỉ mục
+(migration 0024, không dựng lại bảng): mỗi lượt gửi "nhận" các dòng của mình trước khi gửi, nên bấm Gửi và cron
+chạy cùng lúc không gửi trùng.
+
+Thêm sau khi đọc listmonk và useSend: **tự giữ hạn mức 24 giờ** (`MAIL_DAILY_BUDGET`, mặc định 450) và
+**tự tạm dừng khi 5 mail liên tiếp lỗi**.
+
+## Kiểm thử
+
+Vitest cho phần dựng một lần (khớp kết quả cũ, escape, link), phiên SMTP (mở lại sau lỗi), trạng thái
+tạm dừng và xong. Playwright trên bản local: tạo, nạp danh sách, xem trước từng người, gửi thử, gửi,
+tạm dừng, gửi tiếp, nhân bản, điện thoại 390px.
 
 ---
 

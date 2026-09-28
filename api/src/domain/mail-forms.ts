@@ -6,7 +6,7 @@ import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
 import { googleConfigured, parseSheetUrl, readSheet } from '../lib/google';
-import { composeCampaignMail, mailContext, type QueueRow } from './campaigns';
+import { compileCampaign, composeCampaignMail, type ComposedMail, type MailContext, type QueueRow } from './campaigns';
 
 /**
  * Forms that mail by themselves (Plan AB part 2). Each watches its responses
@@ -205,17 +205,27 @@ export async function checkMailFormNow(env: Env, id: number): Promise<MailForm> 
 
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/[{}]/g, '');
 
-/** A queued form mail, composed: the form's confirmation, or a table of the answer for the organisers. */
-export async function composeFormMail(env: Env, q: QueueRow): Promise<{ subject: string; html: string } | null> {
-  if (!q.form_id) return null;
-  const f = await env.DB.prepare('SELECT name, confirm_subject, confirm_body FROM mail_forms WHERE id = ?').bind(q.form_id).first<{ name: string; confirm_subject: string; confirm_body: string }>();
-  if (!f) return null;
-  const fields = JSON.parse(q.fields) as Record<string, string>;
-  const ctx = await mailContext(env);
-  if (q.kind === 'confirm') return composeCampaignMail({ subject: f.confirm_subject, body: f.confirm_body }, fields, ctx);
-  // For the organisers: every column of the answer; the values go through the escaping variables.
-  const keys = Object.keys(fields);
-  const vars = Object.fromEntries(keys.map((k, i) => [`c${i}`, fields[k]!]));
-  const body = `Có lượt điền mới cho **${cell(f.name)}**.\n\n| Câu hỏi | Trả lời |\n| --- | --- |\n${keys.map((k, i) => `| ${cell(k)} | {{c${i}}} |`).join('\n')}`;
-  return composeCampaignMail({ subject: `[${ctx.club}] ${f.name}: có lượt điền mới`, body }, vars, ctx);
+/**
+ * Composes queued form mails for one queue run: the form's confirmation, or a
+ * table of the answer for the organisers. Each form is read and its
+ * confirmation rendered once per run, not once per mail (Plan AD).
+ */
+export function formComposer(env: Env): (q: QueueRow, ctx: MailContext) => Promise<ComposedMail | null> {
+  const forms = new Map<number, { name: string; confirm: ((fields: Record<string, string>) => ComposedMail) } | null>();
+  return async (q, ctx) => {
+    if (!q.form_id) return null;
+    if (!forms.has(q.form_id)) {
+      const f = await env.DB.prepare('SELECT name, confirm_subject, confirm_body FROM mail_forms WHERE id = ?').bind(q.form_id).first<{ name: string; confirm_subject: string; confirm_body: string }>();
+      forms.set(q.form_id, f ? { name: f.name, confirm: compileCampaign({ subject: f.confirm_subject, body: f.confirm_body }, ctx) } : null);
+    }
+    const f = forms.get(q.form_id);
+    if (!f) return null;
+    const fields = JSON.parse(q.fields) as Record<string, string>;
+    if (q.kind === 'confirm') return f.confirm(fields);
+    // For the organisers: every column of the answer; the values go through the escaping variables.
+    const keys = Object.keys(fields);
+    const vars = Object.fromEntries(keys.map((k, i) => [`c${i}`, fields[k]!]));
+    const body = `Có lượt điền mới cho **${cell(f.name)}**.\n\n| Câu hỏi | Trả lời |\n| --- | --- |\n${keys.map((k, i) => `| ${cell(k)} | {{c${i}}} |`).join('\n')}`;
+    return composeCampaignMail({ subject: `[${ctx.club}] ${f.name}: có lượt điền mới`, body }, vars, ctx);
+  };
 }

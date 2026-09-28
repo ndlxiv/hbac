@@ -1,5 +1,5 @@
-import { MAIL_PRESETS, friendlyError, type CampaignStatus, type MailPreset } from '@hbac/contract';
-import { Loader2, Mail, Plus } from 'lucide-react';
+import { MAIL_PRESETS, foldText, friendlyError, type CampaignStatus, type MailPreset } from '@hbac/contract';
+import { Loader2, Mail, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FormsPanel } from './FormsPanel';
@@ -75,6 +75,8 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
 export function MailPage() {
   const { data, isPending } = useCampaigns();
   const [creating, setCreating] = useState(false);
+  const [q, setQ] = useState('');
+  const shown = (data ?? []).filter((c) => !q.trim() || foldText(`${c.name} ${c.subject}`).includes(foldText(q.trim())));
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'forms' ? 'forms' : 'campaigns';
 
@@ -101,29 +103,47 @@ export function MailPage() {
       </div>
 
       {tab === 'forms' ? <FormsPanel /> : (
+      <div className="space-y-3">
+      {(data?.length ?? 0) > 5 && (
+        <div className="relative">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm đợt gửi" aria-label="Tìm đợt gửi" className={`${ui.field} pl-9`} />
+        </div>
+      )}
       <div className={`${ui.card} !p-0 overflow-hidden`}>
         {isPending ? (
           <Loader2 size={22} className="mx-auto my-10 animate-spin text-brand-500" />
-        ) : !data?.length ? (
-          <p className="px-4 py-10 text-center text-sm text-slate-400">Chưa có đợt gửi nào.</p>
+        ) : !shown.length ? (
+          <p className="px-4 py-10 text-center text-sm text-slate-400">{data?.length ? 'Không có đợt gửi nào khớp.' : 'Chưa có đợt gửi nào.'}</p>
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-navy-700">
-            {data.map((c) => (
+            {shown.map((c) => (
               <li key={c.id}>
                 <Link to={`/mail/${c.id}`} className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-slate-50 dark:hover:bg-navy-700/50">
                   <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{c.name}</span>
-                    <span className="block truncate text-xs text-slate-400">{c.subject || 'Chưa có tiêu đề'} · {c.createdByName}</span>
+                    <span className="block truncate text-xs text-slate-400">
+                      {c.subject || 'Chưa có tiêu đề'} · {c.createdByName} · {new Date(c.createdAt).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}
+                    </span>
                   </span>
-                  <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                    {c.status === 'draft' ? `${c.total} người` : `${c.sent}/${c.total} đã gửi${c.failed ? ` · ${c.failed} lỗi` : ''}`}
+                  <span className="flex w-28 shrink-0 flex-col items-end gap-1">
+                    <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                      {c.status === 'draft' ? `${c.total} người` : `${c.sent}/${c.total} đã gửi${c.failed ? ` · ${c.failed} lỗi` : ''}`}
+                    </span>
+                    {c.status !== 'draft' && c.total > 0 && (
+                      <span className="flex h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700" aria-hidden>
+                        <span className="h-full bg-brand-500" style={{ width: `${(c.sent / c.total) * 100}%` }} />
+                        <span className="h-full bg-rose-400" style={{ width: `${(c.failed / c.total) * 100}%` }} />
+                      </span>
+                    )}
                   </span>
                 </Link>
               </li>
             ))}
           </ul>
         )}
+      </div>
       </div>
       )}
       {creating && <NewCampaign onClose={() => setCreating(false)} />}

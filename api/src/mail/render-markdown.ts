@@ -76,12 +76,18 @@ function renderPart(markdown: string, base: string, size: ImageSize | null): str
 
 const decodeAttr = (s: string) => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x3A;/gi, ':');
 
+/** A mail body rendered once, its {{variables}} left as markers to fill for each recipient (Plan AD). */
+export interface CompiledBody {
+  html: string;
+  names: string[];
+}
+
 /**
- * The HTML of a mail body for one recipient. `fields` fill the {{variables}};
- * `base` is the site's address for uploaded pictures.
+ * Renders the Markdown once. Variables become plain markers first, so Markdown
+ * never sees (or mangles) them; `fillMailBody` puts each recipient's values in.
+ * A campaign to 300 people parses its Markdown once instead of 300 times.
  */
-export function renderMailBody(markdown: string, fields: Record<string, string>, base: string): string {
-  // Variables become plain markers first, so Markdown never sees (or mangles) them.
+export function compileMailBody(markdown: string, base: string): CompiledBody {
   const names: string[] = [];
   const marked = String(markdown ?? '').replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_all, name: string) => {
     names.push(name);
@@ -93,12 +99,39 @@ export function renderMailBody(markdown: string, fields: Record<string, string>,
       return seg.align ? `<div style="${ALIGN_STYLE[seg.align]}">${inner}</div>` : inner;
     })
     .join('\n');
-  const filled = html.replace(/HBACVAR(\d+)X/g, (_all, i: string) => {
-    const name = names[Number(i)]!;
+  return { html, names };
+}
+
+/** One recipient's HTML: values HTML-escaped, every address checked again once filled. */
+export function fillMailBody(body: CompiledBody, fields: Record<string, string>): string {
+  const filled = body.html.replace(/HBACVAR(\d+)X/g, (_all, i: string) => {
+    const name = body.names[Number(i)]!;
     return name in fields ? escapeHtml(fields[name]) : escapeHtml(`{{${name}}}`);
   });
   // A value may have been put into an address: check every address again once filled.
   return filled.replace(/\s(href|src)="([^"]*)"/g, (all, attr: string, url: string) => (safeMailUrl(decodeAttr(url)) ? all : attr === 'href' ? '' : ' src=""'));
+}
+
+/**
+ * The HTML of a mail body for one recipient. `fields` fill the {{variables}};
+ * `base` is the site's address for uploaded pictures.
+ */
+export function renderMailBody(markdown: string, fields: Record<string, string>, base: string): string {
+  return fillMailBody(compileMailBody(markdown, base), fields);
+}
+
+/**
+ * The plain-text part sent next to the HTML (Plan AD): the Markdown itself with
+ * the values filled, which reads fine as text. A mail with only HTML scores
+ * worse with spam filters.
+ */
+export function mailText(markdown: string, fields: Record<string, string>, club: string, contact: string): string {
+  const body = String(markdown ?? '')
+    .replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (all, name: string) => (name in fields ? String(fields[name]) : all))
+    .replace(/^:::.*$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return `${body}\n\n--\nBạn nhận mail này từ ${club}${contact ? `. Liên hệ: ${contact}` : ''}.`;
 }
 
 /** The mail around it: the club's name on top, why they get it at the bottom. */

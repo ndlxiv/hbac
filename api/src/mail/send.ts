@@ -49,6 +49,74 @@ export function routeMail(env: Pick<Env, 'ENVIRONMENT' | 'MAIL_REDIRECT_TO'>, me
   return message;
 }
 
+/** Several mails over one provider: configuration read once, one SMTP connection (Plan AD). */
+export interface MailSession {
+  send(message: MailMessage): Promise<SendOutcome>;
+  close(): Promise<void>;
+}
+
+/**
+ * Opens a session for a batch. Everything a single send used to repeat per
+ * mail (reading the provider and the settings, decrypting the password, the
+ * TLS handshake and login) happens once. Always `close()` it.
+ */
+export async function openMailSession(env: Env): Promise<MailSession> {
+  const providerName = await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp');
+  let ready: Promise<{ provider: MailProvider; fromName: string } | { error: string }> | null = null;
+  const setup = () =>
+    (ready ??= (async () => {
+      try {
+        const cfg = await resolveMailConfig(env);
+        // "Tên người gửi" from Cài đặt → Email, unless the caller set one.
+        return { provider: providerFor(cfg), fromName: cfg.fromName };
+      } catch (e) {
+        const error = e instanceof Error ? e.message : String(e);
+        await logEvent(env.DB, 'ERROR', 'MAIL_CONFIG', error);
+        return { error };
+      }
+    })());
+
+  return {
+    async send(original: MailMessage): Promise<SendOutcome> {
+      // Local development only: MAIL_PROVIDER = 'log' writes the mail to the log instead of sending it, so
+      // the queue and its screens can be tried without a mail account. Ignored everywhere else.
+      if (env.ENVIRONMENT === 'development' && providerName === 'log') {
+        await logEvent(env.DB, 'INFO', 'MAIL_LOG', `${original.to}: ${original.subject}`);
+        return { ok: true, provider: 'log' };
+      }
+      const message = routeMail(env, original);
+      if (!message) {
+        const error = 'Staging chưa đặt MAIL_REDIRECT_TO: không gửi mail.';
+        await logEvent(env.DB, 'WARN', 'MAIL_BLOCKED', `${original.to}: ${original.subject}`);
+        return { ok: false, provider: providerName, error, quotaExceeded: false };
+      }
+      const s = await setup();
+      if ('error' in s) return { ok: false, provider: providerName, error: s.error, quotaExceeded: false };
+      try {
+        await s.provider.send({ ...message, fromName: message.fromName ?? s.fromName });
+        return { ok: true, provider: s.provider.name };
+      } catch (e) {
+        const error = e instanceof Error ? e.message : String(e);
+        const quotaExceeded = isQuotaExceeded(e);
+        // Quota exhaustion is logged at ERROR because it stops the whole run, not
+        // just this address — an admin needs to see it.
+        await logEvent(
+          env.DB,
+          quotaExceeded ? 'ERROR' : 'WARN',
+          quotaExceeded ? 'MAIL_QUOTA_EXCEEDED' : 'MAIL_SEND_FAILED',
+          `${original.to}: ${error}`,
+        );
+        return { ok: false, provider: s.provider.name, error, quotaExceeded };
+      }
+    },
+    async close() {
+      if (!ready) return;
+      const s = await ready;
+      if ('provider' in s) await s.provider.close?.().catch(() => undefined);
+    },
+  };
+}
+
 /**
  * Sends one message.
  *
@@ -57,49 +125,12 @@ export function routeMail(env: Pick<Env, 'ENVIRONMENT' | 'MAIL_REDIRECT_TO'>, me
  * rest. The old code logged INFO "processed" whether or not sends had failed,
  * which is the behaviour this return value exists to replace.
  */
-export async function sendMail(env: Env, original: MailMessage): Promise<SendOutcome> {
-  const providerName = await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp');
-  // Local development only: MAIL_PROVIDER = 'log' writes the mail to the log instead of sending it, so
-  // the queue and its screens can be tried without a mail account. Ignored everywhere else.
-  if (env.ENVIRONMENT === 'development' && providerName === 'log') {
-    await logEvent(env.DB, 'INFO', 'MAIL_LOG', `${original.to}: ${original.subject}`);
-    return { ok: true, provider: 'log' };
-  }
-  const message = routeMail(env, original);
-  if (!message) {
-    const error = 'Staging chưa đặt MAIL_REDIRECT_TO: không gửi mail.';
-    await logEvent(env.DB, 'WARN', 'MAIL_BLOCKED', `${original.to}: ${original.subject}`);
-    return { ok: false, provider: providerName, error, quotaExceeded: false };
-  }
-
-  let provider: MailProvider;
-  let fromName: string;
+export async function sendMail(env: Env, message: MailMessage): Promise<SendOutcome> {
+  const session = await openMailSession(env);
   try {
-    const cfg = await resolveMailConfig(env);
-    provider = providerFor(cfg);
-    // "Tên người gửi" from Cài đặt → Email, unless the caller set one.
-    fromName = message.fromName ?? cfg.fromName;
-  } catch (e) {
-    const error = e instanceof Error ? e.message : String(e);
-    await logEvent(env.DB, 'ERROR', 'MAIL_CONFIG', error);
-    return { ok: false, provider: providerName, error, quotaExceeded: false };
-  }
-
-  try {
-    await provider.send({ ...message, fromName });
-    return { ok: true, provider: provider.name };
-  } catch (e) {
-    const error = e instanceof Error ? e.message : String(e);
-    const quotaExceeded = isQuotaExceeded(e);
-    // Quota exhaustion is logged at ERROR because it stops the whole run, not
-    // just this address — an admin needs to see it.
-    await logEvent(
-      env.DB,
-      quotaExceeded ? 'ERROR' : 'WARN',
-      quotaExceeded ? 'MAIL_QUOTA_EXCEEDED' : 'MAIL_SEND_FAILED',
-      `${original.to}: ${error}`,
-    );
-    return { ok: false, provider: provider.name, error, quotaExceeded };
+    return await session.send(message);
+  } finally {
+    await session.close();
   }
 }
 
@@ -158,18 +189,23 @@ export async function sendBatch(
 ): Promise<{ sent: number; failed: number; stoppedOnQuota: boolean }> {
   let sent = 0;
   let failed = 0;
-
-  for (const message of messages) {
-    const outcome = await sendMail(env, message);
-    if (outcome.ok) {
-      sent += 1;
-      continue;
+  // One connection for the whole batch (Plan AD).
+  const session = await openMailSession(env);
+  try {
+    for (const message of messages) {
+      const outcome = await session.send(message);
+      if (outcome.ok) {
+        sent += 1;
+        continue;
+      }
+      failed += 1;
+      if (!outcome.ok && outcome.quotaExceeded) {
+        await logEvent(env.DB, 'ERROR', 'MAIL_BATCH_STOPPED', `sent=${sent} failed=${failed} remaining=${messages.length - sent - failed}`);
+        return { sent, failed, stoppedOnQuota: true };
+      }
     }
-    failed += 1;
-    if (!outcome.ok && outcome.quotaExceeded) {
-      await logEvent(env.DB, 'ERROR', 'MAIL_BATCH_STOPPED', `sent=${sent} failed=${failed} remaining=${messages.length - sent - failed}`);
-      return { sent, failed, stoppedOnQuota: true };
-    }
+  } finally {
+    await session.close();
   }
 
   return { sent, failed, stoppedOnQuota: false };

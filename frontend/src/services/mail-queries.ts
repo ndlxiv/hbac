@@ -1,5 +1,5 @@
-import type { CampaignInput, MailFormInput } from '@hbac/contract';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { CampaignInput, MailFormInput, RecipientsQuery } from '@hbac/contract';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
 import { qk } from './keys';
@@ -15,19 +15,44 @@ export function useCampaigns() {
   return useQuery({ queryKey: qk.campaigns, queryFn: () => api().listCampaigns(), enabled: can('mail.campaigns') });
 }
 
-/** One campaign; refreshed every 10 s while it is sending so the progress moves. */
-export function useCampaign(id: number) {
+/**
+ * One campaign. While it sends, every 3 s for a minute after a click (the
+ * first round goes out in the background then), every 15 s after that; a
+ * paused one is looked at every minute, since a quota pause lasts an hour.
+ */
+export function useCampaign(id: number, fast = false) {
   const { can } = useAuth();
   return useQuery({
     queryKey: qk.campaign(id),
     queryFn: () => api().getCampaign(id),
     enabled: can('mail.campaigns') && id > 0,
-    refetchInterval: (q) => (q.state.data?.status === 'sending' || q.state.data?.status === 'paused' ? 10_000 : false),
+    refetchInterval: (q) => {
+      const status = q.state.data?.status;
+      if (status === 'sending') return fast ? 3_000 : 15_000;
+      return status === 'paused' ? 60_000 : false;
+    },
   });
 }
 
-export function useCampaignPreview(id: number, index: number) {
-  return useQuery({ queryKey: qk.campaignPreview(id, index), queryFn: () => api().previewCampaign(id, index), enabled: id > 0 });
+/** The mail one recipient gets; the previous one stays on screen while the next loads. */
+export function useCampaignPreview(id: number, recipientId: number | null) {
+  return useQuery({
+    queryKey: qk.campaignPreview(id, recipientId ?? 0),
+    queryFn: () => api().previewCampaign(id, recipientId),
+    enabled: id > 0,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The recipient table: search, status, page. Follows the campaign's own refreshes. */
+export function useCampaignRecipients(id: number, query: RecipientsQuery, poll: number | false) {
+  return useQuery({
+    queryKey: [...qk.campaign(id), 'recipients', query],
+    queryFn: () => api().listCampaignRecipients(id, query),
+    enabled: id > 0,
+    placeholderData: keepPreviousData,
+    refetchInterval: poll,
+  });
 }
 
 function useInvalidateCampaign() {
@@ -61,10 +86,12 @@ export function useSetCampaignRecipients() {
 export function useCampaignAction() {
   const invalidate = useInvalidateCampaign();
   return useMutation({
-    mutationFn: async (v: { id: number; action: 'test' | 'send' | 'retry' | 'delete' }) => {
-      if (v.action === 'test') return api().sendCampaignTest(v.id);
+    mutationFn: async (v: { id: number; action: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'delete'; recipientId?: number | null }) => {
+      if (v.action === 'test') return api().sendCampaignTest(v.id, v.recipientId ?? null);
       if (v.action === 'send') return api().sendCampaign(v.id);
       if (v.action === 'retry') return api().retryCampaign(v.id);
+      if (v.action === 'pause') return api().pauseCampaign(v.id);
+      if (v.action === 'duplicate') return api().duplicateCampaign(v.id);
       return api().deleteCampaign(v.id);
     },
     onSuccess: (_r, v) => invalidate(v.id),

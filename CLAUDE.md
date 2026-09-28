@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 133 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 136 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -515,11 +515,31 @@ recruitment, HBAAC) live in the contract (`MAIL_PRESETS`).
   HTML-escaped; every link and picture address is checked again once filled
   (http(s), mailto, tel only). The screen previews each recipient's mail in a
   sandboxed iframe and can send a test to oneself.
-- `mail_recipients` is the queue for everything: Gửi sends 15 at once and the
-  `*/5 * * * *` cron (`mailTick`) the rest, 20 per run (SMTP connections count
-  against the Worker's subrequest limit). A quota answer holds the queue an hour
-  (KV `mail:paused-until`) and marks campaigns paused; failed ones can be
+- `mail_recipients` is the queue for everything. Gửi answers at once and sends
+  a first round of 20 in the background (`env.defer`); the `*/5 * * * *` cron
+  (`mailTick`) sends the rest, 40 per run. A quota answer holds the queue an
+  hour (KV `mail:paused-until`) and marks campaigns paused; failed ones can be
   retried. Recipients (people outside the club) are deleted after 90 days.
+- **Sending is batched (Plan AD)**: `openMailSession` in `mail/send.ts` reads
+  the mail settings once and keeps **one SMTP connection** for a whole batch
+  (reconnecting once if a used connection drops); `sendMail` is a one-mail
+  session. A campaign's Markdown is rendered once per run (`compileMailBody`,
+  then `fillMailBody` per recipient), and every mail carries a text/plain part.
+- **Claims**: a run takes its rows with one `UPDATE … RETURNING`
+  (`claimed_at`, migration 0024), so a click and the cron together never mail
+  anyone twice; a claim older than 10 minutes is taken again. Sent rows are
+  marked 5 at a time together with a check that they are still queued, so a
+  pause is seen within 5 mails.
+- **Limits it keeps by itself** (after listmonk and useSend): never more than
+  `MAIL_DAILY_BUDGET` (default 450, Gmail allows 500) mails from the queue in a
+  rolling 24 hours, paused with a reason until there is room; 5 failures in a
+  row pause the campaign (a broken account or template must not burn the list).
+- The campaign page (`pages/mail/`): list first, then content, then checks
+  (`campaign-checks.ts`: blocking problems disable Gửi, advice does not); a
+  recipient table (search, status, 50 a page, `listCampaignRecipients`); the
+  preview steps through every recipient at desktop or phone width, and "Gửi
+  thử" uses the one on screen; Tạm dừng / Gửi tiếp (`pauseCampaign`) and Nhân
+  bản (`duplicateCampaign`, content and list).
 - Locally, `MAIL_PROVIDER = 'log'` writes mail to the log instead of sending
   it; the code honours that only when `ENVIRONMENT` is `development`.
 
