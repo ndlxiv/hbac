@@ -1,9 +1,9 @@
 # Implementation Plans
 
-- **Plan AF:** Kết nối Google Sheet ngay trên web, không cần chạy lệnh (yêu cầu 29/09/2026, ĐÃ DUYỆT: quyền Cài đặt, tab Google trong Cài đặt, làm ngay)
+- **Plan AF:** Kết nối Google Sheet ngay trên web, không cần chạy lệnh (yêu cầu 29/09/2026, ĐÃ LÀM: Cài đặt → Google, test 12/12, lên staging)
 - **Plan AE:** Tối ưu toàn web theo từng tính năng, từ nghiên cứu `docs/optimization-research.md` (yêu cầu 29/09/2026 qua /goal, ĐÃ DUYỆT 29/09 cả 4 đợt, mỗi mục một commit)
 - **Plan AD:** Gửi mail: hoàn thiện UX theo luồng người dùng và tối ưu hiệu năng gửi (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM, test 28/28 trên bản local)
-- **Plan AC:** Chọn người trong Tạo bill gọn hơn, không hiện cả danh sách (yêu cầu 29/09/2026, ĐÃ DUYỆT: quyền Cài đặt, tab Google trong Cài đặt, làm ngay)
+- **Plan AC:** Chọn người trong Tạo bill gọn hơn, không hiện cả danh sách (yêu cầu 29/09/2026, ĐÃ LÀM: Cài đặt → Google, test 12/12, lên staging)
 - **Plan AB:** Gửi mail HTML theo danh sách, và tự gửi mail khi có người điền Google Form (yêu cầu 29/09/2026, ĐÃ DUYỆT, xong cả 2 phần, lên staging)
 - **Plan AA:** Ảnh đại diện cho từng thành viên (yêu cầu 29/09/2026, ĐÃ CHỐT: link không đoán được, chỉ chính người đó đổi)
 - **Plan Z:** Soạn bài: căn lề, dán từ Google Docs, bảng, hẹn giờ đăng, sửa Ctrl+Z (yêu cầu 28/09/2026, ĐÃ DUYỆT cả 7 cải tiến, lên staging)
