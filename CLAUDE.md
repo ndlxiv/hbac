@@ -19,7 +19,7 @@ Pillar 1 is the extensible core: richer member profiles, attendance and
 committee structure are **planned direction, not yet built**. When they arrive
 they belong beside the finance module, not inside it.
 
-**Live:** https://hbac.io.vn (địa chỉ cũ https://hbac.ndlxiv.workers.dev vẫn chạy) · trạng thái và việc tiếp theo: [STATUS.md](STATUS.md)
+**Live:** https://hbac.io.vn (địa chỉ cũ https://hbac.ndlxiv.workers.dev vẫn chạy) · **Staging:** https://staging.hbac.io.vn (cùng code, dữ liệu riêng, mọi mail về một địa chỉ) · trạng thái và việc tiếp theo: [STATUS.md](STATUS.md)
 
 ## Monorepo Layout
 
@@ -59,6 +59,8 @@ npm run typecheck        # tsc -b across every workspace
 npm run test             # all workspaces
 node --test tools/migrate.test.mjs   # the migration tool
 npm run deploy           # build + wrangler deploy
+npm run deploy:staging   # the same, to staging.hbac.io.vn
+npm run staging:refresh  # copy production's data into staging
 
 npm run db:migrate:local
 npm run db:migrate:remote
@@ -209,6 +211,11 @@ API sends), `vnMs`, `vnStamp`, `vnDate`, `vnDaysSince`. A test fails on any
 a migration from 0021 on that defaults to UTC. Epoch-based values (token expiry,
 the QR's 30 s life, live tickets) are timezone-free and unaffected.
 
+Creating a bill needs a complete bank account (`bankComplete`: bank, number,
+owner) for its creator and its payer; the screen locks, the server refuses, and
+`Member.bankReady` tells the payer picker who qualifies without sending anyone's
+account number.
+
 A bill's date must be a real calendar day and its description at most 500
 characters (`sanitizeBillBasics`); a member's own bank number is digits (or
 the letters of an alias account), spaces and dashes dropped
@@ -248,8 +255,11 @@ Passwords are PBKDF2-SHA256, 100k iterations, per-password salt.
 OTP codes and login throttling live in KV, which has native TTL.
 
 **Bot check (Cloudflare Turnstile)** on login, request-code and set-password:
-the login screen renders an invisible managed widget (the checkbox appears only
-when Cloudflare suspects a bot) and sends its token as `captcha`;
+the widget is always shown above the button it guards, and the button stays
+disabled until it has a token (decided 28/09/2026). Cloudflare still decides who
+must tick the box; everyone else sees it turn green by itself. The screen sends
+the token as `captcha`; the widget is shown only on hostnames it lists
+(`turnstileSiteKey`), so staging is not locked out by a domain error;
 `lib/turnstile.ts` verifies it with Cloudflare in the handler, before the
 password, the lockout counter or any email. Off while `TURNSTILE_SECRET` is
 unset; localhost uses Cloudflare's test keys (`.dev.vars`).
@@ -502,7 +512,9 @@ reminded in the last 20 hours instead of repeating it (and using up
 
 ### Email
 
-`api/src/mail/send.ts` is the single seam. It picks a `MailProvider` from the
+`api/src/mail/send.ts` is the single seam. On staging, `routeMail` there sends
+every message to `MAIL_REDIRECT_TO` instead, and nothing at all without it; a
+test keeps any other path to a provider from appearing. It picks a `MailProvider` from the
 `MAIL_PROVIDER` config value — the coordinator pattern taken from
 `BKCLab/ediploma-v5`, so the email vendor stays a configuration choice.
 

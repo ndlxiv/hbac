@@ -52,9 +52,11 @@ export function LoginScreen() {
   const [confirmPass, setConfirmPass] = useState('');
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(0);
-  // One bot check for the whole screen; its token is spent by each request, so it is reset after every one.
+  // The bot check sits above each form's button; its token is spent by each request, so it is reset after every one.
   const bot = useRef<TurnstileHandle>(null);
+  const [human, setHuman] = useState(false);
   const captcha = () => bot.current?.token() ?? Promise.resolve('');
+  const check = <TurnstileBox ref={bot} onReady={setHuman} />;
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -63,6 +65,7 @@ export function LoginScreen() {
   }, [cooldown]);
 
   const doLogin = async () => {
+    if (!human) return;
     if (busy) return;
     if (!isEmail(email)) return toast.error('Email không đúng định dạng.');
     if (!password) return toast.error('Vui lòng nhập mật khẩu.');
@@ -90,6 +93,7 @@ export function LoginScreen() {
   };
 
   const doRequestCode = async () => {
+    if (!human) return;
     if (busy || cooldown > 0) return;
     if (!isEmail(email)) return toast.error('Email không đúng định dạng.');
     setBusy(true);
@@ -112,6 +116,7 @@ export function LoginScreen() {
   };
 
   const doSetPassword = async () => {
+    if (!human) return;
     if (busy) return;
     if (!code) return toast.error('Nhập mã xác nhận.');
     if (newPass.length < 8) return toast.error('Mật khẩu cần tối thiểu 8 ký tự.');
@@ -209,7 +214,8 @@ export function LoginScreen() {
                 </button>
               </div>
             </div>
-            <button onClick={() => void doLogin()} disabled={busy} className={PRIMARY_BTN}>
+            {check}
+            <button onClick={() => void doLogin()} disabled={busy || !human} className={PRIMARY_BTN}>
               {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />} Đăng nhập
             </button>
           </div>
@@ -235,7 +241,8 @@ export function LoginScreen() {
                     className={`${FIELD} pl-9`}
                   />
                 </div>
-                <button onClick={() => void doRequestCode()} disabled={busy || cooldown > 0} className={PRIMARY_BTN}>
+                {check}
+                <button onClick={() => void doRequestCode()} disabled={busy || cooldown > 0 || !human} className={PRIMARY_BTN}>
                   {busy ? <Loader2 size={18} className="animate-spin" /> : <Mail size={18} />}{' '}
                   {cooldown > 0 ? `Gửi lại sau ${cooldown}s` : 'Gửi mã'}
                 </button>
@@ -258,13 +265,14 @@ export function LoginScreen() {
                   placeholder="Nhập lại mật khẩu"
                   className={FIELD}
                 />
-                <button onClick={() => void doSetPassword()} disabled={busy} className={PRIMARY_BTN}>
+                {check}
+                <button onClick={() => void doSetPassword()} disabled={busy || !human} className={PRIMARY_BTN}>
                   {busy ? <Loader2 size={18} className="animate-spin" /> : <KeyRound size={18} />} Đặt mật khẩu & đăng
                   nhập
                 </button>
                 <button
                   onClick={() => void doRequestCode()}
-                  disabled={busy || cooldown > 0}
+                  disabled={busy || cooldown > 0 || !human}
                   className="w-full text-center text-xs font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                 >
                   {cooldown > 0 ? `Gửi lại mã sau ${cooldown}s` : 'Gửi lại mã'}
@@ -282,7 +290,6 @@ export function LoginScreen() {
             </button>
           </div>
         )}
-        <TurnstileBox ref={bot} />
         <Link
           to={publicPaths.home}
           className="block text-center text-xs font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"

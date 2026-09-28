@@ -37,6 +37,19 @@ function providerFor(cfg: Awaited<ReturnType<typeof resolveMailConfig>>): MailPr
 }
 
 /**
+ * Where a message really goes. On production: its recipient, unchanged. On
+ * staging every message goes to MAIL_REDIRECT_TO, the subject naming who it was
+ * for; a staging Worker without that address sends nothing, so a half-configured
+ * copy of the club cannot mail the whole club.
+ */
+export function routeMail(env: Pick<Env, 'ENVIRONMENT' | 'MAIL_REDIRECT_TO'>, message: MailMessage): MailMessage | null {
+  const redirect = env.MAIL_REDIRECT_TO?.trim();
+  if (redirect) return { ...message, to: redirect, subject: `[Staging → ${message.to}] ${message.subject}` };
+  if (env.ENVIRONMENT === 'staging') return null;
+  return message;
+}
+
+/**
  * Sends one message.
  *
  * Returns an outcome instead of throwing, because every caller is looping over
@@ -44,8 +57,14 @@ function providerFor(cfg: Awaited<ReturnType<typeof resolveMailConfig>>): MailPr
  * rest. The old code logged INFO "processed" whether or not sends had failed,
  * which is the behaviour this return value exists to replace.
  */
-export async function sendMail(env: Env, message: MailMessage): Promise<SendOutcome> {
+export async function sendMail(env: Env, original: MailMessage): Promise<SendOutcome> {
   const providerName = await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp');
+  const message = routeMail(env, original);
+  if (!message) {
+    const error = 'Staging chưa đặt MAIL_REDIRECT_TO: không gửi mail.';
+    await logEvent(env.DB, 'WARN', 'MAIL_BLOCKED', `${original.to}: ${original.subject}`);
+    return { ok: false, provider: providerName, error, quotaExceeded: false };
+  }
 
   let provider: MailProvider;
   let fromName: string;
@@ -72,7 +91,7 @@ export async function sendMail(env: Env, message: MailMessage): Promise<SendOutc
       env.DB,
       quotaExceeded ? 'ERROR' : 'WARN',
       quotaExceeded ? 'MAIL_QUOTA_EXCEEDED' : 'MAIL_SEND_FAILED',
-      `${message.to}: ${error}`,
+      `${original.to}: ${error}`,
     );
     return { ok: false, provider: provider.name, error, quotaExceeded };
   }

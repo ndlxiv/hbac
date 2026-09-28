@@ -209,7 +209,8 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                   <div>
                     <label className={ui.label}>Người ứng tiền</label>
                     <select value={payer} onChange={(e) => setPayer(e.target.value)} className={`${FIELD} pr-9`}>
-                      {members.map((m) => (
+                      {/* A new payer needs a complete bank account; the one already on the bill may stay. */}
+                      {members.filter((m) => m.bankReady || m.memberId === bill.payerId).map((m) => (
                         <option key={m.memberId} value={m.memberId}>{m.fullName}</option>
                       ))}
                     </select>

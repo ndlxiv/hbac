@@ -15,31 +15,44 @@ export interface TurnstileHandle {
 const WAIT_MS = 15_000;
 
 /**
- * The bot check. Invisible for a real person ("interaction-only"): Cloudflare
- * shows a checkbox here only when it suspects a bot.
+ * The bot check, always on show above the button it guards (decided
+ * 28/09/2026). Cloudflare decides who must tick the box; everyone else sees it
+ * turn to a green tick by itself. `onReady` says when a token is in hand, so
+ * the button can wait for it.
  */
-export const TurnstileBox = forwardRef<TurnstileHandle>(function TurnstileBox(_props, ref) {
+export const TurnstileBox = forwardRef<TurnstileHandle, { onReady?: (ready: boolean) => void }>(function TurnstileBox({ onReady }, ref) {
   const el = useRef<HTMLDivElement>(null);
   const api = useRef<TurnstileApi | null>(null);
   const widget = useRef<string | null>(null);
   const current = useRef('');
   const waiters = useRef<Array<(t: string) => void>>([]);
 
+  const ready = useRef(onReady);
+  ready.current = onReady;
+
   const settle = (t: string) => {
     current.current = t;
+    ready.current?.(!!t);
     if (t) waiters.current.splice(0).forEach((w) => w(t));
   };
 
   useEffect(() => {
     let gone = false;
+    const sitekey = turnstileSiteKey();
+    // No widget for this address: nothing to wait for, the server decides.
+    if (!sitekey) {
+      ready.current?.(true);
+      return;
+    }
+    ready.current?.(false);
     loadTurnstile()
       .then((ts) => {
         if (gone || !el.current) return;
         api.current = ts;
         widget.current = ts.render(el.current, {
-          sitekey: turnstileSiteKey(),
+          sitekey,
           action: 'auth',
-          appearance: 'interaction-only',
+          appearance: 'always',
           theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
           language: 'vi',
           callback: settle,
@@ -49,7 +62,8 @@ export const TurnstileBox = forwardRef<TurnstileHandle>(function TurnstileBox(_p
         });
       })
       .catch(() => {
-        // Blocked (ad blocker, offline): anyone waiting gets '' and the server decides.
+        // Blocked (ad blocker, offline): the button is released and the server decides.
+        ready.current?.(true);
         waiters.current.splice(0).forEach((w) => w(''));
       });
     return () => {
@@ -70,11 +84,13 @@ export const TurnstileBox = forwardRef<TurnstileHandle>(function TurnstileBox(_p
             }, WAIT_MS);
           }),
     reset: () => {
+      if (!api.current || !widget.current) return;
       current.current = '';
-      if (api.current && widget.current) api.current.reset(widget.current);
+      ready.current?.(false);
+      api.current.reset(widget.current);
     },
   }));
 
-  // Empty unless Cloudflare asks for a tick; then the checkbox appears here, centred.
-  return <div ref={el} data-testid="turnstile" className="flex justify-center empty:hidden" />;
+  // Space kept for the widget (65 px tall) so the button does not jump when it appears.
+  return turnstileSiteKey() ? <div ref={el} data-testid="turnstile" className="flex min-h-[65px] justify-center" /> : null;
 });

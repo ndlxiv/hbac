@@ -47,6 +47,13 @@ export interface Env {
    */
   CONFIG_ENCRYPTION_KEY?: string;
 
+  /**
+   * Staging only (`wrangler secret put MAIL_REDIRECT_TO --env staging`): every
+   * email goes to this one address instead of its recipient. Unset on
+   * production. A staging Worker without it sends nothing (mail/send.ts).
+   */
+  MAIL_REDIRECT_TO?: string;
+
   // Mail. Which of these matter depends on the MAIL_PROVIDER config value.
   SMTP_HOST?: string;
   SMTP_PORT?: string;

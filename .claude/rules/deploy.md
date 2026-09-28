@@ -52,6 +52,26 @@ npx wrangler d1 execute hbac-finance --remote \
   --command "UPDATE system_config SET value='resend' WHERE key='MAIL_PROVIDER'"
 ```
 
+## Staging (staging.hbac.io.vn)
+
+`[env.staging]` in `api/wrangler.toml`: Worker `hbac-staging`, same code and
+crons, its own D1 (`hbac-staging`), KV, R2 (`hbac-media-staging`) and Durable
+Objects. Every email goes to `MAIL_REDIRECT_TO`; without it staging sends none.
+
+```bash
+npm run deploy:staging      # build + wrangler deploy --env staging
+npm run db:migrate:staging  # after a new migration, before deploying it to production
+npm run staging:refresh     # replace staging's data with production's (reads production only)
+```
+
+Secrets are per environment, set once with `--env staging`: `AUTH_SECRET`,
+`CONFIG_ENCRYPTION_KEY`, `MAIL_REDIRECT_TO`, and `TURNSTILE_SECRET` once the
+widget lists `staging.hbac.io.vn`. The refresh keeps staging's own mail
+settings (production's SMTP password is encrypted with production's key), so
+the password is entered once in Cài đặt → Email on staging.
+
+The order for a change: staging, members try it, then production.
+
 ## Local development
 
 ```bash

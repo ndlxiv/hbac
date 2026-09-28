@@ -1,4 +1,4 @@
-import { splitEqually, type BillAction, type BillActionResult, type CreateBillInput, type CreateBillResult, type Me, type MyCreatedBill } from '@hbac/contract';
+import { bankComplete, splitEqually, type BillAction, type BillActionResult, type CreateBillInput, type CreateBillResult, type Me, type MyCreatedBill } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { billOpened, billPendingApproval } from './events';
 import { ineligibleForNewBill } from './membership';
@@ -62,6 +62,22 @@ export function sanitizeBillBasics(descriptionRaw: unknown, dateRaw: unknown): {
   return { description, date };
 }
 
+export interface PayerRow {
+  full_name: string;
+  status: string;
+  active: number;
+  bank_code: string | null;
+  bank_number: string | null;
+  bank_owner: string | null;
+}
+
+/** The payer is who everyone on the bill transfers to: without a complete account the QR codes lead nowhere. */
+export function assertPayerBank(payer: PayerRow): void {
+  if (!bankComplete({ bankCode: payer.bank_code, bankNumber: payer.bank_number, bankOwner: payer.bank_owner })) {
+    throw badRequest(`${payer.full_name} chưa cập nhật đủ tài khoản ngân hàng nên chưa đứng tên ứng tiền được.`);
+  }
+}
+
 export async function createBill(env: Env, actor: Me, data: CreateBillInput): Promise<CreateBillResult> {
   const { description, date } = sanitizeBillBasics(data?.description, data?.date);
   const total = Math.round(Number(data?.totalAmount));
@@ -91,6 +107,8 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
 
   // Alumni still sign in to settle old bills, but do not start new ones.
   if (actor.status === 'alumni') throw badRequest('Cựu thành viên không tạo bill mới được.');
+  // Every transfer on a bill goes into a member's account: no bill until the creator's is set up.
+  if (!bankComplete(actor)) throw badRequest('Cập nhật đủ tài khoản ngân hàng ở Cài đặt trước khi tạo bill.');
 
   // Someone who could approve the bill anyway skips the queue. Not so for a
   // reimbursement: money leaves the club fund, so someone else always looks first.
@@ -108,11 +126,12 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
   const offBill = ineligibleForNewBill(memberRows);
   if (offBill.length > 0) throw badRequest(`Không thể thêm cựu thành viên hoặc tài khoản bị khoá vào bill mới: ${offBill.join(', ')}.`);
 
-  const payer = await env.DB.prepare('SELECT id, full_name, status, active FROM members WHERE id = ?')
+  const payer = await env.DB.prepare('SELECT id, full_name, status, active, bank_code, bank_number, bank_owner FROM members WHERE id = ?')
     .bind(Number(data.paidByMemberId))
-    .first<{ id: number; full_name: string; status: string; active: number }>();
+    .first<PayerRow & { id: number }>();
   if (!payer) throw badRequest('Người ứng tiền không tồn tại.');
   if (ineligibleForNewBill([payer]).length > 0) throw badRequest(`${payer.full_name} không còn là thành viên nên không ứng tiền cho bill mới được.`);
+  assertPayerBank(payer);
 
   const billInsert = await env.DB.prepare(
     `INSERT INTO bills (description, total_amount, paid_by_member_id, split_type, bill_date, status, created_by, kind, event_id, project_id)
