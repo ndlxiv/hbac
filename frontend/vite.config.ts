@@ -28,6 +28,12 @@ export default defineConfig({
           // every returning member's cache.
           if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
           if (id.includes('node_modules/lucide-react/')) return 'icons';
+          // Tables and checklists (GFM) are for club documents only; the news
+          // article does not use them, so they are their own small chunk
+          // rather than weight added to the shared markdown one.
+          if (/node_modules\/(remark-gfm|mdast-util-gfm|micromark-extension-gfm|mdast-util-find-and-replace|markdown-table)/.test(id)) {
+            return 'markdown-gfm';
+          }
           // react-markdown pulls in the whole unified/remark pipeline (~170 kB).
           // Only the article page and the editor preview render Markdown, and
           // both are lazy, so the landing page never downloads this.
