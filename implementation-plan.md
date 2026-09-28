@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan AB:** Gửi mail HTML theo danh sách, và tự gửi mail khi có người điền Google Form (yêu cầu 29/09/2026, CHỜ DUYỆT)
+- **Plan AB:** Gửi mail HTML theo danh sách, và tự gửi mail khi có người điền Google Form (yêu cầu 29/09/2026, ĐÃ DUYỆT, đang làm)
 - **Plan AA:** Ảnh đại diện cho từng thành viên (yêu cầu 29/09/2026, ĐÃ CHỐT: link không đoán được, chỉ chính người đó đổi)
 - **Plan Z:** Soạn bài: căn lề, dán từ Google Docs, bảng, hẹn giờ đăng, sửa Ctrl+Z (yêu cầu 28/09/2026, ĐÃ DUYỆT cả 7 cải tiến, lên staging)
 - **Plan Y:** Đưa Công cụ và Tác vụ tự động ra khỏi Cài đặt, về đúng chỗ theo RBAC (yêu cầu 28/09/2026, ĐÃ DUYỆT, lên staging)
@@ -76,6 +76,33 @@ nhập Google bằng JWT ký RS256 trong Worker (WebCrypto), không thêm thư v
 ## Công sức
 
 Phần 1 khoảng 2–3 ngày, phần 2 khoảng 2 ngày, cộng test; khoảng 1 tuần.
+
+## Anh đã chốt (29/09/2026)
+
+- Dùng cho: **sự kiện CLB, đối tác và nhà tài trợ, tuyển thành viên, đăng ký HBAAC**: có sẵn 4 mẫu mail.
+- **Dưới 300 người mỗi đợt**: đủ với Gmail hiện tại.
+- Người nhận: đợt gửi lấy danh sách **dán vào / CSV** hoặc **từ Google Sheet**; form tự động gửi
+  **xác nhận cho người điền và/hoặc báo ban tổ chức**, chọn theo từng form.
+
+## Làm theo thứ tự
+
+1. **Đợt gửi theo danh sách** (không cần Google):
+   - migration 0023: `mail_campaigns`, `mail_recipients`, `mail_forms`;
+   - nội dung Markdown có biến `{{Cột}}`, dựng HTML ở server (unified: remark-gfm, HTML thô tắt), khối
+     căn lề dùng chung với bài viết, style viết thẳng cho Gmail/Outlook; giá trị biến được escape;
+   - danh sách: dán (chép từ Excel/Sheets) hoặc CSV, tự nhận cột email, bỏ trùng, báo dòng sai;
+   - xem trước theo từng người (khung iframe không chạy script), gửi thử cho mình, gửi;
+   - hàng đợi trong D1: bấm Gửi là gửi ngay một đợt 15 mail, phần còn lại cron 5 phút gửi tiếp;
+     chạm hạn mức Gmail thì tạm dừng một giờ; gửi lại người lỗi;
+   - quyền `mail.campaigns`, mục "Gửi mail" trên menu; 4 mẫu có sẵn.
+2. **Google Sheet** (cần anh tạo service account một lần, em viết hướng dẫn):
+   - đăng nhập Google bằng JWT RS256 trong Worker, token giữ trong KV;
+   - đợt gửi lấy danh sách từ link Sheet;
+   - form tự động: cron 5 phút đọc dòng mới, gửi xác nhận và/hoặc báo ban tổ chức, không gửi dòng cũ,
+     giới hạn mỗi ngày, hiện lần đọc gần nhất và lỗi.
+3. Dữ liệu người nhận tự xoá sau 90 ngày.
+
+Mỗi phần: unit test, Playwright trên máy, deploy staging (mail về hộp thư của anh) để thử.
 
 # Plan AA: Ảnh đại diện
 
