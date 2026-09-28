@@ -1,6 +1,6 @@
 import { tableFromRows } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { newAnswerMails, sanitizeForm } from '../src/domain/mail-forms';
+import { newAnswerMails, sanitizeForm, fullRead, rowHash, tailRead } from '../src/domain/mail-forms';
 
 const SHEET = 'https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789/edit#gid=0';
 
@@ -41,5 +41,57 @@ describe('sanitizeForm', () => {
     expect(() => sanitizeForm({ ...base, notifyEmails: 'btc@x.vn, sai' })).toThrow(/sai/);
     expect(() => sanitizeForm({ ...base, dailyCap: 1000 })).toThrow();
     expect(sanitizeForm({ ...base, confirmEnabled: false, notifyEmails: 'BTC@x.vn; btc@x.vn' }).notifyEmails).toEqual(['btc@x.vn']);
+  });
+});
+
+describe('reading only what is new (Plan AE 3.5)', () => {
+  const H = ['Dấu thời gian', 'Họ tên', 'Email'];
+  const r = (i: number) => [`29/09/2026 10:0${i}`, `Người ${i}`, `n${i}@x.vn`];
+
+  it('a full read sends what is past last_row and remembers the last row by position and hash', () => {
+    const { fresh, cursor } = fullRead([H, r(1), r(2), r(3)], 1);
+    expect(fresh.map((x) => x['Họ tên'])).toEqual(['Người 2', 'Người 3']);
+    expect(cursor).toEqual({ lastRow: 3, lastPos: 4, lastHash: rowHash(r(3)) });
+  });
+
+  it('a tail read gives the new answers, skipping blank rows, and moves the cursor', () => {
+    const cursor = { lastRow: 3, lastPos: 4, lastHash: rowHash(r(3)) };
+    const out = tailRead(H, [r(3), r(4), ['', '', ''], r(5)], cursor)!;
+    expect(out.fresh.map((x) => x.Email)).toEqual(['n4@x.vn', 'n5@x.vn']);
+    expect(out.cursor).toEqual({ lastRow: 5, lastPos: 7, lastHash: rowHash(r(5)) });
+    expect(tailRead(H, [r(3)], cursor)).toEqual({ fresh: [], cursor });
+  });
+
+  it('falls back to a full read when the remembered row is gone or changed, or never known', () => {
+    const cursor = { lastRow: 3, lastPos: 4, lastHash: rowHash(r(3)) };
+    expect(tailRead(H, [r(4), r(5)], cursor)).toBeNull();
+    expect(tailRead(H, [], cursor)).toBeNull();
+    expect(tailRead(H, [r(3)], { lastRow: 3, lastPos: null, lastHash: null })).toBeNull();
+  });
+
+  it('over a run of appends, tail reads send exactly what full reads would', () => {
+    const sheet = [H, r(1)];
+    let full = fullRead(sheet, 0).cursor;
+    let tail = full;
+    const sentFull: string[] = [];
+    const sentTail: string[] = [];
+    for (let i = 2; i <= 7; i++) {
+      sheet.push(r(i));
+      if (i === 5) sheet.push(['', '', '']);
+      const f = fullRead(sheet, full.lastRow);
+      sentFull.push(...f.fresh.map((x) => x.Email!));
+      full = f.cursor;
+      const t = tailRead(H, sheet.slice(tail.lastPos! - 1), tail)!;
+      sentTail.push(...t.fresh.map((x) => x.Email!));
+      tail = t.cursor;
+    }
+    expect(sentTail).toEqual(sentFull);
+    expect(tail.lastRow).toBe(full.lastRow);
+  });
+
+  it('the hash never carries what the row says', () => {
+    expect(rowHash(r(1))).not.toContain('n1@x.vn');
+    expect(rowHash(r(1))).toBe(rowHash([...r(1)]));
+    expect(rowHash(r(1))).not.toBe(rowHash(r(2)));
   });
 });

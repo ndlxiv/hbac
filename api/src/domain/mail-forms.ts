@@ -5,7 +5,7 @@ import {
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
-import { googleAccount, googleConfigured, parseSheetUrl, readSheet } from '../lib/google';
+import { googleAccount, googleConfigured, parseSheetUrl, readSheet, readSheetFrom } from '../lib/google';
 import { compileCampaign, composeCampaignMail, type ComposedMail, type MailContext, type QueueRow } from './campaigns';
 
 /**
@@ -30,6 +30,9 @@ interface FormRow {
   enabled: number;
   daily_cap: number;
   last_row: number;
+  /** Sheet row number and cell hash of the last answer handled (Plan AE 3.5); null until a full read. */
+  last_pos: number | null;
+  last_hash: string | null;
   last_checked_at: string | null;
   last_error: string | null;
   created_by_name: string;
@@ -128,7 +131,7 @@ export async function updateMailForm(env: Env, actor: Me, id: number, input: unk
   const lastRow = f.sheetUrl === cur.sheet_url ? cur.last_row : now.count;
   await env.DB.prepare(
     `UPDATE mail_forms SET name = ?, sheet_url = ?, email_column = ?, name_column = ?, confirm_enabled = ?, confirm_subject = ?, confirm_body = ?,
-            notify_emails = ?, enabled = ?, daily_cap = ?, last_row = ?, last_error = NULL WHERE id = ?`,
+            notify_emails = ?, enabled = ?, daily_cap = ?, last_row = ?, last_pos = NULL, last_hash = NULL, last_error = NULL WHERE id = ?`,
   ).bind(f.name, f.sheetUrl, f.emailColumn, f.nameColumn, f.confirmEnabled ? 1 : 0, f.confirmSubject, f.confirmBody, f.notifyEmails.join(','), f.enabled ? 1 : 0, f.dailyCap, lastRow, id).run();
   await logEvent(env.DB, 'INFO', 'UPDATE_MAIL_FORM', f.name, actor.fullName);
   return { success: true };
@@ -164,14 +167,73 @@ export function newAnswerMails(
   return out;
 }
 
+/** A row's fingerprint (FNV-1a over its trimmed cells): whether it is still the same row, never what it says. */
+export function rowHash(row: string[]): string {
+  const text = JSON.stringify(row.map((c) => String(c ?? '').trim()));
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  return `${h.toString(16)}:${text.length}`;
+}
+
+const blank = (row: string[]) => row.every((c) => String(c ?? '').trim() === '');
+
+export interface FormCursor {
+  lastRow: number;
+  lastPos: number | null;
+  lastHash: string | null;
+}
+
+/** Where a full read of the Sheet leaves the cursor: the answers past `lastRow`, as before, and the last non-blank row. Pure. */
+export function fullRead(rows: string[][], lastRow: number): { fresh: Array<Record<string, string>>; cursor: FormCursor } {
+  const table = tableFromRows(rows);
+  // Rows deleted from the Sheet: start again from what it holds, sending nothing.
+  const from = Math.min(lastRow, table.rows.length);
+  let lastPos: number | null = null;
+  let lastHash: string | null = null;
+  for (let i = rows.length - 1; i >= 1; i--) {
+    if (!blank(rows[i]!)) {
+      lastPos = i + 1;
+      lastHash = rowHash(rows[i]!);
+      break;
+    }
+  }
+  return { fresh: table.rows.slice(from), cursor: { lastRow: table.rows.length, lastPos, lastHash } };
+}
+
+/**
+ * The answers after the last one handled, from a read starting at that row
+ * (Plan AE 3.5). Null when that row is no longer the one handled (rows deleted
+ * or edited above it): the caller then reads the whole Sheet. Pure.
+ */
+export function tailRead(header: string[], rows: string[][], cursor: FormCursor): { fresh: Array<Record<string, string>>; cursor: FormCursor } | null {
+  if (cursor.lastPos === null || cursor.lastHash === null) return null;
+  const [first, ...after] = rows;
+  if (!first || rowHash(first) !== cursor.lastHash) return null;
+  const table = tableFromRows([header, ...after]);
+  let lastPos = cursor.lastPos;
+  let lastHash = cursor.lastHash;
+  after.forEach((r, i) => {
+    if (!blank(r)) {
+      lastPos = cursor.lastPos! + i + 1;
+      lastHash = rowHash(r);
+    }
+  });
+  return { fresh: table.rows, cursor: { lastRow: cursor.lastRow + table.rows.length, lastPos, lastHash } };
+}
+
 async function checkOne(env: Env, f: FormRow): Promise<number> {
   try {
-    const table = tableFromRows((await readSheet(env, f.sheet_url)).rows);
-    // Rows deleted from the Sheet: start again from what it holds, sending nothing.
-    const from = Math.min(f.last_row, table.rows.length);
-    const mails = newAnswerMails(f, table.rows.slice(from), f.sent_today);
+    const cursor: FormCursor = { lastRow: f.last_row, lastPos: f.last_pos, lastHash: f.last_hash };
+    let read = null as ReturnType<typeof tailRead>;
+    if (cursor.lastPos !== null) {
+      const tail = await readSheetFrom(env, f.sheet_url, cursor.lastPos);
+      read = tailRead(tail.header, tail.rows, cursor);
+    }
+    read ??= fullRead((await readSheet(env, f.sheet_url)).rows, f.last_row);
+    const mails = newAnswerMails(f, read.fresh, f.sent_today);
     const statements = [
-      env.DB.prepare("UPDATE mail_forms SET last_row = ?, last_checked_at = datetime('now', '+7 hours'), last_error = NULL WHERE id = ?").bind(table.rows.length, f.id),
+      env.DB.prepare("UPDATE mail_forms SET last_row = ?, last_pos = ?, last_hash = ?, last_checked_at = datetime('now', '+7 hours'), last_error = NULL WHERE id = ?")
+        .bind(read.cursor.lastRow, read.cursor.lastPos, read.cursor.lastHash, f.id),
     ];
     for (let i = 0; i < mails.length; i += 20) {
       const chunk = mails.slice(i, i + 20);

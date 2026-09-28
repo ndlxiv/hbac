@@ -122,15 +122,35 @@ async function sheetsGet<T>(env: Env, path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-/** Every row of the tab a link points at (its gid), or of the first tab; values as the Sheet shows them. */
-export async function readSheet(env: Env, url: string): Promise<{ title: string; rows: string[][] }> {
+/** The spreadsheet and the tab a link points at (its gid), or its first tab. */
+async function tabOf(env: Env, url: string): Promise<{ id: string; title: string; quoted: string }> {
   const ref = parseSheetUrl(url);
   if (!ref) throw badRequest('Link Google Sheet không hợp lệ (dạng docs.google.com/spreadsheets/d/…).');
   const meta = await sheetsGet<{ sheets?: Array<{ properties: { sheetId: number; title: string } }> }>(env, `${ref.id}?fields=sheets.properties(sheetId,title)`);
   const tabs = meta.sheets?.map((s) => s.properties) ?? [];
   const tab = (ref.gid !== null ? tabs.find((t) => String(t.sheetId) === ref.gid) : undefined) ?? tabs[0];
   if (!tab) throw badRequest('Sheet không có trang tính nào.');
-  const range = encodeURIComponent(`'${tab.title.replace(/'/g, "''")}'`);
-  const values = await sheetsGet<{ values?: unknown[][] }>(env, `${ref.id}/values/${range}?majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE`);
-  return { title: tab.title, rows: (values.values ?? []).map((r) => r.map((c) => String(c ?? ''))) };
+  return { id: ref.id, title: tab.title, quoted: `'${tab.title.replace(/'/g, "''")}'` };
+}
+
+const cells = (rows: unknown[][] | undefined): string[][] => (rows ?? []).map((r) => r.map((c) => String(c ?? '')));
+const VALUES = 'majorDimension=ROWS&valueRenderOption=FORMATTED_VALUE';
+
+/** Every row of the tab a link points at (its gid), or of the first tab; values as the Sheet shows them. */
+export async function readSheet(env: Env, url: string): Promise<{ title: string; rows: string[][] }> {
+  const tab = await tabOf(env, url);
+  const values = await sheetsGet<{ values?: unknown[][] }>(env, `${tab.id}/values/${encodeURIComponent(tab.quoted)}?${VALUES}`);
+  return { title: tab.title, rows: cells(values.values) };
+}
+
+/**
+ * The header row and the rows from Sheet row `from` (1-based) down, in one
+ * call (Plan AE 3.5): a watched form reads what is new, not the whole Sheet.
+ */
+export async function readSheetFrom(env: Env, url: string, from: number): Promise<{ title: string; header: string[]; rows: string[][] }> {
+  const tab = await tabOf(env, url);
+  const ranges = [`${tab.quoted}!1:1`, `${tab.quoted}!A${Math.max(2, Math.floor(from))}:ZZ`].map((r) => `ranges=${encodeURIComponent(r)}`).join('&');
+  const out = await sheetsGet<{ valueRanges?: Array<{ values?: unknown[][] }> }>(env, `${tab.id}/values:batchGet?${ranges}&${VALUES}`);
+  const [head, rest] = out.valueRanges ?? [];
+  return { title: tab.title, header: cells(head?.values)[0] ?? [], rows: cells(rest?.values) };
 }
