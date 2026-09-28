@@ -1,6 +1,6 @@
 import { EVENT_KIND_LABEL, friendlyError, type AttendanceRow, type AttendanceStatus } from '@hbac/contract';
 import { ChevronLeft, Clock, Download, Loader2, MapPin, Pencil, Presentation, Search, Timer, Trash2, Users } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -8,8 +8,10 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { dateStamp, downloadCsv } from '../../lib/csv';
 import { vnClock, wallTime } from '../../lib/format';
 import { fold } from '../members/directory-filter';
-import { useDeleteEvent, useEvent, useSetAttendance } from '../../services/queries';
+import { useDeleteEvent, useEvent, useEventPush, useSetAttendance } from '../../services/queries';
 import { EventEditor } from './EventEditor';
+import { applyToReport } from './present-live';
+import { useLiveChannel } from './use-live-channel';
 import * as ui from '../../components/ui/styles';
 
 const EMPTY: Record<Filter, string> = {
@@ -30,7 +32,27 @@ type Filter = 'all' | AttendanceStatus;
 /** One event: its attendance report, check-in on someone's behalf, CSV, and the way to the QR screen. */
 export function EventDetailPage() {
   const id = Number(useParams().eventId);
-  const { data, isPending, isError } = useEvent(id);
+  const push = useEventPush(id);
+  // Check-ins arrive on the live channel as they happen (Plan AE 4.2); the poll then only
+  // double-checks every 30 s, and goes back to every 5 s whenever the channel is down.
+  const [liveUp, setLiveUp] = useState(false);
+  const { data, isPending, isError, refetch } = useEvent(id, liveUp ? 30_000 : 5_000);
+  const reload = useRef(0);
+  const reloadSoon = () => {
+    window.clearTimeout(reload.current);
+    // A burst of check-ins reads the report once.
+    reload.current = window.setTimeout(() => void refetch(), 800);
+  };
+  const live = useLiveChannel(
+    id,
+    data?.liveTicket,
+    (msg) => {
+      if (!push((d) => applyToReport(d, msg))) reloadSoon();
+    },
+    () => void refetch(),
+  );
+  useEffect(() => setLiveUp(live), [live]);
+  useEffect(() => () => window.clearTimeout(reload.current), []);
   const setAttendance = useSetAttendance(id);
   const del = useDeleteEvent();
   const toast = useToast();

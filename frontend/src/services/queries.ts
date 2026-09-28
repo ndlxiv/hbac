@@ -1,5 +1,5 @@
 import type {
-  ActivityPeriod, AnnouncementInput, BillAction, DocInput, BankInput, EventInput, ProjectInput, TaskBoard, TaskDetail, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostDraftData, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskDetail, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -723,9 +723,26 @@ export function useEvents() {
   return useQuery({ queryKey: qk.events, queryFn: () => api().listEvents(), enabled: can('events.manage') });
 }
 
-/** The report; refreshed every few seconds while its page is open (poll), so check-ins appear as they happen. */
-export function useEvent(id: number, poll = true) {
-  return useQuery({ queryKey: qk.event(id), queryFn: () => api().getEvent(id), refetchInterval: poll ? every(5000) : false });
+/**
+ * Puts a change pushed on the live channel into the cached report (Plan AE 4.2).
+ * `apply` returns null when the change cannot be placed; false tells the page to read the report again.
+ */
+export function useEventPush(id: number) {
+  const qc = useQueryClient();
+  return (apply: (detail: EventDetail) => EventDetail | null): boolean => {
+    const current = qc.getQueryData<EventDetail>(qk.event(id));
+    const next = current ? apply(current) : null;
+    if (next) qc.setQueryData(qk.event(id), next);
+    return Boolean(next);
+  };
+}
+
+/**
+ * The report. Polled every 5 s while its page is open, or every 30 s while the
+ * page hears check-ins on the live channel (Plan AE 4.2); false: not polled.
+ */
+export function useEvent(id: number, pollMs: number | false = 5000) {
+  return useQuery({ queryKey: qk.event(id), queryFn: () => api().getEvent(id), refetchInterval: pollMs ? every(pollMs) : false });
 }
 
 export function useSaveEvent() {

@@ -1,4 +1,4 @@
-import type { LiveMessage, PresentState } from '@hbac/contract';
+import type { EventDetail, LiveMessage, PresentState } from '@hbac/contract';
 
 /**
  * The presentation screen's live list (Plan T), as pure functions so the
@@ -47,4 +47,25 @@ export function parseLive(data: unknown): LiveMessage | null {
     // Not JSON.
   }
   return null;
+}
+
+/**
+ * A pushed check-in on the event's report page (Plan AE 4.2), shown at once:
+ * the member's row turns present (or late), or back to absent on an undo. Null
+ * when the message cannot be placed (someone not on the list, a refresh): the
+ * page then reads the report again. Pure.
+ */
+export function applyToReport(detail: EventDetail, msg: LiveMessage): EventDetail | null {
+  if (msg.type === 'refresh') return null;
+  const i = detail.rows.findIndex((r) => r.memberId === msg.memberId);
+  if (i < 0) return msg.type === 'undo' ? detail : null;
+  const row = detail.rows[i]!;
+  const next =
+    msg.type === 'checkin'
+      ? row.checkedInAt ? row : { ...row, status: msg.late ? ('late' as const) : ('present' as const), checkedInAt: msg.checkedInAt, method: row.method ?? ('qr' as const) }
+      : row.checkedInAt ? { ...row, status: 'absent' as const, checkedInAt: null, method: null } : row;
+  if (next === row) return detail;
+  const rows = [...detail.rows];
+  rows[i] = next;
+  return { ...detail, rows };
 }

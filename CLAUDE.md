@@ -357,8 +357,13 @@ Alumni are never in it.
 - The socket opens at `/api/live/events/:id?ticket=…`, hand-registered in
   `index.ts` (not JSON) and **not public**: the ticket is HMAC-signed over
   `live.` + body (never interchangeable with a session token), names one event,
-  lives 2 minutes, and only `presentEvent` (`events.manage`) issues it, fresh with
-  every keep-alive. Pushed lines carry id, name, time and "late" only.
+  lives 2 minutes, and only `presentEvent` and `getEvent` (both `events.manage`)
+  issue it, fresh with every keep-alive or read. Pushed lines carry id, name, time
+  and "late" only.
+- The event's report page (`/events/:id`) listens too (Plan AE 4.2,
+  `use-live-channel.ts`): a pushed check-in turns its row present at once
+  (`applyToReport`), and the report is polled every 30 s instead of 5 while the
+  channel is up. The projector keeps its own socket code, untouched.
 - While the socket is up the keep-alive runs every 15 s instead of 5 (the code's
   30 s life is unchanged) and still returns the whole list, so a lost push
   heals itself. A ping every 10 s with no pong in 5 s drops the socket at once

@@ -82,10 +82,11 @@ export async function deleteEvent(env: Env, me: Me, id: number): Promise<Ok> {
 export async function getEvent(env: Env, id: number): Promise<EventDetail> {
   const [row, roles] = await Promise.all([mustGet(env, id), listRoleSummaries(env.DB)]);
   const event = toEvent(row, roles, Date.now());
-  const [expected, checkins, people] = await Promise.all([
+  const [expected, checkins, people, liveOn] = await Promise.all([
     resolveAudience(env.DB, event.audience),
     listCheckins(env.DB, id),
     memberDirectory(env.DB),
+    liveEnabled(env),
   ]);
   const byMember = new Map(checkins.map((c) => [c.member_id, c]));
   const ids = [...new Set([...expected, ...checkins.map((c) => c.member_id)])];
@@ -104,7 +105,8 @@ export async function getEvent(env: Env, id: number): Promise<EventDetail> {
   });
   const order = { late: 1, present: 0, absent: 2 } as const;
   rows.sort((a, b) => order[a.status] - order[b.status] || a.fullName.localeCompare(b.fullName, 'vi'));
-  return { event, rows };
+  // The report listens to the same channel as the projector (Plan AE 4.2); events.manage, like presentEvent.
+  return { event, rows, liveTicket: liveOn ? await signLiveTicket(env.AUTH_SECRET, id, Date.now()) : null };
 }
 
 /**
