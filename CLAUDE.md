@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 136 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 140 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -554,9 +554,12 @@ added, or when its Sheet changes, are never mailed.
 
 - The system reads Sheets as a **service account** (`lib/google.ts`): a JWT
   signed RS256 with WebCrypto is exchanged for a token, kept in KV for 50
-  minutes. Secrets `GOOGLE_SA_EMAIL`, `GOOGLE_SA_KEY` (set with
-  `node tools/google-key.mjs <key.json> [staging]`); unset, the Sheet features
-  say so. Setup guide: `docs/google-sheets.md`.
+  minutes. The key is set on the web, **Cài đặt → Google** (`settings.manage`,
+  Plan AF): the uploaded `.json` is checked with Google, then stored encrypted in
+  `system_config` (`GOOGLE_SA_EMAIL`, `GOOGLE_SA_KEY_ENC`) like the SMTP
+  password, and never sent back. The Worker secrets `GOOGLE_SA_EMAIL`,
+  `GOOGLE_SA_KEY` (`node tools/google-key.mjs <key.json> [staging]`) are the
+  fallback. Unset, the Sheet features say so. Guide: `docs/google-sheets.md`.
 - No endpoint is opened to Google or anyone: the Worker only calls out. The
   pure rules (`newAnswerMails`, `tableFromRows`) are unit-tested; locally
   `GOOGLE_API_BASE` points at a stand-in, honoured only in development.

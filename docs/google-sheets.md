@@ -1,4 +1,4 @@
-# Kết nối Google Sheets (Plan AB)
+# Kết nối Google Sheets (Plan AB, Plan AF)
 
 Trang **Gửi mail** đọc Google Sheet để lấy danh sách người nhận và để gửi mail tự động khi
 có người điền Google Form. Hệ thống đọc Sheet bằng một **service account**: một tài khoản
@@ -17,17 +17,19 @@ chỉ cần chia sẻ Sheet cho email của service account.
 5. Bấm vào service account vừa tạo → tab **Keys → Add key → Create new key → JSON**.
    Trình duyệt tải về một file `.json`: đó là khoá, **giữ kín**.
 
-## 2. Đưa khoá vào hệ thống
+## 2. Đưa khoá vào hệ thống (trên web)
 
-Trong thư mục dự án:
+**Cài đặt → Google** (người có quyền Cài đặt), trên từng bản (prod và staging là hai hệ thống riêng):
 
-```bash
-node tools/google-key.mjs ~/Downloads/<file-khoa>.json            # prod
-node tools/google-key.mjs ~/Downloads/<file-khoa>.json staging    # staging
-```
+1. Kéo thả file `.json` vào ô tải lên. Hệ thống kiểm tra với Google, rồi mới lưu (mã hoá như mật
+   khẩu email); khoá riêng không hiện lại ở đâu, kể cả với người vừa tải lên.
+2. Chép email của tài khoản hiện ra để chia sẻ Sheet (bước 3).
+3. Dán một link Sheet đã chia sẻ vào **Đọc thử** để chắc là đọc được.
 
-Lệnh này nạp `GOOGLE_SA_EMAIL` và `GOOGLE_SA_KEY` vào Worker, không in khoá ra màn hình.
-Xong thì **xoá file khoá** khỏi máy.
+Xong thì **xoá file khoá** khỏi máy. **Thay khoá** khi tạo khoá mới; **Gỡ kết nối** xoá khoá trên web.
+
+Đường dự phòng, không cần đăng nhập web: `node tools/google-key.mjs <file.json> [staging]` nạp khoá
+vào secret của Worker. Khoá cài trên web luôn được ưu tiên; gỡ khoá trên web thì secret được dùng lại.
 
 ## 3. Mỗi form mới
 
@@ -46,7 +48,8 @@ mỗi 5 phút ("Kiểm tra ngay" để không phải chờ).
 |---|---|
 | Sheet chưa được chia sẻ cho … | Chia sẻ lại Sheet cho email đó (quyền Xem) |
 | Không tìm thấy Sheet | Link sai hoặc Sheet đã bị xoá |
-| Google từ chối đăng nhập | Khoá bị xoá hoặc hết hiệu lực: tạo khoá mới (bước 1.5) và chạy lại bước 2 |
+| Google từ chối đăng nhập | Khoá bị xoá hoặc hết hiệu lực: tạo khoá mới (bước 1.5), rồi Cài đặt → Google → Thay khoá |
+| Không giải mã được khoá Google | Khoá mã hoá của hệ thống (`CONFIG_ENCRYPTION_KEY`) đã đổi: tải khoá lên lại |
 
 ## Chạy trên máy
 

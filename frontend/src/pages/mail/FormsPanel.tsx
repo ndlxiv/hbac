@@ -1,7 +1,9 @@
 import { MAIL_PRESETS, friendlyError, type MailForm, type MailFormInput, type MailPreset, type SheetCheck } from '@hbac/contract';
 import { AlertTriangle, CheckCircle2, Copy, Loader2, Pencil, Plus, RefreshCw, Sheet, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
+import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
@@ -15,13 +17,18 @@ const when = (iso: string | null) => {
 /** How to connect Google, or the address to share each Sheet with. */
 export function GoogleBanner() {
   const { data } = useGoogleStatus();
+  const { can } = useAuth();
   const toast = useToast();
   if (!data) return null;
   if (!data.configured) {
     return (
-      <div className="flex gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" role="status">
-        <AlertTriangle size={18} className="mt-0.5 shrink-0" />
-        <p>Chưa cài kết nối Google nên chưa đọc được Google Sheet. Quản trị viên cài một lần theo hướng dẫn <strong>docs/google-sheets.md</strong>; sau đó mỗi form chỉ cần chia sẻ Sheet.</p>
+      <div className="flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" role="status">
+        <AlertTriangle size={18} className="shrink-0" />
+        <p className="min-w-0 flex-1">
+          Chưa kết nối Google nên chưa đọc được Google Sheet.{can('settings.manage') ? '' : ' Nhờ quản trị viên cài ở Cài đặt → Google.'}
+        </p>
+        {/* Plan AF: set up on the web, one click away for whoever may. */}
+        {can('settings.manage') && <Link to="/settings?tab=google" className={ui.button.primarySm}>Kết nối Google</Link>}
       </div>
     );
   }
