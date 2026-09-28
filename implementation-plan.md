@@ -26,7 +26,7 @@
 
 # Plan U: Dữ liệu cho phân tích BI
 
-> **Trạng thái:** CHỜ DUYỆT (28/09/2026). Yêu cầu: dữ liệu sinh ra từ hệ thống phải đo được hiệu quả hoạt động
+> **Trạng thái:** ĐÃ DUYỆT 28/09/2026, đang làm theo thứ tự Phần 0 → 3, mỗi phần một nhánh. Yêu cầu: dữ liệu sinh ra từ hệ thống phải đo được hiệu quả hoạt động
 > trong năm theo **từng ban, từng thành viên và toàn CLB**, theo mốc thời gian của năm học; thành viên tự làm báo
 > cáo BI (HRM…) bằng **Looker Studio và Power BI**; năm học và các khoảng thời gian do **thành viên tự khai báo**
 > để ghép với dữ liệu hệ thống; **mọi thời gian chuẩn hoá về giờ Việt Nam**.
@@ -168,19 +168,21 @@ không phải chuyển dữ liệu.
 - Năm học và các khoảng thời gian: **thành viên tự khai báo** để ghép với dữ liệu hệ thống.
 - **Mọi thời gian chuẩn hoá về giờ Việt Nam, ngay ở cách lưu trong DB** (hệ thống ghi thẳng theo giờ VN), không chỉ ở lớp xuất.
 
-## Cần anh chốt
+## Anh đã chốt thêm khi duyệt (28/09/2026)
 
-1. **Tách ban**: A (giữ vai trò, chỉ đánh dấu vai trò nào là ban), B (tách hẳn) hay **C (tách, ban có thể kèm vai trò cho
-   trưởng/phó ban; em đề xuất)**?
-2. Một thành viên **được ở nhiều ban** cùng lúc không? Em đề xuất **có** (ví dụ Ban chủ nhiệm và một ban chuyên môn).
-3. Sự kiện liên ban: **một ban chủ trì cộng ban phối hợp (em đề xuất)**, hay chia đều cho các ban?
-4. Chức vụ trong ban: **Trưởng ban / Phó ban / Thành viên**, hay CLB có chức vụ khác?
-5. Dữ liệu xuất: **tên thật cho người có quyền, không cho ai khác (em đề xuất)**, hay luôn dùng mã ẩn danh?
-6. Ai được **khai báo kỳ thời gian** và ai được **tạo khoá xuất dữ liệu**? Em đề xuất một quyền mới `analytics.manage` cho
-   cả hai, cấp cho Ban chủ nhiệm hoặc Ban nhân sự.
-7. **Trưởng ban có tự thêm/bớt người trong ban mình** được không? Em đề xuất **có**: ở ban không cấp quyền gì nên an toàn;
-   chức vụ Trưởng/Phó ban và vai trò đi kèm vẫn do Ban nhân sự hoặc admin quyết.
-
+1. Tách ban theo **phương án C** (ban riêng, có thể kèm vai trò cho các chức vụ lãnh đạo, luôn qua luật chặn vượt quyền).
+2. Một người **được ở nhiều ban** cùng lúc.
+3. Sự kiện liên ban: **một ban chủ trì cộng các ban phối hợp**.
+4. **Chức vụ:** ban thường có **Trưởng ban / Phó ban / Thành viên**; **Ban chủ nhiệm** có **Chủ nhiệm / Phó chủ nhiệm**;
+   thêm chức vụ **Cố vấn** của CLB: định hướng và giúp Ban chủ nhiệm ra quyết định, **không trực tiếp tham gia hoạt động**.
+   - Quy ước cho Cố vấn: vẫn nhận thông báo (kể cả "cả CLB"), vẫn check-in được nếu đến, được cấp vai trò như mọi người
+     (ví dụ đọc tài liệu giới hạn); nhưng **không tính là người được mời phải có mặt** và **không tính vào chỉ số** của
+     ban hay của CLB (tỉ lệ tham gia, task, tỉ lệ ở lại), để không kéo lệch số liệu.
+   - Cố vấn thường là thành viên các gen trước: đặt một cựu thành viên làm Cố vấn thì tài khoản được mở lại để nhận thông
+     báo, nhưng vẫn không tính vào chỉ số.
+5. Dữ liệu xuất: **tên thật chỉ cho người có quyền**.
+6. Quyền mới **`analytics.manage`**: khai báo kỳ thời gian và tạo khoá xuất dữ liệu.
+7. **Trưởng ban tự thêm/bớt người** trong ban mình (không đổi chức vụ lãnh đạo, không cấp vai trò).
 ---
 
 # Plan T: Điểm danh QR hiện tên tức thì trên màn chiếu
