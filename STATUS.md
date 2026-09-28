@@ -11,13 +11,13 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | Site | https://hbac.io.vn (địa chỉ cũ https://hbac.ndlxiv.workers.dev vẫn chạy, không chuyển hướng) |
 | Repo | github.com/ndlxiv/hbac (private), deploy từ `main` |
 | Worker | `hbac` |
-| D1 | `hbac`, id `034adf7d-3b4d-4fc7-8c27-3167fcce6a86` (APAC), migration tới `0017` |
+| D1 | `hbac`, id `034adf7d-3b4d-4fc7-8c27-3167fcce6a86` (APAC), migration tới `0020` |
 | KV | `CACHE`, id `f55b12e2bb5c4d93a40c42aa1ea41321` |
 | R2 | `hbac-media` (ảnh bài viết) |
 | Cron | `0 2 * * *` nhắc nợ và nhắc hạn task · `0 13 * * *` digest duyệt (UTC, tức 09:00 và 20:00 giờ VN) |
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
 
-Production: `main` tới commit `072d878` (deploy 27/09/2026, version `510492b8`).
+Production: `main` tới commit `1636d8a` (deploy 28/09/2026, version `737ccef2`).
 Dữ liệu: 1 tài khoản admin, 1 bài viết. **Chưa có dữ liệu tài chính thật.**
 
 Bản sao lưu D1 trước mỗi lần chạy migration nằm ở `.playwright-mcp/prod-backup-*.sql`
@@ -33,18 +33,12 @@ npm run build && npm run dev             # http://localhost:8787
 npm run deploy                           # build + wrangler deploy
 ```
 
-## Đã làm, chưa lên production
+## Lên production 28/09/2026
 
-Nối tiếp nhau trên các nhánh, chưa merge `main`, chưa deploy (cần anh duyệt, sao lưu D1 trước):
-
-| Nhánh | Nội dung | Migration |
-|---|---|---|
-| `feat/ui-kit` | Bộ style dùng chung, checkbox vẽ lại, màn Tạo bill mới | |
-| `feat/sidebar-auto` | Sidebar tự thu gọn theo độ rộng màn hình | |
-| `feat/reimburse` | Hoàn ứng từ quỹ CLB, minh chứng, gắn bill với sự kiện/dự án | `0018` |
-| `feat/member-stats` | Thống kê hoạt động thành viên, loại sự kiện (họp/sự kiện/khác) | `0019` |
-| `feat/docs` | Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn; vai trò được sửa, giới hạn người đọc | `0020` |
-| `fix/e2e-findings` | Lỗi tìm ra khi kiểm thử đầu-cuối: ngày bill và số tài khoản không được kiểm tra, ngày theo UTC thay vì giờ VN, tên vai trò/dự án trùng khi khác hoa thường có dấu, cron nhắc trùng khi chạy lại | |
+Bộ style dùng chung và màn Tạo bill mới, sidebar tự thu gọn, hoàn ứng từ quỹ CLB kèm
+minh chứng (`0018`), thống kê hoạt động và loại sự kiện (`0019`), trang Tài liệu
+(`0020`), và 7 lỗi tìm ra khi kiểm thử đầu-cuối. Sao lưu trước migration:
+`.playwright-mcp/prod-backup-before-0018-0020-20260928-0834.sql` (đã khôi phục thử, khớp số dòng).
 
 ## Việc tiếp theo, theo thứ tự
 
