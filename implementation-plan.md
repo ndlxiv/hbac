@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan T:** Điểm danh QR hiện tên tức thì trên màn chiếu (WebSocket qua Durable Object) (yêu cầu 28/09/2026, ĐÃ CHỐT: chỉ cải thiện hệ thống)
 - **Plan S:** Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn nội bộ; thêm, sửa, xoá, phân quyền sửa (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/docs`)
 - **Plan R:** Hoàn ứng cho CLB kèm minh chứng, và thống kê hoạt động của thành viên (yêu cầu 28/09/2026, ĐÃ LÀM: phần 1 ở `feat/reimburse`, phần 2 ở `feat/member-stats`)
 - **Plan Q:** Đồng nhất UI (ô nhập, nút, checkbox, dropdown, cỡ chữ) và làm lại màn Tạo bill (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/ui-kit`)
@@ -19,6 +20,98 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan T: Điểm danh QR hiện tên tức thì trên màn chiếu
+
+> **Trạng thái:** ĐÃ CHỐT 28/09/2026: chỉ cải thiện hệ thống, người dùng thao tác như cũ. Yêu cầu: "Mã QR sau khi quét điểm danh mất vài s mới hiển thị
+> người lên… có phương án cải thiện hiệu suất nào khả thi không". Anh chọn phương án B (đẩy tức thì).
+
+## Hiện tại
+
+Màn chiếu gọi `presentEvent` 5 giây một lần: vừa giữ mã QR sống, vừa lấy lại toàn bộ danh sách đã
+check-in (tối đa 200). Người quét xong phải chờ tới lượt hỏi kế tiếp: **0 đến 5 giây, trung bình ~2,5 giây**.
+Lượt check-in trên server chỉ mất vài trăm mili giây.
+
+## Cách làm
+
+Một **Durable Object** (`EventLive`, mỗi sự kiện một phiên bản) giữ kết nối **WebSocket** với màn chiếu.
+Mỗi lần có người check-in, server báo cho nó và nó đẩy tên xuống màn chiếu ngay.
+
+```
+Điện thoại ──checkIn──▶ Worker ──ghi D1──▶ trả "Check-in thành công"
+                           └─(sau khi trả lời, không chặn)─▶ EventLive(sự kiện 12) ──WebSocket──▶ Màn chiếu
+```
+
+- **Tên hiện sau dưới 0,5 giây** kể từ lúc bấm Check-in.
+- Đẩy đi **sau khi** check-in đã ghi xong và **không bao giờ làm lỗi check-in**: nếu Durable Object hỏng
+  thì người quét vẫn check-in thành công, tên chỉ hiện chậm như bây giờ (cùng nguyên tắc với thông báo trong app).
+- Check-in hộ và huỷ check-in trên trang sự kiện cũng đẩy xuống màn chiếu.
+- Dùng **Hibernation API**: giữa các lần có người quét, Durable Object "ngủ" và không tính thời gian chạy.
+
+### Giữ lại cơ chế hỏi định kỳ làm lưới an toàn
+
+- Màn chiếu vẫn gọi `presentEvent` để giữ mã QR sống, nhưng thưa hơn khi WebSocket đang nối: **15 giây**
+  thay vì 5 (mã chết sau 30 giây không có tín hiệu, giữ nguyên). Mỗi lần gọi vẫn đối chiếu lại cả danh sách,
+  nên nếu có tin bị lỡ thì tối đa 15 giây là tự khớp.
+- WebSocket rớt (Wi-Fi hội trường chập chờn, máy chiếu ngủ): tự nối lại, chờ tăng dần 1, 2, 4… tối đa 30 giây.
+  Trong lúc mất kết nối, quay về hỏi 5 giây một lần như hiện nay: tệ nhất cũng bằng bây giờ.
+- Một chấm nhỏ ở góc màn chiếu: xanh là đang nhận trực tiếp, xám là đang dùng cách hỏi định kỳ.
+
+### Bảo mật
+
+- WebSocket từ trình duyệt không gửi được header `Authorization`, và em không đưa token đăng nhập vào URL
+  (URL nằm trong log). Thay vào đó `presentEvent` trả kèm một **vé** (`liveTicket`): ký HMAC bằng
+  `AUTH_SECRET`, chỉ ghi số sự kiện và hạn 2 phút, chỉ cấp cho người có quyền `events.manage`.
+  Màn chiếu mở `wss://…/api/live/events/12?ticket=…`; Worker kiểm vé rồi mới chuyển kết nối cho Durable Object.
+  Vé chỉ dùng để **nghe** tên người check-in của đúng sự kiện đó, không làm được gì khác.
+- Tin đẩy xuống chỉ có **tên, giờ check-in, muộn hay không**: đúng những gì màn chiếu đang hiện, không email,
+  không số tài khoản.
+- Route WebSocket đăng ký tay giống `/api/public/media/*` (nó không phải JSON nên không nằm trong contract),
+  nhưng **không công khai**: không có vé hợp lệ là 401. Thêm test khẳng định điều đó.
+
+## Kỹ thuật
+
+- `api/src/live/event-live.ts`: class `EventLive` (Durable Object, lưu trữ SQLite, bắt buộc với gói Free),
+  nhận `POST /push` từ Worker và phát cho mọi màn chiếu của sự kiện đó.
+- `api/wrangler.toml`: binding `EVENT_LIVE` và khối `[[migrations]]` `new_sqlite_classes = ["EventLive"]`.
+- `api/src/lib/live-ticket.ts`: ký và kiểm vé (hàm thuần, có unit test: đúng, sai chữ ký, hết hạn, sai sự kiện).
+- `domain/club-events.ts`: `checkIn` và `setAttendance` gọi đẩy qua `ctx.waitUntil`, bọc try/catch.
+- `PresentPage.tsx`: mở WebSocket, thêm tên mới vào đầu danh sách (bỏ trùng theo người), chấm trạng thái,
+  tự nối lại, đổi nhịp hỏi 5 ↔ 15 giây.
+- CSP hiện là `connect-src 'self'`. Chrome và Firefox coi `wss://` cùng tên miền là `'self'`, còn Safari cũ
+  thì không chắc. Em sẽ kiểm trên Safari/iPhone; nếu cần thì thêm đúng `wss://hbac.io.vn` và
+  `wss://hbac.ndlxiv.workers.dev` vào CSP.
+
+## Chi phí (gói Free)
+
+Durable Object gói Free: 100.000 request/ngày. Mỗi lượt check-in là 1 request tới Durable Object, mỗi màn chiếu
+mở là thêm vài request. Một buổi 300 người dùng chưa tới 1% hạn mức. Nhịp hỏi định kỳ thưa đi (15 giây thay vì 5),
+nên số request tới Worker và số lần ghi D1 của màn chiếu còn **giảm** khoảng 3 lần so với bây giờ.
+
+## Kiểm thử
+
+- Unit test: vé (đúng, sai chữ ký, hết hạn, sai sự kiện), định dạng tin đẩy.
+- Playwright: màn chiếu mở, điện thoại check-in, **đo thời gian** từ lúc bấm tới lúc tên hiện (mục tiêu dưới 0,5 giây).
+- Tải: 300 người check-in cùng lúc, màn chiếu nhận đủ 300 tên, không trùng, không mất.
+- Rớt mạng: cắt WebSocket giữa chừng, kiểm tra tự nối lại và danh sách tự khớp sau khi nối.
+- Không có vé hoặc vé giả thì 401; người không có `events.manage` không lấy được vé.
+- Kiểm tra trên iPhone Safari (màn chiếu hay dùng laptop, nhưng vẫn phải chạy trên điện thoại).
+
+## Triển khai và quay lui
+
+- Deploy đầu tiên tạo class `EventLive` (không cần migration D1).
+- Nếu có sự cố: tắt đẩy bằng một cấu hình trong `system_config` (`LIVE_CHECKIN_ENABLED`), không cần deploy.
+  Màn chiếu tự quay về hỏi 5 giây một lần như hiện nay.
+
+**Công sức: khoảng 1,5 đến 2 ngày.**
+
+## Anh đã chốt (28/09/2026)
+
+1. **Chỉ cải thiện hệ thống**: không làm phương án C, giữ nút "Check-in" trên điện thoại. Người quét và người
+   trình chiếu thao tác y như cũ.
+2. Không thêm tiếng khi có người mới; tên vẫn trượt vào đầu danh sách như hiện tại.
 
 ---
 
