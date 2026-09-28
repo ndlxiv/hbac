@@ -1,13 +1,19 @@
-import { friendlyError, type PresentState } from '@hbac/contract';
+import { friendlyError, type LiveMessage, type PresentState } from '@hbac/contract';
 import { Clock, MapPin, Maximize2, Minimize2, ScanLine, Users, X } from 'lucide-react';
 import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { vnClock, wallTime } from '../../lib/format';
 import { useEvent, usePresentEvent } from '../../services/queries';
+import { applyLive, keepAliveMs, mergeSnapshot, parseLive, reconnectDelay } from './present-live';
 
-/** How often the screen tells the server it is still open (the code dies 30 s after the last one). */
-const KEEPALIVE_MS = 5000;
+/**
+ * A ping on the live channel this often; no pong within PONG_WAIT_MS means the
+ * connection is dead (Wi-Fi dropped, laptop slept). The runtime answers pings
+ * without waking the Durable Object, so they cost next to nothing.
+ */
+const PING_MS = 10_000;
+const PONG_WAIT_MS = 5_000;
 
 /** Whether the page is in full screen, kept in step with Esc and the browser's own controls. */
 function useFullscreen(): [boolean, () => void] {
@@ -26,12 +32,12 @@ function useFullscreen(): [boolean, () => void] {
  * Everyone checked in, newest on top: a new name slides in and pushes the rest
  * down, and the list goes back to the top so the projector always shows it.
  */
-function LiveList({ list }: { list: PresentState['recent'] | null }) {
+function LiveList({ list, live }: { list: PresentState['recent'] | null; live: boolean }) {
   const people = list ?? [];
   const box = useRef<HTMLOListElement>(null);
   // Names seen on the previous refresh; only the others animate in (none on the first load).
   const seen = useRef<Set<string> | null>(null);
-  const keyOf = (p: PresentState['recent'][number]) => `${p.fullName}-${p.checkedInAt}`;
+  const keyOf = (p: PresentState['recent'][number]) => p.memberId;
   const fresh = seen.current === null ? new Set<string>() : new Set(people.map(keyOf).filter((k) => !seen.current!.has(k)));
   useEffect(() => {
     // The first list that arrives is the baseline: nobody on it is "new".
@@ -43,7 +49,17 @@ function LiveList({ list }: { list: PresentState['recent'] | null }) {
   return (
     <section className="flex min-h-0 flex-col rounded-3xl bg-white/5 ring-1 ring-white/10 lg:h-full">
       <p className="flex items-baseline justify-between gap-3 px-5 pb-2 pt-4 text-sm font-bold uppercase tracking-widest text-brand-300">
-        Đã check-in <span className="tabular-nums text-white/60">{people.length}</span>
+        <span className="flex items-center gap-2">
+          Đã check-in
+          {/* Green: names arrive the moment they check in. Grey: the connection is being restored, the list still refreshes every 5 s. */}
+          <span
+            data-testid="live-dot"
+            data-live={live}
+            title={live ? 'Cập nhật tức thì' : 'Đang kết nối lại, danh sách vẫn cập nhật mỗi 5 giây'}
+            className={`h-2 w-2 rounded-full ${live ? 'bg-emerald-400' : 'bg-white/30'}`}
+          />
+        </span>
+        <span className="tabular-nums text-white/60">{people.length}</span>
       </p>
       {people.length === 0 ? (
         <p className="px-5 pb-6 pt-2 text-white/40">Chưa có ai</p>
@@ -108,21 +124,99 @@ export function PresentPage() {
   const presentRef = useRef(present);
   presentRef.current = present;
 
+  const [live, setLive] = useState(false);
+
   useEffect(() => {
     let stopped = false;
+    let timer = 0;
+    // The live channel (Plan T): check-ins are pushed here the moment they happen.
+    let socket: WebSocket | null = null;
+    let ticket: string | null = null;
+    let attempt = 0;
+    let retry = 0;
+    let ping = 0;
+    let pongDue = 0;
+    let isLive = false;
+    // Pushed while a keep-alive is on its way: re-applied on top of its answer.
+    let inFlight: LiveMessage[] | null = null;
+
+    const markLive = (on: boolean) => {
+      isLive = on;
+      setLive(on);
+    };
+    /**
+     * Gives up on a connection at once: grey dot, keep-alive back to every 5 s,
+     * reconnect scheduled. Not waiting for onclose, which never comes while the
+     * network is down (the closing handshake cannot complete).
+     */
+    const drop = (ws: WebSocket) => {
+      if (socket !== ws) return;
+      socket = null;
+      window.clearInterval(ping);
+      window.clearTimeout(pongDue);
+      markLive(false);
+      try {
+        ws.close();
+      } catch {
+        // Already closing.
+      }
+      if (!stopped && ticket) retry = window.setTimeout(connect, reconnectDelay(attempt++));
+    };
+    const connect = () => {
+      retry = 0;
+      if (stopped || socket || !ticket) return;
+      const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/live/events/${id}?ticket=${encodeURIComponent(ticket)}`);
+      socket = ws;
+      ws.onopen = () => {
+        const reconnected = attempt > 0;
+        attempt = 0;
+        markLive(true);
+        ping = window.setInterval(() => {
+          ws.send('ping');
+          pongDue = window.setTimeout(() => drop(ws), PONG_WAIT_MS);
+        }, PING_MS);
+        // Back after a drop: catch up with whoever checked in meanwhile, now rather than at the next keep-alive.
+        if (reconnected) {
+          window.clearTimeout(timer);
+          void tick();
+        }
+      };
+      ws.onmessage = (e) => {
+        if (e.data === 'pong') return window.clearTimeout(pongDue);
+        const msg = parseLive(e.data);
+        if (!msg) return;
+        if (msg.type === 'refresh') {
+          // The code changed (another screen closed): show the new one at once.
+          window.clearTimeout(timer);
+          return void tick();
+        }
+        inFlight?.push(msg);
+        setState((s) => (s ? applyLive(s, msg) : s));
+      };
+      ws.onclose = () => drop(ws);
+    };
+
     const tick = async () => {
+      inFlight = [];
       try {
         const s = await presentRef.current.mutateAsync(true);
         if (!stopped) {
-          setState(s);
+          setState(mergeSnapshot(s, inFlight));
           setError(null);
+          ticket = s.liveTicket;
+          // Switched off: close now, so the next keep-alive is already at the 5 s rhythm.
+          if (!ticket && socket) drop(socket);
+          else if (ticket && !socket && !retry) connect();
         }
       } catch (e) {
         if (!stopped) setError(friendlyError(e));
+      } finally {
+        inFlight = null;
+        // Sparse while pushes arrive, every 5 s otherwise: always well inside the code's 30 s life.
+        if (!stopped) timer = window.setTimeout(() => void tick(), keepAliveMs(isLive));
       }
     };
     void tick();
-    const timer = window.setInterval(() => void tick(), KEEPALIVE_MS);
     // Closing the tab: tell the server now (a small request survives the unload).
     const onHide = () => presentRef.current.mutate(false);
     window.addEventListener('pagehide', onHide);
@@ -134,7 +228,9 @@ export function PresentPage() {
 
     return () => {
       stopped = true;
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
+      window.clearTimeout(retry);
+      socket?.close();
       window.removeEventListener('pagehide', onHide);
       presentRef.current.mutate(false);
       void lock?.release().catch(() => undefined);
@@ -209,7 +305,7 @@ export function PresentPage() {
         </div>
 
         <div className="min-h-0 lg:h-full lg:py-2">
-          <LiveList list={state?.recent ?? null} />
+          <LiveList list={state?.recent ?? null} live={live} />
         </div>
       </div>
     </div>

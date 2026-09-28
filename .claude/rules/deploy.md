@@ -102,6 +102,25 @@ Bot Fight Mode stays **off** (Security → Bots): it injects an inline script
 the CSP rightly refuses. Cloudflare Web Analytics stays on; the CSP allows
 `static.cloudflareinsights.com` (script) and `cloudflareinsights.com` (connect).
 
+## Live check-in channel (Durable Object)
+
+`api/wrangler.toml` binds `EVENT_LIVE` to the class `EventLive` (SQLite-backed,
+the kind the Free plan allows) with a `[[migrations]]` tag `v1`. The first
+deploy after adding it creates the class; there is no D1 migration. Renaming or
+removing the class needs a new `[[migrations]]` entry (`renamed_classes` /
+`deleted_classes`), never an edit of `v1`.
+
+If the channel misbehaves, switch it off without a deploy (screens fall back
+to polling every 5 s):
+
+```bash
+npx wrangler d1 execute hbac --remote --command \
+  "INSERT INTO system_config (key, value) VALUES ('LIVE_CHECKIN_ENABLED', 'false') ON CONFLICT(key) DO UPDATE SET value = 'false'"
+```
+
+`wrangler dev` hot-reloading a change to the Durable Object setup can crash
+with "Class extends value undefined"; restart it.
+
 ## Search engines
 
 `PUBLIC_ORIGIN` in `[vars]` is the address that gets indexed (sitemap,

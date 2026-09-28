@@ -325,6 +325,27 @@ Alumni are never in it.
   reaches the server when the tab is closed.
 - The QR is drawn in the browser (`qrcode-generator`, only in the present
   chunk); the code never goes to an outside QR service.
+- **Live channel (Plan T).** A check-in reaches the screen in tens of
+  milliseconds, not at the next keep-alive: one Durable Object per event
+  (`EventLive`, binding `EVENT_LIVE`, `live/event-live.ts`) holds the screens'
+  WebSockets (hibernation, pings auto-answered), and `checkIn` /
+  `setAttendance` push to it after the write through `env.defer`
+  (`ctx.waitUntil`), never delaying or failing the check-in. Closing one
+  screen pushes `refresh`, so other screens of the event show the new code at
+  once.
+- The socket opens at `/api/live/events/:id?ticket=…`, hand-registered in
+  `index.ts` (not JSON) and **not public**: the ticket is HMAC-signed over
+  `live.` + body (never interchangeable with a session token), names one event,
+  lives 2 minutes, and only `presentEvent` (`events.manage`) issues it, fresh with
+  every keep-alive. Pushed lines carry id, name, time and "late" only.
+- While the socket is up the keep-alive runs every 15 s instead of 5 (the code's
+  30 s life is unchanged) and still returns the whole list, so a lost push
+  heals itself. A ping every 10 s with no pong in 5 s drops the socket at once
+  (onclose never comes while the network is down): grey dot, back to every
+  5 s, reconnect with backoff, full catch-up on reconnect. Merging rules are
+  pure in `pages/events/present-live.ts`.
+- Switch: `system_config` `LIVE_CHECKIN_ENABLED = 'false'` turns the channel off
+  with no deploy; screens fall back to the 5 s keep-alive.
 - The screen is QR | event and count | live list of everyone checked in
   (up to 200, newest on top, late ones marked); a new name slides in and the
   list returns to the top. The full-screen button turns into "Thu nhỏ".

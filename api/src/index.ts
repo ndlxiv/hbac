@@ -12,6 +12,11 @@ import { needsMeta, renderShellWithMeta } from './seo';
 import { robotsTxt, sitemapXml } from './sitemap';
 import { withCacheControl } from './cache';
 import { hostRedirect } from './host';
+import { verifyLiveTicket } from './lib/crypto';
+import { liveEnabled, liveStub } from './live/push';
+
+// The Durable Object class must be exported from the Worker's entry module.
+export { EventLive } from './live/event-live';
 
 /**
  * One Worker serves the SPA and the API.
@@ -50,7 +55,18 @@ for (const name of ACTION_NAMES) {
   const route = `/api${spec.path}`;
 
   const handle = async (c: any) => {
-    const env = c.env as Env;
+    // This request's own view of the bindings, plus a way to finish work after
+    // responding (a check-in pushed to the projector must not delay the phone).
+    const env: Env = {
+      ...(c.env as Env),
+      defer: (work) => {
+        try {
+          c.executionCtx.waitUntil(work);
+        } catch {
+          // No execution context (tests): the work runs on its own.
+        }
+      },
+    };
 
     // Bearer token, not a positional argument — see the note in the contract.
     const header = c.req.header('Authorization') ?? '';
@@ -158,6 +174,21 @@ app.onError(async (err, c) => {
 // Uploaded images: bytes from R2, not a JSON action, so registered by hand.
 // Under /public/ with the other anonymous routes (see rules/public-surface.md).
 app.on(['GET', 'HEAD'], `${MEDIA_PATH_PREFIX}*`, (c) => serveMedia(c.env, c.req.raw));
+
+/**
+ * The live channel of an event (Plan T): a WebSocket, so not a JSON action and
+ * registered by hand. NOT public: it opens only with a ticket that
+ * presentEvent (events.manage) issued for this very event, valid 2 minutes.
+ * Upgraded requests are handed to the event's Durable Object.
+ */
+app.get('/api/live/events/:eventId', async (c) => {
+  const eventId = Number(c.req.param('eventId'));
+  if (c.req.header('Upgrade') !== 'websocket') return c.json({ success: false, error: 'Cần kết nối WebSocket.' }, 426);
+  const ok = Number.isInteger(eventId) && eventId > 0 && (await verifyLiveTicket(c.env.AUTH_SECRET, c.req.query('ticket') ?? '', eventId));
+  if (!ok) return c.json({ success: false, error: 'AUTH_INVALID' }, 401);
+  if (!(await liveEnabled(c.env))) return c.json({ success: false, error: 'Kênh trực tiếp đang tắt.' }, 503);
+  return liveStub(c.env, eventId).fetch(c.req.raw);
+});
 
 app.all('/api/*', (c) => c.json({ success: false, error: 'Không tìm thấy endpoint.' }, 404));
 

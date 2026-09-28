@@ -141,6 +141,41 @@ export async function verifyToken(secret: string, token: string, now = Date.now(
   return payload;
 }
 
+// --- Live-channel tickets (Plan T) -----------------------------------------
+
+/** How long a ticket opens the live channel. The screen gets a fresh one with every keep-alive. */
+export const LIVE_TICKET_TTL_SECONDS = 120;
+
+/**
+ * A ticket that lets one presentation screen listen to one event's check-ins.
+ * A browser WebSocket cannot send an Authorization header, and the session
+ * token must not go into a URL (URLs end up in logs), so the screen gets this
+ * instead: the event id and an expiry, nothing about who holds it.
+ *
+ * Signed over "live." + body, never the bare body: a session token can then
+ * never pass as a ticket, nor a ticket as a session token.
+ */
+export async function signLiveTicket(secret: string, eventId: number, now = Date.now()): Promise<string> {
+  const body = b64url(enc.encode(JSON.stringify({ live: eventId, exp: Math.floor(now / 1000) + LIVE_TICKET_TTL_SECONDS })));
+  const sig = await crypto.subtle.sign('HMAC', await hmacKey(secret), enc.encode(`live.${body}`));
+  return `${body}.${b64url(new Uint8Array(sig))}`;
+}
+
+/** True only for a valid, unexpired ticket for exactly this event. Never throws on bad input. */
+export async function verifyLiveTicket(secret: string, ticket: string, eventId: number, now = Date.now()): Promise<boolean> {
+  const parts = String(ticket ?? '').split('.');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return false;
+  try {
+    const ok = await crypto.subtle.verify('HMAC', await hmacKey(secret), b64urlDecode(parts[1]), enc.encode(`live.${parts[0]}`));
+    if (!ok) return false;
+    const p = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[0]))) as { live?: unknown; exp?: unknown };
+    return p.live === eventId && typeof p.exp === 'number' && p.exp >= Math.floor(now / 1000);
+  } catch (e) {
+    if (e instanceof Error && e.message.includes('AUTH_SECRET')) throw e;
+    return false;
+  }
+}
+
 /** Cryptographically uniform 6-digit OTP — no modulo bias. */
 export function secureOtpCode(): string {
   const max = 1_000_000;
