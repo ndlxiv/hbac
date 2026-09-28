@@ -1,6 +1,7 @@
 # Implementation Plans
 
-- **Plan V:** Bản staging cho thành viên thử (mọi mail về một địa chỉ), và khoá Tạo bill khi chưa khai đủ tài khoản ngân hàng (yêu cầu 28/09/2026, ĐANG LÀM)
+- **Plan W:** Minh chứng nhận mọi định dạng ảnh phổ biến, kể cả HEIC của iPhone (yêu cầu 28/09/2026, CHỜ DUYỆT)
+- **Plan V:** Bản staging cho thành viên thử (mọi mail về một địa chỉ), và khoá Tạo bill khi chưa khai đủ tài khoản ngân hàng (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan U:** Dữ liệu cho phân tích BI (Looker Studio, Power BI): sửa nền dữ liệu, tách ban, kỳ thời gian tự khai báo, xuất dữ liệu giờ VN (yêu cầu 28/09/2026, ĐÃ DUYỆT; phần 0 đã lên production, phần 1–3 chưa làm)
 - **Plan T:** Điểm danh QR hiện tên tức thì trên màn chiếu (WebSocket qua Durable Object) (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan S:** Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn nội bộ; thêm, sửa, xoá, phân quyền sửa (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/docs`)
@@ -24,6 +25,57 @@
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
 
 ---
+
+# Plan W: Minh chứng nhận nhiều định dạng ảnh
+
+Yêu cầu 28/09/2026: "thường minh chứng sẽ là ảnh (nhiều định dạng ảnh), cần cover
+được các định dạng ảnh khác nhau".
+
+## Hiện trạng (đã thử bằng file mẫu)
+
+Chỉ nhận JPEG, PNG, WebP, GIF, PDF (lọc theo MIME khi chọn file). Trình duyệt thu
+nhỏ ảnh và chuyển sang WebP trước khi tải lên; server chỉ lưu JPEG/PNG/WebP/GIF/PDF.
+
+| Định dạng | Chrome, Edge (Windows, Android) | Safari (iPhone, Mac) |
+|---|---|---|
+| JPEG, PNG, WebP, GIF | đọc được | đọc được |
+| AVIF, BMP | đọc được, **nhưng đang bị từ chối** | đọc được, **đang bị từ chối** |
+| HEIC/HEIF (ảnh iPhone) | **không đọc được** | đọc được, **đang bị từ chối** |
+| TIFF (máy scan) | **không đọc được** | đọc được, **đang bị từ chối** |
+
+## Cách làm
+
+1. **Nhận mọi ảnh trình duyệt đọc được.** Lọc theo `image/*` và theo đuôi file
+   (Chrome hay để trống MIME của `.heic`). Ô chọn file mở cả thư viện ảnh.
+2. **Chuyển đổi ngay khi chọn, không đợi lúc tải lên.** Mọi ảnh được đổi sang WebP
+   (JPEG nếu trình duyệt không mã hoá được WebP), ô xem trước hiện ảnh đã chuyển,
+   nên HEIC/TIFF trên Chrome cũng xem trước được. Trong lúc đổi, ô hiện vòng xoay.
+3. **HEIC trên Chrome/Edge/Firefox:** tải thư viện `heic2any` (MIT, 329 KB gzip)
+   **chỉ khi** có người chọn file HEIC trên trình duyệt không tự đọc được. Người
+   khác không tải gì thêm. Ngân sách hiệu năng thêm một mục riêng cho chunk này.
+4. **TIFF trên Chrome/Edge/Firefox:** `utif` (MIT, 18 KB gzip), cũng chỉ tải khi cần.
+5. Ảnh vẫn không đọc được (file hỏng, định dạng lạ) → báo "Không đọc được ảnh <tên>".
+6. **Server không đổi**: vẫn chỉ nhận và lưu JPEG/PNG/WebP/GIF/PDF, kiểm tra bằng
+   byte. Ranh giới bảo mật giữ nguyên.
+7. Cùng hàm xử lý ảnh nên ảnh bài viết (CMS) cũng nhận thêm các định dạng này.
+
+## Rủi ro cần kiểm khi làm
+
+`heic2any` chạy mã biên dịch từ C (emscripten), có thể cần Web Worker hoặc
+`eval`, mà CSP hiện chặn. Nếu vướng, em báo lại trước khi nới CSP; phương án dự
+phòng là báo người dùng chuyển ảnh sang JPG trên máy đó.
+
+## Kiểm thử
+
+- Unit: nhận diện ảnh theo MIME và theo đuôi file.
+- Playwright trên Chrome và WebKit với file mẫu JPEG, PNG, WebP, GIF, AVIF, BMP,
+  HEIC, TIFF: xem trước hiện ảnh, tải lên thành công, server lưu WebP; PDF và file
+  hỏng xử lý đúng.
+
+## Anh cần quyết
+
+- Có chấp nhận `heic2any` (329 KB, chỉ tải khi có người chọn HEIC trên Chrome) không?
+  Không dùng thì trên Chrome người dùng phải tự đổi HEIC sang JPG.
 
 # Plan V: Staging cho thành viên thử, và khoá Tạo bill khi thiếu tài khoản
 
