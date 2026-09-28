@@ -144,3 +144,26 @@ export function useMailFormAction() {
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.mailForms }),
   });
 }
+
+// --- Cài đặt → Google (Plan AF, settings.manage) ---------------------------------
+
+export function useGoogleSettings() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.googleSettings, queryFn: () => api().getGoogleSettings(), enabled: can('settings.manage') });
+}
+
+/** Saves or removes the key; the Gửi mail screens follow (they ask getGoogleStatus). */
+export function useGoogleKeyAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { action: 'save'; key: string } | { action: 'remove' }) => (v.action === 'save' ? api().saveGoogleKey(v.key) : api().removeGoogleKey()),
+    onSuccess: (data) => {
+      qc.setQueryData(qk.googleSettings, data);
+      return qc.invalidateQueries({ queryKey: qk.googleStatus });
+    },
+  });
+}
+
+export function useTestGoogleSheet() {
+  return useMutation({ mutationFn: (url: string) => api().testGoogleSheet(url) });
+}

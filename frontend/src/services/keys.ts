@@ -26,6 +26,7 @@ export const qk = {
   campaigns: ['mail', 'campaigns'] as const,
   mailForms: ['mail', 'forms'] as const,
   googleStatus: ['mail', 'google'] as const,
+  googleSettings: ['settings', 'google'] as const,
   campaign: (id: number) => ['mail', 'campaigns', id] as const,
   campaignPreview: (id: number, recipientId: number) => ['mail', 'campaigns', id, 'preview', recipientId] as const,
   me: ['me', 'profile'] as const,
