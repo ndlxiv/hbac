@@ -18,13 +18,13 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
 | Staging | https://staging.hbac.io.vn, Worker `hbac-staging`, D1 `hbac-staging`, R2 `hbac-media-staging`, KV riêng. Cùng code, mọi mail về `MAIL_REDIRECT_TO` (chưa đặt: staging chưa gửi mail nào). Secret: `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY` |
 
-Production: `main` tới commit `3291e52` (deploy 28/09/2026, version `a2922796`).
+Production: `main` tới commit `7cb519e` (deploy 28/09/2026, version `66111769`). Staging cùng code (version `f53f2097`).
 Dữ liệu: **Gen 5 nhập từ Google Sheet ngày 28/09/2026**: 74 thành viên (7 Quản trị
 viên, 2 cựu thành viên), 15 bill, 422 phần chia, còn nợ 2.232.144 đ của 12 người.
 Bill chia đều được chia lại theo quy tắc mới, số lần nhắc nợ cũ không mang sang.
 Mốc Time Travel trước khi nhập: `000000a6-00000000-000050f4-442c889c84828d681a076d253b9a65ff`.
-Staging: branch `feat/staging-bank-required` (khoá Tạo bill khi thiếu tài khoản),
-chưa lên production.
+Từ 28/09/2026: tạo bill cần đủ tài khoản ngân hàng (8 thành viên đang hoạt động chưa
+khai đủ); ô xác minh chống bot luôn hiện trên nút Đăng nhập, Gửi mã, Đặt mật khẩu.
 
 Bản sao lưu D1 trước mỗi lần chạy migration nằm ở `.playwright-mcp/prod-backup-*.sql`
 (ngoài git). Quy tắc: sao lưu và khôi phục thử thành công rồi mới chạy migration.
@@ -38,6 +38,12 @@ npm run build && npm run dev             # http://localhost:8787
 
 npm run deploy                           # build + wrangler deploy
 ```
+
+## Lên production 28/09/2026 (đợt 4): staging, khoá Tạo bill, ô xác minh luôn hiện
+
+- Staging `staging.hbac.io.vn`: cùng code, dữ liệu riêng (copy từ prod), mọi mail về `MAIL_REDIRECT_TO` (chưa đặt).
+- Tạo bill và đứng tên ứng tiền cần đủ ngân hàng, số tài khoản, tên chủ tài khoản.
+- Ô xác minh Cloudflare luôn hiện, nút chờ xác minh xong. Không có migration.
 
 ## Lên production 28/09/2026 (đợt 3): mọi thời gian theo giờ Việt Nam
 
