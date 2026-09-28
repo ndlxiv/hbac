@@ -72,9 +72,7 @@ minh chứng (`0018`), thống kê hoạt động và loại sự kiện (`0019`
 4. **Cloudflare → hbac.io.vn → Security**: tắt cả Bot Fight Mode lẫn
    JavaScript detections. Script của nó bị CSP chặn nên không có tác dụng, chỉ
    làm console báo lỗi; đăng nhập đã có Turnstile.
-5. **Nhập dữ liệu từ Google Sheet cũ**: xem [docs/migration.md](docs/migration.md).
-   Sheet không bị sửa; công cụ từ chối thay vì đoán; phải đối soát tổng nợ trước
-   và sau khi nhập.
+5. ~~Nhập dữ liệu từ Google Sheet cũ~~: xong 28/09/2026 (Gen 5, xem mục Đang chạy).
 6. **CI GitHub Actions** báo `startup_failure`, gần như chắc chắn do hết phút
    Actions của repo private (github.com/settings/billing). Không ảnh hưởng site.
 
