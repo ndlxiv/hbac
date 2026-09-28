@@ -14,11 +14,11 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | D1 | `hbac`, id `034adf7d-3b4d-4fc7-8c27-3167fcce6a86` (APAC), migration tới `0021` |
 | KV | `CACHE`, id `f55b12e2bb5c4d93a40c42aa1ea41321` |
 | R2 | `hbac-media` (ảnh bài viết) |
-| Cron | `0 2 * * *` nhắc nợ và nhắc hạn task · `0 13 * * *` digest duyệt (UTC, tức 09:00 và 20:00 giờ VN) |
+| Cron | `0 * * * *` mỗi giờ; mỗi tác vụ chạy theo giờ đặt ở Thông báo → Tự động (giờ VN). Nhắc hạn task bật 09:00; nhắc nợ và báo chờ duyệt đang tắt |
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
 | Staging | https://staging.hbac.io.vn, Worker `hbac-staging`, D1 `hbac-staging` (chỉ còn tài khoản #1 nguyenduclam), R2 `hbac-media-staging`, KV riêng. Cùng code, mọi mail về `MAIL_REDIRECT_TO` (đặt 28/09/2026 là hộp thư của tài khoản #1; còn thiếu mật khẩu SMTP ở Cài đặt → Email trên staging). Secret: `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `MAIL_REDIRECT_TO` |
 
-Production: `main` tới commit `7cb519e` (deploy 28/09/2026, version `66111769`). Staging cùng code (version `f53f2097`).
+Production: `main` tới commit `aeb3be8` (deploy 28/09/2026, version `208d3d49`). Staging cùng code (version `e1bebf85`).
 Dữ liệu: **Gen 5 nhập từ Google Sheet ngày 28/09/2026**: 74 thành viên (7 Quản trị
 viên, 2 cựu thành viên), 15 bill, 422 phần chia, còn nợ 2.232.144 đ của 12 người.
 Bill chia đều được chia lại theo quy tắc mới, số lần nhắc nợ cũ không mang sang.
@@ -38,6 +38,14 @@ npm run build && npm run dev             # http://localhost:8787
 
 npm run deploy                           # build + wrangler deploy
 ```
+
+## Lên production 28/09/2026 (đợt 5)
+
+- Minh chứng nhận mọi định dạng ảnh (HEIC trên Safari/iPhone), nút Chụp trên điện thoại; thanh nổi ở Tạo bill.
+- Plan X: tác vụ tự động theo giờ, Nội dung trang vào Cài đặt, màn đăng bài có xem trước toàn bài,
+  Thống kê 2 tab cho mọi người, bỏ trang Thành viên.
+- Plan Y: Báo cáo nợ ở Thống kê → Quỹ, nhắc nợ trên bill (người ứng tiền 1 lần/ngày), tác vụ ở Thông báo → Tự động.
+- Favicon 48/96px; menu trang chủ bỏ Hoạt động, Liên hệ. Không có migration.
 
 ## Lên production 28/09/2026 (đợt 4): staging, khoá Tạo bill, ô xác minh luôn hiện
 
