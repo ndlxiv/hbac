@@ -94,7 +94,7 @@ PUBLIC_ORIGIN = "https://hbac.io.vn"
 # message goes to MAIL_REDIRECT_TO (a secret), and without it staging sends none.
 #   npm run deploy:staging · npm run db:migrate:staging · npm run staging:refresh
 # Secrets, set once with --env staging: AUTH_SECRET, CONFIG_ENCRYPTION_KEY,
-# MAIL_REDIRECT_TO, and TURNSTILE_SECRET if the widget lists staging.hbac.io.vn.
+# MAIL_REDIRECT_TO. Never TURNSTILE_SECRET: staging has no bot check, by decision.
 [env.staging]
 routes = [{ pattern = "staging.hbac.io.vn", custom_domain = true }]
 workers_dev = true

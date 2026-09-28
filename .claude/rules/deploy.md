@@ -65,8 +65,10 @@ npm run staging:refresh     # replace staging's data with production's (reads pr
 ```
 
 Secrets are per environment, set once with `--env staging`: `AUTH_SECRET`,
-`CONFIG_ENCRYPTION_KEY`, `MAIL_REDIRECT_TO`, and `TURNSTILE_SECRET` once the
-widget lists `staging.hbac.io.vn`. The refresh keeps staging's own mail
+`CONFIG_ENCRYPTION_KEY` and `MAIL_REDIRECT_TO`. **Staging has no bot check, by
+decision (28/09/2026)**: never set `TURNSTILE_SECRET` there and never add
+`staging.hbac.io.vn` to the Turnstile widget or to `WIDGET_HOSTS` in
+`frontend/src/lib/turnstile.ts`. The refresh keeps staging's own mail
 settings (production's SMTP password is encrypted with production's key), so
 the password is entered once in Cài đặt → Email on staging.
 

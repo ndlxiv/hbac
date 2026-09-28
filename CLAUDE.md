@@ -259,7 +259,8 @@ the widget is always shown above the button it guards, and the button stays
 disabled until it has a token (decided 28/09/2026). Cloudflare still decides who
 must tick the box; everyone else sees it turn green by itself. The screen sends
 the token as `captcha`; the widget is shown only on hostnames it lists
-(`turnstileSiteKey`), so staging is not locked out by a domain error;
+(`turnstileSiteKey`). **Staging has no bot check** (decided 28/09/2026): its
+hostname is not in the widget and it has no `TURNSTILE_SECRET`;
 `lib/turnstile.ts` verifies it with Cloudflare in the handler, before the
 password, the lockout counter or any email. Off while `TURNSTILE_SECRET` is
 unset; localhost uses Cloudflare's test keys (`.dev.vars`).

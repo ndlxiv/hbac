@@ -29,6 +29,8 @@ already running on staging. Staging's data was emptied to one account (member
 email goes to one address** (`MAIL_REDIRECT_TO`, a secret), its subject naming
 the real recipient, and a staging Worker without that address sends nothing.
 Sign-in codes land there too, so whoever holds that inbox passes them on.
+**Staging has no bot check** (no widget on the screen, no `TURNSTILE_SECRET`):
+the user does not want it there.
 
 **Creating a bill needs a complete bank account** (bank, number, owner;
 `bankComplete` in the contract), for its creator and for its payer, since every
