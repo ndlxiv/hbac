@@ -1,6 +1,6 @@
 import { isEmail, type Me, type Session } from '@hbac/contract';
-import { getAuthRowByEmail, getAuthRowById, toMember } from '../db/members';
-import { accessOf } from '../db/roles';
+import { sessionRowStatement, getAuthRowByEmail, getAuthRowById, toMember } from '../db/members';
+import { accessFromRows, accessOf, accessStatement, type AccessRow } from '../db/roles';
 import type { MemberRow } from '../db/types';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
@@ -49,14 +49,18 @@ export async function requireSession(env: Env, token: string | null): Promise<Me
   if (!token) throw unauthorized('AUTH_INVALID');
   const payload = await verifyToken(env.AUTH_SECRET, token);
 
-  const row = await getAuthRowById(env.DB, payload.memberId);
+  // One round trip to D1 for the member and their access (Plan AE 3.1): this runs on every request,
+  // polls included. The access rows are read before the checks below and thrown away if they fail.
+  const [auth, access] = await env.DB.batch<MemberRow | AccessRow>([sessionRowStatement(env.DB, payload.memberId), accessStatement(env.DB, payload.memberId)]);
+  const row = (auth?.results[0] as MemberRow | undefined) ?? null;
   if (!row) throw unauthorized('AUTH_INVALID');
   // The version check is the revocation half: bumping token_version (which a
   // password change does) invalidates every token already issued.
   if (row.token_version !== payload.v) throw unauthorized('AUTH_EXPIRED');
   if (row.active !== 1) throw unauthorized('ACCOUNT_INACTIVE');
 
-  return loadMe(env.DB, row);
+  const { roles, permissions } = accessFromRows((access?.results ?? []) as AccessRow[]);
+  return { ...toMember(row, roles), permissions };
 }
 
 /**

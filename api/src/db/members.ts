@@ -63,3 +63,11 @@ export async function getAuthRowByEmail(db: D1Database, email: string): Promise<
 export async function getAuthRowById(db: D1Database, id: number): Promise<MemberRow | null> {
   return db.prepare(`SELECT m.*, g.name AS gen_name ${FROM_MEMBERS} WHERE m.id = ?`).bind(id).first<MemberRow>();
 }
+
+/**
+ * What every request needs to know about its caller (Plan AE 3.1): the member
+ * as shown, and the revocation version. Not m.*: the password hash has no
+ * business being read on every poll. Batched with the caller's access.
+ */
+export const sessionRowStatement = (db: D1Database, id: number): D1PreparedStatement =>
+  db.prepare(`SELECT ${MEMBER_COLUMNS}, m.token_version ${FROM_MEMBERS} WHERE m.id = ?`).bind(id);
