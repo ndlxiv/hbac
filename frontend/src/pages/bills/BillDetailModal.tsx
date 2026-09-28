@@ -1,11 +1,11 @@
-import { friendlyError, type PaidStatus } from '@hbac/contract';
-import { AlertTriangle, Ban, HandCoins, Loader2, Lock, Pencil, Save, Tag, X } from 'lucide-react';
+import { friendlyError, type BillAction, type PaidStatus } from '@hbac/contract';
+import { AlertTriangle, Ban, Bell, HandCoins, Loader2, Lock, Mail, Pencil, Save, Tag, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useAppData, useBillDetail, useCancelBill, useMarkReimbursed, useUpdateBill } from '../../services/queries';
+import { useAppData, useBillAction, useBillDetail, useCancelBill, useMarkReimbursed, useUpdateBill } from '../../services/queries';
 import { BillReceipts } from './Receipts';
 import * as ui from '../../components/ui/styles';
 
@@ -42,6 +42,19 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
 
   const toast = useToast();
   const confirm = useConfirm();
+  const mail = useBillAction();
+  const sendMail = async (action: BillAction) => {
+    if (!bill) return;
+    const text = action === 'REMIND_UNPAID' ? `Gửi email nhắc những người chưa trả Bill #${bill.billId}?` : `Gửi lại email thông báo Bill #${bill.billId} cho mọi người trên bill?`;
+    if (!(await confirm(text, { title: action === 'REMIND_UNPAID' ? 'Nhắc nợ' : 'Gửi lại thông báo', confirmText: 'Gửi' }))) return;
+    try {
+      const r = await mail.mutateAsync({ billId: bill.billId, action });
+      if (r.success) toast.success(r.message);
+      else toast.error(r.message);
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
   const handleAuthError = useAuthGuard();
   const { can } = useAuth();
   const update = useUpdateBill();
@@ -318,6 +331,25 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
             </>
           )}
         </div>
+
+        {/* Mail by hand, on the bill itself (Plan Y): approvers, or the payer reminding once a day. */}
+        {bill && !editing && (bill.canRemind || bill.canResend) && (
+          <div className="space-y-2 border-t border-slate-100 px-5 py-3 dark:border-navy-700" data-testid="bill-mail">
+            <div className="flex flex-wrap gap-2">
+              {bill.canRemind && (
+                <button type="button" onClick={() => void sendMail('REMIND_UNPAID')} disabled={Boolean(bill.remindBlocked) || mail.isPending} className={`${ui.button.secondarySm} flex-1`}>
+                  {mail.isPending && mail.variables?.action === 'REMIND_UNPAID' ? <Loader2 size={15} className="animate-spin" /> : <Bell size={15} />} Nhắc người chưa trả
+                </button>
+              )}
+              {bill.canResend && (
+                <button type="button" onClick={() => void sendMail('RESEND_ALL')} disabled={mail.isPending} className={`${ui.button.secondarySm} flex-1`}>
+                  {mail.isPending && mail.variables?.action === 'RESEND_ALL' ? <Loader2 size={15} className="animate-spin" /> : <Mail size={15} />} Gửi lại thông báo
+                </button>
+              )}
+            </div>
+            {bill.remindBlocked && <p className="text-xs text-slate-400">{bill.remindBlocked}</p>}
+          </div>
+        )}
 
         {bill && (bill.canEditBasics || bill.canCancel || bill.canMarkReimbursed) && (
           <div className="flex gap-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700">

@@ -1,35 +1,61 @@
-import { getConfigValue } from './db/config';
+import { loadConfig, getConfigValue } from './db/config';
 import { logEvent } from './db/log';
 import { remindBill } from './domain/notify';
+import { HOURLY_CRON, jobsDue, remindGapHours, vnHour } from './domain/schedule';
 import { remindTasksDue } from './domain/tasks';
 import type { Env } from './env';
+import type { ScheduleJob } from '@hbac/contract';
+import { vnDate } from '@hbac/contract';
 import { sendBatch } from './mail/send';
 import { templates } from './mail/templates';
 
-/**
- * Cron Triggers. Replaces the Apps Script time-based triggers.
- *
- * Cron expressions are UTC:
- *   "0 2 * * *"  = 09:00 Asia/Ho_Chi_Minh — overdue reminders, tasks due tomorrow
- *   "0 13 * * *" = 20:00 Asia/Ho_Chi_Minh — pending-approval digest
- *
- * Both are gated on a config flag, so an operator turns them off from the
- * Settings screen without touching the deployment — the same behaviour the old
- * trigger toggles had, minus the trigger-management API calls.
- */
-export async function runScheduled(cron: string, env: Env): Promise<void> {
-  // No notification cleanup: nothing deletes notifications (decided 27/09/2026).
-  if (cron === '0 2 * * *') {
-    // In-app only and never throws, so it runs whatever the email reminder flag says.
-    await remindTasksDue(env);
-    return sendOverdueReminders(env);
-  }
-  if (cron === '0 13 * * *') return sendApprovalDigest(env);
-  console.warn('unrecognised cron schedule:', cron);
+/** What a job did, for the log and the settings screen. */
+export interface JobResult {
+  ok: boolean;
+  summary: string;
 }
 
-export async function sendOverdueReminders(env: Env): Promise<void> {
-  if ((await getConfigValue(env.DB, 'AUTO_REMINDER_ENABLED', 'false')) !== 'true') return;
+/**
+ * Cron Triggers (Plan X1). One cron fires every hour (UTC); each job runs at
+ * the hour set for it in Cài đặt, Vietnam time, if it is switched on
+ * (domain/schedule.ts decides). A cron run is not exactly-once, so each job
+ * claims the day in KV before it starts: a retry or an overlapping run the same
+ * day does nothing. Every run leaves one CRON_RUN line (counts only), which is
+ * what Cài đặt shows as the last run.
+ */
+export async function runScheduled(cron: string, env: Env, nowMs = Date.now()): Promise<void> {
+  if (cron !== HOURLY_CRON) {
+    console.warn('unrecognised cron schedule:', cron);
+    return;
+  }
+  const cfg = await loadConfig(env.DB);
+  const today = vnDate(nowMs);
+  for (const job of jobsDue(vnHour(nowMs), cfg)) {
+    const key = `job:${job}`;
+    if ((await env.CACHE.get(key)) === today) continue;
+    await env.CACHE.put(key, today, { expirationTtl: 36 * 60 * 60 });
+    await runJob(env, job, nowMs);
+  }
+}
+
+/** Runs one job now and logs the outcome; never throws, so one failing job does not stop the next. */
+export async function runJob(env: Env, job: ScheduleJob, nowMs = Date.now()): Promise<JobResult> {
+  let result: JobResult;
+  try {
+    result = job === 'reminder' ? await sendOverdueReminders(env) : job === 'digest' ? await sendApprovalDigest(env) : await remindTasksDue(env, nowMs);
+  } catch (e) {
+    result = { ok: false, summary: `lỗi: ${String(e).slice(0, 200)}` };
+  }
+  try {
+    await logEvent(env.DB, result.ok ? 'INFO' : 'WARN', 'CRON_RUN', `${job}: ${result.summary}`);
+  } catch {
+    // The log is best effort here.
+  }
+  return result;
+}
+
+export async function sendOverdueReminders(env: Env): Promise<JobResult> {
+  const everyDays = Number(await getConfigValue(env.DB, 'REMINDER_REPEAT_DAYS', '1'));
 
   // Only bills that still have something outstanding. Selecting the bills
   // first keeps the per-bill work bounded, which matters under the Worker CPU
@@ -39,11 +65,11 @@ export async function sendOverdueReminders(env: Env): Promise<void> {
     FROM bills b
     JOIN splits s ON s.bill_id = b.id
     WHERE b.status = 'OPEN' AND s.paid_status = 'UNPAID'
-      -- A cron run is not exactly-once (retries, a manual run): a bill reminded
-      -- in the last 20 hours waits for tomorrow instead of using up another of
-      -- its MAX_REMINDERS. The manual "nhắc nợ" button is not held back.
-      AND (b.reminder_sent_at IS NULL OR b.reminder_sent_at <= datetime('now', '+7 hours', '-20 hours'))
-    ORDER BY b.id`).all<{ id: number }>();
+      -- A bill reminded less than REMINDER_REPEAT_DAYS ago waits (less 4 hours, so
+      -- a run a little early still counts) instead of using up another of its
+      -- MAX_REMINDERS. The manual "nhắc nợ" button is not held back.
+      AND (b.reminder_sent_at IS NULL OR b.reminder_sent_at <= datetime('now', '+7 hours', ?))
+    ORDER BY b.id`).bind(`-${remindGapHours(everyDays)} hours`).all<{ id: number }>();
 
   let sent = 0;
   let failed = 0;
@@ -56,21 +82,14 @@ export async function sendOverdueReminders(env: Env): Promise<void> {
     // failures against a limit that is already exhausted.
     if (r.stoppedOnQuota) {
       await logEvent(env.DB, 'ERROR', 'CRON_REMINDERS_HALTED', `sent=${sent} failed=${failed}`);
-      return;
+      return { ok: false, summary: `dừng vì hết hạn mức gửi mail: gửi ${sent}, lỗi ${failed}` };
     }
   }
 
-  await logEvent(
-    env.DB,
-    failed > 0 ? 'WARN' : 'INFO',
-    'CRON_REMINDERS',
-    `bills=${results.length} sent=${sent} failed=${failed}`,
-  );
+  return { ok: failed === 0, summary: `${results.length} bill, gửi ${sent} mail${failed ? `, lỗi ${failed}` : ''}` };
 }
 
-export async function sendApprovalDigest(env: Env): Promise<void> {
-  if ((await getConfigValue(env.DB, 'ADMIN_REPORT_ENABLED', 'false')) !== 'true') return;
-
+export async function sendApprovalDigest(env: Env): Promise<JobResult> {
   const [club, appUrl] = await Promise.all([
     getConfigValue(env.DB, 'CLUB_NAME', 'HBAC'),
     getConfigValue(env.DB, 'PUBLIC_APP_URL', ''),
@@ -111,13 +130,8 @@ export async function sendApprovalDigest(env: Env): Promise<void> {
     return { to: owner.email, subject, html };
   });
 
-  if (messages.length === 0) return;
+  if (messages.length === 0) return { ok: true, summary: 'không có khoản chờ duyệt' };
 
   const result = await sendBatch(env, messages);
-  await logEvent(
-    env.DB,
-    result.failed > 0 ? 'WARN' : 'INFO',
-    'CRON_DIGEST',
-    `owners=${messages.length} sent=${result.sent} failed=${result.failed}`,
-  );
+  return { ok: result.failed === 0, summary: `gửi ${result.sent} mail${result.failed ? `, lỗi ${result.failed}` : ''}` };
 }

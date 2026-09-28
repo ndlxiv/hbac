@@ -27,16 +27,19 @@ const TABS: Array<{ key: SiteSection; label: string }> = [
  * people editing different tabs cannot overwrite each other. The server
  * validates everything again; the form only makes the common mistakes hard.
  */
-export function SiteContentPage() {
+export function SiteContentPage({ embedded = false }: { embedded?: boolean }) {
   const { data, isPending } = useSiteContentForEdit();
   const [tab, setTab] = useState<SiteSection>('about');
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-          <LayoutTemplate size={20} className="text-brand-600 dark:text-brand-400" /> Nội dung trang
-        </h2>
+    <div className={embedded ? 'space-y-4' : 'mx-auto max-w-4xl space-y-4'}>
+      <div className={`flex flex-wrap items-center gap-2 ${embedded ? 'justify-end' : 'justify-between'}`}>
+        {/* Inside Cài đặt the tab already names it (Plan X4). */}
+        {!embedded && (
+          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
+            <LayoutTemplate size={20} className="text-brand-600 dark:text-brand-400" /> Nội dung trang
+          </h2>
+        )}
         <a
           href={tab === 'competition' ? '/hbaac' : '/'}
           target="_blank"

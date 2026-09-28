@@ -3,10 +3,15 @@ import { badRequest } from '../lib/errors';
 /**
  * System settings an admin may edit from the Settings screen, and how to
  * check them. Anything not listed here is refused: mail keys (encrypted
- * password included) are only written through the mail settings action, and
- * the scheduler's flags through their own toggles.
+ * password included) are only written through the mail settings action.
+ * The automatic jobs' switches, hours and rhythm are saved here too (Plan X1).
  */
-export const EDITABLE_SETTINGS = ['CLUB_NAME', 'REMINDER_DAYS_THRESHOLD', 'MAX_REMINDERS', 'PUBLIC_APP_URL'] as const;
+export const EDITABLE_SETTINGS = [
+  'CLUB_NAME', 'REMINDER_DAYS_THRESHOLD', 'MAX_REMINDERS', 'PUBLIC_APP_URL',
+  'AUTO_REMINDER_ENABLED', 'AUTO_REMINDER_TIME', 'REMINDER_REPEAT_DAYS',
+  'ADMIN_REPORT_ENABLED', 'ADMIN_REPORT_TIME',
+  'TASK_REMINDER_ENABLED', 'TASK_REMINDER_TIME', 'TASK_REMINDER_DAYS_BEFORE',
+] as const;
 export type EditableSetting = (typeof EDITABLE_SETTINGS)[number];
 
 function int(value: unknown, label: string, min: number, max: number): string {
@@ -15,6 +20,12 @@ function int(value: unknown, label: string, min: number, max: number): string {
   const n = Number(s);
   if (n < min || n > max) throw badRequest(`${label} phải từ ${min} đến ${max}.`);
   return String(n);
+}
+
+function flag(value: unknown, label: string): string {
+  if (value === true || value === 'true') return 'true';
+  if (value === false || value === 'false') return 'false';
+  throw badRequest(`${label} phải là bật hoặc tắt.`);
 }
 
 export function sanitizeSettings(input: unknown): Array<[EditableSetting, string]> {
@@ -33,6 +44,22 @@ export function sanitizeSettings(input: unknown): Array<[EditableSetting, string
         break;
       case 'MAX_REMINDERS':
         out.push([key, int(value, 'Số lần nhắc tối đa', 0, 20)]);
+        break;
+      case 'AUTO_REMINDER_ENABLED':
+      case 'ADMIN_REPORT_ENABLED':
+      case 'TASK_REMINDER_ENABLED':
+        out.push([key, flag(value, 'Công tắc tác vụ')]);
+        break;
+      case 'AUTO_REMINDER_TIME':
+      case 'ADMIN_REPORT_TIME':
+      case 'TASK_REMINDER_TIME':
+        out.push([key, int(value, 'Giờ chạy', 0, 23)]);
+        break;
+      case 'REMINDER_REPEAT_DAYS':
+        out.push([key, int(value, 'Nhắc lại sau (ngày)', 1, 30)]);
+        break;
+      case 'TASK_REMINDER_DAYS_BEFORE':
+        out.push([key, int(value, 'Nhắc trước hạn (ngày)', 0, 14)]);
         break;
       case 'PUBLIC_APP_URL': {
         const s = String(value ?? '').trim();

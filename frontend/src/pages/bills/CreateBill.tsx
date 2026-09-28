@@ -328,13 +328,17 @@ export function CreateBill() {
         </section>
       </div>
 
-      {/* The bar: a dock stuck to the bottom of the scrolling area (the phone's bottom menu is hidden on this
-          screen). Sticky, not fixed: the page's fade-in uses a transform, which made a fixed bar jump on open.
-          The negative bottom margin (important: space-y-4 zeroes it) cancels the page padding, so at the end it rests where it was stuck
-          instead of lifting off. Solid, not see-through: text sliding under a blurred bar read as smudge. */}
-      <div className="sticky bottom-0 z-20 -mx-4 !-mb-4 md:mx-0 md:!-mb-6">
+      {/* The bar that shows what each person pays and holds the only button. Sticky, not fixed: the page's
+          fade-in uses a transform, which made a fixed bar jump on open. On phones it is a flat bar on the
+          bottom edge (the notch's safe area below it), cancelling the page padding (important: space-y-4
+          zeroes the margin). From md it floats: a full card 24px above the edge, the same gap as the page
+          padding, so it does not move when the page is scrolled to the end. Solid, not see-through: text
+          sliding under a blurred bar read as smudge. */}
+      <div className="sticky bottom-0 z-20 -mx-4 !-mb-4 md:bottom-6 md:mx-0 md:!mb-0">
+        {/* Fades out what scrolls through the gap under the floating bar, so it does not peek out below it. */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-6 top-1/2 -z-10 hidden bg-gradient-to-b from-slate-50/0 to-slate-50 to-50% dark:from-navy-950/0 dark:to-navy-950 md:block" />
         <div
-          className="flex items-center gap-3 border-t border-slate-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_16px_-8px_rgba(15,23,42,0.12)] dark:border-navy-700 dark:bg-navy-800 md:rounded-t-2xl md:border-x md:px-5 md:pb-3"
+          className="flex items-center gap-3 border-t border-slate-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_16px_-8px_rgba(15,23,42,0.12)] dark:border-navy-700 dark:bg-navy-800 md:gap-4 md:rounded-2xl md:border md:px-5 md:py-3 md:shadow-[0_12px_32px_-8px_rgba(15,23,42,0.28)] md:dark:border-navy-600 md:dark:shadow-[0_12px_32px_-8px_rgba(0,0,0,0.6)]"
           data-testid="bill-bar"
         >
           <div className="min-w-0 flex-1">

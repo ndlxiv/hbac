@@ -1,5 +1,5 @@
 import type { BillDetail, BillSplitDetail, Me, UpdateBillInput } from '@hbac/contract';
-import { vnIso } from '@hbac/contract';
+import { vnDate, vnIso } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { can } from './rbac';
 import { logEvent } from '../db/log';
@@ -7,7 +7,7 @@ import type { BillRow } from '../db/types';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { transferContent } from '../lib/qr';
-import { assertPayerBank, sanitizeBillBasics, splitEqually, type PayerRow } from './bills';
+import { assertPayerBank, billMailRule, sanitizeBillBasics, splitEqually, type PayerRow } from './bills';
 import { billCancelled, billChanged, billPendingApproval } from './events';
 import { ineligibleForNewBill } from './membership';
 import { TAG_COLUMNS, TAG_JOINS, listAttachments, mayAttach, ownReimbursementProblem, toTag, type TagRow } from './reimburse';
@@ -121,6 +121,16 @@ function permissions(bill: BillRow, splits: SplitRowWithName[]) {
   return { canEditFully: true, canEditBasics: true, canCancel: true };
 }
 
+/** What the bill page offers for its mail (Plan Y): the same rule the action enforces. */
+function mailFlags(actor: Me, bill: BillRow, approver: boolean): Pick<BillDetail, 'canRemind' | 'canResend' | 'remindBlocked'> {
+  if (bill.status !== 'OPEN') return { canRemind: false, canResend: false };
+  const who = { memberId: actor.memberId, approver };
+  const today = vnDate(Date.now());
+  const remind = billMailRule(who, bill, 'REMIND_UNPAID', today);
+  const resend = billMailRule(who, bill, 'RESEND_ALL', today);
+  return { canRemind: !remind.forbidden, canResend: !resend.forbidden, ...(remind.wait ? { remindBlocked: remind.wait } : {}) };
+}
+
 export async function getBillDetail(env: Env, actor: Me, billId: number): Promise<BillDetail> {
   const { bill, splits } = await loadBill(env, billId);
 
@@ -152,6 +162,7 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
     canAttach: mayAttach(actor, bill),
     ...(bill.reimbursed_at ? { reimbursedAt: vnIso(bill.reimbursed_at), reimbursedByName: names?.reimbursed_by_name ?? '' } : {}),
     canMarkReimbursed: approver && bill.kind === 'reimburse' && bill.status === 'OPEN' && !ownReimbursementProblem(actor, bill),
+    ...mailFlags(actor, bill, approver),
     description: bill.description,
     total: bill.total_amount,
     date: bill.bill_date,

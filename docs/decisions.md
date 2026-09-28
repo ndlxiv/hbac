@@ -8,6 +8,48 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-28: Tools and automatic jobs moved to where they are used
+
+Out of Cài đặt: the debt report went to Thống kê → Quỹ (reports.view); resend
+and remind went onto the bill and the overdue list (bills.approve); the
+automatic jobs went to Thông báo → Tự động (settings.manage). No permission was
+widened, with one deliberate addition: a bill's **payer** may remind its unpaid
+people once per Vietnam day, since the money is theirs; the rule is checked on
+the record in the handler (Plan Y).
+
+## 2026-09-28: Thống kê for everyone; the members directory removed
+
+Thống kê has two tabs: Thành viên and Quỹ. Everyone sees their own figures;
+members.manage or reports.view see the whole club; the fund needs reports.view.
+With teams (Plan U part 1), Trưởng/Phó ban will see their team and Ban chủ
+nhiệm the whole club: a position narrows the figures one may read, it grants no
+action. The directory tab had little value and was removed; profiles stay, and
+member management stays in Cài đặt → Thành viên (Plan X2).
+
+## 2026-09-28: Articles are written on a page with a full preview
+
+The dialog editor, whose preview showed only the Markdown body, became a page
+with a live preview of the whole article exactly as the site renders it (the
+same component), in desktop and phone frames, plus the news card and the link
+preview seen on Facebook and Zalo (Plan X5).
+
+## 2026-09-28: Automatic jobs at the hour set in Cài đặt; site copy inside Cài đặt
+
+The fixed 09:00 and 20:00 crons became one hourly cron; each job (debt
+reminders, approval digest, tasks coming due) has a switch, an hour and its
+rhythm in Cài đặt → Hệ thống, and shows its last run. Changing them needs no
+deploy. "Nội dung trang" left the menu and is a tab of Cài đặt
+(`/settings?tab=site`); the old addresses redirect (Plan X1, X4).
+
+## 2026-09-28: Receipts in any picture format, but no HEIC decoder
+
+Receipts accept any picture the browser can read, converted to WebP/JPEG as
+they are picked, plus a camera tile on phones. HEIC (iPhone photos) works in
+Safari, which reads it natively; in Chrome and Edge it is refused with a
+"convert to JPG" message. Every browser HEIC decoder found (heic2any, libheif)
+needs `unsafe-eval` or a blob worker; the user chose not to loosen the CSP nor
+to isolate the decoder in a sandboxed frame.
+
 ## 2026-09-28: The workers.dev address is switched off
 
 `workers_dev = false` (and `preview_urls = false`) for production and staging,

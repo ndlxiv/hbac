@@ -1,12 +1,13 @@
 import { POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
 import { Eye, EyeOff, FileText, Images, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { paths } from '../../routes/paths';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAllPosts, useDeletePost, useSetPostStatus } from '../../services/queries';
 import { MediaLibrary } from './MediaLibrary';
-import { PostEditor } from './PostEditor';
 
 export function PostsAdmin() {
   const { data: posts, isPending } = useAllPosts();
@@ -16,7 +17,7 @@ export function PostsAdmin() {
   const confirm = useConfirm();
   const handleAuthError = useAuthGuard();
 
-  const [editing, setEditing] = useState<AdminPost | 'new' | null>(null);
+  const navigate = useNavigate();
   const [busyId, setBusyId] = useState<number | null>(null);
   const [showLibrary, setShowLibrary] = useState(false);
 
@@ -74,7 +75,7 @@ export function PostsAdmin() {
             <Images size={16} /> Thư viện ảnh
           </button>
           <button
-            onClick={() => setEditing('new')}
+            onClick={() => navigate(paths.postNew)}
             className="flex items-center gap-2 rounded-xl bg-brand-600 px-4 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700"
           >
             <Plus size={16} /> Viết bài mới
@@ -132,7 +133,7 @@ export function PostsAdmin() {
                     {busy ? <Loader2 size={16} className="animate-spin" /> : published ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
                   <button
-                    onClick={() => setEditing(p)}
+                    onClick={() => navigate(`/posts/${p.id}/edit`)}
                     title="Sửa"
                     aria-label="Sửa"
                     className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-600 text-white hover:bg-brand-700"
@@ -156,13 +157,6 @@ export function PostsAdmin() {
       )}
 
       {showLibrary && <MediaLibrary onClose={() => setShowLibrary(false)} />}
-
-      {editing && (
-        <PostEditor
-          post={editing === 'new' ? null : editing}
-          onClose={() => setEditing(null)}
-        />
-      )}
     </div>
   );
 }

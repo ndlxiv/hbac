@@ -14,7 +14,7 @@ import { prefetchMemberArea } from './routes/lazy-pages';
 import * as ui from './components/ui/styles';
 
 /** The phone bar's four slots around "+", in order of preference among what the member can see. */
-const BAR_ORDER: NavItem['key'][] = ['portal', 'tasks', 'approvals', 'dashboard', 'events', 'members'];
+const BAR_ORDER: NavItem['key'][] = ['portal', 'tasks', 'approvals', 'dashboard', 'events'];
 
 /**
  * The application shell: sidebar, header, mobile nav, and an <Outlet> for the

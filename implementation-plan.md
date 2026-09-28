@@ -1,6 +1,8 @@
 # Implementation Plans
 
-- **Plan W:** Minh chứng nhận mọi định dạng ảnh phổ biến, kể cả HEIC của iPhone (yêu cầu 28/09/2026, CHỜ DUYỆT)
+- **Plan Y:** Đưa Công cụ và Tác vụ tự động ra khỏi Cài đặt, về đúng chỗ theo RBAC (yêu cầu 28/09/2026, ĐÃ DUYỆT, lên staging)
+- **Plan X:** Cấu hình tác vụ theo giờ, Thống kê 2 tab theo quyền và ban, trang Thành viên, Nội dung trang vào Cài đặt, làm lại màn đăng bài (yêu cầu 28/09/2026, ĐÃ DUYỆT; X1 X2-theo-quyền X4 X5 và bỏ trang Thành viên đã lên staging, phần theo ban chờ Plan U phần 1)
+- **Plan W:** Minh chứng nhận mọi định dạng ảnh phổ biến, chụp thẳng từ camera (yêu cầu 28/09/2026, ĐÃ LÀM, lên staging)
 - **Plan V:** Bản staging cho thành viên thử (mọi mail về một địa chỉ), và khoá Tạo bill khi chưa khai đủ tài khoản ngân hàng (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan U:** Dữ liệu cho phân tích BI (Looker Studio, Power BI): sửa nền dữ liệu, tách ban, kỳ thời gian tự khai báo, xuất dữ liệu giờ VN (yêu cầu 28/09/2026, ĐÃ DUYỆT; phần 0 đã lên production, phần 1–3 chưa làm)
 - **Plan T:** Điểm danh QR hiện tên tức thì trên màn chiếu (WebSocket qua Durable Object) (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
@@ -25,6 +27,156 @@
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
 
 ---
+
+# Plan Y: Công cụ và Tác vụ tự động về đúng chỗ
+
+Yêu cầu 28/09/2026: "đưa phần công cụ và tác vụ tự động (trigger) ra màn hình phù hợp hơn là
+trong cài đặt; phân tích xem có chỗ nào phù hợp hơn không, cần xem xét chuẩn RBAC".
+
+## Hiện trạng
+
+| Chức năng | Đang ở | Quyền (server) | Vấn đề |
+|---|---|---|---|
+| Báo cáo nợ (mỗi người còn nợ bao nhiêu, CSV) | Cài đặt → Công cụ | `reports.view` | là báo cáo, không phải cài đặt; Thống kê → Quỹ đã có danh sách nợ |
+| Thao tác trên bill: gửi lại email, nhắc người chưa trả | Cài đặt → Công cụ | `bills.approve` | phải gõ mã bill bằng tay; thao tác trên một bill nên nằm ở chính bill đó |
+| Tác vụ tự động (nhắc nợ, báo chờ duyệt, nhắc hạn task) | Cài đặt → Hệ thống | `settings.manage` | là "hệ thống gửi gì cho ai, lúc nào", cùng loại với thông báo |
+
+## Đề xuất
+
+1. **Báo cáo nợ → Thống kê → tab Quỹ**: nút "Báo cáo nợ" (xem, tải CSV) ở đầu tab. Quyền giữ
+   nguyên `reports.view`, trùng đúng quyền của tab Quỹ.
+2. **Thao tác trên bill → ngay trên bill**:
+   - chi tiết bill có "Gửi lại thông báo" và "Nhắc người chưa trả" cho người có `bills.approve`;
+   - danh sách "Cần nhắc nhở" ở tab Quỹ có nút "Nhắc" từng bill.
+   Bỏ ô gõ mã bill.
+3. **Tác vụ tự động → trang Thông báo, tab "Tự động"**, cạnh "Hộp thư" và "Đã gửi": mọi thứ hệ
+   thống gửi tới thành viên, gửi tay hay tự động, ở một chỗ. Chỉ người có `settings.manage` thấy
+   tab này (gửi mail hàng loạt, dùng chung hạn mức 500 mail/ngày). Server không đổi quyền.
+4. Cài đặt bỏ tab **Công cụ**; tab **Hệ thống** còn Tên CLB và địa chỉ website.
+
+## RBAC
+
+- Không nới quyền nào: mỗi chức năng giữ đúng quyền server đang kiểm; giao diện chỉ hiện chỗ người
+  đó làm được.
+- Câu hỏi mở: người **ứng tiền** của một bill (không có `bills.approve`) có được bấm "Nhắc người
+  chưa trả" cho bill của chính mình không? Tiền là của họ; hiện chỉ người duyệt bill làm được.
+  Nếu có: luật theo bản ghi trong handler (như việc người ứng tiền xác nhận khoản trả), giới hạn
+  1 lần mỗi 20 giờ mỗi bill để không spam mail.
+
+## Anh đã chốt (28/09/2026)
+
+- Tác vụ tự động ở **Thông báo → tab Tự động**.
+- Người ứng tiền **được** nhắc người chưa trả cho bill của mình, **1 lần mỗi ngày** (theo ngày giờ VN,
+  tính cả lần nhắc tự động trong ngày). Người có `bills.approve` không bị giới hạn.
+- Duyệt phần còn lại.
+
+## Kiểm thử
+
+Playwright với 3 vai (quản trị, thủ quỹ chỉ có `bills.approve` + `reports.view`, thành viên
+thường): mỗi vai chỉ thấy đúng nút mình làm được; gọi API trái quyền bị từ chối.
+
+# Plan X: Tác vụ theo giờ, Thống kê, Thành viên, Cài đặt
+
+Yêu cầu 28/09/2026:
+- "hỗ trợ config các giá trị với các trigger về mặt thời gian như gửi mail nhắc nhở";
+- "Danh bạ ở tab thành viên là không có giá trị mấy";
+- "Đưa phần hoạt động trong tab thành viên sang thống kê (2 tab: thống kê liên quan đến
+  thành viên, thống kê quỹ); tuỳ quyền hạn mà thấy thống kê khác nhau theo RBAC, Ban";
+- "Nội dung trang cũng đưa vào Cài đặt";
+- "Chỉnh lại phần đăng bài trực quan hơn (Xem trước là xem trước toàn bộ bài viết), không phải
+  mỗi đoạn md. Cần thiết kế lại UI".
+
+## X1. Tác vụ tự động cấu hình được
+
+**Hiện tại:** giờ chạy cố định trong code (cron 09:00 và 20:00 giờ VN). Cài đặt chỉ có công tắc
+bật/tắt, "Ngưỡng nhắc nợ (ngày)" và "Số lần nhắc tối đa". `AUTO_REMINDER_TIME` có trong DB nhưng
+không nơi nào đọc; nhắc hạn công việc luôn chạy lúc 09:00, không tắt được.
+
+**Cách làm:** một cron chạy **mỗi giờ**; mỗi lần chạy xem tác vụ nào đến giờ theo cấu hình (giờ VN)
+và chưa chạy hôm nay thì chạy. Không phải deploy khi đổi giờ. Quyết định "đến giờ chưa" là một hàm
+thuần, có unit test (giờ, ngày, chạy lặp, cron trễ).
+
+| Tác vụ | Cấu hình được |
+|---|---|
+| Nhắc nợ qua email | bật/tắt · giờ gửi · bắt đầu nhắc sau N ngày kể từ ngày bill · nhắc lại mỗi N ngày · tối đa N lần |
+| Báo thanh toán chờ duyệt (gửi người ứng tiền) | bật/tắt · giờ gửi |
+| Nhắc hạn công việc (trong app) | bật/tắt · giờ · nhắc trước N ngày |
+
+Mỗi tác vụ hiện **lần chạy gần nhất** và kết quả (ví dụ "28/09 09:00 · gửi 12 mail") đọc từ nhật ký.
+Tác vụ gửi mail nhắc giới hạn Gmail 500 mail/ngày ngay dưới ô cấu hình.
+
+## X2. Thống kê: 2 tab theo quyền
+
+"Hoạt động" rời trang Thành viên, về **Thống kê** (`/dashboard`), chia 2 tab:
+
+| Tab | Nội dung | Ai thấy |
+|---|---|---|
+| **Thành viên** | bảng hoạt động toàn CLB hiện có (tham gia, công việc, chi tiêu, xuất CSV) | `members.manage` hoặc `reports.view` (như hiện nay) |
+| **Quỹ** | trang Thống kê hiện có (nợ, theo tháng, tuổi nợ, hoàn ứng, theo sự kiện/dự án) | `reports.view` |
+
+Mục "Thống kê" trên menu hiện khi có ít nhất một tab; mở thẳng tab mình được xem.
+`/members?tab=activity` chuyển sang `/dashboard?tab=members`. Số liệu của chính mình vẫn ở hồ sơ.
+
+**Theo phạm vi ban** cần bảng ban (Plan U phần 1, đã duyệt, chưa làm). Đề xuất:
+- quyền mới **"Xem thống kê ban mình"** (`reports.team`), cấp qua vai trò như mọi quyền;
+- người có quyền này thấy tab Thành viên **chỉ gồm người trong các ban mình làm Trưởng/Phó**, và
+  quỹ của các sự kiện/dự án ban mình chủ trì;
+- quyền vẫn chỉ đến từ vai trò; **ban chỉ giới hạn phạm vi dữ liệu**. Plan U đang ghi "không chỗ nào
+  dùng ban để kiểm quyền": sửa thành "ban không cấp quyền, chỉ thu hẹp phạm vi". Có test khoá.
+
+## X3. Trang Thành viên
+
+Danh bạ hiện chỉ là danh sách tên, gen, vai trò (email chỉ người quản lý thấy). Đề xuất đổi thành
+**"Cơ cấu CLB"**: Ban chủ nhiệm (Chủ nhiệm, Phó chủ nhiệm, Cố vấn) trên cùng, rồi từng ban với
+Trưởng/Phó/Thành viên; mỗi người bấm vào ra hồ sơ; giữ ô tìm và lọc gen/cựu thành viên. Việc này cần
+bảng ban (Plan U phần 1); trước khi có ban thì tạm nhóm theo vai trò.
+
+## X4. Nội dung trang vào Cài đặt
+
+Thêm tab **"Nội dung trang"** trong Cài đặt (quyền `site.manage`), bỏ mục riêng trên menu (menu còn
+12 mục). `/site-content` và `/noi-dung` chuyển sang `/settings?tab=site`, link cũ vẫn chạy.
+
+## X5. Màn đăng bài làm lại
+
+**Hiện tại:** soạn trong một hộp thoại hẹp (tối đa 768px, 92% chiều cao); "Xem trước" chỉ thay ô
+Markdown bằng phần thân bài đã định dạng, không thấy tiêu đề, ảnh bìa, chuyên mục, ngày, tác giả, và
+kiểu chữ khác trang tin thật.
+
+**Cách làm:**
+- Soạn bài thành **trang riêng** (`/posts/new`, `/posts/:id/edit`) thay cho hộp thoại.
+- **Máy tính:** hai cột, bên trái soạn, bên phải **xem trước trực tiếp toàn bộ bài** đúng như người
+  đọc thấy (chuyên mục, tiêu đề, ngày, tác giả, ảnh bìa, thân bài, cùng kiểu chữ). Hai bên dùng chung
+  một component bài viết tách từ trang tin công khai, nên xem trước luôn khớp trang thật. Nút đổi khung
+  xem **Điện thoại / Máy tính**, và khung **Thẻ tin** (bài hiện ở danh sách tin và khi chia sẻ link
+  lên Facebook/Zalo).
+- **Điện thoại:** hai tab Soạn / Xem trước.
+- **Thanh công cụ Markdown:** đậm, nghiêng, tiêu đề, danh sách, trích dẫn, link, chèn ảnh (tải lên
+  hoặc thư viện), để không cần nhớ cú pháp.
+- **Bản nháp tự lưu trên máy** khi đang soạn, mở lại không mất chữ; thanh nút cố định: Lưu nháp, Đăng.
+- Ranh giới an toàn giữ nguyên: Markdown không bật HTML thô, ảnh vẫn qua kiểm tra như hiện nay.
+
+## Anh đã chốt (28/09/2026)
+
+1. **Thống kê thành viên theo chức vụ, không theo quyền mới:** ai cũng xem được thống kê của chính mình
+   (tỉ lệ tham gia, đi trễ, hoàn thành task…) trong Thống kê; **Trưởng/Phó ban** thấy toàn bộ thành
+   viên trong ban mình; **Ban chủ nhiệm** thấy toàn bộ thành viên CLB. Không thêm quyền `reports.team`.
+   Chức vụ trong ban quyết định phạm vi **dữ liệu thống kê** được xem (không cấp quyền thao tác nào);
+   nguyên tắc "quyền chỉ đến từ vai trò" vẫn giữ cho mọi thao tác. Trước khi có bảng ban: người có
+   `members.manage` hoặc `reports.view` thấy toàn CLB như hiện nay, những người khác thấy của mình.
+   Tab Quỹ vẫn theo `reports.view`.
+2. **Bỏ trang Thành viên** (không làm "Cơ cấu CLB"). Hồ sơ `/members/:id` vẫn giữ, mở từ bảng thống kê,
+   bill, dự án; quản lý thành viên vẫn ở Cài đặt → Thành viên. X3 thay bằng việc bỏ trang.
+3. **Màn đăng bài làm theo X5.**
+4. **Thứ tự như đề xuất.**
+
+## Thứ tự
+
+1. X4 và X1 (độc lập, làm ngay).
+2. X5 (độc lập).
+3. X2 phần theo quyền (không cần ban).
+4. Plan U phần 1 (bảng ban), rồi X2 phần theo ban.
+
+Mỗi bước: test đơn vị, Playwright trên máy, deploy staging để anh thử, anh duyệt mới lên prod.
 
 # Plan W: Minh chứng nhận nhiều định dạng ảnh
 
@@ -72,10 +224,12 @@ phòng là báo người dùng chuyển ảnh sang JPG trên máy đó.
   HEIC, TIFF: xem trước hiện ảnh, tải lên thành công, server lưu WebP; PDF và file
   hỏng xử lý đúng.
 
-## Anh cần quyết
+## Anh đã chốt (28/09/2026)
 
-- Có chấp nhận `heic2any` (329 KB, chỉ tải khi có người chọn HEIC trên Chrome) không?
-  Không dùng thì trên Chrome người dùng phải tự đổi HEIC sang JPG.
+- Thêm nút "Chụp" mở thẳng camera trên điện thoại.
+- `heic2any` cần `unsafe-eval` (và worker từ `blob:`), CSP chặn đúng. Anh chọn
+  **phương án C**: HEIC trên Chrome/Edge báo "đổi sang JPG"; Safari/iPhone đọc
+  HEIC bình thường. Không dùng khung cách ly, không nới CSP.
 
 # Plan V: Staging cho thành viên thử, và khoá Tạo bill khi thiếu tài khoản
 

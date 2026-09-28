@@ -17,16 +17,15 @@ export const loaders = {
   AppLayout: pick(() => import('../AppLayout'), 'AppLayout'),
   Portal: pick(() => import('../pages/portal/Portal'), 'Portal'),
   CreateBill: pick(() => import('../pages/bills/CreateBill'), 'CreateBill'),
-  MemberDirectory: pick(() => import('../pages/members/MemberDirectory'), 'MemberDirectory'),
+  StatsPage: pick(() => import('../pages/stats/StatsPage'), 'StatsPage'),
   MemberProfilePage: pick(() => import('../pages/members/MemberProfilePage'), 'MemberProfilePage'),
   Approvals: pick(() => import('../pages/approvals/Approvals'), 'Approvals'),
   SettingsTab: pick(() => import('../pages/settings/SettingsTab'), 'SettingsTab'),
   NotificationsPage: pick(() => import('../pages/notifications/NotificationsPage'), 'NotificationsPage'),
   Logs: pick(() => import('../pages/logs/Logs'), 'Logs'),
   /** The only screen pulling in Recharts (~150 kB gzipped). */
-  Dashboard: pick(() => import('../pages/dashboard/Dashboard'), 'Dashboard'),
   PostsAdmin: pick(() => import('../pages/posts/PostsAdmin'), 'PostsAdmin'),
-  SiteContentPage: pick(() => import('../pages/site-content/SiteContentPage'), 'SiteContentPage'),
+  PostEditorPage: pick(() => import('../pages/posts/PostEditorPage'), 'PostEditorPage'),
   GenerationsPage: pick(() => import('../pages/generations/GenerationsPage'), 'GenerationsPage'),
   HandoverWizard: pick(() => import('../pages/generations/HandoverWizard'), 'HandoverWizard'),
   EventsPage: pick(() => import('../pages/events/EventsPage'), 'EventsPage'),
@@ -54,7 +53,7 @@ export const pages = Object.fromEntries(
 
 /** What a signed-in member is likely to open next. Heavy admin-only screens
  *  (Dashboard with its charts) are left to load when opened. */
-const MEMBER_SET: PageName[] = ['AppLayout', 'Portal', 'CreateBill', 'Approvals', 'NotificationsPage', 'MemberDirectory', 'SettingsTab'];
+const MEMBER_SET: PageName[] = ['AppLayout', 'Portal', 'CreateBill', 'Approvals', 'NotificationsPage', 'SettingsTab'];
 
 let publicPrefetched = false;
 

@@ -16,6 +16,13 @@ export const DEFAULTS: Record<string, string> = {
   PUBLIC_APP_URL: 'https://hbac.io.vn/',
   AUTO_REMINDER_ENABLED: 'false',
   ADMIN_REPORT_ENABLED: 'false',
+  // The automatic jobs' hours and rhythm (Plan X1), Vietnam time. Until saved,
+  // the hours the fixed crons used before: 09:00 and 20:00.
+  REMINDER_REPEAT_DAYS: '1',
+  ADMIN_REPORT_TIME: '20',
+  TASK_REMINDER_ENABLED: 'true',
+  TASK_REMINDER_TIME: '9',
+  TASK_REMINDER_DAYS_BEFORE: '1',
   MAIL_PROVIDER: 'smtp',
 };
 
@@ -31,6 +38,14 @@ const CLIENT_SAFE = new Set([
   'AUTO_REMINDER_TIME',
   'MAX_REMINDERS',
   'PUBLIC_APP_URL',
+  // The jobs' switches and hours: nothing private, and the settings screen reads them from here.
+  'AUTO_REMINDER_ENABLED',
+  'REMINDER_REPEAT_DAYS',
+  'ADMIN_REPORT_ENABLED',
+  'ADMIN_REPORT_TIME',
+  'TASK_REMINDER_ENABLED',
+  'TASK_REMINDER_TIME',
+  'TASK_REMINDER_DAYS_BEFORE',
 ]);
 
 export async function loadConfig(db: D1Database): Promise<Map<string, string>> {

@@ -35,6 +35,7 @@ import type { Project, ProjectInput, Task, TaskBoard, TaskDetail, TaskInput, Tas
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 import type { ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
+import type { ScheduleRun } from './schedules.js';
 import type {
   Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
   MemberStanding, MemberStatus, RoleHandoverNotes,
@@ -209,6 +210,7 @@ export const ACTIONS = {
   getLogs:              { method: 'GET',   path: '/logs',                 args: ['filter'],                         auth: 'logs.view' },
   toggleReminderTrigger:{ method: 'POST',  path: '/settings/auto-reminder', args: ['enable'],                       auth: 'settings.manage' },
   toggleApprovalReport: { method: 'POST',  path: '/settings/approval-report', args: ['enable'],                     auth: 'settings.manage' },
+  getScheduleRuns:      { method: 'GET',   path: '/settings/schedule-runs', args: [],                               auth: 'settings.manage' },
   getUnpaidDebtSummary: { method: 'GET',   path: '/reports/unpaid-debts', args: [],                                 auth: 'reports.view' },
 
   // --- Articles (CMS) ---
@@ -239,7 +241,8 @@ export const ACTIONS = {
   getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: [],                                 auth: 'settings.manage' },
   updateMailSettings:   { method: 'PATCH', path: '/settings/mail',        args: ['settings'],                       auth: 'settings.manage' },
   sendTestEmail:        { method: 'POST',  path: '/settings/mail/test',   args: [],                                 auth: 'settings.manage' },
-  triggerBillAction:    { method: 'POST',  path: '/bills/:billId/action', args: ['billId', 'action'],               auth: 'bills.approve' },
+  // Approvers, or the bill's payer reminding once a day (Plan Y): the record decides, in the handler.
+  triggerBillAction:    { method: 'POST',  path: '/bills/:billId/action', args: ['billId', 'action'],               auth: 'session' },
 } as const satisfies Record<string, ActionSpec>;
 
 export type ActionName = keyof typeof ACTIONS;
@@ -365,6 +368,7 @@ export interface ApiSignatures {
   createDoc: [[data: DocInput], Doc];
   updateDoc: [[docId: number, data: DocInput], Doc];
   deleteDoc: [[docId: number], Ok];
+  getScheduleRuns: [[], ScheduleRun[]];
   updateSettings: [[settings: Record<string, unknown>], Ok];
   getLogs: [[filter: LogFilter], LogsResult];
   toggleReminderTrigger: [[enable: boolean], Ok];

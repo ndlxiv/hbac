@@ -16,7 +16,9 @@ describe('sanitizeSettings — only what the Settings screen edits, validated', 
   it.each([
     [{ SMTP_PASSWORD_ENC: 'x' }, 'Không sửa được'],
     [{ MAIL_PROVIDER: 'resend' }, 'Không sửa được'],
-    [{ AUTO_REMINDER_ENABLED: 'true' }, 'Không sửa được'],
+    // The jobs' switches are saved with the form since Plan X1; a stray key still is not.
+    [{ SMTP_USER: 'x@y.z' }, 'Không sửa được'],
+    [{ AUTO_REMINDER_ENABLED: 'maybe' }, 'bật hoặc tắt'],
     [{ REMINDER_DAYS_THRESHOLD: '-5' }, 'số nguyên'],
     [{ REMINDER_DAYS_THRESHOLD: '61' }, 'từ 0 đến 60'],
     [{ MAX_REMINDERS: '2.5' }, 'số nguyên'],

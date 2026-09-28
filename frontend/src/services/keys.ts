@@ -10,6 +10,8 @@ export const qk = {
   myDebts: ['me', 'debts'] as const,
   myCreatedBills: ['me', 'bills'] as const,
   dashboard: ['dashboard'] as const,
+  unpaidDebts: ['reports', 'unpaid-debts'] as const,
+  scheduleRuns: ['settings', 'schedule-runs'] as const,
   pendingBills: ['approvals', 'bills'] as const,
   pendingPayments: (scope: 'mine' | 'all') => ['approvals', 'payments', scope] as const,
   pendingCounts: ['approvals', 'counts'] as const,
@@ -19,6 +21,7 @@ export const qk = {
   unsettled: ['me', 'bills', 'unsettled'] as const,
   billDetail: (id: number) => ['bills', id] as const,
   allPosts: ['posts'] as const,
+  postEdit: (id: number) => ['posts', id] as const,
   me: ['me', 'profile'] as const,
   roles: ['roles'] as const,
   /** Everything inbox-shaped shares this prefix so one invalidation covers the bell and the page. */

@@ -425,6 +425,12 @@ export interface BillDetail {
   reimbursedByName?: string;
   /** The caller may mark this reimbursement as paid back. */
   canMarkReimbursed: boolean;
+  /** The caller may email the unpaid a reminder now: an approver, or the payer once a day (Plan Y). */
+  canRemind: boolean;
+  /** Why the payer cannot remind right now (already reminded today), when that is the only reason. */
+  remindBlocked?: string;
+  /** The caller may send everyone the bill's email again (approvers). */
+  canResend: boolean;
   description: string;
   total: number;
   date: string;

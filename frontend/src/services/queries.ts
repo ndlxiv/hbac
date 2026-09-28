@@ -1,5 +1,5 @@
 import type {
-  ActivityPeriod, AnnouncementInput, DocInput, BankInput, EventInput, ProjectInput, TaskBoard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, BillAction, DocInput, BankInput, EventInput, ProjectInput, TaskBoard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -49,6 +49,21 @@ export function useMyCreatedBills() {
 export function useDashboard() {
   const { can } = useAuth();
   return useQuery({ queryKey: qk.dashboard, queryFn: () => api().getDashboardData(), enabled: can('reports.view') });
+}
+
+/** When each automatic job last ran (Plan X1); Cài đặt → Hệ thống. */
+export function useScheduleRuns() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.scheduleRuns, queryFn: () => api().getScheduleRuns(), enabled: can('settings.manage') });
+}
+
+/** Saves settings keys (club name, the automatic jobs…) and refreshes what depends on them. */
+export function useUpdateSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (settings: Record<string, unknown>) => api().updateSettings(settings),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: qk.appData }), qc.invalidateQueries({ queryKey: qk.scheduleRuns })]),
+  });
 }
 
 export function usePendingBills() {
@@ -361,6 +376,25 @@ export function useBillDetail(billId: number | null) {
   });
 }
 
+/**
+ * Mail a bill's people by hand (Plan Y): resend its email (approvers) or remind
+ * the unpaid (approvers, or its payer once a day). Refreshes the bill so the
+ * page shows whether it can be reminded again today.
+ */
+export function useBillAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { billId: number; action: BillAction }) => api().triggerBillAction(v.billId, v.action),
+    onSuccess: (_r, v) => Promise.all([qc.invalidateQueries({ queryKey: qk.billDetail(v.billId) }), qc.invalidateQueries({ queryKey: qk.dashboard })]),
+  });
+}
+
+/** Each member's outstanding total (reports.view), fetched when the report is opened. */
+export function useUnpaidDebtSummary(open: boolean) {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.unpaidDebts, queryFn: () => api().getUnpaidDebtSummary(), enabled: open && can('reports.view') });
+}
+
 /** Editing or cancelling moves money around, so refresh everything that shows it. */
 function useInvalidateBill() {
   const qc = useQueryClient();
@@ -623,6 +657,12 @@ function useInvalidatePosts() {
       // Which posts use an image decides whether it can be deleted.
       qc.invalidateQueries({ queryKey: qk.media }),
     ]);
+}
+
+/** One article with its body, for the editor (Plan X5). */
+export function usePostForEdit(postId: number | null) {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.postEdit(postId ?? 0), queryFn: () => api().getPostForEdit(postId!), enabled: postId !== null && can('posts.manage') });
 }
 
 export function useCreatePost() {

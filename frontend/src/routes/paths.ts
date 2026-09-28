@@ -1,6 +1,6 @@
 import type { Permission } from '@hbac/contract';
 import {
-  Bell, BookMarked, CalendarCheck, ClipboardCheck, SquareKanban, FileText, GitBranch, Home, LayoutTemplate, List, PieChart, Plus, Settings, Users, type LucideIcon,
+  Bell, BookMarked, CalendarCheck, ClipboardCheck, SquareKanban, FileText, GitBranch, Home, List, PieChart, Plus, Settings, type LucideIcon,
 } from 'lucide-react';
 
 /**
@@ -32,9 +32,14 @@ export const paths = {
   approvals: '/approvals',
   settings: '/settings',
   posts: '/posts',
+  postNew: '/posts/new',
+  postEdit: '/posts/:postId/edit',
   logs: '/logs',
   notifications: '/notifications',
+  /** Now a tab of Cài đặt (Plan X4); the old address redirects there. */
   siteContent: '/site-content',
+  siteContentTab: '/settings?tab=site',
+  /** The directory is gone (Plan X2): this redirects to Thống kê; profiles stay under it. */
   members: '/members',
   memberProfile: '/members/:memberId',
   generations: '/generations',
@@ -75,11 +80,10 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'events', path: paths.events, icon: CalendarCheck, label: 'Sự kiện', permission: 'events.manage' },
   { key: 'create', path: paths.create, icon: Plus, label: 'Tạo bill', membersOnly: true },
   { key: 'approvals', path: paths.approvals, icon: ClipboardCheck, label: 'Duyệt' },
-  { key: 'dashboard', path: paths.dashboard, icon: PieChart, label: 'Thống kê', permission: 'reports.view' },
-  { key: 'members', path: paths.members, icon: Users, label: 'Thành viên' },
+  // Everyone: their own figures at least (Plan X2); the page shows more by permission.
+  { key: 'dashboard', path: paths.dashboard, icon: PieChart, label: 'Thống kê' },
   { key: 'docs', path: paths.docs, icon: BookMarked, label: 'Tài liệu', membersOnly: true },
   { key: 'posts', path: paths.posts, icon: FileText, label: 'Bài viết', permission: 'posts.manage' },
-  { key: 'siteContent', path: paths.siteContent, icon: LayoutTemplate, label: 'Nội dung trang', permission: 'site.manage' },
   { key: 'generations', path: paths.generations, icon: GitBranch, label: 'Gen & bàn giao', permission: 'generations.manage' },
   { key: 'settings', path: paths.settings, icon: Settings, label: 'Cài đặt' },
   { key: 'logs', path: paths.logs, icon: List, label: 'Logs', permission: 'logs.view' },
@@ -88,11 +92,13 @@ export const NAV_ITEMS: NavItem[] = [
 export const navFor = (can: (p: Permission) => boolean, isAlumni = false): NavItem[] =>
   NAV_ITEMS.filter((i) => (!i.permission || can(i.permission)) && !(isAlumni && i.membersOnly));
 
-/** Anchors on the club landing page, used by its own header. */
+/**
+ * Anchors on the club landing page shown in its header. Hoạt động and Liên hệ
+ * left the menu (28/09/2026); their sections stay on the page, and #activities
+ * and #contact still scroll to them.
+ */
 export const homeAnchors = [
   { id: 'about', label: 'Về HBAC' },
-  { id: 'activities', label: 'Hoạt động' },
   { id: 'news', label: 'Tin tức' },
   { id: 'join', label: 'Tuyển thành viên' },
-  { id: 'contact', label: 'Liên hệ' },
 ] as const;

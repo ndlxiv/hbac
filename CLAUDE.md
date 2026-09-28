@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 110 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 111 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -131,8 +131,8 @@ navigates itself.
 ### Paths
 
 Page paths are English: `/`, `/news`, `/news/pages/:n`, `/news/:slug`, `/hbaac`, `/join`, `/login`, and in
-the member area `/portal`, `/create-bill`, `/approvals`, `/notifications`,
-`/posts`, `/site-content`, `/settings`, `/dashboard`, `/logs`, `/events`, `/tasks`, `/docs`. Landing anchors
+the member area `/portal`, `/create-bill`, `/approvals`, `/notifications`, `/dashboard` (Thống kê),
+`/posts`, `/settings` (the site copy editor is its tab `?tab=site`; `/site-content` redirects there), `/dashboard`, `/logs`, `/events`, `/tasks`, `/docs`. Landing anchors
 are `#about #activities #news #contact` (`#join` now redirects to `/join`); the news filter is
 `/news?category=news|announcements|events`.
 
@@ -448,27 +448,37 @@ A reimbursement has no splits, so every member-debt query, all of which join
   requester's account: the one place a member's bank details reach someone else,
   and only holders of `bills.approve` (decided 28/09/2026).
 - Any bill can carry up to 5 **receipts** (images shrunk in the browser, or
-  PDF; sniffed by bytes) and a link to an **event or a project** (costs per
+  PDF; sniffed by bytes). Any picture the browser can read is accepted (JPEG,
+  PNG, WebP, GIF, AVIF, BMP, TIFF via a lazy decoder, HEIC in Safari) and
+  converted to WebP/JPEG as it is picked, so it previews; the server still
+  stores only JPEG/PNG/WebP/GIF/PDF. HEIC in Chrome/Edge is refused with a
+  "convert to JPG" message: its decoders need eval (decided 28/09/2026). Phones
+  get a "Chụp" tile that opens the rear camera and a link to an **event or a project** (costs per
   event on the dashboard).
 - **Receipts are private**: R2 keys `receipt/<sha256>.<ext>`, which the public
   media route (`img/…` only) never serves; read through `getBillAttachment`
   (JSON, signed in, creator / payer / people on the bill / approvers). They are
   kept once a reimbursement is paid back.
 
-### Member activity statistics (Plan R part 2)
+### Statistics (Plan R part 2, Plan X2)
 
-A "Hoạt động" tab on each profile (`/members/:id?tab=activity`) and, for
-managers, a club-wide table on `/members` (tab Hoạt động, CSV export).
-Periods: current gen (default), 3 months, 6 months, all time.
+**Thống kê** (`/dashboard`) is open to every member and has two tabs:
+**Thành viên** (attendance, tasks, money per member) and **Quỹ** (the fund's
+figures, charts loaded only there; `reports.view`). Periods: current gen
+(default), 3 months, 6 months, all time. The members directory was removed
+(decided 28/09/2026); `/members` redirects here, profiles `/members/:id` stay.
 
 - Computed on read from what already exists (check-ins, tasks, bills); no new
   table. The pure parts (`attendanceFor`, `taskStatsFor`) live in
   `domain/activity.ts` and are unit-tested.
 - Attendance counts only events the member was in the audience of and that
   have started; "on time" counts only finished tasks that had a due date.
-- **Who sees what:** your own always; someone else's, and the club table,
-  only with `members.manage` or `reports.view`. Nobody else learns another
-  member's numbers (decided 28/09/2026).
+- **Who sees what** (decided 28/09/2026): everyone sees their own; holders of
+  `members.manage` or `reports.view` see the whole club (the server refuses
+  the club table to anyone else). Once teams exist (Plan U part 1), team
+  leaders (Trưởng/Phó ban) will see their team and Ban chủ nhiệm the whole
+  club; a position then narrows which figures can be read, never grants an
+  action.
 
 ### Documents (Plan S)
 
@@ -491,6 +501,30 @@ Members only: alumni see nothing, and no public handler, the sitemap or
   folded to ASCII lower case on write (`foldText`), so "muon phong" finds
   "mượn phòng".
 
+### Mail about one bill, by hand (Plan Y)
+
+"Nhắc người chưa trả" and "Gửi lại thông báo" live on the bill itself (its
+detail dialog) and next to each bill in Thống kê → Quỹ → Cần nhắc nhở; the
+per-person debt report (CSV) is a button on the Quỹ tab. `triggerBillAction` is
+`session` level and the record decides (`billMailRule`): approvers
+(`bills.approve`) resend and remind at any time; the bill's payer may remind
+the unpaid **once per Vietnam day** (a reminder that day by anyone, the
+automatic job included, makes them wait), and never resends. Cài đặt has no
+Công cụ tab any more.
+
+### Writing articles (Plan X5)
+
+The editor is a page, `/posts/new` and `/posts/:id/edit` (`posts.manage`), not a
+dialog. From `lg` it is two columns: the form on the left, and on the right a
+live preview of the **whole article** rendered by `public/components/ArticleView`,
+the very component the public article page uses, inside an iframe carrying the
+app's stylesheets so the phone and desktop frames get their real breakpoints.
+Two more views show the news card and the Facebook/Zalo link preview (built
+from the same fallbacks as `seo.ts`). Phones get Soạn / Xem trước tabs. A
+Markdown toolbar (pure edits in `lib/markdown-edit.ts`), a copy kept on the
+device while writing (`post-draft.ts`, offered back after a reload), and a
+title bar pinned on top with Lưu nháp / Đăng bài or Cập nhật.
+
 ### Images (R2)
 
 Article images upload to the R2 bucket `hbac-media` (binding `MEDIA`). The
@@ -504,12 +538,23 @@ https or Google Drive link as a cover still works.
 
 ### Scheduled jobs
 
-`scheduled.ts`: `0 2 * * *` (09:00 VN) reminds tasks due tomorrow and, when
-`AUTO_REMINDER_ENABLED`, overdue debts; `0 13 * * *` (20:00) sends the approval
-digest. A cron run is not exactly-once, so both reminders skip what was
-reminded in the last 20 hours instead of repeating it (and using up
-`MAX_REMINDERS`). Locally, start with `wrangler dev --test-scheduled` and call
-`/__scheduled?cron=0+2+*+*+*`.
+One cron fires **every hour** (`0 * * * *`, Plan X1). `scheduled.ts` runs each
+job at the hour set for it in **Thông báo → Tự động** (`/notifications?tab=auto`,
+`settings.manage`; moved out of Cài đặt, Plan Y), Vietnam time, when switched
+on; which jobs are due is the pure `jobsDue` in `domain/schedule.ts`:
+
+| Job | Keys in `system_config` |
+|---|---|
+| Debt reminders by email | `AUTO_REMINDER_ENABLED`, `AUTO_REMINDER_TIME`, `REMINDER_DAYS_THRESHOLD` (overdue after), `REMINDER_REPEAT_DAYS`, `MAX_REMINDERS` |
+| Approval digest to payers | `ADMIN_REPORT_ENABLED`, `ADMIN_REPORT_TIME` |
+| Tasks coming due (in-app) | `TASK_REMINDER_ENABLED`, `TASK_REMINDER_TIME`, `TASK_REMINDER_DAYS_BEFORE` |
+
+A cron run is not exactly-once: each job claims the day in KV (`job:<name>`)
+before it starts, and the sweeps still skip what was reminded recently. Every
+run writes one `CRON_RUN` log line (counts only); `getScheduleRuns`
+(`settings.manage`) shows the last one per job on that tab. Locally, start with
+`wrangler dev --test-scheduled` and call `/__scheduled?cron=0+*+*+*+*` (only the
+jobs whose hour it is run).
 
 ### Email
 
