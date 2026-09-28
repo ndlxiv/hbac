@@ -6,13 +6,20 @@
  * widget); the secret lives only on the server (TURNSTILE_SECRET).
  */
 
-/** The widget for hbac.io.vn and hbac.ndlxiv.workers.dev (Cloudflare dashboard → Turnstile). */
+/** The widget "HBAC Hub" (Cloudflare dashboard → Turnstile). */
 const SITE_KEY = '0x4AAAAAAFFNAhwNLMJRBBkM';
+/** The hostnames that widget lists. Anywhere else it would only error, so it is not shown. */
+const WIDGET_HOSTS = ['hbac.io.vn', 'hbac.ndlxiv.workers.dev'];
 /** Cloudflare's always-passing test key, for local development (pairs with the test secret in .dev.vars). */
 const TEST_SITE_KEY = '1x00000000000000000000AA';
 
-export const turnstileSiteKey = (hostname = location.hostname) =>
-  hostname === 'localhost' || hostname === '127.0.0.1' ? TEST_SITE_KEY : SITE_KEY;
+/**
+ * The key for this address, or null where no widget is registered (staging,
+ * until its hostname is added in the dashboard): the screen then shows no
+ * check and the server decides, which with no TURNSTILE_SECRET means none.
+ */
+export const turnstileSiteKey = (hostname = location.hostname): string | null =>
+  hostname === 'localhost' || hostname === '127.0.0.1' ? TEST_SITE_KEY : WIDGET_HOSTS.includes(hostname) ? SITE_KEY : null;
 
 export interface TurnstileApi {
   render(

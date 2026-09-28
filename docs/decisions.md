@@ -8,6 +8,16 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-28: The bot check is always on show
+
+The user asked for Cloudflare's checkbox to be required on sign-in and on the
+forgotten-password screens. Turnstile has no mode that makes every visitor
+click (Cloudflare decides who is challenged), so the nearest thing was chosen:
+the widget is always visible, directly above the button, and the button (and
+Enter) waits until it holds a token. A suspected bot must tick; a person usually
+sees the box tick itself. The server check was already on for all three
+actions and is unchanged.
+
 ## 2026-09-28: A staging copy, and no bill without a bank account
 
 **Staging** (`staging.hbac.io.vn`, Worker `hbac-staging`) runs the same code as

@@ -255,8 +255,11 @@ Passwords are PBKDF2-SHA256, 100k iterations, per-password salt.
 OTP codes and login throttling live in KV, which has native TTL.
 
 **Bot check (Cloudflare Turnstile)** on login, request-code and set-password:
-the login screen renders an invisible managed widget (the checkbox appears only
-when Cloudflare suspects a bot) and sends its token as `captcha`;
+the widget is always shown above the button it guards, and the button stays
+disabled until it has a token (decided 28/09/2026). Cloudflare still decides who
+must tick the box; everyone else sees it turn green by itself. The screen sends
+the token as `captcha`; the widget is shown only on hostnames it lists
+(`turnstileSiteKey`), so staging is not locked out by a domain error;
 `lib/turnstile.ts` verifies it with Cloudflare in the handler, before the
 password, the lockout counter or any email. Off while `TURNSTILE_SECRET` is
 unset; localhost uses Cloudflare's test keys (`.dev.vars`).
