@@ -17,7 +17,7 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | Cron | `0 2 * * *` nhắc nợ và nhắc hạn task · `0 13 * * *` digest duyệt (UTC, tức 09:00 và 20:00 giờ VN) |
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
 
-Production: `main` tới commit `2d09601` (deploy 28/09/2026, version `8af8df4d`).
+Production: `main` tới commit `d4006a7` (deploy 28/09/2026, version `29a16dc0`).
 Dữ liệu: 1 tài khoản admin, 1 bài viết. **Chưa có dữ liệu tài chính thật.**
 
 Bản sao lưu D1 trước mỗi lần chạy migration nằm ở `.playwright-mcp/prod-backup-*.sql`
