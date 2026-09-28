@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan X:** Cấu hình tác vụ theo giờ, Thống kê 2 tab theo quyền và ban, trang Thành viên, Nội dung trang vào Cài đặt, làm lại màn đăng bài (yêu cầu 28/09/2026, CHỜ DUYỆT)
+- **Plan X:** Cấu hình tác vụ theo giờ, Thống kê 2 tab theo quyền và ban, trang Thành viên, Nội dung trang vào Cài đặt, làm lại màn đăng bài (yêu cầu 28/09/2026, ĐÃ DUYỆT, đang làm)
 - **Plan W:** Minh chứng nhận mọi định dạng ảnh phổ biến, chụp thẳng từ camera (yêu cầu 28/09/2026, ĐÃ LÀM, lên staging)
 - **Plan V:** Bản staging cho thành viên thử (mọi mail về một địa chỉ), và khoá Tạo bill khi chưa khai đủ tài khoản ngân hàng (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan U:** Dữ liệu cho phân tích BI (Looker Studio, Power BI): sửa nền dữ liệu, tách ban, kỳ thời gian tự khai báo, xuất dữ liệu giờ VN (yêu cầu 28/09/2026, ĐÃ DUYỆT; phần 0 đã lên production, phần 1–3 chưa làm)
@@ -107,12 +107,26 @@ kiểu chữ khác trang tin thật.
 - **Bản nháp tự lưu trên máy** khi đang soạn, mở lại không mất chữ; thanh nút cố định: Lưu nháp, Đăng.
 - Ranh giới an toàn giữ nguyên: Markdown không bật HTML thô, ảnh vẫn qua kiểm tra như hiện nay.
 
+## Anh đã chốt (28/09/2026)
+
+1. **Thống kê thành viên theo chức vụ, không theo quyền mới:** ai cũng xem được thống kê của chính mình
+   (tỉ lệ tham gia, đi trễ, hoàn thành task…) trong Thống kê; **Trưởng/Phó ban** thấy toàn bộ thành
+   viên trong ban mình; **Ban chủ nhiệm** thấy toàn bộ thành viên CLB. Không thêm quyền `reports.team`.
+   Chức vụ trong ban quyết định phạm vi **dữ liệu thống kê** được xem (không cấp quyền thao tác nào);
+   nguyên tắc "quyền chỉ đến từ vai trò" vẫn giữ cho mọi thao tác. Trước khi có bảng ban: người có
+   `members.manage` hoặc `reports.view` thấy toàn CLB như hiện nay, những người khác thấy của mình.
+   Tab Quỹ vẫn theo `reports.view`.
+2. **Bỏ trang Thành viên** (không làm "Cơ cấu CLB"). Hồ sơ `/members/:id` vẫn giữ, mở từ bảng thống kê,
+   bill, dự án; quản lý thành viên vẫn ở Cài đặt → Thành viên. X3 thay bằng việc bỏ trang.
+3. **Màn đăng bài làm theo X5.**
+4. **Thứ tự như đề xuất.**
+
 ## Thứ tự
 
 1. X4 và X1 (độc lập, làm ngay).
 2. X5 (độc lập).
 3. X2 phần theo quyền (không cần ban).
-4. Plan U phần 1 (bảng ban), rồi X2 phần theo ban và X3.
+4. Plan U phần 1 (bảng ban), rồi X2 phần theo ban.
 
 Mỗi bước: test đơn vị, Playwright trên máy, deploy staging để anh thử, anh duyệt mới lên prod.
 
