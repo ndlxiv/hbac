@@ -1,4 +1,4 @@
-import { mediaUrl, type MediaItem, type Me, type Ok } from '@hbac/contract';
+import { mediaUrl, type MediaItem, type Me, type Ok, vnIso } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
@@ -52,7 +52,7 @@ function toItem(r: MediaRow, usedBy: string[]): MediaItem {
     size: r.size,
     originalName: r.original_name,
     uploadedByName: r.uploaded_by_name,
-    createdAt: `${r.created_at.replace(' ', 'T')}Z`,
+    createdAt: vnIso(r.created_at),
     usedBy,
   };
 }

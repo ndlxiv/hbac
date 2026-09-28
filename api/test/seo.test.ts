@@ -89,7 +89,7 @@ describe('seo.ts: canonical address, structured data, noindex', () => {
     const res = await renderShellWithMeta(env, new Request('https://hbac.io.vn/news/ket-qua'), shell());
     const html = await res.text();
     expect(html).toContain('"@type":"NewsArticle"');
-    expect(html).toContain('"datePublished":"2026-09-20T10:00:00Z"');
+    expect(html).toContain('"datePublished":"2026-09-20T10:00:00+07:00"');
     expect(html).toContain('"image":["https://hbac.io.vn/api/public/media/img/a.webp"]');
     expect(html.match(/<\/script>/g)).toHaveLength(1);
     expect(res.headers.get('X-Robots-Tag')).toBeNull();

@@ -1,3 +1,4 @@
+import { VN_OFFSET_MS } from './time.js';
 /**
  * Editable content of the public site: the landing page and the HBAAC page.
  *
@@ -222,7 +223,6 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
 
 // --- Time, always in Vietnam (UTC+7, no daylight saving) ---------------------
 
-const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const WALL_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
 /** Epoch ms for a Vietnam wall-clock time, or NaN when malformed or impossible (31/02). */

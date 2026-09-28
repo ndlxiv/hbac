@@ -1,4 +1,5 @@
 import type { Announcement, AnnouncementEmail, AnnouncementReceipts, Audience, NotificationKind, Permission, ReceiptRow } from '@hbac/contract';
+import { vnIso } from '@hbac/contract';
 
 /**
  * Writing notifications INTO inboxes, and the announcement records behind the
@@ -151,7 +152,7 @@ export async function listAnnouncementRows(db: D1Database, limit = 100): Promise
         : null,
     createdById: String(r.created_by),
     createdByName: r.created_by_name,
-    createdAt: `${r.created_at.replace(' ', 'T')}Z`,
+    createdAt: vnIso(r.created_at),
   }));
 }
 
@@ -191,7 +192,7 @@ export async function listReceipts(db: D1Database, announcementId: number): Prom
     memberId: String(r.member_id),
     fullName: r.full_name,
     genName: r.gen_name,
-    readAt: r.read_at ? `${r.read_at.replace(' ', 'T')}Z` : null,
+    readAt: r.read_at ? vnIso(r.read_at) : null,
   }));
   return {
     announcementId,

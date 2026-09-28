@@ -1,4 +1,5 @@
 import type { AttachmentFile, BillAttachment, BillTag, Me, Ok, Reimbursement, UploadAttachmentInput } from '@hbac/contract';
+import { vnIso } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import { activeHoldersOf } from '../db/notification-delivery';
@@ -46,7 +47,7 @@ export function toTag(r: TagRow): BillTag | null {
 export async function listBillTags(env: Env): Promise<BillTag[]> {
   const [events, projects] = await env.DB.batch<{ id: number; name: string }>([
     env.DB.prepare(
-      `SELECT id, title AS name FROM events WHERE starts_at >= strftime('%Y-%m-%dT%H:%M', 'now', '-60 days')
+      `SELECT id, title AS name FROM events WHERE starts_at >= strftime('%Y-%m-%dT%H:%M', 'now', '+7 hours', '-60 days')
        ORDER BY starts_at DESC LIMIT 30`,
     ),
     env.DB.prepare('SELECT id, name FROM projects WHERE archived_at IS NULL ORDER BY name COLLATE NOCASE LIMIT 60'),
@@ -94,7 +95,7 @@ export async function listAttachments(env: Env, billId: number): Promise<BillAtt
     contentType: r.content_type,
     size: r.size,
     uploadedByName: r.uploaded_by_name,
-    createdAt: `${r.created_at.replace(' ', 'T')}Z`,
+    createdAt: vnIso(r.created_at),
   }));
 }
 
@@ -222,7 +223,7 @@ export async function markReimbursed(env: Env, me: Me, billId: number): Promise<
   const own = ownReimbursementProblem(me, bill);
   if (own) throw badRequest(own);
   const res = await env.DB.prepare(
-    "UPDATE bills SET status = 'DONE', reimbursed_at = datetime('now'), reimbursed_by = ? WHERE id = ? AND status = 'OPEN'",
+    "UPDATE bills SET status = 'DONE', reimbursed_at = datetime('now', '+7 hours'), reimbursed_by = ? WHERE id = ? AND status = 'OPEN'",
   )
     .bind(Number(me.memberId), billId)
     .run();

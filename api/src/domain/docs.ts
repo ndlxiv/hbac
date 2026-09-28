@@ -1,7 +1,6 @@
 import {
   DOC_CATEGORIES, docAccess, foldText, type Doc, type DocCategory, type DocInput, type DocSummary, type DocViewer, type Me, type Ok,
-  type RoleSummary,
-} from '@hbac/contract';
+  type RoleSummary, vnIso } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import { listRoleSummaries } from '../db/roles';
 import type { Env } from '../env';
@@ -85,7 +84,7 @@ const SELECT = (withBody: boolean) => `
          (SELECT group_concat(role_id) FROM doc_reader_roles WHERE doc_id = d.id) AS reader_ids
     FROM docs d JOIN members c ON c.id = d.created_by JOIN members u ON u.id = d.updated_by`;
 
-const iso = (s: string) => `${s.replace(' ', 'T')}Z`;
+const iso = (s: string) => vnIso(s);
 
 function toSummary(r: DocRow): DocSummary {
   return {
@@ -210,7 +209,7 @@ export async function updateDoc(env: Env, me: Me, docId: unknown, data: unknown)
   await env.DB.batch([
     env.DB.prepare(
       `UPDATE docs SET title = ?, category = ?, summary = ?, body = ?, links = ?, pinned = ?, search_text = ?,
-              updated_by = ?, updated_at = datetime('now')
+              updated_by = ?, updated_at = datetime('now', '+7 hours')
         WHERE id = ?`,
     ).bind(input.title, input.category, input.summary, input.body, JSON.stringify(input.links), input.pinned ? 1 : 0,
       searchText(input), Number(me.memberId), row.id),

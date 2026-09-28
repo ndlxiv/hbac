@@ -1,6 +1,7 @@
 import type {
   AttendanceRow, Audience, CheckInResult, ClubEvent, EventDetail, Me, MyAttendanceRow, Ok, PresentState,
 } from '@hbac/contract';
+import { vnIso, vnStamp } from '@hbac/contract';
 import {
   deleteCheckin, deleteEventRow, getEventRow, insertCheckin, insertEvent, listCheckins, listCheckinsOf, listEventRows,
   memberDirectory, setPresentation, updateEventRow, type EventRow,
@@ -20,7 +21,7 @@ import { audienceLabel } from './inbox';
  * reads, decides with them, and writes.
  */
 
-const iso = (utc: string) => `${utc.replace(' ', 'T')}Z`;
+const iso = (utc: string) => vnIso(utc);
 
 function toEvent(r: EventRow, roles: Array<{ id: number; name: string }>, nowMs: number): ClubEvent {
   const audience = JSON.parse(r.audience) as Audience;
@@ -170,7 +171,7 @@ export async function checkIn(env: Env, me: Me, id: number, code: unknown): Prom
   }
   const fresh = await insertCheckin(env.DB, id, memberId, 'qr', null);
   const mine = (await listCheckinsOf(env.DB, memberId)).find((c) => c.event_id === id);
-  const at = mine ? iso(mine.checked_in_at) : new Date().toISOString();
+  const at = mine ? iso(mine.checked_in_at) : vnIso(vnStamp());
   // Straight to the projector (Plan T). A second scan changes nothing on it.
   if (fresh && mine) pushLive(env, id, { type: 'checkin', ...presentLine(memberId, mine.full_name, mine.checked_in_at, row) });
   return {

@@ -1,7 +1,6 @@
 import {
   vnTime, type ActivityMonth, type ActivityPeriod, type AttendanceStats, type Audience, type ClubActivityRow, type Me, type MemberActivity,
-  type TaskStats,
-} from '@hbac/contract';
+  type TaskStats, vnIso, vnMs } from '@hbac/contract';
 import { resolveAudience } from '../db/notification-delivery';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
@@ -32,7 +31,6 @@ export interface CheckinFacts {
   checked_in_at: string;
 }
 
-const utcMs = (s: string) => Date.parse(`${s.replace(' ', 'T')}Z`);
 const empty = (): AttendanceStats => ({ invited: 0, present: 0, late: 0, absent: 0, rate: null });
 
 /**
@@ -53,7 +51,7 @@ export function attendanceFor(
     const c = mine.get(e.id);
     if (!c && !expected.get(e.id)?.has(memberId)) continue;
     out.invited += 1;
-    const status = attendanceStatus(c ? utcMs(c.checked_in_at) : null, e.starts_at, e.late_minutes);
+    const status = attendanceStatus(c ? vnMs(c.checked_in_at) : null, e.starts_at, e.late_minutes);
     out[status] += 1;
   }
   out.rate = out.invited ? (out.present + out.late) / out.invited : null;
@@ -75,7 +73,7 @@ export function taskStatsFor(rows: readonly TaskFacts[], today: string, projects
       out.done += 1;
       if (t.due_date && t.done_at) {
         out.doneWithDue += 1;
-        if (vnDate(utcMs(t.done_at)) <= t.due_date) out.doneOnTime += 1;
+        if (vnDate(vnMs(t.done_at)) <= t.due_date) out.doneOnTime += 1;
       }
     } else {
       out.open += 1;
@@ -184,7 +182,7 @@ export async function getMemberActivity(env: Env, me: Me, memberIdRaw: string, p
       month,
       invited: att.invited,
       attended: att.present + att.late,
-      tasksDone: taskRows.filter((t) => t.status === 'done' && t.done_at && vnDate(utcMs(t.done_at)).startsWith(month)).length,
+      tasksDone: taskRows.filter((t) => t.status === 'done' && t.done_at && vnDate(vnMs(t.done_at)).startsWith(month)).length,
     };
   });
 

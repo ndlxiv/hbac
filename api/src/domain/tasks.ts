@@ -1,8 +1,7 @@
 import {
   canManageProject, taskAccess, taskMoveProblem,
   type Me, type Ok, type Project, type ProjectInput, type ProjectRole, type Task, type TaskAccess, type TaskActivity,
-  type TaskBoard, type TaskCard, type TaskDetail, type TaskInput, type TaskLink, type TaskPerson,
-} from '@hbac/contract';
+  type TaskBoard, type TaskCard, type TaskDetail, type TaskInput, type TaskLink, type TaskPerson, vnIso } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import { nameTaken } from '../db/names';
 import {
@@ -25,7 +24,7 @@ import { changedFields, editSummary, moveEvent, sanitizeComment, sanitizeMove, s
  * concerned through the in-app inbox (after the write, never throwing).
  */
 
-const iso = (utc: string) => `${utc.replace(' ', 'T')}Z`;
+const iso = (utc: string) => vnIso(utc);
 const person = (id: number, fullName: string): TaskPerson => ({ memberId: String(id), fullName });
 const linkTo = (id: number) => `/tasks?task=${id}`;
 const clip = (s: string, n = 200) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);

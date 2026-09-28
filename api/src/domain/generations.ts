@@ -2,6 +2,7 @@ import type {
   Generation, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, Me, MemberProfile, MemberStanding,
   Ok, RoleHandoverNotes, RoleHistoryEntry,
 } from '@hbac/contract';
+import { vnIso } from '@hbac/contract';
 import { currentGeneration, listGenerations, standingOf, standings } from '../db/generations';
 import { logEvent } from '../db/log';
 import { releaseMemberStatements } from '../db/tasks';
@@ -23,7 +24,7 @@ const CURRENT = "(SELECT id FROM generations WHERE status = 'current')";
 /** 3 parameters per new member: 33 rows keeps a statement under D1's 100-parameter limit. */
 const MEMBERS_PER_INSERT = 33;
 
-const toDay = (s: string) => `${s.replace(' ', 'T')}Z`;
+const toDay = (s: string) => vnIso(s);
 
 async function loadSnapshot(env: Env): Promise<HandoverSnapshot & { current: Generation; generations: Generation[] }> {
   const [generations, roles, money, rows, holders, notes] = await Promise.all([
@@ -173,7 +174,7 @@ export async function startNewGeneration(env: Env, me: Me, plan: HandoverPlan): 
         .bind(oldGenId, actorId, id),
       db.prepare('DELETE FROM member_roles WHERE member_id = ?').bind(id),
       db
-        .prepare("UPDATE members SET status = 'alumni', left_at = datetime('now'), left_reason = ? WHERE id = ?")
+        .prepare("UPDATE members SET status = 'alumni', left_at = datetime('now', '+7 hours'), left_reason = ? WHERE id = ?")
         .bind(l.reason, id),
     );
   }
@@ -331,7 +332,7 @@ export async function setMemberStatus(env: Env, me: Me, memberId: string, status
         )
         .bind(snap.current.id, Number(me.memberId), id),
       env.DB.prepare('DELETE FROM member_roles WHERE member_id = ?').bind(id),
-      env.DB.prepare("UPDATE members SET status = 'alumni', left_at = datetime('now'), left_reason = ? WHERE id = ?").bind(reason, id),
+      env.DB.prepare("UPDATE members SET status = 'alumni', left_at = datetime('now', '+7 hours'), left_reason = ? WHERE id = ?").bind(reason, id),
       // Out of their projects and unfinished tasks: access to the work goes with the roles.
       ...releaseMemberStatements(env.DB, [id]),
     ]);
@@ -454,7 +455,7 @@ export async function saveHandoverNote(env: Env, me: Me, roleId: number, content
   const current = await currentGeneration(env.DB);
   await env.DB
     .prepare(
-      `INSERT INTO handover_notes (role_id, gen_id, content, updated_by, updated_at) VALUES (?, ?, ?, ?, datetime('now'))
+      `INSERT INTO handover_notes (role_id, gen_id, content, updated_by, updated_at) VALUES (?, ?, ?, ?, datetime('now', '+7 hours'))
        ON CONFLICT(role_id, gen_id) DO UPDATE SET content = excluded.content, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
     )
     .bind(roleId, current.id, content, Number(me.memberId))

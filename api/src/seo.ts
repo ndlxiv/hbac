@@ -1,3 +1,4 @@
+import { vnIso } from '@hbac/contract';
 import type { Env } from './env';
 import { isSecondaryHost, searchOrigin } from './sitemap';
 
@@ -97,7 +98,7 @@ async function metaFor(env: Env, pathname: string): Promise<Meta> {
 }
 
 /** D1's 'YYYY-MM-DD HH:MM:SS' (UTC) as ISO 8601. */
-const isoOf = (utc: string | null | undefined) => (utc ? `${utc.replace(' ', 'T')}Z` : undefined);
+const isoOf = (utc: string | null | undefined) => (utc ? vnIso(utc) : undefined);
 
 /**
  * Structured data (schema.org JSON-LD): who the club is on the home page, and

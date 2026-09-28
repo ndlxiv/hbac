@@ -8,11 +8,10 @@ const CATEGORY_CLS: Record<string, string> = {
   'su-kien': 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
 };
 
-/** dd/mm/yyyy from the stored `YYYY-MM-DD HH:MM:SS`. */
+/** dd/mm/yyyy from the stored `YYYY-MM-DD HH:MM:SS`, which is already Vietnam time: its date is the day to show. */
 export function formatPostDate(value: string): string {
-  const d = new Date(value.replace(' ', 'T') + (value.includes('T') ? '' : 'Z'));
-  if (Number.isNaN(d.getTime())) return value.slice(0, 10);
-  return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? '');
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(value ?? '');
 }
 
 /** `priority`: the card is above the fold, so its cover is the page's largest

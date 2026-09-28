@@ -1,3 +1,4 @@
+import { vnDaysSince } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
@@ -108,7 +109,7 @@ export async function remindBill(env: Env, billId: number, opts: { respectMaxRem
   const { results } = await env.DB.prepare(RECIPIENT_SELECT).bind(billId).all<RecipientRow>();
 
   const due = results.filter((r) => {
-    const daysOverdue = Math.floor((Date.now() - new Date(r.bill_date).getTime()) / 86_400_000);
+    const daysOverdue = vnDaysSince(r.bill_date);
     if (daysOverdue <= threshold) return false;
     // 0 means unlimited.
     if (opts.respectMaxReminders && maxReminders > 0 && r.reminder_count >= maxReminders) return false;
@@ -116,7 +117,7 @@ export async function remindBill(env: Env, billId: number, opts: { respectMaxRem
   });
 
   const messages: MailMessage[] = due.map((r) => {
-    const daysOverdue = Math.floor((Date.now() - new Date(r.bill_date).getTime()) / 86_400_000);
+    const daysOverdue = vnDaysSince(r.bill_date);
     const { subject, html } = templates.reminder(
       {
         memberName: r.full_name,
@@ -144,7 +145,7 @@ export async function remindBill(env: Env, billId: number, opts: { respectMaxRem
     due.map((r) => ({
       memberId: r.member_id,
       amount: r.amount,
-      daysOverdue: Math.floor((Date.now() - new Date(r.bill_date).getTime()) / 86_400_000),
+      daysOverdue: vnDaysSince(r.bill_date),
     })),
   );
 
@@ -159,7 +160,7 @@ export async function remindBill(env: Env, billId: number, opts: { respectMaxRem
           r.member_id,
         ),
       ),
-      env.DB.prepare("UPDATE bills SET reminder_sent_at = datetime('now') WHERE id = ?").bind(billId),
+      env.DB.prepare("UPDATE bills SET reminder_sent_at = datetime('now', '+7 hours') WHERE id = ?").bind(billId),
     ]);
   }
 

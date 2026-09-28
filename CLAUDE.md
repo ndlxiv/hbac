@@ -199,6 +199,16 @@ A bill re-split (amount, people or payer) after approval goes back to
 a current member; alumni edit only the description and date; approving
 re-checks that nobody on the bill has left or been locked.
 
+**Time is Vietnam time, everywhere** (decided 28/09/2026, migration 0021). Every
+instant is stored as `YYYY-MM-DD HH:MM:SS` in Vietnam time (defaults
+`datetime('now', '+7 hours')`), next to the wall-clock and calendar-day columns
+(event start, bill date, due date) that always were. The only conversions live
+in `shared/contract/src/time.ts`: `vnIso` (stored → ISO with `+07:00`, what the
+API sends), `vnMs`, `vnStamp`, `vnDate`, `vnDaysSince`. A test fails on any
+`'now'` in SQL without `'+7 hours'`, on a stored time sent out with `Z`, and on
+a migration from 0021 on that defaults to UTC. Epoch-based values (token expiry,
+the QR's 30 s life, live tickets) are timezone-free and unaffected.
+
 A bill's date must be a real calendar day and its description at most 500
 characters (`sanitizeBillBasics`); a member's own bank number is digits (or
 the letters of an alias account), spaces and dashes dropped

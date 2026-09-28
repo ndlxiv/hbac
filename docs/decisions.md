@@ -8,6 +8,16 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-28: One timezone: Vietnam time, stored
+
+- Every time the system records is stored in **Vietnam time**, not only shown
+  or exported in it: the club analyses its year in Looker Studio and Power BI,
+  and one timezone end to end removes a whole class of off-by-7-hours errors
+  (a bill made at 01:00 dated yesterday, a month's first hours counted in the
+  previous month).
+- Done by rebuilding every table in one migration (0021) while production still
+  held almost no data; UTC instants were shifted by +7 hours.
+
 ## 2026-09-28: Documents page and activity statistics
 
 - **Tài liệu** (`/docs`): the club's processes, forms, guides and rules, for

@@ -192,7 +192,7 @@ export async function deleteProjectRow(db: D1Database, id: number): Promise<numb
 /** Archives a project (read-only from now on) or reopens it. */
 export async function setProjectArchived(db: D1Database, id: number, archived: boolean): Promise<void> {
   await db.batch([
-    db.prepare(`UPDATE projects SET archived_at = ${archived ? "datetime('now')" : 'NULL'} WHERE id = ?`).bind(id),
+    db.prepare(`UPDATE projects SET archived_at = ${archived ? "datetime('now', '+7 hours')" : 'NULL'} WHERE id = ?`).bind(id),
     bump(db),
   ]);
 }
@@ -276,7 +276,7 @@ export async function updateTaskRow(db: D1Database, id: number, t: TaskInput, by
   const stmts: D1PreparedStatement[] = [
     db
       .prepare(
-        `UPDATE tasks SET title = ?, description = ?, priority = ?, due_date = ?, links = ?, updated_at = datetime('now')
+        `UPDATE tasks SET title = ?, description = ?, priority = ?, due_date = ?, links = ?, updated_at = datetime('now', '+7 hours')
          WHERE id = ?`,
       )
       .bind(t.title, t.description, t.priority, t.dueDate, JSON.stringify(t.links), id),
@@ -309,8 +309,8 @@ export async function moveTaskRow(
   const [update] = await db.batch([
     db
       .prepare(
-        `UPDATE tasks SET status = ?, updated_at = datetime('now'),
-                done_at = CASE WHEN ? = 'done' THEN datetime('now') ELSE NULL END
+        `UPDATE tasks SET status = ?, updated_at = datetime('now', '+7 hours'),
+                done_at = CASE WHEN ? = 'done' THEN datetime('now', '+7 hours') ELSE NULL END
          WHERE id = ? AND status = ?`,
       )
       .bind(to, to, id, from),
@@ -339,7 +339,7 @@ export async function commenterIds(db: D1Database, taskId: number): Promise<numb
 export async function insertComment(db: D1Database, taskId: number, by: number, body: string): Promise<void> {
   await db.batch([
     db.prepare("INSERT INTO task_activity (task_id, member_id, kind, body) VALUES (?, ?, 'comment', ?)").bind(taskId, by, body),
-    db.prepare("UPDATE tasks SET updated_at = datetime('now') WHERE id = ?").bind(taskId),
+    db.prepare("UPDATE tasks SET updated_at = datetime('now', '+7 hours') WHERE id = ?").bind(taskId),
     bump(db),
   ]);
 }
@@ -362,7 +362,7 @@ export async function tasksDueOn(db: D1Database, date: string): Promise<Array<{ 
          AND NOT EXISTS (
            SELECT 1 FROM notifications n
            WHERE n.member_id = ta.member_id AND n.kind = 'TASK_DUE' AND n.link = '/tasks?task=' || t.id
-             AND n.created_at > datetime('now', '-20 hours'))`,
+             AND n.created_at > datetime('now', '+7 hours', '-20 hours'))`,
     )
     .bind(date)
     .all<{ id: number; title: string; member_id: number }>();

@@ -16,9 +16,9 @@ const expected = new Map([
   [4, new Set([6])],
 ]);
 const checkins: CheckinFacts[] = [
-  { event_id: 1, member_id: 5, checked_in_at: '2026-09-01 12:05:00' }, // 19:05, on time
-  { event_id: 2, member_id: 5, checked_in_at: '2026-09-08 12:40:00' }, // 19:40, late
-  { event_id: 4, member_id: 5, checked_in_at: '2026-09-25 01:00:00' }, // not expected, came anyway
+  { event_id: 1, member_id: 5, checked_in_at: '2026-09-01 19:05:00' }, // on time (stored in Vietnam time)
+  { event_id: 2, member_id: 5, checked_in_at: '2026-09-08 19:40:00' }, // late
+  { event_id: 4, member_id: 5, checked_in_at: '2026-09-25 08:00:00' }, // not expected, came anyway
 ];
 
 describe('attendance', () => {
@@ -40,9 +40,9 @@ describe('tasks', () => {
   it('counts finished on time against the deadline in Vietnam, and open overdue ones', () => {
     const s = taskStatsFor(
       [
-        { status: 'done', due_date: '2026-09-10', done_at: '2026-09-10 16:30:00' }, // 23:30 on the 10th in Vietnam: on time
-        { status: 'done', due_date: '2026-09-10', done_at: '2026-09-10 17:30:00' }, // 00:30 on the 11th: late
-        { status: 'done', due_date: null, done_at: '2026-09-12 01:00:00' },
+        { status: 'done', due_date: '2026-09-10', done_at: '2026-09-10 23:30:00' }, // 23:30 on the 10th: on time
+        { status: 'done', due_date: '2026-09-10', done_at: '2026-09-11 00:30:00' }, // 00:30 on the 11th: late
+        { status: 'done', due_date: null, done_at: '2026-09-12 08:00:00' },
         { status: 'doing', due_date: '2026-09-20', done_at: null },
         { status: 'todo', due_date: '2026-10-20', done_at: null },
       ],

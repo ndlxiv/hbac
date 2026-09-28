@@ -1,4 +1,5 @@
 import type { AppNotification, NotificationKind } from '@hbac/contract';
+import { vnIso } from '@hbac/contract';
 
 /**
  * The caller's own inbox.
@@ -30,7 +31,7 @@ const toNotification = (r: NotificationRow): AppNotification => ({
   body: r.body,
   link: r.link,
   // D1 returns 'YYYY-MM-DD HH:MM:SS' in UTC; make it unambiguous for the client.
-  createdAt: `${r.created_at.replace(' ', 'T')}Z`,
+  createdAt: vnIso(r.created_at),
   read: r.read_at !== null,
   requiresAck: r.requires_ack === 1,
 });
@@ -64,7 +65,7 @@ export async function markRead(db: D1Database, memberId: number, ids: number[] |
   if (ids === 'all') {
     await db
       // An announcement that asked for confirmation is read only when opened or confirmed.
-      .prepare("UPDATE notifications SET read_at = datetime('now') WHERE member_id = ? AND read_at IS NULL AND requires_ack = 0")
+      .prepare("UPDATE notifications SET read_at = datetime('now', '+7 hours') WHERE member_id = ? AND read_at IS NULL AND requires_ack = 0")
       .bind(memberId)
       .run();
     return;
@@ -72,7 +73,7 @@ export async function markRead(db: D1Database, memberId: number, ids: number[] |
   if (ids.length === 0) return;
   await db
     .prepare(
-      `UPDATE notifications SET read_at = datetime('now')
+      `UPDATE notifications SET read_at = datetime('now', '+7 hours')
        WHERE member_id = ? AND read_at IS NULL AND id IN (${ids.map(() => '?').join(',')})`,
     )
     .bind(memberId, ...ids)

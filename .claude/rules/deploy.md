@@ -102,6 +102,19 @@ Bot Fight Mode stays **off** (Security → Bots): it injects an inline script
 the CSP rightly refuses. Cloudflare Web Analytics stays on; the CSP allows
 `static.cloudflareinsights.com` (script) and `cloudflareinsights.com` (connect).
 
+## Migrations that rebuild tables (0021 and any like it)
+
+A failed migration is **not** rolled back reliably (seen locally: a half-applied
+file left tables missing). Before applying one to production:
+
+1. Export a backup (`wrangler d1 export hbac --remote --output …`) and restore
+   it once locally with `sqlite3` (D1 local import can refuse the dump's table
+   order because of foreign keys).
+2. Note a Time Travel bookmark: `npx wrangler d1 time-travel info hbac`. If the
+   migration fails, `npx wrangler d1 time-travel restore hbac --bookmark=<it>`
+   puts the whole database back to that instant.
+3. Apply, then check row counts per table against the backup.
+
 ## Live check-in channel (Durable Object)
 
 `api/wrangler.toml` binds `EVENT_LIVE` to the class `EventLive` (SQLite-backed,

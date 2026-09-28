@@ -1,4 +1,4 @@
-import { SITE_SECTIONS, type Me, type SiteContent, type SiteContentForEdit, type SiteSection } from '@hbac/contract';
+import { SITE_SECTIONS, type Me, type SiteContent, type SiteContentForEdit, type SiteSection, vnIso } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import { badRequest } from '../lib/errors';
@@ -21,7 +21,7 @@ export async function getSiteContentForEdit(env: Env): Promise<SiteContentForEdi
   ]);
   const updated = Object.fromEntries(SITE_SECTIONS.map((s) => [s, null])) as SiteContentForEdit['updated'];
   for (const r of results) {
-    if (SITE_SECTIONS.includes(r.section)) updated[r.section] = { by: r.full_name, at: `${r.updated_at.replace(' ', 'T')}Z` };
+    if (SITE_SECTIONS.includes(r.section)) updated[r.section] = { by: r.full_name, at: vnIso(r.updated_at) };
   }
   return { content, updated };
 }
@@ -32,7 +32,7 @@ export async function updateSiteContent(env: Env, me: Me, section: unknown, data
   const clean = sanitizeSection(s, data);
 
   await env.DB.prepare(
-    `INSERT INTO site_content (section, data, updated_by, updated_at) VALUES (?, ?, ?, datetime('now'))
+    `INSERT INTO site_content (section, data, updated_by, updated_at) VALUES (?, ?, ?, datetime('now', '+7 hours'))
      ON CONFLICT(section) DO UPDATE SET data = excluded.data, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
   )
     .bind(s, JSON.stringify(clean), Number(me.memberId))

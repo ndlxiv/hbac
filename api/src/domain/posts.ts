@@ -223,7 +223,7 @@ export async function updatePost(env: Env, actor: Member, postId: number, data: 
   try {
     const res = await env.DB.prepare(
       `UPDATE posts SET slug = ?, title = ?, excerpt = ?, body = ?, cover_url = ?, category = ?,
-              updated_at = datetime('now')
+              updated_at = datetime('now', '+7 hours')
        WHERE id = ?`,
     ).bind(v.slug, v.title, v.excerpt, v.body, v.coverUrl, v.category, postId).run();
     if (res.meta.changes === 0) throw notFound('Không tìm thấy bài viết.');
@@ -242,12 +242,12 @@ export async function setPostStatus(env: Env, actor: Member, postId: number, pub
   const res = published
     ? await env.DB.prepare(
         `UPDATE posts SET status = 'PUBLISHED',
-                published_at = COALESCE(published_at, datetime('now')),
-                updated_at = datetime('now')
+                published_at = COALESCE(published_at, datetime('now', '+7 hours')),
+                updated_at = datetime('now', '+7 hours')
          WHERE id = ?`,
       ).bind(postId).run()
     : await env.DB.prepare(
-        `UPDATE posts SET status = 'DRAFT', updated_at = datetime('now') WHERE id = ?`,
+        `UPDATE posts SET status = 'DRAFT', updated_at = datetime('now', '+7 hours') WHERE id = ?`,
       ).bind(postId).run();
 
   if (res.meta.changes === 0) throw notFound('Không tìm thấy bài viết.');

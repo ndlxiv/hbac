@@ -1,4 +1,5 @@
 import type { BillDetail, BillSplitDetail, Me, UpdateBillInput } from '@hbac/contract';
+import { vnIso } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { can } from './rbac';
 import { logEvent } from '../db/log';
@@ -149,7 +150,7 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
     tag: names ? toTag(names) : null,
     attachments,
     canAttach: mayAttach(actor, bill),
-    ...(bill.reimbursed_at ? { reimbursedAt: `${bill.reimbursed_at.replace(' ', 'T')}Z`, reimbursedByName: names?.reimbursed_by_name ?? '' } : {}),
+    ...(bill.reimbursed_at ? { reimbursedAt: vnIso(bill.reimbursed_at), reimbursedByName: names?.reimbursed_by_name ?? '' } : {}),
     canMarkReimbursed: approver && bill.kind === 'reimburse' && bill.status === 'OPEN' && !ownReimbursementProblem(actor, bill),
     description: bill.description,
     total: bill.total_amount,
@@ -323,7 +324,7 @@ export async function cancelBill(
   // query whitelists OPEN/DONE, so a cancelled bill drops out of the ledger
   // and out of the reminder sweep without any of them needing to change.
   await env.DB.prepare(
-    `UPDATE bills SET status = 'CANCELLED', cancelled_at = datetime('now'), cancelled_by = ?, cancel_reason = ?
+    `UPDATE bills SET status = 'CANCELLED', cancelled_at = datetime('now', '+7 hours'), cancelled_by = ?, cancel_reason = ?
      WHERE id = ? AND status IN ('OPEN', 'DONE', 'PENDING_APPROVAL')`,
   ).bind(Number(actor.memberId), text, billId).run();
 

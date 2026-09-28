@@ -13,3 +13,4 @@ export * from './video.js';
 export * from './money.js';
 export * from './activity.js';
 export * from './docs.js';
+export * from './time.js';

@@ -1,3 +1,4 @@
+import { VN_OFFSET_MS } from '@hbac/contract';
 import type {
   AgingBucket, DashboardData, DebtItem, Me, MemberDebts, MonthlyPoint, PendingBill,
   PendingCounts, PendingPayment, UnpaidDebtSummaryRow, UnsettledShare,
@@ -94,8 +95,10 @@ export async function getMyDebts(env: Env, member: Me): Promise<MemberDebts> {
 /** The last `count` months as 'YYYY-MM', oldest first, including the current one. */
 export function recentMonths(count: number, now = new Date()): string[] {
   const out: string[] = [];
+  // Months of the Vietnam calendar: on the 1st before 07:00 the UTC month is still the previous one.
+  const vn = new Date(now.getTime() + VN_OFFSET_MS);
   for (let i = count - 1; i >= 0; i--) {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    const d = new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth() - i, 1));
     out.push(d.toISOString().slice(0, 7));
   }
   return out;
@@ -250,9 +253,9 @@ async function getAging(env: Env, threshold: number): Promise<AgingBucket[]> {
   const { results } = await env.DB.prepare(`
     SELECT
       CASE
-        WHEN julianday('now') - julianday(b.bill_date) <= ?      THEN 'current'
-        WHEN julianday('now') - julianday(b.bill_date) <= ? + 7  THEN 'd1_7'
-        WHEN julianday('now') - julianday(b.bill_date) <= ? + 30 THEN 'd8_30'
+        WHEN julianday('now', '+7 hours') - julianday(b.bill_date) <= ?      THEN 'current'
+        WHEN julianday('now', '+7 hours') - julianday(b.bill_date) <= ? + 7  THEN 'd1_7'
+        WHEN julianday('now', '+7 hours') - julianday(b.bill_date) <= ? + 30 THEN 'd8_30'
         ELSE 'd30_plus'
       END AS bucket,
       SUM(s.amount) AS amount,
