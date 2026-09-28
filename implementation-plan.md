@@ -46,7 +46,7 @@ ai đọc thông báo. Không dùng được hoặc sai theo thời gian:
 
 ## Phần 0. Hệ thống ghi thời gian theo giờ Việt Nam (anh chốt 28/09/2026)
 
-> **ĐÃ LÀM** (branch `feat/vn-time`, migration `0021`, chưa deploy). Migration sinh tự động từ schema (27 bảng); thử trên
+> **ĐÃ LÊN PRODUCTION** 28/09/2026 (branch `feat/vn-time`, migration `0021`, version `a2922796`). Migration sinh tự động từ schema (27 bảng); thử trên
 > bản sao DB benchmark và DB dev: số dòng 30 bảng khớp, mốc UTC cộng đúng 7 giờ (kể cả qua ngày), giờ/ngày vốn là giờ VN
 > giữ nguyên, khoá ngoại, toàn vẹn, 32 index và bộ đếm ID đúng. E2E 16/16 (check-in, muộn, thông báo, bill và số ngày
 > quá hạn, ngày trả, task, thống kê tháng, nhật ký, cron, giao diện kể cả máy đặt múi giờ khác). Khi làm, sửa thêm:

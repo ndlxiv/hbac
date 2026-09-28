@@ -11,13 +11,13 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | Site | https://hbac.io.vn (địa chỉ cũ https://hbac.ndlxiv.workers.dev vẫn chạy, không chuyển hướng) |
 | Repo | github.com/ndlxiv/hbac (private), deploy từ `main` |
 | Worker | `hbac` |
-| D1 | `hbac`, id `034adf7d-3b4d-4fc7-8c27-3167fcce6a86` (APAC), migration tới `0020` |
+| D1 | `hbac`, id `034adf7d-3b4d-4fc7-8c27-3167fcce6a86` (APAC), migration tới `0021` |
 | KV | `CACHE`, id `f55b12e2bb5c4d93a40c42aa1ea41321` |
 | R2 | `hbac-media` (ảnh bài viết) |
 | Cron | `0 2 * * *` nhắc nợ và nhắc hạn task · `0 13 * * *` digest duyệt (UTC, tức 09:00 và 20:00 giờ VN) |
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
 
-Production: `main` tới commit `d4006a7` (deploy 28/09/2026, version `29a16dc0`).
+Production: `main` tới commit `3291e52` (deploy 28/09/2026, version `a2922796`).
 Dữ liệu: 1 tài khoản admin, 1 bài viết. **Chưa có dữ liệu tài chính thật.**
 
 Bản sao lưu D1 trước mỗi lần chạy migration nằm ở `.playwright-mcp/prod-backup-*.sql`
@@ -32,6 +32,13 @@ npm run build && npm run dev             # http://localhost:8787
 
 npm run deploy                           # build + wrangler deploy
 ```
+
+## Lên production 28/09/2026 (đợt 3): mọi thời gian theo giờ Việt Nam
+
+Migration `0021` dựng lại 27 bảng, cộng 7 giờ vào mọi mốc UTC cũ; code mới trả giờ kèm `+07:00`. Trước khi chạy: sao lưu
+`.playwright-mcp/prod-backup-before-0021-20260928-1202.sql` (đã khôi phục thử, chạy thử migration trên chính bản đó trong
+một giao dịch) và mốc Time Travel `0000009d-00000001-000050f4-95a573e8bd8c22b881e338ef6dc10d8f`. Sau khi chạy: số dòng
+30 bảng khớp bản sao lưu, bộ đếm ID giữ nguyên.
 
 ## Lên production 28/09/2026 (đợt 2)
 
