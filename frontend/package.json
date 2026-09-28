@@ -13,7 +13,6 @@
     "@hbac/contract": "*",
     "@hookform/resolvers": "^3.10.0",
     "@tanstack/react-query": "^5.62.7",
-    "heic2any": "^0.0.4",
     "lucide-react": "^0.468.0",
     "qrcode-generator": "^2.0.4",
     "react": "^18.3.1",

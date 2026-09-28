@@ -116,14 +116,19 @@ export function ReceiptPicker({ files, onChange }: { files: File[]; onChange: (f
     const picked = sortPicked(list, MAX_RECEIPTS - files.length - pending, toast);
     const images = picked.filter((f) => !isPdf(f.type)).length;
     setPending((n) => n + images);
+    // Each addition updates `latest` at once: the parent re-renders later, and a
+    // second file finishing first must not overwrite the first.
+    const push = (f: File) => {
+      latest.current = [...latest.current, f];
+      onChange(latest.current);
+    };
     for (const f of picked) {
       if (isPdf(f.type)) {
-        onChange([...latest.current, f]);
+        push(f);
         continue;
       }
       try {
-        const ready = await normalizeImage(f);
-        onChange([...latest.current, ready]);
+        push(await normalizeImage(f));
       } catch (e) {
         toast.error(e instanceof Error ? e.message : `Không đọc được ảnh ${f.name}.`);
       } finally {

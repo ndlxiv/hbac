@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan W:** Minh chứng nhận mọi định dạng ảnh phổ biến, kể cả HEIC của iPhone (yêu cầu 28/09/2026, CHỜ DUYỆT)
+- **Plan W:** Minh chứng nhận mọi định dạng ảnh phổ biến, chụp thẳng từ camera (yêu cầu 28/09/2026, ĐÃ LÀM, lên staging)
 - **Plan V:** Bản staging cho thành viên thử (mọi mail về một địa chỉ), và khoá Tạo bill khi chưa khai đủ tài khoản ngân hàng (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan U:** Dữ liệu cho phân tích BI (Looker Studio, Power BI): sửa nền dữ liệu, tách ban, kỳ thời gian tự khai báo, xuất dữ liệu giờ VN (yêu cầu 28/09/2026, ĐÃ DUYỆT; phần 0 đã lên production, phần 1–3 chưa làm)
 - **Plan T:** Điểm danh QR hiện tên tức thì trên màn chiếu (WebSocket qua Durable Object) (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
@@ -72,10 +72,12 @@ phòng là báo người dùng chuyển ảnh sang JPG trên máy đó.
   HEIC, TIFF: xem trước hiện ảnh, tải lên thành công, server lưu WebP; PDF và file
   hỏng xử lý đúng.
 
-## Anh cần quyết
+## Anh đã chốt (28/09/2026)
 
-- Có chấp nhận `heic2any` (329 KB, chỉ tải khi có người chọn HEIC trên Chrome) không?
-  Không dùng thì trên Chrome người dùng phải tự đổi HEIC sang JPG.
+- Thêm nút "Chụp" mở thẳng camera trên điện thoại.
+- `heic2any` cần `unsafe-eval` (và worker từ `blob:`), CSP chặn đúng. Anh chọn
+  **phương án C**: HEIC trên Chrome/Edge báo "đổi sang JPG"; Safari/iPhone đọc
+  HEIC bình thường. Không dùng khung cách ly, không nới CSP.
 
 # Plan V: Staging cho thành viên thử, và khoá Tạo bill khi thiếu tài khoản
 

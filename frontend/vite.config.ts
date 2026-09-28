@@ -28,9 +28,8 @@ export default defineConfig({
           // every returning member's cache.
           if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
           if (id.includes('node_modules/lucide-react/')) return 'icons';
-          // Decoders for iPhone photos (HEIC) and scans (TIFF) in browsers that
-          // cannot read them (Plan W): loaded only when such a file is picked.
-          if (id.includes('node_modules/heic2any/')) return 'heic';
+          // The TIFF decoder for browsers that cannot read scans (Plan W):
+          // loaded only when such a file is picked.
           if (/node_modules\/(utif|pako)\//.test(id)) return 'tiff';
           // Tables and checklists (GFM) are for club documents only; the news
           // article does not use them, so they are their own small chunk

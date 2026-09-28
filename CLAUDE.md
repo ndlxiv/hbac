@@ -448,7 +448,12 @@ A reimbursement has no splits, so every member-debt query, all of which join
   requester's account: the one place a member's bank details reach someone else,
   and only holders of `bills.approve` (decided 28/09/2026).
 - Any bill can carry up to 5 **receipts** (images shrunk in the browser, or
-  PDF; sniffed by bytes) and a link to an **event or a project** (costs per
+  PDF; sniffed by bytes). Any picture the browser can read is accepted (JPEG,
+  PNG, WebP, GIF, AVIF, BMP, TIFF via a lazy decoder, HEIC in Safari) and
+  converted to WebP/JPEG as it is picked, so it previews; the server still
+  stores only JPEG/PNG/WebP/GIF/PDF. HEIC in Chrome/Edge is refused with a
+  "convert to JPG" message: its decoders need eval (decided 28/09/2026). Phones
+  get a "Chụp" tile that opens the rear camera and a link to an **event or a project** (costs per
   event on the dashboard).
 - **Receipts are private**: R2 keys `receipt/<sha256>.<ext>`, which the public
   media route (`img/…` only) never serves; read through `getBillAttachment`

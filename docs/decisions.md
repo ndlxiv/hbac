@@ -8,6 +8,15 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-28: Receipts in any picture format, but no HEIC decoder
+
+Receipts accept any picture the browser can read, converted to WebP/JPEG as
+they are picked, plus a camera tile on phones. HEIC (iPhone photos) works in
+Safari, which reads it natively; in Chrome and Edge it is refused with a
+"convert to JPG" message. Every browser HEIC decoder found (heic2any, libheif)
+needs `unsafe-eval` or a blob worker; the user chose not to loosen the CSP nor
+to isolate the decoder in a sandboxed frame.
+
 ## 2026-09-28: The workers.dev address is switched off
 
 `workers_dev = false` (and `preview_urls = false`) for production and staging,
