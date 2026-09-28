@@ -1,6 +1,7 @@
 # Implementation Plans
 
-- **Plan AA:** Ảnh đại diện cho từng thành viên (yêu cầu 29/09/2026, CHỜ DUYỆT)
+- **Plan AB:** Gửi mail HTML theo danh sách, và tự gửi mail khi có người điền Google Form (yêu cầu 29/09/2026, CHỜ DUYỆT)
+- **Plan AA:** Ảnh đại diện cho từng thành viên (yêu cầu 29/09/2026, ĐÃ CHỐT: link không đoán được, chỉ chính người đó đổi)
 - **Plan Z:** Soạn bài: căn lề, dán từ Google Docs, bảng, hẹn giờ đăng, sửa Ctrl+Z (yêu cầu 28/09/2026, ĐÃ DUYỆT cả 7 cải tiến, lên staging)
 - **Plan Y:** Đưa Công cụ và Tác vụ tự động ra khỏi Cài đặt, về đúng chỗ theo RBAC (yêu cầu 28/09/2026, ĐÃ DUYỆT, lên staging)
 - **Plan X:** Cấu hình tác vụ theo giờ, Thống kê 2 tab theo quyền và ban, trang Thành viên, Nội dung trang vào Cài đặt, làm lại màn đăng bài (yêu cầu 28/09/2026, ĐÃ DUYỆT; X1 X2-theo-quyền X4 X5 và bỏ trang Thành viên đã lên staging, phần theo ban chờ Plan U phần 1)
@@ -29,6 +30,52 @@
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
 
 ---
+
+# Plan AB: Mail HTML theo danh sách, và mail tự động khi có người điền form
+
+Yêu cầu 29/09/2026: "tính khả thi của tính năng gửi mail html theo danh sách cung cấp kết hợp với
+sheet khi có người điền form sẽ bật trigger gửi mail". Anh chọn cách **B** (hệ thống tự đọc Sheet,
+chấp nhận chậm vài phút) vì mỗi form mới cài đơn giản.
+
+## Phần 1. Gửi mail theo danh sách
+
+- Màn **Gửi mail** (quyền mới `mail.campaigns` "Gửi mail hàng loạt và form tự động").
+- Tạo một đợt gửi: tiêu đề mail, nội dung soạn bằng trình soạn bài viết (Plan Z: căn lề, bảng, ảnh,
+  dán từ Docs), danh sách người nhận: **dán, tải CSV, hoặc link Google Sheet**. Mỗi cột thành một biến
+  (`{{Họ tên}}`, `{{Đội}}`). Nội dung đặt trong khung mail của CLB, style viết thẳng để hiện đúng trên
+  Gmail và Outlook.
+- Xem trước theo từng người, **gửi thử cho mình**, rồi gửi. Mail vào hàng đợi, gửi dần ở phía sau
+  (không cần mở trang chờ); màn đợt gửi hiện đã gửi / lỗi / đang chờ từng người, gửi lại người lỗi.
+- Tôn trọng hạn mức mail/ngày: chạm giới hạn thì tạm dừng, hôm sau gửi tiếp.
+
+## Phần 2. Mail tự động khi có người điền form
+
+- **Một lần đầu (admin)**: tạo service account Google, nhập khoá vào Worker (secret). Em viết hướng
+  dẫn từng bước; hệ thống hiện email của service account để chia sẻ Sheet.
+- **Mỗi form**: chia sẻ Sheet câu trả lời cho email đó (quyền xem), dán link vào hệ thống, chọn cột
+  email và tên, soạn mail (có biến theo cột), chọn gửi xác nhận cho người điền và/hoặc báo ban tổ chức.
+- Bật form thì **các câu trả lời đã có không bị gửi**; chỉ lượt điền mới. Hệ thống kiểm tra mỗi 5 phút,
+  không gửi trùng một lượt điền, giới hạn số mail mỗi ngày cho từng form.
+- Màn form tự động hiện lần đọc gần nhất và lỗi (Sheet bị thu hồi quyền, khoá hết hạn) để sửa ngay.
+
+## An toàn và dữ liệu
+
+- Không có cổng mới nào từ Internet vào hệ thống: hệ thống chỉ gọi ra Google. Ranh giới công khai
+  giữ nguyên.
+- Người ngoài CLB: chỉ lưu email, tên, dấu của lượt điền để chống trùng; tự xoá sau 90 ngày.
+- Mail chỉ gửi tới địa chỉ có trong danh sách hoặc người vừa điền form; có dòng "vì sao bạn nhận mail
+  này" cuối mail.
+- Trên staging mọi mail về hộp thư của anh, thử thoải mái.
+
+## Kỹ thuật
+
+Bảng mới (migration): đợt gửi, người nhận của đợt, form theo dõi, lượt điền đã xử lý. Hàng đợi:
+Cloudflare Queues (gói Free, 10.000 thao tác/ngày) hoặc bảng D1 + cron; cron 5 phút cho form. Đăng
+nhập Google bằng JWT ký RS256 trong Worker (WebCrypto), không thêm thư viện.
+
+## Công sức
+
+Phần 1 khoảng 2–3 ngày, phần 2 khoảng 2 ngày, cộng test; khoảng 1 tuần.
 
 # Plan AA: Ảnh đại diện
 
