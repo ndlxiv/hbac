@@ -6,6 +6,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
 import { qk } from './keys';
+import { every } from '../lib/jitter';
 
 /**
  * Data access for the screens.
@@ -121,7 +122,7 @@ export function usePendingCounts() {
     queryFn: () => api().getPendingCounts(),
     enabled: Boolean(token),
     // Drives the nav dot, so it should not go stale while the app is open.
-    refetchInterval: 60_000,
+    refetchInterval: every(60_000),
   });
 }
 
@@ -208,7 +209,7 @@ export function useMyProfile() {
     queryKey: qk.me,
     queryFn: () => api().getMyProfile(),
     enabled: Boolean(token),
-    refetchInterval: 5 * 60_000,
+    refetchInterval: every(5 * 60_000),
     // Off app-wide, but this is the one query where coming back to the tab is
     // exactly when a stale answer would show the wrong nav.
     refetchOnWindowFocus: true,
@@ -724,7 +725,7 @@ export function useEvents() {
 
 /** The report; refreshed every few seconds while its page is open (poll), so check-ins appear as they happen. */
 export function useEvent(id: number, poll = true) {
-  return useQuery({ queryKey: qk.event(id), queryFn: () => api().getEvent(id), refetchInterval: poll ? 5000 : false });
+  return useQuery({ queryKey: qk.event(id), queryFn: () => api().getEvent(id), refetchInterval: poll ? every(5000) : false });
 }
 
 export function useSaveEvent() {
@@ -790,7 +791,7 @@ export function useTasks() {
       return next.cards || !held ? next : held;
     },
     enabled: Boolean(token) && !isAlumni,
-    refetchInterval: 15_000,
+    refetchInterval: every(15_000),
     refetchOnWindowFocus: true,
   });
 }
@@ -822,7 +823,7 @@ export function useTask(id: number | null) {
     queryKey: qk.task(id ?? 0),
     queryFn: () => api().getTask(id!),
     enabled: id !== null,
-    refetchInterval: 15_000,
+    refetchInterval: every(15_000),
     refetchOnWindowFocus: true,
   });
 }
