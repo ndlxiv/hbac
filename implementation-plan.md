@@ -44,12 +44,47 @@ ai đọc thông báo. Không dùng được hoặc sai theo thời gian:
 5. **`system_log` viết cho người đọc** (người làm lưu bằng tên, chi tiết chữ tự do, chỉ admin đọc): không làm nguồn BI.
 6. **Múi giờ lẫn lộn**: ~30 cột mốc thời điểm lưu UTC; giờ sự kiện, ngày bill, hạn task, ngày gen lưu giờ VN.
 
+## Phần 0. Hệ thống ghi thời gian theo giờ Việt Nam (anh chốt 28/09/2026)
+
+Mọi mốc thời gian **lưu trong DB** là giờ Việt Nam, không chỉ khi xuất ra.
+
+- **Phạm vi đo được:** 24 giá trị mặc định `datetime('now')` (UTC) trên ~20 bảng, 21 chỗ trong code ghi hoặc so sánh
+  thời gian, 13 chỗ chuyển thời gian ra ngoài theo kiểu UTC (thêm `Z`). Ngày bắt đầu gen đang lấy ngày UTC
+  (`date('now')`): từ 0h đến 7h sáng ghi lùi một ngày, cùng loại lỗi ngày bill đã sửa.
+- **Định dạng lưu:** `YYYY-MM-DD HH:MM:SS` giờ Việt Nam, cùng kiểu với giờ sự kiện, ngày bill, hạn task đang có. Cả DB
+  chỉ còn một múi giờ.
+- **Giá trị mặc định:** SQLite không cho sửa mặc định của cột có sẵn, nên một migration **dựng lại ~20 bảng** với mặc
+  định `datetime('now', '+7 hours')` (tạo bảng mới, chép dữ liệu, cộng 7 giờ vào các cột mốc cũ, dựng lại index và
+  khoá ngoại, đổi tên). Production gần như chưa có dữ liệu nên đây là lúc rẻ nhất; sao lưu D1 và khôi phục thử trước khi chạy.
+- **Trong code:** một hằng duy nhất cho "bây giờ theo giờ VN" trong SQL và một hàm duy nhất chuyển ra ISO có
+  `+07:00` (thay 13 chỗ thêm `Z`). Các phép so sánh kiểu "trong 20 giờ qua" đổi theo cùng hằng.
+- **Không đổi:** những thứ tính bằng số giây/mili giây tuyệt đối (hạn token đăng nhập, mã QR sống 30 giây, hạn KV,
+  vé kênh trực tiếp) không phụ thuộc múi giờ nên giữ nguyên.
+- **Khoá bằng test:** không còn `datetime('now')` nào thiếu `+7 hours` trong code và migration mới; không còn chỗ nào
+  ghép `Z`; mỗi bảng có mốc thời gian đều có mặc định giờ VN; một test đổi giờ hệ thống sang 0h–7h sáng kiểm các ngày
+  (bill, trả tiền, gen, quá hạn, nhắc hạn) không bị lùi một ngày.
+- **Rủi ro chính:** sót một chỗ còn coi là UTC thì thời gian lệch 7 giờ (quá hạn, nhắc nhở, thống kê theo tháng).
+  Giảm bằng các test trên và chạy lại toàn bộ bộ e2e (dựng lại vì bộ cũ nằm trong thư mục tạm đã mất).
+
 ## Phần 1. Sửa nền dữ liệu (làm trước: dữ liệu mất hôm nay là mất vĩnh viễn)
 
 - **Ban là thực thể riêng** (phương án chốt ở câu 1 bên dưới): bảng `teams` (bền qua các gen, lưu trữ chứ không xoá) và
   `team_members` (chức vụ, ngày vào, ngày rời). Quyền vẫn **chỉ** đến từ vai trò; một test khoá việc không chỗ nào dùng
   ban để kiểm quyền. Thêm kiểu người nhận "Theo ban" cho thông báo và sự kiện (kiểu "Theo vai trò" cũ giữ nguyên),
   "Thêm cả ban" trong dự án lấy theo ban, trình chuyển gen thêm bước xếp ban, màn "Các ban".
+- **Người dùng thấy gì (phương án C):**
+  - Ban nhân sự / admin: màn "Các ban" xếp người vào ban kèm chức vụ, **không tự cấp quyền**; đặt Trưởng/Phó ban thì hệ
+    thống **đề xuất** cấp vai trò gắn với chức vụ, bấm xác nhận mới cấp; đổi hoặc bỏ chức vụ thì đề xuất thu hồi.
+  - Thành viên: vào ban để được tính là người của ban (thông báo và sự kiện "theo ban", "Thêm cả ban" vào dự án); hồ sơ
+    hiện ban và chức vụ; **không thêm quyền nào**.
+  - Người rời CLB: rời mọi ban (ghi ngày rời) cùng lúc với mất vai trò và rời dự án, như hiện nay.
+  - Chuyển gen: thêm bước xếp ban; chức vụ chuyển thì vai trò đi kèm chuyển theo, qua luật chặn vượt quyền.
+- **RBAC vẫn đảm bảo, và chặt hơn:** quyền chỉ đến từ vai trò (test khoá: không chỗ nào dùng ban để kiểm quyền); mọi lần
+  cấp vai trò qua đường ban đi qua `assertCanGrant`; bất biến "luôn còn một Quản trị viên" giữ nguyên; tài liệu giới hạn
+  người đọc vẫn theo vai trò. Chặt hơn vì hôm nay xếp ai vào Ban truyền thông là phải cho luôn quyền sửa trang chủ công
+  khai; sau khi tách thì cấp đúng quyền cần.
+- **Rủi ro lệch chức vụ và vai trò** (thôi làm trưởng ban mà vẫn giữ quyền): đề xuất thu hồi khi đổi chức vụ, và màn
+  "Các ban" có danh sách "chênh lệch" để người quản lý xử lý.
 - **Ban phụ trách** cho sự kiện và dự án: một ban chủ trì cộng các ban phối hợp (câu 3).
 - **Chụp danh sách mời** (`event_invitees`) khi sự kiện bắt đầu hoặc khi có lượt check-in đầu tiên; sau đó tỉ lệ tham gia
   tính theo danh sách đã chụp, không tính lại.
@@ -70,14 +105,10 @@ ai đọc thông báo. Không dùng được hoặc sai theo thời gian:
 
 ## Phần 3. Xuất dữ liệu cho Looker Studio và Power BI
 
-### Múi giờ: chuẩn hoá ở lớp xuất
+### Múi giờ
 
-- **Mọi cột thời gian trong dữ liệu xuất là giờ Việt Nam**: mốc thời điểm dạng `2026-10-01 19:05:00` kèm cột ngày
-  `2026-10-01` để ghép với bảng ngày; không còn cột UTC nào đi ra ngoài.
-- **Không đổi cách lưu trong DB** (em đề xuất): đổi ~30 cột mốc từ UTC sang giờ VN phải sửa mọi chỗ ghi và đọc thời gian
-  trong code (tính quá hạn, nhắc hạn, mã QR sống 30 giây, token hết hạn…), rủi ro sai lệch cao, còn người làm BI không được
-  gì thêm vì họ chỉ thấy dữ liệu xuất. Em ghi rõ trong code cột nào là mốc UTC, cột nào là giờ VN, và một test kiểm mọi
-  cột xuất đều đã đổi về giờ VN.
+DB đã lưu giờ Việt Nam (Phần 0), nên dữ liệu xuất giữ nguyên: mốc thời điểm dạng `2026-10-01 19:05:00`, kèm cột ngày
+`2026-10-01` để ghép với bảng ngày. Không có cột UTC nào trong hệ thống.
 
 ### Bộ dữ liệu (dạng bảng sao, ghép bằng khoá)
 
@@ -123,6 +154,7 @@ tỉ lệ ở lại theo gen…) để các ban tính cùng một cách.
 
 ## Công sức
 
+- Phần 0 (ghi giờ VN trong DB, dựng lại bảng, sửa code, dựng lại bộ e2e): **~2 ngày**.
 - Phần 1 (sửa nền, tách ban): **~4 ngày**.
 - Phần 2 (kỳ thời gian): **~1 ngày**.
 - Phần 3 (xuất dữ liệu, khoá, hướng dẫn BI, từ điển chỉ số): **~2,5 ngày**.
@@ -134,7 +166,7 @@ không phải chuyển dữ liệu.
 
 - Công cụ BI: **Looker Studio và Power BI**.
 - Năm học và các khoảng thời gian: **thành viên tự khai báo** để ghép với dữ liệu hệ thống.
-- **Mọi thời gian chuẩn hoá về giờ Việt Nam.**
+- **Mọi thời gian chuẩn hoá về giờ Việt Nam, ngay ở cách lưu trong DB** (hệ thống ghi thẳng theo giờ VN), không chỉ ở lớp xuất.
 
 ## Cần anh chốt
 
@@ -146,7 +178,8 @@ không phải chuyển dữ liệu.
 5. Dữ liệu xuất: **tên thật cho người có quyền, không cho ai khác (em đề xuất)**, hay luôn dùng mã ẩn danh?
 6. Ai được **khai báo kỳ thời gian** và ai được **tạo khoá xuất dữ liệu**? Em đề xuất một quyền mới `analytics.manage` cho
    cả hai, cấp cho Ban chủ nhiệm hoặc Ban nhân sự.
-7. **Múi giờ**: đồng ý chuẩn hoá ở lớp xuất và giữ cách lưu trong DB (em đề xuất), hay muốn đổi cả cách lưu?
+7. **Trưởng ban có tự thêm/bớt người trong ban mình** được không? Em đề xuất **có**: ở ban không cấp quyền gì nên an toàn;
+   chức vụ Trưởng/Phó ban và vai trò đi kèm vẫn do Ban nhân sự hoặc admin quyết.
 
 ---
 
