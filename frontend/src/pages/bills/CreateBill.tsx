@@ -1,6 +1,8 @@
-import { friendlyError, type BillKind, vnNowString } from '@hbac/contract';
-import { Calculator, Clock, HandCoins, Loader2, Search } from 'lucide-react';
+import { bankComplete, friendlyError, type BillKind, vnNowString } from '@hbac/contract';
+import { Calculator, Clock, HandCoins, Landmark, Loader2, Search } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { paths } from '../../routes/paths';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
@@ -49,6 +51,13 @@ export function CreateBill() {
 
   /** Only current members who can sign in go on a new bill: alumni and locked accounts are hidden from picker and payer alike. */
   const people = useMemo(() => (appData?.members ?? []).filter((m) => m.active && m.status === 'active'), [appData]);
+  // Everyone on the bill transfers to the payer, so creator and payer need a complete bank account.
+  // Your own comes from the session, which Cài đặt updates the moment you save.
+  const bankReady = bankComplete(member);
+  const payers = useMemo(
+    () => people.filter((m) => (m.memberId === member?.memberId ? bankReady : m.bankReady)),
+    [people, member?.memberId, bankReady],
+  );
   const shown = useMemo(() => {
     const needle = fold(q.trim());
     return needle ? people.filter((m) => fold(m.fullName).includes(needle)) : people;
@@ -127,6 +136,8 @@ export function CreateBill() {
     }
   };
 
+  if (!bankReady) return <NeedsBank />;
+
   return (
     <form onSubmit={submit} className="mx-auto max-w-5xl space-y-4">
       <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
@@ -168,7 +179,7 @@ export function CreateBill() {
               <label htmlFor="bill-payer" className={ui.label}>Người ứng tiền</label>
               <select id="bill-payer" value={payer} onChange={(e) => setPayer(e.target.value)} className={`${ui.field} pr-9`}>
                 <option value="">Chọn người ứng tiền</option>
-                {people.map((m) => (
+                {payers.map((m) => (
                   <option key={m.memberId} value={m.memberId}>
                     {m.fullName}
                   </option>
@@ -350,5 +361,25 @@ export function CreateBill() {
         </div>
       </div>
     </form>
+  );
+}
+
+/** Creating a bill is locked until your own bank account is complete. */
+function NeedsBank() {
+  return (
+    <div className="mx-auto max-w-md pt-6" data-testid="create-bill-locked">
+      <section className={`${ui.card} space-y-4 text-center`}>
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+          <Landmark size={22} />
+        </span>
+        <div className="space-y-1">
+          <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">Cần tài khoản ngân hàng để tạo bill</h2>
+          <p className="text-sm text-slate-500 [text-wrap:balance] dark:text-slate-400">Mọi người chuyển tiền vào tài khoản của người ứng tiền qua mã QR.</p>
+        </div>
+        <Link to={paths.settings} className={`${ui.button.primary} w-full`}>
+          Cập nhật tài khoản
+        </Link>
+      </section>
+    </div>
   );
 }

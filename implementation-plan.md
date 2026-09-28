@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan V:** Bản staging cho thành viên thử (mọi mail về một địa chỉ), và khoá Tạo bill khi chưa khai đủ tài khoản ngân hàng (yêu cầu 28/09/2026, ĐANG LÀM)
 - **Plan U:** Dữ liệu cho phân tích BI (Looker Studio, Power BI): sửa nền dữ liệu, tách ban, kỳ thời gian tự khai báo, xuất dữ liệu giờ VN (yêu cầu 28/09/2026, ĐÃ DUYỆT; phần 0 đã lên production, phần 1–3 chưa làm)
 - **Plan T:** Điểm danh QR hiện tên tức thì trên màn chiếu (WebSocket qua Durable Object) (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan S:** Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn nội bộ; thêm, sửa, xoá, phân quyền sửa (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/docs`)
@@ -21,6 +22,84 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan V: Staging cho thành viên thử, và khoá Tạo bill khi thiếu tài khoản
+
+Yêu cầu 28/09/2026: "hệ thống có bản staging không, t muốn cho user vào test,
+không thể test trực tiếp trên prod được" và "disable tính năng đi nếu người
+dùng chưa setup đủ thông tin bắt buộc" (bắt buộc nhập đủ số tài khoản mới được
+tạo bill).
+
+## Phần 1. Bản staging
+
+Hiện chỉ có production và bản chạy trên máy. **Anh chốt 28/09/2026: code staging
+y hệt prod, chỉ khác là mọi mail đều về cùng một địa chỉ.**
+
+| | Production | Staging |
+|---|---|---|
+| Địa chỉ | hbac.io.vn | **staging.hbac.io.vn** |
+| Worker | `hbac` | `hbac-staging` (`[env.staging]` trong `wrangler.toml`), cùng code, cùng cron |
+| D1, KV, R2, Durable Object | hiện có | bộ riêng: `hbac-staging`, KV mới, `hbac-media-staging`, DO riêng |
+| `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY` | hiện có | khoá khác |
+| Mail | gửi đúng người | **mọi mail về một địa chỉ** (`MAIL_REDIRECT_TO`), tiêu đề ghi người nhận gốc |
+
+- Đổi người nhận nằm ở `sendMail`, chỗ duy nhất mail rời Worker. Trên prod biến
+  này không đặt nên không đổi gì. Chốt an toàn: `ENVIRONMENT = "staging"` mà chưa
+  đặt `MAIL_REDIRECT_TO` thì không gửi mail nào (chỉ ghi nhật ký), để một lần cấu
+  hình thiếu không gửi thư thử tới cả CLB.
+- Không cần sửa gì cho Google: code hiện tại đã gửi `noindex` cho mọi địa chỉ
+  khác `PUBLIC_ORIGIN`.
+- Dữ liệu: `npm run staging:refresh` copy prod sang staging, giữ nguyên cấu hình
+  mail của staging và đặt `PUBLIC_APP_URL` về staging (link trong mail không trỏ
+  về prod).
+- Hệ quả của việc gom mail: mã đăng nhập (OTP) của mọi người thử cũng về địa chỉ
+  đó; người giữ hộp thư chuyển mã cho người thử.
+- Lệnh mới: `npm run deploy:staging`, `npm run db:migrate:staging`,
+  `npm run staging:refresh`.
+
+**Anh cần làm** (bí mật, em không đặt thay):
+- `npx wrangler secret put MAIL_REDIRECT_TO --env staging` (địa chỉ nhận mọi mail);
+- nhập lại mật khẩu SMTP một lần ở Cài đặt → Email trên staging (mật khẩu trong DB
+  prod được mã hoá bằng khoá của prod);
+- thêm `staging.hbac.io.vn` vào widget Turnstile "HBAC Hub" (hoặc bỏ trống
+  `TURNSTILE_SECRET` trên staging để tắt kiểm tra bot).
+
+Chi phí: vẫn trong gói Free.
+
+## Phần 2. Khoá Tạo bill khi chưa khai đủ tài khoản ngân hàng
+
+"Đủ" là có cả ba: ngân hàng, số tài khoản (đúng luật `sanitizeMemberBank`) và
+tên chủ tài khoản. Một hàm thuần `bankComplete(member)` trong contract, dùng
+chung cho server và giao diện.
+
+- **Người tạo bill** phải đủ. Chưa đủ thì màn Tạo bill không hiện form, chỉ hiện
+  một thẻ "Cần thêm tài khoản ngân hàng để tạo bill" và nút "Cập nhật tài khoản"
+  dẫn tới Cài đặt; khai xong quay lại là dùng được ngay.
+- **Người ứng tiền** (QR chuyển tiền vào tài khoản của họ) cũng phải đủ: danh
+  sách chọn người ứng tiền chỉ hiện người đã đủ. Áp dụng cho cả bill hoàn ứng,
+  vì quỹ CLB chuyển trả vào tài khoản người đó.
+- **Server** từ chối `createBill` và việc đổi người ứng tiền khi sửa bill nếu
+  thiếu, kể cả khi ai đó gọi API trực tiếp.
+- Không ảnh hưởng: xem bill, trả nợ, duyệt, bill đã có.
+
+Sau khi import Gen 5: 8 thành viên đang hoạt động chưa đủ tài khoản. Họ vẫn trả
+nợ bình thường, chỉ chưa tạo bill hay đứng tên ứng tiền được.
+
+## Kiểm thử
+
+- Unit: `bankComplete` (thiếu từng trường, số sai luật, tài khoản định danh bằng chữ).
+- API: tạo bill khi người tạo thiếu, khi người ứng tiền thiếu, khi đổi người ứng
+  tiền sang người thiếu; trường hợp đủ vẫn chạy.
+- Staging: mail đổi người nhận khi có `MAIL_REDIRECT_TO`, không gửi khi staging
+  thiếu nó, prod không đổi gì.
+- Playwright: khoá rồi mở Tạo bill sau khi khai tài khoản.
+
+## Thứ tự
+
+Làm phần 2 trước (nhỏ), rồi phần 1, đưa phần 2 lên staging cho anh thử trước khi
+lên prod.
 
 ---
 

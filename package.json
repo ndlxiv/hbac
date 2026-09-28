@@ -19,7 +19,10 @@
     "test": "npm run test --workspaces --if-present",
     "db:migrate:local": "npm run db:migrate:local -w @hbac/api",
     "db:migrate:remote": "npm run db:migrate:remote -w @hbac/api",
-    "deploy": "npm run build && npm run budget && npm run deploy -w @hbac/api"
+    "deploy": "npm run build && npm run budget && npm run deploy -w @hbac/api",
+    "deploy:staging": "npm run build && npm run budget && npm run deploy:staging -w @hbac/api",
+    "db:migrate:staging": "npm run db:migrate:staging -w @hbac/api",
+    "staging:refresh": "node tools/staging-refresh.mjs"
   },
   "devDependencies": {
     "typescript": "^5.7.2"

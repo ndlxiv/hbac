@@ -86,3 +86,47 @@ PUBLIC_ORIGIN = "https://hbac.io.vn"
 #   AUTH_SECRET          signing key for session tokens
 #   SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS MAIL_FROM
 #   RESEND_API_KEY       only when MAIL_PROVIDER=resend
+
+# ---------------------------------------------------------------------------
+# Staging (Plan V, 28/09/2026): the same code as production, for members to try
+# a change before it ships. Its own database, KV, bucket and Durable Objects, so
+# nothing done there touches production. The one difference is mail: every
+# message goes to MAIL_REDIRECT_TO (a secret), and without it staging sends none.
+#   npm run deploy:staging · npm run db:migrate:staging · npm run staging:refresh
+# Secrets, set once with --env staging: AUTH_SECRET, CONFIG_ENCRYPTION_KEY,
+# MAIL_REDIRECT_TO, and TURNSTILE_SECRET if the widget lists staging.hbac.io.vn.
+[env.staging]
+routes = [{ pattern = "staging.hbac.io.vn", custom_domain = true }]
+workers_dev = true
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "hbac-staging"
+database_id = "e69455a5-8b42-4ea8-9512-b953a8e3c51a"
+migrations_dir = "migrations"
+
+[[env.staging.kv_namespaces]]
+binding = "CACHE"
+id = "72972a65cb2d4ebc883ef4ebbadff282"
+
+[[env.staging.r2_buckets]]
+binding = "MEDIA"
+bucket_name = "hbac-media-staging"
+
+[[env.staging.durable_objects.bindings]]
+name = "EVENT_LIVE"
+class_name = "EventLive"
+
+[[env.staging.migrations]]
+tag = "v1"
+new_sqlite_classes = ["EventLive"]
+
+# The same jobs as production; their mail is redirected like the rest.
+[env.staging.triggers]
+crons = ["0 2 * * *", "0 13 * * *"]
+
+[env.staging.vars]
+ENVIRONMENT = "staging"
+# Production's address stays the indexed one, so every staging page is sent
+# with noindex (seo.ts, isSecondaryHost), exactly as on the old workers.dev address.
+PUBLIC_ORIGIN = "https://hbac.io.vn"

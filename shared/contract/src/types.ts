@@ -39,6 +39,12 @@ export interface Member {
   status: MemberStatus;
   /** The gen this member joined in. */
   genName: string | null;
+  /**
+   * Bank details complete enough to be paid by QR (bankComplete). Sent for
+   * everyone, unlike the details themselves, so the create-bill screen offers
+   * only payers who can be paid.
+   */
+  bankReady: boolean;
 }
 
 /**

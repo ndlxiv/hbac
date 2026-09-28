@@ -1,6 +1,7 @@
-import { ACTIONS } from '@hbac/contract';
+import { ACTIONS, bankComplete } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import { sanitizeBank, sanitizeMemberBank } from '../src/domain/banks';
+import { assertPayerBank } from '../src/domain/bills';
 
 describe('sanitizeBank', () => {
   it('upper-cases the code, tidies the name, keeps an optional 6-digit BIN', () => {
@@ -50,5 +51,29 @@ describe('bank admin actions', () => {
     for (const a of ['listBanksAdmin', 'createBank', 'updateBank', 'deleteBank'] as const) expect(ACTIONS[a].auth).toBe('settings.manage');
     expect(ACTIONS.updateBank.path).toBe('/banks/:code');
     expect(ACTIONS.deleteBank.method).toBe('DELETE');
+  });
+});
+
+describe('bankComplete (creating a bill needs it)', () => {
+  const full = { bankCode: 'MB', bankNumber: '0967 156-897', bankOwner: 'Nguyễn Văn A' };
+  it('accepts a bank, a number and an owner, alias accounts included', () => {
+    expect(bankComplete(full)).toBe(true);
+    expect(bankComplete({ ...full, bankNumber: 'hbacclub' })).toBe(true);
+  });
+  it('refuses when any of the three is missing or the number breaks the saving rule', () => {
+    expect(bankComplete(null)).toBe(false);
+    expect(bankComplete({ ...full, bankCode: '' })).toBe(false);
+    expect(bankComplete({ ...full, bankNumber: '' })).toBe(false);
+    expect(bankComplete({ ...full, bankOwner: '  ' })).toBe(false);
+    expect(bankComplete({ ...full, bankNumber: '123' })).toBe(false);
+    expect(bankComplete({ ...full, bankNumber: '12#456' })).toBe(false);
+  });
+  it('agrees with what sanitizeMemberBank saves', () => {
+    expect(bankComplete(sanitizeMemberBank(full))).toBe(true);
+  });
+  it('names the payer who cannot be paid yet', () => {
+    const row = { full_name: 'Lê Phương Linh', status: 'active', active: 1, bank_code: 'MB', bank_number: '', bank_owner: 'Lê Phương Linh' };
+    expect(() => assertPayerBank(row)).toThrow(/Lê Phương Linh chưa cập nhật đủ tài khoản/);
+    expect(() => assertPayerBank({ ...row, bank_number: '0967156897' })).not.toThrow();
   });
 });

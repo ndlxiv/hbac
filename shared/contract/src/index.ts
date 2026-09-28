@@ -14,3 +14,4 @@ export * from './money.js';
 export * from './activity.js';
 export * from './docs.js';
 export * from './time.js';
+export * from './bank.js';

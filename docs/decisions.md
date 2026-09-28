@@ -8,6 +8,23 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-28: A staging copy, and no bill without a bank account
+
+**Staging** (`staging.hbac.io.vn`, Worker `hbac-staging`) runs the same code as
+production on its own database, KV, bucket and Durable Objects, so members can
+try a change before it ships. Production data is copied in with
+`npm run staging:refresh`. The only difference, by the user's choice: **every
+email goes to one address** (`MAIL_REDIRECT_TO`, a secret), its subject naming
+the real recipient, and a staging Worker without that address sends nothing.
+Sign-in codes land there too, so whoever holds that inbox passes them on.
+
+**Creating a bill needs a complete bank account** (bank, number, owner;
+`bankComplete` in the contract), for its creator and for its payer, since every
+transfer on the bill goes into the payer's account. Without one the create-bill
+screen shows only a link to Cài đặt; the server refuses the same, and a bill's
+payer cannot be changed to someone without one. Paying and approving are not
+affected.
+
 ## 2026-09-28: One timezone: Vietnam time, stored
 
 - Every time the system records is stored in **Vietnam time**, not only shown
@@ -268,9 +285,6 @@ was effectively unused, and a hashed-asset Vite bundle cannot be served through
 
 ## Open — needs the user's call
 
-- **Staging Sheet + deployment.** There is currently one Apps Script deployment
-  and one Sheet, both live. Nothing in this refactor has been deployed. Until a
-  staging pair exists, the first backend deploy is also the first test.
 - **Normalising `tokenArg` positions.** The token sits first, last, or inside
   the payload depending on the endpoint's age. The contract records the real
   positions; normalising them is a breaking wire change and has not been done.

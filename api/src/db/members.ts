@@ -1,4 +1,4 @@
-import type { Member, RoleRef } from '@hbac/contract';
+import { bankComplete, type Member, type RoleRef } from '@hbac/contract';
 import { accessOf, roleRefsByMember } from './roles';
 import type { MemberRow } from './types';
 
@@ -22,6 +22,7 @@ export function toMember(row: MemberRow, roles: RoleRef[] = []): Member {
     active: row.active === 1,
     status: row.status === 'alumni' ? 'alumni' : 'active',
     genName: row.gen_name ?? null,
+    bankReady: bankComplete({ bankCode: row.bank_code, bankNumber: row.bank_number, bankOwner: row.bank_owner }),
   };
 }
 

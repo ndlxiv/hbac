@@ -9,7 +9,9 @@
     "db:migrate:local": "wrangler d1 migrations apply hbac --local",
     "db:migrate:remote": "wrangler d1 migrations apply hbac --remote",
     "test": "vitest run",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "deploy:staging": "wrangler deploy --env staging",
+    "db:migrate:staging": "wrangler d1 migrations apply hbac-staging --remote --env staging"
   },
   "dependencies": {
     "@hbac/contract": "*",

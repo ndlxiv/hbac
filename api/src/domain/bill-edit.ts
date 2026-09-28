@@ -7,7 +7,7 @@ import type { BillRow } from '../db/types';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { transferContent } from '../lib/qr';
-import { sanitizeBillBasics, splitEqually } from './bills';
+import { assertPayerBank, sanitizeBillBasics, splitEqually, type PayerRow } from './bills';
 import { billCancelled, billChanged, billPendingApproval } from './events';
 import { ineligibleForNewBill } from './membership';
 import { TAG_COLUMNS, TAG_JOINS, listAttachments, mayAttach, ownReimbursementProblem, toTag, type TagRow } from './reimburse';
@@ -237,11 +237,12 @@ export async function updateBill(
   const payerId = String(data.paidByMemberId ?? bill.paid_by_member_id);
   // A new payer is checked like one on a new bill; the one already on it may stay.
   if (payerId !== String(bill.paid_by_member_id)) {
-    const payer = await env.DB.prepare('SELECT full_name, status, active FROM members WHERE id = ?')
+    const payer = await env.DB.prepare('SELECT full_name, status, active, bank_code, bank_number, bank_owner FROM members WHERE id = ?')
       .bind(Number(payerId))
-      .first<{ full_name: string; status: string; active: number }>();
+      .first<PayerRow>();
     if (!payer) throw badRequest('Người ứng tiền không tồn tại.');
     if (ineligibleForNewBill([payer]).length > 0) throw badRequest(`${payer.full_name} không còn là thành viên nên không ứng tiền được.`);
+    assertPayerBank(payer);
   }
   // New amounts or people on an approved bill go back through approval, unless
   // the editor could approve it anyway (the same rule as createBill). Otherwise
