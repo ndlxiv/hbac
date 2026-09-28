@@ -36,7 +36,7 @@ import type { SiteContent, SiteContentForEdit, SiteSection } from './site-conten
 import type { ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
 import type { ScheduleRun } from './schedules.js';
-import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleStatus, MailForm, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck } from './mail.js';
+import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck } from './mail.js';
 import type {
   Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
   MemberStanding, MemberStatus, RoleHandoverNotes,
@@ -269,6 +269,11 @@ export const ACTIONS = {
 
   // --- Email configuration ---
   getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: [],                                 auth: 'settings.manage' },
+  // Plan AF: the Google service account, set from the web.
+  getGoogleSettings:    { method: 'GET',    path: '/settings/google',     args: [],                                 auth: 'settings.manage' },
+  saveGoogleKey:        { method: 'POST',   path: '/settings/google',     args: ['key'],                            auth: 'settings.manage' },
+  removeGoogleKey:      { method: 'DELETE', path: '/settings/google',     args: [],                                 auth: 'settings.manage' },
+  testGoogleSheet:      { method: 'POST',   path: '/settings/google/test', args: ['url'],                           auth: 'settings.manage' },
   updateMailSettings:   { method: 'PATCH', path: '/settings/mail',        args: ['settings'],                       auth: 'settings.manage' },
   sendTestEmail:        { method: 'POST',  path: '/settings/mail/test',   args: [],                                 auth: 'settings.manage' },
   // Approvers, or the bill's payer reminding once a day (Plan Y): the record decides, in the handler.
@@ -438,6 +443,10 @@ export interface ApiSignatures {
   deleteBank: [[code: string], Ok];
 
   getMailSettings: [[], MailSettings];
+  getGoogleSettings: [[], GoogleSettings];
+  saveGoogleKey: [[key: string], GoogleSettings];
+  removeGoogleKey: [[], GoogleSettings];
+  testGoogleSheet: [[url: string], SheetCheck];
   updateMailSettings: [[settings: MailSettingsInput], Ok];
   sendTestEmail: [[], MailTestResult];
   triggerBillAction: [[billId: number, action: BillAction], BillActionResult];

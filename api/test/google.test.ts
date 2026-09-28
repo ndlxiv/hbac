@@ -39,6 +39,8 @@ describe('readSheet', () => {
       ENVIRONMENT: 'production',
       GOOGLE_SA_EMAIL: 'hbac@proj.iam.gserviceaccount.com',
       GOOGLE_SA_KEY: (await keyPair()).pem,
+      // No key saved on the web (Plan AF): the Worker secrets are used.
+      DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: [] }) }) }) },
       CACHE: { get: async (k: string) => kv.get(k) ?? null, put: async (k: string, v: string) => void kv.set(k, v), delete: async (k: string) => void kv.delete(k) },
     } as unknown as Env;
   };

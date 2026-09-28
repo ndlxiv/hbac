@@ -24,6 +24,7 @@ import {
   createCampaign, deleteCampaign, duplicateCampaign, getCampaign, listCampaignRecipients, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignTest, setCampaignRecipients,
   setCampaignRecipientsFromSheet,
 } from '../domain/campaigns';
+import { getGoogleSettings, removeGoogleKey, saveGoogleKey, testGoogleSheet } from '../domain/google-settings';
 import { checkMailFormNow, checkSheet, createMailForm, deleteMailForm, googleStatus, listMailForms, updateMailForm } from '../domain/mail-forms';
 import {
   addMember, adminInviteReset, getAppData, setMemberActive, updateMemberInfo, updateMyBank,
@@ -100,7 +101,11 @@ export const handlers: Record<ActionName, Handler> = {
   duplicateCampaign: (env, m, [id]) => duplicateCampaign(env, must(m), Number(id)),
   sendCampaign: (env, m, [id]) => sendCampaign(env, must(m), Number(id)),
   retryCampaign: (env, m, [id]) => retryCampaign(env, must(m), Number(id)),
-  getGoogleStatus: async (env) => googleStatus(env),
+  getGoogleStatus: (env) => googleStatus(env),
+  getGoogleSettings: (env) => getGoogleSettings(env),
+  saveGoogleKey: (env, m, [key]) => saveGoogleKey(env, must(m), key),
+  removeGoogleKey: (env, m) => removeGoogleKey(env, must(m)),
+  testGoogleSheet: (env, _m, [url]) => testGoogleSheet(env, url),
   checkSheet: (env, _m, [url]) => checkSheet(env, url),
   setCampaignRecipientsFromSheet: (env, _m, [id, url, column]) => setCampaignRecipientsFromSheet(env, Number(id), url, column),
   listMailForms: (env) => listMailForms(env),

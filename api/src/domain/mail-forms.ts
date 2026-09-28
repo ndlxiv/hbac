@@ -5,7 +5,7 @@ import {
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
-import { googleConfigured, parseSheetUrl, readSheet } from '../lib/google';
+import { googleAccount, googleConfigured, parseSheetUrl, readSheet } from '../lib/google';
 import { compileCampaign, composeCampaignMail, type ComposedMail, type MailContext, type QueueRow } from './campaigns';
 
 /**
@@ -50,8 +50,9 @@ const toForm = (r: FormRow): MailForm => ({
   sentToday: r.sent_today, createdByName: r.created_by_name,
 });
 
-export function googleStatus(env: Env): GoogleStatus {
-  return { configured: googleConfigured(env), serviceEmail: env.GOOGLE_SA_EMAIL ?? '' };
+export async function googleStatus(env: Env): Promise<GoogleStatus> {
+  const a = await googleAccount(env);
+  return { configured: a.source !== 'none', serviceEmail: a.email };
 }
 
 export function sanitizeForm(input: unknown): MailFormInput {
@@ -190,7 +191,7 @@ async function checkOne(env: Env, f: FormRow): Promise<number> {
 
 /** Every enabled form, least recently checked first (a few per run, to stay inside the Worker's limits). */
 export async function checkForms(env: Env, limit = 8): Promise<number> {
-  if (!googleConfigured(env)) return 0;
+  if (!(await googleConfigured(env))) return 0;
   const { results } = await env.DB.prepare(`${SELECT} WHERE f.enabled = 1 ORDER BY COALESCE(f.last_checked_at, '') LIMIT ?`).bind(limit).all<FormRow>();
   let queued = 0;
   for (const f of results) queued += await checkOne(env, f);

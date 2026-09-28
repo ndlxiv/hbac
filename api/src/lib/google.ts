@@ -3,15 +3,54 @@ import { badRequest } from './errors';
 
 /**
  * Reading Google Sheets as a service account (Plan AB part 2): the club's
- * account for its forms' response Sheets, shared with it read-only. The key
- * lives only in Worker secrets (GOOGLE_SA_EMAIL, GOOGLE_SA_KEY); a signed JWT is
- * exchanged for an access token, kept in KV for 50 minutes.
+ * account for its forms' response Sheets, shared with it read-only. A signed
+ * JWT is exchanged for an access token, kept in KV for 50 minutes.
+ *
+ * The key is set on the web (Cài đặt → Google, Plan AF), stored encrypted in
+ * system_config like the SMTP password; the Worker secrets GOOGLE_SA_EMAIL and
+ * GOOGLE_SA_KEY (tools/google-key.mjs) are the fallback when none is saved.
  */
 
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
-const TOKEN_KEY = 'google:token';
+export const GOOGLE_TOKEN_KEY = 'google:token';
+export const GOOGLE_KEYS = { email: 'GOOGLE_SA_EMAIL', key: 'GOOGLE_SA_KEY_ENC', by: 'GOOGLE_SA_UPDATED_BY', at: 'GOOGLE_SA_UPDATED_AT' } as const;
 
-export const googleConfigured = (env: Env): boolean => Boolean(env.GOOGLE_SA_EMAIL && env.GOOGLE_SA_KEY);
+export interface GoogleCredentials {
+  email: string;
+  privateKey: string;
+  source: 'web' | 'secret';
+}
+
+async function saved(env: Env): Promise<{ email: string; keyEnc: string }> {
+  const { results } = await env.DB.prepare('SELECT key, value FROM system_config WHERE key IN (?, ?)')
+    .bind(GOOGLE_KEYS.email, GOOGLE_KEYS.key).all<{ key: string; value: string }>();
+  const get = (k: string) => results.find((r) => r.key === k)?.value?.trim() ?? '';
+  return { email: get(GOOGLE_KEYS.email), keyEnc: get(GOOGLE_KEYS.key) };
+}
+
+/** The account in use, and where it came from; null when none is set. The key is decrypted only here. */
+export async function googleCredentials(env: Env): Promise<GoogleCredentials | null> {
+  const s = await saved(env);
+  if (s.email && s.keyEnc) {
+    const { decryptSecret } = await import('./config-secrets');
+    // decryptSecret answers '' for what it cannot decrypt (the system's encryption key changed).
+    const privateKey = await decryptSecret(env, s.keyEnc).catch(() => '');
+    if (!privateKey) throw badRequest('Không giải mã được khoá Google (khoá mã hoá của hệ thống đã đổi). Cài lại ở Cài đặt → Google.');
+    return { email: s.email, privateKey, source: 'web' };
+  }
+  if (env.GOOGLE_SA_EMAIL && env.GOOGLE_SA_KEY) return { email: env.GOOGLE_SA_EMAIL, privateKey: env.GOOGLE_SA_KEY, source: 'secret' };
+  return null;
+}
+
+/** Whether an account is set, and its email, without decrypting anything. */
+export async function googleAccount(env: Env): Promise<{ email: string; source: 'web' | 'secret' | 'none' }> {
+  const s = await saved(env);
+  if (s.email && s.keyEnc) return { email: s.email, source: 'web' };
+  if (env.GOOGLE_SA_EMAIL && env.GOOGLE_SA_KEY) return { email: env.GOOGLE_SA_EMAIL, source: 'secret' };
+  return { email: '', source: 'none' };
+}
+
+export const googleConfigured = async (env: Env): Promise<boolean> => (await googleAccount(env)).source !== 'none';
 
 /** Google's addresses. A local run may point them at a stand-in (GOOGLE_API_BASE), nowhere else. */
 function bases(env: Env): { oauth: string; sheets: string } {
@@ -46,12 +85,10 @@ export async function signAssertion(email: string, key: CryptoKey, aud: string, 
   return `${head}.${claims}.${b64url(sig)}`;
 }
 
-async function accessToken(env: Env): Promise<string> {
-  const cached = await env.CACHE.get(TOKEN_KEY);
-  if (cached) return cached;
-  if (!googleConfigured(env)) throw badRequest('Chưa cài kết nối Google (xem docs/google-sheets.md).');
+/** Exchanges an account's signed assertion for an access token; says why when Google refuses. */
+export async function exchangeToken(env: Env, email: string, privateKey: string): Promise<string> {
   const { oauth } = bases(env);
-  const assertion = await signAssertion(env.GOOGLE_SA_EMAIL!, await importServiceKey(env.GOOGLE_SA_KEY!), 'https://oauth2.googleapis.com/token');
+  const assertion = await signAssertion(email, await importServiceKey(privateKey), 'https://oauth2.googleapis.com/token');
   const res = await fetch(oauth, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -59,17 +96,26 @@ async function accessToken(env: Env): Promise<string> {
   });
   const json = (await res.json().catch(() => ({}))) as { access_token?: string; error_description?: string };
   if (!res.ok || !json.access_token) throw badRequest(`Google từ chối đăng nhập: ${json.error_description ?? res.status}. Kiểm tra khoá của service account.`);
-  await env.CACHE.put(TOKEN_KEY, json.access_token, { expirationTtl: 50 * 60 });
   return json.access_token;
+}
+
+async function accessToken(env: Env): Promise<string> {
+  const cached = await env.CACHE.get(GOOGLE_TOKEN_KEY);
+  if (cached) return cached;
+  const creds = await googleCredentials(env);
+  if (!creds) throw badRequest('Chưa kết nối Google: quản trị viên cài ở Cài đặt → Google.');
+  const token = await exchangeToken(env, creds.email, creds.privateKey);
+  await env.CACHE.put(GOOGLE_TOKEN_KEY, token, { expirationTtl: 50 * 60 });
+  return token;
 }
 
 async function sheetsGet<T>(env: Env, path: string): Promise<T> {
   const token = await accessToken(env);
   const res = await fetch(`${bases(env).sheets}/${path}`, { headers: { authorization: `Bearer ${token}` } });
-  if (res.status === 403) throw badRequest(`Sheet chưa được chia sẻ cho ${env.GOOGLE_SA_EMAIL} (quyền Xem).`);
+  if (res.status === 403) throw badRequest(`Sheet chưa được chia sẻ cho ${(await googleAccount(env)).email} (quyền Xem).`);
   if (res.status === 404) throw badRequest('Không tìm thấy Sheet: kiểm tra lại link.');
   if (res.status === 401) {
-    await env.CACHE.delete(TOKEN_KEY);
+    await env.CACHE.delete(GOOGLE_TOKEN_KEY);
     throw badRequest('Phiên Google hết hạn, thử lại.');
   }
   if (!res.ok) throw badRequest(`Google trả lỗi ${res.status} khi đọc Sheet.`);

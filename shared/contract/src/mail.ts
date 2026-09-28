@@ -258,3 +258,18 @@ export interface GoogleStatus {
   configured: boolean;
   serviceEmail: string;
 }
+
+/**
+ * The Google connection as Cài đặt → Google shows it (Plan AF). The private
+ * key never leaves the server: only the account's email and where it came from.
+ */
+export interface GoogleSettings {
+  serviceEmail: string;
+  /** 'web': saved on this screen; 'secret': the Worker secret set with tools/google-key.mjs; 'none'. */
+  source: 'web' | 'secret' | 'none';
+  /** Who saved it on the web, and when (Vietnam time, ISO). */
+  updatedBy?: string;
+  updatedAt?: string;
+  /** False when the Worker has no CONFIG_ENCRYPTION_KEY: a key cannot be stored. */
+  canStore: boolean;
+}
