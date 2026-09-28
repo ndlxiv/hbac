@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan AE:** Tối ưu toàn web theo từng tính năng, từ nghiên cứu `docs/optimization-research.md` (yêu cầu 29/09/2026 qua /goal, CHỜ DUYỆT)
 - **Plan AD:** Gửi mail: hoàn thiện UX theo luồng người dùng và tối ưu hiệu năng gửi (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM, test 28/28 trên bản local)
 - **Plan AC:** Chọn người trong Tạo bill gọn hơn, không hiện cả danh sách (yêu cầu 29/09/2026, CHỜ DUYỆT)
 - **Plan AB:** Gửi mail HTML theo danh sách, và tự gửi mail khi có người điền Google Form (yêu cầu 29/09/2026, ĐÃ DUYỆT, xong cả 2 phần, lên staging)
