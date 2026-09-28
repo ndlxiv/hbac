@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan AA:** Ảnh đại diện cho từng thành viên (yêu cầu 29/09/2026, CHỜ DUYỆT)
 - **Plan Z:** Soạn bài: căn lề, dán từ Google Docs, bảng, hẹn giờ đăng, sửa Ctrl+Z (yêu cầu 28/09/2026, ĐÃ DUYỆT cả 7 cải tiến, lên staging)
 - **Plan Y:** Đưa Công cụ và Tác vụ tự động ra khỏi Cài đặt, về đúng chỗ theo RBAC (yêu cầu 28/09/2026, ĐÃ DUYỆT, lên staging)
 - **Plan X:** Cấu hình tác vụ theo giờ, Thống kê 2 tab theo quyền và ban, trang Thành viên, Nội dung trang vào Cài đặt, làm lại màn đăng bài (yêu cầu 28/09/2026, ĐÃ DUYỆT; X1 X2-theo-quyền X4 X5 và bỏ trang Thành viên đã lên staging, phần theo ban chờ Plan U phần 1)
@@ -28,6 +29,44 @@
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
 
 ---
+
+# Plan AA: Ảnh đại diện
+
+Yêu cầu 29/09/2026: "Thêm tính năng cho cập nhật avt từng user nữa".
+
+## Cách làm
+
+- **Tải ảnh**: ở Cài đặt → Tài khoản và trên hồ sơ của chính mình: chọn ảnh hoặc chụp (điện thoại),
+  kéo và thu phóng trong khung tròn để cắt, lưu. Có nút bỏ ảnh.
+- **Xử lý trong trình duyệt**: cắt vuông, thu về 256×256, WebP (khoảng 10–20 KB). Nhận mọi định dạng
+  ảnh như minh chứng (Plan W), HEIC trên Chrome thì báo đổi sang JPG.
+- **Server**: kiểm tra byte (chỉ JPEG/PNG/WebP, không SVG), tối đa 1 MB, lưu R2 `avatar/<sha256>.webp`,
+  cột `members.avatar_key` (migration 0023). Ảnh cũ bị thay thì xoá khỏi R2.
+- **Hiện ở đâu**: khung tài khoản trên sidebar, hồ sơ, bảng Thống kê, chi tiết bill, người ứng tiền và
+  danh sách chọn người khi tạo bill, thẻ task, người được giao, bình luận, danh sách điểm danh. Một
+  component `Avatar` dùng chung; chưa có ảnh thì vẫn là chữ cái đầu như hiện nay.
+
+## Anh cần chốt
+
+1. **Ai xem được ảnh.** Thẻ `<img>` không gửi được mã đăng nhập, nên có hai cách:
+   - **Link không đoán được** (đề xuất): ảnh phục vụ ở `/api/avatars/<mã băm>.webp`, không cần đăng
+     nhập nhưng mã băm không thể đoán; ai là chủ ảnh nào chỉ lộ qua API đã đăng nhập. Tải nhanh, cache
+     được lâu. Giống "ai có link thì xem được": ai được chuyển link ảnh vẫn mở được.
+   - **Link ký có hạn**: server cấp link có chữ ký hết hạn sau vài giờ. Kín hơn, nhưng ảnh phải tải lại
+     sau mỗi lần hết hạn và mọi danh sách phải xin link mới.
+2. **Ai đổi được ảnh.** Chỉ chính người đó (đề xuất), hay người có `members.manage` cũng đổi/bỏ được
+   ảnh của người khác (ví dụ gỡ ảnh không phù hợp)?
+
+## Ranh giới công khai
+
+Trang công khai (tin tức, HBAAC) không hiện ảnh thành viên. Route ảnh chỉ đọc R2 `avatar/…`, không đọc
+D1; khoá của minh chứng (`receipt/…`) và ảnh bài viết (`img/…`) không bao giờ khớp mẫu của route này
+(có test).
+
+## Kiểm thử
+
+Unit: cắt ảnh (toạ độ, thu phóng), kiểm tra byte, mẫu khoá. Playwright: tải ảnh, cắt, hiện ở các chỗ
+trên, bỏ ảnh, người khác không đổi được ảnh của mình; ngân sách hiệu năng.
 
 # Plan Z: Soạn bài tốt hơn, có căn lề
 
