@@ -34,6 +34,74 @@
 
 ---
 
+# Plan AE: Tối ưu toàn web theo từng tính năng (CHỜ DUYỆT)
+
+Nguồn: `docs/optimization-research.md`. Mỗi việc: làm gì (file), người dùng thấy gì, rủi ro và cách kiểm.
+Khi rà lại code, em bỏ 2 việc khỏi bản nghiên cứu vì lợi ích không đúng như agent ước:
+- **Màn chiếu QR bớt ghi D1:** khi có WebSocket, nhịp giữ kết nối đã là 15 giây, sát ngưỡng làm mới
+  (mã sống 30 giây), nên gần như không bớt được lần ghi nào. Rủi ro lại cao vì dùng trực tiếp lúc điểm danh.
+- **Tham số `since` cho thông báo:** số việc chờ duyệt đổi mà không phải lúc nào cũng có thông báo đi kèm,
+  nên chỉ hỏi "có thông báo mới không" thì có thể trả sai. Thay bằng mục 3.2.
+
+## Đợt 1: việc nhỏ, rủi ro thấp (khoảng nửa ngày)
+
+1.1 **Bỏ gói `icons` chung.** `frontend/vite.config.ts:30` bỏ luật gom lucide vào `icons`; icon đi theo chunk dùng
+    nó. Đo `npm run budget` trước và sau (entry đang 136,2/137 KB). Kiểm: build, mở trang chủ xem icon.
+1.2 **Lệch nhịp poll ±20%.** Hàm `jitter(ms)` trong `services/queries.ts` cho các `refetchInterval` 60 giây, 5 phút,
+    15 giây (dòng 124, 211, 793, 825) và bảng mail. Unit test: luôn nằm trong 80–120%.
+1.3 **Xem trước bài viết.** `PostEditorPage.tsx`: xem trước dùng `useDeferredValue(draft)`; dưới `lg` không gắn
+    `PostPreview` khi đang ở tab Soạn. Kiểm: chạy lại kịch bản Plan X5/Z.
+1.4 **Bỏ zod ở Tạo bill.** `pages/bills/schema.ts` thành một hàm thuần, giữ nguyên từng câu báo lỗi và thứ tự
+    báo; xoá `zod`, `react-hook-form`, `@hookform/resolvers` khỏi `frontend/package.json`. Unit test mọi
+    trường hợp lỗi hiện có; chunk `CreateBill` kỳ vọng từ 17,6 xuống khoảng 5 KB gz.
+1.5 **Index hoá đơn.** Migration 0025: `CREATE INDEX idx_bills_payer ON bills (paid_by_member_id, status)`.
+    Chỉ thêm, không dựng lại bảng.
+1.6 **Gửi kèm email thông báo.** `domain/inbox.ts:214` đọc đúng thông báo đó (`WHERE a.id = ?`) thay vì 100 cái
+    kèm 400 phép đếm. Kiểm: kịch bản gửi kèm email thông báo.
+
+## Đợt 2: trang công khai (khoảng 1 ngày)
+
+2.1 **Lưu tạm ở biên.** Middleware trong `api/src/index.ts` chỉ cho GET `/api/public/*` (trừ media) và các trang
+    HTML công khai do `seo.ts` dựng: `caches.default`, 60 giây, khoá theo URL; ảnh `/api/public/media/*` lưu
+    tạm mãi mãi (khoá theo nội dung). Không bao giờ lưu request có `Authorization`. Test: rule public-surface
+    vẫn đúng, trang thành viên không bao giờ bị lưu tạm.
+    Đánh đổi: sửa bài hoặc nội dung trang, người ngoài thấy bản mới sau tối đa 60 giây.
+2.2 **Ảnh bìa đúng cỡ**, chọn một trong hai:
+    - A (đề xuất): bật **Image transformations** trên zone `hbac.io.vn` (anh bật trong dashboard, miễn phí
+      5.000 ảnh khác nhau/tháng), thẻ tin dùng `srcset` với `/cdn-cgi/image/width=640,format=auto/…`.
+      Không cần migration, ảnh cũ cũng được.
+    - B: trình duyệt làm thêm bản 640 px khi tải lên, cột mới `posts.cover_thumb_url` (migration), kèm công cụ
+      làm lại cho ảnh cũ.
+2.3 **Tự host font.** Gói `@fontsource/plus-jakarta-sans` (subset latin và vietnamese, chỉ các độ đậm đang dùng),
+    import trong `main.tsx`; bỏ 3 thẻ Google Fonts ở `index.html` và 2 nguồn Google khỏi CSP (test CSP sửa
+    theo). Kiểm: ảnh chụp trang có đủ dấu tiếng Việt.
+
+## Đợt 3: server nhẹ hơn cho thành viên (khoảng 1 ngày)
+
+3.1 **Xác thực 1 lượt.** `domain/auth.ts:52` `requireSession`: đọc member (chỉ các cột cần) và vai trò, quyền trong
+    **một** `db.batch`, rồi mới kiểm `token_version` và `active` như cũ. Test: token hết hạn, bị thu hồi, tài
+    khoản khoá vẫn bị từ chối.
+3.2 **`getPendingCounts` theo quyền.** `domain/queries.ts:378`: 3 phép đếm của người duyệt chỉ chạy khi có
+    `bills.approve` (nay chạy cho mọi người rồi bỏ đi).
+3.3 **Thẻ Kanban nhẹ.** `db/tasks.ts:61`: thẻ trên bảng không kèm `description` (mở việc thì `getTask` lấy); dự án
+    đã lưu trữ chỉ tải khi chọn. Kiểm: chạy lại kịch bản Kanban.
+3.4 **Thống kê song song.** `domain/activity.ts:111` `eventsSince`: gom các truy vấn khán giả và điểm danh vào một
+    `db.batch`. Unit test cho kết quả giống hệt trước.
+3.5 **Form tự động chỉ đọc dòng mới.** `lib/google.ts`: đọc dòng tiêu đề và các dòng từ `last_row + 1`, thay vì cả
+    Sheet mỗi 5 phút. Test với bản giả lập Google ở local.
+
+## Đợt 4: việc lớn (1–2 ngày mỗi việc)
+
+4.1 **Dữ liệu đầu trang trong HTML.** `seo.ts` gắn JSON công khai (bài viết ở `/news/:slug`, trang tin đầu ở `/` và
+    `/news`) vào `<script type="application/json">`; `public-queries.ts` dùng làm dữ liệu ban đầu. Chỉ dữ liệu
+    đã có trên `PublicPost`. Đo LCP trước và sau (đang 4,1 giây).
+4.2 **Trang chi tiết sự kiện nghe kênh trực tiếp.** `getEvent` trả thêm vé WebSocket (vẫn `events.manage`); trang
+    chi tiết nghe `EventLive` như màn chiếu, poll giãn từ 5 lên 30 giây làm dự phòng.
+
+Mỗi đợt: nhánh riêng, test, `npm run budget`, lên staging, anh quyết production.
+
+---
+
 # Plan AD: Gửi mail, hoàn thiện UX và hiệu năng
 
 Yêu cầu 29/09/2026 (/goal): "code hoàn thiện tính năng gửi mail hơn nữa (UI/UX) trong flow người dùng
