@@ -6,6 +6,8 @@ import { AuthProvider, readStoredToken } from './contexts/auth';
 import { ConfirmProvider } from './contexts/confirm';
 import { ThemeProvider } from './contexts/theme';
 import { ToastProvider } from './contexts/toast';
+// Plan AE 2.3: the font ships with the site (one variable file per script) instead of from Google.
+import '@fontsource-variable/plus-jakarta-sans';
 import './index.css';
 import { router } from './routes/router';
 
