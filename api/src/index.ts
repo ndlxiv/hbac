@@ -7,6 +7,7 @@ import type { Env } from './env';
 import { AppError, forbidden } from './lib/errors';
 import { handlers } from './routes/handlers';
 import { runScheduled } from './scheduled';
+import { edgeCached } from './edge-cache';
 import { serveMedia } from './media-serve';
 import { needsMeta, renderShellWithMeta } from './seo';
 import { robotsTxt, sitemapXml } from './sitemap';
@@ -28,6 +29,15 @@ export { EventLive } from './live/event-live';
 /** `member` is stashed on the context so the error handler can name who a
  *  rejected request came from. */
 const app = new Hono<{ Bindings: Env; Variables: { member: Me | null } }>();
+
+/** ctx.waitUntil when there is an execution context (not in plain tests). */
+function deferOn(c: { executionCtx: { waitUntil(p: Promise<unknown>): void } }, work: Promise<unknown>): void {
+  try {
+    c.executionCtx.waitUntil(work);
+  } catch {
+    // No execution context: the work runs on its own.
+  }
+}
 
 // http, www and (once enabled) the old workers.dev address move to the one
 // canonical address. Production only: wrangler dev presents requests as
@@ -119,7 +129,12 @@ for (const name of ACTION_NAMES) {
     PATCH: (p, h) => app.patch(p, h),
     DELETE: (p, h) => app.delete(p, h),
   };
-  register[spec.method as HttpMethod](route, handle);
+  // Public reads are the same for everyone: served from the edge for 60 s (Plan AE 2.1).
+  const serve =
+    spec.auth === 'public' && spec.method === 'GET'
+      ? (c: any) => edgeCached(c.req.raw, { ttl: 60, defer: (w) => deferOn(c, w) }, () => handle(c))
+      : handle;
+  register[spec.method as HttpMethod](route, serve);
 }
 
 /**
@@ -173,7 +188,9 @@ app.onError(async (err, c) => {
 
 // Uploaded images: bytes from R2, not a JSON action, so registered by hand.
 // Under /public/ with the other anonymous routes (see rules/public-surface.md).
-app.on(['GET', 'HEAD'], `${MEDIA_PATH_PREFIX}*`, (c) => serveMedia(c.env, c.req.raw));
+// Content-addressed, so a stored copy is right forever (Plan AE 2.1).
+app.on(['GET', 'HEAD'], `${MEDIA_PATH_PREFIX}*`, (c) =>
+  edgeCached(c.req.raw, { ttl: 31_536_000, defer: (w) => deferOn(c, w) }, () => serveMedia(c.env, c.req.raw)));
 
 /**
  * The live channel of an event (Plan T): a WebSocket, so not a JSON action and
@@ -214,6 +231,10 @@ app.get('*', async (c) => {
     const shellUrl = new URL(c.req.url);
     shellUrl.pathname = '/index.html';
     const shell = await c.env.ASSETS.fetch(new Request(shellUrl, c.req.raw));
+    // The page is kept 60 s at the edge (Plan AE 2.1), keyed by the shell's own ETag as well, so
+    // a page stored before a deploy is never served pointing at scripts that deploy removed.
+    const build = shell.headers.get('ETag');
+    if (shell.ok && build) return edgeCached(c.req.raw, { ttl: 60, variant: build, defer: (w) => deferOn(c, w) }, () => renderShellWithMeta(c.env, c.req.raw, shell));
     if (shell.ok) return renderShellWithMeta(c.env, c.req.raw, shell);
   }
 

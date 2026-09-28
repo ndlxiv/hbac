@@ -58,6 +58,13 @@ invariant in this codebase.
    processes limited to some roles; no public handler, `seo.ts` or the sitemap
    reads them (`api/test/docs.test.ts` reads those files).
 
+10. **Anonymous reads are cached at the edge** (`api/src/edge-cache.ts`, Plan AE 2.1): public GET
+    actions and the pages `seo.ts` writes for 60 s (pages keyed by the shell's ETag, so a deploy
+    never serves a page pointing at removed scripts), images for a year. Only GET, only 200, and
+    **never a request carrying `Authorization`**: a member's own answer must not be stored where
+    another visitor could be served it. An edit reaches visitors within 60 s.
+    `api/test/edge-cache.test.ts` holds that.
+
 ## The tests that enforce it
 
 `api/test/contract.test.ts`, suite `public endpoints`:
