@@ -2,6 +2,7 @@ import {
   canManageProject, taskAccess, taskMoveProblem,
   type Me, type Ok, type Project, type ProjectInput, type ProjectRole, type Task, type TaskAccess, type TaskActivity,
   type TaskBoard, type TaskCard, type TaskDetail, type TaskInput, type TaskLink, type TaskPerson, vnIso } from '@hbac/contract';
+import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import { nameTaken } from '../db/names';
 import {
@@ -14,6 +15,7 @@ import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { deliver, deliverEach } from './inbox';
 import { can } from './rbac';
+import { taskDueTitle } from './schedule';
 import { changedFields, editSummary, moveEvent, sanitizeComment, sanitizeMove, sanitizeProject, sanitizeTask, vnDate } from './task-rules';
 
 /**
@@ -399,25 +401,20 @@ export async function commentTask(env: Env, me: Me, id: number, raw: unknown): P
 }
 
 /** The 09:00 cron: tasks due tomorrow that nobody has submitted. Never throws. */
-export async function remindTasksDue(env: Env, nowMs = Date.now()): Promise<void> {
-  try {
-    const rows = await tasksDueOn(env.DB, vnDate(nowMs, 1));
-    await deliverEach(
-      env,
-      rows.map((r) => ({
-        memberId: r.member_id,
-        kind: 'TASK_DUE' as const,
-        title: `Hạn ngày mai: ${r.title}`,
-        body: 'Task chưa được nộp.',
-        link: linkTo(r.id),
-      })),
-    );
-    if (rows.length) await logEvent(env.DB, 'INFO', 'CRON_TASKS_DUE', `notified=${rows.length}`);
-  } catch (e) {
-    try {
-      await logEvent(env.DB, 'WARN', 'CRON_TASKS_DUE_FAILED', String(e));
-    } catch {
-      // Nothing left to do.
-    }
-  }
+export async function remindTasksDue(env: Env, nowMs = Date.now()): Promise<{ ok: boolean; summary: string }> {
+  // How many days ahead, from Cài đặt (Plan X1); 1 = the day before, as it always was.
+  const daysBefore = Number(await getConfigValue(env.DB, 'TASK_REMINDER_DAYS_BEFORE', '1'));
+  const ahead = Number.isInteger(daysBefore) && daysBefore >= 0 ? daysBefore : 1;
+  const rows = await tasksDueOn(env.DB, vnDate(nowMs, ahead));
+  await deliverEach(
+    env,
+    rows.map((r) => ({
+      memberId: r.member_id,
+      kind: 'TASK_DUE' as const,
+      title: taskDueTitle(r.title, ahead),
+      body: 'Task chưa được nộp.',
+      link: linkTo(r.id),
+    })),
+  );
+  return { ok: true, summary: rows.length ? `nhắc ${rows.length} người` : 'không có task đến hạn' };
 }

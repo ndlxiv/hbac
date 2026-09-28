@@ -51,6 +51,21 @@ export function useDashboard() {
   return useQuery({ queryKey: qk.dashboard, queryFn: () => api().getDashboardData(), enabled: can('reports.view') });
 }
 
+/** When each automatic job last ran (Plan X1); Cài đặt → Hệ thống. */
+export function useScheduleRuns() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.scheduleRuns, queryFn: () => api().getScheduleRuns(), enabled: can('settings.manage') });
+}
+
+/** Saves settings keys (club name, the automatic jobs…) and refreshes what depends on them. */
+export function useUpdateSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (settings: Record<string, unknown>) => api().updateSettings(settings),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: qk.appData }), qc.invalidateQueries({ queryKey: qk.scheduleRuns })]),
+  });
+}
+
 export function usePendingBills() {
   const { can } = useAuth();
   return useQuery({ queryKey: qk.pendingBills, queryFn: () => api().getPendingBills(), enabled: can('bills.approve') });

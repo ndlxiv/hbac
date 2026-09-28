@@ -1,6 +1,6 @@
 import type { Permission } from '@hbac/contract';
 import { Suspense } from 'react';
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { LandingPage } from '../public/LandingPage';
 import { NewsListPage } from '../public/NewsListPage';
@@ -13,7 +13,7 @@ import { UnknownPath } from './UnknownPath';
 
 const {
   AppLayout, Portal, CreateBill, MemberDirectory, MemberProfilePage, Approvals, SettingsTab,
-  NotificationsPage, Logs, Dashboard, PostsAdmin, SiteContentPage, GenerationsPage, HandoverWizard,
+  NotificationsPage, Logs, Dashboard, PostsAdmin, GenerationsPage, HandoverWizard,
   EventsPage, EventDetailPage, PresentPage, CheckInPage, TasksPage, DocsPage, DocPage, DocEditor,
   LoginScreen, NewsDetailPage, CompetitionPage, JoinPage,
 } = pages;
@@ -110,10 +110,8 @@ export const router = createBrowserRouter([
         path: paths.handover.slice(1),
         element: needs('generations.manage', <HandoverWizard />),
       },
-      {
-        path: paths.siteContent.slice(1),
-        element: needs('site.manage', <SiteContentPage />),
-      },
+      // Moved into Cài đặt (Plan X4): bookmarks and the old /noi-dung land on the tab.
+      { path: paths.siteContent.slice(1), element: <Navigate to={paths.siteContentTab} replace /> },
       { path: paths.events.slice(1), element: needs('events.manage', <EventsPage />) },
       { path: paths.eventDetail.slice(1), element: needs('events.manage', <EventDetailPage />) },
       { path: paths.eventPresent.slice(1), element: needs('events.manage', <PresentPage />) },

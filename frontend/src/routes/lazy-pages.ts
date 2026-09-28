@@ -26,7 +26,6 @@ export const loaders = {
   /** The only screen pulling in Recharts (~150 kB gzipped). */
   Dashboard: pick(() => import('../pages/dashboard/Dashboard'), 'Dashboard'),
   PostsAdmin: pick(() => import('../pages/posts/PostsAdmin'), 'PostsAdmin'),
-  SiteContentPage: pick(() => import('../pages/site-content/SiteContentPage'), 'SiteContentPage'),
   GenerationsPage: pick(() => import('../pages/generations/GenerationsPage'), 'GenerationsPage'),
   HandoverWizard: pick(() => import('../pages/generations/HandoverWizard'), 'HandoverWizard'),
   EventsPage: pick(() => import('../pages/events/EventsPage'), 'EventsPage'),

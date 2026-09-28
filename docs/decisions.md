@@ -8,6 +8,14 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-28: Automatic jobs at the hour set in Cài đặt; site copy inside Cài đặt
+
+The fixed 09:00 and 20:00 crons became one hourly cron; each job (debt
+reminders, approval digest, tasks coming due) has a switch, an hour and its
+rhythm in Cài đặt → Hệ thống, and shows its last run. Changing them needs no
+deploy. "Nội dung trang" left the menu and is a tab of Cài đặt
+(`/settings?tab=site`); the old addresses redirect (Plan X1, X4).
+
 ## 2026-09-28: Receipts in any picture format, but no HEIC decoder
 
 Receipts accept any picture the browser can read, converted to WebP/JPEG as

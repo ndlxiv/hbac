@@ -1,6 +1,6 @@
 import type { Permission } from '@hbac/contract';
 import {
-  Bell, BookMarked, CalendarCheck, ClipboardCheck, SquareKanban, FileText, GitBranch, Home, LayoutTemplate, List, PieChart, Plus, Settings, Users, type LucideIcon,
+  Bell, BookMarked, CalendarCheck, ClipboardCheck, SquareKanban, FileText, GitBranch, Home, List, PieChart, Plus, Settings, Users, type LucideIcon,
 } from 'lucide-react';
 
 /**
@@ -34,7 +34,9 @@ export const paths = {
   posts: '/posts',
   logs: '/logs',
   notifications: '/notifications',
+  /** Now a tab of Cài đặt (Plan X4); the old address redirects there. */
   siteContent: '/site-content',
+  siteContentTab: '/settings?tab=site',
   members: '/members',
   memberProfile: '/members/:memberId',
   generations: '/generations',
@@ -79,7 +81,6 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'members', path: paths.members, icon: Users, label: 'Thành viên' },
   { key: 'docs', path: paths.docs, icon: BookMarked, label: 'Tài liệu', membersOnly: true },
   { key: 'posts', path: paths.posts, icon: FileText, label: 'Bài viết', permission: 'posts.manage' },
-  { key: 'siteContent', path: paths.siteContent, icon: LayoutTemplate, label: 'Nội dung trang', permission: 'site.manage' },
   { key: 'generations', path: paths.generations, icon: GitBranch, label: 'Gen & bàn giao', permission: 'generations.manage' },
   { key: 'settings', path: paths.settings, icon: Settings, label: 'Cài đặt' },
   { key: 'logs', path: paths.logs, icon: List, label: 'Logs', permission: 'logs.view' },

@@ -2,7 +2,7 @@ import type { ActionName, Me } from '@hbac/contract';
 import { getSettings, setConfigValue } from '../db/config';
 import { getMailSettings, updateMailSettings } from '../db/mail-config';
 import { sendTestEmail } from '../mail/send';
-import { getLogs, logEvent } from '../db/log';
+import { getLogs, listScheduleRuns, logEvent } from '../db/log';
 import { sanitizeSettings } from '../domain/settings';
 import type { Env } from '../env';
 import { verifyHuman } from '../lib/turnstile';
@@ -219,6 +219,8 @@ export const handlers: Record<ActionName, Handler> = {
     await setConfigValue(env.DB, 'AUTO_REMINDER_ENABLED', enable ? 'true' : 'false');
     return { success: true as const };
   },
+
+  getScheduleRuns: (env) => listScheduleRuns(env.DB),
 
   toggleApprovalReport: async (env, _m, [enable]) => {
     await setConfigValue(env.DB, 'ADMIN_REPORT_ENABLED', enable ? 'true' : 'false');

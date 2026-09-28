@@ -15,3 +15,4 @@ export * from './activity.js';
 export * from './docs.js';
 export * from './time.js';
 export * from './bank.js';
+export * from './schedules.js';

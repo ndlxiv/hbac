@@ -1,4 +1,4 @@
-import type { LogEntry, LogFilter, LogLevel, LogsResult } from '@hbac/contract';
+import { vnIso, type LogEntry, type LogFilter, type LogLevel, type LogsResult, type ScheduleJob, type ScheduleRun } from '@hbac/contract';
 
 /**
  * Audit log.
@@ -59,4 +59,22 @@ export async function getLogs(db: D1Database, filter: LogFilter = {}): Promise<L
   }));
 
   return { logs, statistics: { totalLogs: total?.n ?? logs.length } };
+}
+
+const JOB_NAMES: readonly ScheduleJob[] = ['reminder', 'digest', 'tasks'];
+
+/**
+ * The last run of each automatic job, for Cài đặt (Plan X1). Reads only the
+ * CRON_RUN lines, which carry counts and never a name.
+ */
+export async function listScheduleRuns(db: D1Database): Promise<ScheduleRun[]> {
+  const { results } = await db
+    .prepare("SELECT ts, level, details FROM system_log WHERE action = 'CRON_RUN' ORDER BY id DESC LIMIT 60")
+    .all<{ ts: string; level: string; details: string }>();
+  const runs: ScheduleRun[] = [];
+  for (const job of JOB_NAMES) {
+    const row = results.find((r) => r.details.startsWith(`${job}: `));
+    if (row) runs.push({ job, at: vnIso(row.ts), ok: row.level === 'INFO', summary: row.details.slice(job.length + 2) });
+  }
+  return runs;
 }

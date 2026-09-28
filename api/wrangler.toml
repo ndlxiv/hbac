@@ -72,9 +72,9 @@ tag = "v1"
 new_sqlite_classes = ["EventLive"]
 
 [triggers]
-# 02:00 UTC = 09:00 Asia/Ho_Chi_Minh — overdue reminders.
-# 13:00 UTC = 20:00 Asia/Ho_Chi_Minh — pending-approval digest.
-crons = ["0 2 * * *", "0 13 * * *"]
+# Every hour (Plan X1): each job runs at the hour set for it in Cài đặt,
+# Vietnam time, if switched on (src/scheduled.ts, src/domain/schedule.ts).
+crons = ["0 * * * *"]
 
 [vars]
 ENVIRONMENT = "production"
@@ -127,7 +127,7 @@ new_sqlite_classes = ["EventLive"]
 
 # The same jobs as production; their mail is redirected like the rest.
 [env.staging.triggers]
-crons = ["0 2 * * *", "0 13 * * *"]
+crons = ["0 * * * *"]
 
 [env.staging.vars]
 ENVIRONMENT = "staging"

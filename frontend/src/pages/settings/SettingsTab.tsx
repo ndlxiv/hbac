@@ -1,6 +1,6 @@
 import { friendlyError, type BillAction, type Permission, type UnpaidDebtSummaryRow } from '@hbac/contract';
 import { Bell, FileText, Loader2, Mail, Save } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
 import { TextField } from '../../components/ui/TextField';
@@ -15,8 +15,12 @@ import { DebtReportModal } from './DebtReportModal';
 import { MailSettingsPanel } from './MailSettingsPanel';
 import { MembersPanel } from './MembersPanel';
 import { RolesPanel } from './RolesPanel';
+import { SchedulesPanel } from './SchedulesPanel';
 
-type TabKey = 'account' | 'system' | 'email' | 'banks' | 'tools' | 'members' | 'roles';
+// The public-site editor is big and only for site.manage: its own chunk, fetched when the tab opens.
+const SiteContentPage = lazy(() => import('../site-content/SiteContentPage').then((m) => ({ default: m.SiteContentPage })));
+
+type TabKey = 'account' | 'system' | 'email' | 'banks' | 'site' | 'tools' | 'members' | 'roles';
 
 /** Each tab and who sees it. Account is everyone's; the rest follow permissions. */
 const TABS: Array<{ key: TabKey; label: string; needs?: Permission[] }> = [
@@ -24,6 +28,8 @@ const TABS: Array<{ key: TabKey; label: string; needs?: Permission[] }> = [
   { key: 'system', label: 'Hệ thống', needs: ['settings.manage'] },
   { key: 'email', label: 'Email', needs: ['settings.manage'] },
   { key: 'banks', label: 'Ngân hàng', needs: ['settings.manage'] },
+  // The landing and HBAAC copy, moved here from its own menu item (Plan X4).
+  { key: 'site', label: 'Nội dung trang', needs: ['site.manage'] },
   { key: 'tools', label: 'Công cụ', needs: ['reports.view', 'bills.approve'] },
   { key: 'members', label: 'Thành viên', needs: ['members.manage'] },
   { key: 'roles', label: 'Vai trò', needs: ['roles.manage'] },
@@ -68,6 +74,11 @@ export function SettingsTab() {
       {tab === 'system' && <SystemTab />}
       {tab === 'email' && <MailSettingsPanel />}
       {tab === 'banks' && <BanksPanel />}
+      {tab === 'site' && (
+        <Suspense fallback={<Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-500" />}>
+          <SiteContentPage embedded />
+        </Suspense>
+      )}
       {tab === 'tools' && <ToolsTab />}
       {tab === 'members' && <MembersPanel members={appData?.members ?? []} onMembersChanged={onMembersChanged} />}
       {tab === 'roles' && <RolesPanel />}
@@ -75,22 +86,7 @@ export function SettingsTab() {
   );
 }
 
-type ConfigForm = { CLUB_NAME: string; REMINDER_DAYS_THRESHOLD: string; MAX_REMINDERS: string; PUBLIC_APP_URL: string };
-
-function Toggle({ on, busy, label, onToggle }: { on: boolean; busy: boolean; label: string; onToggle: () => void }) {
-  if (busy) return <Loader2 size={20} className="animate-spin text-brand-500" />;
-  return (
-    <button
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      onClick={onToggle}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${on ? 'bg-brand-600' : 'bg-slate-300 dark:bg-navy-600'}`}
-    >
-      <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
-    </button>
-  );
-}
+type ConfigForm = { CLUB_NAME: string; PUBLIC_APP_URL: string };
 
 function SystemTab() {
   const { data: appData } = useAppData();
@@ -101,22 +97,14 @@ function SystemTab() {
   const settings = appData?.settings ?? null;
 
   const [form, setForm] = useState<ConfigForm | null>(null);
-  const [triggers, setTriggers] = useState({ autoReminder: false, adminReport: false });
   const [saving, setSaving] = useState(false);
-  const [busyToggle, setBusyToggle] = useState<'reminder' | 'report' | null>(null);
 
   // Seed once; afterwards the form is the user's, so a background refetch
   // cannot overwrite what they are typing.
   useEffect(() => {
     if (form || !settings) return;
     const get = (k: string) => String(settings.configs.find((c) => c.key === k)?.value ?? '');
-    setForm({
-      CLUB_NAME: get('CLUB_NAME'),
-      REMINDER_DAYS_THRESHOLD: get('REMINDER_DAYS_THRESHOLD'),
-      MAX_REMINDERS: get('MAX_REMINDERS'),
-      PUBLIC_APP_URL: get('PUBLIC_APP_URL'),
-    });
-    setTriggers(settings.triggers);
+    setForm({ CLUB_NAME: get('CLUB_NAME'), PUBLIC_APP_URL: get('PUBLIC_APP_URL') });
   }, [settings, form]);
 
   const save = async () => {
@@ -133,50 +121,15 @@ function SystemTab() {
     }
   };
 
-  const toggle = async (which: 'reminder' | 'report', value: boolean) => {
-    setBusyToggle(which);
-    try {
-      if (which === 'reminder') await api.toggleReminderTrigger(value);
-      else await api.toggleApprovalReport(value);
-      setTriggers((t) => (which === 'reminder' ? { ...t, autoReminder: value } : { ...t, adminReport: value }));
-      await invalidate();
-      toast.success(`Đã ${value ? 'bật' : 'tắt'} ${which === 'reminder' ? 'nhắc nợ tự động' : 'báo thanh toán chờ duyệt'}`);
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
-    } finally {
-      setBusyToggle(null);
-    }
-  };
-
-  if (!form) return <Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-500" />;
+  if (!form || !settings) return <Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-500" />;
 
   return (
     <div className="space-y-4">
-      <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Tác vụ tự động</h3>
-        <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
-          <div>
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Nhắc nợ tự động</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">9h sáng hằng ngày</p>
-          </div>
-          <Toggle on={triggers.autoReminder} busy={busyToggle === 'reminder'} label="Nhắc nợ tự động" onToggle={() => void toggle('reminder', !triggers.autoReminder)} />
-        </div>
-        <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
-          <div>
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Báo thanh toán chờ duyệt</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">20h hằng ngày, gửi người ứng tiền</p>
-          </div>
-          <Toggle on={triggers.adminReport} busy={busyToggle === 'report'} label="Báo thanh toán chờ duyệt" onToggle={() => void toggle('report', !triggers.adminReport)} />
-        </div>
-      </div>
+      <SchedulesPanel settings={settings} />
 
       <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
         <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Cấu hình</h3>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <TextField label="Tên CLB" val={form.CLUB_NAME} onChange={(v) => setForm({ ...form, CLUB_NAME: v })} />
-          <TextField label="Ngưỡng nhắc nợ (ngày)" type="number" val={form.REMINDER_DAYS_THRESHOLD} onChange={(v) => setForm({ ...form, REMINDER_DAYS_THRESHOLD: v })} />
-          <TextField label="Số lần nhắc tối đa (0 = không giới hạn)" type="number" val={form.MAX_REMINDERS} onChange={(v) => setForm({ ...form, MAX_REMINDERS: v })} />
-        </div>
+        <TextField label="Tên CLB" val={form.CLUB_NAME} onChange={(v) => setForm({ ...form, CLUB_NAME: v })} />
         <TextField label="Địa chỉ website (dùng cho link trong email)" val={form.PUBLIC_APP_URL} onChange={(v) => setForm({ ...form, PUBLIC_APP_URL: v })} />
         <button
           onClick={() => void save()}

@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 110 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 111 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -132,7 +132,7 @@ navigates itself.
 
 Page paths are English: `/`, `/news`, `/news/pages/:n`, `/news/:slug`, `/hbaac`, `/join`, `/login`, and in
 the member area `/portal`, `/create-bill`, `/approvals`, `/notifications`,
-`/posts`, `/site-content`, `/settings`, `/dashboard`, `/logs`, `/events`, `/tasks`, `/docs`. Landing anchors
+`/posts`, `/settings` (the site copy editor is its tab `?tab=site`; `/site-content` redirects there), `/dashboard`, `/logs`, `/events`, `/tasks`, `/docs`. Landing anchors
 are `#about #activities #news #contact` (`#join` now redirects to `/join`); the news filter is
 `/news?category=news|announcements|events`.
 
@@ -509,12 +509,22 @@ https or Google Drive link as a cover still works.
 
 ### Scheduled jobs
 
-`scheduled.ts`: `0 2 * * *` (09:00 VN) reminds tasks due tomorrow and, when
-`AUTO_REMINDER_ENABLED`, overdue debts; `0 13 * * *` (20:00) sends the approval
-digest. A cron run is not exactly-once, so both reminders skip what was
-reminded in the last 20 hours instead of repeating it (and using up
-`MAX_REMINDERS`). Locally, start with `wrangler dev --test-scheduled` and call
-`/__scheduled?cron=0+2+*+*+*`.
+One cron fires **every hour** (`0 * * * *`, Plan X1). `scheduled.ts` runs each
+job at the hour set for it in Cài đặt → Hệ thống (Vietnam time), when switched
+on; which jobs are due is the pure `jobsDue` in `domain/schedule.ts`:
+
+| Job | Keys in `system_config` |
+|---|---|
+| Debt reminders by email | `AUTO_REMINDER_ENABLED`, `AUTO_REMINDER_TIME`, `REMINDER_DAYS_THRESHOLD` (overdue after), `REMINDER_REPEAT_DAYS`, `MAX_REMINDERS` |
+| Approval digest to payers | `ADMIN_REPORT_ENABLED`, `ADMIN_REPORT_TIME` |
+| Tasks coming due (in-app) | `TASK_REMINDER_ENABLED`, `TASK_REMINDER_TIME`, `TASK_REMINDER_DAYS_BEFORE` |
+
+A cron run is not exactly-once: each job claims the day in KV (`job:<name>`)
+before it starts, and the sweeps still skip what was reminded recently. Every
+run writes one `CRON_RUN` log line (counts only); `getScheduleRuns`
+(`settings.manage`) shows the last one per job in Cài đặt. Locally, start with
+`wrangler dev --test-scheduled` and call `/__scheduled?cron=0+*+*+*+*` (only the
+jobs whose hour it is run).
 
 ### Email
 
