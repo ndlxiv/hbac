@@ -1,5 +1,5 @@
 import type {
-  ActivityPeriod, AnnouncementInput, BillAction, DocInput, BankInput, EventInput, ProjectInput, TaskBoard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, BillAction, DocInput, BankInput, EventInput, ProjectInput, TaskBoard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -663,6 +663,30 @@ function useInvalidatePosts() {
 export function usePostForEdit(postId: number | null) {
   const { can } = useAuth();
   return useQuery({ queryKey: qk.postEdit(postId ?? 0), queryFn: () => api().getPostForEdit(postId!), enabled: postId !== null && can('posts.manage') });
+}
+
+/** Publish a draft on the hour, or cancel that (at = null), Plan Z. */
+export function useSchedulePost() {
+  const invalidate = useInvalidatePosts();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { postId: number; at: string | null }) => api().schedulePost(v.postId, v.at),
+    onSuccess: (_r, v) => Promise.all([invalidate(), qc.invalidateQueries({ queryKey: qk.postEdit(v.postId) })]),
+  });
+}
+
+/** The author's working copy on the server ('new' or a post id), read once when the editor opens. */
+export function usePostDraft(postKey: string) {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.postDraft(postKey), queryFn: () => api().getPostDraft(postKey), enabled: can('posts.manage'), staleTime: Infinity, gcTime: 0 });
+}
+
+export function useSavePostDraft() {
+  return useMutation({ mutationFn: (v: { postKey: string; data: PostDraftData }) => api().savePostDraft(v.postKey, v.data) });
+}
+
+export function useDeletePostDraft() {
+  return useMutation({ mutationFn: (postKey: string) => api().deletePostDraft(postKey) });
 }
 
 export function useCreatePost() {

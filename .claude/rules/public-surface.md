@@ -49,7 +49,12 @@ invariant in this codebase.
    competition points at an external form precisely so there is no
    unauthenticated write path to protect.
 
-8. **Club documents (`docs`) are members only.** They may hold internal
+8. **Article drafts (`post_drafts`) and `posts.scheduled_at` are editor-only**:
+   no public query, `seo.ts` or the sitemap reads them; `api/test/post-plan-z.test.ts`
+   holds that. A scheduled article is a DRAFT (a 404) until the hourly job
+   publishes it.
+
+9. **Club documents (`docs`) are members only.** They may hold internal
    processes limited to some roles; no public handler, `seo.ts` or the sitemap
    reads them (`api/test/docs.test.ts` reads those files).
 

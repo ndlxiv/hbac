@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 111 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 115 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -523,7 +523,27 @@ Two more views show the news card and the Facebook/Zalo link preview (built
 from the same fallbacks as `seo.ts`). Phones get Soạn / Xem trước tabs. A
 Markdown toolbar (pure edits in `lib/markdown-edit.ts`), a copy kept on the
 device while writing (`post-draft.ts`, offered back after a reload), and a
-title bar pinned on top with Lưu nháp / Đăng bài or Cập nhật.
+title bar pinned on top with Lưu nháp / Hẹn giờ / Đăng bài or Cập nhật.
+
+Plan Z added, all tested end to end:
+- **Alignment** without HTML: a block `:::center` … `:::` (left, center, right,
+  justify, and `small`/`medium`/`full` for pictures). `lib/aligned-blocks.ts`
+  splits the body; each part is still react-markdown with raw HTML off, in a
+  div whose class comes from a fixed table; unknown, unclosed or fenced blocks
+  stay text. Toolbar buttons wrap and unwrap (`alignLines`).
+- **Undo**: toolbar edits go through `document.execCommand('insertText')` on the
+  smallest changed stretch (`diffRange`), so Ctrl+Z / Ctrl+Shift+Z work.
+- **Paste from Google Docs / Word** keeps headings, bold, italic,
+  strikethrough, lists, safe links and tables (`lib/paste-markdown.ts`,
+  turndown loaded on the first formatted paste); pictures are dropped.
+- **GFM** in articles (tables, strikethrough, checklists), captions from a
+  picture's title, a link dialog (https, mailto, tel only), word count.
+- **Scheduled publishing**: `posts.scheduled_at` (migration 0022), on the hour;
+  the hourly cron publishes due drafts (`publishDuePosts`) before the jobs.
+- **Server drafts**: `post_drafts` (one per article per author, every statement
+  scoped by `member_id`), saved 3 s after typing and offered back on another
+  device; it never changes the article until Lưu nháp / Cập nhật. No public
+  file reads it or `scheduled_at` (a test).
 
 ### Images (R2)
 

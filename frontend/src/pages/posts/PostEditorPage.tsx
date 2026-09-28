@@ -1,6 +1,7 @@
 import { POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
 import {
-  ArrowLeft, Bold, Eye, Heading2, Heading3, ImagePlus, Images, Italic, Link2, List, ListOrdered, Loader2, Pencil, Quote, Send, Trash2, type LucideIcon,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, Bold, CalendarClock, Eye, Heading2, Heading3, ImagePlus, Images, Italic, Link2, List, ListChecks,
+  ListOrdered, Loader2, MessageSquareText, Pencil, Quote, Scaling, Send, Strikethrough, Table, Trash2, X, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -10,9 +11,14 @@ import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { insertAtCursor, markdownImage } from '../../lib/image-upload';
-import { link, prefixLines, wrap, type Edit } from '../../lib/markdown-edit';
+import {
+  alignLines, diffRange, insertBlock, insertLink, isLinkTarget, prefixLines, readingStats, setImageCaption, wrap, type Align, type Edit, type ImageSize,
+} from '../../lib/markdown-edit';
+import { hasFormatting, htmlToMarkdown } from '../../lib/paste-markdown';
 import { paths } from '../../routes/paths';
-import { useCreatePost, usePostForEdit, useSetPostStatus, useUpdatePost } from '../../services/queries';
+import {
+  useCreatePost, useDeletePostDraft, usePostDraft, usePostForEdit, useSavePostDraft, useSchedulePost, useSetPostStatus, useUpdatePost,
+} from '../../services/queries';
 import { MediaLibrary } from './MediaLibrary';
 import { clearDraft, loadDraft, sameDraft, saveDraft, type PostDraft, type SavedDraft } from './post-draft';
 import { PostPreview, type PreviewMode } from './PostPreview';
@@ -46,6 +52,27 @@ const storage = (): Storage | undefined => {
   }
 };
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
+
+/** "2026-09-30T08:00:00+07:00" → "30/09 08:00". */
+const whenLabel = (iso: string) => {
+  const m = /^\d{4}-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(iso);
+  return m ? `${m[2]}/${m[1]} ${m[3]}:${m[4]}` : iso;
+};
+
+/** Tomorrow in Vietnam, 'YYYY-MM-DD': the schedule dialog's first suggestion. */
+const vnTomorrow = () => new Date(Date.now() + 7 * 3600_000 + 86_400_000).toISOString().slice(0, 10);
+
+function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4" role="dialog" aria-label={title}>
+      <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={onClose} />
+      <div className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+        <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">{title}</h3>
+        {children}
+      </div>
+    </div>
+  );
+}
 
 /** Pictures in a paste or a drop. */
 function imagesFrom(list: DataTransferItemList | FileList | null | undefined): File[] {
@@ -89,11 +116,34 @@ function Editor({ post }: { post: AdminPost | null }) {
   const [tab, setTab] = useState<'edit' | 'preview'>('edit');
   const [mode, setMode] = useState<PreviewMode>('article');
   const [library, setLibrary] = useState<null | 'cover' | 'body'>(null);
-  const [localCopy, setLocalCopy] = useState<SavedDraft | null>(() => {
+  // A working copy left from before: on this device (localStorage) or on the server (another device),
+  // whichever is newer, offered back once (Plan Z).
+  const postKey = postId === null ? 'new' : String(postId);
+  const [localCopy, setLocalCopy] = useState<(SavedDraft & { where: 'máy này' | 'hệ thống' }) | null>(() => {
     const d = loadDraft(storage(), postId);
-    return d && !sameDraft(d, base) ? d : null;
+    return d && !sameDraft(d, base) ? { ...d, where: 'máy này' } : null;
   });
   const [keptAt, setKeptAt] = useState<number | null>(null);
+  const [serverAt, setServerAt] = useState<string | null>(null);
+  const serverDraft = usePostDraft(postKey);
+  const saveServer = useSavePostDraft();
+  const dropServer = useDeletePostDraft();
+  const schedule = useSchedulePost();
+  const [linkOpen, setLinkOpen] = useState<null | { start: number; end: number; label: string }>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [sizeOpen, setSizeOpen] = useState(false);
+  useEffect(() => {
+    const d = serverDraft.data;
+    if (!d) return;
+    const at = Date.parse(d.savedAt);
+    setLocalCopy((cur) => {
+      if (sameDraft(d.data, base) || sameDraft(d.data, draft)) return cur;
+      if (cur && cur.savedAt >= at) return cur;
+      return { ...d.data, savedAt: at, where: 'hệ thống' };
+    });
+    // Only when the server copy arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverDraft.data]);
   const bodyArea = useRef<HTMLTextAreaElement>(null);
   const coverFile = useRef<HTMLInputElement>(null);
   const bodyFile = useRef<HTMLInputElement>(null);
@@ -113,6 +163,16 @@ function Editor({ post }: { post: AdminPost | null }) {
     return () => window.clearTimeout(t);
   }, [draft, dirty, postId, localCopy]);
 
+  // And on the server a little later, so another device picks it up. The article itself is untouched.
+  useEffect(() => {
+    if (!dirty || localCopy) return;
+    const t = window.setTimeout(() => {
+      saveServer.mutate({ postKey, data: draft }, { onSuccess: (r) => setServerAt(r.savedAt) });
+    }, 3000);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, dirty, postKey, localCopy]);
+
   // Leaving with unsaved changes asks first (closing the tab too).
   useEffect(() => {
     if (!dirty) return;
@@ -128,15 +188,58 @@ function Editor({ post }: { post: AdminPost | null }) {
 
   const onTitle = (v: string) => set(slugTouched ? { title: v } : { title: v, slug: slugify(v) });
 
-  /** Applies a toolbar edit to the body and puts the selection back. */
+  /**
+   * Applies a toolbar edit to the body through the browser's own insert
+   * command, so Ctrl+Z / Ctrl+Shift+Z undo and redo it like typing, then puts
+   * the selection back. Only the changed stretch is replaced (diffRange).
+   */
+  const replaceBody = (r: Edit) => {
+    const el = bodyArea.current;
+    if (!el) return set({ body: r.text });
+    const before = el.value;
+    const d = diffRange(before, r.text);
+    el.focus();
+    el.setSelectionRange(d.start, d.end);
+    const done = d.start === d.end && d.text === '' ? true : document.execCommand('insertText', false, d.text);
+    // A browser without the command (or refusing it) still gets the text, only without undo.
+    if (!done || el.value !== r.text) set({ body: r.text });
+    requestAnimationFrame(() => el.setSelectionRange(r.start, r.end));
+  };
   const apply = (fn: (text: string, start: number, end: number) => Edit) => {
     const el = bodyArea.current;
-    const r = fn(draft.body, el?.selectionStart ?? draft.body.length, el?.selectionEnd ?? draft.body.length);
-    set({ body: r.text });
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(r.start, r.end);
-    });
+    const text = el?.value ?? draft.body;
+    replaceBody(fn(text, el?.selectionStart ?? text.length, el?.selectionEnd ?? text.length));
+  };
+  const align = (a: Align, size?: ImageSize) => apply((t, st, en) => alignLines(t, st, en, a, size));
+  const openLink = () => {
+    const el = bodyArea.current;
+    const start = el?.selectionStart ?? draft.body.length;
+    const end = el?.selectionEnd ?? start;
+    setLinkOpen({ start, end, label: draft.body.slice(start, end) });
+  };
+  const caption = async () => {
+    const el = bodyArea.current;
+    const caret = el?.selectionStart ?? 0;
+    if (!setImageCaption(draft.body, caret, '')) return toast.info('Đặt con trỏ vào dòng có ảnh để thêm chú thích.');
+    const text = await confirm('Dòng chữ hiện dưới ảnh. Để trống để bỏ chú thích.', { title: 'Chú thích ảnh', withInput: true, inputLabel: 'Chú thích', confirmText: 'Lưu' });
+    if (text === null || typeof text !== 'string') return;
+    const r = setImageCaption(bodyArea.current?.value ?? draft.body, caret, text);
+    if (r) replaceBody(r);
+  };
+  /** Formatted text pasted from Docs, Word or a page: converted to Markdown where the caret is. */
+  const pasteFormatted = async (html: string) => {
+    const el = bodyArea.current;
+    const start = el?.selectionStart ?? draft.body.length;
+    const end = el?.selectionEnd ?? start;
+    try {
+      const md = await htmlToMarkdown(html);
+      if (!md) return;
+      const text = bodyArea.current?.value ?? draft.body;
+      replaceBody({ text: text.slice(0, start) + md + text.slice(end), start: start + md.length, end: start + md.length });
+      if (/<img/i.test(html)) toast.info('Ảnh trong nội dung dán không được giữ: hãy chèn lại bằng nút ảnh.');
+    } catch {
+      toast.error('Không chuyển được định dạng, đã bỏ qua.');
+    }
   };
   const insertImage = (url: string, name: string) =>
     apply((text, start, end) => {
@@ -182,8 +285,10 @@ function Editor({ post }: { post: AdminPost | null }) {
       if (id) await update.mutateAsync({ postId: id, data });
       else id = (await create.mutateAsync(data)).id;
       clearDraft(storage(), postId);
+      dropServer.mutate(postKey);
       setBase(draft);
       setKeptAt(null);
+      setServerAt(null);
       if (!postId) navigate(`/posts/${id}/edit`, { replace: true });
       return id;
     } catch (e) {
@@ -209,6 +314,31 @@ function Editor({ post }: { post: AdminPost | null }) {
     }
   };
 
+  const stats = useMemo(() => readingStats(draft.body), [draft.body]);
+
+  const cancelSchedule = async () => {
+    if (!postId) return;
+    try {
+      await schedule.mutateAsync({ postId, at: null });
+      toast.success('Đã huỷ hẹn giờ đăng');
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+
+  /** Saves what is on screen, then schedules it; the hourly job publishes it at that hour. */
+  const onSchedule = async (day: string, hour: string) => {
+    const id = dirty || !postId ? await save() : postId;
+    if (!id) return;
+    try {
+      await schedule.mutateAsync({ postId: id, at: `${day}T${hour.padStart(2, '0')}:00` });
+      setScheduleOpen(false);
+      toast.success(`Bài sẽ tự đăng lúc ${hour.padStart(2, '0')}:00 ngày ${day.split('-').reverse().join('/')}`);
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+
   const preview = useMemo(
     () => ({ ...draft, publishedAt: published ? (post?.publishedAt ?? '') : '', authorName: post?.authorName ?? member?.fullName ?? '' }),
     [draft, published, post, member],
@@ -226,13 +356,27 @@ function Editor({ post }: { post: AdminPost | null }) {
         <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${published ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300'}`}>
           {published ? 'Đang đăng' : 'Nháp'}
         </span>
+        {post?.scheduledAt && !published && (
+          <span className="flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" data-testid="scheduled-chip">
+            <CalendarClock size={12} /> Hẹn đăng {whenLabel(post.scheduledAt)}
+            <button type="button" aria-label="Huỷ hẹn giờ" title="Huỷ hẹn giờ" onClick={() => void cancelSchedule()} className="-my-1 -mr-1 rounded-full p-0.5 hover:bg-brand-100 dark:hover:bg-brand-500/20">
+              <X size={12} />
+            </button>
+          </span>
+        )}
         <span className="ml-auto text-xs text-slate-400" aria-live="polite">
-          {dirty ? (keptAt ? `Chưa lưu · đã giữ trên máy lúc ${clock(keptAt)}` : 'Chưa lưu') : 'Đã lưu'}
+          {stats.words.toLocaleString('vi-VN')} chữ · {stats.minutes} phút đọc ·{' '}
+          {dirty ? (serverAt ? `Chưa lưu bài · nháp tự lưu lúc ${clock(Date.parse(serverAt))}` : keptAt ? `Chưa lưu · đã giữ trên máy lúc ${clock(keptAt)}` : 'Chưa lưu') : 'Đã lưu'}
         </span>
         <div className="flex w-full gap-2 sm:w-auto">
           <button type="button" onClick={() => void onSave()} disabled={busy || (!dirty && Boolean(post))} className={`${published ? ui.button.primary : ui.button.secondary} flex-1 sm:flex-none`}>
             {busy && !setStatus.isPending ? <Loader2 size={16} className="animate-spin" /> : null} {published ? 'Cập nhật' : 'Lưu nháp'}
           </button>
+          {!published && (
+            <button type="button" onClick={() => setScheduleOpen(true)} disabled={busy} className={`${ui.button.secondary} flex-1 sm:flex-none`}>
+              <CalendarClock size={16} /> Hẹn giờ
+            </button>
+          )}
           {!published && (
             <button type="button" onClick={() => void onPublish()} disabled={busy} className={`${ui.button.primary} flex-1 sm:flex-none`}>
               {setStatus.isPending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Đăng bài
@@ -243,11 +387,13 @@ function Editor({ post }: { post: AdminPost | null }) {
 
       {localCopy && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" role="status">
-          <span className="min-w-0 flex-1">Có bản đang viết dở lưu trên máy này lúc {clock(localCopy.savedAt)}, chưa lưu lên hệ thống.</span>
-          <button type="button" className={ui.button.secondarySm} onClick={() => { const { savedAt: _s, ...d } = localCopy; setDraft(d); setSlugTouched(true); setLocalCopy(null); }}>
+          <span className="min-w-0 flex-1">
+            Có bản đang viết dở {localCopy.where === 'hệ thống' ? 'từ máy khác' : 'trên máy này'} lúc {clock(localCopy.savedAt)}, chưa lưu vào bài.
+          </span>
+          <button type="button" className={ui.button.secondarySm} onClick={() => { const { savedAt: _s, where: _w, ...d } = localCopy; setDraft(d); setSlugTouched(true); setLocalCopy(null); }}>
             Khôi phục
           </button>
-          <button type="button" className={ui.button.secondarySm} onClick={() => { clearDraft(storage(), postId); setLocalCopy(null); }}>
+          <button type="button" className={ui.button.secondarySm} onClick={() => { clearDraft(storage(), postId); dropServer.mutate(postKey); setLocalCopy(null); }}>
             Bỏ
           </button>
         </div>
@@ -337,16 +483,42 @@ function Editor({ post }: { post: AdminPost | null }) {
             <div className="flex flex-wrap items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-navy-600 dark:bg-navy-900" role="toolbar" aria-label="Định dạng">
               <ToolButton icon={Bold} label="In đậm (Ctrl+B)" onClick={() => apply((t, s, e) => wrap(t, s, e, '**', 'chữ đậm'))} />
               <ToolButton icon={Italic} label="In nghiêng (Ctrl+I)" onClick={() => apply((t, s, e) => wrap(t, s, e, '_', 'chữ nghiêng'))} />
+              <ToolButton icon={Strikethrough} label="Gạch ngang" onClick={() => apply((t, s, e) => wrap(t, s, e, '~~', 'chữ gạch'))} />
               <span className="mx-1 h-5 w-px bg-slate-200 dark:bg-navy-600" />
               <ToolButton icon={Heading2} label="Tiêu đề mục" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '## '))} />
               <ToolButton icon={Heading3} label="Tiêu đề nhỏ" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '### '))} />
               <ToolButton icon={List} label="Danh sách" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '- '))} />
               <ToolButton icon={ListOrdered} label="Danh sách đánh số" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '', true))} />
+              <ToolButton icon={ListChecks} label="Danh sách việc" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '- [ ] '))} />
               <ToolButton icon={Quote} label="Trích dẫn" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '> '))} />
-              <ToolButton icon={Link2} label="Liên kết" onClick={() => apply((t, s, e) => link(t, s, e, 'liên kết'))} />
+              <ToolButton icon={Table} label="Bảng" onClick={() => apply((t, s, e) => insertBlock(t, s, e, '| Cột 1 | Cột 2 |\n| --- | --- |\n|  |  |', 'Cột 1'))} />
+              <ToolButton icon={Link2} label="Liên kết" onClick={openLink} />
+              <span className="mx-1 h-5 w-px bg-slate-200 dark:bg-navy-600" />
+              <ToolButton icon={AlignLeft} label="Căn trái (bỏ căn)" onClick={() => align('left')} />
+              <ToolButton icon={AlignCenter} label="Căn giữa" onClick={() => align('center')} />
+              <ToolButton icon={AlignRight} label="Căn phải" onClick={() => align('right')} />
+              <ToolButton icon={AlignJustify} label="Căn đều" onClick={() => align('justify')} />
               <span className="mx-1 h-5 w-px bg-slate-200 dark:bg-navy-600" />
               <ToolButton icon={uploading ? Loader2 : ImagePlus} label="Chèn ảnh từ máy" onClick={() => bodyFile.current?.click()} disabled={uploading} />
               <ToolButton icon={Images} label="Chèn ảnh từ thư viện" onClick={() => setLibrary('body')} />
+              <div className="relative">
+                <ToolButton icon={Scaling} label="Cỡ ảnh" onClick={() => setSizeOpen((v) => !v)} />
+                {sizeOpen && (
+                  <div className={`${ui.popover} absolute left-0 top-10 z-20 w-40 p-1`} role="menu">
+                    {([
+                      ['small', 'Ảnh nhỏ'],
+                      ['medium', 'Ảnh vừa'],
+                      ['full', 'Toàn khung'],
+                    ] as const).map(([k, label]) => (
+                      <button key={k} type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => { align('center', k); setSizeOpen(false); }}
+                        className="block w-full rounded-lg px-3 py-2 text-left text-sm text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-700">
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <ToolButton icon={MessageSquareText} label="Chú thích ảnh" onClick={() => void caption()} />
               <input ref={bodyFile} type="file" accept="image/*" multiple className="hidden" data-testid="body-file-input" onChange={(e) => void uploadIntoBody(Array.from(e.target.files ?? []))} />
             </div>
             <textarea
@@ -362,9 +534,16 @@ function Editor({ post }: { post: AdminPost | null }) {
               }}
               onPaste={(e) => {
                 const files = imagesFrom(e.clipboardData?.items);
-                if (!files.length) return;
-                e.preventDefault();
-                void uploadIntoBody(files);
+                if (files.length) {
+                  e.preventDefault();
+                  return void uploadIntoBody(files);
+                }
+                // Formatted text (Google Docs, Word, a web page) keeps its bold, headings, lists, links, tables.
+                const html = e.clipboardData?.getData('text/html') ?? '';
+                if (html && hasFormatting(html)) {
+                  e.preventDefault();
+                  void pasteFormatted(html);
+                }
               }}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
@@ -374,7 +553,7 @@ function Editor({ post }: { post: AdminPost | null }) {
                 void uploadIntoBody(files);
               }}
               rows={20}
-              placeholder="Viết nội dung ở đây. Dán hoặc kéo thả ảnh vào để chèn."
+              placeholder="Viết nội dung ở đây, hoặc dán từ Google Docs, Word (giữ định dạng). Dán hoặc kéo thả ảnh vào để chèn."
               className={`${ui.field} font-mono text-sm leading-relaxed`}
             />
           </section>
@@ -387,6 +566,13 @@ function Editor({ post }: { post: AdminPost | null }) {
         </div>
       </div>
 
+      {linkOpen && <LinkDialog initial={linkOpen.label} onClose={() => setLinkOpen(null)} onInsert={(label, url) => {
+        const text = bodyArea.current?.value ?? draft.body;
+        replaceBody(insertLink(text, linkOpen.start, linkOpen.end, label, url));
+        setLinkOpen(null);
+      }} />}
+      {scheduleOpen && <ScheduleDialog busy={busy || schedule.isPending} onClose={() => setScheduleOpen(false)} onSubmit={(d, h) => void onSchedule(d, h)} />}
+
       {library && (
         <MediaLibrary
           onClose={() => setLibrary(null)}
@@ -398,6 +584,59 @@ function Editor({ post }: { post: AdminPost | null }) {
         />
       )}
     </div>
+  );
+}
+
+function LinkDialog({ initial, onClose, onInsert }: { initial: string; onClose: () => void; onInsert: (label: string, url: string) => void }) {
+  const [label, setLabel] = useState(initial);
+  const [url, setUrl] = useState('https://');
+  const ok = isLinkTarget(url);
+  return (
+    <Dialog title="Chèn liên kết" onClose={onClose}>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (ok) onInsert(label, url); }}>
+        <div>
+          <label htmlFor="link-label" className={ui.label}>Chữ hiển thị</label>
+          <input id="link-label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ví dụ: Đơn đăng ký" className={ui.field} />
+        </div>
+        <div>
+          <label htmlFor="link-url" className={ui.label}>Địa chỉ</label>
+          <input id="link-url" value={url} onChange={(e) => setUrl(e.target.value)} autoFocus inputMode="url" className={ui.field} />
+          {!ok && url !== 'https://' && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">Địa chỉ web (https://…), email (mailto:) hoặc số điện thoại (tel:).</p>}
+        </div>
+        <div className="flex gap-2">
+          <button type="button" onClick={onClose} className={`${ui.button.secondary} flex-1`}>Huỷ</button>
+          <button type="submit" disabled={!ok} className={`${ui.button.primary} flex-1`}>Chèn</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function ScheduleDialog({ busy, onClose, onSubmit }: { busy: boolean; onClose: () => void; onSubmit: (day: string, hour: string) => void }) {
+  const [day, setDay] = useState(vnTomorrow);
+  const [hour, setHour] = useState('8');
+  return (
+    <Dialog title="Hẹn giờ đăng" onClose={onClose}>
+      <p className="text-sm text-slate-500 dark:text-slate-400">Bài được lưu nháp rồi tự đăng vào giờ đã chọn (giờ Việt Nam, theo giờ tròn).</p>
+      <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
+        <div>
+          <label htmlFor="schedule-day" className={ui.label}>Ngày</label>
+          <input id="schedule-day" type="date" value={day} onChange={(e) => setDay(e.target.value)} className={ui.field} />
+        </div>
+        <div>
+          <label htmlFor="schedule-hour" className={ui.label}>Giờ</label>
+          <select id="schedule-hour" value={hour} onChange={(e) => setHour(e.target.value)} className={`${ui.field} pr-9`}>
+            {Array.from({ length: 24 }, (_, h) => <option key={h} value={String(h)}>{`${String(h).padStart(2, '0')}:00`}</option>)}
+          </select>
+        </div>
+      </div>
+      <div className="flex gap-2">
+        <button type="button" onClick={onClose} className={`${ui.button.secondary} flex-1`}>Huỷ</button>
+        <button type="button" disabled={busy || !day} onClick={() => onSubmit(day, hour)} className={`${ui.button.primary} flex-1`}>
+          {busy ? <Loader2 size={16} className="animate-spin" /> : <CalendarClock size={16} />} Hẹn giờ
+        </button>
+      </div>
+    </Dialog>
   );
 }
 

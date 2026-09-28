@@ -16,9 +16,10 @@ import { createDoc, deleteDoc, getDoc, listDocs, updateDoc } from '../domain/doc
 import { cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
 import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
 import {
-  createPost, deletePost, getPostForEdit, getPublishedPost, listAllPosts, listPublishedPosts,
+  createPost, deletePost, getPostForEdit, getPublishedPost, listAllPosts, listPublishedPosts, schedulePost,
   setPostStatus, updatePost,
 } from '../domain/posts';
+import { deletePostDraft, getPostDraft, savePostDraft } from '../domain/post-drafts';
 import {
   addMember, adminInviteReset, getAppData, setMemberActive, updateMemberInfo, updateMyBank,
 } from '../domain/members';
@@ -80,6 +81,10 @@ export const handlers: Record<ActionName, Handler> = {
   updatePost: (env, m, [postId, data]) => updatePost(env, must(m), Number(postId), data as never),
   setPostStatus: (env, m, [postId, published]) => setPostStatus(env, must(m), Number(postId), Boolean(published)),
   deletePost: (env, m, [postId]) => deletePost(env, must(m), Number(postId)),
+  schedulePost: (env, m, [postId, at]) => schedulePost(env, must(m), Number(postId), at),
+  getPostDraft: (env, m, [postKey]) => getPostDraft(env, must(m), postKey),
+  savePostDraft: (env, m, [postKey, data]) => savePostDraft(env, must(m), postKey, data),
+  deletePostDraft: (env, m, [postKey]) => deletePostDraft(env, must(m), postKey),
 
   // --- Auth ---
   // appData rides along with the session so signing in costs one round-trip

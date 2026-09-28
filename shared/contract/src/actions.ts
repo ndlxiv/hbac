@@ -23,7 +23,7 @@ import type {
   DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult,
   Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok,
   AdminPost, PasswordChanged, PendingBill, PendingCounts, PendingPayment, PostCategory,
-  Me, PostInput, PostListResult, PublicPostDetail, Session, Settings,
+  Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerPostDraft, Session, Settings,
   UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput,
   AttachmentFile, BillAttachment, BillTag, Reimbursement, UploadAttachmentInput,
 } from './types.js';
@@ -220,6 +220,11 @@ export const ACTIONS = {
   updatePost:           { method: 'PATCH',  path: '/posts/:postId',    args: ['postId', 'data'],                 auth: 'posts.manage' },
   setPostStatus:        { method: 'POST',   path: '/posts/:postId/status', args: ['postId', 'published'],        auth: 'posts.manage' },
   deletePost:           { method: 'DELETE', path: '/posts/:postId',    args: ['postId'],                         auth: 'posts.manage' },
+  // Plan Z: publish on the hour, and the working copy kept on the server ('new' or a post id).
+  schedulePost:         { method: 'PATCH',  path: '/posts/:postId/schedule', args: ['postId', 'at'],             auth: 'posts.manage' },
+  getPostDraft:         { method: 'GET',    path: '/post-drafts/:postKey', args: ['postKey'],                    auth: 'posts.manage' },
+  savePostDraft:        { method: 'POST',   path: '/post-drafts/:postKey', args: ['postKey', 'data'],            auth: 'posts.manage' },
+  deletePostDraft:      { method: 'DELETE', path: '/post-drafts/:postKey', args: ['postKey'],                    auth: 'posts.manage' },
 
   // --- Media: uploading and managing images. Serving them is NOT an action —
   //     it returns bytes, not JSON — see GET /api/public/media/* in index.ts. ---
@@ -269,6 +274,10 @@ export interface ApiSignatures {
   updatePost: [[postId: number, data: PostInput], Ok];
   setPostStatus: [[postId: number, published: boolean], Ok];
   deletePost: [[postId: number], Ok];
+  schedulePost: [[postId: number, at: string | null], Ok];
+  getPostDraft: [[postKey: string], ServerPostDraft | null];
+  savePostDraft: [[postKey: string, data: PostDraftData], { savedAt: string }];
+  deletePostDraft: [[postKey: string], Ok];
 
   login: [[email: string, password: string, captcha?: string], Session];
   requestPasswordCode: [[email: string, captcha?: string], Ok];

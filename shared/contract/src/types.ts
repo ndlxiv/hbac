@@ -551,6 +551,24 @@ export interface PostListResult {
 export interface AdminPost extends PublicPostDetail {
   id: number;
   status: PostStatus;
+  /** A draft due to go public on the hour (Vietnam time, ISO +07:00), Plan Z. */
+  scheduledAt?: string;
+}
+
+/** The editor's working copy, as saved on the server while writing (Plan Z). */
+export interface PostDraftData {
+  title: string;
+  slug: string;
+  excerpt: string;
+  body: string;
+  coverUrl: string;
+  category: PostCategory;
+}
+
+export interface ServerPostDraft {
+  data: PostDraftData;
+  /** Vietnam time, ISO +07:00. */
+  savedAt: string;
 }
 
 export interface PostInput {

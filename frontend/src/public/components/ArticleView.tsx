@@ -1,6 +1,8 @@
 import { POST_CATEGORY_LABELS, type PostCategory } from '@hbac/contract';
 import { CalendarDays, User } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { ALIGN_CLASS, SIZE_CLASS, splitAligned } from '../../lib/aligned-blocks';
 import { formatPostDate } from './PostCard';
 
 export interface ArticleData {
@@ -21,6 +23,41 @@ export interface ArticleData {
  * react-markdown with raw HTML left disabled (its default): an author cannot
  * inject markup because markup never gets parsed as markup.
  */
+/** One stretch of the body. Tables, strikethrough and checklists (GFM) since Plan Z. */
+function Body({ text }: { text: string }) {
+  return (
+    <ReactMarkdown
+      remarkPlugins={[remarkGfm]}
+      components={{
+        // External links open in a new tab; noreferrer keeps the club's
+        // URL out of the destination's analytics.
+        a: ({ href, children }) => (
+          <a href={href} target="_blank" rel="noreferrer noopener">
+            {children}
+          </a>
+        ),
+        // A picture's title is its caption, shown under it as text.
+        img: ({ src, alt, title }) =>
+          title ? (
+            <span className="block">
+              <img src={src} alt={alt ?? ''} title={title} />
+              <span className="mt-2 block text-sm italic text-slate-500 dark:text-slate-400">{title}</span>
+            </span>
+          ) : (
+            <img src={src} alt={alt ?? ''} />
+          ),
+        table: ({ children }) => (
+          <div className="overflow-x-auto rounded-xl border border-slate-100 dark:border-navy-700">
+            <table>{children}</table>
+          </div>
+        ),
+      }}
+    >
+      {text}
+    </ReactMarkdown>
+  );
+}
+
 export function ArticleView({ post }: { post: ArticleData }) {
   return (
     <>
@@ -51,23 +88,24 @@ export function ArticleView({ post }: { post: ArticleData }) {
           [&_code]:rounded [&_code]:bg-slate-100 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-sm dark:[&_code]:bg-navy-800
           [&_h2]:mt-8 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-slate-900 dark:[&_h2]:text-white
           [&_h3]:mt-6 [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-slate-900 dark:[&_h3]:text-white
-          [&_img]:rounded-xl
+          [&_img]:inline-block [&_img]:rounded-xl
           [&_li]:ml-5 [&_ol]:list-decimal [&_ul]:list-disc
-          [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-slate-900 [&_pre]:p-4 [&_pre]:text-sm [&_pre]:text-slate-100"
+          [&_li.task-list-item]:ml-0 [&_li.task-list-item]:list-none [&_li.task-list-item_input]:mr-2 [&_li.task-list-item_input]:align-[-3px]
+          [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-slate-900 [&_pre]:p-4 [&_pre]:text-sm [&_pre]:text-slate-100
+          [&_table]:w-full [&_table]:text-sm [&_td]:border-t [&_td]:border-slate-100 [&_td]:px-3 [&_td]:py-2 dark:[&_td]:border-navy-700
+          [&_th]:bg-slate-50 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold dark:[&_th]:bg-navy-900/60"
       >
-        <ReactMarkdown
-          components={{
-            // External links open in a new tab; noreferrer keeps the club's
-            // URL out of the destination's analytics.
-            a: ({ href, children }) => (
-              <a href={href} target="_blank" rel="noreferrer noopener">
-                {children}
-              </a>
-            ),
-          }}
-        >
-          {post.body}
-        </ReactMarkdown>
+        {/* Aligned blocks (:::center … :::, Plan Z) each get a class from a fixed table; the text inside is
+            still plain Markdown. */}
+        {splitAligned(post.body).map((seg, i) =>
+          seg.align ? (
+            <div key={i} className={`space-y-4 ${ALIGN_CLASS[seg.align]} ${seg.size ? SIZE_CLASS[seg.size] : ''}`}>
+              <Body text={seg.text} />
+            </div>
+          ) : (
+            <Body key={i} text={seg.text} />
+          ),
+        )}
       </div>
     </>
   );

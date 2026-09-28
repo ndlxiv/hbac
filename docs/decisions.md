@@ -8,6 +8,16 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-29: A better article editor, alignment without HTML
+
+Approved: alignment (a `:::center` block, never raw HTML, which stays off on
+the public pages), undo that works after toolbar edits, paste from Google Docs
+and Word keeping the formatting, tables/strikethrough/checklists, a link
+dialog, captions, word count, scheduled publishing on the hour, and drafts
+saved on the server as one types. A WYSIWYG editor storing HTML was rejected:
+heavy, and it would reopen the injection risk that disabling HTML closes
+(Plan Z).
+
 ## 2026-09-28: Tools and automatic jobs moved to where they are used
 
 Out of Cài đặt: the debt report went to Thống kê → Quỹ (reports.view); resend

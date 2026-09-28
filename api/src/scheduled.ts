@@ -3,6 +3,7 @@ import { logEvent } from './db/log';
 import { remindBill } from './domain/notify';
 import { HOURLY_CRON, jobsDue, remindGapHours, vnHour } from './domain/schedule';
 import { remindTasksDue } from './domain/tasks';
+import { publishDuePosts } from './domain/posts';
 import type { Env } from './env';
 import type { ScheduleJob } from '@hbac/contract';
 import { vnDate } from '@hbac/contract';
@@ -27,6 +28,12 @@ export async function runScheduled(cron: string, env: Env, nowMs = Date.now()): 
   if (cron !== HOURLY_CRON) {
     console.warn('unrecognised cron schedule:', cron);
     return;
+  }
+  // Articles scheduled for this hour go public whatever the jobs' switches say (Plan Z).
+  try {
+    await publishDuePosts(env);
+  } catch (e) {
+    console.warn('scheduled posts failed:', e);
   }
   const cfg = await loadConfig(env.DB);
   const today = vnDate(nowMs);
