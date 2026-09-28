@@ -1,6 +1,6 @@
 import { friendlyError, templateVariables, type CampaignDetail, type RecipientsResult } from '@hbac/contract';
 import {
-  AlignCenter, ArrowLeft, Bold, FileUp, Heading2, Italic, Link2, List, Loader2, RotateCcw, Send, Table, Trash2, Users, type LucideIcon,
+  AlignCenter, ArrowLeft, Bold, FileUp, Heading2, Italic, Link2, List, Loader2, RotateCcw, Send, Sheet, Table, Trash2, Users, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -10,7 +10,9 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { alignLines, diffRange, insertBlock, isLinkTarget, prefixLines, wrap, type Edit } from '../../lib/markdown-edit';
 import { hasFormatting, htmlToMarkdown } from '../../lib/paste-markdown';
-import { useCampaign, useCampaignAction, useCampaignPreview, useSaveCampaign, useSetCampaignRecipients } from '../../services/mail-queries';
+import {
+  useCampaign, useCampaignAction, useCampaignPreview, useGoogleStatus, useSaveCampaign, useSetCampaignRecipients, useSetCampaignRecipientsFromSheet,
+} from '../../services/mail-queries';
 import { STATUS_CLASS, STATUS_LABEL } from './MailPage';
 
 function Tool({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
@@ -46,6 +48,9 @@ function Editor({ c }: { c: CampaignDetail }) {
   const [subject, setSubject] = useState(c.subject);
   const [body, setBody] = useState(c.body);
   const [listText, setListText] = useState('');
+  const [sheetUrl, setSheetUrl] = useState('');
+  const { data: google } = useGoogleStatus();
+  const fromSheet = useSetCampaignRecipientsFromSheet();
   const [result, setResult] = useState<RecipientsResult | null>(null);
   const [previewIndex, setPreviewIndex] = useState(0);
   const preview = useCampaignPreview(c.id, previewIndex);
@@ -101,6 +106,14 @@ function Editor({ c }: { c: CampaignDetail }) {
     });
   };
 
+  const loadSheet = async (emailColumn?: string) => {
+    try {
+      setResult(await fromSheet.mutateAsync({ id: c.id, url: sheetUrl.trim(), emailColumn }));
+      setPreviewIndex(0);
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
   const loadList = async (text: string, emailColumn?: string) => {
     try {
       setResult(await setList.mutateAsync({ id: c.id, text, emailColumn }));
@@ -232,6 +245,14 @@ function Editor({ c }: { c: CampaignDetail }) {
                   <button type="button" onClick={() => csv.current?.click()} className={ui.button.secondary}><FileUp size={16} /> Tải file CSV</button>
                   <input ref={csv} type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => void readCsv(e.target.files?.[0])} />
                 </div>
+                {google?.configured && (
+                  <div className="flex gap-2">
+                    <input value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} placeholder="Hoặc link Google Sheet (đã chia sẻ cho hệ thống)" aria-label="Link Google Sheet" className={`${ui.field} text-xs`} />
+                    <button type="button" onClick={() => void loadSheet()} disabled={!sheetUrl.trim() || fromSheet.isPending} className={`${ui.button.secondary} shrink-0`}>
+                      {fromSheet.isPending ? <Loader2 size={16} className="animate-spin" /> : <Sheet size={16} />} Lấy từ Sheet
+                    </button>
+                  </div>
+                )}
               </>
             ) : null}
             <p className="text-sm text-slate-600 dark:text-slate-300" data-testid="recipient-count">
@@ -240,7 +261,7 @@ function Editor({ c }: { c: CampaignDetail }) {
             {draft && c.columns.length > 1 && (
               <label className="flex items-center gap-2 text-xs text-slate-500">
                 Cột email
-                <select value={c.emailColumn} onChange={(e) => void loadList(listText, e.target.value)} disabled={!listText.trim()} className={`${ui.fieldBox} w-48 pr-8 text-xs`}>
+                <select value={c.emailColumn} onChange={(e) => void (sheetUrl.trim() && !listText.trim() ? loadSheet(e.target.value) : loadList(listText, e.target.value))} disabled={!listText.trim() && !sheetUrl.trim()} className={`${ui.fieldBox} w-48 pr-8 text-xs`}>
                   {c.columns.map((col) => <option key={col} value={col}>{col}</option>)}
                 </select>
               </label>

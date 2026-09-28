@@ -3,6 +3,7 @@ import { logEvent } from './db/log';
 import { remindBill } from './domain/notify';
 import { HOURLY_CRON, MAIL_CRON, jobsDue, remindGapHours, vnHour } from './domain/schedule';
 import { drainQueue, purgeOldRecipients } from './domain/campaigns';
+import { checkForms, composeFormMail } from './domain/mail-forms';
 import { remindTasksDue } from './domain/tasks';
 import { publishDuePosts } from './domain/posts';
 import type { Env } from './env';
@@ -154,7 +155,9 @@ export async function sendApprovalDigest(env: Env): Promise<JobResult> {
 /** Every five minutes: send what is queued (Plan AB). Never throws: the next tick tries again. */
 export async function mailTick(env: Env): Promise<void> {
   try {
-    const r = await drainQueue(env, 20);
+    // New answers to watched forms join the queue first (Plan AB part 2).
+    await checkForms(env);
+    const r = await drainQueue(env, 20, undefined, (q) => composeFormMail(env, q));
     if (r.sent || r.failed) await logEvent(env.DB, r.failed ? 'WARN' : 'INFO', 'MAIL_QUEUE', `sent=${r.sent} failed=${r.failed}${r.paused ? ' paused' : ''}`);
   } catch (e) {
     console.warn('mail queue failed:', e);

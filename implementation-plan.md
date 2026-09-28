@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan AB:** Gửi mail HTML theo danh sách, và tự gửi mail khi có người điền Google Form (yêu cầu 29/09/2026, ĐÃ DUYỆT, đang làm)
+- **Plan AB:** Gửi mail HTML theo danh sách, và tự gửi mail khi có người điền Google Form (yêu cầu 29/09/2026, ĐÃ DUYỆT, xong cả 2 phần, lên staging)
 - **Plan AA:** Ảnh đại diện cho từng thành viên (yêu cầu 29/09/2026, ĐÃ CHỐT: link không đoán được, chỉ chính người đó đổi)
 - **Plan Z:** Soạn bài: căn lề, dán từ Google Docs, bảng, hẹn giờ đăng, sửa Ctrl+Z (yêu cầu 28/09/2026, ĐÃ DUYỆT cả 7 cải tiến, lên staging)
 - **Plan Y:** Đưa Công cụ và Tác vụ tự động ra khỏi Cài đặt, về đúng chỗ theo RBAC (yêu cầu 28/09/2026, ĐÃ DUYỆT, lên staging)

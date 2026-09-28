@@ -54,6 +54,16 @@ export interface Env {
    */
   MAIL_REDIRECT_TO?: string;
 
+  /**
+   * The Google service account that reads forms' response Sheets (Plan AB):
+   * its client_email and private_key, both `wrangler secret put` (see
+   * docs/google-sheets.md). Unset, the Sheet features say so and stay off.
+   */
+  GOOGLE_SA_EMAIL?: string;
+  GOOGLE_SA_KEY?: string;
+  /** Local development only: a stand-in for Google's APIs (honoured when ENVIRONMENT is development). */
+  GOOGLE_API_BASE?: string;
+
   // Mail. Which of these matter depends on the MAIL_PROVIDER config value.
   SMTP_HOST?: string;
   SMTP_PORT?: string;

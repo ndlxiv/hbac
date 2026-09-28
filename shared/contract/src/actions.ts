@@ -36,7 +36,7 @@ import type { SiteContent, SiteContentForEdit, SiteSection } from './site-conten
 import type { ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
 import type { ScheduleRun } from './schedules.js';
-import type { CampaignDetail, CampaignInput, CampaignSummary, MailPreview, RecipientsResult } from './mail.js';
+import type { CampaignDetail, CampaignInput, CampaignSummary, GoogleStatus, MailForm, MailFormInput, MailPreview, RecipientsResult, SheetCheck } from './mail.js';
 import type {
   Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
   MemberStanding, MemberStatus, RoleHandoverNotes,
@@ -232,6 +232,15 @@ export const ACTIONS = {
   sendCampaignTest:     { method: 'POST',   path: '/mail/campaigns/:campaignId/test', args: ['campaignId'],      auth: 'mail.campaigns' },
   sendCampaign:         { method: 'POST',   path: '/mail/campaigns/:campaignId/send', args: ['campaignId'],      auth: 'mail.campaigns' },
   retryCampaign:        { method: 'POST',   path: '/mail/campaigns/:campaignId/retry', args: ['campaignId'],     auth: 'mail.campaigns' },
+  // Plan AB part 2: Google Sheets and forms that mail by themselves.
+  getGoogleStatus:      { method: 'GET',    path: '/mail/google',      args: [],                                 auth: 'mail.campaigns' },
+  checkSheet:           { method: 'POST',   path: '/mail/sheet-check', args: ['url'],                            auth: 'mail.campaigns' },
+  setCampaignRecipientsFromSheet: { method: 'POST', path: '/mail/campaigns/:campaignId/recipients-sheet', args: ['campaignId', 'url', 'emailColumn'], auth: 'mail.campaigns' },
+  listMailForms:        { method: 'GET',    path: '/mail/forms',       args: [],                                 auth: 'mail.campaigns' },
+  createMailForm:       { method: 'POST',   path: '/mail/forms',       args: ['data'],                           auth: 'mail.campaigns' },
+  updateMailForm:       { method: 'PATCH',  path: '/mail/forms/:formId', args: ['formId', 'data'],             auth: 'mail.campaigns' },
+  deleteMailForm:       { method: 'DELETE', path: '/mail/forms/:formId', args: ['formId'],                     auth: 'mail.campaigns' },
+  checkMailFormNow:     { method: 'POST',   path: '/mail/forms/:formId/check', args: ['formId'],               auth: 'mail.campaigns' },
   // Plan Z: publish on the hour, and the working copy kept on the server ('new' or a post id).
   schedulePost:         { method: 'PATCH',  path: '/posts/:postId/schedule', args: ['postId', 'at'],             auth: 'posts.manage' },
   getPostDraft:         { method: 'GET',    path: '/post-drafts/:postKey', args: ['postKey'],                    auth: 'posts.manage' },
@@ -297,6 +306,14 @@ export interface ApiSignatures {
   sendCampaignTest: [[campaignId: number], { to: string }];
   sendCampaign: [[campaignId: number], CampaignSummary];
   retryCampaign: [[campaignId: number], CampaignSummary];
+  getGoogleStatus: [[], GoogleStatus];
+  checkSheet: [[url: string], SheetCheck];
+  setCampaignRecipientsFromSheet: [[campaignId: number, url: string, emailColumn?: string], RecipientsResult];
+  listMailForms: [[], MailForm[]];
+  createMailForm: [[data: MailFormInput], { id: number }];
+  updateMailForm: [[formId: number, data: MailFormInput], Ok];
+  deleteMailForm: [[formId: number], Ok];
+  checkMailFormNow: [[formId: number], MailForm];
   getPostDraft: [[postKey: string], ServerPostDraft | null];
   savePostDraft: [[postKey: string, data: PostDraftData], { savedAt: string }];
   deletePostDraft: [[postKey: string], Ok];

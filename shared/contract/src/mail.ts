@@ -163,3 +163,56 @@ export const MAIL_PRESETS: Record<MailPreset, { label: string; subject: string; 
     body: 'Chào {{Họ tên}},\n\nĐội **{{Tên đội}}** đã đăng ký thành công cuộc thi **HBAAC**.\n\n| Mục | Thông tin |\n| --- | --- |\n| Tên đội | {{Tên đội}} |\n| Trưởng nhóm | {{Họ tên}} |\n\nThông tin vòng thi sẽ được gửi tới email này. Chúc đội thi tốt!\n\nBan tổ chức HBAAC',
   },
 };
+
+/** Rows read from a Sheet (first row the headers) as a table, like a paste. */
+export function tableFromRows(rows: string[][]): ParsedTable {
+  const [head = [], ...rest] = rows;
+  const seen = new Map<string, number>();
+  const columns = head.map((h, i) => {
+    const base = String(h ?? '').trim() || `Cột ${i + 1}`;
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    return n === 1 ? base : `${base} ${n}`;
+  });
+  return {
+    columns,
+    rows: rest.filter((r) => r.some((c) => String(c ?? '').trim() !== '')).map((r) => Object.fromEntries(columns.map((c, i) => [c, String(r[i] ?? '').trim()]))),
+  };
+}
+
+/** A Google Form watched through its responses Sheet (Plan AB part 2). */
+export interface MailForm {
+  id: number;
+  name: string;
+  sheetUrl: string;
+  emailColumn: string;
+  nameColumn: string;
+  confirmEnabled: boolean;
+  confirmSubject: string;
+  confirmBody: string;
+  /** Organisers told of each new answer; empty = nobody. */
+  notifyEmails: string[];
+  enabled: boolean;
+  dailyCap: number;
+  lastCheckedAt: string | null;
+  lastError: string | null;
+  /** Answers seen so far (rows under the header). */
+  seen: number;
+  sentToday: number;
+  createdByName: string;
+}
+
+export type MailFormInput = Pick<MailForm, 'name' | 'sheetUrl' | 'emailColumn' | 'nameColumn' | 'confirmEnabled' | 'confirmSubject' | 'confirmBody' | 'notifyEmails' | 'enabled' | 'dailyCap'>;
+
+export interface SheetCheck {
+  title: string;
+  columns: string[];
+  answers: number;
+  emailColumn: string;
+  sample: Array<Record<string, string>>;
+}
+
+export interface GoogleStatus {
+  configured: boolean;
+  serviceEmail: string;
+}

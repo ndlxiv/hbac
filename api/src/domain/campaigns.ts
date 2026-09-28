@@ -1,5 +1,5 @@
 import {
-  MAX_RECIPIENTS, cleanRecipients, detectEmailColumn, fillTemplate, parseTable, vnIso,
+  MAX_RECIPIENTS, cleanRecipients, detectEmailColumn, fillTemplate, parseTable, tableFromRows, vnIso, type ParsedTable,
   type CampaignDetail, type CampaignInput, type CampaignStatus, type CampaignSummary, type MailPreview, type Me, type RecipientsResult,
 } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
@@ -8,6 +8,7 @@ import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
 import { sendMail } from '../mail/send';
 import { campaignLayout, renderMailBody } from '../mail/render-markdown';
+import { readSheet } from '../lib/google';
 
 /**
  * Mail to a list (Plan AB, part 1). A campaign is a draft (subject, Markdown
@@ -113,9 +114,18 @@ export async function saveCampaign(env: Env, id: number, input: unknown): Promis
 
 /** Replaces a draft's recipients with a pasted list or CSV; `emailColumn` overrides the guess. */
 export async function setCampaignRecipients(env: Env, id: number, text: unknown, emailColumn?: unknown): Promise<RecipientsResult> {
+  return storeRecipients(env, id, parseTable(String(text ?? '')), emailColumn);
+}
+
+/** The same from a Google Sheet (Plan AB part 2): its tab's rows, first row the headers. */
+export async function setCampaignRecipientsFromSheet(env: Env, id: number, url: unknown, emailColumn?: unknown): Promise<RecipientsResult> {
+  const { rows } = await readSheet(env, String(url ?? ''));
+  return storeRecipients(env, id, tableFromRows(rows), emailColumn);
+}
+
+async function storeRecipients(env: Env, id: number, table: ParsedTable, emailColumn?: unknown): Promise<RecipientsResult> {
   const r = await row(env, id);
   mustBeDraft(r);
-  const table = parseTable(String(text ?? ''));
   if (table.columns.length > LIMITS.columns) throw badRequest(`Tối đa ${LIMITS.columns} cột.`);
   const column = typeof emailColumn === 'string' && table.columns.includes(emailColumn) ? emailColumn : detectEmailColumn(table);
   if (table.rows.length && !column) throw badRequest('Không tìm thấy cột email. Đặt tên cột là "Email".');
@@ -140,7 +150,7 @@ export async function setCampaignRecipients(env: Env, id: number, text: unknown,
   return { total: rows.length, columns: table.columns, emailColumn: column, skipped: skipped.slice(0, 200) };
 }
 
-async function mailContext(env: Env) {
+export async function mailContext(env: Env) {
   const [club, base, contact] = await Promise.all([
     getConfigValue(env.DB, 'CLUB_NAME', 'HBAC'),
     getConfigValue(env.DB, 'PUBLIC_APP_URL', ''),
@@ -214,7 +224,7 @@ export async function deleteCampaign(env: Env, actor: Me, id: number): Promise<{
   return { success: true };
 }
 
-interface QueueRow {
+export interface QueueRow {
   id: number;
   campaign_id: number | null;
   form_id: number | null;

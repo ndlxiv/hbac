@@ -1,0 +1,224 @@
+import { MAIL_PRESETS, friendlyError, type MailForm, type MailFormInput, type MailPreset, type SheetCheck } from '@hbac/contract';
+import { AlertTriangle, CheckCircle2, Copy, Loader2, Pencil, Plus, RefreshCw, Sheet, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import * as ui from '../../components/ui/styles';
+import { useConfirm } from '../../contexts/confirm';
+import { useToast } from '../../contexts/toast';
+import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useCheckSheet, useGoogleStatus, useMailFormAction, useMailForms } from '../../services/mail-queries';
+
+const when = (iso: string | null) => {
+  const m = iso && /^\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
+  return m ? `${m[2]}/${m[1]} ${m[3]}:${m[4]}` : 'chưa đọc';
+};
+
+/** How to connect Google, or the address to share each Sheet with. */
+export function GoogleBanner() {
+  const { data } = useGoogleStatus();
+  const toast = useToast();
+  if (!data) return null;
+  if (!data.configured) {
+    return (
+      <div className="flex gap-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" role="status">
+        <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+        <p>Chưa cài kết nối Google nên chưa đọc được Google Sheet. Quản trị viên cài một lần theo hướng dẫn <strong>docs/google-sheets.md</strong>; sau đó mỗi form chỉ cần chia sẻ Sheet.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:bg-navy-900 dark:text-slate-300">
+      <Sheet size={16} className="shrink-0 text-emerald-600" />
+      <span>Chia sẻ Sheet (quyền Xem) cho</span>
+      <code className="rounded bg-white px-1.5 py-0.5 text-xs dark:bg-navy-800">{data.serviceEmail}</code>
+      <button type="button" className={ui.iconButton} aria-label="Chép email" title="Chép email"
+        onClick={() => void navigator.clipboard?.writeText(data.serviceEmail).then(() => toast.success('Đã chép email'))}>
+        <Copy size={14} />
+      </button>
+    </div>
+  );
+}
+
+const EMPTY: MailFormInput = {
+  name: '', sheetUrl: '', emailColumn: '', nameColumn: '', confirmEnabled: true, confirmSubject: '', confirmBody: '', notifyEmails: [], enabled: true, dailyCap: 200,
+};
+
+function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => void }) {
+  const toast = useToast();
+  const handleAuthError = useAuthGuard();
+  const check = useCheckSheet();
+  const save = useMailFormAction();
+  const [f, setF] = useState<MailFormInput>(form ? { ...form } : EMPTY);
+  const [notify, setNotify] = useState((form?.notifyEmails ?? []).join(', '));
+  const [sheet, setSheet] = useState<SheetCheck | null>(null);
+  const set = (patch: Partial<MailFormInput>) => setF((x) => ({ ...x, ...patch }));
+  const columns = sheet?.columns ?? (form ? [form.emailColumn, form.nameColumn].filter(Boolean) : []);
+
+  const runCheck = async () => {
+    try {
+      const r = await check.mutateAsync(f.sheetUrl);
+      setSheet(r);
+      if (!f.emailColumn) set({ emailColumn: r.emailColumn });
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+  const preset = (k: MailPreset) => set({ confirmSubject: MAIL_PRESETS[k].subject, confirmBody: MAIL_PRESETS[k].body });
+
+  const submit = async () => {
+    const data = { ...f, notifyEmails: notify.split(/[,;\s]+/).filter(Boolean) };
+    try {
+      if (form) await save.mutateAsync({ action: 'update', id: form.id, data });
+      else await save.mutateAsync({ action: 'create', data });
+      toast.success(form ? 'Đã lưu form' : 'Đã thêm form: chỉ lượt điền mới được gửi mail');
+      onClose();
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4" role="dialog" aria-label={form ? 'Sửa form' : 'Thêm form'}>
+      <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={onClose} />
+      <form onSubmit={(e) => { e.preventDefault(); void submit(); }}
+        className="modal-in relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+        <h3 className="border-b border-slate-100 px-5 py-4 text-base font-bold text-slate-800 dark:border-navy-700 dark:text-slate-100">{form ? 'Sửa form tự động' : 'Thêm form tự động'}</h3>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <div>
+            <label htmlFor="form-name" className={ui.label}>Tên (chỉ ban quản lý thấy)</label>
+            <input id="form-name" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Ví dụ: Đăng ký HBAAC 2026" className={ui.field} />
+          </div>
+          <div>
+            <label htmlFor="form-sheet" className={ui.label}>Link Google Sheet chứa câu trả lời</label>
+            <div className="flex gap-2">
+              <input id="form-sheet" value={f.sheetUrl} onChange={(e) => { set({ sheetUrl: e.target.value }); setSheet(null); }} placeholder="https://docs.google.com/spreadsheets/d/…" className={ui.field} />
+              <button type="button" onClick={() => void runCheck()} disabled={!f.sheetUrl || check.isPending} className={`${ui.button.secondary} shrink-0`}>
+                {check.isPending ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />} Kiểm tra
+              </button>
+            </div>
+            {sheet && (
+              <p className="mt-1 flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-400" data-testid="sheet-check">
+                <CheckCircle2 size={13} /> Đọc được "{sheet.title}": {sheet.columns.length} cột, {sheet.answers} câu trả lời có sẵn (sẽ không gửi mail cho các câu này).
+              </p>
+            )}
+          </div>
+          {columns.length > 0 && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="form-email-col" className={ui.label}>Cột email người điền</label>
+                <select id="form-email-col" value={f.emailColumn} onChange={(e) => set({ emailColumn: e.target.value })} className={`${ui.field} pr-9`}>
+                  <option value="">(không có)</option>
+                  {columns.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="form-name-col" className={ui.label}>Cột tên (không bắt buộc)</label>
+                <select id="form-name-col" value={f.nameColumn} onChange={(e) => set({ nameColumn: e.target.value })} className={`${ui.field} pr-9`}>
+                  <option value="">(không có)</option>
+                  {columns.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+            </div>
+          )}
+
+          <section className="space-y-3 rounded-xl bg-slate-50 p-4 dark:bg-navy-900">
+            <label className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+              <input type="checkbox" checked={f.confirmEnabled} onChange={(e) => set({ confirmEnabled: e.target.checked })} /> Gửi mail xác nhận cho người điền
+            </label>
+            {f.confirmEnabled && (
+              <>
+                <div className="flex flex-wrap gap-1.5">
+                  <span className="text-xs text-slate-400">Mẫu:</span>
+                  {(Object.keys(MAIL_PRESETS) as MailPreset[]).map((k) => (
+                    <button key={k} type="button" onClick={() => preset(k)} className="rounded-full bg-white px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-100 dark:bg-navy-800 dark:text-slate-300">{MAIL_PRESETS[k].label}</button>
+                  ))}
+                </div>
+                <input value={f.confirmSubject} onChange={(e) => set({ confirmSubject: e.target.value })} placeholder="Tiêu đề mail" aria-label="Tiêu đề mail xác nhận" className={ui.field} />
+                <textarea value={f.confirmBody} onChange={(e) => set({ confirmBody: e.target.value })} rows={8} aria-label="Nội dung mail xác nhận"
+                  placeholder="Nội dung. Dùng {{Tên cột}} để chèn câu trả lời của người điền." className={`${ui.field} font-mono text-xs`} />
+                {columns.length > 0 && (
+                  <p className="flex flex-wrap gap-1 text-xs text-slate-400">Biến: {columns.map((c) => <code key={c} className="rounded bg-white px-1 dark:bg-navy-800">{`{{${c}}}`}</code>)}</p>
+                )}
+                <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <label htmlFor="form-cap">Tối đa mỗi ngày</label>
+                  <input id="form-cap" type="number" min={1} max={500} value={f.dailyCap} onChange={(e) => set({ dailyCap: Number(e.target.value) })} className={`${ui.fieldBox} w-24`} />
+                  <span>mail xác nhận</span>
+                </div>
+              </>
+            )}
+          </section>
+
+          <div>
+            <label htmlFor="form-notify" className={ui.label}>Báo ban tổ chức khi có lượt điền mới (email, cách nhau bằng dấu phẩy; để trống nếu không cần)</label>
+            <input id="form-notify" value={notify} onChange={(e) => setNotify(e.target.value)} placeholder="btc@gmail.com, truongban@gmail.com" className={ui.field} />
+          </div>
+          <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+            <input type="checkbox" checked={f.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> Đang bật (kiểm tra Sheet mỗi 5 phút)
+          </label>
+        </div>
+        <div className="flex gap-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700">
+          <button type="button" onClick={onClose} className={`${ui.button.secondary} flex-1`}>Huỷ</button>
+          <button type="submit" disabled={save.isPending} className={`${ui.button.primary} flex-1`}>
+            {save.isPending ? <Loader2 size={16} className="animate-spin" /> : null} {form ? 'Lưu' : 'Thêm form'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/** Forms that mail by themselves (Plan AB part 2). */
+export function FormsPanel() {
+  const { data: forms, isPending } = useMailForms();
+  const { data: google } = useGoogleStatus();
+  const act = useMailFormAction();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const handleAuthError = useAuthGuard();
+  const [editing, setEditing] = useState<MailForm | 'new' | null>(null);
+
+  const run = async (f: MailForm, action: 'check' | 'delete') => {
+    if (action === 'delete' && !(await confirm(`Xoá form "${f.name}"? Hệ thống ngừng theo dõi Sheet này.`, { title: 'Xoá form', danger: true, confirmText: 'Xoá' }))) return;
+    try {
+      const r = await act.mutateAsync({ action, id: f.id });
+      if (action === 'check') {
+        const updated = r as MailForm;
+        if (updated.lastError) toast.error(updated.lastError);
+        else toast.success(`Đã đọc Sheet: ${updated.seen} câu trả lời`);
+      }
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+
+  return (
+    <div className="space-y-4" data-testid="forms-panel">
+      <GoogleBanner />
+      <div className="flex justify-end">
+        <button type="button" onClick={() => setEditing('new')} disabled={!google?.configured} className={ui.button.primary}><Plus size={16} /> Thêm form</button>
+      </div>
+      {isPending ? (
+        <Loader2 size={22} className="mx-auto my-10 animate-spin text-brand-500" />
+      ) : !forms?.length ? (
+        <p className={`${ui.card} text-center text-sm text-slate-400`}>Chưa có form nào.</p>
+      ) : (
+        forms.map((f) => (
+          <section key={f.id} className={`${ui.card} space-y-2`} data-testid="mail-form">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${f.enabled ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300'}`}>{f.enabled ? 'Đang bật' : 'Tắt'}</span>
+              <p className="min-w-0 flex-1 truncate text-sm font-bold text-slate-800 dark:text-slate-100">{f.name}</p>
+              <button type="button" onClick={() => void run(f, 'check')} disabled={act.isPending} className={ui.button.secondarySm}><RefreshCw size={14} /> Kiểm tra ngay</button>
+              <button type="button" onClick={() => setEditing(f)} aria-label={`Sửa ${f.name}`} className={ui.iconButton}><Pencil size={15} /></button>
+              <button type="button" onClick={() => void run(f, 'delete')} aria-label={`Xoá ${f.name}`} className={ui.iconButton}><Trash2 size={15} /></button>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {[f.confirmEnabled ? `Xác nhận cho người điền (${f.sentToday}/${f.dailyCap} hôm nay)` : null, f.notifyEmails.length ? `Báo ${f.notifyEmails.length} người ban tổ chức` : null].filter(Boolean).join(' · ')}
+              {' · '}Đã thấy {f.seen} câu trả lời · Đọc lần cuối {when(f.lastCheckedAt)}
+            </p>
+            {f.lastError && <p className="flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400"><AlertTriangle size={13} /> {f.lastError}</p>}
+          </section>
+        ))
+      )}
+      {editing && <FormDialog form={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+    </div>
+  );
+}

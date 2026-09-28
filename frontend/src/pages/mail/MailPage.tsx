@@ -1,7 +1,8 @@
 import { MAIL_PRESETS, friendlyError, type CampaignStatus, type MailPreset } from '@hbac/contract';
 import { Loader2, Mail, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { FormsPanel } from './FormsPanel';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
@@ -70,10 +71,12 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Gửi mail (Plan AB): campaigns to a list; forms that send by themselves come in part 2. */
+/** Gửi mail (Plan AB): campaigns to a list, and forms that mail by themselves (?tab=forms). */
 export function MailPage() {
   const { data, isPending } = useCampaigns();
   const [creating, setCreating] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'forms' ? 'forms' : 'campaigns';
 
   return (
     <div className="mx-auto max-w-5xl space-y-4" data-testid="mail-page">
@@ -81,11 +84,23 @@ export function MailPage() {
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
           <Mail size={20} className="text-brand-600 dark:text-brand-400" /> Gửi mail
         </h2>
-        <button type="button" onClick={() => setCreating(true)} className={ui.button.primary}>
-          <Plus size={16} /> Tạo đợt gửi
-        </button>
+        {tab === 'campaigns' && (
+          <button type="button" onClick={() => setCreating(true)} className={ui.button.primary}>
+            <Plus size={16} /> Tạo đợt gửi
+          </button>
+        )}
       </div>
 
+      <div role="tablist" aria-label="Gửi mail" className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-800">
+        {([['campaigns', 'Đợt gửi'], ['forms', 'Form tự động']] as const).map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setParams(k === 'forms' ? { tab: 'forms' } : {}, { replace: true })}
+            className={`min-h-9 flex-1 rounded-lg px-3 text-sm font-bold transition-colors ${tab === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'forms' ? <FormsPanel /> : (
       <div className={`${ui.card} !p-0 overflow-hidden`}>
         {isPending ? (
           <Loader2 size={22} className="mx-auto my-10 animate-spin text-brand-500" />
@@ -110,6 +125,7 @@ export function MailPage() {
           </ul>
         )}
       </div>
+      )}
       {creating && <NewCampaign onClose={() => setCreating(false)} />}
     </div>
   );

@@ -24,6 +24,8 @@ export const qk = {
   postEdit: (id: number) => ['posts', id] as const,
   postDraft: (key: string) => ['post-drafts', key] as const,
   campaigns: ['mail', 'campaigns'] as const,
+  mailForms: ['mail', 'forms'] as const,
+  googleStatus: ['mail', 'google'] as const,
   campaign: (id: number) => ['mail', 'campaigns', id] as const,
   campaignPreview: (id: number, index: number) => ['mail', 'campaigns', id, 'preview', index] as const,
   me: ['me', 'profile'] as const,

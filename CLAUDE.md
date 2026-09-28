@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 125 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 133 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -522,6 +522,24 @@ recruitment, HBAAC) live in the contract (`MAIL_PRESETS`).
   retried. Recipients (people outside the club) are deleted after 90 days.
 - Locally, `MAIL_PROVIDER = 'log'` writes mail to the log instead of sending
   it; the code honours that only when `ENVIRONMENT` is `development`.
+
+### Google Sheets and forms that mail by themselves (Plan AB, part 2)
+
+A campaign's list can come from a Google Sheet, and **Form tự động** watches a
+Google Form's responses Sheet: every five minutes (and on "Kiểm tra ngay") the
+rows past `mail_forms.last_row` are new answers; each gets a confirmation (to
+the email column, within `daily_cap`) and/or a note to the organisers, queued
+like any mail (`kind` confirm / notify). Answers already there when a form is
+added, or when its Sheet changes, are never mailed.
+
+- The system reads Sheets as a **service account** (`lib/google.ts`): a JWT
+  signed RS256 with WebCrypto is exchanged for a token, kept in KV for 50
+  minutes. Secrets `GOOGLE_SA_EMAIL`, `GOOGLE_SA_KEY` (set with
+  `node tools/google-key.mjs <key.json> [staging]`); unset, the Sheet features
+  say so. Setup guide: `docs/google-sheets.md`.
+- No endpoint is opened to Google or anyone: the Worker only calls out. The
+  pure rules (`newAnswerMails`, `tableFromRows`) are unit-tested; locally
+  `GOOGLE_API_BASE` points at a stand-in, honoured only in development.
 
 ### Mail about one bill, by hand (Plan Y)
 

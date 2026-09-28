@@ -1,4 +1,4 @@
-import type { CampaignInput } from '@hbac/contract';
+import type { CampaignInput, MailFormInput } from '@hbac/contract';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
@@ -71,3 +71,42 @@ export function useCampaignAction() {
   });
 }
 
+
+// --- Google Sheets and forms (Plan AB part 2) --------------------------------------
+
+export function useGoogleStatus() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.googleStatus, queryFn: () => api().getGoogleStatus(), enabled: can('mail.campaigns'), staleTime: 5 * 60_000 });
+}
+
+export function useCheckSheet() {
+  return useMutation({ mutationFn: (url: string) => api().checkSheet(url) });
+}
+
+export function useSetCampaignRecipientsFromSheet() {
+  const invalidate = useInvalidateCampaign();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: number; url: string; emailColumn?: string }) => api().setCampaignRecipientsFromSheet(v.id, v.url, v.emailColumn),
+    onSuccess: (_r, v) => Promise.all([invalidate(v.id), qc.invalidateQueries({ queryKey: ['mail', 'campaigns', v.id, 'preview'] })]),
+  });
+}
+
+/** Forms that mail by themselves; refreshed every minute so "last checked" moves. */
+export function useMailForms() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.mailForms, queryFn: () => api().listMailForms(), enabled: can('mail.campaigns'), refetchInterval: 60_000 });
+}
+
+export function useMailFormAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { action: 'create'; data: MailFormInput } | { action: 'update'; id: number; data: MailFormInput } | { action: 'delete' | 'check'; id: number }) => {
+      if (v.action === 'create') return api().createMailForm(v.data);
+      if (v.action === 'update') return api().updateMailForm(v.id, v.data);
+      if (v.action === 'check') return api().checkMailFormNow(v.id);
+      return api().deleteMailForm(v.id);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.mailForms }),
+  });
+}

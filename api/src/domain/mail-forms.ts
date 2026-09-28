@@ -1,0 +1,221 @@
+import {
+  detectEmailColumn, isEmailAddress, tableFromRows, vnIso,
+  type GoogleStatus, type MailForm, type MailFormInput, type Me, type SheetCheck,
+} from '@hbac/contract';
+import { logEvent } from '../db/log';
+import type { Env } from '../env';
+import { badRequest, notFound } from '../lib/errors';
+import { googleConfigured, parseSheetUrl, readSheet } from '../lib/google';
+import { composeCampaignMail, mailContext, type QueueRow } from './campaigns';
+
+/**
+ * Forms that mail by themselves (Plan AB part 2). Each watches its responses
+ * Sheet: every five minutes (and on "Kiểm tra ngay") the rows past `last_row`
+ * are new answers. Each gets a confirmation (to the address in the email column,
+ * within the day's cap) and/or a note to the organisers, queued like any mail.
+ * Answers already there when a form is added or its Sheet changes are never
+ * mailed. Everything here needs mail.campaigns.
+ */
+
+interface FormRow {
+  id: number;
+  name: string;
+  sheet_url: string;
+  email_column: string;
+  name_column: string;
+  confirm_enabled: number;
+  confirm_subject: string;
+  confirm_body: string;
+  notify_emails: string;
+  enabled: number;
+  daily_cap: number;
+  last_row: number;
+  last_checked_at: string | null;
+  last_error: string | null;
+  created_by_name: string;
+  sent_today: number;
+}
+
+const SELECT = `
+  SELECT f.*, m.full_name AS created_by_name,
+         (SELECT COUNT(*) FROM mail_recipients r WHERE r.form_id = f.id AND r.kind = 'confirm'
+            AND r.created_at >= date('now', '+7 hours')) AS sent_today
+  FROM mail_forms f JOIN members m ON m.id = f.created_by`;
+
+const toForm = (r: FormRow): MailForm => ({
+  id: r.id, name: r.name, sheetUrl: r.sheet_url, emailColumn: r.email_column, nameColumn: r.name_column,
+  confirmEnabled: r.confirm_enabled === 1, confirmSubject: r.confirm_subject, confirmBody: r.confirm_body,
+  notifyEmails: r.notify_emails ? r.notify_emails.split(',') : [], enabled: r.enabled === 1, dailyCap: r.daily_cap,
+  lastCheckedAt: r.last_checked_at ? vnIso(r.last_checked_at) : null, lastError: r.last_error, seen: r.last_row,
+  sentToday: r.sent_today, createdByName: r.created_by_name,
+});
+
+export function googleStatus(env: Env): GoogleStatus {
+  return { configured: googleConfigured(env), serviceEmail: env.GOOGLE_SA_EMAIL ?? '' };
+}
+
+export function sanitizeForm(input: unknown): MailFormInput {
+  const d = (input ?? {}) as Record<string, unknown>;
+  const name = String(d.name ?? '').trim().replace(/\s+/g, ' ');
+  if (!name || name.length > 120) throw badRequest('Tên form từ 1 đến 120 ký tự.');
+  const sheetUrl = String(d.sheetUrl ?? '').trim();
+  if (!parseSheetUrl(sheetUrl)) throw badRequest('Link Google Sheet không hợp lệ.');
+  const confirmEnabled = d.confirmEnabled === true;
+  const confirmSubject = String(d.confirmSubject ?? '').replace(/[\r\n]+/g, ' ').trim();
+  const confirmBody = String(d.confirmBody ?? '');
+  const emailColumn = String(d.emailColumn ?? '').trim();
+  if (confirmEnabled && (!emailColumn || !confirmSubject || !confirmBody.trim())) throw badRequest('Mail xác nhận cần cột email, tiêu đề và nội dung.');
+  if (confirmSubject.length > 200 || confirmBody.length > 50_000) throw badRequest('Tiêu đề hoặc nội dung quá dài.');
+  const raw = Array.isArray(d.notifyEmails) ? d.notifyEmails : String(d.notifyEmails ?? '').split(/[,;\s]+/);
+  const notifyEmails = [...new Set(raw.map((e) => String(e).trim().toLowerCase()).filter(Boolean))];
+  const bad = notifyEmails.find((e) => !isEmailAddress(e));
+  if (bad) throw badRequest(`Email ban tổ chức không hợp lệ: ${bad}`);
+  if (notifyEmails.length > 20) throw badRequest('Tối đa 20 email ban tổ chức.');
+  if (!confirmEnabled && notifyEmails.length === 0) throw badRequest('Chọn gửi xác nhận cho người điền, báo ban tổ chức, hoặc cả hai.');
+  const dailyCap = Math.round(Number(d.dailyCap ?? 200));
+  if (!Number.isFinite(dailyCap) || dailyCap < 1 || dailyCap > 500) throw badRequest('Giới hạn mỗi ngày từ 1 đến 500.');
+  return { name, sheetUrl, emailColumn, nameColumn: String(d.nameColumn ?? '').trim(), confirmEnabled, confirmSubject, confirmBody, notifyEmails, enabled: d.enabled !== false, dailyCap };
+}
+
+export async function listMailForms(env: Env): Promise<MailForm[]> {
+  const { results } = await env.DB.prepare(`${SELECT} ORDER BY f.id DESC`).all<FormRow>();
+  return results.map(toForm);
+}
+
+async function formRow(env: Env, id: number): Promise<FormRow> {
+  const r = await env.DB.prepare(`${SELECT} WHERE f.id = ?`).bind(id).first<FormRow>();
+  if (!r) throw notFound('Không tìm thấy form.');
+  return r;
+}
+
+/** What a Sheet holds, to set a form up: its columns, how many answers, the email column guessed. */
+export async function checkSheet(env: Env, url: unknown): Promise<SheetCheck> {
+  const { title, rows } = await readSheet(env, String(url ?? ''));
+  const table = tableFromRows(rows);
+  return { title, columns: table.columns, answers: table.rows.length, emailColumn: detectEmailColumn(table), sample: table.rows.slice(-3) };
+}
+
+async function answersNow(env: Env, url: string): Promise<{ columns: string[]; count: number }> {
+  const table = tableFromRows((await readSheet(env, url)).rows);
+  return { columns: table.columns, count: table.rows.length };
+}
+
+function mustHaveColumns(f: MailFormInput, columns: string[]): void {
+  if (f.emailColumn && !columns.includes(f.emailColumn)) throw badRequest(`Sheet không có cột "${f.emailColumn}".`);
+  if (f.nameColumn && !columns.includes(f.nameColumn)) throw badRequest(`Sheet không có cột "${f.nameColumn}".`);
+}
+
+export async function createMailForm(env: Env, actor: Me, input: unknown): Promise<{ id: number }> {
+  const f = sanitizeForm(input);
+  // Reading the Sheet now proves it is shared, and marks the answers already there as seen.
+  const now = await answersNow(env, f.sheetUrl);
+  mustHaveColumns(f, now.columns);
+  const res = await env.DB.prepare(
+    `INSERT INTO mail_forms (name, sheet_url, email_column, name_column, confirm_enabled, confirm_subject, confirm_body, notify_emails, enabled, daily_cap, last_row, last_checked_at, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', '+7 hours'), ?)`,
+  ).bind(f.name, f.sheetUrl, f.emailColumn, f.nameColumn, f.confirmEnabled ? 1 : 0, f.confirmSubject, f.confirmBody, f.notifyEmails.join(','), f.enabled ? 1 : 0, f.dailyCap, now.count, Number(actor.memberId)).run();
+  await logEvent(env.DB, 'INFO', 'CREATE_MAIL_FORM', `${f.name}: bỏ qua ${now.count} câu trả lời có sẵn`, actor.fullName);
+  return { id: Number(res.meta.last_row_id) };
+}
+
+export async function updateMailForm(env: Env, actor: Me, id: number, input: unknown): Promise<{ success: true }> {
+  const cur = await formRow(env, id);
+  const f = sanitizeForm(input);
+  const now = await answersNow(env, f.sheetUrl);
+  mustHaveColumns(f, now.columns);
+  // A different Sheet starts from what it holds now, like a new form.
+  const lastRow = f.sheetUrl === cur.sheet_url ? cur.last_row : now.count;
+  await env.DB.prepare(
+    `UPDATE mail_forms SET name = ?, sheet_url = ?, email_column = ?, name_column = ?, confirm_enabled = ?, confirm_subject = ?, confirm_body = ?,
+            notify_emails = ?, enabled = ?, daily_cap = ?, last_row = ?, last_error = NULL WHERE id = ?`,
+  ).bind(f.name, f.sheetUrl, f.emailColumn, f.nameColumn, f.confirmEnabled ? 1 : 0, f.confirmSubject, f.confirmBody, f.notifyEmails.join(','), f.enabled ? 1 : 0, f.dailyCap, lastRow, id).run();
+  await logEvent(env.DB, 'INFO', 'UPDATE_MAIL_FORM', f.name, actor.fullName);
+  return { success: true };
+}
+
+export async function deleteMailForm(env: Env, actor: Me, id: number): Promise<{ success: true }> {
+  const f = await formRow(env, id);
+  await env.DB.prepare('DELETE FROM mail_forms WHERE id = ?').bind(id).run();
+  await logEvent(env.DB, 'INFO', 'DELETE_MAIL_FORM', f.name, actor.fullName);
+  return { success: true };
+}
+
+/**
+ * The rows under the header past what was seen, as mails to queue: pure, so the
+ * rules (cap, bad addresses, organisers) are tested without Google or D1.
+ */
+export function newAnswerMails(
+  f: { email_column: string; confirm_enabled: number; notify_emails: string; daily_cap: number },
+  rows: Array<Record<string, string>>,
+  sentToday: number,
+): Array<{ kind: 'confirm' | 'notify'; email: string; fields: Record<string, string> }> {
+  const out: Array<{ kind: 'confirm' | 'notify'; email: string; fields: Record<string, string> }> = [];
+  let confirms = sentToday;
+  const organisers = f.notify_emails ? f.notify_emails.split(',') : [];
+  for (const row of rows) {
+    const email = String(row[f.email_column] ?? '').trim().toLowerCase();
+    if (f.confirm_enabled === 1 && isEmailAddress(email) && confirms < f.daily_cap) {
+      out.push({ kind: 'confirm', email, fields: row });
+      confirms++;
+    }
+    for (const o of organisers) out.push({ kind: 'notify', email: o, fields: row });
+  }
+  return out;
+}
+
+async function checkOne(env: Env, f: FormRow): Promise<number> {
+  try {
+    const table = tableFromRows((await readSheet(env, f.sheet_url)).rows);
+    // Rows deleted from the Sheet: start again from what it holds, sending nothing.
+    const from = Math.min(f.last_row, table.rows.length);
+    const mails = newAnswerMails(f, table.rows.slice(from), f.sent_today);
+    const statements = [
+      env.DB.prepare("UPDATE mail_forms SET last_row = ?, last_checked_at = datetime('now', '+7 hours'), last_error = NULL WHERE id = ?").bind(table.rows.length, f.id),
+    ];
+    for (let i = 0; i < mails.length; i += 20) {
+      const chunk = mails.slice(i, i + 20);
+      statements.push(
+        env.DB.prepare(`INSERT INTO mail_recipients (form_id, kind, email, fields, status) VALUES ${chunk.map(() => "(?, ?, ?, ?, 'pending')").join(', ')}`)
+          .bind(...chunk.flatMap((m) => [f.id, m.kind, m.email, JSON.stringify(m.fields)])),
+      );
+    }
+    await env.DB.batch(statements);
+    return mails.length;
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    await env.DB.prepare("UPDATE mail_forms SET last_checked_at = datetime('now', '+7 hours'), last_error = ? WHERE id = ?").bind(message.slice(0, 300), f.id).run();
+    return 0;
+  }
+}
+
+/** Every enabled form, least recently checked first (a few per run, to stay inside the Worker's limits). */
+export async function checkForms(env: Env, limit = 8): Promise<number> {
+  if (!googleConfigured(env)) return 0;
+  const { results } = await env.DB.prepare(`${SELECT} WHERE f.enabled = 1 ORDER BY COALESCE(f.last_checked_at, '') LIMIT ?`).bind(limit).all<FormRow>();
+  let queued = 0;
+  for (const f of results) queued += await checkOne(env, f);
+  return queued;
+}
+
+/** "Kiểm tra ngay": one form, now. */
+export async function checkMailFormNow(env: Env, id: number): Promise<MailForm> {
+  await checkOne(env, await formRow(env, id));
+  return toForm(await formRow(env, id));
+}
+
+const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/[{}]/g, '');
+
+/** A queued form mail, composed: the form's confirmation, or a table of the answer for the organisers. */
+export async function composeFormMail(env: Env, q: QueueRow): Promise<{ subject: string; html: string } | null> {
+  if (!q.form_id) return null;
+  const f = await env.DB.prepare('SELECT name, confirm_subject, confirm_body FROM mail_forms WHERE id = ?').bind(q.form_id).first<{ name: string; confirm_subject: string; confirm_body: string }>();
+  if (!f) return null;
+  const fields = JSON.parse(q.fields) as Record<string, string>;
+  const ctx = await mailContext(env);
+  if (q.kind === 'confirm') return composeCampaignMail({ subject: f.confirm_subject, body: f.confirm_body }, fields, ctx);
+  // For the organisers: every column of the answer; the values go through the escaping variables.
+  const keys = Object.keys(fields);
+  const vars = Object.fromEntries(keys.map((k, i) => [`c${i}`, fields[k]!]));
+  const body = `Có lượt điền mới cho **${cell(f.name)}**.\n\n| Câu hỏi | Trả lời |\n| --- | --- |\n${keys.map((k, i) => `| ${cell(k)} | {{c${i}}} |`).join('\n')}`;
+  return composeCampaignMail({ subject: `[${ctx.club}] ${f.name}: có lượt điền mới`, body }, vars, ctx);
+}

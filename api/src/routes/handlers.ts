@@ -22,7 +22,9 @@ import {
 import { deletePostDraft, getPostDraft, savePostDraft } from '../domain/post-drafts';
 import {
   createCampaign, deleteCampaign, getCampaign, listCampaigns, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignTest, setCampaignRecipients,
+  setCampaignRecipientsFromSheet,
 } from '../domain/campaigns';
+import { checkMailFormNow, checkSheet, createMailForm, deleteMailForm, googleStatus, listMailForms, updateMailForm } from '../domain/mail-forms';
 import {
   addMember, adminInviteReset, getAppData, setMemberActive, updateMemberInfo, updateMyBank,
 } from '../domain/members';
@@ -95,6 +97,14 @@ export const handlers: Record<ActionName, Handler> = {
   sendCampaignTest: (env, m, [id]) => sendCampaignTest(env, must(m), Number(id)),
   sendCampaign: (env, m, [id]) => sendCampaign(env, must(m), Number(id)),
   retryCampaign: (env, m, [id]) => retryCampaign(env, must(m), Number(id)),
+  getGoogleStatus: async (env) => googleStatus(env),
+  checkSheet: (env, _m, [url]) => checkSheet(env, url),
+  setCampaignRecipientsFromSheet: (env, _m, [id, url, column]) => setCampaignRecipientsFromSheet(env, Number(id), url, column),
+  listMailForms: (env) => listMailForms(env),
+  createMailForm: (env, m, [data]) => createMailForm(env, must(m), data),
+  updateMailForm: (env, m, [id, data]) => updateMailForm(env, must(m), Number(id), data),
+  deleteMailForm: (env, m, [id]) => deleteMailForm(env, must(m), Number(id)),
+  checkMailFormNow: (env, _m, [id]) => checkMailFormNow(env, Number(id)),
   getPostDraft: (env, m, [postKey]) => getPostDraft(env, must(m), postKey),
   savePostDraft: (env, m, [postKey, data]) => savePostDraft(env, must(m), postKey, data),
   deletePostDraft: (env, m, [postKey]) => deletePostDraft(env, must(m), postKey),
