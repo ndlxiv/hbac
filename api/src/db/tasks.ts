@@ -28,6 +28,7 @@ export interface TaskRow {
   id: number;
   project_id: number;
   title: string;
+  /** Not read for the board (a card shows neither): only for one task. */
   description: string;
   status: TaskStatus;
   priority: TaskPriority;
@@ -39,6 +40,8 @@ export interface TaskRow {
   updated_at: string;
   done_at: string | null;
   comment_count: number;
+  /** The board's rows count links in SQL instead of carrying them. */
+  link_count?: number;
 }
 
 export interface AssigneeRow {
@@ -60,6 +63,17 @@ export interface ActivityRow {
 
 const SELECT_TASK = `
   SELECT t.id, t.project_id, t.title, t.description, t.status, t.priority, t.due_date, t.links, t.created_by,
+         m.full_name AS created_by_name, t.created_at, t.updated_at, t.done_at,
+         (SELECT COUNT(*) FROM task_activity a WHERE a.task_id = t.id AND a.kind = 'comment') AS comment_count
+  FROM tasks t JOIN members m ON m.id = t.created_by`;
+
+/**
+ * A card's row (Plan AE 3.3): no description and no link list, which the board
+ * never shows; up to a thousand of them are read whenever the board changes.
+ */
+const SELECT_CARD = `
+  SELECT t.id, t.project_id, t.title, '' AS description, t.status, t.priority, t.due_date, '[]' AS links,
+         json_array_length(t.links) AS link_count, t.created_by,
          m.full_name AS created_by_name, t.created_at, t.updated_at, t.done_at,
          (SELECT COUNT(*) FROM task_activity a WHERE a.task_id = t.id AND a.kind = 'comment') AS comment_count
   FROM tasks t JOIN members m ON m.id = t.created_by`;
@@ -98,7 +112,7 @@ export async function listTaskRows(
     db.prepare('SELECT rev FROM task_board WHERE id = 1'),
     db.prepare(`${SELECT_PROJECT} ORDER BY p.name COLLATE NOCASE`),
     db.prepare(`${SELECT_PROJECT_MEMBERS} ORDER BY pm.role, m.full_name`),
-    db.prepare(`${SELECT_TASK} ORDER BY t.updated_at DESC, t.id DESC LIMIT ?`).bind(limit),
+    db.prepare(`${SELECT_CARD} ORDER BY t.updated_at DESC, t.id DESC LIMIT ?`).bind(limit),
     db.prepare(`${SELECT_ASSIGNEES} ORDER BY m.full_name`),
   ]);
   return {

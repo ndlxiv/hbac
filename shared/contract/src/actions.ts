@@ -31,7 +31,7 @@ import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, NotificationFilter, NotificationPage } from './notifications.js';
 import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow, PresentState } from './events.js';
 import type { MediaItem, UploadImageInput } from './media.js';
-import type { Project, ProjectInput, Task, TaskBoard, TaskDetail, TaskInput, TaskMove } from './tasks.js';
+import type { Project, ProjectInput, Task, TaskBoard, TaskDetail, TaskDetailPoll, TaskInput, TaskMove } from './tasks.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 import type { ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
@@ -176,7 +176,7 @@ export const ACTIONS = {
   archiveProject:       { method: 'POST',   path: '/projects/:projectId/archive',       args: ['projectId', 'archived'],    auth: 'session' },
   /** `since`: the revision the caller already has; the cards come back only if the board changed. */
   listTasks:            { method: 'GET',    path: '/tasks',                             args: ['since'],                    auth: 'session' },
-  getTask:              { method: 'GET',    path: '/tasks/:taskId',                     args: ['taskId'],                   auth: 'session' },
+  getTask:              { method: 'GET',    path: '/tasks/:taskId',                     args: ['taskId', 'since'],          auth: 'session' },
   createTask:           { method: 'POST',   path: '/projects/:projectId/tasks',         args: ['projectId', 'data'],        auth: 'session' },
   updateTask:           { method: 'PATCH',  path: '/tasks/:taskId',                     args: ['taskId', 'data'],           auth: 'session' },
   deleteTask:           { method: 'DELETE', path: '/tasks/:taskId',                     args: ['taskId'],                   auth: 'session' },
@@ -377,7 +377,7 @@ export interface ApiSignatures {
   deleteProject: [[projectId: number], Ok];
   archiveProject: [[projectId: number, archived: boolean], Project];
   listTasks: [[since: number | null], TaskBoard];
-  getTask: [[taskId: number], TaskDetail];
+  getTask: [[taskId: number, since?: number | null], TaskDetailPoll];
   createTask: [[projectId: number, data: TaskInput], Task];
   updateTask: [[taskId: number, data: TaskInput], Task];
   deleteTask: [[taskId: number], Ok];

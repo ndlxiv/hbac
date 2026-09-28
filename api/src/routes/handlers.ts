@@ -207,7 +207,7 @@ export const handlers: Record<ActionName, Handler> = {
   getMyAttendance: (env, m) => getMyAttendance(env, must(m)),
 
   listTasks: (env, m, [since]) => listTasks(env, must(m), since),
-  getTask: (env, m, [id]) => getTask(env, must(m), Number(id)),
+  getTask: (env, m, [id, since]) => getTask(env, must(m), Number(id), since),
   createProject: (env, m, [data]) => createProject(env, must(m), data),
   updateProject: (env, m, [id, data]) => updateProject(env, must(m), Number(id), data),
   deleteProject: (env, m, [id]) => deleteProject(env, must(m), Number(id)),

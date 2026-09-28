@@ -1,5 +1,5 @@
 import type {
-  ActivityPeriod, AnnouncementInput, BillAction, DocInput, BankInput, EventInput, ProjectInput, TaskBoard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostDraftData, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, BillAction, DocInput, BankInput, EventInput, ProjectInput, TaskBoard, TaskDetail, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -819,9 +819,15 @@ export function useArchiveProject() {
 }
 
 export function useTask(id: number | null) {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: qk.task(id ?? 0),
-    queryFn: () => api().getTask(id!),
+    // Sends the board revision it holds; "unchanged" keeps what is on screen (Plan AE 3.3).
+    queryFn: async (): Promise<TaskDetail> => {
+      const held = qc.getQueryData<TaskDetail>(qk.task(id!));
+      const r = await api().getTask(id!, held?.rev ?? null);
+      return 'unchanged' in r ? held! : r;
+    },
     enabled: id !== null,
     refetchInterval: every(15_000),
     refetchOnWindowFocus: true,

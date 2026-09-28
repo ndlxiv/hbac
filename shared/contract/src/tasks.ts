@@ -221,7 +221,12 @@ export interface TaskDetail {
   task: Task;
   /** Oldest first. */
   activity: TaskActivity[];
+  /** The board's revision when this was read (Plan AE 3.3). */
+  rev: number;
 }
+
+/** An open task's poll: the whole task, or only "unchanged" when the board's revision is the one the caller holds. */
+export type TaskDetailPoll = TaskDetail | { rev: number; unchanged: true };
 
 /**
  * A status change. `from` is the column the caller saw the card in: if the

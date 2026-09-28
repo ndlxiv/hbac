@@ -1,7 +1,7 @@
 import {
   canManageProject, taskAccess, taskMoveProblem,
   type Me, type Ok, type Project, type ProjectInput, type ProjectRole, type Task, type TaskAccess, type TaskActivity,
-  type TaskBoard, type TaskCard, type TaskDetail, type TaskInput, type TaskLink, type TaskPerson, vnIso } from '@hbac/contract';
+  type TaskBoard, type TaskCard, type TaskDetail, type TaskDetailPoll, type TaskInput, type TaskLink, type TaskPerson, vnIso } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import { nameTaken } from '../db/names';
@@ -45,7 +45,7 @@ function toCard(r: TaskRow, assignees: AssigneeRow[]): TaskCard {
     updatedAt: iso(r.updated_at),
     doneAt: r.done_at ? iso(r.done_at) : null,
     commentCount: r.comment_count,
-    linkCount: (JSON.parse(r.links) as TaskLink[]).length,
+    linkCount: r.link_count ?? (JSON.parse(r.links) as TaskLink[]).length,
   };
 }
 
@@ -131,10 +131,19 @@ export async function listTasks(env: Env, me: Me, since: unknown): Promise<TaskB
   };
 }
 
-export async function getTask(env: Env, me: Me, id: number): Promise<TaskDetail> {
+/**
+ * One task and its activity. An open task is polled every 15 s (Plan AE 3.3):
+ * every task write moves the board's revision, so when the caller already
+ * holds this revision nothing changed and one row answers.
+ */
+export async function getTask(env: Env, me: Me, id: number, since?: unknown): Promise<TaskDetailPoll> {
   mustBeCurrent(me);
+  // Read before the task, so a write landing in between shows up at the next poll.
+  const rev = await boardRev(env.DB);
+  if (typeof since === 'number' && since === rev) return { rev, unchanged: true };
   const [{ row, assignees }, activity] = await Promise.all([load(env, id), listActivity(env.DB, id)]);
   return {
+    rev,
     task: toTask(row, assignees),
     activity: activity.map(
       (a): TaskActivity => ({
