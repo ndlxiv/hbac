@@ -61,8 +61,31 @@ export interface PresentState {
   checkedInCount: number;
   expectedCount: number;
   /** Everyone checked in so far (up to 200), most recent first: the screen's live list. */
-  recent: Array<{ fullName: string; checkedInAt: string; late: boolean }>;
+  recent: PresentCheckin[];
+  /**
+   * A short-lived ticket (2 minutes) that opens the live channel for this event
+   * only: /api/live/events/:id?ticket=…, a WebSocket that pushes each check-in
+   * the moment it happens. Null when the channel is switched off
+   * (LIVE_CHECKIN_ENABLED = false); the screen then relies on the keep-alive.
+   */
+  liveTicket: string | null;
 }
+
+/** One line of the screen's live list. Names only: nothing about money or contact details. */
+export interface PresentCheckin {
+  memberId: string;
+  fullName: string;
+  checkedInAt: string;
+  late: boolean;
+}
+
+/** What the live channel pushes to the presentation screen (Plan T). */
+export type LiveMessage =
+  | ({ type: 'checkin' } & PresentCheckin)
+  /** A check-in undone by hand on the event page. */
+  | { type: 'undo'; memberId: string }
+  /** Another screen of this event was closed and the code with it: fetch the new one now. */
+  | { type: 'refresh' };
 
 export interface CheckInResult {
   eventTitle: string;

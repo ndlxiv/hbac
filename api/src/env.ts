@@ -2,6 +2,20 @@ export interface Env {
   DB: D1Database;
   CACHE: KVNamespace;
   ASSETS: Fetcher;
+  /**
+   * One Durable Object per event holding the presentation screens' WebSockets
+   * (Plan T): a check-in is pushed to the projector at once. Optional so unit
+   * tests and a Worker without the binding still run; the screen then falls
+   * back to its keep-alive.
+   */
+  EVENT_LIVE?: DurableObjectNamespace;
+
+  /**
+   * Work to finish after the response is sent (ctx.waitUntil), set per request
+   * by the router. Absent outside a request (tests, cron): the caller awaits.
+   */
+  defer?: (work: Promise<unknown>) => void;
+
   /** Uploaded images (bucket hbac-media). Served by media-serve.ts, written by domain/media.ts. */
   MEDIA: R2Bucket;
 

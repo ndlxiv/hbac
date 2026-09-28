@@ -10,6 +10,8 @@ import { resolveAudience } from '../db/notification-delivery';
 import { listRoleSummaries } from '../db/roles';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
+import { signLiveTicket } from '../lib/crypto';
+import { liveEnabled, pushLive } from '../live/push';
 import { PRESENT_TTL_MS, attendanceStatus, codeIsLive, inAudience, newPresentCode, sanitizeEvent } from './checkin';
 import { audienceLabel } from './inbox';
 
@@ -114,26 +116,43 @@ export async function presentEvent(env: Env, id: number, live: boolean): Promise
   const now = Date.now();
   if (!live) {
     await setPresentation(env.DB, id, null, null);
-    return { code: null, checkedInCount: row.checked_in_count, expectedCount: 0, recent: [] };
+    // Another screen of this event may still be up: it fetches its new code now, not at its next keep-alive.
+    pushLive(env, id, { type: 'refresh' });
+    return { code: null, checkedInCount: row.checked_in_count, expectedCount: 0, recent: [], liveTicket: null };
   }
   const stillOpen = row.present_code !== null && row.present_seen_ms !== null && now - row.present_seen_ms <= PRESENT_TTL_MS;
   const code = stillOpen ? row.present_code! : newPresentCode();
   await setPresentation(env.DB, id, code, now);
-  const [expected, recent] = await Promise.all([
+  const [expected, recent, liveOn] = await Promise.all([
     resolveAudience(env.DB, JSON.parse(row.audience) as Audience),
     // The whole list for the screen's right-hand column; 200 covers any club event.
     listCheckins(env.DB, id, 200),
+    liveEnabled(env),
   ]);
   return {
     code,
     checkedInCount: row.checked_in_count,
     expectedCount: expected.length,
-    recent: recent.map((c) => ({
-      fullName: c.full_name,
-      checkedInAt: iso(c.checked_in_at),
-      late: attendanceStatus(Date.parse(iso(c.checked_in_at)), row.starts_at, row.late_minutes) === 'late',
-    })),
+    recent: recent.map((c) => presentLine(c.member_id, c.full_name, c.checked_in_at, row)),
+    // A fresh ticket with every keep-alive, so a reconnect always has a valid one.
+    liveTicket: liveOn ? await signLiveTicket(env.AUTH_SECRET, id, now) : null,
   };
+}
+
+/** One line of the screen's list, the same whether it comes with the keep-alive or is pushed. */
+function presentLine(memberId: number, fullName: string, checkedInAt: string, row: { starts_at: string; late_minutes: number }) {
+  return {
+    memberId: String(memberId),
+    fullName,
+    checkedInAt: iso(checkedInAt),
+    late: attendanceStatus(Date.parse(iso(checkedInAt)), row.starts_at, row.late_minutes) === 'late',
+  };
+}
+
+/** Pushes a new check-in to the event's presentation screens (Plan T); never delays or fails the check-in. */
+async function pushCheckin(env: Env, eventId: number, memberId: number, row: { starts_at: string; late_minutes: number }) {
+  const mine = (await listCheckinsOf(env.DB, memberId)).find((c) => c.event_id === eventId);
+  if (mine) pushLive(env, eventId, { type: 'checkin', ...presentLine(memberId, mine.full_name, mine.checked_in_at, row) });
 }
 
 export async function checkIn(env: Env, me: Me, id: number, code: unknown): Promise<CheckInResult> {
@@ -152,6 +171,8 @@ export async function checkIn(env: Env, me: Me, id: number, code: unknown): Prom
   const fresh = await insertCheckin(env.DB, id, memberId, 'qr', null);
   const mine = (await listCheckinsOf(env.DB, memberId)).find((c) => c.event_id === id);
   const at = mine ? iso(mine.checked_in_at) : new Date().toISOString();
+  // Straight to the projector (Plan T). A second scan changes nothing on it.
+  if (fresh && mine) pushLive(env, id, { type: 'checkin', ...presentLine(memberId, mine.full_name, mine.checked_in_at, row) });
   return {
     eventTitle: row.title,
     checkedInAt: at,
@@ -168,11 +189,13 @@ export async function setAttendance(env: Env, me: Me, id: number, memberIdRaw: u
   if (present === true) {
     const expected = await resolveAudience(env.DB, JSON.parse(row.audience) as Audience);
     if (!expected.includes(memberId)) throw badRequest('Người này không thuộc danh sách tham dự.');
-    await insertCheckin(env.DB, id, memberId, 'manual', Number(me.memberId));
+    const fresh = await insertCheckin(env.DB, id, memberId, 'manual', Number(me.memberId));
     await logEvent(env.DB, 'INFO', 'CHECKIN_MANUAL', `#${id} member ${memberId}`, me.fullName);
+    if (fresh) await pushCheckin(env, id, memberId, row);
   } else {
     await deleteCheckin(env.DB, id, memberId);
     await logEvent(env.DB, 'INFO', 'CHECKIN_UNDO', `#${id} member ${memberId}`, me.fullName);
+    pushLive(env, id, { type: 'undo', memberId: String(memberId) });
   }
   return { success: true };
 }

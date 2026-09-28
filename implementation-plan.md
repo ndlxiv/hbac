@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan T:** Điểm danh QR hiện tên tức thì trên màn chiếu (WebSocket qua Durable Object) (yêu cầu 28/09/2026, ĐÃ CHỐT: chỉ cải thiện hệ thống)
+- **Plan T:** Điểm danh QR hiện tên tức thì trên màn chiếu (WebSocket qua Durable Object) (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/checkin-live`)
 - **Plan S:** Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn nội bộ; thêm, sửa, xoá, phân quyền sửa (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/docs`)
 - **Plan R:** Hoàn ứng cho CLB kèm minh chứng, và thống kê hoạt động của thành viên (yêu cầu 28/09/2026, ĐÃ LÀM: phần 1 ở `feat/reimburse`, phần 2 ở `feat/member-stats`)
 - **Plan Q:** Đồng nhất UI (ô nhập, nút, checkbox, dropdown, cỡ chữ) và làm lại màn Tạo bill (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/ui-kit`)
@@ -25,7 +25,16 @@
 
 # Plan T: Điểm danh QR hiện tên tức thì trên màn chiếu
 
-> **Trạng thái:** ĐÃ CHỐT 28/09/2026: chỉ cải thiện hệ thống, người dùng thao tác như cũ. Yêu cầu: "Mã QR sau khi quét điểm danh mất vài s mới hiển thị
+> **Trạng thái:** ĐÃ LÀM 28/09/2026 (branch `feat/checkin-live`), chưa deploy. Chỉ cải thiện hệ thống, người dùng thao tác như cũ.
+>
+> **Benchmark** (Worker local, 311 tài khoản, màn chiếu là trình duyệt thật), 45/45 đạt:
+> - Từ lúc server ghi xong → tên hiện: **trung vị 2 ms, p95 12 ms** (cách cũ: trung vị 3,3 s, p95 5 s).
+> - 50 / 100 / 250 người quét cùng lúc: nhận đủ, không trùng, số đếm đúng; tên hiện sau khi ghi xong p95 6 / 25 / 26 ms.
+> - Bấm 2 lần cùng lúc, quét lại, 3 màn chiếu cùng sự kiện, 2 sự kiện song song, check-in hộ và huỷ: đúng.
+> - Đóng 1 trong các màn chiếu: màn còn lại đổi sang mã mới sau 82 ms (thêm tin `refresh`, tìm ra khi benchmark).
+> - Mất mạng: phát hiện sau ~12 s, có mạng lại thì người quét lúc mất mạng hiện sau 0,2 s, kênh nối lại sau 0,7 s.
+> - Vé thiếu, giả, của sự kiện khác: 401; thành viên thường không lấy được vé. Safari (WebKit) máy tính và iPhone: chạy, không vướng CSP.
+> - Thời gian server trả lời điện thoại ở local (0,2 đến 3 s) là độ trễ ghi của D1 giả lập, như nhau dù bật hay tắt kênh. Yêu cầu: "Mã QR sau khi quét điểm danh mất vài s mới hiển thị
 > người lên… có phương án cải thiện hiệu suất nào khả thi không". Anh chọn phương án B (đẩy tức thì).
 
 ## Hiện tại
