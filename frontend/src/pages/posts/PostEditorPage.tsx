@@ -3,7 +3,7 @@ import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, Bold, CalendarClock, Eye, Heading2, Heading3, ImagePlus, Images, Italic, Link2, List, ListChecks,
   ListOrdered, Loader2, MessageSquareText, Pencil, Quote, Scaling, Send, Strikethrough, Table, Trash2, X, type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
@@ -22,6 +22,10 @@ import {
 import { MediaLibrary } from './MediaLibrary';
 import { clearDraft, loadDraft, sameDraft, saveDraft, type PostDraft, type SavedDraft } from './post-draft';
 import { PostPreview, type PreviewMode } from './PostPreview';
+import { useMediaQuery } from '../../hooks/use-media-query';
+
+/** Re-renders only when what it shows changes, not on every keystroke elsewhere in the form. */
+const Preview = memo(PostPreview);
 import { useImageUploader } from './use-image-uploader';
 
 const CATEGORIES: PostCategory[] = ['tin-tuc', 'thong-bao', 'su-kien'];
@@ -339,9 +343,13 @@ function Editor({ post }: { post: AdminPost | null }) {
     }
   };
 
+  // Plan AE 1.3: the whole article is rendered again for the preview, so it follows the text at the
+  // pace React can spare (typing stays first), and on a phone only while its tab is open.
+  const shownDraft = useDeferredValue(draft);
+  const wide = useMediaQuery('(min-width: 1024px)');
   const preview = useMemo(
-    () => ({ ...draft, publishedAt: published ? (post?.publishedAt ?? '') : '', authorName: post?.authorName ?? member?.fullName ?? '' }),
-    [draft, published, post, member],
+    () => ({ ...shownDraft, publishedAt: published ? (post?.publishedAt ?? '') : '', authorName: post?.authorName ?? member?.fullName ?? '' }),
+    [shownDraft, published, post, member],
   );
 
   return (
@@ -561,7 +569,7 @@ function Editor({ post }: { post: AdminPost | null }) {
 
         <div className={`min-w-0 ${tab === 'preview' ? '' : 'hidden'} lg:sticky lg:top-20 lg:block`}>
           <section className={ui.card}>
-            <PostPreview post={preview} mode={mode} onMode={setMode} />
+            {(wide || tab === 'preview') && <Preview post={preview} mode={mode} onMode={setMode} />}
           </section>
         </div>
       </div>
