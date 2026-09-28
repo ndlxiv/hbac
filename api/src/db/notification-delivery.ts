@@ -124,6 +124,11 @@ interface AnnouncementRow {
 }
 
 /** Newest first, with how many recipients have read each. */
+/** Just what an announcement's email is made of (Plan AE 1.6): one row, no read or email counts. */
+export async function getAnnouncementText(db: D1Database, id: number): Promise<{ title: string; body: string } | null> {
+  return db.prepare('SELECT title, body FROM announcements WHERE id = ?').bind(id).first<{ title: string; body: string }>();
+}
+
 export async function listAnnouncementRows(db: D1Database, limit = 100): Promise<Array<Omit<Announcement, 'audienceLabel'>>> {
   const { results } = await db
     .prepare(

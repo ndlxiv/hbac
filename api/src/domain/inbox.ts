@@ -4,7 +4,7 @@ import {
 } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import {
-  announcementSender, deleteAnnouncementRow, emailCounts, insertAnnouncement, insertNotifications, insertNotificationsEach, listAnnouncementRows,
+  announcementSender, deleteAnnouncementRow, emailCounts, getAnnouncementText, insertAnnouncement, insertNotifications, insertNotificationsEach, listAnnouncementRows,
   listReceipts, nextEmailBatch, setEmailStatus,
   resolveAudience, type NewNotification,
 } from '../db/notification-delivery';
@@ -211,7 +211,8 @@ const EMAIL_ROUND = 15;
 
 export async function emailAnnouncement(env: Env, me: Me, id: number): Promise<EmailRound> {
   await mustOwnAnnouncement(env, me, id);
-  const announcement = (await listAnnouncementRows(env.DB)).find((a) => a.id === id);
+  // One row: each round used to read the last 100 announcements with four counts apiece to find this one.
+  const announcement = await getAnnouncementText(env.DB, id);
   if (!announcement) throw notFound('Không tìm thấy thông báo.');
 
   // Not configured: stop without touching anyone, so it can carry on once it is.
