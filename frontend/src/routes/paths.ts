@@ -32,6 +32,8 @@ export const paths = {
   approvals: '/approvals',
   settings: '/settings',
   posts: '/posts',
+  postNew: '/posts/new',
+  postEdit: '/posts/:postId/edit',
   logs: '/logs',
   notifications: '/notifications',
   /** Now a tab of Cài đặt (Plan X4); the old address redirects there. */

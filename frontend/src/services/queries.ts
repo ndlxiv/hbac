@@ -640,6 +640,12 @@ function useInvalidatePosts() {
     ]);
 }
 
+/** One article with its body, for the editor (Plan X5). */
+export function usePostForEdit(postId: number | null) {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.postEdit(postId ?? 0), queryFn: () => api().getPostForEdit(postId!), enabled: postId !== null && can('posts.manage') });
+}
+
 export function useCreatePost() {
   const invalidate = useInvalidatePosts();
   return useMutation({ mutationFn: (data: PostInput) => api().createPost(data), onSuccess: invalidate });

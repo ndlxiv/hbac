@@ -8,6 +8,13 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-28: Articles are written on a page with a full preview
+
+The dialog editor, whose preview showed only the Markdown body, became a page
+with a live preview of the whole article exactly as the site renders it (the
+same component), in desktop and phone frames, plus the news card and the link
+preview seen on Facebook and Zalo (Plan X5).
+
 ## 2026-09-28: Automatic jobs at the hour set in Cài đặt; site copy inside Cài đặt
 
 The fixed 09:00 and 20:00 crons became one hourly cron; each job (debt

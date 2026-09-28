@@ -1,0 +1,74 @@
+import { POST_CATEGORY_LABELS, type PostCategory } from '@hbac/contract';
+import { CalendarDays, User } from 'lucide-react';
+import ReactMarkdown from 'react-markdown';
+import { formatPostDate } from './PostCard';
+
+export interface ArticleData {
+  category: PostCategory;
+  title: string;
+  /** Empty for a draft: the preview shows it as not yet published. */
+  publishedAt: string;
+  authorName: string;
+  coverUrl: string | null;
+  body: string;
+}
+
+/**
+ * An article as readers see it: category, title, date and author, cover, body.
+ *
+ * The article page and the editor's preview both render this, so what an
+ * author previews is what the site shows (Plan X5). The body is rendered by
+ * react-markdown with raw HTML left disabled (its default): an author cannot
+ * inject markup because markup never gets parsed as markup.
+ */
+export function ArticleView({ post }: { post: ArticleData }) {
+  return (
+    <>
+      <p className="mt-6 text-xs font-bold uppercase tracking-widest text-brand-600 dark:text-brand-400">
+        {POST_CATEGORY_LABELS[post.category]}
+      </p>
+      <h1 className="mt-2 text-3xl font-bold leading-tight tracking-tight text-slate-900 md:text-4xl dark:text-white">
+        {post.title}
+      </h1>
+
+      <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-slate-400">
+        <span className="flex items-center gap-1.5">
+          <CalendarDays size={14} /> {post.publishedAt ? formatPostDate(post.publishedAt) : 'Chưa đăng'}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <User size={14} /> {post.authorName}
+        </span>
+      </div>
+
+      {post.coverUrl && <img src={post.coverUrl} alt="" className="mt-8 aspect-[16/9] w-full rounded-2xl object-cover shadow-sm" />}
+
+      {/* Typography is set here rather than with a plugin so the palette stays
+          the app's own in both themes. */}
+      <div
+        className="mt-8 space-y-4 text-base leading-relaxed text-slate-700 dark:text-slate-300
+          [&_a]:font-medium [&_a]:text-brand-600 [&_a]:underline dark:[&_a]:text-brand-400
+          [&_blockquote]:border-l-4 [&_blockquote]:border-brand-200 [&_blockquote]:pl-4 [&_blockquote]:italic
+          [&_code]:rounded [&_code]:bg-slate-100 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-sm dark:[&_code]:bg-navy-800
+          [&_h2]:mt-8 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-slate-900 dark:[&_h2]:text-white
+          [&_h3]:mt-6 [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-slate-900 dark:[&_h3]:text-white
+          [&_img]:rounded-xl
+          [&_li]:ml-5 [&_ol]:list-decimal [&_ul]:list-disc
+          [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:bg-slate-900 [&_pre]:p-4 [&_pre]:text-sm [&_pre]:text-slate-100"
+      >
+        <ReactMarkdown
+          components={{
+            // External links open in a new tab; noreferrer keeps the club's
+            // URL out of the destination's analytics.
+            a: ({ href, children }) => (
+              <a href={href} target="_blank" rel="noreferrer noopener">
+                {children}
+              </a>
+            ),
+          }}
+        >
+          {post.body}
+        </ReactMarkdown>
+      </div>
+    </>
+  );
+}

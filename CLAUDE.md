@@ -496,6 +496,19 @@ Members only: alumni see nothing, and no public handler, the sitemap or
   folded to ASCII lower case on write (`foldText`), so "muon phong" finds
   "mượn phòng".
 
+### Writing articles (Plan X5)
+
+The editor is a page, `/posts/new` and `/posts/:id/edit` (`posts.manage`), not a
+dialog. From `lg` it is two columns: the form on the left, and on the right a
+live preview of the **whole article** rendered by `public/components/ArticleView`,
+the very component the public article page uses, inside an iframe carrying the
+app's stylesheets so the phone and desktop frames get their real breakpoints.
+Two more views show the news card and the Facebook/Zalo link preview (built
+from the same fallbacks as `seo.ts`). Phones get Soạn / Xem trước tabs. A
+Markdown toolbar (pure edits in `lib/markdown-edit.ts`), a copy kept on the
+device while writing (`post-draft.ts`, offered back after a reload), and a
+title bar pinned on top with Lưu nháp / Đăng bài or Cập nhật.
+
 ### Images (R2)
 
 Article images upload to the R2 bucket `hbac-media` (binding `MEDIA`). The
