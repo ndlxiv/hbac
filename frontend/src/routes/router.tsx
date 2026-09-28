@@ -13,7 +13,7 @@ import { UnknownPath } from './UnknownPath';
 
 const {
   AppLayout, Portal, CreateBill, MemberProfilePage, Approvals, SettingsTab,
-  NotificationsPage, Logs, StatsPage, PostsAdmin, PostEditorPage, GenerationsPage, HandoverWizard,
+  NotificationsPage, Logs, StatsPage, PostsAdmin, PostEditorPage, MailPage, CampaignPage, GenerationsPage, HandoverWizard,
   EventsPage, EventDetailPage, PresentPage, CheckInPage, TasksPage, DocsPage, DocPage, DocEditor,
   LoginScreen, NewsDetailPage, CompetitionPage, JoinPage,
 } = pages;
@@ -104,6 +104,8 @@ export const router = createBrowserRouter([
       },
       { path: paths.postNew.slice(1), element: needs('posts.manage', <PostEditorPage />) },
       { path: paths.postEdit.slice(1), element: needs('posts.manage', <PostEditorPage />) },
+      { path: paths.mail.slice(1), element: needs('mail.campaigns', <MailPage />) },
+      { path: paths.campaign.slice(1), element: needs('mail.campaigns', <CampaignPage />) },
       { path: paths.logs.slice(1), element: needs('logs.view', <Logs />) },
       {
         path: paths.generations.slice(1),

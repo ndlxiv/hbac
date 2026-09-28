@@ -59,6 +59,12 @@ export function routeMail(env: Pick<Env, 'ENVIRONMENT' | 'MAIL_REDIRECT_TO'>, me
  */
 export async function sendMail(env: Env, original: MailMessage): Promise<SendOutcome> {
   const providerName = await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp');
+  // Local development only: MAIL_PROVIDER = 'log' writes the mail to the log instead of sending it, so
+  // the queue and its screens can be tried without a mail account. Ignored everywhere else.
+  if (env.ENVIRONMENT === 'development' && providerName === 'log') {
+    await logEvent(env.DB, 'INFO', 'MAIL_LOG', `${original.to}: ${original.subject}`);
+    return { ok: true, provider: 'log' };
+  }
   const message = routeMail(env, original);
   if (!message) {
     const error = 'Staging chưa đặt MAIL_REDIRECT_TO: không gửi mail.';

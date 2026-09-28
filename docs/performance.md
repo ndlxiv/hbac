@@ -57,13 +57,18 @@ deploy nếu vượt:
 
 | | Giới hạn |
 |---|---|
-| JS + CSS trang đầu (gzip) | 135 KB |
+| JS + CSS trang đầu (gzip) | 137 KB |
 | Mỗi chunk tải lười (gzip) | 40 KB |
 | Chunk `charts` / `markdown` | 115 / 40 KB |
 | Mỗi file trong `public/logo` | 120 KB |
 
 Nếu vượt, xem file nào vừa bị kéo vào bundle chính. Thường là một màn khu thành viên
 bị import tĩnh thay vì qua `lazy-pages.ts`, hoặc một thư viện mới.
+
+29/09/2026: nâng từ 135 lên 137 KB. Phần tăng là bảng action của contract (client gọi API
+sinh từ bảng này nên nó nằm ở trang đầu): khoảng 20 action mới (hẹn giờ đăng, nháp trên hệ
+thống, gửi mail), mỗi action chừng 100 byte, cộng icon menu mới. Code các tính năng vẫn tải
+lười; đã kiểm bundle chính không chứa mẫu mail, bộ đọc danh sách hay trình dựng mail.
 
 ## Quy tắc khi thêm tính năng
 

@@ -17,7 +17,7 @@ const STATIC_PATHS = ['/', '/news', '/hbaac', '/join'];
  */
 const PRIVATE_PATHS = [
   '/login', '/portal', '/dashboard', '/create-bill', '/approvals', '/notifications', '/members', '/posts',
-  '/site-content', '/generations', '/events', '/checkin', '/tasks', '/docs', '/settings', '/logs',
+  '/site-content', '/mail', '/generations', '/events', '/checkin', '/tasks', '/docs', '/settings', '/logs',
 ];
 
 /** The address search engines should index: PUBLIC_ORIGIN when set, else the one asked. */

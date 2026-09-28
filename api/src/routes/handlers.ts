@@ -21,6 +21,9 @@ import {
 } from '../domain/posts';
 import { deletePostDraft, getPostDraft, savePostDraft } from '../domain/post-drafts';
 import {
+  createCampaign, deleteCampaign, getCampaign, listCampaigns, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignTest, setCampaignRecipients,
+} from '../domain/campaigns';
+import {
   addMember, adminInviteReset, getAppData, setMemberActive, updateMemberInfo, updateMyBank,
 } from '../domain/members';
 import { createRole, deleteRole, listRoles, setMemberRoles, updateRole } from '../domain/roles';
@@ -82,6 +85,16 @@ export const handlers: Record<ActionName, Handler> = {
   setPostStatus: (env, m, [postId, published]) => setPostStatus(env, must(m), Number(postId), Boolean(published)),
   deletePost: (env, m, [postId]) => deletePost(env, must(m), Number(postId)),
   schedulePost: (env, m, [postId, at]) => schedulePost(env, must(m), Number(postId), at),
+  listCampaigns: (env) => listCampaigns(env),
+  createCampaign: (env, m, [data]) => createCampaign(env, must(m), data),
+  getCampaign: (env, _m, [id]) => getCampaign(env, Number(id)),
+  saveCampaign: (env, _m, [id, data]) => saveCampaign(env, Number(id), data),
+  deleteCampaign: (env, m, [id]) => deleteCampaign(env, must(m), Number(id)),
+  setCampaignRecipients: (env, _m, [id, text, column]) => setCampaignRecipients(env, Number(id), text, column),
+  previewCampaign: (env, _m, [id, index]) => previewCampaign(env, Number(id), index),
+  sendCampaignTest: (env, m, [id]) => sendCampaignTest(env, must(m), Number(id)),
+  sendCampaign: (env, m, [id]) => sendCampaign(env, must(m), Number(id)),
+  retryCampaign: (env, m, [id]) => retryCampaign(env, must(m), Number(id)),
   getPostDraft: (env, m, [postKey]) => getPostDraft(env, must(m), postKey),
   savePostDraft: (env, m, [postKey, data]) => savePostDraft(env, must(m), postKey, data),
   deletePostDraft: (env, m, [postKey]) => deletePostDraft(env, must(m), postKey),

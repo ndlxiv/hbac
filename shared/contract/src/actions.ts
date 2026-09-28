@@ -36,6 +36,7 @@ import type { SiteContent, SiteContentForEdit, SiteSection } from './site-conten
 import type { ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
 import type { ScheduleRun } from './schedules.js';
+import type { CampaignDetail, CampaignInput, CampaignSummary, MailPreview, RecipientsResult } from './mail.js';
 import type {
   Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
   MemberStanding, MemberStatus, RoleHandoverNotes,
@@ -220,6 +221,17 @@ export const ACTIONS = {
   updatePost:           { method: 'PATCH',  path: '/posts/:postId',    args: ['postId', 'data'],                 auth: 'posts.manage' },
   setPostStatus:        { method: 'POST',   path: '/posts/:postId/status', args: ['postId', 'published'],        auth: 'posts.manage' },
   deletePost:           { method: 'DELETE', path: '/posts/:postId',    args: ['postId'],                         auth: 'posts.manage' },
+  // Plan AB: mail to a list (mail.campaigns).
+  listCampaigns:        { method: 'GET',    path: '/mail/campaigns',   args: [],                                 auth: 'mail.campaigns' },
+  createCampaign:       { method: 'POST',   path: '/mail/campaigns',   args: ['data'],                           auth: 'mail.campaigns' },
+  getCampaign:          { method: 'GET',    path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'mail.campaigns' },
+  saveCampaign:         { method: 'PATCH',  path: '/mail/campaigns/:campaignId', args: ['campaignId', 'data'],   auth: 'mail.campaigns' },
+  deleteCampaign:       { method: 'DELETE', path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'mail.campaigns' },
+  setCampaignRecipients:{ method: 'POST',   path: '/mail/campaigns/:campaignId/recipients', args: ['campaignId', 'text', 'emailColumn'], auth: 'mail.campaigns' },
+  previewCampaign:      { method: 'GET',    path: '/mail/campaigns/:campaignId/preview', args: ['campaignId', 'index'], auth: 'mail.campaigns' },
+  sendCampaignTest:     { method: 'POST',   path: '/mail/campaigns/:campaignId/test', args: ['campaignId'],      auth: 'mail.campaigns' },
+  sendCampaign:         { method: 'POST',   path: '/mail/campaigns/:campaignId/send', args: ['campaignId'],      auth: 'mail.campaigns' },
+  retryCampaign:        { method: 'POST',   path: '/mail/campaigns/:campaignId/retry', args: ['campaignId'],     auth: 'mail.campaigns' },
   // Plan Z: publish on the hour, and the working copy kept on the server ('new' or a post id).
   schedulePost:         { method: 'PATCH',  path: '/posts/:postId/schedule', args: ['postId', 'at'],             auth: 'posts.manage' },
   getPostDraft:         { method: 'GET',    path: '/post-drafts/:postKey', args: ['postKey'],                    auth: 'posts.manage' },
@@ -275,6 +287,16 @@ export interface ApiSignatures {
   setPostStatus: [[postId: number, published: boolean], Ok];
   deletePost: [[postId: number], Ok];
   schedulePost: [[postId: number, at: string | null], Ok];
+  listCampaigns: [[], CampaignSummary[]];
+  createCampaign: [[data: CampaignInput], { id: number }];
+  getCampaign: [[campaignId: number], CampaignDetail];
+  saveCampaign: [[campaignId: number, data: CampaignInput], Ok];
+  deleteCampaign: [[campaignId: number], Ok];
+  setCampaignRecipients: [[campaignId: number, text: string, emailColumn?: string], RecipientsResult];
+  previewCampaign: [[campaignId: number, index: number], MailPreview];
+  sendCampaignTest: [[campaignId: number], { to: string }];
+  sendCampaign: [[campaignId: number], CampaignSummary];
+  retryCampaign: [[campaignId: number], CampaignSummary];
   getPostDraft: [[postKey: string], ServerPostDraft | null];
   savePostDraft: [[postKey: string, data: PostDraftData], { savedAt: string }];
   deletePostDraft: [[postKey: string], Ok];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HOURLY_CRON, jobsDue, remindGapHours, taskDueTitle, vnHour } from '../src/domain/schedule';
+import { HOURLY_CRON, MAIL_CRON, jobsDue, remindGapHours, taskDueTitle, vnHour } from '../src/domain/schedule';
 import { sanitizeSettings } from '../src/domain/settings';
 import { readFileSync } from 'node:fs';
 
@@ -25,11 +25,11 @@ describe('jobsDue', () => {
     expect(jobsDue(9, cfg({ ...ON, TASK_REMINDER_TIME: '' }))).toEqual(['reminder']);
     expect(jobsDue(9, cfg({ ...ON, TASK_REMINDER_TIME: '9.0' }))).toEqual(['reminder']);
   });
-  it('the Worker has exactly the hourly cron the runner understands', () => {
+  it('the Worker has exactly the crons the runner understands: hourly jobs, five-minute mail', () => {
     const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     const crons = [...toml.matchAll(/^crons = (\[.*\])$/gm)].map((m) => JSON.parse(m[1]!));
     expect(crons.length).toBe(2); // production and staging
-    for (const c of crons) expect(c).toEqual([HOURLY_CRON]);
+    for (const c of crons) expect(c).toEqual([HOURLY_CRON, MAIL_CRON]);
   });
 });
 

@@ -33,3 +33,10 @@ describe('staging mail (routeMail)', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe('the log provider', () => {
+  it('only exists in local development', () => {
+    const src = readFileSync(fileURLToPath(new URL('../src/mail/send.ts', import.meta.url)), 'utf8');
+    expect(src).toMatch(/env\.ENVIRONMENT === 'development' && providerName === 'log'/);
+  });
+});

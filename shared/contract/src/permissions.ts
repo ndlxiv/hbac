@@ -60,6 +60,11 @@ export const PERMISSIONS = {
     description: 'Tạo, sửa, ghim, xoá mọi tài liệu (quy trình, biểu mẫu, hướng dẫn) và chọn ai được đọc, ai được sửa từng tài liệu.',
     group: 'Nội dung',
   },
+  'mail.campaigns': {
+    label: 'Gửi mail hàng loạt',
+    description: 'Soạn và gửi mail theo danh sách hoặc Google Sheet (người ngoài CLB), cài mail tự động khi có người điền form.',
+    group: 'Nội dung',
+  },
   'notifications.send': {
     label: 'Gửi thông báo',
     description: 'Soạn và gửi thông báo cho cả CLB, theo vai trò hoặc từng người.',

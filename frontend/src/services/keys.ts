@@ -23,6 +23,9 @@ export const qk = {
   allPosts: ['posts'] as const,
   postEdit: (id: number) => ['posts', id] as const,
   postDraft: (key: string) => ['post-drafts', key] as const,
+  campaigns: ['mail', 'campaigns'] as const,
+  campaign: (id: number) => ['mail', 'campaigns', id] as const,
+  campaignPreview: (id: number, index: number) => ['mail', 'campaigns', id, 'preview', index] as const,
   me: ['me', 'profile'] as const,
   roles: ['roles'] as const,
   /** Everything inbox-shaped shares this prefix so one invalidation covers the bell and the page. */

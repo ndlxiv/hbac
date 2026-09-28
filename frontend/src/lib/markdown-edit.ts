@@ -1,3 +1,7 @@
+import type { Align, ImageSize } from '@hbac/contract';
+
+export type { Align, ImageSize };
+
 /**
  * The editor toolbar's Markdown edits (Plan X5), as pure functions of the text
  * and the selection, so they are tested without a textarea.
@@ -81,8 +85,6 @@ export function diffRange(before: string, after: string): { start: number; end: 
   return { start, end: endB, text: after.slice(start, endA) };
 }
 
-export type Align = 'left' | 'center' | 'right' | 'justify';
-export type ImageSize = 'small' | 'medium' | 'full';
 
 const OPEN = /^:::(left|center|right|justify)(?: (small|medium|full))?\s*$/;
 

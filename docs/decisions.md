@@ -8,6 +8,16 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-29: Mail to people outside the club, from lists and forms
+
+The club mails event registrants, partners and sponsors, applicants and HBAAC
+teams, under 300 people a time, so Gmail's daily limit is enough. Lists are
+pasted, CSV, or read from a Google Sheet; a watched Google Form sends a
+confirmation to whoever filled it and/or tells the organisers. The system reads
+the Sheet itself every five minutes (a service account) rather than an Apps
+Script webhook: each new form is set up by sharing the Sheet, with no code and
+no public endpoint; a few minutes' delay is accepted (Plan AB).
+
 ## 2026-09-29: A better article editor, alignment without HTML
 
 Approved: alignment (a `:::center` block, never raw HTML, which stays off on

@@ -15,7 +15,8 @@ import { gzipSync } from 'node:zlib';
 
 export const BUDGETS = {
   /** gzip KB of JS + CSS in the entry set, what every visitor pays. */
-  entryGzipKB: 135,
+  // 137 since 29/09/2026: the contract's action table grows with each feature (docs/performance.md).
+  entryGzipKB: 137,
   /** gzip KB of any single lazy chunk, except the ones listed below. */
   chunkGzipKB: 40,
   /** Lazy chunks allowed to be big, with their own ceiling (gzip KB). */

@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 115 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 125 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -500,6 +500,28 @@ Members only: alumni see nothing, and no public handler, the sitemap or
 - Search matches `search_text`, the title, summary, body and link titles
   folded to ASCII lower case on write (`foldText`), so "muon phong" finds
   "mượn phòng".
+
+### Mail to a list (Plan AB, part 1)
+
+`/mail` (permission `mail.campaigns`): a campaign is a subject and a Markdown
+body with `{{Column}}` variables, sent to a pasted list or CSV (first row the
+headers; the email column is found by name or by its values; duplicates and bad
+addresses are dropped and reported). Four starting templates (event, partner,
+recruitment, HBAAC) live in the contract (`MAIL_PRESETS`).
+
+- The HTML is built on the server (`mail/render-markdown.ts`, unified with GFM,
+  raw HTML dropped), styles written on each element for Gmail/Outlook, aligned
+  blocks as on the site. Values fill the variables **after** rendering,
+  HTML-escaped; every link and picture address is checked again once filled
+  (http(s), mailto, tel only). The screen previews each recipient's mail in a
+  sandboxed iframe and can send a test to oneself.
+- `mail_recipients` is the queue for everything: Gửi sends 15 at once and the
+  `*/5 * * * *` cron (`mailTick`) the rest, 20 per run (SMTP connections count
+  against the Worker's subrequest limit). A quota answer holds the queue an hour
+  (KV `mail:paused-until`) and marks campaigns paused; failed ones can be
+  retried. Recipients (people outside the club) are deleted after 90 days.
+- Locally, `MAIL_PROVIDER = 'log'` writes mail to the log instead of sending
+  it; the code honours that only when `ENVIRONMENT` is `development`.
 
 ### Mail about one bill, by hand (Plan Y)
 

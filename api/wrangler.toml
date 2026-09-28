@@ -72,9 +72,10 @@ tag = "v1"
 new_sqlite_classes = ["EventLive"]
 
 [triggers]
-# Every hour (Plan X1): each job runs at the hour set for it in Cài đặt,
+# Every hour (Plan X1): each job runs at the hour set for it (Thông báo → Tự động),
 # Vietnam time, if switched on (src/scheduled.ts, src/domain/schedule.ts).
-crons = ["0 * * * *"]
+# Every five minutes (Plan AB): the mail queue, and the watched Google Forms.
+crons = ["0 * * * *", "*/5 * * * *"]
 
 [vars]
 ENVIRONMENT = "production"
@@ -127,7 +128,7 @@ new_sqlite_classes = ["EventLive"]
 
 # The same jobs as production; their mail is redirected like the rest.
 [env.staging.triggers]
-crons = ["0 * * * *"]
+crons = ["0 * * * *", "*/5 * * * *"]
 
 [env.staging.vars]
 ENVIRONMENT = "staging"
