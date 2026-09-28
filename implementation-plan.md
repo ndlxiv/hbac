@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan X:** Cấu hình tác vụ theo giờ, Thống kê 2 tab theo quyền và ban, trang Thành viên, Nội dung trang vào Cài đặt (yêu cầu 28/09/2026, CHỜ DUYỆT)
 - **Plan W:** Minh chứng nhận mọi định dạng ảnh phổ biến, chụp thẳng từ camera (yêu cầu 28/09/2026, ĐÃ LÀM, lên staging)
 - **Plan V:** Bản staging cho thành viên thử (mọi mail về một địa chỉ), và khoá Tạo bill khi chưa khai đủ tài khoản ngân hàng (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan U:** Dữ liệu cho phân tích BI (Looker Studio, Power BI): sửa nền dữ liệu, tách ban, kỳ thời gian tự khai báo, xuất dữ liệu giờ VN (yêu cầu 28/09/2026, ĐÃ DUYỆT; phần 0 đã lên production, phần 1–3 chưa làm)
@@ -25,6 +26,73 @@
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
 
 ---
+
+# Plan X: Tác vụ theo giờ, Thống kê, Thành viên, Cài đặt
+
+Yêu cầu 28/09/2026:
+- "hỗ trợ config các giá trị với các trigger về mặt thời gian như gửi mail nhắc nhở";
+- "Danh bạ ở tab thành viên là không có giá trị mấy";
+- "Đưa phần hoạt động trong tab thành viên sang thống kê (2 tab: thống kê liên quan đến
+  thành viên, thống kê quỹ); tuỳ quyền hạn mà thấy thống kê khác nhau theo RBAC, Ban";
+- "Nội dung trang cũng đưa vào Cài đặt".
+
+## X1. Tác vụ tự động cấu hình được
+
+**Hiện tại:** giờ chạy cố định trong code (cron 09:00 và 20:00 giờ VN). Cài đặt chỉ có công tắc
+bật/tắt, "Ngưỡng nhắc nợ (ngày)" và "Số lần nhắc tối đa". `AUTO_REMINDER_TIME` có trong DB nhưng
+không nơi nào đọc; nhắc hạn công việc luôn chạy lúc 09:00, không tắt được.
+
+**Cách làm:** một cron chạy **mỗi giờ**; mỗi lần chạy xem tác vụ nào đến giờ theo cấu hình (giờ VN)
+và chưa chạy hôm nay thì chạy. Không phải deploy khi đổi giờ. Quyết định "đến giờ chưa" là một hàm
+thuần, có unit test (giờ, ngày, chạy lặp, cron trễ).
+
+| Tác vụ | Cấu hình được |
+|---|---|
+| Nhắc nợ qua email | bật/tắt · giờ gửi · bắt đầu nhắc sau N ngày kể từ ngày bill · nhắc lại mỗi N ngày · tối đa N lần |
+| Báo thanh toán chờ duyệt (gửi người ứng tiền) | bật/tắt · giờ gửi |
+| Nhắc hạn công việc (trong app) | bật/tắt · giờ · nhắc trước N ngày |
+
+Mỗi tác vụ hiện **lần chạy gần nhất** và kết quả (ví dụ "28/09 09:00 · gửi 12 mail") đọc từ nhật ký.
+Tác vụ gửi mail nhắc giới hạn Gmail 500 mail/ngày ngay dưới ô cấu hình.
+
+## X2. Thống kê: 2 tab theo quyền
+
+"Hoạt động" rời trang Thành viên, về **Thống kê** (`/dashboard`), chia 2 tab:
+
+| Tab | Nội dung | Ai thấy |
+|---|---|---|
+| **Thành viên** | bảng hoạt động toàn CLB hiện có (tham gia, công việc, chi tiêu, xuất CSV) | `members.manage` hoặc `reports.view` (như hiện nay) |
+| **Quỹ** | trang Thống kê hiện có (nợ, theo tháng, tuổi nợ, hoàn ứng, theo sự kiện/dự án) | `reports.view` |
+
+Mục "Thống kê" trên menu hiện khi có ít nhất một tab; mở thẳng tab mình được xem.
+`/members?tab=activity` chuyển sang `/dashboard?tab=members`. Số liệu của chính mình vẫn ở hồ sơ.
+
+**Theo phạm vi ban** cần bảng ban (Plan U phần 1, đã duyệt, chưa làm). Đề xuất:
+- quyền mới **"Xem thống kê ban mình"** (`reports.team`), cấp qua vai trò như mọi quyền;
+- người có quyền này thấy tab Thành viên **chỉ gồm người trong các ban mình làm Trưởng/Phó**, và
+  quỹ của các sự kiện/dự án ban mình chủ trì;
+- quyền vẫn chỉ đến từ vai trò; **ban chỉ giới hạn phạm vi dữ liệu**. Plan U đang ghi "không chỗ nào
+  dùng ban để kiểm quyền": sửa thành "ban không cấp quyền, chỉ thu hẹp phạm vi". Có test khoá.
+
+## X3. Trang Thành viên
+
+Danh bạ hiện chỉ là danh sách tên, gen, vai trò (email chỉ người quản lý thấy). Đề xuất đổi thành
+**"Cơ cấu CLB"**: Ban chủ nhiệm (Chủ nhiệm, Phó chủ nhiệm, Cố vấn) trên cùng, rồi từng ban với
+Trưởng/Phó/Thành viên; mỗi người bấm vào ra hồ sơ; giữ ô tìm và lọc gen/cựu thành viên. Việc này cần
+bảng ban (Plan U phần 1); trước khi có ban thì tạm nhóm theo vai trò.
+
+## X4. Nội dung trang vào Cài đặt
+
+Thêm tab **"Nội dung trang"** trong Cài đặt (quyền `site.manage`), bỏ mục riêng trên menu (menu còn
+12 mục). `/site-content` và `/noi-dung` chuyển sang `/settings?tab=site`, link cũ vẫn chạy.
+
+## Thứ tự
+
+1. X4 và X1 (độc lập, làm ngay).
+2. X2 phần theo quyền (không cần ban).
+3. Plan U phần 1 (bảng ban), rồi X2 phần theo ban và X3.
+
+Mỗi bước: test đơn vị, Playwright trên máy, deploy staging để anh thử, anh duyệt mới lên prod.
 
 # Plan W: Minh chứng nhận nhiều định dạng ảnh
 
