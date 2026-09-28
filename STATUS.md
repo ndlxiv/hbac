@@ -16,7 +16,7 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | R2 | `hbac-media` (ảnh bài viết) |
 | Cron | `0 2 * * *` nhắc nợ và nhắc hạn task · `0 13 * * *` digest duyệt (UTC, tức 09:00 và 20:00 giờ VN) |
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
-| Staging | https://staging.hbac.io.vn, Worker `hbac-staging`, D1 `hbac-staging`, R2 `hbac-media-staging`, KV riêng. Cùng code, mọi mail về `MAIL_REDIRECT_TO` (chưa đặt: staging chưa gửi mail nào). Secret: `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY` |
+| Staging | https://staging.hbac.io.vn, Worker `hbac-staging`, D1 `hbac-staging` (chỉ còn tài khoản #1 nguyenduclam), R2 `hbac-media-staging`, KV riêng. Cùng code, mọi mail về `MAIL_REDIRECT_TO` (chưa đặt: staging chưa gửi mail nào). Secret: `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY` |
 
 Production: `main` tới commit `7cb519e` (deploy 28/09/2026, version `66111769`). Staging cùng code (version `f53f2097`).
 Dữ liệu: **Gen 5 nhập từ Google Sheet ngày 28/09/2026**: 74 thành viên (7 Quản trị

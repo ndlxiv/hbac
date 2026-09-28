@@ -70,7 +70,15 @@ widget lists `staging.hbac.io.vn`. The refresh keeps staging's own mail
 settings (production's SMTP password is encrypted with production's key), so
 the password is entered once in Cài đặt → Email on staging.
 
-The order for a change: staging, members try it, then production.
+**Every change goes to staging first** (decided 28/09/2026): code, deploy to
+staging, try it there, and only then does the user decide whether it goes to
+production. Production and staging run exactly the same code: production only
+ever gets a commit that is already running on staging, never a build made
+after it.
+
+Staging's data was emptied on 28/09/2026 to one account (member #1,
+nguyenduclam); test data is made there. `staging:refresh` replaces it with a full
+copy of production, members' personal data included, so run it only when asked.
 
 ## Local development
 
