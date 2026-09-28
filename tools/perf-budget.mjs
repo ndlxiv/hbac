@@ -19,7 +19,8 @@ export const BUDGETS = {
   /** gzip KB of any single lazy chunk, except the ones listed below. */
   chunkGzipKB: 40,
   /** Lazy chunks allowed to be big, with their own ceiling (gzip KB). */
-  bigChunks: { charts: 115, markdown: 40 },
+  // heic: the HEIC decoder, fetched only by someone picking an iPhone photo in a browser that cannot read it.
+  bigChunks: { charts: 115, markdown: 40, heic: 340 },
   /** Bytes of any one file in public/logo. */
   logoKB: 120,
 };

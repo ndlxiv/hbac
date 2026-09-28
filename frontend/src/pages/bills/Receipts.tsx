@@ -1,10 +1,11 @@
 import { friendlyError, MEDIA_MAX_BYTES, type BillAttachment, type UploadAttachmentInput } from '@hbac/contract';
-import { FileText, Loader2, Paperclip, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, FileText, Loader2, Paperclip, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { prepareImage, toBase64 } from '../../lib/image-upload';
+import { isImageFile } from '../../lib/image-decode';
+import { normalizeImage, prepareImage, toBase64 } from '../../lib/image-upload';
 import { useBillAttachmentFile, useDeleteBillAttachment, useUploadBillAttachment } from '../../services/queries';
 
 /**
@@ -14,7 +15,8 @@ import { useBillAttachmentFile, useDeleteBillAttachment, useUploadBillAttachment
  */
 
 export const MAX_RECEIPTS = 5;
-const ACCEPT = 'image/jpeg,image/png,image/webp,image/gif,application/pdf';
+// Any picture (HEIC from iPhones included) or a PDF; pictures are converted in the browser (Plan W).
+const ACCEPT = 'image/*,.heic,.heif,application/pdf';
 
 /** A picked file, ready to send: pictures shrunk in the browser, PDFs as they are. */
 export async function prepareReceipt(file: File): Promise<UploadAttachmentInput> {
@@ -62,17 +64,72 @@ function LocalImage({ file }: { file: File }) {
   return src ? <img src={src} alt={file.name} className="h-full w-full object-cover" /> : null;
 }
 
-/** Files chosen on the create screen, before the bill exists. */
-export function ReceiptPicker({ files, onChange }: { files: File[]; onChange: (f: File[]) => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const toast = useToast();
+/**
+ * "Thêm" (a file or the photo library) and, on phones, "Chụp" (straight to the
+ * rear camera). Desktop browsers ignore `capture`, so the second tile is shown
+ * only where a finger is the pointer.
+ */
+function AddTiles({ onPick, busy, disabled }: { onPick: (list: FileList | null) => void; busy?: boolean; disabled?: boolean }) {
+  const file = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const tile = `${TILE} border-dashed text-slate-400 transition-colors hover:border-brand-400 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:hover:text-brand-300`;
+  const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    onPick(e.target.files);
+    e.target.value = '';
+  };
+  return (
+    <>
+      <button type="button" onClick={() => file.current?.click()} disabled={disabled} className={tile}>
+        <span className="flex flex-col items-center gap-1 text-[11px] font-bold">
+          {busy ? <Loader2 size={18} className="animate-spin" /> : <Paperclip size={18} />} Thêm
+        </span>
+      </button>
+      <button type="button" onClick={() => camera.current?.click()} disabled={disabled} className={`${tile} [@media(pointer:fine)]:hidden`}>
+        <span className="flex flex-col items-center gap-1 text-[11px] font-bold">
+          <Camera size={18} /> Chụp
+        </span>
+      </button>
+      <input ref={file} type="file" accept={ACCEPT} multiple hidden onChange={pick} />
+      <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={pick} data-testid="receipt-camera" />
+    </>
+  );
+}
 
-  const add = (list: FileList | null) => {
-    const picked = [...(list ?? [])].filter((f) => ACCEPT.split(',').includes(f.type));
-    if (list && picked.length < list.length) toast.error('Chỉ nhận ảnh hoặc PDF');
-    const next = [...files, ...picked].slice(0, MAX_RECEIPTS);
-    if (files.length + picked.length > MAX_RECEIPTS) toast.error(`Tối đa ${MAX_RECEIPTS} minh chứng`);
-    onChange(next);
+/** Pictures and PDFs from a pick, with a message for anything else. */
+function sortPicked(list: FileList | null, room: number, toast: ReturnType<typeof useToast>): File[] {
+  const all = [...(list ?? [])];
+  const ok = all.filter((f) => isPdf(f.type) || isImageFile(f));
+  if (ok.length < all.length) toast.error('Chỉ nhận ảnh hoặc PDF');
+  if (ok.length > room) toast.error(`Tối đa ${MAX_RECEIPTS} minh chứng`);
+  return ok.slice(0, Math.max(0, room));
+}
+
+/** Files chosen on the create screen, before the bill exists. Pictures are converted as they are picked, so every one previews. */
+export function ReceiptPicker({ files, onChange }: { files: File[]; onChange: (f: File[]) => void }) {
+  const toast = useToast();
+  const [pending, setPending] = useState(0);
+  // The pick converts asynchronously: add to the files as they are then, not as they were.
+  const latest = useRef(files);
+  latest.current = files;
+
+  const add = async (list: FileList | null) => {
+    const picked = sortPicked(list, MAX_RECEIPTS - files.length - pending, toast);
+    const images = picked.filter((f) => !isPdf(f.type)).length;
+    setPending((n) => n + images);
+    for (const f of picked) {
+      if (isPdf(f.type)) {
+        onChange([...latest.current, f]);
+        continue;
+      }
+      try {
+        const ready = await normalizeImage(f);
+        onChange([...latest.current, ready]);
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : `Không đọc được ảnh ${f.name}.`);
+      } finally {
+        setPending((n) => n - 1);
+      }
+    }
   };
 
   return (
@@ -85,18 +142,12 @@ export function ReceiptPicker({ files, onChange }: { files: File[]; onChange: (f
           </button>
         </div>
       ))}
-      {files.length < MAX_RECEIPTS && (
-        <button
-          type="button"
-          onClick={() => input.current?.click()}
-          className={`${TILE} border-dashed text-slate-400 transition-colors hover:border-brand-400 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:text-brand-300`}
-        >
-          <span className="flex flex-col items-center gap-1 text-[11px] font-bold">
-            <Paperclip size={18} /> Thêm
-          </span>
-        </button>
-      )}
-      <input ref={input} type="file" accept={ACCEPT} multiple hidden onChange={(e) => (add(e.target.files), (e.target.value = ''))} />
+      {Array.from({ length: pending }, (_, i) => (
+        <div key={`pending-${i}`} className={TILE} aria-label="Đang xử lý ảnh" data-testid="receipt-pending">
+          <Loader2 size={18} className="animate-spin text-slate-400" />
+        </div>
+      ))}
+      {files.length + pending < MAX_RECEIPTS && <AddTiles onPick={(l) => void add(l)} />}
     </div>
   );
 }
@@ -154,24 +205,32 @@ function ReceiptTile({ billId, a, canRemove }: { billId: number; a: BillAttachme
 
 /** The receipts on a bill's own page. */
 export function BillReceipts({ billId, attachments, canAttach }: { billId: number; attachments: BillAttachment[]; canAttach: boolean }) {
-  const input = useRef<HTMLInputElement>(null);
   const upload = useUploadBillAttachment();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
+  // Converting a HEIC photo can take a moment before the upload itself starts.
+  const [working, setWorking] = useState(false);
   if (!canAttach && attachments.length === 0) return null;
 
   const add = async (list: FileList | null) => {
-    const picked = [...(list ?? [])].slice(0, MAX_RECEIPTS - attachments.length);
-    for (const f of picked) {
-      try {
-        await upload.mutateAsync({ billId, data: await prepareReceipt(f) });
-      } catch (e) {
-        if (!handleAuthError(e)) toast.error(friendlyError(e));
-        return;
+    const picked = sortPicked(list, MAX_RECEIPTS - attachments.length, toast);
+    if (!picked.length) return;
+    setWorking(true);
+    try {
+      for (const f of picked) {
+        try {
+          await upload.mutateAsync({ billId, data: await prepareReceipt(f) });
+        } catch (e) {
+          if (!handleAuthError(e)) toast.error(friendlyError(e));
+          return;
+        }
       }
+      toast.success('Đã thêm minh chứng');
+    } finally {
+      setWorking(false);
     }
-    if (picked.length) toast.success('Đã thêm minh chứng');
   };
+
 
   return (
     <div data-testid="bill-receipts">
@@ -180,20 +239,8 @@ export function BillReceipts({ billId, attachments, canAttach }: { billId: numbe
         {attachments.map((a) => (
           <ReceiptTile key={a.id} billId={billId} a={a} canRemove={canAttach} />
         ))}
-        {canAttach && attachments.length < MAX_RECEIPTS && (
-          <button
-            type="button"
-            onClick={() => input.current?.click()}
-            disabled={upload.isPending}
-            className={`${TILE} border-dashed text-slate-400 transition-colors hover:border-brand-400 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:hover:text-brand-300`}
-          >
-            <span className="flex flex-col items-center gap-1 text-[11px] font-bold">
-              {upload.isPending ? <Loader2 size={18} className="animate-spin" /> : <Paperclip size={18} />} Thêm
-            </span>
-          </button>
-        )}
+        {canAttach && attachments.length < MAX_RECEIPTS && <AddTiles onPick={(l) => void add(l)} busy={working} disabled={working} />}
       </div>
-      <input ref={input} type="file" accept={ACCEPT} multiple hidden onChange={(e) => (void add(e.target.files), (e.target.value = ''))} />
     </div>
   );
 }
