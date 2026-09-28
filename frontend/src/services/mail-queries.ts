@@ -1,4 +1,4 @@
-import type { CampaignInput, MailFormInput, RecipientsQuery } from '@hbac/contract';
+import type { CampaignInput, CampaignSummary, MailFormInput, RecipientsQuery } from '@hbac/contract';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
@@ -85,6 +85,7 @@ export function useSetCampaignRecipients() {
 
 export function useCampaignAction() {
   const invalidate = useInvalidateCampaign();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: async (v: { id: number; action: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'delete'; recipientId?: number | null }) => {
       if (v.action === 'test') return api().sendCampaignTest(v.id, v.recipientId ?? null);
@@ -94,7 +95,12 @@ export function useCampaignAction() {
       if (v.action === 'duplicate') return api().duplicateCampaign(v.id);
       return api().deleteCampaign(v.id);
     },
-    onSuccess: (_r, v) => invalidate(v.id),
+    onSuccess: (_r, v) => {
+      if (v.action !== 'delete') return invalidate(v.id);
+      // Gone at once from the list the page returns to, not after its refetch.
+      qc.setQueryData<CampaignSummary[]>(qk.campaigns, (list) => list?.filter((c) => c.id !== v.id));
+      return qc.invalidateQueries({ queryKey: qk.campaigns });
+    },
   });
 }
 
