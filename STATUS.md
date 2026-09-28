@@ -61,10 +61,8 @@ minh chứng (`0018`), thống kê hoạt động và loại sự kiện (`0019`
    (số liệu, lịch và giải thưởng HBAAC, FAQ, link form); tắt đợt tuyển tháng 9;
    viết mô tả vòng 1 HBAAC; gắn video recap. Còn trong code: địa chỉ ở footer
    (`PublicFooter.tsx`) và đoạn "HBAC là gì?" (`About.tsx`).
-3. **Google Search Console**: thêm property `hbac.io.vn` (Domain), xác minh bằng
-   bản ghi DNS TXT trên Cloudflare, gửi `https://hbac.io.vn/sitemap.xml`. Đến
-   27/09 Google chưa index trang nào; trang đã sẵn sàng (200, không noindex,
-   có title, description, canonical, sitemap).
+3. **Google Search Console**: đã thêm property `hbac.io.vn` (Domain), xác minh DNS và gửi sitemap
+   (27/09). Chỉ còn chờ Google index; kiểm lại trong Search Console sau vài ngày.
 4. **Cloudflare → hbac.io.vn → Security**: tắt cả Bot Fight Mode lẫn
    JavaScript detections. Script của nó bị CSP chặn nên không có tác dụng, chỉ
    làm console báo lỗi; đăng nhập đã có Turnstile.
