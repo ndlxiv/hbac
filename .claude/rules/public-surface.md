@@ -65,6 +65,12 @@ invariant in this codebase.
     another visitor could be served it. An edit reaches visitors within 60 s.
     `api/test/edge-cache.test.ts` holds that.
 
+11. **A public page's HTML carries its first data** (`PublicBoot`, Plan AE 4.1): `seo.ts` calls the
+    very functions the public actions use (`getSiteContent`, `listPublishedPosts`,
+    `getPublishedPost`) and writes their answer into a `<script type="application/json">` block,
+    `<` escaped. Nothing else goes in it; a draft adds nothing (it stays a 404). Which list a URL
+    shows is one shared rule (`postsFilterFor` in the contract), so server and page agree.
+
 ## The tests that enforce it
 
 `api/test/contract.test.ts`, suite `public endpoints`:

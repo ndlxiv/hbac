@@ -1,3 +1,4 @@
+import { LATEST_NEWS_LIMIT } from '@hbac/contract';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { publicPaths } from '../../routes/paths';
@@ -5,7 +6,7 @@ import { usePublicPosts } from '../../services/public-queries';
 import { PostCard } from '../components/PostCard';
 
 export function LatestNews() {
-  const { data, isPending } = usePublicPosts({ limit: 3 });
+  const { data, isPending } = usePublicPosts({ limit: LATEST_NEWS_LIMIT });
   const posts = data?.posts ?? [];
 
   // An empty news section on a brand-new site looks broken. Hide it entirely

@@ -1,5 +1,5 @@
-import { DEFAULT_SITE_CONTENT, type PostCategory, type SiteContent } from '@hbac/contract';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { DEFAULT_SITE_CONTENT, type PublicBoot, type PublicPostFilter, type SiteContent } from '@hbac/contract';
+import { keepPreviousData, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
 
 /**
@@ -11,11 +11,7 @@ import { getApi } from '../api';
  * blanks the public pages for anonymous visitors.
  */
 
-export interface PublicPostFilter {
-  category?: PostCategory;
-  limit?: number;
-  offset?: number;
-}
+export type { PublicPostFilter };
 
 export const publicKeys = {
   posts: (f: PublicPostFilter) => ['public', 'posts', f] as const,
@@ -77,4 +73,24 @@ export function usePublicPost(slug: string | undefined) {
     // showing the not-found page.
     retry: false,
   });
+}
+
+/**
+ * The data a public page's HTML came with (Plan AE 4.1): put in the cache
+ * under the keys the hooks above use, so the page renders without waiting for
+ * the API. Read once, at start, then removed.
+ */
+export function seedPublicBoot(client: QueryClient): void {
+  const el = typeof document !== 'undefined' ? document.getElementById('hbac-boot') : null;
+  if (!el) return;
+  try {
+    const boot = JSON.parse(el.textContent ?? '{}') as PublicBoot;
+    if (boot.siteContent) client.setQueryData(publicKeys.siteContent, boot.siteContent);
+    if (boot.posts) client.setQueryData(publicKeys.posts(boot.posts.filter), boot.posts.data);
+    if (boot.post) client.setQueryData(publicKeys.post(boot.post.slug), boot.post.data);
+  } catch {
+    // A malformed block only means the page asks the API, as it always did.
+  } finally {
+    el.remove();
+  }
 }
