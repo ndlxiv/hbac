@@ -12,6 +12,13 @@ import { useDeleteEvent, useEvent, useSetAttendance } from '../../services/queri
 import { EventEditor } from './EventEditor';
 import * as ui from '../../components/ui/styles';
 
+const EMPTY: Record<Filter, string> = {
+  all: 'Sự kiện chưa có ai được mời',
+  present: 'Chưa có ai check-in',
+  late: 'Không ai đến muộn',
+  absent: 'Không ai vắng',
+};
+
 const STATUS: Record<AttendanceStatus, { label: string; cls: string }> = {
   present: { label: 'Có mặt', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
   late: { label: 'Muộn', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
@@ -92,11 +99,12 @@ export function EventDetailPage() {
       role="tab"
       aria-selected={filter === key}
       onClick={() => setFilter(key)}
-      className={`shrink-0 rounded-lg px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+      // Same chips as the other filters in the app (Tài liệu, Hoạt động): 36px, count dimmed.
+      className={`inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-bold sm:gap-1.5 sm:px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
         filter === key ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
       }`}
     >
-      {label} <span className="tabular-nums">{n}</span>
+      {label} <span className={`tabular-nums ${filter === key ? 'text-white/80' : 'text-slate-400'}`}>{n}</span>
     </button>
   );
 
@@ -149,7 +157,8 @@ export function EventDetailPage() {
       </div>
 
       <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-5 dark:border-navy-700 dark:bg-navy-800">
-        <div role="tablist" aria-label="Lọc điểm danh" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1">
+        {/* Four equal chips on a phone (a scrolling row cut "Tất cả" off), a plain row from sm. */}
+        <div role="tablist" aria-label="Lọc điểm danh" className="grid grid-cols-4 gap-1.5 sm:flex sm:gap-2">
           {filterButton('all', 'Tất cả', data.rows.length)}
           {filterButton('present', 'Có mặt', counts.present)}
           {filterButton('late', 'Muộn', counts.late)}
@@ -166,26 +175,24 @@ export function EventDetailPage() {
           />
         </label>
 
-        {rows.length === 0 && <p className="py-8 text-center text-sm text-slate-400">Không có ai</p>}
+        {rows.length === 0 && <p className="py-8 text-center text-sm text-slate-400">{q.trim() ? 'Không ai khớp tên này' : EMPTY[filter]}</p>}
         <ul className="divide-y divide-slate-100 dark:divide-navy-700/60">
           {rows.map((r) => (
             <li key={r.memberId} data-testid="attendance-row" data-status={r.status} className="flex items-center gap-3 py-2.5">
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{r.fullName}</p>
-                <p className="text-xs text-slate-400">
+                {/* One line whatever the status, so rows keep the same height in every filter. Time only: the date is the event's. */}
+                <p className="truncate text-xs text-slate-400">
                   {r.genName ?? ''}
-                  {r.checkedInAt && `${r.genName ? ' · ' : ''}${vnClock(r.checkedInAt)}${r.method === 'manual' ? ' · check-in hộ' : ''}`}
+                  {r.checkedInAt && `${r.genName ? ' · ' : ''}${vnClock(r.checkedInAt).slice(0, 5)}${r.method === 'manual' ? ' · check-in hộ' : ''}`}
                 </p>
               </div>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
+              {/* Fixed widths, so the badge and the button line up whichever filter is on. */}
+              <span className={`w-16 shrink-0 rounded-full py-0.5 text-center text-[11px] font-bold ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
               <button
                 onClick={() => void toggle(r)}
                 disabled={busy === r.memberId}
-                className={`w-28 shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 ${
-                  r.status === 'absent'
-                    ? 'bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-300'
-                    : 'text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-500/10'
-                }`}
+                className={`${ui.button.secondarySm} w-28 shrink-0 !text-xs ${r.status === 'absent' ? '' : 'hover:text-rose-600 dark:hover:text-rose-400'}`}
               >
                 {busy === r.memberId ? <Loader2 size={13} className="mx-auto animate-spin" /> : r.status === 'absent' ? 'Check-in hộ' : 'Huỷ check-in'}
               </button>
