@@ -55,7 +55,8 @@ Khối "Ai trả lại" liệt kê cả 72 thành viên kèm ô tích; trang dà
    - **Giống bill gần nhất của mình** (những người trong bill mình tạo gần nhất).
 4. **Danh sách đầy đủ ẩn mặc định**: nút "Xem tất cả" mở trong khung cuộn riêng cao tối đa khoảng
    nửa màn hình, không kéo dài trang.
-5. Không đổi luật chia tiền, không đổi server.
+5. Không đổi luật chia tiền. Server chỉ thêm một chỗ: danh sách bill mình tạo (`getMyCreatedBills`)
+   trả kèm id những người trong bill, để làm nút "Giống bill gần nhất" (dữ liệu bill của chính mình).
 
 ## Tuỳ chọn (cần anh chốt)
 
