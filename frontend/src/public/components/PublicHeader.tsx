@@ -64,7 +64,8 @@ export function PublicHeader() {
       },
       { rootMargin: '-45% 0px -50% 0px' },
     );
-    const ids = [...homeAnchors.map((a) => a.id), 'hero'];
+    // Sections without a menu item are watched too, so no item stays lit while they are on screen.
+    const ids = [...homeAnchors.map((a) => a.id), 'activities', 'contact', 'hero'];
     ids.forEach((id) => {
       const el = document.getElementById(id);
       if (el) io.observe(el);

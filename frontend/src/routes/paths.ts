@@ -92,11 +92,13 @@ export const NAV_ITEMS: NavItem[] = [
 export const navFor = (can: (p: Permission) => boolean, isAlumni = false): NavItem[] =>
   NAV_ITEMS.filter((i) => (!i.permission || can(i.permission)) && !(isAlumni && i.membersOnly));
 
-/** Anchors on the club landing page, used by its own header. */
+/**
+ * Anchors on the club landing page shown in its header. Hoạt động and Liên hệ
+ * left the menu (28/09/2026); their sections stay on the page, and #activities
+ * and #contact still scroll to them.
+ */
 export const homeAnchors = [
   { id: 'about', label: 'Về HBAC' },
-  { id: 'activities', label: 'Hoạt động' },
   { id: 'news', label: 'Tin tức' },
   { id: 'join', label: 'Tuyển thành viên' },
-  { id: 'contact', label: 'Liên hệ' },
 ] as const;
