@@ -27,7 +27,9 @@ export default defineConfig({
           // Split the framework out so a UI change does not invalidate it in
           // every returning member's cache.
           if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
-          if (id.includes('node_modules/lucide-react/')) return 'icons';
+          // Icons are not grouped (Plan AE 1.1): a shared `icons` chunk put every
+          // member-area icon in front of every visitor. Each icon now lands in
+          // the chunk that uses it.
           // The TIFF decoder for browsers that cannot read scans (Plan W):
           // loaded only when such a file is picked.
           if (/node_modules\/(utif|pako)\//.test(id)) return 'tiff';
