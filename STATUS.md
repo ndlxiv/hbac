@@ -17,7 +17,7 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | Cron | `0 2 * * *` nhắc nợ và nhắc hạn task · `0 13 * * *` digest duyệt (UTC, tức 09:00 và 20:00 giờ VN) |
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
 
-Production: `main` tới commit `1636d8a` (deploy 28/09/2026, version `737ccef2`).
+Production: `main` tới commit `2d09601` (deploy 28/09/2026, version `8af8df4d`).
 Dữ liệu: 1 tài khoản admin, 1 bài viết. **Chưa có dữ liệu tài chính thật.**
 
 Bản sao lưu D1 trước mỗi lần chạy migration nằm ở `.playwright-mcp/prod-backup-*.sql`
@@ -32,6 +32,12 @@ npm run build && npm run dev             # http://localhost:8787
 
 npm run deploy                           # build + wrangler deploy
 ```
+
+## Lên production 28/09/2026 (đợt 2)
+
+Điểm danh QR hiện tên tức thì trên màn chiếu (plan T: Durable Object `EventLive`, WebSocket; tắt được bằng
+`LIVE_CHECKIN_ENABLED = 'false'` trong `system_config`), và thanh dưới màn Tạo bill thành dock dính đáy.
+Không có migration D1.
 
 ## Lên production 28/09/2026
 
