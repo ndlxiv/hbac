@@ -105,29 +105,25 @@ async function eventsSince(env: Env, from: string, nowMs: number) {
     .all<EventFacts & { audience: string }>();
   const events = results.filter((e) => vnTime(e.starts_at) <= nowMs);
 
-  // Events with the same audience resolve once.
-  const byAudience = new Map<string, Set<number>>();
+  // Events with the same audience resolve once, all at the same time (Plan AE 3.4: they were awaited one by one).
+  const audiences = [...new Set(events.map((e) => e.audience))];
+  const resolved = await Promise.all(audiences.map(async (a) => [a, new Set(await resolveAudience(env.DB, JSON.parse(a) as Audience))] as const));
+  const byAudience = new Map(resolved);
   const expected = new Map<number, Set<number>>();
-  for (const e of events) {
-    let set = byAudience.get(e.audience);
-    if (!set) {
-      set = new Set(await resolveAudience(env.DB, JSON.parse(e.audience) as Audience));
-      byAudience.set(e.audience, set);
-    }
-    expected.set(e.id, set);
-  }
+  for (const e of events) expected.set(e.id, byAudience.get(e.audience)!);
 
-  const checkins: CheckinFacts[] = [];
+  // Check-ins in chunks of 90 ids (D1's 100 bound parameters), one round trip for all of them.
   const ids = events.map((e) => e.id);
-  for (let i = 0; i < ids.length; i += 90) {
-    const chunk = ids.slice(i, i + 90);
-    const { results: rows } = await env.DB.prepare(
-      `SELECT event_id, member_id, checked_in_at FROM event_checkins WHERE event_id IN (${chunk.map(() => '?').join(', ')})`,
-    )
-      .bind(...chunk)
-      .all<CheckinFacts>();
-    checkins.push(...rows);
-  }
+  const chunks: number[][] = [];
+  for (let i = 0; i < ids.length; i += 90) chunks.push(ids.slice(i, i + 90));
+  const answers = chunks.length
+    ? await env.DB.batch<CheckinFacts>(
+        chunks.map((chunk) =>
+          env.DB.prepare(`SELECT event_id, member_id, checked_in_at FROM event_checkins WHERE event_id IN (${chunk.map(() => '?').join(', ')})`).bind(...chunk),
+        ),
+      )
+    : [];
+  const checkins: CheckinFacts[] = answers.flatMap((a) => a.results);
   return { events, expected, checkins };
 }
 
