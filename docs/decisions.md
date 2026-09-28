@@ -8,6 +8,15 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-28: The workers.dev address is switched off
+
+`workers_dev = false` (and `preview_urls = false`) for production and staging,
+to save Cloudflare bandwidth. Safe because no member was ever sent a link to the
+old address: before the Gen 5 import only test mail went out, and email links
+use `PUBLIC_APP_URL` (`https://hbac.io.vn` since 27/09). Accepted cost: the
+custom domain is the only way in; if it breaks, turning `workers_dev` back on
+and deploying restores the old address.
+
 ## 2026-09-28: The bot check is always on show
 
 The user asked for Cloudflare's checkbox to be required on sign-in and on the

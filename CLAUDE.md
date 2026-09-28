@@ -19,7 +19,7 @@ Pillar 1 is the extensible core: richer member profiles, attendance and
 committee structure are **planned direction, not yet built**. When they arrive
 they belong beside the finance module, not inside it.
 
-**Live:** https://hbac.io.vn (địa chỉ cũ https://hbac.ndlxiv.workers.dev vẫn chạy) · **Staging:** https://staging.hbac.io.vn (cùng code, dữ liệu riêng, mọi mail về một địa chỉ) · trạng thái và việc tiếp theo: [STATUS.md](STATUS.md)
+**Live:** https://hbac.io.vn (địa chỉ workers.dev đã tắt 28/09/2026) · **Staging:** https://staging.hbac.io.vn (cùng code, dữ liệu riêng, mọi mail về một địa chỉ) · trạng thái và việc tiếp theo: [STATUS.md](STATUS.md)
 
 ## Monorepo Layout
 
@@ -179,7 +179,7 @@ WebSite on the home page, NewsArticle on an article), always on
 `PUBLIC_ORIGIN` (`https://hbac.io.vn`), whichever address was asked.
 `/robots.txt` and `/sitemap.xml` come from `sitemap.ts`. Everything that is
 not a public page (member area, `/login`, unknown paths, missing articles, and
-any page on the old workers.dev address) is sent with `X-Robots-Tag: noindex`.
+any page on another address, such as staging) is sent with `X-Robots-Tag: noindex`.
 A test fails if a member page in `routes/paths.ts` is missing from robots.txt.
 
 **It only works because `[assets]` in `wrangler.toml` sets BOTH

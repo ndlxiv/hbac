@@ -45,7 +45,7 @@ const APP_DATA: AppData = {
       { key: 'REMINDER_DAYS_THRESHOLD', value: 2 },
       { key: 'AUTO_REMINDER_TIME', value: 9 },
       { key: 'MAX_REMINDERS', value: 3 },
-      { key: 'PUBLIC_APP_URL', value: 'https://hbac.ndlxiv.workers.dev/' },
+      { key: 'PUBLIC_APP_URL', value: 'https://hbac.io.vn/' },
     ],
     triggers: { autoReminder: true, adminReport: false },
   },
