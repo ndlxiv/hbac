@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan AC:** Chọn người trong Tạo bill gọn hơn, không hiện cả danh sách (yêu cầu 29/09/2026, CHỜ DUYỆT)
 - **Plan AB:** Gửi mail HTML theo danh sách, và tự gửi mail khi có người điền Google Form (yêu cầu 29/09/2026, ĐÃ DUYỆT, xong cả 2 phần, lên staging)
 - **Plan AA:** Ảnh đại diện cho từng thành viên (yêu cầu 29/09/2026, ĐÃ CHỐT: link không đoán được, chỉ chính người đó đổi)
 - **Plan Z:** Soạn bài: căn lề, dán từ Google Docs, bảng, hẹn giờ đăng, sửa Ctrl+Z (yêu cầu 28/09/2026, ĐÃ DUYỆT cả 7 cải tiến, lên staging)
@@ -30,6 +31,43 @@
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
 
 ---
+
+# Plan AC: Chọn người trong Tạo bill
+
+Yêu cầu 29/09/2026: "UI ở màn tạo bill hiện toàn bộ danh sách thành viên không tối ưu trải nghiệm
+người dùng".
+
+## Hiện tại
+
+Khối "Ai trả lại" liệt kê cả 72 thành viên kèm ô tích; trang dài, khó thấy đã chọn những ai, trên
+điện thoại phải cuộn rất xa mới tới thanh Tạo bill.
+
+## Đề xuất
+
+1. **Người đã chọn ở trên cùng**, dạng thẻ tên có nút ×; số người và số tiền mỗi người ngay cạnh.
+   Chia tuỳ chỉnh thì ô số tiền nằm cạnh từng người đã chọn (không phải cả danh sách).
+2. **Ô tìm là cách thêm chính**: gõ vài chữ (không dấu cũng được), danh sách gợi ý hiện ra, Enter hoặc
+   chạm để thêm; bàn phím lên xuống chọn được.
+3. **Nút chọn nhanh**:
+   - **Cả CLB** (thành viên đang hoạt động);
+   - **Theo vai trò / ban** (mỗi vai trò có người giữ là một nút, ví dụ Ban truyền thông);
+   - **Theo gen**;
+   - **Giống bill gần nhất của mình** (những người trong bill mình tạo gần nhất).
+4. **Danh sách đầy đủ ẩn mặc định**: nút "Xem tất cả" mở trong khung cuộn riêng cao tối đa khoảng
+   nửa màn hình, không kéo dài trang.
+5. Không đổi luật chia tiền, không đổi server.
+
+## Tuỳ chọn (cần anh chốt)
+
+- **Người đã điểm danh ở sự kiện** khi bill gắn với một sự kiện: chọn nhanh những người đã check-in.
+  Cần API mới và **đụng quyết định 28/09** ("không ai biết số liệu tham gia của người khác" trừ quản lý):
+  đề xuất chỉ người có `events.manage` hoặc `bills.approve` thấy nút này.
+
+## Kiểm thử
+
+Playwright điện thoại và máy tính: thêm bằng tìm (có và không dấu), chọn nhanh theo vai trò, gen,
+bill gần nhất, bỏ người bằng ×, chia tuỳ chỉnh chỉ với người đã chọn; trang không dài theo số thành
+viên; tạo bill ra đúng phần chia.
 
 # Plan AB: Mail HTML theo danh sách, và mail tự động khi có người điền form
 
