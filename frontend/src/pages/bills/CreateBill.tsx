@@ -12,7 +12,7 @@ import { fold } from '../members/directory-filter';
 import { initial } from '../tasks/task-board';
 import { formatVnd, shares, summary, toAmount, type SplitMode } from './bill-form';
 import { prepareReceipt, ReceiptPicker } from './Receipts';
-import { createBillSchema } from './schema';
+import { billFormProblem, type CreateBillForm } from './schema';
 
 /**
  * One page, in the order a bill is thought about (Plan Q): what was spent,
@@ -71,7 +71,7 @@ export function CreateBill() {
     );
 
   const each = useMemo(() => shares(amount, selected, mode, custom), [amount, selected, mode, custom]);
-  const form = {
+  const form: CreateBillForm = {
     kind,
     description: desc,
     totalAmount: String(amount || ''),
@@ -82,9 +82,8 @@ export function CreateBill() {
     sendEmail: kind === 'split' && approver && sendEmail,
     customAmounts: Object.fromEntries(Object.entries(custom).map(([k, v]) => [k, String(v)])),
   };
-  const check = createBillSchema.safeParse(form);
   // The first thing still missing, in the order of the page.
-  const missing = check.success ? null : (check.error.issues[0]?.message ?? 'Chưa đủ thông tin');
+  const missing = billFormProblem(form);
   const payerName = people.find((m) => m.memberId === payer)?.fullName ?? '';
   const line =
     kind === 'reimburse'
@@ -109,12 +108,15 @@ export function CreateBill() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!check.success) return toast.error(missing ?? 'Chưa đủ thông tin');
+    if (missing) return toast.error(missing);
     try {
       const [tagKind, tagId] = tag.split(':');
       const res = await createBillMut.mutateAsync({
-        ...check.data,
-        customAmounts: Object.fromEntries(Object.entries(check.data.customAmounts).map(([k, v]) => [k, Number(v)])),
+        ...form,
+        // What the schema's coercion and trim used to hand over.
+        totalAmount: Number(form.totalAmount),
+        description: form.description.trim(),
+        customAmounts: Object.fromEntries(Object.entries(form.customAmounts).map(([k, v]) => [k, Number(v)])),
         eventId: tagKind === 'event' ? Number(tagId) : null,
         projectId: tagKind === 'project' ? Number(tagId) : null,
       });
@@ -358,7 +360,7 @@ export function CreateBill() {
               )
             )}
           </div>
-          <button type="submit" disabled={!check.success || createBillMut.isPending || uploading} title={missing ?? undefined} className={`${ui.button.primary} shrink-0 px-5`}>
+          <button type="submit" disabled={missing !== null || createBillMut.isPending || uploading} title={missing ?? undefined} className={`${ui.button.primary} shrink-0 px-5`}>
             {(createBillMut.isPending || uploading) && <Loader2 size={16} className="animate-spin" />}
             {needsApproval ? 'Gửi duyệt' : 'Tạo bill'}
           </button>
