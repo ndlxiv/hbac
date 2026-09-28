@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan Z:** Soạn bài: căn lề, dán từ Google Docs, bảng, hẹn giờ đăng, sửa Ctrl+Z (yêu cầu 28/09/2026, CHỜ DUYỆT)
 - **Plan Y:** Đưa Công cụ và Tác vụ tự động ra khỏi Cài đặt, về đúng chỗ theo RBAC (yêu cầu 28/09/2026, ĐÃ DUYỆT, lên staging)
 - **Plan X:** Cấu hình tác vụ theo giờ, Thống kê 2 tab theo quyền và ban, trang Thành viên, Nội dung trang vào Cài đặt, làm lại màn đăng bài (yêu cầu 28/09/2026, ĐÃ DUYỆT; X1 X2-theo-quyền X4 X5 và bỏ trang Thành viên đã lên staging, phần theo ban chờ Plan U phần 1)
 - **Plan W:** Minh chứng nhận mọi định dạng ảnh phổ biến, chụp thẳng từ camera (yêu cầu 28/09/2026, ĐÃ LÀM, lên staging)
@@ -27,6 +28,61 @@
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
 
 ---
+
+# Plan Z: Soạn bài tốt hơn, có căn lề
+
+Yêu cầu 28/09/2026: "phân tích xem có thể cải tiến UI/UX của phần đăng bài được nữa không (bổ sung
+tính năng căn lề được không)".
+
+## Lỗi đã thử thấy
+
+- **Ctrl+Z không hoàn tác thao tác từ thanh công cụ** (bấm In đậm rồi Ctrl+Z: chữ vẫn đậm). Thanh
+  công cụ gán lại cả nội dung ô soạn nên trình duyệt mất lịch sử hoàn tác. Sửa: chèn qua lệnh chèn
+  chữ của trình duyệt để Ctrl+Z / Ctrl+Shift+Z chạy như gõ tay.
+
+## Căn lề: làm được, theo cách an toàn
+
+Markdown không có căn lề, và HTML thô bị tắt có chủ đích (trang tin là trang công khai, tắt HTML là
+cách chặn chèn mã độc). Cách an toàn là **khối căn lề** theo cú pháp "directive" chuẩn của Markdown:
+
+```
+:::center
+Đoạn này căn giữa.
+:::
+```
+
+- Thanh công cụ thêm 4 nút: trái, giữa, phải, đều. Bấm là bọc các đoạn đang chọn, bấm lại là bỏ;
+  người viết không cần nhớ cú pháp.
+- Chỉ nhận đúng 4 kiểu đó; khối lạ hiện như chữ thường, không bao giờ thành HTML.
+- **Ảnh** dùng cùng cách: căn giữa, và cỡ ảnh nhỏ / vừa / toàn khung.
+- Trang tin và xem trước dùng chung ArticleView nên luôn khớp.
+- Thư viện `remark-directive` (MIT). Chunk Markdown đã gần chạm hạn mức (38,9/40 KB), nên phần
+  này là chunk riêng, **chỉ tải khi bài có căn lề**; bài thường không nặng thêm.
+- Bài cũ không đổi gì.
+
+## Cải tiến khác, xếp theo giá trị
+
+1. **Dán từ Google Docs / Word giữ định dạng**: đậm, nghiêng, tiêu đề, danh sách, link, bảng tự đổi
+   sang Markdown khi dán (thư viện `turndown`, MIT, chỉ tải khi dán nội dung có định dạng). Phần lớn
+   bài được viết nháp ở Docs.
+2. **Bảng, gạch ngang, danh sách việc** cho bài viết (đã có ở Tài liệu, dùng chung chunk sẵn có).
+3. **Hẹn giờ đăng**: chọn ngày giờ, tác vụ chạy mỗi giờ tự đăng (dùng lại cron vừa làm).
+4. **Chèn link bằng hộp nhập** (chữ hiển thị + địa chỉ), thay cho chèn sẵn "https://".
+5. **Chú thích ảnh**: dòng chữ nhỏ dưới ảnh.
+6. **Đếm chữ và thời gian đọc** ở thanh trên cùng.
+7. **Lưu nháp lên hệ thống tự động** (hiện chỉ giữ trên máy): mở máy khác vẫn thấy bản đang viết.
+
+## Không khuyến nghị
+
+Chuyển sang soạn kiểu Word (lưu HTML): nặng thêm 100 KB trở lên, và trang công khai phải lọc HTML
+trên server, mở lại đúng rủi ro chèn mã mà việc tắt HTML đang chặn. Những gì người viết cần từ kiểu
+Word (căn lề, dán từ Docs, nhìn thấy kết quả ngay) đã đạt được bằng các mục trên.
+
+## Kiểm thử
+
+Unit cho các thao tác (căn lề bọc/bỏ, chuyển HTML dán vào sang Markdown, khối lạ không thành HTML);
+Playwright: căn lề hiện đúng ở xem trước và trang tin, Ctrl+Z sau mỗi nút, dán từ nội dung Docs mẫu,
+hẹn giờ đăng chạy qua cron thử; ngân sách hiệu năng.
 
 # Plan Y: Công cụ và Tác vụ tự động về đúng chỗ
 
