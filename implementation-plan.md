@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan Y:** Đưa Công cụ và Tác vụ tự động ra khỏi Cài đặt, về đúng chỗ theo RBAC (yêu cầu 28/09/2026, CHỜ DUYỆT)
 - **Plan X:** Cấu hình tác vụ theo giờ, Thống kê 2 tab theo quyền và ban, trang Thành viên, Nội dung trang vào Cài đặt, làm lại màn đăng bài (yêu cầu 28/09/2026, ĐÃ DUYỆT; X1 X2-theo-quyền X4 X5 và bỏ trang Thành viên đã lên staging, phần theo ban chờ Plan U phần 1)
 - **Plan W:** Minh chứng nhận mọi định dạng ảnh phổ biến, chụp thẳng từ camera (yêu cầu 28/09/2026, ĐÃ LÀM, lên staging)
 - **Plan V:** Bản staging cho thành viên thử (mọi mail về một địa chỉ), và khoá Tạo bill khi chưa khai đủ tài khoản ngân hàng (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
@@ -26,6 +27,46 @@
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
 
 ---
+
+# Plan Y: Công cụ và Tác vụ tự động về đúng chỗ
+
+Yêu cầu 28/09/2026: "đưa phần công cụ và tác vụ tự động (trigger) ra màn hình phù hợp hơn là
+trong cài đặt; phân tích xem có chỗ nào phù hợp hơn không, cần xem xét chuẩn RBAC".
+
+## Hiện trạng
+
+| Chức năng | Đang ở | Quyền (server) | Vấn đề |
+|---|---|---|---|
+| Báo cáo nợ (mỗi người còn nợ bao nhiêu, CSV) | Cài đặt → Công cụ | `reports.view` | là báo cáo, không phải cài đặt; Thống kê → Quỹ đã có danh sách nợ |
+| Thao tác trên bill: gửi lại email, nhắc người chưa trả | Cài đặt → Công cụ | `bills.approve` | phải gõ mã bill bằng tay; thao tác trên một bill nên nằm ở chính bill đó |
+| Tác vụ tự động (nhắc nợ, báo chờ duyệt, nhắc hạn task) | Cài đặt → Hệ thống | `settings.manage` | là "hệ thống gửi gì cho ai, lúc nào", cùng loại với thông báo |
+
+## Đề xuất
+
+1. **Báo cáo nợ → Thống kê → tab Quỹ**: nút "Báo cáo nợ" (xem, tải CSV) ở đầu tab. Quyền giữ
+   nguyên `reports.view`, trùng đúng quyền của tab Quỹ.
+2. **Thao tác trên bill → ngay trên bill**:
+   - chi tiết bill có "Gửi lại thông báo" và "Nhắc người chưa trả" cho người có `bills.approve`;
+   - danh sách "Cần nhắc nhở" ở tab Quỹ có nút "Nhắc" từng bill.
+   Bỏ ô gõ mã bill.
+3. **Tác vụ tự động → trang Thông báo, tab "Tự động"**, cạnh "Hộp thư" và "Đã gửi": mọi thứ hệ
+   thống gửi tới thành viên, gửi tay hay tự động, ở một chỗ. Chỉ người có `settings.manage` thấy
+   tab này (gửi mail hàng loạt, dùng chung hạn mức 500 mail/ngày). Server không đổi quyền.
+4. Cài đặt bỏ tab **Công cụ**; tab **Hệ thống** còn Tên CLB và địa chỉ website.
+
+## RBAC
+
+- Không nới quyền nào: mỗi chức năng giữ đúng quyền server đang kiểm; giao diện chỉ hiện chỗ người
+  đó làm được.
+- Câu hỏi mở: người **ứng tiền** của một bill (không có `bills.approve`) có được bấm "Nhắc người
+  chưa trả" cho bill của chính mình không? Tiền là của họ; hiện chỉ người duyệt bill làm được.
+  Nếu có: luật theo bản ghi trong handler (như việc người ứng tiền xác nhận khoản trả), giới hạn
+  1 lần mỗi 20 giờ mỗi bill để không spam mail.
+
+## Kiểm thử
+
+Playwright với 3 vai (quản trị, thủ quỹ chỉ có `bills.approve` + `reports.view`, thành viên
+thường): mỗi vai chỉ thấy đúng nút mình làm được; gọi API trái quyền bị từ chối.
 
 # Plan X: Tác vụ theo giờ, Thống kê, Thành viên, Cài đặt
 
