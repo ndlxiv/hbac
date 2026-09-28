@@ -484,8 +484,8 @@ function Done({ result }: { result: HandoverResult }) {
         <Link to={paths.generations} className="rounded-xl bg-slate-100 px-4 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
           Gen & bàn giao
         </Link>
-        <Link to={paths.members} className="rounded-xl bg-brand-600 px-4 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700">
-          Xem danh bạ
+        <Link to={`${paths.settings}?tab=members`} className="rounded-xl bg-brand-600 px-4 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700">
+          Xem thành viên
         </Link>
       </div>
     </div>

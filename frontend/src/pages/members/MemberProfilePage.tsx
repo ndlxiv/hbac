@@ -1,7 +1,8 @@
 import { friendlyError, type RoleHistoryEntry } from '@hbac/contract';
 import { ArrowLeft, History, Loader2, Mail, NotebookPen, Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { paths } from '../../routes/paths';
 import { GenChip, RoleChips, StatusBadge } from '../../components/ui/MemberBadges';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
@@ -26,6 +27,7 @@ const ACTION_DOT: Record<RoleHistoryEntry['action'], string> = {
 
 export function MemberProfilePage() {
   const { memberId } = useParams();
+  const navigate = useNavigate();
   const { member: me, can } = useAuth();
   const { data: p, isPending, isError } = useMemberProfile(memberId);
   const isMe = me?.memberId === memberId;
@@ -39,9 +41,14 @@ export function MemberProfilePage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <Link to="/members" className="-my-2 inline-flex items-center gap-1 py-2 text-xs font-semibold text-slate-500 hover:text-brand-600 dark:text-slate-400">
-        <ArrowLeft size={14} /> Danh bạ thành viên
-      </Link>
+      {/* The directory is gone (Plan X2): back to wherever the profile was opened from, else Thống kê. */}
+      <button
+        type="button"
+        onClick={() => (window.history.length > 1 ? navigate(-1) : navigate(paths.dashboard))}
+        className="-my-2 inline-flex items-center gap-1 py-2 text-xs font-semibold text-slate-500 hover:text-brand-600 dark:text-slate-400"
+      >
+        <ArrowLeft size={14} /> Quay lại
+      </button>
 
       <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
         <div className="flex flex-wrap items-center gap-2">

@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan X:** Cấu hình tác vụ theo giờ, Thống kê 2 tab theo quyền và ban, trang Thành viên, Nội dung trang vào Cài đặt, làm lại màn đăng bài (yêu cầu 28/09/2026, ĐÃ DUYỆT, đang làm)
+- **Plan X:** Cấu hình tác vụ theo giờ, Thống kê 2 tab theo quyền và ban, trang Thành viên, Nội dung trang vào Cài đặt, làm lại màn đăng bài (yêu cầu 28/09/2026, ĐÃ DUYỆT; X1 X2-theo-quyền X4 X5 và bỏ trang Thành viên đã lên staging, phần theo ban chờ Plan U phần 1)
 - **Plan W:** Minh chứng nhận mọi định dạng ảnh phổ biến, chụp thẳng từ camera (yêu cầu 28/09/2026, ĐÃ LÀM, lên staging)
 - **Plan V:** Bản staging cho thành viên thử (mọi mail về một địa chỉ), và khoá Tạo bill khi chưa khai đủ tài khoản ngân hàng (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan U:** Dữ liệu cho phân tích BI (Looker Studio, Power BI): sửa nền dữ liệu, tách ban, kỳ thời gian tự khai báo, xuất dữ liệu giờ VN (yêu cầu 28/09/2026, ĐÃ DUYỆT; phần 0 đã lên production, phần 1–3 chưa làm)

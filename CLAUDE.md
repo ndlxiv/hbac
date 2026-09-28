@@ -131,7 +131,7 @@ navigates itself.
 ### Paths
 
 Page paths are English: `/`, `/news`, `/news/pages/:n`, `/news/:slug`, `/hbaac`, `/join`, `/login`, and in
-the member area `/portal`, `/create-bill`, `/approvals`, `/notifications`,
+the member area `/portal`, `/create-bill`, `/approvals`, `/notifications`, `/dashboard` (Thống kê),
 `/posts`, `/settings` (the site copy editor is its tab `?tab=site`; `/site-content` redirects there), `/dashboard`, `/logs`, `/events`, `/tasks`, `/docs`. Landing anchors
 are `#about #activities #news #contact` (`#join` now redirects to `/join`); the news filter is
 `/news?category=news|announcements|events`.
@@ -460,20 +460,25 @@ A reimbursement has no splits, so every member-debt query, all of which join
   (JSON, signed in, creator / payer / people on the bill / approvers). They are
   kept once a reimbursement is paid back.
 
-### Member activity statistics (Plan R part 2)
+### Statistics (Plan R part 2, Plan X2)
 
-A "Hoạt động" tab on each profile (`/members/:id?tab=activity`) and, for
-managers, a club-wide table on `/members` (tab Hoạt động, CSV export).
-Periods: current gen (default), 3 months, 6 months, all time.
+**Thống kê** (`/dashboard`) is open to every member and has two tabs:
+**Thành viên** (attendance, tasks, money per member) and **Quỹ** (the fund's
+figures, charts loaded only there; `reports.view`). Periods: current gen
+(default), 3 months, 6 months, all time. The members directory was removed
+(decided 28/09/2026); `/members` redirects here, profiles `/members/:id` stay.
 
 - Computed on read from what already exists (check-ins, tasks, bills); no new
   table. The pure parts (`attendanceFor`, `taskStatsFor`) live in
   `domain/activity.ts` and are unit-tested.
 - Attendance counts only events the member was in the audience of and that
   have started; "on time" counts only finished tasks that had a due date.
-- **Who sees what:** your own always; someone else's, and the club table,
-  only with `members.manage` or `reports.view`. Nobody else learns another
-  member's numbers (decided 28/09/2026).
+- **Who sees what** (decided 28/09/2026): everyone sees their own; holders of
+  `members.manage` or `reports.view` see the whole club (the server refuses
+  the club table to anyone else). Once teams exist (Plan U part 1), team
+  leaders (Trưởng/Phó ban) will see their team and Ban chủ nhiệm the whole
+  club; a position then narrows which figures can be read, never grants an
+  action.
 
 ### Documents (Plan S)
 

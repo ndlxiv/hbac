@@ -8,6 +8,15 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-28: Thống kê for everyone; the members directory removed
+
+Thống kê has two tabs: Thành viên and Quỹ. Everyone sees their own figures;
+members.manage or reports.view see the whole club; the fund needs reports.view.
+With teams (Plan U part 1), Trưởng/Phó ban will see their team and Ban chủ
+nhiệm the whole club: a position narrows the figures one may read, it grants no
+action. The directory tab had little value and was removed; profiles stay, and
+member management stays in Cài đặt → Thành viên (Plan X2).
+
 ## 2026-09-28: Articles are written on a page with a full preview
 
 The dialog editor, whose preview showed only the Markdown body, became a page

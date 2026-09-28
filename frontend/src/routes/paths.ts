@@ -1,6 +1,6 @@
 import type { Permission } from '@hbac/contract';
 import {
-  Bell, BookMarked, CalendarCheck, ClipboardCheck, SquareKanban, FileText, GitBranch, Home, List, PieChart, Plus, Settings, Users, type LucideIcon,
+  Bell, BookMarked, CalendarCheck, ClipboardCheck, SquareKanban, FileText, GitBranch, Home, List, PieChart, Plus, Settings, type LucideIcon,
 } from 'lucide-react';
 
 /**
@@ -39,6 +39,7 @@ export const paths = {
   /** Now a tab of Cài đặt (Plan X4); the old address redirects there. */
   siteContent: '/site-content',
   siteContentTab: '/settings?tab=site',
+  /** The directory is gone (Plan X2): this redirects to Thống kê; profiles stay under it. */
   members: '/members',
   memberProfile: '/members/:memberId',
   generations: '/generations',
@@ -79,8 +80,8 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'events', path: paths.events, icon: CalendarCheck, label: 'Sự kiện', permission: 'events.manage' },
   { key: 'create', path: paths.create, icon: Plus, label: 'Tạo bill', membersOnly: true },
   { key: 'approvals', path: paths.approvals, icon: ClipboardCheck, label: 'Duyệt' },
-  { key: 'dashboard', path: paths.dashboard, icon: PieChart, label: 'Thống kê', permission: 'reports.view' },
-  { key: 'members', path: paths.members, icon: Users, label: 'Thành viên' },
+  // Everyone: their own figures at least (Plan X2); the page shows more by permission.
+  { key: 'dashboard', path: paths.dashboard, icon: PieChart, label: 'Thống kê' },
   { key: 'docs', path: paths.docs, icon: BookMarked, label: 'Tài liệu', membersOnly: true },
   { key: 'posts', path: paths.posts, icon: FileText, label: 'Bài viết', permission: 'posts.manage' },
   { key: 'generations', path: paths.generations, icon: GitBranch, label: 'Gen & bàn giao', permission: 'generations.manage' },

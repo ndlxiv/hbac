@@ -5,7 +5,8 @@ import { MonthlyTrendChart } from '../../components/charts/MonthlyTrendChart';
 import { TopDebtorsChart } from '../../components/charts/TopDebtorsChart';
 import { useDashboard } from '../../services/queries';
 
-export function Dashboard() {
+/** The fund's figures. `embedded`: the Quỹ tab of Thống kê, which already names the page (Plan X2). */
+export function Dashboard({ embedded = false }: { embedded?: boolean }) {
   // React Query keeps the previous data on screen while refetching, so the
   // refresh button no longer blanks the page.
   const { data, isPending: loading, isFetching, refetch } = useDashboard();
@@ -39,9 +40,11 @@ export function Dashboard() {
     <div className="mx-auto w-full max-w-6xl space-y-5">
       <div className="mb-2 flex items-end justify-between">
         <div>
-          <h2 className="flex items-center gap-2 text-xl font-bold text-slate-800 dark:text-slate-100">
-            <PieChart size={20} className="text-brand-600 dark:text-brand-400" /> Tổng quan
-          </h2>
+          {!embedded && (
+            <h2 className="flex items-center gap-2 text-xl font-bold text-slate-800 dark:text-slate-100">
+              <PieChart size={20} className="text-brand-600 dark:text-brand-400" /> Tổng quan
+            </h2>
+          )}
           <p className="text-xs text-slate-400 dark:text-slate-500">Số liệu tài chính quỹ</p>
         </div>
         <button

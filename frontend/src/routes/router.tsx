@@ -12,8 +12,8 @@ import { RequireAuth } from './RequireAuth';
 import { UnknownPath } from './UnknownPath';
 
 const {
-  AppLayout, Portal, CreateBill, MemberDirectory, MemberProfilePage, Approvals, SettingsTab,
-  NotificationsPage, Logs, Dashboard, PostsAdmin, PostEditorPage, GenerationsPage, HandoverWizard,
+  AppLayout, Portal, CreateBill, MemberProfilePage, Approvals, SettingsTab,
+  NotificationsPage, Logs, StatsPage, PostsAdmin, PostEditorPage, GenerationsPage, HandoverWizard,
   EventsPage, EventDetailPage, PresentPage, CheckInPage, TasksPage, DocsPage, DocPage, DocEditor,
   LoginScreen, NewsDetailPage, CompetitionPage, JoinPage,
 } = pages;
@@ -83,7 +83,8 @@ export const router = createBrowserRouter([
     children: [
       { path: paths.portal.slice(1), element: guard(<Portal />) },
       { path: paths.create.slice(1), element: guard(<RequireMember><CreateBill /></RequireMember>) },
-      { path: paths.members.slice(1), element: guard(<MemberDirectory />) },
+      // The directory is gone (Plan X2); its activity tab lives on as Thống kê.
+      { path: paths.members.slice(1), element: <Navigate to={paths.dashboard} replace /> },
       { path: paths.memberProfile.slice(1), element: guard(<MemberProfilePage />) },
       { path: paths.approvals.slice(1), element: guard(<Approvals />) },
       { path: paths.settings.slice(1), element: guard(<SettingsTab />) },
@@ -95,7 +96,7 @@ export const router = createBrowserRouter([
       { path: paths.docEdit.slice(1), element: guard(<RequireMember><DocEditor /></RequireMember>) },
       {
         path: paths.dashboard.slice(1),
-        element: needs('reports.view', <Dashboard />),
+        element: guard(<StatsPage />),
       },
       {
         path: paths.posts.slice(1),
