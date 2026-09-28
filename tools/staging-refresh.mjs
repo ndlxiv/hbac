@@ -15,12 +15,15 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { orderDump, parentsFirst } from './dump-order.mjs';
 
 const API = fileURLToPath(new URL('../api/', import.meta.url));
 const SOURCE = { db: 'hbac', bucket: 'hbac-media' };
 const TARGET = { db: 'hbac-staging', bucket: 'hbac-media-staging', env: 'staging', url: 'https://staging.hbac.io.vn' };
-// Settings that belong to the staging Worker, not to the data.
+// Mail settings staging may have saved for itself; they win over production's.
 const KEEP_KEYS = ['MAIL_PROVIDER', 'MAIL_FROM_ADDRESS', 'MAIL_FROM_NAME', 'SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASSWORD_ENC', 'RESEND_API_KEY_ENC'];
+// Encrypted with production's key: unreadable on staging, so never copied.
+const SECRET_KEYS = ['SMTP_PASSWORD_ENC', 'RESEND_API_KEY_ENC'];
 
 if (TARGET.db === SOURCE.db || !TARGET.db.endsWith('-staging')) throw new Error(`Từ chối: đích ${TARGET.db} không phải staging.`);
 
@@ -40,7 +43,9 @@ try {
     : [];
 
   console.log(`3/5 Xoá dữ liệu cũ của ${TARGET.db}`);
-  const tables = staging(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'`).map((t) => t.name);
+  const schema = staging(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'`).map((t) => t.sql);
+  // Children first: dropping a table others still point at breaks their foreign keys.
+  const tables = parentsFirst(schema).reverse();
   if (tables.length) {
     const drop = join(dir, 'drop.sql');
     writeFileSync(drop, ['PRAGMA defer_foreign_keys = true;', ...tables.map((t) => `DROP TABLE IF EXISTS "${t}";`)].join('\n'));
@@ -50,12 +55,13 @@ try {
   console.log(`4/5 Nạp bản của production vào ${TARGET.db}`);
   const load = join(dir, 'load.sql');
   const restore = [
-    // Production's own mail settings do not work here (see above); staging's come back.
-    `DELETE FROM system_config WHERE key IN (${KEEP_KEYS.map(q).join(', ')});`,
-    ...kept.map((r) => `INSERT INTO system_config (key, value) VALUES (${q(r.key)}, ${q(r.value)});`),
+    // Production's mail server, account and sender carry over; its secrets cannot, and staging's own settings win.
+    `DELETE FROM system_config WHERE key IN (${SECRET_KEYS.map(q).join(', ')});`,
+    ...kept.map((r) => `INSERT INTO system_config (key, value) VALUES (${q(r.key)}, ${q(r.value)}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`),
     `INSERT INTO system_config (key, value) VALUES ('PUBLIC_APP_URL', ${q(TARGET.url)}) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`,
   ];
-  writeFileSync(load, ['PRAGMA defer_foreign_keys = true;', readFileSync(dump, 'utf8'), ...restore].join('\n'));
+  // The export fills tables alphabetically, children before parents: D1 refuses it as is.
+  writeFileSync(load, [orderDump(readFileSync(dump, 'utf8')), ...restore].join('\n'));
   wrangler(['d1', 'execute', TARGET.db, '--remote', '--env', TARGET.env, '--yes', '--file', load]);
 
   console.log('5/5 Chép ảnh bài viết');
@@ -69,7 +75,7 @@ try {
   const [n] = staging('SELECT (SELECT COUNT(*) FROM members) AS members, (SELECT COUNT(*) FROM bills) AS bills');
   console.log(`Xong: staging có ${n.members} thành viên, ${n.bills} bill, ${keys.length} ảnh; giữ ${kept.length} dòng cấu hình mail.`);
   if (!kept.some((r) => r.key === 'SMTP_PASSWORD_ENC' || r.key === 'RESEND_API_KEY_ENC')) {
-    console.log('Staging chưa có mật khẩu gửi mail: nhập ở Cài đặt → Email trên staging.hbac.io.vn.');
+    console.log('Staging chưa có mật khẩu gửi mail: nhập lại ở Cài đặt → Email trên staging.hbac.io.vn.');
   }
 } finally {
   rmSync(dir, { recursive: true, force: true });
