@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan U:** Dữ liệu cho phân tích BI (Looker Studio, Power BI): sửa nền dữ liệu, tách ban, kỳ thời gian tự khai báo, xuất dữ liệu giờ VN (yêu cầu 28/09/2026, CHỜ DUYỆT)
 - **Plan T:** Điểm danh QR hiện tên tức thì trên màn chiếu (WebSocket qua Durable Object) (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/checkin-live`)
 - **Plan S:** Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn nội bộ; thêm, sửa, xoá, phân quyền sửa (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/docs`)
 - **Plan R:** Hoàn ứng cho CLB kèm minh chứng, và thống kê hoạt động của thành viên (yêu cầu 28/09/2026, ĐÃ LÀM: phần 1 ở `feat/reimburse`, phần 2 ở `feat/member-stats`)
@@ -20,6 +21,132 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan U: Dữ liệu cho phân tích BI
+
+> **Trạng thái:** CHỜ DUYỆT (28/09/2026). Yêu cầu: dữ liệu sinh ra từ hệ thống phải đo được hiệu quả hoạt động
+> trong năm theo **từng ban, từng thành viên và toàn CLB**, theo mốc thời gian của năm học; thành viên tự làm báo
+> cáo BI (HRM…) bằng **Looker Studio và Power BI**; năm học và các khoảng thời gian do **thành viên tự khai báo**
+> để ghép với dữ liệu hệ thống; **mọi thời gian chuẩn hoá về giờ Việt Nam**.
+
+## Hiện trạng (đã rà schema)
+
+Dùng được: điểm danh từng lượt, lịch sử task (`task_activity`), bill và hoàn ứng, gen, lịch sử vai trò có thời điểm,
+ai đọc thông báo. Không dùng được hoặc sai theo thời gian:
+
+1. **Ban = vai trò phân quyền**: xếp ai vào ban là cấp luôn quyền của ban; không có chức vụ; sự kiện/dự án không có
+   ban phụ trách.
+2. **Danh sách mời của sự kiện tính lại theo hiện tại**: ai đổi ban/rời CLB thì tỉ lệ tham gia các sự kiện cũ đổi theo.
+3. **Xoá cứng**: xoá sự kiện mất điểm danh, xoá task mất lịch sử, sửa bill xoá phần chia cũ.
+4. **Thiếu mốc**: giao task lúc nào, vào/rời dự án lúc nào, sự kiện kéo dài bao lâu.
+5. **`system_log` viết cho người đọc** (người làm lưu bằng tên, chi tiết chữ tự do, chỉ admin đọc): không làm nguồn BI.
+6. **Múi giờ lẫn lộn**: ~30 cột mốc thời điểm lưu UTC; giờ sự kiện, ngày bill, hạn task, ngày gen lưu giờ VN.
+
+## Phần 1. Sửa nền dữ liệu (làm trước: dữ liệu mất hôm nay là mất vĩnh viễn)
+
+- **Ban là thực thể riêng** (phương án chốt ở câu 1 bên dưới): bảng `teams` (bền qua các gen, lưu trữ chứ không xoá) và
+  `team_members` (chức vụ, ngày vào, ngày rời). Quyền vẫn **chỉ** đến từ vai trò; một test khoá việc không chỗ nào dùng
+  ban để kiểm quyền. Thêm kiểu người nhận "Theo ban" cho thông báo và sự kiện (kiểu "Theo vai trò" cũ giữ nguyên),
+  "Thêm cả ban" trong dự án lấy theo ban, trình chuyển gen thêm bước xếp ban, màn "Các ban".
+- **Ban phụ trách** cho sự kiện và dự án: một ban chủ trì cộng các ban phối hợp (câu 3).
+- **Chụp danh sách mời** (`event_invitees`) khi sự kiện bắt đầu hoặc khi có lượt check-in đầu tiên; sau đó tỉ lệ tham gia
+  tính theo danh sách đã chụp, không tính lại.
+- **Xoá mềm** (`deleted_at`) cho sự kiện, điểm danh bị huỷ, task, dự án, thông báo thu hồi: giao diện vẫn "xoá" như cũ,
+  dữ liệu vẫn còn cho báo cáo. Sửa bill giữ lại bản phần chia cũ.
+- **Thêm mốc**: `task_assignees.assigned_at`, `project_members.joined_at` / `left_at`, `events.ends_at` (tuỳ chọn).
+- **Bảng hoạt động có cấu trúc** (`activity_events`: ai, làm gì, đối tượng nào, lúc nào) cho các tương tác cần đo:
+  đăng nhập, mở tài liệu, mở thông báo. Chỉ ghi id, không ghi nội dung. `system_log` giữ nguyên vai trò nhật ký kiểm toán.
+
+## Phần 2. Kỳ thời gian do thành viên tự khai báo
+
+- Màn **"Kỳ thời gian"**: người có quyền mới `analytics.manage` khai báo các khoảng: **năm học** (ví dụ 2026–2027),
+  **học kỳ** (HK1, HK2, hè), **đợt tuyển**, **mùa thi**, **sự kiện lớn**, hoặc **loại tự đặt**. Mỗi khoảng có tên, loại,
+  ngày bắt đầu, ngày kết thúc (ngày Việt Nam); các khoảng được chồng lên nhau (một ngày vừa thuộc HK1 vừa thuộc mùa thi).
+- Xuất kèm **bảng ngày** (`dim_date`: mỗi ngày một dòng, thứ, tuần, tháng, quý) và **bảng nối ngày–kỳ**
+  (`bridge_date_period`: ngày nào thuộc kỳ nào). Looker Studio và Power BI ghép theo **cột ngày**, không cần viết công
+  thức so khoảng ngày: chọn kỳ nào là lọc được mọi bảng.
+
+## Phần 3. Xuất dữ liệu cho Looker Studio và Power BI
+
+### Múi giờ: chuẩn hoá ở lớp xuất
+
+- **Mọi cột thời gian trong dữ liệu xuất là giờ Việt Nam**: mốc thời điểm dạng `2026-10-01 19:05:00` kèm cột ngày
+  `2026-10-01` để ghép với bảng ngày; không còn cột UTC nào đi ra ngoài.
+- **Không đổi cách lưu trong DB** (em đề xuất): đổi ~30 cột mốc từ UTC sang giờ VN phải sửa mọi chỗ ghi và đọc thời gian
+  trong code (tính quá hạn, nhắc hạn, mã QR sống 30 giây, token hết hạn…), rủi ro sai lệch cao, còn người làm BI không được
+  gì thêm vì họ chỉ thấy dữ liệu xuất. Em ghi rõ trong code cột nào là mốc UTC, cột nào là giờ VN, và một test kiểm mọi
+  cột xuất đều đã đổi về giờ VN.
+
+### Bộ dữ liệu (dạng bảng sao, ghép bằng khoá)
+
+| Bảng | Một dòng là |
+|---|---|
+| `dim_member` | Một thành viên: mã, tên (tuỳ mức riêng tư, câu 5), gen vào, trạng thái, ngày vào/rời CLB |
+| `dim_team`, `fact_team_membership` | Một ban; một lần một người ở một ban với một chức vụ, từ ngày đến ngày |
+| `dim_event`, `fact_attendance` | Một sự kiện (loại, ban chủ trì, giờ bắt đầu); một người được mời vào một sự kiện: có mặt / muộn / vắng, giờ check-in |
+| `dim_project`, `fact_task`, `fact_task_status` | Một dự án; một task (tạo, hạn, xong, số lần trả lại, thời gian xử lý); một lần chuyển cột |
+| `fact_money` | Chi phí theo sự kiện / dự án / ban / tháng; phần góp và nợ của từng người. **Không có số tài khoản, email** |
+| `fact_engagement` | Đăng nhập, đọc thông báo, mở tài liệu theo người và ngày |
+| `dim_date`, `dim_period`, `bridge_date_period` | Lịch và các kỳ thời gian ở Phần 2 |
+
+Kèm một **tài liệu "Từ điển chỉ số"** trong mục Tài liệu: định nghĩa thống nhất (tỉ lệ tham gia, đúng hạn, thời gian xử lý,
+tỉ lệ ở lại theo gen…) để các ban tính cùng một cách.
+
+### Cách lấy dữ liệu
+
+- **Mỗi đêm (00:30 giờ VN)** cron dựng lại các bảng và ghi thành file CSV vào R2. Khi BI làm mới dữ liệu thì chỉ đọc file,
+  không truy vấn D1, không ảnh hưởng app. Nằm trong gói Free.
+- **Mỗi người được cấp quyền tự tạo "khoá xuất dữ liệu"** (thu hồi được, lưu dạng băm, ghi nhật ký mỗi lần dùng) và nhận
+  đường link CSV cho từng bảng:
+  - **Power BI**: nguồn "Web" dán link, làm mới theo lịch trên Power BI Service không cần gateway.
+  - **Looker Studio**: không đọc thẳng CSV từ link; dùng Google Sheets làm cầu (`=IMPORTDATA(link)` tự làm mới), rồi Looker
+    Studio đọc Sheets. Em viết sẵn hướng dẫn từng bước trong mục Tài liệu.
+- Khoá nằm trong URL (Sheets không gửi được header), nên: mỗi khoá chỉ đọc được bộ dữ liệu xuất, không đọc được gì khác;
+  hết hạn sau 1 năm học; thu hồi ngay được; rò khoá thì chỉ lộ dữ liệu phân tích, không lộ email, số tài khoản, mật khẩu.
+- Route xuất CSV đăng ký tay (không phải JSON) và **không công khai**: không có khoá hợp lệ là 401. Có test khoá điều này.
+
+### Riêng tư (Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân)
+
+- Chỉ xuất dữ liệu cần cho phân tích; không bao giờ xuất email, số điện thoại, số tài khoản, mật khẩu.
+- Mức tên thật hay mã ẩn danh theo câu 5. Thông báo cho thành viên biết dữ liệu hoạt động được dùng để đánh giá
+  (một đoạn trong Quy chế hoặc lúc đăng nhập lần đầu).
+
+## Kiểm thử
+
+- Unit test: chuyển giờ VN cho mọi cột xuất; bảng nối ngày–kỳ (kỳ chồng nhau, kỳ qua năm, ngày không thuộc kỳ nào);
+  danh sách mời đã chụp không đổi khi người ta đổi ban hay rời CLB; xoá mềm không hiện trên giao diện nhưng còn trong dữ liệu xuất.
+- E2E: khoá xuất (đúng, sai, thu hồi, hết hạn; không có quyền thì không tạo được); CSV mở được trong Power BI và qua
+  `IMPORTDATA` của Google Sheets; không file nào chứa email hay số tài khoản.
+- Chạy lại bộ e2e cũ (quyền, sự kiện, dự án, chuyển gen) sau khi tách ban.
+
+## Công sức
+
+- Phần 1 (sửa nền, tách ban): **~4 ngày**.
+- Phần 2 (kỳ thời gian): **~1 ngày**.
+- Phần 3 (xuất dữ liệu, khoá, hướng dẫn BI, từ điển chỉ số): **~2,5 ngày**.
+
+Nên làm **trước khi CLB dùng thật**: production hiện chỉ có 3 vai trò, 2 tài khoản, chưa có sự kiện hay dự án nên gần như
+không phải chuyển dữ liệu.
+
+## Anh đã chốt (28/09/2026)
+
+- Công cụ BI: **Looker Studio và Power BI**.
+- Năm học và các khoảng thời gian: **thành viên tự khai báo** để ghép với dữ liệu hệ thống.
+- **Mọi thời gian chuẩn hoá về giờ Việt Nam.**
+
+## Cần anh chốt
+
+1. **Tách ban**: A (giữ vai trò, chỉ đánh dấu vai trò nào là ban), B (tách hẳn) hay **C (tách, ban có thể kèm vai trò cho
+   trưởng/phó ban; em đề xuất)**?
+2. Một thành viên **được ở nhiều ban** cùng lúc không? Em đề xuất **có** (ví dụ Ban chủ nhiệm và một ban chuyên môn).
+3. Sự kiện liên ban: **một ban chủ trì cộng ban phối hợp (em đề xuất)**, hay chia đều cho các ban?
+4. Chức vụ trong ban: **Trưởng ban / Phó ban / Thành viên**, hay CLB có chức vụ khác?
+5. Dữ liệu xuất: **tên thật cho người có quyền, không cho ai khác (em đề xuất)**, hay luôn dùng mã ẩn danh?
+6. Ai được **khai báo kỳ thời gian** và ai được **tạo khoá xuất dữ liệu**? Em đề xuất một quyền mới `analytics.manage` cho
+   cả hai, cấp cho Ban chủ nhiệm hoặc Ban nhân sự.
+7. **Múi giờ**: đồng ý chuẩn hoá ở lớp xuất và giữ cách lưu trong DB (em đề xuất), hay muốn đổi cả cách lưu?
 
 ---
 
