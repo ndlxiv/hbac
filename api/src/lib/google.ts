@@ -95,7 +95,7 @@ export async function exchangeToken(env: Env, email: string, privateKey: string)
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
   });
   const json = (await res.json().catch(() => ({}))) as { access_token?: string; error_description?: string };
-  if (!res.ok || !json.access_token) throw badRequest(`Google từ chối đăng nhập: ${json.error_description ?? res.status}. Kiểm tra khoá của service account.`);
+  if (!res.ok || !json.access_token) throw badRequest(`Google từ chối đăng nhập: ${String(json.error_description ?? res.status).replace(/\.+$/, '')}. Kiểm tra khoá của service account.`);
   return json.access_token;
 }
 

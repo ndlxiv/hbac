@@ -122,14 +122,14 @@ export function GooglePanel() {
 
       {connected && (
         <div className="space-y-2 rounded-xl bg-slate-50 px-4 py-3 text-sm dark:bg-navy-900">
-          <p className="flex flex-wrap items-center gap-2 text-slate-600 dark:text-slate-300">
-            Tài khoản
-            <code className="break-all rounded bg-white px-1.5 py-0.5 text-xs dark:bg-navy-800" data-testid="google-email">{g.serviceEmail}</code>
-            <button type="button" className={ui.iconButton} aria-label="Chép email" title="Chép email"
+          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Tài khoản</p>
+          <div className="flex items-center gap-2">
+            <code className="min-w-0 flex-1 break-all rounded-lg bg-white px-2 py-1.5 text-xs dark:bg-navy-800" data-testid="google-email">{g.serviceEmail}</code>
+            <button type="button" className={`${ui.iconButton} shrink-0`} aria-label="Chép email" title="Chép email"
               onClick={() => void navigator.clipboard?.writeText(g.serviceEmail).then(() => toast.success('Đã chép email'))}>
               <Copy size={14} />
             </button>
-          </p>
+          </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {g.source === 'web'
               ? `Cài trên web${g.updatedBy ? ` bởi ${g.updatedBy}` : ''}${g.updatedAt ? `, ${when(g.updatedAt)}` : ''}.`
