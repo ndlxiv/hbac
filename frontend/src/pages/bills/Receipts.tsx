@@ -46,12 +46,26 @@ const TILE = 'relative grid h-20 w-20 shrink-0 place-items-center overflow-hidde
 const REMOVE =
   'absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-navy-950/70 text-white hover:bg-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
 
+/**
+ * A picked image, shown from the device before upload. The URL is made and
+ * revoked by the same effect, so it is never revoked while still on screen
+ * (React runs effects twice in development, which a URL made in useMemo and
+ * revoked in an effect did not survive).
+ */
+function LocalImage({ file }: { file: File }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return src ? <img src={src} alt={file.name} className="h-full w-full object-cover" /> : null;
+}
+
 /** Files chosen on the create screen, before the bill exists. */
 export function ReceiptPicker({ files, onChange }: { files: File[]; onChange: (f: File[]) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const toast = useToast();
-  const urls = useMemo(() => files.map((f) => (isPdf(f.type) ? '' : URL.createObjectURL(f))), [files]);
-  useEffect(() => () => urls.forEach((u) => u && URL.revokeObjectURL(u)), [urls]);
 
   const add = (list: FileList | null) => {
     const picked = [...(list ?? [])].filter((f) => ACCEPT.split(',').includes(f.type));
@@ -65,7 +79,7 @@ export function ReceiptPicker({ files, onChange }: { files: File[]; onChange: (f
     <div className="flex flex-wrap gap-2" data-testid="receipt-picker">
       {files.map((f, i) => (
         <div key={`${f.name}-${i}`} className={TILE} title={f.name}>
-          {urls[i] ? <img src={urls[i]} alt={f.name} className="h-full w-full object-cover" /> : <FileText size={26} className="text-rose-500" />}
+          {isPdf(f.type) ? <FileText size={26} className="text-rose-500" /> : <LocalImage file={f} />}
           <button type="button" onClick={() => onChange(files.filter((_, j) => j !== i))} aria-label={`Bỏ ${f.name}`} className={REMOVE}>
             <X size={13} />
           </button>

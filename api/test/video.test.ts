@@ -59,6 +59,9 @@ describe('CSP', () => {
       'https://challenges.cloudflare.com', 'https://www.facebook.com', 'https://www.youtube-nocookie.com',
     ]);
   });
+  it('shows images picked from the device (blob:) so a receipt can be previewed before upload', () => {
+    expect(/img-src ([^;]*)/.exec(csp)![1]!.trim().split(/\s+/)).toContain('blob:');
+  });
   it('allows scripts only from the site itself, the Turnstile bot check and Cloudflare Web Analytics', () => {
     expect(csp).toMatch(/script-src 'self' 'sha256-/);
     expect(/script-src ([^;]*)/.exec(csp)![1]!.trim().split(/\s+/).filter((s) => s.startsWith('https:'))).toEqual([
