@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan X:** Cấu hình tác vụ theo giờ, Thống kê 2 tab theo quyền và ban, trang Thành viên, Nội dung trang vào Cài đặt (yêu cầu 28/09/2026, CHỜ DUYỆT)
+- **Plan X:** Cấu hình tác vụ theo giờ, Thống kê 2 tab theo quyền và ban, trang Thành viên, Nội dung trang vào Cài đặt, làm lại màn đăng bài (yêu cầu 28/09/2026, CHỜ DUYỆT)
 - **Plan W:** Minh chứng nhận mọi định dạng ảnh phổ biến, chụp thẳng từ camera (yêu cầu 28/09/2026, ĐÃ LÀM, lên staging)
 - **Plan V:** Bản staging cho thành viên thử (mọi mail về một địa chỉ), và khoá Tạo bill khi chưa khai đủ tài khoản ngân hàng (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan U:** Dữ liệu cho phân tích BI (Looker Studio, Power BI): sửa nền dữ liệu, tách ban, kỳ thời gian tự khai báo, xuất dữ liệu giờ VN (yêu cầu 28/09/2026, ĐÃ DUYỆT; phần 0 đã lên production, phần 1–3 chưa làm)
@@ -34,7 +34,9 @@ Yêu cầu 28/09/2026:
 - "Danh bạ ở tab thành viên là không có giá trị mấy";
 - "Đưa phần hoạt động trong tab thành viên sang thống kê (2 tab: thống kê liên quan đến
   thành viên, thống kê quỹ); tuỳ quyền hạn mà thấy thống kê khác nhau theo RBAC, Ban";
-- "Nội dung trang cũng đưa vào Cài đặt".
+- "Nội dung trang cũng đưa vào Cài đặt";
+- "Chỉnh lại phần đăng bài trực quan hơn (Xem trước là xem trước toàn bộ bài viết), không phải
+  mỗi đoạn md. Cần thiết kế lại UI".
 
 ## X1. Tác vụ tự động cấu hình được
 
@@ -86,11 +88,31 @@ bảng ban (Plan U phần 1); trước khi có ban thì tạm nhóm theo vai tr�
 Thêm tab **"Nội dung trang"** trong Cài đặt (quyền `site.manage`), bỏ mục riêng trên menu (menu còn
 12 mục). `/site-content` và `/noi-dung` chuyển sang `/settings?tab=site`, link cũ vẫn chạy.
 
+## X5. Màn đăng bài làm lại
+
+**Hiện tại:** soạn trong một hộp thoại hẹp (tối đa 768px, 92% chiều cao); "Xem trước" chỉ thay ô
+Markdown bằng phần thân bài đã định dạng, không thấy tiêu đề, ảnh bìa, chuyên mục, ngày, tác giả, và
+kiểu chữ khác trang tin thật.
+
+**Cách làm:**
+- Soạn bài thành **trang riêng** (`/posts/new`, `/posts/:id/edit`) thay cho hộp thoại.
+- **Máy tính:** hai cột, bên trái soạn, bên phải **xem trước trực tiếp toàn bộ bài** đúng như người
+  đọc thấy (chuyên mục, tiêu đề, ngày, tác giả, ảnh bìa, thân bài, cùng kiểu chữ). Hai bên dùng chung
+  một component bài viết tách từ trang tin công khai, nên xem trước luôn khớp trang thật. Nút đổi khung
+  xem **Điện thoại / Máy tính**, và khung **Thẻ tin** (bài hiện ở danh sách tin và khi chia sẻ link
+  lên Facebook/Zalo).
+- **Điện thoại:** hai tab Soạn / Xem trước.
+- **Thanh công cụ Markdown:** đậm, nghiêng, tiêu đề, danh sách, trích dẫn, link, chèn ảnh (tải lên
+  hoặc thư viện), để không cần nhớ cú pháp.
+- **Bản nháp tự lưu trên máy** khi đang soạn, mở lại không mất chữ; thanh nút cố định: Lưu nháp, Đăng.
+- Ranh giới an toàn giữ nguyên: Markdown không bật HTML thô, ảnh vẫn qua kiểm tra như hiện nay.
+
 ## Thứ tự
 
 1. X4 và X1 (độc lập, làm ngay).
-2. X2 phần theo quyền (không cần ban).
-3. Plan U phần 1 (bảng ban), rồi X2 phần theo ban và X3.
+2. X5 (độc lập).
+3. X2 phần theo quyền (không cần ban).
+4. Plan U phần 1 (bảng ban), rồi X2 phần theo ban và X3.
 
 Mỗi bước: test đơn vị, Playwright trên máy, deploy staging để anh thử, anh duyệt mới lên prod.
 
