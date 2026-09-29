@@ -135,17 +135,77 @@ export async function getProjectRow(db: D1Database, id: number): Promise<{ proje
   };
 }
 
-/** The caller's role in a project (null when not a member) and whether it is archived. */
-export async function projectRoleOf(db: D1Database, projectId: number, memberId: number): Promise<{ role: ProjectRole | null; archived: boolean }> {
-  const row = await db
-    .prepare(
-      `SELECT (SELECT role FROM project_members WHERE project_id = p.id AND member_id = ?) AS role, p.archived_at
-       FROM projects p WHERE p.id = ?`,
-    )
-    .bind(memberId, projectId)
-    .first<{ role: ProjectRole | null; archived_at: string | null }>();
-  return { role: row?.role ?? null, archived: Boolean(row?.archived_at) };
+/**
+ * Everything a task write decides with, in one round trip (Plan AJ 1.1): the
+ * task and its assignees, the caller's role in its project and whether that is
+ * archived, and on request the project's members and which of `check` are
+ * current members (the only people a task can go to).
+ */
+export interface TaskContext {
+  task: TaskRow | null;
+  assignees: AssigneeRow[];
+  role: ProjectRole | null;
+  archived: boolean;
+  members: ProjectMemberRow[];
+  current: number[];
 }
+
+export async function taskContext(
+  db: D1Database,
+  id: number,
+  callerId: number,
+  opts: { members?: boolean; check?: number[] } = {},
+): Promise<TaskContext> {
+  const check = opts.check ?? [];
+  const stmts = [
+    db.prepare(`${SELECT_TASK} WHERE t.id = ?`).bind(id),
+    db.prepare(`${SELECT_ASSIGNEES} WHERE ta.task_id = ? ORDER BY m.full_name`).bind(id),
+    db
+      .prepare(
+        `SELECT (SELECT role FROM project_members WHERE project_id = t.project_id AND member_id = ?) AS role, p.archived_at
+         FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.id = ?`,
+      )
+      .bind(callerId, id),
+  ];
+  if (opts.members) {
+    stmts.push(
+      db.prepare(`${SELECT_PROJECT_MEMBERS} WHERE pm.project_id = (SELECT project_id FROM tasks WHERE id = ?) ORDER BY pm.role, m.full_name`).bind(id),
+    );
+  }
+  if (check.length) stmts.push(currentStatement(db, check));
+  const res = await db.batch(stmts);
+  const at = (i: number) => (res[i]?.results ?? []) as unknown[];
+  const where = at(2)[0] as { role: ProjectRole | null; archived_at: string | null } | undefined;
+  return {
+    task: (at(0)[0] as TaskRow | undefined) ?? null,
+    assignees: at(1) as AssigneeRow[],
+    role: where?.role ?? null,
+    archived: Boolean(where?.archived_at),
+    members: opts.members ? (at(3) as ProjectMemberRow[]) : [],
+    current: check.length ? (at(opts.members ? 4 : 3) as Array<{ id: number }>).map((r) => r.id) : [],
+  };
+}
+
+/** A project, its members and which of `check` are current members: what creating a task in it decides with, one round trip. */
+export async function projectContext(
+  db: D1Database,
+  id: number,
+  check: number[],
+): Promise<{ project: ProjectRow | null; members: ProjectMemberRow[]; current: number[] }> {
+  const [project, members, current] = await db.batch([
+    db.prepare(`${SELECT_PROJECT} WHERE p.id = ?`).bind(id),
+    db.prepare(`${SELECT_PROJECT_MEMBERS} WHERE pm.project_id = ? ORDER BY pm.role, m.full_name`).bind(id),
+    ...(check.length ? [currentStatement(db, check)] : []),
+  ]);
+  return {
+    project: ((project?.results ?? [])[0] as ProjectRow | undefined) ?? null,
+    members: (members?.results ?? []) as ProjectMemberRow[],
+    current: ((current?.results ?? []) as Array<{ id: number }>).map((r) => r.id),
+  };
+}
+
+const currentStatement = (db: D1Database, ids: number[]) =>
+  db.prepare(`SELECT id FROM members WHERE active = 1 AND status = 'active' AND id IN (${ids.map(() => '?').join(', ')})`).bind(...ids);
 
 /** 2 parameters per member row: 40 rows keeps a statement well under D1's 100-parameter limit. */
 const MEMBERS_PER_INSERT = 40;
@@ -253,16 +313,6 @@ export async function currentMemberIds(db: D1Database, ids: number[]): Promise<n
     .bind(...ids)
     .all<{ id: number }>();
   return results.map((r) => r.id);
-}
-
-/** Names of these members, for the timeline. */
-export async function memberNames(db: D1Database, ids: number[]): Promise<Map<number, string>> {
-  if (ids.length === 0) return new Map();
-  const { results } = await db
-    .prepare(`SELECT id, full_name FROM members WHERE id IN (${ids.map(() => '?').join(', ')})`)
-    .bind(...ids)
-    .all<{ id: number; full_name: string }>();
-  return new Map(results.map((r) => [r.id, r.full_name]));
 }
 
 /**

@@ -1,14 +1,14 @@
 import {
   canManageProject, taskAccess, taskMoveProblem,
-  type Me, type Ok, type Project, type ProjectInput, type ProjectRole, type Task, type TaskAccess, type TaskActivity,
+  type Me, type Ok, type Project, type ProjectInput, type ProjectRole, type Task, type TaskActivity,
   type TaskBoard, type TaskCard, type TaskDetail, type TaskDetailPoll, type TaskInput, type TaskLink, type TaskPerson, vnIso } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import { nameTaken } from '../db/names';
 import {
   boardRev, commenterIds, currentMemberIds, deleteProjectRow, deleteTaskRow, getProjectRow, getTaskRow, insertComment,
-  insertProject, insertTask, listActivity, listTaskRows, memberNames, moveTaskRow, openAssignments, projectManagerIds,
-  projectRoleOf, setProjectArchived, tasksDueOn, updateProjectRow, updateTaskRow,
+  insertProject, insertTask, listActivity, listTaskRows, moveTaskRow, openAssignments, projectContext, projectManagerIds,
+  setProjectArchived, taskContext, tasksDueOn, updateProjectRow, updateTaskRow,
   type AssigneeRow, type ProjectMemberRow, type ProjectRow, type TaskRow,
 } from '../db/tasks';
 import type { Env } from '../env';
@@ -93,26 +93,6 @@ async function loadProject(env: Env, id: number): Promise<{ project: ProjectRow;
   const { project, members } = await getProjectRow(env.DB, id);
   if (!project) throw notFound('Không tìm thấy dự án.');
   return { project, members };
-}
-
-/** What the caller may do on this task, from their role in its project (nothing once it is archived). */
-async function accessTo(env: Env, me: Me, row: TaskRow, assignees: AssigneeRow[]): Promise<TaskAccess & { archived: boolean }> {
-  const meId = Number(me.memberId);
-  const { role, archived } = await projectRoleOf(env.DB, row.project_id, meId);
-  return { ...taskAccess(role, can(me, 'tasks.manage'), assignees.some((a) => a.member_id === meId), archived), archived };
-}
-
-/**
- * Assignees must be members of the project and current club members; `keep` are
- * people already on the task (allowed to stay even if they have since left the club).
- */
-async function checkAssignees(env: Env, projectId: number, input: TaskInput, keep: number[] = []): Promise<void> {
-  const ids = input.assigneeIds.map(Number);
-  const { members } = await getProjectRow(env.DB, projectId);
-  const inProject = new Set(members.map((m) => m.member_id));
-  if (ids.some((id) => !inProject.has(id))) throw badRequest('Chỉ giao việc được cho thành viên của dự án.');
-  const ok = new Set([...(await currentMemberIds(env.DB, ids)), ...keep]);
-  if (ids.some((id) => !ok.has(id))) throw badRequest('Chỉ giao việc được cho thành viên đang sinh hoạt.');
 }
 
 /** Projects and cards, or only the revision when the caller already holds it (the usual poll). */
@@ -266,18 +246,39 @@ export async function archiveProject(env: Env, me: Me, id: number, archived: unk
 // --- Tasks -------------------------------------------------------------------
 
 /** A project's managers or tasks.manage; assignees must be in the project. */
+/** Why these people cannot be on a task in this project, or null: project members who are current club members. */
+function assigneeProblem(ids: number[], members: ProjectMemberRow[], current: number[]): string | null {
+  const inProject = new Set(members.map((m) => m.member_id));
+  if (ids.some((id) => !inProject.has(id))) return 'Chỉ giao việc được cho thành viên của dự án.';
+  const ok = new Set(current);
+  if (ids.some((id) => !ok.has(id))) return 'Chỉ giao việc được cho thành viên đang sinh hoạt.';
+  return null;
+}
+
+/** A task and the caller's access to it, read in one round trip (Plan AJ 1.1). */
+async function context(env: Env, me: Me, id: number, opts: { members?: boolean; check?: number[] } = {}) {
+  const ctx = await taskContext(env.DB, id, Number(me.memberId), opts);
+  if (!ctx.task) throw notFound('Không tìm thấy task.');
+  const assigned = ctx.assignees.some((a) => a.member_id === Number(me.memberId));
+  const access = taskAccess(ctx.role, can(me, 'tasks.manage'), assigned, ctx.archived);
+  return { ...ctx, row: ctx.task, access: { ...access, archived: ctx.archived } };
+}
+
 export async function createTask(env: Env, me: Me, projectId: number, raw: unknown): Promise<Task> {
   mustBeCurrent(me);
   if (!Number.isInteger(projectId) || projectId <= 0) throw badRequest('Dự án không hợp lệ.');
-  const { project, members } = await loadProject(env, projectId);
+  const input = sanitizeTask(raw);
+  const ids = input.assigneeIds.map(Number);
+  const { project, members, current } = await projectContext(env.DB, projectId, ids);
+  if (!project) throw notFound('Không tìm thấy dự án.');
   const role: ProjectRole | null = members.find((m) => m.member_id === Number(me.memberId))?.role ?? null;
   if (!canManageProject(role, can(me, 'tasks.manage'))) throw forbidden(`createTask in project #${projectId}`);
   if (project.archived_at) throw badRequest(ARCHIVED);
-  const input = sanitizeTask(raw);
-  await checkAssignees(env, projectId, input);
+  const problem = assigneeProblem(ids, members, current);
+  if (problem) throw badRequest(problem);
   const id = await insertTask(env.DB, projectId, input, Number(me.memberId));
   await logEvent(env.DB, 'INFO', 'CREATE_TASK', `#${id} "${input.title}"`, me.fullName);
-  const others = input.assigneeIds.map(Number).filter((m) => m !== Number(me.memberId));
+  const others = ids.filter((m) => m !== Number(me.memberId));
   const notice = assignedNotice({ id, title: input.title, dueDate: input.dueDate }, me.fullName, others);
   if (others.length) await tell(env, notice.ids, notice.n);
   return one(env, id);
@@ -285,11 +286,10 @@ export async function createTask(env: Env, me: Me, projectId: number, raw: unkno
 
 export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Promise<Task> {
   mustBeCurrent(me);
-  const { row, assignees } = await load(env, id);
-  const access = await accessTo(env, me, row, assignees);
+  const input = sanitizeTask(raw);
+  const { row, assignees, access, members, current } = await context(env, me, id, { members: true, check: input.assigneeIds.map(Number) });
   if (access.archived) throw badRequest(ARCHIVED);
   if (!access.isReviewer) throw forbidden(`updateTask #${id}`);
-  const input = sanitizeTask(raw);
   const before: TaskInput = {
     title: row.title,
     description: row.description,
@@ -300,9 +300,10 @@ export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Pr
   };
   const added = input.assigneeIds.filter((m) => !before.assigneeIds.includes(m));
   // Newcomers must be in the project; people already on the task may stay.
-  await checkAssignees(env, row.project_id, { ...input, assigneeIds: added }, []);
+  const problem = assigneeProblem(added.map(Number), members, current);
+  if (problem) throw badRequest(problem);
   const names = new Map(assignees.map((a) => [String(a.member_id), a.full_name]));
-  for (const [mid, name] of await memberNames(env.DB, added.map(Number))) names.set(String(mid), name);
+  for (const m of members) if (!names.has(String(m.member_id))) names.set(String(m.member_id), m.full_name);
   await updateTaskRow(env.DB, id, input, Number(me.memberId), editSummary(before, input, names));
 
   // Everyone the task concerns hears about it, the editor excepted: newcomers get
@@ -333,8 +334,7 @@ export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Pr
 
 export async function deleteTask(env: Env, me: Me, id: number): Promise<Ok> {
   mustBeCurrent(me);
-  const { row, assignees } = await load(env, id);
-  const access = await accessTo(env, me, row, assignees);
+  const { row, assignees, access } = await context(env, me, id);
   if (access.archived) throw badRequest(ARCHIVED);
   if (!access.isReviewer) throw forbidden(`deleteTask #${id}`);
   await deleteTaskRow(env.DB, id);
@@ -350,10 +350,9 @@ export async function deleteTask(env: Env, me: Me, id: number): Promise<Ok> {
 export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Promise<Task> {
   mustBeCurrent(me);
   const move = sanitizeMove(raw);
-  const { row, assignees } = await load(env, id);
+  const { row, assignees, access } = await context(env, me, id);
   const meId = Number(me.memberId);
   if (row.status !== move.from) throw badRequest('Task vừa được người khác chuyển cột. Bảng đã được tải lại.');
-  const access = await accessTo(env, me, row, assignees);
   // Rules of this task, not permissions: a 400 keeps the exact reason on screen.
   const problem = access.archived
     ? ARCHIVED
@@ -397,8 +396,7 @@ export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Prom
 export async function commentTask(env: Env, me: Me, id: number, raw: unknown): Promise<Ok> {
   mustBeCurrent(me);
   const body = sanitizeComment(raw);
-  const [{ row, assignees }, commenters] = await Promise.all([load(env, id), commenterIds(env.DB, id)]);
-  const access = await accessTo(env, me, row, assignees);
+  const [{ row, assignees, access }, commenters] = await Promise.all([context(env, me, id), commenterIds(env.DB, id)]);
   if (access.archived) throw badRequest(ARCHIVED);
   if (!access.canComment) throw badRequest('Chỉ thành viên dự án mới bình luận được.');
   const meId = Number(me.memberId);
