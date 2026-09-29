@@ -4,7 +4,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useMediaQuery } from '../../hooks/use-media-query';
-import { setTasksLive, useKeepTasks, useTaskLiveHandlers, useTasks } from '../../services/queries';
+import { setTasksLive, useKeepTasks, usePrefetchTasks, useTaskLiveHandlers, useTasks } from '../../services/queries';
 import { useTaskChannel } from './use-task-channel';
 import { ProjectEditor, useProjectArchiver } from './ProjectEditor';
 import { ProjectPicker } from './ProjectPicker';
@@ -17,7 +17,7 @@ import * as ui from '../../components/ui/styles';
 import { Spinner } from '../../components/ui/Spinner';
 
 /** Memoised: a drag, a column highlight or a refetch re-renders only the cards that changed. */
-const Card = memo(function Card({ card, projectName, today, dragging, locked, onOpen, onDragStart, onDragEnd }: {
+const Card = memo(function Card({ card, projectName, today, dragging, locked, onOpen, onWarm, onDragStart, onDragEnd }: {
   card: TaskCard;
   /** Shown in "Việc của tôi", where cards from several projects sit together. */
   projectName: string | null;
@@ -26,12 +26,22 @@ const Card = memo(function Card({ card, projectName, today, dragging, locked, on
   /** In an archived project: opens, never drags. */
   locked: boolean;
   onOpen: (id: number) => void;
+  /** Reads the task ahead (Plan AK 2): pointed at for a moment, pressed, or focused. */
+  onWarm: (id: number) => void;
   onDragStart: (id: number) => void;
   onDragEnd: () => void;
 }) {
+  // A pointer passing over the board is not interest; resting on a card for 150 ms is.
+  const rest = useRef(0);
   return (
     <button
       type="button"
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') rest.current = window.setTimeout(() => onWarm(card.id), 150);
+      }}
+      onPointerLeave={() => window.clearTimeout(rest.current)}
+      onPointerDown={() => onWarm(card.id)}
+      onFocus={() => onWarm(card.id)}
       draggable={!locked}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move';
@@ -166,6 +176,7 @@ export function TasksPage() {
     [setParams],
   );
   const open = useCallback((id: number) => setParam('task', String(id)), [setParam]);
+  const prefetch = usePrefetchTasks();
   const close = () => setParam('task', null, true);
   const endDrag = useCallback(() => {
     setDragId(null);
@@ -192,6 +203,7 @@ export function TasksPage() {
         dragging={dragId === c.id}
         locked={archivedIds.has(c.projectId)}
         onOpen={open}
+        onWarm={prefetch.task}
         onDragStart={setDragId}
         onDragEnd={endDrag}
       />

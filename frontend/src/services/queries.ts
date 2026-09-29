@@ -2,7 +2,7 @@ import type {
   ActivityPeriod, AnnouncementInput, Me, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
@@ -878,24 +878,30 @@ const taskPoll = (q: { state: { dataUpdatedAt: number } }) => every(tasksLive ? 
  * The board. Refreshed while the tab is visible (taskPoll) and when the member
  * comes back to it, so a card someone else moved shows up without a reload.
  */
-export function useTasks() {
-  const { token, isAlumni, member } = useAuth();
-  const qc = useQueryClient();
-  const me = member?.memberId ?? '';
-  return useQuery({
+/** The board's query, shared by the page and by prefetching (Plan AK 2) so both read and keep it the same way. */
+function tasksQuery(qc: QueryClient, me: string) {
+  return {
     queryKey: qk.tasks,
-    // What this browser remembers (Plan AK 1) shows at once. Dated 0, so it is never "fresh"
-    // (the app's 30 s staleTime would otherwise trust a board kept seconds ago) and is read again at once.
-    initialData: () => (me ? readKeptBoard(me)?.data : undefined),
-    initialDataUpdatedAt: 0,
     // Send the revision we hold: an unchanged board answers with no cards, and
     // returning the same object means nothing on screen re-renders.
-    queryFn: async () => {
+    queryFn: async (): Promise<TaskBoard> => {
       const held = qc.getQueryData<TaskBoard>(qk.tasks);
       const next = await api().listTasks(held?.cards ? held.rev : null);
       // Unchanged: keep the cards, take the fresh ticket for the live channel.
       return next.cards || !held ? next : { ...held, liveTicket: next.liveTicket };
     },
+    // What this browser remembers (Plan AK 1) shows at once. Dated 0, so it is never "fresh"
+    // (the app's 30 s staleTime would otherwise trust a board kept seconds ago) and is read again at once.
+    initialData: () => (me ? readKeptBoard(me)?.data : undefined),
+    initialDataUpdatedAt: 0,
+  };
+}
+
+export function useTasks() {
+  const { token, isAlumni, member } = useAuth();
+  const qc = useQueryClient();
+  return useQuery({
+    ...tasksQuery(qc, member?.memberId ?? ''),
     enabled: Boolean(token) && !isAlumni,
     refetchInterval: taskPoll,
     refetchOnWindowFocus: true,
@@ -924,20 +930,27 @@ export function useArchiveProject() {
   });
 }
 
+/** One task's query, shared by its dialog and by prefetching (Plan AK 2). */
+function taskQuery(qc: QueryClient, id: number, me: string) {
+  return {
+    queryKey: qk.task(id),
+    // Sends the board revision it holds; "unchanged" keeps what is on screen (Plan AE 3.3).
+    queryFn: async (): Promise<HeldDetail> => {
+      const held = qc.getQueryData<HeldDetail>(qk.task(id));
+      const r = await api().getTask(id, held?.rev ?? null);
+      return 'unchanged' in r ? held! : r;
+    },
+    // A task opened recently is remembered whole (Plan AK 1): shown at once, then read again.
+    initialData: () => (me ? readKeptDetail(me, id)?.data : undefined),
+    initialDataUpdatedAt: 0,
+  };
+}
+
 export function useTask(id: number | null) {
   const qc = useQueryClient();
   const me = useAuth().member?.memberId ?? '';
   return useQuery({
-    queryKey: qk.task(id ?? 0),
-    // A task opened recently is remembered whole (Plan AK 1): shown at once, then read again.
-    initialData: () => (me && id !== null ? readKeptDetail(me, id)?.data : undefined),
-    initialDataUpdatedAt: 0,
-    // Sends the board revision it holds; "unchanged" keeps what is on screen (Plan AE 3.3).
-    queryFn: async (): Promise<HeldDetail> => {
-      const held = qc.getQueryData<HeldDetail>(qk.task(id!));
-      const r = await api().getTask(id!, held?.rev ?? null);
-      return 'unchanged' in r ? held! : r;
-    },
+    ...taskQuery(qc, id ?? 0, me),
     enabled: id !== null,
     // Opened from the board: its card shows at once while the rest is read (Plan AJ 2.4).
     placeholderData: () => {
@@ -948,6 +961,29 @@ export function useTask(id: number | null) {
     refetchInterval: (q) => (q.state.data?.deleted ? false : taskPoll(q)),
     refetchOnWindowFocus: (q) => !q.state.data?.deleted,
   });
+}
+
+/**
+ * Reading ahead (Plan AK 2): the board when the member points at, touches or
+ * tabs to Công việc in the menu, a task when they point at or press its card.
+ * Nothing is read that is still fresh (the app's 30 s staleTime), so sweeping
+ * the pointer over the menu or the board costs at most one read each.
+ */
+export function usePrefetchTasks() {
+  const qc = useQueryClient();
+  const { member, isAlumni } = useAuth();
+  const me = member?.memberId ?? '';
+  return useMemo(
+    () => ({
+      board: () => {
+        if (me && !isAlumni) void qc.prefetchQuery(tasksQuery(qc, me));
+      },
+      task: (id: number) => {
+        if (me && !isAlumni) void qc.prefetchQuery(taskQuery(qc, id, me));
+      },
+    }),
+    [qc, me, isAlumni],
+  );
 }
 
 /**

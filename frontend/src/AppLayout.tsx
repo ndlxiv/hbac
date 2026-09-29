@@ -10,7 +10,7 @@ import { useAuth } from './contexts/auth';
 import { NotificationBell } from './pages/notifications/NotificationBell';
 import { navFor, paths, type NavItem } from './routes/paths';
 import { useSidebarState } from './routes/sidebar-state';
-import { useMyProfile, usePendingCounts } from './services/queries';
+import { useMyProfile, usePendingCounts, usePrefetchTasks } from './services/queries';
 import { prefetchMemberArea } from './routes/lazy-pages';
 import * as ui from './components/ui/styles';
 
@@ -26,6 +26,9 @@ const BAR_ORDER: NavItem['key'][] = ['portal', 'tasks', 'approvals', 'dashboard'
  * router, which is why it had grown to 475 lines.
  */
 export function AppLayout() {
+  const prefetchTasks = usePrefetchTasks();
+  // Công việc reads its board ahead the moment it is pointed at, touched or tabbed to (Plan AK 2).
+  const warm = (key: string) => (key === 'tasks' ? { onPointerEnter: prefetchTasks.board, onTouchStart: prefetchTasks.board, onFocus: prefetchTasks.board } : {});
   const auth = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -168,6 +171,7 @@ export function AppLayout() {
             <NavLink
               key={item.key}
               to={item.path}
+              {...warm(item.key)}
               title={narrow ? item.label : undefined}
               className={({ isActive }) => sidebarLinkClass(isActive)}
             >
@@ -297,6 +301,7 @@ export function AppLayout() {
               <NavLink
                 key={item.key}
                 to={item.path}
+                {...warm(item.key)}
                 className={({ isActive }) =>
                   `flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                     isActive ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
@@ -330,6 +335,7 @@ export function AppLayout() {
                 <NavLink
                   key={item.key}
                   to={item.path}
+                  {...warm(item.key)}
                   className={({ isActive }) =>
                     `flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-center text-xs font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                       isActive
