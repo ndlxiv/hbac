@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatVnd, shares, summary, toAmount } from './bill-form';
+import { formatVnd, pickerLists, shares, summary, toAmount } from './bill-form';
 
 describe('amounts', () => {
   it('reads digits only, however they are typed', () => {
@@ -30,5 +30,36 @@ describe('shares and the summary line', () => {
     expect(summary(100_000, ['1', '2'], 2, { 1: 30_000, 2: 50_000 })).toEqual({ text: 'Còn thiếu 20.000 đ', off: true });
     expect(summary(100_000, ['1', '2'], 2, { 1: 60_000, 2: 50_000 })).toEqual({ text: 'Chia thừa 10.000 đ', off: true });
     expect(summary(100_000, ['1', '2'], 2, { 1: 50_000, 2: 50_000 })).toEqual({ text: '2 người · đã chia đủ 100.000 đ', off: false });
+  });
+});
+
+describe('the picker lists', () => {
+  const people = [
+    { memberId: '1', fullName: 'Nguyễn Minh Anh' },
+    { memberId: '2', fullName: 'Trần Gia Bảo' },
+    { memberId: '3', fullName: 'Lê Thu Hà' },
+    { memberId: '4', fullName: 'Đỗ Tuấn Kiệt' },
+    { memberId: '5', fullName: 'Vũ Đức Anh' },
+  ];
+  const names = (ms: { fullName: string }[]) => ms.map((m) => m.fullName);
+
+  it('puts the picked first, in the order they were ticked, and leaves them out of the rest', () => {
+    const { picked, rest } = pickerLists(people, ['3', '1'], '');
+    expect(names(picked)).toEqual(['Lê Thu Hà', 'Nguyễn Minh Anh']);
+    expect(names(rest)).toEqual(['Vũ Đức Anh', 'Trần Gia Bảo', 'Đỗ Tuấn Kiệt']);
+  });
+
+  it('sorts the rest by given name, then the whole name', () => {
+    expect(names(pickerLists(people, [], '').rest)).toEqual(['Nguyễn Minh Anh', 'Vũ Đức Anh', 'Trần Gia Bảo', 'Lê Thu Hà', 'Đỗ Tuấn Kiệt']);
+  });
+
+  it('searches the rest with or without diacritics, and never hides the picked', () => {
+    expect(names(pickerLists(people, ['2'], 'duc').rest)).toEqual(['Vũ Đức Anh']);
+    expect(names(pickerLists(people, ['2'], 'KIỆT').rest)).toEqual(['Đỗ Tuấn Kiệt']);
+    expect(names(pickerLists(people, ['2'], 'kiet').picked)).toEqual(['Trần Gia Bảo']);
+  });
+
+  it('drops a picked id that is no longer among the people', () => {
+    expect(names(pickerLists(people, ['9', '4'], '').picked)).toEqual(['Đỗ Tuấn Kiệt']);
   });
 });

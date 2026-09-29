@@ -54,7 +54,7 @@ const REMOVE =
  * (React runs effects twice in development, which a URL made in useMemo and
  * revoked in an effect did not survive).
  */
-function LocalImage({ file }: { file: File }) {
+export function LocalImage({ file }: { file: File }) {
   const [src, setSrc] = useState('');
   useEffect(() => {
     const url = URL.createObjectURL(file);

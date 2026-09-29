@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan AI:** Tạo bill gọn trong một màn hình, người đã chọn lên đầu, xác nhận trước khi tạo (yêu cầu 29/09/2026, CHỜ DUYỆT; thay cho Plan AC)
+- **Plan AI:** Tạo bill gọn trong một màn hình, người đã chọn lên đầu, xác nhận trước khi tạo (yêu cầu 29/09/2026, ĐÃ DUYỆT VÀ ĐÃ LÀM theo mock Claude Design, branch `feat/create-bill-one-screen`, chưa lên staging; thay cho Plan AC)
 - **Plan AH:** Rà toàn bộ nội dung chữ (màn hình, thông báo, lỗi) cho trang trọng, ngắn gọn, thống nhất thuật ngữ (yêu cầu 29/09/2026, CHỜ DUYỆT)
 - **Plan AG:** Thành viên trong Cài đặt: lọc, sắp xếp, cột Trạng thái, chọn nhiều người, gửi mail đặt lại mật khẩu bằng link, nhập danh sách từ CSV (yêu cầu 29/09/2026, ĐÃ DUYỆT VÀ ĐÃ LÀM, branch `feat/members-admin`, chưa lên staging)
 - **Plan AF:** Kết nối Google Sheet ngay trên web, không cần chạy lệnh (yêu cầu 29/09/2026, ĐÃ LÀM: Cài đặt → Google, test 12/12, lên staging)
@@ -38,7 +38,7 @@
 
 ---
 
-# Plan AI: Tạo bill trong một màn hình (CHỜ DUYỆT)
+# Plan AI: Tạo bill trong một màn hình (ĐÃ LÀM)
 
 Yêu cầu 29/09/2026: màn Tạo bill nằm gọn trong một màn hình, danh sách thành viên dài thì cuộn
 bên trong; người được tích lên đầu để nhập số tiền riêng; bấm tạo thì hiện hộp xem lại toàn bộ bill
