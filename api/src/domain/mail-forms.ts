@@ -288,7 +288,7 @@ export function formComposer(env: Env): (q: QueueRow, ctx: MailContext) => Promi
     // For the organisers: every column of the answer; the values go through the escaping variables.
     const keys = Object.keys(fields);
     const vars = Object.fromEntries(keys.map((k, i) => [`c${i}`, fields[k]!]));
-    const body = `Có lượt điền mới cho **${cell(f.name)}**.\n\n| Câu hỏi | Trả lời |\n| --- | --- |\n${keys.map((k, i) => `| ${cell(k)} | {{c${i}}} |`).join('\n')}`;
-    return composeCampaignMail({ subject: `[${ctx.club}] ${f.name}: có lượt điền mới`, body }, vars, ctx);
+    const body = `Biểu mẫu **${cell(f.name)}** có một câu trả lời mới.\n\n| Câu hỏi | Trả lời |\n| --- | --- |\n${keys.map((k, i) => `| ${cell(k)} | {{c${i}}} |`).join('\n')}`;
+    return composeCampaignMail({ subject: `[${ctx.club}] ${f.name}: câu trả lời mới`, body }, vars, ctx);
   };
 }

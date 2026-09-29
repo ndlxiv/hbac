@@ -187,7 +187,7 @@ export const MAIL_PRESETS: Record<MailPreset, { label: string; subject: string; 
   event: {
     label: 'Sự kiện CLB',
     subject: '[HBAC] Thông tin sự kiện {{Tên sự kiện}}',
-    body: 'Chào {{Họ tên}},\n\nCảm ơn bạn đã đăng ký tham gia **{{Tên sự kiện}}**.\n\n- **Thời gian:** {{Thời gian}}\n- **Địa điểm:** {{Địa điểm}}\n\nHẹn gặp bạn tại sự kiện!\n\nThân mến,\nHBAC',
+    body: 'Xin chào {{Họ tên}},\n\nHBAC xác nhận bạn đã đăng ký tham gia **{{Tên sự kiện}}**.\n\n- **Thời gian:** {{Thời gian}}\n- **Địa điểm:** {{Địa điểm}}\n\nTrân trọng,\nHBAC',
   },
   partner: {
     label: 'Đối tác, nhà tài trợ',
@@ -197,12 +197,12 @@ export const MAIL_PRESETS: Record<MailPreset, { label: string; subject: string; 
   recruit: {
     label: 'Tuyển thành viên',
     subject: '[HBAC] Xác nhận đơn ứng tuyển của {{Họ tên}}',
-    body: 'Chào {{Họ tên}},\n\nHBAC đã nhận được đơn ứng tuyển của bạn.\n\n**Vòng tiếp theo:** {{Vòng tiếp theo}}\n\nBan nhân sự sẽ liên hệ với bạn qua email này. Chúc bạn may mắn!\n\nThân mến,\nHBAC',
+    body: 'Xin chào {{Họ tên}},\n\nHBAC đã nhận được đơn ứng tuyển của bạn.\n\n**Vòng tiếp theo:** {{Vòng tiếp theo}}\n\nBan nhân sự sẽ liên hệ với bạn qua email này.\n\nTrân trọng,\nHBAC',
   },
   hbaac: {
     label: 'Đăng ký HBAAC',
     subject: '[HBAAC] Xác nhận đăng ký đội {{Tên đội}}',
-    body: 'Chào {{Họ tên}},\n\nĐội **{{Tên đội}}** đã đăng ký thành công cuộc thi **HBAAC**.\n\n| Mục | Thông tin |\n| --- | --- |\n| Tên đội | {{Tên đội}} |\n| Trưởng nhóm | {{Họ tên}} |\n\nThông tin vòng thi sẽ được gửi tới email này. Chúc đội thi tốt!\n\nBan tổ chức HBAAC',
+    body: 'Xin chào {{Họ tên}},\n\nĐội **{{Tên đội}}** đã đăng ký thành công cuộc thi **HBAAC**.\n\n| Mục | Thông tin |\n| --- | --- |\n| Tên đội | {{Tên đội}} |\n| Trưởng nhóm | {{Họ tên}} |\n\nThông tin vòng thi sẽ được gửi tới email này.\n\nTrân trọng,\nBan tổ chức HBAAC',
   },
 };
 

@@ -233,15 +233,15 @@ export async function sendTestEmail(env: Env, admin: Member): Promise<MailTestRe
 
   const outcome = await sendMail(env, {
     to: admin.email,
-    subject: `[${club}] Email thử cấu hình`,
+    subject: `[${club}] Email kiểm tra cấu hình`,
     fromName: cfg.fromName,
     html: `
 <div style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;max-width:560px;margin:0 auto;color:#333;line-height:1.6;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;">
   <div style="background-color:#0ea5e9;padding:20px;text-align:center;">
-    <h2 style="color:white;margin:0;font-size:20px;">CẤU HÌNH EMAIL HOẠT ĐỘNG</h2>
+    <h2 style="color:white;margin:0;font-size:20px;">KIỂM TRA CẤU HÌNH EMAIL</h2>
   </div>
   <div style="padding:28px;">
-    <p>Nếu bạn đọc được email này, hệ thống đã gửi thư thành công.</p>
+    <p>Cấu hình email hoạt động bình thường.</p>
     <table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:14px;">
       <tr><td style="padding:6px 0;color:#64748b;">Kênh gửi</td><td style="padding:6px 0;text-align:right;font-weight:600;">${cfg.provider}</td></tr>
       <tr><td style="padding:6px 0;color:#64748b;">Địa chỉ gửi</td><td style="padding:6px 0;text-align:right;font-weight:600;">${cfg.fromAddress}</td></tr>
