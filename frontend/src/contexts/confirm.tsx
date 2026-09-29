@@ -76,10 +76,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             >
               <AlertTriangle size={24} />
             </div>
-            <h3 id="confirm-title" className="text-center text-base font-bold text-slate-800 dark:text-slate-100">
+            <h3 id="confirm-title" className="text-center [overflow-wrap:anywhere] text-base font-bold text-slate-800 dark:text-slate-100">
               {state.title || 'Xác nhận'}
             </h3>
-            <p id="confirm-message" className="mt-2 text-center text-sm text-slate-500 dark:text-slate-400">{state.message}</p>
+            <p id="confirm-message" className="mt-2 text-center [overflow-wrap:anywhere] text-sm text-slate-500 dark:text-slate-400">{state.message}</p>
             {state.withInput && (
               <div className="mt-4 text-left">
                 {state.inputLabel && (
