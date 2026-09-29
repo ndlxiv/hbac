@@ -1,4 +1,4 @@
-import type { Task, TaskActivity, TaskBoard, TaskCard, TaskChange, TaskDetail } from '@hbac/contract';
+import { TASK_STATUSES, type Task, type TaskActivity, type TaskBoard, type TaskCard, type TaskChange, type TaskDetail, type TaskLiveMessage } from '@hbac/contract';
 
 /**
  * Applying one change to what the page holds (Plan AJ): the answer to the
@@ -79,3 +79,32 @@ function withLine(lines: TaskActivity[], line: TaskActivity | null): TaskActivit
   if (!line || lines.some((a) => a.id === line.id)) return lines;
   return [...lines, line].sort((a, b) => a.id - b.id);
 }
+
+/**
+ * A frame from the board's live channel (Plan AJ 3.3), or null for anything
+ * unexpected: it is checked, not trusted, before it touches what is on screen.
+ */
+export function parseTaskLive(data: unknown): TaskLiveMessage | null {
+  if (typeof data !== 'string' || data === 'pong') return null;
+  let m: Record<string, unknown>;
+  try {
+    m = JSON.parse(data) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  const int = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
+  if (!m || !int(m.rev)) return null;
+  if (m.kind === 'refresh') return { kind: 'refresh', rev: m.rev as number };
+  if (m.kind === 'deleted') return int(m.taskId) && int(m.projectId) ? (m as unknown as TaskLiveMessage) : null;
+  if (m.kind !== 'task') return null;
+  const t = m.task as Record<string, unknown> | null;
+  const a = m.activity as Record<string, unknown> | null;
+  const taskOk =
+    !!t && int(t.id) && int(t.projectId) && typeof t.title === 'string' && TASK_STATUSES.includes(t.status as never) &&
+    Array.isArray(t.assignees) && Array.isArray(t.links) && typeof t.description === 'string';
+  const lineOk = a === null || (!!a && int(a.id) && typeof a.body === 'string' && typeof a.kind === 'string');
+  return taskOk && lineOk ? (m as unknown as TaskLiveMessage) : null;
+}
+
+/** A refresh (a project changed) matters only to a board that does not have its revision yet. */
+export const refreshNeeded = (board: TaskBoard | undefined, rev: number) => !board?.cards || rev > board.rev;

@@ -1,6 +1,6 @@
 import type { Task, TaskActivity, TaskBoard, TaskChange } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { applyToBoard, applyToDetail, cardOf, type HeldDetail } from './task-changes';
+import { applyToBoard, applyToDetail, cardOf, parseTaskLive, refreshNeeded, type HeldDetail } from './task-changes';
 
 const person = (memberId: string, fullName: string) => ({ memberId, fullName });
 const task = (over: Partial<Task> = {}): Task => ({
@@ -102,5 +102,31 @@ describe('applyToDetail', () => {
     expect(applyToDetail(d, saved(11, task({ id: 2 })))).toBe(d);
     expect(applyToDetail(d, { kind: 'deleted', rev: 11, taskId: 2, projectId: 1 })).toBe(d);
     expect(applyToDetail(d, { kind: 'deleted', rev: 11, taskId: 1, projectId: 1 })).toBeNull();
+  });
+});
+
+describe('parseTaskLive', () => {
+  it('takes the three kinds the channel sends', () => {
+    const c = saved(11, task(), line(5));
+    expect(parseTaskLive(JSON.stringify(c))).toEqual(c);
+    expect(parseTaskLive(JSON.stringify({ kind: 'deleted', rev: 12, taskId: 1, projectId: 1 }))).toEqual({ kind: 'deleted', rev: 12, taskId: 1, projectId: 1 });
+    expect(parseTaskLive(JSON.stringify({ kind: 'refresh', rev: 13 }))).toEqual({ kind: 'refresh', rev: 13 });
+  });
+
+  it('drops pongs, broken JSON and anything malformed', () => {
+    for (const bad of ['pong', '{bad', 'null', '1', JSON.stringify({ kind: 'task', rev: 'x' }), JSON.stringify({ kind: 'task', rev: 3, task: { id: 1 } }),
+      JSON.stringify({ kind: 'task', rev: 3, task: { ...task(), status: 'lost' }, activity: null }), JSON.stringify({ kind: 'deleted', rev: 3 }),
+      JSON.stringify({ kind: 'other', rev: 3 })]) {
+      expect(parseTaskLive(bad), bad).toBeNull();
+    }
+    expect(parseTaskLive(42)).toBeNull();
+  });
+});
+
+describe('refreshNeeded', () => {
+  it('reads again only a board that is behind, or not loaded yet', () => {
+    expect(refreshNeeded(board(10), 11)).toBe(true);
+    expect(refreshNeeded(board(11), 11)).toBe(false);
+    expect(refreshNeeded(undefined, 3)).toBe(true);
   });
 });
