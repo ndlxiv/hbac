@@ -33,6 +33,7 @@ import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow
 import type { MediaItem, UploadImageInput } from './media.js';
 import type { AvatarInput } from './avatar.js';
 import type { Project, ProjectInput, TaskBoard, TaskDeleted, TaskDetail, TaskDetailPoll, TaskInput, TaskMove, TaskSaved } from './tasks.js';
+import type { Team, TeamInput, TeamMoveResult } from './teams.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 import type { ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
@@ -177,6 +178,13 @@ export const ACTIONS = {
   setAttendance:        { method: 'POST',   path: '/events/:eventId/attendance/:memberId', args: ['eventId', 'memberId', 'present'], auth: 'events.manage' },
   getMyAttendance:      { method: 'GET',    path: '/me/attendance',                     args: [],                           auth: 'session' },
 
+  // --- Ban (teams, Plan AL): grouping members, never a permission. Read through getData. ---
+  createTeam:           { method: 'POST',   path: '/teams',                             args: ['data'],                     auth: 'teams.manage' },
+  updateTeam:           { method: 'PATCH',  path: '/teams/:teamId',                     args: ['teamId', 'data'],           auth: 'teams.manage' },
+  archiveTeam:          { method: 'POST',   path: '/teams/:teamId/archive',             args: ['teamId', 'archived'],       auth: 'teams.manage' },
+  deleteTeam:           { method: 'DELETE', path: '/teams/:teamId',                     args: ['teamId'],                   auth: 'teams.manage' },
+  /** Moves members into one team, or out of any (teamId null). */
+  setMembersTeam:       { method: 'POST',   path: '/teams/members',                     args: ['memberIds', 'teamId'],      auth: 'teams.manage' },
   // --- Projects and tasks: the Kanban board (Plans L, M). Current members read every
   //     project; what they may change depends on their role in it, checked per project. ---
   createProject:        { method: 'POST',   path: '/projects',                          args: ['data'],                     auth: 'tasks.manage' },
@@ -384,6 +392,11 @@ export interface ApiSignatures {
   checkIn: [[eventId: number, code: string], CheckInResult];
   setAttendance: [[eventId: number, memberId: string, present: boolean], Ok];
   getMyAttendance: [[], MyAttendanceRow[]];
+  createTeam: [[data: TeamInput], Team];
+  updateTeam: [[teamId: number, data: TeamInput], Team];
+  archiveTeam: [[teamId: number, archived: boolean], Team];
+  deleteTeam: [[teamId: number], Ok];
+  setMembersTeam: [[memberIds: string[], teamId: number | null], TeamMoveResult];
   createProject: [[data: ProjectInput], Project];
   updateProject: [[projectId: number, data: ProjectInput], Project];
   deleteProject: [[projectId: number], Ok];

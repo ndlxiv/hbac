@@ -19,3 +19,26 @@ describe('a Ban grants nothing', () => {
     for (const fn of [docAccess, taskAccess]) expect(fn.toString()).not.toMatch(/team/i);
   });
 });
+
+describe('sanitizeTeam', async () => {
+  const { sanitizeTeam, sanitizeMemberIds, TEAM_MOVE_MAX } = await import('../src/domain/teams');
+
+  it('trims, collapses spaces and defaults the order', () => {
+    expect(sanitizeTeam({ name: '  Đối ngoại   &  Sự kiện ', description: ' Lo tài trợ ' })).toEqual({ name: 'Đối ngoại & Sự kiện', description: 'Lo tài trợ', sortOrder: 0 });
+  });
+
+  it('refuses no name, a long one, a long description and a bad order', () => {
+    expect(() => sanitizeTeam({ name: '  ' })).toThrow('Ban cần có tên.');
+    expect(() => sanitizeTeam({ name: 'x'.repeat(61) })).toThrow();
+    expect(() => sanitizeTeam({ name: 'Ban', description: 'x'.repeat(201) })).toThrow();
+    for (const sortOrder of [-1, 1.5, 1000, 'a']) expect(() => sanitizeTeam({ name: 'Ban', sortOrder })).toThrow();
+  });
+
+  it('takes each member once, refuses bad ids, nobody, or too many', () => {
+    expect(sanitizeMemberIds(['3', 3, '4'])).toEqual([3, 4]);
+    expect(() => sanitizeMemberIds([])).toThrow();
+    expect(() => sanitizeMemberIds(['x'])).toThrow();
+    expect(() => sanitizeMemberIds([0])).toThrow();
+    expect(() => sanitizeMemberIds(Array.from({ length: TEAM_MOVE_MAX + 1 }, (_, i) => i + 1))).toThrow();
+  });
+});

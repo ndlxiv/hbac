@@ -27,6 +27,11 @@ export const PERMISSIONS = {
     description: 'Chuyển sang gen mới: thêm thành viên mới, chuyển người rời đi thành cựu thành viên, chuyển giao vai trò.',
     group: 'Thành viên',
   },
+  'teams.manage': {
+    label: 'Quản lý ban',
+    description: 'Tạo, đổi tên, sắp xếp, lưu trữ ban và xếp thành viên vào ban. Ban chỉ để phân loại thành viên, không cấp quyền nào.',
+    group: 'Thành viên',
+  },
   'roles.manage': {
     label: 'Quản lý vai trò',
     description: 'Tạo, sửa, xoá vai trò và chọn quyền cho từng vai trò.',

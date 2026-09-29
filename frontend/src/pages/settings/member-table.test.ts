@@ -10,8 +10,8 @@ const m = (memberId: string, fullName: string, extra: Partial<Member> = {}): Mem
 });
 
 const all = [
-  m('1', 'Nguyễn Văn An', { roles: [admin] }),
-  m('2', 'Lê Minh Cường', { roles: [treasurer], genName: 'Gen 4' }),
+  m('1', 'Nguyễn Văn An', { roles: [admin], teamId: 1 }),
+  m('2', 'Lê Minh Cường', { roles: [treasurer], genName: 'Gen 4', teamId: 2 }),
   m('3', 'Trần Thị Bình', { status: 'alumni', genName: 'Gen 10' }),
   m('4', 'Phạm Thu Dung', { active: false }),
 ];
@@ -39,6 +39,11 @@ describe('tableRows', () => {
     expect(names(tableRows(all, { ...DEFAULT_QUERY, gen: 'Gen 4' }))).toEqual(['Cường']);
   });
 
+  it('filters by Ban, and by no Ban', () => {
+    expect(names(tableRows(all, { ...DEFAULT_QUERY, team: '2' }))).toEqual(['Cường']);
+    expect(names(tableRows(all, { ...DEFAULT_QUERY, team: 'none' }))).toEqual(['Bình', 'Dung']);
+  });
+
   it('searches name or email without accents', () => {
     expect(names(tableRows(all, { ...DEFAULT_QUERY, q: 'cuong' }))).toEqual(['Cường']);
     expect(names(tableRows(all, { ...DEFAULT_QUERY, q: '4@x' }))).toEqual(['Dung']);
@@ -54,7 +59,7 @@ describe('tableRows', () => {
 
 describe('the query in the address', () => {
   it('round-trips and keeps other parameters', () => {
-    const q = { q: 'an', state: 'alumni' as const, role: '2', gen: 'Gen 5', sort: 'gen' as const, desc: true };
+    const q = { q: 'an', state: 'alumni' as const, role: '2', gen: 'Gen 5', team: '3', sort: 'gen' as const, desc: true };
     const params = writeQuery(new URLSearchParams('tab=members'), q);
     expect(params.get('tab')).toBe('members');
     expect(readQuery(params)).toEqual(q);
@@ -62,6 +67,6 @@ describe('the query in the address', () => {
 
   it('writes nothing for the defaults, and ignores values it does not know', () => {
     expect(writeQuery(new URLSearchParams('tab=members'), DEFAULT_QUERY).toString()).toBe('tab=members');
-    expect(readQuery(new URLSearchParams('state=x&sort=y&role=drop'))).toEqual(DEFAULT_QUERY);
+    expect(readQuery(new URLSearchParams('state=x&sort=y&role=drop&team=drop'))).toEqual(DEFAULT_QUERY);
   });
 });

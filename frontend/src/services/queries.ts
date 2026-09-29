@@ -1,5 +1,5 @@
 import type {
-  ActivityPeriod, AnnouncementInput, Me, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, Me, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -399,6 +399,30 @@ export function useMemberAdmin() {
     }),
     [qc],
   );
+}
+
+/**
+ * Ban (teams, Plan AL, teams.manage). Teams and who is in which arrive with the
+ * app data, so every write reads it again; being moved never changes anyone's
+ * permissions, so /me is left alone.
+ */
+export function useTeamAdmin() {
+  const qc = useQueryClient();
+  return useMemo(() => {
+    const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: qk.appData }), qc.invalidateQueries({ queryKey: ['members'] })]);
+    const then = async <T,>(p: Promise<T>) => {
+      const out = await p;
+      await refresh();
+      return out;
+    };
+    return {
+      create: (data: TeamInput) => then(api().createTeam(data)),
+      update: (id: number, data: TeamInput) => then(api().updateTeam(id, data)),
+      archive: (id: number, archived: boolean) => then(api().archiveTeam(id, archived)),
+      remove: (id: number) => then(api().deleteTeam(id)),
+      move: (memberIds: string[], teamId: number | null) => then(api().setMembersTeam(memberIds, teamId)),
+    };
+  }, [qc]);
 }
 
 /** Member roster changes must refresh the bootstrap payload every screen reads. */

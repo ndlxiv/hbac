@@ -16,6 +16,12 @@ export interface Team {
   memberCount: number;
 }
 
+/** Who moved, and who was left out and why (alumni, unknown ids). */
+export interface TeamMoveResult {
+  moved: number;
+  skipped: string[];
+}
+
 export interface TeamInput {
   name: string;
   description: string;

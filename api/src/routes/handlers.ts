@@ -6,6 +6,7 @@ import { getLogs, listScheduleRuns, logEvent } from '../db/log';
 import { sanitizeSettings } from '../domain/settings';
 import type { Env } from '../env';
 import { verifyHuman } from '../lib/turnstile';
+import { archiveTeam, createTeam, deleteTeam, setMembersTeam, updateTeam } from '../domain/teams';
 import { changePassword, login, requestPasswordCode, setPasswordWithCode } from '../domain/auth';
 import { removeMyAvatar, setMyAvatar } from '../domain/avatars';
 import { resetPasswordWithLink, sendPasswordResetLinks } from '../domain/password-reset';
@@ -218,6 +219,11 @@ export const handlers: Record<ActionName, Handler> = {
 
   listTasks: (env, m, [since]) => listTasks(env, must(m), since),
   getTask: (env, m, [id, since]) => getTask(env, must(m), Number(id), since),
+  createTeam: (env, m, [data]) => createTeam(env, must(m), data),
+  updateTeam: (env, m, [id, data]) => updateTeam(env, must(m), Number(id), data),
+  archiveTeam: (env, m, [id, archived]) => archiveTeam(env, must(m), Number(id), archived),
+  deleteTeam: (env, m, [id]) => deleteTeam(env, must(m), Number(id)),
+  setMembersTeam: (env, m, [memberIds, teamId]) => setMembersTeam(env, must(m), memberIds, teamId),
   createProject: (env, m, [data]) => createProject(env, must(m), data),
   updateProject: (env, m, [id, data]) => updateProject(env, must(m), Number(id), data),
   deleteProject: (env, m, [id]) => deleteProject(env, must(m), Number(id)),

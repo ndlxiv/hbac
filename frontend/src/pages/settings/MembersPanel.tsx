@@ -13,7 +13,7 @@ import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useMemberAdmin, useSetMemberStatus } from '../../services/queries';
+import { useAppData, useMemberAdmin, useSetMemberStatus } from '../../services/queries';
 import { ImportMembersDialog } from './ImportMembersDialog';
 import { LeaveSheet } from './LeaveSheet';
 import { MemberBulkBar } from './MemberBulkBar';
@@ -87,9 +87,12 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
   const [params, setParams] = useSearchParams();
   const query = readQuery(params);
   const setQuery = (patch: Partial<TableQuery>) => setParams((p) => writeQuery(p, { ...readQuery(p), ...patch }), { replace: true });
-  const rows = useMemo(() => tableRows(members, query), [members, query.q, query.state, query.role, query.gen, query.sort, query.desc]); // eslint-disable-line react-hooks/exhaustive-deps
-  const filtered = query.q !== '' || query.state !== 'all' || query.role !== 'all' || query.gen !== 'all';
+  const rows = useMemo(() => tableRows(members, query), [members, query.q, query.state, query.role, query.gen, query.team, query.sort, query.desc]); // eslint-disable-line react-hooks/exhaustive-deps
+  const filtered = query.q !== '' || query.state !== 'all' || query.role !== 'all' || query.gen !== 'all' || query.team !== 'all';
 
+  // Ban (Plan AL): a filter and a column, never a permission.
+  const teams = useAppData().data?.teams ?? [];
+  const teamName = (id: number | null) => (id === null ? '' : (teams.find((t) => t.id === id)?.name ?? ''));
   const gens = useMemo(
     () => [...new Set(members.map((m) => m.genName).filter((g): g is string => !!g))].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true })),
     [members],
@@ -298,6 +301,13 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
             <option key={id} value={String(id)}>{name}</option>
           ))}
         </select>
+        <select value={query.team} onChange={(e) => setQuery({ team: e.target.value })} aria-label="Lọc theo ban" className={select}>
+          <option value="all">Mọi ban</option>
+          <option value="none">Chưa có ban</option>
+          {teams.map((t) => (
+            <option key={t.id} value={String(t.id)}>{t.name}{t.archivedAt ? ' (đã lưu trữ)' : ''}</option>
+          ))}
+        </select>
         <select value={query.gen} onChange={(e) => setQuery({ gen: e.target.value })} aria-label="Lọc theo gen" className={select}>
           <option value="all">Mọi gen</option>
           {gens.map((g) => (
@@ -313,7 +323,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
         </span>
         <span className="flex flex-wrap items-center gap-3">
           {filtered && (
-            <button type="button" onClick={() => setQuery({ q: '', state: 'all', role: 'all', gen: 'all' })} className="-my-2 py-2 font-semibold text-brand-600 hover:underline dark:text-brand-400">
+            <button type="button" onClick={() => setQuery({ q: '', state: 'all', role: 'all', gen: 'all', team: 'all' })} className="-my-2 py-2 font-semibold text-brand-600 hover:underline dark:text-brand-400">
               Xoá bộ lọc
             </button>
           )}
@@ -346,6 +356,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
               </th>
               {sortHeader('name', 'Thành viên')}
               {sortHeader('roles', 'Vai trò')}
+              <th className="px-3 py-2 font-semibold">Ban</th>
               {sortHeader('status', 'Trạng thái')}
               <th className="px-3 py-2 text-right font-semibold">Thao tác</th>
             </tr>
@@ -369,6 +380,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
                   </span>
                 </td>
                 <td className="px-3 py-2"><RoleChips m={m} size={11} /></td>
+                <td className="px-3 py-2 text-slate-600 dark:text-slate-300" data-testid="member-team">{teamName(m.teamId) || <span className="text-slate-300 dark:text-navy-600">—</span>}</td>
                 <td className="px-3 py-2"><StateChip m={m} /></td>
                 <td className="px-3 py-2 text-right">
                   {actionButton(m, 'rounded-lg p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-slate-300 dark:hover:bg-navy-700')}
@@ -377,7 +389,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-3 py-4 text-center text-slate-400">
+                <td colSpan={6} className="px-3 py-4 text-center text-slate-400">
                   {members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc'}
                 </td>
               </tr>
@@ -415,6 +427,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
               </div>
               <div className="flex flex-wrap items-center gap-1">
                 <StateChip m={m} />
+                {m.teamId && <span className="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">Ban {teamName(m.teamId)}</span>}
                 <RoleChips m={m} size={12} />
               </div>
             </div>
