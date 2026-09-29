@@ -127,12 +127,15 @@ certificate. A deploy with those routes fails until the zone is Active.
   adds `Strict-Transport-Security: max-age=31536000; includeSubDomains` to every
   https response. Not preloaded on purpose (hard to leave); to withdraw, send
   `max-age=0` for a while before removing it.
-- Custom domains carry their own certificates (Google Trust Services, renewed by
-  Cloudflare). Universal SSL (`hbac.io.vn`, `*.hbac.io.vn`) is switched on in
-  the dashboard, SSL/TLS → Edge Certificates, with: Minimum TLS 1.2 (1.0 and
-  1.1 were still accepted on 29/09/2026), TLS 1.3 on, Always Use HTTPS on,
-  Automatic HTTPS Rewrites on. The wrangler login cannot read or change these
-  (zone settings are outside its scopes).
+- Certificates (checked 29/09/2026 in the CT logs, Cert Spotter): Universal SSL
+  covers `hbac.io.vn` and `*.hbac.io.vn` since 26/09 (Google Trust Services, with
+  Let's Encrypt and SSL.com backups Cloudflare keeps); each Worker custom domain
+  (`www`, `staging`) also has its own, which is the one it presents. All renewed
+  by Cloudflare.
+- SSL/TLS → Edge Certificates (dashboard, set 29/09/2026): Minimum TLS 1.2 (1.0
+  and 1.1 are refused), TLS 1.3 on, Always Use HTTPS on (plain http, `/api`
+  included, is redirected at the edge), Automatic HTTPS Rewrites on. The wrangler
+  login cannot read or change these (zone settings are outside its scopes).
 - Image transformations are on for the zone (29/09/2026): news covers ask for
   smaller copies at `/cdn-cgi/image/…` (Plan AE 2.2).
 
