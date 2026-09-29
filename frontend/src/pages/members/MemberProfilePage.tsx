@@ -35,7 +35,10 @@ export function MemberProfilePage() {
   const { data: p, isPending, isError } = useMemberProfile(memberId);
   const isMe = me?.memberId === memberId;
   // Activity: your own; anyone's for those who manage members or read the reports; your own Ban's for reports.team (Plan AL).
-  const theirTeam = useAppData().data?.members.find((m) => m.memberId === memberId)?.teamId ?? null;
+  const appData = useAppData().data;
+  const theirTeam = appData?.members.find((m) => m.memberId === memberId)?.teamId ?? null;
+  // Their Ban (Plan AL): who they are grouped with, shown to everyone like the gen.
+  const teamName = appData?.teams.find((t) => t.id === theirTeam)?.name ?? '';
   const teammate = can('reports.team') && me?.teamId != null && theirTeam === me.teamId;
   const seesActivity = isMe || can('members.manage') || can('reports.view') || teammate;
   const [params, setParams] = useSearchParams();
@@ -80,6 +83,11 @@ export function MemberProfilePage() {
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">{p.fullName}</h2>
             <GenChip name={p.genName} />
+            {teamName && (
+              <span data-testid="profile-team" className="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
+                Ban {teamName}
+              </span>
+            )}
             <StatusBadge status={p.status} active />
           </div>
           {/* Empty unless it is you, or you manage members: the server leaves it out. */}
