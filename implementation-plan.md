@@ -2,7 +2,7 @@
 
 > Trạng thái kiểm lại 29/09/2026 trên chính production và staging (API, dấu hiệu trong trang, migration). Production chạy bản 28/09 (tới Plan Y), chưa áp migration 0022–0027; staging có tất cả phần còn lại.
 
-- **Plan AJ:** Công việc thời gian thực, không cần F5: thao tác và bình luận hiện ngay, người khác thấy dưới 1 giây, máy chủ ghi nhanh (yêu cầu 29/09/2026, viết lại cùng ngày, CHỜ DUYỆT)
+- **Plan AJ:** Công việc thời gian thực, không cần F5: thao tác và bình luận hiện ngay, người khác thấy dưới 1 giây, máy chủ ghi nhanh (yêu cầu 29/09/2026, ĐÃ DUYỆT, ĐÃ LÀM đợt 1–3, mỗi mục một commit, nhánh `feat/tasks-realtime`, lên staging 29/09 (migration 0028 đã áp trên staging), chưa lên production; đợt 4 chưa cần)
 - **Plan AI:** Tạo bill gọn trong một màn hình, người đã chọn lên đầu, xác nhận trước khi tạo (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging (kiểm 29/09), chưa lên production)
 - **Plan AH:** Rà toàn bộ nội dung chữ (màn hình, thông báo, lỗi) cho trang trọng, ngắn gọn, thống nhất thuật ngữ (yêu cầu 29/09/2026, CHỜ DUYỆT)
 - **Plan AG:** Thành viên trong Cài đặt: lọc, sắp xếp, cột Trạng thái, chọn nhiều người, gửi mail đặt lại mật khẩu bằng link, nhập danh sách từ CSV (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging (kiểm 29/09), chưa lên production)
@@ -41,7 +41,22 @@
 
 ---
 
-# Plan AJ: Công việc thời gian thực, thao tác nhanh (CHỜ DUYỆT)
+# Plan AJ: Công việc thời gian thực, thao tác nhanh (ĐÃ LÀM, lên staging)
+
+## Kết quả (29/09/2026, đo trên staging, máy test đi qua trạm Singapore)
+
+| | Trước | Sau |
+|---|---|---|
+| Lượt gọi D1 mỗi thao tác ghi | 9–10 nối tiếp | 3 (phiên, đọc một lượt, ghi và đọc lại một lượt) |
+| Người thao tác nhận trả lời (tạo, chuyển cột, bình luận, sửa, xoá; trung vị 5 lần) | 1,2–2,0 s ở Frankfurt | 0,27–0,31 s (gồm ~70 ms đường mạng) |
+| Người thao tác thấy bình luận, chuyển cột, xoá | sau khi máy chủ trả lời và tải lại cả bảng | ngay lập tức |
+| Người khác thấy thay đổi | 15–18 s | tin tới bảng 10–100 ms sau khi máy chủ trả lời (tổng ~0,3–0,6 s) |
+| Sau mỗi thao tác | tải lại cả bảng (tới 1000 thẻ) và việc đang mở | chỉ đọc lại số việc trên menu |
+
+Kiểm thử: 2 trình duyệt cùng lúc trên staging (chuyển cột, việc mới, bình luận khi đang mở việc, xoá, đổi tên
+dự án, mất mạng rồi có lại, tắt công tắc) đều đạt; khoá tài khoản thì kết nối bị đóng ngay (local).
+Sửa và tạo việc vẫn chờ máy chủ (~0,3 s) để không mất nội dung đang nhập khi bị từ chối (lệch nhỏ so với 2.2).
+
 
 Yêu cầu 29/09/2026: "Hiện sử dụng tính năng này không khả thi vì người dùng phải F5 liên tục… cần realtime
 (có thể giản lược các phần ít quan trọng của tính năng đi). Thời gian hiện, gửi tin nhắn và công việc cần
