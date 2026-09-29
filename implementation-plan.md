@@ -1,11 +1,12 @@
 # Implementation Plans
 
+- **Plan AI:** Tạo bill gọn trong một màn hình, người đã chọn lên đầu, xác nhận trước khi tạo (yêu cầu 29/09/2026, CHỜ DUYỆT; thay cho Plan AC)
 - **Plan AH:** Rà toàn bộ nội dung chữ (màn hình, thông báo, lỗi) cho trang trọng, ngắn gọn, thống nhất thuật ngữ (yêu cầu 29/09/2026, CHỜ DUYỆT)
 - **Plan AG:** Thành viên trong Cài đặt: lọc, sắp xếp, cột Trạng thái, chọn nhiều người, gửi mail đặt lại mật khẩu bằng link, nhập danh sách từ CSV (yêu cầu 29/09/2026, ĐÃ DUYỆT VÀ ĐÃ LÀM, branch `feat/members-admin`, chưa lên staging)
 - **Plan AF:** Kết nối Google Sheet ngay trên web, không cần chạy lệnh (yêu cầu 29/09/2026, ĐÃ LÀM: Cài đặt → Google, test 12/12, lên staging)
 - **Plan AE:** Tối ưu toàn web theo từng tính năng, từ nghiên cứu `docs/optimization-research.md` (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM cả 4 đợt, mỗi mục một commit, lên staging; 2.2 chờ anh bật Image transformations)
 - **Plan AD:** Gửi mail: hoàn thiện UX theo luồng người dùng và tối ưu hiệu năng gửi (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM, test 28/28 trên bản local)
-- **Plan AC:** Chọn người trong Tạo bill gọn hơn, không hiện cả danh sách (yêu cầu 29/09/2026, CHỜ DUYỆT)
+- **Plan AC:** Chọn người trong Tạo bill gọn hơn, không hiện cả danh sách (yêu cầu 29/09/2026, GỘP VÀO Plan AI)
 - **Plan AB:** Gửi mail HTML theo danh sách, và tự gửi mail khi có người điền Google Form (yêu cầu 29/09/2026, ĐÃ DUYỆT, xong cả 2 phần, lên staging)
 - **Plan AA:** Ảnh đại diện cho từng thành viên (yêu cầu 29/09/2026, ĐÃ CHỐT: link không đoán được, chỉ chính người đó đổi; ĐÃ LÀM, branch `feat/avatars`, migration `0027`, chưa lên staging)
 - **Plan Z:** Soạn bài: căn lề, dán từ Google Docs, bảng, hẹn giờ đăng, sửa Ctrl+Z (yêu cầu 28/09/2026, ĐÃ DUYỆT cả 7 cải tiến, lên staging)
@@ -34,6 +35,84 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AI: Tạo bill trong một màn hình (CHỜ DUYỆT)
+
+Yêu cầu 29/09/2026: màn Tạo bill nằm gọn trong một màn hình, danh sách thành viên dài thì cuộn
+bên trong; người được tích lên đầu để nhập số tiền riêng; bấm tạo thì hiện hộp xem lại toàn bộ bill
+trước khi tạo thật. Thay cho Plan AC (chưa làm).
+
+## Hiện tại
+
+`pages/bills/CreateBill.tsx`: hai thẻ (Khoản chi | Ai trả lại) và thanh dưới cùng. Danh sách thành
+viên in hết (72 người) nên trang dài theo số người; người đã tích nằm lẫn trong danh sách theo thứ tự
+tên, chia tuỳ chỉnh phải cuộn tìm từng người để nhập tiền; bấm Tạo bill là gửi luôn.
+
+## 1. Bố cục vừa một màn hình
+
+- Trang cao đúng phần còn lại của màn hình (`h-app` trừ thanh trên), **trang không cuộn**; chỉ danh
+  sách thành viên cuộn bên trong. Thanh dưới (tóm tắt + nút) luôn thấy.
+- **Máy tính (từ `lg`)**: hai cột như cũ. Trái: Số tiền, Nội dung, Người ứng + Ngày, Gắn sự kiện/dự
+  án, Minh chứng (xếp gọn hơn). Phải: loại bill, cách chia, ô tìm, rồi danh sách chiếm hết phần cao
+  còn lại. Kiểm tra cả laptop thấp 1366×657.
+- **Điện thoại và tablet**: một cột. Trên: Số tiền, Nội dung, Người ứng + Ngày trên một hàng. "Gắn sự
+  kiện/dự án" và "Minh chứng" gộp vào một hàng **"Thêm chi tiết"** mở ra khi cần (hiện số minh chứng
+  đã chọn). Dưới: danh sách thành viên chiếm phần còn lại và cuộn bên trong.
+- Màn quá thấp để danh sách còn tối thiểu khoảng 4 dòng (điện thoại xoay ngang, cửa sổ nhỏ): cho
+  trang cuộn như bây giờ, không ép.
+
+## 2. Người đã chọn lên đầu
+
+- Khung danh sách chia hai phần:
+  - **Đã chọn (n)**: nằm trên, theo thứ tự tích (đúng thứ tự server chia phần dư). Mỗi dòng có ô
+    tiền riêng khi Tuỳ chỉnh, hoặc số tiền mỗi người khi Chia đều, và nút bỏ chọn.
+  - **Thành viên**: những người còn lại, theo tên, lọc theo ô tìm (không dấu vẫn tìm được).
+- Tích một người thì dòng đó chuyển ngay lên khung Đã chọn, khung tự cuộn tới người vừa thêm. Khi
+  Tuỳ chỉnh, con trỏ nhảy vào ô tiền của người đó để gõ luôn.
+- Khung Đã chọn cao tối đa khoảng một nửa danh sách, dài hơn thì cuộn riêng, để phần chọn thêm người
+  vẫn còn chỗ.
+- Giữ "Chọn tất cả" / "Chọn tất cả kết quả" và "Bỏ chọn hết".
+- Thứ tự sắp xếp là hàm thuần trong `bill-form.ts`, có unit test.
+
+## 3. Hộp xác nhận trước khi tạo
+
+Bấm **Tạo bill** / **Gửi duyệt** (hoặc Enter trong form) mở hộp xem lại, chưa gửi gì:
+
+- Loại: chia cho thành viên, hoặc Quỹ CLB hoàn ứng.
+- Số tiền, nội dung, ngày, người ứng (kèm ảnh), sự kiện/dự án đã gắn.
+- Minh chứng: tên và ảnh nhỏ từng tệp.
+- Cách chia và danh sách từng người với số tiền (cuộn nếu dài); tổng khớp số tiền.
+- Gửi email thông báo hay không (người duyệt mới có lựa chọn này), và "bill sẽ chờ duyệt" nếu có.
+- Hai nút: **Quay lại sửa** (đóng hộp, giữ nguyên dữ liệu) và **Xác nhận tạo** / **Xác nhận gửi
+  duyệt**. Đang gửi thì khoá cả hai nút; lỗi thì báo và giữ hộp mở.
+
+## 4. Không đổi
+
+Luật chia tiền, kiểm tra ở server, API, quyền, việc khoá màn khi chưa có tài khoản ngân hàng; không
+có migration.
+
+## Kiểm thử
+
+- Unit: thứ tự danh sách (đã chọn theo thứ tự tích, còn lại theo tên, lọc có dấu và không dấu).
+- Playwright ở 390, 768, 1280 và 1366×657, sáng và tối:
+  - trang không cuộn, danh sách cuộn bên trong;
+  - tích người thì lên khung Đã chọn;
+  - nhập tiền riêng khi Tuỳ chỉnh;
+  - hộp xác nhận hiện đúng mọi thông tin; "Quay lại sửa" giữ dữ liệu;
+  - tạo bill ra đúng phần chia của từng người (đọc lại từ API).
+
+## Công sức
+
+Khoảng nửa ngày đến một ngày, một commit, lên staging để thử.
+
+## Cần chốt
+
+1. **Chọn nhanh** của Plan AC (Cả CLB, theo vai trò/ban, theo gen, giống bill gần nhất): đề xuất
+   **để sau**, làm xong bố cục mới rồi xem có cần không.
+2. Người vừa tích: đề xuất **thêm vào cuối** khung Đã chọn (theo thứ tự tích, khung tự cuộn tới),
+   thay vì đẩy lên đầu, để thứ tự hiển thị trùng thứ tự chia phần dư.
 
 ---
 
