@@ -2,6 +2,7 @@
 
 > Trạng thái kiểm lại 29/09/2026 trên chính production và staging (API, dấu hiệu trong trang, migration). Production chạy bản 28/09 (tới Plan Y), chưa áp migration 0022–0027; staging có tất cả phần còn lại.
 
+- **Plan AK:** Công việc mở tức thì: nhớ bảng và các việc vừa xem trên trình duyệt, tải trước khi di chuột hoặc chạm (yêu cầu 29/09/2026, ĐÃ DUYỆT mục 1 và 2)
 - **Plan AJ:** Công việc thời gian thực, không cần F5: thao tác và bình luận hiện ngay, người khác thấy dưới 1 giây, máy chủ ghi nhanh (yêu cầu 29/09/2026, ĐÃ DUYỆT, ĐÃ LÀM đợt 1–3, mỗi mục một commit, nhánh `feat/tasks-realtime`, lên staging 29/09 (migration 0028 đã áp trên staging), chưa lên production; đợt 4 chưa cần)
 - **Plan AI:** Tạo bill gọn trong một màn hình, người đã chọn lên đầu, xác nhận trước khi tạo (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging (kiểm 29/09), chưa lên production)
 - **Plan AH:** Rà toàn bộ nội dung chữ (màn hình, thông báo, lỗi) cho trang trọng, ngắn gọn, thống nhất thuật ngữ (yêu cầu 29/09/2026, CHỜ DUYỆT)
@@ -38,6 +39,23 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AK: Công việc mở tức thì (ĐÃ DUYỆT mục 1 và 2)
+
+Yêu cầu 29/09/2026: "cải thiện thêm bằng cache hoặc cookies được không", duyệt mục 1 và 2. Cookie không giúp tốc độ
+(chỉ chứa được mã đăng nhập, thêm rủi ro CSRF). Mục 3 (cache quyền trên máy chủ) và 4 (cache bảng ở edge) không làm.
+
+1. **Nhớ trên trình duyệt** (localStorage, theo từng thành viên, xoá khi đăng xuất hoặc khi người khác đăng nhập):
+   bảng (không kèm vé kênh) và 30 việc vừa mở gần nhất. Mở trang Công việc hoặc mở lại một việc: hiện ngay bản đã
+   nhớ, rồi hỏi "có gì đổi" (1 dòng) và cập nhật. Không có email hay số tài khoản trong đó; mọi thành viên vốn xem
+   được mọi dự án; phiên đăng nhập vốn đã nằm trong localStorage, nên không lộ thêm gì trên máy dùng chung.
+2. **Tải trước**: di chuột, chạm hoặc tab tới mục "Công việc" trên menu thì tải sẵn bảng; di chuột lên (hoặc bắt đầu
+   chạm) một thẻ thì tải sẵn việc đó. Code trang đã được tải sẵn lúc rảnh từ trước.
+
+Kiểm thử: hàm thuần đóng/mở dữ liệu nhớ (phiên bản, dữ liệu hỏng, giới hạn 30 việc) có test; trình duyệt: F5 trang
+Công việc thấy bảng trước khi mạng trả lời, mở lại việc thấy mô tả ngay, đăng xuất thì không còn gì; đo trước/sau.
 
 ---
 
