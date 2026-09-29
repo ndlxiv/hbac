@@ -54,6 +54,14 @@ Yêu cầu 29/09/2026: "cải thiện thêm bằng cache hoặc cookies được
 2. **Tải trước**: di chuột, chạm hoặc tab tới mục "Công việc" trên menu thì tải sẵn bảng; di chuột lên (hoặc bắt đầu
    chạm) một thẻ thì tải sẵn việc đó. Code trang đã được tải sẵn lúc rảnh từ trước.
 
+Kết quả (30/09/2026, staging, mạng thật qua Singapore, trung vị):
+
+| | Không nhớ, không tải trước | Có |
+|---|---|---|
+| F5 trang Công việc: thấy bảng | 0,42 s | 0,14 s |
+| Bấm mở việc: thấy mô tả | 0,30 s | 0,05 s (đã dừng chuột trên thẻ, hoặc đã mở trước đó) |
+| Bấm "Công việc" trên menu: thấy bảng | 0,24 s | 0,05 s (đã trỏ vào menu trước đó) |
+
 Kiểm thử: hàm thuần đóng/mở dữ liệu nhớ (phiên bản, dữ liệu hỏng, giới hạn 30 việc) có test; trình duyệt: F5 trang
 Công việc thấy bảng trước khi mạng trả lời, mở lại việc thấy mô tả ngay, đăng xuất thì không còn gì; đo trước/sau.
 
