@@ -1,3 +1,4 @@
+import type { Team } from './teams.js';
 /**
  * Domain types shared by frontend, backend router codegen and the mailer.
  *
@@ -47,6 +48,8 @@ export interface Member {
   bankReady: boolean;
   /** Same-origin path of their picture, or null: the UI then shows their initial. */
   avatarUrl: string | null;
+  /** Their Ban (Plan AL), or null. A way to group people, never a permission. */
+  teamId: number | null;
 }
 
 /**
@@ -163,6 +166,8 @@ export interface Settings {
 
 export interface AppData {
   members: Member[];
+  /** Every Ban, archived ones included (members may still point at none of them). */
+  teams: Team[];
   settings: Settings;
   banks: Bank[];
 }

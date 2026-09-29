@@ -3,6 +3,7 @@ import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import { getMemberById, listMembers, toMember } from '../db/members';
 import { otherActiveAdministrators } from '../db/roles';
+import { listTeams } from '../db/teams';
 import type { MemberRow } from '../db/types';
 import type { Env } from '../env';
 import { can } from './rbac';
@@ -212,13 +213,14 @@ export async function addMembers(env: Env, actor: Member, rows: unknown): Promis
  */
 export async function getAppData(env: Env, caller: Pick<Me, 'memberId' | 'permissions'>) {
   const { getSettings } = await import('../db/config');
-  const [members, banks, settings] = await Promise.all([
+  const [members, banks, settings, teams] = await Promise.all([
     listMembers(env.DB),
     listBanks(env.DB),
     getSettings(env.DB),
+    listTeams(env.DB),
   ]);
   const emails = seesEmails(caller);
-  return { members: members.map((m) => forCaller(m, caller.memberId, emails)), banks, settings };
+  return { members: members.map((m) => forCaller(m, caller.memberId, emails)), banks, settings, teams };
 }
 
 /** Who sees other members' emails: those who add, edit and invite members, and run the gen change. */

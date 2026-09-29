@@ -6,7 +6,7 @@ const admin = { id: 1, name: 'Quản trị viên', isSystem: true };
 const treasurer = { id: 2, name: 'Thủ quỹ', isSystem: false };
 const m = (memberId: string, fullName: string, extra: Partial<Member> = {}): Member => ({
   memberId, fullName, email: `${memberId}@x.vn`, bankCode: '', bankNumber: '', bankOwner: '', roles: [],
-  active: true, status: 'active', genName: 'Gen 5', bankReady: false, avatarUrl: null, ...extra,
+  active: true, status: 'active', genName: 'Gen 5', bankReady: false, avatarUrl: null, teamId: null, ...extra,
 });
 
 const all = [
