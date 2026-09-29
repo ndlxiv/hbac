@@ -74,7 +74,7 @@ function Framed({ width, height, children }: { width: number; height: number; ch
 
   return (
     // The frame is taken out of the layout (absolute): a transform does not shrink the width it
-    // occupies, and an 800px frame would otherwise stretch the panel past a phone's screen.
+    // occupies, and a 1000px frame would otherwise stretch the panel past a phone's screen.
     <div ref={box} className="relative w-full min-w-0 overflow-hidden" style={{ height: height * scale }}>
       <iframe
         ref={frame}
@@ -131,9 +131,9 @@ export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: P
 
       {mode === 'article' && (
         <div className={device === 'phone' ? 'mx-auto w-[390px] max-w-full' : ''}>
-          {/* 800: just past the md breakpoint, so the desktop layout, at the largest scale the panel allows. */}
-          <Framed key={device} width={device === 'phone' ? 390 : 800} height={device === 'phone' ? 760 : 1000}>
-            <article className="mx-auto w-full max-w-3xl px-4 py-10 md:px-6 md:py-14">
+          {/* 1000: the desktop layout with the article at its full width (max-w-4xl, Plan AM), scaled to the panel. */}
+          <Framed key={device} width={device === 'phone' ? 390 : 1000} height={device === 'phone' ? 760 : 1200}>
+            <article className="mx-auto w-full max-w-4xl px-4 py-10 md:px-6 md:py-14">
               <ArticleView post={{ category: post.category, title, publishedAt: post.publishedAt, authorName: post.authorName, coverUrl: cover, body: post.body || '_Chưa có nội dung._' }} />
             </article>
           </Framed>

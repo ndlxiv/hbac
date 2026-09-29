@@ -16,7 +16,7 @@ export function NewsDetailPage() {
 
   if (isPending) {
     return (
-      <div className="mx-auto w-full max-w-3xl animate-pulse px-4 py-12 md:px-6">
+      <div className="mx-auto w-full max-w-4xl animate-pulse px-4 py-12 md:px-6">
         <div className="h-4 w-24 rounded bg-slate-200 dark:bg-navy-800" />
         <div className="mt-4 h-10 w-3/4 rounded bg-slate-200 dark:bg-navy-800" />
         <div className="mt-8 aspect-[16/9] rounded-2xl bg-slate-200 dark:bg-navy-800" />
@@ -26,7 +26,7 @@ export function NewsDetailPage() {
 
   if (isError || !post) {
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-4 px-4 py-24 text-center md:px-6">
+      <div className="mx-auto flex w-full max-w-4xl flex-col items-center gap-4 px-4 py-24 text-center md:px-6">
         <h1 className="text-2xl font-bold text-slate-800 dark:text-slate-100">Không tìm thấy bài viết</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
           Bài viết có thể đã bị gỡ, hoặc đường dẫn không đúng.
@@ -42,7 +42,7 @@ export function NewsDetailPage() {
   }
 
   return (
-    <article className="mx-auto w-full max-w-3xl px-4 py-12 md:px-6 md:py-16">
+    <article className="mx-auto w-full max-w-4xl px-4 py-12 md:px-6 md:py-16">
       <Link
         to={publicPaths.news}
         className="-my-2 inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400"
