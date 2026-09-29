@@ -20,6 +20,22 @@ import { isSecondaryHost, searchOrigin } from './sitemap';
 
 const SITE = 'HBAC | HUST Business Analytics Club';
 
+/**
+ * The name Google shows above a result is the WebSite's `name` (short and
+ * stable: "HBAC"), with `alternateName` as what else people type for it
+ * ("hbac hust", decided 29/09/2026). og:site_name matches it.
+ */
+const SITE_NAME = 'HBAC';
+const ALTERNATE_NAMES = ['HUST Business Analytics Club', 'HBAC HUST', 'CLB Phân tích Kinh doanh HUST'];
+
+/** The university the club belongs to: ties "hbac" to "HUST" and "Bách khoa" for search engines. */
+const HUST = {
+  '@type': 'CollegeOrUniversity',
+  name: 'Đại học Bách khoa Hà Nội',
+  alternateName: ['Hanoi University of Science and Technology', 'HUST'],
+  url: 'https://hust.edu.vn/',
+};
+
 interface Meta {
   title: string;
   description: string;
@@ -43,7 +59,7 @@ const SAME_AS = [
 const DEFAULTS: Meta = {
   title: SITE,
   description:
-    'Câu lạc bộ học thuật về phân tích kinh doanh và dữ liệu tại Đại học Bách khoa Hà Nội. Workshop, dự án thực tế và cuộc thi HBAAC.',
+    'HBAC (HUST Business Analytics Club): câu lạc bộ học thuật về phân tích kinh doanh và dữ liệu tại Đại học Bách khoa Hà Nội (HUST). Workshop, dự án thực tế và cuộc thi HBAAC.',
   type: 'website',
 };
 
@@ -111,15 +127,16 @@ function structuredData(meta: Meta, pathname: string, origin: string, image: str
   const club = {
     '@type': 'Organization',
     name: 'HUST Business Analytics Club',
-    alternateName: 'HBAC',
+    alternateName: ['HBAC', 'HBAC HUST'],
     url: `${origin}/`,
     logo: `${origin}/logo/ava.png`,
+    parentOrganization: HUST,
     sameAs: SAME_AS,
   };
   if (pathname === '/') {
     return [
       { '@context': 'https://schema.org', ...club },
-      { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE, alternateName: 'HBAC', url: `${origin}/`, inLanguage: 'vi' },
+      { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, alternateName: ALTERNATE_NAMES, url: `${origin}/`, inLanguage: 'vi' },
     ];
   }
   if (meta.type === 'article') {
@@ -181,7 +198,7 @@ export async function renderShellWithMeta(env: Env, request: Request, shell: Res
   const tags = [
     `<title>${escapeAttr(meta.title)}</title>`,
     `<meta name="description" content="${escapeAttr(meta.description)}" />`,
-    `<meta property="og:site_name" content="${escapeAttr(SITE)}" />`,
+    `<meta property="og:site_name" content="${escapeAttr(SITE_NAME)}" />`,
     `<meta property="og:type" content="${meta.type}" />`,
     `<meta property="og:title" content="${escapeAttr(meta.title)}" />`,
     `<meta property="og:description" content="${escapeAttr(meta.description)}" />`,

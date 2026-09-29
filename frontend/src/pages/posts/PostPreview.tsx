@@ -22,7 +22,7 @@ export interface PreviewPost {
 /** What link previews on Facebook and Zalo fall back to (api/src/seo.ts). */
 const SHARE_FALLBACK = {
   image: '/logo/og-cover.jpg',
-  description: 'Câu lạc bộ học thuật về phân tích kinh doanh và dữ liệu tại Đại học Bách khoa Hà Nội. Workshop, dự án thực tế và cuộc thi HBAAC.',
+  description: 'HBAC (HUST Business Analytics Club): câu lạc bộ học thuật về phân tích kinh doanh và dữ liệu tại Đại học Bách khoa Hà Nội (HUST). Workshop, dự án thực tế và cuộc thi HBAAC.',
 };
 
 /**

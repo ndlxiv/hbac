@@ -84,6 +84,20 @@ describe('seo.ts: canonical address, structured data, noindex', () => {
     expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
   });
 
+  it('names the site "HBAC", with what else people search for, and ties it to HUST', async () => {
+    const res = await renderShellWithMeta(fakeEnv([], 'https://hbac.io.vn'), new Request('https://hbac.io.vn/'), shell());
+    const html = await res.text();
+    const blocks = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]!));
+    const site = blocks.find((b) => b['@type'] === 'WebSite');
+    const club = blocks.find((b) => b['@type'] === 'Organization');
+    expect(site.name).toBe('HBAC');
+    expect(site.alternateName).toEqual(expect.arrayContaining(['HUST Business Analytics Club', 'HBAC HUST']));
+    expect(club.alternateName).toEqual(expect.arrayContaining(['HBAC', 'HBAC HUST']));
+    expect(club.parentOrganization.alternateName).toContain('HUST');
+    expect(html).toContain('<meta property="og:site_name" content="HBAC" />');
+    expect(html).toMatch(/<meta name="description" content="HBAC \(HUST Business Analytics Club\)[^"]*\(HUST\)/);
+  });
+
   it('describes an article, and a title cannot break out of the script tag', async () => {
     const env = fakeEnv([{ title: 'Kết quả </script><script>alert(1)</script>', excerpt: 'Tóm tắt', cover_url: '/api/public/media/img/a.webp', published_at: '2026-09-20 10:00:00', updated_at: '2026-09-21 10:00:00' }], 'https://hbac.io.vn');
     const res = await renderShellWithMeta(env, new Request('https://hbac.io.vn/news/ket-qua'), shell());

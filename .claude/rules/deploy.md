@@ -199,3 +199,12 @@ canonical links); it redirects nothing. After a deploy that changes public
 pages nothing needs doing: `/sitemap.xml` is generated from the posts table.
 Google Search Console: property `hbac.io.vn` (Domain), verified by a DNS TXT
 record on Cloudflare, sitemap `https://hbac.io.vn/sitemap.xml` submitted.
+
+The name above a Google result is the home page's WebSite `name` ("HBAC",
+alternate names include "HBAC HUST"; `seo.ts`), and its picture is the favicon.
+Favicons (29/09/2026) are `/favicon.ico`, `/logo/icon-{32,48,96,192,512}.png`,
+`/apple-touch-icon.png` and `/site.webmanifest`, all real files (a test holds
+it). A darker badge brings back the white plate Chrome and Safari put behind a
+favicon too dark for a dark tab strip. After a change to either, ask Search
+Console to re-index `https://hbac.io.vn/` (URL inspection → Request indexing);
+Google refreshes the favicon on its own schedule, days to weeks.

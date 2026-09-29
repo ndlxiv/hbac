@@ -28,8 +28,8 @@ các bài sau tải lười.
 
 - **Ảnh logo đúng kích thước hiển thị.** `ava.png` 2917 px (224 KB) được hiển thị ở
   36 đến 56 px. Giờ là `ava.webp` 192 px (3 KB). `cover.png` 8159 px (510 KB) giờ là
-  `cover.webp` 1200 px (11 KB). Favicon và apple-touch-icon là PNG riêng 64 px và
-  180 px. Ảnh chia sẻ mạng xã hội (`og:image`) là `og-cover.jpg` 1200x630, đúng tỷ lệ
+  `cover.webp` 1200 px (11 KB). Favicon là bộ PNG riêng 32/48/96/192 px (`logo/icon-*.png`, 29/09/2026) và
+  apple-touch-icon 180 px ở gốc trang. Ảnh chia sẻ mạng xã hội (`og:image`) là `og-cover.jpg` 1200x630, đúng tỷ lệ
   Facebook và Zalo cắt. Các file `.png` cũ vẫn giữ tên (đã thu nhỏ) cho link bên ngoài.
 - **Mọi `<img>` có `width`/`height`**, nên trình duyệt giữ chỗ trước khi ảnh về.
   Ảnh dưới màn hình đầu có `loading="lazy"`.
