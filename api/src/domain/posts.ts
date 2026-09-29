@@ -238,7 +238,8 @@ export async function updatePost(env: Env, actor: Member, postId: number, data: 
   }
 
   await logEvent(env.DB, 'INFO', 'UPDATE_POST', `${v.slug}: ${v.title}`, actor.fullName);
-  return { success: true as const };
+  // The address as stored (Plan AM): the editor's "Đã đăng" dialog links straight to it.
+  return { id: postId, slug: v.slug };
 }
 
 export async function setPostStatus(env: Env, actor: Member, postId: number, published: boolean) {

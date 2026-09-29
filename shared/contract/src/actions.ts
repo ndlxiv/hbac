@@ -322,7 +322,7 @@ export interface ApiSignatures {
   listAllPosts: [[], AdminPost[]];
   getPostForEdit: [[postId: number], AdminPost];
   createPost: [[data: PostInput], { id: number; slug: string }];
-  updatePost: [[postId: number, data: PostInput], Ok];
+  updatePost: [[postId: number, data: PostInput], { id: number; slug: string }];
   setPostStatus: [[postId: number, published: boolean], Ok];
   deletePost: [[postId: number], Ok];
   schedulePost: [[postId: number, at: string | null], Ok];
