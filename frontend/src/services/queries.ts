@@ -1,5 +1,5 @@
 import type {
-  ActivityPeriod, AnnouncementInput, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskDetail, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, Me, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskDetail, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -41,14 +41,26 @@ export function useAvatarOf(): (memberId: string | number | null | undefined) =>
   return useCallback((memberId) => (memberId == null ? null : (byId.get(String(memberId)) ?? null)), [byId]);
 }
 
+export function useAdoptProfile(): (profile: Me) => void {
+  const qc = useQueryClient();
+  const { setMember } = useAuth();
+  return useCallback(
+    (profile: Me) => {
+      qc.setQueryData(qk.me, profile);
+      setMember(profile);
+    },
+    [qc, setMember],
+  );
+}
+
 /** Saves or removes the caller's own picture, then shows it everywhere: their profile, and the members list the faces come from. */
 export function useSetMyAvatar() {
   const qc = useQueryClient();
-  const { setMember } = useAuth();
+  const adopt = useAdoptProfile();
   return useMutation({
     mutationFn: (dataBase64: string | null) => (dataBase64 ? api().setMyAvatar({ dataBase64 }) : api().removeMyAvatar()),
     onSuccess: (profile) => {
-      setMember(profile);
+      adopt(profile);
       return Promise.all([qc.invalidateQueries({ queryKey: qk.appData }), qc.invalidateQueries({ queryKey: ['members'] })]);
     },
   });

@@ -7,6 +7,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import * as ui from '../../components/ui/styles';
 import { Avatar } from '../../components/ui/Avatar';
+import { useAdoptProfile } from '../../services/queries';
 import { AvatarEditor } from './AvatarEditor';
 
 const FIELD = ui.field;
@@ -14,7 +15,8 @@ const LABEL = ui.label;
 
 /** Personal account settings: picture, bank details and password. Everyone's own. */
 export function AccountSettings({ banks }: { banks: Bank[] }) {
-  const { token, member, setMember, setToken } = useAuth();
+  const { token, member, setToken } = useAuth();
+  const adoptProfile = useAdoptProfile();
   const handleAuthError = useAuthGuard();
   const toast = useToast();
   const api = getApi();
@@ -35,7 +37,7 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
     setSavingBank(true);
     try {
       const profile = await api.updateMyBank({ bankOwner, bankCode, bankNumber });
-      if (profile) setMember(profile);
+      if (profile) adoptProfile(profile);
       toast.success('Đã lưu thông tin ngân hàng!');
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
