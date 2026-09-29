@@ -7,19 +7,16 @@ import { sanitizeAudience } from './inbox';
  * tested directly. db/events.ts stores; domain/events.ts puts them together.
  */
 
-/** The presentation counts as open for this long after its last keep-alive. */
-export const PRESENT_TTL_MS = 30_000;
-
-/** Is a code the one being shown right now? Compared in constant time. */
-export function codeIsLive(
-  scanned: string,
-  stored: { code: string | null; seenMs: number | null },
-  nowMs: number,
-): boolean {
-  if (!stored.code || stored.seenMs === null || nowMs - stored.seenMs > PRESENT_TTL_MS) return false;
-  if (scanned.length !== stored.code.length) return false;
+/**
+ * Is a code the one being shown right now? It lives for as long as the
+ * presentation is open and dies only when it is closed (decided 29/09/2026: no
+ * 30 s life any more, a sleeping projector keeps its code). Constant time.
+ */
+export function codeIsLive(scanned: string, stored: string | null): boolean {
+  if (!stored) return false;
+  if (scanned.length !== stored.length) return false;
   let diff = 0;
-  for (let i = 0; i < scanned.length; i++) diff |= scanned.charCodeAt(i) ^ stored.code.charCodeAt(i);
+  for (let i = 0; i < scanned.length; i++) diff |= scanned.charCodeAt(i) ^ stored.charCodeAt(i);
   return diff === 0;
 }
 
