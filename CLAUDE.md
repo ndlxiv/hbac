@@ -458,6 +458,13 @@ read-only) switches project. Modelled on OpenProject.
   holds (`listTasks(since)`), and an unchanged board answers `{ rev, cards: null }`
   (1 row, ~50 bytes) instead of the whole board. Any new write to tasks must
   bump it too, or open boards will not see the change.
+- **A write is three D1 round trips (Plan AJ part 1)**: the session, one batch
+  reading what the write decides with (`taskContext`, `projectContext`), and one
+  batch that writes, bumps the revision and reads the result back. It answers a
+  `TaskChange` (`{ kind: 'task', rev, task, activity }` or `{ kind: 'deleted', … }`);
+  every write moves the revision by exactly one. Notifications and log lines run
+  after the answer (`after()`, `env.defer`) and never fail the write. The comment
+  count is a column (`tasks.comment_count`, migration 0028) moved by the comment's batch.
 - Drag and drop is the browser's own (no library; OpenProject's board uses
   Pragmatic drag-and-drop, the same native API), from the `lg` breakpoint; only
   the layout that fits is rendered. While dragging, columns the rules refuse are

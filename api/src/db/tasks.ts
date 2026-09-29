@@ -64,7 +64,7 @@ export interface ActivityRow {
 const SELECT_TASK = `
   SELECT t.id, t.project_id, t.title, t.description, t.status, t.priority, t.due_date, t.links, t.created_by,
          m.full_name AS created_by_name, t.created_at, t.updated_at, t.done_at,
-         (SELECT COUNT(*) FROM task_activity a WHERE a.task_id = t.id AND a.kind = 'comment') AS comment_count
+         t.comment_count
   FROM tasks t JOIN members m ON m.id = t.created_by`;
 
 /**
@@ -75,7 +75,7 @@ const SELECT_CARD = `
   SELECT t.id, t.project_id, t.title, '' AS description, t.status, t.priority, t.due_date, '[]' AS links,
          json_array_length(t.links) AS link_count, t.created_by,
          m.full_name AS created_by_name, t.created_at, t.updated_at, t.done_at,
-         (SELECT COUNT(*) FROM task_activity a WHERE a.task_id = t.id AND a.kind = 'comment') AS comment_count
+         t.comment_count
   FROM tasks t JOIN members m ON m.id = t.created_by`;
 
 const SELECT_PROJECT = `
@@ -436,7 +436,8 @@ export async function commenterIds(db: D1Database, taskId: number): Promise<numb
 
 export async function insertComment(db: D1Database, taskId: number, by: number, body: string): Promise<WrittenTask> {
   const res = await db.batch([
-    db.prepare("UPDATE tasks SET updated_at = datetime('now', '+7 hours') WHERE id = ?").bind(taskId),
+    // The count lives on the task (migration 0028), moved in the same batch as the comment.
+    db.prepare("UPDATE tasks SET updated_at = datetime('now', '+7 hours'), comment_count = comment_count + 1 WHERE id = ?").bind(taskId),
     db.prepare("INSERT INTO task_activity (task_id, member_id, kind, body) VALUES (?, ?, 'comment', ?)").bind(taskId, by, body),
     bump(db),
     ...readBack(db, '?', taskId, true),
