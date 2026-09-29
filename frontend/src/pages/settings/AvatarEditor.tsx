@@ -14,8 +14,6 @@ import { useSetMyAvatar } from '../../services/queries';
 
 /** Side of the crop viewport on screen, in CSS pixels. */
 const VIEW = 240;
-const PAD = 16;
-const FRAME = VIEW + PAD * 2;
 
 interface Picked {
   bitmap: ImageBitmap;
@@ -209,7 +207,7 @@ export function AvatarEditor({ onClose }: { onClose: () => void }) {
               onPointerUp={endDrag}
               onPointerCancel={endDrag}
               onKeyDown={onKeyDown}
-              style={{ width: FRAME, height: FRAME }}
+              style={{ width: VIEW, height: VIEW }}
               className="relative cursor-grab touch-none select-none overflow-hidden rounded-2xl bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 active:cursor-grabbing"
             >
               <img
@@ -220,12 +218,12 @@ export function AvatarEditor({ onClose }: { onClose: () => void }) {
                 style={{
                   width: picked.bitmap.width * s,
                   height: picked.bitmap.height * s,
-                  left: FRAME / 2 - (picked.bitmap.width * s) / 2 + offset.x,
-                  top: FRAME / 2 - (picked.bitmap.height * s) / 2 + offset.y,
+                  left: VIEW / 2 - (picked.bitmap.width * s) / 2 + offset.x,
+                  top: VIEW / 2 - (picked.bitmap.height * s) / 2 + offset.y,
                 }}
               />
               {/* Dims everything outside the circle: what is inside is what is saved. */}
-              <div className="pointer-events-none absolute rounded-full shadow-[0_0_0_999px_rgba(2,6,23,0.55)] ring-2 ring-white/80" style={{ inset: PAD }} />
+              <div className="pointer-events-none absolute inset-0 rounded-full shadow-[0_0_0_999px_rgba(2,6,23,0.55)] ring-2 ring-inset ring-white/80" />
             </div>
           ) : (
             <Avatar name={name} url={member?.avatarUrl} className="h-40 w-40 text-5xl" />

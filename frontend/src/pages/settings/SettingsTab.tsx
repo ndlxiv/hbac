@@ -13,6 +13,7 @@ import { BanksPanel } from './BanksPanel';
 import { MailSettingsPanel } from './MailSettingsPanel';
 import { MembersPanel } from './MembersPanel';
 import { RolesPanel } from './RolesPanel';
+import { Spinner } from '../../components/ui/Spinner';
 
 // The public-site editor is big and only for site.manage: its own chunk, fetched when the tab opens.
 const SiteContentPage = lazy(() => import('../site-content/SiteContentPage').then((m) => ({ default: m.SiteContentPage })));
@@ -73,13 +74,13 @@ export function SettingsTab() {
       {tab === 'system' && <SystemTab />}
       {tab === 'email' && <MailSettingsPanel />}
       {tab === 'google' && (
-        <Suspense fallback={<Loader2 size={22} className="mx-auto my-10 animate-spin text-brand-500" />}>
+        <Suspense fallback={<Spinner />}>
           <GooglePanel />
         </Suspense>
       )}
       {tab === 'banks' && <BanksPanel />}
       {tab === 'site' && (
-        <Suspense fallback={<Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-500" />}>
+        <Suspense fallback={<Spinner />}>
           <SiteContentPage embedded />
         </Suspense>
       )}
@@ -124,7 +125,7 @@ function SystemTab() {
     }
   };
 
-  if (!form || !settings) return <Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-500" />;
+  if (!form || !settings) return <Spinner />;
 
   return (
     <div className="space-y-4">

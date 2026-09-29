@@ -6,6 +6,7 @@ import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useGoogleKeyAction, useGoogleSettings, useTestGoogleSheet } from '../../services/mail-queries';
+import { Spinner } from '../../components/ui/Spinner';
 
 const CONSOLE = {
   api: 'https://console.cloud.google.com/apis/library/sheets.googleapis.com',
@@ -71,7 +72,7 @@ export function GooglePanel() {
   const [dragging, setDragging] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
-  if (isPending || !g) return <Loader2 size={22} className="mx-auto my-10 animate-spin text-brand-500" />;
+  if (isPending || !g) return <Spinner />;
   const connected = g.source !== 'none';
   const showUpload = !connected || replacing;
 

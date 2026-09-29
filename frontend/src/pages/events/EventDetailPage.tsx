@@ -14,6 +14,7 @@ import { EventEditor } from './EventEditor';
 import { applyToReport } from './present-live';
 import { useLiveChannel } from './use-live-channel';
 import * as ui from '../../components/ui/styles';
+import { Spinner } from '../../components/ui/Spinner';
 
 const EMPTY: Record<Filter, string> = {
   all: 'Sự kiện chưa có ai được mời',
@@ -77,7 +78,7 @@ export function EventDetailPage() {
     return (data?.rows ?? []).filter((r) => (filter === 'all' || r.status === filter) && (!needle || fold(r.fullName).includes(needle)));
   }, [data, filter, q]);
 
-  if (isPending) return <Loader2 size={24} className="mx-auto my-12 animate-spin text-brand-500" />;
+  if (isPending) return <Spinner area="page" />;
   if (isError || !data) return <p className="py-12 text-center text-sm text-slate-400">Không tìm thấy sự kiện.</p>;
   const e = data.event;
 

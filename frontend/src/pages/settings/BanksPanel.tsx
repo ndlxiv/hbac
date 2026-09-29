@@ -7,6 +7,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { fold } from '../members/directory-filter';
 import { useBanksAdmin, useCreateBank, useDeleteBank, useUpdateBank } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
+import { Spinner } from '../../components/ui/Spinner';
 
 const FIELD = ui.field;
 
@@ -67,7 +68,7 @@ export function BanksPanel() {
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo mã, tên hoặc BIN" className={`${FIELD} pl-9`} />
       </label>
 
-      {isPending && <Loader2 size={20} className="mx-auto my-6 animate-spin text-brand-500" />}
+      {isPending && <Spinner />}
       {!isPending && shown.length === 0 && (
         <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-sm text-slate-400 dark:border-navy-700">
           {banks?.length ? 'Không có ngân hàng nào khớp.' : 'Chưa có ngân hàng nào. Thành viên sẽ không chọn được ngân hàng cho tài khoản của mình.'}

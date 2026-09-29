@@ -27,6 +27,7 @@ import { useMediaQuery } from '../../hooks/use-media-query';
 /** Re-renders only when what it shows changes, not on every keystroke elsewhere in the form. */
 const Preview = memo(PostPreview);
 import { useImageUploader } from './use-image-uploader';
+import { Spinner } from '../../components/ui/Spinner';
 
 const CATEGORIES: PostCategory[] = ['tin-tuc', 'thong-bao', 'su-kien'];
 const EXCERPT_MAX = 400;
@@ -654,7 +655,7 @@ export function PostEditorPage() {
   const id = postId ? Number(postId) : null;
   const { data, isPending, isError } = usePostForEdit(id);
   if (id === null) return <Editor key="new" post={null} />;
-  if (isPending) return <Loader2 size={24} className="mx-auto my-16 animate-spin text-brand-500" />;
+  if (isPending) return <Spinner area="page" />;
   if (isError || !data) return <p className="py-16 text-center text-sm text-slate-400">Không tìm thấy bài viết.</p>;
   return <Editor key={data.id} post={data} />;
 }

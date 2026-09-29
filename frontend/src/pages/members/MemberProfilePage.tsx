@@ -14,6 +14,7 @@ import { AvatarEditor } from '../settings/AvatarEditor';
 import { MyAttendanceCard } from '../events/MyAttendanceCard';
 import { ActivityPanel } from './ActivityPanel';
 import * as ui from '../../components/ui/styles';
+import { Spinner } from '../../components/ui/Spinner';
 
 const ACTION_LABEL: Record<RoleHistoryEntry['action'], string> = {
   grant: 'Nhận vai trò',
@@ -40,7 +41,7 @@ export function MemberProfilePage() {
   const avatarOf = useAvatarOf();
   const [editingAvatar, setEditingAvatar] = useState(false);
 
-  if (isPending) return <Loader2 size={24} className="mx-auto my-12 animate-spin text-brand-500" />;
+  if (isPending) return <Spinner area="page" />;
   if (isError || !p) return <p className="py-12 text-center text-sm text-slate-400">Không tìm thấy thành viên.</p>;
 
   return (

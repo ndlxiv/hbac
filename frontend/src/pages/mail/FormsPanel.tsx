@@ -8,6 +8,7 @@ import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCheckSheet, useGoogleStatus, useMailFormAction, useMailForms } from '../../services/mail-queries';
+import { Spinner } from '../../components/ui/Spinner';
 
 const when = (iso: string | null) => {
   const m = iso && /^\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
@@ -204,7 +205,7 @@ export function FormsPanel() {
         <button type="button" onClick={() => setEditing('new')} disabled={!google?.configured} className={ui.button.primary}><Plus size={16} /> Thêm form</button>
       </div>
       {isPending ? (
-        <Loader2 size={22} className="mx-auto my-10 animate-spin text-brand-500" />
+        <Spinner />
       ) : !forms?.length ? (
         <p className={`${ui.card} text-center text-sm text-slate-400`}>Chưa có form nào.</p>
       ) : (

@@ -1,5 +1,5 @@
 import { canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
-import { Archive, ArchiveRestore, Eye, FolderPlus, Link2, Loader2, MessageSquare, Plus, Search, SquareKanban, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, Eye, FolderPlus, Link2, MessageSquare, Plus, Search, SquareKanban, Users, X } from 'lucide-react';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
@@ -13,6 +13,7 @@ import { TaskDialog } from './TaskDialog';
 import { TaskEditor } from './TaskEditor';
 import { useTaskMover } from './use-task-mover';
 import * as ui from '../../components/ui/styles';
+import { Spinner } from '../../components/ui/Spinner';
 
 /** Memoised: a drag, a column highlight or a refetch re-renders only the cards that changed. */
 const Card = memo(function Card({ card, projectName, today, dragging, locked, onOpen, onDragStart, onDragEnd }: {
@@ -209,7 +210,7 @@ export function TasksPage() {
         </div>
       </div>
 
-      {isPending && <Loader2 size={22} className="mx-auto my-10 animate-spin text-brand-500" />}
+      {isPending && <Spinner />}
 
       {!isPending && (
         <>

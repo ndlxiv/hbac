@@ -1,5 +1,5 @@
 import { DOC_CATEGORY_LABEL } from '@hbac/contract';
-import { ArrowLeft, Link2, ListTree, Loader2, Lock, Pencil, Pin } from 'lucide-react';
+import { ArrowLeft, Link2, ListTree, Lock, Pencil, Pin } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
@@ -11,6 +11,7 @@ import { TaskLinkRow } from '../tasks/TaskBits';
 import { DocMarkdown } from './DocMarkdown';
 import { CATEGORY_LOOK } from './DocsPage';
 import { outline, type OutlineItem } from './doc-outline';
+import { Spinner } from '../../components/ui/Spinner';
 
 const vnDate = (iso: string) =>
   new Date(iso).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -48,7 +49,7 @@ export function DocPage() {
     </Link>
   );
 
-  if (isPending) return <Loader2 size={22} className="mx-auto my-10 animate-spin text-brand-500" />;
+  if (isPending) return <Spinner area="page" />;
   if (isError || !doc) {
     return (
       <div className="mx-auto max-w-3xl space-y-4">

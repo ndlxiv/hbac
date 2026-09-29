@@ -55,7 +55,7 @@ export const pages = Object.fromEntries(
 
 /** What a signed-in member is likely to open next. Heavy admin-only screens
  *  (Dashboard with its charts) are left to load when opened. */
-const MEMBER_SET: PageName[] = ['AppLayout', 'Portal', 'CreateBill', 'Approvals', 'NotificationsPage', 'SettingsTab'];
+const MEMBER_SET: PageName[] = ['AppLayout', 'Portal', 'CreateBill', 'Approvals', 'NotificationsPage', 'SettingsTab', 'TasksPage', 'EventsPage', 'DocsPage', 'MemberProfilePage'];
 
 let publicPrefetched = false;
 

@@ -7,6 +7,7 @@ import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCampaigns, useCreateCampaign } from '../../services/mail-queries';
+import { Spinner } from '../../components/ui/Spinner';
 
 export const STATUS_LABEL: Record<CampaignStatus, string> = { draft: 'Nháp', sending: 'Đang gửi', paused: 'Tạm dừng', done: 'Đã gửi' };
 export const STATUS_CLASS: Record<CampaignStatus, string> = {
@@ -112,7 +113,7 @@ export function MailPage() {
       )}
       <div className={`${ui.card} !p-0 overflow-hidden`}>
         {isPending ? (
-          <Loader2 size={22} className="mx-auto my-10 animate-spin text-brand-500" />
+          <Spinner />
         ) : !shown.length ? (
           <p className="px-4 py-10 text-center text-sm text-slate-400">{data?.length ? 'Không có đợt gửi nào khớp.' : 'Chưa có đợt gửi nào.'}</p>
         ) : (

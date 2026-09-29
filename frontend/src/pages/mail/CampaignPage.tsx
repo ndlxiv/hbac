@@ -15,6 +15,7 @@ import { alignLines, diffRange, insertBlock, isLinkTarget, prefixLines, wrap, ty
 import { hasFormatting, htmlToMarkdown } from '../../lib/paste-markdown';
 import { useCampaign, useCampaignAction, useCampaignPreview, useSaveCampaign } from '../../services/mail-queries';
 import { STATUS_CLASS, STATUS_LABEL } from './MailPage';
+import { Spinner } from '../../components/ui/Spinner';
 
 function Tool({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
   return (
@@ -347,7 +348,7 @@ export function CampaignPage() {
     return () => window.clearTimeout(t);
   }, [fast]);
   const { data, isPending, isError } = useCampaign(id, fast);
-  if (isPending) return <Loader2 size={24} className="mx-auto my-16 animate-spin text-brand-500" />;
+  if (isPending) return <Spinner area="page" />;
   if (isError || !data) return <p className="py-16 text-center text-sm text-slate-400">Không tìm thấy đợt gửi.</p>;
   return <Editor key={data.id} c={data} onActed={() => setFast(true)} />;
 }

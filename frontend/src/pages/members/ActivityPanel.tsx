@@ -1,9 +1,10 @@
 import { ACTIVITY_PERIOD_LABEL, type ActivityPeriod, type MemberActivity } from '@hbac/contract';
-import { CalendarCheck, CheckCircle2, Loader2, Wallet } from 'lucide-react';
+import { CalendarCheck, CheckCircle2, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import * as ui from '../../components/ui/styles';
 import { useMemberActivity } from '../../services/queries';
 import { monthLabel, onTimeRate, pct, rateTone, vnd } from './activity-format';
+import { Spinner } from '../../components/ui/Spinner';
 
 const PERIODS = Object.keys(ACTIVITY_PERIOD_LABEL) as ActivityPeriod[];
 
@@ -105,7 +106,7 @@ export function ActivityPanel({ memberId }: { memberId: string }) {
   return (
     <div className="space-y-4" data-testid="activity-panel">
       <PeriodPicker value={period} onChange={setPeriod} />
-      {isPending && <Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-500" />}
+      {isPending && <Spinner />}
       {isError && <p className="py-8 text-center text-sm text-slate-400">Không tải được số liệu</p>}
       {a && (
         <>

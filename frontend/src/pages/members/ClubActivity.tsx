@@ -1,5 +1,5 @@
 import type { ActivityPeriod } from '@hbac/contract';
-import { ArrowDown, ArrowUp, Download, Loader2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
@@ -8,6 +8,7 @@ import { Avatar } from '../../components/ui/Avatar';
 import { useAvatarOf, useClubActivity } from '../../services/queries';
 import { onTimeRate, pct, rateTone, sortRows, vnd, type SortKey } from './activity-format';
 import { PeriodPicker } from './ActivityPanel';
+import { Spinner } from '../../components/ui/Spinner';
 
 const TONE: Record<ReturnType<typeof rateTone>, string> = {
   good: 'text-emerald-600 dark:text-emerald-400',
@@ -53,7 +54,7 @@ export function ClubActivity() {
         </button>
       </div>
       {isPending ? (
-        <Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-500" />
+        <Spinner />
       ) : (
         <div className={`${ui.card} !p-0 overflow-x-auto`}>
           <table className="w-full min-w-[640px] text-sm">
