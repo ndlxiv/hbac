@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan AG:** Thành viên trong Cài đặt: lọc, sắp xếp, cột Trạng thái, chọn nhiều người, gửi mail đặt lại mật khẩu bằng link, nhập danh sách từ CSV/XLSX (yêu cầu 29/09/2026, CHỜ DUYỆT)
 - **Plan AF:** Kết nối Google Sheet ngay trên web, không cần chạy lệnh (yêu cầu 29/09/2026, ĐÃ LÀM: Cài đặt → Google, test 12/12, lên staging)
 - **Plan AE:** Tối ưu toàn web theo từng tính năng, từ nghiên cứu `docs/optimization-research.md` (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM cả 4 đợt, mỗi mục một commit, lên staging; 2.2 chờ anh bật Image transformations)
 - **Plan AD:** Gửi mail: hoàn thiện UX theo luồng người dùng và tối ưu hiệu năng gửi (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM, test 28/28 trên bản local)
@@ -32,6 +33,110 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AG: Thành viên trong Cài đặt (CHỜ DUYỆT)
+
+Yêu cầu 29/09/2026: "Thêm sort và filter vào thành viên trong Setting (thao tác trên thành viên là gửi mail đặt
+lại mật khẩu, không phải là gửi mỗi mã đặt mật khẩu như hiện tại). Hỗ trợ thêm nhanh danh sách thành viên vào bằng
+file csv, xlsx. Để trạng thái hoạt động của thành viên là 1 cột cạnh cột vai trò." Thêm: "thao tác chọn nhiều thành
+viên cùng 1 lúc".
+
+## Hiện trạng
+
+- `MembersPanel.tsx`: một ô tìm theo tên; bảng 3 cột (Thành viên | Vai trò | Thao tác). Trạng thái là huy hiệu dính
+  sau tên. Không lọc, không sắp xếp, mỗi lần chỉ thao tác một người.
+- "Gửi mã đặt mật khẩu" (`adminInviteReset`) gọi đúng luồng Quên mật khẩu: mã 6 số, sống **10 phút**, cách nhau 60 s,
+  và cả hệ thống tối đa **30 mã mỗi giờ**. Người nhận phải tự mở trang, chọn Quên mật khẩu, gõ email rồi gõ mã. Gửi cho
+  cả CLB (74 người) sẽ bị chặn sau người thứ 30.
+- Thêm thành viên: từng người (họ tên + email). Contract đã có `parseMemberList` (dán danh sách, dùng ở bước chuyển
+  gen) và `parseTable` (CSV / dán từ Excel, dùng ở Gửi mail). Chưa có gì đọc `.xlsx`.
+
+## 1. Lọc, sắp xếp, cột Trạng thái
+
+- Thanh công cụ: ô tìm (tên hoặc email, không dấu vẫn tìm được), và 3 bộ lọc:
+  **Trạng thái** (Tất cả · Đang hoạt động · Cựu thành viên · Đã khoá), **Vai trò** (Tất cả · Không có vai trò ·
+  từng vai trò), **Gen** (Tất cả · từng gen). Bộ lọc nằm trên URL (`/settings?tab=members&status=alumni&role=3`), nên
+  tải lại hay chia sẻ link vẫn giữ.
+- Sắp xếp bằng cách bấm tiêu đề cột trên máy tính (bấm lần nữa để đảo chiều), ô chọn "Sắp xếp" trên điện thoại:
+  Tên (A → Z theo tên, kiểu Việt Nam: "Lê Minh Cường" xếp theo "Cường"), Mới thêm nhất, Gen, Trạng thái, Vai trò.
+- Bảng mới: ☐ | Thành viên (ảnh, tên, email, gen) | Vai trò | **Trạng thái** | Thao tác. Cột Trạng thái là một nhãn:
+  Đang hoạt động (xanh), Cựu thành viên (vàng), Đã khoá (đỏ). Dòng đếm "Hiện 12 / 74 người" cạnh bộ lọc.
+- Logic lọc và sắp xếp là hàm thuần `pages/settings/member-table.ts`, có unit test.
+
+## 2. Gửi mail đặt lại mật khẩu (thay cho "Gửi mã")
+
+- Thao tác đổi tên thành **"Gửi mail đặt lại mật khẩu"**. Mail có nút "Đặt mật khẩu" dẫn tới
+  `https://hbac.io.vn/login?reset=<mã>`; bấm vào là thấy ngay ô Mật khẩu mới / Nhập lại (kèm ô xác minh chống bot),
+  không phải gõ email hay mã.
+- Link: 32 byte ngẫu nhiên; KV chỉ lưu **băm** của nó (lộ KV cũng không dùng được), gắn với thành viên, **dùng một lần**,
+  sống **24 giờ** (xem câu 2). Gửi link mới thì link cũ hết hiệu lực. Đặt xong: tăng `token_version` (đăng xuất mọi
+  thiết bị khác), đăng nhập luôn như sau khi đặt mật khẩu bằng mã.
+- Vẫn qua `assertMayManageMember`: không gửi được cho người có quyền cao hơn mình (nếu không, `members.manage` đặt lại
+  được mật khẩu của Quản trị viên). Chỉ gửi cho tài khoản không bị khoá.
+- Giới hạn riêng, không ăn vào 30 mã/giờ của Quên mật khẩu: mỗi người 1 mail / 60 s; mail đi theo đợt 15 người như
+  thông báo kèm email (giới hạn subrequest của Worker), gặp hạn mức mail thì dừng và báo "gửi tiếp sau".
+- "Quên mật khẩu" tự làm ở màn đăng nhập **giữ nguyên** mã 6 số.
+- Staging: mọi mail vẫn về `MAIL_REDIRECT_TO`; link trong mail trỏ về staging.
+
+## 3. Chọn nhiều thành viên cùng lúc
+
+- Ô chọn ở mỗi dòng và ô "Chọn tất cả" ở tiêu đề (chọn tất cả **những người đang hiện theo bộ lọc**, ghi rõ "Đã chọn
+  12"). Khi có người được chọn, một thanh nổi dưới màn hình hiện các thao tác:
+  **Gửi mail đặt lại mật khẩu** · **Thêm vai trò** · **Gỡ vai trò** · **Chuyển thành cựu thành viên** ·
+  **Khoá / Mở khoá** · Bỏ chọn.
+- Mỗi thao tác hỏi xác nhận một lần (kèm số người), rồi chạy **từng người một qua đúng action và luật hiện có**
+  (chặn vượt quyền, luôn còn một Quản trị viên, không tự khoá mình). Hộp tiến độ: xong / lỗi từng người kèm lý do
+  ("Không thể gỡ vai trò Quản trị viên cuối cùng"). Một người bị từ chối không chặn những người còn lại.
+- Không có action hàng loạt mới phía server cho vai trò, trạng thái, khoá: dùng lại action từng người nên mọi luật an
+  toàn giữ nguyên, không phải viết lại. Riêng mail đặt lại mật khẩu có action theo lô (mục 2).
+- Thao tác rời CLB hàng loạt vẫn khuyên dùng trình chuyển gen nếu đang đổi gen (có bàn giao vai trò); ở đây chỉ là
+  công tắc như `LeaveSheet`.
+
+## 4. Nhập danh sách từ CSV hoặc XLSX
+
+- Nút **"Nhập từ file"** cạnh "Thêm thành viên": chọn `.csv` hoặc `.xlsx` (hoặc dán từ Excel / Google Sheets).
+- Đọc cột theo tiêu đề nếu có ("Họ tên" / "Họ và tên" / "Tên" / "Name", "Email" / "Mail", có thể thêm "Gen"
+  thì bỏ qua), không có tiêu đề thì theo đúng luật của `parseMemberList` (ô có @ là email, phần còn lại là tên).
+- **Xem trước** trước khi thêm: bảng các dòng sẽ thêm, các dòng **bỏ qua** kèm lý do (email đã có người dùng, trùng
+  trong file, thiếu tên, email sai), tổng số. Có ô "Gửi mail mời đặt mật khẩu" (dùng link ở mục 2, xem câu 3).
+- Server: action mới `addMembers(list, sendInvites)`, quyền `members.manage`, tối đa 300 dòng một lần. Kiểm tra lại
+  mọi dòng (không tin trình duyệt), chèn nhiều dòng một câu lệnh trong **một** `db.batch` (giới hạn 100 tham số
+  của D1), không cấp vai trò nào, vào gen hiện tại như "Thêm thành viên". Trả về số đã thêm và danh sách bỏ qua.
+- Đọc XLSX **ngay trong trình duyệt**, file không lên server. Chỉ đọc sheet đầu, giá trị chữ và số (xem câu 4).
+
+## Ranh giới và bảo mật
+
+- Luồng đặt mật khẩu bằng link cần **một action công khai mới** (người bấm link chưa đăng nhập):
+  `resetPasswordWithLink(token, newPassword, captcha)`, `POST /auth/reset-password`. Danh sách action công khai
+  lên 7 và test `public endpoints` phải sửa theo: đây là thay đổi ranh giới, cần duyệt rõ (câu 1). Action này kiểm
+  tra Turnstile trước, chỉ đọc KV theo băm của link và bảng `members` theo id trong đó, không trả gì về người khác.
+- Không thêm quyền mới: mọi thứ vẫn là `members.manage`.
+
+## Kiểm thử
+
+- Unit: lọc / sắp xếp (tên Việt, không dấu), đọc CSV và XLSX (tiêu đề, không tiêu đề, dòng lỗi, ô số), link đặt lại
+  (hết hạn, dùng hai lần, link cũ sau khi gửi link mới, người bị khoá), `addMembers` (trùng email trong file và với
+  CSDL, quá 300 dòng, không cấp vai trò), chọn nhiều bị từ chối một phần.
+- Test ranh giới: danh sách action công khai mới, action đặt lại chỉ đọc KV + `members`.
+- Playwright ở local: lọc, sắp xếp, chọn nhiều + thao tác, nhập file CSV và XLSX thật, bấm link trong mail (bắt mail
+  ở local), 1280 px sáng/tối và 390 px. Không có migration D1.
+
+## Công sức
+
+Khoảng một ngày làm việc, 4 commit theo 4 mục trên. Nhánh `feat/members-admin` (tách từ `feat/avatars` để bảng dùng
+ảnh đại diện).
+
+## Cần chốt
+
+1. **Action công khai thứ 7** cho link đặt lại mật khẩu (đề xuất: đồng ý). Cách khác giữ 6 action: nhét link vào
+   `setPasswordWithCode` (email + "mã" dài), nhưng lẫn hai loại mã vào một chỗ, khó kiểm tra hơn.
+2. **Thời hạn link**: 24 giờ (đề xuất), hay 72 giờ / 7 ngày?
+3. **Mail mời khi nhập từ file**: gửi link đặt mật khẩu (đề xuất, sống 7 ngày cho người mới) thay cho mail chào
+   hiện nay (chỉ chào, người mới phải tự bấm Quên mật khẩu)? Nếu đồng ý, bước chuyển gen cũng dùng mail mới này.
+4. **Đọc XLSX**: tự viết bộ đọc nhỏ (đề xuất: không thêm thư viện, khoảng 100 dòng, chỉ tải khi chọn file .xlsx),
+   hay dùng thư viện `read-excel-file` (~25 KB, đọc đủ kiểu ô hơn)?
 
 ---
 
