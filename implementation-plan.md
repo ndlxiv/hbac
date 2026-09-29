@@ -53,6 +53,20 @@
 | Người khác thấy thay đổi | 15–18 s | tin tới bảng 10–100 ms sau khi máy chủ trả lời (tổng ~0,3–0,6 s) |
 | Sau mỗi thao tác | tải lại cả bảng (tới 1000 thẻ) và việc đang mở | chỉ đọc lại số việc trên menu |
 
+Benchmark 29/09 (staging, 20 dự án × 25 việc, ~1.500 dòng bình luận/lịch sử; bản cũ và mới deploy xen kẽ, cả 4 lần
+đo cùng đi qua trạm Singapore; trung vị):
+
+| | Cũ | Mới |
+|---|---|---|
+| Người gửi thấy bình luận của mình | 0,80 s | 0,03 s (máy chủ xác nhận sau 0,30 s) |
+| Người khác (đang mở việc) thấy bình luận | 14,5 s (11–16 s) | 0,30 s |
+| Người khác thấy việc chuyển cột trên bảng | 14,2 s (11–16 s) | 0,37 s |
+| Mở việc: tiêu đề hiện | 0,33 s | 0,06 s |
+| Máy chủ trả lời: bình luận / chuyển cột | 0,49 / 0,38 s | 0,30 / 0,28 s |
+| Máy chủ trả lời: sửa / tạo / xoá | 0,59 / 0,68 / 0,60 s | 0,30 / 0,29 / 0,30 s |
+| 10 người bình luận cùng lúc (50 lần) | 0,72 s mỗi lần, xong sau 4,1 s | 0,50 s mỗi lần, xong sau 2,5 s |
+| Tải cả bảng (500 việc, 188 KB) / hỏi "có gì đổi" | 0,25 / 0,19 s | 0,24 / 0,18 s |
+
 Kiểm thử: 2 trình duyệt cùng lúc trên staging (chuyển cột, việc mới, bình luận khi đang mở việc, xoá, đổi tên
 dự án, mất mạng rồi có lại, tắt công tắc) đều đạt; khoá tài khoản thì kết nối bị đóng ngay (local).
 Sửa và tạo việc vẫn chờ máy chủ (~0,3 s) để không mất nội dung đang nhập khi bị từ chối (lệch nhỏ so với 2.2).
