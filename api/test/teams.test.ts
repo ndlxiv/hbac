@@ -42,3 +42,27 @@ describe('sanitizeTeam', async () => {
     expect(() => sanitizeMemberIds(Array.from({ length: TEAM_MOVE_MAX + 1 }, (_, i) => i + 1))).toThrow();
   });
 });
+
+describe('"Theo ban" (Plan AL 5)', async () => {
+  const { sanitizeAudience, audienceLabel } = await import('../src/domain/inbox');
+  const { inAudience } = await import('../src/domain/checkin');
+  const member = { id: 7, status: 'active', active: true, roleIds: [2], teamId: 3 };
+
+  it('is a kind of audience, with at least one team', () => {
+    expect(sanitizeAudience({ kind: 'teams', teamIds: ['3', 3, 4] })).toEqual({ kind: 'teams', teamIds: [3, 4] });
+    expect(() => sanitizeAudience({ kind: 'teams', teamIds: [] })).toThrow('Chọn ít nhất một ban.');
+    expect(() => sanitizeAudience({ kind: 'teams', teamIds: ['x'] })).toThrow();
+  });
+
+  it('reaches the members of those teams, never alumni or the locked', () => {
+    expect(inAudience({ kind: 'teams', teamIds: [3] }, member)).toBe(true);
+    expect(inAudience({ kind: 'teams', teamIds: [4] }, member)).toBe(false);
+    expect(inAudience({ kind: 'teams', teamIds: [3] }, { ...member, teamId: null })).toBe(false);
+    expect(inAudience({ kind: 'teams', teamIds: [3] }, { ...member, status: 'alumni' })).toBe(false);
+    expect(inAudience({ kind: 'teams', teamIds: [3] }, { ...member, active: false })).toBe(false);
+  });
+
+  it('is labelled with the teams\' names', () => {
+    expect(audienceLabel({ kind: 'teams', teamIds: [3, 9] }, [], [{ id: 3, name: 'Chuyên môn' }])).toBe('Ban: Chuyên môn, #9 (đã xoá)');
+  });
+});

@@ -79,7 +79,7 @@ export const PERMISSIONS = {
   },
   'notifications.send': {
     label: 'Gửi thông báo',
-    description: 'Soạn và gửi thông báo cho cả CLB, theo vai trò hoặc từng người.',
+    description: 'Soạn và gửi thông báo cho cả CLB, theo ban, theo vai trò hoặc từng người.',
     group: 'Nội dung',
   },
   'settings.manage': {

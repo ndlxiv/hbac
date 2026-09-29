@@ -11,6 +11,7 @@ import {
 import { countUnread, listInbox, markRead } from '../db/notifications';
 import { getConfigValue } from '../db/config';
 import { listRoleSummaries } from '../db/roles';
+import { listTeams } from '../db/teams';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { clubName, mailProblem, openMailSession } from '../mail/send';
@@ -106,7 +107,7 @@ export function sanitizeAnnouncement(raw: unknown): AnnouncementInput {
 }
 
 export function sanitizeAudience(raw: unknown): Audience {
-  const a = (raw ?? {}) as { kind?: unknown; memberIds?: unknown; roleIds?: unknown };
+  const a = (raw ?? {}) as { kind?: unknown; memberIds?: unknown; roleIds?: unknown; teamIds?: unknown };
   if (a.kind === 'all') return { kind: 'all' };
   const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map(Number))] : []);
   if (a.kind === 'members') {
@@ -124,19 +125,25 @@ export function sanitizeAudience(raw: unknown): Audience {
     }
     return { kind: 'roles', roleIds };
   }
+  if (a.kind === 'teams') {
+    const teamIds = ids(a.teamIds);
+    if (teamIds.length === 0 || teamIds.some((n) => !Number.isInteger(n) || n <= 0)) throw badRequest('Chọn ít nhất một ban.');
+    return { kind: 'teams', teamIds };
+  }
   throw badRequest('Người nhận không hợp lệ.');
 }
 
-export function audienceLabel(a: Audience, roles: Pick<RoleSummary, 'id' | 'name'>[]): string {
+export function audienceLabel(a: Audience, roles: Pick<RoleSummary, 'id' | 'name'>[], teams: Array<{ id: number; name: string }> = []): string {
   if (a.kind === 'all') return 'Cả CLB';
   if (a.kind === 'members') return `${a.memberIds.length} thành viên`;
+  if (a.kind === 'teams') return `Ban: ${a.teamIds.map((id) => teams.find((t) => t.id === id)?.name ?? `#${id} (đã xoá)`).join(', ')}`;
   const names = a.roleIds.map((id) => roles.find((r) => r.id === id)?.name ?? `#${id} (đã xoá)`);
   return `Vai trò: ${names.join(', ')}`;
 }
 
 export async function listAnnouncements(env: Env): Promise<Announcement[]> {
-  const [rows, roles] = await Promise.all([listAnnouncementRows(env.DB), listRoleSummaries(env.DB)]);
-  return rows.map((r) => ({ ...r, audienceLabel: audienceLabel(r.audience, roles) }));
+  const [rows, roles, teams] = await Promise.all([listAnnouncementRows(env.DB), listRoleSummaries(env.DB), listTeams(env.DB)]);
+  return rows.map((r) => ({ ...r, audienceLabel: audienceLabel(r.audience, roles, teams) }));
 }
 
 export async function sendAnnouncement(env: Env, me: Me, raw: unknown): Promise<Announcement> {

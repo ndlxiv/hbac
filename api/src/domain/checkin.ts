@@ -37,11 +37,12 @@ export function attendanceStatus(checkedInMs: number | null, startsAt: string, l
 /** Whether a member is in an audience, from what we already know about them (no query). */
 export function inAudience(
   audience: Audience,
-  member: { id: number; status: string; active: boolean; roleIds: number[] },
+  member: { id: number; status: string; active: boolean; roleIds: number[]; teamId: number | null },
 ): boolean {
   if (!member.active || member.status !== 'active') return false;
   if (audience.kind === 'all') return true;
   if (audience.kind === 'members') return audience.memberIds.map(Number).includes(member.id);
+  if (audience.kind === 'teams') return member.teamId !== null && audience.teamIds.includes(member.teamId);
   return audience.roleIds.some((r) => member.roleIds.includes(r));
 }
 
