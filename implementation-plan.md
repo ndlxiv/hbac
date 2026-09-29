@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (`main` `1e0e4ea`), migration tới 0028 ở cả hai.
 
+- **Plan AL:** Ban (nhóm) tách khỏi vai trò: vai trò mang quyền, Ban chỉ để phân loại và lọc nhanh thành viên (yêu cầu 30/09/2026, CHỜ DUYỆT)
 - **Plan AK:** Công việc mở tức thì: nhớ bảng và các việc vừa xem trên trình duyệt, tải trước khi di chuột hoặc chạm (yêu cầu 29/09/2026, ĐÃ DUYỆT mục 1 và 2, ĐÃ LÀM, nhánh `feat/tasks-cache`, lên staging, ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AJ:** Công việc thời gian thực, không cần F5: thao tác và bình luận hiện ngay, người khác thấy dưới 1 giây, máy chủ ghi nhanh (yêu cầu 29/09/2026, ĐÃ DUYỆT, ĐÃ LÀM đợt 1–3, mỗi mục một commit, nhánh `feat/tasks-realtime`, lên staging 29/09 (migration 0028 đã áp trên staging); đợt 4 chưa cần, ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AI:** Tạo bill gọn trong một màn hình, người đã chọn lên đầu, xác nhận trước khi tạo (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging (kiểm 29/09), ĐÃ LÊN PRODUCTION 30/09)
@@ -39,6 +40,65 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AL: Ban tách khỏi vai trò (CHỜ DUYỆT)
+
+Yêu cầu 30/09/2026: "Một người có thể có nhiều role, mỗi role có những quyền khác nhau được gắn với role đó. Ban
+(Group) chỉ là một hình thức filter thành viên (không đồng nghĩa với quyền hạn), thường dùng trong các tính năng cần
+phân loại nhanh nhiều user." Các ban hiện có: **Chuyên môn, Đối ngoại & Sự kiện, Truyền thông, Chủ nhiệm, Cố vấn**.
+
+## Hiện trạng
+
+- Vai trò và quyền đã đúng mô hình: nhiều vai trò mỗi người, quyền là hợp các vai trò (RBAC, 25/09).
+- **Chưa có Ban**. Vai trò đang bị dùng thay cho ban ở hai chỗ: người nhận "Theo vai trò" của thông báo và sự kiện, và
+  nút "Thêm cả ban" trong dự án (thêm người giữ một vai trò).
+- Production có 3 vai trò: Quản trị viên (7 người), Thủ quỹ (0), Ban truyền thông (0, có quyền sửa trang công khai).
+  Chưa ai giữ vai trò kiểu "ban" nên không phải chuyển dữ liệu.
+- Tài liệu còn ghi ngược mô hình: quyết định 25/09 "ban theo khoá là vai trò", quyết định 28/09 "Trưởng/Phó ban xem
+  thống kê ban mình" (ban mang quyền xem), Plan U phần 1 (chức vụ kèm đề xuất cấp vai trò).
+
+## Làm gì (mỗi mục một commit)
+
+1. **Dữ liệu** (migration 0029, chỉ thêm): bảng `groups` (tên duy nhất không phân biệt hoa thường tiếng Việt như tên vai
+   trò, mô tả, thứ tự, lưu trữ) và `group_members` (ban, thành viên, ngày vào, ngày rời: lịch sử giữ cho BI của Plan U).
+   Tạo sẵn 5 ban anh nêu. **Không có cột quyền nào**; Ban không có chức vụ.
+2. **Ranh giới quyền, khoá bằng test**: không file kiểm quyền nào (`rbac.ts`, `roles.ts`, `auth.ts`, router, `docAccess`,
+   `taskAccess`) đọc bảng Ban; thêm, bớt ai khỏi Ban không đổi quyền của họ.
+3. **Quản lý Ban** ở Cài đặt → tab **Ban** (quyền: câu 2): tạo, đổi tên, sắp xếp, lưu trữ; xếp người vào ban.
+   Ở Cài đặt → Thành viên: cột và bộ lọc **Ban**, và hành động hàng loạt "Thêm vào ban / Bỏ khỏi ban" cho những người đã chọn
+   (đi cùng các hành động hàng loạt sẵn có của Plan AG).
+4. **Dùng Ban để lọc nhanh**:
+   - Người nhận thông báo và sự kiện: thêm kiểu **"Theo ban"**. "Theo vai trò" giữ nguyên, vì gửi cho đúng người giữ một
+     chức năng (Thủ quỹ, Quản trị viên) vẫn cần. Cựu thành viên vẫn không bao giờ nhận, dù ở ban nào.
+   - Dự án: "Thêm cả ban" lấy theo **Ban** thay vì vai trò (vẫn thêm một lần, không tự đồng bộ, như quyết định 27/09).
+   - Thống kê → Thành viên: lọc theo Ban (chỉ lọc bảng mà người xem vốn đã được xem).
+   - Hồ sơ thành viên hiện các ban của họ. Mọi thành viên thấy tên ban và ai trong ban (không lộ gì hơn danh sách
+     thành viên hiện có).
+5. **Vòng đời**: rời CLB (một người hoặc trình chuyển gen) thì ghi ngày rời mọi ban, trừ khi câu 3 chọn giữ cựu thành
+   viên ở Ban Cố vấn. Trình chuyển gen chưa thêm bước xếp ban (làm sau nếu cần).
+6. **Tài liệu**: ghi quyết định mới vào `docs/decisions.md` (thay 2 quyết định cũ nêu trên), sửa CLAUDE.md phần RBAC,
+   sửa Plan U phần 1 cho khớp (Ban không chức vụ, không đề xuất cấp vai trò). Đề xuất đổi tên vai trò "Ban truyền thông"
+   thành **"Biên tập trang công khai"** để khỏi nhầm với Ban Truyền thông (anh có thể giữ tên cũ).
+
+## Cần anh chốt
+
+1. Một người thuộc **nhiều ban** được không? Em đề xuất có, vì Ban chỉ là nhãn để lọc.
+2. **Ai xếp người vào ban**: quyền `members.manage` sẵn có (em đề xuất), hay một quyền mới riêng cho Ban.
+3. **Cựu thành viên** có được ở Ban (ví dụ Ban Cố vấn) không?
+4. **Thống kê theo ban**: bỏ ý "Trưởng/Phó ban xem ban mình" (em đề xuất; Ban chỉ lọc cho người vốn đã có quyền xem),
+   hay giữ bằng một quyền của vai trò "xem thống kê ban mình".
+
+## Kiểm thử
+
+Test ranh giới quyền (mục 2); test người nhận "Theo ban" (cựu thành viên bị loại, ngày rời được tôn trọng); test tên ban
+trùng không phân biệt hoa thường tiếng Việt; trình duyệt trên staging: tạo ban, xếp người, lọc Thành viên, gửi thông báo
+theo ban, "Thêm cả ban" vào dự án; thêm người vào ban xong quyền của họ không đổi.
+
+## Công sức
+
+Khoảng 1–1,5 ngày.
 
 ---
 

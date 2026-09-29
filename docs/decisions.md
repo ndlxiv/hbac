@@ -8,6 +8,18 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-30: Roles carry permissions; a Ban (group) is only a filter
+
+- A member may hold several roles; each role carries its permissions, and a
+  member's permissions are the union of their roles'. Nothing else grants access.
+- A **Ban** (group) classifies members so that features acting on many people
+  can pick them quickly (recipients, adding to a project, filters). It grants no
+  permission and narrows none. The club's ban today: Chuyên môn, Đối ngoại & Sự
+  kiện, Truyền thông, Chủ nhiệm, Cố vấn.
+- This supersedes "the committee structure (ban theo khoá) is roles by nature"
+  (25/09/2026) and "Trưởng/Phó ban will see their team" (28/09/2026). Details and
+  open questions: Plan AL.
+
 ## 2026-09-29: Tasks in real time, simplified (Plan AJ)
 
 - Others' task changes and comments reach every open board in under a second,
