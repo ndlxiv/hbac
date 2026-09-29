@@ -91,31 +91,26 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
     const extra = (project?.members ?? []).filter((m) => !current.some((c) => c.memberId === m.memberId));
     return [...current, ...extra].sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi'));
   }, [appData, project]);
-  // "Thêm cả ban": every role current members hold, with its holders.
+  // "Thêm cả ban" (Plan AL): each current Ban with its current members, grouped by Ban, not by role.
   const teams = useMemo(() => {
-    const byRole = new Map<number, { name: string; ids: string[] }>();
-    for (const m of appData?.members ?? []) {
-      if (!m.active || m.status !== 'active') continue;
-      for (const r of m.roles) {
-        const t = byRole.get(r.id) ?? { name: r.name, ids: [] };
-        t.ids.push(m.memberId);
-        byRole.set(r.id, t);
-      }
-    }
-    return [...byRole.entries()].map(([id, t]) => ({ id, ...t })).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    const current = (appData?.members ?? []).filter((m) => m.active && m.status === 'active');
+    return (appData?.teams ?? [])
+      .filter((t) => !t.archivedAt)
+      .map((t) => ({ id: t.id, name: t.name, ids: current.filter((m) => m.teamId === t.id).map((m) => m.memberId) }))
+      .filter((t) => t.ids.length > 0);
   }, [appData]);
-  const addTeam = (roleId: number) => {
-    const team = teams.find((t) => t.id === roleId);
+  const addTeam = (teamId: number) => {
+    const team = teams.find((t) => t.id === teamId);
     if (!team) return;
     const fresh = team.ids.filter((id) => !roles.has(id));
-    if (fresh.length === 0) return toast.info(`Mọi người của ${team.name} đã có trong dự án`);
+    if (fresh.length === 0) return toast.info(`Mọi người của ban ${team.name} đã có trong dự án`);
     // Added once, as members; after that each person is adjusted by hand (decided 27/09/2026).
     setRoles((r) => {
       const next = new Map(r);
       for (const id of fresh) next.set(id, 'member');
       return next;
     });
-    toast.success(`Đã thêm ${fresh.length} người của ${team.name}`);
+    toast.success(`Đã thêm ${fresh.length} người của ban ${team.name}`);
   };
 
   const shown = useMemo(() => {
