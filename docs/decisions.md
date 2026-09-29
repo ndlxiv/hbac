@@ -8,6 +8,21 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-29: The check-in QR lives until the presentation is closed
+
+- The code shown on `/events/:id/present` works for as long as that screen is
+  open and dies only when it is closed. The 30 s life after the last keep-alive
+  is gone, and so is the keep-alive: the screen reads the list when it opens,
+  when its live socket (re)opens and when the code changes, and polls every 5 s
+  only while it has no live channel.
+- Why: a projector laptop that slept or lost Wi-Fi for half a minute silently
+  killed the code in front of a room of people, and the keep-alive was a
+  request every 5 to 15 s per open screen for nothing else.
+- Accepted: a tab that dies without closing (crash, battery) leaves its code
+  working until the screen is opened and closed again; a forwarded link works
+  for as long as the screen is up. A push lost in transit is no longer healed by
+  the next keep-alive; it shows on the next reconnect or reopen.
+
 ## 2026-09-29: Members in Cài đặt, password-reset links, CSV import (Plan AG)
 
 - **"Gửi mã đặt mật khẩu" became "Gửi mail đặt lại mật khẩu".** The mail holds a

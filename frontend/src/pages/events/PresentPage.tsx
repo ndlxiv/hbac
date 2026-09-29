@@ -6,7 +6,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { vnClock, wallTime } from '../../lib/format';
 import { useAvatarOf, useEvent, usePresentEvent } from '../../services/queries';
 import { Avatar } from '../../components/ui/Avatar';
-import { applyLive, keepAliveMs, mergeSnapshot, parseLive, reconnectDelay } from './present-live';
+import { POLL_MS, applyLive, mergeSnapshot, parseLive, reconnectDelay } from './present-live';
 
 /**
  * A ping on the live channel this often; no pong within PONG_WAIT_MS means the
@@ -117,7 +117,7 @@ function Qr({ text }: { text: string }) {
 export function PresentPage() {
   const id = Number(useParams().eventId);
   const navigate = useNavigate();
-  // The title only; the keep-alive below already brings the live numbers.
+  // The title only; the refresh below already brings the live numbers.
   const { data: detail } = useEvent(id, false);
   const present = usePresentEvent(id);
   const [state, setState] = useState<PresentState | null>(null);
@@ -135,13 +135,12 @@ export function PresentPage() {
     let socket: WebSocket | null = null;
     let ticket: string | null = null;
     let attempt = 0;
-    let retry = 0;
     let ping = 0;
     let pongDue = 0;
     let isLive = false;
-    // Pushed while a keep-alive is on its way: re-applied on top of its answer.
+    // Pushed while a refresh is on its way: re-applied on top of its answer.
     let inFlight: LiveMessage[] | null = null;
-    // One keep-alive at a time: a refresh or a reconnect during one asks for another after it,
+    // One refresh at a time: one asked for during another runs right after it,
     // instead of starting a second that would clear the first one's buffer under it.
     let running = false;
     let again = false;
@@ -151,9 +150,9 @@ export function PresentPage() {
       setLive(on);
     };
     /**
-     * Gives up on a connection at once: grey dot, keep-alive back to every 5 s,
-     * reconnect scheduled. Not waiting for onclose, which never comes while the
-     * network is down (the closing handshake cannot complete).
+     * Gives up on a connection at once: grey dot, the list polled again, a new
+     * ticket fetched and the socket reopened (1, 2, 4, then every 5 s). Not
+     * waiting for onclose, which never comes while the network is down.
      */
     const drop = (ws: WebSocket) => {
       if (socket !== ws) return;
@@ -166,26 +165,25 @@ export function PresentPage() {
       } catch {
         // Already closing.
       }
-      if (!stopped && ticket) retry = window.setTimeout(connect, reconnectDelay(attempt++));
+      if (!stopped) {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => void refresh(), Math.min(POLL_MS, reconnectDelay(attempt++)));
+      }
     };
     const connect = () => {
-      retry = 0;
       if (stopped || socket || !ticket) return;
       const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/live/events/${id}?ticket=${encodeURIComponent(ticket)}`);
       socket = ws;
       ws.onopen = () => {
-        const reconnected = attempt > 0;
         attempt = 0;
         markLive(true);
         ping = window.setInterval(() => {
           ws.send('ping');
           pongDue = window.setTimeout(() => drop(ws), PONG_WAIT_MS);
         }, PING_MS);
-        // Back after a drop: catch up with whoever checked in meanwhile, now rather than at the next keep-alive.
-        if (reconnected) {
-          window.clearTimeout(timer);
-          void tick();
-        }
+        // Whoever checked in between the last read and this socket opening: read once more, then only pushes.
+        window.clearTimeout(timer);
+        void refresh();
       };
       ws.onmessage = (e) => {
         if (e.data === 'pong') return window.clearTimeout(pongDue);
@@ -194,7 +192,7 @@ export function PresentPage() {
         if (msg.type === 'refresh') {
           // The code changed (another screen closed): show the new one at once.
           window.clearTimeout(timer);
-          return void tick();
+          return void refresh();
         }
         inFlight?.push(msg);
         setState((s) => (s ? applyLive(s, msg) : s));
@@ -202,7 +200,13 @@ export function PresentPage() {
       ws.onclose = () => drop(ws);
     };
 
-    const tick = async () => {
+    /**
+     * Reads the code, the whole list and a fresh ticket. Not a keep-alive: the
+     * code lives until the screen is closed. Called on opening, when the socket
+     * (re)opens and when the code changes; polled every 5 s only while there is
+     * no live channel, so the list never freezes.
+     */
+    const refresh = async () => {
       if (running) {
         again = true;
         return;
@@ -216,22 +220,23 @@ export function PresentPage() {
           setState(mergeSnapshot(s, pushed));
           setError(null);
           ticket = s.liveTicket;
-          // Switched off: close now, so the next keep-alive is already at the 5 s rhythm.
+          // Switched off: close now and poll instead.
           if (!ticket && socket) drop(socket);
-          else if (ticket && !socket && !retry) connect();
+          else if (ticket && !socket) connect();
         }
       } catch (e) {
         if (!stopped) setError(friendlyError(e));
       } finally {
         inFlight = null;
         running = false;
-        window.clearTimeout(timer);
-        // Sparse while pushes arrive, every 5 s otherwise: always well inside the code's 30 s life.
-        if (!stopped) timer = window.setTimeout(() => void tick(), again ? 0 : keepAliveMs(isLive));
+        if (!stopped && (again || !isLive)) {
+          window.clearTimeout(timer);
+          timer = window.setTimeout(() => void refresh(), again ? 0 : POLL_MS);
+        }
         again = false;
       }
     };
-    void tick();
+    void refresh();
     // Closing the tab: tell the server now (a small request survives the unload).
     const onHide = () => presentRef.current.mutate(false);
     window.addEventListener('pagehide', onHide);
@@ -244,7 +249,8 @@ export function PresentPage() {
     return () => {
       stopped = true;
       window.clearTimeout(timer);
-      window.clearTimeout(retry);
+      window.clearInterval(ping);
+      window.clearTimeout(pongDue);
       socket?.close();
       window.removeEventListener('pagehide', onHide);
       presentRef.current.mutate(false);

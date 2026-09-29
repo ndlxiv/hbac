@@ -19,9 +19,9 @@ export function applyLive(state: PresentState, msg: LiveMessage): PresentState {
 }
 
 /**
- * A keep-alive answer, plus whatever was pushed while it was on its way: the
+ * A refresh answer, plus whatever was pushed while it was on its way: the
  * answer may have been read before those check-ins were written, and replacing
- * the list with it would make a name blink out until the next keep-alive.
+ * the list with it would make a name blink out.
  */
 export function mergeSnapshot(snapshot: PresentState, pushedMeanwhile: readonly LiveMessage[]): PresentState {
   return pushedMeanwhile.reduce(applyLive, snapshot);
@@ -30,8 +30,8 @@ export function mergeSnapshot(snapshot: PresentState, pushedMeanwhile: readonly 
 /** Wait before reconnecting: 1, 2, 4, 8, 16, then 30 s. */
 export const reconnectDelay = (attempt: number) => Math.min(30_000, 1000 * 2 ** attempt);
 
-/** Keep-alive rhythm: sparse while pushes arrive, as before when they do not. Always well under the code's 30 s life. */
-export const keepAliveMs = (live: boolean) => (live ? 15_000 : 5_000);
+/** The list is polled this often only while there is no live channel; with one, pushes alone keep it. */
+export const POLL_MS = 5_000;
 
 /** Parses a frame from the channel; anything unexpected is ignored rather than trusted. */
 export function parseLive(data: unknown): LiveMessage | null {

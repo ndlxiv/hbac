@@ -209,7 +209,7 @@ in `shared/contract/src/time.ts`: `vnIso` (stored → ISO with `+07:00`, what th
 API sends), `vnMs`, `vnStamp`, `vnDate`, `vnDaysSince`. A test fails on any
 `'now'` in SQL without `'+7 hours'`, on a stored time sent out with `Z`, and on
 a migration from 0021 on that defaults to UTC. Epoch-based values (token expiry,
-the QR's 30 s life, live tickets) are timezone-free and unaffected.
+live tickets) are timezone-free and unaffected.
 
 Creating a bill needs a complete bank account (`bankComplete`: bank, number,
 owner) for its creator and its payer; the screen locks, the server refuses, and
@@ -362,17 +362,18 @@ clock), a late mark in minutes and an audience, the same `Audience` and
 `sanitizeAudience` as announcements (the UI shares `components/AudiencePicker`).
 Alumni are never in it.
 
-- The QR is valid **only while the presentation screen is open**
-  (`/events/:id/present`): opening it makes a random code; the screen calls
-  `presentEvent(id, true)` every 5 s and gets the live count in the same call;
-  closing it (button, leaving, closing the tab) calls `presentEvent(id, false)`.
-  Without a keep-alive for 30 s the code dies anyway (sleep, lost network).
+- The QR is valid **for as long as the presentation screen is open**
+  (`/events/:id/present`, decided 29/09/2026): opening it makes a random code,
+  and only closing it (button, leaving, closing the tab: `presentEvent(id,
+  false)`) kills it. There is no keep-alive and no 30 s life any more; a sleeping
+  projector keeps its code. A tab that dies without saying so (crash, battery)
+  leaves the code working until the screen is opened and closed again.
 - Small writes are sent with `keepalive` (http-transport) so that close still
   reaches the server when the tab is closed.
 - The QR is drawn in the browser (`qrcode-generator`, only in the present
   chunk); the code never goes to an outside QR service.
 - **Live channel (Plan T).** A check-in reaches the screen in tens of
-  milliseconds, not at the next keep-alive: one Durable Object per event
+  milliseconds: one Durable Object per event
   (`EventLive`, binding `EVENT_LIVE`, `live/event-live.ts`) holds the screens'
   WebSockets (hibernation, pings auto-answered), and `checkIn` /
   `setAttendance` push to it after the write through `env.defer`
@@ -383,20 +384,23 @@ Alumni are never in it.
   `index.ts` (not JSON) and **not public**: the ticket is HMAC-signed over
   `live.` + body (never interchangeable with a session token), names one event,
   lives 2 minutes, and only `presentEvent` and `getEvent` (both `events.manage`)
-  issue it, fresh with every keep-alive or read. Pushed lines carry id, name, time
+  issue it, fresh with every read. Pushed lines carry id, name, time
   and "late" only.
 - The event's report page (`/events/:id`) listens too (Plan AE 4.2,
   `use-live-channel.ts`): a pushed check-in turns its row present at once
   (`applyToReport`), and the report is polled every 30 s instead of 5 while the
   channel is up. The projector keeps its own socket code, untouched.
-- While the socket is up the keep-alive runs every 15 s instead of 5 (the code's
-  30 s life is unchanged) and still returns the whole list, so a lost push
-  heals itself. A ping every 10 s with no pong in 5 s drops the socket at once
-  (onclose never comes while the network is down): grey dot, back to every
-  5 s, reconnect with backoff, full catch-up on reconnect. Merging rules are
-  pure in `pages/events/present-live.ts`.
+- The screen reads `presentEvent(id, true)` (code, whole list, fresh ticket)
+  only on opening, when its socket (re)opens and on a `refresh` push; while the
+  socket is up nothing is polled, pushes alone keep the list. A ping every 10 s
+  with no pong in 5 s drops the socket at once (onclose never comes while the
+  network is down): grey dot, the list polled every 5 s, reconnect with a fresh
+  ticket (1, 2, 4, then every 5 s), full catch-up once it is back. One read at a
+  time (a second waits for the first), since two at once crashed the screen
+  ("reading 'reduce'", fixed 29/09/2026). Merging rules are pure in
+  `pages/events/present-live.ts`.
 - Switch: `system_config` `LIVE_CHECKIN_ENABLED = 'false'` turns the channel off
-  with no deploy; screens fall back to the 5 s keep-alive.
+  with no deploy; screens fall back to polling every 5 s.
 - The screen is QR | event and count | live list of everyone checked in
   (up to 200, newest on top, late ones marked); a new name slides in and the
   list returns to the top. The full-screen button turns into "Thu nhỏ".

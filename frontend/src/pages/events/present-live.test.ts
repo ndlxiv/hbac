@@ -1,6 +1,6 @@
 import type { PresentState } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { applyLive, applyToReport, keepAliveMs, mergeSnapshot, parseLive, reconnectDelay } from './present-live';
+import { applyLive, applyToReport, POLL_MS, mergeSnapshot, parseLive, reconnectDelay } from './present-live';
 
 const line = (memberId: string, fullName = `Người ${memberId}`) => ({ memberId, fullName, checkedInAt: '2026-09-28T12:00:00.000Z', late: false });
 const state = (ids: string[]): PresentState => ({ code: 'c', checkedInCount: ids.length, expectedCount: 10, recent: ids.map((i) => line(i)), liveTicket: 't' });
@@ -28,7 +28,7 @@ describe('applyLive', () => {
 });
 
 describe('mergeSnapshot', () => {
-  it('keeps a name pushed while the keep-alive was on its way', () => {
+  it('keeps a name pushed while a refresh was on its way', () => {
     const merged = mergeSnapshot(state(['1']), [{ type: 'checkin', ...line('2') }]);
     expect(merged.recent.map((r) => r.memberId)).toEqual(['2', '1']);
   });
@@ -41,9 +41,8 @@ describe('channel housekeeping', () => {
   it('backs off 1, 2, 4… up to 30 s', () => {
     expect([0, 1, 2, 3, 4, 5, 9].map(reconnectDelay)).toEqual([1000, 2000, 4000, 8000, 16000, 30000, 30000]);
   });
-  it('keeps the code alive well inside its 30 s life either way', () => {
-    expect(keepAliveMs(true)).toBeLessThan(30_000);
-    expect(keepAliveMs(false)).toBe(5000);
+  it('polls the list every 5 s, and only while there is no live channel', () => {
+    expect(POLL_MS).toBe(5000);
   });
   it('accepts only well-formed messages', () => {
     expect(parseLive('pong')).toBeNull();
