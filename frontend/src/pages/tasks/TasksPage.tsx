@@ -1,11 +1,10 @@
 import { canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
 import { Archive, ArchiveRestore, Eye, FolderPlus, Link2, MessageSquare, Plus, Search, SquareKanban, Users, X } from 'lucide-react';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useMediaQuery } from '../../hooks/use-media-query';
-import { setTasksLive, useKeepTasks, usePrefetchTasks, useTaskLiveHandlers, useTasks } from '../../services/queries';
-import { useTaskChannel } from './use-task-channel';
+import { useKeepTasks, usePrefetchTasks, useTasks, useTasksLive } from '../../services/queries';
 import { ProjectEditor, useProjectArchiver } from './ProjectEditor';
 import { ProjectPicker } from './ProjectPicker';
 import { archiveHint, dueState, filterCards, groupByStatus, projectMeta, vnToday, type View } from './task-board';
@@ -98,11 +97,8 @@ export function TasksPage() {
   const { data: board, isPending } = useTasks();
   // The next visit shows this board (and the tasks opened) at once (Plan AK 1).
   useKeepTasks();
-  // Changes by others arrive the moment they are made (Plan AJ); the board polls only as a safety net meanwhile.
-  const liveHandlers = useTaskLiveHandlers();
-  const live = useTaskChannel(board?.liveTicket, { message: liveHandlers.message, down: liveHandlers.catchUp, up: liveHandlers.catchUp });
-  useEffect(() => setTasksLive(live), [live]);
-  useEffect(() => () => setTasksLive(false), []);
+  // Changes by others arrive the moment they are made, over the app's one live channel (Plans AJ, AM).
+  const live = useTasksLive();
   const cards = board?.cards;
   const projects = useMemo(() => board?.projects ?? [], [board]);
   const { member, can } = useAuth();

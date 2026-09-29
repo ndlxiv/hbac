@@ -6,6 +6,7 @@ import { getLogs, listScheduleRuns, logEvent } from '../db/log';
 import { sanitizeSettings } from '../domain/settings';
 import type { Env } from '../env';
 import { verifyHuman } from '../lib/turnstile';
+import { getLiveTicket } from '../domain/live';
 import { archiveTeam, createTeam, deleteTeam, setMembersTeam, updateTeam } from '../domain/teams';
 import { changePassword, login, requestPasswordCode, setPasswordWithCode } from '../domain/auth';
 import { removeMyAvatar, setMyAvatar } from '../domain/avatars';
@@ -175,6 +176,7 @@ export const handlers: Record<ActionName, Handler> = {
   getMemberActivity: (env, m, [memberId, period]) => getMemberActivity(env, must(m), String(memberId), period),
   getClubActivity: (env, m, [period]) => getClubActivity(env, must(m), period),
   getTeamActivity: (env, m, [period]) => getTeamActivity(env, must(m), period),
+  getLiveTicket: (env, m) => getLiveTicket(env, must(m)),
   listDocs: (env, m, [q]) => listDocs(env, must(m), q),
   getDoc: (env, m, [slug]) => getDoc(env, must(m), slug),
   createDoc: (env, m, [data]) => createDoc(env, must(m), data),

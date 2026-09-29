@@ -216,6 +216,8 @@ export const ACTIONS = {
   getMemberActivity:    { method: 'GET',    path: '/members/:memberId/activity',                  args: ['memberId', 'period'],          auth: 'session' },
   getClubActivity:      { method: 'GET',    path: '/reports/activity',                            args: ['period'],                      auth: 'session' },
   /** The caller's own Ban only (Plan AL): the permission is the role's, the team only narrows what is read. */
+  /** A ticket onto the member's own live channel (Plan AM): notifications, and board changes for current members. */
+  getLiveTicket:        { method: 'GET',    path: '/live/ticket',                                 args: [],                              auth: 'session' },
   getTeamActivity:      { method: 'GET',    path: '/reports/activity/team',                       args: ['period'],                      auth: 'reports.team' },
   // --- Documents (Plan S): members only, never public. Who reads and who edits one
   //     document is checked in the handler (docAccess); a document the caller may not
@@ -452,6 +454,7 @@ export interface ApiSignatures {
   getMemberActivity: [[memberId: string, period: ActivityPeriod], MemberActivity];
   getClubActivity: [[period: ActivityPeriod], ClubActivityRow[]];
   getTeamActivity: [[period: ActivityPeriod], ClubActivityRow[]];
+  getLiveTicket: [[], { ticket: string | null }];
   listDocs: [[q: string], DocSummary[]];
   getDoc: [[slug: string], Doc];
   createDoc: [[data: DocInput], Doc];

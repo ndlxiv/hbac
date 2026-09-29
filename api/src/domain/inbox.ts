@@ -1,7 +1,6 @@
 import {
   safeInternalLink, type Announcement, type AnnouncementInput, type AnnouncementReceipts, type Audience, type EmailRound, type Me, type NotificationFilter,
-  type NotificationPage, type Ok, type RoleSummary,
-} from '@hbac/contract';
+  type NotificationPage, type Ok, type RoleSummary, type LiveNotification } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import {
   announcementSender, deleteAnnouncementRow, emailCounts, getAnnouncementText, insertAnnouncement, insertNotifications, insertNotificationsEach, listAnnouncementRows,
@@ -12,6 +11,7 @@ import { countUnread, listInbox, markRead } from '../db/notifications';
 import { getConfigValue } from '../db/config';
 import { listRoleSummaries } from '../db/roles';
 import { listTeams } from '../db/teams';
+import { notifyLive } from '../live/task-push';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { clubName, mailProblem, openMailSession } from '../mail/send';
@@ -68,7 +68,11 @@ export async function markNotificationsRead(env: Env, me: Me, raw: unknown): Pro
  */
 export async function deliver(env: Env, memberIds: number[], n: NewNotification): Promise<void> {
   try {
-    await insertNotifications(env.DB, memberIds, { ...n, link: safeInternalLink(n.link) });
+    const link = safeInternalLink(n.link);
+    await insertNotifications(env.DB, memberIds, { ...n, link });
+    // Plan AM: each recipient sees it at once (a pop-up, the bell), not at the next poll.
+    const msg = liveOf({ ...n, link });
+    await notifyLive(env, [...new Set(memberIds)].map((id) => [id, msg]));
   } catch (e) {
     try {
       await logEvent(env.DB, 'WARN', 'NOTIFY_INAPP_FAILED', `${n.kind} → ${memberIds.length} người: ${String(e)}`);
@@ -78,10 +82,15 @@ export async function deliver(env: Env, memberIds: number[], n: NewNotification)
   }
 }
 
+/** What the live channel carries for one notification: nothing its recipient would not read in their inbox. */
+const liveOf = (n: NewNotification): LiveNotification => ({ kind: 'notification', notificationKind: n.kind, title: n.title, body: n.body, link: n.link });
+
 /** Like deliver(), with different content per recipient. NEVER throws. */
 export async function deliverEach(env: Env, items: Array<{ memberId: number } & NewNotification>): Promise<void> {
   try {
-    await insertNotificationsEach(env.DB, items.map((n) => ({ ...n, link: safeInternalLink(n.link) })));
+    const clean = items.map((n) => ({ ...n, link: safeInternalLink(n.link) }));
+    await insertNotificationsEach(env.DB, clean);
+    await notifyLive(env, clean.map((n) => [n.memberId, liveOf(n)]));
   } catch (e) {
     try {
       await logEvent(env.DB, 'WARN', 'NOTIFY_INAPP_FAILED', `${items[0]?.kind ?? '?'} → ${items.length} người: ${String(e)}`);
@@ -174,6 +183,8 @@ export async function sendAnnouncement(env: Env, me: Me, raw: unknown): Promise<
     await deleteAnnouncementRow(env.DB, id);
     throw e;
   }
+  // Plan AM: every recipient sees it at once, like any other notification.
+  await notifyLive(env, recipients.map((m) => [m, liveOf({ kind: 'ANNOUNCEMENT', title: input.title, body: input.body, link: '/notifications' })]));
 
   await logEvent(env.DB, 'INFO', 'SEND_ANNOUNCEMENT', `"${input.title}" → ${recipients.length} người`, me.fullName);
   const created = (await listAnnouncements(env)).find((a) => a.id === id);

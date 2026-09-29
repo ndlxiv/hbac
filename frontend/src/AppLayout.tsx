@@ -3,6 +3,7 @@ import { legacyPath } from '@hbac/contract';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AppSkeleton } from './components/AppSkeleton';
+import { LiveChannel } from './contexts/live';
 import { Avatar } from './components/ui/Avatar';
 import { NavIcon } from './components/ui/NavIcon';
 import { ThemeToggle } from './components/ui/ThemeToggle';
@@ -132,6 +133,7 @@ export function AppLayout() {
     }`;
 
   return (
+    <LiveChannel>
     <div className="h-app flex overflow-hidden bg-slate-50 dark:bg-navy-950">
       {/* ===== Desktop sidebar ===== */}
       {/* The outer box holds the sidebar's place in the layout; the sidebar itself can
@@ -365,5 +367,6 @@ export function AppLayout() {
         </div>
       )}
     </div>
+    </LiveChannel>
   );
 }

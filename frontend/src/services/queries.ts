@@ -156,8 +156,9 @@ export function usePendingCounts() {
     queryKey: qk.pendingCounts,
     queryFn: () => api().getPendingCounts(),
     enabled: Boolean(token),
-    // Drives the nav dot, so it should not go stale while the app is open.
-    refetchInterval: every(60_000),
+    // Drives the nav dot and the bell. With the live channel up, whatever changes them is pushed
+    // (Plan AM), so this is only a safety net every 5 minutes; without it, every 60 s as before.
+    refetchInterval: (q) => every(tasksLive ? 5 * 60_000 : 60_000)(q),
   });
 }
 
@@ -881,9 +882,9 @@ export function useEmailAnnouncement() {
 // --- Tasks (Kanban) ---------------------------------------------------------
 
 /**
- * Whether the board's live channel is up (Plan AJ 3.4). Every board and open
- * task query polls to match: every 2 minutes as a safety check while changes
- * are pushed, every 15 s as before while they are not.
+ * Whether the member's live channel is up (Plan AJ 3.4, app-wide since Plan AM).
+ * The polls it stands in for slow down to match: the board and an open task
+ * every 2 minutes instead of 15 s, the counts every 5 minutes instead of 60 s.
  */
 let tasksLive = false;
 const tasksLiveListeners = new Set<() => void>();
