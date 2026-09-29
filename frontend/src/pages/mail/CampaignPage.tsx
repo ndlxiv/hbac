@@ -1,11 +1,11 @@
 import { friendlyError, templateVariables, type CampaignDetail } from '@hbac/contract';
 import {
-  AlignCenter, ArrowLeft, Bold, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Heading2, Italic, Link2, List, Loader2, Monitor, Pause, Play,
-  RotateCcw, Send, Smartphone, Table, Trash2, type LucideIcon,
-} from 'lucide-react';
+  AlignCenter, ArrowLeft, Bold, BookmarkPlus, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Heading2, Italic, Link2, List, Loader2, Monitor, Pause, Play,
+  RotateCcw, Send, Smartphone, Table, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { CampaignRecipients } from './CampaignRecipients';
+import { TemplateEditor } from './TemplatesPanel';
 import { campaignChecks, canSend } from './campaign-checks';
 import * as ui from '../../components/ui/styles';
 import { useConfirm } from '../../contexts/confirm';
@@ -124,6 +124,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
 
   const [name, setName] = useState(c.name);
   const [subject, setSubject] = useState(c.subject);
+  const [savingTemplate, setSavingTemplate] = useState(false);
   const [body, setBody] = useState(c.body);
   const [previewId, setPreviewId] = useState<number | null>(null);
   // The content a test was last sent for: editing after it asks for a new test.
@@ -258,7 +259,14 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
           <CampaignRecipients c={c} poll={c.status === 'sending' ? 15_000 : false} previewId={previewId} onPreview={pick} onLoaded={() => setPreviewId(null)} />
 
           <section className={`${ui.card} space-y-3`}>
-            <p className={ui.sectionTitle}>2. Nội dung</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className={ui.sectionTitle}>2. Nội dung</p>
+              {/* Plan AM: this content becomes a template the club starts from next time. */}
+              <button type="button" onClick={() => setSavingTemplate(true)} disabled={!subject.trim() && !body.trim()} className={ui.button.secondarySm}>
+                <BookmarkPlus size={15} /> Lưu thành mẫu
+              </button>
+            </div>
+            {savingTemplate && <TemplateEditor template={null} initial={{ subject, body }} onClose={() => setSavingTemplate(false)} />}
             <div>
               <label htmlFor="campaign-subject" className={ui.label}>Tiêu đề mail</label>
               <input id="campaign-subject" ref={subjectRef} value={subject} onChange={(e) => setSubject(e.target.value)} onFocus={() => (lastField.current = 'subject')} disabled={!draft} className={ui.field} />

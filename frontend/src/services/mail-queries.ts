@@ -1,4 +1,4 @@
-import type { CampaignInput, CampaignSummary, MailFormInput, RecipientsQuery } from '@hbac/contract';
+import type { CampaignInput, CampaignSummary, MailFormInput, MailTemplate, MailTemplateInput, RecipientsQuery } from '@hbac/contract';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
 import { every, spreadFor } from '../lib/jitter';
@@ -166,4 +166,29 @@ export function useGoogleKeyAction() {
 
 export function useTestGoogleSheet() {
   return useMutation({ mutationFn: (url: string) => api().testGoogleSheet(url) });
+}
+
+/** The club's mail templates (Plan AM): read once, rarely change. */
+export function useMailTemplates() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.mailTemplates, queryFn: () => api().listMailTemplates(), enabled: can('mail.campaigns'), staleTime: 5 * 60_000 });
+}
+
+/** Create (id null) or edit a template; the list on screen takes the answer, no second read. */
+export function useSaveMailTemplate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number | null; data: MailTemplateInput }) =>
+      id === null ? api().createMailTemplate(data) : api().updateMailTemplate(id, data),
+    onSuccess: (t) =>
+      qc.setQueryData<MailTemplate[]>(qk.mailTemplates, (list) => (list ? (list.some((x) => x.id === t.id) ? list.map((x) => (x.id === t.id ? t : x)) : [...list, t]) : list)),
+  });
+}
+
+export function useDeleteMailTemplate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api().deleteMailTemplate(id),
+    onSuccess: (_r, id) => qc.setQueryData<MailTemplate[]>(qk.mailTemplates, (list) => list?.filter((t) => t.id !== id)),
+  });
 }

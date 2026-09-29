@@ -1,12 +1,13 @@
-import { MAIL_PRESETS, foldText, friendlyError, type CampaignStatus, type MailPreset } from '@hbac/contract';
+import { foldText, friendlyError, type CampaignStatus } from '@hbac/contract';
 import { Loader2, Mail, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FormsPanel } from './FormsPanel';
+import { TemplatesPanel } from './TemplatesPanel';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useCampaigns, useCreateCampaign } from '../../services/mail-queries';
+import { useCampaigns, useCreateCampaign, useMailTemplates } from '../../services/mail-queries';
 import { Spinner } from '../../components/ui/Spinner';
 
 export const STATUS_LABEL: Record<CampaignStatus, string> = { draft: 'Nháp', sending: 'Đang gửi', paused: 'Tạm dừng', done: 'Đã gửi' };
@@ -17,21 +18,22 @@ export const STATUS_CLASS: Record<CampaignStatus, string> = {
   done: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
 };
 
-const PRESETS = Object.entries(MAIL_PRESETS) as Array<[MailPreset, (typeof MAIL_PRESETS)[MailPreset]]>;
 
-/** A new campaign from one of the club's four starting points, or blank. */
+/** A new campaign from one of the club's templates (Plan AM, kept in Mẫu mail), or blank. */
 function NewCampaign({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const create = useCreateCampaign();
-  const [preset, setPreset] = useState<MailPreset | ''>('event');
+  const { data: templates } = useMailTemplates();
+  const [picked, setPicked] = useState<number | 'blank' | null>(null);
+  const preset = picked ?? templates?.[0]?.id ?? 'blank';
   const [name, setName] = useState('');
 
   const submit = async () => {
-    const p = preset ? MAIL_PRESETS[preset] : null;
+    const p = preset === 'blank' ? null : (templates?.find((t) => t.id === preset) ?? null);
     try {
-      const { id } = await create.mutateAsync({ name: name.trim() || p?.label || 'Đợt gửi mới', subject: p?.subject ?? '', body: p?.body ?? '' });
+      const { id } = await create.mutateAsync({ name: name.trim() || p?.name || 'Đợt gửi mới', subject: p?.subject ?? '', body: p?.body ?? '' });
       navigate(`/mail/${id}`);
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
@@ -53,8 +55,8 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
         <div>
           <p className={ui.label}>Bắt đầu từ mẫu</p>
           <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Mẫu mail">
-            {[...PRESETS.map(([k, p]) => [k, p.label] as const), ['', 'Trống'] as const].map(([k, label]) => (
-              <button key={k || 'blank'} type="button" role="radio" aria-checked={preset === k} onClick={() => setPreset(k)}
+            {[...(templates ?? []).map((t) => [t.id, t.name] as const), ['blank', 'Trống'] as const].map(([k, label]) => (
+              <button key={k} type="button" role="radio" aria-checked={preset === k} onClick={() => setPicked(k)}
                 className={`min-h-11 rounded-xl border px-3 text-sm font-semibold transition-colors ${preset === k ? 'border-brand-500 bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' : 'border-slate-200 text-slate-600 hover:border-slate-300 dark:border-navy-600 dark:text-slate-300'}`}>
                 {label}
               </button>
@@ -79,7 +81,7 @@ export function MailPage() {
   const [q, setQ] = useState('');
   const shown = (data ?? []).filter((c) => !q.trim() || foldText(`${c.name} ${c.subject}`).includes(foldText(q.trim())));
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'forms' ? 'forms' : 'campaigns';
+  const tab = params.get('tab') === 'forms' ? 'forms' : params.get('tab') === 'templates' ? 'templates' : 'campaigns';
 
   return (
     <div className="mx-auto max-w-5xl space-y-4" data-testid="mail-page">
@@ -95,15 +97,15 @@ export function MailPage() {
       </div>
 
       <div role="tablist" aria-label="Gửi mail" className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-800">
-        {([['campaigns', 'Đợt gửi'], ['forms', 'Form tự động']] as const).map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setParams(k === 'forms' ? { tab: 'forms' } : {}, { replace: true })}
+        {([['campaigns', 'Đợt gửi'], ['forms', 'Form tự động'], ['templates', 'Mẫu mail']] as const).map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setParams(k === 'campaigns' ? {} : { tab: k }, { replace: true })}
             className={`min-h-9 flex-1 rounded-lg px-3 text-sm font-bold transition-colors ${tab === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'}`}>
             {label}
           </button>
         ))}
       </div>
 
-      {tab === 'forms' ? <FormsPanel /> : (
+      {tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
       <div className="space-y-3">
       {(data?.length ?? 0) > 5 && (
         <div className="relative">

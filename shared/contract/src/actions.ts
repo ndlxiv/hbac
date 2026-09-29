@@ -38,7 +38,7 @@ import type { SiteContent, SiteContentForEdit, SiteSection } from './site-conten
 import type { ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
 import type { ScheduleRun } from './schedules.js';
-import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck } from './mail.js';
+import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck, MailTemplate, MailTemplateInput } from './mail.js';
 import type {
   Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
   MemberStanding, MemberStatus, RoleHandoverNotes,
@@ -261,6 +261,11 @@ export const ACTIONS = {
   getGoogleStatus:      { method: 'GET',    path: '/mail/google',      args: [],                                 auth: 'mail.campaigns' },
   checkSheet:           { method: 'POST',   path: '/mail/sheet-check', args: ['url'],                            auth: 'mail.campaigns' },
   setCampaignRecipientsFromSheet: { method: 'POST', path: '/mail/campaigns/:campaignId/recipients-sheet', args: ['campaignId', 'url', 'emailColumn'], auth: 'mail.campaigns' },
+  // Plan AM: the club's own starting points, kept on the web.
+  listMailTemplates:    { method: 'GET',    path: '/mail/templates',   args: [],                                 auth: 'mail.campaigns' },
+  createMailTemplate:   { method: 'POST',   path: '/mail/templates',   args: ['data'],                           auth: 'mail.campaigns' },
+  updateMailTemplate:   { method: 'PATCH',  path: '/mail/templates/:templateId', args: ['templateId', 'data'],   auth: 'mail.campaigns' },
+  deleteMailTemplate:   { method: 'DELETE', path: '/mail/templates/:templateId', args: ['templateId'],           auth: 'mail.campaigns' },
   listMailForms:        { method: 'GET',    path: '/mail/forms',       args: [],                                 auth: 'mail.campaigns' },
   createMailForm:       { method: 'POST',   path: '/mail/forms',       args: ['data'],                           auth: 'mail.campaigns' },
   updateMailForm:       { method: 'PATCH',  path: '/mail/forms/:formId', args: ['formId', 'data'],             auth: 'mail.campaigns' },
@@ -342,6 +347,10 @@ export interface ApiSignatures {
   getGoogleStatus: [[], GoogleStatus];
   checkSheet: [[url: string], SheetCheck];
   setCampaignRecipientsFromSheet: [[campaignId: number, url: string, emailColumn?: string], RecipientsResult];
+  listMailTemplates: [[], MailTemplate[]];
+  createMailTemplate: [[data: MailTemplateInput], MailTemplate];
+  updateMailTemplate: [[templateId: number, data: MailTemplateInput], MailTemplate];
+  deleteMailTemplate: [[templateId: number], Ok];
   listMailForms: [[], MailForm[]];
   createMailForm: [[data: MailFormInput], { id: number }];
   updateMailForm: [[formId: number, data: MailFormInput], Ok];

@@ -70,6 +70,22 @@ export interface CampaignInput {
   body: string;
 }
 
+/**
+ * A mail the club starts from (Plan AM): kept on the web, edited, added to and
+ * deleted there. The four the club named first (event, partner, recruitment,
+ * HBAAC) are ordinary rows since migration 0031.
+ */
+export interface MailTemplate {
+  id: number;
+  name: string;
+  subject: string;
+  body: string;
+  /** ISO instant. */
+  updatedAt: string;
+}
+
+export type MailTemplateInput = CampaignInput;
+
 export interface RecipientsResult {
   total: number;
   columns: string[];
@@ -180,31 +196,6 @@ export function fillTemplate(text: string, fields: Record<string, string>, escap
   return String(text ?? '').replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (all, name: string) => (name in fields ? escape(fields[name] ?? '') : all));
 }
 
-export type MailPreset = 'event' | 'partner' | 'recruit' | 'hbaac';
-
-/** Starting points for the four uses the club named (29/09/2026). */
-export const MAIL_PRESETS: Record<MailPreset, { label: string; subject: string; body: string }> = {
-  event: {
-    label: 'Sự kiện CLB',
-    subject: '[HBAC] Thông tin sự kiện {{Tên sự kiện}}',
-    body: 'Xin chào {{Họ tên}},\n\nHBAC xác nhận bạn đã đăng ký tham gia **{{Tên sự kiện}}**.\n\n- **Thời gian:** {{Thời gian}}\n- **Địa điểm:** {{Địa điểm}}\n\nTrân trọng,\nHBAC',
-  },
-  partner: {
-    label: 'Đối tác, nhà tài trợ',
-    subject: '[HBAC] Thư mời hợp tác cùng HBAC',
-    body: 'Kính gửi {{Người nhận}},\n\nHUST Business Analytics Club (HBAC) trân trọng gửi tới **{{Đơn vị}}** lời mời đồng hành cùng các hoạt động của câu lạc bộ.\n\n## Về HBAC\n\nCâu lạc bộ học thuật về phân tích kinh doanh và dữ liệu tại Đại học Bách khoa Hà Nội.\n\n## Đề xuất hợp tác\n\n{{Nội dung đề xuất}}\n\nRất mong nhận được phản hồi từ quý đơn vị.\n\nTrân trọng,\nHBAC',
-  },
-  recruit: {
-    label: 'Tuyển thành viên',
-    subject: '[HBAC] Xác nhận đơn ứng tuyển của {{Họ tên}}',
-    body: 'Xin chào {{Họ tên}},\n\nHBAC đã nhận được đơn ứng tuyển của bạn.\n\n**Vòng tiếp theo:** {{Vòng tiếp theo}}\n\nBan nhân sự sẽ liên hệ với bạn qua email này.\n\nTrân trọng,\nHBAC',
-  },
-  hbaac: {
-    label: 'Đăng ký HBAAC',
-    subject: '[HBAAC] Xác nhận đăng ký đội {{Tên đội}}',
-    body: 'Xin chào {{Họ tên}},\n\nĐội **{{Tên đội}}** đã đăng ký thành công cuộc thi **HBAAC**.\n\n| Mục | Thông tin |\n| --- | --- |\n| Tên đội | {{Tên đội}} |\n| Trưởng nhóm | {{Họ tên}} |\n\nThông tin vòng thi sẽ được gửi tới email này.\n\nTrân trọng,\nBan tổ chức HBAAC',
-  },
-};
 
 /** Rows read from a Sheet (first row the headers) as a table, like a paste. */
 export function tableFromRows(rows: string[][]): ParsedTable {
