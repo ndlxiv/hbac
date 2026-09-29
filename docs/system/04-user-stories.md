@@ -485,7 +485,7 @@ Kịch bản: Không đụng được hộp thư người khác
 
 ### US-04-02. Gửi thông báo thủ công
 
-**Là** Ban truyền thông, **tôi muốn** gửi thông báo cho cả CLB, theo vai trò hoặc
+**Là** người giữ vai trò Biên tập trang công khai, **tôi muốn** gửi thông báo cho cả CLB, theo vai trò hoặc
 từng người, **để** truyền tin nội bộ không phụ thuộc nhóm chat.
 Ưu tiên: **Should**
 
@@ -831,11 +831,11 @@ Kịch bản: Dữ liệu đổi giữa xem trước và xác nhận
 
 ```gherkin
 Kịch bản: Chuyển thành cựu
-  Cho trước E còn nợ 80.000đ và đang giữ "Ban truyền thông"
+  Cho trước E còn nợ 80.000đ và đang giữ "Biên tập trang công khai"
   Khi tôi chọn "Chuyển thành cựu thành viên" ở dòng của E
   Thì tôi thấy E còn nợ 80.000đ trước khi xác nhận
   Khi tôi nhập lý do và xác nhận
-  Thì E là cựu thành viên, mất vai trò "Ban truyền thông", role_history ghi thời điểm thu
+  Thì E là cựu thành viên, mất vai trò "Biên tập trang công khai", role_history ghi thời điểm thu
   Và E vẫn đăng nhập được để trả 80.000đ
 
 Kịch bản: Lý do là tuỳ chọn
@@ -985,7 +985,7 @@ ghi chú bàn giao của từng vai trò, **để** biết trách nhiệm của 
 
 ```gherkin
 Kịch bản: Xem vai trò
-  Cho trước tôi giữ "Thủ quỹ" và "Ban truyền thông"
+  Cho trước tôi giữ "Thủ quỹ" và "Biên tập trang công khai"
   Khi tôi mở hồ sơ của mình
   Thì tôi thấy hai vai trò đó
   Và mục "Ghi chú bàn giao" có một thẻ cho mỗi vai trò
@@ -1042,7 +1042,7 @@ Kịch bản: Link tiếng Việt cũ
 
 ### US-08-03. Link chia sẻ có ảnh xem trước
 
-**Là** Ban truyền thông, **tôi muốn** link bài viết chia sẻ lên Facebook, Zalo hiện
+**Là** người giữ vai trò Biên tập trang công khai, **tôi muốn** link bài viết chia sẻ lên Facebook, Zalo hiện
 đúng tiêu đề, mô tả và ảnh bìa, **để** bài được bấm vào nhiều hơn.
 Ưu tiên: **Must**
 
@@ -1054,7 +1054,7 @@ Kịch bản: Crawler đọc link
 
 ### US-08-04. Viết và xuất bản bài
 
-**Là** Ban truyền thông, **tôi muốn** viết bài bằng Markdown, lưu nháp và xuất
+**Là** người giữ vai trò Biên tập trang công khai, **tôi muốn** viết bài bằng Markdown, lưu nháp và xuất
 bản khi xong, **để** đăng tin mà không cần lập trình viên.
 Ưu tiên: **Must**
 
@@ -1074,7 +1074,7 @@ Kịch bản: HTML trong nội dung
 
 ### US-08-05. Tải ảnh cho bài viết
 
-**Là** Ban truyền thông, **tôi muốn** tải ảnh từ máy lên thay vì dán link Drive,
+**Là** người giữ vai trò Biên tập trang công khai, **tôi muốn** tải ảnh từ máy lên thay vì dán link Drive,
 **để** ảnh không bị lỗi khi bài đông người đọc.
 Ưu tiên: **Must**
 
@@ -1100,7 +1100,7 @@ Kịch bản: Xoá ảnh đang dùng
 
 ### US-09-01. Sửa nội dung trang chủ
 
-**Là** Ban truyền thông, **tôi muốn** sửa số liệu và thẻ hoạt động trên web,
+**Là** người giữ vai trò Biên tập trang công khai, **tôi muốn** sửa số liệu và thẻ hoạt động trên web,
 **để** không phải nhờ lập trình viên deploy.
 Ưu tiên: **Must**
 
@@ -1121,7 +1121,7 @@ Kịch bản: Thành viên thường
 
 ### US-09-02. Bật/tắt đợt tuyển thành viên
 
-**Là** Ban truyền thông, **tôi muốn** bật mục tuyển thành viên khi vào mùa và tắt
+**Là** người giữ vai trò Biên tập trang công khai, **tôi muốn** bật mục tuyển thành viên khi vào mùa và tắt
 khi hết, **để** trang không quảng cáo một đợt tuyển đã qua.
 Ưu tiên: **Must**
 
@@ -1144,7 +1144,7 @@ Kịch bản: Tắt
 
 ### US-09-03. Sửa trang HBAAC
 
-**Là** Ban truyền thông, **tôi muốn** sửa mùa thi, lịch, giải thưởng, FAQ và link
+**Là** người giữ vai trò Biên tập trang công khai, **tôi muốn** sửa mùa thi, lịch, giải thưởng, FAQ và link
 đăng ký, **để** trang cuộc thi luôn đúng.
 Ưu tiên: **Must**
 
@@ -1165,7 +1165,7 @@ Kịch bản: Đăng ký dự thi
 
 ### US-09-04. Nhúng video recap HBAAC
 
-**Là** Ban truyền thông, **tôi muốn** dán một link video recap YouTube hoặc
+**Là** người giữ vai trò Biên tập trang công khai, **tôi muốn** dán một link video recap YouTube hoặc
 Facebook, **để** khách xem lại mùa trước ngay trên trang HBAAC.
 Ưu tiên: **Should**
 

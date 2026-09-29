@@ -9,7 +9,7 @@ const COMMS = 3;
 const roles: RoleSummary[] = [
   { id: ADMIN, name: 'Quản trị viên', isSystem: true, description: '', permissions: [...PERMISSION_NAMES], memberCount: 1 },
   { id: TREASURER, name: 'Thủ quỹ', isSystem: false, description: '', permissions: ['bills.approve', 'reports.view'], memberCount: 1 },
-  { id: COMMS, name: 'Ban truyền thông', isSystem: false, description: '', permissions: ['posts.manage'], memberCount: 0 },
+  { id: COMMS, name: 'Biên tập trang công khai', isSystem: false, description: '', permissions: ['posts.manage'], memberCount: 0 },
 ];
 
 const m = (id: number, fullName: string, roleIds: number[] = [], extra: Partial<SnapshotMember> = {}): SnapshotMember => ({

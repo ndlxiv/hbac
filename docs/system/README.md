@@ -34,7 +34,7 @@ bao giờ đọc thông tin thành viên hay tiền nợ (xem
 | **Khách vãng lai** | Bất kỳ ai trên internet, không có tài khoản | Đọc trang chủ, tin tức, trang HBAAC, xem video recap, bấm link đăng ký (Google Form) |
 | **Thành viên** (`status = active`) | Người thuộc gen hiện tại hoặc gen trước còn sinh hoạt | Tạo bill, trả nợ, xác nhận tiền nhận được, nhận thông báo, xem danh bạ và hồ sơ |
 | **Cựu thành viên** (`status = alumni`) | Người đã rời CLB | Vẫn đăng nhập để **tất toán**: trả nợ cũ, xác nhận tiền đã nhận trên bill mình từng ứng. Không tạo bill, không giữ vai trò, không nhận thông báo "cả CLB" |
-| **Người có vai trò** | Thành viên được gán một hoặc nhiều vai trò, ví dụ **Thủ quỹ** (duyệt bill, xem thống kê), **Ban truyền thông** (bài viết, nội dung trang, gửi thông báo) | Thêm các quyền của vai trò đó |
+| **Người có vai trò** | Thành viên được gán một hoặc nhiều vai trò, ví dụ **Thủ quỹ** (duyệt bill, xem thống kê), **Biên tập trang công khai** (bài viết, nội dung trang, gửi thông báo) | Thêm các quyền của vai trò đó |
 | **Quản trị viên** | Người giữ vai trò hệ thống "Quản trị viên" (có mọi quyền) | Toàn quyền, kể cả chuyển gen, phân quyền, cấu hình email |
 | **Hệ thống** (Cron) | Tác vụ định kỳ của Cloudflare | Nhắc nợ 09:00, báo cáo chờ duyệt 20:00 (giờ Việt Nam), dọn thông báo cũ |
 

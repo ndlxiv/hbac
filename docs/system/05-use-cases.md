@@ -15,7 +15,7 @@ flowchart LR
     TV(["Thành viên"])
     CTV(["Cựu thành viên"])
     TQ(["Thủ quỹ<br/>bills.approve, reports.view"])
-    TT(["Ban truyền thông<br/>posts, site, notifications"])
+    TT(["Biên tập trang công khai<br/>posts, site, notifications"])
     QTV(["Quản trị viên"])
     CRON(["Hệ thống: Cron"])
 
@@ -101,9 +101,9 @@ flowchart LR
     CRON --- UC16
 ```
 
-Ghi chú về kế thừa tác nhân: Thủ quỹ, Ban truyền thông và Quản trị viên đều là
+Ghi chú về kế thừa tác nhân: Thủ quỹ, Biên tập trang công khai và Quản trị viên đều là
 **thành viên**, nên làm được mọi use case của thành viên. Quản trị viên có mọi
-quyền nên làm được mọi use case của Thủ quỹ và Ban truyền thông. Cựu thành viên
+quyền nên làm được mọi use case của Thủ quỹ và Biên tập trang công khai. Cựu thành viên
 chỉ còn các use case tất toán: đăng nhập, xem và trả nợ, xác nhận tiền đã nhận,
 đọc hộp thư.
 
@@ -404,7 +404,7 @@ khỏi nhắc nợ.
 
 | | |
 |---|---|
-| **Tác nhân** | Người có `notifications.send` (Ban truyền thông, Quản trị viên) |
+| **Tác nhân** | Người có `notifications.send` (Biên tập trang công khai, Quản trị viên) |
 | **Mục tiêu** | Đưa một thông báo tới hộp thư của một nhóm thành viên |
 | **Tiền điều kiện** | Có ít nhất một người nhận đang hoạt động |
 | **Kích hoạt** | Mở `/notifications`, phần soạn thông báo |
@@ -666,7 +666,7 @@ Người đã thôi giữ vai trò không đọc được nữa; Quản trị vi
 
 | | |
 |---|---|
-| **Tác nhân** | Người có `site.manage` (Ban truyền thông, Quản trị viên); khách vãng lai xem kết quả |
+| **Tác nhân** | Người có `site.manage` (Biên tập trang công khai, Quản trị viên); khách vãng lai xem kết quả |
 | **Mục tiêu** | Cập nhật landing page và trang HBAAC không cần deploy |
 | **Tiền điều kiện** | Đã đăng nhập, có quyền |
 | **Kích hoạt** | Mở `/site-content` |

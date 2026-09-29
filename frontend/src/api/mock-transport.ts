@@ -28,7 +28,7 @@ const ME: Me = { ...(MEMBERS[0] as Member), permissions: [...PERMISSION_NAMES] }
 const ROLES: RoleSummary[] = [
   { id: 1, name: 'Quản trị viên', description: 'Toàn quyền.', isSystem: true, permissions: [...PERMISSION_NAMES], memberCount: 1 },
   { id: 2, name: 'Thủ quỹ', description: 'Duyệt bill và theo dõi công nợ.', isSystem: false, permissions: ['bills.approve', 'reports.view'], memberCount: 1 },
-  { id: 3, name: 'Ban truyền thông', description: 'Viết bài và gửi thông báo.', isSystem: false, permissions: ['posts.manage', 'notifications.send'], memberCount: 0 },
+  { id: 3, name: 'Biên tập trang công khai', description: 'Viết bài và gửi thông báo.', isSystem: false, permissions: ['posts.manage', 'notifications.send'], memberCount: 0 },
 ];
 
 const APP_DATA: AppData = {

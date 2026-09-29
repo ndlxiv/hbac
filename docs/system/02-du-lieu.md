@@ -214,7 +214,7 @@ khách vãng lai không đăng nhập đọc được.
 |---|---|---|
 | `generations` | Một gen (khoá) của CLB. Luôn có đúng một gen hiện tại, các gen trước được lưu trữ | Thành viên (tên gen hiện trong danh bạ, hồ sơ). Sửa: `generations.manage` |
 | `members` | Một người có tài khoản: họ tên, email, tài khoản ngân hàng, trạng thái, gen gia nhập, mật khẩu băm | Thành viên và cựu thành viên đã đăng nhập, **trừ tài khoản ngân hàng** (mỗi người chỉ nhận của chính mình). **Không bao giờ công khai**. `password_hash` không bao giờ rời server. Tên tác giả bài viết là phần duy nhất đi ra trang công khai |
-| `roles` | Một vai trò (Quản trị viên, Thủ quỹ, Ban truyền thông, hoặc vai trò CLB tự tạo) | Thành viên (tên vai trò không bí mật). Sửa: `roles.manage` |
+| `roles` | Một vai trò (Quản trị viên, Thủ quỹ, Biên tập trang công khai, hoặc vai trò CLB tự tạo) | Thành viên (tên vai trò không bí mật). Sửa: `roles.manage` |
 | `role_permissions` | Một quyền thuộc một vai trò. Vai trò hệ thống không có dòng ở đây: nó luôn có mọi quyền | Thành viên. Sửa: `roles.manage` |
 | `member_roles` | Người X **đang** giữ vai trò Y | Thành viên. Sửa: `members.manage` hoặc wizard chuyển gen |
 | `role_history` | Người X đã giữ vai trò Y ở gen Z, cấp lúc nào, thu lúc nào | Thành viên (hồ sơ hiện "vai trò qua các gen"). Chỉ server ghi |
