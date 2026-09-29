@@ -34,16 +34,19 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
   };
 
   const remove = async (m: MediaItem) => {
-    const ok = await confirm(`Xoá ảnh "${m.originalName || m.key}"? Không khôi phục được.`, {
-      title: 'Xoá ảnh',
-      danger: true,
-      confirmText: 'Xoá',
-    });
+    // Articles are independent of the library (Plan AM): one that uses the picture keeps it.
+    const used = m.usedBy.length > 0;
+    const ok = await confirm(
+      used
+        ? `Gỡ ảnh "${m.originalName || m.key}" khỏi thư viện? ${m.usedBy.length} bài đang dùng ảnh này (${m.usedBy.join(', ')}) vẫn giữ nguyên ảnh.`
+        : `Xoá ảnh "${m.originalName || m.key}"? Không bài nào dùng ảnh này; không khôi phục được.`,
+      { title: used ? 'Gỡ khỏi thư viện' : 'Xoá ảnh', danger: !used, confirmText: used ? 'Gỡ khỏi thư viện' : 'Xoá' },
+    );
     if (!ok) return;
     setDeleteBusy(m.id);
     try {
       await del.mutateAsync(m.id);
-      toast.success('Đã xoá ảnh');
+      toast.success(used ? 'Đã gỡ khỏi thư viện, các bài vẫn giữ ảnh' : 'Đã xoá ảnh');
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     } finally {
@@ -142,9 +145,9 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
                     </button>
                     <button
                       onClick={() => void remove(m)}
-                      disabled={deleteBusy === m.id || m.usedBy.length > 0}
+                      disabled={deleteBusy === m.id}
                       aria-label={`Xoá ảnh ${m.originalName || m.key}`}
-                      title={m.usedBy.length > 0 ? 'Đang được dùng, gỡ khỏi bài trước' : 'Xoá'}
+                      title={m.usedBy.length > 0 ? 'Gỡ khỏi thư viện (các bài vẫn giữ ảnh)' : 'Xoá'}
                       className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-30 dark:hover:bg-rose-500/10"
                     >
                       {deleteBusy === m.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}

@@ -98,17 +98,56 @@ export async function uploadImage(env: Env, me: Me, data: unknown): Promise<Medi
   return toItem({ ...row, uploaded_by_name: me.fullName }, []);
 }
 
+/**
+ * Whether any article (published, draft or scheduled) or anyone's unsaved draft
+ * still shows this picture. One query, no article read into the Worker.
+ */
+export async function imageInUse(env: Env, key: string): Promise<boolean> {
+  const hit = await env.DB.prepare(
+    `SELECT 1 FROM posts WHERE instr(body, ?1) > 0 OR instr(COALESCE(cover_url, ''), ?1) > 0
+     UNION ALL SELECT 1 FROM post_drafts WHERE instr(data, ?1) > 0 LIMIT 1`,
+  )
+    .bind(key)
+    .first();
+  return Boolean(hit);
+}
+
+/** The library pictures an article's text and cover point at. */
+export function imageKeysIn(...texts: Array<string | null | undefined>): string[] {
+  const out = new Set<string>();
+  for (const t of texts) for (const m of (t ?? '').matchAll(/img\/[0-9a-f]{32}\.(?:jpg|png|webp|gif)/g)) out.add(m[0]);
+  return [...out];
+}
+
+/**
+ * Pictures an article stopped using (edited out, or the article deleted): each
+ * file goes once nothing else needs it, neither the library nor another article
+ * or draft. Never throws; runs after the answer.
+ */
+export function releaseImages(env: Env, keys: string[]): void {
+  if (keys.length === 0) return;
+  const work = (async () => {
+    for (const key of keys) {
+      const listed = await env.DB.prepare('SELECT 1 FROM media WHERE key = ?').bind(key).first();
+      if (!listed && !(await imageInUse(env, key))) await env.MEDIA.delete(key);
+    }
+  })().catch((e) => console.warn('release images failed:', e instanceof Error ? e.message : e));
+  env.defer?.(work);
+}
+
+/**
+ * Deleting from the library (Plan AM): the picture leaves the library at once.
+ * Articles are independent of it: an article that uses the picture keeps it
+ * (its file stays, as the article's own copy) and only a picture nobody uses
+ * is removed for good.
+ */
 export async function deleteMedia(env: Env, me: Me, id: number): Promise<Ok> {
   const row = await env.DB.prepare(`${SELECT} WHERE md.id = ?`).bind(id).first<MediaRow>();
   if (!row) throw notFound('Không tìm thấy ảnh.');
 
-  // A published article with a hole where its picture was is worse than a
-  // stray file, so an image in use cannot be deleted.
-  const usedBy = (await usage(env, [row.key])).get(row.key) ?? [];
-  if (usedBy.length > 0) throw badRequest(`Ảnh đang được dùng trong: ${usedBy.join(', ')}. Gỡ khỏi bài trước khi xoá.`);
-
-  await env.MEDIA.delete(row.key);
   await env.DB.prepare('DELETE FROM media WHERE id = ?').bind(id).run();
-  await logEvent(env.DB, 'INFO', 'DELETE_MEDIA', `${row.key} ${row.original_name}`, me.fullName);
+  const kept = await imageInUse(env, row.key);
+  if (!kept) await env.MEDIA.delete(row.key);
+  await logEvent(env.DB, 'INFO', 'DELETE_MEDIA', `${row.key} ${row.original_name}${kept ? ' (gỡ khỏi thư viện, bài vẫn giữ ảnh)' : ''}`, me.fullName);
   return { success: true };
 }

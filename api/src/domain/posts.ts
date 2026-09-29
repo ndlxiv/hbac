@@ -3,6 +3,7 @@ import type {
 } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
+import { imageKeysIn, releaseImages } from './media';
 import { MEDIA_KEY_PATTERN, MEDIA_PATH_PREFIX, vnIso, vnStamp } from '@hbac/contract';
 import { badRequest, notFound } from '../lib/errors';
 
@@ -225,6 +226,8 @@ export async function createPost(env: Env, actor: Member, data: PostInput) {
 
 export async function updatePost(env: Env, actor: Member, postId: number, data: PostInput) {
   const v = validate(data);
+  // What the article showed before: pictures it no longer uses are let go once nothing needs them (Plan AM).
+  const before = await env.DB.prepare('SELECT body, cover_url FROM posts WHERE id = ?').bind(postId).first<{ body: string; cover_url: string | null }>();
   try {
     const res = await env.DB.prepare(
       `UPDATE posts SET slug = ?, title = ?, excerpt = ?, body = ?, cover_url = ?, category = ?,
@@ -238,6 +241,8 @@ export async function updatePost(env: Env, actor: Member, postId: number, data: 
   }
 
   await logEvent(env.DB, 'INFO', 'UPDATE_POST', `${v.slug}: ${v.title}`, actor.fullName);
+  const now = new Set(imageKeysIn(v.body, v.coverUrl));
+  releaseImages(env, imageKeysIn(before?.body, before?.cover_url).filter((k) => !now.has(k)));
   // The address as stored (Plan AM): the editor's "Đã đăng" dialog links straight to it.
   return { id: postId, slug: v.slug };
 }
@@ -264,7 +269,7 @@ export async function setPostStatus(env: Env, actor: Member, postId: number, pub
 }
 
 export async function deletePost(env: Env, actor: Member, postId: number) {
-  const post = await env.DB.prepare('SELECT slug, title FROM posts WHERE id = ?').bind(postId).first<{ slug: string; title: string }>();
+  const post = await env.DB.prepare('SELECT slug, title, body, cover_url FROM posts WHERE id = ?').bind(postId).first<{ slug: string; title: string; body: string; cover_url: string | null }>();
   if (!post) throw notFound('Không tìm thấy bài viết.');
 
   await env.DB.batch([
@@ -275,6 +280,8 @@ export async function deletePost(env: Env, actor: Member, postId: number) {
   // The title goes in the log because the row is gone: without it the entry
   // would say only that something numbered 12 was deleted.
   await logEvent(env.DB, 'WARN', 'DELETE_POST', `${post.slug}: ${post.title}`, actor.fullName);
+  // Its pictures go too, unless the library or another article still has them (Plan AM).
+  releaseImages(env, imageKeysIn(post.body, post.cover_url));
   return { success: true as const };
 }
 
