@@ -465,6 +465,13 @@ read-only) switches project. Modelled on OpenProject.
   every write moves the revision by exactly one. Notifications and log lines run
   after the answer (`after()`, `env.defer`) and never fail the write. The comment
   count is a column (`tasks.comment_count`, migration 0028) moved by the comment's batch.
+- **The page applies changes, it does not reload (Plan AJ part 2)**: a write's
+  answer goes into the board and the open task through the pure
+  `lib/task-changes.ts` (next revision applied, one already held ignored, one
+  past a gap shown and the board read again). Comments show at once
+  ("Đang gửi…", then Gửi lại if refused); moves and deletes show at once and
+  undo only themselves; edits and new tasks wait for the answer so nothing typed
+  is lost. A task opened from the board shows its card while the rest loads.
 - Drag and drop is the browser's own (no library; OpenProject's board uses
   Pragmatic drag-and-drop, the same native API), from the `lg` breakpoint; only
   the layout that fits is rendered. While dragging, columns the rules refuse are

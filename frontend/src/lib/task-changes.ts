@@ -44,8 +44,20 @@ export function applyToBoard(board: TaskBoard, change: TaskChange): Applied {
   return { board: { ...board, cards, rev: next ? change.rev : board.rev }, gap: !next };
 }
 
-/** The open task as the page holds it: `applied` is the newest change already shown; `deleted` once it is gone. */
-export type HeldDetail = TaskDetail & { applied?: number; deleted?: boolean };
+/**
+ * The open task as the page holds it: `applied` is the newest change already
+ * shown; `deleted` once it is gone; `partial` while only its card is known.
+ */
+export type HeldDetail = TaskDetail & { applied?: number; deleted?: boolean; partial?: boolean };
+
+/**
+ * What a task shows before it has been read (Plan AJ 2.4): its card from the
+ * board, so the title, column, people and deadline are there at once; the
+ * description, links and timeline follow.
+ */
+export function fromCard(card: TaskCard): HeldDetail {
+  return { task: { ...card, description: '', links: [], createdAt: card.updatedAt }, activity: [], rev: -1, partial: true };
+}
 
 /**
  * The open task: its new state and the line the change wrote, once (a line

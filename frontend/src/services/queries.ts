@@ -8,7 +8,7 @@ import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
 import { qk } from './keys';
 import { every } from '../lib/jitter';
-import { applyToBoard, applyToDetail, type HeldDetail } from '../lib/task-changes';
+import { applyToBoard, applyToDetail, fromCard, type HeldDetail } from '../lib/task-changes';
 
 /**
  * Data access for the screens.
@@ -905,6 +905,11 @@ export function useTask(id: number | null) {
       return 'unchanged' in r ? held! : r;
     },
     enabled: id !== null,
+    // Opened from the board: its card shows at once while the rest is read (Plan AJ 2.4).
+    placeholderData: () => {
+      const card = qc.getQueryData<TaskBoard>(qk.tasks)?.cards?.find((c) => c.id === id);
+      return card ? fromCard(card) : undefined;
+    },
     // A task known to be deleted is not asked for again.
     refetchInterval: (q) => (q.state.data?.deleted ? false : every(15_000)(q)),
     refetchOnWindowFocus: (q) => !q.state.data?.deleted,

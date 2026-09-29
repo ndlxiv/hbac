@@ -1,5 +1,5 @@
 import {
-  friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type TaskActivity, type TaskDetail, type TaskStatus,
+  friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type TaskActivity, type TaskStatus,
 } from '@hbac/contract';
 import {
   Archive, ArrowRight, CalendarClock, Check, Eye, Flag, Loader2, Pencil, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
@@ -13,6 +13,7 @@ import { vnClock } from '../../lib/format';
 import { useCommentTask, useDeleteTask, useTask, useTasks } from '../../services/queries';
 import { Avatar } from '../../components/ui/Avatar';
 import { useAvatarOf } from '../../services/queries';
+import type { HeldDetail } from '../../lib/task-changes';
 import { dueState, vnToday } from './task-board';
 import { Avatars, STATUS_PILL, TaskLinkRow } from './TaskBits';
 import { TaskEditor } from './TaskEditor';
@@ -180,8 +181,10 @@ export function TaskDialog({ id, onClose }: { id: number; onClose: () => void })
   );
 }
 
-function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; projectName: string; onClose: () => void; onEdit: () => void }) {
+function Body({ detail, projectName, onClose, onEdit }: { detail: HeldDetail; projectName: string; onClose: () => void; onEdit: () => void }) {
   const t = detail.task;
+  // Only the card is known yet: the rest is on its way (Plan AJ 2.4).
+  const partial = Boolean(detail.partial);
   // Outside the task's project: everything reads, nothing is offered.
   const actor = useTaskAccess()(t);
   const { moveTo, canMove, busy } = useTaskMover();
@@ -293,7 +296,7 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
         </div>
         {actor.isReviewer && (
           <>
-            <button onClick={onEdit} aria-label="Sửa task" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700">
+            <button onClick={onEdit} disabled={partial} aria-label="Sửa task" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700">
               <Pencil size={17} />
             </button>
             <button onClick={() => void remove()} aria-label="Xoá task" className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10">
@@ -332,6 +335,12 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
             <span className={t.priority === 'high' ? 'text-rose-600 dark:text-rose-400' : ''}>{TASK_PRIORITY_LABEL[t.priority]}</span>
           </Field>
         </dl>
+
+        {partial && (
+          <p data-testid="task-loading" className="flex items-center gap-2 text-sm text-slate-400">
+            <Loader2 size={15} className="animate-spin" /> Đang tải mô tả và hoạt động…
+          </p>
+        )}
 
         {t.description && (
           <section>
