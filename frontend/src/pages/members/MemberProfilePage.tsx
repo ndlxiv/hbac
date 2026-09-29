@@ -1,14 +1,16 @@
 import { friendlyError, type RoleHistoryEntry } from '@hbac/contract';
-import { ArrowLeft, History, Loader2, Mail, NotebookPen, Save } from 'lucide-react';
+import { ArrowLeft, Camera, History, Loader2, Mail, NotebookPen, Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { paths } from '../../routes/paths';
+import { Avatar } from '../../components/ui/Avatar';
 import { GenChip, RoleChips, StatusBadge } from '../../components/ui/MemberBadges';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { timeAgo } from '../../lib/time-ago';
-import { useHandoverNotes, useMemberProfile, useSaveHandoverNote } from '../../services/queries';
+import { useAvatarOf, useHandoverNotes, useMemberProfile, useSaveHandoverNote } from '../../services/queries';
+import { AvatarEditor } from '../settings/AvatarEditor';
 import { MyAttendanceCard } from '../events/MyAttendanceCard';
 import { ActivityPanel } from './ActivityPanel';
 import * as ui from '../../components/ui/styles';
@@ -35,6 +37,8 @@ export function MemberProfilePage() {
   const seesActivity = isMe || can('members.manage') || can('reports.view');
   const [params, setParams] = useSearchParams();
   const tab = seesActivity && params.get('tab') === 'activity' ? 'activity' : 'profile';
+  const avatarOf = useAvatarOf();
+  const [editingAvatar, setEditingAvatar] = useState(false);
 
   if (isPending) return <Loader2 size={24} className="mx-auto my-12 animate-spin text-brand-500" />;
   if (isError || !p) return <p className="py-12 text-center text-sm text-slate-400">Không tìm thấy thành viên.</p>;
@@ -50,27 +54,48 @@ export function MemberProfilePage() {
         <ArrowLeft size={14} /> Quay lại
       </button>
 
-      <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">{p.fullName}</h2>
-          <GenChip name={p.genName} />
-          <StatusBadge status={p.status} active />
-        </div>
-        {/* Empty unless it is you, or you manage members: the server leaves it out. */}
-        {p.email && (
-          <a href={`mailto:${p.email}`} className="mt-1 -mb-2 inline-flex items-center gap-1.5 pb-2 pt-1 text-sm text-slate-500 hover:text-brand-600 dark:text-slate-400">
-            <Mail size={14} /> {p.email}
-          </a>
+      <div className="flex items-start gap-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+        {/* Your own picture is changed from here too; nobody else's (decided 29/09/2026). */}
+        {isMe ? (
+          <button
+            type="button"
+            onClick={() => setEditingAvatar(true)}
+            title="Đổi ảnh đại diện"
+            aria-label="Đổi ảnh đại diện"
+            className="group relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+            data-testid="profile-avatar-edit"
+          >
+            <Avatar name={p.fullName} url={me?.avatarUrl} className="h-16 w-16 text-2xl" />
+            <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-brand-600 text-white ring-2 ring-white transition-colors group-hover:bg-brand-700 dark:ring-navy-800">
+              <Camera size={12} />
+            </span>
+          </button>
+        ) : (
+          <Avatar name={p.fullName} url={avatarOf(p.memberId)} className="h-16 w-16 text-2xl" />
         )}
-        {p.status === 'alumni' && (
-          <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
-            Rời CLB {p.leftAt ? new Date(p.leftAt).toLocaleDateString('vi-VN') : ''}
-          </p>
-        )}
-        <div className="mt-3">
-          {p.roles.length > 0 ? <RoleChips roles={p.roles} /> : <span className="text-xs text-slate-400">Không giữ vai trò nào</span>}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">{p.fullName}</h2>
+            <GenChip name={p.genName} />
+            <StatusBadge status={p.status} active />
+          </div>
+          {/* Empty unless it is you, or you manage members: the server leaves it out. */}
+          {p.email && (
+            <a href={`mailto:${p.email}`} className="mt-1 -mb-2 inline-flex items-center gap-1.5 pb-2 pt-1 text-sm text-slate-500 hover:text-brand-600 dark:text-slate-400">
+              <Mail size={14} /> {p.email}
+            </a>
+          )}
+          {p.status === 'alumni' && (
+            <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">
+              Rời CLB {p.leftAt ? new Date(p.leftAt).toLocaleDateString('vi-VN') : ''}
+            </p>
+          )}
+          <div className="mt-3">
+            {p.roles.length > 0 ? <RoleChips roles={p.roles} /> : <span className="text-xs text-slate-400">Không giữ vai trò nào</span>}
+          </div>
         </div>
       </div>
+      {editingAvatar && <AvatarEditor onClose={() => setEditingAvatar(false)} />}
 
       {seesActivity && (
         <div role="tablist" aria-label="Hồ sơ" className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-800">

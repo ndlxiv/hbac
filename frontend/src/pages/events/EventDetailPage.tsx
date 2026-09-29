@@ -8,7 +8,8 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { dateStamp, downloadCsv } from '../../lib/csv';
 import { vnClock, wallTime } from '../../lib/format';
 import { fold } from '../members/directory-filter';
-import { useDeleteEvent, useEvent, useEventPush, useSetAttendance } from '../../services/queries';
+import { useAvatarOf, useDeleteEvent, useEvent, useEventPush, useSetAttendance } from '../../services/queries';
+import { Avatar } from '../../components/ui/Avatar';
 import { EventEditor } from './EventEditor';
 import { applyToReport } from './present-live';
 import { useLiveChannel } from './use-live-channel';
@@ -59,6 +60,7 @@ export function EventDetailPage() {
   const confirm = useConfirm();
   const handleAuthError = useAuthGuard();
   const navigate = useNavigate();
+  const avatarOf = useAvatarOf();
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState(false);
@@ -201,6 +203,7 @@ export function EventDetailPage() {
         <ul className="divide-y divide-slate-100 dark:divide-navy-700/60">
           {rows.map((r) => (
             <li key={r.memberId} data-testid="attendance-row" data-status={r.status} className="flex items-center gap-3 py-2.5">
+              <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-9 w-9 text-sm" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{r.fullName}</p>
                 {/* One line whatever the status, so rows keep the same height in every filter. Time only: the date is the event's. */}

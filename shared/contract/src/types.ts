@@ -45,6 +45,8 @@ export interface Member {
    * only payers who can be paid.
    */
   bankReady: boolean;
+  /** Same-origin path of their picture, or null: the UI then shows their initial. */
+  avatarUrl: string | null;
 }
 
 /**

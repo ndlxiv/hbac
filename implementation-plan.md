@@ -5,7 +5,7 @@
 - **Plan AD:** Gửi mail: hoàn thiện UX theo luồng người dùng và tối ưu hiệu năng gửi (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM, test 28/28 trên bản local)
 - **Plan AC:** Chọn người trong Tạo bill gọn hơn, không hiện cả danh sách (yêu cầu 29/09/2026, CHỜ DUYỆT)
 - **Plan AB:** Gửi mail HTML theo danh sách, và tự gửi mail khi có người điền Google Form (yêu cầu 29/09/2026, ĐÃ DUYỆT, xong cả 2 phần, lên staging)
-- **Plan AA:** Ảnh đại diện cho từng thành viên (yêu cầu 29/09/2026, ĐÃ CHỐT: link không đoán được, chỉ chính người đó đổi)
+- **Plan AA:** Ảnh đại diện cho từng thành viên (yêu cầu 29/09/2026, ĐÃ CHỐT: link không đoán được, chỉ chính người đó đổi; ĐÃ LÀM, branch `feat/avatars`, migration `0027`, chưa lên staging)
 - **Plan Z:** Soạn bài: căn lề, dán từ Google Docs, bảng, hẹn giờ đăng, sửa Ctrl+Z (yêu cầu 28/09/2026, ĐÃ DUYỆT cả 7 cải tiến, lên staging)
 - **Plan Y:** Đưa Công cụ và Tác vụ tự động ra khỏi Cài đặt, về đúng chỗ theo RBAC (yêu cầu 28/09/2026, ĐÃ DUYỆT, lên staging)
 - **Plan X:** Cấu hình tác vụ theo giờ, Thống kê 2 tab theo quyền và ban, trang Thành viên, Nội dung trang vào Cài đặt, làm lại màn đăng bài (yêu cầu 28/09/2026, ĐÃ DUYỆT; X1 X2-theo-quyền X4 X5 và bỏ trang Thành viên đã lên staging, phần theo ban chờ Plan U phần 1)
@@ -315,6 +315,10 @@ Phần 1 khoảng 2–3 ngày, phần 2 khoảng 2 ngày, cộng test; khoảng 
 Mỗi phần: unit test, Playwright trên máy, deploy staging (mail về hộp thư của anh) để thử.
 
 # Plan AA: Ảnh đại diện
+
+> **Trạng thái:** ĐÃ LÀM 29/09/2026 (branch `feat/avatars`, migration `0027`, không phải `0023` như dự tính vì số đó
+> đã dùng). Ảnh phục vụ ở `/api/public/avatars/…` (dưới `/public/` như mọi route không cần đăng nhập); thu phóng thêm
+> bằng hai ngón và con lăn. Thử đầu-cuối ở local bằng Playwright: 1280 px sáng/tối và 390 px.
 
 Yêu cầu 29/09/2026: "Thêm tính năng cho cập nhật avt từng user nữa".
 

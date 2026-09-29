@@ -69,12 +69,6 @@ export function groupByStatus(cards: readonly TaskCard[]): Record<TaskStatus, Ta
   return out;
 }
 
-/** Initials for an avatar: the given name's first letter, Vietnamese order ("Lê Minh Cường" → "C"). */
-export function initial(fullName: string): string {
-  const parts = fullName.trim().split(/\s+/);
-  return (parts[parts.length - 1]?.[0] ?? '?').toUpperCase();
-}
-
 /** One line under a project's name: which gen a team project is, or when an event runs. */
 export function projectMeta(p: Pick<Project, 'kind' | 'genName' | 'startsOn' | 'endsOn'>): string {
   if (p.kind === 'team') return p.genName ? `Dự án ban · ${p.genName}` : 'Dự án ban';

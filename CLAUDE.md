@@ -624,6 +624,27 @@ anonymously by `media-serve.ts` at `/api/public/media/*`, which reads R2 and
 nothing else. An image a post uses cannot be deleted. Pasting an external
 https or Google Drive link as a cover still works.
 
+### Avatars (Plan AA)
+
+A member's own picture, `members.avatar_key` (migration 0027), on `Member.avatarUrl`.
+**Only the member changes it** (`setMyAvatar` / `removeMyAvatar`, no member id
+argument; Cài đặt → Tài khoản and their own profile). The browser crops it in a
+circle (drag, slider, wheel, pinch; pure maths in `lib/avatar.ts`) to 256×256
+WebP; the server sniffs JPEG/PNG/WebP only, caps at 1 MB, stores
+`avatar/<sha256>.<ext>` and deletes a replaced picture from R2 once no member
+points at it.
+
+- Served **without a session** at `/api/public/avatars/*` (an `<img>` cannot send
+  the token) by the same R2-only `media-serve.ts`, own prefix and
+  `AVATAR_KEY_PATTERN`; the address is unguessable and who owns it is told only by
+  signed-in APIs (decided 29/09/2026). A day in the browser, an hour at the edge,
+  since a removed picture must stop being served.
+- Screens get faces from the members list the app already holds
+  (`useAvatarOf(memberId)`), not from each query. `components/ui/Avatar` falls
+  back to the initial with no picture or a broken one (staging has production's
+  rows but not its R2).
+- Public pages never show member pictures.
+
 ### Scheduled jobs
 
 One cron fires **every hour** (`0 * * * *`, Plan X1). `scheduled.ts` runs each

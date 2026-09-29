@@ -3,6 +3,7 @@ import type {
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
 import { qk } from './keys';
@@ -30,6 +31,26 @@ export function useAppData() {
     // Members, banks and settings change rarely; refetching on every mount
     // just adds latency to tab switches.
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** Each member's picture by id (Plan AA), from the members list the app already holds: no request per face. */
+export function useAvatarOf(): (memberId: string | number | null | undefined) => string | null {
+  const { data } = useAppData();
+  const byId = useMemo(() => new Map((data?.members ?? []).map((m) => [m.memberId, m.avatarUrl])), [data]);
+  return useCallback((memberId) => (memberId == null ? null : (byId.get(String(memberId)) ?? null)), [byId]);
+}
+
+/** Saves or removes the caller's own picture, then shows it everywhere: their profile, and the members list the faces come from. */
+export function useSetMyAvatar() {
+  const qc = useQueryClient();
+  const { setMember } = useAuth();
+  return useMutation({
+    mutationFn: (dataBase64: string | null) => (dataBase64 ? api().setMyAvatar({ dataBase64 }) : api().removeMyAvatar()),
+    onSuccess: (profile) => {
+      setMember(profile);
+      return Promise.all([qc.invalidateQueries({ queryKey: qk.appData }), qc.invalidateQueries({ queryKey: ['members'] })]);
+    },
   });
 }
 

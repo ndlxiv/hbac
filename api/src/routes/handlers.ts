@@ -7,6 +7,7 @@ import { sanitizeSettings } from '../domain/settings';
 import type { Env } from '../env';
 import { verifyHuman } from '../lib/turnstile';
 import { changePassword, login, requestPasswordCode, setPasswordWithCode } from '../domain/auth';
+import { removeMyAvatar, setMyAvatar } from '../domain/avatars';
 import { approveBill, confirmMyPayment, rejectBill, reviewPayment, settlePayment } from '../domain/approvals';
 import {
   deleteBillAttachment, getBillAttachment, getReimbursements, listBillTags, markReimbursed, uploadBillAttachment,
@@ -143,6 +144,8 @@ export const handlers: Record<ActionName, Handler> = {
   getMyDebts: (env, m) => getMyDebts(env, must(m)),
   changePassword: (env, m, [oldPw, newPw]) => changePassword(env, must(m), String(oldPw), String(newPw)),
   updateMyBank: (env, m, [bank]) => updateMyBank(env, must(m), bank as never),
+  setMyAvatar: (env, m, [data]) => setMyAvatar(env, must(m), data),
+  removeMyAvatar: (env, m) => removeMyAvatar(env, must(m)),
   confirmMyPayment: (env, m, [billId]) => confirmMyPayment(env, must(m), Number(billId)),
   getMyCreatedBills: (env, m) => getMyCreatedBills(env, must(m)),
 

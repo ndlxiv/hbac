@@ -31,6 +31,7 @@ import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, NotificationFilter, NotificationPage } from './notifications.js';
 import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow, PresentState } from './events.js';
 import type { MediaItem, UploadImageInput } from './media.js';
+import type { AvatarInput } from './avatar.js';
 import type { Project, ProjectInput, Task, TaskBoard, TaskDetail, TaskDetailPoll, TaskInput, TaskMove } from './tasks.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 import type { ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
@@ -87,6 +88,9 @@ export const ACTIONS = {
   getMyDebts:           { method: 'GET',   path: '/me/debts',            args: [],                                  auth: 'session' },
   changePassword:       { method: 'POST',  path: '/me/password',         args: ['oldPassword', 'newPassword'],      auth: 'session' },
   updateMyBank:         { method: 'PATCH', path: '/me/bank',             args: ['bank'],                            auth: 'session' },
+  // Only ever the caller's own picture (decided 29/09/2026): no memberId argument to get wrong.
+  setMyAvatar:          { method: 'POST',  path: '/me/avatar',           args: ['data'],                            auth: 'session' },
+  removeMyAvatar:       { method: 'DELETE', path: '/me/avatar',          args: [],                                  auth: 'session' },
   confirmMyPayment:     { method: 'POST',  path: '/bills/:billId/confirm-payment', args: ['billId'],                auth: 'session' },
   getMyCreatedBills:    { method: 'GET',   path: '/me/bills',            args: [],                                  auth: 'session' },
 
@@ -339,6 +343,8 @@ export interface ApiSignatures {
   getMyDebts: [[], MemberDebts];
   changePassword: [[oldPassword: string, newPassword: string], PasswordChanged];
   updateMyBank: [[bank: BankUpdate], Me];
+  setMyAvatar: [[data: AvatarInput], Me];
+  removeMyAvatar: [[], Me];
   confirmMyPayment: [[billId: number], Ok];
   getMyCreatedBills: [[], MyCreatedBill[]];
 

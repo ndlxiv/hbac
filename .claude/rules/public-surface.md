@@ -31,7 +31,7 @@ invariant in this codebase.
 4. **A draft is a 404, not a 403.** Distinguishing them tells a stranger that
    an unpublished article exists at that address.
 
-5. **Uploaded images are the one public route outside the contract.**
+5. **Uploaded images are the public byte routes outside the contract.**
    `GET /api/public/media/<key>` (`api/src/media-serve.ts`) returns bytes, not
    JSON, so it is registered by hand. It reads **R2 only — never D1** — and
    serves only keys matching `MEDIA_KEY_PATTERN` (content-addressed hashes),
@@ -39,6 +39,11 @@ invariant in this codebase.
    SVG is refused because it can carry script. Uploading is `posts.manage`.
    Bill receipts share the bucket under `receipt/…` and must never match
    `MEDIA_KEY_PATTERN`; a test in `reimburse.test.ts` holds that.
+   **Member pictures** (Plan AA, decided 29/09/2026) are served the same way at
+   `GET /api/public/avatars/<key>`, only keys matching `AVATAR_KEY_PATTERN`
+   (`avatar/…`): unguessable content hashes, and which member owns one is told
+   only by signed-in APIs. Neither pattern matches the other's folder or
+   `receipt/…` (`avatars.test.ts`). No public page shows a member's picture.
 
 6. **`/robots.txt` and `/sitemap.xml` are the other hand-registered public
    routes** (`api/src/sitemap.ts`, text not JSON). The sitemap reads `posts`

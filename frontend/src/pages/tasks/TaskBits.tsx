@@ -2,7 +2,9 @@ import { taskLinkKind, type TaskLink, type TaskLinkKind, type TaskPerson, type T
 import {
   CalendarClock, ClipboardList, FileSpreadsheet, FileText, Flag, FolderOpen, Link2, Presentation, type LucideIcon,
 } from 'lucide-react';
-import { initial, shortDate, type DueState } from './task-board';
+import { Avatar } from '../../components/ui/Avatar';
+import { useAvatarOf } from '../../services/queries';
+import { shortDate, type DueState } from './task-board';
 
 /** Small pieces shared by the board, the card and the task dialog. Full class strings: Tailwind cannot see built ones. */
 
@@ -58,19 +60,20 @@ export function TaskLinkRow({ link }: { link: TaskLink }) {
   );
 }
 
-/** Overlapping initials, at most `max`, then "+n". */
+/** Overlapping faces (or initials), at most `max`, then "+n". */
 export function Avatars({ people, max = 3 }: { people: TaskPerson[]; max?: number }) {
+  const avatarOf = useAvatarOf();
   const shown = people.slice(0, max);
   const rest = people.length - shown.length;
   return (
     <span className="flex -space-x-1.5" aria-label={people.map((p) => p.fullName).join(', ')} title={people.map((p) => p.fullName).join(', ')}>
       {shown.map((p) => (
-        <span
+        <Avatar
           key={p.memberId}
-          className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-100 text-[11px] font-bold text-brand-700 ring-2 ring-white dark:bg-brand-500/20 dark:text-brand-200 dark:ring-navy-800"
-        >
-          {initial(p.fullName)}
-        </span>
+          name={p.fullName}
+          url={avatarOf(p.memberId)}
+          className="h-6 w-6 text-[11px] ring-2 ring-white dark:ring-navy-800"
+        />
       ))}
       {rest > 0 && (
         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-[11px] font-bold text-slate-600 ring-2 ring-white dark:bg-navy-700 dark:text-slate-300 dark:ring-navy-800">

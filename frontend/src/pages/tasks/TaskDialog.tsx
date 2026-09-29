@@ -10,8 +10,10 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { vnClock } from '../../lib/format';
 import { useCommentTask, useDeleteTask, useTask, useTasks } from '../../services/queries';
-import { dueState, initial, vnToday } from './task-board';
-import { STATUS_PILL, TaskLinkRow } from './TaskBits';
+import { Avatar } from '../../components/ui/Avatar';
+import { useAvatarOf } from '../../services/queries';
+import { dueState, vnToday } from './task-board';
+import { Avatars, STATUS_PILL, TaskLinkRow } from './TaskBits';
 import { TaskEditor } from './TaskEditor';
 import { useTaskAccess, useTaskMover } from './use-task-mover';
 import * as ui from '../../components/ui/styles';
@@ -55,6 +57,7 @@ function eventLook(a: TaskActivity): { icon: LucideIcon; tint: string; what: str
  * body box, so names, text and boxes line up down the whole list.
  */
 function ActivityLine({ a }: { a: TaskActivity }) {
+  const avatarOf = useAvatarOf();
   const comment = a.kind === 'comment';
   const look = comment ? null : eventLook(a);
   const body = comment || (a.kind === 'status' && a.body) ? a.body : '';
@@ -65,9 +68,7 @@ function ActivityLine({ a }: { a: TaskActivity }) {
           <look.icon size={14} />
         </span>
       ) : (
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
-          {initial(a.by.fullName)}
-        </span>
+        <Avatar name={a.by.fullName} url={avatarOf(a.by.memberId)} tint="bg-brand-600 text-white" />
       )}
       <div className="min-w-0 flex-1">
         <p className="flex min-h-7 flex-wrap items-center gap-x-1.5 text-sm text-slate-500 dark:text-slate-400">
@@ -252,7 +253,11 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
       <div ref={scroller} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-slate-50 p-4 dark:bg-navy-900/50">
           <Field label="Người được giao">
-            <span className="min-w-0 break-words">{t.assignees.map((a) => a.fullName).join(', ')}</span>
+            {/* Names go under the faces when the column is too narrow for both (phones). */}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              {t.assignees.length > 0 && <Avatars people={t.assignees} />}
+              <span className="break-words">{t.assignees.map((a) => a.fullName).join(', ')}</span>
+            </span>
           </Field>
           <Field label="Người giao">
             <span className="min-w-0 truncate">{t.createdBy.fullName}</span>

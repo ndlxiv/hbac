@@ -9,7 +9,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useBillTags, useCreateBill, useUploadBillAttachment } from '../../services/queries';
 import { fold } from '../members/directory-filter';
-import { initial } from '../tasks/task-board';
+import { Avatar } from '../../components/ui/Avatar';
 import { formatVnd, shares, summary, toAmount, type SplitMode } from './bill-form';
 import { prepareReceipt, ReceiptPicker } from './Receipts';
 import { billFormProblem, type CreateBillForm } from './schema';
@@ -58,6 +58,7 @@ export function CreateBill() {
     () => people.filter((m) => (m.memberId === member?.memberId ? bankReady : m.bankReady)),
     [people, member?.memberId, bankReady],
   );
+  const payerMember = payers.find((m) => m.memberId === payer);
   const shown = useMemo(() => {
     const needle = fold(q.trim());
     return needle ? people.filter((m) => fold(m.fullName).includes(needle)) : people;
@@ -179,7 +180,13 @@ export function CreateBill() {
           <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_11rem]">
             <div>
               <label htmlFor="bill-payer" className={ui.label}>Người ứng tiền</label>
-              <select id="bill-payer" value={payer} onChange={(e) => setPayer(e.target.value)} className={`${ui.field} pr-9`}>
+              <div className="relative">
+              {payerMember && (
+                <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2">
+                  <Avatar name={payerMember.fullName} url={payerMember.avatarUrl} className="h-6 w-6 text-[11px]" />
+                </span>
+              )}
+              <select id="bill-payer" value={payer} onChange={(e) => setPayer(e.target.value)} className={`${ui.field} pr-9 ${payerMember ? 'pl-11' : ''}`}>
                 <option value="">Chọn người ứng tiền</option>
                 {payers.map((m) => (
                   <option key={m.memberId} value={m.memberId}>
@@ -187,6 +194,7 @@ export function CreateBill() {
                   </option>
                 ))}
               </select>
+              </div>
             </div>
             <div>
               <label htmlFor="bill-date" className={ui.label}>Ngày</label>
@@ -299,9 +307,7 @@ export function CreateBill() {
                     }`}
                   >
                     <input type="checkbox" checked={on} onChange={() => toggle(m.memberId)} />
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-200">
-                      {initial(m.fullName)}
-                    </span>
+                    <Avatar name={m.fullName} url={m.avatarUrl} tint="bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-200" />
                     <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-700 dark:text-slate-200">{m.fullName}</span>
                     {on && mode === 1 && amount > 0 && (
                       <span className="shrink-0 text-sm font-bold tabular-nums text-brand-700 dark:text-brand-300">{formatVnd(share)} đ</span>

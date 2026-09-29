@@ -4,7 +4,8 @@ import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { vnClock, wallTime } from '../../lib/format';
-import { useEvent, usePresentEvent } from '../../services/queries';
+import { useAvatarOf, useEvent, usePresentEvent } from '../../services/queries';
+import { Avatar } from '../../components/ui/Avatar';
 import { applyLive, keepAliveMs, mergeSnapshot, parseLive, reconnectDelay } from './present-live';
 
 /**
@@ -34,6 +35,7 @@ function useFullscreen(): [boolean, () => void] {
  */
 function LiveList({ list, live }: { list: PresentState['recent'] | null; live: boolean }) {
   const people = list ?? [];
+  const avatarOf = useAvatarOf();
   const box = useRef<HTMLOListElement>(null);
   // Names seen on the previous refresh; only the others animate in (none on the first load).
   const seen = useRef<Set<string> | null>(null);
@@ -71,7 +73,7 @@ function LiveList({ list, live }: { list: PresentState['recent'] | null; live: b
               data-testid="present-recent"
               className={`flex items-start gap-3 rounded-xl px-3 py-2 ${fresh.has(keyOf(r)) ? 'toast-in bg-emerald-400/15' : ''}`}
             >
-              <span className="mt-2.5 h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+              <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="mt-0.5 h-10 w-10 text-base ring-2 ring-emerald-400/70" tint="bg-white/10 text-white" />
               {/* The name gets the whole line: it is what people look for on the screen. */}
               <span className="min-w-0 flex-1">
                 <span className="block break-words text-lg font-semibold leading-snug">{r.fullName}</span>

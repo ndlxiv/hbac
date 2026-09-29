@@ -5,9 +5,10 @@ import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useAppData, useArchiveProject, useDeleteProject, useSaveProject } from '../../services/queries';
+import { useAppData, useArchiveProject, useAvatarOf, useDeleteProject, useSaveProject } from '../../services/queries';
 import { fold } from '../members/directory-filter';
-import { initial, projectMeta } from './task-board';
+import { Avatar } from '../../components/ui/Avatar';
+import { projectMeta } from './task-board';
 import * as ui from '../../components/ui/styles';
 
 const FIELD = ui.field;
@@ -61,6 +62,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
 }) {
   const { member } = useAuth();
   const { data: appData } = useAppData();
+  const avatarOf = useAvatarOf();
   const save = useSaveProject();
   const del = useDeleteProject();
   const archiver = useProjectArchiver();
@@ -210,9 +212,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
             <ul className="divide-y divide-slate-100 dark:divide-navy-700/60" data-testid="project-members">
               {project.members.map((m) => (
                 <li key={m.memberId} className="flex items-center gap-3 py-2.5">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700 dark:bg-brand-500/20 dark:text-brand-200">
-                    {initial(m.fullName)}
-                  </span>
+                  <Avatar name={m.fullName} url={avatarOf(m.memberId)} />
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{m.fullName}</span>
                   <span className="text-xs text-slate-400">{PROJECT_ROLE_LABEL[m.role]}</span>
                 </li>

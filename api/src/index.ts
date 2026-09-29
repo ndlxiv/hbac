@@ -1,4 +1,4 @@
-import { ACTIONS, ACTION_NAMES, MEDIA_PATH_PREFIX, legacyPath, pathParams, type ActionName, type HttpMethod, type Me } from '@hbac/contract';
+import { ACTIONS, ACTION_NAMES, AVATAR_PATH_PREFIX, MEDIA_PATH_PREFIX, legacyPath, pathParams, type ActionName, type HttpMethod, type Me } from '@hbac/contract';
 import { Hono } from 'hono';
 import { logEvent } from './db/log';
 import type { LogLevel } from '@hbac/contract';
@@ -8,7 +8,7 @@ import { AppError, forbidden } from './lib/errors';
 import { handlers } from './routes/handlers';
 import { runScheduled } from './scheduled';
 import { edgeCached } from './edge-cache';
-import { serveMedia } from './media-serve';
+import { serveAvatar, serveMedia } from './media-serve';
 import { needsMeta, renderShellWithMeta } from './seo';
 import { robotsTxt, sitemapXml } from './sitemap';
 import { withCacheControl } from './cache';
@@ -195,6 +195,10 @@ app.onError(async (err, c) => {
 // Content-addressed, so a stored copy is right forever (Plan AE 2.1).
 app.on(['GET', 'HEAD'], `${MEDIA_PATH_PREFIX}*`, (c) =>
   edgeCached(c.req.raw, { ttl: 31_536_000, defer: (w) => deferOn(c, w) }, () => serveMedia(c.env, c.req.raw)));
+// Member pictures (Plan AA): same R2-only route, own prefix and key shape. A
+// short edge life, since a replaced or removed picture is deleted.
+app.on(['GET', 'HEAD'], `${AVATAR_PATH_PREFIX}*`, (c) =>
+  edgeCached(c.req.raw, { ttl: 3600, defer: (w) => deferOn(c, w) }, () => serveAvatar(c.env, c.req.raw)));
 
 /**
  * The live channel of an event (Plan T): a WebSocket, so not a JSON action and

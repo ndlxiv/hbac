@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
 import { dateStamp, downloadCsv } from '../../lib/csv';
-import { useClubActivity } from '../../services/queries';
+import { Avatar } from '../../components/ui/Avatar';
+import { useAvatarOf, useClubActivity } from '../../services/queries';
 import { onTimeRate, pct, rateTone, sortRows, vnd, type SortKey } from './activity-format';
 import { PeriodPicker } from './ActivityPanel';
 
@@ -30,6 +31,7 @@ export function ClubActivity() {
   const [period, setPeriod] = useState<ActivityPeriod>('gen');
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'attendance', desc: true });
   const { data, isPending } = useClubActivity(period);
+  const avatarOf = useAvatarOf();
   const rows = useMemo(() => sortRows(data ?? [], sort.key, sort.desc), [data, sort]);
 
   const exportCsv = () =>
@@ -75,10 +77,15 @@ export function ClubActivity() {
               {rows.map((r) => (
                 <tr key={r.memberId} className="border-b border-slate-50 last:border-0 hover:bg-slate-50 dark:border-navy-700/50 dark:hover:bg-navy-700/40">
                   <td className="px-3 py-2">
-                    <Link to={`/members/${r.memberId}?tab=activity`} className="font-semibold text-slate-700 hover:text-brand-600 dark:text-slate-200">
-                      {r.fullName}
-                    </Link>
-                    {r.genName && <span className="ml-1.5 whitespace-nowrap text-xs text-slate-400">{r.genName}</span>}
+                    <span className="flex items-center gap-2">
+                      <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-7 w-7 text-xs" />
+                      <span className="min-w-0">
+                        <Link to={`/members/${r.memberId}?tab=activity`} className="font-semibold text-slate-700 hover:text-brand-600 dark:text-slate-200">
+                          {r.fullName}
+                        </Link>
+                        {r.genName && <span className="ml-1.5 whitespace-nowrap text-xs text-slate-400">{r.genName}</span>}
+                      </span>
+                    </span>
                   </td>
                   <td className={`px-3 py-2 text-right font-semibold ${TONE[rateTone(r.attendance.rate)]}`} title={`${r.attendance.present + r.attendance.late}/${r.attendance.invited}`}>
                     {pct(r.attendance.rate)}

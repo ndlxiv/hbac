@@ -3,6 +3,7 @@ import { legacyPath } from '@hbac/contract';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AppSkeleton } from './components/AppSkeleton';
+import { Avatar } from './components/ui/Avatar';
 import { NavIcon } from './components/ui/NavIcon';
 import { ThemeToggle } from './components/ui/ThemeToggle';
 import { useAuth } from './contexts/auth';
@@ -201,11 +202,17 @@ export function AppLayout() {
           ) : (
             <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-2.5 dark:bg-white/5">
               <div className="flex min-w-0 items-center gap-2">
-                <div
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${isAdministrator ? 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' : 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300'}`}
-                >
-                  {isAdministrator ? <ShieldCheck size={16} /> : <User size={16} />}
-                </div>
+                {auth.member.avatarUrl ? (
+                  <NavLink to={`/members/${auth.member.memberId}`} title="Hồ sơ của bạn" className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60">
+                    <Avatar name={auth.member.fullName} url={auth.member.avatarUrl} className="h-8 w-8 text-xs" />
+                  </NavLink>
+                ) : (
+                  <div
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${isAdministrator ? 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' : 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300'}`}
+                  >
+                    {isAdministrator ? <ShieldCheck size={16} /> : <User size={16} />}
+                  </div>
+                )}
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold text-slate-700 dark:text-slate-100">{auth.member.fullName}</p>
                   <p className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-400" title={auth.member.roles?.map((r) => r.name).join(', ')}>

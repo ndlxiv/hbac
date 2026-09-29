@@ -1,4 +1,4 @@
-import { bankComplete, type Member, type RoleRef } from '@hbac/contract';
+import { avatarUrl, bankComplete, type Member, type RoleRef } from '@hbac/contract';
 import { accessOf, roleRefsByMember } from './roles';
 import type { MemberRow } from './types';
 
@@ -23,13 +23,14 @@ export function toMember(row: MemberRow, roles: RoleRef[] = []): Member {
     status: row.status === 'alumni' ? 'alumni' : 'active',
     genName: row.gen_name ?? null,
     bankReady: bankComplete({ bankCode: row.bank_code, bankNumber: row.bank_number, bankOwner: row.bank_owner }),
+    avatarUrl: row.avatar_key ? avatarUrl(row.avatar_key) : null,
   };
 }
 
 // members.role is deliberately not selected: roles come from member_roles now,
 // and reading the old column anywhere would let it quietly regain meaning.
 const MEMBER_COLUMNS =
-  'm.id, m.full_name, m.email, m.bank_code, m.bank_number, m.bank_owner, m.active, m.status, m.gen_id, g.name AS gen_name';
+  'm.id, m.full_name, m.email, m.bank_code, m.bank_number, m.bank_owner, m.active, m.status, m.gen_id, m.avatar_key, g.name AS gen_name';
 const FROM_MEMBERS = 'FROM members m LEFT JOIN generations g ON g.id = m.gen_id';
 
 export async function listMembers(db: D1Database): Promise<Member[]> {
