@@ -59,46 +59,54 @@ phân loại nhanh nhiều user." Các ban hiện có: **Chuyên môn, Đối ng
 - Tài liệu còn ghi ngược mô hình: quyết định 25/09 "ban theo khoá là vai trò", quyết định 28/09 "Trưởng/Phó ban xem
   thống kê ban mình" (ban mang quyền xem), Plan U phần 1 (chức vụ kèm đề xuất cấp vai trò).
 
+## Anh đã chốt (30/09/2026)
+
+- **Mỗi người đúng một ban** (hoặc chưa có ban).
+- **Quyền mới "Quản lý ban"** (`groups.manage`) để tạo ban và xếp người; gán vào vai trò nào tuỳ anh.
+- **Ban Cố vấn là thành viên đang sinh hoạt**: người gen trước làm cố vấn không bị chuyển thành cựu thành viên, nên
+  nhận thông báo, được mời sự kiện và điểm danh, vào dự án và được giao việc, đọc tài liệu như mọi thành viên. Không
+  cần ngoại lệ nào trong luật cựu thành viên.
+- **Quyền mới "Xem thống kê ban mình"** (`reports.team`): người có quyền này xem bảng Thống kê → Thành viên của ban họ
+  đang ở. Quyền vẫn từ vai trò, Ban chỉ giới hạn phạm vi xem.
+
 ## Làm gì (mỗi mục một commit)
 
 1. **Dữ liệu** (migration 0029, chỉ thêm): bảng `groups` (tên duy nhất không phân biệt hoa thường tiếng Việt như tên vai
-   trò, mô tả, thứ tự, lưu trữ) và `group_members` (ban, thành viên, ngày vào, ngày rời: lịch sử giữ cho BI của Plan U).
-   Tạo sẵn 5 ban anh nêu. **Không có cột quyền nào**; Ban không có chức vụ.
-2. **Ranh giới quyền, khoá bằng test**: không file kiểm quyền nào (`rbac.ts`, `roles.ts`, `auth.ts`, router, `docAccess`,
-   `taskAccess`) đọc bảng Ban; thêm, bớt ai khỏi Ban không đổi quyền của họ.
-3. **Quản lý Ban** ở Cài đặt → tab **Ban** (quyền: câu 2): tạo, đổi tên, sắp xếp, lưu trữ; xếp người vào ban.
-   Ở Cài đặt → Thành viên: cột và bộ lọc **Ban**, và hành động hàng loạt "Thêm vào ban / Bỏ khỏi ban" cho những người đã chọn
-   (đi cùng các hành động hàng loạt sẵn có của Plan AG).
-4. **Dùng Ban để lọc nhanh**:
-   - Người nhận thông báo và sự kiện: thêm kiểu **"Theo ban"**. "Theo vai trò" giữ nguyên, vì gửi cho đúng người giữ một
-     chức năng (Thủ quỹ, Quản trị viên) vẫn cần. Cựu thành viên vẫn không bao giờ nhận, dù ở ban nào.
-   - Dự án: "Thêm cả ban" lấy theo **Ban** thay vì vai trò (vẫn thêm một lần, không tự đồng bộ, như quyết định 27/09).
-   - Thống kê → Thành viên: lọc theo Ban (chỉ lọc bảng mà người xem vốn đã được xem).
-   - Hồ sơ thành viên hiện các ban của họ. Mọi thành viên thấy tên ban và ai trong ban (không lộ gì hơn danh sách
-     thành viên hiện có).
-5. **Vòng đời**: rời CLB (một người hoặc trình chuyển gen) thì ghi ngày rời mọi ban, trừ khi câu 3 chọn giữ cựu thành
-   viên ở Ban Cố vấn. Trình chuyển gen chưa thêm bước xếp ban (làm sau nếu cần).
-6. **Tài liệu**: ghi quyết định mới vào `docs/decisions.md` (thay 2 quyết định cũ nêu trên), sửa CLAUDE.md phần RBAC,
-   sửa Plan U phần 1 cho khớp (Ban không chức vụ, không đề xuất cấp vai trò). Đề xuất đổi tên vai trò "Ban truyền thông"
-   thành **"Biên tập trang công khai"** để khỏi nhầm với Ban Truyền thông (anh có thể giữ tên cũ).
-
-## Cần anh chốt
-
-1. Một người thuộc **nhiều ban** được không? Em đề xuất có, vì Ban chỉ là nhãn để lọc.
-2. **Ai xếp người vào ban**: quyền `members.manage` sẵn có (em đề xuất), hay một quyền mới riêng cho Ban.
-3. **Cựu thành viên** có được ở Ban (ví dụ Ban Cố vấn) không?
-4. **Thống kê theo ban**: bỏ ý "Trưởng/Phó ban xem ban mình" (em đề xuất; Ban chỉ lọc cho người vốn đã có quyền xem),
-   hay giữ bằng một quyền của vai trò "xem thống kê ban mình".
+   trò, mô tả, thứ tự, lưu trữ) và `group_members` (ban, thành viên, ngày vào, ngày rời: lịch sử giữ cho BI của Plan U;
+   một người chỉ có một dòng chưa rời, khoá bằng index). Tạo sẵn 5 ban: Chuyên môn, Đối ngoại & Sự kiện, Truyền thông,
+   Chủ nhiệm, Cố vấn. **Không có cột quyền, không có chức vụ.**
+2. **Hai quyền mới** trong danh mục: `groups.manage` (Quản lý ban) và `reports.team` (Xem thống kê ban mình), gán như
+   mọi quyền khác, qua luật chặn vượt quyền sẵn có.
+3. **Ranh giới quyền, khoá bằng test**: không file kiểm quyền nào (`rbac.ts`, `roles.ts`, `auth.ts`, router, `docAccess`,
+   `taskAccess`) đọc bảng Ban; chuyển ai sang ban khác không đổi quyền của họ. Chỗ duy nhất đọc Ban để giới hạn là phạm vi
+   của `reports.team`.
+4. **Quản lý Ban** ở Cài đặt → tab **Ban** (`groups.manage`): tạo, đổi tên, sắp xếp, lưu trữ, xem ai trong ban.
+   Ở Cài đặt → Thành viên: cột và bộ lọc **Ban**, và hành động hàng loạt **"Chuyển vào ban…" / "Bỏ khỏi ban"** cho những
+   người đã chọn (người có `groups.manage`; chuyển ban là ghi ngày rời ban cũ, ngày vào ban mới).
+5. **Dùng Ban để lọc nhanh**:
+   - Người nhận thông báo và sự kiện: thêm kiểu **"Theo ban"**. "Theo vai trò" giữ nguyên (gửi đúng người giữ một chức
+     năng như Thủ quỹ). Cựu thành viên vẫn không bao giờ nhận.
+   - Dự án: "Thêm cả ban" lấy theo **Ban** thay vì vai trò (thêm một lần, không tự đồng bộ, như quyết định 27/09).
+   - Thống kê → Thành viên: bộ lọc Ban cho người xem toàn CLB; người chỉ có `reports.team` thấy đúng ban của mình.
+   - Hồ sơ thành viên hiện ban của họ; mọi thành viên thấy tên ban và ai trong ban.
+6. **Vòng đời**: rời CLB (một người hoặc trình chuyển gen) thì ghi ngày rời ban. Cố vấn không rời CLB: sau khi chuyển
+   gen, người quản lý ban dùng "Chuyển vào ban… Cố vấn" cho những người ở lại làm cố vấn. Trình chuyển gen chưa thêm bước
+   xếp ban (làm sau nếu cần).
+7. **Tài liệu**: CLAUDE.md phần RBAC và Thống kê, sửa Plan U phần 1 cho khớp (Ban không chức vụ, không đề xuất cấp vai
+   trò). Đề xuất đổi tên vai trò "Ban truyền thông" thành **"Biên tập trang công khai"** để khỏi nhầm với Ban Truyền
+   thông (anh có thể giữ tên cũ).
 
 ## Kiểm thử
 
-Test ranh giới quyền (mục 2); test người nhận "Theo ban" (cựu thành viên bị loại, ngày rời được tôn trọng); test tên ban
-trùng không phân biệt hoa thường tiếng Việt; trình duyệt trên staging: tạo ban, xếp người, lọc Thành viên, gửi thông báo
-theo ban, "Thêm cả ban" vào dự án; thêm người vào ban xong quyền của họ không đổi.
+Test ranh giới quyền (mục 3); test mỗi người một ban (chuyển ban ghi lịch sử đúng); test người nhận "Theo ban" (cựu thành
+viên bị loại); test phạm vi `reports.team` (chỉ ban của mình, không có ban thì không thấy bảng CLB); test tên ban trùng
+không phân biệt hoa thường tiếng Việt. Trình duyệt trên staging: tạo ban, chuyển người hàng loạt, lọc Thành viên, gửi
+thông báo và mời sự kiện theo ban, "Thêm cả ban" vào dự án, người có `reports.team` chỉ thấy ban mình, và chuyển ban
+xong quyền không đổi.
 
 ## Công sức
 
-Khoảng 1–1,5 ngày.
+Khoảng 1,5–2 ngày.
 
 ---
 
