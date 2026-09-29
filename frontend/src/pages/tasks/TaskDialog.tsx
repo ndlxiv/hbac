@@ -185,11 +185,16 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
   // Outside the task's project: everything reads, nothing is offered.
   const actor = useTaskAccess()(t);
   const { moveTo, canMove, busy } = useTaskMover();
-  const del = useDeleteTask();
   const comment = useCommentTask();
   const confirm = useConfirm();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
+  const del = useDeleteTask({
+    done: () => toast.success('Đã xoá task'),
+    failed: (e) => {
+      if (!handleAuthError(e)) toast.error(`Chưa xoá được: ${friendlyError(e)}`);
+    },
+  });
   const [text, setText] = useState('');
   const [pending, setPending] = useState<Pending[]>([]);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -221,15 +226,11 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
     setMoving(null);
   };
 
+  // Gone from the board at once (Plan AJ 2.2); a refusal brings the card back and says why.
   const remove = async () => {
     if (!(await confirm(`Xoá "${t.title}" cùng bình luận và lịch sử của nó?`, { title: 'Xoá task', danger: true, confirmText: 'Xoá' }))) return;
-    try {
-      await del.mutateAsync(t.id);
-      toast.success('Đã xoá task');
-      onClose();
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
-    }
+    onClose();
+    del.mutate(t.id);
   };
 
   /**

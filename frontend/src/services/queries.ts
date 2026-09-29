@@ -959,9 +959,34 @@ export function useSaveTask() {
   });
 }
 
-export function useDeleteTask() {
+/**
+ * The card leaves the board at once (Plan AJ 2.2); refused, it comes back and
+ * the board is read again. `on` reports the outcome even after the dialog that
+ * asked has closed (a call's own callbacks would not run once it unmounts).
+ */
+export function useDeleteTask(on: { done?: () => void; failed?: (e: unknown) => void } = {}) {
+  const qc = useQueryClient();
+  const invalidate = useInvalidateTasks();
   const apply = useApplyTaskChange();
-  return useMutation({ mutationFn: (id: number) => api().deleteTask(id), onSuccess: (change) => void apply(change) });
+  return useMutation({
+    mutationFn: (id: number) => api().deleteTask(id),
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: qk.tasks, exact: true });
+      const card = qc.getQueryData<TaskBoard>(qk.tasks)?.cards?.find((c) => c.id === id);
+      qc.setQueryData<TaskBoard>(qk.tasks, (b) => (b?.cards ? { ...b, cards: b.cards.filter((c) => c.id !== id) } : b));
+      return { card };
+    },
+    onSuccess: (change) => {
+      apply(change);
+      on.done?.();
+    },
+    onError: (e, id, ctx) => {
+      on.failed?.(e);
+      const card = ctx?.card;
+      if (card) qc.setQueryData<TaskBoard>(qk.tasks, (b) => (b?.cards && !b.cards.some((c) => c.id === id) ? { ...b, cards: [card, ...b.cards] } : b));
+      void invalidate();
+    },
+  });
 }
 
 /** Moves the card at once (a drop should not wait for the network) and puts it back if the server refuses. */
@@ -969,20 +994,22 @@ export function useMoveTask() {
   const qc = useQueryClient();
   const invalidate = useInvalidateTasks();
   const apply = useApplyTaskChange();
+  // The card and the open task show the new column at once; only this task is touched, so a
+  // refusal puts back just its column and nothing else that changed meanwhile.
+  const setStatus = (id: number, status: TaskMove['to']) => {
+    qc.setQueryData<TaskBoard>(qk.tasks, (b) => (b?.cards ? { ...b, cards: b.cards.map((c) => (c.id === id ? { ...c, status } : c)) } : b));
+    qc.setQueryData<HeldDetail>(qk.task(id), (d) => (d ? { ...d, task: { ...d.task, status } } : d));
+  };
   return useMutation({
     mutationFn: ({ id, move }: { id: number; move: TaskMove }) => api().moveTask(id, move),
     onMutate: async ({ id, move }) => {
-      await qc.cancelQueries({ queryKey: qk.tasks, exact: true });
-      const before = qc.getQueryData<TaskBoard>(qk.tasks);
-      qc.setQueryData<TaskBoard>(qk.tasks, (b) =>
-        b?.cards ? { ...b, cards: b.cards.map((c) => (c.id === id ? { ...c, status: move.to } : c)) } : b,
-      );
-      return { before };
+      await Promise.all([qc.cancelQueries({ queryKey: qk.tasks, exact: true }), qc.cancelQueries({ queryKey: qk.task(id), exact: true })]);
+      setStatus(id, move.to);
     },
     onSuccess: (change) => void apply(change),
     // Refused (someone moved it first, a rule): back where it was, and the board read again.
-    onError: (_e, _v, ctx) => {
-      if (ctx?.before) qc.setQueryData(qk.tasks, ctx.before);
+    onError: (_e, { id, move }) => {
+      setStatus(id, move.from);
       void invalidate();
     },
   });
