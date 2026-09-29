@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { importServiceKey, parseSheetUrl, readSheet, signAssertion } from '../src/lib/google';
+import { importServiceKey, parseSheetUrl, readSheet, sheetsApiProblem, signAssertion } from '../src/lib/google';
 import type { Env } from '../src/env';
 
 async function keyPair() {
@@ -66,6 +66,45 @@ describe('readSheet', () => {
     vi.stubGlobal('fetch', async (url: string) =>
       url.includes('oauth2') ? new Response(JSON.stringify({ access_token: 't' })) : new Response('{}', { status: 403 }));
     await expect(readSheet(await env(), URL_)).rejects.toThrow(/chưa được chia sẻ cho hbac@proj\.iam\.gserviceaccount\.com/);
+  });
+
+  // Google's own answers (29/09/2026): a 403 is not always "not shared".
+  const googleError = (status: number, error: object) => async (url: string) =>
+    url.includes('oauth2') ? new Response(JSON.stringify({ access_token: 't' })) : new Response(JSON.stringify({ error }), { status });
+
+  it('tells a project with the Sheets API off from a Sheet not shared, with the link to switch it on', async () => {
+    vi.stubGlobal('fetch', googleError(403, {
+      code: 403,
+      status: 'PERMISSION_DENIED',
+      message: 'Google Sheets API has not been used in project 123 before or it is disabled.',
+      details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'SERVICE_DISABLED', metadata: { activationUrl: 'https://console.developers.google.com/apis/api/sheets.googleapis.com/overview?project=123' } }],
+    }));
+    const err = await readSheet(await env(), URL_).catch((e: Error) => e);
+    expect(String(err)).toContain('Google Sheets API chưa được bật');
+    expect(String(err)).toContain('https://console.developers.google.com/apis/api/sheets.googleapis.com/overview?project=123');
+    expect(String(err)).not.toContain('chưa được chia sẻ');
+  });
+
+  it('says an Excel file on Drive is not a Google Sheet', async () => {
+    vi.stubGlobal('fetch', googleError(400, { code: 400, status: 'FAILED_PRECONDITION', message: 'This operation is not supported for this document' }));
+    await expect(readSheet(await env(), URL_)).rejects.toThrow(/Excel \(\.xlsx\).*Lưu dưới dạng Google Trang tính/);
+  });
+
+  it('still says "not shared" for a plain permission refusal, and passes on anything else', async () => {
+    vi.stubGlobal('fetch', googleError(403, { code: 403, status: 'PERMISSION_DENIED', message: 'The caller does not have permission' }));
+    await expect(readSheet(await env(), URL_)).rejects.toThrow(/chưa được chia sẻ cho hbac@proj/);
+    vi.stubGlobal('fetch', googleError(500, { code: 500, status: 'INTERNAL', message: 'Internal error encountered.' }));
+    await expect(readSheet(await env(), URL_)).rejects.toThrow('Google trả lỗi 500 khi đọc Sheet: Internal error encountered.');
+  });
+
+  it('finds the Sheets API off when a key is saved, and stays quiet when it is on', async () => {
+    const e = await env();
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ error: { code: 404, status: 'NOT_FOUND' } }), { status: 404 }));
+    expect(await sheetsApiProblem(e, 't', 'hbac@proj.iam.gserviceaccount.com')).toBeNull();
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ error: { code: 403, status: 'PERMISSION_DENIED', details: [{ reason: 'SERVICE_DISABLED', metadata: { activationUrl: 'https://console.developers.google.com/apis/api/sheets.googleapis.com/overview?project=9' } }] } }), { status: 403 }));
+    expect(await sheetsApiProblem(e, 't', 'hbac@proj.iam.gserviceaccount.com')).toContain('overview?project=9');
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 403 }));
+    expect(await sheetsApiProblem(e, 't', 'hbac@proj.iam.gserviceaccount.com')).toBeNull(); // a plain refusal is about a Sheet, not the API
   });
 
   it('never follows GOOGLE_API_BASE outside development', async () => {

@@ -3,7 +3,7 @@ import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import { canStoreSecrets, encryptSecret } from '../lib/config-secrets';
 import { badRequest } from '../lib/errors';
-import { GOOGLE_KEYS, GOOGLE_TOKEN_KEY, exchangeToken, googleAccount, importServiceKey } from '../lib/google';
+import { GOOGLE_KEYS, GOOGLE_TOKEN_KEY, exchangeToken, googleAccount, importServiceKey, sheetsApiProblem } from '../lib/google';
 import { checkSheet } from './mail-forms';
 
 /**
@@ -49,7 +49,11 @@ export async function getGoogleSettings(env: Env): Promise<GoogleSettings> {
   };
 }
 
-/** Checks the key with Google (a token must come back), then stores it encrypted. */
+/**
+ * Checks the key with Google (a token must come back, and the Sheets API must be
+ * on for its project), then stores it encrypted. A key that signs in fine but
+ * cannot read any Sheet used to pass here and fail later as "not shared".
+ */
 export async function saveGoogleKey(env: Env, actor: Me, text: unknown): Promise<GoogleSettings> {
   if (!canStoreSecrets(env)) throw badRequest('Hệ thống chưa có CONFIG_ENCRYPTION_KEY nên chưa lưu được khoá.');
   const { email, privateKey } = parseServiceKey(text);
@@ -58,7 +62,9 @@ export async function saveGoogleKey(env: Env, actor: Me, text: unknown): Promise
   } catch {
     throw badRequest('private_key trong file bị hỏng. Tải lại file khoá từ Google Cloud.');
   }
-  await exchangeToken(env, email, privateKey);
+  const token = await exchangeToken(env, email, privateKey);
+  const apiOff = await sheetsApiProblem(env, token, email);
+  if (apiOff) throw badRequest(apiOff);
   const stored = await encryptSecret(env, privateKey);
   const put = (key: string, value: string) =>
     env.DB.prepare('INSERT INTO system_config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, value);

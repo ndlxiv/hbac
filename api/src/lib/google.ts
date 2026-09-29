@@ -109,17 +109,64 @@ async function accessToken(env: Env): Promise<string> {
   return token;
 }
 
+interface GoogleErrorBody {
+  error?: {
+    status?: string;
+    message?: string;
+    details?: Array<{ reason?: string; metadata?: Record<string, string> }>;
+  };
+}
+
+/**
+ * What a failed Sheets call means, in words an admin can act on. Google answers
+ * 403 both for a Sheet not shared with the account and for a project where the
+ * Sheets API is off (the usual case for a project made by AI Studio), so the
+ * status alone is not enough: the body says which.
+ */
+export function sheetsProblem(status: number, body: GoogleErrorBody, account: string): string {
+  const err = body.error ?? {};
+  const reasons = (err.details ?? []).map((d) => d.reason ?? '');
+  const message = err.message ?? '';
+  if (reasons.includes('SERVICE_DISABLED') || /has not been used in project|is disabled/i.test(message)) {
+    const url = err.details?.find((d) => d.metadata?.activationUrl)?.metadata?.activationUrl
+      ?? 'https://console.cloud.google.com/apis/library/sheets.googleapis.com';
+    return `Google Sheets API chưa được bật trong project Google của ${account}. Mở ${url}, bấm Enable (Bật), đợi 1–2 phút rồi thử lại.`;
+  }
+  if (err.status === 'FAILED_PRECONDITION' || /not supported for this document/i.test(message)) {
+    return 'File này là Excel (.xlsx) để trên Drive, không phải Google Sheet. Mở file → Tệp → Lưu dưới dạng Google Trang tính, rồi dùng link của bản mới.';
+  }
+  if (status === 429 || err.status === 'RESOURCE_EXHAUSTED') return 'Google đang giới hạn số lần đọc Sheet. Đợi một phút rồi thử lại.';
+  if (status === 403) {
+    return `Sheet chưa được chia sẻ cho ${account} (quyền Xem). Nếu đã chia sẻ: kiểm tra đúng file của link, và Sheet của tài khoản trường/công ty có thể bị chặn chia sẻ ra ngoài tổ chức.`;
+  }
+  if (status === 404) return 'Không tìm thấy Sheet: kiểm tra lại link.';
+  return `Google trả lỗi ${status} khi đọc Sheet${message ? `: ${message.slice(0, 200)}` : ''}.`;
+}
+
 async function sheetsGet<T>(env: Env, path: string): Promise<T> {
   const token = await accessToken(env);
   const res = await fetch(`${bases(env).sheets}/${path}`, { headers: { authorization: `Bearer ${token}` } });
-  if (res.status === 403) throw badRequest(`Sheet chưa được chia sẻ cho ${(await googleAccount(env)).email} (quyền Xem).`);
-  if (res.status === 404) throw badRequest('Không tìm thấy Sheet: kiểm tra lại link.');
   if (res.status === 401) {
     await env.CACHE.delete(GOOGLE_TOKEN_KEY);
     throw badRequest('Phiên Google hết hạn, thử lại.');
   }
-  if (!res.ok) throw badRequest(`Google trả lỗi ${res.status} khi đọc Sheet.`);
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as GoogleErrorBody;
+    throw badRequest(sheetsProblem(res.status, body, (await googleAccount(env)).email));
+  }
   return (await res.json()) as T;
+}
+
+/**
+ * Whether the Sheets API answers for this account at all: a made-up id comes
+ * back 404 when it is on, and SERVICE_DISABLED when it is off. Null when fine.
+ */
+export async function sheetsApiProblem(env: Env, token: string, account: string): Promise<string | null> {
+  const res = await fetch(`${bases(env).sheets}/hbac-api-check?fields=spreadsheetId`, { headers: { authorization: `Bearer ${token}` } });
+  if (res.ok || res.status === 404) return null;
+  const body = (await res.json().catch(() => ({}))) as GoogleErrorBody;
+  const problem = sheetsProblem(res.status, body, account);
+  return problem.startsWith('Google Sheets API chưa được bật') ? problem : null;
 }
 
 /** The spreadsheet and the tab a link points at (its gid), or its first tab. */

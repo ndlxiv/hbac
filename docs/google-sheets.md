@@ -11,7 +11,10 @@ chỉ cần chia sẻ Sheet cho email của service account.
 
 1. Vào <https://console.cloud.google.com>, đăng nhập bằng tài khoản Google của CLB.
 2. Chọn dự án ở thanh trên cùng → **Dự án mới**, đặt tên `hbac-mail` → Tạo.
-3. **APIs & Services → Library**, tìm **Google Sheets API** → **Enable**.
+3. **APIs & Services → Library**, tìm **Google Sheets API** → **Enable**. Đừng bỏ bước này,
+   kể cả khi dùng một dự án có sẵn: dự án do Google AI Studio tự tạo (tên `gen-lang-client-…`)
+   **không bật** Sheets API. Khi API tắt, hệ thống từ chối lưu khoá và đưa link để bật
+   (trước 29/09/2026 lỗi này bị báo nhầm thành "Sheet chưa được chia sẻ").
 4. **IAM & Admin → Service Accounts → Create service account**:
    - Tên: `hbac-sheets`. Bỏ qua bước cấp vai trò (không cần vai trò nào) → **Done**.
 5. Bấm vào service account vừa tạo → tab **Keys → Add key → Create new key → JSON**.
