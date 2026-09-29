@@ -141,6 +141,10 @@ export function PresentPage() {
     let isLive = false;
     // Pushed while a keep-alive is on its way: re-applied on top of its answer.
     let inFlight: LiveMessage[] | null = null;
+    // One keep-alive at a time: a refresh or a reconnect during one asks for another after it,
+    // instead of starting a second that would clear the first one's buffer under it.
+    let running = false;
+    let again = false;
 
     const markLive = (on: boolean) => {
       isLive = on;
@@ -199,11 +203,17 @@ export function PresentPage() {
     };
 
     const tick = async () => {
-      inFlight = [];
+      if (running) {
+        again = true;
+        return;
+      }
+      running = true;
+      const pushed: LiveMessage[] = [];
+      inFlight = pushed;
       try {
         const s = await presentRef.current.mutateAsync(true);
         if (!stopped) {
-          setState(mergeSnapshot(s, inFlight));
+          setState(mergeSnapshot(s, pushed));
           setError(null);
           ticket = s.liveTicket;
           // Switched off: close now, so the next keep-alive is already at the 5 s rhythm.
@@ -214,8 +224,11 @@ export function PresentPage() {
         if (!stopped) setError(friendlyError(e));
       } finally {
         inFlight = null;
+        running = false;
+        window.clearTimeout(timer);
         // Sparse while pushes arrive, every 5 s otherwise: always well inside the code's 30 s life.
-        if (!stopped) timer = window.setTimeout(() => void tick(), keepAliveMs(isLive));
+        if (!stopped) timer = window.setTimeout(() => void tick(), again ? 0 : keepAliveMs(isLive));
+        again = false;
       }
     };
     void tick();
