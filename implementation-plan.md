@@ -1,7 +1,7 @@
 # Implementation Plans
 
 - **Plan AF:** Kết nối Google Sheet ngay trên web, không cần chạy lệnh (yêu cầu 29/09/2026, ĐÃ LÀM: Cài đặt → Google, test 12/12, lên staging)
-- **Plan AE:** Tối ưu toàn web theo từng tính năng, từ nghiên cứu `docs/optimization-research.md` (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM trừ 2.2 (chờ anh chọn A/B), mỗi mục một commit, lên staging)
+- **Plan AE:** Tối ưu toàn web theo từng tính năng, từ nghiên cứu `docs/optimization-research.md` (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM cả 4 đợt, mỗi mục một commit, lên staging; 2.2 chờ anh bật Image transformations)
 - **Plan AD:** Gửi mail: hoàn thiện UX theo luồng người dùng và tối ưu hiệu năng gửi (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM, test 28/28 trên bản local)
 - **Plan AC:** Chọn người trong Tạo bill gọn hơn, không hiện cả danh sách (yêu cầu 29/09/2026, ĐÃ LÀM: Cài đặt → Google, test 12/12, lên staging)
 - **Plan AB:** Gửi mail HTML theo danh sách, và tự gửi mail khi có người điền Google Form (yêu cầu 29/09/2026, ĐÃ DUYỆT, xong cả 2 phần, lên staging)
@@ -140,7 +140,7 @@ Mỗi đợt: nhánh riêng, test, `npm run budget`, lên staging, anh quyết p
 | 1.5 | Index mới được dùng ở danh sách nợ của người trả và "đã ứng" trong Thống kê (migration 0025) |
 | 1.6 | Gửi kèm email: mỗi vòng đọc 1 dòng thay vì 100 thông báo × 4 phép đếm |
 | 2.1 | Trang và API công khai: MISS rồi HIT trên staging |
-| 2.2 | **Chờ anh chọn**: Cloudflare Image transformations chưa bật trên hbac.io.vn |
+| 2.2 | Cách A (anh chọn): code xong, có đường lùi; có tác dụng khi anh bật Images → Transformations cho zone hbac.io.vn |
 | 2.3 | Font tự host, 0 request tới Google, CSP bỏ Google Fonts |
 | 3.1 | Xác thực 1 lượt D1, không đọc mật khẩu băm mỗi request |
 | 3.2 | Thành viên thường: 3 truy vấn đếm thay vì 6 |
