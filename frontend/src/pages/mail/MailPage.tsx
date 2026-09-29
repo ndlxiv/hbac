@@ -33,7 +33,7 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
   const submit = async () => {
     const p = preset === 'blank' ? null : (templates?.find((t) => t.id === preset) ?? null);
     try {
-      const { id } = await create.mutateAsync({ name: name.trim() || p?.name || 'Đợt gửi mới', subject: p?.subject ?? '', body: p?.body ?? '' });
+      const { id } = await create.mutateAsync({ name: name.trim() || p?.name || 'Đợt gửi mới', subject: p?.subject ?? '', body: p?.body ?? '', style: p?.style });
       navigate(`/mail/${id}`);
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));

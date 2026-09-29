@@ -21,6 +21,7 @@ export interface CampaignSummary {
 
 export interface CampaignDetail extends CampaignSummary {
   body: string;
+  style: MailStyle;
   columns: string[];
   emailColumn: string;
   /** The column read as each recipient's name in the list, if one looks like it. */
@@ -68,6 +69,33 @@ export interface CampaignInput {
   name: string;
   subject: string;
   body: string;
+  /** The mail's frame (Plan AM); absent or empty fields keep the defaults. */
+  style?: MailStyle;
+}
+
+/**
+ * A mail's frame, edited with the content (Plan AM): the accent colour (the top
+ * bar and buttons), the top bar's text (the club's name when empty) and a line
+ * above the footer (a signature, an address). The footer's own line, why the
+ * reader gets this mail, always stays.
+ */
+export interface MailStyle {
+  /** '#rrggbb', or '' for the club's sky blue. */
+  accent: string;
+  header: string;
+  footer: string;
+}
+
+export const MAIL_STYLE_LIMITS = { header: 80, footer: 400 } as const;
+export const DEFAULT_MAIL_ACCENT = '#0ea5e9';
+
+/** A frame as stored and used: a colour that is one, text trimmed to its limits. Anything else becomes the default. */
+export function sanitizeMailStyle(raw: unknown): MailStyle {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const accent = typeof d.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(d.accent) ? d.accent.toLowerCase() : '';
+  const header = String(d.header ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, MAIL_STYLE_LIMITS.header);
+  const footer = String(d.footer ?? '').replace(/\r/g, '').trim().slice(0, MAIL_STYLE_LIMITS.footer);
+  return { accent, header, footer };
 }
 
 /**
@@ -80,6 +108,7 @@ export interface MailTemplate {
   name: string;
   subject: string;
   body: string;
+  style: MailStyle;
   /** ISO instant. */
   updatedAt: string;
 }

@@ -1,10 +1,12 @@
-import { friendlyError, templateVariables, type CampaignDetail } from '@hbac/contract';
+import { friendlyError, templateVariables, type CampaignDetail, type MailStyle } from '@hbac/contract';
 import {
   AlignCenter, ArrowLeft, Bold, BookmarkPlus, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Heading2, Italic, Link2, List, Loader2, Monitor, Pause, Play,
   RotateCcw, Send, Smartphone, Table, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { CampaignRecipients } from './CampaignRecipients';
+import { useAppData } from '../../services/queries';
+import { MailStyleFields } from './MailStyleFields';
 import { TemplateEditor } from './TemplatesPanel';
 import { campaignChecks, canSend } from './campaign-checks';
 import * as ui from '../../components/ui/styles';
@@ -126,6 +128,9 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const [subject, setSubject] = useState(c.subject);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [body, setBody] = useState(c.body);
+  const [style, setStyle] = useState<MailStyle>(c.style);
+  // The club's name, the top bar's text when the campaign names none.
+  const clubName = useAppData().data?.settings.configs.find((x) => x.key === 'CLUB_NAME')?.value?.toString() || 'HBAC';
   const [previewId, setPreviewId] = useState<number | null>(null);
   // The content a test was last sent for: editing after it asks for a new test.
   const [testedFor, setTestedFor] = useState<string | null>(null);
@@ -136,17 +141,17 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const lastField = useRef<'subject' | 'body'>('body');
 
   // Saved a moment after each change while it is a draft; the preview follows.
-  const changed = name !== c.name || subject !== c.subject || body !== c.body;
+  const changed = name !== c.name || subject !== c.subject || body !== c.body || JSON.stringify(style) !== JSON.stringify(c.style);
   const onError = (e: unknown) => { if (!handleAuthError(e)) toast.error(friendlyError(e)); };
   useEffect(() => {
     if (!draft || !changed) return;
-    const t = window.setTimeout(() => save.mutate({ id: c.id, data: { name, subject, body } }, { onError }), 1000);
+    const t = window.setTimeout(() => save.mutate({ id: c.id, data: { name, subject, body, style } }, { onError }), 1000);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, subject, body]);
+  }, [name, subject, body, style]);
   // Leaving within that second still saves.
-  const pending = useRef({ changed, data: { name, subject, body } });
-  pending.current = { changed, data: { name, subject, body } };
+  const pending = useRef({ changed, data: { name, subject, body, style } });
+  pending.current = { changed, data: { name, subject, body, style } };
   useEffect(() => () => {
     if (draft && pending.current.changed) save.mutate({ id: c.id, data: pending.current.data });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -205,7 +210,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
     if (kind === 'delete' && !(await confirm(`Xoá đợt gửi "${c.name}"?`, { title: 'Xoá đợt gửi', danger: true, confirmText: 'Xoá' }))) return;
     setBusy(kind);
     try {
-      if (changed && draft) await save.mutateAsync({ id: c.id, data: { name, subject, body } });
+      if (changed && draft) await save.mutateAsync({ id: c.id, data: { name, subject, body, style } });
       const r = await action.mutateAsync({ id: c.id, action: kind, recipientId });
       if (kind === 'delete') return navigate('/mail');
       if (kind === 'duplicate') {
@@ -266,7 +271,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
                 <BookmarkPlus size={15} /> Lưu thành mẫu
               </button>
             </div>
-            {savingTemplate && <TemplateEditor template={null} initial={{ subject, body }} onClose={() => setSavingTemplate(false)} />}
+            {savingTemplate && <TemplateEditor template={null} initial={{ subject, body, style }} onClose={() => setSavingTemplate(false)} />}
             <div>
               <label htmlFor="campaign-subject" className={ui.label}>Tiêu đề mail</label>
               <input id="campaign-subject" ref={subjectRef} value={subject} onChange={(e) => setSubject(e.target.value)} onFocus={() => (lastField.current = 'subject')} disabled={!draft} className={ui.field} />
@@ -309,6 +314,13 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
               placeholder="Nội dung mail. Dùng {{Tên cột}} để chèn thông tin của từng người."
               className={`${ui.field} font-mono text-sm leading-relaxed`}
             />
+            {/* Plan AM: the frame around the content, saved with it; the preview shows it. */}
+            <details className="rounded-xl border border-slate-200 p-3 dark:border-navy-600" open={Boolean(style.accent || style.header || style.footer)}>
+              <summary className="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">Khung mail: màu, dòng trên cùng, dòng cuối thư</summary>
+              <div className="mt-3">
+                <MailStyleFields value={style} onChange={setStyle} club={clubName} disabled={!draft} />
+              </div>
+            </details>
           </section>
 
           {c.status !== 'sending' && (

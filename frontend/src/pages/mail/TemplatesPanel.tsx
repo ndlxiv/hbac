@@ -1,10 +1,12 @@
-import { friendlyError, templateVariables, type MailTemplate } from '@hbac/contract';
+import { friendlyError, templateVariables, type MailStyle, type MailTemplate } from '@hbac/contract';
 import { FileText, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useDeleteMailTemplate, useMailTemplates, useSaveMailTemplate } from '../../services/mail-queries';
+import { useAppData } from '../../services/queries';
+import { MailStyleFields } from './MailStyleFields';
 import * as ui from '../../components/ui/styles';
 import { Spinner } from '../../components/ui/Spinner';
 
@@ -67,19 +69,21 @@ export function TemplatesPanel() {
 }
 
 /** Name, subject and body of one template; the body is Markdown, as in a campaign. */
-export function TemplateEditor({ template, initial, onClose }: { template: MailTemplate | null; initial?: { subject: string; body: string }; onClose: () => void }) {
+export function TemplateEditor({ template, initial, onClose }: { template: MailTemplate | null; initial?: { subject: string; body: string; style?: MailStyle }; onClose: () => void }) {
   const save = useSaveMailTemplate();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const [name, setName] = useState(template?.name ?? '');
   const [subject, setSubject] = useState(template?.subject ?? initial?.subject ?? '');
   const [body, setBody] = useState(template?.body ?? initial?.body ?? '');
+  const [style, setStyle] = useState<MailStyle>(template?.style ?? initial?.style ?? { accent: '', header: '', footer: '' });
+  const clubName = useAppData().data?.settings.configs.find((x) => x.key === 'CLUB_NAME')?.value?.toString() || 'HBAC';
   const vars = templateVariables(`${subject}\n${body}`);
 
   const submit = async () => {
     if (!name.trim()) return toast.error('Đặt tên cho mẫu');
     try {
-      await save.mutateAsync({ id: template?.id ?? null, data: { name, subject, body } });
+      await save.mutateAsync({ id: template?.id ?? null, data: { name, subject, body, style } });
       toast.success(template ? 'Đã lưu mẫu' : 'Đã tạo mẫu');
       onClose();
     } catch (e) {
@@ -116,6 +120,10 @@ export function TemplateEditor({ template, initial, onClose }: { template: MailT
           <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={12} className={`${ui.field} font-mono text-sm`} />
         </label>
         {vars.length > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">Biến trong mẫu: {vars.map((v) => `{{${v}}}`).join(', ')}</p>}
+        <details className="rounded-xl border border-slate-200 p-3 dark:border-navy-600">
+          <summary className="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">Khung mail</summary>
+          <div className="mt-3"><MailStyleFields value={style} onChange={setStyle} club={clubName} /></div>
+        </details>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={onClose} className={ui.button.secondary}>Huỷ</button>
           <button type="submit" disabled={save.isPending} className={ui.button.primary}>{template ? 'Lưu mẫu' : 'Tạo mẫu'}</button>

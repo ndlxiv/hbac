@@ -44,6 +44,30 @@ describe('variables', () => {
 describe('sanitizeCampaign', () => {
   it('needs a name, keeps the subject on one line', () => {
     expect(() => sanitizeCampaign({ name: ' ' })).toThrow();
-    expect(sanitizeCampaign({ name: 'Mời tài trợ', subject: 'Thư\nmời', body: 'x' })).toEqual({ name: 'Mời tài trợ', subject: 'Thư mời', body: 'x' });
+    expect(sanitizeCampaign({ name: 'Mời tài trợ', subject: 'Thư\nmời', body: 'x' })).toEqual({
+      name: 'Mời tài trợ', subject: 'Thư mời', body: 'x', style: { accent: '', header: '', footer: '' },
+    });
+  });
+
+  it('keeps a frame that is one (Plan AM), and drops what is not', () => {
+    const c = sanitizeCampaign({ name: 'x', style: { accent: '#0F766E', header: ' HBAAC\n2026 ', footer: 'Ban tổ chức\nHBAC' } });
+    expect(c.style).toEqual({ accent: '#0f766e', header: 'HBAAC 2026', footer: 'Ban tổ chức\nHBAC' });
+    expect(sanitizeCampaign({ name: 'x', style: { accent: 'red;background:url(x)', header: 'x'.repeat(200) } }).style).toEqual({ accent: '', header: 'x'.repeat(80), footer: '' });
+  });
+});
+
+describe('the mail frame (Plan AM)', async () => {
+  const { campaignLayout } = await import('../src/mail/render-markdown');
+  it('puts the accent on the bar, the own line above the footer, everything escaped', () => {
+    const html = campaignLayout('<p>thân</p>', 'HBAC', 'a@b.vn', { accent: '#0f766e', header: 'HBAAC <2026>', footer: 'Ban tổ chức\n<b>x</b>' });
+    expect(html).toContain('background-color:#0f766e');
+    expect(html).toContain('HBAAC &lt;2026&gt;');
+    expect(html).toContain('Ban tổ chức<br>&lt;b&gt;x&lt;/b&gt;');
+    expect(html).toContain('Bạn nhận mail này từ HBAC');
+  });
+  it('defaults to the club\'s name on sky blue', () => {
+    const html = campaignLayout('<p>x</p>', 'HBAC', '');
+    expect(html).toContain('background-color:#0ea5e9');
+    expect(html).toMatch(/>HBAC<\/div>/);
   });
 });
