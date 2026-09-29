@@ -1,5 +1,6 @@
 # Implementation Plans
 
+- **Plan AH:** Rà toàn bộ nội dung chữ (màn hình, thông báo, lỗi) cho trang trọng, ngắn gọn, thống nhất thuật ngữ (yêu cầu 29/09/2026, CHỜ DUYỆT)
 - **Plan AG:** Thành viên trong Cài đặt: lọc, sắp xếp, cột Trạng thái, chọn nhiều người, gửi mail đặt lại mật khẩu bằng link, nhập danh sách từ CSV (yêu cầu 29/09/2026, ĐÃ DUYỆT VÀ ĐÃ LÀM, branch `feat/members-admin`, chưa lên staging)
 - **Plan AF:** Kết nối Google Sheet ngay trên web, không cần chạy lệnh (yêu cầu 29/09/2026, ĐÃ LÀM: Cài đặt → Google, test 12/12, lên staging)
 - **Plan AE:** Tối ưu toàn web theo từng tính năng, từ nghiên cứu `docs/optimization-research.md` (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM cả 4 đợt, mỗi mục một commit, lên staging; 2.2 chờ anh bật Image transformations)
@@ -33,6 +34,66 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AH: Nội dung chữ trang trọng, ngắn gọn, thống nhất (CHỜ DUYỆT)
+
+Yêu cầu 29/09/2026, sau khi đã viết lại các mail tự động (`fix/mail-copy`). Rà xong
+khoảng 320 chỗ ở 4 nhóm: Cài đặt/thành viên/đăng nhập (88), bill/task/sự kiện/thông
+báo (65), gửi mail/bài viết/trang công khai (84), lỗi và thông báo trong app từ
+server (100). Chưa sửa gì.
+
+## Cần chốt trước
+
+| # | Câu hỏi | Đề xuất |
+|---|---|---|
+| 1 | "mail" hay "email" (hiện 55 / 61, lẫn trong cùng một màn) | **email**; giữ tên mục "Gửi mail" trên menu? Đề xuất đổi luôn thành "Gửi email". Tiêu đề cột CSV "Mail" giữ nguyên (đã chốt) |
+| 2 | "link" hay "liên kết" (hiện ~24 / 7) | **liên kết** |
+| 3 | "task" hay "công việc" | giữ **task** trên màn (đã quen), sửa 2 nhãn quyền đang ghi "công việc" cho khớp |
+| 4 | "form" hay "biểu mẫu", "file" hay "tệp" | **form**, **file** (đang dùng nhiều nhất) |
+| 5 | Tài khoản khoá: "Bị khoá" / "Đã khoá" / "ngừng hoạt động" | **Đã khoá** trên màn; lỗi đăng nhập giữ "đã ngừng hoạt động" |
+| 6 | Trang công khai (landing, Tuyển thành viên, HBAAC) đang có giọng quảng bá: "HBAC là gì?", "CLB làm gì?", "Chúng tôi tìm ai", "Sẵn sàng tham gia HBAC?" | **Giữ** giọng này ở trang công khai, chỉ sửa câu dài/lẫn tiếng Anh ("Recap"). Trang quản trị thì trang trọng hết |
+
+## Nguyên tắc viết (áp dụng cho mọi chỗ)
+
+- Không câu bình, không giải thích thừa, không emoji (4 chỗ "🎉" ở màn trống).
+- Bỏ lối nói "…nên không … được", "rồi", "nó", "nhờ", "cứ"; dùng "không thể…", "Vui lòng…".
+- Lỗi và xác nhận: một câu nêu việc, một câu nêu cách xử lý nếu cần.
+- Một thuật ngữ cho một thứ: "Huỷ" (sửa `confirm.tsx` đang ghi "Hủy" trên mọi hộp xác nhận),
+  "sao chép" (không "copy"/"chép"), "giữ vai trò" (không "mang"), "Bill #12", "…" thay "...",
+  "Xuất CSV", "Tăng dần/Giảm dần", "Không có kết quả phù hợp", "cựu thành viên" (không "cựu TV").
+- Màn Logs đang toàn tiếng Anh: "Nhật ký hệ thống", "Tải lại", "Tìm trong nhật ký".
+
+## Làm gì, theo đợt (mỗi đợt một commit)
+
+1. **Thuật ngữ chung** (theo các câu đã chốt): thay có kiểm soát, từng file, không thay mù.
+2. **Màn thành viên**: đăng nhập, Cá nhân, Cài đặt (Thành viên, Vai trò, Ngân hàng, Email,
+   Google, Tự động), Gen & bàn giao, hồ sơ, Thống kê, Logs.
+3. **Màn nghiệp vụ**: Tạo bill, chi tiết bill, Duyệt, hoàn ứng, Công việc, Sự kiện, Thông báo, Tài liệu.
+4. **Gửi mail, Bài viết, Nội dung trang**, và phần chữ cứng ở trang công khai (theo câu 6).
+5. **Server**: thông báo lỗi (`errors.ts`, `domain/*`), thông báo trong app (`domain/events.ts`,
+   task), nhãn quyền (`permissions.ts`), chân mail chiến dịch ("Bạn nhận email này từ …").
+
+## Ranh giới
+
+- Không đổi logic, đường dẫn, mã lỗi hay dữ liệu đã lưu; nội dung trong DB (bài viết, nội dung
+  trang, chiến dịch và form đã lưu) giữ nguyên.
+- Giữ các đoạn mà code dựa vào: tiền tố "Google Sheets API chưa được bật" (`google.ts` so khớp),
+  "chưa được chia sẻ cho …", "Cài lại ở Cài đặt → Google", "chưa cập nhật đủ tài khoản".
+- Câu trùng giữa server và màn hình sửa cùng lúc (`tasks.ts` ↔ `use-task-mover.ts`,
+  `password-reset.ts` ↔ `MemberBulkBar.tsx`, `permissions.ts` ↔ nhãn trong Cài đặt).
+
+## Kiểm thử
+
+- Sửa theo các test đang kiểm chữ nguyên văn: `password-reset.test.ts:92`,
+  `mail-render.test.ts:36`, `mail-batch.test.ts:37`, `task-board.test.ts:71,73`; các test khác chỉ khớp một phần.
+- typecheck, toàn bộ test api/frontend; chụp lại các màn chính ở 390 và 1280 px (chữ dài hơn/ngắn
+  hơn có thể làm vỡ dòng, nhất là nút và thanh thao tác hàng loạt).
+
+## Công sức
+
+Khoảng 1 ngày: 5 commit, chủ yếu là sửa chữ và rà lại giao diện.
 
 ---
 
