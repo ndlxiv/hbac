@@ -1,5 +1,5 @@
 import type {
-  ActivityPeriod, AnnouncementInput, Me, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskDetail, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, Me, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -8,6 +8,7 @@ import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
 import { qk } from './keys';
 import { every } from '../lib/jitter';
+import { applyToBoard, applyToDetail, type HeldDetail } from '../lib/task-changes';
 
 /**
  * Data access for the screens.
@@ -898,42 +899,76 @@ export function useTask(id: number | null) {
   return useQuery({
     queryKey: qk.task(id ?? 0),
     // Sends the board revision it holds; "unchanged" keeps what is on screen (Plan AE 3.3).
-    queryFn: async (): Promise<TaskDetail> => {
-      const held = qc.getQueryData<TaskDetail>(qk.task(id!));
+    queryFn: async (): Promise<HeldDetail> => {
+      const held = qc.getQueryData<HeldDetail>(qk.task(id!));
       const r = await api().getTask(id!, held?.rev ?? null);
       return 'unchanged' in r ? held! : r;
     },
     enabled: id !== null,
-    refetchInterval: every(15_000),
-    refetchOnWindowFocus: true,
+    // A task known to be deleted is not asked for again.
+    refetchInterval: (q) => (q.state.data?.deleted ? false : every(15_000)(q)),
+    refetchOnWindowFocus: (q) => !q.state.data?.deleted,
   });
 }
 
-/** After any task change: the board, the open task and the nav count. */
+/** After a project change: the board, the open task and the nav count, read again. */
 function useInvalidateTasks() {
   const qc = useQueryClient();
   return () => Promise.all([qc.invalidateQueries({ queryKey: qk.tasks }), qc.invalidateQueries({ queryKey: qk.pendingCounts })]);
 }
 
+/**
+ * After a task write (Plan AJ 2.3): the change it answered goes straight into
+ * the board and the open task, instead of reading the whole board again; only
+ * the nav count is read. Returns true when the board had missed a change in
+ * between (someone else wrote meanwhile): it is then read again.
+ */
+export function useApplyTaskChange() {
+  const qc = useQueryClient();
+  return useCallback(
+    (change: TaskChange): boolean => {
+      let gap = false;
+      qc.setQueryData<TaskBoard>(qk.tasks, (b) => {
+        if (!b) return b;
+        const r = applyToBoard(b, change);
+        gap = r.gap;
+        return r.board;
+      });
+      const id = change.kind === 'task' ? change.task.id : change.taskId;
+      const held = qc.getQueryData<HeldDetail>(qk.task(id));
+      if (held) {
+        const next = applyToDetail(held, change);
+        // Deleted: kept, marked, so an open dialog says so instead of reading it again.
+        qc.setQueryData<HeldDetail>(qk.task(id), next ?? { ...held, deleted: true });
+      }
+      if (gap) void qc.invalidateQueries({ queryKey: qk.tasks, exact: true });
+      void qc.invalidateQueries({ queryKey: qk.pendingCounts });
+      return gap;
+    },
+    [qc],
+  );
+}
+
 export function useSaveTask() {
-  const invalidate = useInvalidateTasks();
+  const apply = useApplyTaskChange();
   return useMutation({
     // A new task goes into a project; an existing one stays in its own.
     mutationFn: ({ id, projectId, data }: { id: number | null; projectId: number; data: TaskInput }) =>
       id === null ? api().createTask(projectId, data) : api().updateTask(id, data),
-    onSuccess: invalidate,
+    onSuccess: (change) => void apply(change),
   });
 }
 
 export function useDeleteTask() {
-  const invalidate = useInvalidateTasks();
-  return useMutation({ mutationFn: (id: number) => api().deleteTask(id), onSuccess: invalidate });
+  const apply = useApplyTaskChange();
+  return useMutation({ mutationFn: (id: number) => api().deleteTask(id), onSuccess: (change) => void apply(change) });
 }
 
 /** Moves the card at once (a drop should not wait for the network) and puts it back if the server refuses. */
 export function useMoveTask() {
   const qc = useQueryClient();
   const invalidate = useInvalidateTasks();
+  const apply = useApplyTaskChange();
   return useMutation({
     mutationFn: ({ id, move }: { id: number; move: TaskMove }) => api().moveTask(id, move),
     onMutate: async ({ id, move }) => {
@@ -944,16 +979,21 @@ export function useMoveTask() {
       );
       return { before };
     },
+    onSuccess: (change) => void apply(change),
+    // Refused (someone moved it first, a rule): back where it was, and the board read again.
     onError: (_e, _v, ctx) => {
       if (ctx?.before) qc.setQueryData(qk.tasks, ctx.before);
+      void invalidate();
     },
-    onSettled: invalidate,
   });
 }
 
 export function useCommentTask() {
-  const invalidate = useInvalidateTasks();
-  return useMutation({ mutationFn: ({ id, body }: { id: number; body: string }) => api().commentTask(id, body), onSuccess: invalidate });
+  const apply = useApplyTaskChange();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: string }) => api().commentTask(id, body),
+    onSuccess: (change) => void apply(change),
+  });
 }
 
 // --- Documents (Plan S) ---

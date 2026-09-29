@@ -126,15 +126,15 @@ export function TaskDialog({ id, onClose }: { id: number; onClose: () => void })
         className="modal-in relative flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800"
       >
         {isPending && <Loader2 size={22} className="mx-auto my-16 animate-spin text-brand-500" />}
-        {isError && (
+        {(isError || data?.deleted) && (
           <div className="p-8 text-center">
-            <p className="text-sm text-slate-500 dark:text-slate-400">Không tìm thấy task. Có thể task đã bị xoá.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{data?.deleted ? 'Task đã bị xoá.' : 'Không tìm thấy task. Có thể task đã bị xoá.'}</p>
             <button onClick={onClose} className="mt-4 rounded-xl bg-slate-100 px-4 py-2 text-sm font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-200">
               Đóng
             </button>
           </div>
         )}
-        {data && <Body detail={data} projectName={project?.name ?? ''} onClose={onClose} onEdit={() => setEditing(true)} />}
+        {data && !data.deleted && <Body detail={data} projectName={project?.name ?? ''} onClose={onClose} onEdit={() => setEditing(true)} />}
       </div>
       {editing && data && project && <TaskEditor project={project} task={data.task} onClose={() => setEditing(false)} />}
     </div>
