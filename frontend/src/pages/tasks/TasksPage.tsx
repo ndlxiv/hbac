@@ -4,7 +4,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useMediaQuery } from '../../hooks/use-media-query';
-import { setTasksLive, useTaskLiveHandlers, useTasks } from '../../services/queries';
+import { setTasksLive, useKeepTasks, useTaskLiveHandlers, useTasks } from '../../services/queries';
 import { useTaskChannel } from './use-task-channel';
 import { ProjectEditor, useProjectArchiver } from './ProjectEditor';
 import { ProjectPicker } from './ProjectPicker';
@@ -86,6 +86,8 @@ const chip = (on: boolean) =>
  */
 export function TasksPage() {
   const { data: board, isPending } = useTasks();
+  // The next visit shows this board (and the tasks opened) at once (Plan AK 1).
+  useKeepTasks();
   // Changes by others arrive the moment they are made (Plan AJ); the board polls only as a safety net meanwhile.
   const liveHandlers = useTaskLiveHandlers();
   const live = useTaskChannel(board?.liveTicket, { message: liveHandlers.message, down: liveHandlers.catchUp, up: liveHandlers.catchUp });
