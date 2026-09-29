@@ -66,3 +66,17 @@ describe('"Theo ban" (Plan AL 5)', async () => {
     expect(audienceLabel({ kind: 'teams', teamIds: [3, 9] }, [], [{ id: 3, name: 'Chuyên môn' }])).toBe('Ban: Chuyên môn, #9 (đã xoá)');
   });
 });
+
+describe('leaving the club leaves the Ban (Plan AL 6)', () => {
+  it('closes the team row wherever someone becomes alumni', () => {
+    const g = src('../src/domain/generations.ts');
+    // The whole function, up to the next exported one.
+    const at = (fn: string) => {
+      const from = g.indexOf(`export async function ${fn}(`);
+      const next = g.indexOf('\nexport ', from + 1);
+      return g.slice(from, next < 0 ? undefined : next);
+    };
+    expect(at('startNewGeneration')).toMatch(/leaveTeamStatements\(db, clean\.leaving/);
+    expect(at('setMemberStatus')).toMatch(/leaveTeamStatements\(env\.DB, \[id\]/);
+  });
+});

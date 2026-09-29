@@ -6,6 +6,7 @@ import { vnIso } from '@hbac/contract';
 import { currentGeneration, listGenerations, standingOf, standings } from '../db/generations';
 import { logEvent } from '../db/log';
 import { releaseMemberStatements } from '../db/tasks';
+import { leaveTeamStatements } from '../db/teams';
 import { listRoleSummaries } from '../db/roles';
 import type { Env } from '../env';
 import { kickFromTasks } from '../live/task-push';
@@ -210,6 +211,8 @@ export async function startNewGeneration(env: Env, me: Me, plan: HandoverPlan): 
 
   // Leavers also lose their projects and unfinished tasks: access to the work goes with the roles.
   stmts.push(...releaseMemberStatements(db, clean.leaving.map((l) => Number(l.memberId))));
+  // And their Ban (Plan AL): the row is closed, the history stays. Advisors (Ban Cố vấn) do not leave.
+  stmts.push(...leaveTeamStatements(db, clean.leaving.map((l) => Number(l.memberId)), actorId));
 
   // All or nothing: a half-applied handover would leave two current gens, or
   // leavers still holding roles.
@@ -338,6 +341,8 @@ export async function setMemberStatus(env: Env, me: Me, memberId: string, status
       env.DB.prepare("UPDATE members SET status = 'alumni', left_at = datetime('now', '+7 hours'), left_reason = ? WHERE id = ?").bind(reason, id),
       // Out of their projects and unfinished tasks: access to the work goes with the roles.
       ...releaseMemberStatements(env.DB, [id]),
+      // Out of their Ban too (Plan AL): the row is closed, the history stays.
+      ...leaveTeamStatements(env.DB, [id], Number(me.memberId)),
     ]);
     await kickFromTasks(env, [id]);
     await logEvent(env.DB, 'INFO', 'MEMBER_LEFT', `${member.fullName}${reason ? `: ${reason}` : ''}`, me.fullName);
