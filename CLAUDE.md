@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 140 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 144 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -254,6 +254,15 @@ Passwords are PBKDF2-SHA256, 100k iterations, per-password salt.
 
 OTP codes and login throttling live in KV, which has native TTL.
 
+**Password-reset links** (Plan AG): only administrators send them
+(`members.resetPassword`, admin-only like `logs.view`), from Cài đặt → Thành
+viên, for one member or a selection, after a confirmation. The mail's button
+opens `/login?reset=<link>`: new password twice, then signed in. A link lives
+**15 minutes**, works once, is voided by a newer link or any password change
+(`token_version`), and KV stores only its SHA-256. It is the seventh public
+action (`resetPasswordWithLink`, `domain/password-reset.ts`). The self-service
+"Quên mật khẩu?" still sends a 6-digit code.
+
 **Bot check (Cloudflare Turnstile)** on login, request-code and set-password:
 the widget is always shown above the button it guards, and the button stays
 disabled until it has a token (decided 28/09/2026). Cloudflare still decides who
@@ -299,6 +308,22 @@ club). `members.active = 0` stays the separate "locked out" switch.
   never an OTP: codes expire in 10 minutes and are capped per hour.
 - D1 limits: 100 bound parameters per statement and a per-request query cap,
   so bulk inserts (notifications, new members) are multi-row statements.
+
+### Members in Cài đặt (Plan AG)
+
+`/settings?tab=members` (`members.manage`): filters (state, role, gen, search)
+and sort live in the address; pure rules in `pages/settings/member-table.ts`.
+Columns: Thành viên | Vai trò | **Trạng thái** (active / alumni / locked) | ⋮.
+
+- **Select several** and act at once: reset mail (administrators), add or remove
+  a role, alumni, lock / unlock. Every member goes through the same action and
+  server rules as one (escalation guard, last administrator), one at a time;
+  refusals are listed with their reason. The caller is never locked or made
+  alumni by their own bulk action.
+- **CSV import** (`addMembers`, max 300): exactly two columns headed "Họ và tên",
+  "Mail" (decided 29/09/2026; no XLSX). Preview with each left-out line and why;
+  the server checks every row again and inserts in one batch, no roles, current
+  gen, no mail. The people added come back selected for a reset mail.
 
 ### Notifications (in-app)
 

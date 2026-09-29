@@ -1,5 +1,5 @@
 import type {
-  ActivityPeriod, AnnouncementInput, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskDetail, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostDraftData, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskDetail, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -360,6 +360,31 @@ export function useSetMemberRoles() {
     mutationFn: (v: { memberId: string; roleIds: number[] }) => api().setMemberRoles(v.memberId, v.roleIds),
     onSuccess: invalidate,
   });
+}
+
+/**
+ * Members in Cài đặt (Plan AG): the calls a bulk action makes one member at a
+ * time, and one refresh at the end rather than one per member.
+ */
+export function useMemberAdmin() {
+  const qc = useQueryClient();
+  return useMemo(
+    () => ({
+      sendResetLinks: (memberIds: string[]) => api().sendPasswordResetLinks(memberIds),
+      addMembers: (rows: NewMemberInput[]) => api().addMembers(rows),
+      setRoles: (memberId: string, roleIds: number[]) => api().setMemberRoles(memberId, roleIds),
+      setActive: (memberId: string, active: boolean) => api().setMemberActive(memberId, active),
+      setStatus: (memberId: string, status: MemberStatus) => api().setMemberStatus(memberId, status, ''),
+      refresh: () =>
+        Promise.all([
+          qc.invalidateQueries({ queryKey: qk.appData }),
+          qc.invalidateQueries({ queryKey: qk.roles }),
+          qc.invalidateQueries({ queryKey: ['members'] }),
+          qc.invalidateQueries({ queryKey: qk.me }),
+        ]),
+    }),
+    [qc],
+  );
 }
 
 /** Member roster changes must refresh the bootstrap payload every screen reads. */

@@ -8,6 +8,21 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-29: Members in Cài đặt, password-reset links, CSV import (Plan AG)
+
+- **"Gửi mã đặt mật khẩu" became "Gửi mail đặt lại mật khẩu".** The mail holds a
+  link; the member types a new password twice and is signed in. Needed a seventh
+  public action (`resetPasswordWithLink`), accepted on purpose.
+- **Only administrators send it**, always after a confirmation: a link that sets
+  someone's password is a way into their account. An admin-only permission
+  (`members.resetPassword`), so no custom role can carry it.
+- **The link lives 15 minutes** and works once.
+- **CSV only, fixed shape**: two columns, "Họ và tên" and "Mail". A file shaped
+  otherwise is refused whole. No XLSX.
+- Importing sends no mail (a 15-minute link would expire in an inbox); the people
+  added come back selected, and the administrator sends the links when ready.
+- Several members can be selected and acted on at once.
+
 ## 2026-09-29: Mail to people outside the club, from lists and forms
 
 The club mails event registrants, partners and sponsors, applicants and HBAAC

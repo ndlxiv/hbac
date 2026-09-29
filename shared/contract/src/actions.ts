@@ -21,7 +21,7 @@
 import type {
   AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, CreateBillInput, CreateBillResult,
   DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult,
-  Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok,
+  ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound,
   AdminPost, PasswordChanged, PendingBill, PendingCounts, PendingPayment, PostCategory,
   Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerPostDraft, Session, Settings,
   UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput,
@@ -81,6 +81,8 @@ export const ACTIONS = {
   getPublishedPost:     { method: 'GET', path: '/public/posts/:slug',  args: ['slug'],   auth: 'public' },
   // Landing and HBAAC page copy. Reads the site_content table and nothing else.
   getSiteContent:       { method: 'GET', path: '/public/site-content', args: [],       auth: 'public' },
+  // The link in a password-reset mail (Plan AG): new password only, 15 minutes, once. Reads KV and members by id.
+  resetPasswordWithLink: { method: 'POST', path: '/auth/reset-password', args: ['token', 'newPassword', 'captcha'], auth: 'public' },
 
   // --- Session: own account ---
   getData:              { method: 'GET',   path: '/app-data',            args: [],                                  auth: 'session' },
@@ -110,7 +112,10 @@ export const ACTIONS = {
   addMember:            { method: 'POST',   path: '/members',                  args: ['info'],                      auth: 'members.manage' },
   setMemberActive:      { method: 'PATCH',  path: '/members/:memberId/active', args: ['memberId', 'active'],        auth: 'members.manage' },
   updateMemberInfo:     { method: 'PATCH',  path: '/members/:memberId',        args: ['memberId', 'fullName', 'email'], auth: 'members.manage' },
-  adminInviteReset:     { method: 'POST',   path: '/members/:memberId/invite', args: ['memberId'],                  auth: 'members.manage' },
+  // A link that sets a new password, 15 minutes, at most 15 people a call (the Worker's subrequest limit).
+  sendPasswordResetLinks: { method: 'POST', path: '/members/password-resets', args: ['memberIds'],          auth: 'members.resetPassword' },
+  // A list from a CSV file, checked again row by row, added in one batch.
+  addMembers:           { method: 'POST',   path: '/members/import',           args: ['rows'],                      auth: 'members.manage' },
 
   // --- Bill approvals ---
   getPendingBills:      { method: 'GET',  path: '/approvals/bills',       args: [],                                 auth: 'bills.approve' },
@@ -337,6 +342,7 @@ export interface ApiSignatures {
   login: [[email: string, password: string, captcha?: string], Session];
   requestPasswordCode: [[email: string, captcha?: string], Ok];
   setPasswordWithCode: [[email: string, code: string, newPassword: string, captcha?: string], Session];
+  resetPasswordWithLink: [[token: string, newPassword: string, captcha?: string], Session];
 
   getData: [[], AppData];
   getMyProfile: [[], Me];
@@ -408,7 +414,8 @@ export interface ApiSignatures {
   addMember: [[info: NewMemberInput], Member];
   setMemberActive: [[memberId: string, active: boolean], Ok];
   updateMemberInfo: [[memberId: string, fullName: string, email: string], Ok];
-  adminInviteReset: [[memberId: string], Ok];
+  sendPasswordResetLinks: [[memberIds: string[]], PasswordResetRound];
+  addMembers: [[rows: NewMemberInput[]], ImportMembersResult];
 
   getPendingBills: [[], PendingBill[]];
   approveBill: [[billId: number], Ok];

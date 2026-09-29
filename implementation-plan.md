@@ -1,6 +1,6 @@
 # Implementation Plans
 
-- **Plan AG:** Thành viên trong Cài đặt: lọc, sắp xếp, cột Trạng thái, chọn nhiều người, gửi mail đặt lại mật khẩu bằng link, nhập danh sách từ CSV/XLSX (yêu cầu 29/09/2026, CHỜ DUYỆT)
+- **Plan AG:** Thành viên trong Cài đặt: lọc, sắp xếp, cột Trạng thái, chọn nhiều người, gửi mail đặt lại mật khẩu bằng link, nhập danh sách từ CSV (yêu cầu 29/09/2026, ĐÃ DUYỆT VÀ ĐÃ LÀM, branch `feat/members-admin`, chưa lên staging)
 - **Plan AF:** Kết nối Google Sheet ngay trên web, không cần chạy lệnh (yêu cầu 29/09/2026, ĐÃ LÀM: Cài đặt → Google, test 12/12, lên staging)
 - **Plan AE:** Tối ưu toàn web theo từng tính năng, từ nghiên cứu `docs/optimization-research.md` (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM cả 4 đợt, mỗi mục một commit, lên staging; 2.2 chờ anh bật Image transformations)
 - **Plan AD:** Gửi mail: hoàn thiện UX theo luồng người dùng và tối ưu hiệu năng gửi (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM, test 28/28 trên bản local)
@@ -36,7 +36,18 @@
 
 ---
 
-# Plan AG: Thành viên trong Cài đặt (CHỜ DUYỆT)
+# Plan AG: Thành viên trong Cài đặt (ĐÃ LÀM)
+
+> **Trạng thái:** ĐÃ DUYỆT và ĐÃ LÀM 29/09/2026, branch `feat/members-admin`. Đã chốt (xem `docs/decisions.md`),
+> thay cho các đề xuất bên dưới nếu khác:
+> 1. Thêm action công khai thứ 7 `resetPasswordWithLink`; mail chỉ **Quản trị viên** gửi (quyền admin-only
+>    `members.resetPassword`), luôn có hộp xác nhận trước khi gửi. Người nhận chỉ nhập mật khẩu mới hai lần là vào.
+> 2. Link sống **15 phút**, dùng một lần.
+> 3. Chỉ **CSV**, đúng 2 cột "Họ và tên", "Mail"; không XLSX. Nhập không gửi mail: người vừa thêm được chọn sẵn để gửi link.
+> Giới hạn 30 mã OTP mỗi giờ đã bỏ riêng ở `fix/otp-no-hourly-cap`; link đặt lại không dùng giới hạn đó.
+> Thử đầu-cuối ở local (Playwright): nhập CSV đúng/sai, gửi mail hàng loạt, thêm vai trò hàng loạt, lọc/sắp xếp theo URL,
+> bấm link → đặt mật khẩu → vào hệ thống, dùng lại link bị từ chối; người quản lý không phải admin không thấy và bị 403.
+
 
 Yêu cầu 29/09/2026: "Thêm sort và filter vào thành viên trong Setting (thao tác trên thành viên là gửi mail đặt
 lại mật khẩu, không phải là gửi mỗi mã đặt mật khẩu như hiện tại). Hỗ trợ thêm nhanh danh sách thành viên vào bằng

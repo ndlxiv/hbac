@@ -18,10 +18,15 @@ const body = (code: string, fn: string) => {
 
 describe('acting on a member needs every permission they hold', () => {
   // Otherwise members.manage changes an administrator's email to its own and resets the password.
-  it.each(['updateMemberInfo', 'setMemberActive', 'adminInviteReset'])('%s checks the escalation guard first', (fn) => {
+  it.each(['updateMemberInfo', 'setMemberActive'])('%s checks the escalation guard first', (fn) => {
     const code = body(src('domain/members.ts'), fn);
     expect(code).toContain('assertMayManageMember(env, actor');
     expect(code.indexOf('assertMayManageMember')).toBeLessThan(code.indexOf('env.DB'));
+  });
+  it('a password-reset link is made only after the escalation guard, for each member', () => {
+    const code = body(src('domain/password-reset.ts'), 'sendPasswordResetLinks');
+    expect(code).toContain('assertMayManageMember(env, actor, id)');
+    expect(code.indexOf('assertMayManageMember')).toBeLessThan(code.indexOf('newToken()'));
   });
   it('the guard runs assertCanGrant over every role the member holds', () => {
     const code = body(src('domain/roles.ts'), 'assertMayManageMember');

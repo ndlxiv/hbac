@@ -8,6 +8,7 @@ import type { Env } from '../env';
 import { verifyHuman } from '../lib/turnstile';
 import { changePassword, login, requestPasswordCode, setPasswordWithCode } from '../domain/auth';
 import { removeMyAvatar, setMyAvatar } from '../domain/avatars';
+import { resetPasswordWithLink, sendPasswordResetLinks } from '../domain/password-reset';
 import { approveBill, confirmMyPayment, rejectBill, reviewPayment, settlePayment } from '../domain/approvals';
 import {
   deleteBillAttachment, getBillAttachment, getReimbursements, listBillTags, markReimbursed, uploadBillAttachment,
@@ -28,7 +29,7 @@ import {
 import { getGoogleSettings, removeGoogleKey, saveGoogleKey, testGoogleSheet } from '../domain/google-settings';
 import { checkMailFormNow, checkSheet, createMailForm, deleteMailForm, googleStatus, listMailForms, updateMailForm } from '../domain/mail-forms';
 import {
-  addMember, adminInviteReset, getAppData, setMemberActive, updateMemberInfo, updateMyBank,
+  addMember, addMembers, getAppData, setMemberActive, updateMemberInfo, updateMyBank,
 } from '../domain/members';
 import { createRole, deleteRole, listRoles, setMemberRoles, updateRole } from '../domain/roles';
 import { deleteMedia, listMedia, uploadImage } from '../domain/media';
@@ -137,6 +138,11 @@ export const handlers: Record<ActionName, Handler> = {
     const session = await setPasswordWithCode(env, String(email), String(code), String(pw));
     return { ...session, appData: await getAppData(env, session.profile).catch(() => null) };
   },
+  resetPasswordWithLink: async (env, _m, [token, pw, captcha]) => {
+    await verifyHuman(env, captcha, 'resetPasswordWithLink');
+    const session = await resetPasswordWithLink(env, String(token), String(pw));
+    return { ...session, appData: await getAppData(env, session.profile).catch(() => null) };
+  },
 
   // --- Own account ---
   getData: (env, m) => getAppData(env, must(m)),
@@ -181,7 +187,8 @@ export const handlers: Record<ActionName, Handler> = {
   setMemberActive: (env, m, [memberId, active]) => setMemberActive(env, must(m), String(memberId), Boolean(active)),
   updateMemberInfo: (env, m, [memberId, fullName, email]) =>
     updateMemberInfo(env, must(m), String(memberId), String(fullName), String(email)),
-  adminInviteReset: (env, m, [memberId]) => adminInviteReset(env, must(m), String(memberId)),
+  addMembers: (env, m, [rows]) => addMembers(env, must(m), rows),
+  sendPasswordResetLinks: (env, m, [ids]) => sendPasswordResetLinks(env, must(m), ids),
 
   // --- Bills ---
   createBill: (env, m, [data]) => createBill(env, must(m), data as never),

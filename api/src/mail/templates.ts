@@ -91,6 +91,27 @@ export const templates = {
     };
   },
 
+  /** A link that sets a new password (Plan AG), sent by an administrator. The link is the credential: it lives 15 minutes. */
+  passwordReset(v: { fullName: string; email: string; link: string; minutes: number; appUrl: string }, clubName: string) {
+    const login = appLink(v.appUrl, '/login');
+    return {
+      subject: `[${clubName}] Đặt mật khẩu cho tài khoản của bạn`,
+      html: layout(
+        BRAND,
+        'ĐẶT MẬT KHẨU',
+        `<p>Chào <strong>${escapeHtml(v.fullName)}</strong>,</p>
+         <p>Quản trị viên ${escapeHtml(clubName)} vừa gửi cho bạn link đặt mật khẩu cho tài khoản <strong>${escapeHtml(v.email)}</strong>.
+            Bấm nút bên dưới, nhập mật khẩu mới hai lần là đăng nhập được ngay.</p>
+         <p style="text-align:center; margin:24px 0;">
+           <a href="${escapeHtml(v.link)}" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Đặt mật khẩu</a>
+         </p>
+         <p style="font-size:13px; color:#64748b;">Link chỉ dùng được <strong>một lần</strong> và hết hạn sau <strong>${v.minutes} phút</strong>.
+            Hết hạn thì mở <a href="${escapeHtml(login)}">trang đăng nhập</a>, bấm "Quên mật khẩu?" để nhận mã.
+            Không nhờ ai gửi thì bạn cứ bỏ qua email này; đừng chuyển tiếp nó cho người khác.</p>`,
+      ),
+    };
+  },
+
   invite(v: { fullName: string; email: string; genName: string; appUrl: string }, clubName: string) {
     const login = appLink(v.appUrl, '/login');
     return {

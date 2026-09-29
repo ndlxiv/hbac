@@ -394,6 +394,22 @@ export interface NewMemberInput {
   email: string;
 }
 
+/** One round of password-reset mails (Plan AG): per member, sent or why not. */
+export interface PasswordResetRound {
+  results: Array<{ memberId: string; ok: boolean; error?: string }>;
+  /** The mail provider's quota ran out: the rest of the list was not tried. */
+  quotaHit: boolean;
+}
+
+/** A CSV list added in one batch: who was added, and every row left out with why. */
+export interface ImportMembersResult {
+  added: Array<{ memberId: string; fullName: string; email: string }>;
+  skipped: Array<{ row: number; fullName: string; email: string; reason: string }>;
+}
+
+/** The most rows one import takes (D1 bound-parameter and query caps). */
+export const IMPORT_MAX_ROWS = 300;
+
 /**
  * Manual actions an admin can fire against a live (OPEN) bill.
  * These two strings are the only ones triggerBillAction recognises; anything

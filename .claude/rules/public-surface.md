@@ -50,7 +50,13 @@ invariant in this codebase.
    and nothing else, published rows only, and only slugs and dates; a test
    asserts its only `FROM` is `posts`.
 
-7. **Public pages take no user input that writes.** Registration for the
+7. **The password-reset link is the one public action that writes** (Plan AG,
+   decided 29/09/2026): `resetPasswordWithLink` reads KV by the link's hash and
+   that one member by id, sets a password, and nothing else. Links are sent only
+   by administrators (`members.resetPassword`, admin-only), live 15 minutes and
+   work once; KV holds their hash, never the link. A test pins what it reads.
+
+8. **Public pages take no user input that writes.** Registration for the
    competition points at an external form precisely so there is no
    unauthenticated write path to protect.
 

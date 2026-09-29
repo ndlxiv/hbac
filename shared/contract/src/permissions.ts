@@ -15,6 +15,13 @@ export const PERMISSIONS = {
     description: 'Thêm, sửa, mời, ngừng/kích hoạt thành viên và gán vai trò.',
     group: 'Thành viên',
   },
+  'members.resetPassword': {
+    label: 'Gửi mail đặt lại mật khẩu',
+    description: 'Gửi cho thành viên link đặt mật khẩu mới (sống 15 phút).',
+    group: 'Thành viên',
+    // A link that sets someone's password is a way into their account: administrators only (decided 29/09/2026).
+    adminOnly: true,
+  },
   'generations.manage': {
     label: 'Quản lý gen & bàn giao',
     description: 'Chuyển sang gen mới: thêm thành viên mới, chuyển người rời đi thành cựu thành viên, chuyển giao vai trò.',

@@ -23,7 +23,7 @@ const AUTH = {
 } as const;
 
 // --- KV keys. Prefixed so the namespace stays readable. ---
-const kLoginAttempts = (email: string) => `login:${email.toLowerCase()}`;
+export const kLoginAttempts = (email: string) => `login:${email.toLowerCase()}`;
 const kOtp = (email: string) => `otp:${email.toLowerCase()}`;
 const kOtpCooldown = (email: string) => `otpcd:${email.toLowerCase()}`;
 const kOtpGlobal = () => `otpglobal:${new Date().toISOString().slice(0, 13)}`; // per hour
@@ -67,7 +67,7 @@ export async function requireSession(env: Env, token: string | null): Promise<Me
  * The token carries identity and a revocation version, nothing about access.
  * Tokens issued before RBAC also carry a `role`; it is ignored.
  */
-async function issueSession(env: Env, memberId: number): Promise<string> {
+export async function issueSession(env: Env, memberId: number): Promise<string> {
   const row = await getAuthRowById(env.DB, memberId);
   return signToken(env.AUTH_SECRET, { memberId, v: row?.token_version ?? 1 });
 }

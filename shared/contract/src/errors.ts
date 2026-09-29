@@ -14,6 +14,7 @@ export const ERROR_MESSAGES = {
   OTP_EXPIRED: 'Mã đã hết hạn, vui lòng yêu cầu mã mới.',
   OTP_INVALID: 'Mã không đúng.',
   OTP_LOCKED: 'Nhập sai quá nhiều lần, vui lòng yêu cầu mã mới.',
+  RESET_LINK_INVALID: 'Link đặt lại mật khẩu đã hết hạn hoặc đã được dùng. Nhờ Quản trị viên gửi link mới, hoặc bấm "Quên mật khẩu?" để nhận mã.',
   WEAK_PASSWORD: 'Mật khẩu cần tối thiểu 8 ký tự.',
   WRONG_PASSWORD: 'Mật khẩu hiện tại không đúng.',
   AUTH_EXPIRED: 'Phiên đã hết hạn, vui lòng đăng nhập lại.',
