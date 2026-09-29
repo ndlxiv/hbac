@@ -5,6 +5,7 @@ import {
   Archive, ArrowRight, CalendarClock, Check, Eye, Flag, Loader2, Pencil, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
@@ -90,6 +91,44 @@ function ActivityLine({ a }: { a: TaskActivity }) {
   );
 }
 
+/** A comment of mine on its way (Plan AJ 2.1): shown at once, confirmed by the server, or kept with a way to retry. */
+type Pending = { key: number; body: string; failed: boolean };
+
+function PendingLine({ c, onRetry, onDrop }: { c: Pending; onRetry: () => void; onDrop: () => void }) {
+  const { member } = useAuth();
+  const avatarOf = useAvatarOf();
+  return (
+    <li data-testid="task-comment-pending" data-failed={c.failed} className="flex gap-3">
+      <Avatar name={member?.fullName ?? ''} url={avatarOf(member?.memberId ?? '')} tint="bg-brand-600 text-white" />
+      <div className="min-w-0 flex-1">
+        <p className="flex min-h-7 flex-wrap items-center gap-x-1.5 text-sm text-slate-500 dark:text-slate-400">
+          <span className="font-semibold text-slate-700 dark:text-slate-200">{member?.fullName}</span>
+          {c.failed ? (
+            <>
+              <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">Chưa gửi được</span>
+              <button type="button" onClick={onRetry} className="-my-2 py-2 text-xs font-bold text-brand-600 hover:underline dark:text-brand-300">
+                Gửi lại
+              </button>
+              <button type="button" onClick={onDrop} className="-my-2 py-2 text-xs font-semibold text-slate-400 hover:underline">
+                Bỏ
+              </button>
+            </>
+          ) : (
+            <span className="text-xs text-slate-400">Đang gửi…</span>
+          )}
+        </p>
+        <p
+          className={`mt-1 whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm text-slate-700 dark:text-slate-200 ${
+            c.failed ? 'bg-rose-50 dark:bg-rose-500/10' : 'bg-slate-50 opacity-70 dark:bg-navy-900/60'
+          }`}
+        >
+          {c.body}
+        </p>
+      </div>
+    </li>
+  );
+}
+
 /** A labelled value in the details panel: every field the same label, size and height. */
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -152,9 +191,11 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const [text, setText] = useState('');
+  const [pending, setPending] = useState<Pending[]>([]);
   const box = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const sent = useRef(false);
+  const nextKey = useRef(0);
 
   // The box grows with what is typed, up to about eight lines, then scrolls.
   useLayoutEffect(() => {
@@ -164,12 +205,12 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
   }, [text]);
 
-  // After sending, show the new comment: the timeline scrolls to its end once it has refreshed.
+  // After sending, show the new comment: the timeline scrolls to its end.
   useEffect(() => {
     if (!sent.current) return;
     sent.current = false;
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' });
-  }, [detail.activity.length]);
+  }, [detail.activity.length, pending.length]);
   const [moving, setMoving] = useState<TaskStatus | null>(null);
   const actions = ACTIONS[t.status].filter((a) => canMove(t, a.to));
   const due = dueState(t, vnToday());
@@ -191,17 +232,31 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
     }
   };
 
-  const send = async () => {
-    const body = text.trim();
-    if (!body || comment.isPending) return;
+  /**
+   * Shows the comment at once and sends it (Plan AJ 2.1). Confirmed, it becomes
+   * the timeline's own line; refused, it stays with Gửi lại, so nothing typed is lost.
+   */
+  const post = async (body: string) => {
+    const key = nextKey.current++;
+    sent.current = true;
+    setPending((ps) => [...ps, { key, body, failed: false }]);
     try {
-      sent.current = true;
       await comment.mutateAsync({ id: t.id, body });
-      setText('');
+      setPending((ps) => ps.filter((p) => p.key !== key));
     } catch (e) {
-      sent.current = false;
+      setPending((ps) => ps.map((p) => (p.key === key ? { ...p, failed: true } : p)));
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
+  };
+  const send = () => {
+    const body = text.trim();
+    if (!body) return;
+    setText('');
+    void post(body);
+  };
+  const retry = (c: Pending) => {
+    setPending((ps) => ps.filter((p) => p.key !== c.key));
+    void post(c.body);
   };
 
   /** Enter sends; Ctrl+Enter or Cmd+Enter (and Shift+Enter) start a new line. Never mid-word while an IME (Telex, VNI) is composing. */
@@ -215,7 +270,7 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
       setText(el.value);
       return;
     }
-    void send();
+    send();
   };
 
   return (
@@ -316,6 +371,9 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
             {detail.activity.map((a) => (
               <ActivityLine key={a.id} a={a} />
             ))}
+            {pending.map((c) => (
+              <PendingLine key={c.key} c={c} onRetry={() => retry(c)} onDrop={() => setPending((ps) => ps.filter((p) => p.key !== c.key))} />
+            ))}
           </ul>
         </section>
       </div>
@@ -324,7 +382,7 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void send();
+            send();
           }}
           className="flex items-end gap-2 border-t border-slate-100 p-3 sm:p-4 dark:border-navy-700"
         >
@@ -344,11 +402,11 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
           </label>
           <button
             type="submit"
-            disabled={!text.trim() || comment.isPending}
+            disabled={!text.trim()}
             aria-label="Gửi bình luận"
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-40"
           >
-            {comment.isPending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+            <Send size={18} />
           </button>
         </form>
       )}
