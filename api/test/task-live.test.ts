@@ -67,6 +67,18 @@ describe('the task channel boundary', () => {
     for (const f of ['club-events.ts', 'members.ts', 'posts.ts']) expect(src(`../src/domain/${f}`)).not.toMatch(/signTasksTicket/);
   });
 
+  it('pushes every task write to the open boards', () => {
+    for (const name of ['createTask', 'updateTask', 'deleteTask', 'moveTask', 'commentTask']) {
+      expect(body('../src/domain/tasks.ts', name), name).toMatch(/pushTasks\(env, (out|gone)\)/);
+    }
+  });
+
+  it('asks boards to read again after a project change', () => {
+    for (const name of ['createProject', 'updateProject', 'deleteProject', 'archiveProject']) {
+      expect(body('../src/domain/tasks.ts', name), name).toMatch(/refreshBoards\(env\)/);
+    }
+  });
+
   it('closes the sockets of members who are locked or leave', () => {
     expect(body('../src/domain/members.ts', 'setMemberActive')).toMatch(/kickFromTasks\(/);
     expect(body('../src/domain/generations.ts', 'startNewGeneration')).toMatch(/kickFromTasks\(/);

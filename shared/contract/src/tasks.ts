@@ -254,6 +254,12 @@ export interface TaskDeleted {
   projectId: number;
 }
 /**
+ * What the board's live channel carries: a task change, or `refresh` after a
+ * change it does not describe (a project, its members), read again by boards
+ * that do not have that revision yet.
+ */
+export type TaskLiveMessage = TaskChange | { kind: 'refresh'; rev: number };
+/**
  * A status change. `from` is the column the caller saw the card in: if the
  * task has moved since, the change is refused instead of applied to a state
  * the caller never saw.

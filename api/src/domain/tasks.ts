@@ -14,7 +14,7 @@ import {
 import type { Env } from '../env';
 import { signTasksTicket } from '../lib/crypto';
 import { badRequest, forbidden, notFound } from '../lib/errors';
-import { tasksLiveOn } from '../live/task-push';
+import { pushTasks, tasksLiveOn } from '../live/task-push';
 import { deliver, deliverEach } from './inbox';
 import { can } from './rbac';
 import { taskDueTitle } from './schedule';
@@ -106,6 +106,14 @@ async function tell(env: Env, ids: number[], n: Parameters<typeof deliver>[2]): 
 function after(env: Env, work: () => Promise<unknown>): void {
   const done = work().catch((e) => console.warn('task follow-up failed:', e instanceof Error ? e.message : e));
   env.defer?.(done);
+}
+
+/**
+ * After a change the live channel does not describe (a project, its members,
+ * archiving): boards that do not have the new revision read the board again.
+ */
+function refreshBoards(env: Env): void {
+  after(env, async () => pushTasks(env, { kind: 'refresh', rev: (await boardRev(env.DB)).rev }));
 }
 
 /** The board is for current members; alumni settle old bills, they do not take on work. */
@@ -208,6 +216,7 @@ export async function createProject(env: Env, me: Me, raw: unknown): Promise<Pro
   }
   await logEvent(env.DB, 'INFO', 'CREATE_PROJECT', `#${id} "${draft.name}"`, me.fullName);
   await tellAdded(env, me, id, draft.name, draft.members.map((m) => Number(m.memberId)));
+  refreshBoards(env);
   return projectOut(env, id);
 }
 
@@ -234,6 +243,7 @@ export async function updateProject(env: Env, me: Me, id: number, raw: unknown):
   }
   await logEvent(env.DB, 'INFO', 'UPDATE_PROJECT', `#${id} "${input.name}"`, me.fullName);
   await tellAdded(env, me, id, input.name, [...after].filter((m) => !before.includes(m)));
+  refreshBoards(env);
   return projectOut(env, id);
 }
 
@@ -246,6 +256,7 @@ export async function deleteProject(env: Env, me: Me, id: number): Promise<Ok> {
   const left = await deleteProjectRow(env.DB, id);
   if (left > 0) throw badRequest(`Dự án còn ${left} task. Xoá hết task trước khi xoá dự án.`);
   await logEvent(env.DB, 'INFO', 'DELETE_PROJECT', `#${id} "${project.name}"`, me.fullName);
+  refreshBoards(env);
   return { success: true };
 }
 
@@ -263,6 +274,7 @@ export async function archiveProject(env: Env, me: Me, id: number, archived: unk
     await setProjectArchived(env.DB, id, archived);
     await logEvent(env.DB, 'INFO', archived ? 'ARCHIVE_PROJECT' : 'REOPEN_PROJECT', `#${id} "${project.name}"`, me.fullName);
   }
+  refreshBoards(env);
   return projectOut(env, id);
 }
 
@@ -300,6 +312,7 @@ export async function createTask(env: Env, me: Me, projectId: number, raw: unkno
   const problem = assigneeProblem(ids, members, current);
   if (problem) throw badRequest(problem);
   const out = saved(await insertTask(env.DB, projectId, input, Number(me.memberId)));
+  pushTasks(env, out);
   const id = out.task.id;
   after(env, async () => {
     await logEvent(env.DB, 'INFO', 'CREATE_TASK', `#${id} "${input.title}"`, me.fullName);
@@ -331,6 +344,7 @@ export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Pr
   const names = new Map(assignees.map((a) => [String(a.member_id), a.full_name]));
   for (const m of members) if (!names.has(String(m.member_id))) names.set(String(m.member_id), m.full_name);
   const out = saved(await updateTaskRow(env.DB, id, input, Number(me.memberId), editSummary(before, input, names)));
+  pushTasks(env, out);
 
   // Everyone the task concerns hears about it, the editor excepted: newcomers get
   // "Việc mới", people taken off are told, and the rest learn what changed.
@@ -366,6 +380,7 @@ export async function deleteTask(env: Env, me: Me, id: number): Promise<TaskDele
   if (access.archived) throw badRequest(ARCHIVED);
   if (!access.isReviewer) throw forbidden(`deleteTask #${id}`);
   const gone: TaskDeleted = { kind: 'deleted', rev: await deleteTaskRow(env.DB, id), taskId: id, projectId: row.project_id };
+  pushTasks(env, gone);
   after(env, async () => {
     await logEvent(env.DB, 'INFO', 'DELETE_TASK', `#${id} "${row.title}"`, me.fullName);
     const concerned = [...new Set([row.created_by, ...assignees.map((a) => a.member_id)])].filter((m) => m !== Number(me.memberId));
@@ -391,6 +406,7 @@ export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Prom
   const { moved, written: w } = await moveTaskRow(env.DB, id, move.from, move.to, meId, move.note ?? '');
   if (!moved) throw badRequest('Task vừa được người khác chuyển cột. Bảng đã được tải lại.');
   const out = saved(w);
+  pushTasks(env, out);
 
   after(env, async () => {
     const note = move.note ? ` "${clip(move.note)}"` : '';
@@ -431,6 +447,7 @@ export async function commentTask(env: Env, me: Me, id: number, raw: unknown): P
   if (!access.canComment) throw badRequest('Chỉ thành viên dự án mới bình luận được.');
   const meId = Number(me.memberId);
   const out = saved(await insertComment(env.DB, id, meId, body));
+  pushTasks(env, out);
   // The task's people (creator, assignees) and anyone already in the discussion; never the writer.
   after(env, async () => {
     const commenters = await commenterIds(env.DB, id);
