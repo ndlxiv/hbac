@@ -1,6 +1,7 @@
 import { POST_CATEGORY_LABELS, type PublicPost } from '@hbac/contract';
 import { CalendarDays } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { dropVariants, srcSetFor } from '../../lib/image-variants';
 
 const CATEGORY_CLS: Record<string, string> = {
   'tin-tuc': 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
@@ -26,6 +27,10 @@ export function PostCard({ post, priority = false }: { post: PublicPost; priorit
         {post.coverUrl ? (
           <img
             src={post.coverUrl}
+            // Plan AE 2.2: a copy the size of the card, the original only on wide screens.
+            srcSet={srcSetFor(post.coverUrl, [480, 800])}
+            sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw"
+            onError={(e) => dropVariants(e.currentTarget, post.coverUrl!)}
             alt=""
             width={640}
             height={360}

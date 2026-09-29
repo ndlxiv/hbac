@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { ALIGN_CLASS, SIZE_CLASS, splitAligned } from '../../lib/aligned-blocks';
 import { formatPostDate } from './PostCard';
+import { dropVariants, srcSetFor } from '../../lib/image-variants';
 
 export interface ArticleData {
   category: PostCategory;
@@ -77,7 +78,17 @@ export function ArticleView({ post }: { post: ArticleData }) {
         </span>
       </div>
 
-      {post.coverUrl && <img src={post.coverUrl} alt="" className="mt-8 aspect-[16/9] w-full rounded-2xl object-cover shadow-sm" />}
+      {post.coverUrl && (
+        <img
+          src={post.coverUrl}
+          // Plan AE 2.2: the article column is at most 768 px wide.
+          srcSet={srcSetFor(post.coverUrl, [800])}
+          sizes="(min-width: 800px) 768px, 100vw"
+          onError={(e) => dropVariants(e.currentTarget, post.coverUrl!)}
+          alt=""
+          className="mt-8 aspect-[16/9] w-full rounded-2xl object-cover shadow-sm"
+        />
+      )}
 
       {/* Typography is set here rather than with a plugin so the palette stays
           the app's own in both themes. */}
