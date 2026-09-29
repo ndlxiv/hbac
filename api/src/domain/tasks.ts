@@ -12,7 +12,9 @@ import {
   type ActivityRow, type AssigneeRow, type ProjectMemberRow, type ProjectRow, type TaskRow, type WrittenTask,
 } from '../db/tasks';
 import type { Env } from '../env';
+import { signTasksTicket } from '../lib/crypto';
 import { badRequest, forbidden, notFound } from '../lib/errors';
+import { tasksLiveOn } from '../live/task-push';
 import { deliver, deliverEach } from './inbox';
 import { can } from './rbac';
 import { taskDueTitle } from './schedule';
@@ -124,10 +126,17 @@ async function loadProject(env: Env, id: number): Promise<{ project: ProjectRow;
 }
 
 /** Projects and cards, or only the revision when the caller already holds it (the usual poll). */
+/** A ticket onto the live channel for the caller (Plan AJ 3.1), with every board read; none while it is switched off. */
+const liveTicketFor = (env: Env, me: Me, setting: string | null) =>
+  tasksLiveOn(env, setting) ? signTasksTicket(env.AUTH_SECRET, Number(me.memberId)) : Promise.resolve(null);
+
 export async function listTasks(env: Env, me: Me, since: unknown): Promise<TaskBoard> {
   mustBeCurrent(me);
-  if (typeof since === 'number' && since === (await boardRev(env.DB))) return { rev: since, cards: null, projects: null };
-  const { rev, projects, members, tasks, assignees } = await listTaskRows(env.DB);
+  if (typeof since === 'number') {
+    const head = await boardRev(env.DB);
+    if (since === head.rev) return { rev: since, cards: null, projects: null, liveTicket: await liveTicketFor(env, me, head.live) };
+  }
+  const { rev, live, projects, members, tasks, assignees } = await listTaskRows(env.DB);
   const byTask = new Map<number, AssigneeRow[]>();
   for (const a of assignees) byTask.set(a.task_id, [...(byTask.get(a.task_id) ?? []), a]);
   const byProject = new Map<number, ProjectMemberRow[]>();
@@ -136,6 +145,7 @@ export async function listTasks(env: Env, me: Me, since: unknown): Promise<TaskB
     rev,
     cards: tasks.map((t) => toCard(t, byTask.get(t.id) ?? [])),
     projects: projects.map((p) => toProject(p, byProject.get(p.id) ?? [])),
+    liveTicket: await liveTicketFor(env, me, live),
   };
 }
 
@@ -147,7 +157,7 @@ export async function listTasks(env: Env, me: Me, since: unknown): Promise<TaskB
 export async function getTask(env: Env, me: Me, id: number, since?: unknown): Promise<TaskDetailPoll> {
   mustBeCurrent(me);
   // Read before the task, so a write landing in between shows up at the next poll.
-  const rev = await boardRev(env.DB);
+  const { rev } = await boardRev(env.DB);
   if (typeof since === 'number' && since === rev) return { rev, unchanged: true };
   const [{ row, assignees }, activity] = await Promise.all([load(env, id), listActivity(env.DB, id)]);
   return {
@@ -355,14 +365,14 @@ export async function deleteTask(env: Env, me: Me, id: number): Promise<TaskDele
   const { row, assignees, access } = await context(env, me, id);
   if (access.archived) throw badRequest(ARCHIVED);
   if (!access.isReviewer) throw forbidden(`deleteTask #${id}`);
-  const rev = await deleteTaskRow(env.DB, id);
+  const gone: TaskDeleted = { kind: 'deleted', rev: await deleteTaskRow(env.DB, id), taskId: id, projectId: row.project_id };
   after(env, async () => {
     await logEvent(env.DB, 'INFO', 'DELETE_TASK', `#${id} "${row.title}"`, me.fullName);
     const concerned = [...new Set([row.created_by, ...assignees.map((a) => a.member_id)])].filter((m) => m !== Number(me.memberId));
     // No link: the task is gone.
     if (concerned.length) await tell(env, concerned, { kind: 'TASK_UPDATED', title: `Đã xoá task: ${row.title}`, body: `${me.fullName} đã xoá task.`, link: null });
   });
-  return { kind: 'deleted', rev, taskId: id, projectId: row.project_id };
+  return gone;
 }
 
 export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Promise<TaskSaved> {

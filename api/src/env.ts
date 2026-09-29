@@ -11,6 +11,13 @@ export interface Env {
   EVENT_LIVE?: DurableObjectNamespace;
 
   /**
+   * The task board's live channel (Plan AJ): one Durable Object for the club
+   * holding every open board's WebSocket. Optional like EVENT_LIVE; without it
+   * boards poll every 15 s.
+   */
+  TASK_HUB?: DurableObjectNamespace;
+
+  /**
    * Work to finish after the response is sent (ctx.waitUntil), set per request
    * by the router. Absent outside a request (tests, cron): the caller awaits.
    */

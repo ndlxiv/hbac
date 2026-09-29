@@ -8,6 +8,7 @@ import { logEvent } from '../db/log';
 import { releaseMemberStatements } from '../db/tasks';
 import { listRoleSummaries } from '../db/roles';
 import type { Env } from '../env';
+import { kickFromTasks } from '../live/task-push';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { deliver } from './inbox';
 import { checkLeave, evaluateHandover, type HandoverSnapshot, type SnapshotMember } from './membership';
@@ -213,6 +214,8 @@ export async function startNewGeneration(env: Env, me: Me, plan: HandoverPlan): 
   // All or nothing: a half-applied handover would leave two current gens, or
   // leavers still holding roles.
   await db.batch(stmts);
+  // Leavers' open task boards stop hearing changes now (Plan AJ).
+  await kickFromTasks(env, clean.leaving.map((l) => Number(l.memberId)));
 
   const generation = await currentGeneration(db);
   await logEvent(
@@ -336,6 +339,7 @@ export async function setMemberStatus(env: Env, me: Me, memberId: string, status
       // Out of their projects and unfinished tasks: access to the work goes with the roles.
       ...releaseMemberStatements(env.DB, [id]),
     ]);
+    await kickFromTasks(env, [id]);
     await logEvent(env.DB, 'INFO', 'MEMBER_LEFT', `${member.fullName}${reason ? `: ${reason}` : ''}`, me.fullName);
     const s = standingOf(snap.standings, member.id);
     await deliver(env, [id], {

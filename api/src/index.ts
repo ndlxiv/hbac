@@ -13,11 +13,13 @@ import { needsMeta, renderShellWithMeta } from './seo';
 import { robotsTxt, sitemapXml } from './sitemap';
 import { withCacheControl } from './cache';
 import { hostRedirect, withHsts } from './host';
-import { verifyLiveTicket } from './lib/crypto';
+import { verifyLiveTicket, verifyTasksTicket } from './lib/crypto';
 import { liveEnabled, liveStub } from './live/push';
+import { openTaskSocket, tasksLiveOn } from './live/task-push';
 
 // The Durable Object class must be exported from the Worker's entry module.
 export { EventLive } from './live/event-live';
+export { TaskHub } from './live/task-hub';
 
 /**
  * One Worker serves the SPA and the API.
@@ -213,6 +215,27 @@ app.get('/api/live/events/:eventId', async (c) => {
   if (!ok) return c.json({ success: false, error: 'AUTH_INVALID' }, 401);
   if (!(await liveEnabled(c.env))) return c.json({ success: false, error: 'Kênh trực tiếp đang tắt.' }, 503);
   return liveStub(c.env, eventId).fetch(c.req.raw);
+});
+
+/**
+ * The task board's live channel (Plan AJ 3.1): a WebSocket, registered by hand
+ * like the events'. NOT public: it opens only with a ticket listTasks gave a
+ * current member (2 minutes), and that member must still be current now.
+ * Upgraded requests go to the club's one TaskHub, tagged with the member.
+ */
+app.get('/api/live/tasks', async (c) => {
+  if (c.req.header('Upgrade') !== 'websocket') return c.json({ success: false, error: 'Cần kết nối WebSocket.' }, 426);
+  const memberId = await verifyTasksTicket(c.env.AUTH_SECRET, c.req.query('ticket') ?? '');
+  if (!memberId) return c.json({ success: false, error: 'AUTH_INVALID' }, 401);
+  const row = await c.env.DB.prepare(
+    `SELECT (SELECT 1 FROM members WHERE id = ? AND active = 1 AND status = 'active') AS current,
+            (SELECT value FROM system_config WHERE key = 'TASKS_LIVE_ENABLED') AS live`,
+  )
+    .bind(memberId)
+    .first<{ current: number | null; live: string | null }>();
+  if (!row?.current) return c.json({ success: false, error: 'AUTH_INVALID' }, 401);
+  if (!tasksLiveOn(c.env, row.live)) return c.json({ success: false, error: 'Kênh trực tiếp đang tắt.' }, 503);
+  return openTaskSocket(c.env, c.req.raw, memberId);
 });
 
 app.all('/api/*', (c) => c.json({ success: false, error: 'Không tìm thấy endpoint.' }, 404));

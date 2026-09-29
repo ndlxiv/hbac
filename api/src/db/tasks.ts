@@ -137,18 +137,21 @@ function written(res: D1Result[], withLine: boolean): WrittenTask {
   };
 }
 
-/** The board's current number: one row. */
-export async function boardRev(db: D1Database): Promise<number> {
-  return (await db.prepare('SELECT rev FROM task_board WHERE id = 1').first<{ rev: number }>())?.rev ?? 0;
+/** The board's number and the live channel's switch (Plan AJ): one row, the usual poll's only read. */
+const REV_AND_SWITCH = `SELECT rev, (SELECT value FROM system_config WHERE key = 'TASKS_LIVE_ENABLED') AS live FROM task_board WHERE id = 1`;
+
+export async function boardRev(db: D1Database): Promise<{ rev: number; live: string | null }> {
+  const row = await db.prepare(REV_AND_SWITCH).first<{ rev: number; live: string | null }>();
+  return { rev: row?.rev ?? 0, live: row?.live ?? null };
 }
 
 /** Every project, its members, every task and its assignees, and the board's number: one round trip. */
 export async function listTaskRows(
   db: D1Database,
   limit = 1000,
-): Promise<{ rev: number; projects: ProjectRow[]; members: ProjectMemberRow[]; tasks: TaskRow[]; assignees: AssigneeRow[] }> {
+): Promise<{ rev: number; live: string | null; projects: ProjectRow[]; members: ProjectMemberRow[]; tasks: TaskRow[]; assignees: AssigneeRow[] }> {
   const [rev, projects, members, tasks, assignees] = await db.batch([
-    db.prepare('SELECT rev FROM task_board WHERE id = 1'),
+    db.prepare(REV_AND_SWITCH),
     db.prepare(`${SELECT_PROJECT} ORDER BY p.name COLLATE NOCASE`),
     db.prepare(`${SELECT_PROJECT_MEMBERS} ORDER BY pm.role, m.full_name`),
     db.prepare(`${SELECT_CARD} ORDER BY t.updated_at DESC, t.id DESC LIMIT ?`).bind(limit),
@@ -156,6 +159,7 @@ export async function listTaskRows(
   ]);
   return {
     rev: ((rev?.results ?? [])[0] as { rev: number } | undefined)?.rev ?? 0,
+    live: ((rev?.results ?? [])[0] as { live: string | null } | undefined)?.live ?? null,
     projects: (projects?.results ?? []) as ProjectRow[],
     members: (members?.results ?? []) as ProjectMemberRow[],
     tasks: (tasks?.results ?? []) as TaskRow[],

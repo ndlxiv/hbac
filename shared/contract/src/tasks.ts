@@ -194,6 +194,11 @@ export interface TaskBoard {
   rev: number;
   cards: TaskCard[] | null;
   projects: Project[] | null;
+  /**
+   * Opens the board's live channel (Plan AJ) for 2 minutes; a fresh one comes
+   * with every read. Null while the channel is switched off.
+   */
+  liveTicket?: string | null;
 }
 
 export interface Task extends TaskCard {

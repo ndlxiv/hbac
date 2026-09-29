@@ -176,6 +176,35 @@ export async function verifyLiveTicket(secret: string, ticket: string, eventId: 
   }
 }
 
+// --- Task-channel tickets (Plan AJ) ------------------------------------------
+
+/**
+ * A ticket onto the task board's live channel for one member, 2 minutes, given
+ * with every board read. Signed over "tasks." + body: never interchangeable with
+ * a session token nor with an event's ticket ("live."), each way.
+ */
+export async function signTasksTicket(secret: string, memberId: number, now = Date.now()): Promise<string> {
+  const body = b64url(enc.encode(JSON.stringify({ tasks: memberId, exp: Math.floor(now / 1000) + LIVE_TICKET_TTL_SECONDS })));
+  const sig = await crypto.subtle.sign('HMAC', await hmacKey(secret), enc.encode(`tasks.${body}`));
+  return `${body}.${b64url(new Uint8Array(sig))}`;
+}
+
+/** The member a valid, unexpired task ticket names, or null. Never throws on bad input. */
+export async function verifyTasksTicket(secret: string, ticket: string, now = Date.now()): Promise<number | null> {
+  const parts = String(ticket ?? '').split('.');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  try {
+    const ok = await crypto.subtle.verify('HMAC', await hmacKey(secret), b64urlDecode(parts[1]), enc.encode(`tasks.${parts[0]}`));
+    if (!ok) return null;
+    const p = JSON.parse(new TextDecoder().decode(b64urlDecode(parts[0]))) as { tasks?: unknown; exp?: unknown };
+    const ok2 = Number.isInteger(p.tasks) && (p.tasks as number) > 0 && typeof p.exp === 'number' && p.exp >= Math.floor(now / 1000);
+    return ok2 ? (p.tasks as number) : null;
+  } catch (e) {
+    if (e instanceof Error && e.message.includes('AUTH_SECRET')) throw e;
+    return null;
+  }
+}
+
 /** Cryptographically uniform 6-digit OTP — no modulo bias. */
 export function secureOtpCode(): string {
   const max = 1_000_000;

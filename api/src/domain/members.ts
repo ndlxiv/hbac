@@ -8,6 +8,7 @@ import type { Env } from '../env';
 import { can } from './rbac';
 import { assertMayManageMember } from './roles';
 import { badRequest, notFound } from '../lib/errors';
+import { kickFromTasks } from '../live/task-push';
 
 export async function listBanks(db: D1Database): Promise<Bank[]> {
   const { results } = await db.prepare('SELECT code, name FROM banks ORDER BY name').all<Bank>();
@@ -90,6 +91,8 @@ export async function setMemberActive(
   await env.DB.prepare('UPDATE members SET active = ?, token_version = token_version + 1 WHERE id = ?')
     .bind(active ? 1 : 0, Number(memberId))
     .run();
+  // Locked out: an open task board stops hearing changes now, not when its socket next drops.
+  if (!active) await kickFromTasks(env, [Number(memberId)]);
 
   await logEvent(env.DB, 'INFO', active ? 'ACTIVATE_MEMBER' : 'DEACTIVATE_MEMBER', memberId, actor.fullName);
   return { success: true };
