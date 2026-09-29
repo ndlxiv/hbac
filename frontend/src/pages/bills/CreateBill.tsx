@@ -393,7 +393,7 @@ export function CreateBill() {
                 </div>
               </div>
 
-              <div className={`flex flex-col gap-1 ${fit ? 'shrink' : ''}`}>
+              <div className={`flex flex-col gap-1 ${fit ? `shrink ${picked.length > 1 ? 'min-h-[8.5rem]' : 'min-h-0'}` : ''}`}>
                 <div className="flex items-center justify-between px-1 text-xs">
                   <span className="font-bold text-brand-700 dark:text-brand-300">
                     Đã chọn · <span className="tabular-nums">{picked.length}</span>
@@ -409,7 +409,7 @@ export function CreateBill() {
                     Tích người ở danh sách dưới để thêm vào bill
                   </p>
                 ) : (
-                  <ul ref={pickedBox} className={`space-y-1 ${fit ? `overflow-y-auto overscroll-contain ${picked.length > 1 ? 'min-h-[6.5rem]' : ''}` : ''}`} data-testid="bill-picked">
+                  <ul ref={pickedBox} className={`space-y-1 ${fit ? 'min-h-0 overflow-y-auto overscroll-contain' : 'max-h-[26rem] overflow-y-auto'}`} data-testid="bill-picked">
                     {picked.map((m) => (
                       <PickedRow
                         key={m.memberId}
