@@ -1,10 +1,11 @@
 import { canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
 import { Archive, ArchiveRestore, Eye, FolderPlus, Link2, MessageSquare, Plus, Search, SquareKanban, Users, X } from 'lucide-react';
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useMediaQuery } from '../../hooks/use-media-query';
-import { useTasks } from '../../services/queries';
+import { setTasksLive, useTaskLiveHandlers, useTasks } from '../../services/queries';
+import { useTaskChannel } from './use-task-channel';
 import { ProjectEditor, useProjectArchiver } from './ProjectEditor';
 import { ProjectPicker } from './ProjectPicker';
 import { archiveHint, dueState, filterCards, groupByStatus, projectMeta, vnToday, type View } from './task-board';
@@ -85,6 +86,11 @@ const chip = (on: boolean) =>
  */
 export function TasksPage() {
   const { data: board, isPending } = useTasks();
+  // Changes by others arrive the moment they are made (Plan AJ); the board polls only as a safety net meanwhile.
+  const liveHandlers = useTaskLiveHandlers();
+  const live = useTaskChannel(board?.liveTicket, { message: liveHandlers.message, down: liveHandlers.catchUp, up: liveHandlers.catchUp });
+  useEffect(() => setTasksLive(live), [live]);
+  useEffect(() => () => setTasksLive(false), []);
   const cards = board?.cards;
   const projects = useMemo(() => board?.projects ?? [], [board]);
   const { member, can } = useAuth();
@@ -199,6 +205,15 @@ export function TasksPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
           <SquareKanban size={20} className="text-brand-600 dark:text-brand-400" /> Công việc
+          {/* Green: others' changes show the moment they are made. Grey: reconnecting, the board refreshes every 15 s meanwhile. */}
+          {!isPending && (
+            <span
+              data-testid="tasks-live"
+              data-live={live}
+              title={live ? 'Cập nhật tức thì' : 'Đang kết nối lại, bảng vẫn tự cập nhật mỗi 15 giây'}
+              className={`h-2 w-2 rounded-full ${live ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-navy-600'}`}
+            />
+          )}
         </h2>
         <div className="flex items-center gap-2">
           {!isPending && <TaskSearch value={q} onChange={setQ} />}

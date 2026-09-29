@@ -1,14 +1,14 @@
 import type {
-  ActivityPeriod, AnnouncementInput, Me, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, Me, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
 import { qk } from './keys';
 import { every } from '../lib/jitter';
-import { applyToBoard, applyToDetail, fromCard, type HeldDetail } from '../lib/task-changes';
+import { applyToBoard, applyToDetail, fromCard, refreshNeeded, type HeldDetail } from '../lib/task-changes';
 
 /**
  * Data access for the screens.
@@ -851,7 +851,30 @@ export function useEmailAnnouncement() {
 // --- Tasks (Kanban) ---------------------------------------------------------
 
 /**
- * The board. Refreshed every 15 s while the tab is visible and when the member
+ * Whether the board's live channel is up (Plan AJ 3.4). Every board and open
+ * task query polls to match: every 2 minutes as a safety check while changes
+ * are pushed, every 15 s as before while they are not.
+ */
+let tasksLive = false;
+const tasksLiveListeners = new Set<() => void>();
+export function setTasksLive(on: boolean): void {
+  if (tasksLive === on) return;
+  tasksLive = on;
+  for (const l of tasksLiveListeners) l();
+}
+export function useTasksLive(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      tasksLiveListeners.add(l);
+      return () => tasksLiveListeners.delete(l);
+    },
+    () => tasksLive,
+  );
+}
+const taskPoll = (q: { state: { dataUpdatedAt: number } }) => every(tasksLive ? 120_000 : 15_000)(q);
+
+/**
+ * The board. Refreshed while the tab is visible (taskPoll) and when the member
  * comes back to it, so a card someone else moved shows up without a reload.
  */
 export function useTasks() {
@@ -864,10 +887,11 @@ export function useTasks() {
     queryFn: async () => {
       const held = qc.getQueryData<TaskBoard>(qk.tasks);
       const next = await api().listTasks(held?.cards ? held.rev : null);
-      return next.cards || !held ? next : held;
+      // Unchanged: keep the cards, take the fresh ticket for the live channel.
+      return next.cards || !held ? next : { ...held, liveTicket: next.liveTicket };
     },
     enabled: Boolean(token) && !isAlumni,
-    refetchInterval: every(15_000),
+    refetchInterval: taskPoll,
     refetchOnWindowFocus: true,
   });
 }
@@ -911,7 +935,7 @@ export function useTask(id: number | null) {
       return card ? fromCard(card) : undefined;
     },
     // A task known to be deleted is not asked for again.
-    refetchInterval: (q) => (q.state.data?.deleted ? false : every(15_000)(q)),
+    refetchInterval: (q) => (q.state.data?.deleted ? false : taskPoll(q)),
     refetchOnWindowFocus: (q) => !q.state.data?.deleted,
   });
 }
@@ -931,7 +955,7 @@ function useInvalidateTasks() {
 export function useApplyTaskChange() {
   const qc = useQueryClient();
   return useCallback(
-    (change: TaskChange): boolean => {
+    (change: TaskChange, own = true): boolean => {
       let gap = false;
       qc.setQueryData<TaskBoard>(qk.tasks, (b) => {
         if (!b) return b;
@@ -946,12 +970,34 @@ export function useApplyTaskChange() {
         // Deleted: kept, marked, so an open dialog says so instead of reading it again.
         qc.setQueryData<HeldDetail>(qk.task(id), next ?? { ...held, deleted: true });
       }
-      if (gap) void qc.invalidateQueries({ queryKey: qk.tasks, exact: true });
-      void qc.invalidateQueries({ queryKey: qk.pendingCounts });
+      // A missed change: the board and any open task are read again (one read, however many gaps arrive together).
+      if (gap) void qc.invalidateQueries({ queryKey: qk.tasks }, { cancelRefetch: false });
+      // Someone else's change leaves the nav count to its own 60 s poll: 40 open boards must not all ask at once.
+      if (own) void qc.invalidateQueries({ queryKey: qk.pendingCounts });
       return gap;
     },
     [qc],
   );
+}
+
+/**
+ * What the board's live channel says, applied (Plan AJ 3.4): a change goes in
+ * like one's own answer; a refresh reads the board again if it is behind.
+ * `catchUp` reads the board and any open task again, for a socket that
+ * dropped or has just opened.
+ */
+export function useTaskLiveHandlers() {
+  const qc = useQueryClient();
+  const apply = useApplyTaskChange();
+  const catchUp = useCallback(() => void qc.invalidateQueries({ queryKey: qk.tasks }, { cancelRefetch: false }), [qc]);
+  const message = useCallback(
+    (m: TaskLiveMessage) => {
+      if (m.kind !== 'refresh') apply(m, false);
+      else if (refreshNeeded(qc.getQueryData<TaskBoard>(qk.tasks), m.rev)) catchUp();
+    },
+    [qc, apply, catchUp],
+  );
+  return { message, catchUp };
 }
 
 export function useSaveTask() {
