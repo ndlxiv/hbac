@@ -475,6 +475,13 @@ read-only) switches project. Modelled on OpenProject.
   (a test holds both).
 - Switch: `system_config` `TASKS_LIVE_ENABLED = 'false'` turns the channel off
   with no deploy; boards fall back to polling every 15 s.
+- **Opens at once (Plan AK).** The browser remembers the board and the last 30
+  tasks opened (`lib/task-store.ts`, localStorage per member, never the live
+  ticket, forgotten on sign-out and when someone else signs in; no email or bank
+  detail is in it). They show at once and are read again at once (dated 0: the
+  app's 30 s `staleTime` must not trust them). Pointing at, touching or tabbing to
+  Công việc reads the board ahead; resting on a card 150 ms, pressing or focusing
+  it reads that task (`usePrefetchTasks`, sharing `tasksQuery` / `taskQuery`).
 - **A write is three D1 round trips (Plan AJ part 1)**: the session, one batch
   reading what the write decides with (`taskContext`, `projectContext`), and one
   batch that writes, bumps the revision and reads the result back. It answers a

@@ -2,7 +2,7 @@
 
 > Trạng thái kiểm lại 29/09/2026 trên chính production và staging (API, dấu hiệu trong trang, migration). Production chạy bản 28/09 (tới Plan Y), chưa áp migration 0022–0027; staging có tất cả phần còn lại.
 
-- **Plan AK:** Công việc mở tức thì: nhớ bảng và các việc vừa xem trên trình duyệt, tải trước khi di chuột hoặc chạm (yêu cầu 29/09/2026, ĐÃ DUYỆT mục 1 và 2)
+- **Plan AK:** Công việc mở tức thì: nhớ bảng và các việc vừa xem trên trình duyệt, tải trước khi di chuột hoặc chạm (yêu cầu 29/09/2026, ĐÃ DUYỆT mục 1 và 2, ĐÃ LÀM, nhánh `feat/tasks-cache`, lên staging, chưa lên production)
 - **Plan AJ:** Công việc thời gian thực, không cần F5: thao tác và bình luận hiện ngay, người khác thấy dưới 1 giây, máy chủ ghi nhanh (yêu cầu 29/09/2026, ĐÃ DUYỆT, ĐÃ LÀM đợt 1–3, mỗi mục một commit, nhánh `feat/tasks-realtime`, lên staging 29/09 (migration 0028 đã áp trên staging), chưa lên production; đợt 4 chưa cần)
 - **Plan AI:** Tạo bill gọn trong một màn hình, người đã chọn lên đầu, xác nhận trước khi tạo (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging (kiểm 29/09), chưa lên production)
 - **Plan AH:** Rà toàn bộ nội dung chữ (màn hình, thông báo, lỗi) cho trang trọng, ngắn gọn, thống nhất thuật ngữ (yêu cầu 29/09/2026, CHỜ DUYỆT)
@@ -42,7 +42,7 @@
 
 ---
 
-# Plan AK: Công việc mở tức thì (ĐÃ DUYỆT mục 1 và 2)
+# Plan AK: Công việc mở tức thì (ĐÃ LÀM, lên staging)
 
 Yêu cầu 29/09/2026: "cải thiện thêm bằng cache hoặc cookies được không", duyệt mục 1 và 2. Cookie không giúp tốc độ
 (chỉ chứa được mã đăng nhập, thêm rủi ro CSRF). Mục 3 (cache quyền trên máy chủ) và 4 (cache bảng ở edge) không làm.
