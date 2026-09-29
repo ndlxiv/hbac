@@ -166,7 +166,7 @@ export async function sendOtpEmail(env: Env, to: string, code: string): Promise<
  */
 /**
  * Welcome emails for a gen change: one batch, no OTP (see templates.invite),
- * so it neither expires nor eats the hourly OTP cap meant for strangers.
+ * so nothing in it expires before the newcomer opens it.
  */
 export async function sendInviteEmails(
   env: Env,

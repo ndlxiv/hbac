@@ -137,8 +137,8 @@ User Story liên quan.
 **Luồng thay thế A1: lần đầu hoặc quên mật khẩu**
 
 1. Người dùng bấm "Quên mật khẩu?" ở màn đăng nhập, nhập email.
-2. Hệ thống kiểm tra chờ 60 giây giữa hai lần và trần 30 mã mỗi giờ toàn hệ
-   thống.
+2. Hệ thống kiểm tra chờ 60 giây giữa hai lần của cùng email (không còn trần
+   toàn hệ thống từ 29/09/2026: ngày nhận cả khoá mới, mọi người đặt mật khẩu cùng lúc).
 3. Nếu email hợp lệ và đang hoạt động, hệ thống lưu mã 6 số (10 phút) và gửi
    email. Dù email có tồn tại hay không, màn hình đều báo đã gửi.
 4. Người dùng nhập mã và mật khẩu mới (tối thiểu 8 ký tự).
@@ -576,8 +576,7 @@ vời.
 **Quy tắc nghiệp vụ**: luôn còn Quản trị viên đang hoạt động; chống leo thang
 quyền (`assertCanGrant`); cựu thành viên không giữ vai trò; toàn bộ là một
 `db.batch`; email và tên gen không trùng. Xem trước và thực thi dùng chung một
-hàm kiểm tra. Email mời không phát mã, nên không bị hạn 10 phút của OTP hay trần
-30 mã mỗi giờ. Nợ của người rời **không** chuyển sang ai và **không**
+hàm kiểm tra. Email mời không phát mã, nên không bị hạn 10 phút của OTP. Nợ của người rời **không** chuyển sang ai và **không**
 được xoá.
 
 **User Story**: US-06-01 đến US-06-06, US-04-04.

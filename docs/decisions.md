@@ -43,6 +43,17 @@ saved on the server as one types. A WYSIWYG editor storing HTML was rejected:
 heavy, and it would reopen the injection risk that disabling HTML closes
 (Plan Z).
 
+## 2026-09-29: No account-wide cap on sign-in codes
+
+- **The 30-codes-an-hour cap for the whole system is gone.** Once a year a whole
+  intake is added at once and everyone sets a password the same day; the cap
+  would have refused everyone after the thirtieth.
+- What still limits it: one code per address every 60 seconds, the bot check on
+  the sign-in screen (production), codes only ever sent to existing, unlocked
+  members, and the mail provider's own daily quota. The trade accepted: someone
+  getting past the bot check could spend that daily quota by asking for codes for
+  many members' addresses.
+
 ## 2026-09-28: Tools and automatic jobs moved to where they are used
 
 Out of Cài đặt: the debt report went to Thống kê → Quỹ (reports.view); resend

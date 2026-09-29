@@ -305,7 +305,7 @@ club). `members.active = 0` stays the separate "locked out" switch.
 - Other members' **emails** reach only holders of `members.manage` or
   `generations.manage` (`forCaller` in `domain/members.ts`); everyone sees their own.
 - Invites for newcomers are a welcome email without a code (`templates.invite`),
-  never an OTP: codes expire in 10 minutes and are capped per hour.
+  never an OTP: codes expire in 10 minutes and one address gets one a minute.
 - D1 limits: 100 bound parameters per statement and a per-request query cap,
   so bulk inserts (notifications, new members) are multi-row statements.
 
