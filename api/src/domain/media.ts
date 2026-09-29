@@ -63,6 +63,12 @@ export async function listMedia(env: Env): Promise<MediaItem[]> {
   return results.map((r) => toItem(r, used.get(r.key) ?? []));
 }
 
+/**
+ * One picture into the library (Plan AM: fast). The same bytes uploaded twice
+ * are one object and one row (content-addressed), answered at once. Nothing
+ * scans the articles here (only the library listing says which use what), the
+ * row is read back by the INSERT itself, and the log line waits for the answer.
+ */
 export async function uploadImage(env: Env, me: Me, data: unknown): Promise<MediaItem> {
   const input = (data ?? {}) as { filename?: unknown; dataBase64?: unknown };
   const bytes = decodeUpload(input.dataBase64);
@@ -71,22 +77,25 @@ export async function uploadImage(env: Env, me: Me, data: unknown): Promise<Medi
 
   const key = await mediaKeyFor(bytes, type.ext);
   const existing = await env.DB.prepare(`${SELECT} WHERE md.key = ?`).bind(key).first<MediaRow>();
-  if (existing) return toItem(existing, (await usage(env, [key])).get(key) ?? []);
+  if (existing) return toItem(existing, []);
 
   await env.MEDIA.put(key, bytes, {
     httpMetadata: { contentType: type.mime, cacheControl: 'public, max-age=31536000, immutable' },
   });
   const name = cleanFilename(input.filename);
-  await env.DB.prepare(
-    'INSERT OR IGNORE INTO media (key, content_type, size, original_name, uploaded_by) VALUES (?, ?, ?, ?, ?)',
+  const row = await env.DB.prepare(
+    `INSERT INTO media (key, content_type, size, original_name, uploaded_by) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (key) DO UPDATE SET key = excluded.key
+     RETURNING id, key, content_type, size, original_name, created_at`,
   )
     .bind(key, type.mime, bytes.length, name, Number(me.memberId))
-    .run();
-
-  await logEvent(env.DB, 'INFO', 'UPLOAD_MEDIA', `${key} ${bytes.length}B ${name}`, me.fullName);
-  const row = await env.DB.prepare(`${SELECT} WHERE md.key = ?`).bind(key).first<MediaRow>();
+    .first<Omit<MediaRow, 'uploaded_by_name'>>();
   if (!row) throw notFound('Không lưu được ảnh.');
-  return toItem(row, []);
+
+  const log = logEvent(env.DB, 'INFO', 'UPLOAD_MEDIA', `${key} ${bytes.length}B ${name}`, me.fullName).catch(() => undefined);
+  if (env.defer) env.defer(log);
+  else await log;
+  return toItem({ ...row, uploaded_by_name: me.fullName }, []);
 }
 
 export async function deleteMedia(env: Env, me: Me, id: number): Promise<Ok> {

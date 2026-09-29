@@ -30,6 +30,12 @@ const sizeLabel = (n: number) => (n >= 1024 * 1024 ? `${n / 1024 / 1024} MB` : `
 
 /** Base64 → bytes, refusing anything over the limit BEFORE decoding it. */
 export function decodeUpload(b64: unknown, what = 'Ảnh', max = MEDIA_MAX_BYTES): Uint8Array {
+  // The bytes themselves, from a multipart upload (Plan AM): no decoding, the same limits.
+  if (b64 instanceof Uint8Array) {
+    if (b64.length === 0) throw badRequest(`Chưa chọn ${what.toLowerCase()}.`);
+    if (b64.length > max) throw badRequest(`${what} quá lớn (tối đa ${sizeLabel(max)}).`);
+    return b64;
+  }
   const s = String(b64 ?? '').replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
   if (!s) throw badRequest(`Chưa chọn ${what.toLowerCase()}.`);
   // 4 base64 chars carry 3 bytes; checking the length first keeps a 100 MB

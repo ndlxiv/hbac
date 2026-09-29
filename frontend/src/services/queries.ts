@@ -1,5 +1,5 @@
 import type {
-  ActivityPeriod, AnnouncementInput, Me, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, Me, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -10,6 +10,7 @@ import { qk } from './keys';
 import { every } from '../lib/jitter';
 import { applyToBoard, applyToDetail, fromCard, refreshNeeded, type HeldDetail } from '../lib/task-changes';
 import { keepBoard, keepDetail, readKeptBoard, readKeptDetail } from '../lib/task-store';
+import { mediaKeyOf } from '../lib/image-upload';
 
 /**
  * Data access for the screens.
@@ -60,7 +61,7 @@ export function useSetMyAvatar() {
   const qc = useQueryClient();
   const adopt = useAdoptProfile();
   return useMutation({
-    mutationFn: (dataBase64: string | null) => (dataBase64 ? api().setMyAvatar({ dataBase64 }) : api().removeMyAvatar()),
+    mutationFn: (dataBase64: UploadBytes | null) => (dataBase64 ? api().setMyAvatar({ dataBase64 }) : api().removeMyAvatar()),
     onSuccess: (profile) => {
       adopt(profile);
       return Promise.all([qc.invalidateQueries({ queryKey: qk.appData }), qc.invalidateQueries({ queryKey: ['members'] })]);
@@ -722,11 +723,25 @@ export function useMedia(enabled = true) {
   return useQuery({ queryKey: qk.media, queryFn: () => api().listMedia(), enabled: enabled && can('posts.manage') });
 }
 
+/**
+ * Uploading a picture (Plan AM): one the library already has (same bytes, so
+ * the same key) is reused without a request; a new one is added to the library
+ * already on screen instead of reading the whole library again.
+ */
 export function useUploadImage() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: UploadImageInput) => api().uploadImage(data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.media }),
+    mutationFn: async (data: UploadImageInput): Promise<MediaItem> => {
+      const file = data.dataBase64;
+      if (file instanceof Blob) {
+        const key = await mediaKeyOf(await file.arrayBuffer(), file.type).catch(() => null);
+        const hit = key ? qc.getQueryData<MediaItem[]>(qk.media)?.find((m) => m.key === key) : undefined;
+        if (hit) return hit;
+      }
+      return api().uploadImage(data);
+    },
+    onSuccess: (item) =>
+      qc.setQueryData<MediaItem[]>(qk.media, (list) => (list ? (list.some((m) => m.id === item.id) ? list : [item, ...list]) : list)),
   });
 }
 

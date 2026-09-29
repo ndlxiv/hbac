@@ -1,3 +1,4 @@
+import type { UploadBytes } from './media.js';
 /**
  * Member avatars (Plan AA).
  *
@@ -23,5 +24,5 @@ export const avatarUrl = (key: string) => `${AVATAR_PATH_PREFIX}${key}`;
 
 export interface AvatarInput {
   /** The cropped picture's bytes, base64 (no data: prefix). */
-  dataBase64: string;
+  dataBase64: UploadBytes;
 }

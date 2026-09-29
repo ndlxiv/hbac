@@ -46,13 +46,26 @@ export class HttpTransport implements Transport {
         url += `?args=${encodeURIComponent(JSON.stringify(restValues))}`;
       } else {
         // Named body keys rather than a positional array: the payload stays
-        // readable in devtools and in server logs.
-        headers['Content-Type'] = 'application/json';
-        init.body = JSON.stringify(Object.fromEntries(rest.map((key, i) => [key, restValues[i]])));
-        // A small write still reaches the server if the tab closes mid-request
-        // (e.g. the check-in screen saying it has closed). Browsers cap keepalive
-        // bodies at 64 KB in flight, so large ones (image uploads) go without.
-        if (init.body.length < 60_000) init.keepalive = true;
+        // readable in devtools and in server logs. Files (Blob, File) are taken
+        // out and sent as multipart parts (Plan AM): a third lighter than base64
+        // in JSON, and nothing to encode or decode on either side.
+        const blobs: Blob[] = [];
+        const json = JSON.stringify(Object.fromEntries(rest.map((key, i) => [key, restValues[i]])), (_key, value: unknown) =>
+          value instanceof Blob ? { $blob: blobs.push(value) - 1 } : value,
+        );
+        if (blobs.length > 0) {
+          const form = new FormData();
+          form.append('json', json);
+          blobs.forEach((b, i) => form.append(`blob${i}`, b, b instanceof File ? b.name : `file${i}`));
+          init.body = form;
+        } else {
+          headers['Content-Type'] = 'application/json';
+          init.body = json;
+          // A small write still reaches the server if the tab closes mid-request
+          // (e.g. the check-in screen saying it has closed). Browsers cap keepalive
+          // bodies at 64 KB in flight, so large ones go without.
+          if (json.length < 60_000) init.keepalive = true;
+        }
       }
     }
 

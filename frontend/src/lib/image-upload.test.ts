@@ -32,3 +32,14 @@ describe('markdownImage', () => {
     expect(markdownImage('/x', '.png')).toContain('![ảnh]');
   });
 });
+
+describe('mediaKeyOf (Plan AM)', async () => {
+  const { mediaKeyOf } = await import('./image-upload');
+  it('is the key the server gives the same bytes: img/<first 16 bytes of SHA-256>.<ext>', async () => {
+    const bytes = new TextEncoder().encode('abc').buffer as ArrayBuffer;
+    // SHA-256("abc") = ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+    expect(await mediaKeyOf(bytes, 'image/webp')).toBe('img/ba7816bf8f01cfea414140de5dae2223.webp');
+    expect(await mediaKeyOf(bytes, 'image/jpeg')).toBe('img/ba7816bf8f01cfea414140de5dae2223.jpg');
+    expect(await mediaKeyOf(bytes, 'image/heic')).toBeNull();
+  });
+});

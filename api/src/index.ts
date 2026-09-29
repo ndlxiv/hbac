@@ -4,7 +4,8 @@ import { logEvent } from './db/log';
 import type { LogLevel } from '@hbac/contract';
 import { requireSession } from './domain/auth';
 import type { Env } from './env';
-import { AppError, forbidden } from './lib/errors';
+import { AppError, badRequest as badRequestOf, forbidden } from './lib/errors';
+import { multipartBody } from './lib/multipart';
 import { handlers } from './routes/handlers';
 import { runScheduled } from './scheduled';
 import { edgeCached } from './edge-cache';
@@ -118,7 +119,13 @@ for (const name of ACTION_NAMES) {
         const parsed = raw ? (JSON.parse(raw) as unknown[]) : [];
         args.push(...rest.map((_, i) => parsed[i]));
       } else {
-        const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+        // Files come as multipart (Plan AM), everything else as JSON.
+        const multipart = (c.req.header('Content-Type') ?? '').startsWith('multipart/form-data');
+        const body = multipart
+          ? await multipartBody(c.req.raw).catch((e) => {
+              throw String(e).includes('UPLOAD_TOO_LARGE') ? badRequestOf('Tệp tải lên quá lớn.') : badRequestOf('Dữ liệu tải lên không hợp lệ.');
+            })
+          : ((await c.req.json().catch(() => ({}))) as Record<string, unknown>);
         args.push(...rest.map((key) => body[key]));
       }
     }

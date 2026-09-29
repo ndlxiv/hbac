@@ -1,3 +1,4 @@
+import type { UploadBytes } from './media.js';
 import type { Team } from './teams.js';
 /**
  * Domain types shared by frontend, backend router codegen and the mailer.
@@ -345,8 +346,8 @@ export interface BillAttachment {
 
 export interface UploadAttachmentInput {
   filename: string;
-  /** The file's bytes, base64 (no data: prefix). Images are shrunk in the browser first. */
-  dataBase64: string;
+  /** The file's bytes (UploadBytes: base64, or sent as multipart). Images are shrunk in the browser first. */
+  dataBase64: UploadBytes;
 }
 
 export interface AttachmentFile {

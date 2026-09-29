@@ -113,3 +113,25 @@ describe('public media route', () => {
     expect(src).toMatch(/sandbox/);
   });
 });
+
+describe('uploads as bytes (Plan AM)', async () => {
+  const { restoreBlobs } = await import('../src/lib/multipart');
+  const { decodeUpload } = await import('../src/lib/image');
+
+  it('puts the files back where the browser took them out, however deep', () => {
+    const a = new Uint8Array([1, 2]), b = new Uint8Array([3]);
+    const files = new Map([[0, a], [1, b]]);
+    expect(restoreBlobs({ data: { filename: 'x.webp', dataBase64: { $blob: 0 } } }, files)).toEqual({ data: { filename: 'x.webp', dataBase64: a } });
+    expect(restoreBlobs({ data: { receipts: [{ dataBase64: { $blob: 1 } }], note: 'n' } }, files)).toEqual({ data: { receipts: [{ dataBase64: b }], note: 'n' } });
+    expect(restoreBlobs({ x: { $blob: 7 } }, files)).toEqual({ x: null });
+    expect(restoreBlobs({ x: { $blob: 0, extra: 1 } }, files)).toEqual({ x: { $blob: 0, extra: 1 } });
+  });
+
+  it('takes bytes as they are, with the same limits as base64', () => {
+    const bytes = new Uint8Array([9, 9, 9]);
+    expect(decodeUpload(bytes)).toBe(bytes);
+    expect(() => decodeUpload(new Uint8Array(0))).toThrow();
+    expect(() => decodeUpload(new Uint8Array(11), 'Ảnh', 10)).toThrow('quá lớn');
+    expect(decodeUpload(btoa('abc'))).toEqual(new Uint8Array([97, 98, 99]));
+  });
+});

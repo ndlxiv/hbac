@@ -260,12 +260,28 @@ function Editor({ post }: { post: AdminPost | null }) {
     }
     if (coverFile.current) coverFile.current.value = '';
   };
+  /**
+   * Pictures into the body (Plan AM): each gets its place at once, a line
+   * "Đang tải ảnh …" where the cursor is, so writing goes on while they
+   * upload side by side; each line becomes its picture as soon as it lands,
+   * or goes away if it failed (the reason is already shown).
+   */
   const uploadIntoBody = async (files: File[]) => {
-    for (const f of files) {
-      const m = await upload(f);
-      if (m) insertImage(m.url, m.originalName || f.name);
-    }
     if (bodyFile.current) bodyFile.current.value = '';
+    if (files.length === 0) return;
+    const token = Date.now().toString(36).slice(-4);
+    const marks = files.map((f, i) => `_Đang tải ảnh ${f.name.replace(/[_*[\]]/g, '')}… (${token}${i})_`);
+    apply((text, start, end) => {
+      const r = insertAtCursor(text, start, end, `\n\n${marks.join('\n\n')}\n\n`);
+      return { text: r.text, start: r.caret, end: r.caret };
+    });
+    await Promise.all(
+      files.map(async (f, i) => {
+        const m = await upload(f);
+        const done = m ? markdownImage(m.url, m.originalName || f.name).trim() : '';
+        setDraft((d) => ({ ...d, body: d.body.replace(marks[i]!, done) }));
+      }),
+    );
   };
 
   const input = (): PostInput | null => {

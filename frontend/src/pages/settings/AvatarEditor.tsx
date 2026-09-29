@@ -9,7 +9,6 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { MAX_ZOOM, MIN_ZOOM, clampOffset, cropRect, scaleFor, zoomTo, type Offset } from '../../lib/avatar';
 import { decodeImage, isImageFile } from '../../lib/image-decode';
-import { toBase64 } from '../../lib/image-upload';
 import { useSetMyAvatar } from '../../services/queries';
 
 /** Side of the crop viewport on screen, in CSS pixels. */
@@ -122,7 +121,7 @@ export function AvatarEditor({ onClose }: { onClose: () => void }) {
     if (!picked) return;
     try {
       const blob = await render(picked, zoom, offset);
-      await save.mutateAsync(await toBase64(blob));
+      await save.mutateAsync(blob);
       toast.success('Đã đổi ảnh đại diện');
       onClose();
     } catch (err) {
