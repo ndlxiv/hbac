@@ -146,7 +146,15 @@ and lives in `frontend/src/lib/turnstile.ts`; the secret is
 for script and frame; a test pins that.
 
 Bot Fight Mode stays **off** (Security → Bots): it injects an inline script
-the CSP rightly refuses. Cloudflare Web Analytics stays on; the CSP allows
+the CSP rightly refuses.
+
+JavaScript detections are still injected (`/cdn-cgi/challenge-platform/scripts/jsd/main.js`
+and an inline loader that changes on every request): on the Free plan the new
+dashboard (Security → Settings → Bot traffic) offers no way to switch them off
+alone (checked 29/09/2026). The CSP blocks the loader, so it never runs; the only
+trace is one CSP error in the browser console. Never answer it with
+`'unsafe-inline'`: the loader cannot be hashed, and that would let any injected
+script run. Turnstile covers bots where it matters (sign-in, password reset). Cloudflare Web Analytics stays on; the CSP allows
 `static.cloudflareinsights.com` (script) and `cloudflareinsights.com` (connect).
 
 ## Migrations that rebuild tables (0021 and any like it)
