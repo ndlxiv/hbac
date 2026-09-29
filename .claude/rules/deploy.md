@@ -173,6 +173,21 @@ file left tables missing). Before applying one to production:
    puts the whole database back to that instant.
 3. Apply, then check row counts per table against the backup.
 
+## Task board channel (Durable Object, Plan AJ)
+
+`TASK_HUB` → class `TaskHub`, `[[migrations]]` tag `v2` (production and
+staging). One object for the club (`idFromName('club')`); the first deploy
+creates it, no D1 migration. If it misbehaves, switch it off without a deploy
+(boards fall back to polling every 15 s):
+
+```bash
+npx wrangler d1 execute hbac --remote --command \
+  "INSERT INTO system_config (key, value) VALUES ('TASKS_LIVE_ENABLED', 'false') ON CONFLICT(key) DO UPDATE SET value = 'false'"
+```
+
+A deploy drops every open board's socket; they come back by themselves within
+a few seconds (backoff with spread) and read the board once.
+
 ## Live check-in channel (Durable Object)
 
 `api/wrangler.toml` binds `EVENT_LIVE` to the class `EventLive` (SQLite-backed,

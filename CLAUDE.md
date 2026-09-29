@@ -453,11 +453,28 @@ read-only) switches project. Modelled on OpenProject.
   deleted, and due tomorrow (the 09:00 cron, at most once per task and person in
   20 hours, so a retried run does not repeat it). Starting or pausing work tells
   nobody. The nav count (`tasksForMe`) rides `getPendingCounts`.
-- **Free tier.** The board polls every 15 s, so a poll must be nearly free:
-  `task_board.rev` is bumped by every write batch, the client sends the rev it
-  holds (`listTasks(since)`), and an unchanged board answers `{ rev, cards: null }`
-  (1 row, ~50 bytes) instead of the whole board. Any new write to tasks must
-  bump it too, or open boards will not see the change.
+- **Real time (Plan AJ part 3).** Others' changes reach an open board in well
+  under a second, no F5: one Durable Object for the club (`TaskHub`, binding
+  `TASK_HUB`, `live/task-hub.ts`) holds every open board's WebSocket, and each
+  task write pushes its own answer (`pushTasks`, after the response); a project
+  change pushes `{ kind: 'refresh', rev }`. Everything pushed is what every current
+  member may already read. The socket opens at `/api/live/tasks?ticket=…`
+  (hand-registered in `index.ts`, not public): the ticket comes with every board
+  read, is signed over `tasks.` + body (never a session token or an event ticket),
+  lives 2 minutes, and the member must still be current when it is used; locking a
+  member or making them alumni closes their sockets (`kickFromTasks`). The page
+  applies pushes like its own answers, reads again on a gap in revisions, and
+  catches up when the socket opens, drops or comes back. Green / grey dot next to
+  Công việc. Others' changes do not refresh the nav count (its 60 s poll does).
+- **Free tier.** The board polls every 2 minutes while the channel is up, and
+  every 15 s while it is not, so a poll must be nearly free: `task_board.rev` is
+  bumped by every write batch, the client sends the rev it holds
+  (`listTasks(since)`), and an unchanged board answers `{ rev, cards: null }` (1
+  row, ~50 bytes, with the switch read in the same row) instead of the whole
+  board. Any new write to tasks must bump it and push, or open boards will miss it
+  (a test holds both).
+- Switch: `system_config` `TASKS_LIVE_ENABLED = 'false'` turns the channel off
+  with no deploy; boards fall back to polling every 15 s.
 - **A write is three D1 round trips (Plan AJ part 1)**: the session, one batch
   reading what the write decides with (`taskContext`, `projectContext`), and one
   batch that writes, bumps the revision and reads the result back. It answers a

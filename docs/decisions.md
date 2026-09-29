@@ -8,6 +8,20 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-29: Tasks in real time, simplified (Plan AJ)
+
+- Others' task changes and comments reach every open board in under a second,
+  through one Durable Object for the club (`TaskHub`), carrying the change itself.
+  Pushing content is allowed because every current member reads every project
+  (27/09/2026); alumni and locked members get no ticket and are disconnected.
+- The person acting sees comments, moves and deletes at once; edits and new
+  tasks wait for the server (about 0.3 s) so a refusal never loses what was typed.
+- Left out on purpose: who is viewing or typing, simultaneous editing of a
+  description (the last save wins, as before), offline editing, instant nav
+  counts (the 60 s poll stays). A project change only asks boards to read again.
+- Why: the board polled every 15 s and a write took 1.2 to 2 s, so people pressed
+  F5 all day and the feature was unusable with several people at once.
+
 ## 2026-09-29: The check-in QR lives until the presentation is closed
 
 - The code shown on `/events/:id/present` works for as long as that screen is
