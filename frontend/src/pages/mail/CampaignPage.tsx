@@ -1,6 +1,6 @@
 import { friendlyError, templateVariables, type CampaignDetail, type MailStyle } from '@hbac/contract';
 import {
-  AlignCenter, ArrowLeft, Bold, BookmarkPlus, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Heading2, Italic, Link2, List, Loader2, Monitor, Pause, Play,
+  AlignCenter, ArrowLeft, Bold, BookmarkPlus, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Heading2, Italic, Link2, List, ListOrdered, Loader2, Minus, Monitor, MousePointerClick, Pause, Play, Quote,
   RotateCcw, Send, Smartphone, Table, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -194,6 +194,18 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
     });
   };
 
+  /** A call to action (Plan AM): a link titled "nút", which the mail draws as a button in its accent colour. */
+  const addButton = async () => {
+    const url = await confirm('Nút dẫn tới địa chỉ web (https://…). Chữ trên nút là phần đang chọn, hoặc "Đăng ký ngay".', { title: 'Chèn nút bấm', withInput: true, inputLabel: 'Địa chỉ', inputRequired: true, confirmText: 'Chèn' });
+    if (typeof url !== 'string') return;
+    if (!/^https?:\/\//i.test(url.trim()) || !isLinkTarget(url)) return toast.error('Nút cần một địa chỉ web bắt đầu bằng https://');
+    apply((t, s, e) => {
+      const label = (t.slice(s, e) || 'Đăng ký ngay').replace(/[[\]]/g, '');
+      const inserted = `\n\n[${label}](${url.trim()} "nút")\n\n`;
+      return { text: t.slice(0, s) + inserted + t.slice(e), start: s + inserted.length, end: s + inserted.length };
+    });
+  };
+
   const pick = (id: number) => {
     setPreviewId(id);
     // On a phone the preview is below: bring it into view.
@@ -289,8 +301,12 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
                 <Tool icon={Italic} label="In nghiêng" onClick={() => apply((t, s, e) => wrap(t, s, e, '_', 'chữ nghiêng'))} />
                 <Tool icon={Heading2} label="Tiêu đề mục" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '## '))} />
                 <Tool icon={List} label="Danh sách" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '- '))} />
+                <Tool icon={ListOrdered} label="Danh sách đánh số" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '', true))} />
+                <Tool icon={Quote} label="Trích dẫn" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '> '))} />
                 <Tool icon={Table} label="Bảng" onClick={() => apply((t, s, e) => insertBlock(t, s, e, '| Mục | Thông tin |\n| --- | --- |\n|  |  |', 'Mục'))} />
                 <Tool icon={Link2} label="Liên kết" onClick={() => void addLink()} />
+                <Tool icon={MousePointerClick} label="Nút bấm" onClick={() => void addButton()} />
+                <Tool icon={Minus} label="Đường kẻ" onClick={() => apply((t, s, e) => insertBlock(t, s, e, '---', ''))} />
                 <Tool icon={AlignCenter} label="Căn giữa" onClick={() => apply((t, s, e) => alignLines(t, s, e, 'center'))} />
               </div>
             )}

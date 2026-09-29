@@ -38,6 +38,14 @@ const STYLE: Record<string, string> = {
   pre: 'background:#0f172a;color:#f1f5f9;padding:12px;border-radius:8px;overflow-x:auto',
   hr: 'border:none;border-top:1px solid #e2e8f0;margin:16px 0',
 };
+
+/**
+ * A link written [Đăng ký ngay](https://… "nút") is drawn as a button (Plan AM),
+ * in the mail's accent colour: HBACACCENT is put in by campaignLayout.
+ */
+export const BUTTON_TITLE = 'nút';
+const BUTTON_STYLE =
+  'display:inline-block;background-color:HBACACCENT;color:#ffffff;text-decoration:none;font-weight:bold;padding:10px 22px;border-radius:8px';
 const ALIGN_STYLE: Record<Align, string> = { left: 'text-align:left', center: 'text-align:center', right: 'text-align:right', justify: 'text-align:justify' };
 const SIZE_WIDTH: Record<ImageSize, string> = { small: '40%', medium: '60%', full: '100%' };
 
@@ -58,7 +66,9 @@ function styleTree(node: Node, base: string, size: ImageSize | null): void {
       const href = String(props.href ?? '');
       if (!safeMailUrl(href) && !/^HBACVAR\d+X/.test(href)) delete props.href;
       props.target = '_blank';
-      props.style = own;
+      const button = String(props.title ?? '').trim().toLowerCase() === BUTTON_TITLE;
+      if (button) delete props.title;
+      props.style = button ? BUTTON_STYLE : own;
     } else if (own) props.style = own;
   }
   for (const child of node.children ?? []) styleTree(child, base, size);

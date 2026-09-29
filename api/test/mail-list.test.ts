@@ -71,3 +71,18 @@ describe('the mail frame (Plan AM)', async () => {
     expect(html).toMatch(/>HBAC<\/div>/);
   });
 });
+
+describe('buttons in a mail (Plan AM)', async () => {
+  const { compileMailBody, campaignLayout } = await import('../src/mail/render-markdown');
+  it('draws a link titled "nút" as a button in the accent colour, others as links', () => {
+    const body = compileMailBody('[Đăng ký ngay](https://hbac.io.vn/join "nút")\n\n[Xem thêm](https://hbac.io.vn)', '').html;
+    const html = campaignLayout(body, 'HBAC', '', { accent: '#be123c', header: '', footer: '' });
+    expect(html).toMatch(/<a href="https:\/\/hbac\.io\.vn\/join"[^>]*style="display:inline-block;background-color:#be123c;/);
+    expect(html).not.toContain('title="nút"');
+    expect(html).toMatch(/<a href="https:\/\/hbac\.io\.vn"[^>]*style="color:#0284c7;text-decoration:underline"/);
+  });
+  it('never makes a button of an unsafe address', () => {
+    const body = compileMailBody('[x](javascript:alert(1) "nút")', '').html;
+    expect(body).not.toContain('javascript:');
+  });
+});
