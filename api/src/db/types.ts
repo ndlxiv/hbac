@@ -19,6 +19,8 @@ export interface MemberRow {
   left_reason?: string;
   password_hash: string | null;
   token_version: number;
+  /** R2 key of their picture (Plan AA). */
+  avatar_key?: string | null;
 }
 
 export interface BillRow {

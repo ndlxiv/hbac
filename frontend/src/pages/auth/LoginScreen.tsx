@@ -16,7 +16,7 @@ const FIELD = ui.field;
 const PRIMARY_BTN =
   'flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 py-3 font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700';
 
-type Mode = 'login' | 'forgot';
+type Mode = 'login' | 'forgot' | 'reset';
 
 /** Login / first-time password / forgot-password screen. */
 export function LoginScreen() {
@@ -35,14 +35,22 @@ export function LoginScreen() {
    */
   const from = (location.state as { from?: string } | null)?.from ?? paths.portal;
 
+  // A password-reset link from an administrator's mail (Plan AG): /login?reset=<link>.
+  // Read once, then taken out of the address bar so it is not left in history or copied along.
+  const [resetToken, setResetToken] = useState(() => new URLSearchParams(location.search).get('reset') ?? '');
+  const [resetDead, setResetDead] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has('reset')) navigate(location.pathname, { replace: true, state: location.state });
+  }, [location.search, location.pathname, location.state, navigate]);
+
   // The login screen is its own route now, so nothing unmounts it when a token
   // appears — it has to navigate away itself. Also covers landing here while
-  // already signed in.
+  // already signed in, except with a reset link in hand: that is for setting a password.
   useEffect(() => {
-    if (auth.token) navigate(from, { replace: true });
-  }, [auth.token, from, navigate]);
+    if (auth.token && !resetToken) navigate(from, { replace: true });
+  }, [auth.token, resetToken, from, navigate]);
 
-  const [mode, setMode] = useState<Mode>('login');
+  const [mode, setMode] = useState<Mode>(resetToken ? 'reset' : 'login');
   const [step, setStep] = useState<1 | 2>(1); // forgot: 1 = email, 2 = code + new password
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -138,6 +146,29 @@ export function LoginScreen() {
     }
   };
 
+  const doResetWithLink = async () => {
+    if (!human || busy) return;
+    if (newPass.length < 8) return toast.error('Mật khẩu cần tối thiểu 8 ký tự.');
+    if (newPass !== confirmPass) return toast.error('Mật khẩu xác nhận không khớp.');
+    setBusy(true);
+    try {
+      const res = await api.resetPasswordWithLink(resetToken, newPass, await captcha());
+      toast.success('Đã đặt mật khẩu mới!');
+      if (res.appData) {
+        bootstrap.data = res.appData;
+        writeCachedAppData(res.appData);
+      }
+      setResetToken('');
+      auth.login(res.token, res.profile);
+    } catch (e) {
+      if (errorCodeOf(e) === 'RESET_LINK_INVALID') setResetDead(true);
+      else toast.error(friendlyError(e));
+    } finally {
+      bot.current?.reset();
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="min-h-app flex items-center justify-center bg-slate-50 p-4 dark:bg-navy-950">
       <div className="fade-in w-full max-w-sm space-y-5 rounded-3xl border border-slate-100 bg-white p-8 shadow-sm dark:border-navy-700 dark:bg-navy-800">
@@ -218,6 +249,64 @@ export function LoginScreen() {
             <button onClick={() => void doLogin()} disabled={busy || !human} className={PRIMARY_BTN}>
               {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />} Đăng nhập
             </button>
+          </div>
+        )}
+
+        {mode === 'reset' && (
+          <div className="space-y-3" data-testid="reset-form">
+            <p className="text-center text-sm font-semibold text-slate-700 dark:text-slate-200">Đặt mật khẩu mới</p>
+            {resetDead ? (
+              <div className="space-y-3">
+                <p role="alert" className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                  {ERROR_MESSAGES.RESET_LINK_INVALID}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetToken('');
+                    setMode('forgot');
+                    setStep(1);
+                  }}
+                  className={PRIMARY_BTN}
+                >
+                  <Mail size={18} /> Nhận mã qua email
+                </button>
+              </div>
+            ) : (
+              <>
+                <p className="text-center text-xs text-slate-500 dark:text-slate-400">Nhập mật khẩu mới hai lần; xong là vào hệ thống luôn.</p>
+                <div>
+                  <label htmlFor="reset-new" className={ui.label}>Mật khẩu mới</label>
+                  <input
+                    id="reset-new"
+                    type="password"
+                    autoComplete="new-password"
+                    value={newPass}
+                    onChange={(e) => setNewPass(e.target.value)}
+                    placeholder="Tối thiểu 8 ký tự"
+                    className={FIELD}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="reset-confirm" className={ui.label}>Nhập lại mật khẩu</label>
+                  <input
+                    id="reset-confirm"
+                    type="password"
+                    autoComplete="new-password"
+                    value={confirmPass}
+                    onChange={(e) => setConfirmPass(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && void doResetWithLink()}
+                    placeholder="Nhập lại mật khẩu mới"
+                    className={FIELD}
+                  />
+                  {confirmPass && newPass !== confirmPass && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">Hai mật khẩu chưa khớp.</p>}
+                </div>
+                {check}
+                <button onClick={() => void doResetWithLink()} disabled={busy || !human} className={PRIMARY_BTN}>
+                  {busy ? <Loader2 size={18} className="animate-spin" /> : <KeyRound size={18} />} Đặt mật khẩu &amp; đăng nhập
+                </button>
+              </>
+            )}
           </div>
         )}
 

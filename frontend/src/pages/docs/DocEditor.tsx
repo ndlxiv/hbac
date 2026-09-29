@@ -10,6 +10,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useDocumentTitle } from '../../hooks/use-document-title';
 import { useDeleteDoc, useDoc, useRoles, useSaveDoc } from '../../services/queries';
 import { DocMarkdown } from './DocMarkdown';
+import { Spinner } from '../../components/ui/Spinner';
 
 const CHIP = 'flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm text-slate-700 transition-colors dark:text-slate-200';
 const ON = 'border-brand-300 bg-brand-50 dark:border-brand-500/40 dark:bg-brand-500/10';
@@ -241,7 +242,7 @@ export function DocEditor() {
   const { data: doc, isPending, isError } = useDoc(slug);
   useDocumentTitle(slug ? 'Sửa tài liệu' : 'Tài liệu mới');
   if (!slug) return <Form doc={null} />;
-  if (isPending) return <Loader2 size={22} className="mx-auto my-10 animate-spin text-brand-500" />;
+  if (isPending) return <Spinner area="page" />;
   if (isError || !doc || !doc.canEdit) {
     return <div className={`${ui.card} mx-auto max-w-3xl py-10 text-center text-sm text-slate-500`}>Không tìm thấy tài liệu, hoặc bạn không được sửa tài liệu này.</div>;
   }

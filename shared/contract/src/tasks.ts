@@ -194,6 +194,11 @@ export interface TaskBoard {
   rev: number;
   cards: TaskCard[] | null;
   projects: Project[] | null;
+  /**
+   * Opens the board's live channel (Plan AJ) for 2 minutes; a fresh one comes
+   * with every read. Null while the channel is switched off.
+   */
+  liveTicket?: string | null;
 }
 
 export interface Task extends TaskCard {
@@ -221,8 +226,39 @@ export interface TaskDetail {
   task: Task;
   /** Oldest first. */
   activity: TaskActivity[];
+  /** The board's revision when this was read (Plan AE 3.3). */
+  rev: number;
 }
 
+/** An open task's poll: the whole task, or only "unchanged" when the board's revision is the one the caller holds. */
+export type TaskDetailPoll = TaskDetail | { rev: number; unchanged: true };
+
+/**
+ * One change to the board (Plan AJ): what a task write answers, and what the
+ * live channel pushes to everyone else. Every write moves the board's revision
+ * by exactly one, so `rev - 1` is the revision it was applied on top of: a
+ * client holding that one applies it, any other sees a gap and reloads.
+ */
+export type TaskChange = TaskSaved | TaskDeleted;
+/** A task created or changed, with the timeline line the change wrote (none for an edit that changed nothing). */
+export interface TaskSaved {
+  kind: 'task';
+  rev: number;
+  task: Task;
+  activity: TaskActivity | null;
+}
+export interface TaskDeleted {
+  kind: 'deleted';
+  rev: number;
+  taskId: number;
+  projectId: number;
+}
+/**
+ * What the board's live channel carries: a task change, or `refresh` after a
+ * change it does not describe (a project, its members), read again by boards
+ * that do not have that revision yet.
+ */
+export type TaskLiveMessage = TaskChange | { kind: 'refresh'; rev: number };
 /**
  * A status change. `from` is the column the caller saw the card in: if the
  * task has moved since, the change is refused instead of applied to a state

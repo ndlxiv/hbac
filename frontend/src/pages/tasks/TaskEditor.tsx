@@ -55,7 +55,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
     try {
       const saved = await save.mutateAsync({ id: task?.id ?? null, projectId: project.id, data });
       toast.success(task ? 'Đã lưu task' : 'Đã tạo task');
-      onSaved?.(saved);
+      onSaved?.(saved.task);
       onClose();
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));

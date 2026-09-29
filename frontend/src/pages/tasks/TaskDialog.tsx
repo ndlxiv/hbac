@@ -1,17 +1,21 @@
 import {
-  friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type TaskActivity, type TaskDetail, type TaskStatus,
+  friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type TaskActivity, type TaskStatus,
 } from '@hbac/contract';
 import {
   Archive, ArrowRight, CalendarClock, Check, Eye, Flag, Loader2, Pencil, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { vnClock } from '../../lib/format';
 import { useCommentTask, useDeleteTask, useTask, useTasks } from '../../services/queries';
-import { dueState, initial, vnToday } from './task-board';
-import { STATUS_PILL, TaskLinkRow } from './TaskBits';
+import { Avatar } from '../../components/ui/Avatar';
+import { useAvatarOf } from '../../services/queries';
+import type { HeldDetail } from '../../lib/task-changes';
+import { dueState, vnToday } from './task-board';
+import { Avatars, STATUS_PILL, TaskLinkRow } from './TaskBits';
 import { TaskEditor } from './TaskEditor';
 import { useTaskAccess, useTaskMover } from './use-task-mover';
 import * as ui from '../../components/ui/styles';
@@ -55,6 +59,7 @@ function eventLook(a: TaskActivity): { icon: LucideIcon; tint: string; what: str
  * body box, so names, text and boxes line up down the whole list.
  */
 function ActivityLine({ a }: { a: TaskActivity }) {
+  const avatarOf = useAvatarOf();
   const comment = a.kind === 'comment';
   const look = comment ? null : eventLook(a);
   const body = comment || (a.kind === 'status' && a.body) ? a.body : '';
@@ -65,9 +70,7 @@ function ActivityLine({ a }: { a: TaskActivity }) {
           <look.icon size={14} />
         </span>
       ) : (
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">
-          {initial(a.by.fullName)}
-        </span>
+        <Avatar name={a.by.fullName} url={avatarOf(a.by.memberId)} tint="bg-brand-600 text-white" />
       )}
       <div className="min-w-0 flex-1">
         <p className="flex min-h-7 flex-wrap items-center gap-x-1.5 text-sm text-slate-500 dark:text-slate-400">
@@ -84,6 +87,44 @@ function ActivityLine({ a }: { a: TaskActivity }) {
             {body}
           </p>
         )}
+      </div>
+    </li>
+  );
+}
+
+/** A comment of mine on its way (Plan AJ 2.1): shown at once, confirmed by the server, or kept with a way to retry. */
+type Pending = { key: number; body: string; failed: boolean };
+
+function PendingLine({ c, onRetry, onDrop }: { c: Pending; onRetry: () => void; onDrop: () => void }) {
+  const { member } = useAuth();
+  const avatarOf = useAvatarOf();
+  return (
+    <li data-testid="task-comment-pending" data-failed={c.failed} className="flex gap-3">
+      <Avatar name={member?.fullName ?? ''} url={avatarOf(member?.memberId ?? '')} tint="bg-brand-600 text-white" />
+      <div className="min-w-0 flex-1">
+        <p className="flex min-h-7 flex-wrap items-center gap-x-1.5 text-sm text-slate-500 dark:text-slate-400">
+          <span className="font-semibold text-slate-700 dark:text-slate-200">{member?.fullName}</span>
+          {c.failed ? (
+            <>
+              <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">Chưa gửi được</span>
+              <button type="button" onClick={onRetry} className="-my-2 py-2 text-xs font-bold text-brand-600 hover:underline dark:text-brand-300">
+                Gửi lại
+              </button>
+              <button type="button" onClick={onDrop} className="-my-2 py-2 text-xs font-semibold text-slate-400 hover:underline">
+                Bỏ
+              </button>
+            </>
+          ) : (
+            <span className="text-xs text-slate-400">Đang gửi…</span>
+          )}
+        </p>
+        <p
+          className={`mt-1 whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm text-slate-700 dark:text-slate-200 ${
+            c.failed ? 'bg-rose-50 dark:bg-rose-500/10' : 'bg-slate-50 opacity-70 dark:bg-navy-900/60'
+          }`}
+        >
+          {c.body}
+        </p>
       </div>
     </li>
   );
@@ -125,35 +166,44 @@ export function TaskDialog({ id, onClose }: { id: number; onClose: () => void })
         className="modal-in relative flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800"
       >
         {isPending && <Loader2 size={22} className="mx-auto my-16 animate-spin text-brand-500" />}
-        {isError && (
+        {(isError || data?.deleted) && (
           <div className="p-8 text-center">
-            <p className="text-sm text-slate-500 dark:text-slate-400">Không tìm thấy task. Có thể task đã bị xoá.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{data?.deleted ? 'Task đã bị xoá.' : 'Không tìm thấy task. Có thể task đã bị xoá.'}</p>
             <button onClick={onClose} className="mt-4 rounded-xl bg-slate-100 px-4 py-2 text-sm font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-200">
               Đóng
             </button>
           </div>
         )}
-        {data && <Body detail={data} projectName={project?.name ?? ''} onClose={onClose} onEdit={() => setEditing(true)} />}
+        {data && !data.deleted && <Body detail={data} projectName={project?.name ?? ''} onClose={onClose} onEdit={() => setEditing(true)} />}
       </div>
       {editing && data && project && <TaskEditor project={project} task={data.task} onClose={() => setEditing(false)} />}
     </div>
   );
 }
 
-function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; projectName: string; onClose: () => void; onEdit: () => void }) {
+function Body({ detail, projectName, onClose, onEdit }: { detail: HeldDetail; projectName: string; onClose: () => void; onEdit: () => void }) {
   const t = detail.task;
+  // Only the card is known yet: the rest is on its way (Plan AJ 2.4).
+  const partial = Boolean(detail.partial);
   // Outside the task's project: everything reads, nothing is offered.
   const actor = useTaskAccess()(t);
   const { moveTo, canMove, busy } = useTaskMover();
-  const del = useDeleteTask();
   const comment = useCommentTask();
   const confirm = useConfirm();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
+  const del = useDeleteTask({
+    done: () => toast.success('Đã xoá task'),
+    failed: (e) => {
+      if (!handleAuthError(e)) toast.error(`Chưa xoá được: ${friendlyError(e)}`);
+    },
+  });
   const [text, setText] = useState('');
+  const [pending, setPending] = useState<Pending[]>([]);
   const box = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const sent = useRef(false);
+  const nextKey = useRef(0);
 
   // The box grows with what is typed, up to about eight lines, then scrolls.
   useLayoutEffect(() => {
@@ -163,12 +213,12 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
   }, [text]);
 
-  // After sending, show the new comment: the timeline scrolls to its end once it has refreshed.
+  // After sending, show the new comment: the timeline scrolls to its end.
   useEffect(() => {
     if (!sent.current) return;
     sent.current = false;
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' });
-  }, [detail.activity.length]);
+  }, [detail.activity.length, pending.length]);
   const [moving, setMoving] = useState<TaskStatus | null>(null);
   const actions = ACTIONS[t.status].filter((a) => canMove(t, a.to));
   const due = dueState(t, vnToday());
@@ -179,28 +229,38 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
     setMoving(null);
   };
 
+  // Gone from the board at once (Plan AJ 2.2); a refusal brings the card back and says why.
   const remove = async () => {
     if (!(await confirm(`Xoá "${t.title}" cùng bình luận và lịch sử của nó?`, { title: 'Xoá task', danger: true, confirmText: 'Xoá' }))) return;
+    onClose();
+    del.mutate(t.id);
+  };
+
+  /**
+   * Shows the comment at once and sends it (Plan AJ 2.1). Confirmed, it becomes
+   * the timeline's own line; refused, it stays with Gửi lại, so nothing typed is lost.
+   */
+  const post = async (body: string) => {
+    const key = nextKey.current++;
+    sent.current = true;
+    setPending((ps) => [...ps, { key, body, failed: false }]);
     try {
-      await del.mutateAsync(t.id);
-      toast.success('Đã xoá task');
-      onClose();
+      await comment.mutateAsync({ id: t.id, body });
+      setPending((ps) => ps.filter((p) => p.key !== key));
     } catch (e) {
+      setPending((ps) => ps.map((p) => (p.key === key ? { ...p, failed: true } : p)));
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
   };
-
-  const send = async () => {
+  const send = () => {
     const body = text.trim();
-    if (!body || comment.isPending) return;
-    try {
-      sent.current = true;
-      await comment.mutateAsync({ id: t.id, body });
-      setText('');
-    } catch (e) {
-      sent.current = false;
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
-    }
+    if (!body) return;
+    setText('');
+    void post(body);
+  };
+  const retry = (c: Pending) => {
+    setPending((ps) => ps.filter((p) => p.key !== c.key));
+    void post(c.body);
   };
 
   /** Enter sends; Ctrl+Enter or Cmd+Enter (and Shift+Enter) start a new line. Never mid-word while an IME (Telex, VNI) is composing. */
@@ -214,7 +274,7 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
       setText(el.value);
       return;
     }
-    void send();
+    send();
   };
 
   return (
@@ -236,7 +296,7 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
         </div>
         {actor.isReviewer && (
           <>
-            <button onClick={onEdit} aria-label="Sửa task" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700">
+            <button onClick={onEdit} disabled={partial} aria-label="Sửa task" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700">
               <Pencil size={17} />
             </button>
             <button onClick={() => void remove()} aria-label="Xoá task" className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10">
@@ -252,7 +312,11 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
       <div ref={scroller} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-slate-50 p-4 dark:bg-navy-900/50">
           <Field label="Người được giao">
-            <span className="min-w-0 break-words">{t.assignees.map((a) => a.fullName).join(', ')}</span>
+            {/* Names go under the faces when the column is too narrow for both (phones). */}
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              {t.assignees.length > 0 && <Avatars people={t.assignees} />}
+              <span className="break-words">{t.assignees.map((a) => a.fullName).join(', ')}</span>
+            </span>
           </Field>
           <Field label="Người giao">
             <span className="min-w-0 truncate">{t.createdBy.fullName}</span>
@@ -271,6 +335,12 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
             <span className={t.priority === 'high' ? 'text-rose-600 dark:text-rose-400' : ''}>{TASK_PRIORITY_LABEL[t.priority]}</span>
           </Field>
         </dl>
+
+        {partial && (
+          <p data-testid="task-loading" className="flex items-center gap-2 text-sm text-slate-400">
+            <Loader2 size={15} className="animate-spin" /> Đang tải mô tả và hoạt động…
+          </p>
+        )}
 
         {t.description && (
           <section>
@@ -311,6 +381,9 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
             {detail.activity.map((a) => (
               <ActivityLine key={a.id} a={a} />
             ))}
+            {pending.map((c) => (
+              <PendingLine key={c.key} c={c} onRetry={() => retry(c)} onDrop={() => setPending((ps) => ps.filter((p) => p.key !== c.key))} />
+            ))}
           </ul>
         </section>
       </div>
@@ -319,7 +392,7 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void send();
+            send();
           }}
           className="flex items-end gap-2 border-t border-slate-100 p-3 sm:p-4 dark:border-navy-700"
         >
@@ -339,11 +412,11 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: TaskDetail; pr
           </label>
           <button
             type="submit"
-            disabled={!text.trim() || comment.isPending}
+            disabled={!text.trim()}
             aria-label="Gửi bình luận"
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-40"
           >
-            {comment.isPending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+            <Send size={18} />
           </button>
         </form>
       )}

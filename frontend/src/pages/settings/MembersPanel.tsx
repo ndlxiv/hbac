@@ -1,61 +1,148 @@
-import { friendlyError, isEmail, type Member } from '@hbac/contract';
+import { friendlyError, isEmail, type ImportMembersResult, type Member } from '@hbac/contract';
 import {
-  CheckCircle, FileText, GraduationCap, KeyRound, Loader2, MoreVertical, Search, ShieldCheck, Tag, User, Users, XCircle,
+  ArrowDown, ArrowUp, CheckCircle, FileText, FileUp, GraduationCap, KeyRound, Loader2, MoreVertical, Search, ShieldCheck, Tag, User, Users,
+  XCircle,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
+import { Avatar } from '../../components/ui/Avatar';
+import { GenChip } from '../../components/ui/MemberBadges';
+import * as ui from '../../components/ui/styles';
+import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { GenChip, StatusBadge } from '../../components/ui/MemberBadges';
-import { useSetMemberStatus } from '../../services/queries';
-import { filterDirectory, fold } from '../members/directory-filter';
+import { useMemberAdmin, useSetMemberStatus } from '../../services/queries';
+import { ImportMembersDialog } from './ImportMembersDialog';
 import { LeaveSheet } from './LeaveSheet';
+import { MemberBulkBar } from './MemberBulkBar';
+import { DEFAULT_QUERY, STATE_LABEL, readQuery, stateOf, tableRows, writeQuery, type MemberState, type SortKey, type TableQuery } from './member-table';
 import { RoleAssignSheet } from './RoleAssignSheet';
-import * as ui from '../../components/ui/styles';
 
 interface Props {
   members: Member[];
   onMembersChanged: () => void;
 }
 
-const ACTIVE_BADGE =
-  'ml-2 rounded-full px-2 py-0.5 text-[11px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300';
+const STATE_CHIP: Record<MemberState, string> = {
+  active: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+  alumni: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+  locked: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+};
 
-/** Member roster: add, rename, invite, assign roles, deactivate. */
+const SORT_LABEL: Record<SortKey, string> = {
+  name: 'Tên',
+  newest: 'Mới thêm nhất',
+  gen: 'Gen',
+  status: 'Trạng thái',
+  roles: 'Vai trò',
+};
+
+function StateChip({ m }: { m: Member }) {
+  const s = stateOf(m);
+  return <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${STATE_CHIP[s]}`}>{STATE_LABEL[s]}</span>;
+}
+
+function RoleChips({ m, size }: { m: Member; size: number }) {
+  return (
+    <span className="inline-flex flex-wrap gap-1">
+      {m.roles.length === 0 && (
+        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-navy-700 dark:text-slate-300">
+          <User size={size} /> Thành viên
+        </span>
+      )}
+      {m.roles.map((r) => (
+        <span
+          key={r.id}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${r.isSystem ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'}`}
+        >
+          {r.isSystem ? <ShieldCheck size={size} /> : <Tag size={size} />} {r.name}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** A checkbox that can show "some", for "select everyone shown". */
+function TriCheckbox({ checked, some, onChange, label }: { checked: boolean; some: boolean; onChange: () => void; label: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = some && !checked;
+  }, [some, checked]);
+  return <input ref={ref} type="checkbox" checked={checked} onChange={onChange} aria-label={label} />;
+}
+
+/** Member roster (Plan AG): filter, sort, select several, add one or a CSV list, and act on one or many. */
 export function MembersPanel({ members, onMembersChanged }: Props) {
   const handleAuthError = useAuthGuard();
   const toast = useToast();
   const confirm = useConfirm();
   const api = getApi();
+  const admin = useMemberAdmin();
+  const { member: me, can } = useAuth();
+  const setStatus = useSetMemberStatus();
 
-  // Per-action busy ids rather than one shared flag, so only the row being
-  // acted on shows a spinner.
-  const [inviteBusyId, setInviteBusyId] = useState<string | null>(null);
-  const [activeBusyId, setActiveBusyId] = useState<string | null>(null);
+  // The filters live in the address, so a reload or a shared link keeps them.
+  const [params, setParams] = useSearchParams();
+  const query = readQuery(params);
+  const setQuery = (patch: Partial<TableQuery>) => setParams((p) => writeQuery(p, { ...readQuery(p), ...patch }), { replace: true });
+  const rows = useMemo(() => tableRows(members, query), [members, query.q, query.state, query.role, query.gen, query.sort, query.desc]); // eslint-disable-line react-hooks/exhaustive-deps
+  const filtered = query.q !== '' || query.state !== 'all' || query.role !== 'all' || query.gen !== 'all';
+
+  const gens = useMemo(
+    () => [...new Set(members.map((m) => m.genName).filter((g): g is string => !!g))].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true })),
+    [members],
+  );
+  const roles = useMemo(() => {
+    const byId = new Map<number, string>();
+    members.forEach((m) => m.roles.forEach((r) => byId.set(r.id, r.name)));
+    return [...byId].sort((a, b) => a[1].localeCompare(b[1], 'vi'));
+  }, [members]);
+
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const selectedMembers = members.filter((m) => selected.has(m.memberId));
+  const hiddenSelected = selectedMembers.filter((m) => !rows.includes(m)).length;
+  const allShown = rows.length > 0 && rows.every((m) => selected.has(m.memberId));
+  const someShown = rows.some((m) => selected.has(m.memberId));
+  const toggle = (id: string) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleShown = () =>
+    setSelected((s) => {
+      const next = new Set(s);
+      rows.forEach((m) => (allShown ? next.delete(m.memberId) : next.add(m.memberId)));
+      return next;
+    });
+
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [addBusy, setAddBusy] = useState(false);
   const [newMember, setNewMember] = useState({ fullName: '', email: '' });
   const [actionMember, setActionMember] = useState<Member | null>(null);
   const [rolesFor, setRolesFor] = useState<Member | null>(null);
   const [leaving, setLeaving] = useState<Member | null>(null);
-  const [query, setQuery] = useState('');
-  const shown = filterDirectory(members, query, '', 'all').concat(
-    // Locked accounts are not in the directory, but an admin must still reach them to unlock.
-    members.filter((m) => !m.active && (!query.trim() || fold(m.fullName).includes(fold(query.trim())))),
-  );
-  const setStatus = useSetMemberStatus();
+  const [importing, setImporting] = useState(false);
 
-  const isBusy = (id: string) => inviteBusyId === id || activeBusyId === id;
-
-  const handleInvite = async (memberId: string) => {
-    setInviteBusyId(memberId);
+  const handleReset = async (m: Member) => {
+    const ok = await confirm(
+      `Gửi mail đặt lại mật khẩu cho "${m.fullName}" (${m.email})? Họ nhận một link để đặt mật khẩu mới, dùng được một lần trong 15 phút.`,
+      { title: 'Gửi mail đặt lại mật khẩu', confirmText: 'Gửi mail' },
+    );
+    if (!ok) return;
+    setBusyId(m.memberId);
     try {
-      await api.adminInviteReset(memberId);
-      toast.success('Đã gửi lời mời đặt mật khẩu qua email');
+      const r = await admin.sendResetLinks([m.memberId]);
+      const result = r.results[0];
+      if (result?.ok) toast.success(`Đã gửi mail đặt lại mật khẩu cho ${m.fullName}`);
+      else toast.error(result?.error ?? 'Không gửi được mail.');
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     } finally {
-      setInviteBusyId(null);
+      setBusyId(null);
     }
   };
 
@@ -85,7 +172,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
       );
       if (!ok) return;
     }
-    setActiveBusyId(m.memberId);
+    setBusyId(m.memberId);
     try {
       await api.setMemberActive(m.memberId, !makeInactive);
       toast.success(makeInactive ? 'Đã khoá tài khoản' : 'Đã mở khoá tài khoản');
@@ -93,7 +180,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     } finally {
-      setActiveBusyId(null);
+      setBusyId(null);
     }
   };
 
@@ -128,41 +215,50 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
     }
   };
 
-  const statusBadge = (m: Member) => (
-    <span className="ml-2 inline-flex gap-1 align-middle">
-      <GenChip name={m.genName} />
-      {m.active && m.status === 'active' ? <span className={ACTIVE_BADGE}>Đang hoạt động</span> : <StatusBadge status={m.status} active={m.active} />}
-    </span>
-  );
+  // The people just added come back selected, newest first, ready for a password-reset mail.
+  const onImported = (result: ImportMembersResult) => {
+    setImporting(false);
+    setQuery({ ...DEFAULT_QUERY, sort: 'newest' });
+    setSelected(new Set(result.added.map((a) => a.memberId)));
+  };
 
-  const roleNames = (m: Member) => (m.roles.length ? m.roles.map((r) => r.name).join(', ') : 'Thành viên');
-
-  const roleChip = (m: Member, size: number) => (
-    <span className="inline-flex flex-wrap gap-1">
-      {m.roles.length === 0 && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-navy-700 dark:text-slate-300">
-          <User size={size} /> Thành viên
-        </span>
-      )}
-      {m.roles.map((r) => (
-        <span
-          key={r.id}
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${r.isSystem ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'}`}
+  const sortHeader = (key: SortKey, label: string, className = '') => {
+    const on = query.sort === key;
+    return (
+      <th className={`px-3 py-2 font-semibold ${className}`} aria-sort={on ? (query.desc ? 'descending' : 'ascending') : 'none'}>
+        <button
+          type="button"
+          onClick={() => setQuery({ sort: key, desc: on ? !query.desc : false })}
+          className={`-mx-1 inline-flex items-center gap-1 rounded px-1 py-1 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:text-slate-200 ${on ? 'text-slate-700 dark:text-slate-100' : ''}`}
         >
-          {r.isSystem ? <ShieldCheck size={size} /> : <Tag size={size} />} {r.name}
-        </span>
-      ))}
-    </span>
+          {label}
+          {on && (query.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
+        </button>
+      </th>
+    );
+  };
+
+  const actionButton = (m: Member, className: string) => (
+    <button onClick={() => setActionMember(m)} title="Thao tác" aria-label={`Thao tác với ${m.fullName}`} className={className}>
+      {busyId === m.memberId ? <Loader2 size={16} className="animate-spin" /> : <MoreVertical size={16} />}
+    </button>
   );
+
+  const select = `${ui.fieldBox} min-w-0 pr-8`;
 
   return (
-    <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-      <h3 className="flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-slate-200">
-        <Users size={16} /> Thành viên &amp; phân quyền
-      </h3>
+    <div className={`space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-slate-200">
+          <Users size={16} /> Thành viên &amp; phân quyền
+        </h3>
+        <button type="button" onClick={() => setImporting(true)} className={ui.button.secondarySm} data-testid="import-open">
+          <FileUp size={16} /> Nhập từ file CSV
+        </button>
+      </div>
 
       {/* Add member: name + email only. Bank details are the member's own to fill in. */}
-      <div className="mb-3 grid gap-2 rounded-xl bg-slate-50 p-3 dark:bg-navy-900 sm:grid-cols-2">
+      <div className="grid gap-2 rounded-xl bg-slate-50 p-3 dark:bg-navy-900 sm:grid-cols-[1fr_1fr_auto]">
         <input
           value={newMember.fullName}
           onChange={(e) => setNewMember({ ...newMember, fullName: e.target.value })}
@@ -177,67 +273,112 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
           aria-label="Email thành viên mới"
           className={ui.field}
         />
-        <button
-          onClick={() => void handleAddMember()}
-          disabled={addBusy}
-          className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60 sm:col-span-2"
-        >
-          {addBusy ? <Loader2 size={16} className="animate-spin" /> : <User size={16} />} Thêm thành viên
+        <button onClick={() => void handleAddMember()} disabled={addBusy} className={ui.button.primary}>
+          {addBusy ? <Loader2 size={16} className="animate-spin" /> : <User size={16} />} Thêm
         </button>
       </div>
 
-      <label className="relative block">
-        <span className="sr-only">Tìm thành viên</span>
-        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={`Tìm trong ${members.length} người`}
-          className={`${ui.field} pl-9 pr-3`}
-        />
-      </label>
+      {/* Filters and sort. */}
+      <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
+        <label className="relative block sm:col-span-3 lg:col-span-1">
+          <span className="sr-only">Tìm thành viên</span>
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input value={query.q} onChange={(e) => setQuery({ q: e.target.value })} placeholder="Tìm tên hoặc email" className={`${ui.field} pl-9 pr-3`} />
+        </label>
+        <select value={query.state} onChange={(e) => setQuery({ state: e.target.value as TableQuery['state'] })} aria-label="Lọc theo trạng thái" className={select}>
+          <option value="all">Mọi trạng thái</option>
+          <option value="active">{STATE_LABEL.active}</option>
+          <option value="alumni">{STATE_LABEL.alumni}</option>
+          <option value="locked">{STATE_LABEL.locked}</option>
+        </select>
+        <select value={query.role} onChange={(e) => setQuery({ role: e.target.value })} aria-label="Lọc theo vai trò" className={select}>
+          <option value="all">Mọi vai trò</option>
+          <option value="none">Không có vai trò</option>
+          {roles.map(([id, name]) => (
+            <option key={id} value={String(id)}>{name}</option>
+          ))}
+        </select>
+        <select value={query.gen} onChange={(e) => setQuery({ gen: e.target.value })} aria-label="Lọc theo gen" className={select}>
+          <option value="all">Mọi gen</option>
+          {gens.map((g) => (
+            <option key={g} value={g}>{g}</option>
+          ))}
+        </select>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <span data-testid="member-count">
+          Hiện <strong className="text-slate-700 dark:text-slate-200">{rows.length}</strong> / {members.length} người
+          {hiddenSelected > 0 && <> · {hiddenSelected} người đã chọn đang bị bộ lọc ẩn</>}
+        </span>
+        <span className="flex flex-wrap items-center gap-3">
+          {filtered && (
+            <button type="button" onClick={() => setQuery({ q: '', state: 'all', role: 'all', gen: 'all' })} className="-my-2 py-2 font-semibold text-brand-600 hover:underline dark:text-brand-400">
+              Xoá bộ lọc
+            </button>
+          )}
+          <div className="flex items-center gap-1">
+            <select value={query.sort} onChange={(e) => setQuery({ sort: e.target.value as SortKey })} aria-label="Sắp xếp theo" className={`${ui.fieldBox} min-h-9 py-1.5 pr-8 text-xs`}>
+              {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
+                <option key={k} value={k}>Xếp: {SORT_LABEL[k]}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setQuery({ desc: !query.desc })}
+              title={query.desc ? 'Đang xếp ngược, bấm để xếp xuôi' : 'Đang xếp xuôi, bấm để xếp ngược'}
+              aria-label={query.desc ? 'Xếp xuôi' : 'Xếp ngược'}
+              className={`${ui.iconButton} shrink-0 self-center`}
+            >
+              {query.desc ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
+            </button>
+          </div>
+        </span>
+      </div>
 
       {/* Desktop: table. Scrolls with the page: a second scrollbar inside a scrolling page is the "not smooth" part. */}
       <div className="hidden rounded-xl border border-slate-100 dark:border-navy-700 sm:block">
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-navy-900 dark:text-slate-400">
             <tr>
-              <th className="px-3 py-2 font-semibold">Thành viên</th>
-              <th className="px-3 py-2 font-semibold">Vai trò</th>
+              <th className="w-10 px-3 py-2">
+                <TriCheckbox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />
+              </th>
+              {sortHeader('name', 'Thành viên')}
+              {sortHeader('roles', 'Vai trò')}
+              {sortHeader('status', 'Trạng thái')}
               <th className="px-3 py-2 text-right font-semibold">Thao tác</th>
             </tr>
           </thead>
           <tbody>
-            {shown.map((m) => (
-              <tr key={m.memberId} className="border-t border-slate-50 dark:border-navy-700/50">
+            {rows.map((m) => (
+              <tr key={m.memberId} data-testid="member-row" className={`border-t border-slate-50 dark:border-navy-700/50 ${selected.has(m.memberId) ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}>
                 <td className="px-3 py-2">
-                  <p className="font-medium text-slate-700 dark:text-slate-200">
-                    {m.fullName}
-                    {statusBadge(m)}
-                  </p>
-                  <p className="text-xs text-slate-400">{m.email || 'Chưa có email'}</p>
+                  <input type="checkbox" checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} aria-label={`Chọn ${m.fullName}`} />
                 </td>
-                <td className="px-3 py-2">{roleChip(m, 11)}</td>
+                <td className="px-3 py-2">
+                  <span className="flex items-center gap-2.5">
+                    <Avatar name={m.fullName} url={m.avatarUrl} className="h-8 w-8 text-xs" />
+                    <span className="min-w-0">
+                      <span className="flex flex-wrap items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+                        {m.fullName}
+                        <GenChip name={m.genName} />
+                      </span>
+                      <span className="block text-xs text-slate-400">{m.email || 'Chưa có email'}</span>
+                    </span>
+                  </span>
+                </td>
+                <td className="px-3 py-2"><RoleChips m={m} size={11} /></td>
+                <td className="px-3 py-2"><StateChip m={m} /></td>
                 <td className="px-3 py-2 text-right">
-                  <button
-                    onClick={() => setActionMember(m)}
-                    title="Thao tác"
-                    aria-label="Thao tác"
-                    className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-slate-300 dark:hover:bg-navy-700"
-                  >
-                    {isBusy(m.memberId) ? (
-                      <Loader2 size={16} className="animate-spin" />
-                    ) : (
-                      <MoreVertical size={16} />
-                    )}
-                  </button>
+                  {actionButton(m, 'rounded-lg p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-slate-300 dark:hover:bg-navy-700')}
                 </td>
               </tr>
             ))}
-            {members.length === 0 && (
+            {rows.length === 0 && (
               <tr>
-                <td colSpan={3} className="px-3 py-4 text-center text-slate-400">
-                  Chưa có thành viên
+                <td colSpan={5} className="px-3 py-4 text-center text-slate-400">
+                  {members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc'}
                 </td>
               </tr>
             )}
@@ -247,30 +388,39 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
 
       {/* Mobile: card list */}
       <div className="space-y-2 sm:hidden">
-        {shown.map((m) => (
+        {rows.length > 0 && (
+          <label className="flex min-h-11 items-center gap-3 px-3 text-sm font-medium text-slate-600 dark:text-slate-300">
+            <TriCheckbox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />
+            Chọn tất cả {rows.length} người đang hiện
+          </label>
+        )}
+        {rows.map((m) => (
           <div
             key={m.memberId}
-            className="rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900"
+            data-testid="member-card"
+            className={`flex gap-3 rounded-xl border p-3 ${selected.has(m.memberId) ? 'border-brand-300 bg-brand-50/60 dark:border-brand-500/40 dark:bg-brand-500/10' : 'border-slate-100 bg-slate-50 dark:border-navy-700 dark:bg-navy-900'}`}
           >
-            <p className="font-medium text-slate-700 dark:text-slate-200">
-              {m.fullName}
-              {statusBadge(m)}
-            </p>
-            <p className="mb-2 text-xs text-slate-400">{m.email || 'Chưa có email'}</p>
-            <div className="flex items-center justify-between gap-2">
-              {roleChip(m, 12)}
-              <button
-                onClick={() => setActionMember(m)}
-                title="Thao tác"
-                aria-label="Thao tác"
-                className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700"
-              >
-                {isBusy(m.memberId) ? <Loader2 size={16} className="animate-spin" /> : <MoreVertical size={16} />}
-              </button>
+            <input type="checkbox" className="mt-2.5" checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} aria-label={`Chọn ${m.fullName}`} />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex items-start gap-2.5">
+                <Avatar name={m.fullName} url={m.avatarUrl} className="h-9 w-9 text-sm" />
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+                    {m.fullName}
+                    <GenChip name={m.genName} />
+                  </p>
+                  <p className="truncate text-xs text-slate-400">{m.email || 'Chưa có email'}</p>
+                </div>
+                {actionButton(m, 'flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700')}
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <StateChip m={m} />
+                <RoleChips m={m} size={12} />
+              </div>
             </div>
           </div>
         ))}
-        {members.length === 0 && <p className="py-4 text-center text-sm text-slate-400">Chưa có thành viên</p>}
+        {rows.length === 0 && <p className="py-4 text-center text-sm text-slate-400">{members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc'}</p>}
       </div>
 
       {/* Per-member action sheet, opened by the ⋮ button. */}
@@ -278,78 +428,56 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
         (() => {
           const m = actionMember;
           const item = 'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors';
+          const close = (then: () => void) => () => {
+            setActionMember(null);
+            then();
+          };
           return (
             <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-              <div
-                className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm"
-                onClick={() => setActionMember(null)}
-              />
-              <div className="modal-in relative w-full max-w-sm rounded-t-3xl bg-white p-2 shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
-                <div className="border-b border-slate-100 px-3 py-3 dark:border-navy-700">
-                  <p className="font-bold text-slate-800 dark:text-slate-100">
-                    {m.fullName}
-                    {statusBadge(m)}
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    {m.email || 'Chưa có email'} · {roleNames(m)}
-                  </p>
+              <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={() => setActionMember(null)} />
+              <div role="dialog" aria-label={`Thao tác với ${m.fullName}`} className="modal-in relative w-full max-w-sm rounded-t-3xl bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+                <div className="flex items-center gap-3 border-b border-slate-100 px-3 py-3 dark:border-navy-700">
+                  <Avatar name={m.fullName} url={m.avatarUrl} className="h-10 w-10 text-sm" />
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
+                      {m.fullName} <StateChip m={m} />
+                    </p>
+                    <p className="truncate text-xs text-slate-400">{m.email || 'Chưa có email'}</p>
+                  </div>
                 </div>
                 <div className="space-y-0.5 p-1">
-                  <button
-                    onClick={() => {
-                      setActionMember(null);
-                      void handleEditMember(m);
-                    }}
-                    className={`${item} text-slate-600 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700`}
-                  >
+                  <button onClick={close(() => void handleEditMember(m))} className={`${item} text-slate-600 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700`}>
                     <FileText size={16} /> Sửa tên / email
                   </button>
-                  <button
-                    onClick={() => {
-                      setActionMember(null);
-                      void handleInvite(m.memberId);
-                    }}
-                    disabled={!m.email}
-                    title={m.email ? '' : 'Thành viên chưa có email'}
-                    className={`${item} text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-navy-700`}
-                  >
-                    <KeyRound size={16} /> Gửi mã đặt mật khẩu
-                  </button>
-                  {m.status === 'active' && (
+                  {/* Administrators only (decided 29/09/2026): a link that sets someone's password is a way into their account. */}
+                  {can('members.resetPassword') && (
                     <button
-                      onClick={() => {
-                        setActionMember(null);
-                        setRolesFor(m);
-                      }}
-                      className={`${item} text-slate-600 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700`}
+                      onClick={close(() => void handleReset(m))}
+                      disabled={!m.email || !m.active}
+                      title={!m.email ? 'Thành viên chưa có email' : !m.active ? 'Tài khoản đang bị khoá' : ''}
+                      className={`${item} text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-navy-700`}
                     >
+                      <KeyRound size={16} /> Gửi mail đặt lại mật khẩu
+                    </button>
+                  )}
+                  {m.status === 'active' && (
+                    <button onClick={close(() => setRolesFor(m))} className={`${item} text-slate-600 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700`}>
                       <Tag size={16} /> Phân vai trò
                     </button>
                   )}
                   <button
-                    onClick={() => {
-                      setActionMember(null);
-                      if (m.status === 'alumni') void handleReturn(m);
-                      else setLeaving(m);
-                    }}
+                    onClick={close(() => (m.status === 'alumni' ? void handleReturn(m) : setLeaving(m)))}
                     className={`${item} ${m.status === 'alumni' ? 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10' : 'text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/10'}`}
                   >
                     <GraduationCap size={16} /> {m.status === 'alumni' ? 'Kích hoạt lại thành viên' : 'Chuyển thành cựu thành viên'}
                   </button>
                   <button
-                    onClick={() => {
-                      setActionMember(null);
-                      void handleToggleActive(m);
-                    }}
-                    className={
-                      item +
-                      (m.active === false
-                        ? ' text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10'
-                        : ' text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10')
-                    }
+                    onClick={close(() => void handleToggleActive(m))}
+                    disabled={m.memberId === me?.memberId && m.active}
+                    title={m.memberId === me?.memberId && m.active ? 'Không tự khoá tài khoản của mình' : ''}
+                    className={`${item} disabled:opacity-40 ${m.active === false ? 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10' : 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10'}`}
                   >
-                    {m.active === false ? <CheckCircle size={16} /> : <XCircle size={16} />}{' '}
-                    {m.active === false ? 'Mở khoá tài khoản' : 'Khoá tài khoản'}
+                    {m.active === false ? <CheckCircle size={16} /> : <XCircle size={16} />} {m.active === false ? 'Mở khoá tài khoản' : 'Khoá tài khoản'}
                   </button>
                 </div>
                 <button
@@ -363,6 +491,8 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
           );
         })()}
 
+      {selected.size > 0 && <MemberBulkBar selected={selectedMembers} onClear={() => setSelected(new Set())} />}
+      {importing && <ImportMembersDialog members={members} onClose={() => setImporting(false)} onAdded={onImported} />}
       {rolesFor && <RoleAssignSheet member={rolesFor} onClose={() => setRolesFor(null)} />}
       {leaving && <LeaveSheet member={leaving} onClose={() => setLeaving(null)} />}
     </div>

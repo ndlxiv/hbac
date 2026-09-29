@@ -11,6 +11,13 @@ export interface Env {
   EVENT_LIVE?: DurableObjectNamespace;
 
   /**
+   * The task board's live channel (Plan AJ): one Durable Object for the club
+   * holding every open board's WebSocket. Optional like EVENT_LIVE; without it
+   * boards poll every 15 s.
+   */
+  TASK_HUB?: DurableObjectNamespace;
+
+  /**
    * Work to finish after the response is sent (ctx.waitUntil), set per request
    * by the router. Absent outside a request (tests, cron): the caller awaits.
    */
@@ -53,6 +60,16 @@ export interface Env {
    * production. A staging Worker without it sends nothing (mail/send.ts).
    */
   MAIL_REDIRECT_TO?: string;
+
+  /**
+   * The Google service account that reads forms' response Sheets (Plan AB):
+   * its client_email and private_key, both `wrangler secret put` (see
+   * docs/google-sheets.md). Unset, the Sheet features say so and stay off.
+   */
+  GOOGLE_SA_EMAIL?: string;
+  GOOGLE_SA_KEY?: string;
+  /** Local development only: a stand-in for Google's APIs (honoured when ENVIRONMENT is development). */
+  GOOGLE_API_BASE?: string;
 
   // Mail. Which of these matter depends on the MAIL_PROVIDER config value.
   SMTP_HOST?: string;

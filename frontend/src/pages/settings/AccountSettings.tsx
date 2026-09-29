@@ -1,18 +1,22 @@
 import { friendlyError, type Bank } from '@hbac/contract';
-import { Calculator, KeyRound, Loader2, Save } from 'lucide-react';
+import { Calculator, Camera, KeyRound, Loader2, Save } from 'lucide-react';
 import { useState } from 'react';
 import { getApi } from '../../api';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import * as ui from '../../components/ui/styles';
+import { Avatar } from '../../components/ui/Avatar';
+import { useAdoptProfile } from '../../services/queries';
+import { AvatarEditor } from './AvatarEditor';
 
 const FIELD = ui.field;
 const LABEL = ui.label;
 
-/** Personal account settings — bank details and password. Available to both roles. */
+/** Personal account settings: picture, bank details and password. Everyone's own. */
 export function AccountSettings({ banks }: { banks: Bank[] }) {
-  const { token, member, setMember, setToken } = useAuth();
+  const { token, member, setToken } = useAuth();
+  const adoptProfile = useAdoptProfile();
   const handleAuthError = useAuthGuard();
   const toast = useToast();
   const api = getApi();
@@ -26,13 +30,14 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
   const [newPwd, setNewPwd] = useState('');
   const [confirmPwd, setConfirmPwd] = useState('');
   const [savingPwd, setSavingPwd] = useState(false);
+  const [editingAvatar, setEditingAvatar] = useState(false);
 
   const saveBank = async () => {
     if (savingBank) return;
     setSavingBank(true);
     try {
       const profile = await api.updateMyBank({ bankOwner, bankCode, bankNumber });
-      if (profile) setMember(profile);
+      if (profile) adoptProfile(profile);
       toast.success('Đã lưu thông tin ngân hàng!');
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
@@ -63,6 +68,24 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
 
   return (
     <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+      <div className="flex items-center gap-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm lg:col-span-2 dark:border-navy-700 dark:bg-navy-800" data-testid="account-avatar">
+        <button
+          type="button"
+          onClick={() => setEditingAvatar(true)}
+          aria-label={member?.avatarUrl ? 'Đổi ảnh đại diện' : 'Thêm ảnh đại diện'}
+          className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+        >
+          <Avatar name={member?.fullName ?? ''} url={member?.avatarUrl} className="h-16 w-16 text-2xl" />
+        </button>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Ảnh đại diện</h3>
+          <p className="text-xs text-slate-400">Hiện cạnh tên bạn trong bill, công việc, điểm danh và thống kê. Chỉ bạn đổi được.</p>
+          <button type="button" onClick={() => setEditingAvatar(true)} className={`${ui.button.secondarySm} mt-2`}>
+            <Camera size={16} /> {member?.avatarUrl ? 'Đổi ảnh' : 'Thêm ảnh'}
+          </button>
+        </div>
+      </div>
+      {editingAvatar && <AvatarEditor onClose={() => setEditingAvatar(false)} />}
       <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
         <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
           <Calculator size={16} className="text-brand-600 dark:text-brand-400" /> Thông tin ngân hàng

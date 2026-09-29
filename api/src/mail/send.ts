@@ -49,6 +49,74 @@ export function routeMail(env: Pick<Env, 'ENVIRONMENT' | 'MAIL_REDIRECT_TO'>, me
   return message;
 }
 
+/** Several mails over one provider: configuration read once, one SMTP connection (Plan AD). */
+export interface MailSession {
+  send(message: MailMessage): Promise<SendOutcome>;
+  close(): Promise<void>;
+}
+
+/**
+ * Opens a session for a batch. Everything a single send used to repeat per
+ * mail (reading the provider and the settings, decrypting the password, the
+ * TLS handshake and login) happens once. Always `close()` it.
+ */
+export async function openMailSession(env: Env): Promise<MailSession> {
+  const providerName = await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp');
+  let ready: Promise<{ provider: MailProvider; fromName: string } | { error: string }> | null = null;
+  const setup = () =>
+    (ready ??= (async () => {
+      try {
+        const cfg = await resolveMailConfig(env);
+        // "Tên người gửi" from Cài đặt → Email, unless the caller set one.
+        return { provider: providerFor(cfg), fromName: cfg.fromName };
+      } catch (e) {
+        const error = e instanceof Error ? e.message : String(e);
+        await logEvent(env.DB, 'ERROR', 'MAIL_CONFIG', error);
+        return { error };
+      }
+    })());
+
+  return {
+    async send(original: MailMessage): Promise<SendOutcome> {
+      // Local development only: MAIL_PROVIDER = 'log' writes the mail to the log instead of sending it, so
+      // the queue and its screens can be tried without a mail account. Ignored everywhere else.
+      if (env.ENVIRONMENT === 'development' && providerName === 'log') {
+        await logEvent(env.DB, 'INFO', 'MAIL_LOG', `${original.to}: ${original.subject}`);
+        return { ok: true, provider: 'log' };
+      }
+      const message = routeMail(env, original);
+      if (!message) {
+        const error = 'Staging chưa đặt MAIL_REDIRECT_TO: không gửi mail.';
+        await logEvent(env.DB, 'WARN', 'MAIL_BLOCKED', `${original.to}: ${original.subject}`);
+        return { ok: false, provider: providerName, error, quotaExceeded: false };
+      }
+      const s = await setup();
+      if ('error' in s) return { ok: false, provider: providerName, error: s.error, quotaExceeded: false };
+      try {
+        await s.provider.send({ ...message, fromName: message.fromName ?? s.fromName });
+        return { ok: true, provider: s.provider.name };
+      } catch (e) {
+        const error = e instanceof Error ? e.message : String(e);
+        const quotaExceeded = isQuotaExceeded(e);
+        // Quota exhaustion is logged at ERROR because it stops the whole run, not
+        // just this address — an admin needs to see it.
+        await logEvent(
+          env.DB,
+          quotaExceeded ? 'ERROR' : 'WARN',
+          quotaExceeded ? 'MAIL_QUOTA_EXCEEDED' : 'MAIL_SEND_FAILED',
+          `${original.to}: ${error}`,
+        );
+        return { ok: false, provider: s.provider.name, error, quotaExceeded };
+      }
+    },
+    async close() {
+      if (!ready) return;
+      const s = await ready;
+      if ('provider' in s) await s.provider.close?.().catch(() => undefined);
+    },
+  };
+}
+
 /**
  * Sends one message.
  *
@@ -57,48 +125,19 @@ export function routeMail(env: Pick<Env, 'ENVIRONMENT' | 'MAIL_REDIRECT_TO'>, me
  * rest. The old code logged INFO "processed" whether or not sends had failed,
  * which is the behaviour this return value exists to replace.
  */
-export async function sendMail(env: Env, original: MailMessage): Promise<SendOutcome> {
-  const providerName = await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp');
-  const message = routeMail(env, original);
-  if (!message) {
-    const error = 'Staging chưa đặt MAIL_REDIRECT_TO: không gửi mail.';
-    await logEvent(env.DB, 'WARN', 'MAIL_BLOCKED', `${original.to}: ${original.subject}`);
-    return { ok: false, provider: providerName, error, quotaExceeded: false };
-  }
-
-  let provider: MailProvider;
-  let fromName: string;
+export async function sendMail(env: Env, message: MailMessage): Promise<SendOutcome> {
+  const session = await openMailSession(env);
   try {
-    const cfg = await resolveMailConfig(env);
-    provider = providerFor(cfg);
-    // "Tên người gửi" from Cài đặt → Email, unless the caller set one.
-    fromName = message.fromName ?? cfg.fromName;
-  } catch (e) {
-    const error = e instanceof Error ? e.message : String(e);
-    await logEvent(env.DB, 'ERROR', 'MAIL_CONFIG', error);
-    return { ok: false, provider: providerName, error, quotaExceeded: false };
-  }
-
-  try {
-    await provider.send({ ...message, fromName });
-    return { ok: true, provider: provider.name };
-  } catch (e) {
-    const error = e instanceof Error ? e.message : String(e);
-    const quotaExceeded = isQuotaExceeded(e);
-    // Quota exhaustion is logged at ERROR because it stops the whole run, not
-    // just this address — an admin needs to see it.
-    await logEvent(
-      env.DB,
-      quotaExceeded ? 'ERROR' : 'WARN',
-      quotaExceeded ? 'MAIL_QUOTA_EXCEEDED' : 'MAIL_SEND_FAILED',
-      `${original.to}: ${error}`,
-    );
-    return { ok: false, provider: provider.name, error, quotaExceeded };
+    return await session.send(message);
+  } finally {
+    await session.close();
   }
 }
 
 /** Null when email can be sent, else why not (shown to the admin as is). */
 export async function mailProblem(env: Env): Promise<string | null> {
+  // Local development with MAIL_PROVIDER = 'log' sends nothing, so nothing is missing.
+  if (env.ENVIRONMENT === 'development' && (await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp')) === 'log') return null;
   try {
     providerFor(await resolveMailConfig(env));
     return null;
@@ -127,7 +166,7 @@ export async function sendOtpEmail(env: Env, to: string, code: string): Promise<
  */
 /**
  * Welcome emails for a gen change: one batch, no OTP (see templates.invite),
- * so it neither expires nor eats the hourly OTP cap meant for strangers.
+ * so nothing in it expires before the newcomer opens it.
  */
 export async function sendInviteEmails(
   env: Env,
@@ -152,18 +191,23 @@ export async function sendBatch(
 ): Promise<{ sent: number; failed: number; stoppedOnQuota: boolean }> {
   let sent = 0;
   let failed = 0;
-
-  for (const message of messages) {
-    const outcome = await sendMail(env, message);
-    if (outcome.ok) {
-      sent += 1;
-      continue;
+  // One connection for the whole batch (Plan AD).
+  const session = await openMailSession(env);
+  try {
+    for (const message of messages) {
+      const outcome = await session.send(message);
+      if (outcome.ok) {
+        sent += 1;
+        continue;
+      }
+      failed += 1;
+      if (!outcome.ok && outcome.quotaExceeded) {
+        await logEvent(env.DB, 'ERROR', 'MAIL_BATCH_STOPPED', `sent=${sent} failed=${failed} remaining=${messages.length - sent - failed}`);
+        return { sent, failed, stoppedOnQuota: true };
+      }
     }
-    failed += 1;
-    if (!outcome.ok && outcome.quotaExceeded) {
-      await logEvent(env.DB, 'ERROR', 'MAIL_BATCH_STOPPED', `sent=${sent} failed=${failed} remaining=${messages.length - sent - failed}`);
-      return { sent, failed, stoppedOnQuota: true };
-    }
+  } finally {
+    await session.close();
   }
 
   return { sent, failed, stoppedOnQuota: false };
@@ -189,15 +233,15 @@ export async function sendTestEmail(env: Env, admin: Member): Promise<MailTestRe
 
   const outcome = await sendMail(env, {
     to: admin.email,
-    subject: `[${club}] Email thử cấu hình`,
+    subject: `[${club}] Email kiểm tra cấu hình`,
     fromName: cfg.fromName,
     html: `
 <div style="font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;max-width:560px;margin:0 auto;color:#333;line-height:1.6;border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;">
   <div style="background-color:#0ea5e9;padding:20px;text-align:center;">
-    <h2 style="color:white;margin:0;font-size:20px;">CẤU HÌNH EMAIL HOẠT ĐỘNG</h2>
+    <h2 style="color:white;margin:0;font-size:20px;">KIỂM TRA CẤU HÌNH EMAIL</h2>
   </div>
   <div style="padding:28px;">
-    <p>Nếu bạn đọc được email này, hệ thống đã gửi thư thành công.</p>
+    <p>Cấu hình email hoạt động bình thường.</p>
     <table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:14px;">
       <tr><td style="padding:6px 0;color:#64748b;">Kênh gửi</td><td style="padding:6px 0;text-align:right;font-weight:600;">${cfg.provider}</td></tr>
       <tr><td style="padding:6px 0;color:#64748b;">Địa chỉ gửi</td><td style="padding:6px 0;text-align:right;font-weight:600;">${cfg.fromAddress}</td></tr>

@@ -7,6 +7,8 @@ import { sanitizeSettings } from '../domain/settings';
 import type { Env } from '../env';
 import { verifyHuman } from '../lib/turnstile';
 import { changePassword, login, requestPasswordCode, setPasswordWithCode } from '../domain/auth';
+import { removeMyAvatar, setMyAvatar } from '../domain/avatars';
+import { resetPasswordWithLink, sendPasswordResetLinks } from '../domain/password-reset';
 import { approveBill, confirmMyPayment, rejectBill, reviewPayment, settlePayment } from '../domain/approvals';
 import {
   deleteBillAttachment, getBillAttachment, getReimbursements, listBillTags, markReimbursed, uploadBillAttachment,
@@ -16,11 +18,18 @@ import { createDoc, deleteDoc, getDoc, listDocs, updateDoc } from '../domain/doc
 import { cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
 import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
 import {
-  createPost, deletePost, getPostForEdit, getPublishedPost, listAllPosts, listPublishedPosts,
+  createPost, deletePost, getPostForEdit, getPublishedPost, listAllPosts, listPublishedPosts, schedulePost,
   setPostStatus, updatePost,
 } from '../domain/posts';
+import { deletePostDraft, getPostDraft, savePostDraft } from '../domain/post-drafts';
 import {
-  addMember, adminInviteReset, getAppData, setMemberActive, updateMemberInfo, updateMyBank,
+  createCampaign, deleteCampaign, duplicateCampaign, getCampaign, listCampaignRecipients, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignTest, setCampaignRecipients,
+  setCampaignRecipientsFromSheet,
+} from '../domain/campaigns';
+import { getGoogleSettings, removeGoogleKey, saveGoogleKey, testGoogleSheet } from '../domain/google-settings';
+import { checkMailFormNow, checkSheet, createMailForm, deleteMailForm, googleStatus, listMailForms, updateMailForm } from '../domain/mail-forms';
+import {
+  addMember, addMembers, getAppData, setMemberActive, updateMemberInfo, updateMyBank,
 } from '../domain/members';
 import { createRole, deleteRole, listRoles, setMemberRoles, updateRole } from '../domain/roles';
 import { deleteMedia, listMedia, uploadImage } from '../domain/media';
@@ -80,6 +89,35 @@ export const handlers: Record<ActionName, Handler> = {
   updatePost: (env, m, [postId, data]) => updatePost(env, must(m), Number(postId), data as never),
   setPostStatus: (env, m, [postId, published]) => setPostStatus(env, must(m), Number(postId), Boolean(published)),
   deletePost: (env, m, [postId]) => deletePost(env, must(m), Number(postId)),
+  schedulePost: (env, m, [postId, at]) => schedulePost(env, must(m), Number(postId), at),
+  listCampaigns: (env) => listCampaigns(env),
+  createCampaign: (env, m, [data]) => createCampaign(env, must(m), data),
+  getCampaign: (env, _m, [id]) => getCampaign(env, Number(id)),
+  saveCampaign: (env, _m, [id, data]) => saveCampaign(env, Number(id), data),
+  deleteCampaign: (env, m, [id]) => deleteCampaign(env, must(m), Number(id)),
+  setCampaignRecipients: (env, _m, [id, text, column]) => setCampaignRecipients(env, Number(id), text, column),
+  previewCampaign: (env, _m, [id, recipientId]) => previewCampaign(env, Number(id), recipientId),
+  sendCampaignTest: (env, m, [id, recipientId]) => sendCampaignTest(env, must(m), Number(id), recipientId),
+  listCampaignRecipients: (env, _m, [id, query]) => listCampaignRecipients(env, Number(id), query),
+  pauseCampaign: (env, m, [id]) => pauseCampaign(env, must(m), Number(id)),
+  duplicateCampaign: (env, m, [id]) => duplicateCampaign(env, must(m), Number(id)),
+  sendCampaign: (env, m, [id]) => sendCampaign(env, must(m), Number(id)),
+  retryCampaign: (env, m, [id]) => retryCampaign(env, must(m), Number(id)),
+  getGoogleStatus: (env) => googleStatus(env),
+  getGoogleSettings: (env) => getGoogleSettings(env),
+  saveGoogleKey: (env, m, [key]) => saveGoogleKey(env, must(m), key),
+  removeGoogleKey: (env, m) => removeGoogleKey(env, must(m)),
+  testGoogleSheet: (env, _m, [url]) => testGoogleSheet(env, url),
+  checkSheet: (env, _m, [url]) => checkSheet(env, url),
+  setCampaignRecipientsFromSheet: (env, _m, [id, url, column]) => setCampaignRecipientsFromSheet(env, Number(id), url, column),
+  listMailForms: (env) => listMailForms(env),
+  createMailForm: (env, m, [data]) => createMailForm(env, must(m), data),
+  updateMailForm: (env, m, [id, data]) => updateMailForm(env, must(m), Number(id), data),
+  deleteMailForm: (env, m, [id]) => deleteMailForm(env, must(m), Number(id)),
+  checkMailFormNow: (env, _m, [id]) => checkMailFormNow(env, Number(id)),
+  getPostDraft: (env, m, [postKey]) => getPostDraft(env, must(m), postKey),
+  savePostDraft: (env, m, [postKey, data]) => savePostDraft(env, must(m), postKey, data),
+  deletePostDraft: (env, m, [postKey]) => deletePostDraft(env, must(m), postKey),
 
   // --- Auth ---
   // appData rides along with the session so signing in costs one round-trip
@@ -100,6 +138,11 @@ export const handlers: Record<ActionName, Handler> = {
     const session = await setPasswordWithCode(env, String(email), String(code), String(pw));
     return { ...session, appData: await getAppData(env, session.profile).catch(() => null) };
   },
+  resetPasswordWithLink: async (env, _m, [token, pw, captcha]) => {
+    await verifyHuman(env, captcha, 'resetPasswordWithLink');
+    const session = await resetPasswordWithLink(env, String(token), String(pw));
+    return { ...session, appData: await getAppData(env, session.profile).catch(() => null) };
+  },
 
   // --- Own account ---
   getData: (env, m) => getAppData(env, must(m)),
@@ -107,6 +150,8 @@ export const handlers: Record<ActionName, Handler> = {
   getMyDebts: (env, m) => getMyDebts(env, must(m)),
   changePassword: (env, m, [oldPw, newPw]) => changePassword(env, must(m), String(oldPw), String(newPw)),
   updateMyBank: (env, m, [bank]) => updateMyBank(env, must(m), bank as never),
+  setMyAvatar: (env, m, [data]) => setMyAvatar(env, must(m), data),
+  removeMyAvatar: (env, m) => removeMyAvatar(env, must(m)),
   confirmMyPayment: (env, m, [billId]) => confirmMyPayment(env, must(m), Number(billId)),
   getMyCreatedBills: (env, m) => getMyCreatedBills(env, must(m)),
 
@@ -142,7 +187,8 @@ export const handlers: Record<ActionName, Handler> = {
   setMemberActive: (env, m, [memberId, active]) => setMemberActive(env, must(m), String(memberId), Boolean(active)),
   updateMemberInfo: (env, m, [memberId, fullName, email]) =>
     updateMemberInfo(env, must(m), String(memberId), String(fullName), String(email)),
-  adminInviteReset: (env, m, [memberId]) => adminInviteReset(env, must(m), String(memberId)),
+  addMembers: (env, m, [rows]) => addMembers(env, must(m), rows),
+  sendPasswordResetLinks: (env, m, [ids]) => sendPasswordResetLinks(env, must(m), ids),
 
   // --- Bills ---
   createBill: (env, m, [data]) => createBill(env, must(m), data as never),
@@ -171,7 +217,7 @@ export const handlers: Record<ActionName, Handler> = {
   getMyAttendance: (env, m) => getMyAttendance(env, must(m)),
 
   listTasks: (env, m, [since]) => listTasks(env, must(m), since),
-  getTask: (env, m, [id]) => getTask(env, must(m), Number(id)),
+  getTask: (env, m, [id, since]) => getTask(env, must(m), Number(id), since),
   createProject: (env, m, [data]) => createProject(env, must(m), data),
   updateProject: (env, m, [id, data]) => updateProject(env, must(m), Number(id), data),
   deleteProject: (env, m, [id]) => deleteProject(env, must(m), Number(id)),

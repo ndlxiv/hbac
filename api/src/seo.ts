@@ -1,4 +1,6 @@
-import { vnIso } from '@hbac/contract';
+import { articleSlugOf, postsFilterFor, vnIso, type PublicBoot } from '@hbac/contract';
+import { getPublishedPost, listPublishedPosts } from './domain/posts';
+import { getSiteContent } from './domain/site-content';
 import type { Env } from './env';
 import { isSecondaryHost, searchOrigin } from './sitemap';
 
@@ -17,6 +19,22 @@ import { isSecondaryHost, searchOrigin } from './sitemap';
  */
 
 const SITE = 'HBAC | HUST Business Analytics Club';
+
+/**
+ * The name Google shows above a result is the WebSite's `name` (short and
+ * stable: "HBAC"), with `alternateName` as what else people type for it
+ * ("hbac hust", decided 29/09/2026). og:site_name matches it.
+ */
+const SITE_NAME = 'HBAC';
+const ALTERNATE_NAMES = ['HUST Business Analytics Club', 'HBAC HUST', 'CLB Phân tích Kinh doanh HUST'];
+
+/** The university the club belongs to: ties "hbac" to "HUST" and "Bách khoa" for search engines. */
+const HUST = {
+  '@type': 'CollegeOrUniversity',
+  name: 'Đại học Bách khoa Hà Nội',
+  alternateName: ['Hanoi University of Science and Technology', 'HUST'],
+  url: 'https://hust.edu.vn/',
+};
 
 interface Meta {
   title: string;
@@ -41,7 +59,7 @@ const SAME_AS = [
 const DEFAULTS: Meta = {
   title: SITE,
   description:
-    'Câu lạc bộ học thuật về phân tích kinh doanh và dữ liệu tại Đại học Bách khoa Hà Nội. Workshop, dự án thực tế và cuộc thi HBAAC.',
+    'HBAC (HUST Business Analytics Club): câu lạc bộ học thuật về phân tích kinh doanh và dữ liệu tại Đại học Bách khoa Hà Nội (HUST). Workshop, dự án thực tế và cuộc thi HBAAC.',
   type: 'website',
 };
 
@@ -109,15 +127,16 @@ function structuredData(meta: Meta, pathname: string, origin: string, image: str
   const club = {
     '@type': 'Organization',
     name: 'HUST Business Analytics Club',
-    alternateName: 'HBAC',
+    alternateName: ['HBAC', 'HBAC HUST'],
     url: `${origin}/`,
     logo: `${origin}/logo/ava.png`,
+    parentOrganization: HUST,
     sameAs: SAME_AS,
   };
   if (pathname === '/') {
     return [
       { '@context': 'https://schema.org', ...club },
-      { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE, alternateName: 'HBAC', url: `${origin}/`, inLanguage: 'vi' },
+      { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, alternateName: ALTERNATE_NAMES, url: `${origin}/`, inLanguage: 'vi' },
     ];
   }
   if (meta.type === 'article') {
@@ -143,10 +162,32 @@ function structuredData(meta: Meta, pathname: string, origin: string, image: str
 /** JSON inside a <script> must not be able to close it. */
 const jsonForScript = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
 
+/**
+ * The first data of a public page (Plan AE 4.1): what the public actions would
+ * answer for it, so the page renders without a round trip to the API. Only
+ * public reads (site_content, published posts, through the same functions the
+ * public actions use). Best effort: without it the page asks the API, as before.
+ */
+async function bootFor(env: Env, url: URL): Promise<PublicBoot> {
+  const filter = postsFilterFor(url.pathname, url.searchParams);
+  const slug = articleSlugOf(url.pathname);
+  const [siteContent, posts, post] = await Promise.all([
+    getSiteContent(env).catch(() => undefined),
+    filter ? listPublishedPosts(env, filter).catch(() => undefined) : undefined,
+    // A draft or a missing slug throws a 404: no data, and the page shows its not-found state as before.
+    slug ? getPublishedPost(env, slug).catch(() => undefined) : undefined,
+  ]);
+  return {
+    ...(siteContent ? { siteContent } : {}),
+    ...(filter && posts ? { posts: { filter, data: posts } } : {}),
+    ...(slug && post ? { post: { slug, data: post } } : {}),
+  };
+}
+
 /** Rewrites the shell's title and social tags for the requested path. */
 export async function renderShellWithMeta(env: Env, request: Request, shell: Response): Promise<Response> {
   const url = new URL(request.url);
-  const meta = await metaFor(env, url.pathname);
+  const [meta, boot] = await Promise.all([metaFor(env, url.pathname), bootFor(env, url).catch((): PublicBoot => ({}))]);
   // Links and structured data name the address search engines should index,
   // whichever one was asked (the old workers.dev address serves the same pages).
   const origin = searchOrigin(env, url);
@@ -157,7 +198,7 @@ export async function renderShellWithMeta(env: Env, request: Request, shell: Res
   const tags = [
     `<title>${escapeAttr(meta.title)}</title>`,
     `<meta name="description" content="${escapeAttr(meta.description)}" />`,
-    `<meta property="og:site_name" content="${escapeAttr(SITE)}" />`,
+    `<meta property="og:site_name" content="${escapeAttr(SITE_NAME)}" />`,
     `<meta property="og:type" content="${meta.type}" />`,
     `<meta property="og:title" content="${escapeAttr(meta.title)}" />`,
     `<meta property="og:description" content="${escapeAttr(meta.description)}" />`,
@@ -168,7 +209,9 @@ export async function renderShellWithMeta(env: Env, request: Request, shell: Res
     ...structuredData(meta, url.pathname, origin, image).map((d) => `<script type="application/ld+json">${jsonForScript(d)}</script>`),
   ].join('\n    ');
 
-  const html = (await shell.text()).replace(/<title>.*?<\/title>/s, tags);
+  // Not executed (a data block), so the CSP's script hashes do not apply; `<` is escaped so it cannot close the tag.
+  const bootTag = Object.keys(boot).length ? `\n    <script type="application/json" id="hbac-boot">${jsonForScript(boot)}</script>` : '';
+  const html = (await shell.text()).replace(/<title>.*?<\/title>/s, tags + bootTag);
 
   // Cache briefly at the edge: crawlers and repeat visitors hit this a lot,
   // and an article's metadata changes rarely.

@@ -1,4 +1,4 @@
-import { ACTIONS, ACTION_NAMES, MEDIA_PATH_PREFIX, legacyPath, pathParams, type ActionName, type HttpMethod, type Me } from '@hbac/contract';
+import { ACTIONS, ACTION_NAMES, AVATAR_PATH_PREFIX, MEDIA_PATH_PREFIX, legacyPath, pathParams, type ActionName, type HttpMethod, type Me } from '@hbac/contract';
 import { Hono } from 'hono';
 import { logEvent } from './db/log';
 import type { LogLevel } from '@hbac/contract';
@@ -7,16 +7,19 @@ import type { Env } from './env';
 import { AppError, forbidden } from './lib/errors';
 import { handlers } from './routes/handlers';
 import { runScheduled } from './scheduled';
-import { serveMedia } from './media-serve';
+import { edgeCached } from './edge-cache';
+import { serveAvatar, serveMedia } from './media-serve';
 import { needsMeta, renderShellWithMeta } from './seo';
 import { robotsTxt, sitemapXml } from './sitemap';
 import { withCacheControl } from './cache';
-import { hostRedirect } from './host';
-import { verifyLiveTicket } from './lib/crypto';
+import { hostRedirect, withHsts } from './host';
+import { verifyLiveTicket, verifyTasksTicket } from './lib/crypto';
 import { liveEnabled, liveStub } from './live/push';
+import { openTaskSocket, tasksLiveOn } from './live/task-push';
 
 // The Durable Object class must be exported from the Worker's entry module.
 export { EventLive } from './live/event-live';
+export { TaskHub } from './live/task-hub';
 
 /**
  * One Worker serves the SPA and the API.
@@ -29,14 +32,27 @@ export { EventLive } from './live/event-live';
  *  rejected request came from. */
 const app = new Hono<{ Bindings: Env; Variables: { member: Me | null } }>();
 
+/** ctx.waitUntil when there is an execution context (not in plain tests). */
+function deferOn(c: { executionCtx: { waitUntil(p: Promise<unknown>): void } }, work: Promise<unknown>): void {
+  try {
+    c.executionCtx.waitUntil(work);
+  } catch {
+    // No execution context: the work runs on its own.
+  }
+}
+
 // http, www and (once enabled) the old workers.dev address move to the one
 // canonical address. Production only: wrangler dev presents requests as
 // http://<first route>, which would otherwise redirect to itself forever.
 app.use('*', async (c, next) => {
-  if (c.env.ENVIRONMENT !== 'production') return next();
-  const to = hostRedirect(new URL(c.req.url), c.req.method, c.env.CANONICAL_ORIGIN);
+  // Local development only is left alone: wrangler dev presents requests as http://<first route>.
+  // Staging too gets https (it served plain http before) and HSTS.
+  if (c.env.ENVIRONMENT === 'development') return next();
+  const url = new URL(c.req.url);
+  const to = hostRedirect(url, c.req.method, c.env.ENVIRONMENT === 'production' ? c.env.CANONICAL_ORIGIN : undefined);
   if (to) return c.redirect(to, 301);
   await next();
+  c.res = withHsts(c.res, url);
 });
 
 app.get('/api/health', (c) => c.json({ ok: true, environment: c.env.ENVIRONMENT }));
@@ -119,7 +135,12 @@ for (const name of ACTION_NAMES) {
     PATCH: (p, h) => app.patch(p, h),
     DELETE: (p, h) => app.delete(p, h),
   };
-  register[spec.method as HttpMethod](route, handle);
+  // Public reads are the same for everyone: served from the edge for 60 s (Plan AE 2.1).
+  const serve =
+    spec.auth === 'public' && spec.method === 'GET'
+      ? (c: any) => edgeCached(c.req.raw, { ttl: 60, defer: (w) => deferOn(c, w) }, () => handle(c))
+      : handle;
+  register[spec.method as HttpMethod](route, serve);
 }
 
 /**
@@ -173,7 +194,13 @@ app.onError(async (err, c) => {
 
 // Uploaded images: bytes from R2, not a JSON action, so registered by hand.
 // Under /public/ with the other anonymous routes (see rules/public-surface.md).
-app.on(['GET', 'HEAD'], `${MEDIA_PATH_PREFIX}*`, (c) => serveMedia(c.env, c.req.raw));
+// Content-addressed, so a stored copy is right forever (Plan AE 2.1).
+app.on(['GET', 'HEAD'], `${MEDIA_PATH_PREFIX}*`, (c) =>
+  edgeCached(c.req.raw, { ttl: 31_536_000, defer: (w) => deferOn(c, w) }, () => serveMedia(c.env, c.req.raw)));
+// Member pictures (Plan AA): same R2-only route, own prefix and key shape. A
+// short edge life, since a replaced or removed picture is deleted.
+app.on(['GET', 'HEAD'], `${AVATAR_PATH_PREFIX}*`, (c) =>
+  edgeCached(c.req.raw, { ttl: 3600, defer: (w) => deferOn(c, w) }, () => serveAvatar(c.env, c.req.raw)));
 
 /**
  * The live channel of an event (Plan T): a WebSocket, so not a JSON action and
@@ -188,6 +215,27 @@ app.get('/api/live/events/:eventId', async (c) => {
   if (!ok) return c.json({ success: false, error: 'AUTH_INVALID' }, 401);
   if (!(await liveEnabled(c.env))) return c.json({ success: false, error: 'Kênh trực tiếp đang tắt.' }, 503);
   return liveStub(c.env, eventId).fetch(c.req.raw);
+});
+
+/**
+ * The task board's live channel (Plan AJ 3.1): a WebSocket, registered by hand
+ * like the events'. NOT public: it opens only with a ticket listTasks gave a
+ * current member (2 minutes), and that member must still be current now.
+ * Upgraded requests go to the club's one TaskHub, tagged with the member.
+ */
+app.get('/api/live/tasks', async (c) => {
+  if (c.req.header('Upgrade') !== 'websocket') return c.json({ success: false, error: 'Cần kết nối WebSocket.' }, 426);
+  const memberId = await verifyTasksTicket(c.env.AUTH_SECRET, c.req.query('ticket') ?? '');
+  if (!memberId) return c.json({ success: false, error: 'AUTH_INVALID' }, 401);
+  const row = await c.env.DB.prepare(
+    `SELECT (SELECT 1 FROM members WHERE id = ? AND active = 1 AND status = 'active') AS current,
+            (SELECT value FROM system_config WHERE key = 'TASKS_LIVE_ENABLED') AS live`,
+  )
+    .bind(memberId)
+    .first<{ current: number | null; live: string | null }>();
+  if (!row?.current) return c.json({ success: false, error: 'AUTH_INVALID' }, 401);
+  if (!tasksLiveOn(c.env, row.live)) return c.json({ success: false, error: 'Kênh trực tiếp đang tắt.' }, 503);
+  return openTaskSocket(c.env, c.req.raw, memberId);
 });
 
 app.all('/api/*', (c) => c.json({ success: false, error: 'Không tìm thấy endpoint.' }, 404));
@@ -214,6 +262,10 @@ app.get('*', async (c) => {
     const shellUrl = new URL(c.req.url);
     shellUrl.pathname = '/index.html';
     const shell = await c.env.ASSETS.fetch(new Request(shellUrl, c.req.raw));
+    // The page is kept 60 s at the edge (Plan AE 2.1), keyed by the shell's own ETag as well, so
+    // a page stored before a deploy is never served pointing at scripts that deploy removed.
+    const build = shell.headers.get('ETag');
+    if (shell.ok && build) return edgeCached(c.req.raw, { ttl: 60, variant: build, defer: (w) => deferOn(c, w) }, () => renderShellWithMeta(c.env, c.req.raw, shell));
     if (shell.ok) return renderShellWithMeta(c.env, c.req.raw, shell);
   }
 

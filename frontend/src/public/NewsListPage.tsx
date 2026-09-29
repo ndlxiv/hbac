@@ -1,4 +1,4 @@
-import { CATEGORY_SLUGS, POST_CATEGORY_LABELS, categoryFromSlug, type PostCategory } from '@hbac/contract';
+import { CATEGORY_SLUGS, POST_CATEGORY_LABELS, categoryFromSlug, newsListFilter, type PostCategory } from '@hbac/contract';
 import { Inbox } from 'lucide-react';
 import { useEffect } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -37,11 +37,9 @@ export function NewsListPage() {
     }
   }, [category, raw, setParams]);
 
-  const filter = { ...(category === 'all' ? {} : { category }), limit: NEWS_PAGE_SIZE };
-  const { data, isPending, isFetching, isPlaceholderData } = usePublicPosts({
-    ...filter,
-    offset: ((page ?? 1) - 1) * NEWS_PAGE_SIZE,
-  });
+  // The same rule as the server's (postsFilterFor), so the list it put in the HTML is the one asked for here.
+  const listFilter = newsListFilter(category === 'all' ? null : category, page ?? 1);
+  const { data, isPending, isFetching, isPlaceholderData } = usePublicPosts(listFilter);
 
   const posts = data?.posts ?? [];
   const total = data?.total ?? 0;
@@ -50,7 +48,7 @@ export function NewsListPage() {
   // The next page is fetched while the reader is on this one, so the click is instant.
   const prefetch = usePrefetchPublicPosts();
   useEffect(() => {
-    if (page && page < pages) prefetch({ ...filter, offset: page * NEWS_PAGE_SIZE });
+    if (page && page < pages) prefetch(newsListFilter(category === 'all' ? null : category, page + 1));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, pages, category]);
 

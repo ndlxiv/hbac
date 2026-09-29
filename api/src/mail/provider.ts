@@ -11,6 +11,8 @@ export interface MailMessage {
   to: string;
   subject: string;
   html: string;
+  /** Plain-text alternative, sent next to the HTML when given. */
+  text?: string;
   fromName?: string;
 }
 
@@ -21,4 +23,6 @@ export type SendOutcome =
 export interface MailProvider {
   readonly name: string;
   send(message: MailMessage): Promise<void>;
+  /** Releases what several sends shared (an SMTP connection). */
+  close?(): Promise<void>;
 }

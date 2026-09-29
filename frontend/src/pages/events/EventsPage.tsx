@@ -1,10 +1,11 @@
 import { EVENT_KIND_LABEL } from '@hbac/contract';
-import { CalendarCheck, Loader2, MapPin, Plus, Radio, Users } from 'lucide-react';
+import { CalendarCheck, MapPin, Plus, Radio, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { wallTime } from '../../lib/format';
 import { useEvents } from '../../services/queries';
 import { EventEditor } from './EventEditor';
+import { Spinner } from '../../components/ui/Spinner';
 
 /** Events and meetings: the list, and creating one. Everything else is on the event's own page. */
 export function EventsPage() {
@@ -26,7 +27,7 @@ export function EventsPage() {
         </button>
       </div>
 
-      {isPending && <Loader2 size={22} className="mx-auto my-10 animate-spin text-brand-500" />}
+      {isPending && <Spinner />}
       {!isPending && (events?.length ?? 0) === 0 && (
         <p className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-400 dark:border-navy-700">Chưa có sự kiện nào</p>
       )}

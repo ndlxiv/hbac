@@ -159,9 +159,10 @@ describe('permissions', () => {
 describe('public endpoints', () => {
   const publicActions = () => ACTION_NAMES.filter((n) => ACTIONS[n].auth === 'public');
 
-  it('has exactly the six actions we intend to expose', () => {
-    // Three for authentication, two for reading published articles, one for
-    // the landing/HBAAC page copy (added 2026-09-25, see decisions.md).
+  it('has exactly the seven actions we intend to expose', () => {
+    // Four for authentication, two for reading published articles, one for
+    // the landing/HBAAC page copy (added 2026-09-25, see decisions.md). The
+    // fourth auth one, resetPasswordWithLink, was added 2026-09-29 (Plan AG).
     // Anything else appearing here is either a deliberate decision or a
     // mistake — and this test forces someone to decide which.
     expect(publicActions().sort()).toEqual([
@@ -170,8 +171,19 @@ describe('public endpoints', () => {
       'listPublishedPosts',
       'login',
       'requestPasswordCode',
+      'resetPasswordWithLink',
       'setPasswordWithCode',
     ]);
+  });
+
+  it('lets a reset link read only KV and the member it names', () => {
+    // The public end of a password-reset link: the link's hash in KV, then
+    // that one member by id. Never a list, never money.
+    const src = readFileSync(new URL('../src/domain/password-reset.ts', import.meta.url), 'utf8');
+    const pub = src.slice(src.indexOf('export async function resetPasswordWithLink'));
+    expect(pub).not.toMatch(/bills|splits|listMembers|SELECT \*/);
+    expect(pub.indexOf("env.CACHE.get(kLink(hash))")).toBeLessThan(pub.indexOf('getAuthRowById'));
+    expect(src).toMatch(/TTL_SECONDS: 15 \* 60/);
   });
 
   it('keeps every public read under /public/', () => {

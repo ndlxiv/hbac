@@ -13,17 +13,21 @@ import { BanksPanel } from './BanksPanel';
 import { MailSettingsPanel } from './MailSettingsPanel';
 import { MembersPanel } from './MembersPanel';
 import { RolesPanel } from './RolesPanel';
+import { Spinner } from '../../components/ui/Spinner';
 
 // The public-site editor is big and only for site.manage: its own chunk, fetched when the tab opens.
 const SiteContentPage = lazy(() => import('../site-content/SiteContentPage').then((m) => ({ default: m.SiteContentPage })));
+// Plan AF: the Google connection, with its mail-queries hooks, only when its tab opens.
+const GooglePanel = lazy(() => import('./GooglePanel').then((m) => ({ default: m.GooglePanel })));
 
-type TabKey = 'account' | 'system' | 'email' | 'banks' | 'site' | 'members' | 'roles';
+type TabKey = 'account' | 'system' | 'email' | 'google' | 'banks' | 'site' | 'members' | 'roles';
 
 /** Each tab and who sees it. Account is everyone's; the rest follow permissions. */
 const TABS: Array<{ key: TabKey; label: string; needs?: Permission[] }> = [
   { key: 'account', label: 'Tài khoản' },
   { key: 'system', label: 'Hệ thống', needs: ['settings.manage'] },
   { key: 'email', label: 'Email', needs: ['settings.manage'] },
+  { key: 'google', label: 'Google', needs: ['settings.manage'] },
   { key: 'banks', label: 'Ngân hàng', needs: ['settings.manage'] },
   // The landing and HBAAC copy, moved here from its own menu item (Plan X4).
   { key: 'site', label: 'Nội dung trang', needs: ['site.manage'] },
@@ -69,9 +73,14 @@ export function SettingsTab() {
       {tab === 'account' && <AccountSettings banks={appData?.banks ?? []} />}
       {tab === 'system' && <SystemTab />}
       {tab === 'email' && <MailSettingsPanel />}
+      {tab === 'google' && (
+        <Suspense fallback={<Spinner />}>
+          <GooglePanel />
+        </Suspense>
+      )}
       {tab === 'banks' && <BanksPanel />}
       {tab === 'site' && (
-        <Suspense fallback={<Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-500" />}>
+        <Suspense fallback={<Spinner />}>
           <SiteContentPage embedded />
         </Suspense>
       )}
@@ -116,7 +125,7 @@ function SystemTab() {
     }
   };
 
-  if (!form || !settings) return <Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-500" />;
+  if (!form || !settings) return <Spinner />;
 
   return (
     <div className="space-y-4">

@@ -304,6 +304,5 @@ có unit test:
 |---|---|---|---|
 | KV | `otp:<email>` | Mã OTP và số lần nhập sai | 10 phút |
 | KV | `otpcd:<email>` | Chặn gửi lại mã quá nhanh | 60 giây |
-| KV | `otpglobal:<giờ>` | Số mã OTP đã phát trong giờ (trần 30) | 1 giờ |
 | KV | `login:<email>` | Số lần đăng nhập sai (trần 5) | 15 phút |
 | R2 | `img/<32 ký tự hash>.<đuôi>` | Byte ảnh | Đến khi xoá; không xoá được khi còn bài dùng |

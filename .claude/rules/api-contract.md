@@ -23,8 +23,10 @@ table is maintained by hand.
   path segment.
 - **No two actions may share a method and path.** One would silently shadow the
   other at startup.
-- **Exactly six actions are `public`**: three for authentication, two for
-  reading published articles, one for the landing/HBAAC page copy. The list is asserted by name, so adding one
+- **Exactly seven actions are `public`**: four for authentication (the fourth,
+  `resetPasswordWithLink`, is the link in an administrator's password-reset mail,
+  added 29/09/2026), two for reading published articles, one for the landing/HBAAC
+  page copy. The list is asserted by name, so adding one
   fails the build. Anything else marked public is unauthenticated on the open
   internet; see [`public-surface.md`](public-surface.md).
 

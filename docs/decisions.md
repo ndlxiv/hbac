@@ -8,6 +8,81 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-29: Tasks in real time, simplified (Plan AJ)
+
+- Others' task changes and comments reach every open board in under a second,
+  through one Durable Object for the club (`TaskHub`), carrying the change itself.
+  Pushing content is allowed because every current member reads every project
+  (27/09/2026); alumni and locked members get no ticket and are disconnected.
+- The person acting sees comments, moves and deletes at once; edits and new
+  tasks wait for the server (about 0.3 s) so a refusal never loses what was typed.
+- Left out on purpose: who is viewing or typing, simultaneous editing of a
+  description (the last save wins, as before), offline editing, instant nav
+  counts (the 60 s poll stays). A project change only asks boards to read again.
+- Why: the board polled every 15 s and a write took 1.2 to 2 s, so people pressed
+  F5 all day and the feature was unusable with several people at once.
+
+## 2026-09-29: The check-in QR lives until the presentation is closed
+
+- The code shown on `/events/:id/present` works for as long as that screen is
+  open and dies only when it is closed. The 30 s life after the last keep-alive
+  is gone, and so is the keep-alive: the screen reads the list when it opens,
+  when its live socket (re)opens and when the code changes, and polls every 5 s
+  only while it has no live channel.
+- Why: a projector laptop that slept or lost Wi-Fi for half a minute silently
+  killed the code in front of a room of people, and the keep-alive was a
+  request every 5 to 15 s per open screen for nothing else.
+- Accepted: a tab that dies without closing (crash, battery) leaves its code
+  working until the screen is opened and closed again; a forwarded link works
+  for as long as the screen is up. A push lost in transit is no longer healed by
+  the next keep-alive; it shows on the next reconnect or reopen.
+
+## 2026-09-29: Members in Cài đặt, password-reset links, CSV import (Plan AG)
+
+- **"Gửi mã đặt mật khẩu" became "Gửi mail đặt lại mật khẩu".** The mail holds a
+  link; the member types a new password twice and is signed in. Needed a seventh
+  public action (`resetPasswordWithLink`), accepted on purpose.
+- **Only administrators send it**, always after a confirmation: a link that sets
+  someone's password is a way into their account. An admin-only permission
+  (`members.resetPassword`), so no custom role can carry it.
+- **The link lives 15 minutes** and works once.
+- **CSV only, fixed shape**: two columns, "Họ và tên" and "Mail". A file shaped
+  otherwise is refused whole. No XLSX.
+- Importing sends no mail (a 15-minute link would expire in an inbox); the people
+  added come back selected, and the administrator sends the links when ready.
+- Several members can be selected and acted on at once.
+
+## 2026-09-29: Mail to people outside the club, from lists and forms
+
+The club mails event registrants, partners and sponsors, applicants and HBAAC
+teams, under 300 people a time, so Gmail's daily limit is enough. Lists are
+pasted, CSV, or read from a Google Sheet; a watched Google Form sends a
+confirmation to whoever filled it and/or tells the organisers. The system reads
+the Sheet itself every five minutes (a service account) rather than an Apps
+Script webhook: each new form is set up by sharing the Sheet, with no code and
+no public endpoint; a few minutes' delay is accepted (Plan AB).
+
+## 2026-09-29: A better article editor, alignment without HTML
+
+Approved: alignment (a `:::center` block, never raw HTML, which stays off on
+the public pages), undo that works after toolbar edits, paste from Google Docs
+and Word keeping the formatting, tables/strikethrough/checklists, a link
+dialog, captions, word count, scheduled publishing on the hour, and drafts
+saved on the server as one types. A WYSIWYG editor storing HTML was rejected:
+heavy, and it would reopen the injection risk that disabling HTML closes
+(Plan Z).
+
+## 2026-09-29: No account-wide cap on sign-in codes
+
+- **The 30-codes-an-hour cap for the whole system is gone.** Once a year a whole
+  intake is added at once and everyone sets a password the same day; the cap
+  would have refused everyone after the thirtieth.
+- What still limits it: one code per address every 60 seconds, the bot check on
+  the sign-in screen (production), codes only ever sent to existing, unlocked
+  members, and the mail provider's own daily quota. The trade accepted: someone
+  getting past the bot check could spend that daily quota by asking for codes for
+  many members' addresses.
+
 ## 2026-09-28: Tools and automatic jobs moved to where they are used
 
 Out of Cài đặt: the debt report went to Thống kê → Quỹ (reports.view); resend

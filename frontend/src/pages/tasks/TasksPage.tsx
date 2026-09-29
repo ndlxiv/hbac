@@ -1,10 +1,11 @@
 import { canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
-import { Archive, ArchiveRestore, Eye, FolderPlus, Link2, Loader2, MessageSquare, Plus, Search, SquareKanban, Users, X } from 'lucide-react';
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { Archive, ArchiveRestore, Eye, FolderPlus, Link2, MessageSquare, Plus, Search, SquareKanban, Users, X } from 'lucide-react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useMediaQuery } from '../../hooks/use-media-query';
-import { useTasks } from '../../services/queries';
+import { setTasksLive, useKeepTasks, usePrefetchTasks, useTaskLiveHandlers, useTasks } from '../../services/queries';
+import { useTaskChannel } from './use-task-channel';
 import { ProjectEditor, useProjectArchiver } from './ProjectEditor';
 import { ProjectPicker } from './ProjectPicker';
 import { archiveHint, dueState, filterCards, groupByStatus, projectMeta, vnToday, type View } from './task-board';
@@ -13,9 +14,10 @@ import { TaskDialog } from './TaskDialog';
 import { TaskEditor } from './TaskEditor';
 import { useTaskMover } from './use-task-mover';
 import * as ui from '../../components/ui/styles';
+import { Spinner } from '../../components/ui/Spinner';
 
 /** Memoised: a drag, a column highlight or a refetch re-renders only the cards that changed. */
-const Card = memo(function Card({ card, projectName, today, dragging, locked, onOpen, onDragStart, onDragEnd }: {
+const Card = memo(function Card({ card, projectName, today, dragging, locked, onOpen, onWarm, onDragStart, onDragEnd }: {
   card: TaskCard;
   /** Shown in "Việc của tôi", where cards from several projects sit together. */
   projectName: string | null;
@@ -24,12 +26,22 @@ const Card = memo(function Card({ card, projectName, today, dragging, locked, on
   /** In an archived project: opens, never drags. */
   locked: boolean;
   onOpen: (id: number) => void;
+  /** Reads the task ahead (Plan AK 2): pointed at for a moment, pressed, or focused. */
+  onWarm: (id: number) => void;
   onDragStart: (id: number) => void;
   onDragEnd: () => void;
 }) {
+  // A pointer passing over the board is not interest; resting on a card for 150 ms is.
+  const rest = useRef(0);
   return (
     <button
       type="button"
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') rest.current = window.setTimeout(() => onWarm(card.id), 150);
+      }}
+      onPointerLeave={() => window.clearTimeout(rest.current)}
+      onPointerDown={() => onWarm(card.id)}
+      onFocus={() => onWarm(card.id)}
       draggable={!locked}
       onDragStart={(e) => {
         e.dataTransfer.effectAllowed = 'move';
@@ -84,6 +96,13 @@ const chip = (on: boolean) =>
  */
 export function TasksPage() {
   const { data: board, isPending } = useTasks();
+  // The next visit shows this board (and the tasks opened) at once (Plan AK 1).
+  useKeepTasks();
+  // Changes by others arrive the moment they are made (Plan AJ); the board polls only as a safety net meanwhile.
+  const liveHandlers = useTaskLiveHandlers();
+  const live = useTaskChannel(board?.liveTicket, { message: liveHandlers.message, down: liveHandlers.catchUp, up: liveHandlers.catchUp });
+  useEffect(() => setTasksLive(live), [live]);
+  useEffect(() => () => setTasksLive(false), []);
   const cards = board?.cards;
   const projects = useMemo(() => board?.projects ?? [], [board]);
   const { member, can } = useAuth();
@@ -157,6 +176,7 @@ export function TasksPage() {
     [setParams],
   );
   const open = useCallback((id: number) => setParam('task', String(id)), [setParam]);
+  const prefetch = usePrefetchTasks();
   const close = () => setParam('task', null, true);
   const endDrag = useCallback(() => {
     setDragId(null);
@@ -183,6 +203,7 @@ export function TasksPage() {
         dragging={dragId === c.id}
         locked={archivedIds.has(c.projectId)}
         onOpen={open}
+        onWarm={prefetch.task}
         onDragStart={setDragId}
         onDragEnd={endDrag}
       />
@@ -198,6 +219,15 @@ export function TasksPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
           <SquareKanban size={20} className="text-brand-600 dark:text-brand-400" /> Công việc
+          {/* Green: others' changes show the moment they are made. Grey: reconnecting, the board refreshes every 15 s meanwhile. */}
+          {!isPending && (
+            <span
+              data-testid="tasks-live"
+              data-live={live}
+              title={live ? 'Cập nhật tức thì' : 'Đang kết nối lại, bảng vẫn tự cập nhật mỗi 15 giây'}
+              className={`h-2 w-2 rounded-full ${live ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-navy-600'}`}
+            />
+          )}
         </h2>
         <div className="flex items-center gap-2">
           {!isPending && <TaskSearch value={q} onChange={setQ} />}
@@ -209,7 +239,7 @@ export function TasksPage() {
         </div>
       </div>
 
-      {isPending && <Loader2 size={22} className="mx-auto my-10 animate-spin text-brand-500" />}
+      {isPending && <Spinner />}
 
       {!isPending && (
         <>

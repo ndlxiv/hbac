@@ -1,6 +1,6 @@
 import type { Project, TaskCard } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { archiveHint, dueState, filterCards, groupByStatus, initial, projectMeta, shortDate, vnToday } from './task-board';
+import { archiveHint, dueState, filterCards, groupByStatus, projectMeta, shortDate, vnToday } from './task-board';
 
 const person = (memberId: string, fullName: string) => ({ memberId, fullName });
 const card = (over: Partial<TaskCard>): TaskCard => ({
@@ -104,10 +104,5 @@ describe('dates', () => {
   it('reads today in Vietnam time and formats short dates', () => {
     expect(vnToday(Date.parse('2026-09-27T18:00:00Z'))).toBe('2026-09-28');
     expect(shortDate('2026-10-05')).toBe('05/10');
-  });
-
-  it('takes the given name for an avatar', () => {
-    expect(initial('Lê Minh Cường')).toBe('C');
-    expect(initial('  ')).toBe('?');
   });
 });

@@ -3,13 +3,14 @@ import { legacyPath } from '@hbac/contract';
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AppSkeleton } from './components/AppSkeleton';
+import { Avatar } from './components/ui/Avatar';
 import { NavIcon } from './components/ui/NavIcon';
 import { ThemeToggle } from './components/ui/ThemeToggle';
 import { useAuth } from './contexts/auth';
 import { NotificationBell } from './pages/notifications/NotificationBell';
 import { navFor, paths, type NavItem } from './routes/paths';
 import { useSidebarState } from './routes/sidebar-state';
-import { useMyProfile, usePendingCounts } from './services/queries';
+import { useMyProfile, usePendingCounts, usePrefetchTasks } from './services/queries';
 import { prefetchMemberArea } from './routes/lazy-pages';
 import * as ui from './components/ui/styles';
 
@@ -25,6 +26,9 @@ const BAR_ORDER: NavItem['key'][] = ['portal', 'tasks', 'approvals', 'dashboard'
  * router, which is why it had grown to 475 lines.
  */
 export function AppLayout() {
+  const prefetchTasks = usePrefetchTasks();
+  // Công việc reads its board ahead the moment it is pointed at, touched or tabbed to (Plan AK 2).
+  const warm = (key: string) => (key === 'tasks' ? { onPointerEnter: prefetchTasks.board, onTouchStart: prefetchTasks.board, onFocus: prefetchTasks.board } : {});
   const auth = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -167,6 +171,7 @@ export function AppLayout() {
             <NavLink
               key={item.key}
               to={item.path}
+              {...warm(item.key)}
               title={narrow ? item.label : undefined}
               className={({ isActive }) => sidebarLinkClass(isActive)}
             >
@@ -201,11 +206,17 @@ export function AppLayout() {
           ) : (
             <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-2.5 dark:bg-white/5">
               <div className="flex min-w-0 items-center gap-2">
-                <div
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${isAdministrator ? 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' : 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300'}`}
-                >
-                  {isAdministrator ? <ShieldCheck size={16} /> : <User size={16} />}
-                </div>
+                {auth.member.avatarUrl ? (
+                  <NavLink to={`/members/${auth.member.memberId}`} title="Hồ sơ của bạn" className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60">
+                    <Avatar name={auth.member.fullName} url={auth.member.avatarUrl} className="h-8 w-8 text-xs" />
+                  </NavLink>
+                ) : (
+                  <div
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${isAdministrator ? 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' : 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300'}`}
+                  >
+                    {isAdministrator ? <ShieldCheck size={16} /> : <User size={16} />}
+                  </div>
+                )}
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold text-slate-700 dark:text-slate-100">{auth.member.fullName}</p>
                   <p className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-400" title={auth.member.roles?.map((r) => r.name).join(', ')}>
@@ -290,6 +301,7 @@ export function AppLayout() {
               <NavLink
                 key={item.key}
                 to={item.path}
+                {...warm(item.key)}
                 className={({ isActive }) =>
                   `flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                     isActive ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
@@ -323,6 +335,7 @@ export function AppLayout() {
                 <NavLink
                   key={item.key}
                   to={item.path}
+                  {...warm(item.key)}
                   className={({ isActive }) =>
                     `flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-center text-xs font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                       isActive

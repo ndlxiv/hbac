@@ -1,25 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { PRESENT_TTL_MS, attendanceStatus, codeIsLive, inAudience, newPresentCode, sanitizeEvent } from '../src/domain/checkin';
+import { attendanceStatus, codeIsLive, inAudience, newPresentCode, sanitizeEvent } from '../src/domain/checkin';
 
 describe('codeIsLive: the QR works only while it is being shown', () => {
-  const now = 1_000_000;
-  const stored = { code: 'abc123XYZ', seenMs: now - 5_000 };
+  const stored = 'abc123XYZ';
 
-  it('accepts the code on screen', () => {
-    expect(codeIsLive('abc123XYZ', stored, now)).toBe(true);
+  it('accepts the code on screen, however long ago the screen last spoke', () => {
+    expect(codeIsLive('abc123XYZ', stored)).toBe(true);
   });
 
   it('refuses once the screen is closed', () => {
-    expect(codeIsLive('abc123XYZ', { code: null, seenMs: null }, now)).toBe(false);
-  });
-
-  it('refuses once the screen has gone quiet (sleep, lost network)', () => {
-    expect(codeIsLive('abc123XYZ', { code: 'abc123XYZ', seenMs: now - PRESENT_TTL_MS - 1 }, now)).toBe(false);
+    expect(codeIsLive('abc123XYZ', null)).toBe(false);
   });
 
   it('refuses any other code, including an old one', () => {
-    expect(codeIsLive('abc123XYy', stored, now)).toBe(false);
-    expect(codeIsLive('', stored, now)).toBe(false);
+    expect(codeIsLive('abc123XYy', stored)).toBe(false);
+    expect(codeIsLive('', stored)).toBe(false);
   });
 
   it('makes long, unguessable, URL-safe codes that differ each time', () => {

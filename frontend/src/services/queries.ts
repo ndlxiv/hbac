@@ -1,11 +1,15 @@
 import type {
-  ActivityPeriod, AnnouncementInput, BillAction, DocInput, BankInput, EventInput, ProjectInput, TaskBoard, TaskInput, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, Me, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
 import { qk } from './keys';
+import { every } from '../lib/jitter';
+import { applyToBoard, applyToDetail, fromCard, refreshNeeded, type HeldDetail } from '../lib/task-changes';
+import { keepBoard, keepDetail, readKeptBoard, readKeptDetail } from '../lib/task-store';
 
 /**
  * Data access for the screens.
@@ -29,6 +33,38 @@ export function useAppData() {
     // Members, banks and settings change rarely; refetching on every mount
     // just adds latency to tab switches.
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** Each member's picture by id (Plan AA), from the members list the app already holds: no request per face. */
+export function useAvatarOf(): (memberId: string | number | null | undefined) => string | null {
+  const { data } = useAppData();
+  const byId = useMemo(() => new Map((data?.members ?? []).map((m) => [m.memberId, m.avatarUrl])), [data]);
+  return useCallback((memberId) => (memberId == null ? null : (byId.get(String(memberId)) ?? null)), [byId]);
+}
+
+export function useAdoptProfile(): (profile: Me) => void {
+  const qc = useQueryClient();
+  const { setMember } = useAuth();
+  return useCallback(
+    (profile: Me) => {
+      qc.setQueryData(qk.me, profile);
+      setMember(profile);
+    },
+    [qc, setMember],
+  );
+}
+
+/** Saves or removes the caller's own picture, then shows it everywhere: their profile, and the members list the faces come from. */
+export function useSetMyAvatar() {
+  const qc = useQueryClient();
+  const adopt = useAdoptProfile();
+  return useMutation({
+    mutationFn: (dataBase64: string | null) => (dataBase64 ? api().setMyAvatar({ dataBase64 }) : api().removeMyAvatar()),
+    onSuccess: (profile) => {
+      adopt(profile);
+      return Promise.all([qc.invalidateQueries({ queryKey: qk.appData }), qc.invalidateQueries({ queryKey: ['members'] })]);
+    },
   });
 }
 
@@ -121,7 +157,7 @@ export function usePendingCounts() {
     queryFn: () => api().getPendingCounts(),
     enabled: Boolean(token),
     // Drives the nav dot, so it should not go stale while the app is open.
-    refetchInterval: 60_000,
+    refetchInterval: every(60_000),
   });
 }
 
@@ -208,7 +244,7 @@ export function useMyProfile() {
     queryKey: qk.me,
     queryFn: () => api().getMyProfile(),
     enabled: Boolean(token),
-    refetchInterval: 5 * 60_000,
+    refetchInterval: every(5 * 60_000),
     // Off app-wide, but this is the one query where coming back to the tab is
     // exactly when a stale answer would show the wrong nav.
     refetchOnWindowFocus: true,
@@ -338,6 +374,31 @@ export function useSetMemberRoles() {
     mutationFn: (v: { memberId: string; roleIds: number[] }) => api().setMemberRoles(v.memberId, v.roleIds),
     onSuccess: invalidate,
   });
+}
+
+/**
+ * Members in Cài đặt (Plan AG): the calls a bulk action makes one member at a
+ * time, and one refresh at the end rather than one per member.
+ */
+export function useMemberAdmin() {
+  const qc = useQueryClient();
+  return useMemo(
+    () => ({
+      sendResetLinks: (memberIds: string[]) => api().sendPasswordResetLinks(memberIds),
+      addMembers: (rows: NewMemberInput[]) => api().addMembers(rows),
+      setRoles: (memberId: string, roleIds: number[]) => api().setMemberRoles(memberId, roleIds),
+      setActive: (memberId: string, active: boolean) => api().setMemberActive(memberId, active),
+      setStatus: (memberId: string, status: MemberStatus) => api().setMemberStatus(memberId, status, ''),
+      refresh: () =>
+        Promise.all([
+          qc.invalidateQueries({ queryKey: qk.appData }),
+          qc.invalidateQueries({ queryKey: qk.roles }),
+          qc.invalidateQueries({ queryKey: ['members'] }),
+          qc.invalidateQueries({ queryKey: qk.me }),
+        ]),
+    }),
+    [qc],
+  );
 }
 
 /** Member roster changes must refresh the bootstrap payload every screen reads. */
@@ -665,6 +726,30 @@ export function usePostForEdit(postId: number | null) {
   return useQuery({ queryKey: qk.postEdit(postId ?? 0), queryFn: () => api().getPostForEdit(postId!), enabled: postId !== null && can('posts.manage') });
 }
 
+/** Publish a draft on the hour, or cancel that (at = null), Plan Z. */
+export function useSchedulePost() {
+  const invalidate = useInvalidatePosts();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { postId: number; at: string | null }) => api().schedulePost(v.postId, v.at),
+    onSuccess: (_r, v) => Promise.all([invalidate(), qc.invalidateQueries({ queryKey: qk.postEdit(v.postId) })]),
+  });
+}
+
+/** The author's working copy on the server ('new' or a post id), read once when the editor opens. */
+export function usePostDraft(postKey: string) {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.postDraft(postKey), queryFn: () => api().getPostDraft(postKey), enabled: can('posts.manage'), staleTime: Infinity, gcTime: 0 });
+}
+
+export function useSavePostDraft() {
+  return useMutation({ mutationFn: (v: { postKey: string; data: PostDraftData }) => api().savePostDraft(v.postKey, v.data) });
+}
+
+export function useDeletePostDraft() {
+  return useMutation({ mutationFn: (postKey: string) => api().deletePostDraft(postKey) });
+}
+
 export function useCreatePost() {
   const invalidate = useInvalidatePosts();
   return useMutation({ mutationFn: (data: PostInput) => api().createPost(data), onSuccess: invalidate });
@@ -698,9 +783,26 @@ export function useEvents() {
   return useQuery({ queryKey: qk.events, queryFn: () => api().listEvents(), enabled: can('events.manage') });
 }
 
-/** The report; refreshed every few seconds while its page is open (poll), so check-ins appear as they happen. */
-export function useEvent(id: number, poll = true) {
-  return useQuery({ queryKey: qk.event(id), queryFn: () => api().getEvent(id), refetchInterval: poll ? 5000 : false });
+/**
+ * Puts a change pushed on the live channel into the cached report (Plan AE 4.2).
+ * `apply` returns null when the change cannot be placed; false tells the page to read the report again.
+ */
+export function useEventPush(id: number) {
+  const qc = useQueryClient();
+  return (apply: (detail: EventDetail) => EventDetail | null): boolean => {
+    const current = qc.getQueryData<EventDetail>(qk.event(id));
+    const next = current ? apply(current) : null;
+    if (next) qc.setQueryData(qk.event(id), next);
+    return Boolean(next);
+  };
+}
+
+/**
+ * The report. Polled every 5 s while its page is open, or every 30 s while the
+ * page hears check-ins on the live channel (Plan AE 4.2); false: not polled.
+ */
+export function useEvent(id: number, pollMs: number | false = 5000) {
+  return useQuery({ queryKey: qk.event(id), queryFn: () => api().getEvent(id), refetchInterval: pollMs ? every(pollMs) : false });
 }
 
 export function useSaveEvent() {
@@ -750,23 +852,58 @@ export function useEmailAnnouncement() {
 // --- Tasks (Kanban) ---------------------------------------------------------
 
 /**
- * The board. Refreshed every 15 s while the tab is visible and when the member
+ * Whether the board's live channel is up (Plan AJ 3.4). Every board and open
+ * task query polls to match: every 2 minutes as a safety check while changes
+ * are pushed, every 15 s as before while they are not.
+ */
+let tasksLive = false;
+const tasksLiveListeners = new Set<() => void>();
+export function setTasksLive(on: boolean): void {
+  if (tasksLive === on) return;
+  tasksLive = on;
+  for (const l of tasksLiveListeners) l();
+}
+export function useTasksLive(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      tasksLiveListeners.add(l);
+      return () => tasksLiveListeners.delete(l);
+    },
+    () => tasksLive,
+  );
+}
+const taskPoll = (q: { state: { dataUpdatedAt: number } }) => every(tasksLive ? 120_000 : 15_000)(q);
+
+/**
+ * The board. Refreshed while the tab is visible (taskPoll) and when the member
  * comes back to it, so a card someone else moved shows up without a reload.
  */
-export function useTasks() {
-  const { token, isAlumni } = useAuth();
-  const qc = useQueryClient();
-  return useQuery({
+/** The board's query, shared by the page and by prefetching (Plan AK 2) so both read and keep it the same way. */
+function tasksQuery(qc: QueryClient, me: string) {
+  return {
     queryKey: qk.tasks,
     // Send the revision we hold: an unchanged board answers with no cards, and
     // returning the same object means nothing on screen re-renders.
-    queryFn: async () => {
+    queryFn: async (): Promise<TaskBoard> => {
       const held = qc.getQueryData<TaskBoard>(qk.tasks);
       const next = await api().listTasks(held?.cards ? held.rev : null);
-      return next.cards || !held ? next : held;
+      // Unchanged: keep the cards, take the fresh ticket for the live channel.
+      return next.cards || !held ? next : { ...held, liveTicket: next.liveTicket };
     },
+    // What this browser remembers (Plan AK 1) shows at once. Dated 0, so it is never "fresh"
+    // (the app's 30 s staleTime would otherwise trust a board kept seconds ago) and is read again at once.
+    initialData: () => (me ? readKeptBoard(me)?.data : undefined),
+    initialDataUpdatedAt: 0,
+  };
+}
+
+export function useTasks() {
+  const { token, isAlumni, member } = useAuth();
+  const qc = useQueryClient();
+  return useQuery({
+    ...tasksQuery(qc, member?.memberId ?? ''),
     enabled: Boolean(token) && !isAlumni,
-    refetchInterval: 15_000,
+    refetchInterval: taskPoll,
     refetchOnWindowFocus: true,
   });
 }
@@ -793,61 +930,232 @@ export function useArchiveProject() {
   });
 }
 
+/** One task's query, shared by its dialog and by prefetching (Plan AK 2). */
+function taskQuery(qc: QueryClient, id: number, me: string) {
+  return {
+    queryKey: qk.task(id),
+    // Sends the board revision it holds; "unchanged" keeps what is on screen (Plan AE 3.3).
+    queryFn: async (): Promise<HeldDetail> => {
+      const held = qc.getQueryData<HeldDetail>(qk.task(id));
+      const r = await api().getTask(id, held?.rev ?? null);
+      return 'unchanged' in r ? held! : r;
+    },
+    // A task opened recently is remembered whole (Plan AK 1): shown at once, then read again.
+    initialData: () => (me ? readKeptDetail(me, id)?.data : undefined),
+    initialDataUpdatedAt: 0,
+  };
+}
+
 export function useTask(id: number | null) {
+  const qc = useQueryClient();
+  const me = useAuth().member?.memberId ?? '';
   return useQuery({
-    queryKey: qk.task(id ?? 0),
-    queryFn: () => api().getTask(id!),
+    ...taskQuery(qc, id ?? 0, me),
     enabled: id !== null,
-    refetchInterval: 15_000,
-    refetchOnWindowFocus: true,
+    // Opened from the board: its card shows at once while the rest is read (Plan AJ 2.4).
+    placeholderData: () => {
+      const card = qc.getQueryData<TaskBoard>(qk.tasks)?.cards?.find((c) => c.id === id);
+      return card ? fromCard(card) : undefined;
+    },
+    // A task known to be deleted is not asked for again.
+    refetchInterval: (q) => (q.state.data?.deleted ? false : taskPoll(q)),
+    refetchOnWindowFocus: (q) => !q.state.data?.deleted,
   });
 }
 
-/** After any task change: the board, the open task and the nav count. */
+/**
+ * Reading ahead (Plan AK 2): the board when the member points at, touches or
+ * tabs to Công việc in the menu, a task when they point at or press its card.
+ * Nothing is read that is still fresh (the app's 30 s staleTime), so sweeping
+ * the pointer over the menu or the board costs at most one read each.
+ */
+export function usePrefetchTasks() {
+  const qc = useQueryClient();
+  const { member, isAlumni } = useAuth();
+  const me = member?.memberId ?? '';
+  return useMemo(
+    () => ({
+      board: () => {
+        if (me && !isAlumni) void qc.prefetchQuery(tasksQuery(qc, me));
+      },
+      task: (id: number) => {
+        if (me && !isAlumni) void qc.prefetchQuery(taskQuery(qc, id, me));
+      },
+    }),
+    [qc, me, isAlumni],
+  );
+}
+
+/**
+ * Remembers the board and the tasks opened (Plan AK 1), a second after they
+ * change, so the next visit shows them at once. Mounted by the task page.
+ */
+export function useKeepTasks(): void {
+  const qc = useQueryClient();
+  const me = useAuth().member?.memberId ?? '';
+  useEffect(() => {
+    if (!me) return;
+    let timer = 0;
+    const dirty = new Set<number | 'board'>();
+    const flush = () => {
+      timer = 0;
+      for (const d of dirty) {
+        if (d === 'board') keepBoard(me, qc.getQueryData<TaskBoard>(qk.tasks));
+        else {
+          const detail = qc.getQueryData<HeldDetail>(qk.task(d));
+          if (detail) keepDetail(me, detail);
+        }
+      }
+      dirty.clear();
+    };
+    const stop = qc.getQueryCache().subscribe((e) => {
+      const key = e.query.queryKey;
+      if (e.type !== 'updated' || key[0] !== qk.tasks[0]) return;
+      dirty.add(key.length === 1 ? 'board' : Number(key[1]));
+      if (!timer) timer = window.setTimeout(flush, 1000);
+    });
+    return () => {
+      stop();
+      if (timer) {
+        window.clearTimeout(timer);
+        flush();
+      }
+    };
+  }, [qc, me]);
+}
+
+/** After a project change: the board, the open task and the nav count, read again. */
 function useInvalidateTasks() {
   const qc = useQueryClient();
   return () => Promise.all([qc.invalidateQueries({ queryKey: qk.tasks }), qc.invalidateQueries({ queryKey: qk.pendingCounts })]);
 }
 
+/**
+ * After a task write (Plan AJ 2.3): the change it answered goes straight into
+ * the board and the open task, instead of reading the whole board again; only
+ * the nav count is read. Returns true when the board had missed a change in
+ * between (someone else wrote meanwhile): it is then read again.
+ */
+export function useApplyTaskChange() {
+  const qc = useQueryClient();
+  return useCallback(
+    (change: TaskChange, own = true): boolean => {
+      let gap = false;
+      qc.setQueryData<TaskBoard>(qk.tasks, (b) => {
+        if (!b) return b;
+        const r = applyToBoard(b, change);
+        gap = r.gap;
+        return r.board;
+      });
+      const id = change.kind === 'task' ? change.task.id : change.taskId;
+      const held = qc.getQueryData<HeldDetail>(qk.task(id));
+      if (held) {
+        const next = applyToDetail(held, change);
+        // Deleted: kept, marked, so an open dialog says so instead of reading it again.
+        qc.setQueryData<HeldDetail>(qk.task(id), next ?? { ...held, deleted: true });
+      }
+      // A missed change: the board and any open task are read again (one read, however many gaps arrive together).
+      if (gap) void qc.invalidateQueries({ queryKey: qk.tasks }, { cancelRefetch: false });
+      // Someone else's change leaves the nav count to its own 60 s poll: 40 open boards must not all ask at once.
+      if (own) void qc.invalidateQueries({ queryKey: qk.pendingCounts });
+      return gap;
+    },
+    [qc],
+  );
+}
+
+/**
+ * What the board's live channel says, applied (Plan AJ 3.4): a change goes in
+ * like one's own answer; a refresh reads the board again if it is behind.
+ * `catchUp` reads the board and any open task again, for a socket that
+ * dropped or has just opened.
+ */
+export function useTaskLiveHandlers() {
+  const qc = useQueryClient();
+  const apply = useApplyTaskChange();
+  const catchUp = useCallback(() => void qc.invalidateQueries({ queryKey: qk.tasks }, { cancelRefetch: false }), [qc]);
+  const message = useCallback(
+    (m: TaskLiveMessage) => {
+      if (m.kind !== 'refresh') apply(m, false);
+      else if (refreshNeeded(qc.getQueryData<TaskBoard>(qk.tasks), m.rev)) catchUp();
+    },
+    [qc, apply, catchUp],
+  );
+  return { message, catchUp };
+}
+
 export function useSaveTask() {
-  const invalidate = useInvalidateTasks();
+  const apply = useApplyTaskChange();
   return useMutation({
     // A new task goes into a project; an existing one stays in its own.
     mutationFn: ({ id, projectId, data }: { id: number | null; projectId: number; data: TaskInput }) =>
       id === null ? api().createTask(projectId, data) : api().updateTask(id, data),
-    onSuccess: invalidate,
+    onSuccess: (change) => void apply(change),
   });
 }
 
-export function useDeleteTask() {
+/**
+ * The card leaves the board at once (Plan AJ 2.2); refused, it comes back and
+ * the board is read again. `on` reports the outcome even after the dialog that
+ * asked has closed (a call's own callbacks would not run once it unmounts).
+ */
+export function useDeleteTask(on: { done?: () => void; failed?: (e: unknown) => void } = {}) {
+  const qc = useQueryClient();
   const invalidate = useInvalidateTasks();
-  return useMutation({ mutationFn: (id: number) => api().deleteTask(id), onSuccess: invalidate });
+  const apply = useApplyTaskChange();
+  return useMutation({
+    mutationFn: (id: number) => api().deleteTask(id),
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: qk.tasks, exact: true });
+      const card = qc.getQueryData<TaskBoard>(qk.tasks)?.cards?.find((c) => c.id === id);
+      qc.setQueryData<TaskBoard>(qk.tasks, (b) => (b?.cards ? { ...b, cards: b.cards.filter((c) => c.id !== id) } : b));
+      return { card };
+    },
+    onSuccess: (change) => {
+      apply(change);
+      on.done?.();
+    },
+    onError: (e, id, ctx) => {
+      on.failed?.(e);
+      const card = ctx?.card;
+      if (card) qc.setQueryData<TaskBoard>(qk.tasks, (b) => (b?.cards && !b.cards.some((c) => c.id === id) ? { ...b, cards: [card, ...b.cards] } : b));
+      void invalidate();
+    },
+  });
 }
 
 /** Moves the card at once (a drop should not wait for the network) and puts it back if the server refuses. */
 export function useMoveTask() {
   const qc = useQueryClient();
   const invalidate = useInvalidateTasks();
+  const apply = useApplyTaskChange();
+  // The card and the open task show the new column at once; only this task is touched, so a
+  // refusal puts back just its column and nothing else that changed meanwhile.
+  const setStatus = (id: number, status: TaskMove['to']) => {
+    qc.setQueryData<TaskBoard>(qk.tasks, (b) => (b?.cards ? { ...b, cards: b.cards.map((c) => (c.id === id ? { ...c, status } : c)) } : b));
+    qc.setQueryData<HeldDetail>(qk.task(id), (d) => (d ? { ...d, task: { ...d.task, status } } : d));
+  };
   return useMutation({
     mutationFn: ({ id, move }: { id: number; move: TaskMove }) => api().moveTask(id, move),
     onMutate: async ({ id, move }) => {
-      await qc.cancelQueries({ queryKey: qk.tasks, exact: true });
-      const before = qc.getQueryData<TaskBoard>(qk.tasks);
-      qc.setQueryData<TaskBoard>(qk.tasks, (b) =>
-        b?.cards ? { ...b, cards: b.cards.map((c) => (c.id === id ? { ...c, status: move.to } : c)) } : b,
-      );
-      return { before };
+      await Promise.all([qc.cancelQueries({ queryKey: qk.tasks, exact: true }), qc.cancelQueries({ queryKey: qk.task(id), exact: true })]);
+      setStatus(id, move.to);
     },
-    onError: (_e, _v, ctx) => {
-      if (ctx?.before) qc.setQueryData(qk.tasks, ctx.before);
+    onSuccess: (change) => void apply(change),
+    // Refused (someone moved it first, a rule): back where it was, and the board read again.
+    onError: (_e, { id, move }) => {
+      setStatus(id, move.from);
+      void invalidate();
     },
-    onSettled: invalidate,
   });
 }
 
 export function useCommentTask() {
-  const invalidate = useInvalidateTasks();
-  return useMutation({ mutationFn: ({ id, body }: { id: number; body: string }) => api().commentTask(id, body), onSuccess: invalidate });
+  const apply = useApplyTaskChange();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: string }) => api().commentTask(id, body),
+    onSuccess: (change) => void apply(change),
+  });
 }
 
 // --- Documents (Plan S) ---

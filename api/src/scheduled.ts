@@ -1,8 +1,11 @@
 import { loadConfig, getConfigValue } from './db/config';
 import { logEvent } from './db/log';
 import { remindBill } from './domain/notify';
-import { HOURLY_CRON, jobsDue, remindGapHours, vnHour } from './domain/schedule';
+import { HOURLY_CRON, MAIL_CRON, jobsDue, remindGapHours, vnHour } from './domain/schedule';
+import { CRON_ROUND, drainQueue, purgeOldRecipients } from './domain/campaigns';
+import { checkForms, formComposer } from './domain/mail-forms';
 import { remindTasksDue } from './domain/tasks';
+import { publishDuePosts } from './domain/posts';
 import type { Env } from './env';
 import type { ScheduleJob } from '@hbac/contract';
 import { vnDate } from '@hbac/contract';
@@ -24,9 +27,22 @@ export interface JobResult {
  * what Cài đặt shows as the last run.
  */
 export async function runScheduled(cron: string, env: Env, nowMs = Date.now()): Promise<void> {
+  if (cron === MAIL_CRON) return mailTick(env);
   if (cron !== HOURLY_CRON) {
     console.warn('unrecognised cron schedule:', cron);
     return;
+  }
+  // People outside the club in the mail queue are kept 90 days.
+  try {
+    await purgeOldRecipients(env);
+  } catch (e) {
+    console.warn('mail purge failed:', e);
+  }
+  // Articles scheduled for this hour go public whatever the jobs' switches say (Plan Z).
+  try {
+    await publishDuePosts(env);
+  } catch (e) {
+    console.warn('scheduled posts failed:', e);
   }
   const cfg = await loadConfig(env.DB);
   const today = vnDate(nowMs);
@@ -135,3 +151,16 @@ export async function sendApprovalDigest(env: Env): Promise<JobResult> {
   const result = await sendBatch(env, messages);
   return { ok: result.failed === 0, summary: `gửi ${result.sent} mail${result.failed ? `, lỗi ${result.failed}` : ''}` };
 }
+
+/** Every five minutes: send what is queued (Plan AB). Never throws: the next tick tries again. */
+export async function mailTick(env: Env): Promise<void> {
+  try {
+    // New answers to watched forms join the queue first (Plan AB part 2).
+    await checkForms(env);
+    const r = await drainQueue(env, CRON_ROUND, undefined, formComposer(env));
+    if (r.sent || r.failed) await logEvent(env.DB, r.failed ? 'WARN' : 'INFO', 'MAIL_QUEUE', `sent=${r.sent} failed=${r.failed}${r.paused ? ' paused' : ''}`);
+  } catch (e) {
+    console.warn('mail queue failed:', e);
+  }
+}
+

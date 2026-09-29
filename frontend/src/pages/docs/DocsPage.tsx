@@ -8,6 +8,7 @@ import { useDocumentTitle } from '../../hooks/use-document-title';
 import { timeAgo } from '../../lib/time-ago';
 import { useDocs } from '../../services/queries';
 import { countByCategory, filterDocs } from './doc-outline';
+import { Spinner } from '../../components/ui/Spinner';
 
 export const CATEGORY_LOOK: Record<DocCategory, { icon: LucideIcon; tint: string }> = {
   process: { icon: BookOpen, tint: 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300' },
@@ -94,7 +95,7 @@ export function DocsPage() {
       </div>
 
       {isPending ? (
-        <Loader2 size={22} className="mx-auto my-10 animate-spin text-brand-500" />
+        <Spinner />
       ) : shown.length === 0 ? (
         <div className={`${ui.card} py-10 text-center text-sm text-slate-400`}>
           {q ? `Không có tài liệu nào khớp "${q}"` : 'Chưa có tài liệu nào'}

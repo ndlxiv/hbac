@@ -1,10 +1,31 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
+
+/**
+ * Preloads the body font's Latin and Vietnamese files (Plan AE 2.3). Without
+ * it the browser finds them only after the stylesheet is parsed and text is
+ * laid out, one more round trip before the real font shows.
+ */
+function preloadFont(): Plugin {
+  return {
+    name: 'hbac-preload-font',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, ctx) {
+        const files = Object.keys(ctx.bundle ?? {}).filter((f) => /plus-jakarta-sans-(latin|vietnamese)-wght-normal-[\w-]+\.woff2$/.test(f));
+        return files.map((f) => ({ tag: 'link', attrs: { rel: 'preload', href: `/${f}`, as: 'font', type: 'font/woff2', crossorigin: '' }, injectTo: 'head' as const }));
+      },
+    },
+  };
+}
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), preloadFont()],
   build: {
     outDir: 'dist',
+    // Fonts stay files: a small subset inlined as base64 would weigh on the first CSS every visitor loads.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
     sourcemap: true,
     // Split the vendor half out so a UI change does not invalidate React in
     // every returning member's cache.
@@ -27,7 +48,9 @@ export default defineConfig({
           // Split the framework out so a UI change does not invalidate it in
           // every returning member's cache.
           if (/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react';
-          if (id.includes('node_modules/lucide-react/')) return 'icons';
+          // Icons are not grouped (Plan AE 1.1): a shared `icons` chunk put every
+          // member-area icon in front of every visitor. Each icon now lands in
+          // the chunk that uses it.
           // The TIFF decoder for browsers that cannot read scans (Plan W):
           // loaded only when such a file is picked.
           if (/node_modules\/(utif|pako)\//.test(id)) return 'tiff';

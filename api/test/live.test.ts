@@ -44,9 +44,10 @@ describe('the live channel boundary', () => {
     expect(route.indexOf('verifyLiveTicket')).toBeLessThan(route.indexOf('liveStub('));
   });
 
-  it('only hands out tickets from presentEvent, which needs events.manage', () => {
-    expect(src('../src/domain/club-events.ts').match(/signLiveTicket\(/g)).toHaveLength(1);
+  it('only hands out tickets from presentEvent and getEvent (Plan AE 4.2), both events.manage', () => {
+    expect(src('../src/domain/club-events.ts').match(/signLiveTicket\(/g)).toHaveLength(2);
     expect(src('../../shared/contract/src/actions.ts')).toMatch(/presentEvent:.*auth: 'events\.manage'/);
+    expect(src('../../shared/contract/src/actions.ts')).toMatch(/getEvent:.*auth: 'events\.manage'/);
   });
 
   it('pushes names and times only, never contact or money details', () => {

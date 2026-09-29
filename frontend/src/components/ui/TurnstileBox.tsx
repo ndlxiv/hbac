@@ -26,6 +26,8 @@ export const TurnstileBox = forwardRef<TurnstileHandle, { onReady?: (ready: bool
   const widget = useRef<string | null>(null);
   const current = useRef('');
   const waiters = useRef<Array<(t: string) => void>>([]);
+  // No widget on this address (staging), or its script could not load: there is no token to wait for.
+  const absent = useRef(!turnstileSiteKey());
 
   const ready = useRef(onReady);
   ready.current = onReady;
@@ -63,6 +65,7 @@ export const TurnstileBox = forwardRef<TurnstileHandle, { onReady?: (ready: bool
       })
       .catch(() => {
         // Blocked (ad blocker, offline): the button is released and the server decides.
+        absent.current = true;
         ready.current?.(true);
         waiters.current.splice(0).forEach((w) => w(''));
       });
@@ -74,7 +77,8 @@ export const TurnstileBox = forwardRef<TurnstileHandle, { onReady?: (ready: bool
 
   useImperativeHandle(ref, () => ({
     token: () =>
-      current.current
+      // Without a widget the request goes at once: waiting here held every sign-in on staging for the full 15 s.
+      absent.current || current.current
         ? Promise.resolve(current.current)
         : new Promise<string>((resolve) => {
             waiters.current.push(resolve);

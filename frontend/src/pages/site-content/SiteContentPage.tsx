@@ -2,7 +2,7 @@ import {
   ACTIVITY_ICONS, MAX_AUDIENCE, MAX_BENEFITS, MAX_PRIZES, friendlyError, parseVideoUrl, vnNowString, type AboutContent, type ActivitiesContent, type CompetitionContent,
   type RecruitmentContent, type SiteContent, type SiteContentForEdit, type SiteSection,
 } from '@hbac/contract';
-import { ExternalLink, LayoutTemplate, Loader2 } from 'lucide-react';
+import { ExternalLink, LayoutTemplate } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
@@ -12,6 +12,7 @@ import { ACTIVITY_ICON_COMPONENTS } from '../../public/sections/Activities';
 import { useSiteContentForEdit, useUpdateSiteContent } from '../../services/queries';
 import { moveItem, recruitmentStatus, removeItem, replaceItem } from './content-helpers';
 import { AddButton, Card, Field, Row, SaveBar } from './fields';
+import { Spinner } from '../../components/ui/Spinner';
 
 const TABS: Array<{ key: SiteSection; label: string }> = [
   { key: 'about', label: 'Giới thiệu' },
@@ -67,7 +68,7 @@ export function SiteContentPage({ embedded = false }: { embedded?: boolean }) {
       </div>
 
       {isPending || !data ? (
-        <Loader2 size={24} className="mx-auto my-10 animate-spin text-brand-500" />
+        <Spinner />
       ) : (
         <>
           {tab === 'about' && <AboutTab data={data} />}

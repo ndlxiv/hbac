@@ -1,0 +1,169 @@
+import type { CampaignInput, CampaignSummary, MailFormInput, RecipientsQuery } from '@hbac/contract';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getApi } from '../api';
+import { every, spreadFor } from '../lib/jitter';
+import { useAuth } from '../contexts/auth';
+import { qk } from './keys';
+
+/**
+ * Mail to a list (Plan AB). Its own module, like public-queries.ts: only the
+ * mail screens import it, so the first load of the app does not carry it.
+ */
+const api = () => getApi();
+
+export function useCampaigns() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.campaigns, queryFn: () => api().listCampaigns(), enabled: can('mail.campaigns') });
+}
+
+/**
+ * One campaign. While it sends, every 3 s for a minute after a click (the
+ * first round goes out in the background then), every 15 s after that; a
+ * paused one is looked at every minute, since a quota pause lasts an hour.
+ */
+export function useCampaign(id: number, fast = false) {
+  const { can } = useAuth();
+  return useQuery({
+    queryKey: qk.campaign(id),
+    queryFn: () => api().getCampaign(id),
+    enabled: can('mail.campaigns') && id > 0,
+    refetchInterval: (q) => {
+      const status = q.state.data?.status;
+      if (status === 'sending') return spreadFor(fast ? 3_000 : 15_000, q.state.dataUpdatedAt);
+      return status === 'paused' ? spreadFor(60_000, q.state.dataUpdatedAt) : false;
+    },
+  });
+}
+
+/** The mail one recipient gets; the previous one stays on screen while the next loads. */
+export function useCampaignPreview(id: number, recipientId: number | null) {
+  return useQuery({
+    queryKey: qk.campaignPreview(id, recipientId ?? 0),
+    queryFn: () => api().previewCampaign(id, recipientId),
+    enabled: id > 0,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The recipient table: search, status, page. Follows the campaign's own refreshes. */
+export function useCampaignRecipients(id: number, query: RecipientsQuery, poll: number | false) {
+  return useQuery({
+    queryKey: [...qk.campaign(id), 'recipients', query],
+    queryFn: () => api().listCampaignRecipients(id, query),
+    enabled: id > 0,
+    placeholderData: keepPreviousData,
+    refetchInterval: poll,
+  });
+}
+
+function useInvalidateCampaign() {
+  const qc = useQueryClient();
+  return (id: number) => Promise.all([qc.invalidateQueries({ queryKey: qk.campaigns }), qc.invalidateQueries({ queryKey: qk.campaign(id) })]);
+}
+
+export function useCreateCampaign() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (data: CampaignInput) => api().createCampaign(data), onSuccess: () => qc.invalidateQueries({ queryKey: qk.campaigns }) });
+}
+
+export function useSaveCampaign() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: number; data: CampaignInput }) => api().saveCampaign(v.id, v.data),
+    // The preview follows what was saved.
+    onSuccess: (_r, v) => Promise.all([qc.invalidateQueries({ queryKey: ['mail', 'campaigns', v.id, 'preview'] }), qc.invalidateQueries({ queryKey: qk.campaigns })]),
+  });
+}
+
+export function useSetCampaignRecipients() {
+  const invalidate = useInvalidateCampaign();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: number; text: string; emailColumn?: string }) => api().setCampaignRecipients(v.id, v.text, v.emailColumn),
+    onSuccess: (_r, v) => Promise.all([invalidate(v.id), qc.invalidateQueries({ queryKey: ['mail', 'campaigns', v.id, 'preview'] })]),
+  });
+}
+
+export function useCampaignAction() {
+  const invalidate = useInvalidateCampaign();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { id: number; action: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'delete'; recipientId?: number | null }) => {
+      if (v.action === 'test') return api().sendCampaignTest(v.id, v.recipientId ?? null);
+      if (v.action === 'send') return api().sendCampaign(v.id);
+      if (v.action === 'retry') return api().retryCampaign(v.id);
+      if (v.action === 'pause') return api().pauseCampaign(v.id);
+      if (v.action === 'duplicate') return api().duplicateCampaign(v.id);
+      return api().deleteCampaign(v.id);
+    },
+    onSuccess: (_r, v) => {
+      if (v.action !== 'delete') return invalidate(v.id);
+      // Gone at once from the list the page returns to, not after its refetch.
+      qc.setQueryData<CampaignSummary[]>(qk.campaigns, (list) => list?.filter((c) => c.id !== v.id));
+      return qc.invalidateQueries({ queryKey: qk.campaigns });
+    },
+  });
+}
+
+
+// --- Google Sheets and forms (Plan AB part 2) --------------------------------------
+
+export function useGoogleStatus() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.googleStatus, queryFn: () => api().getGoogleStatus(), enabled: can('mail.campaigns'), staleTime: 5 * 60_000 });
+}
+
+export function useCheckSheet() {
+  return useMutation({ mutationFn: (url: string) => api().checkSheet(url) });
+}
+
+export function useSetCampaignRecipientsFromSheet() {
+  const invalidate = useInvalidateCampaign();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: number; url: string; emailColumn?: string }) => api().setCampaignRecipientsFromSheet(v.id, v.url, v.emailColumn),
+    onSuccess: (_r, v) => Promise.all([invalidate(v.id), qc.invalidateQueries({ queryKey: ['mail', 'campaigns', v.id, 'preview'] })]),
+  });
+}
+
+/** Forms that mail by themselves; refreshed every minute so "last checked" moves. */
+export function useMailForms() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.mailForms, queryFn: () => api().listMailForms(), enabled: can('mail.campaigns'), refetchInterval: every(60_000) });
+}
+
+export function useMailFormAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { action: 'create'; data: MailFormInput } | { action: 'update'; id: number; data: MailFormInput } | { action: 'delete' | 'check'; id: number }) => {
+      if (v.action === 'create') return api().createMailForm(v.data);
+      if (v.action === 'update') return api().updateMailForm(v.id, v.data);
+      if (v.action === 'check') return api().checkMailFormNow(v.id);
+      return api().deleteMailForm(v.id);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.mailForms }),
+  });
+}
+
+// --- Cài đặt → Google (Plan AF, settings.manage) ---------------------------------
+
+export function useGoogleSettings() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: qk.googleSettings, queryFn: () => api().getGoogleSettings(), enabled: can('settings.manage') });
+}
+
+/** Saves or removes the key; the Gửi mail screens follow (they ask getGoogleStatus). */
+export function useGoogleKeyAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { action: 'save'; key: string } | { action: 'remove' }) => (v.action === 'save' ? api().saveGoogleKey(v.key) : api().removeGoogleKey()),
+    onSuccess: (data) => {
+      qc.setQueryData(qk.googleSettings, data);
+      return qc.invalidateQueries({ queryKey: qk.googleStatus });
+    },
+  });
+}
+
+export function useTestGoogleSheet() {
+  return useMutation({ mutationFn: (url: string) => api().testGoogleSheet(url) });
+}

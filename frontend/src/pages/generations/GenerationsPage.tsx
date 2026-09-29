@@ -8,6 +8,7 @@ import { paths } from '../../routes/paths';
 import { useGenerations, useRoles, useUpdateGeneration } from '../../services/queries';
 import { HandoverNotesCard } from '../members/MemberProfilePage';
 import * as ui from '../../components/ui/styles';
+import { Spinner } from '../../components/ui/Spinner';
 
 const INPUT = ui.field;
 
@@ -34,7 +35,7 @@ export function GenerationsPage() {
     }
   };
 
-  if (isPending) return <Loader2 size={24} className="mx-auto my-12 animate-spin text-brand-500" />;
+  if (isPending) return <Spinner area="page" />;
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">

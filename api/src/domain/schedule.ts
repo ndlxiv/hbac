@@ -11,6 +11,8 @@ import { VN_OFFSET_MS } from '@hbac/contract';
  */
 
 export const HOURLY_CRON = '0 * * * *';
+/** Every five minutes: the mail queue and the watched forms (Plan AB). */
+export const MAIL_CRON = '*/5 * * * *';
 
 interface JobKeys {
   job: ScheduleJob;

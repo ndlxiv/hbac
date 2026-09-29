@@ -21,9 +21,9 @@
 import type {
   AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, CreateBillInput, CreateBillResult,
   DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult,
-  Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok,
+  ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound,
   AdminPost, PasswordChanged, PendingBill, PendingCounts, PendingPayment, PostCategory,
-  Me, PostInput, PostListResult, PublicPostDetail, Session, Settings,
+  Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerPostDraft, Session, Settings,
   UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput,
   AttachmentFile, BillAttachment, BillTag, Reimbursement, UploadAttachmentInput,
 } from './types.js';
@@ -31,11 +31,13 @@ import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, NotificationFilter, NotificationPage } from './notifications.js';
 import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow, PresentState } from './events.js';
 import type { MediaItem, UploadImageInput } from './media.js';
-import type { Project, ProjectInput, Task, TaskBoard, TaskDetail, TaskInput, TaskMove } from './tasks.js';
+import type { AvatarInput } from './avatar.js';
+import type { Project, ProjectInput, TaskBoard, TaskDeleted, TaskDetail, TaskDetailPoll, TaskInput, TaskMove, TaskSaved } from './tasks.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 import type { ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
 import type { ScheduleRun } from './schedules.js';
+import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck } from './mail.js';
 import type {
   Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
   MemberStanding, MemberStatus, RoleHandoverNotes,
@@ -79,6 +81,8 @@ export const ACTIONS = {
   getPublishedPost:     { method: 'GET', path: '/public/posts/:slug',  args: ['slug'],   auth: 'public' },
   // Landing and HBAAC page copy. Reads the site_content table and nothing else.
   getSiteContent:       { method: 'GET', path: '/public/site-content', args: [],       auth: 'public' },
+  // The link in a password-reset mail (Plan AG): new password only, 15 minutes, once. Reads KV and members by id.
+  resetPasswordWithLink: { method: 'POST', path: '/auth/reset-password', args: ['token', 'newPassword', 'captcha'], auth: 'public' },
 
   // --- Session: own account ---
   getData:              { method: 'GET',   path: '/app-data',            args: [],                                  auth: 'session' },
@@ -86,6 +90,9 @@ export const ACTIONS = {
   getMyDebts:           { method: 'GET',   path: '/me/debts',            args: [],                                  auth: 'session' },
   changePassword:       { method: 'POST',  path: '/me/password',         args: ['oldPassword', 'newPassword'],      auth: 'session' },
   updateMyBank:         { method: 'PATCH', path: '/me/bank',             args: ['bank'],                            auth: 'session' },
+  // Only ever the caller's own picture (decided 29/09/2026): no memberId argument to get wrong.
+  setMyAvatar:          { method: 'POST',  path: '/me/avatar',           args: ['data'],                            auth: 'session' },
+  removeMyAvatar:       { method: 'DELETE', path: '/me/avatar',          args: [],                                  auth: 'session' },
   confirmMyPayment:     { method: 'POST',  path: '/bills/:billId/confirm-payment', args: ['billId'],                auth: 'session' },
   getMyCreatedBills:    { method: 'GET',   path: '/me/bills',            args: [],                                  auth: 'session' },
 
@@ -105,7 +112,10 @@ export const ACTIONS = {
   addMember:            { method: 'POST',   path: '/members',                  args: ['info'],                      auth: 'members.manage' },
   setMemberActive:      { method: 'PATCH',  path: '/members/:memberId/active', args: ['memberId', 'active'],        auth: 'members.manage' },
   updateMemberInfo:     { method: 'PATCH',  path: '/members/:memberId',        args: ['memberId', 'fullName', 'email'], auth: 'members.manage' },
-  adminInviteReset:     { method: 'POST',   path: '/members/:memberId/invite', args: ['memberId'],                  auth: 'members.manage' },
+  // A link that sets a new password, 15 minutes, at most 15 people a call (the Worker's subrequest limit).
+  sendPasswordResetLinks: { method: 'POST', path: '/members/password-resets', args: ['memberIds'],          auth: 'members.resetPassword' },
+  // A list from a CSV file, checked again row by row, added in one batch.
+  addMembers:           { method: 'POST',   path: '/members/import',           args: ['rows'],                      auth: 'members.manage' },
 
   // --- Bill approvals ---
   getPendingBills:      { method: 'GET',  path: '/approvals/bills',       args: [],                                 auth: 'bills.approve' },
@@ -175,7 +185,7 @@ export const ACTIONS = {
   archiveProject:       { method: 'POST',   path: '/projects/:projectId/archive',       args: ['projectId', 'archived'],    auth: 'session' },
   /** `since`: the revision the caller already has; the cards come back only if the board changed. */
   listTasks:            { method: 'GET',    path: '/tasks',                             args: ['since'],                    auth: 'session' },
-  getTask:              { method: 'GET',    path: '/tasks/:taskId',                     args: ['taskId'],                   auth: 'session' },
+  getTask:              { method: 'GET',    path: '/tasks/:taskId',                     args: ['taskId', 'since'],          auth: 'session' },
   createTask:           { method: 'POST',   path: '/projects/:projectId/tasks',         args: ['projectId', 'data'],        auth: 'session' },
   updateTask:           { method: 'PATCH',  path: '/tasks/:taskId',                     args: ['taskId', 'data'],           auth: 'session' },
   deleteTask:           { method: 'DELETE', path: '/tasks/:taskId',                     args: ['taskId'],                   auth: 'session' },
@@ -220,6 +230,35 @@ export const ACTIONS = {
   updatePost:           { method: 'PATCH',  path: '/posts/:postId',    args: ['postId', 'data'],                 auth: 'posts.manage' },
   setPostStatus:        { method: 'POST',   path: '/posts/:postId/status', args: ['postId', 'published'],        auth: 'posts.manage' },
   deletePost:           { method: 'DELETE', path: '/posts/:postId',    args: ['postId'],                         auth: 'posts.manage' },
+  // Plan AB: mail to a list (mail.campaigns).
+  listCampaigns:        { method: 'GET',    path: '/mail/campaigns',   args: [],                                 auth: 'mail.campaigns' },
+  createCampaign:       { method: 'POST',   path: '/mail/campaigns',   args: ['data'],                           auth: 'mail.campaigns' },
+  getCampaign:          { method: 'GET',    path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'mail.campaigns' },
+  saveCampaign:         { method: 'PATCH',  path: '/mail/campaigns/:campaignId', args: ['campaignId', 'data'],   auth: 'mail.campaigns' },
+  deleteCampaign:       { method: 'DELETE', path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'mail.campaigns' },
+  setCampaignRecipients:{ method: 'POST',   path: '/mail/campaigns/:campaignId/recipients', args: ['campaignId', 'text', 'emailColumn'], auth: 'mail.campaigns' },
+  previewCampaign:      { method: 'GET',    path: '/mail/campaigns/:campaignId/preview', args: ['campaignId', 'recipientId'], auth: 'mail.campaigns' },
+  sendCampaignTest:     { method: 'POST',   path: '/mail/campaigns/:campaignId/test', args: ['campaignId', 'recipientId'], auth: 'mail.campaigns' },
+  // Plan AD: the recipient table, pausing a send, and a copy for a repeat mailing.
+  listCampaignRecipients: { method: 'GET',  path: '/mail/campaigns/:campaignId/recipients', args: ['campaignId', 'query'], auth: 'mail.campaigns' },
+  pauseCampaign:        { method: 'POST',   path: '/mail/campaigns/:campaignId/pause', args: ['campaignId'],     auth: 'mail.campaigns' },
+  duplicateCampaign:    { method: 'POST',   path: '/mail/campaigns/:campaignId/duplicate', args: ['campaignId'], auth: 'mail.campaigns' },
+  sendCampaign:         { method: 'POST',   path: '/mail/campaigns/:campaignId/send', args: ['campaignId'],      auth: 'mail.campaigns' },
+  retryCampaign:        { method: 'POST',   path: '/mail/campaigns/:campaignId/retry', args: ['campaignId'],     auth: 'mail.campaigns' },
+  // Plan AB part 2: Google Sheets and forms that mail by themselves.
+  getGoogleStatus:      { method: 'GET',    path: '/mail/google',      args: [],                                 auth: 'mail.campaigns' },
+  checkSheet:           { method: 'POST',   path: '/mail/sheet-check', args: ['url'],                            auth: 'mail.campaigns' },
+  setCampaignRecipientsFromSheet: { method: 'POST', path: '/mail/campaigns/:campaignId/recipients-sheet', args: ['campaignId', 'url', 'emailColumn'], auth: 'mail.campaigns' },
+  listMailForms:        { method: 'GET',    path: '/mail/forms',       args: [],                                 auth: 'mail.campaigns' },
+  createMailForm:       { method: 'POST',   path: '/mail/forms',       args: ['data'],                           auth: 'mail.campaigns' },
+  updateMailForm:       { method: 'PATCH',  path: '/mail/forms/:formId', args: ['formId', 'data'],             auth: 'mail.campaigns' },
+  deleteMailForm:       { method: 'DELETE', path: '/mail/forms/:formId', args: ['formId'],                     auth: 'mail.campaigns' },
+  checkMailFormNow:     { method: 'POST',   path: '/mail/forms/:formId/check', args: ['formId'],               auth: 'mail.campaigns' },
+  // Plan Z: publish on the hour, and the working copy kept on the server ('new' or a post id).
+  schedulePost:         { method: 'PATCH',  path: '/posts/:postId/schedule', args: ['postId', 'at'],             auth: 'posts.manage' },
+  getPostDraft:         { method: 'GET',    path: '/post-drafts/:postKey', args: ['postKey'],                    auth: 'posts.manage' },
+  savePostDraft:        { method: 'POST',   path: '/post-drafts/:postKey', args: ['postKey', 'data'],            auth: 'posts.manage' },
+  deletePostDraft:      { method: 'DELETE', path: '/post-drafts/:postKey', args: ['postKey'],                    auth: 'posts.manage' },
 
   // --- Media: uploading and managing images. Serving them is NOT an action —
   //     it returns bytes, not JSON — see GET /api/public/media/* in index.ts. ---
@@ -239,6 +278,11 @@ export const ACTIONS = {
 
   // --- Email configuration ---
   getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: [],                                 auth: 'settings.manage' },
+  // Plan AF: the Google service account, set from the web.
+  getGoogleSettings:    { method: 'GET',    path: '/settings/google',     args: [],                                 auth: 'settings.manage' },
+  saveGoogleKey:        { method: 'POST',   path: '/settings/google',     args: ['key'],                            auth: 'settings.manage' },
+  removeGoogleKey:      { method: 'DELETE', path: '/settings/google',     args: [],                                 auth: 'settings.manage' },
+  testGoogleSheet:      { method: 'POST',   path: '/settings/google/test', args: ['url'],                           auth: 'settings.manage' },
   updateMailSettings:   { method: 'PATCH', path: '/settings/mail',        args: ['settings'],                       auth: 'settings.manage' },
   sendTestEmail:        { method: 'POST',  path: '/settings/mail/test',   args: [],                                 auth: 'settings.manage' },
   // Approvers, or the bill's payer reminding once a day (Plan Y): the record decides, in the handler.
@@ -269,16 +313,44 @@ export interface ApiSignatures {
   updatePost: [[postId: number, data: PostInput], Ok];
   setPostStatus: [[postId: number, published: boolean], Ok];
   deletePost: [[postId: number], Ok];
+  schedulePost: [[postId: number, at: string | null], Ok];
+  listCampaigns: [[], CampaignSummary[]];
+  createCampaign: [[data: CampaignInput], { id: number }];
+  getCampaign: [[campaignId: number], CampaignDetail];
+  saveCampaign: [[campaignId: number, data: CampaignInput], Ok];
+  deleteCampaign: [[campaignId: number], Ok];
+  setCampaignRecipients: [[campaignId: number, text: string, emailColumn?: string], RecipientsResult];
+  previewCampaign: [[campaignId: number, recipientId?: number | null], MailPreview];
+  sendCampaignTest: [[campaignId: number, recipientId?: number | null], { to: string }];
+  listCampaignRecipients: [[campaignId: number, query?: RecipientsQuery], CampaignRecipientsPage];
+  pauseCampaign: [[campaignId: number], CampaignSummary];
+  duplicateCampaign: [[campaignId: number], { id: number }];
+  sendCampaign: [[campaignId: number], CampaignSummary];
+  retryCampaign: [[campaignId: number], CampaignSummary];
+  getGoogleStatus: [[], GoogleStatus];
+  checkSheet: [[url: string], SheetCheck];
+  setCampaignRecipientsFromSheet: [[campaignId: number, url: string, emailColumn?: string], RecipientsResult];
+  listMailForms: [[], MailForm[]];
+  createMailForm: [[data: MailFormInput], { id: number }];
+  updateMailForm: [[formId: number, data: MailFormInput], Ok];
+  deleteMailForm: [[formId: number], Ok];
+  checkMailFormNow: [[formId: number], MailForm];
+  getPostDraft: [[postKey: string], ServerPostDraft | null];
+  savePostDraft: [[postKey: string, data: PostDraftData], { savedAt: string }];
+  deletePostDraft: [[postKey: string], Ok];
 
   login: [[email: string, password: string, captcha?: string], Session];
   requestPasswordCode: [[email: string, captcha?: string], Ok];
   setPasswordWithCode: [[email: string, code: string, newPassword: string, captcha?: string], Session];
+  resetPasswordWithLink: [[token: string, newPassword: string, captcha?: string], Session];
 
   getData: [[], AppData];
   getMyProfile: [[], Me];
   getMyDebts: [[], MemberDebts];
   changePassword: [[oldPassword: string, newPassword: string], PasswordChanged];
   updateMyBank: [[bank: BankUpdate], Me];
+  setMyAvatar: [[data: AvatarInput], Me];
+  removeMyAvatar: [[], Me];
   confirmMyPayment: [[billId: number], Ok];
   getMyCreatedBills: [[], MyCreatedBill[]];
 
@@ -317,12 +389,12 @@ export interface ApiSignatures {
   deleteProject: [[projectId: number], Ok];
   archiveProject: [[projectId: number, archived: boolean], Project];
   listTasks: [[since: number | null], TaskBoard];
-  getTask: [[taskId: number], TaskDetail];
-  createTask: [[projectId: number, data: TaskInput], Task];
-  updateTask: [[taskId: number, data: TaskInput], Task];
-  deleteTask: [[taskId: number], Ok];
-  moveTask: [[taskId: number, move: TaskMove], Task];
-  commentTask: [[taskId: number, body: string], Ok];
+  getTask: [[taskId: number, since?: number | null], TaskDetailPoll];
+  createTask: [[projectId: number, data: TaskInput], TaskSaved];
+  updateTask: [[taskId: number, data: TaskInput], TaskSaved];
+  deleteTask: [[taskId: number], TaskDeleted];
+  moveTask: [[taskId: number, move: TaskMove], TaskSaved];
+  commentTask: [[taskId: number, body: string], TaskSaved];
 
   listGenerations: [[], Generation[]];
   updateGeneration: [[genId: number, data: GenerationInput], Generation];
@@ -342,7 +414,8 @@ export interface ApiSignatures {
   addMember: [[info: NewMemberInput], Member];
   setMemberActive: [[memberId: string, active: boolean], Ok];
   updateMemberInfo: [[memberId: string, fullName: string, email: string], Ok];
-  adminInviteReset: [[memberId: string], Ok];
+  sendPasswordResetLinks: [[memberIds: string[]], PasswordResetRound];
+  addMembers: [[rows: NewMemberInput[]], ImportMembersResult];
 
   getPendingBills: [[], PendingBill[]];
   approveBill: [[billId: number], Ok];
@@ -383,6 +456,10 @@ export interface ApiSignatures {
   deleteBank: [[code: string], Ok];
 
   getMailSettings: [[], MailSettings];
+  getGoogleSettings: [[], GoogleSettings];
+  saveGoogleKey: [[key: string], GoogleSettings];
+  removeGoogleKey: [[], GoogleSettings];
+  testGoogleSheet: [[url: string], SheetCheck];
   updateMailSettings: [[settings: MailSettingsInput], Ok];
   sendTestEmail: [[], MailTestResult];
   triggerBillAction: [[billId: number, action: BillAction], BillActionResult];

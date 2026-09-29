@@ -1,4 +1,4 @@
-import { isEmail, type Bank, type Me, type Member, type NewMemberInput } from '@hbac/contract';
+import { IMPORT_MAX_ROWS, isEmail, type Bank, type ImportMembersResult, type Me, type Member, type NewMemberInput } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import { getMemberById, listMembers, toMember } from '../db/members';
@@ -8,6 +8,7 @@ import type { Env } from '../env';
 import { can } from './rbac';
 import { assertMayManageMember } from './roles';
 import { badRequest, notFound } from '../lib/errors';
+import { kickFromTasks } from '../live/task-push';
 
 export async function listBanks(db: D1Database): Promise<Bank[]> {
   const { results } = await db.prepare('SELECT code, name FROM banks ORDER BY name').all<Bank>();
@@ -90,6 +91,8 @@ export async function setMemberActive(
   await env.DB.prepare('UPDATE members SET active = ?, token_version = token_version + 1 WHERE id = ?')
     .bind(active ? 1 : 0, Number(memberId))
     .run();
+  // Locked out: an open task board stops hearing changes now, not when its socket next drops.
+  if (!active) await kickFromTasks(env, [Number(memberId)]);
 
   await logEvent(env.DB, 'INFO', active ? 'ACTIVATE_MEMBER' : 'DEACTIVATE_MEMBER', memberId, actor.fullName);
   return { success: true };
@@ -121,18 +124,81 @@ export async function updateMemberInfo(
   return { success: true };
 }
 
-/** Sends the member an OTP so they can set a password themselves. */
-export async function adminInviteReset(env: Env, actor: Me, memberId: string): Promise<{ success: true }> {
-  await assertMayManageMember(env, actor, Number(memberId));
-  const row = await env.DB.prepare('SELECT * FROM members WHERE id = ?').bind(Number(memberId)).first<MemberRow>();
-  if (!row) throw notFound('Không tìm thấy thành viên.');
-  if (!row.email) throw badRequest('Thành viên chưa có email.');
+const IMPORT_CHUNK = 30; // rows per INSERT: 2 bound values each, under D1's 100
 
-  const { requestPasswordCode } = await import('./auth');
-  await requestPasswordCode(env, row.email);
+/**
+ * A list of new members from a CSV file (Plan AG), in one batch. Every row is
+ * checked again here (the browser's preview is a courtesy, not a guard): a
+ * name, a valid email, not twice in the file, not already a member. No roles,
+ * the current gen, the same as "Thêm thành viên". `row` in `skipped` is the
+ * 1-based position in the list sent.
+ */
+export async function addMembers(env: Env, actor: Member, rows: unknown): Promise<ImportMembersResult> {
+  const list = Array.isArray(rows) ? rows : [];
+  if (list.length === 0) throw badRequest('Danh sách trống.');
+  if (list.length > IMPORT_MAX_ROWS) throw badRequest(`Tối đa ${IMPORT_MAX_ROWS} người mỗi lần.`);
 
-  await logEvent(env.DB, 'INFO', 'INVITE_RESET', row.email, actor.fullName);
-  return { success: true };
+  const skipped: ImportMembersResult['skipped'] = [];
+  const ok: Array<{ fullName: string; email: string }> = [];
+  const seen = new Set<string>();
+  list.forEach((r, i) => {
+    const input = (r ?? {}) as Partial<NewMemberInput>;
+    const fullName = String(input.fullName ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    const email = String(input.email ?? '').trim().toLowerCase();
+    const skip = (reason: string) => skipped.push({ row: i + 1, fullName, email, reason });
+    if (!fullName) skip('Thiếu họ tên');
+    else if (!isEmail(email)) skip('Email không hợp lệ');
+    else if (seen.has(email)) skip('Trùng email trong file');
+    else {
+      seen.add(email);
+      ok.push({ fullName, email });
+    }
+  });
+
+  const taken = new Set<string>();
+  for (let i = 0; i < ok.length; i += 90) {
+    const part = ok.slice(i, i + 90).map((m) => m.email);
+    const { results } = await env.DB.prepare(`SELECT lower(email) AS email FROM members WHERE lower(email) IN (${part.map(() => '?').join(',')})`)
+      .bind(...part)
+      .all<{ email: string }>();
+    results.forEach((r) => taken.add(r.email));
+  }
+  const fresh = ok.filter((m) => {
+    if (!taken.has(m.email)) return true;
+    skipped.push({ row: list.findIndex((r) => String((r as NewMemberInput)?.email ?? '').trim().toLowerCase() === m.email) + 1, ...m, reason: 'Email đã có thành viên dùng' });
+    return false;
+  });
+  skipped.sort((a, b) => a.row - b.row);
+
+  if (fresh.length > 0) {
+    const statements: D1PreparedStatement[] = [];
+    for (let i = 0; i < fresh.length; i += IMPORT_CHUNK) {
+      const part = fresh.slice(i, i + IMPORT_CHUNK);
+      statements.push(
+        env.DB.prepare(
+          `INSERT INTO members (full_name, email, gen_id) VALUES ${part.map(() => "(?, ?, (SELECT id FROM generations WHERE status = 'current'))").join(', ')}`,
+        ).bind(...part.flatMap((m) => [m.fullName, m.email])),
+      );
+    }
+    try {
+      await env.DB.batch(statements);
+    } catch (e) {
+      // Someone added one of these addresses between the check and the insert: nothing was written.
+      if (String(e).includes('UNIQUE')) throw badRequest('Có email vừa được thêm ở nơi khác. Chọn lại file để xem trước lại.');
+      throw e;
+    }
+    await logEvent(env.DB, 'INFO', 'ADD_MEMBERS', `${fresh.length} người (bỏ qua ${skipped.length})`, actor.fullName);
+  }
+
+  const added: ImportMembersResult['added'] = [];
+  for (let i = 0; i < fresh.length; i += 90) {
+    const part = fresh.slice(i, i + 90).map((m) => m.email);
+    const { results } = await env.DB.prepare(`SELECT id, full_name, email FROM members WHERE lower(email) IN (${part.map(() => '?').join(',')})`)
+      .bind(...part)
+      .all<{ id: number; full_name: string; email: string }>();
+    results.forEach((r) => added.push({ memberId: String(r.id), fullName: r.full_name, email: r.email }));
+  }
+  return { added, skipped };
 }
 
 /**

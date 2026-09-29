@@ -102,8 +102,10 @@ describe('public media route', () => {
     expect(src).not.toMatch(/env\.DB|D1Database|prepare\(/);
   });
 
-  it('serves only keys matching the content-addressed pattern', () => {
-    expect(src).toMatch(/MEDIA_KEY_PATTERN\.test\(key\)/);
+  it('serves only keys matching the content-addressed pattern of its own prefix', () => {
+    expect(src).toMatch(/pattern\.test\(key\)/);
+    expect(src).toMatch(/serveKey\(env, request, MEDIA_PATH_PREFIX, MEDIA_KEY_PATTERN,/);
+    expect(src).toMatch(/serveKey\(env, request, AVATAR_PATH_PREFIX, AVATAR_KEY_PATTERN,/);
   });
 
   it('forbids sniffing and scripting on the served bytes', () => {

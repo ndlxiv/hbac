@@ -3,7 +3,7 @@ import type {
 } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
-import { MEDIA_KEY_PATTERN, MEDIA_PATH_PREFIX } from '@hbac/contract';
+import { MEDIA_KEY_PATTERN, MEDIA_PATH_PREFIX, vnIso, vnStamp } from '@hbac/contract';
 import { badRequest, notFound } from '../lib/errors';
 
 /**
@@ -94,10 +94,15 @@ export async function getPublishedPost(env: Env, slug: string): Promise<PublicPo
 
 const ADMIN_SELECT = `
   p.id, p.slug, p.title, p.excerpt, p.body, p.cover_url, p.category, p.status,
-  p.published_at, m.full_name AS author_name`;
+  p.published_at, p.scheduled_at, m.full_name AS author_name`;
 
-function toAdmin(r: PostRow): AdminPost {
-  return { ...toPublic(r), id: r.id, body: r.body, status: r.status };
+/** The editor also sees when a draft is due to go public (Plan Z). */
+interface AdminRow extends PostRow {
+  scheduled_at: string | null;
+}
+
+function toAdmin(r: AdminRow): AdminPost {
+  return { ...toPublic(r), id: r.id, body: r.body, status: r.status, ...(r.scheduled_at ? { scheduledAt: vnIso(r.scheduled_at) } : {}) };
 }
 
 export async function listAllPosts(env: Env): Promise<AdminPost[]> {
@@ -105,7 +110,7 @@ export async function listAllPosts(env: Env): Promise<AdminPost[]> {
     SELECT ${ADMIN_SELECT}
     FROM posts p JOIN members m ON m.id = p.author_id
     ORDER BY COALESCE(p.published_at, p.created_at) DESC, p.id DESC
-    LIMIT 200`).all<PostRow>();
+    LIMIT 200`).all<AdminRow>();
   return results.map(toAdmin);
 }
 
@@ -113,7 +118,7 @@ export async function getPostForEdit(env: Env, postId: number): Promise<AdminPos
   const row = await env.DB.prepare(`
     SELECT ${ADMIN_SELECT}
     FROM posts p JOIN members m ON m.id = p.author_id
-    WHERE p.id = ?`).bind(postId).first<PostRow>();
+    WHERE p.id = ?`).bind(postId).first<AdminRow>();
   if (!row) throw notFound('Không tìm thấy bài viết.');
   return toAdmin(row);
 }
@@ -239,15 +244,16 @@ export async function updatePost(env: Env, actor: Member, postId: number, data: 
 export async function setPostStatus(env: Env, actor: Member, postId: number, published: boolean) {
   // published_at is set on FIRST publish only (COALESCE): re-publishing after
   // an edit should not reshuffle the article to the top of the list.
+  // Publishing or unpublishing by hand cancels any schedule (Plan Z).
   const res = published
     ? await env.DB.prepare(
-        `UPDATE posts SET status = 'PUBLISHED',
+        `UPDATE posts SET status = 'PUBLISHED', scheduled_at = NULL,
                 published_at = COALESCE(published_at, datetime('now', '+7 hours')),
                 updated_at = datetime('now', '+7 hours')
          WHERE id = ?`,
       ).bind(postId).run()
     : await env.DB.prepare(
-        `UPDATE posts SET status = 'DRAFT', updated_at = datetime('now', '+7 hours') WHERE id = ?`,
+        `UPDATE posts SET status = 'DRAFT', scheduled_at = NULL, updated_at = datetime('now', '+7 hours') WHERE id = ?`,
       ).bind(postId).run();
 
   if (res.meta.changes === 0) throw notFound('Không tìm thấy bài viết.');
@@ -260,9 +266,61 @@ export async function deletePost(env: Env, actor: Member, postId: number) {
   const post = await env.DB.prepare('SELECT slug, title FROM posts WHERE id = ?').bind(postId).first<{ slug: string; title: string }>();
   if (!post) throw notFound('Không tìm thấy bài viết.');
 
-  await env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(postId).run();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM posts WHERE id = ?').bind(postId),
+    // Anyone's working copy of it goes too.
+    env.DB.prepare('DELETE FROM post_drafts WHERE post_key = ?').bind(String(postId)),
+  ]);
   // The title goes in the log because the row is gone: without it the entry
   // would say only that something numbered 12 was deleted.
   await logEvent(env.DB, 'WARN', 'DELETE_POST', `${post.slug}: ${post.title}`, actor.fullName);
   return { success: true as const };
 }
+
+// --- Scheduled publishing (Plan Z) -------------------------------------------
+
+/**
+ * "2026-09-30T08:00" (Vietnam wall clock, on the hour, from the editor) as the
+ * stored "2026-09-30 08:00:00", or why not: it must be on the hour (the cron
+ * runs hourly), in the future, and within a year.
+ */
+export function parseScheduleAt(input: unknown, nowStamp: string): { at: string } | { problem: string } {
+  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):00(?::00)?$/.exec(String(input ?? '').trim());
+  if (!m) return { problem: 'Chọn ngày và giờ đăng (theo giờ tròn).' };
+  const [, day, hour] = m;
+  if (Number(hour) > 23 || Number.isNaN(Date.parse(`${day}T00:00:00Z`))) return { problem: 'Ngày giờ không hợp lệ.' };
+  const at = `${day} ${hour}:00:00`;
+  if (at <= nowStamp) return { problem: 'Giờ đăng phải ở sau bây giờ.' };
+  const limit = `${Number(nowStamp.slice(0, 4)) + 1}${nowStamp.slice(4)}`;
+  if (at > limit) return { problem: 'Chỉ hẹn trong vòng một năm.' };
+  return { at };
+}
+
+export async function schedulePost(env: Env, actor: Member, postId: number, at: unknown) {
+  const post = await env.DB.prepare('SELECT status, title FROM posts WHERE id = ?').bind(postId).first<{ status: string; title: string }>();
+  if (!post) throw notFound('Không tìm thấy bài viết.');
+  if (at === null || at === undefined || at === '') {
+    await env.DB.prepare("UPDATE posts SET scheduled_at = NULL, updated_at = datetime('now', '+7 hours') WHERE id = ?").bind(postId).run();
+    await logEvent(env.DB, 'INFO', 'UNSCHEDULE_POST', `#${postId}`, actor.fullName);
+    return { success: true as const };
+  }
+  if (post.status === 'PUBLISHED') throw badRequest('Bài đã đăng rồi.');
+  const r = parseScheduleAt(at, vnStamp(Date.now()));
+  if ('problem' in r) throw badRequest(r.problem);
+  await env.DB.prepare("UPDATE posts SET scheduled_at = ?, updated_at = datetime('now', '+7 hours') WHERE id = ?").bind(r.at, postId).run();
+  await logEvent(env.DB, 'INFO', 'SCHEDULE_POST', `#${postId} ${r.at}`, actor.fullName);
+  return { success: true as const };
+}
+
+/** Publishes every draft whose hour has come; the hourly cron calls it. Returns how many. */
+export async function publishDuePosts(env: Env): Promise<number> {
+  const res = await env.DB.prepare(
+    `UPDATE posts SET status = 'PUBLISHED', published_at = COALESCE(published_at, scheduled_at), scheduled_at = NULL,
+            updated_at = datetime('now', '+7 hours')
+     WHERE status = 'DRAFT' AND scheduled_at IS NOT NULL AND scheduled_at <= datetime('now', '+7 hours')`,
+  ).run();
+  const n = res.meta.changes ?? 0;
+  if (n > 0) await logEvent(env.DB, 'INFO', 'PUBLISH_SCHEDULED', `${n} bài`);
+  return n;
+}
+

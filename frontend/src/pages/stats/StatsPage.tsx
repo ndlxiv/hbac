@@ -1,9 +1,10 @@
-import { Loader2, PieChart } from 'lucide-react';
+import { PieChart } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { ActivityPanel } from '../members/ActivityPanel';
 import { ClubActivity } from '../members/ClubActivity';
+import { Spinner } from '../../components/ui/Spinner';
 
 // The fund figures pull in the charts (the biggest chunk): only fetched when that tab opens.
 const Dashboard = lazy(() => import('../dashboard/Dashboard').then((m) => ({ default: m.Dashboard })));
@@ -50,7 +51,7 @@ export function StatsPage() {
       )}
 
       {tab === 'fund' ? (
-        <Suspense fallback={<Loader2 size={24} className="mx-auto my-10 animate-spin text-brand-500" />}>
+        <Suspense fallback={<Spinner />}>
           <Dashboard embedded />
         </Suspense>
       ) : club ? (

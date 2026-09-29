@@ -1,6 +1,6 @@
 import { isEmail, type Me, type Session } from '@hbac/contract';
-import { getAuthRowByEmail, getAuthRowById, toMember } from '../db/members';
-import { accessOf } from '../db/roles';
+import { sessionRowStatement, getAuthRowByEmail, getAuthRowById, toMember } from '../db/members';
+import { accessFromRows, accessOf, accessStatement, type AccessRow } from '../db/roles';
 import type { MemberRow } from '../db/types';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
@@ -18,15 +18,12 @@ const AUTH = {
   OTP_TTL_SECONDS: 10 * 60,
   OTP_COOLDOWN_SECONDS: 60,
   OTP_MAX_ATTEMPTS: 5,
-  /** Cap on OTP emails issued account-wide per hour — an email-bomb brake. */
-  OTP_GLOBAL_PER_HOUR: 30,
 } as const;
 
 // --- KV keys. Prefixed so the namespace stays readable. ---
-const kLoginAttempts = (email: string) => `login:${email.toLowerCase()}`;
+export const kLoginAttempts = (email: string) => `login:${email.toLowerCase()}`;
 const kOtp = (email: string) => `otp:${email.toLowerCase()}`;
 const kOtpCooldown = (email: string) => `otpcd:${email.toLowerCase()}`;
-const kOtpGlobal = () => `otpglobal:${new Date().toISOString().slice(0, 13)}`; // per hour
 
 interface OtpRecord {
   code: string;
@@ -49,21 +46,25 @@ export async function requireSession(env: Env, token: string | null): Promise<Me
   if (!token) throw unauthorized('AUTH_INVALID');
   const payload = await verifyToken(env.AUTH_SECRET, token);
 
-  const row = await getAuthRowById(env.DB, payload.memberId);
+  // One round trip to D1 for the member and their access (Plan AE 3.1): this runs on every request,
+  // polls included. The access rows are read before the checks below and thrown away if they fail.
+  const [auth, access] = await env.DB.batch<MemberRow | AccessRow>([sessionRowStatement(env.DB, payload.memberId), accessStatement(env.DB, payload.memberId)]);
+  const row = (auth?.results[0] as MemberRow | undefined) ?? null;
   if (!row) throw unauthorized('AUTH_INVALID');
   // The version check is the revocation half: bumping token_version (which a
   // password change does) invalidates every token already issued.
   if (row.token_version !== payload.v) throw unauthorized('AUTH_EXPIRED');
   if (row.active !== 1) throw unauthorized('ACCOUNT_INACTIVE');
 
-  return loadMe(env.DB, row);
+  const { roles, permissions } = accessFromRows((access?.results ?? []) as AccessRow[]);
+  return { ...toMember(row, roles), permissions };
 }
 
 /**
  * The token carries identity and a revocation version, nothing about access.
  * Tokens issued before RBAC also carry a `role`; it is ignored.
  */
-async function issueSession(env: Env, memberId: number): Promise<string> {
+export async function issueSession(env: Env, memberId: number): Promise<string> {
   const row = await getAuthRowById(env.DB, memberId);
   return signToken(env.AUTH_SECRET, { memberId, v: row?.token_version ?? 1 });
 }
@@ -112,10 +113,10 @@ export async function requestPasswordCode(env: Env, email: string): Promise<{ su
 
   if (await env.CACHE.get(kOtpCooldown(email))) throw tooManyRequests('OTP_COOLDOWN', email);
 
-  const globalKey = kOtpGlobal();
-  const issued = Number((await env.CACHE.get(globalKey)) ?? 0);
-  // Account-wide cap hit: this is an email-bomb attempt, not a user mistake.
-  if (issued >= AUTH.OTP_GLOBAL_PER_HOUR) throw tooManyRequests('OTP_COOLDOWN', `global cap ${issued} · ${email}`);
+  // No account-wide hourly cap (removed 29/09/2026): on the day a whole intake
+  // is added, everyone sets a password at once. What limits sending is the
+  // per-address cooldown, the bot check on the sign-in screen, and the mail
+  // provider's own daily quota.
 
   const row = await getAuthRowByEmail(env.DB, email);
 
@@ -127,7 +128,6 @@ export async function requestPasswordCode(env: Env, email: string): Promise<{ su
   const record: OtpRecord = { code, attempts: 0 };
   await env.CACHE.put(kOtp(email), JSON.stringify(record), { expirationTtl: AUTH.OTP_TTL_SECONDS });
   await env.CACHE.put(kOtpCooldown(email), '1', { expirationTtl: AUTH.OTP_COOLDOWN_SECONDS });
-  await env.CACHE.put(globalKey, String(issued + 1), { expirationTtl: 3600 });
 
   // Import late to keep the auth module free of mail dependencies.
   const { sendOtpEmail } = await import('../mail/send');

@@ -2,6 +2,7 @@ import type { Permission } from '@hbac/contract';
 import { Suspense } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { ErrorBoundary } from '../components/ErrorBoundary';
+import { Spinner } from '../components/ui/Spinner';
 import { LandingPage } from '../public/LandingPage';
 import { NewsListPage } from '../public/NewsListPage';
 import { PublicLayout } from '../public/PublicLayout';
@@ -13,7 +14,7 @@ import { UnknownPath } from './UnknownPath';
 
 const {
   AppLayout, Portal, CreateBill, MemberProfilePage, Approvals, SettingsTab,
-  NotificationsPage, Logs, StatsPage, PostsAdmin, PostEditorPage, GenerationsPage, HandoverWizard,
+  NotificationsPage, Logs, StatsPage, PostsAdmin, PostEditorPage, MailPage, CampaignPage, GenerationsPage, HandoverWizard,
   EventsPage, EventDetailPage, PresentPage, CheckInPage, TasksPage, DocsPage, DocPage, DocEditor,
   LoginScreen, NewsDetailPage, CompetitionPage, JoinPage,
 } = pages;
@@ -27,13 +28,7 @@ const needs = (permission: Permission, node: React.ReactNode) =>
   guard(<RequirePermission permission={permission}>{node}</RequirePermission>);
 
 function Loading() {
-  return (
-    <div className="space-y-4">
-      {[...Array(3)].map((_, i) => (
-        <div key={i} className="h-28 animate-pulse rounded-2xl bg-slate-200 dark:bg-navy-800" />
-      ))}
-    </div>
-  );
+  return <Spinner area="page" />;
 }
 
 /** Full-page stand-in while a layout chunk loads: the page colour, nothing
@@ -104,6 +99,8 @@ export const router = createBrowserRouter([
       },
       { path: paths.postNew.slice(1), element: needs('posts.manage', <PostEditorPage />) },
       { path: paths.postEdit.slice(1), element: needs('posts.manage', <PostEditorPage />) },
+      { path: paths.mail.slice(1), element: needs('mail.campaigns', <MailPage />) },
+      { path: paths.campaign.slice(1), element: needs('mail.campaigns', <CampaignPage />) },
       { path: paths.logs.slice(1), element: needs('logs.view', <Logs />) },
       {
         path: paths.generations.slice(1),

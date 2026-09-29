@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 111 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 144 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -209,7 +209,7 @@ in `shared/contract/src/time.ts`: `vnIso` (stored → ISO with `+07:00`, what th
 API sends), `vnMs`, `vnStamp`, `vnDate`, `vnDaysSince`. A test fails on any
 `'now'` in SQL without `'+7 hours'`, on a stored time sent out with `Z`, and on
 a migration from 0021 on that defaults to UTC. Epoch-based values (token expiry,
-the QR's 30 s life, live tickets) are timezone-free and unaffected.
+live tickets) are timezone-free and unaffected.
 
 Creating a bill needs a complete bank account (`bankComplete`: bank, number,
 owner) for its creator and its payer; the screen locks, the server refuses, and
@@ -254,6 +254,15 @@ Passwords are PBKDF2-SHA256, 100k iterations, per-password salt.
 
 OTP codes and login throttling live in KV, which has native TTL.
 
+**Password-reset links** (Plan AG): only administrators send them
+(`members.resetPassword`, admin-only like `logs.view`), from Cài đặt → Thành
+viên, for one member or a selection, after a confirmation. The mail's button
+opens `/login?reset=<link>`: new password twice, then signed in. A link lives
+**15 minutes**, works once, is voided by a newer link or any password change
+(`token_version`), and KV stores only its SHA-256. It is the seventh public
+action (`resetPasswordWithLink`, `domain/password-reset.ts`). The self-service
+"Quên mật khẩu?" still sends a 6-digit code.
+
 **Bot check (Cloudflare Turnstile)** on login, request-code and set-password:
 the widget is always shown above the button it guards, and the button stays
 disabled until it has a token (decided 28/09/2026). Cloudflare still decides who
@@ -296,9 +305,25 @@ club). `members.active = 0` stays the separate "locked out" switch.
 - Other members' **emails** reach only holders of `members.manage` or
   `generations.manage` (`forCaller` in `domain/members.ts`); everyone sees their own.
 - Invites for newcomers are a welcome email without a code (`templates.invite`),
-  never an OTP: codes expire in 10 minutes and are capped per hour.
+  never an OTP: codes expire in 10 minutes and one address gets one a minute.
 - D1 limits: 100 bound parameters per statement and a per-request query cap,
   so bulk inserts (notifications, new members) are multi-row statements.
+
+### Members in Cài đặt (Plan AG)
+
+`/settings?tab=members` (`members.manage`): filters (state, role, gen, search)
+and sort live in the address; pure rules in `pages/settings/member-table.ts`.
+Columns: Thành viên | Vai trò | **Trạng thái** (active / alumni / locked) | ⋮.
+
+- **Select several** and act at once: reset mail (administrators), add or remove
+  a role, alumni, lock / unlock. Every member goes through the same action and
+  server rules as one (escalation guard, last administrator), one at a time;
+  refusals are listed with their reason. The caller is never locked or made
+  alumni by their own bulk action.
+- **CSV import** (`addMembers`, max 300): exactly two columns headed "Họ và tên",
+  "Mail" (decided 29/09/2026; no XLSX). Preview with each left-out line and why;
+  the server checks every row again and inserts in one batch, no roles, current
+  gen, no mail. The people added come back selected for a reset mail.
 
 ### Notifications (in-app)
 
@@ -337,17 +362,18 @@ clock), a late mark in minutes and an audience, the same `Audience` and
 `sanitizeAudience` as announcements (the UI shares `components/AudiencePicker`).
 Alumni are never in it.
 
-- The QR is valid **only while the presentation screen is open**
-  (`/events/:id/present`): opening it makes a random code; the screen calls
-  `presentEvent(id, true)` every 5 s and gets the live count in the same call;
-  closing it (button, leaving, closing the tab) calls `presentEvent(id, false)`.
-  Without a keep-alive for 30 s the code dies anyway (sleep, lost network).
+- The QR is valid **for as long as the presentation screen is open**
+  (`/events/:id/present`, decided 29/09/2026): opening it makes a random code,
+  and only closing it (button, leaving, closing the tab: `presentEvent(id,
+  false)`) kills it. There is no keep-alive and no 30 s life any more; a sleeping
+  projector keeps its code. A tab that dies without saying so (crash, battery)
+  leaves the code working until the screen is opened and closed again.
 - Small writes are sent with `keepalive` (http-transport) so that close still
   reaches the server when the tab is closed.
 - The QR is drawn in the browser (`qrcode-generator`, only in the present
   chunk); the code never goes to an outside QR service.
 - **Live channel (Plan T).** A check-in reaches the screen in tens of
-  milliseconds, not at the next keep-alive: one Durable Object per event
+  milliseconds: one Durable Object per event
   (`EventLive`, binding `EVENT_LIVE`, `live/event-live.ts`) holds the screens'
   WebSockets (hibernation, pings auto-answered), and `checkIn` /
   `setAttendance` push to it after the write through `env.defer`
@@ -357,16 +383,24 @@ Alumni are never in it.
 - The socket opens at `/api/live/events/:id?ticket=…`, hand-registered in
   `index.ts` (not JSON) and **not public**: the ticket is HMAC-signed over
   `live.` + body (never interchangeable with a session token), names one event,
-  lives 2 minutes, and only `presentEvent` (`events.manage`) issues it, fresh with
-  every keep-alive. Pushed lines carry id, name, time and "late" only.
-- While the socket is up the keep-alive runs every 15 s instead of 5 (the code's
-  30 s life is unchanged) and still returns the whole list, so a lost push
-  heals itself. A ping every 10 s with no pong in 5 s drops the socket at once
-  (onclose never comes while the network is down): grey dot, back to every
-  5 s, reconnect with backoff, full catch-up on reconnect. Merging rules are
-  pure in `pages/events/present-live.ts`.
+  lives 2 minutes, and only `presentEvent` and `getEvent` (both `events.manage`)
+  issue it, fresh with every read. Pushed lines carry id, name, time
+  and "late" only.
+- The event's report page (`/events/:id`) listens too (Plan AE 4.2,
+  `use-live-channel.ts`): a pushed check-in turns its row present at once
+  (`applyToReport`), and the report is polled every 30 s instead of 5 while the
+  channel is up. The projector keeps its own socket code, untouched.
+- The screen reads `presentEvent(id, true)` (code, whole list, fresh ticket)
+  only on opening, when its socket (re)opens and on a `refresh` push; while the
+  socket is up nothing is polled, pushes alone keep the list. A ping every 10 s
+  with no pong in 5 s drops the socket at once (onclose never comes while the
+  network is down): grey dot, the list polled every 5 s, reconnect with a fresh
+  ticket (1, 2, 4, then every 5 s), full catch-up once it is back. One read at a
+  time (a second waits for the first), since two at once crashed the screen
+  ("reading 'reduce'", fixed 29/09/2026). Merging rules are pure in
+  `pages/events/present-live.ts`.
 - Switch: `system_config` `LIVE_CHECKIN_ENABLED = 'false'` turns the channel off
-  with no deploy; screens fall back to the 5 s keep-alive.
+  with no deploy; screens fall back to polling every 5 s.
 - The screen is QR | event and count | live list of everyone checked in
   (up to 200, newest on top, late ones marked); a new name slides in and the
   list returns to the top. The full-screen button turns into "Thu nhỏ".
@@ -419,11 +453,49 @@ read-only) switches project. Modelled on OpenProject.
   deleted, and due tomorrow (the 09:00 cron, at most once per task and person in
   20 hours, so a retried run does not repeat it). Starting or pausing work tells
   nobody. The nav count (`tasksForMe`) rides `getPendingCounts`.
-- **Free tier.** The board polls every 15 s, so a poll must be nearly free:
-  `task_board.rev` is bumped by every write batch, the client sends the rev it
-  holds (`listTasks(since)`), and an unchanged board answers `{ rev, cards: null }`
-  (1 row, ~50 bytes) instead of the whole board. Any new write to tasks must
-  bump it too, or open boards will not see the change.
+- **Real time (Plan AJ part 3).** Others' changes reach an open board in well
+  under a second, no F5: one Durable Object for the club (`TaskHub`, binding
+  `TASK_HUB`, `live/task-hub.ts`) holds every open board's WebSocket, and each
+  task write pushes its own answer (`pushTasks`, after the response); a project
+  change pushes `{ kind: 'refresh', rev }`. Everything pushed is what every current
+  member may already read. The socket opens at `/api/live/tasks?ticket=…`
+  (hand-registered in `index.ts`, not public): the ticket comes with every board
+  read, is signed over `tasks.` + body (never a session token or an event ticket),
+  lives 2 minutes, and the member must still be current when it is used; locking a
+  member or making them alumni closes their sockets (`kickFromTasks`). The page
+  applies pushes like its own answers, reads again on a gap in revisions, and
+  catches up when the socket opens, drops or comes back. Green / grey dot next to
+  Công việc. Others' changes do not refresh the nav count (its 60 s poll does).
+- **Free tier.** The board polls every 2 minutes while the channel is up, and
+  every 15 s while it is not, so a poll must be nearly free: `task_board.rev` is
+  bumped by every write batch, the client sends the rev it holds
+  (`listTasks(since)`), and an unchanged board answers `{ rev, cards: null }` (1
+  row, ~50 bytes, with the switch read in the same row) instead of the whole
+  board. Any new write to tasks must bump it and push, or open boards will miss it
+  (a test holds both).
+- Switch: `system_config` `TASKS_LIVE_ENABLED = 'false'` turns the channel off
+  with no deploy; boards fall back to polling every 15 s.
+- **Opens at once (Plan AK).** The browser remembers the board and the last 30
+  tasks opened (`lib/task-store.ts`, localStorage per member, never the live
+  ticket, forgotten on sign-out and when someone else signs in; no email or bank
+  detail is in it). They show at once and are read again at once (dated 0: the
+  app's 30 s `staleTime` must not trust them). Pointing at, touching or tabbing to
+  Công việc reads the board ahead; resting on a card 150 ms, pressing or focusing
+  it reads that task (`usePrefetchTasks`, sharing `tasksQuery` / `taskQuery`).
+- **A write is three D1 round trips (Plan AJ part 1)**: the session, one batch
+  reading what the write decides with (`taskContext`, `projectContext`), and one
+  batch that writes, bumps the revision and reads the result back. It answers a
+  `TaskChange` (`{ kind: 'task', rev, task, activity }` or `{ kind: 'deleted', … }`);
+  every write moves the revision by exactly one. Notifications and log lines run
+  after the answer (`after()`, `env.defer`) and never fail the write. The comment
+  count is a column (`tasks.comment_count`, migration 0028) moved by the comment's batch.
+- **The page applies changes, it does not reload (Plan AJ part 2)**: a write's
+  answer goes into the board and the open task through the pure
+  `lib/task-changes.ts` (next revision applied, one already held ignored, one
+  past a gap shown and the board read again). Comments show at once
+  ("Đang gửi…", then Gửi lại if refused); moves and deletes show at once and
+  undo only themselves; edits and new tasks wait for the answer so nothing typed
+  is lost. A task opened from the board shows its card while the rest loads.
 - Drag and drop is the browser's own (no library; OpenProject's board uses
   Pragmatic drag-and-drop, the same native API), from the `lg` breakpoint; only
   the layout that fits is rendered. While dragging, columns the rules refuse are
@@ -501,6 +573,69 @@ Members only: alumni see nothing, and no public handler, the sitemap or
   folded to ASCII lower case on write (`foldText`), so "muon phong" finds
   "mượn phòng".
 
+### Mail to a list (Plan AB, part 1)
+
+`/mail` (permission `mail.campaigns`): a campaign is a subject and a Markdown
+body with `{{Column}}` variables, sent to a pasted list or CSV (first row the
+headers; the email column is found by name or by its values; duplicates and bad
+addresses are dropped and reported). Four starting templates (event, partner,
+recruitment, HBAAC) live in the contract (`MAIL_PRESETS`).
+
+- The HTML is built on the server (`mail/render-markdown.ts`, unified with GFM,
+  raw HTML dropped), styles written on each element for Gmail/Outlook, aligned
+  blocks as on the site. Values fill the variables **after** rendering,
+  HTML-escaped; every link and picture address is checked again once filled
+  (http(s), mailto, tel only). The screen previews each recipient's mail in a
+  sandboxed iframe and can send a test to oneself.
+- `mail_recipients` is the queue for everything. Gửi answers at once and sends
+  a first round of 20 in the background (`env.defer`); the `*/5 * * * *` cron
+  (`mailTick`) sends the rest, 40 per run. A quota answer holds the queue an
+  hour (KV `mail:paused-until`) and marks campaigns paused; failed ones can be
+  retried. Recipients (people outside the club) are deleted after 90 days.
+- **Sending is batched (Plan AD)**: `openMailSession` in `mail/send.ts` reads
+  the mail settings once and keeps **one SMTP connection** for a whole batch
+  (reconnecting once if a used connection drops); `sendMail` is a one-mail
+  session. A campaign's Markdown is rendered once per run (`compileMailBody`,
+  then `fillMailBody` per recipient), and every mail carries a text/plain part.
+- **Claims**: a run takes its rows with one `UPDATE … RETURNING`
+  (`claimed_at`, migration 0024), so a click and the cron together never mail
+  anyone twice; a claim older than 10 minutes is taken again. Sent rows are
+  marked 5 at a time together with a check that they are still queued, so a
+  pause is seen within 5 mails.
+- **Limits it keeps by itself** (after listmonk and useSend): never more than
+  `MAIL_DAILY_BUDGET` (default 450, Gmail allows 500) mails from the queue in a
+  rolling 24 hours, paused with a reason until there is room; 5 failures in a
+  row pause the campaign (a broken account or template must not burn the list).
+- The campaign page (`pages/mail/`): list first, then content, then checks
+  (`campaign-checks.ts`: blocking problems disable Gửi, advice does not); a
+  recipient table (search, status, 50 a page, `listCampaignRecipients`); the
+  preview steps through every recipient at desktop or phone width, and "Gửi
+  thử" uses the one on screen; Tạm dừng / Gửi tiếp (`pauseCampaign`) and Nhân
+  bản (`duplicateCampaign`, content and list).
+- Locally, `MAIL_PROVIDER = 'log'` writes mail to the log instead of sending
+  it; the code honours that only when `ENVIRONMENT` is `development`.
+
+### Google Sheets and forms that mail by themselves (Plan AB, part 2)
+
+A campaign's list can come from a Google Sheet, and **Form tự động** watches a
+Google Form's responses Sheet: every five minutes (and on "Kiểm tra ngay") the
+rows past `mail_forms.last_row` are new answers; each gets a confirmation (to
+the email column, within `daily_cap`) and/or a note to the organisers, queued
+like any mail (`kind` confirm / notify). Answers already there when a form is
+added, or when its Sheet changes, are never mailed.
+
+- The system reads Sheets as a **service account** (`lib/google.ts`): a JWT
+  signed RS256 with WebCrypto is exchanged for a token, kept in KV for 50
+  minutes. The key is set on the web, **Cài đặt → Google** (`settings.manage`,
+  Plan AF): the uploaded `.json` is checked with Google, then stored encrypted in
+  `system_config` (`GOOGLE_SA_EMAIL`, `GOOGLE_SA_KEY_ENC`) like the SMTP
+  password, and never sent back. The Worker secrets `GOOGLE_SA_EMAIL`,
+  `GOOGLE_SA_KEY` (`node tools/google-key.mjs <key.json> [staging]`) are the
+  fallback. Unset, the Sheet features say so. Guide: `docs/google-sheets.md`.
+- No endpoint is opened to Google or anyone: the Worker only calls out. The
+  pure rules (`newAnswerMails`, `tableFromRows`) are unit-tested; locally
+  `GOOGLE_API_BASE` points at a stand-in, honoured only in development.
+
 ### Mail about one bill, by hand (Plan Y)
 
 "Nhắc người chưa trả" and "Gửi lại thông báo" live on the bill itself (its
@@ -523,7 +658,27 @@ Two more views show the news card and the Facebook/Zalo link preview (built
 from the same fallbacks as `seo.ts`). Phones get Soạn / Xem trước tabs. A
 Markdown toolbar (pure edits in `lib/markdown-edit.ts`), a copy kept on the
 device while writing (`post-draft.ts`, offered back after a reload), and a
-title bar pinned on top with Lưu nháp / Đăng bài or Cập nhật.
+title bar pinned on top with Lưu nháp / Hẹn giờ / Đăng bài or Cập nhật.
+
+Plan Z added, all tested end to end:
+- **Alignment** without HTML: a block `:::center` … `:::` (left, center, right,
+  justify, and `small`/`medium`/`full` for pictures). `lib/aligned-blocks.ts`
+  splits the body; each part is still react-markdown with raw HTML off, in a
+  div whose class comes from a fixed table; unknown, unclosed or fenced blocks
+  stay text. Toolbar buttons wrap and unwrap (`alignLines`).
+- **Undo**: toolbar edits go through `document.execCommand('insertText')` on the
+  smallest changed stretch (`diffRange`), so Ctrl+Z / Ctrl+Shift+Z work.
+- **Paste from Google Docs / Word** keeps headings, bold, italic,
+  strikethrough, lists, safe links and tables (`lib/paste-markdown.ts`,
+  turndown loaded on the first formatted paste); pictures are dropped.
+- **GFM** in articles (tables, strikethrough, checklists), captions from a
+  picture's title, a link dialog (https, mailto, tel only), word count.
+- **Scheduled publishing**: `posts.scheduled_at` (migration 0022), on the hour;
+  the hourly cron publishes due drafts (`publishDuePosts`) before the jobs.
+- **Server drafts**: `post_drafts` (one per article per author, every statement
+  scoped by `member_id`), saved 3 s after typing and offered back on another
+  device; it never changes the article until Lưu nháp / Cập nhật. No public
+  file reads it or `scheduled_at` (a test).
 
 ### Images (R2)
 
@@ -535,6 +690,27 @@ cacheable forever. The `media` table is the library index. They are served
 anonymously by `media-serve.ts` at `/api/public/media/*`, which reads R2 and
 nothing else. An image a post uses cannot be deleted. Pasting an external
 https or Google Drive link as a cover still works.
+
+### Avatars (Plan AA)
+
+A member's own picture, `members.avatar_key` (migration 0027), on `Member.avatarUrl`.
+**Only the member changes it** (`setMyAvatar` / `removeMyAvatar`, no member id
+argument; Cài đặt → Tài khoản and their own profile). The browser crops it in a
+circle (drag, slider, wheel, pinch; pure maths in `lib/avatar.ts`) to 256×256
+WebP; the server sniffs JPEG/PNG/WebP only, caps at 1 MB, stores
+`avatar/<sha256>.<ext>` and deletes a replaced picture from R2 once no member
+points at it.
+
+- Served **without a session** at `/api/public/avatars/*` (an `<img>` cannot send
+  the token) by the same R2-only `media-serve.ts`, own prefix and
+  `AVATAR_KEY_PATTERN`; the address is unguessable and who owns it is told only by
+  signed-in APIs (decided 29/09/2026). A day in the browser, an hour at the edge,
+  since a removed picture must stop being served.
+- Screens get faces from the members list the app already holds
+  (`useAvatarOf(memberId)`), not from each query. `components/ui/Avatar` falls
+  back to the initial with no picture or a broken one (staging has production's
+  rows but not its R2).
+- Public pages never show member pictures.
 
 ### Scheduled jobs
 

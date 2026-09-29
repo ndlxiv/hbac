@@ -1,6 +1,6 @@
 import { EVENT_KIND_LABEL, friendlyError, type AttendanceRow, type AttendanceStatus } from '@hbac/contract';
 import { ChevronLeft, Clock, Download, Loader2, MapPin, Pencil, Presentation, Search, Timer, Trash2, Users } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -8,9 +8,13 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { dateStamp, downloadCsv } from '../../lib/csv';
 import { vnClock, wallTime } from '../../lib/format';
 import { fold } from '../members/directory-filter';
-import { useDeleteEvent, useEvent, useSetAttendance } from '../../services/queries';
+import { useAvatarOf, useDeleteEvent, useEvent, useEventPush, useSetAttendance } from '../../services/queries';
+import { Avatar } from '../../components/ui/Avatar';
 import { EventEditor } from './EventEditor';
+import { applyToReport } from './present-live';
+import { useLiveChannel } from './use-live-channel';
 import * as ui from '../../components/ui/styles';
+import { Spinner } from '../../components/ui/Spinner';
 
 const EMPTY: Record<Filter, string> = {
   all: 'Sự kiện chưa có ai được mời',
@@ -30,13 +34,34 @@ type Filter = 'all' | AttendanceStatus;
 /** One event: its attendance report, check-in on someone's behalf, CSV, and the way to the QR screen. */
 export function EventDetailPage() {
   const id = Number(useParams().eventId);
-  const { data, isPending, isError } = useEvent(id);
+  const push = useEventPush(id);
+  // Check-ins arrive on the live channel as they happen (Plan AE 4.2); the poll then only
+  // double-checks every 30 s, and goes back to every 5 s whenever the channel is down.
+  const [liveUp, setLiveUp] = useState(false);
+  const { data, isPending, isError, refetch } = useEvent(id, liveUp ? 30_000 : 5_000);
+  const reload = useRef(0);
+  const reloadSoon = () => {
+    window.clearTimeout(reload.current);
+    // A burst of check-ins reads the report once.
+    reload.current = window.setTimeout(() => void refetch(), 800);
+  };
+  const live = useLiveChannel(
+    id,
+    data?.liveTicket,
+    (msg) => {
+      if (!push((d) => applyToReport(d, msg))) reloadSoon();
+    },
+    () => void refetch(),
+  );
+  useEffect(() => setLiveUp(live), [live]);
+  useEffect(() => () => window.clearTimeout(reload.current), []);
   const setAttendance = useSetAttendance(id);
   const del = useDeleteEvent();
   const toast = useToast();
   const confirm = useConfirm();
   const handleAuthError = useAuthGuard();
   const navigate = useNavigate();
+  const avatarOf = useAvatarOf();
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState(false);
@@ -53,7 +78,7 @@ export function EventDetailPage() {
     return (data?.rows ?? []).filter((r) => (filter === 'all' || r.status === filter) && (!needle || fold(r.fullName).includes(needle)));
   }, [data, filter, q]);
 
-  if (isPending) return <Loader2 size={24} className="mx-auto my-12 animate-spin text-brand-500" />;
+  if (isPending) return <Spinner area="page" />;
   if (isError || !data) return <p className="py-12 text-center text-sm text-slate-400">Không tìm thấy sự kiện.</p>;
   const e = data.event;
 
@@ -179,6 +204,7 @@ export function EventDetailPage() {
         <ul className="divide-y divide-slate-100 dark:divide-navy-700/60">
           {rows.map((r) => (
             <li key={r.memberId} data-testid="attendance-row" data-status={r.status} className="flex items-center gap-3 py-2.5">
+              <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-9 w-9 text-sm" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{r.fullName}</p>
                 {/* One line whatever the status, so rows keep the same height in every filter. Time only: the date is the event's. */}

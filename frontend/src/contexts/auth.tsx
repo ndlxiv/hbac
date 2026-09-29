@@ -3,6 +3,7 @@ import {
   createContext, useCallback, useContext, useMemo, useState, type ReactNode,
 } from 'react';
 import { clearCachedAppData } from '../lib/app-data-cache';
+import { forgetTasks } from '../lib/task-store';
 
 const STORAGE_KEY = 'hbac-auth';
 
@@ -79,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const login = useCallback((token: string, member: Me) => {
+    forgetTasks(member.memberId); // another member's remembered board never shows to this one
     const next = { token, member };
     setAuth(next);
     persist(next);
@@ -87,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     setAuth(null);
     clearCachedAppData(); // never leave member emails / bank numbers on a shared device
+    forgetTasks();
     persist(null);
   }, []);
 

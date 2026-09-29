@@ -6,8 +6,11 @@ import { AuthProvider, readStoredToken } from './contexts/auth';
 import { ConfirmProvider } from './contexts/confirm';
 import { ThemeProvider } from './contexts/theme';
 import { ToastProvider } from './contexts/toast';
+// Plan AE 2.3: the font ships with the site (one variable file per script) instead of from Google.
+import '@fontsource-variable/plus-jakarta-sans';
 import './index.css';
 import { router } from './routes/router';
+import { seedPublicBoot } from './services/public-queries';
 
 /**
  * Swapping the backend happens HERE and nowhere else — no screen imports a
@@ -58,6 +61,9 @@ const queryClient = new QueryClient({
     },
   },
 });
+// A public page's HTML may carry its first data (Plan AE 4.1): into the cache before the first render.
+seedPublicBoot(queryClient);
+
 
 const container = document.getElementById('root');
 if (!container) throw new Error('#root missing from index.html');

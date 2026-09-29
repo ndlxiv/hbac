@@ -31,7 +31,7 @@ invariant in this codebase.
 4. **A draft is a 404, not a 403.** Distinguishing them tells a stranger that
    an unpublished article exists at that address.
 
-5. **Uploaded images are the one public route outside the contract.**
+5. **Uploaded images are the public byte routes outside the contract.**
    `GET /api/public/media/<key>` (`api/src/media-serve.ts`) returns bytes, not
    JSON, so it is registered by hand. It reads **R2 only — never D1** — and
    serves only keys matching `MEDIA_KEY_PATTERN` (content-addressed hashes),
@@ -39,19 +39,48 @@ invariant in this codebase.
    SVG is refused because it can carry script. Uploading is `posts.manage`.
    Bill receipts share the bucket under `receipt/…` and must never match
    `MEDIA_KEY_PATTERN`; a test in `reimburse.test.ts` holds that.
+   **Member pictures** (Plan AA, decided 29/09/2026) are served the same way at
+   `GET /api/public/avatars/<key>`, only keys matching `AVATAR_KEY_PATTERN`
+   (`avatar/…`): unguessable content hashes, and which member owns one is told
+   only by signed-in APIs. Neither pattern matches the other's folder or
+   `receipt/…` (`avatars.test.ts`). No public page shows a member's picture.
 
 6. **`/robots.txt` and `/sitemap.xml` are the other hand-registered public
    routes** (`api/src/sitemap.ts`, text not JSON). The sitemap reads `posts`
    and nothing else, published rows only, and only slugs and dates; a test
    asserts its only `FROM` is `posts`.
 
-7. **Public pages take no user input that writes.** Registration for the
+7. **The password-reset link is the one public action that writes** (Plan AG,
+   decided 29/09/2026): `resetPasswordWithLink` reads KV by the link's hash and
+   that one member by id, sets a password, and nothing else. Links are sent only
+   by administrators (`members.resetPassword`, admin-only), live 15 minutes and
+   work once; KV holds their hash, never the link. A test pins what it reads.
+
+8. **Public pages take no user input that writes.** Registration for the
    competition points at an external form precisely so there is no
    unauthenticated write path to protect.
 
-8. **Club documents (`docs`) are members only.** They may hold internal
+8. **Article drafts (`post_drafts`) and `posts.scheduled_at` are editor-only**:
+   no public query, `seo.ts` or the sitemap reads them; `api/test/post-plan-z.test.ts`
+   holds that. A scheduled article is a DRAFT (a 404) until the hourly job
+   publishes it.
+
+9. **Club documents (`docs`) are members only.** They may hold internal
    processes limited to some roles; no public handler, `seo.ts` or the sitemap
    reads them (`api/test/docs.test.ts` reads those files).
+
+10. **Anonymous reads are cached at the edge** (`api/src/edge-cache.ts`, Plan AE 2.1): public GET
+    actions and the pages `seo.ts` writes for 60 s (pages keyed by the shell's ETag, so a deploy
+    never serves a page pointing at removed scripts), images for a year. Only GET, only 200, and
+    **never a request carrying `Authorization`**: a member's own answer must not be stored where
+    another visitor could be served it. An edit reaches visitors within 60 s.
+    `api/test/edge-cache.test.ts` holds that.
+
+11. **A public page's HTML carries its first data** (`PublicBoot`, Plan AE 4.1): `seo.ts` calls the
+    very functions the public actions use (`getSiteContent`, `listPublishedPosts`,
+    `getPublishedPost`) and writes their answer into a `<script type="application/json">` block,
+    `<` escaped. Nothing else goes in it; a draft adds nothing (it stays a 404). Which list a URL
+    shows is one shared rule (`postsFilterFor` in the contract), so server and page agree.
 
 ## The tests that enforce it
 

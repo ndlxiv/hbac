@@ -71,10 +71,21 @@ class_name = "EventLive"
 tag = "v1"
 new_sqlite_classes = ["EventLive"]
 
+# The task board's live channel (Plan AJ): one object for the club holds every
+# open board's WebSocket, so a change reaches the others at once.
+[[durable_objects.bindings]]
+name = "TASK_HUB"
+class_name = "TaskHub"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["TaskHub"]
+
 [triggers]
-# Every hour (Plan X1): each job runs at the hour set for it in Cài đặt,
+# Every hour (Plan X1): each job runs at the hour set for it (Thông báo → Tự động),
 # Vietnam time, if switched on (src/scheduled.ts, src/domain/schedule.ts).
-crons = ["0 * * * *"]
+# Every five minutes (Plan AB): the mail queue, and the watched Google Forms.
+crons = ["0 * * * *", "*/5 * * * *"]
 
 [vars]
 ENVIRONMENT = "production"
@@ -125,9 +136,17 @@ class_name = "EventLive"
 tag = "v1"
 new_sqlite_classes = ["EventLive"]
 
+[[env.staging.durable_objects.bindings]]
+name = "TASK_HUB"
+class_name = "TaskHub"
+
+[[env.staging.migrations]]
+tag = "v2"
+new_sqlite_classes = ["TaskHub"]
+
 # The same jobs as production; their mail is redirected like the rest.
 [env.staging.triggers]
-crons = ["0 * * * *"]
+crons = ["0 * * * *", "*/5 * * * *"]
 
 [env.staging.vars]
 ENVIRONMENT = "staging"

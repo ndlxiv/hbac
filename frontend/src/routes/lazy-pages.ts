@@ -26,6 +26,8 @@ export const loaders = {
   /** The only screen pulling in Recharts (~150 kB gzipped). */
   PostsAdmin: pick(() => import('../pages/posts/PostsAdmin'), 'PostsAdmin'),
   PostEditorPage: pick(() => import('../pages/posts/PostEditorPage'), 'PostEditorPage'),
+  MailPage: pick(() => import('../pages/mail/MailPage'), 'MailPage'),
+  CampaignPage: pick(() => import('../pages/mail/CampaignPage'), 'CampaignPage'),
   GenerationsPage: pick(() => import('../pages/generations/GenerationsPage'), 'GenerationsPage'),
   HandoverWizard: pick(() => import('../pages/generations/HandoverWizard'), 'HandoverWizard'),
   EventsPage: pick(() => import('../pages/events/EventsPage'), 'EventsPage'),
@@ -53,7 +55,7 @@ export const pages = Object.fromEntries(
 
 /** What a signed-in member is likely to open next. Heavy admin-only screens
  *  (Dashboard with its charts) are left to load when opened. */
-const MEMBER_SET: PageName[] = ['AppLayout', 'Portal', 'CreateBill', 'Approvals', 'NotificationsPage', 'SettingsTab'];
+const MEMBER_SET: PageName[] = ['AppLayout', 'Portal', 'CreateBill', 'Approvals', 'NotificationsPage', 'SettingsTab', 'TasksPage', 'EventsPage', 'DocsPage', 'MemberProfilePage'];
 
 let publicPrefetched = false;
 

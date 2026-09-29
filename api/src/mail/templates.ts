@@ -34,7 +34,7 @@ function layout(accent: string, heading: string, body: string): string {
   </div>
   <div style="padding: 30px;">${body}</div>
   <div style="background-color: #f8fafc; padding: 16px; text-align: center; font-size: 12px; color: #94a3b8;">
-    Email tự động từ hệ thống thành viên HBAC, vui lòng không trả lời.
+    Email được gửi tự động từ hệ thống HBAC. Vui lòng không trả lời email này.
   </div>
 </div>`.trim();
 }
@@ -56,13 +56,13 @@ export interface BillNoticeVars {
 export const templates = {
   otp(code: string, clubName: string) {
     return {
-      subject: `[${clubName}] Mã đăng nhập của bạn`,
+      subject: `[${clubName}] Mã xác nhận`,
       html: layout(
         BRAND,
-        'MÃ ĐĂNG NHẬP',
-        `<p style="text-align:center;">Mã xác nhận của bạn:</p>
+        'MÃ XÁC NHẬN',
+        `<p style="text-align:center;">Mã xác nhận của bạn là:</p>
          <p style="text-align:center; font-size:34px; font-weight:bold; letter-spacing:8px; color:${BRAND}; margin:18px 0;">${escapeHtml(code)}</p>
-         <p style="text-align:center; font-size:13px; color:#64748b;">Mã có hiệu lực trong 10 phút. Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>`,
+         <p style="text-align:center; font-size:13px; color:#64748b;">Mã có hiệu lực trong 10 phút. Nếu bạn không yêu cầu mã này, vui lòng bỏ qua email.</p>`,
       ),
     };
   },
@@ -81,12 +81,32 @@ export const templates = {
       html: layout(
         BRAND,
         'THÔNG BÁO',
-        `<p>Chào <strong>${escapeHtml(v.fullName)}</strong>,</p>
+        `<p>Xin chào <strong>${escapeHtml(v.fullName)}</strong>,</p>
          <p style="font-size:17px; font-weight:bold; margin:16px 0 8px;">${escapeHtml(v.title)}</p>
          ${body ? `<p>${body}</p>` : ''}
          <p style="text-align:center; margin:24px 0;">
-           <a href="${escapeHtml(inbox)}" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Xem trên HBAC Hub</a>
+           <a href="${escapeHtml(inbox)}" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Xem thông báo</a>
          </p>`,
+      ),
+    };
+  },
+
+  /** A link that sets a new password (Plan AG), sent by an administrator. The link is the credential: it lives 15 minutes. */
+  passwordReset(v: { fullName: string; email: string; link: string; minutes: number; appUrl: string }, clubName: string) {
+    const login = appLink(v.appUrl, '/login');
+    return {
+      subject: `[${clubName}] Đặt mật khẩu tài khoản`,
+      html: layout(
+        BRAND,
+        'ĐẶT MẬT KHẨU',
+        `<p>Xin chào <strong>${escapeHtml(v.fullName)}</strong>,</p>
+         <p>Quản trị viên ${escapeHtml(clubName)} đã gửi liên kết đặt mật khẩu cho tài khoản <strong>${escapeHtml(v.email)}</strong>.
+            Vui lòng bấm nút dưới đây để đặt mật khẩu mới.</p>
+         <p style="text-align:center; margin:24px 0;">
+           <a href="${escapeHtml(v.link)}" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Đặt mật khẩu</a>
+         </p>
+         <p style="font-size:13px; color:#64748b;">Liên kết chỉ dùng được một lần và hết hạn sau ${v.minutes} phút. Sau thời hạn này,
+            vui lòng chọn "Quên mật khẩu?" tại <a href="${escapeHtml(login)}">trang đăng nhập</a>.</p>`,
       ),
     };
   },
@@ -98,9 +118,9 @@ export const templates = {
       html: layout(
         BRAND,
         'CHÀO MỪNG THÀNH VIÊN MỚI',
-        `<p>Chào <strong>${escapeHtml(v.fullName)}</strong>,</p>
+        `<p>Xin chào <strong>${escapeHtml(v.fullName)}</strong>,</p>
          <p>Bạn đã được thêm vào ${escapeHtml(clubName)} (${escapeHtml(v.genName)}) với email <strong>${escapeHtml(v.email)}</strong>.</p>
-         <p>Để đăng nhập lần đầu: mở trang đăng nhập, bấm <strong>"Quên mật khẩu?"</strong>, nhập email này để nhận mã rồi đặt mật khẩu.</p>
+         <p>Để đăng nhập lần đầu, vui lòng chọn <strong>"Quên mật khẩu?"</strong> tại trang đăng nhập và nhập email trên để nhận mã đặt mật khẩu.</p>
          <p style="text-align:center; margin:24px 0;">
            <a href="${escapeHtml(login)}" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Đăng nhập</a>
          </p>`,
@@ -110,17 +130,17 @@ export const templates = {
 
   billNotice(v: BillNoticeVars, clubName: string) {
     return {
-      subject: `[${clubName}] Thông báo chi phí mới #${v.billId}`,
+      subject: `[${clubName}] Khoản cần thanh toán #${v.billId}`,
       html: layout(
         BRAND,
-        'KHOẢN CHI MỚI',
-        `<p>Chào <strong>${escapeHtml(v.memberName)}</strong>,</p>
-         <p>Bạn có một khoản cần thanh toán:</p>
+        'KHOẢN CẦN THANH TOÁN',
+        `<p>Xin chào <strong>${escapeHtml(v.memberName)}</strong>,</p>
+         <p>Bạn có một khoản cần thanh toán như sau:</p>
          <table style="width:100%; border-collapse:collapse; margin:16px 0;">
            <tr><td style="padding:8px 0; color:#64748b;">Nội dung</td><td style="padding:8px 0; text-align:right; font-weight:600;">${escapeHtml(v.description)}</td></tr>
            <tr><td style="padding:8px 0; color:#64748b;">Số tiền</td><td style="padding:8px 0; text-align:right; font-weight:bold; color:${BRAND};">${money(v.amount)}</td></tr>
            <tr><td style="padding:8px 0; color:#64748b;">Người ứng</td><td style="padding:8px 0; text-align:right;">${escapeHtml(v.payerName)}</td></tr>
-           <tr><td style="padding:8px 0; color:#64748b;">Nội dung CK</td><td style="padding:8px 0; text-align:right; font-family:monospace; font-weight:600;">${escapeHtml(v.transferContent)}</td></tr>
+           <tr><td style="padding:8px 0; color:#64748b;">Nội dung chuyển khoản</td><td style="padding:8px 0; text-align:right; font-family:monospace; font-weight:600;">${escapeHtml(v.transferContent)}</td></tr>
          </table>
          ${v.qrUrl ? `<p style="text-align:center;"><img src="${escapeHtml(v.qrUrl)}" alt="VietQR" style="max-width:240px; width:100%;" /></p>` : ''}
          <p style="text-align:center; margin-top:20px;">
@@ -132,20 +152,20 @@ export const templates = {
 
   reminder(v: BillNoticeVars & { daysOverdue: number }, clubName: string) {
     return {
-      subject: `[NHẮC NHỞ] Thông báo quá hạn #${v.billId} - ${clubName}`,
+      subject: `[${clubName}] Nhắc thanh toán khoản #${v.billId}`,
       html: layout(
         DANGER,
-        'THÔNG BÁO NHẮC NỢ',
-        `<p>Chào <strong>${escapeHtml(v.memberName)}</strong>,</p>
-         <p>Khoản dưới đây đã quá hạn <strong style="color:${DANGER};">${v.daysOverdue} ngày</strong>:</p>
+        'NHẮC THANH TOÁN',
+        `<p>Xin chào <strong>${escapeHtml(v.memberName)}</strong>,</p>
+         <p>Khoản dưới đây đã quá hạn <strong style="color:${DANGER};">${v.daysOverdue} ngày</strong>. Vui lòng thanh toán sớm.</p>
          <table style="width:100%; border-collapse:collapse; margin:16px 0;">
            <tr><td style="padding:8px 0; color:#64748b;">Nội dung</td><td style="padding:8px 0; text-align:right; font-weight:600;">${escapeHtml(v.description)}</td></tr>
            <tr><td style="padding:8px 0; color:#64748b;">Số tiền</td><td style="padding:8px 0; text-align:right; font-weight:bold; color:${DANGER};">${money(v.amount)}</td></tr>
-           <tr><td style="padding:8px 0; color:#64748b;">Nội dung CK</td><td style="padding:8px 0; text-align:right; font-family:monospace; font-weight:600;">${escapeHtml(v.transferContent)}</td></tr>
+           <tr><td style="padding:8px 0; color:#64748b;">Nội dung chuyển khoản</td><td style="padding:8px 0; text-align:right; font-family:monospace; font-weight:600;">${escapeHtml(v.transferContent)}</td></tr>
          </table>
          ${v.qrUrl ? `<p style="text-align:center;"><img src="${escapeHtml(v.qrUrl)}" alt="VietQR" style="max-width:240px; width:100%;" /></p>` : ''}
          <p style="text-align:center; margin-top:20px;">
-           <a href="${escapeHtml(appLink(v.appUrl, `/portal?bill=${v.billId}`))}" style="background-color:${DANGER}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Thanh toán ngay</a>
+           <a href="${escapeHtml(appLink(v.appUrl, `/portal?bill=${v.billId}`))}" style="background-color:${DANGER}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Thanh toán</a>
          </p>`,
       ),
     };
@@ -153,17 +173,17 @@ export const templates = {
 
   rejection(v: { creatorName: string; billId: number; description: string; total: number; reason: string }, clubName: string) {
     return {
-      subject: `[${clubName}] Bill #${v.billId} đã bị từ chối`,
+      subject: `[${clubName}] Bill #${v.billId} bị từ chối`,
       html: layout(
         DANGER,
         'BILL BỊ TỪ CHỐI',
-        `<p>Chào <strong>${escapeHtml(v.creatorName)}</strong>,</p>
-         <p>Bill <strong>#${v.billId}: ${escapeHtml(v.description)}</strong> (${money(v.total)}) đã bị admin từ chối.</p>
+        `<p>Xin chào <strong>${escapeHtml(v.creatorName)}</strong>,</p>
+         <p>Bill <strong>#${v.billId}: ${escapeHtml(v.description)}</strong> (${money(v.total)}) không được duyệt.</p>
          <div style="background:#fef2f2; border-left:4px solid ${DANGER}; padding:12px 16px; margin:16px 0;">
            <p style="margin:0; color:#64748b; font-size:13px;">Lý do</p>
            <p style="margin:4px 0 0; font-weight:600;">${escapeHtml(v.reason)}</p>
          </div>
-         <p style="font-size:13px; color:#64748b;">Bạn có thể tạo lại bill sau khi điều chỉnh.</p>`,
+         <p style="font-size:13px; color:#64748b;">Bạn có thể điều chỉnh và tạo lại bill.</p>`,
       ),
     };
   },
@@ -180,15 +200,15 @@ export const templates = {
       .join('');
 
     return {
-      subject: `[${clubName}] ${v.items.length} khoản thanh toán chờ bạn duyệt`,
+      subject: `[${clubName}] ${v.items.length} khoản thanh toán chờ xác nhận`,
       html: layout(
         BRAND,
-        'THANH TOÁN CHỜ DUYỆT',
-        `<p>Chào <strong>${escapeHtml(v.ownerName)}</strong>,</p>
-         <p>Có ${v.items.length} khoản đang chờ bạn xác nhận đã nhận tiền:</p>
+        'THANH TOÁN CHỜ XÁC NHẬN',
+        `<p>Xin chào <strong>${escapeHtml(v.ownerName)}</strong>,</p>
+         <p>Các khoản dưới đây đang chờ bạn xác nhận đã nhận tiền:</p>
          <table style="width:100%; border-collapse:collapse; margin:16px 0;">${rows}</table>
          <p style="text-align:center; margin-top:20px;">
-           <a href="${escapeHtml(appLink(v.appUrl, '/approvals'))}" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Duyệt ngay</a>
+           <a href="${escapeHtml(appLink(v.appUrl, '/approvals'))}" style="background-color:${BRAND}; color:white; padding:12px 24px; border-radius:8px; text-decoration:none; font-weight:bold;">Xác nhận</a>
          </p>`,
       ),
     };

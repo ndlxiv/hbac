@@ -51,14 +51,26 @@ export function readSmtpConfig(env: Record<string, string | undefined>): SmtpCon
   };
 }
 
+type Mailer = { send(o: Record<string, unknown>): Promise<void>; close(e?: Error): Promise<void> };
+
+/** A dropped or timed-out connection, worth one more try on a fresh one (not a refusal by the server). */
+const connectionLost = (e: unknown) => /socket|timeout|closed|shutting down|connection|reset|broken pipe/i.test(e instanceof Error ? e.message : String(e));
+
 export class SmtpProvider implements MailProvider {
   readonly name = 'smtp';
 
+  /**
+   * One connection for every mail of a batch (Plan AD). Opening one costs a TCP
+   * and TLS handshake and a login, about a second each time; a campaign round
+   * used to pay that for every recipient. listmonk keeps a pool for the same reason.
+   */
+  private mailer: Mailer | null = null;
+  private used = 0;
+
   constructor(private readonly config: SmtpConfig) {}
 
-  async send(message: MailMessage): Promise<void> {
-    const { host, port, user, pass, from } = this.config;
-
+  private async connect(): Promise<Mailer> {
+    const { host, port, user, pass } = this.config;
     /**
      * Imported here, not at module scope: worker-mailer pulls in
      * `cloudflare:sockets` as soon as it loads, which only exists inside the
@@ -68,8 +80,8 @@ export class SmtpProvider implements MailProvider {
      * never evaluates the SMTP client at all.
      */
     const { WorkerMailer } = await import('worker-mailer');
-
-    const mailer = await WorkerMailer.connect({
+    this.used = 0;
+    return (await WorkerMailer.connect({
       host,
       port,
       // 465 negotiates TLS immediately. On 587 worker-mailer has to STARTTLS,
@@ -80,20 +92,47 @@ export class SmtpProvider implements MailProvider {
       authType: ['plain', 'login'],
       socketTimeoutMs: SOCKET_TIMEOUT_MS,
       responseTimeoutMs: RESPONSE_TIMEOUT_MS,
-    });
+    })) as unknown as Mailer;
+  }
 
+  /** Drops the connection. After any failure the next mail gets a fresh one: worker-mailer can stop reading its queue once a reset fails. */
+  private async drop(): Promise<void> {
+    const m = this.mailer;
+    this.mailer = null;
+    // A Worker instance has a cap on concurrent TCP connections, and an unclosed
+    // socket holds one until the isolate is evicted.
+    if (m) await m.close().catch(() => undefined);
+  }
+
+  async send(message: MailMessage): Promise<void> {
+    const mail = {
+      from: message.fromName ? { name: message.fromName, email: this.config.from } : this.config.from,
+      to: message.to,
+      subject: message.subject,
+      html: message.html,
+      ...(message.text ? { text: message.text } : {}),
+    };
+    const reused = this.mailer !== null && this.used > 0;
     try {
-      await mailer.send({
-        from: message.fromName ? { name: message.fromName, email: from } : from,
-        to: message.to,
-        subject: message.subject,
-        html: message.html,
-      });
-    } finally {
-      // A Worker instance has a cap on concurrent TCP connections, and an
-      // unclosed socket holds one until the isolate is evicted. Closing in
-      // `finally` means a send failure cannot leak the connection.
-      await mailer.close();
+      this.mailer ??= await this.connect();
+      await this.mailer.send(mail);
+      this.used++;
+    } catch (e) {
+      await this.drop();
+      // A server may close an idle or long-used connection: one more try on a new one.
+      if (!reused || !connectionLost(e)) throw e;
+      try {
+        this.mailer = await this.connect();
+        await this.mailer.send(mail);
+        this.used++;
+      } catch (again) {
+        await this.drop();
+        throw again;
+      }
     }
+  }
+
+  async close(): Promise<void> {
+    await this.drop();
   }
 }

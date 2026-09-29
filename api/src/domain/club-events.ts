@@ -13,7 +13,7 @@ import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
 import { signLiveTicket } from '../lib/crypto';
 import { liveEnabled, pushLive } from '../live/push';
-import { PRESENT_TTL_MS, attendanceStatus, codeIsLive, inAudience, newPresentCode, sanitizeEvent } from './checkin';
+import { attendanceStatus, codeIsLive, inAudience, newPresentCode, sanitizeEvent } from './checkin';
 import { audienceLabel } from './inbox';
 
 /**
@@ -23,7 +23,7 @@ import { audienceLabel } from './inbox';
 
 const iso = (utc: string) => vnIso(utc);
 
-function toEvent(r: EventRow, roles: Array<{ id: number; name: string }>, nowMs: number): ClubEvent {
+function toEvent(r: EventRow, roles: Array<{ id: number; name: string }>): ClubEvent {
   const audience = JSON.parse(r.audience) as Audience;
   return {
     id: r.id,
@@ -35,7 +35,7 @@ function toEvent(r: EventRow, roles: Array<{ id: number; name: string }>, nowMs:
     audience,
     audienceLabel: audienceLabel(audience, roles),
     checkedInCount: r.checked_in_count,
-    live: r.present_code !== null && r.present_seen_ms !== null && nowMs - r.present_seen_ms <= PRESENT_TTL_MS,
+    live: r.present_code !== null,
     createdByName: r.created_by_name,
   };
 }
@@ -48,13 +48,12 @@ async function mustGet(env: Env, id: number): Promise<EventRow> {
 
 export async function listEvents(env: Env): Promise<ClubEvent[]> {
   const [rows, roles] = await Promise.all([listEventRows(env.DB), listRoleSummaries(env.DB)]);
-  const now = Date.now();
-  return rows.map((r) => toEvent(r, roles, now));
+  return rows.map((r) => toEvent(r, roles));
 }
 
 async function one(env: Env, id: number): Promise<ClubEvent> {
   const [row, roles] = await Promise.all([mustGet(env, id), listRoleSummaries(env.DB)]);
-  return toEvent(row, roles, Date.now());
+  return toEvent(row, roles);
 }
 
 export async function createEvent(env: Env, me: Me, raw: unknown): Promise<ClubEvent> {
@@ -81,11 +80,12 @@ export async function deleteEvent(env: Env, me: Me, id: number): Promise<Ok> {
 /** The report: everyone expected, plus anyone checked in who has since left the audience. */
 export async function getEvent(env: Env, id: number): Promise<EventDetail> {
   const [row, roles] = await Promise.all([mustGet(env, id), listRoleSummaries(env.DB)]);
-  const event = toEvent(row, roles, Date.now());
-  const [expected, checkins, people] = await Promise.all([
+  const event = toEvent(row, roles);
+  const [expected, checkins, people, liveOn] = await Promise.all([
     resolveAudience(env.DB, event.audience),
     listCheckins(env.DB, id),
     memberDirectory(env.DB),
+    liveEnabled(env),
   ]);
   const byMember = new Map(checkins.map((c) => [c.member_id, c]));
   const ids = [...new Set([...expected, ...checkins.map((c) => c.member_id)])];
@@ -104,7 +104,8 @@ export async function getEvent(env: Env, id: number): Promise<EventDetail> {
   });
   const order = { late: 1, present: 0, absent: 2 } as const;
   rows.sort((a, b) => order[a.status] - order[b.status] || a.fullName.localeCompare(b.fullName, 'vi'));
-  return { event, rows };
+  // The report listens to the same channel as the projector (Plan AE 4.2); events.manage, like presentEvent.
+  return { event, rows, liveTicket: liveOn ? await signLiveTicket(env.AUTH_SECRET, id, Date.now()) : null };
 }
 
 /**
@@ -121,8 +122,8 @@ export async function presentEvent(env: Env, id: number, live: boolean): Promise
     pushLive(env, id, { type: 'refresh' });
     return { code: null, checkedInCount: row.checked_in_count, expectedCount: 0, recent: [], liveTicket: null };
   }
-  const stillOpen = row.present_code !== null && row.present_seen_ms !== null && now - row.present_seen_ms <= PRESENT_TTL_MS;
-  const code = stillOpen ? row.present_code! : newPresentCode();
+  // Open until closed: a screen reopened (or a second one) shows the same code.
+  const code = row.present_code ?? newPresentCode();
   await setPresentation(env.DB, id, code, now);
   const [expected, recent, liveOn] = await Promise.all([
     resolveAudience(env.DB, JSON.parse(row.audience) as Audience),
@@ -158,7 +159,7 @@ async function pushCheckin(env: Env, eventId: number, memberId: number, row: { s
 
 export async function checkIn(env: Env, me: Me, id: number, code: unknown): Promise<CheckInResult> {
   const row = await mustGet(env, id);
-  if (!codeIsLive(String(code ?? ''), { code: row.present_code, seenMs: row.present_seen_ms }, Date.now())) {
+  if (!codeIsLive(String(code ?? ''), row.present_code)) {
     throw badRequest('Mã check-in đã hết hiệu lực. Quét lại mã đang chiếu trên màn hình.');
   }
   const memberId = Number(me.memberId);

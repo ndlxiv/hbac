@@ -1,5 +1,5 @@
 import { POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
-import { Eye, EyeOff, FileText, Images, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { CalendarClock, Eye, EyeOff, FileText, Images, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '../../routes/paths';
@@ -114,6 +114,11 @@ export function PostsAdmin() {
                     >
                       {published ? 'Đã đăng' : 'Nháp'}
                     </span>
+                    {!published && p.scheduledAt && (
+                      <span className="flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+                        <CalendarClock size={11} /> Hẹn đăng {p.scheduledAt.slice(8, 10)}/{p.scheduledAt.slice(5, 7)} {p.scheduledAt.slice(11, 16)}
+                      </span>
+                    )}
                     <span className="text-[11px] font-semibold text-brand-600 dark:text-brand-400">
                       {POST_CATEGORY_LABELS[p.category as PostCategory]}
                     </span>

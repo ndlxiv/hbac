@@ -3,14 +3,8 @@
  * rest. Pure so the URL rules and the page-button layout are unit-tested.
  */
 
-export const NEWS_PAGE_SIZE = 6;
-
-/** A page number from the URL, or null when it is not a plain positive integer. */
-export function parsePageParam(raw: string | undefined): number | null {
-  if (raw === undefined) return 1;
-  if (!/^[1-9]\d{0,4}$/.test(raw)) return null;
-  return Number(raw);
-}
+// Shared with the server, which renders the same first page into the HTML (Plan AE 4.1).
+export { NEWS_PAGE_SIZE, parsePageParam } from '@hbac/contract';
 
 /** The address of a list page. Page 1 is /news itself, so there is one URL per page. */
 export function newsPagePath(page: number, categorySlug?: string | null): string {

@@ -121,6 +121,24 @@ certificate. A deploy with those routes fails until the zone is Active.
   built from it.
 - Sessions are per origin, so members sign in once more on the new domain.
 
+## TLS and HTTPS
+
+- The Worker sends everyone to https (production and staging; `src/host.ts`) and
+  adds `Strict-Transport-Security: max-age=31536000; includeSubDomains` to every
+  https response. Not preloaded on purpose (hard to leave); to withdraw, send
+  `max-age=0` for a while before removing it.
+- Certificates (checked 29/09/2026 in the CT logs, Cert Spotter): Universal SSL
+  covers `hbac.io.vn` and `*.hbac.io.vn` since 26/09 (Google Trust Services, with
+  Let's Encrypt and SSL.com backups Cloudflare keeps); each Worker custom domain
+  (`www`, `staging`) also has its own, which is the one it presents. All renewed
+  by Cloudflare.
+- SSL/TLS → Edge Certificates (dashboard, set 29/09/2026): Minimum TLS 1.2 (1.0
+  and 1.1 are refused), TLS 1.3 on, Always Use HTTPS on (plain http, `/api`
+  included, is redirected at the edge), Automatic HTTPS Rewrites on. The wrangler
+  login cannot read or change these (zone settings are outside its scopes).
+- Image transformations are on for the zone (29/09/2026): news covers ask for
+  smaller copies at `/cdn-cgi/image/…` (Plan AE 2.2).
+
 ## Bot check (Turnstile)
 
 The widget is "HBAC Hub" in the Cloudflare dashboard (Turnstile), Managed mode,
@@ -131,7 +149,15 @@ and lives in `frontend/src/lib/turnstile.ts`; the secret is
 for script and frame; a test pins that.
 
 Bot Fight Mode stays **off** (Security → Bots): it injects an inline script
-the CSP rightly refuses. Cloudflare Web Analytics stays on; the CSP allows
+the CSP rightly refuses.
+
+JavaScript detections are still injected (`/cdn-cgi/challenge-platform/scripts/jsd/main.js`
+and an inline loader that changes on every request): on the Free plan the new
+dashboard (Security → Settings → Bot traffic) offers no way to switch them off
+alone (checked 29/09/2026). The CSP blocks the loader, so it never runs; the only
+trace is one CSP error in the browser console. Never answer it with
+`'unsafe-inline'`: the loader cannot be hashed, and that would let any injected
+script run. Turnstile covers bots where it matters (sign-in, password reset). Cloudflare Web Analytics stays on; the CSP allows
 `static.cloudflareinsights.com` (script) and `cloudflareinsights.com` (connect).
 
 ## Migrations that rebuild tables (0021 and any like it)
@@ -146,6 +172,21 @@ file left tables missing). Before applying one to production:
    migration fails, `npx wrangler d1 time-travel restore hbac --bookmark=<it>`
    puts the whole database back to that instant.
 3. Apply, then check row counts per table against the backup.
+
+## Task board channel (Durable Object, Plan AJ)
+
+`TASK_HUB` → class `TaskHub`, `[[migrations]]` tag `v2` (production and
+staging). One object for the club (`idFromName('club')`); the first deploy
+creates it, no D1 migration. If it misbehaves, switch it off without a deploy
+(boards fall back to polling every 15 s):
+
+```bash
+npx wrangler d1 execute hbac --remote --command \
+  "INSERT INTO system_config (key, value) VALUES ('TASKS_LIVE_ENABLED', 'false') ON CONFLICT(key) DO UPDATE SET value = 'false'"
+```
+
+A deploy drops every open board's socket; they come back by themselves within
+a few seconds (backoff with spread) and read the board once.
 
 ## Live check-in channel (Durable Object)
 
@@ -173,3 +214,12 @@ canonical links); it redirects nothing. After a deploy that changes public
 pages nothing needs doing: `/sitemap.xml` is generated from the posts table.
 Google Search Console: property `hbac.io.vn` (Domain), verified by a DNS TXT
 record on Cloudflare, sitemap `https://hbac.io.vn/sitemap.xml` submitted.
+
+The name above a Google result is the home page's WebSite `name` ("HBAC",
+alternate names include "HBAC HUST"; `seo.ts`), and its picture is the favicon.
+Favicons (29/09/2026) are `/favicon.ico`, `/logo/icon-{32,48,96,192,512}.png`,
+`/apple-touch-icon.png` and `/site.webmanifest`, all real files (a test holds
+it). A darker badge brings back the white plate Chrome and Safari put behind a
+favicon too dark for a dark tab strip. After a change to either, ask Search
+Console to re-index `https://hbac.io.vn/` (URL inspection → Request indexing);
+Google refreshes the favicon on its own schedule, days to weeks.

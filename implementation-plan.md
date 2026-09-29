@@ -1,32 +1,851 @@
 # Implementation Plans
 
-- **Plan Y:** Đưa Công cụ và Tác vụ tự động ra khỏi Cài đặt, về đúng chỗ theo RBAC (yêu cầu 28/09/2026, ĐÃ DUYỆT, lên staging)
+> Trạng thái kiểm lại 29/09/2026 trên chính production và staging (API, dấu hiệu trong trang, migration). Production chạy bản 28/09 (tới Plan Y), chưa áp migration 0022–0027; staging có tất cả phần còn lại.
+
+- **Plan AK:** Công việc mở tức thì: nhớ bảng và các việc vừa xem trên trình duyệt, tải trước khi di chuột hoặc chạm (yêu cầu 29/09/2026, ĐÃ DUYỆT mục 1 và 2, ĐÃ LÀM, nhánh `feat/tasks-cache`, lên staging, chưa lên production)
+- **Plan AJ:** Công việc thời gian thực, không cần F5: thao tác và bình luận hiện ngay, người khác thấy dưới 1 giây, máy chủ ghi nhanh (yêu cầu 29/09/2026, ĐÃ DUYỆT, ĐÃ LÀM đợt 1–3, mỗi mục một commit, nhánh `feat/tasks-realtime`, lên staging 29/09 (migration 0028 đã áp trên staging), chưa lên production; đợt 4 chưa cần)
+- **Plan AI:** Tạo bill gọn trong một màn hình, người đã chọn lên đầu, xác nhận trước khi tạo (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging (kiểm 29/09), chưa lên production)
+- **Plan AH:** Rà toàn bộ nội dung chữ (màn hình, thông báo, lỗi) cho trang trọng, ngắn gọn, thống nhất thuật ngữ (yêu cầu 29/09/2026, CHỜ DUYỆT)
+- **Plan AG:** Thành viên trong Cài đặt: lọc, sắp xếp, cột Trạng thái, chọn nhiều người, gửi mail đặt lại mật khẩu bằng link, nhập danh sách từ CSV (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging (kiểm 29/09), chưa lên production)
+- **Plan AF:** Kết nối Google Sheet ngay trên web, không cần chạy lệnh (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging, chưa lên production)
+- **Plan AE:** Tối ưu toàn web theo từng tính năng, từ nghiên cứu `docs/optimization-research.md` (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM cả 4 đợt, mỗi mục một commit, lên staging; 2.2 chạy từ khi bật Image transformations (29/09), chưa lên production)
+- **Plan AD:** Gửi mail: hoàn thiện UX theo luồng người dùng và tối ưu hiệu năng gửi (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM, lên staging, chưa lên production)
+- **Plan AC:** Chọn người trong Tạo bill gọn hơn, không hiện cả danh sách (yêu cầu 29/09/2026, GỘP VÀO Plan AI)
+- **Plan AB:** Gửi mail HTML theo danh sách, và tự gửi mail khi có người điền Google Form (yêu cầu 29/09/2026, ĐÃ LÀM cả 2 phần, lên staging, chưa lên production)
+- **Plan AA:** Ảnh đại diện cho từng thành viên (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging, migration 0027 đã áp trên staging (kiểm 29/09), chưa lên production)
+- **Plan Z:** Soạn bài: căn lề, dán từ Google Docs, bảng, hẹn giờ đăng, sửa Ctrl+Z (yêu cầu 28/09/2026, ĐÃ LÀM cả 7 cải tiến, lên staging, chưa lên production (migration 0022))
+- **Plan Y:** Đưa Công cụ và Tác vụ tự động ra khỏi Cài đặt, về đúng chỗ theo RBAC (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION 28/09)
 - **Plan X:** Cấu hình tác vụ theo giờ, Thống kê 2 tab theo quyền và ban, trang Thành viên, Nội dung trang vào Cài đặt, làm lại màn đăng bài (yêu cầu 28/09/2026, ĐÃ DUYỆT; X1 X2-theo-quyền X4 X5 và bỏ trang Thành viên đã lên staging, phần theo ban chờ Plan U phần 1)
-- **Plan W:** Minh chứng nhận mọi định dạng ảnh phổ biến, chụp thẳng từ camera (yêu cầu 28/09/2026, ĐÃ LÀM, lên staging)
+- **Plan W:** Minh chứng nhận mọi định dạng ảnh phổ biến, chụp thẳng từ camera (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION 28/09)
 - **Plan V:** Bản staging cho thành viên thử (mọi mail về một địa chỉ), và khoá Tạo bill khi chưa khai đủ tài khoản ngân hàng (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan U:** Dữ liệu cho phân tích BI (Looker Studio, Power BI): sửa nền dữ liệu, tách ban, kỳ thời gian tự khai báo, xuất dữ liệu giờ VN (yêu cầu 28/09/2026, ĐÃ DUYỆT; phần 0 đã lên production, phần 1–3 chưa làm)
 - **Plan T:** Điểm danh QR hiện tên tức thì trên màn chiếu (WebSocket qua Durable Object) (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
-- **Plan S:** Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn nội bộ; thêm, sửa, xoá, phân quyền sửa (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/docs`)
-- **Plan R:** Hoàn ứng cho CLB kèm minh chứng, và thống kê hoạt động của thành viên (yêu cầu 28/09/2026, ĐÃ LÀM: phần 1 ở `feat/reimburse`, phần 2 ở `feat/member-stats`)
-- **Plan Q:** Đồng nhất UI (ô nhập, nút, checkbox, dropdown, cỡ chữ) và làm lại màn Tạo bill (yêu cầu 28/09/2026, ĐÃ LÀM, branch `feat/ui-kit`)
+- **Plan S:** Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn nội bộ; thêm, sửa, xoá, phân quyền sửa (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
+- **Plan R:** Hoàn ứng cho CLB kèm minh chứng, và thống kê hoạt động của thành viên (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION (cả 2 phần))
+- **Plan Q:** Đồng nhất UI (ô nhập, nút, checkbox, dropdown, cỡ chữ) và làm lại màn Tạo bill (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan P:** Bình luận task: tách tab Bình luận / Lịch sử, gộp tin liên tiếp, nhắc tên @ (yêu cầu 27/09/2026, TẠM DỪNG theo ý anh)
 - **Plan O:** Nhiều dự án: dự án ban theo năm, sự kiện liên ban, lưu trữ (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan N:** Hiện trên Google (index) và xác thực chống bot khi đăng nhập (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan M:** Dự án cho bảng công việc: thành viên cùng dự án thấy task của nhau, như OpenProject (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan L:** Giao việc kiểu Kanban, đợt 1 (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
-- **Plan K:** Gửi thông báo kèm email (yêu cầu 27/09/2026, xong)
-- **Plan I:** Thông báo biết ai đã đọc (ĐÃ CODE + TEST 27/09/2026, chưa deploy)
-- **Plan J:** Check-in sự kiện bằng QR (ĐÃ CODE + TEST 27/09/2026)
-- **Plan H:** Thiết kế lại trang HBAAC và trang Tuyển thành viên riêng `/join` (ĐÃ CODE + TEST 27/09/2026, branch `feat/event-pages`, chưa deploy)
+- **Plan K:** Gửi thông báo kèm email (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
+- **Plan I:** Thông báo biết ai đã đọc (ĐÃ LÊN PRODUCTION)
+- **Plan J:** Check-in sự kiện bằng QR (ĐÃ LÊN PRODUCTION)
+- **Plan H:** Thiết kế lại trang HBAAC và trang Tuyển thành viên riêng `/join` (ĐÃ LÊN PRODUCTION)
 - **Plan G:** Trang Tuyển thành viên riêng `/join` (GỘP VÀO PLAN H)
 - **Plan F:** Nội dung thật cho trang HBAAC mùa 2026 (ĐÃ LÊN PRODUCTION 26/09/2026; còn chờ mô tả Vòng 1 và video recap thật)
-- **Plan E:** Tối ưu hiệu năng và độ mượt (ĐÃ DUYỆT 26/09/2026, branch `perf/web-vitals`, chỉ commit local)
-- **Plan D:** Hoàn thiện hệ thống, vòng đời thành viên qua các gen (ĐÃ CODE + TEST, commit local)
+- **Plan E:** Tối ưu hiệu năng và độ mượt (ĐÃ LÊN PRODUCTION)
+- **Plan D:** Hoàn thiện hệ thống, vòng đời thành viên qua các gen (ĐÃ LÊN PRODUCTION)
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
 
 ---
+
+# Plan AK: Công việc mở tức thì (ĐÃ LÀM, lên staging)
+
+Yêu cầu 29/09/2026: "cải thiện thêm bằng cache hoặc cookies được không", duyệt mục 1 và 2. Cookie không giúp tốc độ
+(chỉ chứa được mã đăng nhập, thêm rủi ro CSRF). Mục 3 (cache quyền trên máy chủ) và 4 (cache bảng ở edge) không làm.
+
+1. **Nhớ trên trình duyệt** (localStorage, theo từng thành viên, xoá khi đăng xuất hoặc khi người khác đăng nhập):
+   bảng (không kèm vé kênh) và 30 việc vừa mở gần nhất. Mở trang Công việc hoặc mở lại một việc: hiện ngay bản đã
+   nhớ, rồi hỏi "có gì đổi" (1 dòng) và cập nhật. Không có email hay số tài khoản trong đó; mọi thành viên vốn xem
+   được mọi dự án; phiên đăng nhập vốn đã nằm trong localStorage, nên không lộ thêm gì trên máy dùng chung.
+2. **Tải trước**: di chuột, chạm hoặc tab tới mục "Công việc" trên menu thì tải sẵn bảng; di chuột lên (hoặc bắt đầu
+   chạm) một thẻ thì tải sẵn việc đó. Code trang đã được tải sẵn lúc rảnh từ trước.
+
+Kết quả (30/09/2026, staging, mạng thật qua Singapore, trung vị):
+
+| | Không nhớ, không tải trước | Có |
+|---|---|---|
+| F5 trang Công việc: thấy bảng | 0,42 s | 0,14 s |
+| Bấm mở việc: thấy mô tả | 0,30 s | 0,05 s (đã dừng chuột trên thẻ, hoặc đã mở trước đó) |
+| Bấm "Công việc" trên menu: thấy bảng | 0,24 s | 0,05 s (đã trỏ vào menu trước đó) |
+
+Kiểm thử: hàm thuần đóng/mở dữ liệu nhớ (phiên bản, dữ liệu hỏng, giới hạn 30 việc) có test; trình duyệt: F5 trang
+Công việc thấy bảng trước khi mạng trả lời, mở lại việc thấy mô tả ngay, đăng xuất thì không còn gì; đo trước/sau.
+
+---
+
+# Plan AJ: Công việc thời gian thực, thao tác nhanh (ĐÃ LÀM, lên staging)
+
+## Kết quả (29/09/2026, đo trên staging, máy test đi qua trạm Singapore)
+
+| | Trước | Sau |
+|---|---|---|
+| Lượt gọi D1 mỗi thao tác ghi | 9–10 nối tiếp | 3 (phiên, đọc một lượt, ghi và đọc lại một lượt) |
+| Người thao tác nhận trả lời (tạo, chuyển cột, bình luận, sửa, xoá; trung vị 5 lần) | 1,2–2,0 s ở Frankfurt | 0,27–0,31 s (gồm ~70 ms đường mạng) |
+| Người thao tác thấy bình luận, chuyển cột, xoá | sau khi máy chủ trả lời và tải lại cả bảng | ngay lập tức |
+| Người khác thấy thay đổi | 15–18 s | tin tới bảng 10–100 ms sau khi máy chủ trả lời (tổng ~0,3–0,6 s) |
+| Sau mỗi thao tác | tải lại cả bảng (tới 1000 thẻ) và việc đang mở | chỉ đọc lại số việc trên menu |
+
+Benchmark 29/09 (staging, 20 dự án × 25 việc, ~1.500 dòng bình luận/lịch sử; bản cũ và mới deploy xen kẽ, cả 4 lần
+đo cùng đi qua trạm Singapore; trung vị):
+
+| | Cũ | Mới |
+|---|---|---|
+| Người gửi thấy bình luận của mình | 0,80 s | 0,03 s (máy chủ xác nhận sau 0,30 s) |
+| Người khác (đang mở việc) thấy bình luận | 14,5 s (11–16 s) | 0,30 s |
+| Người khác thấy việc chuyển cột trên bảng | 14,2 s (11–16 s) | 0,37 s |
+| Mở việc: tiêu đề hiện | 0,33 s | 0,06 s |
+| Máy chủ trả lời: bình luận / chuyển cột | 0,49 / 0,38 s | 0,30 / 0,28 s |
+| Máy chủ trả lời: sửa / tạo / xoá | 0,59 / 0,68 / 0,60 s | 0,30 / 0,29 / 0,30 s |
+| 10 người bình luận cùng lúc (50 lần) | 0,72 s mỗi lần, xong sau 4,1 s | 0,50 s mỗi lần, xong sau 2,5 s |
+| Tải cả bảng (500 việc, 188 KB) / hỏi "có gì đổi" | 0,25 / 0,19 s | 0,24 / 0,18 s |
+
+Kiểm thử: 2 trình duyệt cùng lúc trên staging (chuyển cột, việc mới, bình luận khi đang mở việc, xoá, đổi tên
+dự án, mất mạng rồi có lại, tắt công tắc) đều đạt; khoá tài khoản thì kết nối bị đóng ngay (local).
+Sửa và tạo việc vẫn chờ máy chủ (~0,3 s) để không mất nội dung đang nhập khi bị từ chối (lệch nhỏ so với 2.2).
+
+
+Yêu cầu 29/09/2026: "Hiện sử dụng tính năng này không khả thi vì người dùng phải F5 liên tục… cần realtime
+(có thể giản lược các phần ít quan trọng của tính năng đi). Thời gian hiện, gửi tin nhắn và công việc cần
+phải nhanh." Bản này thay bản Plan AJ trước (rộng cho toàn hệ thống); câu chữ trang trọng tách sang Plan AH.
+
+## Hiện trạng (production và staging như nhau về phần này)
+
+Đo trên staging 29/09, thời gian máy chủ xử lý (`wrangler tail`), từ trạm Frankfurt:
+
+| Thao tác | Máy chủ | Người thao tác thấy kết quả sau | Người khác thấy sau |
+|---|---|---|---|
+| Bình luận | 1,5 s | ~2,5 s (chờ ghi, rồi tải lại việc và cả bảng) | 15–18 s |
+| Chuyển cột | 1,3 s | ngay (đã có cập nhật lạc quan) | 15–18 s |
+| Tạo / sửa / xoá việc | 1,7–2,0 s | ~2,5–3 s | 15–18 s |
+| Mở một việc | 0,7 s | 0,7 s (màn trống tới khi tải xong) | |
+
+Vì sao chậm, đọc từ code:
+
+1. **Một thao tác ghi gọi D1 9–10 lượt nối tiếp**: đọc việc, đọc vai trò trong dự án, kiểm người được giao
+   (2 lượt), ghi, ghi nhật ký, lọc người nhận thông báo, ghi thông báo, đọc lại việc. Mỗi lượt ~150–200 ms khi
+   người dùng vào trạm Frankfurt (database ở châu Á). **Thông báo và nhật ký nằm trên đường chờ** dù người
+   thao tác không cần đợi chúng.
+2. **Ghi xong thì tải lại cả bảng**: tới 1000 thẻ của mọi dự án, mỗi thẻ đếm bình luận bằng một truy vấn con.
+3. **Không có kênh báo tức thì**: người khác chỉ thấy ở lượt tự tải lại 15 s; một số phiên bản chung cho cả CLB
+   nên một thay đổi ở bất kỳ đâu làm mọi bảng đang mở tải lại toàn bộ.
+4. **Bình luận không hiện ngay** cho người gửi; mở một việc thì chờ tải xong mới hiện gì.
+
+## Mục tiêu
+
+| | Hiện tại | Sau Plan AJ |
+|---|---|---|
+| Người thao tác thấy kết quả (bình luận, sửa, xoá, chuyển cột) | 1,3–3 s | **ngay lập tức** (hiện trước, máy chủ xác nhận sau) |
+| Máy chủ ghi xong | 1,3–2,0 s | **~0,5 s** ở Frankfurt, ~0,15 s ở Singapore (3 lượt D1 thay vì 9–10) |
+| Người khác thấy thay đổi, bình luận | 15–18 s | **dưới 1 s**, không cần F5 |
+| Mở một việc | 0,7 s màn trống | tên, cột, người, hạn hiện **ngay**; mô tả, bình luận hiện sau |
+| Request tự tải lại (40 người mở bảng, 10 giờ) | ~96.000/ngày | ~12.000/ngày |
+
+## Giản lược (bỏ hoặc không làm, để phần chính nhanh và chắc)
+
+- **Không làm**: ai đang xem / đang gõ, sửa mô tả cùng lúc kiểu Google Docs (vẫn là người lưu sau thắng như
+  hiện nay), làm việc khi mất mạng, cập nhật tức thì số việc trên menu (vẫn theo nhịp 60 s).
+- **Thông báo trong app, nhật ký**: giữ nguyên nội dung nhưng **chạy nền sau khi đã trả lời** (như check-in
+  sự kiện), nên không còn làm chậm thao tác. Lỗi ở đây không làm hỏng thao tác.
+- **Thay đổi dự án** (tạo, sửa thành viên, lưu trữ; hiếm): không đẩy chi tiết, chỉ báo "tải lại".
+- Plan P (tab Bình luận/Lịch sử, nhắc tên @) vẫn tạm dừng.
+
+## Làm gì (mỗi mục một commit, lên staging theo đợt, đo trước và sau)
+
+### Đợt 1. Máy chủ ghi nhanh (khoảng nửa ngày)
+
+1.1 **Đọc một lượt**: việc, người được giao, vai trò của người gọi trong dự án, thành viên dự án (và người đã
+    bình luận, khi bình luận) trong một `db.batch`, thay cho 3–4 lượt nối tiếp.
+1.2 **Ghi một lượt**: ghi + lịch sử + tăng phiên bản (`task_board.rev`, trả về số mới) + đọc lại thẻ trong
+    cùng một `db.batch`. Thao tác trả về thẻ và số phiên bản mới.
+1.3 **Thông báo, nhật ký, đẩy tín hiệu chạy nền** (`env.defer`), sau khi đã trả lời.
+1.4 **Số bình luận thành cột** `tasks.comment_count` (migration 0028: thêm cột, điền số hiện có), tăng/giảm
+    trong cùng batch ghi bình luận; bảng không còn đếm lại cho từng thẻ mỗi lần tải.
+
+Luật quyền không đổi: vẫn các hàm thuần `taskAccess`, `taskMoveProblem`, kiểm trên máy chủ như hiện nay.
+
+### Đợt 2. Người thao tác thấy ngay (khoảng nửa ngày)
+
+2.1 **Bình luận hiện ngay** kèm "Đang gửi…"; lỗi thì dòng đó báo lỗi và có nút Gửi lại, nội dung không mất.
+2.2 **Sửa, xoá, chuyển cột hiện ngay**; máy chủ từ chối thì hoàn lại và báo lý do (chuyển cột đã làm vậy).
+    Tạo việc: thẻ hiện khi máy chủ trả số id (~0,5 s sau đợt 1).
+2.3 **Không tải lại cả bảng sau khi ghi**: thay đúng thẻ vừa đổi bằng thẻ máy chủ trả về.
+2.4 **Mở việc hiện ngay** phần đã có trên thẻ; mô tả, liên kết, bình luận tải sau (khung chờ gọn).
+
+### Đợt 3. Người khác thấy trong dưới 1 giây (khoảng 1–1,5 ngày)
+
+3.1 **Kênh `TaskHub`**: một Durable Object cho cả CLB, WebSocket ngủ đông, dựng theo `EventLive` (Plan T).
+    Vé vào kênh ký HMAC với tiền tố riêng `tasks.` (không dùng lẫn với vé điểm danh hay phiên đăng nhập),
+    sống 2 phút, cấp kèm `listTasks`, chỉ cho thành viên đang sinh hoạt. Khoá tài khoản hoặc chuyển cựu thành
+    viên thì máy chủ đóng ngay kết nối của người đó.
+3.2 **Đẩy chính nội dung thay đổi**, không bắt tải lại: thẻ mới/đã sửa/đã chuyển cột, id việc đã xoá, dòng
+    bình luận hoặc lịch sử mới. Được phép vì mọi thành viên đang sinh hoạt đều xem được mọi dự án (quyết định
+    27/09); không có gì ngoài những gì `listTasks`/`getTask` vốn trả cho họ.
+3.3 **Không lệch, không sót**: mỗi tin mang số phiên bản trước và sau (cách của Linear). Máy khách đang giữ
+    đúng số trước thì áp tin; thấy hở số (tin lạc, đến sai thứ tự) thì tải lại bảng một lần. Hàm gộp thuần,
+    có test.
+3.4 **Lưới an toàn** (bài học monday.com: chỉ dựa vào đẩy thì 18% phiên thấy bảng cũ): đang nối thì mỗi
+    2 phút hỏi số phiên bản (1 dòng); rớt kết nối thì tự tải lại 15 s như bây giờ; tải bù ngay khi nối lại, khi
+    có mạng lại, khi quay lại tab. Ping 10 s như màn trình chiếu, chấm xanh / xám cạnh tên bảng.
+3.5 **Công tắc** `TASKS_LIVE_ENABLED` trong `system_config`: tắt kênh không cần deploy, bảng quay về tự tải
+    lại 15 s như hiện nay.
+
+### Đợt 4 (tuỳ chọn, chỉ làm nếu sau đợt 1 vẫn chậm ở Frankfurt)
+
+**Smart Placement** (`[placement] mode = "smart"`, có cho gói Free): chạy Worker gần database. Phải xử lý
+trước việc file tĩnh cũng bị kéo đi xa (`run_worker_first` theo danh sách đường dẫn), kiểm bằng header
+`cf-placement`. Đo rồi mới quyết.
+
+## Chi phí gói Free
+
+- Worker: bỏ phần lớn lượt tự tải lại 15 s, còn ~12.000 request/ngày cho 40 người mở bảng 10 giờ.
+- Durable Object: 1 request mỗi thao tác ghi (đẩy) + mỗi lần kết nối, cỡ 1.000–3.000/ngày (hạn mức 100.000);
+  tin gửi xuống trình duyệt không tính; ngủ đông khi không có ai thao tác.
+
+## Kiểm thử
+
+- Test đọc mã nguồn: mọi đường ghi công việc đều tăng phiên bản **và** đẩy tin (như test phiên bản hiện có);
+  không file công khai nào chạm `TaskHub`; vé `tasks.` không dùng được cho kênh điểm danh và ngược lại.
+- Test hàm thuần: áp tin vào bảng (thêm, sửa, xoá, hở số thì báo tải lại, tin lặp vô hại).
+- Playwright 3 trình duyệt cùng lúc trên staging: A chuyển cột / sửa / xoá / bình luận, B và C thấy dưới 1 s
+  (đo từng lần); B đang mở việc thấy bình luận mới; B mất mạng rồi có lại tự khớp; khoá tài khoản C thì C bị
+  ngắt; tắt công tắc thì về tự tải lại 15 s. Thời gian máy chủ đo bằng `wrangler tail` trước và sau đợt 1.
+
+## Rủi ro
+
+- Quên đẩy tin ở một đường ghi mới: test đọc mã nguồn chặn, lưới 2 phút tự sửa.
+- Deploy làm rớt mọi kết nối cùng lúc: kết nối lại với độ trễ ngẫu nhiên, tải bù khi nối lại.
+- Một Durable Object cho cả CLB: dư sức cho 75 người (một DO xử lý hàng nghìn tin mỗi giây).
+
+## Cần anh chốt
+
+1. Duyệt làm theo thứ tự đợt 1 → 2 → 3 (mỗi đợt lên staging để anh thử ngay), đợt 4 để sau khi đo.
+2. Giản lược như trên có được không (đặc biệt: không làm "ai đang xem/đang gõ", sửa mô tả cùng lúc vẫn là
+   người lưu sau thắng).
+
+---
+
+# Plan AI: Tạo bill trong một màn hình (ĐÃ LÀM)
+
+Yêu cầu 29/09/2026: màn Tạo bill nằm gọn trong một màn hình, danh sách thành viên dài thì cuộn
+bên trong; người được tích lên đầu để nhập số tiền riêng; bấm tạo thì hiện hộp xem lại toàn bộ bill
+trước khi tạo thật. Thay cho Plan AC (chưa làm).
+
+## Hiện tại
+
+`pages/bills/CreateBill.tsx`: hai thẻ (Khoản chi | Ai trả lại) và thanh dưới cùng. Danh sách thành
+viên in hết (72 người) nên trang dài theo số người; người đã tích nằm lẫn trong danh sách theo thứ tự
+tên, chia tuỳ chỉnh phải cuộn tìm từng người để nhập tiền; bấm Tạo bill là gửi luôn.
+
+## 1. Bố cục vừa một màn hình
+
+- Trang cao đúng phần còn lại của màn hình (`h-app` trừ thanh trên), **trang không cuộn**; chỉ danh
+  sách thành viên cuộn bên trong. Thanh dưới (tóm tắt + nút) luôn thấy.
+- **Máy tính (từ `lg`)**: hai cột như cũ. Trái: Số tiền, Nội dung, Người ứng + Ngày, Gắn sự kiện/dự
+  án, Minh chứng (xếp gọn hơn). Phải: loại bill, cách chia, ô tìm, rồi danh sách chiếm hết phần cao
+  còn lại. Kiểm tra cả laptop thấp 1366×657.
+- **Điện thoại và tablet**: một cột. Trên: Số tiền, Nội dung, Người ứng + Ngày trên một hàng. "Gắn sự
+  kiện/dự án" và "Minh chứng" gộp vào một hàng **"Thêm chi tiết"** mở ra khi cần (hiện số minh chứng
+  đã chọn). Dưới: danh sách thành viên chiếm phần còn lại và cuộn bên trong.
+- Màn quá thấp để danh sách còn tối thiểu khoảng 4 dòng (điện thoại xoay ngang, cửa sổ nhỏ): cho
+  trang cuộn như bây giờ, không ép.
+
+## 2. Người đã chọn lên đầu
+
+- Khung danh sách chia hai phần:
+  - **Đã chọn (n)**: nằm trên, theo thứ tự tích (đúng thứ tự server chia phần dư). Mỗi dòng có ô
+    tiền riêng khi Tuỳ chỉnh, hoặc số tiền mỗi người khi Chia đều, và nút bỏ chọn.
+  - **Thành viên**: những người còn lại, theo tên, lọc theo ô tìm (không dấu vẫn tìm được).
+- Tích một người thì dòng đó chuyển ngay lên khung Đã chọn, khung tự cuộn tới người vừa thêm. Khi
+  Tuỳ chỉnh, con trỏ nhảy vào ô tiền của người đó để gõ luôn.
+- Khung Đã chọn cao tối đa khoảng một nửa danh sách, dài hơn thì cuộn riêng, để phần chọn thêm người
+  vẫn còn chỗ.
+- Giữ "Chọn tất cả" / "Chọn tất cả kết quả" và "Bỏ chọn hết".
+- Thứ tự sắp xếp là hàm thuần trong `bill-form.ts`, có unit test.
+
+## 3. Hộp xác nhận trước khi tạo
+
+Bấm **Tạo bill** / **Gửi duyệt** (hoặc Enter trong form) mở hộp xem lại, chưa gửi gì:
+
+- Loại: chia cho thành viên, hoặc Quỹ CLB hoàn ứng.
+- Số tiền, nội dung, ngày, người ứng (kèm ảnh), sự kiện/dự án đã gắn.
+- Minh chứng: tên và ảnh nhỏ từng tệp.
+- Cách chia và danh sách từng người với số tiền (cuộn nếu dài); tổng khớp số tiền.
+- Gửi email thông báo hay không (người duyệt mới có lựa chọn này), và "bill sẽ chờ duyệt" nếu có.
+- Hai nút: **Quay lại sửa** (đóng hộp, giữ nguyên dữ liệu) và **Xác nhận tạo** / **Xác nhận gửi
+  duyệt**. Đang gửi thì khoá cả hai nút; lỗi thì báo và giữ hộp mở.
+
+## 4. Không đổi
+
+Luật chia tiền, kiểm tra ở server, API, quyền, việc khoá màn khi chưa có tài khoản ngân hàng; không
+có migration.
+
+## Kiểm thử
+
+- Unit: thứ tự danh sách (đã chọn theo thứ tự tích, còn lại theo tên, lọc có dấu và không dấu).
+- Playwright ở 390, 768, 1280 và 1366×657, sáng và tối:
+  - trang không cuộn, danh sách cuộn bên trong;
+  - tích người thì lên khung Đã chọn;
+  - nhập tiền riêng khi Tuỳ chỉnh;
+  - hộp xác nhận hiện đúng mọi thông tin; "Quay lại sửa" giữ dữ liệu;
+  - tạo bill ra đúng phần chia của từng người (đọc lại từ API).
+
+## Công sức
+
+Khoảng nửa ngày đến một ngày, một commit, lên staging để thử.
+
+## Cần chốt
+
+1. **Chọn nhanh** của Plan AC (Cả CLB, theo vai trò/ban, theo gen, giống bill gần nhất): đề xuất
+   **để sau**, làm xong bố cục mới rồi xem có cần không.
+2. Người vừa tích: đề xuất **thêm vào cuối** khung Đã chọn (theo thứ tự tích, khung tự cuộn tới),
+   thay vì đẩy lên đầu, để thứ tự hiển thị trùng thứ tự chia phần dư.
+
+---
+
+# Plan AH: Nội dung chữ trang trọng, ngắn gọn, thống nhất (CHỜ DUYỆT)
+
+Yêu cầu 29/09/2026, sau khi đã viết lại các mail tự động (`fix/mail-copy`). Rà xong
+khoảng 320 chỗ ở 4 nhóm: Cài đặt/thành viên/đăng nhập (88), bill/task/sự kiện/thông
+báo (65), gửi mail/bài viết/trang công khai (84), lỗi và thông báo trong app từ
+server (100). Chưa sửa gì.
+
+## Cần chốt trước
+
+| # | Câu hỏi | Đề xuất |
+|---|---|---|
+| 1 | "mail" hay "email" (hiện 55 / 61, lẫn trong cùng một màn) | **email**; giữ tên mục "Gửi mail" trên menu? Đề xuất đổi luôn thành "Gửi email". Tiêu đề cột CSV "Mail" giữ nguyên (đã chốt) |
+| 2 | "link" hay "liên kết" (hiện ~24 / 7) | **liên kết** |
+| 3 | "task" hay "công việc" | giữ **task** trên màn (đã quen), sửa 2 nhãn quyền đang ghi "công việc" cho khớp |
+| 4 | "form" hay "biểu mẫu", "file" hay "tệp" | **form**, **file** (đang dùng nhiều nhất) |
+| 5 | Tài khoản khoá: "Bị khoá" / "Đã khoá" / "ngừng hoạt động" | **Đã khoá** trên màn; lỗi đăng nhập giữ "đã ngừng hoạt động" |
+| 6 | Trang công khai (landing, Tuyển thành viên, HBAAC) đang có giọng quảng bá: "HBAC là gì?", "CLB làm gì?", "Chúng tôi tìm ai", "Sẵn sàng tham gia HBAC?" | **Giữ** giọng này ở trang công khai, chỉ sửa câu dài/lẫn tiếng Anh ("Recap"). Trang quản trị thì trang trọng hết |
+
+## Nguyên tắc viết (áp dụng cho mọi chỗ)
+
+- Không câu bình, không giải thích thừa, không emoji (4 chỗ "🎉" ở màn trống).
+- Bỏ lối nói "…nên không … được", "rồi", "nó", "nhờ", "cứ"; dùng "không thể…", "Vui lòng…".
+- Lỗi và xác nhận: một câu nêu việc, một câu nêu cách xử lý nếu cần.
+- Một thuật ngữ cho một thứ: "Huỷ" (sửa `confirm.tsx` đang ghi "Hủy" trên mọi hộp xác nhận),
+  "sao chép" (không "copy"/"chép"), "giữ vai trò" (không "mang"), "Bill #12", "…" thay "...",
+  "Xuất CSV", "Tăng dần/Giảm dần", "Không có kết quả phù hợp", "cựu thành viên" (không "cựu TV").
+- Màn Logs đang toàn tiếng Anh: "Nhật ký hệ thống", "Tải lại", "Tìm trong nhật ký".
+
+## Làm gì, theo đợt (mỗi đợt một commit)
+
+1. **Thuật ngữ chung** (theo các câu đã chốt): thay có kiểm soát, từng file, không thay mù.
+2. **Màn thành viên**: đăng nhập, Cá nhân, Cài đặt (Thành viên, Vai trò, Ngân hàng, Email,
+   Google, Tự động), Gen & bàn giao, hồ sơ, Thống kê, Logs.
+3. **Màn nghiệp vụ**: Tạo bill, chi tiết bill, Duyệt, hoàn ứng, Công việc, Sự kiện, Thông báo, Tài liệu.
+4. **Gửi mail, Bài viết, Nội dung trang**, và phần chữ cứng ở trang công khai (theo câu 6).
+5. **Server**: thông báo lỗi (`errors.ts`, `domain/*`), thông báo trong app (`domain/events.ts`,
+   task), nhãn quyền (`permissions.ts`), chân mail chiến dịch ("Bạn nhận email này từ …").
+
+## Ranh giới
+
+- Không đổi logic, đường dẫn, mã lỗi hay dữ liệu đã lưu; nội dung trong DB (bài viết, nội dung
+  trang, chiến dịch và form đã lưu) giữ nguyên.
+- Giữ các đoạn mà code dựa vào: tiền tố "Google Sheets API chưa được bật" (`google.ts` so khớp),
+  "chưa được chia sẻ cho …", "Cài lại ở Cài đặt → Google", "chưa cập nhật đủ tài khoản".
+- Câu trùng giữa server và màn hình sửa cùng lúc (`tasks.ts` ↔ `use-task-mover.ts`,
+  `password-reset.ts` ↔ `MemberBulkBar.tsx`, `permissions.ts` ↔ nhãn trong Cài đặt).
+
+## Kiểm thử
+
+- Sửa theo các test đang kiểm chữ nguyên văn: `password-reset.test.ts:92`,
+  `mail-render.test.ts:36`, `mail-batch.test.ts:37`, `task-board.test.ts:71,73`; các test khác chỉ khớp một phần.
+- typecheck, toàn bộ test api/frontend; chụp lại các màn chính ở 390 và 1280 px (chữ dài hơn/ngắn
+  hơn có thể làm vỡ dòng, nhất là nút và thanh thao tác hàng loạt).
+
+## Công sức
+
+Khoảng 1 ngày: 5 commit, chủ yếu là sửa chữ và rà lại giao diện.
+
+---
+
+# Plan AG: Thành viên trong Cài đặt (ĐÃ LÀM)
+
+> **Trạng thái:** ĐÃ DUYỆT và ĐÃ LÀM 29/09/2026, branch `feat/members-admin`. Đã chốt (xem `docs/decisions.md`),
+> thay cho các đề xuất bên dưới nếu khác:
+> 1. Thêm action công khai thứ 7 `resetPasswordWithLink`; mail chỉ **Quản trị viên** gửi (quyền admin-only
+>    `members.resetPassword`), luôn có hộp xác nhận trước khi gửi. Người nhận chỉ nhập mật khẩu mới hai lần là vào.
+> 2. Link sống **15 phút**, dùng một lần.
+> 3. Chỉ **CSV**, đúng 2 cột "Họ và tên", "Mail"; không XLSX. Nhập không gửi mail: người vừa thêm được chọn sẵn để gửi link.
+> Giới hạn 30 mã OTP mỗi giờ đã bỏ riêng ở `fix/otp-no-hourly-cap`; link đặt lại không dùng giới hạn đó.
+> Thử đầu-cuối ở local (Playwright): nhập CSV đúng/sai, gửi mail hàng loạt, thêm vai trò hàng loạt, lọc/sắp xếp theo URL,
+> bấm link → đặt mật khẩu → vào hệ thống, dùng lại link bị từ chối; người quản lý không phải admin không thấy và bị 403.
+
+
+Yêu cầu 29/09/2026: "Thêm sort và filter vào thành viên trong Setting (thao tác trên thành viên là gửi mail đặt
+lại mật khẩu, không phải là gửi mỗi mã đặt mật khẩu như hiện tại). Hỗ trợ thêm nhanh danh sách thành viên vào bằng
+file csv, xlsx. Để trạng thái hoạt động của thành viên là 1 cột cạnh cột vai trò." Thêm: "thao tác chọn nhiều thành
+viên cùng 1 lúc".
+
+## Hiện trạng
+
+- `MembersPanel.tsx`: một ô tìm theo tên; bảng 3 cột (Thành viên | Vai trò | Thao tác). Trạng thái là huy hiệu dính
+  sau tên. Không lọc, không sắp xếp, mỗi lần chỉ thao tác một người.
+- "Gửi mã đặt mật khẩu" (`adminInviteReset`) gọi đúng luồng Quên mật khẩu: mã 6 số, sống **10 phút**, cách nhau 60 s,
+  và cả hệ thống tối đa **30 mã mỗi giờ**. Người nhận phải tự mở trang, chọn Quên mật khẩu, gõ email rồi gõ mã. Gửi cho
+  cả CLB (74 người) sẽ bị chặn sau người thứ 30.
+- Thêm thành viên: từng người (họ tên + email). Contract đã có `parseMemberList` (dán danh sách, dùng ở bước chuyển
+  gen) và `parseTable` (CSV / dán từ Excel, dùng ở Gửi mail). Chưa có gì đọc `.xlsx`.
+
+## 1. Lọc, sắp xếp, cột Trạng thái
+
+- Thanh công cụ: ô tìm (tên hoặc email, không dấu vẫn tìm được), và 3 bộ lọc:
+  **Trạng thái** (Tất cả · Đang hoạt động · Cựu thành viên · Đã khoá), **Vai trò** (Tất cả · Không có vai trò ·
+  từng vai trò), **Gen** (Tất cả · từng gen). Bộ lọc nằm trên URL (`/settings?tab=members&status=alumni&role=3`), nên
+  tải lại hay chia sẻ link vẫn giữ.
+- Sắp xếp bằng cách bấm tiêu đề cột trên máy tính (bấm lần nữa để đảo chiều), ô chọn "Sắp xếp" trên điện thoại:
+  Tên (A → Z theo tên, kiểu Việt Nam: "Lê Minh Cường" xếp theo "Cường"), Mới thêm nhất, Gen, Trạng thái, Vai trò.
+- Bảng mới: ☐ | Thành viên (ảnh, tên, email, gen) | Vai trò | **Trạng thái** | Thao tác. Cột Trạng thái là một nhãn:
+  Đang hoạt động (xanh), Cựu thành viên (vàng), Đã khoá (đỏ). Dòng đếm "Hiện 12 / 74 người" cạnh bộ lọc.
+- Logic lọc và sắp xếp là hàm thuần `pages/settings/member-table.ts`, có unit test.
+
+## 2. Gửi mail đặt lại mật khẩu (thay cho "Gửi mã")
+
+- Thao tác đổi tên thành **"Gửi mail đặt lại mật khẩu"**. Mail có nút "Đặt mật khẩu" dẫn tới
+  `https://hbac.io.vn/login?reset=<mã>`; bấm vào là thấy ngay ô Mật khẩu mới / Nhập lại (kèm ô xác minh chống bot),
+  không phải gõ email hay mã.
+- Link: 32 byte ngẫu nhiên; KV chỉ lưu **băm** của nó (lộ KV cũng không dùng được), gắn với thành viên, **dùng một lần**,
+  sống **24 giờ** (xem câu 2). Gửi link mới thì link cũ hết hiệu lực. Đặt xong: tăng `token_version` (đăng xuất mọi
+  thiết bị khác), đăng nhập luôn như sau khi đặt mật khẩu bằng mã.
+- Vẫn qua `assertMayManageMember`: không gửi được cho người có quyền cao hơn mình (nếu không, `members.manage` đặt lại
+  được mật khẩu của Quản trị viên). Chỉ gửi cho tài khoản không bị khoá.
+- Giới hạn riêng, không ăn vào 30 mã/giờ của Quên mật khẩu: mỗi người 1 mail / 60 s; mail đi theo đợt 15 người như
+  thông báo kèm email (giới hạn subrequest của Worker), gặp hạn mức mail thì dừng và báo "gửi tiếp sau".
+- "Quên mật khẩu" tự làm ở màn đăng nhập **giữ nguyên** mã 6 số.
+- Staging: mọi mail vẫn về `MAIL_REDIRECT_TO`; link trong mail trỏ về staging.
+
+## 3. Chọn nhiều thành viên cùng lúc
+
+- Ô chọn ở mỗi dòng và ô "Chọn tất cả" ở tiêu đề (chọn tất cả **những người đang hiện theo bộ lọc**, ghi rõ "Đã chọn
+  12"). Khi có người được chọn, một thanh nổi dưới màn hình hiện các thao tác:
+  **Gửi mail đặt lại mật khẩu** · **Thêm vai trò** · **Gỡ vai trò** · **Chuyển thành cựu thành viên** ·
+  **Khoá / Mở khoá** · Bỏ chọn.
+- Mỗi thao tác hỏi xác nhận một lần (kèm số người), rồi chạy **từng người một qua đúng action và luật hiện có**
+  (chặn vượt quyền, luôn còn một Quản trị viên, không tự khoá mình). Hộp tiến độ: xong / lỗi từng người kèm lý do
+  ("Không thể gỡ vai trò Quản trị viên cuối cùng"). Một người bị từ chối không chặn những người còn lại.
+- Không có action hàng loạt mới phía server cho vai trò, trạng thái, khoá: dùng lại action từng người nên mọi luật an
+  toàn giữ nguyên, không phải viết lại. Riêng mail đặt lại mật khẩu có action theo lô (mục 2).
+- Thao tác rời CLB hàng loạt vẫn khuyên dùng trình chuyển gen nếu đang đổi gen (có bàn giao vai trò); ở đây chỉ là
+  công tắc như `LeaveSheet`.
+
+## 4. Nhập danh sách từ CSV hoặc XLSX
+
+- Nút **"Nhập từ file"** cạnh "Thêm thành viên": chọn `.csv` hoặc `.xlsx` (hoặc dán từ Excel / Google Sheets).
+- Đọc cột theo tiêu đề nếu có ("Họ tên" / "Họ và tên" / "Tên" / "Name", "Email" / "Mail", có thể thêm "Gen"
+  thì bỏ qua), không có tiêu đề thì theo đúng luật của `parseMemberList` (ô có @ là email, phần còn lại là tên).
+- **Xem trước** trước khi thêm: bảng các dòng sẽ thêm, các dòng **bỏ qua** kèm lý do (email đã có người dùng, trùng
+  trong file, thiếu tên, email sai), tổng số. Có ô "Gửi mail mời đặt mật khẩu" (dùng link ở mục 2, xem câu 3).
+- Server: action mới `addMembers(list, sendInvites)`, quyền `members.manage`, tối đa 300 dòng một lần. Kiểm tra lại
+  mọi dòng (không tin trình duyệt), chèn nhiều dòng một câu lệnh trong **một** `db.batch` (giới hạn 100 tham số
+  của D1), không cấp vai trò nào, vào gen hiện tại như "Thêm thành viên". Trả về số đã thêm và danh sách bỏ qua.
+- Đọc XLSX **ngay trong trình duyệt**, file không lên server. Chỉ đọc sheet đầu, giá trị chữ và số (xem câu 4).
+
+## Ranh giới và bảo mật
+
+- Luồng đặt mật khẩu bằng link cần **một action công khai mới** (người bấm link chưa đăng nhập):
+  `resetPasswordWithLink(token, newPassword, captcha)`, `POST /auth/reset-password`. Danh sách action công khai
+  lên 7 và test `public endpoints` phải sửa theo: đây là thay đổi ranh giới, cần duyệt rõ (câu 1). Action này kiểm
+  tra Turnstile trước, chỉ đọc KV theo băm của link và bảng `members` theo id trong đó, không trả gì về người khác.
+- Không thêm quyền mới: mọi thứ vẫn là `members.manage`.
+
+## Kiểm thử
+
+- Unit: lọc / sắp xếp (tên Việt, không dấu), đọc CSV và XLSX (tiêu đề, không tiêu đề, dòng lỗi, ô số), link đặt lại
+  (hết hạn, dùng hai lần, link cũ sau khi gửi link mới, người bị khoá), `addMembers` (trùng email trong file và với
+  CSDL, quá 300 dòng, không cấp vai trò), chọn nhiều bị từ chối một phần.
+- Test ranh giới: danh sách action công khai mới, action đặt lại chỉ đọc KV + `members`.
+- Playwright ở local: lọc, sắp xếp, chọn nhiều + thao tác, nhập file CSV và XLSX thật, bấm link trong mail (bắt mail
+  ở local), 1280 px sáng/tối và 390 px. Không có migration D1.
+
+## Công sức
+
+Khoảng một ngày làm việc, 4 commit theo 4 mục trên. Nhánh `feat/members-admin` (tách từ `feat/avatars` để bảng dùng
+ảnh đại diện).
+
+## Cần chốt
+
+1. **Action công khai thứ 7** cho link đặt lại mật khẩu (đề xuất: đồng ý). Cách khác giữ 6 action: nhét link vào
+   `setPasswordWithCode` (email + "mã" dài), nhưng lẫn hai loại mã vào một chỗ, khó kiểm tra hơn.
+2. **Thời hạn link**: 24 giờ (đề xuất), hay 72 giờ / 7 ngày?
+3. **Mail mời khi nhập từ file**: gửi link đặt mật khẩu (đề xuất, sống 7 ngày cho người mới) thay cho mail chào
+   hiện nay (chỉ chào, người mới phải tự bấm Quên mật khẩu)? Nếu đồng ý, bước chuyển gen cũng dùng mail mới này.
+4. **Đọc XLSX**: tự viết bộ đọc nhỏ (đề xuất: không thêm thư viện, khoảng 100 dòng, chỉ tải khi chọn file .xlsx),
+   hay dùng thư viện `read-excel-file` (~25 KB, đọc đủ kiểu ô hơn)?
+
+---
+
+# Plan AF: Kết nối Google Sheet trên web (ĐÃ DUYỆT: quyền settings.manage, Cài đặt → tab Google)
+
+Yêu cầu 29/09/2026: "bổ sung thêm màn config để kết nối với gg sheet thông qua UI trên web".
+Hiện tại: người cài chạy `node tools/google-key.mjs <file.json>` trên máy để đưa khoá vào secret của Worker.
+
+## Làm gì
+
+1. **Lưu khoá như mật khẩu SMTP**: `system_config` giữ `GOOGLE_SA_EMAIL` và `GOOGLE_SA_KEY_ENC` (mã hoá bằng
+   `CONFIG_ENCRYPTION_KEY`, `lib/config-secrets.ts`, cách Cài đặt → Email đang làm). `lib/google.ts` đọc khoá
+   trên web trước, không có thì dùng secret cũ, nên cài đặt hiện tại vẫn chạy.
+2. **Khoá riêng không bao giờ quay lại trình duyệt**: API chỉ trả email service account, nguồn (web / secret /
+   chưa có) và lần kiểm tra gần nhất.
+3. **Action mới** (quyền theo lựa chọn của anh): `getGoogleSettings`, `saveGoogleKey(json)` (kiểm tra đúng loại
+   `service_account`, có `client_email` và `private_key`, nạp thử khoá, xin thử token từ Google trước khi lưu),
+   `removeGoogleKey`, `testGoogleSheet(url)` (đọc thử: tên trang tính, số dòng, các cột). Đổi khoá thì xoá token
+   đang nhớ trong KV. Mỗi lần đổi ghi log kèm người đổi.
+4. **Màn hình**: 4 bước có hướng dẫn: (1) tạo service account trên Google Cloud (link thẳng, vài dòng),
+   (2) kéo thả file JSON, (3) chép email để chia sẻ Sheet, (4) dán một link Sheet để thử. Có nút Gỡ kết nối.
+   Banner "chưa cài kết nối" ở Gửi mail → Form tự động dẫn thẳng tới màn này cho người có quyền.
+5. `docs/google-sheets.md` viết lại theo màn hình; `tools/google-key.mjs` giữ làm đường dự phòng.
+
+## Kiểm thử
+
+Vitest: kiểm file JSON (sai loại, thiếu trường, khoá hỏng), khoá không bao giờ có trong response, thứ tự ưu
+tiên web → secret. Playwright local với bản giả lập Google: tải khoá, thử Sheet, dùng ở Form tự động, gỡ.
+
+---
+
+# Plan AE: Tối ưu toàn web theo từng tính năng (ĐÃ DUYỆT, mỗi mục một commit)
+
+Nguồn: `docs/optimization-research.md`. Mỗi việc: làm gì (file), người dùng thấy gì, rủi ro và cách kiểm.
+Khi rà lại code, em bỏ 2 việc khỏi bản nghiên cứu vì lợi ích không đúng như agent ước:
+- **Màn chiếu QR bớt ghi D1:** khi có WebSocket, nhịp giữ kết nối đã là 15 giây, sát ngưỡng làm mới
+  (mã sống 30 giây), nên gần như không bớt được lần ghi nào. Rủi ro lại cao vì dùng trực tiếp lúc điểm danh.
+- **Tham số `since` cho thông báo:** số việc chờ duyệt đổi mà không phải lúc nào cũng có thông báo đi kèm,
+  nên chỉ hỏi "có thông báo mới không" thì có thể trả sai. Thay bằng mục 3.2.
+
+## Đợt 1: việc nhỏ, rủi ro thấp (khoảng nửa ngày)
+
+1.1 **Bỏ gói `icons` chung.** `frontend/vite.config.ts:30` bỏ luật gom lucide vào `icons`; icon đi theo chunk dùng
+    nó. Đo `npm run budget` trước và sau (entry đang 136,2/137 KB). Kiểm: build, mở trang chủ xem icon.
+1.2 **Lệch nhịp poll ±20%.** Hàm `jitter(ms)` trong `services/queries.ts` cho các `refetchInterval` 60 giây, 5 phút,
+    15 giây (dòng 124, 211, 793, 825) và bảng mail. Unit test: luôn nằm trong 80–120%.
+1.3 **Xem trước bài viết.** `PostEditorPage.tsx`: xem trước dùng `useDeferredValue(draft)`; dưới `lg` không gắn
+    `PostPreview` khi đang ở tab Soạn. Kiểm: chạy lại kịch bản Plan X5/Z.
+1.4 **Bỏ zod ở Tạo bill.** `pages/bills/schema.ts` thành một hàm thuần, giữ nguyên từng câu báo lỗi và thứ tự
+    báo; xoá `zod`, `react-hook-form`, `@hookform/resolvers` khỏi `frontend/package.json`. Unit test mọi
+    trường hợp lỗi hiện có; chunk `CreateBill` kỳ vọng từ 17,6 xuống khoảng 5 KB gz.
+1.5 **Index hoá đơn.** Migration 0025: `CREATE INDEX idx_bills_payer ON bills (paid_by_member_id, status)`.
+    Chỉ thêm, không dựng lại bảng.
+1.6 **Gửi kèm email thông báo.** `domain/inbox.ts:214` đọc đúng thông báo đó (`WHERE a.id = ?`) thay vì 100 cái
+    kèm 400 phép đếm. Kiểm: kịch bản gửi kèm email thông báo.
+
+## Đợt 2: trang công khai (khoảng 1 ngày)
+
+2.1 **Lưu tạm ở biên.** Middleware trong `api/src/index.ts` chỉ cho GET `/api/public/*` (trừ media) và các trang
+    HTML công khai do `seo.ts` dựng: `caches.default`, 60 giây, khoá theo URL; ảnh `/api/public/media/*` lưu
+    tạm mãi mãi (khoá theo nội dung). Không bao giờ lưu request có `Authorization`. Test: rule public-surface
+    vẫn đúng, trang thành viên không bao giờ bị lưu tạm.
+    Đánh đổi: sửa bài hoặc nội dung trang, người ngoài thấy bản mới sau tối đa 60 giây.
+2.2 **Ảnh bìa đúng cỡ**, chọn một trong hai:
+    - A (đề xuất): bật **Image transformations** trên zone `hbac.io.vn` (anh bật trong dashboard, miễn phí
+      5.000 ảnh khác nhau/tháng), thẻ tin dùng `srcset` với `/cdn-cgi/image/width=640,format=auto/…`.
+      Không cần migration, ảnh cũ cũng được.
+    - B: trình duyệt làm thêm bản 640 px khi tải lên, cột mới `posts.cover_thumb_url` (migration), kèm công cụ
+      làm lại cho ảnh cũ.
+2.3 **Tự host font.** Gói `@fontsource/plus-jakarta-sans` (subset latin và vietnamese, chỉ các độ đậm đang dùng),
+    import trong `main.tsx`; bỏ 3 thẻ Google Fonts ở `index.html` và 2 nguồn Google khỏi CSP (test CSP sửa
+    theo). Kiểm: ảnh chụp trang có đủ dấu tiếng Việt.
+
+## Đợt 3: server nhẹ hơn cho thành viên (khoảng 1 ngày)
+
+3.1 **Xác thực 1 lượt.** `domain/auth.ts:52` `requireSession`: đọc member (chỉ các cột cần) và vai trò, quyền trong
+    **một** `db.batch`, rồi mới kiểm `token_version` và `active` như cũ. Test: token hết hạn, bị thu hồi, tài
+    khoản khoá vẫn bị từ chối.
+3.2 **`getPendingCounts` theo quyền.** `domain/queries.ts:378`: 3 phép đếm của người duyệt chỉ chạy khi có
+    `bills.approve` (nay chạy cho mọi người rồi bỏ đi).
+3.3 **Thẻ Kanban nhẹ.** `db/tasks.ts:61`: thẻ trên bảng không kèm `description` (mở việc thì `getTask` lấy); dự án
+    đã lưu trữ chỉ tải khi chọn. Kiểm: chạy lại kịch bản Kanban.
+3.4 **Thống kê song song.** `domain/activity.ts:111` `eventsSince`: gom các truy vấn khán giả và điểm danh vào một
+    `db.batch`. Unit test cho kết quả giống hệt trước.
+3.5 **Form tự động chỉ đọc dòng mới.** `lib/google.ts`: đọc dòng tiêu đề và các dòng từ `last_row + 1`, thay vì cả
+    Sheet mỗi 5 phút. Test với bản giả lập Google ở local.
+
+## Đợt 4: việc lớn (1–2 ngày mỗi việc)
+
+4.1 **Dữ liệu đầu trang trong HTML.** `seo.ts` gắn JSON công khai (bài viết ở `/news/:slug`, trang tin đầu ở `/` và
+    `/news`) vào `<script type="application/json">`; `public-queries.ts` dùng làm dữ liệu ban đầu. Chỉ dữ liệu
+    đã có trên `PublicPost`. Đo LCP trước và sau (đang 4,1 giây).
+4.2 **Trang chi tiết sự kiện nghe kênh trực tiếp.** `getEvent` trả thêm vé WebSocket (vẫn `events.manage`); trang
+    chi tiết nghe `EventLive` như màn chiếu, poll giãn từ 5 lên 30 giây làm dự phòng.
+
+Mỗi đợt: nhánh riêng, test, `npm run budget`, lên staging, anh quyết production.
+
+## Kết quả (29/09/2026, nhánh `perf/plan-ae`, trên staging)
+
+| Mục | Kết quả đo |
+|---|---|
+| 1.1 | Gói tải lần đầu 136,2 → 130,3 KB gz (tổng mọi chunk +16,7 KB, chỉ tải khi mở trang đó) |
+| 1.2 | Lệch nhịp ±20%; sửa thêm: khoảng lệch cố định theo lần tải, không đặt lại bộ đếm mỗi lần vẽ |
+| 1.3 | Soạn bài: test Plan Z 20/20 |
+| 1.4 | Tạo bill 17,6 → 5,2 KB gz; test giao diện 7/7 |
+| 1.5 | Index mới được dùng ở danh sách nợ của người trả và "đã ứng" trong Thống kê (migration 0025) |
+| 1.6 | Gửi kèm email: mỗi vòng đọc 1 dòng thay vì 100 thông báo × 4 phép đếm |
+| 2.1 | Trang và API công khai: MISS rồi HIT trên staging |
+| 2.2 | Cách A (anh chọn): code xong, có đường lùi; có tác dụng khi anh bật Images → Transformations cho zone hbac.io.vn |
+| 2.3 | Font tự host, 0 request tới Google, CSP bỏ Google Fonts |
+| 3.1 | Xác thực 1 lượt D1, không đọc mật khẩu băm mỗi request |
+| 3.2 | Thành viên thường: 3 truy vấn đếm thay vì 6 |
+| 3.3 | Khung việc đang mở: "không đổi" thì 1 dòng |
+| 3.4 | Thống kê: kết quả trước/sau giống hệt từng byte |
+| 3.5 | Form tự động chỉ đọc dòng mới (migration 0026), test 12/12 |
+| 4.1 | Gọi API lúc tải đầu 2 → 0; LCP /news 2.328 → 2.136 ms, bài viết 2.784 → 2.708 ms (local) |
+| 4.2 | Điểm danh hiện trên trang chi tiết sau 36 ms (trước tới 5 s); không tải lại khi kênh chạy |
+
+---
+
+# Plan AD: Gửi mail, hoàn thiện UX và hiệu năng
+
+Yêu cầu 29/09/2026 (/goal): "code hoàn thiện tính năng gửi mail hơn nữa (UI/UX) trong flow người dùng
+sẽ sử dụng (cần tối ưu về cả hiệu năng của tính năng)". Anh đặt làm mục tiêu nên em làm luôn, lên
+staging để anh thử, production chờ anh quyết.
+
+## Hiệu năng (đo trên code hiện tại)
+
+Mỗi mail hiện: 2 truy vấn đọc cấu hình + giải mã mật khẩu + **mở một kết nối SMTP mới (TLS, đăng
+nhập)** + dựng Markdown lại từ đầu + 1 UPDATE. Bấm Gửi phải chờ 15 mail xong mới trả lời; cron 20 mail
+mỗi 5 phút, nên 300 người mất khoảng 75 phút.
+
+1. **Một phiên gửi cho cả loạt**: cấu hình đọc 1 lần, **một kết nối SMTP dùng cho mọi mail** (như
+   listmonk giữ pool kết nối), lỗi thì đóng và mở lại cho mail sau.
+2. **Dựng nội dung 1 lần mỗi đợt**: Markdown thành HTML có chỗ đánh dấu biến, mỗi người chỉ điền giá
+   trị (đã escape, kiểm link lại như cũ).
+3. **Bấm Gửi trả lời ngay**, gửi chạy nền (`waitUntil`); màn hình cập nhật tiến độ mỗi 3 giây khi đang gửi.
+4. **Ghi trạng thái theo nhóm** (5 mail một câu lệnh) để ít truy vấn D1 hơn; nhờ 1-3, một lượt gửi
+   được 20 mail khi bấm và 40 mail mỗi 5 phút (300 người còn khoảng 40 phút, giới hạn Gmail 500/ngày giữ nguyên).
+5. **Kèm bản chữ thường** (text/plain) bên cạnh HTML: ít bị vào Spam hơn.
+
+## Trải nghiệm theo luồng
+
+1. **Thứ tự theo cách làm thật**: Người nhận, rồi Nội dung (biến lấy từ cột danh sách), rồi Kiểm tra và gửi.
+2. **Bảng người nhận**: tìm theo email, lọc theo trạng thái (chờ, đã gửi, lỗi), phân trang; lỗi ghi lý do.
+3. **Xem trước từng người**: chuyển ‹ › qua mọi người nhận (không chỉ 5 người đầu), chọn từ bảng;
+   khung Máy tính / Điện thoại; không nháy khi chuyển.
+4. **Gửi thử** dùng dữ liệu của người đang xem trước.
+5. **Danh sách kiểm tra trước khi gửi**: tiêu đề, nội dung, người nhận, biến thiếu cột, đã gửi thử;
+   nút Gửi nói rõ thiếu gì.
+6. **Tạm dừng / Gửi tiếp** khi đang gửi (phát hiện sai giữa chừng).
+7. **Nhân bản** một đợt (nội dung và danh sách) cho lần gửi lặp lại.
+8. **Trang danh sách đợt**: thanh tiến độ, ngày, ô tìm.
+9. Rời trang trong lúc chưa kịp tự lưu thì lưu nốt.
+
+API thêm 3 action (`mail.campaigns`): `listCampaignRecipients`, `pauseCampaign`, `duplicateCampaign`;
+`sendCampaignTest` nhận thêm người đang xem trước. Bảng dữ liệu chỉ thêm một cột `claimed_at` và một chỉ mục
+(migration 0024, không dựng lại bảng): mỗi lượt gửi "nhận" các dòng của mình trước khi gửi, nên bấm Gửi và cron
+chạy cùng lúc không gửi trùng.
+
+Thêm sau khi đọc listmonk và useSend: **tự giữ hạn mức 24 giờ** (`MAIL_DAILY_BUDGET`, mặc định 450) và
+**tự tạm dừng khi 5 mail liên tiếp lỗi**.
+
+## Kiểm thử
+
+Vitest cho phần dựng một lần (khớp kết quả cũ, escape, link), phiên SMTP (mở lại sau lỗi), trạng thái
+tạm dừng và xong. Playwright trên bản local: tạo, nạp danh sách, xem trước từng người, gửi thử, gửi,
+tạm dừng, gửi tiếp, nhân bản, điện thoại 390px.
+
+---
+
+# Plan AC: Chọn người trong Tạo bill
+
+Yêu cầu 29/09/2026: "UI ở màn tạo bill hiện toàn bộ danh sách thành viên không tối ưu trải nghiệm
+người dùng".
+
+## Hiện tại
+
+Khối "Ai trả lại" liệt kê cả 72 thành viên kèm ô tích; trang dài, khó thấy đã chọn những ai, trên
+điện thoại phải cuộn rất xa mới tới thanh Tạo bill.
+
+## Đề xuất
+
+1. **Người đã chọn ở trên cùng**, dạng thẻ tên có nút ×; số người và số tiền mỗi người ngay cạnh.
+   Chia tuỳ chỉnh thì ô số tiền nằm cạnh từng người đã chọn (không phải cả danh sách).
+2. **Ô tìm là cách thêm chính**: gõ vài chữ (không dấu cũng được), danh sách gợi ý hiện ra, Enter hoặc
+   chạm để thêm; bàn phím lên xuống chọn được.
+3. **Nút chọn nhanh**:
+   - **Cả CLB** (thành viên đang hoạt động);
+   - **Theo vai trò / ban** (mỗi vai trò có người giữ là một nút, ví dụ Ban truyền thông);
+   - **Theo gen**;
+   - **Giống bill gần nhất của mình** (những người trong bill mình tạo gần nhất).
+4. **Danh sách đầy đủ ẩn mặc định**: nút "Xem tất cả" mở trong khung cuộn riêng cao tối đa khoảng
+   nửa màn hình, không kéo dài trang.
+5. Không đổi luật chia tiền. Server chỉ thêm một chỗ: danh sách bill mình tạo (`getMyCreatedBills`)
+   trả kèm id những người trong bill, để làm nút "Giống bill gần nhất" (dữ liệu bill của chính mình).
+
+## Tuỳ chọn (cần anh chốt)
+
+- **Người đã điểm danh ở sự kiện** khi bill gắn với một sự kiện: chọn nhanh những người đã check-in.
+  Cần API mới và **đụng quyết định 28/09** ("không ai biết số liệu tham gia của người khác" trừ quản lý):
+  đề xuất chỉ người có `events.manage` hoặc `bills.approve` thấy nút này.
+
+## Kiểm thử
+
+Playwright điện thoại và máy tính: thêm bằng tìm (có và không dấu), chọn nhanh theo vai trò, gen,
+bill gần nhất, bỏ người bằng ×, chia tuỳ chỉnh chỉ với người đã chọn; trang không dài theo số thành
+viên; tạo bill ra đúng phần chia.
+
+# Plan AB: Mail HTML theo danh sách, và mail tự động khi có người điền form
+
+Yêu cầu 29/09/2026: "tính khả thi của tính năng gửi mail html theo danh sách cung cấp kết hợp với
+sheet khi có người điền form sẽ bật trigger gửi mail". Anh chọn cách **B** (hệ thống tự đọc Sheet,
+chấp nhận chậm vài phút) vì mỗi form mới cài đơn giản.
+
+## Phần 1. Gửi mail theo danh sách
+
+- Màn **Gửi mail** (quyền mới `mail.campaigns` "Gửi mail hàng loạt và form tự động").
+- Tạo một đợt gửi: tiêu đề mail, nội dung soạn bằng trình soạn bài viết (Plan Z: căn lề, bảng, ảnh,
+  dán từ Docs), danh sách người nhận: **dán, tải CSV, hoặc link Google Sheet**. Mỗi cột thành một biến
+  (`{{Họ tên}}`, `{{Đội}}`). Nội dung đặt trong khung mail của CLB, style viết thẳng để hiện đúng trên
+  Gmail và Outlook.
+- Xem trước theo từng người, **gửi thử cho mình**, rồi gửi. Mail vào hàng đợi, gửi dần ở phía sau
+  (không cần mở trang chờ); màn đợt gửi hiện đã gửi / lỗi / đang chờ từng người, gửi lại người lỗi.
+- Tôn trọng hạn mức mail/ngày: chạm giới hạn thì tạm dừng, hôm sau gửi tiếp.
+
+## Phần 2. Mail tự động khi có người điền form
+
+- **Một lần đầu (admin)**: tạo service account Google, nhập khoá vào Worker (secret). Em viết hướng
+  dẫn từng bước; hệ thống hiện email của service account để chia sẻ Sheet.
+- **Mỗi form**: chia sẻ Sheet câu trả lời cho email đó (quyền xem), dán link vào hệ thống, chọn cột
+  email và tên, soạn mail (có biến theo cột), chọn gửi xác nhận cho người điền và/hoặc báo ban tổ chức.
+- Bật form thì **các câu trả lời đã có không bị gửi**; chỉ lượt điền mới. Hệ thống kiểm tra mỗi 5 phút,
+  không gửi trùng một lượt điền, giới hạn số mail mỗi ngày cho từng form.
+- Màn form tự động hiện lần đọc gần nhất và lỗi (Sheet bị thu hồi quyền, khoá hết hạn) để sửa ngay.
+
+## An toàn và dữ liệu
+
+- Không có cổng mới nào từ Internet vào hệ thống: hệ thống chỉ gọi ra Google. Ranh giới công khai
+  giữ nguyên.
+- Người ngoài CLB: chỉ lưu email, tên, dấu của lượt điền để chống trùng; tự xoá sau 90 ngày.
+- Mail chỉ gửi tới địa chỉ có trong danh sách hoặc người vừa điền form; có dòng "vì sao bạn nhận mail
+  này" cuối mail.
+- Trên staging mọi mail về hộp thư của anh, thử thoải mái.
+
+## Kỹ thuật
+
+Bảng mới (migration): đợt gửi, người nhận của đợt, form theo dõi, lượt điền đã xử lý. Hàng đợi:
+Cloudflare Queues (gói Free, 10.000 thao tác/ngày) hoặc bảng D1 + cron; cron 5 phút cho form. Đăng
+nhập Google bằng JWT ký RS256 trong Worker (WebCrypto), không thêm thư viện.
+
+## Công sức
+
+Phần 1 khoảng 2–3 ngày, phần 2 khoảng 2 ngày, cộng test; khoảng 1 tuần.
+
+## Anh đã chốt (29/09/2026)
+
+- Dùng cho: **sự kiện CLB, đối tác và nhà tài trợ, tuyển thành viên, đăng ký HBAAC**: có sẵn 4 mẫu mail.
+- **Dưới 300 người mỗi đợt**: đủ với Gmail hiện tại.
+- Người nhận: đợt gửi lấy danh sách **dán vào / CSV** hoặc **từ Google Sheet**; form tự động gửi
+  **xác nhận cho người điền và/hoặc báo ban tổ chức**, chọn theo từng form.
+
+## Làm theo thứ tự
+
+1. **Đợt gửi theo danh sách** (không cần Google):
+   - migration 0023: `mail_campaigns`, `mail_recipients`, `mail_forms`;
+   - nội dung Markdown có biến `{{Cột}}`, dựng HTML ở server (unified: remark-gfm, HTML thô tắt), khối
+     căn lề dùng chung với bài viết, style viết thẳng cho Gmail/Outlook; giá trị biến được escape;
+   - danh sách: dán (chép từ Excel/Sheets) hoặc CSV, tự nhận cột email, bỏ trùng, báo dòng sai;
+   - xem trước theo từng người (khung iframe không chạy script), gửi thử cho mình, gửi;
+   - hàng đợi trong D1: bấm Gửi là gửi ngay một đợt 15 mail, phần còn lại cron 5 phút gửi tiếp;
+     chạm hạn mức Gmail thì tạm dừng một giờ; gửi lại người lỗi;
+   - quyền `mail.campaigns`, mục "Gửi mail" trên menu; 4 mẫu có sẵn.
+2. **Google Sheet** (cần anh tạo service account một lần, em viết hướng dẫn):
+   - đăng nhập Google bằng JWT RS256 trong Worker, token giữ trong KV;
+   - đợt gửi lấy danh sách từ link Sheet;
+   - form tự động: cron 5 phút đọc dòng mới, gửi xác nhận và/hoặc báo ban tổ chức, không gửi dòng cũ,
+     giới hạn mỗi ngày, hiện lần đọc gần nhất và lỗi.
+3. Dữ liệu người nhận tự xoá sau 90 ngày.
+
+Mỗi phần: unit test, Playwright trên máy, deploy staging (mail về hộp thư của anh) để thử.
+
+# Plan AA: Ảnh đại diện
+
+> **Trạng thái:** ĐÃ LÀM 29/09/2026 (branch `feat/avatars`, migration `0027`, không phải `0023` như dự tính vì số đó
+> đã dùng). Ảnh phục vụ ở `/api/public/avatars/…` (dưới `/public/` như mọi route không cần đăng nhập); thu phóng thêm
+> bằng hai ngón và con lăn. Thử đầu-cuối ở local bằng Playwright: 1280 px sáng/tối và 390 px.
+
+Yêu cầu 29/09/2026: "Thêm tính năng cho cập nhật avt từng user nữa".
+
+## Cách làm
+
+- **Tải ảnh**: ở Cài đặt → Tài khoản và trên hồ sơ của chính mình: chọn ảnh hoặc chụp (điện thoại),
+  kéo và thu phóng trong khung tròn để cắt, lưu. Có nút bỏ ảnh.
+- **Xử lý trong trình duyệt**: cắt vuông, thu về 256×256, WebP (khoảng 10–20 KB). Nhận mọi định dạng
+  ảnh như minh chứng (Plan W), HEIC trên Chrome thì báo đổi sang JPG.
+- **Server**: kiểm tra byte (chỉ JPEG/PNG/WebP, không SVG), tối đa 1 MB, lưu R2 `avatar/<sha256>.webp`,
+  cột `members.avatar_key` (migration 0023). Ảnh cũ bị thay thì xoá khỏi R2.
+- **Hiện ở đâu**: khung tài khoản trên sidebar, hồ sơ, bảng Thống kê, chi tiết bill, người ứng tiền và
+  danh sách chọn người khi tạo bill, thẻ task, người được giao, bình luận, danh sách điểm danh. Một
+  component `Avatar` dùng chung; chưa có ảnh thì vẫn là chữ cái đầu như hiện nay.
+
+## Anh cần chốt
+
+1. **Ai xem được ảnh.** Thẻ `<img>` không gửi được mã đăng nhập, nên có hai cách:
+   - **Link không đoán được** (đề xuất): ảnh phục vụ ở `/api/avatars/<mã băm>.webp`, không cần đăng
+     nhập nhưng mã băm không thể đoán; ai là chủ ảnh nào chỉ lộ qua API đã đăng nhập. Tải nhanh, cache
+     được lâu. Giống "ai có link thì xem được": ai được chuyển link ảnh vẫn mở được.
+   - **Link ký có hạn**: server cấp link có chữ ký hết hạn sau vài giờ. Kín hơn, nhưng ảnh phải tải lại
+     sau mỗi lần hết hạn và mọi danh sách phải xin link mới.
+2. **Ai đổi được ảnh.** Chỉ chính người đó (đề xuất), hay người có `members.manage` cũng đổi/bỏ được
+   ảnh của người khác (ví dụ gỡ ảnh không phù hợp)?
+
+## Ranh giới công khai
+
+Trang công khai (tin tức, HBAAC) không hiện ảnh thành viên. Route ảnh chỉ đọc R2 `avatar/…`, không đọc
+D1; khoá của minh chứng (`receipt/…`) và ảnh bài viết (`img/…`) không bao giờ khớp mẫu của route này
+(có test).
+
+## Kiểm thử
+
+Unit: cắt ảnh (toạ độ, thu phóng), kiểm tra byte, mẫu khoá. Playwright: tải ảnh, cắt, hiện ở các chỗ
+trên, bỏ ảnh, người khác không đổi được ảnh của mình; ngân sách hiệu năng.
+
+# Plan Z: Soạn bài tốt hơn, có căn lề
+
+Yêu cầu 28/09/2026: "phân tích xem có thể cải tiến UI/UX của phần đăng bài được nữa không (bổ sung
+tính năng căn lề được không)".
+
+## Lỗi đã thử thấy
+
+- **Ctrl+Z không hoàn tác thao tác từ thanh công cụ** (bấm In đậm rồi Ctrl+Z: chữ vẫn đậm). Thanh
+  công cụ gán lại cả nội dung ô soạn nên trình duyệt mất lịch sử hoàn tác. Sửa: chèn qua lệnh chèn
+  chữ của trình duyệt để Ctrl+Z / Ctrl+Shift+Z chạy như gõ tay.
+
+## Căn lề: làm được, theo cách an toàn
+
+Markdown không có căn lề, và HTML thô bị tắt có chủ đích (trang tin là trang công khai, tắt HTML là
+cách chặn chèn mã độc). Cách an toàn là **khối căn lề** theo cú pháp "directive" chuẩn của Markdown:
+
+```
+:::center
+Đoạn này căn giữa.
+:::
+```
+
+- Thanh công cụ thêm 4 nút: trái, giữa, phải, đều. Bấm là bọc các đoạn đang chọn, bấm lại là bỏ;
+  người viết không cần nhớ cú pháp.
+- Chỉ nhận đúng 4 kiểu đó; khối lạ hiện như chữ thường, không bao giờ thành HTML.
+- **Ảnh** dùng cùng cách: căn giữa, và cỡ ảnh nhỏ / vừa / toàn khung.
+- Trang tin và xem trước dùng chung ArticleView nên luôn khớp.
+- Thư viện `remark-directive` (MIT). Chunk Markdown đã gần chạm hạn mức (38,9/40 KB), nên phần
+  này là chunk riêng, **chỉ tải khi bài có căn lề**; bài thường không nặng thêm.
+- Bài cũ không đổi gì.
+
+## Cải tiến khác, xếp theo giá trị
+
+1. **Dán từ Google Docs / Word giữ định dạng**: đậm, nghiêng, tiêu đề, danh sách, link, bảng tự đổi
+   sang Markdown khi dán (thư viện `turndown`, MIT, chỉ tải khi dán nội dung có định dạng). Phần lớn
+   bài được viết nháp ở Docs.
+2. **Bảng, gạch ngang, danh sách việc** cho bài viết (đã có ở Tài liệu, dùng chung chunk sẵn có).
+3. **Hẹn giờ đăng**: chọn ngày giờ, tác vụ chạy mỗi giờ tự đăng (dùng lại cron vừa làm).
+4. **Chèn link bằng hộp nhập** (chữ hiển thị + địa chỉ), thay cho chèn sẵn "https://".
+5. **Chú thích ảnh**: dòng chữ nhỏ dưới ảnh.
+6. **Đếm chữ và thời gian đọc** ở thanh trên cùng.
+7. **Lưu nháp lên hệ thống tự động** (hiện chỉ giữ trên máy): mở máy khác vẫn thấy bản đang viết.
+
+## Không khuyến nghị
+
+Chuyển sang soạn kiểu Word (lưu HTML): nặng thêm 100 KB trở lên, và trang công khai phải lọc HTML
+trên server, mở lại đúng rủi ro chèn mã mà việc tắt HTML đang chặn. Những gì người viết cần từ kiểu
+Word (căn lề, dán từ Docs, nhìn thấy kết quả ngay) đã đạt được bằng các mục trên.
+
+## Kiểm thử
+
+Unit cho các thao tác (căn lề bọc/bỏ, chuyển HTML dán vào sang Markdown, khối lạ không thành HTML);
+Playwright: căn lề hiện đúng ở xem trước và trang tin, Ctrl+Z sau mỗi nút, dán từ nội dung Docs mẫu,
+hẹn giờ đăng chạy qua cron thử; ngân sách hiệu năng.
 
 # Plan Y: Công cụ và Tác vụ tự động về đúng chỗ
 

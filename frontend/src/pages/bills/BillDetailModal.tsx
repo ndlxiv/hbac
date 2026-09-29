@@ -5,9 +5,10 @@ import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useAppData, useBillAction, useBillDetail, useCancelBill, useMarkReimbursed, useUpdateBill } from '../../services/queries';
+import { useAppData, useAvatarOf, useBillAction, useBillDetail, useCancelBill, useMarkReimbursed, useUpdateBill } from '../../services/queries';
 import { BillReceipts } from './Receipts';
 import * as ui from '../../components/ui/styles';
+import { Avatar } from '../../components/ui/Avatar';
 
 const STATUS_CHIP: Record<string, { label: string; cls: string }> = {
   PENDING_APPROVAL: { label: 'Chờ duyệt', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
@@ -36,6 +37,7 @@ const money = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
 export function BillDetailModal({ billId, onClose }: { billId: number; onClose: () => void }) {
   const { data: bill, isPending } = useBillDetail(billId);
   const { data: appData } = useAppData();
+  const avatarOf = useAvatarOf();
   // Anyone already on the bill stays selectable; nobody who has left can be added.
   const members =
     appData?.members.filter((m) => (m.active && m.status === 'active') || bill?.splits.some((s) => s.memberId === m.memberId)) ?? [];
@@ -280,8 +282,9 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
 
               {bill.kind === 'reimburse' ? (
                 <div className="mt-4 rounded-xl border border-slate-100 p-3 text-sm dark:border-navy-700" data-testid="reimburse-box">
-                  <p className="text-slate-700 dark:text-slate-200">
-                    Quỹ CLB hoàn cho <strong>{bill.payerName}</strong>: <strong className="tabular-nums">{money(bill.total)}</strong>
+                  <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-slate-700 dark:text-slate-200">
+                    Quỹ CLB hoàn cho <Avatar name={bill.payerName} url={avatarOf(bill.payerId)} className="h-6 w-6 text-[11px]" />
+                    <strong>{bill.payerName}</strong>: <strong className="tabular-nums">{money(bill.total)}</strong>
                   </p>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     {bill.reimbursedAt
@@ -306,9 +309,14 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                   <tbody className="tabular-nums">
                     {bill.splits.map((s) => (
                       <tr key={s.memberId} className="border-t border-slate-50 dark:border-navy-700/50">
-                        <td className="px-3 py-2 text-slate-700 dark:text-slate-200">{s.memberName}</td>
-                        <td className="px-3 py-2 text-right text-slate-700 dark:text-slate-200">{money(s.amount)}</td>
-                        <td className={`px-3 py-2 text-right text-xs font-bold ${PAID_CHIP[s.paidStatus].cls}`}>
+                        <td className="px-3 py-2 text-slate-700 dark:text-slate-200">
+                          <span className="flex items-center gap-2">
+                            <Avatar name={s.memberName} url={avatarOf(s.memberId)} className="h-6 w-6 text-[11px]" />
+                            <span className="min-w-0">{s.memberName}</span>
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 text-right text-slate-700 dark:text-slate-200">{money(s.amount)}</td>
+                        <td className={`whitespace-nowrap px-3 py-2 text-right text-xs font-bold ${PAID_CHIP[s.paidStatus].cls}`}>
                           {PAID_CHIP[s.paidStatus].label}
                         </td>
                       </tr>

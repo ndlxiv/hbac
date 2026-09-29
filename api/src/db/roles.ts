@@ -59,19 +59,20 @@ export async function roleRefsByMember(db: D1Database): Promise<Map<number, Role
 }
 
 /** One member's roles and the permissions they add up to. Runs on every request. */
-export async function accessOf(db: D1Database, memberId: number): Promise<{ roles: RoleRef[]; permissions: Permission[] }> {
-  const { results } = await db
-    .prepare(
-      `SELECT r.id, r.name, r.is_system, rp.permission
+const ACCESS_SQL = `SELECT r.id, r.name, r.is_system, rp.permission
        FROM member_roles mr
        JOIN roles r ON r.id = mr.role_id
        LEFT JOIN role_permissions rp ON rp.role_id = r.id
        WHERE mr.member_id = ?
-       ORDER BY r.is_system DESC, r.name`,
-    )
-    .bind(memberId)
-    .all<RoleRow & { permission: string | null }>();
+       ORDER BY r.is_system DESC, r.name`;
 
+export type AccessRow = RoleRow & { permission: string | null };
+
+/** The statement behind accessOf, so a caller can batch it with others (requireSession, Plan AE 3.1). */
+export const accessStatement = (db: D1Database, memberId: number): D1PreparedStatement => db.prepare(ACCESS_SQL).bind(memberId);
+
+/** A member's roles and effective permissions from the rows of accessStatement. Pure. */
+export function accessFromRows(results: AccessRow[]): { roles: RoleRef[]; permissions: Permission[] } {
   const roles = new Map<number, RoleRef & { permissions: string[] }>();
   for (const r of results) {
     const role = roles.get(r.id) ?? { id: r.id, name: r.name, isSystem: r.is_system === 1, permissions: [] };
@@ -84,6 +85,11 @@ export async function accessOf(db: D1Database, memberId: number): Promise<{ role
     roles: list.map(({ id, name, isSystem }) => ({ id, name, isSystem })),
     permissions: effectivePermissions(list),
   };
+}
+
+export async function accessOf(db: D1Database, memberId: number): Promise<{ roles: RoleRef[]; permissions: Permission[] }> {
+  const { results } = await accessStatement(db, memberId).all<AccessRow>();
+  return accessFromRows(results);
 }
 
 export async function roleIdsOf(db: D1Database, memberId: number): Promise<number[]> {

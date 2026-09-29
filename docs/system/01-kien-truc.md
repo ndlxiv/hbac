@@ -99,7 +99,7 @@ flowchart TB
 | Worker `hbac` | Phục vụ SPA, API và tác vụ định kỳ | Một lệnh `npm run deploy`. Không có CORS vì cùng origin |
 | `[assets]` | File tĩnh đã build của frontend | Bắt buộc `html_handling = "none"` và `not_found_handling = "none"`, nếu không `seo.ts` không chạy và link chia sẻ lên Facebook/Zalo bị trắng |
 | D1 `hbac` | Toàn bộ dữ liệu: thành viên, gen, vai trò, bill, thông báo, bài viết, nội dung trang, cấu hình, nhật ký | Ràng buộc nằm trong schema (`UNIQUE`, `CHECK`, `FOREIGN KEY`). Ghi liên quan tới tiền dùng `db.batch()` |
-| KV `CACHE` | Mã OTP (10 phút), đếm đăng nhập sai (khoá 15 phút), trần OTP toàn hệ thống (30 mã/giờ) | Dữ liệu tự hết hạn (TTL) |
+| KV `CACHE` | Mã OTP (10 phút), đếm đăng nhập sai (khoá 15 phút), chờ 60 giây giữa hai mã của cùng email | Dữ liệu tự hết hạn (TTL) |
 | R2 `hbac-media` | Ảnh bìa và ảnh trong bài viết | Khoá theo hash nội dung, cache 1 năm, không nhận SVG |
 | Cron | `0 2 * * *` (09:00 VN): dọn thông báo đã đọc hơn 90 ngày, rồi nhắc nợ. `0 13 * * *` (20:00 VN): báo cáo khoản chờ xác nhận cho người ứng tiền | Cả hai bật/tắt bằng cờ trong `system_config`, không cần deploy |
 | Secret | `AUTH_SECRET` (ký token), `CONFIG_ENCRYPTION_KEY` (mã hoá mật khẩu SMTP trong D1) | Đặt bằng `wrangler secret put`. Đổi `AUTH_SECRET` là đăng xuất tất cả mọi người |

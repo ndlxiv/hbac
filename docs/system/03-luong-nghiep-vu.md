@@ -218,7 +218,7 @@ sequenceDiagram
 
     U->>S: Bấm "Quên mật khẩu?", nhập email
     S->>W: POST /api/auth/request-code
-    W->>KV: Kiểm tra chờ 60 giây và trần 30 mã mỗi giờ
+    W->>KV: Kiểm tra chờ 60 giây giữa hai lần của cùng email
     alt Email không tồn tại hoặc bị khoá
         W-->>S: success (không tiết lộ email có tồn tại hay không)
     else Hợp lệ
@@ -429,8 +429,8 @@ và gỡ vai trò lẻ.
 **Email mời** (`sendInviteEmails` trong `api/src/mail/send.ts`, mẫu
 `templates.invite`) là email chào mừng **không kèm mã**: nó báo người mới đã được
 thêm vào gen nào, có nút tới `/login` và hướng dẫn bấm "Quên mật khẩu?" để nhận mã
-rồi đặt mật khẩu. Vì không phát mã lúc mời, lời mời không bị hạn 10 phút của OTP
-hay trần 30 mã mỗi giờ; `invitesFailed` chỉ đếm email gửi không được (kể cả khi
+rồi đặt mật khẩu. Vì không phát mã lúc mời, lời mời không bị hạn 10 phút của OTP;
+`invitesFailed` chỉ đếm email gửi không được (kể cả khi
 nhà cung cấp báo hết hạn mức giữa chừng). Mời lỗi thì chuyển gen vẫn giữ nguyên.
 
 ### 10. Bàn giao vai trò và ghi chú bàn giao

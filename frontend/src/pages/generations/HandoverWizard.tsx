@@ -13,6 +13,7 @@ import { paths } from '../../routes/paths';
 import { useAppData, useHandoverContext, usePreviewHandover, useRoles, useStartNewGeneration } from '../../services/queries';
 import { buildPlan, initialRoles, keyOfEmail, peopleInNewGen, type PersonKey, type WizardState } from './wizard-plan';
 import * as ui from '../../components/ui/styles';
+import { Spinner } from '../../components/ui/Spinner';
 
 const STEPS = ['Gen mới', 'Thành viên mới', 'Ở lại / rời đi', 'Chuyển giao vai trò', 'Xem lại'] as const;
 
@@ -41,7 +42,7 @@ export function HandoverWizard() {
   });
   const [rolesSeeded, setRolesSeeded] = useState(false);
 
-  if (isPending || !ctx || !roles) return <Loader2 size={24} className="mx-auto my-12 animate-spin text-brand-500" />;
+  if (isPending || !ctx || !roles) return <Spinner area="page" />;
   if (result) return <Done result={result} />;
 
   const set = (patch: Partial<WizardState>) => setState((s) => ({ ...s, ...patch }));

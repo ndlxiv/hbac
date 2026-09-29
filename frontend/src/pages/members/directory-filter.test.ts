@@ -4,7 +4,7 @@ import { filterDirectory, fold } from './directory-filter';
 
 const m = (fullName: string, extra: Partial<Member> = {}): Member => ({
   memberId: fullName, fullName, email: `${fold(fullName).replace(/\s/g, '')}@x.vn`, bankCode: '', bankNumber: '', bankOwner: '',
-  roles: [], active: true, status: 'active', genName: 'Gen 7', bankReady: false, ...extra,
+  roles: [], active: true, status: 'active', genName: 'Gen 7', bankReady: false, avatarUrl: null, ...extra,
 });
 
 const all = [m('Lê Minh Cường'), m('Trần Thị Bình', { genName: 'Gen 6' }), m('Hoàng Văn Em', { status: 'alumni', genName: 'Gen 6' }), m('Khoá Tài Khoản', { active: false })];

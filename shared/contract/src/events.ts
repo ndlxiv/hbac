@@ -52,6 +52,11 @@ export interface EventDetail {
   event: ClubEvent;
   /** Everyone expected, plus anyone checked in who is no longer in the audience. */
   rows: AttendanceRow[];
+  /**
+   * A ticket to the event's live channel (Plan AE 4.2), fresh with every read,
+   * so the report shows check-ins as they happen; null while the channel is off.
+   */
+  liveTicket?: string | null;
 }
 
 /** What the presentation screen shows, refreshed with each keep-alive. */

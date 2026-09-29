@@ -12,6 +12,7 @@ import { SchedulesPanel } from '../settings/SchedulesPanel';
 import { AnnouncementsPanel } from './AnnouncementsPanel';
 import { NotificationItem } from './NotificationItem';
 import { useOpenNotification } from './use-open-notification';
+import { Spinner } from '../../components/ui/Spinner';
 
 type Tab = 'inbox' | 'sent' | 'auto';
 
@@ -62,7 +63,7 @@ export function NotificationsPage() {
       {tab === 'sent' ? (
         <AnnouncementsPanel />
       ) : tab === 'auto' ? (
-        appData?.settings ? <SchedulesPanel settings={appData.settings} /> : <Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-500" />
+        appData?.settings ? <SchedulesPanel settings={appData.settings} /> : <Spinner />
       ) : (
         <InboxList />
       )}
@@ -124,7 +125,7 @@ function InboxList() {
         </button>
       </div>
 
-      {feed.isPending && <Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-500" />}
+      {feed.isPending && <Spinner />}
       {!feed.isPending && items.length === 0 && (
         <p className="rounded-xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-400 dark:border-navy-700">
           {unreadOnly ? 'Không có thông báo chưa đọc' : 'Chưa có thông báo nào'}

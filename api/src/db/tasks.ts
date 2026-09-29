@@ -28,6 +28,7 @@ export interface TaskRow {
   id: number;
   project_id: number;
   title: string;
+  /** Not read for the board (a card shows neither): only for one task. */
   description: string;
   status: TaskStatus;
   priority: TaskPriority;
@@ -39,6 +40,8 @@ export interface TaskRow {
   updated_at: string;
   done_at: string | null;
   comment_count: number;
+  /** The board's rows count links in SQL instead of carrying them. */
+  link_count?: number;
 }
 
 export interface AssigneeRow {
@@ -61,7 +64,18 @@ export interface ActivityRow {
 const SELECT_TASK = `
   SELECT t.id, t.project_id, t.title, t.description, t.status, t.priority, t.due_date, t.links, t.created_by,
          m.full_name AS created_by_name, t.created_at, t.updated_at, t.done_at,
-         (SELECT COUNT(*) FROM task_activity a WHERE a.task_id = t.id AND a.kind = 'comment') AS comment_count
+         t.comment_count
+  FROM tasks t JOIN members m ON m.id = t.created_by`;
+
+/**
+ * A card's row (Plan AE 3.3): no description and no link list, which the board
+ * never shows; up to a thousand of them are read whenever the board changes.
+ */
+const SELECT_CARD = `
+  SELECT t.id, t.project_id, t.title, '' AS description, t.status, t.priority, t.due_date, '[]' AS links,
+         json_array_length(t.links) AS link_count, t.created_by,
+         m.full_name AS created_by_name, t.created_at, t.updated_at, t.done_at,
+         t.comment_count
   FROM tasks t JOIN members m ON m.id = t.created_by`;
 
 const SELECT_PROJECT = `
@@ -84,25 +98,68 @@ const SELECT_ASSIGNEES = `
 /** Every write below appends this to its batch, so the board's number moves whenever anything on it does. */
 const bump = (db: D1Database) => db.prepare('UPDATE task_board SET rev = rev + 1 WHERE id = 1');
 
-/** The board's current number: one row. */
-export async function boardRev(db: D1Database): Promise<number> {
-  return (await db.prepare('SELECT rev FROM task_board WHERE id = 1').first<{ rev: number }>())?.rev ?? 0;
+/**
+ * What a write answers with (Plan AJ 1.2): the task as it now is, the timeline
+ * line the write added and the board's new number, read at the end of the
+ * write's own batch, so nothing else can land in between and no second round
+ * trip is needed.
+ */
+export interface WrittenTask {
+  rev: number;
+  task: TaskRow | null;
+  assignees: AssigneeRow[];
+  activity: ActivityRow | null;
+}
+
+const SELECT_ACTIVITY = `
+  SELECT a.id, a.kind, a.member_id, m.full_name, a.body, a.from_status, a.to_status, a.created_at
+  FROM task_activity a JOIN members m ON m.id = a.member_id`;
+
+/** `idSql` is `?` (bound to `id`) or an expression the batch computes, like the id just inserted. */
+function readBack(db: D1Database, idSql: string, id: number | null, withLine: boolean): D1PreparedStatement[] {
+  const b = (st: D1PreparedStatement) => (id === null ? st : st.bind(id));
+  return [
+    b(db.prepare(`${SELECT_TASK} WHERE t.id = ${idSql}`)),
+    b(db.prepare(`${SELECT_ASSIGNEES} WHERE ta.task_id = ${idSql} ORDER BY m.full_name`)),
+    // The newest line of this task: the one this very batch wrote.
+    withLine ? b(db.prepare(`${SELECT_ACTIVITY} WHERE a.task_id = ${idSql} ORDER BY a.id DESC LIMIT 1`)) : db.prepare('SELECT NULL WHERE 0'),
+    db.prepare('SELECT rev FROM task_board WHERE id = 1'),
+  ];
+}
+
+function written(res: D1Result[], withLine: boolean): WrittenTask {
+  const [task, assignees, line, rev] = res.slice(-4);
+  return {
+    rev: ((rev?.results ?? [])[0] as { rev: number } | undefined)?.rev ?? 0,
+    task: ((task?.results ?? [])[0] as TaskRow | undefined) ?? null,
+    assignees: (assignees?.results ?? []) as AssigneeRow[],
+    activity: withLine ? (((line?.results ?? [])[0] as ActivityRow | undefined) ?? null) : null,
+  };
+}
+
+/** The board's number and the live channel's switch (Plan AJ): one row, the usual poll's only read. */
+const REV_AND_SWITCH = `SELECT rev, (SELECT value FROM system_config WHERE key = 'TASKS_LIVE_ENABLED') AS live FROM task_board WHERE id = 1`;
+
+export async function boardRev(db: D1Database): Promise<{ rev: number; live: string | null }> {
+  const row = await db.prepare(REV_AND_SWITCH).first<{ rev: number; live: string | null }>();
+  return { rev: row?.rev ?? 0, live: row?.live ?? null };
 }
 
 /** Every project, its members, every task and its assignees, and the board's number: one round trip. */
 export async function listTaskRows(
   db: D1Database,
   limit = 1000,
-): Promise<{ rev: number; projects: ProjectRow[]; members: ProjectMemberRow[]; tasks: TaskRow[]; assignees: AssigneeRow[] }> {
+): Promise<{ rev: number; live: string | null; projects: ProjectRow[]; members: ProjectMemberRow[]; tasks: TaskRow[]; assignees: AssigneeRow[] }> {
   const [rev, projects, members, tasks, assignees] = await db.batch([
-    db.prepare('SELECT rev FROM task_board WHERE id = 1'),
+    db.prepare(REV_AND_SWITCH),
     db.prepare(`${SELECT_PROJECT} ORDER BY p.name COLLATE NOCASE`),
     db.prepare(`${SELECT_PROJECT_MEMBERS} ORDER BY pm.role, m.full_name`),
-    db.prepare(`${SELECT_TASK} ORDER BY t.updated_at DESC, t.id DESC LIMIT ?`).bind(limit),
+    db.prepare(`${SELECT_CARD} ORDER BY t.updated_at DESC, t.id DESC LIMIT ?`).bind(limit),
     db.prepare(`${SELECT_ASSIGNEES} ORDER BY m.full_name`),
   ]);
   return {
     rev: ((rev?.results ?? [])[0] as { rev: number } | undefined)?.rev ?? 0,
+    live: ((rev?.results ?? [])[0] as { live: string | null } | undefined)?.live ?? null,
     projects: (projects?.results ?? []) as ProjectRow[],
     members: (members?.results ?? []) as ProjectMemberRow[],
     tasks: (tasks?.results ?? []) as TaskRow[],
@@ -121,17 +178,77 @@ export async function getProjectRow(db: D1Database, id: number): Promise<{ proje
   };
 }
 
-/** The caller's role in a project (null when not a member) and whether it is archived. */
-export async function projectRoleOf(db: D1Database, projectId: number, memberId: number): Promise<{ role: ProjectRole | null; archived: boolean }> {
-  const row = await db
-    .prepare(
-      `SELECT (SELECT role FROM project_members WHERE project_id = p.id AND member_id = ?) AS role, p.archived_at
-       FROM projects p WHERE p.id = ?`,
-    )
-    .bind(memberId, projectId)
-    .first<{ role: ProjectRole | null; archived_at: string | null }>();
-  return { role: row?.role ?? null, archived: Boolean(row?.archived_at) };
+/**
+ * Everything a task write decides with, in one round trip (Plan AJ 1.1): the
+ * task and its assignees, the caller's role in its project and whether that is
+ * archived, and on request the project's members and which of `check` are
+ * current members (the only people a task can go to).
+ */
+export interface TaskContext {
+  task: TaskRow | null;
+  assignees: AssigneeRow[];
+  role: ProjectRole | null;
+  archived: boolean;
+  members: ProjectMemberRow[];
+  current: number[];
 }
+
+export async function taskContext(
+  db: D1Database,
+  id: number,
+  callerId: number,
+  opts: { members?: boolean; check?: number[] } = {},
+): Promise<TaskContext> {
+  const check = opts.check ?? [];
+  const stmts = [
+    db.prepare(`${SELECT_TASK} WHERE t.id = ?`).bind(id),
+    db.prepare(`${SELECT_ASSIGNEES} WHERE ta.task_id = ? ORDER BY m.full_name`).bind(id),
+    db
+      .prepare(
+        `SELECT (SELECT role FROM project_members WHERE project_id = t.project_id AND member_id = ?) AS role, p.archived_at
+         FROM tasks t JOIN projects p ON p.id = t.project_id WHERE t.id = ?`,
+      )
+      .bind(callerId, id),
+  ];
+  if (opts.members) {
+    stmts.push(
+      db.prepare(`${SELECT_PROJECT_MEMBERS} WHERE pm.project_id = (SELECT project_id FROM tasks WHERE id = ?) ORDER BY pm.role, m.full_name`).bind(id),
+    );
+  }
+  if (check.length) stmts.push(currentStatement(db, check));
+  const res = await db.batch(stmts);
+  const at = (i: number) => (res[i]?.results ?? []) as unknown[];
+  const where = at(2)[0] as { role: ProjectRole | null; archived_at: string | null } | undefined;
+  return {
+    task: (at(0)[0] as TaskRow | undefined) ?? null,
+    assignees: at(1) as AssigneeRow[],
+    role: where?.role ?? null,
+    archived: Boolean(where?.archived_at),
+    members: opts.members ? (at(3) as ProjectMemberRow[]) : [],
+    current: check.length ? (at(opts.members ? 4 : 3) as Array<{ id: number }>).map((r) => r.id) : [],
+  };
+}
+
+/** A project, its members and which of `check` are current members: what creating a task in it decides with, one round trip. */
+export async function projectContext(
+  db: D1Database,
+  id: number,
+  check: number[],
+): Promise<{ project: ProjectRow | null; members: ProjectMemberRow[]; current: number[] }> {
+  const [project, members, current] = await db.batch([
+    db.prepare(`${SELECT_PROJECT} WHERE p.id = ?`).bind(id),
+    db.prepare(`${SELECT_PROJECT_MEMBERS} WHERE pm.project_id = ? ORDER BY pm.role, m.full_name`).bind(id),
+    ...(check.length ? [currentStatement(db, check)] : []),
+  ]);
+  return {
+    project: ((project?.results ?? [])[0] as ProjectRow | undefined) ?? null,
+    members: (members?.results ?? []) as ProjectMemberRow[],
+    current: ((current?.results ?? []) as Array<{ id: number }>).map((r) => r.id),
+  };
+}
+
+const currentStatement = (db: D1Database, ids: number[]) =>
+  db.prepare(`SELECT id FROM members WHERE active = 1 AND status = 'active' AND id IN (${ids.map(() => '?').join(', ')})`).bind(...ids);
 
 /** 2 parameters per member row: 40 rows keeps a statement well under D1's 100-parameter limit. */
 const MEMBERS_PER_INSERT = 40;
@@ -220,14 +337,7 @@ export async function getTaskRow(db: D1Database, id: number): Promise<{ task: Ta
 }
 
 export async function listActivity(db: D1Database, taskId: number): Promise<ActivityRow[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT a.id, a.kind, a.member_id, m.full_name, a.body, a.from_status, a.to_status, a.created_at
-       FROM task_activity a JOIN members m ON m.id = a.member_id
-       WHERE a.task_id = ? ORDER BY a.id`,
-    )
-    .bind(taskId)
-    .all<ActivityRow>();
+  const { results } = await db.prepare(`${SELECT_ACTIVITY} WHERE a.task_id = ? ORDER BY a.id`).bind(taskId).all<ActivityRow>();
   return results;
 }
 
@@ -241,22 +351,12 @@ export async function currentMemberIds(db: D1Database, ids: number[]): Promise<n
   return results.map((r) => r.id);
 }
 
-/** Names of these members, for the timeline. */
-export async function memberNames(db: D1Database, ids: number[]): Promise<Map<number, string>> {
-  if (ids.length === 0) return new Map();
-  const { results } = await db
-    .prepare(`SELECT id, full_name FROM members WHERE id IN (${ids.map(() => '?').join(', ')})`)
-    .bind(...ids)
-    .all<{ id: number; full_name: string }>();
-  return new Map(results.map((r) => [r.id, r.full_name]));
-}
-
 /**
  * The task, its assignees and its 'created' line, in one atomic batch. The new
  * id only exists inside the batch, so the later statements read it from
  * sqlite_sequence (tasks uses AUTOINCREMENT; the batch is one transaction).
  */
-export async function insertTask(db: D1Database, projectId: number, t: TaskInput, createdBy: number): Promise<number> {
+export async function insertTask(db: D1Database, projectId: number, t: TaskInput, createdBy: number): Promise<WrittenTask> {
   const NEW_ID = "(SELECT seq FROM sqlite_sequence WHERE name = 'tasks')";
   const ids = t.assigneeIds.map(Number);
   const res = await db.batch([
@@ -266,12 +366,13 @@ export async function insertTask(db: D1Database, projectId: number, t: TaskInput
     db.prepare(`INSERT INTO task_assignees (task_id, member_id) VALUES ${ids.map(() => `(${NEW_ID}, ?)`).join(', ')}`).bind(...ids),
     db.prepare(`INSERT INTO task_activity (task_id, member_id, kind) VALUES (${NEW_ID}, ?, 'created')`).bind(createdBy),
     bump(db),
+    ...readBack(db, NEW_ID, null, true),
   ]);
-  return Number(res[0]?.meta.last_row_id);
+  return written(res, true);
 }
 
 /** Fields, assignees and the 'edit' line together. */
-export async function updateTaskRow(db: D1Database, id: number, t: TaskInput, by: number, summary: string): Promise<void> {
+export async function updateTaskRow(db: D1Database, id: number, t: TaskInput, by: number, summary: string): Promise<WrittenTask> {
   const ids = t.assigneeIds.map(Number);
   const stmts: D1PreparedStatement[] = [
     db
@@ -291,7 +392,7 @@ export async function updateTaskRow(db: D1Database, id: number, t: TaskInput, by
   if (summary) {
     stmts.push(db.prepare("INSERT INTO task_activity (task_id, member_id, kind, body) VALUES (?, ?, 'edit', ?)").bind(id, by, summary));
   }
-  await db.batch(stmts);
+  return written(await db.batch([...stmts, ...readBack(db, '?', id, Boolean(summary))]), Boolean(summary));
 }
 
 /**
@@ -305,8 +406,8 @@ export async function moveTaskRow(
   to: TaskStatus,
   by: number,
   note: string,
-): Promise<boolean> {
-  const [update] = await db.batch([
+): Promise<{ moved: boolean; written: WrittenTask }> {
+  const res = await db.batch([
     db
       .prepare(
         `UPDATE tasks SET status = ?, updated_at = datetime('now', '+7 hours'),
@@ -323,8 +424,9 @@ export async function moveTaskRow(
       .bind(id, by, note, from, to),
     // Only when the task actually moved (the line above was written).
     db.prepare('UPDATE task_board SET rev = rev + 1 WHERE id = 1 AND changes() > 0'),
+    ...readBack(db, '?', id, true),
   ]);
-  return (update?.meta.changes ?? 0) > 0;
+  return { moved: (res[0]?.meta.changes ?? 0) > 0, written: written(res, true) };
 }
 
 /** Everyone who has commented on a task: they follow the discussion. */
@@ -336,17 +438,21 @@ export async function commenterIds(db: D1Database, taskId: number): Promise<numb
   return results.map((r) => r.member_id);
 }
 
-export async function insertComment(db: D1Database, taskId: number, by: number, body: string): Promise<void> {
-  await db.batch([
+export async function insertComment(db: D1Database, taskId: number, by: number, body: string): Promise<WrittenTask> {
+  const res = await db.batch([
+    // The count lives on the task (migration 0028), moved in the same batch as the comment.
+    db.prepare("UPDATE tasks SET updated_at = datetime('now', '+7 hours'), comment_count = comment_count + 1 WHERE id = ?").bind(taskId),
     db.prepare("INSERT INTO task_activity (task_id, member_id, kind, body) VALUES (?, ?, 'comment', ?)").bind(taskId, by, body),
-    db.prepare("UPDATE tasks SET updated_at = datetime('now', '+7 hours') WHERE id = ?").bind(taskId),
     bump(db),
+    ...readBack(db, '?', taskId, true),
   ]);
+  return written(res, true);
 }
 
-/** Removes the task and, by cascade, its assignees and timeline. */
-export async function deleteTaskRow(db: D1Database, id: number): Promise<void> {
-  await db.batch([db.prepare('DELETE FROM tasks WHERE id = ?').bind(id), bump(db)]);
+/** Removes the task and, by cascade, its assignees and timeline; answers the board's new number. */
+export async function deleteTaskRow(db: D1Database, id: number): Promise<number> {
+  const res = await db.batch([db.prepare('DELETE FROM tasks WHERE id = ?').bind(id), bump(db), db.prepare('SELECT rev FROM task_board WHERE id = 1')]);
+  return ((res[2]?.results ?? [])[0] as { rev: number } | undefined)?.rev ?? 0;
 }
 
 /** Tasks due on `date` that nobody has submitted yet, with who is on them. Archived projects are left alone. */
