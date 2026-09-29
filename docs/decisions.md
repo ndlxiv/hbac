@@ -8,6 +8,20 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-30: Live notifications, articles independent of the library, mail templates (Plan AM)
+
+- **Every notification pops up at once** (top right) for its recipient, over one
+  live channel the app opens when signed in; the task board uses the same one.
+  Alumni get a channel for their own notifications, never the board.
+- **An article keeps its pictures.** Deleting a picture from the library takes it
+  out of the library only; the file stays while an article or unsaved draft shows
+  it, and goes once nothing does. The same bytes are one file (content-addressed),
+  so "the article's own copy" costs no extra storage. Supersedes "an image a post
+  uses cannot be deleted".
+- **Mail templates are the club's**, edited on the web; the four fixed in code are
+  rows now. A mail's frame (colour, top line, own line) is edited with it; the
+  footer's "why you get this" line always stays.
+
 ## 2026-09-30: Roles carry permissions; a Ban (group) is only a filter
 
 - A member may hold several roles; each role carries its permissions, and a

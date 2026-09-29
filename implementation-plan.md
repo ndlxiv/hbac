@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (`main` `1e0e4ea`), migration tới 0028 ở cả hai.
 
-- **Plan AM:** Thông báo đẩy tức thì (popup góc trên phải) cho mọi tính năng, đăng bài nhanh hơn (tải ảnh, hộp sau khi đăng, trang bài rộng hơn), ảnh của bài không phụ thuộc thư viện, mẫu mail cấu hình được (yêu cầu 30/09/2026 qua /goal, ĐANG LÀM)
+- **Plan AM:** Thông báo đẩy tức thì (popup góc trên phải) cho mọi tính năng, đăng bài nhanh hơn (tải ảnh, hộp sau khi đăng, trang bài rộng hơn), ảnh của bài không phụ thuộc thư viện, mẫu mail cấu hình được (yêu cầu 30/09/2026 qua /goal, ĐÃ LÀM cả 7 mục, nhánh `feat/live-notify`, lên staging (migration 0031–0032), chưa lên production)
 - **Plan AL:** Ban (nhóm) tách khỏi vai trò: vai trò mang quyền, Ban chỉ để phân loại và lọc nhanh thành viên (yêu cầu 30/09/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/groups`, lên staging 30/09 (migration 0029–0030), chưa lên production)
 - **Plan AK:** Công việc mở tức thì: nhớ bảng và các việc vừa xem trên trình duyệt, tải trước khi di chuột hoặc chạm (yêu cầu 29/09/2026, ĐÃ DUYỆT mục 1 và 2, ĐÃ LÀM, nhánh `feat/tasks-cache`, lên staging, ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AJ:** Công việc thời gian thực, không cần F5: thao tác và bình luận hiện ngay, người khác thấy dưới 1 giây, máy chủ ghi nhanh (yêu cầu 29/09/2026, ĐÃ DUYỆT, ĐÃ LÀM đợt 1–3, mỗi mục một commit, nhánh `feat/tasks-realtime`, lên staging 29/09 (migration 0028 đã áp trên staging); đợt 4 chưa cần, ĐÃ LÊN PRODUCTION 30/09)
@@ -44,7 +44,7 @@
 
 ---
 
-# Plan AM: Thông báo tức thì, đăng bài nhanh, mẫu mail (ĐANG LÀM)
+# Plan AM: Thông báo tức thì, đăng bài nhanh, mẫu mail (ĐÃ LÀM)
 
 Yêu cầu 30/09/2026 (/goal): thông báo không tự hiện, phải F5 (công việc cũng vậy); tải file khi đăng bài chậm; màn
 xem đầy đủ của bài cần rộng hơn; sau khi đăng có hộp mở thẳng bài; ảnh của bài đã đăng là bản của bài, xoá ảnh

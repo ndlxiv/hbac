@@ -362,7 +362,13 @@ members. Fan-out at write time: one row per recipient.
   `member_id = ?`; a test reads the file and enforces that. Writes into other
   people's inboxes live in `db/notification-delivery.ts`.
 - `link` is an in-app path only (`safeInternalLink`).
-- The unread count rides the existing 60 s `getPendingCounts` poll.
+- **Pushed at once (Plan AM).** Every notification is pushed to its recipient
+  over their live channel as it is written (`deliver`, `deliverEach`,
+  announcements; `notifyLive`): a pop-up top right (title, text, opens its link,
+  `contexts/live.tsx`), and the bell, the counts and what it concerns (money,
+  one's access; `staleAfter`) are read again at once. The unread count also rides
+  `getPendingCounts`, polled every 5 minutes while the channel is up and every
+  60 s while it is not.
 - Alumni are excluded from announcements (every audience) and from approver
   notifications; they still get what concerns their own money.
 - Withdrawing, reading receipts and emailing an announcement are its sender's
@@ -476,16 +482,20 @@ read-only) switches project. Modelled on OpenProject.
   deleted, and due tomorrow (the 09:00 cron, at most once per task and person in
   20 hours, so a retried run does not repeat it). Starting or pausing work tells
   nobody. The nav count (`tasksForMe`) rides `getPendingCounts`.
-- **Real time (Plan AJ part 3).** Others' changes reach an open board in well
-  under a second, no F5: one Durable Object for the club (`TaskHub`, binding
-  `TASK_HUB`, `live/task-hub.ts`) holds every open board's WebSocket, and each
-  task write pushes its own answer (`pushTasks`, after the response); a project
-  change pushes `{ kind: 'refresh', rev }`. Everything pushed is what every current
-  member may already read. The socket opens at `/api/live/tasks?ticket=…`
-  (hand-registered in `index.ts`, not public): the ticket comes with every board
-  read, is signed over `tasks.` + body (never a session token or an event ticket),
-  lives 2 minutes, and the member must still be current when it is used; locking a
-  member or making them alumni closes their sockets (`kickFromTasks`). The page
+- **Real time (Plan AJ part 3; one channel for the whole app since Plan AM).**
+  Others' changes reach the board in well under a second, no F5: one Durable
+  Object for the club (`TaskHub`, binding `TASK_HUB`, `live/task-hub.ts`) holds
+  the WebSocket every signed-in member opens once in the app shell
+  (`LiveChannel`, `hooks/use-live-socket.ts`), tagged with the member and `cur` or
+  `alumni`. Each task write pushes its own answer to `cur` only (`pushTasks`, after
+  the response); a project change pushes `{ kind: 'refresh', rev }`; notifications
+  go to their one recipient (`/notify`). Everything pushed is what its reader may
+  already read. The socket opens at `/api/live?ticket=…` (and `/api/live/tasks`;
+  hand-registered in `index.ts`, not public): the ticket comes from `getLiveTicket`
+  (and every board read), is signed over `tasks.` + body (never a session token or
+  an event ticket), lives 2 minutes and is asked for at every (re)connect, and the
+  member must still be able to sign in when it is used; locking a member or making
+  them alumni closes their sockets (`kickFromTasks`). The page
   applies pushes like its own answers, reads again on a gap in revisions, and
   catches up when the socket opens, drops or comes back. Green / grey dot next to
   Công việc. Others' changes do not refresh the nav count (its 60 s poll does).
@@ -600,8 +610,18 @@ Members only: alumni see nothing, and no public handler, the sitemap or
 `/mail` (permission `mail.campaigns`): a campaign is a subject and a Markdown
 body with `{{Column}}` variables, sent to a pasted list or CSV (first row the
 headers; the email column is found by name or by its values; duplicates and bad
-addresses are dropped and reported). Four starting templates (event, partner,
-recruitment, HBAAC) live in the contract (`MAIL_PRESETS`).
+addresses are dropped and reported). **Templates** (Plan AM) are the club's own,
+in `mail_templates` (migration 0031; the four it started with, event, partner,
+recruitment, HBAAC, are ordinary rows): a Mẫu mail tab to create, edit and delete
+them, a new campaign or a form's confirmation starts from one, "Lưu thành mẫu"
+keeps a campaign's content as one.
+
+- **The mail's frame** (Plan AM, `MailStyle`, `sanitizeMailStyle` in the
+  contract): accent colour, top line (the club's name when empty) and the
+  sender's own line above the footer, which always says why the reader gets it;
+  on campaigns (migration 0032) and templates, edited under Khung mail with the
+  content. A link titled "nút" (`[Đăng ký ngay](https://… "nút")`) is drawn as a
+  button in the accent colour.
 
 - The HTML is built on the server (`mail/render-markdown.ts`, unified with GFM,
   raw HTML dropped), styles written on each element for Gmail/Outlook, aligned
@@ -680,7 +700,9 @@ Two more views show the news card and the Facebook/Zalo link preview (built
 from the same fallbacks as `seo.ts`). Phones get Soạn / Xem trước tabs. A
 Markdown toolbar (pure edits in `lib/markdown-edit.ts`), a copy kept on the
 device while writing (`post-draft.ts`, offered back after a reload), and a
-title bar pinned on top with Lưu nháp / Hẹn giờ / Đăng bài or Cập nhật.
+title bar pinned on top with Lưu nháp / Hẹn giờ / Đăng bài or Cập nhật. After
+publishing, a dialog (Plan AM) gives the article's address and Xem bài, which
+opens it as visitors see it. An article is 896 px wide on a computer (max-w-4xl).
 
 Plan Z added, all tested end to end:
 - **Alignment** without HTML: a block `:::center` … `:::` (left, center, right,
@@ -710,7 +732,15 @@ browser shrinks them first (1600 px, WebP); the server sniffs magic bytes
 content-addressed key `img/<sha256>.<ext>`, so re-uploads dedupe and the URL is
 cacheable forever. The `media` table is the library index. They are served
 anonymously by `media-serve.ts` at `/api/public/media/*`, which reads R2 and
-nothing else. An image a post uses cannot be deleted. Pasting an external
+nothing else. **An article keeps its pictures whatever happens to the library**
+(Plan AM): deleting a picture from the library always takes it out of the
+library, and its file stays while any article or unsaved draft shows it
+(`imageInUse`, one SQL query); a picture an article stops using is let go once
+nothing needs it (`releaseImages`). Uploads travel as multipart bytes, not base64
+(the transport takes any Blob out of the arguments, `lib/multipart.ts` puts it
+back as a Uint8Array for `decodeUpload`); a picture the library already holds is
+reused by its key without a request; the editor gives each picture its place at
+once and uploads them side by side. Pasting an external
 https or Google Drive link as a cover still works.
 
 ### Avatars (Plan AA)
