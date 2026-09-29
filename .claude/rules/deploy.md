@@ -121,6 +121,21 @@ certificate. A deploy with those routes fails until the zone is Active.
   built from it.
 - Sessions are per origin, so members sign in once more on the new domain.
 
+## TLS and HTTPS
+
+- The Worker sends everyone to https (production and staging; `src/host.ts`) and
+  adds `Strict-Transport-Security: max-age=31536000; includeSubDomains` to every
+  https response. Not preloaded on purpose (hard to leave); to withdraw, send
+  `max-age=0` for a while before removing it.
+- Custom domains carry their own certificates (Google Trust Services, renewed by
+  Cloudflare). Universal SSL (`hbac.io.vn`, `*.hbac.io.vn`) is switched on in
+  the dashboard, SSL/TLS → Edge Certificates, with: Minimum TLS 1.2 (1.0 and
+  1.1 were still accepted on 29/09/2026), TLS 1.3 on, Always Use HTTPS on,
+  Automatic HTTPS Rewrites on. The wrangler login cannot read or change these
+  (zone settings are outside its scopes).
+- Image transformations are on for the zone (29/09/2026): news covers ask for
+  smaller copies at `/cdn-cgi/image/…` (Plan AE 2.2).
+
 ## Bot check (Turnstile)
 
 The widget is "HBAC Hub" in the Cloudflare dashboard (Turnstile), Managed mode,
