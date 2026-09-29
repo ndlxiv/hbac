@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (`main` `1e0e4ea`), migration tới 0028 ở cả hai.
 
+- **Plan AM:** Thông báo đẩy tức thì (popup góc trên phải) cho mọi tính năng, đăng bài nhanh hơn (tải ảnh, hộp sau khi đăng, trang bài rộng hơn), ảnh của bài không phụ thuộc thư viện, mẫu mail cấu hình được (yêu cầu 30/09/2026 qua /goal, ĐANG LÀM)
 - **Plan AL:** Ban (nhóm) tách khỏi vai trò: vai trò mang quyền, Ban chỉ để phân loại và lọc nhanh thành viên (yêu cầu 30/09/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/groups`, lên staging 30/09 (migration 0029–0030), chưa lên production)
 - **Plan AK:** Công việc mở tức thì: nhớ bảng và các việc vừa xem trên trình duyệt, tải trước khi di chuột hoặc chạm (yêu cầu 29/09/2026, ĐÃ DUYỆT mục 1 và 2, ĐÃ LÀM, nhánh `feat/tasks-cache`, lên staging, ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AJ:** Công việc thời gian thực, không cần F5: thao tác và bình luận hiện ngay, người khác thấy dưới 1 giây, máy chủ ghi nhanh (yêu cầu 29/09/2026, ĐÃ DUYỆT, ĐÃ LÀM đợt 1–3, mỗi mục một commit, nhánh `feat/tasks-realtime`, lên staging 29/09 (migration 0028 đã áp trên staging); đợt 4 chưa cần, ĐÃ LÊN PRODUCTION 30/09)
@@ -40,6 +41,32 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AM: Thông báo tức thì, đăng bài nhanh, mẫu mail (ĐANG LÀM)
+
+Yêu cầu 30/09/2026 (/goal): thông báo không tự hiện, phải F5 (công việc cũng vậy); tải file khi đăng bài chậm; màn
+xem đầy đủ của bài cần rộng hơn; sau khi đăng có hộp mở thẳng bài; ảnh của bài đã đăng là bản của bài, xoá ảnh
+trong thư viện không ảnh hưởng bài; thông báo đẩy tức thì ở góc trên phải cho các tính năng cần liền mạch; mail cấu
+hình được mẫu và sửa trực tiếp định dạng. Mọi phần đều phải nhanh, liền mạch và ít request.
+
+1. **Kênh trực tiếp chung cho cả app** (dùng lại Durable Object `TaskHub`, không migration DO): mở một lần khi đăng
+   nhập (vé qua action mới `getLiveTicket`), thay cho kênh riêng của trang Công việc. Mỗi kết nối gắn thẻ người và
+   "đang sinh hoạt": thay đổi công việc chỉ tới thành viên đang sinh hoạt; thông báo riêng tới đúng người nhận.
+2. **Mọi thông báo trong app được đẩy ngay** khi ghi vào hộp thư (`deliver`, `deliverEach`): **popup góc trên phải**
+   (tiêu đề, nội dung, bấm để mở), chuông và số đếm cập nhật tức thì. Khi kênh đang nối, poll số đếm 60 s giãn thành
+   5 phút (bớt request); rớt kênh thì về 60 s.
+3. **Tải ảnh nhanh**: gửi file nhị phân (multipart) thay base64 trong JSON (nhẹ hơn ~33%, dùng chung cho ảnh bài, minh
+   chứng, ảnh đại diện); ảnh đã có trong thư viện thì không tải lại; ảnh chèn vào bài hiện ngay (bản xem trước),
+   tải chạy nền; máy chủ không quét bài viết khi tải lên, thư viện không đọc lại cả danh sách sau mỗi lần tải.
+4. **Trang bài viết rộng hơn** (trang công khai và khung xem trước trên máy tính).
+5. **Hộp sau khi đăng bài**: "Đã đăng", nút "Xem bài" mở thẳng trang bài, nút "Về danh sách".
+6. **Ảnh của bài độc lập với thư viện**: xoá ảnh trong thư viện chỉ gỡ khỏi thư viện; tệp ảnh được giữ lại chừng nào
+   còn bài dùng nó (bài giữ bản của mình), không bài nào dùng thì mới xoá hẳn.
+7. **Mẫu mail**: thư viện mẫu lưu trên web (tạo, sửa, xoá; lưu một đợt gửi thành mẫu; chọn khi tạo đợt gửi và cho
+   form tự động), cạnh 4 mẫu có sẵn; thanh định dạng khi soạn (đậm, nghiêng, tiêu đề, danh sách, link, căn lề, chèn
+   biến).
 
 ---
 
