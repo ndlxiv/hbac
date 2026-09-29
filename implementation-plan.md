@@ -2,6 +2,7 @@
 
 > Trạng thái kiểm lại 29/09/2026 trên chính production và staging (API, dấu hiệu trong trang, migration). Production chạy bản 28/09 (tới Plan Y), chưa áp migration 0022–0027; staging có tất cả phần còn lại.
 
+- **Plan AJ:** Công việc thời gian thực, không cần F5: thao tác và bình luận hiện ngay, người khác thấy dưới 1 giây, máy chủ ghi nhanh (yêu cầu 29/09/2026, viết lại cùng ngày, CHỜ DUYỆT)
 - **Plan AI:** Tạo bill gọn trong một màn hình, người đã chọn lên đầu, xác nhận trước khi tạo (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging (kiểm 29/09), chưa lên production)
 - **Plan AH:** Rà toàn bộ nội dung chữ (màn hình, thông báo, lỗi) cho trang trọng, ngắn gọn, thống nhất thuật ngữ (yêu cầu 29/09/2026, CHỜ DUYỆT)
 - **Plan AG:** Thành viên trong Cài đặt: lọc, sắp xếp, cột Trạng thái, chọn nhiều người, gửi mail đặt lại mật khẩu bằng link, nhập danh sách từ CSV (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging (kiểm 29/09), chưa lên production)
@@ -37,6 +38,128 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AJ: Công việc thời gian thực, thao tác nhanh (CHỜ DUYỆT)
+
+Yêu cầu 29/09/2026: "Hiện sử dụng tính năng này không khả thi vì người dùng phải F5 liên tục… cần realtime
+(có thể giản lược các phần ít quan trọng của tính năng đi). Thời gian hiện, gửi tin nhắn và công việc cần
+phải nhanh." Bản này thay bản Plan AJ trước (rộng cho toàn hệ thống); câu chữ trang trọng tách sang Plan AH.
+
+## Hiện trạng (production và staging như nhau về phần này)
+
+Đo trên staging 29/09, thời gian máy chủ xử lý (`wrangler tail`), từ trạm Frankfurt:
+
+| Thao tác | Máy chủ | Người thao tác thấy kết quả sau | Người khác thấy sau |
+|---|---|---|---|
+| Bình luận | 1,5 s | ~2,5 s (chờ ghi, rồi tải lại việc và cả bảng) | 15–18 s |
+| Chuyển cột | 1,3 s | ngay (đã có cập nhật lạc quan) | 15–18 s |
+| Tạo / sửa / xoá việc | 1,7–2,0 s | ~2,5–3 s | 15–18 s |
+| Mở một việc | 0,7 s | 0,7 s (màn trống tới khi tải xong) | |
+
+Vì sao chậm, đọc từ code:
+
+1. **Một thao tác ghi gọi D1 9–10 lượt nối tiếp**: đọc việc, đọc vai trò trong dự án, kiểm người được giao
+   (2 lượt), ghi, ghi nhật ký, lọc người nhận thông báo, ghi thông báo, đọc lại việc. Mỗi lượt ~150–200 ms khi
+   người dùng vào trạm Frankfurt (database ở châu Á). **Thông báo và nhật ký nằm trên đường chờ** dù người
+   thao tác không cần đợi chúng.
+2. **Ghi xong thì tải lại cả bảng**: tới 1000 thẻ của mọi dự án, mỗi thẻ đếm bình luận bằng một truy vấn con.
+3. **Không có kênh báo tức thì**: người khác chỉ thấy ở lượt tự tải lại 15 s; một số phiên bản chung cho cả CLB
+   nên một thay đổi ở bất kỳ đâu làm mọi bảng đang mở tải lại toàn bộ.
+4. **Bình luận không hiện ngay** cho người gửi; mở một việc thì chờ tải xong mới hiện gì.
+
+## Mục tiêu
+
+| | Hiện tại | Sau Plan AJ |
+|---|---|---|
+| Người thao tác thấy kết quả (bình luận, sửa, xoá, chuyển cột) | 1,3–3 s | **ngay lập tức** (hiện trước, máy chủ xác nhận sau) |
+| Máy chủ ghi xong | 1,3–2,0 s | **~0,5 s** ở Frankfurt, ~0,15 s ở Singapore (3 lượt D1 thay vì 9–10) |
+| Người khác thấy thay đổi, bình luận | 15–18 s | **dưới 1 s**, không cần F5 |
+| Mở một việc | 0,7 s màn trống | tên, cột, người, hạn hiện **ngay**; mô tả, bình luận hiện sau |
+| Request tự tải lại (40 người mở bảng, 10 giờ) | ~96.000/ngày | ~12.000/ngày |
+
+## Giản lược (bỏ hoặc không làm, để phần chính nhanh và chắc)
+
+- **Không làm**: ai đang xem / đang gõ, sửa mô tả cùng lúc kiểu Google Docs (vẫn là người lưu sau thắng như
+  hiện nay), làm việc khi mất mạng, cập nhật tức thì số việc trên menu (vẫn theo nhịp 60 s).
+- **Thông báo trong app, nhật ký**: giữ nguyên nội dung nhưng **chạy nền sau khi đã trả lời** (như check-in
+  sự kiện), nên không còn làm chậm thao tác. Lỗi ở đây không làm hỏng thao tác.
+- **Thay đổi dự án** (tạo, sửa thành viên, lưu trữ; hiếm): không đẩy chi tiết, chỉ báo "tải lại".
+- Plan P (tab Bình luận/Lịch sử, nhắc tên @) vẫn tạm dừng.
+
+## Làm gì (mỗi mục một commit, lên staging theo đợt, đo trước và sau)
+
+### Đợt 1. Máy chủ ghi nhanh (khoảng nửa ngày)
+
+1.1 **Đọc một lượt**: việc, người được giao, vai trò của người gọi trong dự án, thành viên dự án (và người đã
+    bình luận, khi bình luận) trong một `db.batch`, thay cho 3–4 lượt nối tiếp.
+1.2 **Ghi một lượt**: ghi + lịch sử + tăng phiên bản (`task_board.rev`, trả về số mới) + đọc lại thẻ trong
+    cùng một `db.batch`. Thao tác trả về thẻ và số phiên bản mới.
+1.3 **Thông báo, nhật ký, đẩy tín hiệu chạy nền** (`env.defer`), sau khi đã trả lời.
+1.4 **Số bình luận thành cột** `tasks.comment_count` (migration 0028: thêm cột, điền số hiện có), tăng/giảm
+    trong cùng batch ghi bình luận; bảng không còn đếm lại cho từng thẻ mỗi lần tải.
+
+Luật quyền không đổi: vẫn các hàm thuần `taskAccess`, `taskMoveProblem`, kiểm trên máy chủ như hiện nay.
+
+### Đợt 2. Người thao tác thấy ngay (khoảng nửa ngày)
+
+2.1 **Bình luận hiện ngay** kèm "Đang gửi…"; lỗi thì dòng đó báo lỗi và có nút Gửi lại, nội dung không mất.
+2.2 **Sửa, xoá, chuyển cột hiện ngay**; máy chủ từ chối thì hoàn lại và báo lý do (chuyển cột đã làm vậy).
+    Tạo việc: thẻ hiện khi máy chủ trả số id (~0,5 s sau đợt 1).
+2.3 **Không tải lại cả bảng sau khi ghi**: thay đúng thẻ vừa đổi bằng thẻ máy chủ trả về.
+2.4 **Mở việc hiện ngay** phần đã có trên thẻ; mô tả, liên kết, bình luận tải sau (khung chờ gọn).
+
+### Đợt 3. Người khác thấy trong dưới 1 giây (khoảng 1–1,5 ngày)
+
+3.1 **Kênh `TaskHub`**: một Durable Object cho cả CLB, WebSocket ngủ đông, dựng theo `EventLive` (Plan T).
+    Vé vào kênh ký HMAC với tiền tố riêng `tasks.` (không dùng lẫn với vé điểm danh hay phiên đăng nhập),
+    sống 2 phút, cấp kèm `listTasks`, chỉ cho thành viên đang sinh hoạt. Khoá tài khoản hoặc chuyển cựu thành
+    viên thì máy chủ đóng ngay kết nối của người đó.
+3.2 **Đẩy chính nội dung thay đổi**, không bắt tải lại: thẻ mới/đã sửa/đã chuyển cột, id việc đã xoá, dòng
+    bình luận hoặc lịch sử mới. Được phép vì mọi thành viên đang sinh hoạt đều xem được mọi dự án (quyết định
+    27/09); không có gì ngoài những gì `listTasks`/`getTask` vốn trả cho họ.
+3.3 **Không lệch, không sót**: mỗi tin mang số phiên bản trước và sau (cách của Linear). Máy khách đang giữ
+    đúng số trước thì áp tin; thấy hở số (tin lạc, đến sai thứ tự) thì tải lại bảng một lần. Hàm gộp thuần,
+    có test.
+3.4 **Lưới an toàn** (bài học monday.com: chỉ dựa vào đẩy thì 18% phiên thấy bảng cũ): đang nối thì mỗi
+    2 phút hỏi số phiên bản (1 dòng); rớt kết nối thì tự tải lại 15 s như bây giờ; tải bù ngay khi nối lại, khi
+    có mạng lại, khi quay lại tab. Ping 10 s như màn trình chiếu, chấm xanh / xám cạnh tên bảng.
+3.5 **Công tắc** `TASKS_LIVE_ENABLED` trong `system_config`: tắt kênh không cần deploy, bảng quay về tự tải
+    lại 15 s như hiện nay.
+
+### Đợt 4 (tuỳ chọn, chỉ làm nếu sau đợt 1 vẫn chậm ở Frankfurt)
+
+**Smart Placement** (`[placement] mode = "smart"`, có cho gói Free): chạy Worker gần database. Phải xử lý
+trước việc file tĩnh cũng bị kéo đi xa (`run_worker_first` theo danh sách đường dẫn), kiểm bằng header
+`cf-placement`. Đo rồi mới quyết.
+
+## Chi phí gói Free
+
+- Worker: bỏ phần lớn lượt tự tải lại 15 s, còn ~12.000 request/ngày cho 40 người mở bảng 10 giờ.
+- Durable Object: 1 request mỗi thao tác ghi (đẩy) + mỗi lần kết nối, cỡ 1.000–3.000/ngày (hạn mức 100.000);
+  tin gửi xuống trình duyệt không tính; ngủ đông khi không có ai thao tác.
+
+## Kiểm thử
+
+- Test đọc mã nguồn: mọi đường ghi công việc đều tăng phiên bản **và** đẩy tin (như test phiên bản hiện có);
+  không file công khai nào chạm `TaskHub`; vé `tasks.` không dùng được cho kênh điểm danh và ngược lại.
+- Test hàm thuần: áp tin vào bảng (thêm, sửa, xoá, hở số thì báo tải lại, tin lặp vô hại).
+- Playwright 3 trình duyệt cùng lúc trên staging: A chuyển cột / sửa / xoá / bình luận, B và C thấy dưới 1 s
+  (đo từng lần); B đang mở việc thấy bình luận mới; B mất mạng rồi có lại tự khớp; khoá tài khoản C thì C bị
+  ngắt; tắt công tắc thì về tự tải lại 15 s. Thời gian máy chủ đo bằng `wrangler tail` trước và sau đợt 1.
+
+## Rủi ro
+
+- Quên đẩy tin ở một đường ghi mới: test đọc mã nguồn chặn, lưới 2 phút tự sửa.
+- Deploy làm rớt mọi kết nối cùng lúc: kết nối lại với độ trễ ngẫu nhiên, tải bù khi nối lại.
+- Một Durable Object cho cả CLB: dư sức cho 75 người (một DO xử lý hàng nghìn tin mỗi giây).
+
+## Cần anh chốt
+
+1. Duyệt làm theo thứ tự đợt 1 → 2 → 3 (mỗi đợt lên staging để anh thử ngay), đợt 4 để sau khi đo.
+2. Giản lược như trên có được không (đặc biệt: không làm "ai đang xem/đang gõ", sửa mô tả cùng lúc vẫn là
+   người lưu sau thắng).
 
 ---
 
