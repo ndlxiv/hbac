@@ -12,7 +12,7 @@ import { serveMedia } from './media-serve';
 import { needsMeta, renderShellWithMeta } from './seo';
 import { robotsTxt, sitemapXml } from './sitemap';
 import { withCacheControl } from './cache';
-import { hostRedirect } from './host';
+import { hostRedirect, withHsts } from './host';
 import { verifyLiveTicket } from './lib/crypto';
 import { liveEnabled, liveStub } from './live/push';
 
@@ -43,10 +43,14 @@ function deferOn(c: { executionCtx: { waitUntil(p: Promise<unknown>): void } }, 
 // canonical address. Production only: wrangler dev presents requests as
 // http://<first route>, which would otherwise redirect to itself forever.
 app.use('*', async (c, next) => {
-  if (c.env.ENVIRONMENT !== 'production') return next();
-  const to = hostRedirect(new URL(c.req.url), c.req.method, c.env.CANONICAL_ORIGIN);
+  // Local development only is left alone: wrangler dev presents requests as http://<first route>.
+  // Staging too gets https (it served plain http before) and HSTS.
+  if (c.env.ENVIRONMENT === 'development') return next();
+  const url = new URL(c.req.url);
+  const to = hostRedirect(url, c.req.method, c.env.ENVIRONMENT === 'production' ? c.env.CANONICAL_ORIGIN : undefined);
   if (to) return c.redirect(to, 301);
   await next();
+  c.res = withHsts(c.res, url);
 });
 
 app.get('/api/health', (c) => c.json({ ok: true, environment: c.env.ENVIRONMENT }));

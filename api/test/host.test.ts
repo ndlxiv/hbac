@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { hostRedirect } from '../src/host';
+import { HSTS, hostRedirect, withHsts } from '../src/host';
 
 const at = (u: string) => new URL(u);
 const CANON = 'https://hbac.io.vn';
@@ -39,5 +41,30 @@ describe('hostRedirect', () => {
 
   it('ignores a malformed canonical origin rather than breaking every page', () => {
     expect(hostRedirect(at('https://hbac.ndlxiv.workers.dev/'), 'GET', 'not a url')).toBeNull();
+  });
+});
+
+describe('withHsts', () => {
+  const page = () => new Response('<html>', { headers: { 'Content-Type': 'text/html' } });
+  it('adds HSTS to what goes out over https', () => {
+    expect(withHsts(page(), new URL('https://hbac.io.vn/')).headers.get('Strict-Transport-Security')).toBe(HSTS);
+    expect(withHsts(page(), new URL('https://staging.hbac.io.vn/api/me')).headers.get('Strict-Transport-Security')).toBe(HSTS);
+  });
+  it('leaves plain http, local development and a WebSocket upgrade alone', () => {
+    expect(withHsts(page(), new URL('http://hbac.io.vn/')).headers.get('Strict-Transport-Security')).toBeNull();
+    expect(withHsts(page(), new URL('https://localhost:8788/')).headers.get('Strict-Transport-Security')).toBeNull();
+    const upgrade = { status: 101, headers: new Headers() } as unknown as Response;
+    expect(withHsts(upgrade, new URL('https://hbac.io.vn/api/live/events/1'))).toBe(upgrade);
+  });
+  it('is a year and every subdomain, never preloaded', () => {
+    expect(HSTS).toBe('max-age=31536000; includeSubDomains');
+  });
+});
+
+describe('who gets https', () => {
+  const index = readFileSync(fileURLToPath(new URL('../src/index.ts', import.meta.url)), 'utf8');
+  it('every environment but local development redirects and sends HSTS', () => {
+    expect(index).toMatch(/if \(c\.env\.ENVIRONMENT === 'development'\) return next\(\);/);
+    expect(index).toMatch(/c\.res = withHsts\(c\.res, url\)/);
   });
 });

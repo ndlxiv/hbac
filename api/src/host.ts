@@ -1,7 +1,7 @@
 /**
  * One address per page, for search engines and for sessions.
  *
- *   http://…      → https://…, always (outside local development).
+ *   http://…      → https://…, always, on production and staging (never in local development).
  *   www.<domain>  → <domain>, always.
  *   any other host (the old *.workers.dev address) → CANONICAL_ORIGIN, once
  *   that variable is set in wrangler.toml. Unset, nothing is redirected, so
@@ -34,4 +34,25 @@ export function hostRedirect(url: URL, method: string, canonicalOrigin?: string)
 
 function isLocal(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.localhost');
+}
+
+/**
+ * HSTS: once a browser has seen the site over https it never uses plain http
+ * for it again, not even for the first request of a typed address. A year, and
+ * every subdomain (all of them are served by Cloudflare over https). Not
+ * preloaded: that list is hard to leave. To withdraw it, send max-age=0 for a
+ * while before removing the header.
+ */
+export const HSTS = 'max-age=31536000; includeSubDomains';
+
+/**
+ * The response with HSTS added, when it went out over https. A WebSocket
+ * upgrade (101) is left exactly as it is: copying it would drop the socket.
+ */
+export function withHsts(res: Response, url: URL): Response {
+  if (url.protocol !== 'https:' || res.status === 101 || isLocal(url.hostname)) return res;
+  if (res.headers.get('Strict-Transport-Security') === HSTS) return res;
+  const out = new Response(res.body, res);
+  out.headers.set('Strict-Transport-Security', HSTS);
+  return out;
 }
