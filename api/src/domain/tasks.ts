@@ -1,7 +1,7 @@
 import {
   canManageProject, taskAccess, taskMoveProblem,
   type Me, type Ok, type Project, type ProjectInput, type ProjectRole, type Task, type TaskActivity,
-  type TaskBoard, type TaskCard, type TaskDetail, type TaskDetailPoll, type TaskInput, type TaskLink, type TaskPerson, vnIso } from '@hbac/contract';
+  type TaskBoard, type TaskCard, type TaskDeleted, type TaskDetailPoll, type TaskInput, type TaskLink, type TaskPerson, type TaskSaved, vnIso } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import { nameTaken } from '../db/names';
@@ -9,7 +9,7 @@ import {
   boardRev, commenterIds, currentMemberIds, deleteProjectRow, deleteTaskRow, getProjectRow, getTaskRow, insertComment,
   insertProject, insertTask, listActivity, listTaskRows, moveTaskRow, openAssignments, projectContext, projectManagerIds,
   setProjectArchived, taskContext, tasksDueOn, updateProjectRow, updateTaskRow,
-  type AssigneeRow, type ProjectMemberRow, type ProjectRow, type TaskRow,
+  type ActivityRow, type AssigneeRow, type ProjectMemberRow, type ProjectRow, type TaskRow, type WrittenTask,
 } from '../db/tasks';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
@@ -51,6 +51,24 @@ function toCard(r: TaskRow, assignees: AssigneeRow[]): TaskCard {
 
 function toTask(r: TaskRow, assignees: AssigneeRow[]): Task {
   return { ...toCard(r, assignees), description: r.description, links: JSON.parse(r.links) as TaskLink[], createdAt: iso(r.created_at) };
+}
+
+function toActivity(a: ActivityRow): TaskActivity {
+  return {
+    id: a.id,
+    kind: a.kind,
+    by: person(a.member_id, a.full_name),
+    body: a.body,
+    fromStatus: a.from_status,
+    toStatus: a.to_status,
+    at: iso(a.created_at),
+  };
+}
+
+/** A write's answer (Plan AJ 1.2), built from what its own batch read back. */
+function saved(w: WrittenTask): TaskSaved {
+  if (!w.task) throw notFound('Không tìm thấy task.');
+  return { kind: 'task', rev: w.rev, task: toTask(w.task, w.assignees), activity: w.activity ? toActivity(w.activity) : null };
 }
 
 function toProject(p: ProjectRow, members: ProjectMemberRow[]): Project {
@@ -125,23 +143,8 @@ export async function getTask(env: Env, me: Me, id: number, since?: unknown): Pr
   return {
     rev,
     task: toTask(row, assignees),
-    activity: activity.map(
-      (a): TaskActivity => ({
-        id: a.id,
-        kind: a.kind,
-        by: person(a.member_id, a.full_name),
-        body: a.body,
-        fromStatus: a.from_status,
-        toStatus: a.to_status,
-        at: iso(a.created_at),
-      }),
-    ),
+    activity: activity.map(toActivity),
   };
-}
-
-async function one(env: Env, id: number): Promise<Task> {
-  const { row, assignees } = await load(env, id);
-  return toTask(row, assignees);
 }
 
 function assignedNotice(task: { id: number; title: string; dueDate: string | null }, by: string, to: number[]) {
@@ -264,7 +267,7 @@ async function context(env: Env, me: Me, id: number, opts: { members?: boolean; 
   return { ...ctx, row: ctx.task, access: { ...access, archived: ctx.archived } };
 }
 
-export async function createTask(env: Env, me: Me, projectId: number, raw: unknown): Promise<Task> {
+export async function createTask(env: Env, me: Me, projectId: number, raw: unknown): Promise<TaskSaved> {
   mustBeCurrent(me);
   if (!Number.isInteger(projectId) || projectId <= 0) throw badRequest('Dự án không hợp lệ.');
   const input = sanitizeTask(raw);
@@ -276,15 +279,16 @@ export async function createTask(env: Env, me: Me, projectId: number, raw: unkno
   if (project.archived_at) throw badRequest(ARCHIVED);
   const problem = assigneeProblem(ids, members, current);
   if (problem) throw badRequest(problem);
-  const id = await insertTask(env.DB, projectId, input, Number(me.memberId));
+  const out = saved(await insertTask(env.DB, projectId, input, Number(me.memberId)));
+  const id = out.task.id;
   await logEvent(env.DB, 'INFO', 'CREATE_TASK', `#${id} "${input.title}"`, me.fullName);
   const others = ids.filter((m) => m !== Number(me.memberId));
   const notice = assignedNotice({ id, title: input.title, dueDate: input.dueDate }, me.fullName, others);
   if (others.length) await tell(env, notice.ids, notice.n);
-  return one(env, id);
+  return out;
 }
 
-export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Promise<Task> {
+export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Promise<TaskSaved> {
   mustBeCurrent(me);
   const input = sanitizeTask(raw);
   const { row, assignees, access, members, current } = await context(env, me, id, { members: true, check: input.assigneeIds.map(Number) });
@@ -304,7 +308,7 @@ export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Pr
   if (problem) throw badRequest(problem);
   const names = new Map(assignees.map((a) => [String(a.member_id), a.full_name]));
   for (const m of members) if (!names.has(String(m.member_id))) names.set(String(m.member_id), m.full_name);
-  await updateTaskRow(env.DB, id, input, Number(me.memberId), editSummary(before, input, names));
+  const out = saved(await updateTaskRow(env.DB, id, input, Number(me.memberId), editSummary(before, input, names)));
 
   // Everyone the task concerns hears about it, the editor excepted: newcomers get
   // "Việc mới", people taken off are told, and the rest learn what changed.
@@ -329,25 +333,25 @@ export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Pr
       kind: 'TASK_UPDATED', title: `Task được sửa: ${input.title}`, body: `${me.fullName} sửa ${fields.join(', ')}.`, link: linkTo(id),
     });
   }
-  return one(env, id);
+  return out;
 }
 
-export async function deleteTask(env: Env, me: Me, id: number): Promise<Ok> {
+export async function deleteTask(env: Env, me: Me, id: number): Promise<TaskDeleted> {
   mustBeCurrent(me);
   const { row, assignees, access } = await context(env, me, id);
   if (access.archived) throw badRequest(ARCHIVED);
   if (!access.isReviewer) throw forbidden(`deleteTask #${id}`);
-  await deleteTaskRow(env.DB, id);
+  const rev = await deleteTaskRow(env.DB, id);
   await logEvent(env.DB, 'INFO', 'DELETE_TASK', `#${id} "${row.title}"`, me.fullName);
   const concerned = [...new Set([row.created_by, ...assignees.map((a) => a.member_id)])].filter((m) => m !== Number(me.memberId));
   if (concerned.length) {
     // No link: the task is gone.
     await tell(env, concerned, { kind: 'TASK_UPDATED', title: `Đã xoá task: ${row.title}`, body: `${me.fullName} đã xoá task.`, link: null });
   }
-  return { success: true };
+  return { kind: 'deleted', rev, taskId: id, projectId: row.project_id };
 }
 
-export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Promise<Task> {
+export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Promise<TaskSaved> {
   mustBeCurrent(me);
   const move = sanitizeMove(raw);
   const { row, assignees, access } = await context(env, me, id);
@@ -360,9 +364,9 @@ export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Prom
       ? taskMoveProblem(move.from, move.to, access, move.note)
       : 'Bạn không thuộc dự án này nên chỉ xem được.';
   if (problem) throw badRequest(problem);
-  if (!(await moveTaskRow(env.DB, id, move.from, move.to, meId, move.note ?? ''))) {
-    throw badRequest('Task vừa được người khác chuyển cột. Bảng đã được tải lại.');
-  }
+  const { moved, written: w } = await moveTaskRow(env.DB, id, move.from, move.to, meId, move.note ?? '');
+  if (!moved) throw badRequest('Task vừa được người khác chuyển cột. Bảng đã được tải lại.');
+  const out = saved(w);
 
   const note = move.note ? ` "${clip(move.note)}"` : '';
   const workers = assignees.map((a) => a.member_id).filter((m) => m !== meId);
@@ -389,22 +393,22 @@ export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Prom
       });
       break;
   }
-  return one(env, id);
+  return out;
 }
 
 /** Members of the task's project (and tasks.manage holders) only; everyone else reads. */
-export async function commentTask(env: Env, me: Me, id: number, raw: unknown): Promise<Ok> {
+export async function commentTask(env: Env, me: Me, id: number, raw: unknown): Promise<TaskSaved> {
   mustBeCurrent(me);
   const body = sanitizeComment(raw);
   const [{ row, assignees, access }, commenters] = await Promise.all([context(env, me, id), commenterIds(env.DB, id)]);
   if (access.archived) throw badRequest(ARCHIVED);
   if (!access.canComment) throw badRequest('Chỉ thành viên dự án mới bình luận được.');
   const meId = Number(me.memberId);
-  await insertComment(env.DB, id, meId, body);
+  const out = saved(await insertComment(env.DB, id, meId, body));
   // The task's people (creator, assignees) and anyone already in the discussion; never the writer.
   const concerned = [...new Set([row.created_by, ...assignees.map((a) => a.member_id), ...commenters])].filter((m) => m !== meId);
   if (concerned.length) await tell(env, concerned, { kind: 'TASK_COMMENT', title: `${me.fullName} bình luận: ${row.title}`, body: clip(body), link: linkTo(id) });
-  return { success: true };
+  return out;
 }
 
 /** The 09:00 cron: tasks due tomorrow that nobody has submitted. Never throws. */

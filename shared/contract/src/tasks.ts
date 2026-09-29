@@ -229,6 +229,26 @@ export interface TaskDetail {
 export type TaskDetailPoll = TaskDetail | { rev: number; unchanged: true };
 
 /**
+ * One change to the board (Plan AJ): what a task write answers, and what the
+ * live channel pushes to everyone else. Every write moves the board's revision
+ * by exactly one, so `rev - 1` is the revision it was applied on top of: a
+ * client holding that one applies it, any other sees a gap and reloads.
+ */
+export type TaskChange = TaskSaved | TaskDeleted;
+/** A task created or changed, with the timeline line the change wrote (none for an edit that changed nothing). */
+export interface TaskSaved {
+  kind: 'task';
+  rev: number;
+  task: Task;
+  activity: TaskActivity | null;
+}
+export interface TaskDeleted {
+  kind: 'deleted';
+  rev: number;
+  taskId: number;
+  projectId: number;
+}
+/**
  * A status change. `from` is the column the caller saw the card in: if the
  * task has moved since, the change is refused instead of applied to a state
  * the caller never saw.

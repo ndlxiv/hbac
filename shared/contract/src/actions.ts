@@ -32,7 +32,7 @@ import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound,
 import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow, PresentState } from './events.js';
 import type { MediaItem, UploadImageInput } from './media.js';
 import type { AvatarInput } from './avatar.js';
-import type { Project, ProjectInput, Task, TaskBoard, TaskDetail, TaskDetailPoll, TaskInput, TaskMove } from './tasks.js';
+import type { Project, ProjectInput, TaskBoard, TaskDeleted, TaskDetail, TaskDetailPoll, TaskInput, TaskMove, TaskSaved } from './tasks.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 import type { ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
@@ -390,11 +390,11 @@ export interface ApiSignatures {
   archiveProject: [[projectId: number, archived: boolean], Project];
   listTasks: [[since: number | null], TaskBoard];
   getTask: [[taskId: number, since?: number | null], TaskDetailPoll];
-  createTask: [[projectId: number, data: TaskInput], Task];
-  updateTask: [[taskId: number, data: TaskInput], Task];
-  deleteTask: [[taskId: number], Ok];
-  moveTask: [[taskId: number, move: TaskMove], Task];
-  commentTask: [[taskId: number, body: string], Ok];
+  createTask: [[projectId: number, data: TaskInput], TaskSaved];
+  updateTask: [[taskId: number, data: TaskInput], TaskSaved];
+  deleteTask: [[taskId: number], TaskDeleted];
+  moveTask: [[taskId: number, move: TaskMove], TaskSaved];
+  commentTask: [[taskId: number, body: string], TaskSaved];
 
   listGenerations: [[], Generation[]];
   updateGeneration: [[genId: number, data: GenerationInput], Generation];
