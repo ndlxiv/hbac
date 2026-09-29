@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (`main` `1e0e4ea`), migration tới 0028 ở cả hai.
 
-- **Plan AL:** Ban (nhóm) tách khỏi vai trò: vai trò mang quyền, Ban chỉ để phân loại và lọc nhanh thành viên (yêu cầu 30/09/2026, CHỜ DUYỆT)
+- **Plan AL:** Ban (nhóm) tách khỏi vai trò: vai trò mang quyền, Ban chỉ để phân loại và lọc nhanh thành viên (yêu cầu 30/09/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/groups`, chưa lên staging)
 - **Plan AK:** Công việc mở tức thì: nhớ bảng và các việc vừa xem trên trình duyệt, tải trước khi di chuột hoặc chạm (yêu cầu 29/09/2026, ĐÃ DUYỆT mục 1 và 2, ĐÃ LÀM, nhánh `feat/tasks-cache`, lên staging, ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AJ:** Công việc thời gian thực, không cần F5: thao tác và bình luận hiện ngay, người khác thấy dưới 1 giây, máy chủ ghi nhanh (yêu cầu 29/09/2026, ĐÃ DUYỆT, ĐÃ LÀM đợt 1–3, mỗi mục một commit, nhánh `feat/tasks-realtime`, lên staging 29/09 (migration 0028 đã áp trên staging); đợt 4 chưa cần, ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AI:** Tạo bill gọn trong một màn hình, người đã chọn lên đầu, xác nhận trước khi tạo (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging (kiểm 29/09), ĐÃ LÊN PRODUCTION 30/09)
@@ -43,7 +43,7 @@
 
 ---
 
-# Plan AL: Ban tách khỏi vai trò (CHỜ DUYỆT)
+# Plan AL: Ban tách khỏi vai trò (ĐÃ LÀM)
 
 Yêu cầu 30/09/2026: "Một người có thể có nhiều role, mỗi role có những quyền khác nhau được gắn với role đó. Ban
 (Group) chỉ là một hình thức filter thành viên (không đồng nghĩa với quyền hạn), thường dùng trong các tính năng cần
@@ -1246,23 +1246,10 @@ Mọi mốc thời gian **lưu trong DB** là giờ Việt Nam, không chỉ khi
 
 ## Phần 1. Sửa nền dữ liệu (làm trước: dữ liệu mất hôm nay là mất vĩnh viễn)
 
-- **Ban là thực thể riêng** (phương án chốt ở câu 1 bên dưới): bảng `teams` (bền qua các gen, lưu trữ chứ không xoá) và
-  `team_members` (chức vụ, ngày vào, ngày rời). Quyền vẫn **chỉ** đến từ vai trò; một test khoá việc không chỗ nào dùng
-  ban để kiểm quyền. Thêm kiểu người nhận "Theo ban" cho thông báo và sự kiện (kiểu "Theo vai trò" cũ giữ nguyên),
-  "Thêm cả ban" trong dự án lấy theo ban, trình chuyển gen thêm bước xếp ban, màn "Các ban".
-- **Người dùng thấy gì (phương án C):**
-  - Ban nhân sự / admin: màn "Các ban" xếp người vào ban kèm chức vụ, **không tự cấp quyền**; đặt Trưởng/Phó ban thì hệ
-    thống **đề xuất** cấp vai trò gắn với chức vụ, bấm xác nhận mới cấp; đổi hoặc bỏ chức vụ thì đề xuất thu hồi.
-  - Thành viên: vào ban để được tính là người của ban (thông báo và sự kiện "theo ban", "Thêm cả ban" vào dự án); hồ sơ
-    hiện ban và chức vụ; **không thêm quyền nào**.
-  - Người rời CLB: rời mọi ban (ghi ngày rời) cùng lúc với mất vai trò và rời dự án, như hiện nay.
-  - Chuyển gen: thêm bước xếp ban; chức vụ chuyển thì vai trò đi kèm chuyển theo, qua luật chặn vượt quyền.
-- **RBAC vẫn đảm bảo, và chặt hơn:** quyền chỉ đến từ vai trò (test khoá: không chỗ nào dùng ban để kiểm quyền); mọi lần
-  cấp vai trò qua đường ban đi qua `assertCanGrant`; bất biến "luôn còn một Quản trị viên" giữ nguyên; tài liệu giới hạn
-  người đọc vẫn theo vai trò. Chặt hơn vì hôm nay xếp ai vào Ban truyền thông là phải cho luôn quyền sửa trang chủ công
-  khai; sau khi tách thì cấp đúng quyền cần.
-- **Rủi ro lệch chức vụ và vai trò** (thôi làm trưởng ban mà vẫn giữ quyền): đề xuất thu hồi khi đổi chức vụ, và màn
-  "Các ban" có danh sách "chênh lệch" để người quản lý xử lý.
+- **Ban đã làm ở Plan AL (30/09/2026)**, thay phần thiết kế Ban cũ ở đây: bảng `teams` và `team_members` (một ban mỗi
+  người, có ngày vào, ngày rời), **không chức vụ, không đề xuất cấp vai trò**; Ban chỉ để phân loại, quyền chỉ từ vai trò;
+  quyền `teams.manage` và `reports.team`; người nhận "Theo ban", "Thêm cả ban" theo Ban, bộ lọc Ban. Phần còn lại của
+  Phần 1 dưới đây vẫn chờ làm.
 - **Ban phụ trách** cho sự kiện và dự án: một ban chủ trì cộng các ban phối hợp (câu 3).
 - **Chụp danh sách mời** (`event_invitees`) khi sự kiện bắt đầu hoặc khi có lượt check-in đầu tiên; sau đó tỉ lệ tham gia
   tính theo danh sách đã chụp, không tính lại.

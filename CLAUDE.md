@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 144 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 150 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -250,6 +250,29 @@ nobody can grant or revoke a role holding a permission they lack, and at least
 one active member always holds the system role. `members.role` is legacy and
 no longer read.
 
+### Ban (teams, Plan AL)
+
+**Roles carry permissions; a Ban only groups members** (decided 30/09/2026). A
+Ban (table `teams`) lets features acting on many people pick them quickly:
+recipients "Theo ban" (announcements, events), "Thêm cả ban" in a project, the
+Ban filter in Cài đặt → Thành viên and Thống kê. It grants no permission and
+narrows none, with one exception by design: `reports.team` ("Xem thống kê ban
+mình", a role's permission) reads the table of the holder's own Ban.
+
+- One current Ban per member (`team_members`, a partial unique index on the rows
+  not left); a move closes the old row and opens a new one, so the history stays
+  for the reports. Leaving the club (one person or the gen wizard) closes it too.
+  Advisors (Ban Cố vấn) are current members, not alumni (decided 30/09/2026).
+- Managed in Cài đặt → **Ban** (`teams.manage`): create, rename, reorder,
+  archive (a team with a history is never deleted), add people; and in bulk from
+  Cài đặt → Thành viên ("Chuyển vào ban…", "Bỏ khỏi ban"). Only current members.
+- `Member.teamId` rides every member read; `AppData.teams` lists them.
+- `api/test/teams.test.ts` holds that the code deciding access (rbac, roles,
+  auth, the router, `docAccess`, `taskAccess`) never reads a Ban.
+- The club's Ban: Chủ nhiệm, Chuyên môn, Đối ngoại & Sự kiện, Truyền thông, Cố vấn
+  (migration 0029). The role once called "Ban truyền thông" is "Biên tập trang
+  công khai" (0030), so it is not mistaken for the Ban.
+
 Passwords are PBKDF2-SHA256, 100k iterations, per-password salt.
 
 OTP codes and login throttling live in KV, which has native TTL.
@@ -311,9 +334,9 @@ club). `members.active = 0` stays the separate "locked out" switch.
 
 ### Members in Cài đặt (Plan AG)
 
-`/settings?tab=members` (`members.manage`): filters (state, role, gen, search)
-and sort live in the address; pure rules in `pages/settings/member-table.ts`.
-Columns: Thành viên | Vai trò | **Trạng thái** (active / alumni / locked) | ⋮.
+`/settings?tab=members` (`members.manage`): filters (state, role, Ban, gen,
+search) and sort live in the address; pure rules in `pages/settings/member-table.ts`.
+Columns: Thành viên | Vai trò | Ban | **Trạng thái** (active / alumni / locked) | ⋮.
 
 - **Select several** and act at once: reset mail (administrators), add or remove
   a role, alumni, lock / unlock. Every member goes through the same action and
@@ -431,9 +454,9 @@ read-only) switches project. Modelled on OpenProject.
   with `archived`), out of "Việc của tôi", the nav count and due reminders,
   folded under "Đã lưu trữ" in the picker, reopenable. The next gen gets a new
   team project (decided 27/09/2026).
-- "Thêm cả ban" in the project editor adds every current holder of a role at
-  once, as members; after that people are adjusted by hand. It never syncs with
-  roles (decided 27/09/2026).
+- "Thêm cả ban" in the project editor adds every current member of a Ban (Plan
+  AL; it used roles before) at once, as members; after that people are adjusted
+  by hand. It never syncs (decided 27/09/2026).
 - `tasks.manage` ("Quản lý dự án & công việc") also creates projects; the
   creator becomes a manager. Members are chosen one by one; a project keeps at
   least one manager; someone with unfinished tasks cannot be removed until they
@@ -545,12 +568,11 @@ figures, charts loaded only there; `reports.view`). Periods: current gen
   `domain/activity.ts` and are unit-tested.
 - Attendance counts only events the member was in the audience of and that
   have started; "on time" counts only finished tasks that had a due date.
-- **Who sees what** (decided 28/09/2026): everyone sees their own; holders of
-  `members.manage` or `reports.view` see the whole club (the server refuses
-  the club table to anyone else). Once teams exist (Plan U part 1), team
-  leaders (Trưởng/Phó ban) will see their team and Ban chủ nhiệm the whole
-  club; a position then narrows which figures can be read, never grants an
-  action.
+- **Who sees what** (decided 28/09/2026, Ban 30/09/2026): everyone sees their
+  own; holders of `members.manage` or `reports.view` see the whole club (the
+  server refuses the club table to anyone else), with a Ban filter; holders of
+  `reports.team` see the table of their own Ban (`getTeamActivity`) and their
+  teammates' activity, never another Ban's.
 
 ### Documents (Plan S)
 
