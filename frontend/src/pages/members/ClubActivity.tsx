@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
 import { dateStamp, downloadCsv } from '../../lib/csv';
 import { Avatar } from '../../components/ui/Avatar';
-import { useAvatarOf, useClubActivity } from '../../services/queries';
+import { useAppData, useAvatarOf, useClubActivity, useTeamActivity } from '../../services/queries';
 import { onTimeRate, pct, rateTone, sortRows, vnd, type SortKey } from './activity-format';
 import { PeriodPicker } from './ActivityPanel';
 import { Spinner } from '../../components/ui/Spinner';
@@ -27,13 +27,24 @@ const COLUMNS: Array<{ key: SortKey; label: string; right?: boolean }> = [
   { key: 'sharePaid', label: 'Đã góp', right: true },
 ];
 
-/** Every current member side by side, for managers (members.manage or reports.view). */
-export function ClubActivity() {
+/**
+ * Current members side by side. `club`: everyone, for members.manage or
+ * reports.view, with a Ban filter. `team`: the caller's own Ban, for reports.team
+ * (Plan AL): the permission is a role's, the team only narrows the rows.
+ */
+export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
   const [period, setPeriod] = useState<ActivityPeriod>('gen');
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'attendance', desc: true });
-  const { data, isPending } = useClubActivity(period);
+  const [team, setTeam] = useState<string>('all');
+  const club = useClubActivity(period, scope === 'club');
+  const own = useTeamActivity(period, scope === 'team');
+  const { data, isPending } = scope === 'club' ? club : own;
+  const teams = useAppData().data?.teams ?? [];
   const avatarOf = useAvatarOf();
-  const rows = useMemo(() => sortRows(data ?? [], sort.key, sort.desc), [data, sort]);
+  const rows = useMemo(() => {
+    const picked = (data ?? []).filter((r) => team === 'all' || (team === 'none' ? r.teamId === null : String(r.teamId) === team));
+    return sortRows(picked, sort.key, sort.desc);
+  }, [data, sort, team]);
 
   const exportCsv = () =>
     downloadCsv(`hoat-dong-${period}-${dateStamp()}.csv`, [
@@ -48,7 +59,18 @@ export function ClubActivity() {
   return (
     <div className="space-y-4" data-testid="club-activity">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <PeriodPicker value={period} onChange={setPeriod} />
+        <div className="flex flex-wrap items-center gap-2">
+          <PeriodPicker value={period} onChange={setPeriod} />
+          {scope === 'club' && teams.length > 0 && (
+            <select value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Lọc theo ban" className={`${ui.fieldBox} min-h-9 py-1.5 pr-8 text-sm`}>
+              <option value="all">Mọi ban</option>
+              <option value="none">Chưa có ban</option>
+              {teams.map((t) => (
+                <option key={t.id} value={String(t.id)}>{t.name}</option>
+              ))}
+            </select>
+          )}
+        </div>
         <button onClick={exportCsv} disabled={!rows.length} className={ui.button.secondarySm}>
           <Download size={15} /> Xuất CSV
         </button>

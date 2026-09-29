@@ -58,10 +58,14 @@ describe('who sees what', () => {
     expect(sanitizePeriod('6m')).toBe('6m');
     expect(sanitizePeriod('forever')).toBe('gen');
   });
-  it('lets a member see their own, and only managers see others and the club table', () => {
+  it('lets a member see their own, managers see others and the club table, reports.team only their own Ban', () => {
     const src = readFileSync(new URL('../src/domain/activity.ts', import.meta.url), 'utf8');
     expect(src).toContain("const seesOthers = (me: Me) => can(me, 'members.manage') || can(me, 'reports.view');");
-    expect(src).toContain("if (String(memberId) !== me.memberId && !seesOthers(me)) throw forbidden(");
+    // Someone else's activity: a manager, or a reports.team holder whose Ban is the same (Plan AL).
+    expect(src).toContain("const teammate = can(me, 'reports.team') && me.teamId !== null && member?.team_id === me.teamId;");
+    expect(src).toContain("if (String(memberId) !== me.memberId && !seesOthers(me) && !teammate) throw forbidden(");
     expect(src).toContain("if (!seesOthers(me)) throw forbidden('club activity');");
+    // The Ban table reads the caller's own team, never one they name.
+    expect(src).toContain('return activityRows(env, periodRaw, me.teamId, nowMs);');
   });
 });

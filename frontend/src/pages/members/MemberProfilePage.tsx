@@ -9,7 +9,7 @@ import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { timeAgo } from '../../lib/time-ago';
-import { useAvatarOf, useHandoverNotes, useMemberProfile, useSaveHandoverNote } from '../../services/queries';
+import { useAvatarOf, useHandoverNotes, useMemberProfile, useSaveHandoverNote, useAppData } from '../../services/queries';
 import { AvatarEditor } from '../settings/AvatarEditor';
 import { MyAttendanceCard } from '../events/MyAttendanceCard';
 import { ActivityPanel } from './ActivityPanel';
@@ -34,8 +34,10 @@ export function MemberProfilePage() {
   const { member: me, can } = useAuth();
   const { data: p, isPending, isError } = useMemberProfile(memberId);
   const isMe = me?.memberId === memberId;
-  // Activity: your own, or anyone's for those who manage members or read the reports.
-  const seesActivity = isMe || can('members.manage') || can('reports.view');
+  // Activity: your own; anyone's for those who manage members or read the reports; your own Ban's for reports.team (Plan AL).
+  const theirTeam = useAppData().data?.members.find((m) => m.memberId === memberId)?.teamId ?? null;
+  const teammate = can('reports.team') && me?.teamId != null && theirTeam === me.teamId;
+  const seesActivity = isMe || can('members.manage') || can('reports.view') || teammate;
   const [params, setParams] = useSearchParams();
   const tab = seesActivity && params.get('tab') === 'activity' ? 'activity' : 'profile';
   const avatarOf = useAvatarOf();

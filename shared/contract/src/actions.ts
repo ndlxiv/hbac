@@ -215,6 +215,8 @@ export const ACTIONS = {
   //     members.manage / reports.view for anyone and for the club table. ---
   getMemberActivity:    { method: 'GET',    path: '/members/:memberId/activity',                  args: ['memberId', 'period'],          auth: 'session' },
   getClubActivity:      { method: 'GET',    path: '/reports/activity',                            args: ['period'],                      auth: 'session' },
+  /** The caller's own Ban only (Plan AL): the permission is the role's, the team only narrows what is read. */
+  getTeamActivity:      { method: 'GET',    path: '/reports/activity/team',                       args: ['period'],                      auth: 'reports.team' },
   // --- Documents (Plan S): members only, never public. Who reads and who edits one
   //     document is checked in the handler (docAccess); a document the caller may not
   //     read is a 404, as if it did not exist. ---
@@ -449,6 +451,7 @@ export interface ApiSignatures {
   markReimbursed: [[billId: number], Ok];
   getMemberActivity: [[memberId: string, period: ActivityPeriod], MemberActivity];
   getClubActivity: [[period: ActivityPeriod], ClubActivityRow[]];
+  getTeamActivity: [[period: ActivityPeriod], ClubActivityRow[]];
   listDocs: [[q: string], DocSummary[]];
   getDoc: [[slug: string], Doc];
   createDoc: [[data: DocInput], Doc];

@@ -138,8 +138,13 @@ const seesOthers = (me: Me) => can(me, 'members.manage') || can(me, 'reports.vie
 export async function getMemberActivity(env: Env, me: Me, memberIdRaw: string, periodRaw: unknown, nowMs = Date.now()): Promise<MemberActivity> {
   const memberId = Number(memberIdRaw);
   if (!Number.isInteger(memberId) || memberId <= 0) throw badRequest('Thành viên không hợp lệ.');
-  if (String(memberId) !== me.memberId && !seesOthers(me)) throw forbidden(`activity of member ${memberId}`);
-  const member = await env.DB.prepare('SELECT full_name FROM members WHERE id = ?').bind(memberId).first<{ full_name: string }>();
+  const member = await env.DB
+    .prepare('SELECT full_name, (SELECT team_id FROM team_members WHERE member_id = members.id AND left_at IS NULL) AS team_id FROM members WHERE id = ?')
+    .bind(memberId)
+    .first<{ full_name: string; team_id: number | null }>();
+  // Yourself; anyone for members.manage / reports.view; someone in your own Ban for reports.team (Plan AL).
+  const teammate = can(me, 'reports.team') && me.teamId !== null && member?.team_id === me.teamId;
+  if (String(memberId) !== me.memberId && !seesOthers(me) && !teammate) throw forbidden(`activity of member ${memberId}`);
   if (!member) throw notFound('Không tìm thấy thành viên.');
 
   const period = sanitizePeriod(periodRaw);
@@ -205,6 +210,20 @@ export async function getMemberActivity(env: Env, me: Me, memberIdRaw: string, p
 /** Every current member, for the managers' table. */
 export async function getClubActivity(env: Env, me: Me, periodRaw: unknown, nowMs = Date.now()): Promise<ClubActivityRow[]> {
   if (!seesOthers(me)) throw forbidden('club activity');
+  return activityRows(env, periodRaw, null, nowMs);
+}
+
+/**
+ * reports.team (Plan AL, decided 30/09/2026): the same table, for the members of
+ * the caller's own Ban. The permission comes from a role like any other; the
+ * team only narrows which rows are read.
+ */
+export async function getTeamActivity(env: Env, me: Me, periodRaw: unknown, nowMs = Date.now()): Promise<ClubActivityRow[]> {
+  if (me.teamId === null) throw badRequest('Bạn chưa thuộc ban nào.');
+  return activityRows(env, periodRaw, me.teamId, nowMs);
+}
+
+async function activityRows(env: Env, periodRaw: unknown, teamId: number | null, nowMs: number): Promise<ClubActivityRow[]> {
   const period = sanitizePeriod(periodRaw);
   const from = await periodStart(env, period, nowMs);
   const today = vnDate(nowMs);
@@ -212,9 +231,10 @@ export async function getClubActivity(env: Env, me: Me, periodRaw: unknown, nowM
 
   const [members, tasks, projects, shares] = await env.DB.batch<any>([
     env.DB.prepare(
-      `SELECT m.id, m.full_name, g.name AS gen_name FROM members m LEFT JOIN generations g ON g.id = m.gen_id
-       WHERE m.active = 1 AND m.status = 'active' ORDER BY m.full_name`,
-    ),
+      `SELECT m.id, m.full_name, g.name AS gen_name, tm.team_id FROM members m LEFT JOIN generations g ON g.id = m.gen_id
+       LEFT JOIN team_members tm ON tm.member_id = m.id AND tm.left_at IS NULL
+       WHERE m.active = 1 AND m.status = 'active' ${teamId === null ? '' : 'AND tm.team_id = ?'} ORDER BY m.full_name`,
+    ).bind(...(teamId === null ? [] : [teamId])),
     env.DB.prepare(TASKS_SQL).bind(from, from),
     env.DB.prepare(
       'SELECT pm.member_id, COUNT(*) AS n FROM project_members pm JOIN projects p ON p.id = pm.project_id AND p.archived_at IS NULL GROUP BY pm.member_id',
@@ -231,10 +251,11 @@ export async function getClubActivity(env: Env, me: Me, periodRaw: unknown, nowM
   const projectsBy = new Map(((projects?.results ?? []) as Array<{ member_id: number; n: number }>).map((r) => [r.member_id, r.n]));
   const sharesBy = new Map(((shares?.results ?? []) as Array<{ member_id: number; total: number }>).map((r) => [r.member_id, r.total]));
 
-  return ((members?.results ?? []) as Array<{ id: number; full_name: string; gen_name: string | null }>).map((r) => ({
+  return ((members?.results ?? []) as Array<{ id: number; full_name: string; gen_name: string | null; team_id: number | null }>).map((r) => ({
     memberId: String(r.id),
     fullName: r.full_name,
     genName: r.gen_name,
+    teamId: r.team_id ?? null,
     attendance: attendanceFor(r.id, events, expected, checkins),
     meetings: attendanceFor(r.id, events, expected, checkins, 'meeting'),
     tasks: taskStatsFor(tasksBy.get(r.id) ?? [], today, projectsBy.get(r.id) ?? 0),

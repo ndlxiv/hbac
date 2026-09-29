@@ -56,6 +56,7 @@ export const qk = {
   reimbursements: ['approvals', 'reimbursements'] as const,
   memberActivity: (id: string, period: string) => ['activity', id, period] as const,
   clubActivity: (period: string) => ['activity', 'club', period] as const,
+  teamActivity: (period: string) => ['activity', 'team', period] as const,
   docs: (q: string) => ['docs', 'list', q] as const,
   doc: (slug: string) => ['docs', 'one', slug] as const,
 };

@@ -47,6 +47,11 @@ export const PERMISSIONS = {
     description: 'Xem Thống kê và báo cáo nợ của toàn CLB.',
     group: 'Tài chính',
   },
+  'reports.team': {
+    label: 'Xem thống kê ban mình',
+    description: 'Xem bảng Thống kê → Thành viên của ban mình đang ở (điểm danh, công việc, đóng góp) và hoạt động của từng người trong ban. Ban chỉ giới hạn phạm vi xem; quyền vẫn đến từ vai trò.',
+    group: 'Tài chính',
+  },
   'posts.manage': {
     label: 'Quản lý bài viết',
     description: 'Viết, sửa, xuất bản, gỡ, xoá bài viết và tải ảnh lên.',
