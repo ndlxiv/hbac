@@ -89,7 +89,7 @@ export function PublicHeader() {
           : 'border-transparent bg-transparent'
       }`}
     >
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 md:px-6">
+      <div className="mx-auto flex h-16 w-full max-w-[1328px] items-center justify-between px-4 md:px-6">
         <Link to={publicPaths.home} className="flex items-center gap-2.5">
           <img src="/logo/ava.webp" alt="" width={36} height={36} decoding="async" className="h-9 w-9 rounded-full dark:hidden" />
           <img src="/logo/ava-white.webp" alt="" width={36} height={36} decoding="async" className="hidden h-9 w-9 rounded-full dark:block" />

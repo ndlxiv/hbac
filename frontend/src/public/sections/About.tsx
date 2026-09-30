@@ -14,7 +14,7 @@ const STAT_ICONS = [Users2, GraduationCap, BarChart3];
 export function About() {
   const { content } = usePublicSiteContent();
   return (
-    <section id="about" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-16 md:px-6 md:py-24">
+    <section id="about" className="mx-auto w-full max-w-[1328px] scroll-mt-20 px-4 py-16 md:px-6 md:py-24">
       <div className="grid gap-10 md:grid-cols-2 md:items-center">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-brand-600 dark:text-brand-400">Về chúng tôi</p>

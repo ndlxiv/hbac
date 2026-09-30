@@ -30,7 +30,7 @@ export function PublicFooter() {
   const links = content?.recruitment.enabled ? [...LINKS, { to: publicPaths.join, label: 'Tuyển thành viên' }] : LINKS;
   return (
     <footer id="contact" className="border-t border-slate-200 bg-slate-50 dark:border-navy-800 dark:bg-navy-950">
-      <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-12 md:grid-cols-12 md:gap-8 md:px-6 lg:py-14">
+      <div className="mx-auto grid w-full max-w-[1328px] gap-10 px-4 py-12 md:grid-cols-12 md:gap-8 md:px-6 lg:py-14">
         <div className="md:col-span-12 lg:col-span-5">
           <div className="flex items-center gap-3">
             <img src="/logo/ava.webp" alt="" width={44} height={44} loading="lazy" decoding="async" className="h-11 w-11 rounded-full dark:hidden" />
@@ -81,7 +81,7 @@ export function PublicFooter() {
       </div>
 
       <div className="border-t border-slate-200 dark:border-navy-800">
-        <p className="mx-auto w-full max-w-6xl px-4 py-5 text-center text-xs text-slate-400 md:px-6 dark:text-slate-500">
+        <p className="mx-auto w-full max-w-[1328px] px-4 py-5 text-center text-xs text-slate-400 md:px-6 dark:text-slate-500">
           © {new Date().getFullYear()} {CLUB.fullName}
         </p>
       </div>

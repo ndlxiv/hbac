@@ -1,10 +1,11 @@
 # Implementation Plans
 
-> 30/09/2026: production và staging chạy cùng code (`main` `1e0e4ea`), migration tới 0028 ở cả hai.
+> 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan AN:** Làm lại trang HBAAC theo mock trên Claude Design, nội dung sửa được trên web (yêu cầu 30/09/2026, ĐÃ DUYỆT, ĐÃ LÀM cả 5 mục, mỗi mục một commit, nhánh `feat/landing-redesign`, lên staging 30/09 kèm nội dung HBAAC 2026, chưa lên production; trang chủ và Tuyển thành viên để sau)
-- **Plan AM:** Thông báo đẩy tức thì (popup góc trên phải) cho mọi tính năng, đăng bài nhanh hơn (tải ảnh, hộp sau khi đăng, trang bài rộng hơn), ảnh của bài không phụ thuộc thư viện, mẫu mail cấu hình được (yêu cầu 30/09/2026 qua /goal, ĐÃ LÀM cả 7 mục, nhánh `feat/live-notify`, lên staging (migration 0031–0032), chưa lên production)
-- **Plan AL:** Ban (nhóm) tách khỏi vai trò: vai trò mang quyền, Ban chỉ để phân loại và lọc nhanh thành viên (yêu cầu 30/09/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/groups`, lên staging 30/09 (migration 0029–0030), chưa lên production)
+- **Plan AO:** Trang chủ CLB cùng khung và kích cỡ với trang HBAAC, chuyển trang mượt, thêm phần giới thiệu HBAAC có nút sang trang cuộc thi, mục HBAAC trên menu nổi bật hơn (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: phần HBAAC giữa Hoạt động và Tin tức, header 76 px mọi trang công khai)
+- **Plan AN:** Làm lại trang HBAAC theo mock trên Claude Design, nội dung sửa được trên web (yêu cầu 30/09/2026, ĐÃ DUYỆT, ĐÃ LÀM cả 5 mục, mỗi mục một commit, nhánh `feat/landing-redesign`, ĐÃ LÊN PRODUCTION 30/09 kèm nội dung HBAAC 2026; trang chủ và Tuyển thành viên để sau)
+- **Plan AM:** Thông báo đẩy tức thì (popup góc trên phải) cho mọi tính năng, đăng bài nhanh hơn (tải ảnh, hộp sau khi đăng, trang bài rộng hơn), ảnh của bài không phụ thuộc thư viện, mẫu mail cấu hình được (yêu cầu 30/09/2026 qua /goal, ĐÃ LÀM cả 7 mục, nhánh `feat/live-notify`, migration 0031–0032, ĐÃ LÊN PRODUCTION 30/09)
+- **Plan AL:** Ban (nhóm) tách khỏi vai trò: vai trò mang quyền, Ban chỉ để phân loại và lọc nhanh thành viên (yêu cầu 30/09/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/groups`, migration 0029–0030, ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AK:** Công việc mở tức thì: nhớ bảng và các việc vừa xem trên trình duyệt, tải trước khi di chuột hoặc chạm (yêu cầu 29/09/2026, ĐÃ DUYỆT mục 1 và 2, ĐÃ LÀM, nhánh `feat/tasks-cache`, lên staging, ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AJ:** Công việc thời gian thực, không cần F5: thao tác và bình luận hiện ngay, người khác thấy dưới 1 giây, máy chủ ghi nhanh (yêu cầu 29/09/2026, ĐÃ DUYỆT, ĐÃ LÀM đợt 1–3, mỗi mục một commit, nhánh `feat/tasks-realtime`, lên staging 29/09 (migration 0028 đã áp trên staging); đợt 4 chưa cần, ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AI:** Tạo bill gọn trong một màn hình, người đã chọn lên đầu, xác nhận trước khi tạo (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging (kiểm 29/09), ĐÃ LÊN PRODUCTION 30/09)
@@ -45,7 +46,55 @@
 
 ---
 
-# Plan AN: Làm lại trang HBAAC theo mock (ĐÃ LÀM, lên staging)
+# Plan AO: Trang chủ CLB cùng khung với HBAAC, chuyển trang mượt, phần giới thiệu HBAAC (ĐÃ DUYỆT)
+
+Anh yêu cầu 30/09/2026: chỉnh bố cục và kích cỡ các thành phần ở trang chủ CLB cho cùng cỡ với trang HBAAC, để bấm sang HBAAC chuyển tiếp mượt; thêm một phần về HBAAC trên trang chủ có nút sang trang cuộc thi; mục HBAAC trên menu nổi bật hơn. Làm tiếp trên nhánh `feat/landing-redesign`.
+
+## Hiện trạng (vì sao chuyển trang đang giật)
+
+| | Trang chủ CLB | Trang HBAAC |
+|---|---|---|
+| Khung nội dung | `max-w-6xl` (1152 px, nội dung 1104 px) | 1328 px (nội dung 1280 px) |
+| Header | cao 64 px, logo 36 px, chữ menu 14 px, nút Đăng nhập bo 12 px | cao 76 px, logo 40 px, chữ menu 15 px, nút bo tròn cao 44 px |
+| Màn đầu | cao bằng màn hình trừ header | cao đúng một màn hình, header nằm đè lên |
+| Nền | trắng (tối: navy) | tím than `hbaac-ink` |
+
+Bấm HBAAC thì logo nhảy chỗ, header cao thêm 12 px, lề hai bên đổi, và nền trắng chớp sang tím trong lúc trang HBAAC tải.
+
+## Làm gì (mỗi mục một commit)
+
+1. **Cùng khung 1280 px**: header, màn đầu, Về chúng tôi, Hoạt động, Tin tức và chân trang của trang chủ dùng cùng khung với HBAAC (1328 px, lề 16/24 px). Trang Tin tức và `/join` hưởng header và chân trang mới; bề ngang đọc bài viết giữ nguyên 896 px.
+2. **Header cùng kích thước**: cao 76 px từ màn `md`, logo 40 px ở đúng vị trí, chữ menu 15 px, nút Đăng nhập bo tròn cao 44 px như nút HBAC bên trang cuộc thi. Chuyển qua lại giữa hai trang thì logo, menu và nút đứng yên, chỉ màu đổi.
+3. **Mục HBAAC trên menu nổi bật hơn**: viên thuốc viền gradient hồng tím của HBAAC, chữ đậm, có chấm sáng nhỏ; trên menu điện thoại cũng vậy. Các mục khác giữ nguyên.
+4. **Phần "HBAAC" trên trang chủ**, đặt giữa Hoạt động và Tin tức:
+   - nền tím than và điểm neon của HBAAC, chữ "HBAAC" và tên đầy đủ, một dòng giới thiệu, 4 số liệu tiếp cận (325.000+ lượt xem…), ảnh key visual bên phải;
+   - nút "Khám phá HBAAC" sang `/hbaac`; khi đang mở đơn có thêm nút "Đăng ký dự thi";
+   - lấy từ nội dung HBAAC đã có trong `site_content.competition` (trang chủ vốn đã tải sẵn), không thêm bảng, action hay dữ liệu công khai nào; sửa ở Cài đặt như cũ;
+   - code và font của phần này chỉ tải khi cuộn gần tới, để trang chủ không nặng thêm (ngân sách JS đầu trang ≤ 137 KB gz).
+5. **Chuyển trang mượt** giữa trang chủ và HBAAC:
+   - dùng View Transitions của trình duyệt (React Router v7 có sẵn `viewTransition`): trang cũ mờ đi, trang mới hiện lên, logo và header "trượt" sang thay vì nhảy; Chrome, Edge, Safari 18 trở lên; Firefox và máy bật giảm chuyển động thì chuyển ngay như bây giờ;
+   - trỏ chuột hoặc chạm vào nút HBAAC là tải trước code trang cuộc thi và ảnh key visual, nên trang hiện ra đã đủ;
+   - nền trang đổi màu cùng lúc với nội dung, không còn chớp trắng.
+
+## Kiểm thử
+
+- Chụp và so ở 360, 390, 768, 1280, 1440, 1920 px và 1366x657, cả hai chế độ sáng tối: không tràn ngang, logo và menu trùng vị trí khi chuyển trang.
+- Đo thời gian bấm HBAAC tới lúc trang hiện đủ (trước và sau), trên máy thường và mạng chậm.
+- Unit test cho phần HBAAC trên trang chủ: phần nào trống thì ẩn, nút đăng ký chỉ hiện khi đang mở đơn.
+- Giữ nguyên các test ranh giới công khai; `npm run typecheck`, `npm run test`, build trong ngân sách mới commit. Lên staging để anh xem trước.
+
+## Công sức
+
+- Khoảng nửa ngày.
+
+## Cần anh chốt
+
+1. **Vị trí phần HBAAC**: em đề xuất giữa Hoạt động và Tin tức. Anh muốn chỗ khác thì báo em.
+2. **Header 76 px cho mọi trang công khai** (trang chủ, Tin tức, bài viết, `/join`), không chỉ trang chủ, để đi đâu cũng cùng một header. Em đề xuất làm vậy.
+
+---
+
+# Plan AN: Làm lại trang HBAAC theo mock (ĐÃ LÀM, ĐÃ LÊN PRODUCTION 30/09)
 
 Mock: https://claude.ai/artifact/H7XcuWvBGP3yweHjzA8Xbr (tab Cuộc thi HBAAC). Anh chốt 30/09/2026: plan này chỉ làm HBAAC; trang chủ và Tuyển thành viên để sau. Nhánh `feat/landing-redesign`, tách từ `feat/live-notify` để staging chạy chung với AL và AM.
 

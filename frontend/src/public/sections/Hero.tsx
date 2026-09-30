@@ -25,7 +25,7 @@ export function Hero() {
 
       {/* Text left, the members' photo right from lg. Below lg the photo is left
           out so the first screen stays one screen on phones and tablets. */}
-      <div className="relative mx-auto grid w-full max-w-6xl items-center gap-12 px-4 py-16 md:px-6 md:py-20 lg:grid-cols-[1.05fr_1fr]">
+      <div className="relative mx-auto grid w-full max-w-[1328px] items-center gap-12 px-4 py-16 md:px-6 md:py-20 lg:grid-cols-[1.05fr_1fr]">
         <div>
           {r && (round === 'open' || round === 'before') && (
             <Link
