@@ -728,6 +728,11 @@ page's HBAAC part included (`sections/HbaacSection.tsx`, loaded apart, the final
 photo); only the menu's HBAAC pill and the HBAAC page itself wear HBAAC's colours. Links between the pages use React Router's
 `viewTransition` (the logo glides, `.vt-logo`; off under reduced motion) and warm the
 HBAAC page on pointer, touch or focus (`public/hbaac-warm.ts`).
+Fonts are declared for Latin and Vietnamese only (`src/fonts.css`, `hbaac.css`): a Latin
+Extended face overlaps the Vietnamese range and was downloaded on every page. The HBAAC
+tech face is Saira made static at its one weight and width (`hbaac/fonts/`, OFL). Parts a
+page can do without (the dolphins, the home page's HBAAC part, the HBAAC header) load with
+`lazyOptional`: a file that fails to load leaves that part out, not the whole page.
 Type on the club pages follows the Claude Design mock: Be Vietnam Pro for text
 (self-hosted, Latin and Vietnamese, 400/600/700, `font-body` on `PublicLayout`),
 Plus Jakarta Sans for headings, the wordmark and figures (`.club-site :where(h1…h4)`,
@@ -796,6 +801,11 @@ back as a Uint8Array for `decodeUpload`); a picture the library already holds is
 reused by its key without a request; the editor gives each picture its place at
 once and uploads them side by side. Pasting an external
 https or Google Drive link as a cover still works.
+
+Pictures reach the page through `srcSetFor` (`lib/image-variants.ts`): Cloudflare's
+resized copies (AVIF/WebP) at the page's widths, a 1280 step and one at the original's
+width; the camera original itself is never listed (it cost 3.4 MB on the HBAAC page on
+phones and Retina screens) and is shown only if the copies fail (`dropVariants`).
 
 ### Avatars (Plan AA)
 
