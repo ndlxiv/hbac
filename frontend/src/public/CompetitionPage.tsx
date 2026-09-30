@@ -2,6 +2,7 @@ import '@fontsource/michroma/latin-400.css';
 import '@fontsource/great-vibes/latin-400.css';
 import '@fontsource/great-vibes/vietnamese-400.css';
 import '@fontsource-variable/saira/wdth.css';
+import './hbaac/hbaac.css';
 import type { ReactNode } from 'react';
 import { useDocumentTitle } from '../hooks/use-document-title';
 import { useNow } from '../hooks/use-now';
