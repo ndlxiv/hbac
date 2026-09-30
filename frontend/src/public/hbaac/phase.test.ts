@@ -35,7 +35,7 @@ describe('the banner pill', () => {
   });
   it('says when it opens, and when it is over', () => {
     expect(phaseLabel(season, 'before', 0)).toBe('Sắp mở đăng ký · từ 01/05/2026');
-    expect(phaseLabel(season, 'over', 0)).toBe('Mùa 2026 đã khép lại');
+    expect(phaseLabel(season, 'over', 0)).toBe('');
   });
   it('rounds time left to the nearest unit', () => {
     expect(timeLeft(30 * 60_000)).toBe('còn dưới 1 giờ');

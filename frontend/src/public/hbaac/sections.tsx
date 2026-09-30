@@ -68,16 +68,19 @@ export function Hero({ c, phase, label }: { c: C; phase: HbaacPhase; label: stri
       {/* One screen tall on any screen, 16:9 or 16:10 alike: the content is centred
           under the header, and the spacing tightens on short screens (1366×768). */}
       <div className="hbaac-enter mx-auto flex min-h-[100svh] w-full max-w-[1328px] flex-col justify-center gap-[22px] px-4 pb-20 pt-24 md:px-6 md:pb-24 md:pt-28 [@media(max-height:820px)]:gap-4 [@media(max-height:820px)]:pb-16">
-        <div className="flex flex-wrap items-center gap-3" style={step(0)}>
-          <span
-            role="status"
-            className="inline-flex items-center gap-2 rounded-full border border-hbaac-pink/50 bg-hbaac-pink/15 px-3.5 py-[7px] text-[13px] font-extrabold uppercase tracking-[0.08em] text-hbaac-pale"
-          >
-            {live && <span aria-hidden className="h-2 w-2 rounded-full bg-hbaac-pink shadow-[0_0_0_4px_rgba(255,62,165,0.25)]" />}
-            {label}
-          </span>
-          {phase !== 'over' && <span className="text-[13px] font-bold uppercase tracking-[0.23em] text-hbaac-dim">Mùa {c.season}</span>}
-        </div>
+        {/* Once the season is over the banner needs no pill: the recap button says it. */}
+        {label && (
+          <div className="flex flex-wrap items-center gap-3" style={step(0)}>
+            <span
+              role="status"
+              className="inline-flex items-center gap-2 rounded-full border border-hbaac-pink/50 bg-hbaac-pink/15 px-3.5 py-[7px] text-[13px] font-extrabold uppercase tracking-[0.08em] text-hbaac-pale"
+            >
+              {live && <span aria-hidden className="h-2 w-2 rounded-full bg-hbaac-pink shadow-[0_0_0_4px_rgba(255,62,165,0.25)]" />}
+              {label}
+            </span>
+            <span className="text-[13px] font-bold uppercase tracking-[0.23em] text-hbaac-dim">Mùa {c.season}</span>
+          </div>
+        )}
 
         <h1 className="flex flex-col" aria-label={HBAAC_FULL_NAME} style={step(1)}>
           <span aria-hidden className="font-tech text-[1.45rem] leading-[1.25] tracking-[0.09em] sm:text-4xl lg:text-[44px]">
@@ -105,7 +108,7 @@ export function Hero({ c, phase, label }: { c: C; phase: HbaacPhase; label: stri
             </a>
           ) : phase === 'over' && c.recapVideoUrl ? (
             <a href="#recap" className={PRIMARY}>
-              Xem recap mùa {c.season}
+              Recap HBAAC {c.season}
             </a>
           ) : (
             <span className="inline-flex min-h-[54px] items-center rounded-full bg-white/10 px-7 text-base font-bold ring-1 ring-white/25">
@@ -281,16 +284,10 @@ export function Register({ c, now, tone }: { c: C; now: number; tone: Tone }) {
 // --- A2 · Nhà tài trợ & đồng hành ---------------------------------------------------
 
 export function Sponsors({ c, tone }: { c: C; tone: Tone }) {
-  const count = new Set([...c.sponsorTiers.flatMap((t) => t.logos), ...c.patrons].map((l) => l.name.toLowerCase())).size;
   return (
     <Section id="sponsors" tone={tone} className="md:!pb-14 md:!pt-16">
       <div className="mb-8 flex flex-col items-center gap-2 text-center">
         <h2 className={`${TECH} text-2xl tracking-[0.17em] sm:text-[30px]`}><TechText text="Nhà tài trợ & đồng hành" /></h2>
-        {count > 1 && (
-          <p className="text-[15px] text-hbaac-lilac">
-            {count} đơn vị đã đồng hành cùng HBAAC {c.season}
-          </p>
-        )}
       </div>
       <div className="flex flex-col gap-6 md:gap-[22px]">
         {c.sponsorTiers.map((t, i) => (

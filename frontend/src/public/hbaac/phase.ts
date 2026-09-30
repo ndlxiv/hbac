@@ -37,7 +37,7 @@ export function vnClock(s: string): string {
   return m && `${m[1]}:${m[2]}` !== '00:00' ? `${m[1]}:${m[2]}` : '';
 }
 
-/** The pill in the banner: what a visitor needs to know first. */
+/** The pill in the banner: what a visitor needs to know first. None once the season is over. */
 export function phaseLabel(c: Pick<CompetitionContent, 'opensAt' | 'closesAt' | 'season'>, phase: HbaacPhase, now: number): string {
   switch (phase) {
     case 'before':
@@ -47,7 +47,7 @@ export function phaseLabel(c: Pick<CompetitionContent, 'opensAt' | 'closesAt' | 
     case 'running':
       return 'Đã đóng đơn · các vòng thi đang diễn ra';
     case 'over':
-      return `Mùa ${c.season} đã khép lại`;
+      return '';
   }
 }
 
