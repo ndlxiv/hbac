@@ -28,9 +28,9 @@ function useSwipe(onPrev: () => void, onNext: () => void) {
 }
 
 /**
- * The pictures beside the introduction: one large, the others as thumbnails.
- * Never moves by itself (a moving picture competes with the text being read);
- * arrows, thumbnails, swipes and the arrow keys move it.
+ * The pictures beside the introduction: one at a time, with no thumbnails or
+ * caption over it (decided 30/09/2026). Never moves by itself (a moving picture
+ * competes with the text being read); arrows, swipes and the arrow keys move it.
  */
 export function PhotoCarousel({ photos }: { photos: CaptionedImage[] }) {
   const [i, setI] = useState(0);
@@ -43,7 +43,6 @@ export function PhotoCarousel({ photos }: { photos: CaptionedImage[] }) {
 
   return (
     <div
-      className="flex flex-col gap-3"
       role="region"
       aria-roledescription="carousel"
       aria-label="Ảnh cuộc thi"
@@ -64,11 +63,6 @@ export function PhotoCarousel({ photos }: { photos: CaptionedImage[] }) {
             <Pic image={p.image} alt={k === i ? p.caption || `Ảnh ${k + 1}` : ''} sizes="(min-width: 768px) 640px, 100vw" widths={[640, 960]} className="h-full w-full object-cover" />
           </div>
         ))}
-        {cur.caption && (
-          <p key={i} className="hbaac-caption absolute bottom-3 left-3 max-w-[80%] rounded-lg bg-hbaac-ink/80 px-3 py-1.5 text-xs font-semibold sm:text-sm" aria-live="polite">
-            {cur.caption}
-          </p>
-        )}
         {n > 1 && (
           <>
             <span className="absolute right-3 top-3 rounded-full bg-hbaac-ink/80 px-2.5 py-1 text-xs font-bold tabular-nums">
@@ -83,24 +77,6 @@ export function PhotoCarousel({ photos }: { photos: CaptionedImage[] }) {
           </>
         )}
       </div>
-      {n > 1 && (
-        <div className="grid grid-cols-4 gap-2 sm:gap-3">
-          {photos.slice(0, 8).map((p, k) => (
-            <button
-              key={p.image + k}
-              type="button"
-              onClick={() => setI(k)}
-              aria-label={`Xem ảnh ${k + 1}${p.caption ? `: ${p.caption}` : ''}`}
-              aria-current={k === i}
-              className={`aspect-[16/10] overflow-hidden rounded-xl transition-[opacity,box-shadow] duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
-                k === i ? 'ring-2 ring-hbaac-pink' : 'opacity-60 hover:opacity-100'
-              }`}
-            >
-              <Pic image={p.image} alt="" widths={[240]} sizes="140px" className="h-full w-full object-cover" />
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

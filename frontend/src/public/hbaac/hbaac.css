@@ -51,11 +51,6 @@
   clip-path: inset(0 0 0 0);
 }
 
-/* A caption that changes fades in with its picture. */
-.hbaac-caption {
-  animation: hbaacFade 0.4s ease-out both;
-}
-
 /* The phone menu slides down from the header. */
 .hbaac-menu {
   animation: hbaacDrop 0.22s ease-out both;
@@ -77,7 +72,6 @@
 @media (prefers-reduced-motion: reduce) {
   .hbaac-enter > *,
   .hbaac-visual,
-  .hbaac-caption,
   .hbaac-menu {
     animation: none;
   }

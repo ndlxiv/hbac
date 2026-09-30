@@ -68,7 +68,7 @@ export function HbaacExtraCards({ draft, set }: { draft: CompetitionContent; set
         />
       </Card>
 
-      <CaptionedList title="Ảnh cạnh phần giới thiệu" items={draft.photos} max={L.photos} onChange={(photos) => set({ photos })} />
+      <CaptionedList title="Ảnh cạnh phần giới thiệu" captionLabel="Mô tả ảnh (không hiện trên ảnh, dành cho trình đọc màn hình)" items={draft.photos} max={L.photos} onChange={(photos) => set({ photos })} />
       <CaptionedList title="Đơn vị tổ chức" captionLabel="Tên đơn vị" items={draft.organizers} max={L.organizers} onChange={(organizers) => set({ organizers })} />
 
       <Card title="Bảo trợ chuyên môn">
