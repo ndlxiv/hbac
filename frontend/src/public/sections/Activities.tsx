@@ -26,8 +26,8 @@ export function Activities() {
   return (
     <section id="activities" className="scroll-mt-20 bg-slate-50 py-16 md:py-24 dark:bg-navy-950">
       <div className="mx-auto w-full max-w-[1328px] px-4 md:px-6">
-        <p className="text-xs font-bold uppercase tracking-widest text-brand-600 dark:text-brand-400">Hoạt động</p>
-        <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 md:text-4xl dark:text-white">
+        <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">Hoạt động</p>
+        <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 md:text-4xl lg:text-[42px] lg:leading-[1.15] dark:text-white">
           CLB làm gì?
         </h2>
 

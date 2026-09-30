@@ -21,7 +21,7 @@ const LINKS = [
   { to: publicPaths.competition, label: 'Cuộc thi HBAAC' },
 ];
 
-const HEADING = 'mb-4 text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500';
+const HEADING = 'mb-4 text-xs font-bold uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500';
 const LINK = 'hover:text-brand-600 dark:hover:text-brand-400';
 
 export function PublicFooter() {

@@ -398,6 +398,12 @@ html.dark {
   animation-duration: 280ms;
   animation-timing-function: ease-out;
 }
+/* The club pages set text in Be Vietnam Pro and headings in Plus Jakarta Sans,
+   as in the Claude Design mock (Plan AO). */
+.club-site :where(h1, h2, h3, h4) {
+  font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
 /* Between the club pages and HBAAC (Plan AO) the logo glides from one header
    to the other while the rest cross-fades. Hidden copies (display: none) are
    not captured, so the light and dark logo can share the name. */

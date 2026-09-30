@@ -110,7 +110,7 @@ export function PublicHeader() {
         <Link to={publicPaths.home} className="flex items-center gap-2.5">
           <img src="/logo/ava.webp" alt="" width={40} height={40} decoding="async" className="vt-logo h-10 w-10 rounded-full dark:hidden" />
           <img src="/logo/ava-white.webp" alt="" width={40} height={40} decoding="async" className="vt-logo hidden h-10 w-10 rounded-full dark:block" />
-          <span className="text-lg font-bold tracking-tight text-slate-800 dark:text-white">HBAC</span>
+          <span className="font-display text-lg font-extrabold tracking-tight text-slate-800 dark:text-white">HBAC</span>
         </Link>
 
         <nav className="hidden items-center gap-6 md:flex lg:gap-8">

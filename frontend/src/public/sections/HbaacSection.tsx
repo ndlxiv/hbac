@@ -32,10 +32,10 @@ export default function HbaacSection() {
 
       <div className="relative mx-auto grid w-full max-w-[1328px] items-center gap-10 px-4 md:px-6 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-brand-300">Cuộc thi thường niên</p>
-          <h2 className="mt-2 text-3xl font-bold tracking-tight text-white md:text-4xl">HBAAC</h2>
+          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-brand-300">Cuộc thi thường niên</p>
+          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-white md:text-4xl lg:text-[42px] lg:leading-[1.15]">HBAAC</h2>
           <p className="mt-1 text-lg font-semibold text-brand-100 md:text-xl">HUST Business Analytics &amp; AI Challenge</p>
-          {t.tagline && <p className="mt-4 max-w-xl text-base leading-relaxed text-brand-100/90 md:text-lg">{t.tagline}</p>}
+          {t.tagline && <p className="mt-4 max-w-xl text-base leading-relaxed text-brand-100/90 md:text-[17px]">{t.tagline}</p>}
 
           {t.stats.length > 0 && (
             <dl className="mt-7 grid max-w-xl grid-cols-2 gap-3">
@@ -43,7 +43,7 @@ export default function HbaacSection() {
                 <div key={i} data-reveal className="rounded-2xl bg-white/5 p-4 ring-1 ring-white/10">
                   <dt className="sr-only">{s.label}</dt>
                   <dd>
-                    <span className="block text-2xl font-bold tabular-nums text-white md:text-3xl">
+                    <span className="block font-display text-2xl font-extrabold tabular-nums text-white md:text-3xl">
                       <CountUp value={s.value} />
                     </span>
                     <span className="mt-1 block text-xs text-brand-100/80 md:text-sm">{s.label}</span>
@@ -60,7 +60,7 @@ export default function HbaacSection() {
               onPointerEnter={warm}
               onTouchStart={warm}
               onFocus={warm}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-navy-900 transition-transform hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-base font-bold text-navy-900 transition-transform hover:scale-[1.02] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               <Trophy size={16} /> Khám phá HBAAC <ArrowRight size={16} />
             </Link>
@@ -69,7 +69,7 @@ export default function HbaacSection() {
                 href={t.registerUrl}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-5 py-3 text-sm font-bold text-white ring-1 ring-white/25 transition hover:bg-white/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-6 py-3.5 text-base font-bold text-white ring-1 ring-white/25 transition hover:bg-white/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
               >
                 Đăng ký dự thi <ExternalLink size={15} />
               </a>

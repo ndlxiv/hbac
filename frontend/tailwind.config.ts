@@ -34,6 +34,9 @@ export default {
         // HBAAC headings (Plan AN). Michroma has no Vietnamese letters: English only.
         tech: ['Michroma', '"Plus Jakarta Sans Variable"', 'sans-serif'],
         script: ['"Great Vibes"', 'cursive'],
+        // The club's public pages (Plan AO, as in the Claude Design mock): Be Vietnam Pro for
+        // text, drawn for Vietnamese; Plus Jakarta Sans stays for headings and figures.
+        body: ['"Be Vietnam Pro"', '"Plus Jakarta Sans Variable"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
         display: ['"Plus Jakarta Sans Variable"', '"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
       },
     },

@@ -17,8 +17,8 @@ export function LatestNews() {
     <section id="news" className="mx-auto w-full max-w-[1328px] scroll-mt-20 px-4 py-16 md:px-6 md:py-24">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-brand-600 dark:text-brand-400">Tin tức</p>
-          <h2 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 md:text-4xl dark:text-white">
+          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">Tin tức</p>
+          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 md:text-4xl lg:text-[42px] lg:leading-[1.15] dark:text-white">
             Mới nhất từ HBAC
           </h2>
         </div>

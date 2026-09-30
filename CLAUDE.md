@@ -725,6 +725,10 @@ page's HBAAC part included (`sections/HbaacSection.tsx`, loaded apart, the final
 photo); only the menu's HBAAC pill and the HBAAC page itself wear HBAAC's colours. Links between the pages use React Router's
 `viewTransition` (the logo glides, `.vt-logo`; off under reduced motion) and warm the
 HBAAC page on pointer, touch or focus (`public/hbaac-warm.ts`).
+Type on the club pages follows the Claude Design mock: Be Vietnam Pro for text
+(self-hosted, Latin and Vietnamese, 400/600/700, `font-body` on `PublicLayout`),
+Plus Jakarta Sans for headings, the wordmark and figures (`.club-site :where(h1…h4)`,
+`font-display`); the member area and the HBAAC page keep their own faces.
 
 ### Writing articles (Plan X5)
 

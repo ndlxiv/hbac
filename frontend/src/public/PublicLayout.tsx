@@ -1,3 +1,11 @@
+// The club pages' text face (Plan AO, as in the mock): Latin and Vietnamese only,
+// three weights; the files download only when text in them is on screen.
+import '@fontsource/be-vietnam-pro/latin-400.css';
+import '@fontsource/be-vietnam-pro/vietnamese-400.css';
+import '@fontsource/be-vietnam-pro/latin-600.css';
+import '@fontsource/be-vietnam-pro/vietnamese-600.css';
+import '@fontsource/be-vietnam-pro/latin-700.css';
+import '@fontsource/be-vietnam-pro/vietnamese-700.css';
 import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { PublicFooter } from './components/PublicFooter';
@@ -40,7 +48,7 @@ export function PublicLayout() {
   const hbaac = pathname === publicPaths.competition;
 
   return (
-    <div className={`min-h-app flex flex-col ${hbaac ? 'bg-hbaac-ink' : 'bg-white dark:bg-navy-900'}`}>
+    <div className={`min-h-app flex flex-col ${hbaac ? 'bg-hbaac-ink' : 'club-site bg-white font-body dark:bg-navy-900'}`}>
       {hbaac ? (
         <Suspense fallback={null}>
           <HbaacHeader />
