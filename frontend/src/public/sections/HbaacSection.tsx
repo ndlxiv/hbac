@@ -26,8 +26,8 @@ export default function HbaacSection() {
     <section id="hbaac" className="relative scroll-mt-20 overflow-hidden bg-gradient-to-br from-navy-900 via-navy-800 to-brand-800 py-16 md:py-24">
       {/* Decorative only, as in the home page's first screen. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-20">
-        <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-brand-400 blur-3xl" />
-        <div className="absolute -bottom-32 left-0 h-80 w-80 rounded-full bg-brand-500 blur-3xl" />
+        <div className="absolute -right-40 -top-40 h-[26rem] w-[26rem] bg-[radial-gradient(circle,#38bdf8_0%,rgba(56,189,248,0)_68%)]" />
+        <div className="absolute -bottom-48 left-0 h-[28rem] w-[28rem] bg-[radial-gradient(circle,#0ea5e9_0%,rgba(14,165,233,0)_68%)]" />
       </div>
 
       <div className="relative mx-auto grid w-full max-w-[1328px] items-center gap-10 px-4 md:px-6 lg:grid-cols-[1fr_1.05fr] lg:gap-14">

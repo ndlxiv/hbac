@@ -24,8 +24,8 @@ export function Hero() {
     <section id="hero" className="min-h-hero relative flex items-center overflow-hidden bg-gradient-to-br from-navy-900 via-navy-800 to-brand-800">
       {/* Decorative only — hidden from assistive tech and never carrying meaning. */}
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-20">
-        <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-brand-400 blur-3xl" />
-        <div className="absolute -bottom-32 right-0 h-80 w-80 rounded-full bg-brand-500 blur-3xl" />
+        <div className="absolute -left-40 -top-40 h-[26rem] w-[26rem] bg-[radial-gradient(circle,#38bdf8_0%,rgba(56,189,248,0)_68%)]" />
+        <div className="absolute -bottom-48 right-0 h-[28rem] w-[28rem] bg-[radial-gradient(circle,#0ea5e9_0%,rgba(14,165,233,0)_68%)]" />
       </div>
       <Suspense fallback={null}>
         <DolphinSchool />

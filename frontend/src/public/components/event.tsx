@@ -37,8 +37,8 @@ export function EventHero({
     <section className="min-h-hero relative flex items-center overflow-hidden bg-gradient-to-br from-navy-900 via-navy-800 to-brand-700">
       <div aria-hidden className="event-grid pointer-events-none absolute inset-0" />
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-20">
-        <div className="absolute -right-20 -top-20 h-72 w-72 rounded-full bg-brand-400 blur-3xl" />
-        <div className="absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-brand-500 blur-3xl" />
+        <div className="absolute -right-36 -top-36 h-[26rem] w-[26rem] bg-[radial-gradient(circle,#38bdf8_0%,rgba(56,189,248,0)_68%)]" />
+        <div className="absolute -bottom-40 -left-32 h-[24rem] w-[24rem] bg-[radial-gradient(circle,#0ea5e9_0%,rgba(14,165,233,0)_68%)]" />
       </div>
 
       <div className="relative mx-auto w-full max-w-5xl px-4 py-16 text-center md:px-6 md:py-20">

@@ -353,7 +353,7 @@ export function Agenda({ c, now, tone }: { c: C; now: number; tone: Tone }) {
                 than a picture: a dot grid, a glow, and the numeral in neon. */}
             <div aria-hidden className="relative flex h-[150px] items-end justify-between overflow-hidden bg-gradient-to-br from-hbaac-line/60 via-hbaac-card to-hbaac-deep px-[26px] pb-4 md:h-[170px]">
               <span className="event-grid absolute inset-0 opacity-70" />
-              <span className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-hbaac-pink/25 blur-3xl" />
+              <span className="absolute -right-24 -top-32 h-80 w-80 bg-[radial-gradient(circle,rgba(255,62,165,0.25)_0%,rgba(255,62,165,0)_68%)]" />
               <span className="relative font-tech text-xs tracking-[0.3em] text-hbaac-lilac">ROUND</span>
               <span className="relative bg-gradient-to-br from-white via-hbaac-pale to-hbaac-pink bg-clip-text font-tech text-[88px] leading-none text-transparent [filter:drop-shadow(0_0_18px_rgba(255,62,165,0.45))] md:text-[104px]">
                 {String(i + 1).padStart(2, '0')}
