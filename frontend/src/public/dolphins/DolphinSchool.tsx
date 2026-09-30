@@ -29,17 +29,15 @@ function draw(ctx: CanvasRenderingContext2D, s: School, sprite: HTMLCanvasElemen
   ctx.clearRect(0, 0, s.w, s.h);
   const box = sprite.width / dpr;
   for (const d of s.dolphins) {
-    const heading = Math.atan2(d.vy, d.vx);
     // A small beat of the body as it swims.
-    const beat = Math.sin(s.time * 7 + d.phase) * 0.08;
+    const beat = Math.sin(s.time * 7 + d.phase) * 0.06;
     const k = d.size / SPRITE;
     ctx.save();
     ctx.globalAlpha = d.alpha;
     ctx.translate(d.x, d.y);
-    ctx.rotate(heading + beat);
-    // Swimming left, it rolls over so its back stays up.
-    if (Math.cos(heading) < 0) ctx.scale(k, -k);
-    else ctx.scale(k, k);
+    ctx.rotate(d.angle + beat);
+    // Heading left, it rolls over (flip eases from 1 to −1) so its back stays up.
+    ctx.scale(k, k * d.flip);
     ctx.drawImage(sprite, -box / 2, -box / 2, box, box);
     ctx.restore();
   }
@@ -76,8 +74,12 @@ export default function DolphinSchool() {
 
     const fit = () => {
       const w = host.clientWidth, h = host.clientHeight;
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
+      // Setting a canvas's size clears it: only when the size really changed.
+      const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+      if (canvas.width !== cw || canvas.height !== ch) {
+        canvas.width = cw;
+        canvas.height = ch;
+      }
       if (!school) school = createSchool(schoolSize(w), w, h);
       else resize(school, w, h);
       if (still) {

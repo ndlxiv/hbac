@@ -10,7 +10,11 @@ function seeded(seed = 7) {
   };
 }
 
-const one = (x: number, y: number, vx = 60, vy = 0): Dolphin => ({ x, y, vx, vy, size: 24, alpha: 0.5, phase: 0 });
+const one = (x: number, y: number, vx = 60, vy = 0): Dolphin => {
+  const angle = Math.atan2(vy, vx);
+  const face = Math.cos(angle) < 0 ? -1 : 1;
+  return { x, y, vx, vy, size: 24, alpha: 0.5, phase: 0, angle, face, flip: face, wander: 0 };
+};
 const world = (dolphins: Dolphin[], w = 1200, h = 800): School => ({ w, h, dolphins, bubbles: [], pointer: null, time: 0 });
 const run = (s: School, seconds: number, rand = seeded()) => {
   for (let t = 0; t < seconds; t += 1 / 60) step(s, 1 / 60, rand);
@@ -101,6 +105,46 @@ describe('the pointer', () => {
     burst(s, 1000, 700, seeded());
     expect(d.vx).toBe(60);
     expect(d.vy).toBe(0);
+  });
+});
+
+describe('what is drawn', () => {
+  it('turns no faster than its turning rate, even pushed straight back', () => {
+    const d = one(600, 400, 100, 0);
+    const s = world([d]);
+    s.pointer = { x: 660, y: 400, still: 0 }; // right ahead of it
+    const before = Math.atan2(d.vy, d.vx);
+    step(s, 1 / 60, seeded());
+    const after = Math.atan2(d.vy, d.vx);
+    expect(Math.abs(after - before)).toBeLessThanOrEqual(TUNING.maxTurn / 60 + 1e-9);
+  });
+
+  it('does not roll back and forth while heading straight up or down', () => {
+    // Swimming up with its heading wavering either side of vertical.
+    const d = one(600, 700, 2, -90);
+    const s = world([d]);
+    let rolls = 0;
+    let face = d.face;
+    for (let i = 0; i < 240; i++) {
+      d.vx = (i % 2 ? 4 : -4);
+      d.vy = -90;
+      step(s, 1 / 60, seeded(i));
+      if (d.face !== face) rolls++;
+      face = d.face;
+    }
+    expect(rolls).toBe(0);
+  });
+
+  it('rolls over gradually when it does turn round', () => {
+    const d = one(600, 400, 90, 0);
+    const s = world([d]);
+    d.vx = -90; // now heading left
+    step(s, 1 / 60, seeded());
+    step(s, 1 / 60, seeded());
+    expect(d.flip).toBeGreaterThan(-1);
+    run(s, 1);
+    expect(d.face).toBe(-1);
+    expect(d.flip).toBe(-1);
   });
 });
 

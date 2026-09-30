@@ -16,6 +16,14 @@ export interface Dolphin {
   alpha: number;
   /** Offset of its swimming beat. */
   phase: number;
+  /** The heading drawn, which follows the velocity at a turning rate. */
+  angle: number;
+  /** Which way up it swims: 1 heading right, -1 heading left (it changes only past a margin). */
+  face: 1 | -1;
+  /** Its roll between the two, -1…1, so turning round is a roll, not a flicker. */
+  flip: number;
+  /** Where its idle wander points; drifts slowly rather than jumping every frame. */
+  wander: number;
 }
 
 export interface Bubble {
@@ -66,7 +74,25 @@ export const TUNING = {
   burstR: 280,
   burstV: 340,
   wander: 26,
+  /** No single push stronger than this, px/s². */
+  maxForce: 700,
+  /** How fast a swimmer may turn, rad/s: it arcs round instead of reversing on the spot. */
+  maxTurn: 3.2,
+  /** How fast the drawing follows a sudden change (a scare), rad/s. */
+  drawTurn: 9,
+  /** Rolls over only once clearly heading the other way (cos of the heading). */
+  faceMargin: 0.3,
+  /** Roll speed, full turns per second. */
+  roll: 3.5,
 } as const;
+
+/** a − b, the short way round, in (−π, π]. */
+function turn(a: number, b: number): number {
+  let d = (a - b) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d <= -Math.PI) d += Math.PI * 2;
+  return d;
+}
 
 type Rand = () => number;
 
@@ -82,6 +108,7 @@ export function createSchool(n: number, w: number, h: number, rand: Rand = Math.
     const lead = i % 11 === 0;
     const a = rand() * Math.PI * 2;
     const s = 50 + rand() * 30;
+    const face = Math.cos(a) < 0 ? -1 : 1;
     dolphins.push({
       x: 40 + rand() * Math.max(1, w - 80),
       y: 40 + rand() * Math.max(1, h - 80),
@@ -90,6 +117,10 @@ export function createSchool(n: number, w: number, h: number, rand: Rand = Math.
       size: lead ? 40 + rand() * 6 : 20 + rand() * 12,
       alpha: lead ? 0.85 : 0.32 + rand() * 0.25,
       phase: rand() * Math.PI * 2,
+      angle: a,
+      face,
+      flip: face,
+      wander: rand() * Math.PI * 2,
     });
   }
   return { w, h, dolphins, bubbles: [], pointer: null, time: 0 };
@@ -170,19 +201,29 @@ export function step(s: School, dtIn: number, rand: Rand = Math.random): void {
       }
     }
 
-    fx += (rand() - 0.5) * T.wander * 2;
-    fy += (rand() - 0.5) * T.wander * 2;
+    // A wander that drifts, so the heading does not shiver frame to frame.
+    d.wander += (rand() - 0.5) * 5 * dt;
+    fx += Math.cos(d.wander) * T.wander;
+    fy += Math.sin(d.wander) * T.wander;
+    const f = Math.hypot(fx, fy);
+    if (f > T.maxForce) {
+      fx = (fx / f) * T.maxForce;
+      fy = (fy / f) * T.maxForce;
+    }
     ax[i] = fx;
     ay[i] = fy;
   });
 
   ds.forEach((d, i) => {
-    d.vx += ax[i]! * dt;
-    d.vy += ay[i]! * dt;
-    const sp = Math.hypot(d.vx, d.vy) || 0.01;
-    const clamped = Math.min(T.maxSpeed, Math.max(T.minSpeed, sp));
-    d.vx = (d.vx / sp) * clamped;
-    d.vy = (d.vy / sp) * clamped;
+    // Turn at most maxTurn: a push against its course makes it arc round. Without
+    // this the velocity shrank through zero and came back reversed in one frame.
+    const from = Math.atan2(d.vy, d.vx);
+    const nvx = d.vx + ax[i]! * dt, nvy = d.vy + ay[i]! * dt;
+    const lim = T.maxTurn * dt;
+    const heading = from + Math.min(lim, Math.max(-lim, turn(Math.atan2(nvy, nvx), from)));
+    const sp = Math.min(T.maxSpeed, Math.max(T.minSpeed, Math.hypot(nvx, nvy)));
+    d.vx = Math.cos(heading) * sp;
+    d.vy = Math.sin(heading) * sp;
     d.x += d.vx * dt;
     d.y += d.vy * dt;
     // Never out of the screen, whatever pushed it.
@@ -190,6 +231,16 @@ export function step(s: School, dtIn: number, rand: Rand = Math.random): void {
     if (d.x > s.w) { d.x = s.w; d.vx = -Math.abs(d.vx); }
     if (d.y < 0) { d.y = 0; d.vy = Math.abs(d.vy); }
     if (d.y > s.h) { d.y = s.h; d.vy = -Math.abs(d.vy); }
+
+    // What is drawn: the heading eased in, and a roll only past the margin.
+    const want = Math.atan2(d.vy, d.vx);
+    const dl = T.drawTurn * dt;
+    d.angle += Math.min(dl, Math.max(-dl, turn(want, d.angle)));
+    const c = Math.cos(d.angle);
+    if (c > T.faceMargin) d.face = 1;
+    else if (c < -T.faceMargin) d.face = -1;
+    const r = T.roll * 2 * dt;
+    d.flip += Math.min(r, Math.max(-r, d.face - d.flip));
   });
 
   if (p) p.still += dt;
