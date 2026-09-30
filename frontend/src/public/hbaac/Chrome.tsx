@@ -21,6 +21,8 @@ const NAV: Array<{ id: HbaacPart; label: string }> = [
 ];
 
 const LOGO = '/logo/ava-white.webp';
+/** The club's logo on its white disc (the favicon), clear on this page's dark ground. */
+const CLUB_BADGE = '/logo/icon-96.png';
 
 export function HbaacHeader() {
   const { content } = usePublicSiteContent();
@@ -109,15 +111,16 @@ export function HbaacHeader() {
               Đăng ký dự thi
             </a>
           )}
+          {/* The way back to the club is the club's own logo (decided 30/09/2026); in the
+              view transition it glides to where the club's header keeps it. */}
           <Link
             to={publicPaths.home}
             viewTransition
             aria-label="HBAC, trang chủ câu lạc bộ"
-            className={`hidden h-11 items-center justify-center rounded-full px-5 text-center text-sm font-bold text-white transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:inline-flex ${
-              register ? 'ring-1 ring-inset ring-white/40 hover:bg-white/10' : 'bg-hbaac-hot'
-            }`}
+            className="hidden items-center gap-2.5 rounded-full py-1 pl-1 pr-3 transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:flex"
           >
-            HBAC
+            <img src={CLUB_BADGE} alt="" width={40} height={40} decoding="async" className="vt-logo h-10 w-10 rounded-full" />
+            <span className="font-display text-lg font-extrabold tracking-tight text-white">HBAC</span>
           </Link>
           <button
             type="button"
@@ -163,9 +166,10 @@ export function HbaacHeader() {
             to={publicPaths.home}
             viewTransition
             aria-label="HBAC, trang chủ câu lạc bộ"
-            className={`mt-3 flex min-h-12 items-center justify-center rounded-full text-base font-bold text-white ${register ? 'ring-1 ring-inset ring-white/40' : 'bg-hbaac-hot'}`}
+            className="mt-3 flex min-h-12 items-center justify-center gap-2.5 rounded-full text-white ring-1 ring-inset ring-white/25"
           >
-            HBAC
+            <img src={CLUB_BADGE} alt="" width={32} height={32} loading="lazy" decoding="async" className="h-8 w-8 rounded-full" />
+            <span className="font-display text-base font-extrabold tracking-tight">HBAC</span>
           </Link>
         </nav>
       )}
