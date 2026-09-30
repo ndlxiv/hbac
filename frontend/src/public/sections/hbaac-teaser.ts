@@ -18,7 +18,8 @@ export function hbaacTeaser(c: CompetitionContent, now: number): HbaacTeaser {
   return {
     tagline: c.tagline.trim(),
     stats: c.stats.filter((s) => s.value.trim() && s.label.trim()).slice(0, 4),
-    image: c.keyVisual,
+    // The finalists, judges and organisers together (decided 30/09/2026); the key visual only as a last resort.
+    image: c.recapPoster || c.photos[0]?.image || c.keyVisual,
     registerUrl: open && c.registerUrl ? c.registerUrl : null,
   };
 }

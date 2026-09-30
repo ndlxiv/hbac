@@ -25,6 +25,13 @@ describe('hbaacTeaser', () => {
     expect(t.image).toBe(c.keyVisual);
   });
 
+  it('shows the group photo when there is one', () => {
+    const poster = 'img/ffffffffffffffffffffffffffffffff.jpg';
+    const photo = 'img/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.jpg';
+    expect(hbaacTeaser({ ...c, recapPoster: poster, photos: [{ image: photo, caption: '' }] }, 0).image).toBe(poster);
+    expect(hbaacTeaser({ ...c, recapPoster: '', photos: [{ image: photo, caption: '' }] }, 0).image).toBe(photo);
+  });
+
   it('offers the form only while sign-ups are open', () => {
     expect(hbaacTeaser(c, vnTime('2026-05-10T10:00')).registerUrl).toBe('https://forms.gle/abc');
     expect(hbaacTeaser(c, vnTime('2026-04-20T10:00')).registerUrl).toBeNull();

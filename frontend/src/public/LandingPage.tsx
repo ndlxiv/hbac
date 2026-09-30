@@ -50,7 +50,7 @@ export function LandingPage() {
       <Hero />
       <About />
       <Activities />
-      <Suspense fallback={<div aria-hidden className="min-h-[640px] bg-hbaac-ink" />}>
+      <Suspense fallback={<div aria-hidden className="min-h-[640px] bg-navy-900" />}>
         <HbaacSection />
       </Suspense>
       <LatestNews />
