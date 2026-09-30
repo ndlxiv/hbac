@@ -8,10 +8,11 @@ describe('image variants (Plan AE 2.2)', () => {
     expect(resized('//evil.example/x.png', 480)).toBeNull();
     expect(resized('/cdn-cgi/image/width=1/x.png', 480)).toBeNull();
   });
-  it('lists the copies, then the original', () => {
-    expect(srcSetFor('/api/public/media/img/a.webp', [480, 800])).toBe(
-      '/cdn-cgi/image/width=480,quality=80,format=auto,fit=scale-down/api/public/media/img/a.webp 480w, /cdn-cgi/image/width=800,quality=80,format=auto,fit=scale-down/api/public/media/img/a.webp 800w, /api/public/media/img/a.webp 1600w',
-    );
+  it('lists the copies, the largest a copy at the width of the original, never the original', () => {
+    const c = (w: number) => `/cdn-cgi/image/width=${w},quality=80,format=auto,fit=scale-down/api/public/media/img/a.webp ${w}w`;
+    expect(srcSetFor('/api/public/media/img/a.webp', [480, 800])).toBe([c(480), c(800), c(1600)].join(', '));
+    expect(srcSetFor('/api/public/media/img/a.webp', [960, 1600, 480], 2048)).toBe([c(480), c(960), c(1600), c(2048)].join(', '));
+    expect(srcSetFor('/api/public/media/img/a.webp', [480])).not.toMatch(/(^|, )\/api\/public/);
     expect(srcSetFor('https://example.com/a.jpg', [480])).toBeUndefined();
   });
 });

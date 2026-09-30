@@ -16,10 +16,18 @@ export function resized(url: string, width: number): string | null {
   return own(url) ? `/cdn-cgi/image/width=${width},quality=80,format=auto,fit=scale-down${url}` : null;
 }
 
-/** srcset for a picture shown at up to `widths`, the original last; undefined for an outside picture. */
+/**
+ * srcset for a picture shown at up to `widths`, and the largest a copy at the
+ * original's width, never the original itself: an original is a JPEG straight
+ * from the camera (2048 px, ~350 KB), its copy the same size in AVIF or WebP at a
+ * third of that. Phones and Retina screens asked for the largest entry and so
+ * downloaded every original (3.4 MB on the HBAAC page, 30/09/2026). The original
+ * is shown only if the copies fail (`dropVariants`). Undefined for an outside picture.
+ */
 export function srcSetFor(url: string, widths: readonly number[], originalWidth = 1600): string | undefined {
   if (!own(url)) return undefined;
-  return [...widths.map((w) => `${resized(url, w)} ${w}w`), `${url} ${originalWidth}w`].join(', ');
+  const all = [...new Set([...widths, originalWidth])].sort((a, b) => a - b);
+  return all.map((w) => `${resized(url, w)} ${w}w`).join(', ');
 }
 
 /** onError: the copies failed (transformations off), so show the original. */
