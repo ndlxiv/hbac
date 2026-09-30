@@ -41,6 +41,10 @@
 .hbaac-img.is-loaded {
   opacity: 1;
 }
+/* In the viewer the sharp copy lands on a preview already there: a short fade. */
+.hbaac-img.hbaac-quick {
+  transition-duration: 0.2s;
+}
 
 /* The rounds' progress line draws itself when it scrolls into view. */
 .hbaac-fill {

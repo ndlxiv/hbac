@@ -1,12 +1,44 @@
-import type { CaptionedImage } from '@hbac/contract';
+import { mediaUrl, type CaptionedImage } from '@hbac/contract';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { srcSetFor } from '../../lib/image-variants';
 import { revealDelay } from '../components/motion';
 import { Pic } from './ui';
 
 const ARROW =
   'flex h-11 w-11 items-center justify-center rounded-full bg-hbaac-ink/75 text-white backdrop-blur transition-colors hover:bg-hbaac-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
+
+/** The full-screen viewer's picture: the same copies and sizes wherever it is asked for, so a picture loaded ahead is the one shown. */
+const BIG = { widths: [960, 1600], sizes: '100vw' } as const;
+const preloaded = new Set<string>();
+
+/** Starts downloading a picture as the viewer will show it; each picture once. */
+function preloadBig(image: string | undefined) {
+  if (!image || preloaded.has(image) || typeof Image === 'undefined') return;
+  preloaded.add(image);
+  const src = mediaUrl(image);
+  const img = new Image();
+  img.decoding = 'async';
+  img.sizes = BIG.sizes;
+  const set = srcSetFor(src, BIG.widths);
+  if (set) img.srcset = set;
+  img.src = src;
+}
+
+/** A click beside the picture: on the frame itself, or on the empty part of a picture fitted with object-contain. */
+function besidePicture(e: React.MouseEvent): boolean {
+  const t = e.target as HTMLElement;
+  if (t === e.currentTarget) return true;
+  if (!(t instanceof HTMLImageElement) || !t.naturalWidth) return false;
+  const r = t.getBoundingClientRect();
+  const k = Math.min(r.width / t.naturalWidth, r.height / t.naturalHeight);
+  const w = t.naturalWidth * k;
+  const h = t.naturalHeight * k;
+  const x = r.left + (r.width - w) / 2;
+  const y = r.top + (r.height - h) / 2;
+  return e.clientX < x || e.clientX > x + w || e.clientY < y || e.clientY > y + h;
+}
 
 /** Left and right swipes on a touch screen; taps and vertical scrolls pass through. */
 function useSwipe(onPrev: () => void, onNext: () => void) {
@@ -86,6 +118,12 @@ export function PhotoCarousel({ photos }: { photos: CaptionedImage[] }) {
  */
 export function MomentsGrid({ moments }: { moments: CaptionedImage[] }) {
   const [open, setOpen] = useState<number | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  // The copy a tile already shows, drawn at once in the viewer while the sharp one loads.
+  const previewOf = (k: number) => {
+    const img = grid.current?.querySelectorAll('img')[k];
+    return img?.complete && img.naturalWidth ? img.currentSrc || undefined : undefined;
+  };
   const [lead, ...rest] = moments;
   if (!lead) return null;
   const side = rest.slice(0, 2);
@@ -96,6 +134,10 @@ export function MomentsGrid({ moments }: { moments: CaptionedImage[] }) {
       key={m.image + k}
       type="button"
       onClick={() => setOpen(k)}
+      // Pointing at, touching or tabbing to a tile starts the sharp copy downloading.
+      onPointerEnter={() => preloadBig(m.image)}
+      onPointerDown={() => preloadBig(m.image)}
+      onFocus={() => preloadBig(m.image)}
       aria-label={`Xem lớn${m.caption ? `: ${m.caption}` : ''}`}
       data-reveal
       style={revealDelay(k)}
@@ -113,7 +155,7 @@ export function MomentsGrid({ moments }: { moments: CaptionedImage[] }) {
 
   return (
     <>
-      <div className="flex flex-col gap-3.5">
+      <div ref={grid} className="flex flex-col gap-3.5">
         <div className="flex flex-col gap-3.5 md:h-[420px] md:flex-row">
           <div className="relative aspect-[16/10] overflow-hidden rounded-[22px] md:aspect-auto md:h-full md:w-[61%] md:shrink-0">
             {tile(lead, 0, 'absolute inset-0 h-full w-full', 'object-[center_62%]', '(min-width: 768px) 780px, 100vw')}
@@ -137,13 +179,29 @@ export function MomentsGrid({ moments }: { moments: CaptionedImage[] }) {
           </div>
         )}
       </div>
-      {open !== null && <Lightbox items={moments} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
+      {open !== null && <Lightbox items={moments} index={open} previewOf={previewOf} onIndex={setOpen} onClose={() => setOpen(null)} />}
     </>
   );
 }
 
-/** A full-screen viewer: Esc closes, arrows move, focus returns where it was. */
-function Lightbox({ items, index, onIndex, onClose }: { items: CaptionedImage[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
+/**
+ * A full-screen viewer: Esc closes, arrows move, focus returns where it was.
+ * It opens on the copy the page already shows (no empty frame) and the sharp one
+ * fades in over it; the pictures either side are downloaded ahead.
+ */
+function Lightbox({
+  items,
+  index,
+  previewOf,
+  onIndex,
+  onClose,
+}: {
+  items: CaptionedImage[];
+  index: number;
+  previewOf: (i: number) => string | undefined;
+  onIndex: (i: number) => void;
+  onClose: () => void;
+}) {
   const n = items.length;
   const close = useRef<HTMLButtonElement>(null);
   const prev = () => onIndex((index + n - 1) % n);
@@ -161,8 +219,14 @@ function Lightbox({ items, index, onIndex, onClose }: { items: CaptionedImage[];
     };
   }, []);
 
+  useEffect(() => {
+    preloadBig(items[(index + 1) % n]?.image);
+    preloadBig(items[(index + n - 1) % n]?.image);
+  }, [index, items, n]);
+
   const cur = items[index];
   if (!cur) return null;
+  const preview = previewOf(index);
   return createPortal(
     <div
       role="dialog"
@@ -191,8 +255,16 @@ function Lightbox({ items, index, onIndex, onClose }: { items: CaptionedImage[];
           <X size={20} />
         </button>
       </div>
-      <div className="relative flex min-h-0 flex-1 items-center justify-center px-2 pb-4 sm:px-16" {...swipe} onClick={(e) => e.target === e.currentTarget && onClose()}>
-        <Pic key={cur.image} image={cur.image} alt={cur.caption} widths={[960, 1600]} sizes="100vw" className="modal-in max-h-full max-w-full rounded-xl object-contain" />
+      <div className="relative flex min-h-0 flex-1 items-center justify-center px-2 pb-4 sm:px-16" {...swipe} onClick={(e) => besidePicture(e) && onClose()}>
+        {preview ? (
+          // Both fill the same box and fit it the same way, so the sharp copy lands exactly on the preview.
+          <div key={cur.image} className="modal-in relative h-full w-full">
+            <img src={preview} alt="" aria-hidden decoding="sync" className="absolute inset-0 h-full w-full object-contain" />
+            <Pic image={cur.image} alt={cur.caption} widths={BIG.widths} sizes={BIG.sizes} priority className="hbaac-quick absolute inset-0 h-full w-full object-contain" />
+          </div>
+        ) : (
+          <Pic key={cur.image} image={cur.image} alt={cur.caption} widths={BIG.widths} sizes={BIG.sizes} priority className="modal-in max-h-full max-w-full rounded-xl object-contain" />
+        )}
         {n > 1 && (
           <>
             <button type="button" onClick={prev} aria-label="Ảnh trước" className={`${ARROW} absolute left-3 top-1/2 hidden -translate-y-1/2 sm:flex`}>
