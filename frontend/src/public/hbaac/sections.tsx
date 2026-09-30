@@ -1,9 +1,10 @@
 import { timelineState, vnDayMonth, vnTime, type CompetitionContent } from '@hbac/contract';
-import { ExternalLink, Mail, MapPin, MessageCircle } from 'lucide-react';
+import { ArrowUpRight, ExternalLink, Mail, MapPin, MessageCircle } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { formatVnd, prizeTotal } from '../../lib/prizes';
 import { CountUp, revealDelay } from '../components/motion';
 import { PhotoCarousel } from './Gallery';
+import { messengerLink } from './links';
 import type { HbaacPhase } from './phase';
 import { vnClock, vnDate } from './phase';
 import { LogoTile, Pic, PRIMARY, SECONDARY, Section, TechText, techFont, type Tone } from './ui';
@@ -583,43 +584,72 @@ export function Finalists({ c, tone, phase }: { c: C; tone: Tone; phase: HbaacPh
 
 // --- 7 · Hỏi đáp, liên hệ ---------------------------------------------------------
 
+/** One way to reach the organisers: an icon, what it is, then the value itself. */
+function ContactRow({ icon, label, value, href, external }: { icon: ReactNode; label: string; value: ReactNode; href?: string; external?: boolean }) {
+  const body = (
+    <>
+      <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-hbaac-pink/15 text-hbaac-soft">
+        {icon}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-xs font-medium text-hbaac-dim">{label}</span>
+        <span className="text-[15px] font-semibold leading-snug text-white">{value}</span>
+      </span>
+      {href && <ArrowUpRight aria-hidden size={18} className="shrink-0 text-hbaac-dim transition-[color,transform] duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-hbaac-soft motion-reduce:transition-none" />}
+    </>
+  );
+  const box = 'flex items-center gap-3 rounded-2xl border border-hbaac-soft/15 bg-hbaac-card px-4 py-3';
+  return (
+    <li>
+      {href ? (
+        <a
+          href={href}
+          {...(external ? { target: '_blank', rel: 'noreferrer noopener' } : {})}
+          className={`group ${box} transition-colors hover:border-hbaac-soft/40 hover:bg-hbaac-line/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white`}
+        >
+          {body}
+        </a>
+      ) : (
+        <div className={box}>{body}</div>
+      )}
+    </li>
+  );
+}
+
 export function FaqContact({ c, tone }: { c: C; tone: Tone }) {
   const { mailbox, fanpageUrl, location } = c.contact;
-  const row = 'flex min-h-12 items-center gap-3 rounded-[14px] bg-hbaac-card px-4 py-3 text-[15px] font-semibold';
+  // The chat with the page itself, not its wall: a question is asked there.
+  const chat = fanpageUrl ? messengerLink(fanpageUrl) : null;
+  const [user, domain] = mailbox.split('@');
   return (
     <Section id="faq" tone={tone} className="md:!pb-12 md:!pt-[72px]">
-      <div className="grid gap-10 md:grid-cols-[minmax(0,380px)_1fr] md:gap-16">
-        <div className="flex flex-col gap-[18px]">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,432px)_1fr] lg:gap-16">
+        <div className="flex flex-col gap-4">
           <p className={`${TECH} text-sm tracking-[0.28em] text-hbaac-soft`}><TechText text="Hỏi đáp" /></p>
           <h2 className="text-balance text-3xl font-extrabold leading-[1.2] md:text-[38px]">Bạn còn thắc mắc về cuộc thi?</h2>
           {(mailbox || fanpageUrl || location) && (
             <>
               <p className="text-base leading-[1.6] text-hbaac-mist">Không thấy câu trả lời, nhắn Fanpage hoặc gửi email cho Ban tổ chức.</p>
-              <ul className="flex flex-col gap-3 pt-2">
+              <ul className="flex flex-col gap-2.5 pt-2">
                 {fanpageUrl && (
-                  <li>
-                    <a href={fanpageUrl} target="_blank" rel="noreferrer noopener" className={`${row} transition-colors hover:bg-hbaac-line/60`}>
-                      <MessageCircle size={20} className="shrink-0 text-hbaac-soft" /> Fanpage HBAC
-                    </a>
-                  </li>
+                  <ContactRow
+                    icon={<MessageCircle size={20} />}
+                    label={chat ? 'Nhắn tin qua Messenger' : 'Fanpage'}
+                    value="Fanpage HBAC"
+                    href={chat ?? fanpageUrl}
+                    external
+                  />
                 )}
                 {mailbox && (
-                  <li>
-                    <a href={`mailto:${mailbox}`} className={`${row} transition-colors hover:bg-hbaac-line/60`}>
-                      <Mail size={20} className="shrink-0 text-hbaac-soft" />
-                      {/* Breaks after the @ when it must, never inside a word. */}
-                      <span className="min-w-0">
-                        {mailbox.split('@')[0]}
-                        <wbr />@{mailbox.split('@')[1]}
-                      </span>
-                    </a>
-                  </li>
+                  <ContactRow
+                    icon={<Mail size={20} />}
+                    label="Email Ban tổ chức"
+                    // Breaks after the @ when it must, never inside a word.
+                    value={<span className="break-words text-sm">{user}<wbr />@{domain}</span>}
+                    href={`mailto:${mailbox}`}
+                  />
                 )}
-                {location && (
-                  <li className={row}>
-                    <MapPin size={20} className="shrink-0 text-hbaac-soft" /> {location}
-                  </li>
-                )}
+                {location && <ContactRow icon={<MapPin size={20} />} label="Địa điểm" value={location} />}
               </ul>
             </>
           )}
