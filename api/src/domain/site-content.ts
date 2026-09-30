@@ -216,6 +216,7 @@ function hbaacExtras(o: Obj): typeof EMPTY_HBAAC_EXTRAS {
   const mailbox = text(contact.mailbox, 'Hộp thư liên hệ', 120, false);
   if (mailbox && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mailbox)) throw badRequest('Hộp thư liên hệ: không đúng định dạng.');
   return {
+    intro: text(o.intro, 'Đoạn giới thiệu', 600, false),
     keyVisual: picture(o.keyVisual, 'Ảnh nền'),
     registerPoster: picture(o.registerPoster, 'Poster đăng ký'),
     recapPoster: picture(o.recapPoster, 'Ảnh chờ video recap'),

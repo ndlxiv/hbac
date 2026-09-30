@@ -144,6 +144,7 @@ describe('the HBAAC page parts (Plan AN)', () => {
   const img = 'img/0123456789abcdef0123456789abcdef.webp';
   const full = {
     ...c,
+    intro: 'Cuộc thi học thuật về phân tích dữ liệu và AI.',
     keyVisual: img,
     registerPoster: img,
     recapPoster: img,

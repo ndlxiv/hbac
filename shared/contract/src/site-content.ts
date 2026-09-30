@@ -170,6 +170,8 @@ export interface CompetitionContent {
   recapTitle: string;
   // Plan AN (30/09/2026). Every part below is optional: empty hides it, and
   // content saved before these existed reads as empty.
+  /** The paragraph beside the pictures, under the banner. */
+  intro: string;
   /** The banner's background picture. */
   keyVisual: string;
   /** The poster with the registration QR code, next to the form link. */
@@ -197,9 +199,10 @@ export interface CompetitionContent {
 /** The parts Plan AN added, empty: what content saved before them reads as. */
 export const EMPTY_HBAAC_EXTRAS: Pick<
   CompetitionContent,
-  | 'keyVisual' | 'registerPoster' | 'recapPoster' | 'stats' | 'photos' | 'organizers' | 'patrons' | 'sponsorTiers'
+  | 'intro' | 'keyVisual' | 'registerPoster' | 'recapPoster' | 'stats' | 'photos' | 'organizers' | 'patrons' | 'sponsorTiers'
   | 'judges' | 'training' | 'finalists' | 'moments' | 'contact'
 > = {
+  intro: '',
   keyVisual: '',
   registerPoster: '',
   recapPoster: '',
@@ -329,6 +332,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     ],
     recapVideoUrl: '',
     recapTitle: '',
+    intro: '',
     keyVisual: '',
     registerPoster: '',
     recapPoster: '',

@@ -337,6 +337,7 @@ function CompetitionTab({ data }: { data: SiteContentForEdit }) {
           <Field label="Đóng đăng ký (giờ VN)" type="datetime-local" value={draft.closesAt} onChange={(closesAt) => set({ closesAt })} />
         </div>
         <Field label="Khẩu hiệu" value={draft.tagline} max={200} onChange={(tagline) => set({ tagline })} />
+        <Field label="Đoạn giới thiệu cạnh ảnh (không bắt buộc)" value={draft.intro} max={600} multiline onChange={(intro) => set({ intro })} />
       </Card>
 
       <Card title="Ba vòng thi">
