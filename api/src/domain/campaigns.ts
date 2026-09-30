@@ -1,8 +1,7 @@
 import {
   MAX_RECIPIENTS, RECIPIENTS_PAGE, cleanRecipients, detectEmailColumn, detectNameColumn, fillTemplate, parseTable, tableFromRows, vnIso, type ParsedTable,
   type CampaignDetail, type CampaignInput, type CampaignRecipientsPage, type CampaignStatus, type CampaignSummary, type MailPreview, type Me,
-  type RecipientStatus, type RecipientsResult,
-} from '@hbac/contract';
+  type RecipientStatus, type RecipientsResult, sanitizeMailStyle, type MailStyle } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
@@ -43,6 +42,8 @@ interface CampaignRow {
   name: string;
   subject: string;
   body: string;
+  /** The mail's frame as JSON (Plan AM, migration 0032). */
+  style: string | null;
   columns: string;
   email_column: string;
   status: CampaignStatus;
@@ -84,7 +85,7 @@ export function sanitizeCampaign(input: unknown): CampaignInput {
   if (subject.length > LIMITS.subject) throw badRequest(`Tiêu đề tối đa ${LIMITS.subject} ký tự.`);
   const body = String(d.body ?? '');
   if (body.length > LIMITS.body) throw badRequest('Nội dung quá dài.');
-  return { name, subject, body };
+  return { name, subject, body, style: sanitizeMailStyle(d.style) };
 }
 
 export async function listCampaigns(env: Env): Promise<CampaignSummary[]> {
@@ -98,6 +99,7 @@ export async function getCampaign(env: Env, id: number): Promise<CampaignDetail>
   return {
     ...toSummary(r),
     body: r.body,
+    style: styleOf(r.style),
     columns,
     emailColumn: r.email_column,
     nameColumn: detectNameColumn(columns, r.email_column),
@@ -152,8 +154,8 @@ export async function listCampaignRecipients(env: Env, id: number, query?: unkno
 
 export async function createCampaign(env: Env, actor: Me, input: unknown): Promise<{ id: number }> {
   const c = sanitizeCampaign(input);
-  const res = await env.DB.prepare('INSERT INTO mail_campaigns (name, subject, body, created_by) VALUES (?, ?, ?, ?)')
-    .bind(c.name, c.subject, c.body, Number(actor.memberId)).run();
+  const res = await env.DB.prepare('INSERT INTO mail_campaigns (name, subject, body, style, created_by) VALUES (?, ?, ?, ?, ?)')
+    .bind(c.name, c.subject, c.body, JSON.stringify(c.style), Number(actor.memberId)).run();
   await logEvent(env.DB, 'INFO', 'CREATE_CAMPAIGN', c.name, actor.fullName);
   return { id: Number(res.meta.last_row_id) };
 }
@@ -166,8 +168,8 @@ export async function saveCampaign(env: Env, id: number, input: unknown): Promis
   const r = await row(env, id);
   mustBeDraft(r);
   const c = sanitizeCampaign(input);
-  await env.DB.prepare("UPDATE mail_campaigns SET name = ?, subject = ?, body = ?, updated_at = datetime('now', '+7 hours') WHERE id = ?")
-    .bind(c.name, c.subject, c.body, id).run();
+  await env.DB.prepare("UPDATE mail_campaigns SET name = ?, subject = ?, body = ?, style = ?, updated_at = datetime('now', '+7 hours') WHERE id = ?")
+    .bind(c.name, c.subject, c.body, JSON.stringify(c.style), id).run();
   return { success: true };
 }
 
@@ -229,17 +231,27 @@ export interface ComposedMail {
  * A campaign ready to fill (Plan AD): its Markdown rendered once, each
  * recipient then costs a string replacement instead of a Markdown parse.
  */
-export function compileCampaign(c: { subject: string; body: string }, ctx: MailContext): (fields: Record<string, string>) => ComposedMail {
+export function compileCampaign(c: { subject: string; body: string; style?: string | null }, ctx: MailContext): (fields: Record<string, string>) => ComposedMail {
   const body = compileMailBody(c.body, ctx.base);
+  const style = styleOf(c.style);
   return (fields) => ({
     subject: fillTemplate(c.subject, fields).replace(/[\r\n]+/g, ' ').slice(0, 250) || ctx.club,
-    html: campaignLayout(fillMailBody(body, fields), ctx.club, ctx.contact),
+    html: campaignLayout(fillMailBody(body, fields), ctx.club, ctx.contact, style),
     text: mailText(c.body, fields, ctx.club, ctx.contact),
   });
 }
 
 /** What one recipient gets: subject, HTML and text filled with their row. */
-export function composeCampaignMail(c: { subject: string; body: string }, fields: Record<string, string>, ctx: MailContext): ComposedMail {
+/** A stored frame (JSON), checked again on the way out. */
+export function styleOf(raw: string | null | undefined): MailStyle {
+  try {
+    return sanitizeMailStyle(JSON.parse(raw || '{}'));
+  } catch {
+    return sanitizeMailStyle({});
+  }
+}
+
+export function composeCampaignMail(c: { subject: string; body: string; style?: string | null }, fields: Record<string, string>, ctx: MailContext): ComposedMail {
   return compileCampaign(c, ctx)(fields);
 }
 
@@ -351,8 +363,8 @@ export async function duplicateCampaign(env: Env, actor: Me, id: number): Promis
   const name = `${r.name.slice(0, 105)} (bản sao)`;
   // One transaction: the copy's recipients land with it or not at all.
   const [created] = await env.DB.batch<{ id: number }>([
-    env.DB.prepare('INSERT INTO mail_campaigns (name, subject, body, columns, email_column, created_by) VALUES (?, ?, ?, ?, ?, ?) RETURNING id')
-      .bind(name, r.subject, r.body, r.columns, r.email_column, Number(actor.memberId)),
+    env.DB.prepare('INSERT INTO mail_campaigns (name, subject, body, style, columns, email_column, created_by) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id')
+      .bind(name, r.subject, r.body, r.style ?? '{}', r.columns, r.email_column, Number(actor.memberId)),
     env.DB.prepare('INSERT INTO mail_recipients (campaign_id, email, fields) SELECT last_insert_rowid(), email, fields FROM mail_recipients WHERE campaign_id = ? ORDER BY id')
       .bind(id),
   ]);

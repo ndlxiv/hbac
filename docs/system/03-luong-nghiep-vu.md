@@ -471,7 +471,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    actor E as Ban truyền thông (site.manage)
+    actor E as Biên tập trang công khai (site.manage)
     actor K as Khách vãng lai
     participant S as SPA /site-content
     participant W as Worker

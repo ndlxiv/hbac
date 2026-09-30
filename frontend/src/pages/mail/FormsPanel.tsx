@@ -1,4 +1,4 @@
-import { MAIL_PRESETS, friendlyError, type MailForm, type MailFormInput, type MailPreset, type SheetCheck } from '@hbac/contract';
+import { friendlyError, type MailForm, type MailFormInput, type MailTemplate, type SheetCheck } from '@hbac/contract';
 import { AlertTriangle, CheckCircle2, Copy, Loader2, Pencil, Plus, RefreshCw, Sheet, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -7,7 +7,7 @@ import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useCheckSheet, useGoogleStatus, useMailFormAction, useMailForms } from '../../services/mail-queries';
+import { useCheckSheet, useGoogleStatus, useMailFormAction, useMailForms, useMailTemplates } from '../../services/mail-queries';
 import { Spinner } from '../../components/ui/Spinner';
 
 const when = (iso: string | null) => {
@@ -70,7 +70,9 @@ function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => v
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
   };
-  const preset = (k: MailPreset) => set({ confirmSubject: MAIL_PRESETS[k].subject, confirmBody: MAIL_PRESETS[k].body });
+  // The club's templates (Plan AM, kept in Mẫu mail) as starting points for the confirmation.
+  const { data: templates } = useMailTemplates();
+  const preset = (t: MailTemplate) => set({ confirmSubject: t.subject, confirmBody: t.body });
 
   const submit = async () => {
     const data = { ...f, notifyEmails: notify.split(/[,;\s]+/).filter(Boolean) };
@@ -136,8 +138,8 @@ function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => v
               <>
                 <div className="flex flex-wrap gap-1.5">
                   <span className="text-xs text-slate-400">Mẫu:</span>
-                  {(Object.keys(MAIL_PRESETS) as MailPreset[]).map((k) => (
-                    <button key={k} type="button" onClick={() => preset(k)} className="rounded-full bg-white px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-100 dark:bg-navy-800 dark:text-slate-300">{MAIL_PRESETS[k].label}</button>
+                  {(templates ?? []).map((t) => (
+                    <button key={t.id} type="button" onClick={() => preset(t)} className="rounded-full bg-white px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-100 dark:bg-navy-800 dark:text-slate-300">{t.name}</button>
                   ))}
                 </div>
                 <input value={f.confirmSubject} onChange={(e) => set({ confirmSubject: e.target.value })} placeholder="Tiêu đề mail" aria-label="Tiêu đề mail xác nhận" className={ui.field} />

@@ -17,11 +17,13 @@ export interface TableQuery {
   role: string;
   /** 'all' or a gen name. */
   gen: string;
+  /** 'all', 'none' (in no Ban) or a team id (Plan AL). */
+  team: string;
   sort: SortKey;
   desc: boolean;
 }
 
-export const DEFAULT_QUERY: TableQuery = { q: '', state: 'all', role: 'all', gen: 'all', sort: 'name', desc: false };
+export const DEFAULT_QUERY: TableQuery = { q: '', state: 'all', role: 'all', gen: 'all', team: 'all', sort: 'name', desc: false };
 
 export const STATE_LABEL: Record<MemberState, string> = {
   active: 'Đang hoạt động',
@@ -62,6 +64,8 @@ export function filterMembers(members: readonly Member[], query: TableQuery): Me
     if (query.role === 'none' && m.roles.length > 0) return false;
     if (query.role !== 'all' && query.role !== 'none' && !m.roles.some((r) => String(r.id) === query.role)) return false;
     if (query.gen !== 'all' && (m.genName ?? '') !== query.gen) return false;
+    if (query.team === 'none' && m.teamId !== null) return false;
+    if (query.team !== 'all' && query.team !== 'none' && String(m.teamId) !== query.team) return false;
     return !needle || fold(m.fullName).includes(needle) || m.email.toLowerCase().includes(needle);
   });
 }
@@ -87,6 +91,7 @@ export function readQuery(params: URLSearchParams): TableQuery {
     state: pick(params.get('state'), STATES, 'all'),
     role: /^(all|none|\d+)$/.test(params.get('role') ?? '') ? params.get('role')! : 'all',
     gen: params.get('gen') || 'all',
+    team: /^(all|none|\d+)$/.test(params.get('team') ?? '') ? params.get('team')! : 'all',
     sort: pick(params.get('sort'), SORT_KEYS, 'name'),
     desc: params.get('dir') === 'desc',
   };
@@ -100,6 +105,7 @@ export function writeQuery(params: URLSearchParams, query: TableQuery): URLSearc
   set('state', query.state, 'all');
   set('role', query.role, 'all');
   set('gen', query.gen, 'all');
+  set('team', query.team, 'all');
   set('sort', query.sort, 'name');
   set('dir', query.desc ? 'desc' : '', '');
   return out;

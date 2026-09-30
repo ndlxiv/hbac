@@ -113,3 +113,49 @@ describe('public media route', () => {
     expect(src).toMatch(/sandbox/);
   });
 });
+
+describe('uploads as bytes (Plan AM)', async () => {
+  const { restoreBlobs } = await import('../src/lib/multipart');
+  const { decodeUpload } = await import('../src/lib/image');
+
+  it('puts the files back where the browser took them out, however deep', () => {
+    const a = new Uint8Array([1, 2]), b = new Uint8Array([3]);
+    const files = new Map([[0, a], [1, b]]);
+    expect(restoreBlobs({ data: { filename: 'x.webp', dataBase64: { $blob: 0 } } }, files)).toEqual({ data: { filename: 'x.webp', dataBase64: a } });
+    expect(restoreBlobs({ data: { receipts: [{ dataBase64: { $blob: 1 } }], note: 'n' } }, files)).toEqual({ data: { receipts: [{ dataBase64: b }], note: 'n' } });
+    expect(restoreBlobs({ x: { $blob: 7 } }, files)).toEqual({ x: null });
+    expect(restoreBlobs({ x: { $blob: 0, extra: 1 } }, files)).toEqual({ x: { $blob: 0, extra: 1 } });
+  });
+
+  it('takes bytes as they are, with the same limits as base64', () => {
+    const bytes = new Uint8Array([9, 9, 9]);
+    expect(decodeUpload(bytes)).toBe(bytes);
+    expect(() => decodeUpload(new Uint8Array(0))).toThrow();
+    expect(() => decodeUpload(new Uint8Array(11), 'Ảnh', 10)).toThrow('quá lớn');
+    expect(decodeUpload(btoa('abc'))).toEqual(new Uint8Array([97, 98, 99]));
+  });
+});
+
+describe('articles keep their pictures (Plan AM)', async () => {
+  const { imageKeysIn } = await import('../src/domain/media');
+  const k1 = 'img/0123456789abcdef0123456789abcdef.webp';
+  const k2 = 'img/fedcba9876543210fedcba9876543210.jpg';
+
+  it('finds the library pictures in an article, once each', () => {
+    expect(imageKeysIn(`![a](/api/public/media/${k1}) và ![b](/api/public/media/${k1})`, `/api/public/media/${k2}`)).toEqual([k1, k2]);
+    expect(imageKeysIn('![x](https://drive.google.com/abc)', null, undefined)).toEqual([]);
+  });
+
+  it('deleting from the library removes the file only when no article or draft uses it', () => {
+    const src = readFileSync(new URL('../src/domain/media.ts', import.meta.url), 'utf8');
+    const del = src.slice(src.indexOf('export async function deleteMedia('));
+    expect(del).toContain('const kept = await imageInUse(env, row.key);');
+    expect(del).toContain('if (!kept) await env.MEDIA.delete(row.key);');
+    expect(del).not.toMatch(/throw badRequest\(`Ảnh đang được dùng/);
+    const use = src.slice(src.indexOf('export async function imageInUse('));
+    expect(use).toContain('FROM posts');
+    expect(use).toContain('FROM post_drafts');
+    // Plan AN: a picture the HBAAC page shows keeps its file too.
+    expect(use).toContain('FROM site_content');
+  });
+});

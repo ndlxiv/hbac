@@ -5,7 +5,7 @@ import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { isImageFile } from '../../lib/image-decode';
-import { normalizeImage, prepareImage, toBase64 } from '../../lib/image-upload';
+import { normalizeImage, prepareImage } from '../../lib/image-upload';
 import { useBillAttachmentFile, useDeleteBillAttachment, useUploadBillAttachment } from '../../services/queries';
 
 /**
@@ -22,7 +22,7 @@ const ACCEPT = 'image/*,.heic,.heif,application/pdf';
 export async function prepareReceipt(file: File): Promise<UploadAttachmentInput> {
   if (file.type === 'application/pdf') {
     if (file.size > MEDIA_MAX_BYTES) throw new Error(`PDF quá lớn (tối đa ${MEDIA_MAX_BYTES / 1024 / 1024} MB).`);
-    return { filename: file.name, dataBase64: await toBase64(file) };
+    return { filename: file.name, dataBase64: file };
   }
   const img = await prepareImage(file);
   return { filename: img.filename, dataBase64: img.dataBase64 };

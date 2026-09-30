@@ -13,6 +13,7 @@ import { BanksPanel } from './BanksPanel';
 import { MailSettingsPanel } from './MailSettingsPanel';
 import { MembersPanel } from './MembersPanel';
 import { RolesPanel } from './RolesPanel';
+import { TeamsPanel } from './TeamsPanel';
 import { Spinner } from '../../components/ui/Spinner';
 
 // The public-site editor is big and only for site.manage: its own chunk, fetched when the tab opens.
@@ -20,7 +21,7 @@ const SiteContentPage = lazy(() => import('../site-content/SiteContentPage').the
 // Plan AF: the Google connection, with its mail-queries hooks, only when its tab opens.
 const GooglePanel = lazy(() => import('./GooglePanel').then((m) => ({ default: m.GooglePanel })));
 
-type TabKey = 'account' | 'system' | 'email' | 'google' | 'banks' | 'site' | 'members' | 'roles';
+type TabKey = 'account' | 'system' | 'email' | 'google' | 'banks' | 'site' | 'members' | 'teams' | 'roles';
 
 /** Each tab and who sees it. Account is everyone's; the rest follow permissions. */
 const TABS: Array<{ key: TabKey; label: string; needs?: Permission[] }> = [
@@ -32,6 +33,7 @@ const TABS: Array<{ key: TabKey; label: string; needs?: Permission[] }> = [
   // The landing and HBAAC copy, moved here from its own menu item (Plan X4).
   { key: 'site', label: 'Nội dung trang', needs: ['site.manage'] },
   { key: 'members', label: 'Thành viên', needs: ['members.manage'] },
+  { key: 'teams', label: 'Ban', needs: ['teams.manage'] },
   { key: 'roles', label: 'Vai trò', needs: ['roles.manage'] },
 ];
 
@@ -85,6 +87,7 @@ export function SettingsTab() {
         </Suspense>
       )}
       {tab === 'members' && <MembersPanel members={appData?.members ?? []} onMembersChanged={onMembersChanged} />}
+      {tab === 'teams' && <TeamsPanel />}
       {tab === 'roles' && <RolesPanel />}
     </div>
   );

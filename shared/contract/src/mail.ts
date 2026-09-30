@@ -21,6 +21,7 @@ export interface CampaignSummary {
 
 export interface CampaignDetail extends CampaignSummary {
   body: string;
+  style: MailStyle;
   columns: string[];
   emailColumn: string;
   /** The column read as each recipient's name in the list, if one looks like it. */
@@ -68,7 +69,51 @@ export interface CampaignInput {
   name: string;
   subject: string;
   body: string;
+  /** The mail's frame (Plan AM); absent or empty fields keep the defaults. */
+  style?: MailStyle;
 }
+
+/**
+ * A mail's frame, edited with the content (Plan AM): the accent colour (the top
+ * bar and buttons), the top bar's text (the club's name when empty) and a line
+ * above the footer (a signature, an address). The footer's own line, why the
+ * reader gets this mail, always stays.
+ */
+export interface MailStyle {
+  /** '#rrggbb', or '' for the club's sky blue. */
+  accent: string;
+  header: string;
+  footer: string;
+}
+
+export const MAIL_STYLE_LIMITS = { header: 80, footer: 400 } as const;
+export const DEFAULT_MAIL_ACCENT = '#0ea5e9';
+
+/** A frame as stored and used: a colour that is one, text trimmed to its limits. Anything else becomes the default. */
+export function sanitizeMailStyle(raw: unknown): MailStyle {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const accent = typeof d.accent === 'string' && /^#[0-9a-fA-F]{6}$/.test(d.accent) ? d.accent.toLowerCase() : '';
+  const header = String(d.header ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, MAIL_STYLE_LIMITS.header);
+  const footer = String(d.footer ?? '').replace(/\r/g, '').trim().slice(0, MAIL_STYLE_LIMITS.footer);
+  return { accent, header, footer };
+}
+
+/**
+ * A mail the club starts from (Plan AM): kept on the web, edited, added to and
+ * deleted there. The four the club named first (event, partner, recruitment,
+ * HBAAC) are ordinary rows since migration 0031.
+ */
+export interface MailTemplate {
+  id: number;
+  name: string;
+  subject: string;
+  body: string;
+  style: MailStyle;
+  /** ISO instant. */
+  updatedAt: string;
+}
+
+export type MailTemplateInput = CampaignInput;
 
 export interface RecipientsResult {
   total: number;
@@ -180,31 +225,6 @@ export function fillTemplate(text: string, fields: Record<string, string>, escap
   return String(text ?? '').replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (all, name: string) => (name in fields ? escape(fields[name] ?? '') : all));
 }
 
-export type MailPreset = 'event' | 'partner' | 'recruit' | 'hbaac';
-
-/** Starting points for the four uses the club named (29/09/2026). */
-export const MAIL_PRESETS: Record<MailPreset, { label: string; subject: string; body: string }> = {
-  event: {
-    label: 'Sự kiện CLB',
-    subject: '[HBAC] Thông tin sự kiện {{Tên sự kiện}}',
-    body: 'Xin chào {{Họ tên}},\n\nHBAC xác nhận bạn đã đăng ký tham gia **{{Tên sự kiện}}**.\n\n- **Thời gian:** {{Thời gian}}\n- **Địa điểm:** {{Địa điểm}}\n\nTrân trọng,\nHBAC',
-  },
-  partner: {
-    label: 'Đối tác, nhà tài trợ',
-    subject: '[HBAC] Thư mời hợp tác cùng HBAC',
-    body: 'Kính gửi {{Người nhận}},\n\nHUST Business Analytics Club (HBAC) trân trọng gửi tới **{{Đơn vị}}** lời mời đồng hành cùng các hoạt động của câu lạc bộ.\n\n## Về HBAC\n\nCâu lạc bộ học thuật về phân tích kinh doanh và dữ liệu tại Đại học Bách khoa Hà Nội.\n\n## Đề xuất hợp tác\n\n{{Nội dung đề xuất}}\n\nRất mong nhận được phản hồi từ quý đơn vị.\n\nTrân trọng,\nHBAC',
-  },
-  recruit: {
-    label: 'Tuyển thành viên',
-    subject: '[HBAC] Xác nhận đơn ứng tuyển của {{Họ tên}}',
-    body: 'Xin chào {{Họ tên}},\n\nHBAC đã nhận được đơn ứng tuyển của bạn.\n\n**Vòng tiếp theo:** {{Vòng tiếp theo}}\n\nBan nhân sự sẽ liên hệ với bạn qua email này.\n\nTrân trọng,\nHBAC',
-  },
-  hbaac: {
-    label: 'Đăng ký HBAAC',
-    subject: '[HBAAC] Xác nhận đăng ký đội {{Tên đội}}',
-    body: 'Xin chào {{Họ tên}},\n\nĐội **{{Tên đội}}** đã đăng ký thành công cuộc thi **HBAAC**.\n\n| Mục | Thông tin |\n| --- | --- |\n| Tên đội | {{Tên đội}} |\n| Trưởng nhóm | {{Họ tên}} |\n\nThông tin vòng thi sẽ được gửi tới email này.\n\nTrân trọng,\nBan tổ chức HBAAC',
-  },
-};
 
 /** Rows read from a Sheet (first row the headers) as a table, like a paste. */
 export function tableFromRows(rows: string[][]): ParsedTable {

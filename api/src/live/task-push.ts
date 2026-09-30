@@ -1,4 +1,4 @@
-import type { TaskLiveMessage } from '@hbac/contract';
+import type { LiveNotification, TaskLiveMessage } from '@hbac/contract';
 import type { Env } from '../env';
 
 /**
@@ -33,9 +33,25 @@ export async function kickFromTasks(env: Env, memberIds: number[]): Promise<void
   }
 }
 
-/** Hands a board's upgrade to the hub, named for its member. */
-export function openTaskSocket(env: Env, request: Request, memberId: number): Promise<Response> {
+/**
+ * Pushes notifications to their recipients (Plan AM), one hub call for all:
+ * `pairs` are [memberId, message]. Never throws; after the response when the
+ * router provides `defer`, awaited otherwise (a cron run).
+ */
+export async function notifyLive(env: Env, pairs: Array<[number, LiveNotification]>): Promise<void> {
+  if (!env.TASK_HUB || pairs.length === 0) return;
+  const work = hub(env)
+    .fetch('https://hub/notify', { method: 'POST', body: JSON.stringify(pairs.map(([m, msg]) => [m, JSON.stringify(msg)])) })
+    .then(() => undefined)
+    .catch((e) => console.warn('live notify failed:', e instanceof Error ? e.message : e));
+  if (env.defer) env.defer(work);
+  else await work;
+}
+
+/** Hands a member's upgrade to the hub, named for them and whether they are a current member. */
+export function openTaskSocket(env: Env, request: Request, memberId: number, current: boolean): Promise<Response> {
   const headers = new Headers(request.headers);
   headers.set('X-Member', String(memberId));
+  headers.set('X-Member-Current', current ? '1' : '0');
   return hub(env).fetch(new Request(request, { headers }));
 }

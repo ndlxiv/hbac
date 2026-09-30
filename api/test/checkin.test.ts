@@ -45,7 +45,7 @@ describe('attendanceStatus', () => {
 });
 
 describe('inAudience: who is expected', () => {
-  const m = { id: 4, status: 'active', active: true, roleIds: [2, 5] };
+  const m = { id: 4, status: 'active', active: true, roleIds: [2, 5], teamId: null };
 
   it('matches the whole club, a chosen member, a role', () => {
     expect(inAudience({ kind: 'all' }, m)).toBe(true);

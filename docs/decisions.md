@@ -8,6 +8,47 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-30: The HBAAC page is rebuilt from the Claude Design mock; people's photos on it are an exception (Plan AN)
+
+- **Only the HBAAC page** (`/hbaac`) is rebuilt now; the club home page and
+  /join keep their design until a later plan.
+- **Photos of judges and competing teams may appear on the HBAAC page.** They
+  are the organisers' own published material (the posters and cards already on
+  the club's Fanpage), uploaded to the library by an editor for the page. They are
+  never members' avatars and never joined to an account, and the page still reads
+  `site_content` only. "No public page shows a member's picture" keeps meaning
+  account avatars.
+- **Registration stays a Google Form** and the recap stays a YouTube or Facebook
+  link, played only when pressed: no public write, no 235 MB video on R2.
+- The reach figures (views, interactions, sign-ups, audience) replace the
+  dataset figures in the sketch.
+
+## 2026-09-30: Live notifications, articles independent of the library, mail templates (Plan AM)
+
+- **Every notification pops up at once** (top right) for its recipient, over one
+  live channel the app opens when signed in; the task board uses the same one.
+  Alumni get a channel for their own notifications, never the board.
+- **An article keeps its pictures.** Deleting a picture from the library takes it
+  out of the library only; the file stays while an article or unsaved draft shows
+  it, and goes once nothing does. The same bytes are one file (content-addressed),
+  so "the article's own copy" costs no extra storage. Supersedes "an image a post
+  uses cannot be deleted".
+- **Mail templates are the club's**, edited on the web; the four fixed in code are
+  rows now. A mail's frame (colour, top line, own line) is edited with it; the
+  footer's "why you get this" line always stays.
+
+## 2026-09-30: Roles carry permissions; a Ban (group) is only a filter
+
+- A member may hold several roles; each role carries its permissions, and a
+  member's permissions are the union of their roles'. Nothing else grants access.
+- A **Ban** (group) classifies members so that features acting on many people
+  can pick them quickly (recipients, adding to a project, filters). It grants no
+  permission and narrows none. The club's ban today: Chuyên môn, Đối ngoại & Sự
+  kiện, Truyền thông, Chủ nhiệm, Cố vấn.
+- This supersedes "the committee structure (ban theo khoá) is roles by nature"
+  (25/09/2026) and "Trưởng/Phó ban will see their team" (28/09/2026). Details and
+  open questions: Plan AL.
+
 ## 2026-09-29: Tasks in real time, simplified (Plan AJ)
 
 - Others' task changes and comments reach every open board in under a second,

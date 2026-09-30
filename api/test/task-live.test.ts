@@ -50,20 +50,35 @@ describe('task board tickets (Plan AJ)', () => {
 
 describe('the task channel boundary', () => {
   const index = src('../src/index.ts');
-  const route = index.slice(index.indexOf("app.get('/api/live/tasks'"), index.indexOf("app.all('/api/*'"));
+  const route = index.slice(index.indexOf('const openLive'), index.indexOf("app.all('/api/*'"));
 
-  it('checks the ticket, then that the member is still current, before handing a socket over', () => {
+  it('checks the ticket, then that the member can still sign in, before handing a socket over', () => {
     const open = route.indexOf('openTaskSocket(');
     expect(route.indexOf('verifyTasksTicket')).toBeGreaterThan(-1);
     expect(route.indexOf('verifyTasksTicket')).toBeLessThan(open);
-    expect(route.indexOf("status = 'active'")).toBeGreaterThan(-1);
-    expect(route.indexOf("status = 'active'")).toBeLessThan(open);
+    // Locked out: no socket. Alumni: a socket, told they are not current (no board, Plan AM).
+    expect(route.indexOf('active = 1')).toBeGreaterThan(-1);
+    expect(route.indexOf('active = 1')).toBeLessThan(open);
+    expect(route).toContain("openTaskSocket(c.env, c.req.raw, memberId, row.status === 'active')");
     expect(route.indexOf('tasksLiveOn(')).toBeLessThan(open);
   });
 
-  it('hands out tickets from listTasks only, to current members', () => {
+  it('sends board changes to current members only, notifications to their one recipient', () => {
+    const hub = src('../src/live/task-hub.ts');
+    expect(hub).toContain("this.ctx.getWebSockets('cur')");
+    expect(hub).toContain('this.ctx.getWebSockets(`m${member}`)');
+    expect(hub).toContain("[`m${member}`, current ? 'cur' : 'alumni']");
+  });
+
+  it('pushes every in-app notification to its recipients as it is written (deliver, deliverEach, announcements)', () => {
+    const inbox = src('../src/domain/inbox.ts');
+    expect(inbox.match(/await notifyLive\(env, /g)).toHaveLength(3);
+  });
+
+  it('hands out tickets from listTasks and getLiveTicket only, to signed-in members', () => {
     expect(src('../src/domain/tasks.ts').match(/signTasksTicket\(/g)).toHaveLength(1);
     expect(body('../src/domain/tasks.ts', 'listTasks')).toMatch(/mustBeCurrent\(me\)/);
+    expect(src('../src/domain/live.ts').match(/signTasksTicket\(/g)).toHaveLength(1);
     for (const f of ['club-events.ts', 'members.ts', 'posts.ts']) expect(src(`../src/domain/${f}`)).not.toMatch(/signTasksTicket/);
   });
 

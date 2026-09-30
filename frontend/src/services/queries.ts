@@ -1,5 +1,5 @@
 import type {
-  ActivityPeriod, AnnouncementInput, Me, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, Me, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -10,6 +10,7 @@ import { qk } from './keys';
 import { every } from '../lib/jitter';
 import { applyToBoard, applyToDetail, fromCard, refreshNeeded, type HeldDetail } from '../lib/task-changes';
 import { keepBoard, keepDetail, readKeptBoard, readKeptDetail } from '../lib/task-store';
+import { mediaKeyOf } from '../lib/image-upload';
 
 /**
  * Data access for the screens.
@@ -60,7 +61,7 @@ export function useSetMyAvatar() {
   const qc = useQueryClient();
   const adopt = useAdoptProfile();
   return useMutation({
-    mutationFn: (dataBase64: string | null) => (dataBase64 ? api().setMyAvatar({ dataBase64 }) : api().removeMyAvatar()),
+    mutationFn: (dataBase64: UploadBytes | null) => (dataBase64 ? api().setMyAvatar({ dataBase64 }) : api().removeMyAvatar()),
     onSuccess: (profile) => {
       adopt(profile);
       return Promise.all([qc.invalidateQueries({ queryKey: qk.appData }), qc.invalidateQueries({ queryKey: ['members'] })]);
@@ -156,8 +157,9 @@ export function usePendingCounts() {
     queryKey: qk.pendingCounts,
     queryFn: () => api().getPendingCounts(),
     enabled: Boolean(token),
-    // Drives the nav dot, so it should not go stale while the app is open.
-    refetchInterval: every(60_000),
+    // Drives the nav dot and the bell. With the live channel up, whatever changes them is pushed
+    // (Plan AM), so this is only a safety net every 5 minutes; without it, every 60 s as before.
+    refetchInterval: (q) => every(tasksLive ? 5 * 60_000 : 60_000)(q),
   });
 }
 
@@ -401,6 +403,30 @@ export function useMemberAdmin() {
   );
 }
 
+/**
+ * Ban (teams, Plan AL, teams.manage). Teams and who is in which arrive with the
+ * app data, so every write reads it again; being moved never changes anyone's
+ * permissions, so /me is left alone.
+ */
+export function useTeamAdmin() {
+  const qc = useQueryClient();
+  return useMemo(() => {
+    const refresh = () => Promise.all([qc.invalidateQueries({ queryKey: qk.appData }), qc.invalidateQueries({ queryKey: ['members'] })]);
+    const then = async <T,>(p: Promise<T>) => {
+      const out = await p;
+      await refresh();
+      return out;
+    };
+    return {
+      create: (data: TeamInput) => then(api().createTeam(data)),
+      update: (id: number, data: TeamInput) => then(api().updateTeam(id, data)),
+      archive: (id: number, archived: boolean) => then(api().archiveTeam(id, archived)),
+      remove: (id: number) => then(api().deleteTeam(id)),
+      move: (memberIds: string[], teamId: number | null) => then(api().setMembersTeam(memberIds, teamId)),
+    };
+  }, [qc]);
+}
+
 /** Member roster changes must refresh the bootstrap payload every screen reads. */
 export function useInvalidateAppData() {
   const qc = useQueryClient();
@@ -531,6 +557,11 @@ export function useMemberActivity(memberId: string | undefined, period: Activity
 
 export function useClubActivity(period: ActivityPeriod, enabled = true) {
   return useQuery({ queryKey: qk.clubActivity(period), queryFn: () => api().getClubActivity(period), enabled, staleTime: 60_000 });
+}
+
+/** The caller's own Ban (reports.team, Plan AL). */
+export function useTeamActivity(period: ActivityPeriod, enabled = true) {
+  return useQuery({ queryKey: qk.teamActivity(period), queryFn: () => api().getTeamActivity(period), enabled, staleTime: 60_000 });
 }
 
 export function useCancelBill() {
@@ -687,16 +718,42 @@ export function useUpdateSiteContent() {
 
 // --- Media (uploaded images) ----------------------------------------------
 
+/**
+ * The library. Article editors read it through the posts actions; someone who
+ * only edits the public pages (site.manage) reads the same library through the
+ * page editor's own actions (Plan AN).
+ */
 export function useMedia(enabled = true) {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.media, queryFn: () => api().listMedia(), enabled: enabled && can('posts.manage') });
+  const posts = can('posts.manage');
+  return useQuery({
+    queryKey: qk.media,
+    queryFn: () => (posts ? api().listMedia() : api().listSiteMedia()),
+    enabled: enabled && (posts || can('site.manage')),
+  });
 }
 
+/**
+ * Uploading a picture (Plan AM): one the library already has (same bytes, so
+ * the same key) is reused without a request; a new one is added to the library
+ * already on screen instead of reading the whole library again.
+ */
 export function useUploadImage() {
   const qc = useQueryClient();
+  const { can } = useAuth();
+  const posts = can('posts.manage');
   return useMutation({
-    mutationFn: (data: UploadImageInput) => api().uploadImage(data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.media }),
+    mutationFn: async (data: UploadImageInput): Promise<MediaItem> => {
+      const file = data.dataBase64;
+      if (file instanceof Blob) {
+        const key = await mediaKeyOf(await file.arrayBuffer(), file.type).catch(() => null);
+        const hit = key ? qc.getQueryData<MediaItem[]>(qk.media)?.find((m) => m.key === key) : undefined;
+        if (hit) return hit;
+      }
+      return posts ? api().uploadImage(data) : api().uploadSiteImage(data);
+    },
+    onSuccess: (item) =>
+      qc.setQueryData<MediaItem[]>(qk.media, (list) => (list ? (list.some((m) => m.id === item.id) ? list : [item, ...list]) : list)),
   });
 }
 
@@ -852,9 +909,9 @@ export function useEmailAnnouncement() {
 // --- Tasks (Kanban) ---------------------------------------------------------
 
 /**
- * Whether the board's live channel is up (Plan AJ 3.4). Every board and open
- * task query polls to match: every 2 minutes as a safety check while changes
- * are pushed, every 15 s as before while they are not.
+ * Whether the member's live channel is up (Plan AJ 3.4, app-wide since Plan AM).
+ * The polls it stands in for slow down to match: the board and an open task
+ * every 2 minutes instead of 15 s, the counts every 5 minutes instead of 60 s.
  */
 let tasksLive = false;
 const tasksLiveListeners = new Set<() => void>();

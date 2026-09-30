@@ -81,6 +81,8 @@ export interface ClubActivityRow {
   memberId: string;
   fullName: string;
   genName: string | null;
+  /** Their Ban (Plan AL): lets the table be filtered by team. */
+  teamId: number | null;
   attendance: AttendanceStats;
   meetings: AttendanceStats;
   tasks: TaskStats;

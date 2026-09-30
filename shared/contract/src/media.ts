@@ -29,8 +29,22 @@ export interface MediaItem {
   usedBy: string[];
 }
 
+/**
+ * An uploaded file's bytes: base64 (no data: prefix), or the bytes themselves,
+ * which the browser sends as multipart instead of JSON (Plan AM: a third
+ * lighter, no encoding on either side) and the server receives as a Uint8Array.
+ */
+export type UploadBytes = string | BlobLike | Uint8Array;
+
+/** A browser Blob or File, described by what is used of it (the contract has no DOM types). */
+export interface BlobLike {
+  readonly size: number;
+  readonly type: string;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
 export interface UploadImageInput {
   filename: string;
-  /** The file's bytes, base64 (no data: prefix). */
-  dataBase64: string;
+  /** The file's bytes (UploadBytes). */
+  dataBase64: UploadBytes;
 }

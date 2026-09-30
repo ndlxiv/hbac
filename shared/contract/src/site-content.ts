@@ -86,14 +86,96 @@ export interface FaqItem {
 /** Podium plus runners-up and special awards. */
 export const MAX_PRIZES = 6;
 
+/**
+ * A picture on the public site is a library key, `img/<hash>.<ext>`
+ * (MEDIA_KEY_PATTERN), served anonymously by the media route; '' means none.
+ * Never a URL typed in: the page builds the address from the key.
+ */
+export interface CaptionedImage {
+  image: string;
+  caption: string;
+  /** A second, smaller line; the page shows it where the mock does (the large moment). */
+  note?: string;
+}
+
+export interface SiteLogo {
+  name: string;
+  /** '' shows the name alone. */
+  image: string;
+}
+
+export interface SponsorTier {
+  tier: string;
+  logos: SiteLogo[];
+}
+
+/** A judge or a guest: the organisers' own published picture (decided 30/09/2026, Plan AN). */
+export interface SitePerson {
+  image: string;
+  name: string;
+  title: string;
+}
+
+export interface Finalist {
+  image: string;
+  team: string;
+  award: string;
+  schools: string;
+}
+
+/** A training session before a round; an empty title hides it. */
+export interface Training {
+  image: string;
+  title: string;
+  body: string;
+}
+
+/**
+ * All optional: an empty field is not shown. `mailbox` is the club's own public
+ * address; the field is not named after e-mail so the boundary tests that keep
+ * members' addresses off public reads stay strict.
+ */
+export interface SiteContact {
+  mailbox: string;
+  fanpageUrl: string;
+  location: string;
+}
+
+/** How many of each the HBAAC page shows (Plan AN); the editor and the server both hold to it. */
+export const HBAAC_LIMITS = {
+  stats: 4,
+  chips: 6,
+  photos: 8,
+  organizers: 4,
+  patrons: 6,
+  tiers: 8,
+  logosPerTier: 10,
+  judges: 8,
+  finalists: 8,
+  moments: 9,
+} as const;
+
+/**
+ * A round of the competition (the cards under "Agenda"). The picture, the date
+ * line and the start time are optional (Plan AN); with a start time on every
+ * round the page marks the one running and the ones ahead.
+ */
+export interface CompetitionRound extends Highlight {
+  image: string;
+  /** Shown as written, e.g. "17/05 – 21/05/2026 · Kaggle". */
+  when: string;
+  /** 'YYYY-MM-DDTHH:mm', Vietnam time, or ''. */
+  at: string;
+}
+
 export interface CompetitionContent {
   season: string;
   tagline: string;
   registerUrl: string;
   opensAt: string;
   closesAt: string;
-  /** Exactly three cards under the banner; each position has its own icon. */
-  highlights: Highlight[];
+  /** Exactly three rounds. */
+  highlights: CompetitionRound[];
   timeline: TimelineStep[];
   /** One to MAX_PRIZES. The first three are the podium (gold, silver, bronze);
    *  any after that (runners-up, special awards) show as a smaller row. */
@@ -102,7 +184,85 @@ export interface CompetitionContent {
   /** One recap video (YouTube or Facebook link), '' for none. */
   recapVideoUrl: string;
   recapTitle: string;
+  // Plan AN (30/09/2026). Every part below is optional: empty hides it, and
+  // content saved before these existed reads as empty.
+  /** The heading and paragraph beside the pictures, under the banner. */
+  introTitle: string;
+  intro: string;
+  /** Short facts under the paragraph ("Đội tối đa 4 người"). */
+  chips: string[];
+  /** The banner's background picture. */
+  keyVisual: string;
+  /** The poster with the registration QR code, next to the form link. */
+  registerPoster: string;
+  /** The picture shown before the recap video plays. */
+  recapPoster: string;
+  /** "Những con số ấn tượng": up to HBAAC_LIMITS.stats. */
+  stats: StatItem[];
+  /** The pictures beside the introduction. */
+  photos: CaptionedImage[];
+  /** Organising units, each a picture with its name as caption. */
+  organizers: CaptionedImage[];
+  /** Expert patrons (bảo trợ chuyên môn). */
+  patrons: SiteLogo[];
+  sponsorTiers: SponsorTier[];
+  judges: SitePerson[];
+  training: Training;
+  /** The teams in the final, with what each won. */
+  finalists: Finalist[];
+  /** "Khoảnh khắc chung kết": the first picture is the large one. */
+  moments: CaptionedImage[];
+  /** The full album (a Fanpage album), for "Xem toàn bộ album". */
+  albumUrl: string;
+  /** Beside the registration form: the team rules in a sentence or two. */
+  registerNote: string;
+  /** "Chưa có đội?": how to sign up alone; empty hides the box. */
+  soloNote: string;
+  /** "Đọc thể lệ đầy đủ": the rules document. */
+  rulesUrl: string;
+  /** The recap's length as shown ("3:11"). */
+  recapLength: string;
+  /** The band once the season is over: a thank-you line. */
+  closingNote: string;
+  /** "Đọc bài tổng kết": the season's closing article. */
+  summaryUrl: string;
+  /** The trophy over the podium. */
+  prizeImage: string;
+  contact: SiteContact;
 }
+
+/** The parts Plan AN added, empty: what content saved before them reads as. */
+export const EMPTY_HBAAC_EXTRAS: Pick<
+  CompetitionContent,
+  | 'introTitle' | 'intro' | 'chips' | 'keyVisual' | 'registerPoster' | 'recapPoster' | 'stats' | 'photos' | 'organizers' | 'patrons' | 'sponsorTiers'
+  | 'judges' | 'training' | 'finalists' | 'moments' | 'albumUrl' | 'prizeImage' | 'contact'
+  | 'registerNote' | 'soloNote' | 'rulesUrl' | 'recapLength' | 'closingNote' | 'summaryUrl'
+> = {
+  introTitle: '',
+  intro: '',
+  chips: [],
+  keyVisual: '',
+  registerPoster: '',
+  recapPoster: '',
+  stats: [],
+  photos: [],
+  organizers: [],
+  patrons: [],
+  sponsorTiers: [],
+  judges: [],
+  training: { image: '', title: '', body: '' },
+  finalists: [],
+  moments: [],
+  albumUrl: '',
+  prizeImage: '',
+  contact: { mailbox: '', fanpageUrl: '', location: '' },
+  registerNote: '',
+  soloNote: '',
+  rulesUrl: '',
+  recapLength: '',
+  closingNote: '',
+  summaryUrl: '',
+};
 
 export interface SiteContent {
   about: AboutContent;
@@ -195,9 +355,9 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     opensAt: '2026-10-01T00:00',
     closesAt: '2026-10-19T23:59',
     highlights: [
-      { title: 'Đề bài thật', body: 'Case do doanh nghiệp tài trợ cung cấp, có dữ liệu thật.' },
-      { title: 'Thi theo đội', body: '3–4 thành viên, khuyến khích đội liên trường.' },
-      { title: 'Được training', body: 'Buổi hướng dẫn miễn phí trước vòng loại.' },
+      { title: 'Đề bài thật', body: 'Case do doanh nghiệp tài trợ cung cấp, có dữ liệu thật.', image: '', when: '', at: '' },
+      { title: 'Thi theo đội', body: '3–4 thành viên, khuyến khích đội liên trường.', image: '', when: '', at: '' },
+      { title: 'Được training', body: 'Buổi hướng dẫn miễn phí trước vòng loại.', image: '', when: '', at: '' },
     ],
     timeline: [
       { title: 'Mở đăng ký', at: '2026-10-01T00:00', detail: 'Đăng ký theo đội 3–4 người' },
@@ -218,6 +378,30 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     ],
     recapVideoUrl: '',
     recapTitle: '',
+    introTitle: '',
+    intro: '',
+    chips: [],
+    keyVisual: '',
+    registerPoster: '',
+    recapPoster: '',
+    stats: [],
+    photos: [],
+    organizers: [],
+    patrons: [],
+    sponsorTiers: [],
+    judges: [],
+    training: { image: '', title: '', body: '' },
+    finalists: [],
+    moments: [],
+    albumUrl: '',
+    prizeImage: '',
+    contact: { mailbox: '', fanpageUrl: '', location: '' },
+    registerNote: '',
+    soloNote: '',
+    rulesUrl: '',
+    recapLength: '',
+    closingNote: '',
+    summaryUrl: '',
   },
 };
 

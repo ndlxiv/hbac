@@ -361,8 +361,10 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: HeldDetail; pr
         )}
 
         {actions.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {actions.map((a) => (
+          // On the right, the main action last (rightmost), as buttons at the end of
+          // a dialog usually are; the order on screen is the order of Tab.
+          <div data-testid="task-actions" className="flex flex-wrap justify-end gap-2">
+            {[...actions].sort((a, b) => Number(Boolean(a.primary)) - Number(Boolean(b.primary))).map((a) => (
               <button
                 key={a.to}
                 onClick={() => void run(a.to)}

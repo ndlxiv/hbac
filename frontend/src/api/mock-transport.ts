@@ -16,10 +16,10 @@ import type { Transport } from './transport';
  */
 
 const MEMBERS: Member[] = [
-  { memberId: '1', fullName: 'Nguyễn Văn An', email: 'an@example.com', bankCode: 'VCB', bankNumber: '0123456789', bankOwner: 'NGUYEN VAN AN', roles: [{ id: 1, name: 'Quản trị viên', isSystem: true }], active: true, status: 'active', genName: 'Gen 7', bankReady: true, avatarUrl: null },
-  { memberId: '2', fullName: 'Trần Thị Bình', email: 'binh@example.com', bankCode: 'TCB', bankNumber: '9876543210', bankOwner: 'TRAN THI BINH', roles: [{ id: 2, name: 'Thủ quỹ', isSystem: false }], active: true, status: 'active', genName: 'Gen 7', bankReady: true, avatarUrl: null },
-  { memberId: '3', fullName: 'Lê Minh Cường', email: 'cuong@example.com', bankCode: 'MB', bankNumber: '5555666677', bankOwner: 'LE MINH CUONG', roles: [], active: true, status: 'active', genName: 'Gen 7', bankReady: true, avatarUrl: null },
-  { memberId: '4', fullName: 'Phạm Thu Dung', email: 'dung@example.com', bankCode: 'ACB', bankNumber: '1112223334', bankOwner: 'PHAM THU DUNG', roles: [], active: false, status: 'active', genName: 'Gen 6', bankReady: true, avatarUrl: null },
+  { memberId: '1', fullName: 'Nguyễn Văn An', email: 'an@example.com', bankCode: 'VCB', bankNumber: '0123456789', bankOwner: 'NGUYEN VAN AN', roles: [{ id: 1, name: 'Quản trị viên', isSystem: true }], active: true, status: 'active', genName: 'Gen 7', bankReady: true, avatarUrl: null, teamId: null },
+  { memberId: '2', fullName: 'Trần Thị Bình', email: 'binh@example.com', bankCode: 'TCB', bankNumber: '9876543210', bankOwner: 'TRAN THI BINH', roles: [{ id: 2, name: 'Thủ quỹ', isSystem: false }], active: true, status: 'active', genName: 'Gen 7', bankReady: true, avatarUrl: null, teamId: null },
+  { memberId: '3', fullName: 'Lê Minh Cường', email: 'cuong@example.com', bankCode: 'MB', bankNumber: '5555666677', bankOwner: 'LE MINH CUONG', roles: [], active: true, status: 'active', genName: 'Gen 7', bankReady: true, avatarUrl: null, teamId: null },
+  { memberId: '4', fullName: 'Phạm Thu Dung', email: 'dung@example.com', bankCode: 'ACB', bankNumber: '1112223334', bankOwner: 'PHAM THU DUNG', roles: [], active: false, status: 'active', genName: 'Gen 6', bankReady: true, avatarUrl: null, teamId: null },
 ];
 
 /** The signed-in mock user: the administrator. */
@@ -28,11 +28,15 @@ const ME: Me = { ...(MEMBERS[0] as Member), permissions: [...PERMISSION_NAMES] }
 const ROLES: RoleSummary[] = [
   { id: 1, name: 'Quản trị viên', description: 'Toàn quyền.', isSystem: true, permissions: [...PERMISSION_NAMES], memberCount: 1 },
   { id: 2, name: 'Thủ quỹ', description: 'Duyệt bill và theo dõi công nợ.', isSystem: false, permissions: ['bills.approve', 'reports.view'], memberCount: 1 },
-  { id: 3, name: 'Ban truyền thông', description: 'Viết bài và gửi thông báo.', isSystem: false, permissions: ['posts.manage', 'notifications.send'], memberCount: 0 },
+  { id: 3, name: 'Biên tập trang công khai', description: 'Viết bài và gửi thông báo.', isSystem: false, permissions: ['posts.manage', 'notifications.send'], memberCount: 0 },
 ];
 
 const APP_DATA: AppData = {
   members: MEMBERS,
+  teams: [
+    { id: 1, name: 'Chủ nhiệm', description: '', sortOrder: 1, archivedAt: null, memberCount: 0 },
+    { id: 2, name: 'Chuyên môn', description: '', sortOrder: 2, archivedAt: null, memberCount: 0 },
+  ],
   banks: [
     { code: 'VCB', name: 'Vietcombank' },
     { code: 'TCB', name: 'Techcombank' },

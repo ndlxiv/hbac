@@ -1,4 +1,5 @@
 import type { Announcement, AnnouncementEmail, AnnouncementReceipts, Audience, NotificationKind, Permission, ReceiptRow } from '@hbac/contract';
+import { teamMemberIds } from './teams';
 import { vnIso } from '@hbac/contract';
 
 /**
@@ -84,6 +85,8 @@ export async function resolveAudience(db: D1Database, audience: Audience): Promi
     const { results } = await db.prepare("SELECT id FROM members WHERE active = 1 AND status = 'active'").all<{ id: number }>();
     return results.map((r) => r.id);
   }
+  // Ban (Plan AL): current members of those teams, current club members only, like every audience.
+  if (audience.kind === 'teams') return teamMemberIds(db, audience.teamIds);
   const ids = audience.kind === 'members' ? audience.memberIds.map(Number) : audience.roleIds;
   if (ids.length === 0) return [];
   const marks = ids.map(() => '?').join(',');

@@ -24,13 +24,16 @@ export function toMember(row: MemberRow, roles: RoleRef[] = []): Member {
     genName: row.gen_name ?? null,
     bankReady: bankComplete({ bankCode: row.bank_code, bankNumber: row.bank_number, bankOwner: row.bank_owner }),
     avatarUrl: row.avatar_key ? avatarUrl(row.avatar_key) : null,
+    teamId: row.team_id ?? null,
   };
 }
 
 // members.role is deliberately not selected: roles come from member_roles now,
 // and reading the old column anywhere would let it quietly regain meaning.
+// Their current Ban (Plan AL): who they are grouped with, never what they may do.
+const TEAM_COLUMN = '(SELECT tm.team_id FROM team_members tm WHERE tm.member_id = m.id AND tm.left_at IS NULL) AS team_id';
 const MEMBER_COLUMNS =
-  'm.id, m.full_name, m.email, m.bank_code, m.bank_number, m.bank_owner, m.active, m.status, m.gen_id, m.avatar_key, g.name AS gen_name';
+  `m.id, m.full_name, m.email, m.bank_code, m.bank_number, m.bank_owner, m.active, m.status, m.gen_id, m.avatar_key, g.name AS gen_name, ${TEAM_COLUMN}`;
 const FROM_MEMBERS = 'FROM members m LEFT JOIN generations g ON g.id = m.gen_id';
 
 export async function listMembers(db: D1Database): Promise<Member[]> {
@@ -56,13 +59,13 @@ export async function getMemberById(db: D1Database, id: number): Promise<Member 
  */
 export async function getAuthRowByEmail(db: D1Database, email: string): Promise<MemberRow | null> {
   return db
-    .prepare(`SELECT m.*, g.name AS gen_name ${FROM_MEMBERS} WHERE m.email = ? COLLATE NOCASE`)
+    .prepare(`SELECT m.*, g.name AS gen_name, ${TEAM_COLUMN} ${FROM_MEMBERS} WHERE m.email = ? COLLATE NOCASE`)
     .bind(email.trim())
     .first<MemberRow>();
 }
 
 export async function getAuthRowById(db: D1Database, id: number): Promise<MemberRow | null> {
-  return db.prepare(`SELECT m.*, g.name AS gen_name ${FROM_MEMBERS} WHERE m.id = ?`).bind(id).first<MemberRow>();
+  return db.prepare(`SELECT m.*, g.name AS gen_name, ${TEAM_COLUMN} ${FROM_MEMBERS} WHERE m.id = ?`).bind(id).first<MemberRow>();
 }
 
 /**

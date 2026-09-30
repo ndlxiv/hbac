@@ -25,6 +25,7 @@ export const qk = {
   postDraft: (key: string) => ['post-drafts', key] as const,
   campaigns: ['mail', 'campaigns'] as const,
   mailForms: ['mail', 'forms'] as const,
+  mailTemplates: ['mail', 'templates'] as const,
   googleStatus: ['mail', 'google'] as const,
   googleSettings: ['settings', 'google'] as const,
   campaign: (id: number) => ['mail', 'campaigns', id] as const,
@@ -56,6 +57,7 @@ export const qk = {
   reimbursements: ['approvals', 'reimbursements'] as const,
   memberActivity: (id: string, period: string) => ['activity', id, period] as const,
   clubActivity: (period: string) => ['activity', 'club', period] as const,
+  teamActivity: (period: string) => ['activity', 'team', period] as const,
   docs: (q: string) => ['docs', 'list', q] as const,
   doc: (slug: string) => ['docs', 'one', slug] as const,
 };

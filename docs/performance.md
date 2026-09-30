@@ -57,7 +57,7 @@ deploy nếu vượt:
 
 | | Giới hạn |
 |---|---|
-| JS + CSS trang đầu (gzip) | 137 KB |
+| JS + CSS trang đầu (gzip) | 138 KB |
 | Mỗi chunk tải lười (gzip) | 40 KB |
 | Chunk `charts` / `markdown` | 115 / 40 KB |
 | Mỗi file trong `public/logo` | 120 KB |
@@ -69,6 +69,12 @@ bị import tĩnh thay vì qua `lazy-pages.ts`, hoặc một thư viện mới.
 sinh từ bảng này nên nó nằm ở trang đầu): khoảng 20 action mới (hẹn giờ đăng, nháp trên hệ
 thống, gửi mail), mỗi action chừng 100 byte, cộng icon menu mới. Code các tính năng vẫn tải
 lười; đã kiểm bundle chính không chứa mẫu mail, bộ đọc danh sách hay trình dựng mail.
+
+30/09/2026: nâng từ 137 lên 138 KB (Plan AO). Đo từng commit: header trang CLB cùng cỡ với
+HBAAC không đổi gì; mục HBAAC nổi bật trên menu (viên gradient, cả menu điện thoại) thêm
+0,2 KB JS và 0,2 KB CSS; phần HBAAC trên trang chủ thêm khoảng 0,2 KB (chỗ tải lười và class
+Tailwind, vì CSS của cả app nằm chung một file). Code, font Michroma và hiệu ứng của phần
+HBAAC nằm trong chunk riêng (khoảng 1,7 KB gz), không vào trang đầu.
 
 ## Quy tắc khi thêm tính năng
 

@@ -1,11 +1,11 @@
 import { friendlyError, type Member } from '@hbac/contract';
-import { CheckCircle, GraduationCap, KeyRound, Loader2, Tag, Tags, X, XCircle } from 'lucide-react';
+import { CheckCircle, GraduationCap, KeyRound, Loader2, Tag, Tags, UserMinus, UsersRound, X, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
-import { useMemberAdmin, useRoles } from '../../services/queries';
+import { useAppData, useMemberAdmin, useRoles, useTeamAdmin } from '../../services/queries';
 
 interface Outcome {
   fullName: string;
@@ -36,6 +36,8 @@ export function MemberBulkBar({ selected, onClear }: { selected: Member[]; onCle
   const confirm = useConfirm();
   const toast = useToast();
   const [rolePick, setRolePick] = useState<'add' | 'remove' | null>(null);
+  const [teamPick, setTeamPick] = useState(false);
+  const teamAdmin = useTeamAdmin();
   const [run, setRun] = useState<Run | null>(null);
   const busy = run?.running ?? false;
 
@@ -138,11 +140,36 @@ export function MemberBulkBar({ selected, onClear }: { selected: Member[]; onCle
     });
   };
 
+  /**
+   * Into one Ban, or out of any (Plan AL): one call for everyone, since a move
+   * checks no permission of the person moved. Alumni are left out by the server.
+   */
+  const applyTeam = async (teamId: number | null, teamName: string) => {
+    setTeamPick(false);
+    const targets = teamId === null ? selected.filter((m) => m.teamId !== null) : selected.filter((m) => m.teamId !== teamId);
+    if (targets.length === 0) return toast.info(teamId === null ? 'Không ai trong số đã chọn đang ở ban nào.' : `Mọi người đã chọn đều đã ở ban ${teamName}.`);
+    const title = teamId === null ? 'Bỏ khỏi ban' : `Chuyển vào ban ${teamName}`;
+    start(title, targets.length, []);
+    try {
+      const r = await teamAdmin.move(targets.map((m) => m.memberId), teamId);
+      setRun((x) => (x ? { ...x, done: x.total, skipped: r.skipped } : x));
+    } catch (e) {
+      setRun((x) => (x ? { ...x, done: x.total, failures: targets.map((m) => ({ fullName: m.fullName, error: friendlyError(e) })) } : x));
+    }
+    await finish();
+  };
+
   // The same list twice: in a row on wider screens, in a sheet on phones (a row there hides most of it off-screen).
   const actions: Array<{ key: string; icon: typeof Tag; label: string; onClick: () => void; danger?: boolean }> = [
     ...(can('members.resetPassword') ? [{ key: 'reset', icon: KeyRound, label: 'Gửi mail đặt lại mật khẩu', onClick: () => void sendResets() }] : []),
     { key: 'add-role', icon: Tag, label: 'Thêm vai trò', onClick: () => setRolePick('add') },
     { key: 'remove-role', icon: Tags, label: 'Gỡ vai trò', onClick: () => setRolePick('remove') },
+    ...(can('teams.manage')
+      ? [
+          { key: 'team', icon: UsersRound, label: 'Chuyển vào ban…', onClick: () => setTeamPick(true) },
+          { key: 'no-team', icon: UserMinus, label: 'Bỏ khỏi ban', onClick: () => void applyTeam(null, '') },
+        ]
+      : []),
     { key: 'alumni', icon: GraduationCap, label: 'Chuyển thành cựu TV', onClick: () => void makeAlumni() },
     ...(unlockable.length > 0 ? [{ key: 'unlock', icon: CheckCircle, label: 'Mở khoá', onClick: () => void unlock() }] : []),
     { key: 'lock', icon: XCircle, label: 'Khoá', onClick: () => void lock(), danger: true },
@@ -196,6 +223,7 @@ export function MemberBulkBar({ selected, onClear }: { selected: Member[]; onCle
         </div>
       )}
 
+      {teamPick && <TeamPickSheet count={n} onClose={() => setTeamPick(false)} onPick={(id, name) => void applyTeam(id, name)} />}
       {rolePick && <RolePickSheet mode={rolePick} onClose={() => setRolePick(null)} onPick={(id, name) => void applyRole(rolePick, id, name)} count={n} />}
       {run && <RunDialog run={run} onClose={() => { setRun(null); if (run.failures.length === 0) onClear(); }} />}
     </>
@@ -231,6 +259,33 @@ function RolePickSheet({ mode, count, onPick, onClose }: { mode: 'add' | 'remove
           <button type="button" disabled={!role} onClick={() => role && onPick(role.id, role.name)} className={mode === 'add' ? ui.button.primary : ui.button.danger}>
             {mode === 'add' ? 'Thêm' : 'Gỡ'}
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TeamPickSheet({ count, onPick, onClose }: { count: number; onPick: (id: number, name: string) => void; onClose: () => void }) {
+  const teams = (useAppData().data?.teams ?? []).filter((t) => !t.archivedAt);
+  const [picked, setPicked] = useState<number | null>(null);
+  const team = teams.find((t) => t.id === picked);
+  return (
+    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
+      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
+      <div role="dialog" aria-label="Chuyển vào ban" className="modal-in relative w-full max-w-sm space-y-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+        <p className="font-bold text-slate-800 dark:text-slate-100">Chuyển {count} người vào ban</p>
+        <div className="max-h-72 space-y-1 overflow-y-auto" role="radiogroup">
+          {teams.map((t) => (
+            <label key={t.id} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 hover:bg-slate-50 dark:hover:bg-navy-700">
+              <input type="radio" name="bulk-team" checked={picked === t.id} onChange={() => setPicked(t.id)} />
+              <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{t.name}</span>
+            </label>
+          ))}
+        </div>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Mỗi người một ban: ai đang ở ban khác sẽ được chuyển sang. Cựu thành viên được bỏ qua. Ban không đổi quyền của ai.</p>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={onClose} className={ui.button.secondary}>Huỷ</button>
+          <button type="button" disabled={!team} onClick={() => team && onPick(team.id, team.name)} className={ui.button.primary}>Chuyển</button>
         </div>
       </div>
     </div>

@@ -6,6 +6,9 @@ import { getLogs, listScheduleRuns, logEvent } from '../db/log';
 import { sanitizeSettings } from '../domain/settings';
 import type { Env } from '../env';
 import { verifyHuman } from '../lib/turnstile';
+import { getLiveTicket } from '../domain/live';
+import { createMailTemplate, deleteMailTemplate, listMailTemplates, updateMailTemplate } from '../domain/mail-templates';
+import { archiveTeam, createTeam, deleteTeam, setMembersTeam, updateTeam } from '../domain/teams';
 import { changePassword, login, requestPasswordCode, setPasswordWithCode } from '../domain/auth';
 import { removeMyAvatar, setMyAvatar } from '../domain/avatars';
 import { resetPasswordWithLink, sendPasswordResetLinks } from '../domain/password-reset';
@@ -13,7 +16,7 @@ import { approveBill, confirmMyPayment, rejectBill, reviewPayment, settlePayment
 import {
   deleteBillAttachment, getBillAttachment, getReimbursements, listBillTags, markReimbursed, uploadBillAttachment,
 } from '../domain/reimburse';
-import { getClubActivity, getMemberActivity } from '../domain/activity';
+import { getClubActivity, getMemberActivity, getTeamActivity } from '../domain/activity';
 import { createDoc, deleteDoc, getDoc, listDocs, updateDoc } from '../domain/docs';
 import { cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
 import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
@@ -81,6 +84,8 @@ export const handlers: Record<ActionName, Handler> = {
   uploadImage: (env, m, [data]) => uploadImage(env, must(m), data),
   listMedia: (env) => listMedia(env),
   deleteMedia: (env, m, [id]) => deleteMedia(env, must(m), Number(id)),
+  listSiteMedia: (env) => listMedia(env),
+  uploadSiteImage: (env, m, [data]) => uploadImage(env, must(m), data),
 
   // --- Articles (CMS) ---
   listAllPosts: (env) => listAllPosts(env),
@@ -110,6 +115,10 @@ export const handlers: Record<ActionName, Handler> = {
   testGoogleSheet: (env, _m, [url]) => testGoogleSheet(env, url),
   checkSheet: (env, _m, [url]) => checkSheet(env, url),
   setCampaignRecipientsFromSheet: (env, _m, [id, url, column]) => setCampaignRecipientsFromSheet(env, Number(id), url, column),
+  listMailTemplates: (env) => listMailTemplates(env),
+  createMailTemplate: (env, m, [data]) => createMailTemplate(env, must(m), data),
+  updateMailTemplate: (env, m, [id, data]) => updateMailTemplate(env, must(m), Number(id), data),
+  deleteMailTemplate: (env, m, [id]) => deleteMailTemplate(env, must(m), Number(id)),
   listMailForms: (env) => listMailForms(env),
   createMailForm: (env, m, [data]) => createMailForm(env, must(m), data),
   updateMailForm: (env, m, [id, data]) => updateMailForm(env, must(m), Number(id), data),
@@ -173,6 +182,8 @@ export const handlers: Record<ActionName, Handler> = {
   markReimbursed: (env, m, [billId]) => markReimbursed(env, must(m), Number(billId)),
   getMemberActivity: (env, m, [memberId, period]) => getMemberActivity(env, must(m), String(memberId), period),
   getClubActivity: (env, m, [period]) => getClubActivity(env, must(m), period),
+  getTeamActivity: (env, m, [period]) => getTeamActivity(env, must(m), period),
+  getLiveTicket: (env, m) => getLiveTicket(env, must(m)),
   listDocs: (env, m, [q]) => listDocs(env, must(m), q),
   getDoc: (env, m, [slug]) => getDoc(env, must(m), slug),
   createDoc: (env, m, [data]) => createDoc(env, must(m), data),
@@ -218,6 +229,11 @@ export const handlers: Record<ActionName, Handler> = {
 
   listTasks: (env, m, [since]) => listTasks(env, must(m), since),
   getTask: (env, m, [id, since]) => getTask(env, must(m), Number(id), since),
+  createTeam: (env, m, [data]) => createTeam(env, must(m), data),
+  updateTeam: (env, m, [id, data]) => updateTeam(env, must(m), Number(id), data),
+  archiveTeam: (env, m, [id, archived]) => archiveTeam(env, must(m), Number(id), archived),
+  deleteTeam: (env, m, [id]) => deleteTeam(env, must(m), Number(id)),
+  setMembersTeam: (env, m, [memberIds, teamId]) => setMembersTeam(env, must(m), memberIds, teamId),
   createProject: (env, m, [data]) => createProject(env, must(m), data),
   updateProject: (env, m, [id, data]) => updateProject(env, must(m), Number(id), data),
   deleteProject: (env, m, [id]) => deleteProject(env, must(m), Number(id)),

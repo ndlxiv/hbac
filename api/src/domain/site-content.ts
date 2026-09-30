@@ -1,7 +1,8 @@
 import {
-  ACTIVITY_ICONS, DEFAULT_SITE_CONTENT, MAX_AUDIENCE, MAX_BENEFITS, MAX_PRIZES, SITE_SECTIONS, parseVideoUrl, vnTime,
-  type AboutContent, type ActivitiesContent, type CompetitionContent, type RecruitmentContent, type SiteContent,
-  type SiteSection, type TimelineStep,
+  ACTIVITY_ICONS, DEFAULT_SITE_CONTENT, EMPTY_HBAAC_EXTRAS, HBAAC_LIMITS, MAX_AUDIENCE, MAX_BENEFITS, MAX_PRIZES, MEDIA_KEY_PATTERN, SITE_SECTIONS,
+  parseVideoUrl, vnTime,
+  type AboutContent, type ActivitiesContent, type CaptionedImage, type CompetitionContent, type RecruitmentContent,
+  type SiteContent, type SiteLogo, type SiteSection, type TimelineStep,
 } from '@hbac/contract';
 import type { Env } from '../env';
 import { badRequest } from '../lib/errors';
@@ -161,7 +162,15 @@ export function sanitizeCompetition(v: unknown): CompetitionContent {
     ...window_(o.opensAt, o.closesAt, 'Đăng ký'),
     highlights: list(o.highlights, 'Điểm nổi bật', 3, 3).map((raw, i) => {
       const h = obj(raw, `Điểm nổi bật #${i + 1}`);
-      return { title: text(h.title, `Điểm nổi bật #${i + 1} (tiêu đề)`, 60), body: text(h.body, `Điểm nổi bật #${i + 1} (mô tả)`, 200) };
+      const at = String(h.at ?? '').trim();
+      return {
+        title: text(h.title, `Điểm nổi bật #${i + 1} (tiêu đề)`, 60),
+        body: text(h.body, `Điểm nổi bật #${i + 1} (mô tả)`, 200),
+        // Plan AN: optional; absent in content saved before, which reads as empty.
+        image: picture(h.image, `Vòng ${i + 1}`),
+        when: text(h.when, `Vòng ${i + 1} (ngày)`, 60, false),
+        at: at ? when(at, `Vòng ${i + 1} (bắt đầu)`) : '',
+      };
     }),
     timeline: steps(o.timeline, 'Lịch trình', true),
     prizes: list(o.prizes, 'Giải thưởng', 1, MAX_PRIZES).map((raw, i) => {
@@ -170,6 +179,110 @@ export function sanitizeCompetition(v: unknown): CompetitionContent {
     }),
     faq: faqList(o.faq),
     ...recap(o),
+    ...hbaacExtras(o),
+  };
+}
+
+// --- Plan AN: the parts of the HBAAC page added on 30/09/2026 ---------------
+
+/**
+ * A library picture: its key, never a URL. The page builds the address out of it,
+ * so nothing typed here can point a visitor's browser anywhere else.
+ */
+function picture(v: unknown, where: string, required = false): string {
+  const s = String(v ?? '').trim();
+  if (!s) {
+    if (required) throw badRequest(`${where}: chọn một ảnh trong thư viện.`);
+    return '';
+  }
+  if (!MEDIA_KEY_PATTERN.test(s)) throw badRequest(`${where}: ảnh phải chọn từ thư viện.`);
+  return s;
+}
+
+function captioned(v: unknown, where: string, max: number): CaptionedImage[] {
+  return list(v ?? [], where, 0, max).map((raw, i) => {
+    const o = obj(raw, `${where} #${i + 1}`);
+    const note = text(o.note, `${where} #${i + 1} (dòng phụ)`, 120, false);
+    return {
+      image: picture(o.image, `${where} #${i + 1}`, true),
+      caption: text(o.caption, `${where} #${i + 1} (chú thích)`, 120, false),
+      ...(note ? { note } : {}),
+    };
+  });
+}
+
+function logos(v: unknown, where: string, max: number): SiteLogo[] {
+  return list(v ?? [], where, 0, max).map((raw, i) => {
+    const o = obj(raw, `${where} #${i + 1}`);
+    return { name: text(o.name, `${where} #${i + 1} (tên)`, 80), image: picture(o.image, `${where} #${i + 1}`) };
+  });
+}
+
+function optionalHttps(v: unknown, where: string): string {
+  return String(v ?? '').trim() ? httpsUrl(v, where) : '';
+}
+
+function hbaacExtras(o: Obj): typeof EMPTY_HBAAC_EXTRAS {
+  const L = HBAAC_LIMITS;
+  const training = obj(o.training ?? {}, 'Training');
+  const contact = obj(o.contact ?? {}, 'Liên hệ');
+  const mailbox = text(contact.mailbox, 'Hộp thư liên hệ', 120, false);
+  if (mailbox && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mailbox)) throw badRequest('Hộp thư liên hệ: không đúng định dạng.');
+  return {
+    introTitle: text(o.introTitle, 'Tiêu đề giới thiệu', 120, false),
+    intro: text(o.intro, 'Đoạn giới thiệu', 600, false),
+    chips: list(o.chips ?? [], 'Nhãn ngắn', 0, L.chips).map((raw, i) => text(raw, `Nhãn ngắn #${i + 1}`, 40)),
+    keyVisual: picture(o.keyVisual, 'Ảnh nền'),
+    registerPoster: picture(o.registerPoster, 'Poster đăng ký'),
+    recapPoster: picture(o.recapPoster, 'Ảnh chờ video recap'),
+    stats: list(o.stats ?? [], 'Con số', 0, L.stats).map((raw, i) => {
+      const x = obj(raw, `Con số #${i + 1}`);
+      return { value: text(x.value, `Con số #${i + 1} (giá trị)`, 16), label: text(x.label, `Con số #${i + 1} (nhãn)`, 60) };
+    }),
+    photos: captioned(o.photos, 'Ảnh giới thiệu', L.photos),
+    organizers: captioned(o.organizers, 'Đơn vị tổ chức', L.organizers),
+    patrons: logos(o.patrons, 'Bảo trợ chuyên môn', L.patrons),
+    sponsorTiers: list(o.sponsorTiers ?? [], 'Hạng tài trợ', 0, L.tiers).map((raw, i) => {
+      const t = obj(raw, `Hạng tài trợ #${i + 1}`);
+      const tier = text(t.tier, `Hạng tài trợ #${i + 1} (tên hạng)`, 60);
+      return { tier, logos: logos(t.logos, tier, L.logosPerTier) };
+    }),
+    judges: list(o.judges ?? [], 'Giám khảo', 0, L.judges).map((raw, i) => {
+      const j = obj(raw, `Giám khảo #${i + 1}`);
+      return {
+        image: picture(j.image, `Giám khảo #${i + 1}`, true),
+        name: text(j.name, `Giám khảo #${i + 1} (tên)`, 80),
+        title: text(j.title, `Giám khảo #${i + 1} (chức danh)`, 200, false),
+      };
+    }),
+    training: {
+      image: picture(training.image, 'Training'),
+      title: text(training.title, 'Training (tiêu đề)', 120, false),
+      body: text(training.body, 'Training (mô tả)', 400, false),
+    },
+    finalists: list(o.finalists ?? [], 'Đội chung kết', 0, L.finalists).map((raw, i) => {
+      const f = obj(raw, `Đội chung kết #${i + 1}`);
+      return {
+        image: picture(f.image, `Đội chung kết #${i + 1}`),
+        team: text(f.team, `Đội chung kết #${i + 1} (tên đội)`, 60),
+        award: text(f.award, `Đội chung kết #${i + 1} (giải)`, 80, false),
+        schools: text(f.schools, `Đội chung kết #${i + 1} (trường)`, 120, false),
+      };
+    }),
+    moments: captioned(o.moments, 'Khoảnh khắc', L.moments),
+    albumUrl: optionalHttps(o.albumUrl, 'Link album'),
+    registerNote: text(o.registerNote, 'Ghi chú đăng ký', 300, false),
+    soloNote: text(o.soloNote, 'Chưa có đội', 200, false),
+    rulesUrl: optionalHttps(o.rulesUrl, 'Link thể lệ'),
+    recapLength: text(o.recapLength, 'Thời lượng video', 12, false),
+    closingNote: text(o.closingNote, 'Lời cảm ơn cuối mùa', 300, false),
+    summaryUrl: optionalHttps(o.summaryUrl, 'Link bài tổng kết'),
+    prizeImage: picture(o.prizeImage, 'Ảnh cúp'),
+    contact: {
+      mailbox,
+      fanpageUrl: optionalHttps(contact.fanpageUrl, 'Link Fanpage'),
+      location: text(contact.location, 'Địa điểm liên hệ', 120, false),
+    },
   };
 }
 

@@ -14,7 +14,7 @@ flowchart LR
         KVL(["Khách vãng lai"])
         TV(["Thành viên"])
         CTV(["Cựu thành viên"])
-        VT(["Người có vai trò<br/>Thủ quỹ, Ban truyền thông"])
+        VT(["Người có vai trò<br/>Thủ quỹ, Biên tập trang công khai"])
         QTV(["Quản trị viên"])
     end
 
@@ -178,7 +178,7 @@ hiển thị. **Server luôn kiểm tra lại**; giao diện ẩn nút không th
 Quyền cố định trong code (`shared/contract/src/permissions.ts`). Quản trị viên
 tự ghép quyền thành vai trò và gán vai trò cho người.
 
-| Quyền | Tên hiển thị | Cho phép | Quản trị viên | Thủ quỹ | Ban truyền thông |
+| Quyền | Tên hiển thị | Cho phép | Quản trị viên | Thủ quỹ | Biên tập trang công khai |
 |---|---|---|---|---|---|
 | `members.manage` | Quản lý thành viên | Thêm, sửa, mời, khoá/mở khoá, chuyển thành cựu thành viên hoặc kích hoạt lại, gán vai trò | Có | | |
 | `roles.manage` | Quản lý vai trò | Tạo, sửa, xoá vai trò | Có | | |

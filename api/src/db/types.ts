@@ -21,6 +21,8 @@ export interface MemberRow {
   token_version: number;
   /** R2 key of their picture (Plan AA). */
   avatar_key?: string | null;
+  /** Their current Ban (Plan AL), where the query selects it. */
+  team_id?: number | null;
 }
 
 export interface BillRow {

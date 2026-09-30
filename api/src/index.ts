@@ -1,10 +1,11 @@
 import { ACTIONS, ACTION_NAMES, AVATAR_PATH_PREFIX, MEDIA_PATH_PREFIX, legacyPath, pathParams, type ActionName, type HttpMethod, type Me } from '@hbac/contract';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { logEvent } from './db/log';
 import type { LogLevel } from '@hbac/contract';
 import { requireSession } from './domain/auth';
 import type { Env } from './env';
-import { AppError, forbidden } from './lib/errors';
+import { AppError, badRequest as badRequestOf, forbidden } from './lib/errors';
+import { multipartBody } from './lib/multipart';
 import { handlers } from './routes/handlers';
 import { runScheduled } from './scheduled';
 import { edgeCached } from './edge-cache';
@@ -118,7 +119,13 @@ for (const name of ACTION_NAMES) {
         const parsed = raw ? (JSON.parse(raw) as unknown[]) : [];
         args.push(...rest.map((_, i) => parsed[i]));
       } else {
-        const body = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+        // Files come as multipart (Plan AM), everything else as JSON.
+        const multipart = (c.req.header('Content-Type') ?? '').startsWith('multipart/form-data');
+        const body = multipart
+          ? await multipartBody(c.req.raw).catch((e) => {
+              throw String(e).includes('UPLOAD_TOO_LARGE') ? badRequestOf('Tệp tải lên quá lớn.') : badRequestOf('Dữ liệu tải lên không hợp lệ.');
+            })
+          : ((await c.req.json().catch(() => ({}))) as Record<string, unknown>);
         args.push(...rest.map((key) => body[key]));
       }
     }
@@ -218,25 +225,28 @@ app.get('/api/live/events/:eventId', async (c) => {
 });
 
 /**
- * The task board's live channel (Plan AJ 3.1): a WebSocket, registered by hand
- * like the events'. NOT public: it opens only with a ticket listTasks gave a
- * current member (2 minutes), and that member must still be current now.
- * Upgraded requests go to the club's one TaskHub, tagged with the member.
+ * The member's live channel (Plan AJ 3.1, app-wide since Plan AM): a WebSocket,
+ * registered by hand like the events'. NOT public: it opens only with a ticket
+ * getLiveTicket or listTasks gave (2 minutes), and the member must still be
+ * able to sign in now. Current members also hear the board; alumni only their
+ * own notifications. Upgraded requests go to the club's one TaskHub.
  */
-app.get('/api/live/tasks', async (c) => {
+const openLive = async (c: Context<{ Bindings: Env; Variables: { member: Me | null } }>) => {
   if (c.req.header('Upgrade') !== 'websocket') return c.json({ success: false, error: 'Cần kết nối WebSocket.' }, 426);
   const memberId = await verifyTasksTicket(c.env.AUTH_SECRET, c.req.query('ticket') ?? '');
   if (!memberId) return c.json({ success: false, error: 'AUTH_INVALID' }, 401);
   const row = await c.env.DB.prepare(
-    `SELECT (SELECT 1 FROM members WHERE id = ? AND active = 1 AND status = 'active') AS current,
+    `SELECT (SELECT status FROM members WHERE id = ? AND active = 1) AS status,
             (SELECT value FROM system_config WHERE key = 'TASKS_LIVE_ENABLED') AS live`,
   )
     .bind(memberId)
-    .first<{ current: number | null; live: string | null }>();
-  if (!row?.current) return c.json({ success: false, error: 'AUTH_INVALID' }, 401);
+    .first<{ status: string | null; live: string | null }>();
+  if (!row?.status) return c.json({ success: false, error: 'AUTH_INVALID' }, 401);
   if (!tasksLiveOn(c.env, row.live)) return c.json({ success: false, error: 'Kênh trực tiếp đang tắt.' }, 503);
-  return openTaskSocket(c.env, c.req.raw, memberId);
-});
+  return openTaskSocket(c.env, c.req.raw, memberId, row.status === 'active');
+};
+app.get('/api/live/tasks', openLive);
+app.get('/api/live', openLive);
 
 app.all('/api/*', (c) => c.json({ success: false, error: 'Không tìm thấy endpoint.' }, 404));
 

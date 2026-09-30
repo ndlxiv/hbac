@@ -1,7 +1,12 @@
 # Implementation Plans
 
-> 30/09/2026: production và staging chạy cùng code (`main` `1e0e4ea`), migration tới 0028 ở cả hai.
+> 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan AP:** Đàn cá heo HBAC bơi thành đàn, tương tác với chuột ở màn đầu trang chủ CLB, theo kiểu chimai.io (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: cá heo đặc xanh nhạt, đàn né chuột; ĐÃ LÀM, lên staging)
+- **Plan AO:** Trang chủ CLB cùng khung và kích cỡ với trang HBAAC, chuyển trang mượt, thêm phần giới thiệu HBAAC có nút sang trang cuộc thi, mục HBAAC trên menu nổi bật hơn (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: phần HBAAC giữa Hoạt động và Tin tức, header 76 px mọi trang công khai; ĐÃ LÀM cả 5 mục, mỗi mục một commit, lên staging; HBAC giữ màu xanh, chỉ phần của HBAAC mang màu HBAAC)
+- **Plan AN:** Làm lại trang HBAAC theo mock trên Claude Design, nội dung sửa được trên web (yêu cầu 30/09/2026, ĐÃ DUYỆT, ĐÃ LÀM cả 5 mục, mỗi mục một commit, nhánh `feat/landing-redesign`, ĐÃ LÊN PRODUCTION 30/09 kèm nội dung HBAAC 2026; trang chủ và Tuyển thành viên để sau)
+- **Plan AM:** Thông báo đẩy tức thì (popup góc trên phải) cho mọi tính năng, đăng bài nhanh hơn (tải ảnh, hộp sau khi đăng, trang bài rộng hơn), ảnh của bài không phụ thuộc thư viện, mẫu mail cấu hình được (yêu cầu 30/09/2026 qua /goal, ĐÃ LÀM cả 7 mục, nhánh `feat/live-notify`, migration 0031–0032, ĐÃ LÊN PRODUCTION 30/09)
+- **Plan AL:** Ban (nhóm) tách khỏi vai trò: vai trò mang quyền, Ban chỉ để phân loại và lọc nhanh thành viên (yêu cầu 30/09/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/groups`, migration 0029–0030, ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AK:** Công việc mở tức thì: nhớ bảng và các việc vừa xem trên trình duyệt, tải trước khi di chuột hoặc chạm (yêu cầu 29/09/2026, ĐÃ DUYỆT mục 1 và 2, ĐÃ LÀM, nhánh `feat/tasks-cache`, lên staging, ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AJ:** Công việc thời gian thực, không cần F5: thao tác và bình luận hiện ngay, người khác thấy dưới 1 giây, máy chủ ghi nhanh (yêu cầu 29/09/2026, ĐÃ DUYỆT, ĐÃ LÀM đợt 1–3, mỗi mục một commit, nhánh `feat/tasks-realtime`, lên staging 29/09 (migration 0028 đã áp trên staging); đợt 4 chưa cần, ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AI:** Tạo bill gọn trong một màn hình, người đã chọn lên đầu, xác nhận trước khi tạo (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging (kiểm 29/09), ĐÃ LÊN PRODUCTION 30/09)
@@ -39,6 +44,250 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AP: Đàn cá heo bơi ở màn đầu trang chủ, tương tác với chuột (ĐÃ LÀM, lên staging)
+
+Anh yêu cầu 30/09/2026: thêm cá heo bơi theo chuột ở màn đầu trang chủ CLB, "tương tự https://chimai.io", "đẹp hơn cũng được, kiểu bơi thành đàn và có tương tác với chuột". Làm tiếp trên nhánh `feat/landing-redesign`.
+
+## chimai.io làm gì (em đã mở xem)
+
+Một lớp canvas phủ màn đầu, khoảng 60–80 chú chim nhỏ (logo của họ) vẽ nét mảnh màu xám, bay thành đàn theo luật "boids": không chen nhau, bay cùng hướng con bên cạnh, dạt về giữa đàn; đàn né con trỏ chuột; một con tô màu thương hiệu nổi bật.
+
+## HBAC sẽ làm
+
+- **Đàn cá heo** là cá heo trong logo HBAC (lấy từ file vector `assets/Bản sao của logo new.ai`), vẽ nhỏ 20–32 px, màu xanh nhạt của CLB mờ khoảng 30–45% trên nền navy của màn đầu; vài con to và sáng hơn làm điểm nhấn. Khoảng 50 con trên máy tính, 20–25 con trên điện thoại.
+- **Bơi thành đàn** (boids): tách ra khi quá gần, bơi cùng hướng, dạt về giữa đàn, đầu quay theo hướng bơi, lật mình khi đổi chiều, lượn nhẹ lên xuống như đang bơi; bơi vòng lại khi chạm mép màn đầu.
+- **Tương tác với chuột**:
+  - con trỏ lại gần thì đàn rẽ ra hai bên né quanh con trỏ rồi khép lại phía sau;
+  - bấm chuột thì đàn giật mình toả ra từ chỗ bấm, vài bong bóng nhỏ nổi lên, rồi đàn tụ lại;
+  - chuột đứng yên lâu thì một nhóm nhỏ tò mò bơi lại lượn quanh con trỏ.
+- **Điện thoại**: đàn tự bơi; chạm vào màn đầu thì đàn toả ra từ chỗ chạm (không cản cuộn trang).
+- **Không cản trở**: canvas nằm dưới chữ, không nhận chuột (không che nút, không chặn chọn chữ), không lệch bố cục; máy bật giảm chuyển động thì chỉ hiện đàn đứng yên, không chuyển động.
+
+## Hiệu năng
+
+- Canvas 2D, một vòng `requestAnimationFrame`, ảnh cá heo vẽ sẵn một lần rồi chỉ xoay và đặt vị trí; tìm hàng xóm bằng lưới ô nên 50 con vẫn nhẹ.
+- Chỉ chạy khi màn đầu còn trên màn hình và tab đang mở; cuộn qua hoặc chuyển tab thì dừng hẳn; nét vẽ sắc trên màn Retina.
+- Code và ảnh tải riêng sau khi trang đã hiện, không vào gói JS đầu trang (đang 137,3 / 138 KB).
+
+## Làm gì (mỗi mục một commit)
+
+1. **Ảnh cá heo** từ file vector: nền trong, một bản đặc và một bản nét viền, cỡ nhỏ.
+2. **Luật bơi** (boids, né chuột, toả ra khi bấm, tò mò khi chuột đứng yên, giữ trong màn đầu) là hàm thuần có unit test.
+3. **Lớp canvas** trong màn đầu trang chủ, tải lười, dừng khi khuất, giảm chuyển động.
+4. **Tinh chỉnh** số lượng, cỡ, độ mờ, tốc độ ở 360 đến 1920 px, chế độ sáng tối; quay video ngắn gửi anh xem.
+
+## Kiểm thử
+
+- Unit test: đàn không chen nhau, né được con trỏ, toả ra khi bấm, không bơi ra khỏi màn đầu.
+- Đo độ mượt khi rê chuột và khi cuộn (không thêm khung hình chậm so với bây giờ), CPU khi để yên, ngân sách JS đầu trang; `npm run typecheck`, `npm run test`.
+- Lên staging để anh xem trước.
+
+## Công sức
+
+- Khoảng nửa ngày.
+
+## Cần anh chốt
+
+1. **Kiểu vẽ cá heo**: cá heo đặc màu xanh nhạt (em đề xuất, hợp nền navy), hay nét viền mảnh như chim của chimai.io.
+2. **Chuột lại gần**: đàn né ra (như chimai.io, em đề xuất), hay đàn bơi theo chuột.
+
+---
+
+# Plan AO: Trang chủ CLB cùng khung với HBAAC, chuyển trang mượt, phần giới thiệu HBAAC (ĐÃ LÀM, lên staging)
+
+Anh yêu cầu 30/09/2026: chỉnh bố cục và kích cỡ các thành phần ở trang chủ CLB cho cùng cỡ với trang HBAAC, để bấm sang HBAAC chuyển tiếp mượt; thêm một phần về HBAAC trên trang chủ có nút sang trang cuộc thi; mục HBAAC trên menu nổi bật hơn. Làm tiếp trên nhánh `feat/landing-redesign`.
+
+## Hiện trạng (vì sao chuyển trang đang giật)
+
+| | Trang chủ CLB | Trang HBAAC |
+|---|---|---|
+| Khung nội dung | `max-w-6xl` (1152 px, nội dung 1104 px) | 1328 px (nội dung 1280 px) |
+| Header | cao 64 px, logo 36 px, chữ menu 14 px, nút Đăng nhập bo 12 px | cao 76 px, logo 40 px, chữ menu 15 px, nút bo tròn cao 44 px |
+| Màn đầu | cao bằng màn hình trừ header | cao đúng một màn hình, header nằm đè lên |
+| Nền | trắng (tối: navy) | tím than `hbaac-ink` |
+
+Bấm HBAAC thì logo nhảy chỗ, header cao thêm 12 px, lề hai bên đổi, và nền trắng chớp sang tím trong lúc trang HBAAC tải.
+
+## Làm gì (mỗi mục một commit)
+
+1. **Cùng khung 1280 px**: header, màn đầu, Về chúng tôi, Hoạt động, Tin tức và chân trang của trang chủ dùng cùng khung với HBAAC (1328 px, lề 16/24 px). Trang Tin tức và `/join` hưởng header và chân trang mới; bề ngang đọc bài viết giữ nguyên 896 px.
+2. **Header cùng kích thước**: cao 76 px từ màn `md`, logo 40 px ở đúng vị trí, chữ menu 15 px, nút Đăng nhập bo tròn cao 44 px như nút HBAC bên trang cuộc thi. Chuyển qua lại giữa hai trang thì logo, menu và nút đứng yên, chỉ màu đổi.
+3. **Mục HBAAC trên menu nổi bật hơn**: viên thuốc viền gradient hồng tím của HBAAC, chữ đậm, có chấm sáng nhỏ; trên menu điện thoại cũng vậy. Các mục khác giữ nguyên.
+4. **Phần "HBAAC" trên trang chủ**, đặt giữa Hoạt động và Tin tức:
+   - nền tím than và điểm neon của HBAAC, chữ "HBAAC" và tên đầy đủ, một dòng giới thiệu, 4 số liệu tiếp cận (325.000+ lượt xem…), ảnh key visual bên phải;
+   - nút "Khám phá HBAAC" sang `/hbaac`; khi đang mở đơn có thêm nút "Đăng ký dự thi";
+   - lấy từ nội dung HBAAC đã có trong `site_content.competition` (trang chủ vốn đã tải sẵn), không thêm bảng, action hay dữ liệu công khai nào; sửa ở Cài đặt như cũ;
+   - code và font của phần này chỉ tải khi cuộn gần tới, để trang chủ không nặng thêm (ngân sách JS đầu trang ≤ 137 KB gz).
+5. **Chuyển trang mượt** giữa trang chủ và HBAAC:
+   - dùng View Transitions của trình duyệt (React Router v7 có sẵn `viewTransition`): trang cũ mờ đi, trang mới hiện lên, logo và header "trượt" sang thay vì nhảy; Chrome, Edge, Safari 18 trở lên; Firefox và máy bật giảm chuyển động thì chuyển ngay như bây giờ;
+   - trỏ chuột hoặc chạm vào nút HBAAC là tải trước code trang cuộc thi và ảnh key visual, nên trang hiện ra đã đủ;
+   - nền trang đổi màu cùng lúc với nội dung, không còn chớp trắng.
+
+## Kiểm thử
+
+- Chụp và so ở 360, 390, 768, 1280, 1440, 1920 px và 1366x657, cả hai chế độ sáng tối: không tràn ngang, logo và menu trùng vị trí khi chuyển trang.
+- Đo thời gian bấm HBAAC tới lúc trang hiện đủ (trước và sau), trên máy thường và mạng chậm.
+- Unit test cho phần HBAAC trên trang chủ: phần nào trống thì ẩn, nút đăng ký chỉ hiện khi đang mở đơn.
+- Giữ nguyên các test ranh giới công khai; `npm run typecheck`, `npm run test`, build trong ngân sách mới commit. Lên staging để anh xem trước.
+
+## Công sức
+
+- Khoảng nửa ngày.
+
+## Cần anh chốt
+
+1. **Vị trí phần HBAAC**: em đề xuất giữa Hoạt động và Tin tức. Anh muốn chỗ khác thì báo em.
+2. **Header 76 px cho mọi trang công khai** (trang chủ, Tin tức, bài viết, `/join`), không chỉ trang chủ, để đi đâu cũng cùng một header. Em đề xuất làm vậy.
+
+---
+
+# Plan AN: Làm lại trang HBAAC theo mock (ĐÃ LÀM, ĐÃ LÊN PRODUCTION 30/09)
+
+Mock: https://claude.ai/artifact/H7XcuWvBGP3yweHjzA8Xbr (tab Cuộc thi HBAAC). Anh chốt 30/09/2026: plan này chỉ làm HBAAC; trang chủ và Tuyển thành viên để sau. Nhánh `feat/landing-redesign`, tách từ `feat/live-notify` để staging chạy chung với AL và AM.
+
+## Hiện trạng
+
+- `/hbaac` (`public/CompetitionPage.tsx`) dùng khung chung `public/components/event.tsx` với `/join`, màu sky/navy. Thành phần dùng chung giữ nguyên để `/join` không đổi.
+- Nội dung nằm trong `site_content` (4 mục: about, activities, recruitment, competition), sửa ở Cài đặt → Nội dung trang (`site.manage`), kiểm tra lại khi đọc (`domain/site-content.ts`, chỉ đọc bảng `site_content`).
+- Chưa có chỗ cho: số liệu HBAAC, đơn vị tổ chức, nhà tài trợ theo hạng kèm logo, giám khảo, training, top 5 và kết quả, album, liên hệ.
+- Ảnh: thư viện `img/<hash>` trên R2, phục vụ công khai qua `media-serve.ts`; `imageInUse` hiện chỉ tính bài viết và bản nháp.
+- Font tự host (`@fontsource`), CSP cho phép khung YouTube (nocookie) và Facebook, không cần mở thêm gì.
+
+## Nguyên tắc giữ nguyên
+
+- Trang công khai vẫn chỉ đọc `site_content` và `posts`. Giám khảo, đội thi, nhà tài trợ là nội dung biên tập viên nhập tay (tên, chức danh, ảnh tải lên thư viện), không nối với tài khoản thành viên.
+- Không thêm action công khai nào (vẫn đúng 7). Đơn đăng ký HBAAC vẫn là Google Form: nút và poster QR trên trang, không có form ghi dữ liệu (quy tắc public-surface số 8).
+- Video recap vẫn là link YouTube hoặc Facebook như bây giờ, chỉ tải khi bấm phát; không tự host file 235 MB.
+- Mọi ảnh trong nội dung là khoá thư viện `img/…` được kiểm bằng `MEDIA_KEY_PATTERN`; link vẫn chỉ https.
+
+## Làm gì (mỗi mục một commit)
+
+1. **Nội dung HBAAC mở rộng** (`shared/contract/src/site-content.ts`, `domain/site-content.ts`): thêm vào `competition` các phần tuỳ chọn, trống thì ẩn:
+   - `keyVisual` (ảnh nền hero), `stats` (tối đa 4 cặp số, nhãn), `gallery` ảnh ở phần Thông tin (tối đa 6, kèm chú thích);
+   - `organizers` và `patrons` (ảnh, tên), `sponsorTiers` (tên hạng, danh sách tên và logo, tối đa 8 hạng, 24 logo);
+   - `judges` (ảnh, tên, chức danh), `training` (ảnh, tiêu đề, mô tả, tuỳ chọn);
+   - `finalists` (ảnh, tên đội, giải, trường), `moments` (tối đa 6 ảnh có chú thích), `recapPoster` (ảnh chờ của video);
+   - `contact` (email, link Fanpage, địa điểm).
+   Nội dung cũ đã lưu vẫn đọc được (thiếu phần nào coi như trống). Test cho từng phần: giới hạn độ dài, khoá ảnh sai, link không phải https.
+2. **Ảnh trong nội dung trang không bị xoá mất**: `imageInUse` tính cả `site_content`; xoá ảnh khỏi thư viện khi trang còn dùng thì file vẫn giữ (như bài viết, Plan AM). Người có `site.manage` được mở thư viện và tải ảnh cho Nội dung trang.
+3. **Trình sửa HBAAC** (Cài đặt → Nội dung trang → HBAAC): thêm các khối ở mục 1, mỗi khối là danh sách thêm, xoá, kéo đổi thứ tự, ô chọn ảnh dùng lại hộp thư viện của trang soạn bài.
+4. **Trang `/hbaac` theo mock**, đáp ứng 360 đến 1920 px, có chế độ tối như quy định (trang HBAAC vốn nền tối nên hai chế độ gần như nhau):
+   - bảng màu tím và hồng neon riêng cho HBAAC, font Michroma và Great Vibes tự host, chỉ tải trong phần code của trang `/hbaac`;
+   - hero có nhãn trạng thái (sắp mở, đang mở, còn N ngày, đã đóng), số liệu, ảnh chạy và thanh tiến độ các vòng theo ngày (`timelineState` có sẵn);
+   - khi đang mở đơn: khối đăng ký (nút Google Form, poster QR, "Chưa có đội? đăng ký cá nhân") và nhà tài trợ;
+   - khi mùa đã khép lại: khối "Đã đóng đơn", video recap kiểu rạp chiếu, top 5 kèm giải, album khoảnh khắc;
+   - giám khảo, training, hỏi đáp, liên hệ, chân trang.
+5. **Nạp nội dung HBAAC 2026 lên staging**: một script trong `tools/` tải ảnh đã thu nhỏ trong `assets/_web` (thư mục không vào git) lên R2 và ghi nội dung mục `competition`. Chạy trên staging; production chỉ khi anh bảo.
+
+## Kiểm thử
+
+- Unit: kiểm tra từng phần nội dung mới; `imageInUse` thấy ảnh dùng trong `site_content`; trạng thái mùa thi theo ngày.
+- Giữ nguyên các test ranh giới công khai: `site-content.ts` chỉ có `FROM site_content`, danh sách action công khai đủ 7, `media-serve` không chạm D1.
+- Chạy local từng trang ở 360, 390, 768, 1280, 1920 px và 1366x657; chụp màn hình gửi anh trước khi lên staging.
+- `npm run typecheck`, `npm run test`, build xong mới commit.
+
+## Công sức
+
+- Khoảng 1 ngày làm. Xong lên staging để anh xem.
+
+## Cần anh chốt
+
+1. **Ảnh người trên trang HBAAC.** Quy định hiện ghi "trang công khai không hiện ảnh thành viên" (quyết 29/09, nói về avatar tài khoản). Trang HBAAC sẽ hiện ảnh giám khảo và các đội thi, lấy từ ấn phẩm BTC đã đăng công khai, do biên tập viên tải lên riêng, không dùng avatar. Em sẽ ghi rõ ngoại lệ này vào `docs/decisions.md` và quy định public-surface.
+2. ~~Nhãn 4 con số~~ Anh đã chốt (30/09/2026): số liệu tiếp cận của cuộc thi, không dùng số liệu đề bài: 325.000+ lượt xem, 4.300+ lượt tương tác, 350+ thí sinh đăng ký tham gia, 200+ khán giả cổ vũ đêm chung kết. Nạp sẵn ở mục 5, sửa được trên web.
+
+# Plan AM: Thông báo tức thì, đăng bài nhanh, mẫu mail (ĐÃ LÀM)
+
+Yêu cầu 30/09/2026 (/goal): thông báo không tự hiện, phải F5 (công việc cũng vậy); tải file khi đăng bài chậm; màn
+xem đầy đủ của bài cần rộng hơn; sau khi đăng có hộp mở thẳng bài; ảnh của bài đã đăng là bản của bài, xoá ảnh
+trong thư viện không ảnh hưởng bài; thông báo đẩy tức thì ở góc trên phải cho các tính năng cần liền mạch; mail cấu
+hình được mẫu và sửa trực tiếp định dạng. Mọi phần đều phải nhanh, liền mạch và ít request.
+
+1. **Kênh trực tiếp chung cho cả app** (dùng lại Durable Object `TaskHub`, không migration DO): mở một lần khi đăng
+   nhập (vé qua action mới `getLiveTicket`), thay cho kênh riêng của trang Công việc. Mỗi kết nối gắn thẻ người và
+   "đang sinh hoạt": thay đổi công việc chỉ tới thành viên đang sinh hoạt; thông báo riêng tới đúng người nhận.
+2. **Mọi thông báo trong app được đẩy ngay** khi ghi vào hộp thư (`deliver`, `deliverEach`): **popup góc trên phải**
+   (tiêu đề, nội dung, bấm để mở), chuông và số đếm cập nhật tức thì. Khi kênh đang nối, poll số đếm 60 s giãn thành
+   5 phút (bớt request); rớt kênh thì về 60 s.
+3. **Tải ảnh nhanh**: gửi file nhị phân (multipart) thay base64 trong JSON (nhẹ hơn ~33%, dùng chung cho ảnh bài, minh
+   chứng, ảnh đại diện); ảnh đã có trong thư viện thì không tải lại; ảnh chèn vào bài hiện ngay (bản xem trước),
+   tải chạy nền; máy chủ không quét bài viết khi tải lên, thư viện không đọc lại cả danh sách sau mỗi lần tải.
+4. **Trang bài viết rộng hơn** (trang công khai và khung xem trước trên máy tính).
+5. **Hộp sau khi đăng bài**: "Đã đăng", nút "Xem bài" mở thẳng trang bài, nút "Về danh sách".
+6. **Ảnh của bài độc lập với thư viện**: xoá ảnh trong thư viện chỉ gỡ khỏi thư viện; tệp ảnh được giữ lại chừng nào
+   còn bài dùng nó (bài giữ bản của mình), không bài nào dùng thì mới xoá hẳn.
+7. **Mẫu mail**: thư viện mẫu lưu trên web (tạo, sửa, xoá; lưu một đợt gửi thành mẫu; chọn khi tạo đợt gửi và cho
+   form tự động), cạnh 4 mẫu có sẵn; thanh định dạng khi soạn (đậm, nghiêng, tiêu đề, danh sách, link, căn lề, chèn
+   biến).
+
+---
+
+# Plan AL: Ban tách khỏi vai trò (ĐÃ LÀM)
+
+Yêu cầu 30/09/2026: "Một người có thể có nhiều role, mỗi role có những quyền khác nhau được gắn với role đó. Ban
+(Group) chỉ là một hình thức filter thành viên (không đồng nghĩa với quyền hạn), thường dùng trong các tính năng cần
+phân loại nhanh nhiều user." Các ban hiện có: **Chuyên môn, Đối ngoại & Sự kiện, Truyền thông, Chủ nhiệm, Cố vấn**.
+
+## Hiện trạng
+
+- Vai trò và quyền đã đúng mô hình: nhiều vai trò mỗi người, quyền là hợp các vai trò (RBAC, 25/09).
+- **Chưa có Ban**. Vai trò đang bị dùng thay cho ban ở hai chỗ: người nhận "Theo vai trò" của thông báo và sự kiện, và
+  nút "Thêm cả ban" trong dự án (thêm người giữ một vai trò).
+- Production có 3 vai trò: Quản trị viên (7 người), Thủ quỹ (0), Ban truyền thông (0, có quyền sửa trang công khai).
+  Chưa ai giữ vai trò kiểu "ban" nên không phải chuyển dữ liệu.
+- Tài liệu còn ghi ngược mô hình: quyết định 25/09 "ban theo khoá là vai trò", quyết định 28/09 "Trưởng/Phó ban xem
+  thống kê ban mình" (ban mang quyền xem), Plan U phần 1 (chức vụ kèm đề xuất cấp vai trò).
+
+## Anh đã chốt (30/09/2026)
+
+- **Mỗi người đúng một ban** (hoặc chưa có ban).
+- **Quyền mới "Quản lý ban"** (`groups.manage`) để tạo ban và xếp người; gán vào vai trò nào tuỳ anh.
+- **Ban Cố vấn là thành viên đang sinh hoạt**: người gen trước làm cố vấn không bị chuyển thành cựu thành viên, nên
+  nhận thông báo, được mời sự kiện và điểm danh, vào dự án và được giao việc, đọc tài liệu như mọi thành viên. Không
+  cần ngoại lệ nào trong luật cựu thành viên.
+- **Quyền mới "Xem thống kê ban mình"** (`reports.team`): người có quyền này xem bảng Thống kê → Thành viên của ban họ
+  đang ở. Quyền vẫn từ vai trò, Ban chỉ giới hạn phạm vi xem.
+
+## Làm gì (mỗi mục một commit)
+
+1. **Dữ liệu** (migration 0029, chỉ thêm): bảng `groups` (tên duy nhất không phân biệt hoa thường tiếng Việt như tên vai
+   trò, mô tả, thứ tự, lưu trữ) và `group_members` (ban, thành viên, ngày vào, ngày rời: lịch sử giữ cho BI của Plan U;
+   một người chỉ có một dòng chưa rời, khoá bằng index). Tạo sẵn 5 ban: Chuyên môn, Đối ngoại & Sự kiện, Truyền thông,
+   Chủ nhiệm, Cố vấn. **Không có cột quyền, không có chức vụ.**
+2. **Hai quyền mới** trong danh mục: `groups.manage` (Quản lý ban) và `reports.team` (Xem thống kê ban mình), gán như
+   mọi quyền khác, qua luật chặn vượt quyền sẵn có.
+3. **Ranh giới quyền, khoá bằng test**: không file kiểm quyền nào (`rbac.ts`, `roles.ts`, `auth.ts`, router, `docAccess`,
+   `taskAccess`) đọc bảng Ban; chuyển ai sang ban khác không đổi quyền của họ. Chỗ duy nhất đọc Ban để giới hạn là phạm vi
+   của `reports.team`.
+4. **Quản lý Ban** ở Cài đặt → tab **Ban** (`groups.manage`): tạo, đổi tên, sắp xếp, lưu trữ, xem ai trong ban.
+   Ở Cài đặt → Thành viên: cột và bộ lọc **Ban**, và hành động hàng loạt **"Chuyển vào ban…" / "Bỏ khỏi ban"** cho những
+   người đã chọn (người có `groups.manage`; chuyển ban là ghi ngày rời ban cũ, ngày vào ban mới).
+5. **Dùng Ban để lọc nhanh**:
+   - Người nhận thông báo và sự kiện: thêm kiểu **"Theo ban"**. "Theo vai trò" giữ nguyên (gửi đúng người giữ một chức
+     năng như Thủ quỹ). Cựu thành viên vẫn không bao giờ nhận.
+   - Dự án: "Thêm cả ban" lấy theo **Ban** thay vì vai trò (thêm một lần, không tự đồng bộ, như quyết định 27/09).
+   - Thống kê → Thành viên: bộ lọc Ban cho người xem toàn CLB; người chỉ có `reports.team` thấy đúng ban của mình.
+   - Hồ sơ thành viên hiện ban của họ; mọi thành viên thấy tên ban và ai trong ban.
+6. **Vòng đời**: rời CLB (một người hoặc trình chuyển gen) thì ghi ngày rời ban. Cố vấn không rời CLB: sau khi chuyển
+   gen, người quản lý ban dùng "Chuyển vào ban… Cố vấn" cho những người ở lại làm cố vấn. Trình chuyển gen chưa thêm bước
+   xếp ban (làm sau nếu cần).
+7. **Tài liệu**: CLAUDE.md phần RBAC và Thống kê, sửa Plan U phần 1 cho khớp (Ban không chức vụ, không đề xuất cấp vai
+   trò). Đề xuất đổi tên vai trò "Ban truyền thông" thành **"Biên tập trang công khai"** để khỏi nhầm với Ban Truyền
+   thông (anh có thể giữ tên cũ).
+
+## Kiểm thử
+
+Test ranh giới quyền (mục 3); test mỗi người một ban (chuyển ban ghi lịch sử đúng); test người nhận "Theo ban" (cựu thành
+viên bị loại); test phạm vi `reports.team` (chỉ ban của mình, không có ban thì không thấy bảng CLB); test tên ban trùng
+không phân biệt hoa thường tiếng Việt. Trình duyệt trên staging: tạo ban, chuyển người hàng loạt, lọc Thành viên, gửi
+thông báo và mời sự kiện theo ban, "Thêm cả ban" vào dự án, người có `reports.team` chỉ thấy ban mình, và chuyển ban
+xong quyền không đổi.
+
+## Công sức
+
+Khoảng 1,5–2 ngày.
 
 ---
 
@@ -1178,23 +1427,10 @@ Mọi mốc thời gian **lưu trong DB** là giờ Việt Nam, không chỉ khi
 
 ## Phần 1. Sửa nền dữ liệu (làm trước: dữ liệu mất hôm nay là mất vĩnh viễn)
 
-- **Ban là thực thể riêng** (phương án chốt ở câu 1 bên dưới): bảng `teams` (bền qua các gen, lưu trữ chứ không xoá) và
-  `team_members` (chức vụ, ngày vào, ngày rời). Quyền vẫn **chỉ** đến từ vai trò; một test khoá việc không chỗ nào dùng
-  ban để kiểm quyền. Thêm kiểu người nhận "Theo ban" cho thông báo và sự kiện (kiểu "Theo vai trò" cũ giữ nguyên),
-  "Thêm cả ban" trong dự án lấy theo ban, trình chuyển gen thêm bước xếp ban, màn "Các ban".
-- **Người dùng thấy gì (phương án C):**
-  - Ban nhân sự / admin: màn "Các ban" xếp người vào ban kèm chức vụ, **không tự cấp quyền**; đặt Trưởng/Phó ban thì hệ
-    thống **đề xuất** cấp vai trò gắn với chức vụ, bấm xác nhận mới cấp; đổi hoặc bỏ chức vụ thì đề xuất thu hồi.
-  - Thành viên: vào ban để được tính là người của ban (thông báo và sự kiện "theo ban", "Thêm cả ban" vào dự án); hồ sơ
-    hiện ban và chức vụ; **không thêm quyền nào**.
-  - Người rời CLB: rời mọi ban (ghi ngày rời) cùng lúc với mất vai trò và rời dự án, như hiện nay.
-  - Chuyển gen: thêm bước xếp ban; chức vụ chuyển thì vai trò đi kèm chuyển theo, qua luật chặn vượt quyền.
-- **RBAC vẫn đảm bảo, và chặt hơn:** quyền chỉ đến từ vai trò (test khoá: không chỗ nào dùng ban để kiểm quyền); mọi lần
-  cấp vai trò qua đường ban đi qua `assertCanGrant`; bất biến "luôn còn một Quản trị viên" giữ nguyên; tài liệu giới hạn
-  người đọc vẫn theo vai trò. Chặt hơn vì hôm nay xếp ai vào Ban truyền thông là phải cho luôn quyền sửa trang chủ công
-  khai; sau khi tách thì cấp đúng quyền cần.
-- **Rủi ro lệch chức vụ và vai trò** (thôi làm trưởng ban mà vẫn giữ quyền): đề xuất thu hồi khi đổi chức vụ, và màn
-  "Các ban" có danh sách "chênh lệch" để người quản lý xử lý.
+- **Ban đã làm ở Plan AL (30/09/2026)**, thay phần thiết kế Ban cũ ở đây: bảng `teams` và `team_members` (một ban mỗi
+  người, có ngày vào, ngày rời), **không chức vụ, không đề xuất cấp vai trò**; Ban chỉ để phân loại, quyền chỉ từ vai trò;
+  quyền `teams.manage` và `reports.team`; người nhận "Theo ban", "Thêm cả ban" theo Ban, bộ lọc Ban. Phần còn lại của
+  Phần 1 dưới đây vẫn chờ làm.
 - **Ban phụ trách** cho sự kiện và dự án: một ban chủ trì cộng các ban phối hợp (câu 3).
 - **Chụp danh sách mời** (`event_invitees`) khi sự kiện bắt đầu hoặc khi có lượt check-in đầu tiên; sau đó tỉ lệ tham gia
   tính theo danh sách đã chụp, không tính lại.

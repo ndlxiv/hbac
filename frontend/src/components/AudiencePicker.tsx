@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { useAppData, useRoles } from '../services/queries';
 
 /**
- * Who something is for: the whole club, some roles, or chosen members.
+ * Who something is for: the whole club, some roles, some Ban (Plan AL), or chosen members.
  * One picker for every place that needs it (announcements, events), matching
  * the one server rule, sanitizeAudience; alumni are never offered.
  */
@@ -17,6 +17,7 @@ const OFF = 'border-slate-200 dark:border-navy-700';
 /** Why an audience cannot be used yet, or null when it can. */
 export function audienceProblem(a: Audience): string | null {
   if (a.kind === 'roles' && a.roleIds.length === 0) return 'Chọn ít nhất một vai trò';
+  if (a.kind === 'teams' && a.teamIds.length === 0) return 'Chọn ít nhất một ban';
   if (a.kind === 'members' && a.memberIds.length === 0) return 'Chọn ít nhất một thành viên';
   return null;
 }
@@ -24,6 +25,7 @@ export function audienceProblem(a: Audience): string | null {
 /** "toàn bộ thành viên đang hoạt động", "2 vai trò đã chọn", "5 thành viên". */
 export function audienceSummary(a: Audience): string {
   if (a.kind === 'all') return 'toàn bộ thành viên đang hoạt động';
+  if (a.kind === 'teams') return `${a.teamIds.length} ban đã chọn`;
   return a.kind === 'roles' ? `${a.roleIds.length} vai trò đã chọn` : `${a.memberIds.length} thành viên`;
 }
 
@@ -32,11 +34,22 @@ export function AudiencePicker({ value, onChange, label }: { value: Audience; on
   const { data: appData } = useAppData();
   const activeMembers = useMemo(() => (appData?.members ?? []).filter((m) => m.active && m.status === 'active'), [appData]);
   const roleIds = value.kind === 'roles' ? value.roleIds : [];
+  const teamIds = value.kind === 'teams' ? value.teamIds : [];
+  // Current Ban, each with how many current members it reaches (alumni never do).
+  const teams = useMemo(
+    () =>
+      (appData?.teams ?? [])
+        .filter((t) => !t.archivedAt)
+        .map((t) => ({ ...t, reach: activeMembers.filter((m) => m.teamId === t.id).length })),
+    [appData, activeMembers],
+  );
   const memberIds = value.kind === 'members' ? value.memberIds : [];
 
   const setKind = (k: Kind) => {
     if (k === value.kind) return;
-    onChange(k === 'all' ? { kind: 'all' } : k === 'roles' ? { kind: 'roles', roleIds: [] } : { kind: 'members', memberIds: [] });
+    onChange(
+      k === 'all' ? { kind: 'all' } : k === 'roles' ? { kind: 'roles', roleIds: [] } : k === 'teams' ? { kind: 'teams', teamIds: [] } : { kind: 'members', memberIds: [] },
+    );
   };
   const flip = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -61,9 +74,22 @@ export function AudiencePicker({ value, onChange, label }: { value: Audience; on
       <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">{label}</p>
       <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
         {kindButton('all', 'Cả CLB')}
+        {kindButton('teams', 'Theo ban')}
         {kindButton('roles', 'Theo vai trò')}
         {kindButton('members', 'Chọn thành viên')}
       </div>
+
+      {value.kind === 'teams' && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {teams.map((t) => (
+            <label key={t.id} className={`${CHIP} ${teamIds.includes(t.id) ? ON : OFF} text-slate-700 dark:text-slate-200`}>
+              <input type="checkbox" checked={teamIds.includes(t.id)} onChange={() => onChange({ kind: 'teams', teamIds: flip(teamIds, t.id) })} />
+              <span className="flex-1">{t.name}</span>
+              <span className="text-xs text-slate-400">{t.reach} người</span>
+            </label>
+          ))}
+        </div>
+      )}
 
       {value.kind === 'roles' && (
         <div className="grid gap-2 sm:grid-cols-2">

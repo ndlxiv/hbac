@@ -1,0 +1,89 @@
+/* Loaded with the HBAAC page only (CompetitionPage), not with every page. */
+
+/* ===== HBAAC page motion (Plan AN) =====
+   Only opacity, translate and clip-path change, so nothing moves the layout.
+   Everything here is off under prefers-reduced-motion (the block below). */
+
+/* Wide display type with Vietnamese letters: Michroma has none (not even Đ),
+   so any heading with a Vietnamese letter is set in Saira at its widest, the
+   closest in shape; the browser never mixes two fonts inside one word. */
+.font-techvi {
+  font-family: 'Saira Variable', 'Plus Jakarta Sans Variable', sans-serif;
+  font-stretch: 125%;
+  font-weight: 500;
+}
+
+/* The banner assembles once on arrival: each piece rises in turn (--i). */
+.hbaac-enter > * {
+  animation: hbaacUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 90ms + 80ms);
+}
+.hbaac-visual {
+  animation: hbaacFade 1.2s ease-out both;
+}
+@keyframes hbaacUp {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+}
+@keyframes hbaacFade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A picture fades in once its bytes are here instead of popping in. */
+.hbaac-img {
+  opacity: 0;
+  transition: opacity 0.5s ease-out;
+}
+.hbaac-img.is-loaded {
+  opacity: 1;
+}
+/* In the viewer the sharp copy lands on a preview already there: a short fade. */
+.hbaac-img.hbaac-quick {
+  transition-duration: 0.2s;
+}
+
+/* The rounds' progress line draws itself when it scrolls into view. */
+.hbaac-fill {
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 1.1s cubic-bezier(0.65, 0, 0.35, 1) 0.25s;
+}
+.is-revealed .hbaac-fill {
+  clip-path: inset(0 0 0 0);
+}
+
+/* The phone menu slides down from the header. */
+.hbaac-menu {
+  animation: hbaacDrop 0.22s ease-out both;
+}
+@keyframes hbaacDrop {
+  from {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+}
+
+/* Anchors in the menu glide to their part. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.hbaac-page) {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hbaac-enter > *,
+  .hbaac-visual,
+  .hbaac-menu {
+    animation: none;
+  }
+  .hbaac-img,
+  .hbaac-fill {
+    opacity: 1;
+    clip-path: none;
+    transition: none;
+  }
+}
+

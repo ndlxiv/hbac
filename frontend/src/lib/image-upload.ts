@@ -37,15 +37,6 @@ const STORED = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 /** Files normalizeImage made, so a second pass (at upload) does not re-encode them. */
 const normalized = new WeakSet<Blob>();
 
-export function toBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ''));
-    r.onerror = () => reject(r.error);
-    r.readAsDataURL(blob);
-  });
-}
-
 function canvasBlob(canvas: HTMLCanvasElement, type: string, quality: number): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
@@ -93,8 +84,23 @@ export async function normalizeImage(file: File): Promise<File> {
   return ready;
 }
 
-/** A picture as the upload actions take it. */
-export async function prepareImage(file: File): Promise<{ filename: string; dataBase64: string; size: number }> {
+/** A picture as the upload actions take it: the file itself, sent as multipart (Plan AM), never base64. */
+export async function prepareImage(file: File): Promise<{ filename: string; dataBase64: File; size: number }> {
   const ready = await normalizeImage(file);
-  return { filename: ready.name, dataBase64: await toBase64(ready), size: ready.size };
+  return { filename: ready.name, dataBase64: ready, size: ready.size };
+}
+
+const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
+
+/**
+ * The library key the server would give these bytes (img/<first 16 bytes of
+ * SHA-256, hex>.<ext>, as mediaKeyFor), or null for a type it does not store.
+ * Lets the editor reuse a picture already in the library without uploading it
+ * again (Plan AM).
+ */
+export async function mediaKeyOf(bytes: ArrayBuffer, type: string): Promise<string | null> {
+  const ext = EXT[type];
+  if (!ext || !crypto?.subtle) return null;
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return `img/${[...digest.slice(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join('')}.${ext}`;
 }

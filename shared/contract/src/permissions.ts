@@ -27,6 +27,11 @@ export const PERMISSIONS = {
     description: 'Chuyển sang gen mới: thêm thành viên mới, chuyển người rời đi thành cựu thành viên, chuyển giao vai trò.',
     group: 'Thành viên',
   },
+  'teams.manage': {
+    label: 'Quản lý ban',
+    description: 'Tạo, đổi tên, sắp xếp, lưu trữ ban và xếp thành viên vào ban. Ban chỉ để phân loại thành viên, không cấp quyền nào.',
+    group: 'Thành viên',
+  },
   'roles.manage': {
     label: 'Quản lý vai trò',
     description: 'Tạo, sửa, xoá vai trò và chọn quyền cho từng vai trò.',
@@ -40,6 +45,11 @@ export const PERMISSIONS = {
   'reports.view': {
     label: 'Xem thống kê',
     description: 'Xem Thống kê và báo cáo nợ của toàn CLB.',
+    group: 'Tài chính',
+  },
+  'reports.team': {
+    label: 'Xem thống kê ban mình',
+    description: 'Xem bảng Thống kê → Thành viên của ban mình đang ở (điểm danh, công việc, đóng góp) và hoạt động của từng người trong ban. Ban chỉ giới hạn phạm vi xem; quyền vẫn đến từ vai trò.',
     group: 'Tài chính',
   },
   'posts.manage': {
@@ -74,7 +84,7 @@ export const PERMISSIONS = {
   },
   'notifications.send': {
     label: 'Gửi thông báo',
-    description: 'Soạn và gửi thông báo cho cả CLB, theo vai trò hoặc từng người.',
+    description: 'Soạn và gửi thông báo cho cả CLB, theo ban, theo vai trò hoặc từng người.',
     group: 'Nội dung',
   },
   'settings.manage': {

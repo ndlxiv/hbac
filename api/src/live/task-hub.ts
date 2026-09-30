@@ -23,12 +23,27 @@ export class TaskHub extends DurableObject<Env> {
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === 'POST' && url.pathname === '/push') {
+      // Board changes: current members only (every current member reads every project).
       const message = await request.text();
-      for (const ws of this.ctx.getWebSockets()) {
+      for (const ws of this.ctx.getWebSockets('cur')) {
         try {
           ws.send(message);
         } catch {
           // A socket closing at this very moment: the others still get it.
+        }
+      }
+      return new Response(null, { status: 204 });
+    }
+    if (request.method === 'POST' && url.pathname === '/notify') {
+      // Each member's own notifications (Plan AM): [[memberId, message], …], to that member's sockets only.
+      const pairs = (await request.json()) as Array<[number, string]>;
+      for (const [member, message] of pairs) {
+        for (const ws of this.ctx.getWebSockets(`m${member}`)) {
+          try {
+            ws.send(message);
+          } catch {
+            // Closing at this very moment.
+          }
         }
       }
       return new Response(null, { status: 204 });
@@ -46,10 +61,12 @@ export class TaskHub extends DurableObject<Env> {
       return new Response(null, { status: 204 });
     }
     const member = request.headers.get('X-Member') ?? '';
+    // Alumni get their own notifications (money they still settle), never the board.
+    const current = request.headers.get('X-Member-Current') === '1';
     if (request.headers.get('Upgrade') !== 'websocket' || !/^\d+$/.test(member)) return new Response('Expected a WebSocket', { status: 426 });
     if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response('Too many boards', { status: 429 });
     const pair = new WebSocketPair();
-    this.ctx.acceptWebSocket(pair[1], [`m${member}`]);
+    this.ctx.acceptWebSocket(pair[1], [`m${member}`, current ? 'cur' : 'alumni']);
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 

@@ -27,7 +27,7 @@ export interface EventInput {
 
 export interface ClubEvent extends EventInput {
   id: number;
-  /** e.g. "Cả CLB", "Vai trò: Ban truyền thông". */
+  /** e.g. "Cả CLB", "Vai trò: Thủ quỹ". */
   audienceLabel: string;
   checkedInCount: number;
   /** The presentation screen is open right now (its QR works). */

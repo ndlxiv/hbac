@@ -9,6 +9,7 @@ import {
 import { logEvent } from '../db/log';
 import { resolveAudience } from '../db/notification-delivery';
 import { listRoleSummaries } from '../db/roles';
+import { listTeams } from '../db/teams';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
 import { signLiveTicket } from '../lib/crypto';
@@ -23,7 +24,7 @@ import { audienceLabel } from './inbox';
 
 const iso = (utc: string) => vnIso(utc);
 
-function toEvent(r: EventRow, roles: Array<{ id: number; name: string }>): ClubEvent {
+function toEvent(r: EventRow, roles: Array<{ id: number; name: string }>, teams: Array<{ id: number; name: string }>): ClubEvent {
   const audience = JSON.parse(r.audience) as Audience;
   return {
     id: r.id,
@@ -33,7 +34,7 @@ function toEvent(r: EventRow, roles: Array<{ id: number; name: string }>): ClubE
     startsAt: r.starts_at,
     lateMinutes: r.late_minutes,
     audience,
-    audienceLabel: audienceLabel(audience, roles),
+    audienceLabel: audienceLabel(audience, roles, teams),
     checkedInCount: r.checked_in_count,
     live: r.present_code !== null,
     createdByName: r.created_by_name,
@@ -47,13 +48,13 @@ async function mustGet(env: Env, id: number): Promise<EventRow> {
 }
 
 export async function listEvents(env: Env): Promise<ClubEvent[]> {
-  const [rows, roles] = await Promise.all([listEventRows(env.DB), listRoleSummaries(env.DB)]);
-  return rows.map((r) => toEvent(r, roles));
+  const [rows, roles, teams] = await Promise.all([listEventRows(env.DB), listRoleSummaries(env.DB), listTeams(env.DB)]);
+  return rows.map((r) => toEvent(r, roles, teams));
 }
 
 async function one(env: Env, id: number): Promise<ClubEvent> {
-  const [row, roles] = await Promise.all([mustGet(env, id), listRoleSummaries(env.DB)]);
-  return toEvent(row, roles);
+  const [row, roles, teams] = await Promise.all([mustGet(env, id), listRoleSummaries(env.DB), listTeams(env.DB)]);
+  return toEvent(row, roles, teams);
 }
 
 export async function createEvent(env: Env, me: Me, raw: unknown): Promise<ClubEvent> {
@@ -79,8 +80,8 @@ export async function deleteEvent(env: Env, me: Me, id: number): Promise<Ok> {
 
 /** The report: everyone expected, plus anyone checked in who has since left the audience. */
 export async function getEvent(env: Env, id: number): Promise<EventDetail> {
-  const [row, roles] = await Promise.all([mustGet(env, id), listRoleSummaries(env.DB)]);
-  const event = toEvent(row, roles);
+  const [row, roles, teams] = await Promise.all([mustGet(env, id), listRoleSummaries(env.DB), listTeams(env.DB)]);
+  const event = toEvent(row, roles, teams);
   const [expected, checkins, people, liveOn] = await Promise.all([
     resolveAudience(env.DB, event.audience),
     listCheckins(env.DB, id),
@@ -167,7 +168,7 @@ export async function checkIn(env: Env, me: Me, id: number, code: unknown): Prom
   // (the UI turns any 403 into a generic 'not allowed').
   if (me.status !== 'active') throw badRequest('Cựu thành viên không check-in được.');
   const audience = JSON.parse(row.audience) as Audience;
-  if (!inAudience(audience, { id: memberId, status: me.status, active: me.active, roleIds: me.roles.map((r) => r.id) })) {
+  if (!inAudience(audience, { id: memberId, status: me.status, active: me.active, roleIds: me.roles.map((r) => r.id), teamId: me.teamId })) {
     throw badRequest('Bạn không thuộc danh sách tham dự sự kiện này.');
   }
   const fresh = await insertCheckin(env.DB, id, memberId, 'qr', null);
@@ -207,7 +208,7 @@ export async function getMyAttendance(env: Env, me: Me): Promise<MyAttendanceRow
   const memberId = Number(me.memberId);
   const [events, mine] = await Promise.all([listEventRows(env.DB), listCheckinsOf(env.DB, memberId)]);
   const checkedAt = new Map(mine.map((c) => [c.event_id, Date.parse(iso(c.checked_in_at))]));
-  const self = { id: memberId, status: me.status, active: me.active, roleIds: me.roles.map((r) => r.id) };
+  const self = { id: memberId, status: me.status, active: me.active, roleIds: me.roles.map((r) => r.id), teamId: me.teamId };
   return events
     .filter((e) => checkedAt.has(e.id) || inAudience(JSON.parse(e.audience) as Audience, self))
     .map((e) => ({

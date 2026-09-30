@@ -5,6 +5,7 @@ export * from './permissions.js';
 export * from './notifications.js';
 export * from './events.js';
 export * from './tasks.js';
+export * from './teams.js';
 export * from './media.js';
 export * from './avatar.js';
 export * from './site-content.js';

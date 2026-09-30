@@ -1,10 +1,10 @@
 import { POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, Bold, CalendarClock, Eye, Heading2, Heading3, ImagePlus, Images, Italic, Link2, List, ListChecks,
-  ListOrdered, Loader2, MessageSquareText, Pencil, Quote, Scaling, Send, Strikethrough, Table, Trash2, X, type LucideIcon,
+  CheckCircle2, Copy, ExternalLink, ListOrdered, Loader2, MessageSquareText, Pencil, Quote, Scaling, Send, Strikethrough, Table, Trash2, X, type LucideIcon,
 } from 'lucide-react';
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
@@ -15,7 +15,7 @@ import {
   alignLines, diffRange, insertBlock, insertLink, isLinkTarget, prefixLines, readingStats, setImageCaption, wrap, type Align, type Edit, type ImageSize,
 } from '../../lib/markdown-edit';
 import { hasFormatting, htmlToMarkdown } from '../../lib/paste-markdown';
-import { paths } from '../../routes/paths';
+import { paths, publicPaths } from '../../routes/paths';
 import {
   useCreatePost, useDeletePostDraft, usePostDraft, usePostForEdit, useSavePostDraft, useSchedulePost, useSetPostStatus, useUpdatePost,
 } from '../../services/queries';
@@ -260,12 +260,28 @@ function Editor({ post }: { post: AdminPost | null }) {
     }
     if (coverFile.current) coverFile.current.value = '';
   };
+  /**
+   * Pictures into the body (Plan AM): each gets its place at once, a line
+   * "Đang tải ảnh …" where the cursor is, so writing goes on while they
+   * upload side by side; each line becomes its picture as soon as it lands,
+   * or goes away if it failed (the reason is already shown).
+   */
   const uploadIntoBody = async (files: File[]) => {
-    for (const f of files) {
-      const m = await upload(f);
-      if (m) insertImage(m.url, m.originalName || f.name);
-    }
     if (bodyFile.current) bodyFile.current.value = '';
+    if (files.length === 0) return;
+    const token = Date.now().toString(36).slice(-4);
+    const marks = files.map((f, i) => `_Đang tải ảnh ${f.name.replace(/[_*[\]]/g, '')}… (${token}${i})_`);
+    apply((text, start, end) => {
+      const r = insertAtCursor(text, start, end, `\n\n${marks.join('\n\n')}\n\n`);
+      return { text: r.text, start: r.caret, end: r.caret };
+    });
+    await Promise.all(
+      files.map(async (f, i) => {
+        const m = await upload(f);
+        const done = m ? markdownImage(m.url, m.originalName || f.name).trim() : '';
+        setDraft((d) => ({ ...d, body: d.body.replace(marks[i]!, done) }));
+      }),
+    );
   };
 
   const input = (): PostInput | null => {
@@ -281,26 +297,26 @@ function Editor({ post }: { post: AdminPost | null }) {
     };
   };
 
-  /** Saves to the server; returns the post's id, or null when refused. */
-  const save = async (): Promise<number | null> => {
+  /** Saves to the server; returns the post's id and settled address, or null when refused. */
+  const saveAs = async (): Promise<{ id: number; slug: string } | null> => {
     const data = input();
     if (!data) return null;
     try {
-      let id = postId;
-      if (id) await update.mutateAsync({ postId: id, data });
-      else id = (await create.mutateAsync(data)).id;
+      const saved = postId ? await update.mutateAsync({ postId, data }) : await create.mutateAsync(data);
+      const id = saved.id;
       clearDraft(storage(), postId);
       dropServer.mutate(postKey);
       setBase(draft);
       setKeptAt(null);
       setServerAt(null);
       if (!postId) navigate(`/posts/${id}/edit`, { replace: true });
-      return id;
+      return saved;
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
       return null;
     }
   };
+  const save = async (): Promise<number | null> => (await saveAs())?.id ?? null;
 
   const onSave = async () => {
     if (await save()) toast.success(published ? 'Đã cập nhật bài đang đăng' : 'Đã lưu bản nháp');
@@ -308,17 +324,25 @@ function Editor({ post }: { post: AdminPost | null }) {
 
   const onPublish = async () => {
     if (!(await confirm(`Đăng bài "${draft.title.trim() || 'chưa có tiêu đề'}"? Bài sẽ hiện công khai trên trang tin tức.`, { title: 'Đăng bài', confirmText: 'Đăng' }))) return;
-    const id = await save();
-    if (!id) return;
+    const saved = await saveAs();
+    if (!saved) return;
     try {
-      await setStatus.mutateAsync({ postId: id, published: true });
-      toast.success('Đã đăng bài');
-      navigate(paths.posts);
+      await setStatus.mutateAsync({ postId: saved.id, published: true });
+      // Plan AM: say so, and offer the article itself, rather than leaving for the list at once.
+      // Through the address's state: a new article has just moved from /posts/new to its own
+      // edit address, which mounts this page afresh (and a reload must not show it again).
+      navigate(`/posts/${saved.id}/edit`, { replace: true, state: { published: { slug: saved.slug, title: draft.title.trim() } } });
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
   };
 
+  const location = useLocation();
+  const publishedNow = (location.state as { published?: { slug: string; title: string } } | null)?.published ?? null;
+  const [justPublished, setJustPublished] = useState(publishedNow);
+  useEffect(() => {
+    if (publishedNow) setJustPublished(publishedNow);
+  }, [publishedNow]);
   const stats = useMemo(() => readingStats(draft.body), [draft.body]);
 
   const cancelSchedule = async () => {
@@ -592,6 +616,17 @@ function Editor({ post }: { post: AdminPost | null }) {
           }}
         />
       )}
+      {justPublished && (
+        <PublishedDialog
+          {...justPublished}
+          onView={() => navigate(`${publicPaths.news}/${justPublished.slug}`)}
+          onList={() => navigate(paths.posts)}
+          onClose={() => {
+            setJustPublished(null);
+            navigate(location.pathname, { replace: true, state: null });
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -658,4 +693,53 @@ export function PostEditorPage() {
   if (isPending) return <Spinner area="page" />;
   if (isError || !data) return <p className="py-16 text-center text-sm text-slate-400">Không tìm thấy bài viết.</p>;
   return <Editor key={data.id} post={data} />;
+}
+
+/**
+ * After publishing (Plan AM): it is live, here is where, and one click opens
+ * it as visitors see it. "Ở lại" keeps the editor open for a correction.
+ */
+function PublishedDialog({ slug, title, onView, onList, onClose }: { slug: string; title: string; onView: () => void; onList: () => void; onClose: () => void }) {
+  const toast = useToast();
+  const url = `${window.location.origin}${publicPaths.news}/${slug}`;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success('Đã sao chép link bài viết');
+    } catch {
+      toast.error('Không sao chép được, hãy chọn link và sao chép thủ công.');
+    }
+  };
+  return (
+    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4">
+      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
+      <div role="dialog" aria-modal="true" aria-labelledby="published-title" data-testid="published-dialog"
+        className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">
+          <CheckCircle2 size={26} />
+        </span>
+        <div>
+          <p id="published-title" className="text-lg font-bold text-slate-800 dark:text-slate-100">Đã đăng bài</p>
+          <p className="mt-1 break-words text-sm text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">{title}</p>
+        </div>
+        <button type="button" onClick={() => void copy()} className="flex w-full items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-left text-xs text-slate-500 hover:bg-slate-100 dark:bg-navy-900/60 dark:text-slate-400 dark:hover:bg-navy-700" title="Sao chép link">
+          <Link2 size={14} className="shrink-0" /> <span className="min-w-0 flex-1 truncate">{url}</span> <Copy size={14} className="shrink-0" />
+        </button>
+        <div className="grid gap-2">
+          <button type="button" onClick={onView} className={ui.button.primary}>
+            <ExternalLink size={16} /> Xem bài
+          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={onList} className={ui.button.secondary}>Về danh sách bài</button>
+            <button type="button" onClick={onClose} className={ui.button.secondary}>Ở lại</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }

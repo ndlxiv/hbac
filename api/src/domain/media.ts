@@ -26,18 +26,31 @@ const SELECT = `
   SELECT md.id, md.key, md.content_type, md.size, md.original_name, md.created_at, m.full_name AS uploaded_by_name
   FROM media md JOIN members m ON m.id = md.uploaded_by`;
 
-/** Posts that reference a key, as cover or anywhere in the body. */
+/** Where each page of the public site is named in the library ("used by"). */
+const SITE_PAGE_NAMES: Record<string, string> = {
+  competition: 'Trang HBAAC',
+  about: 'Trang chủ',
+  activities: 'Trang chủ',
+  recruitment: 'Trang Tuyển thành viên',
+};
+
+/** Posts, and pages of the public site, that reference a key. */
 async function usage(env: Env, keys: string[]): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>(keys.map((k) => [k, []]));
   if (keys.length === 0) return out;
-  const { results } = await env.DB.prepare('SELECT title, cover_url, body FROM posts').all<{
-    title: string;
-    cover_url: string | null;
-    body: string;
-  }>();
-  for (const p of results) {
+  const [posts, pages] = await env.DB.batch([
+    env.DB.prepare('SELECT title, cover_url, body FROM posts'),
+    env.DB.prepare('SELECT section, data FROM site_content'),
+  ]);
+  for (const p of (posts?.results ?? []) as Array<{ title: string; cover_url: string | null; body: string }>) {
     for (const k of keys) {
       if ((p.cover_url ?? '').includes(k) || p.body.includes(k)) out.get(k)!.push(p.title);
+    }
+  }
+  for (const s of (pages?.results ?? []) as Array<{ section: string; data: string }>) {
+    for (const k of keys) {
+      const name = SITE_PAGE_NAMES[s.section] ?? 'Trang công khai';
+      if (s.data.includes(k) && !out.get(k)!.includes(name)) out.get(k)!.push(name);
     }
   }
   return out;
@@ -63,6 +76,12 @@ export async function listMedia(env: Env): Promise<MediaItem[]> {
   return results.map((r) => toItem(r, used.get(r.key) ?? []));
 }
 
+/**
+ * One picture into the library (Plan AM: fast). The same bytes uploaded twice
+ * are one object and one row (content-addressed), answered at once. Nothing
+ * scans the articles here (only the library listing says which use what), the
+ * row is read back by the INSERT itself, and the log line waits for the answer.
+ */
 export async function uploadImage(env: Env, me: Me, data: unknown): Promise<MediaItem> {
   const input = (data ?? {}) as { filename?: unknown; dataBase64?: unknown };
   const bytes = decodeUpload(input.dataBase64);
@@ -71,35 +90,79 @@ export async function uploadImage(env: Env, me: Me, data: unknown): Promise<Medi
 
   const key = await mediaKeyFor(bytes, type.ext);
   const existing = await env.DB.prepare(`${SELECT} WHERE md.key = ?`).bind(key).first<MediaRow>();
-  if (existing) return toItem(existing, (await usage(env, [key])).get(key) ?? []);
+  if (existing) return toItem(existing, []);
 
   await env.MEDIA.put(key, bytes, {
     httpMetadata: { contentType: type.mime, cacheControl: 'public, max-age=31536000, immutable' },
   });
   const name = cleanFilename(input.filename);
-  await env.DB.prepare(
-    'INSERT OR IGNORE INTO media (key, content_type, size, original_name, uploaded_by) VALUES (?, ?, ?, ?, ?)',
+  const row = await env.DB.prepare(
+    `INSERT INTO media (key, content_type, size, original_name, uploaded_by) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (key) DO UPDATE SET key = excluded.key
+     RETURNING id, key, content_type, size, original_name, created_at`,
   )
     .bind(key, type.mime, bytes.length, name, Number(me.memberId))
-    .run();
-
-  await logEvent(env.DB, 'INFO', 'UPLOAD_MEDIA', `${key} ${bytes.length}B ${name}`, me.fullName);
-  const row = await env.DB.prepare(`${SELECT} WHERE md.key = ?`).bind(key).first<MediaRow>();
+    .first<Omit<MediaRow, 'uploaded_by_name'>>();
   if (!row) throw notFound('Không lưu được ảnh.');
-  return toItem(row, []);
+
+  const log = logEvent(env.DB, 'INFO', 'UPLOAD_MEDIA', `${key} ${bytes.length}B ${name}`, me.fullName).catch(() => undefined);
+  if (env.defer) env.defer(log);
+  else await log;
+  return toItem({ ...row, uploaded_by_name: me.fullName }, []);
 }
 
+/**
+ * Whether any article (published, draft or scheduled), anyone's unsaved draft
+ * or the public site's copy (the HBAAC page's pictures, Plan AN) still shows
+ * this picture. One query, no article read into the Worker.
+ */
+export async function imageInUse(env: Env, key: string): Promise<boolean> {
+  const hit = await env.DB.prepare(
+    `SELECT 1 FROM posts WHERE instr(body, ?1) > 0 OR instr(COALESCE(cover_url, ''), ?1) > 0
+     UNION ALL SELECT 1 FROM post_drafts WHERE instr(data, ?1) > 0
+     UNION ALL SELECT 1 FROM site_content WHERE instr(data, ?1) > 0 LIMIT 1`,
+  )
+    .bind(key)
+    .first();
+  return Boolean(hit);
+}
+
+/** The library pictures an article's text and cover point at. */
+export function imageKeysIn(...texts: Array<string | null | undefined>): string[] {
+  const out = new Set<string>();
+  for (const t of texts) for (const m of (t ?? '').matchAll(/img\/[0-9a-f]{32}\.(?:jpg|png|webp|gif)/g)) out.add(m[0]);
+  return [...out];
+}
+
+/**
+ * Pictures an article stopped using (edited out, or the article deleted): each
+ * file goes once nothing else needs it, neither the library nor another article
+ * or draft. Never throws; runs after the answer.
+ */
+export function releaseImages(env: Env, keys: string[]): void {
+  if (keys.length === 0) return;
+  const work = (async () => {
+    for (const key of keys) {
+      const listed = await env.DB.prepare('SELECT 1 FROM media WHERE key = ?').bind(key).first();
+      if (!listed && !(await imageInUse(env, key))) await env.MEDIA.delete(key);
+    }
+  })().catch((e) => console.warn('release images failed:', e instanceof Error ? e.message : e));
+  env.defer?.(work);
+}
+
+/**
+ * Deleting from the library (Plan AM): the picture leaves the library at once.
+ * Articles are independent of it: an article that uses the picture keeps it
+ * (its file stays, as the article's own copy) and only a picture nobody uses
+ * is removed for good.
+ */
 export async function deleteMedia(env: Env, me: Me, id: number): Promise<Ok> {
   const row = await env.DB.prepare(`${SELECT} WHERE md.id = ?`).bind(id).first<MediaRow>();
   if (!row) throw notFound('Không tìm thấy ảnh.');
 
-  // A published article with a hole where its picture was is worse than a
-  // stray file, so an image in use cannot be deleted.
-  const usedBy = (await usage(env, [row.key])).get(row.key) ?? [];
-  if (usedBy.length > 0) throw badRequest(`Ảnh đang được dùng trong: ${usedBy.join(', ')}. Gỡ khỏi bài trước khi xoá.`);
-
-  await env.MEDIA.delete(row.key);
   await env.DB.prepare('DELETE FROM media WHERE id = ?').bind(id).run();
-  await logEvent(env.DB, 'INFO', 'DELETE_MEDIA', `${row.key} ${row.original_name}`, me.fullName);
+  const kept = await imageInUse(env, row.key);
+  if (!kept) await env.MEDIA.delete(row.key);
+  await logEvent(env.DB, 'INFO', 'DELETE_MEDIA', `${row.key} ${row.original_name}${kept ? ' (gỡ khỏi thư viện, bài vẫn giữ ảnh)' : ''}`, me.fullName);
   return { success: true };
 }

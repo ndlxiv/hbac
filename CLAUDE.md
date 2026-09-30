@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 144 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 152 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -250,6 +250,29 @@ nobody can grant or revoke a role holding a permission they lack, and at least
 one active member always holds the system role. `members.role` is legacy and
 no longer read.
 
+### Ban (teams, Plan AL)
+
+**Roles carry permissions; a Ban only groups members** (decided 30/09/2026). A
+Ban (table `teams`) lets features acting on many people pick them quickly:
+recipients "Theo ban" (announcements, events), "Thêm cả ban" in a project, the
+Ban filter in Cài đặt → Thành viên and Thống kê. It grants no permission and
+narrows none, with one exception by design: `reports.team` ("Xem thống kê ban
+mình", a role's permission) reads the table of the holder's own Ban.
+
+- One current Ban per member (`team_members`, a partial unique index on the rows
+  not left); a move closes the old row and opens a new one, so the history stays
+  for the reports. Leaving the club (one person or the gen wizard) closes it too.
+  Advisors (Ban Cố vấn) are current members, not alumni (decided 30/09/2026).
+- Managed in Cài đặt → **Ban** (`teams.manage`): create, rename, reorder,
+  archive (a team with a history is never deleted), add people; and in bulk from
+  Cài đặt → Thành viên ("Chuyển vào ban…", "Bỏ khỏi ban"). Only current members.
+- `Member.teamId` rides every member read; `AppData.teams` lists them.
+- `api/test/teams.test.ts` holds that the code deciding access (rbac, roles,
+  auth, the router, `docAccess`, `taskAccess`) never reads a Ban.
+- The club's Ban: Chủ nhiệm, Chuyên môn, Đối ngoại & Sự kiện, Truyền thông, Cố vấn
+  (migration 0029). The role once called "Ban truyền thông" is "Biên tập trang
+  công khai" (0030), so it is not mistaken for the Ban.
+
 Passwords are PBKDF2-SHA256, 100k iterations, per-password salt.
 
 OTP codes and login throttling live in KV, which has native TTL.
@@ -311,9 +334,9 @@ club). `members.active = 0` stays the separate "locked out" switch.
 
 ### Members in Cài đặt (Plan AG)
 
-`/settings?tab=members` (`members.manage`): filters (state, role, gen, search)
-and sort live in the address; pure rules in `pages/settings/member-table.ts`.
-Columns: Thành viên | Vai trò | **Trạng thái** (active / alumni / locked) | ⋮.
+`/settings?tab=members` (`members.manage`): filters (state, role, Ban, gen,
+search) and sort live in the address; pure rules in `pages/settings/member-table.ts`.
+Columns: Thành viên | Vai trò | Ban | **Trạng thái** (active / alumni / locked) | ⋮.
 
 - **Select several** and act at once: reset mail (administrators), add or remove
   a role, alumni, lock / unlock. Every member goes through the same action and
@@ -339,7 +362,14 @@ members. Fan-out at write time: one row per recipient.
   `member_id = ?`; a test reads the file and enforces that. Writes into other
   people's inboxes live in `db/notification-delivery.ts`.
 - `link` is an in-app path only (`safeInternalLink`).
-- The unread count rides the existing 60 s `getPendingCounts` poll.
+- **Pushed at once (Plan AM).** Every notification is pushed to its recipient
+  over their live channel as it is written (`deliver`, `deliverEach`,
+  announcements; `notifyLive`): a pop-up top right (title, text, opens its link,
+  `contexts/live.tsx`), except a task's comments (`popsUp`, decided 30/09/2026:
+  only news with an action interrupts; comments reach the inbox and bell quietly), and the bell, the counts and what it concerns (money,
+  one's access; `staleAfter`) are read again at once. The unread count also rides
+  `getPendingCounts`, polled every 5 minutes while the channel is up and every
+  60 s while it is not.
 - Alumni are excluded from announcements (every audience) and from approver
   notifications; they still get what concerns their own money.
 - Withdrawing, reading receipts and emailing an announcement are its sender's
@@ -431,9 +461,9 @@ read-only) switches project. Modelled on OpenProject.
   with `archived`), out of "Việc của tôi", the nav count and due reminders,
   folded under "Đã lưu trữ" in the picker, reopenable. The next gen gets a new
   team project (decided 27/09/2026).
-- "Thêm cả ban" in the project editor adds every current holder of a role at
-  once, as members; after that people are adjusted by hand. It never syncs with
-  roles (decided 27/09/2026).
+- "Thêm cả ban" in the project editor adds every current member of a Ban (Plan
+  AL; it used roles before) at once, as members; after that people are adjusted
+  by hand. It never syncs (decided 27/09/2026).
 - `tasks.manage` ("Quản lý dự án & công việc") also creates projects; the
   creator becomes a manager. Members are chosen one by one; a project keeps at
   least one manager; someone with unfinished tasks cannot be removed until they
@@ -453,16 +483,20 @@ read-only) switches project. Modelled on OpenProject.
   deleted, and due tomorrow (the 09:00 cron, at most once per task and person in
   20 hours, so a retried run does not repeat it). Starting or pausing work tells
   nobody. The nav count (`tasksForMe`) rides `getPendingCounts`.
-- **Real time (Plan AJ part 3).** Others' changes reach an open board in well
-  under a second, no F5: one Durable Object for the club (`TaskHub`, binding
-  `TASK_HUB`, `live/task-hub.ts`) holds every open board's WebSocket, and each
-  task write pushes its own answer (`pushTasks`, after the response); a project
-  change pushes `{ kind: 'refresh', rev }`. Everything pushed is what every current
-  member may already read. The socket opens at `/api/live/tasks?ticket=…`
-  (hand-registered in `index.ts`, not public): the ticket comes with every board
-  read, is signed over `tasks.` + body (never a session token or an event ticket),
-  lives 2 minutes, and the member must still be current when it is used; locking a
-  member or making them alumni closes their sockets (`kickFromTasks`). The page
+- **Real time (Plan AJ part 3; one channel for the whole app since Plan AM).**
+  Others' changes reach the board in well under a second, no F5: one Durable
+  Object for the club (`TaskHub`, binding `TASK_HUB`, `live/task-hub.ts`) holds
+  the WebSocket every signed-in member opens once in the app shell
+  (`LiveChannel`, `hooks/use-live-socket.ts`), tagged with the member and `cur` or
+  `alumni`. Each task write pushes its own answer to `cur` only (`pushTasks`, after
+  the response); a project change pushes `{ kind: 'refresh', rev }`; notifications
+  go to their one recipient (`/notify`). Everything pushed is what its reader may
+  already read. The socket opens at `/api/live?ticket=…` (and `/api/live/tasks`;
+  hand-registered in `index.ts`, not public): the ticket comes from `getLiveTicket`
+  (and every board read), is signed over `tasks.` + body (never a session token or
+  an event ticket), lives 2 minutes and is asked for at every (re)connect, and the
+  member must still be able to sign in when it is used; locking a member or making
+  them alumni closes their sockets (`kickFromTasks`). The page
   applies pushes like its own answers, reads again on a gap in revisions, and
   catches up when the socket opens, drops or comes back. Green / grey dot next to
   Công việc. Others' changes do not refresh the nav count (its 60 s poll does).
@@ -545,12 +579,11 @@ figures, charts loaded only there; `reports.view`). Periods: current gen
   `domain/activity.ts` and are unit-tested.
 - Attendance counts only events the member was in the audience of and that
   have started; "on time" counts only finished tasks that had a due date.
-- **Who sees what** (decided 28/09/2026): everyone sees their own; holders of
-  `members.manage` or `reports.view` see the whole club (the server refuses
-  the club table to anyone else). Once teams exist (Plan U part 1), team
-  leaders (Trưởng/Phó ban) will see their team and Ban chủ nhiệm the whole
-  club; a position then narrows which figures can be read, never grants an
-  action.
+- **Who sees what** (decided 28/09/2026, Ban 30/09/2026): everyone sees their
+  own; holders of `members.manage` or `reports.view` see the whole club (the
+  server refuses the club table to anyone else), with a Ban filter; holders of
+  `reports.team` see the table of their own Ban (`getTeamActivity`) and their
+  teammates' activity, never another Ban's.
 
 ### Documents (Plan S)
 
@@ -578,8 +611,18 @@ Members only: alumni see nothing, and no public handler, the sitemap or
 `/mail` (permission `mail.campaigns`): a campaign is a subject and a Markdown
 body with `{{Column}}` variables, sent to a pasted list or CSV (first row the
 headers; the email column is found by name or by its values; duplicates and bad
-addresses are dropped and reported). Four starting templates (event, partner,
-recruitment, HBAAC) live in the contract (`MAIL_PRESETS`).
+addresses are dropped and reported). **Templates** (Plan AM) are the club's own,
+in `mail_templates` (migration 0031; the four it started with, event, partner,
+recruitment, HBAAC, are ordinary rows): a Mẫu mail tab to create, edit and delete
+them, a new campaign or a form's confirmation starts from one, "Lưu thành mẫu"
+keeps a campaign's content as one.
+
+- **The mail's frame** (Plan AM, `MailStyle`, `sanitizeMailStyle` in the
+  contract): accent colour, top line (the club's name when empty) and the
+  sender's own line above the footer, which always says why the reader gets it;
+  on campaigns (migration 0032) and templates, edited under Khung mail with the
+  content. A link titled "nút" (`[Đăng ký ngay](https://… "nút")`) is drawn as a
+  button in the accent colour.
 
 - The HTML is built on the server (`mail/render-markdown.ts`, unified with GFM,
   raw HTML dropped), styles written on each element for Gmail/Outlook, aligned
@@ -647,6 +690,57 @@ the unpaid **once per Vietnam day** (a reminder that day by anyone, the
 automatic job included, makes them wait), and never resends. Cài đặt has no
 Công cụ tab any more.
 
+### The HBAAC page (Plan AN)
+
+`/hbaac` is rebuilt from the Claude Design mock (30/09/2026): its own night-and-neon
+look (`hbaac` colours in Tailwind; dark in both themes on purpose), Michroma for
+English words only (it has no Vietnamese letters) and Great Vibes, both loaded with
+this page's code. Code in `frontend/src/public/hbaac/`.
+
+- Everything is `site_content.competition`, edited in Cài đặt → Nội dung trang →
+  HBAAC: intro, key visual, register poster, recap poster, reach figures, pictures,
+  organisers, expert patrons, sponsor tiers, judges, training, finalists, moments,
+  contact. Every part is optional and hides when empty; pictures are library keys
+  (`img/…`, `MEDIA_KEY_PATTERN`), never URLs. The contact address is `mailbox`,
+  not `email`, so the boundary tests stay strict.
+- Built to the Claude Design mock (tab Cuộc thi HBAAC), word for word and to its
+  sizes: its own header (menu of the page's parts, pink call to action) and footer
+  line (`hbaac/Chrome.tsx`, loaded with the page only), 1280 px content.
+- The phase (`hbaacPhase`: before, open, running, over) decides the order
+  (`hbaacLayout`, tested): while open, the form and the sponsors follow the
+  introduction; once over, the closing band with the recap, the finalists and the
+  moments take their place. Rounds with a start time show their state.
+- The competition's logo (three columns and the HBAAC wordmark, from `assets/LOGO ĐEN 1.png`,
+  laid out flat: `/logo/hbaac-lockup.png` violet, `-white.png`) heads the HBAAC page and stands
+  for HBAAC in the club's menu; the club's round logo stays for the club.
+- The recap stays a YouTube/Facebook link, framed like a cinema screen; the player
+  loads only when play is pressed.
+- A picture the page shows keeps its file (`imageInUse` counts `site_content`);
+  `site.manage` picks and uploads through `listSiteMedia` / `uploadSiteImage`.
+- `tools/seed-hbaac-2026.mjs local|staging` puts the 2026 pictures (from the
+  ignored `assets/_web`) and copy on the page; production needs `--yes-production`.
+
+**The club pages beside it (Plan AO, 30/09/2026).** The club's header, home page, news
+list and footer share the HBAAC page's 1280 px frame and header sizes (76 px from `md`,
+40 px logo), so moving between the two keeps the logo, menu and button in place. The
+two brands are not mixed (decided 30/09/2026): the club's pages stay blue, the home
+page's HBAAC part included (`sections/HbaacSection.tsx`, loaded apart, the final's group
+photo); only the menu's HBAAC pill and the HBAAC page itself wear HBAAC's colours. Links between the pages use React Router's
+`viewTransition` (the logo glides, `.vt-logo`; off under reduced motion) and warm the
+HBAAC page on pointer, touch or focus (`public/hbaac-warm.ts`).
+Type on the club pages follows the Claude Design mock: Be Vietnam Pro for text
+(self-hosted, Latin and Vietnamese, 400/600/700, `font-body` on `PublicLayout`),
+Plus Jakarta Sans for headings, the wordmark and figures (`.club-site :where(h1…h4)`,
+`font-display`); the member area and the HBAAC page keep their own faces.
+
+**The school of dolphins (Plan AP, 30/09/2026).** Behind the home page's first screen a
+school of the logo's dolphin (the vector shape, `public/dolphins/shape.ts`) swims on a
+canvas, after chimai.io: boids, parting round a moving pointer, circling one left still,
+scattering with bubbles on a press or tap (`dolphins/school.ts`, pure and tested). A swimmer turns at a limited rate
+and rolls over gradually past a margin, so none flickers or snaps round. It
+loads apart (~3 KB), takes no pointer events, runs only while the first screen is on
+screen and the tab shown, and holds still under reduced motion.
+
 ### Writing articles (Plan X5)
 
 The editor is a page, `/posts/new` and `/posts/:id/edit` (`posts.manage`), not a
@@ -658,7 +752,9 @@ Two more views show the news card and the Facebook/Zalo link preview (built
 from the same fallbacks as `seo.ts`). Phones get Soạn / Xem trước tabs. A
 Markdown toolbar (pure edits in `lib/markdown-edit.ts`), a copy kept on the
 device while writing (`post-draft.ts`, offered back after a reload), and a
-title bar pinned on top with Lưu nháp / Hẹn giờ / Đăng bài or Cập nhật.
+title bar pinned on top with Lưu nháp / Hẹn giờ / Đăng bài or Cập nhật. After
+publishing, a dialog (Plan AM) gives the article's address and Xem bài, which
+opens it as visitors see it. An article is 896 px wide on a computer (max-w-4xl).
 
 Plan Z added, all tested end to end:
 - **Alignment** without HTML: a block `:::center` … `:::` (left, center, right,
@@ -688,7 +784,16 @@ browser shrinks them first (1600 px, WebP); the server sniffs magic bytes
 content-addressed key `img/<sha256>.<ext>`, so re-uploads dedupe and the URL is
 cacheable forever. The `media` table is the library index. They are served
 anonymously by `media-serve.ts` at `/api/public/media/*`, which reads R2 and
-nothing else. An image a post uses cannot be deleted. Pasting an external
+nothing else. **An article keeps its pictures whatever happens to the library**
+(Plan AM): deleting a picture from the library always takes it out of the
+library, and its file stays while any article, unsaved draft or public page
+(the HBAAC page's pictures, Plan AN) shows it
+(`imageInUse`, one SQL query); a picture an article stops using is let go once
+nothing needs it (`releaseImages`). Uploads travel as multipart bytes, not base64
+(the transport takes any Blob out of the arguments, `lib/multipart.ts` puts it
+back as a Uint8Array for `decodeUpload`); a picture the library already holds is
+reused by its key without a request; the editor gives each picture its place at
+once and uploads them side by side. Pasting an external
 https or Google Drive link as a cover still works.
 
 ### Avatars (Plan AA)
@@ -710,7 +815,8 @@ points at it.
   (`useAvatarOf(memberId)`), not from each query. `components/ui/Avatar` falls
   back to the initial with no picture or a broken one (staging has production's
   rows but not its R2).
-- Public pages never show member pictures.
+- Public pages never show member pictures. The HBAAC page may show photos of judges and teams uploaded
+  for it by editors (decided 30/09/2026, Plan AN), never avatars.
 
 ### Scheduled jobs
 

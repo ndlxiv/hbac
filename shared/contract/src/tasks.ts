@@ -259,6 +259,23 @@ export interface TaskDeleted {
  * that do not have that revision yet.
  */
 export type TaskLiveMessage = TaskChange | { kind: 'refresh'; rev: number };
+
+/**
+ * A notification pushed to its recipient the moment it lands in their inbox
+ * (Plan AM): shown as a pop-up, the bell and counts refresh. Only ever sent to
+ * the member it was written for.
+ */
+export interface LiveNotification {
+  kind: 'notification';
+  notificationKind: string;
+  title: string;
+  body: string;
+  /** In-app path, or null. */
+  link: string | null;
+}
+
+/** Everything the member's live channel carries (Plan AM): board changes (current members only) and their own notifications. */
+export type AppLiveMessage = TaskLiveMessage | LiveNotification;
 /**
  * A status change. `from` is the column the caller saw the card in: if the
  * task has moved since, the change is refused instead of applied to a state

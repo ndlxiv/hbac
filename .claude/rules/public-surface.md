@@ -44,6 +44,9 @@ invariant in this codebase.
    (`avatar/…`): unguessable content hashes, and which member owns one is told
    only by signed-in APIs. Neither pattern matches the other's folder or
    `receipt/…` (`avatars.test.ts`). No public page shows a member's picture.
+   The one exception (decided 30/09/2026, Plan AN): the HBAAC page shows photos of
+   judges and teams that editors upload to the library from the organisers' published
+   material, stored as `img/…` keys in `site_content`, never avatars or accounts.
 
 6. **`/robots.txt` and `/sitemap.xml` are the other hand-registered public
    routes** (`api/src/sitemap.ts`, text not JSON). The sitemap reads `posts`

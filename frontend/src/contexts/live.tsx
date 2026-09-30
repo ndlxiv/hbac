@@ -1,0 +1,108 @@
+import type { LiveNotification } from '@hbac/contract';
+import { useQueryClient } from '@tanstack/react-query';
+import { Bell, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { getApi } from '../api';
+import { useLiveSocket } from '../hooks/use-live-socket';
+import { popsUp, staleAfter } from '../lib/live-notify';
+import { qk } from '../services/keys';
+import { setTasksLive, useTaskLiveHandlers } from '../services/queries';
+import { useAuth } from './auth';
+
+/** A pop-up stays this long unless the pointer rests on it. */
+const SHOW_MS = 7000;
+/** At most this many at once; older ones leave first. */
+const MAX_SHOWN = 4;
+
+type Popup = LiveNotification & { id: number };
+
+/**
+ * The member's live channel for the whole signed-in app (Plan AM): one socket,
+ * opened here in the app shell. Board changes go to the task cache (the board
+ * shows them wherever it is on screen); a notification written for this member
+ * pops up top right, and the bell, the counts and whatever it concerns are read
+ * again at once instead of at the next poll. While the channel is up, the
+ * polls that stood in for it slow down (setTasksLive).
+ */
+export function LiveChannel({ children }: { children: ReactNode }) {
+  const { token } = useAuth();
+  const qc = useQueryClient();
+  const tasks = useTaskLiveHandlers();
+  const [popups, setPopups] = useState<Popup[]>([]);
+  const nextId = useRef(0);
+
+  const refresh = useCallback(() => {
+    tasks.catchUp();
+    void qc.invalidateQueries({ queryKey: qk.pendingCounts });
+    void qc.invalidateQueries({ queryKey: qk.notifications });
+  }, [qc, tasks]);
+
+  const live = useLiveSocket(Boolean(token), {
+    ticket: async () => (await getApi().getLiveTicket()).ticket,
+    message: (m) => {
+      if (m.kind !== 'notification') return tasks.message(m);
+      if (popsUp(m.notificationKind)) setPopups((list) => [...list, { ...m, id: nextId.current++ }].slice(-MAX_SHOWN));
+      void qc.invalidateQueries({ queryKey: qk.pendingCounts });
+      void qc.invalidateQueries({ queryKey: qk.notifications });
+      for (const key of staleAfter(m.notificationKind)) void qc.invalidateQueries({ queryKey: key });
+    },
+    down: refresh,
+    up: refresh,
+  });
+  useEffect(() => setTasksLive(live), [live]);
+  useEffect(() => () => setTasksLive(false), []);
+
+  const dismiss = useCallback((id: number) => setPopups((list) => list.filter((p) => p.id !== id)), []);
+
+  return (
+    <>
+      {children}
+      {/* Top right on a computer; under the header, full width, on a phone. */}
+      <div aria-live="polite" className="pointer-events-none fixed left-3 right-3 top-16 z-[140] flex flex-col items-end gap-2 sm:left-auto sm:right-4 sm:top-4 sm:w-[22rem]">
+        {popups.map((p) => (
+          <LivePopup key={p.id} popup={p} onClose={() => dismiss(p.id)} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function LivePopup({ popup, onClose }: { popup: Popup; onClose: () => void }) {
+  const navigate = useNavigate();
+  const timer = useRef(0);
+  const start = useCallback(() => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(onClose, SHOW_MS);
+  }, [onClose]);
+  useEffect(() => {
+    start();
+    return () => window.clearTimeout(timer.current);
+  }, [start]);
+
+  const open = () => {
+    onClose();
+    if (popup.link) navigate(popup.link);
+  };
+
+  return (
+    <div
+      role="status"
+      data-testid="live-popup"
+      onMouseEnter={() => window.clearTimeout(timer.current)}
+      onMouseLeave={start}
+      className="toast-in pointer-events-auto flex w-full gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-navy-600 dark:bg-navy-800"
+    >
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
+        <Bell size={16} />
+      </span>
+      <button type="button" onClick={open} className="min-w-0 flex-1 text-left">
+        <span className="block text-sm font-bold leading-snug text-slate-800 dark:text-slate-100">{popup.title}</span>
+        {popup.body && <span className="mt-0.5 line-clamp-2 block text-xs text-slate-500 dark:text-slate-400">{popup.body}</span>}
+      </button>
+      <button type="button" onClick={onClose} aria-label="Đóng thông báo" className="-m-1 self-start rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700">
+        <X size={14} />
+      </button>
+    </div>
+  );
+}

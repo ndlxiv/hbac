@@ -33,11 +33,12 @@ import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow
 import type { MediaItem, UploadImageInput } from './media.js';
 import type { AvatarInput } from './avatar.js';
 import type { Project, ProjectInput, TaskBoard, TaskDeleted, TaskDetail, TaskDetailPoll, TaskInput, TaskMove, TaskSaved } from './tasks.js';
+import type { Team, TeamInput, TeamMoveResult } from './teams.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 import type { ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
 import type { ScheduleRun } from './schedules.js';
-import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck } from './mail.js';
+import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck, MailTemplate, MailTemplateInput } from './mail.js';
 import type {
   Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
   MemberStanding, MemberStatus, RoleHandoverNotes,
@@ -177,6 +178,13 @@ export const ACTIONS = {
   setAttendance:        { method: 'POST',   path: '/events/:eventId/attendance/:memberId', args: ['eventId', 'memberId', 'present'], auth: 'events.manage' },
   getMyAttendance:      { method: 'GET',    path: '/me/attendance',                     args: [],                           auth: 'session' },
 
+  // --- Ban (teams, Plan AL): grouping members, never a permission. Read through getData. ---
+  createTeam:           { method: 'POST',   path: '/teams',                             args: ['data'],                     auth: 'teams.manage' },
+  updateTeam:           { method: 'PATCH',  path: '/teams/:teamId',                     args: ['teamId', 'data'],           auth: 'teams.manage' },
+  archiveTeam:          { method: 'POST',   path: '/teams/:teamId/archive',             args: ['teamId', 'archived'],       auth: 'teams.manage' },
+  deleteTeam:           { method: 'DELETE', path: '/teams/:teamId',                     args: ['teamId'],                   auth: 'teams.manage' },
+  /** Moves members into one team, or out of any (teamId null). */
+  setMembersTeam:       { method: 'POST',   path: '/teams/members',                     args: ['memberIds', 'teamId'],      auth: 'teams.manage' },
   // --- Projects and tasks: the Kanban board (Plans L, M). Current members read every
   //     project; what they may change depends on their role in it, checked per project. ---
   createProject:        { method: 'POST',   path: '/projects',                          args: ['data'],                     auth: 'tasks.manage' },
@@ -207,6 +215,10 @@ export const ACTIONS = {
   //     members.manage / reports.view for anyone and for the club table. ---
   getMemberActivity:    { method: 'GET',    path: '/members/:memberId/activity',                  args: ['memberId', 'period'],          auth: 'session' },
   getClubActivity:      { method: 'GET',    path: '/reports/activity',                            args: ['period'],                      auth: 'session' },
+  /** The caller's own Ban only (Plan AL): the permission is the role's, the team only narrows what is read. */
+  /** A ticket onto the member's own live channel (Plan AM): notifications, and board changes for current members. */
+  getLiveTicket:        { method: 'GET',    path: '/live/ticket',                                 args: [],                              auth: 'session' },
+  getTeamActivity:      { method: 'GET',    path: '/reports/activity/team',                       args: ['period'],                      auth: 'reports.team' },
   // --- Documents (Plan S): members only, never public. Who reads and who edits one
   //     document is checked in the handler (docAccess); a document the caller may not
   //     read is a 404, as if it did not exist. ---
@@ -249,6 +261,11 @@ export const ACTIONS = {
   getGoogleStatus:      { method: 'GET',    path: '/mail/google',      args: [],                                 auth: 'mail.campaigns' },
   checkSheet:           { method: 'POST',   path: '/mail/sheet-check', args: ['url'],                            auth: 'mail.campaigns' },
   setCampaignRecipientsFromSheet: { method: 'POST', path: '/mail/campaigns/:campaignId/recipients-sheet', args: ['campaignId', 'url', 'emailColumn'], auth: 'mail.campaigns' },
+  // Plan AM: the club's own starting points, kept on the web.
+  listMailTemplates:    { method: 'GET',    path: '/mail/templates',   args: [],                                 auth: 'mail.campaigns' },
+  createMailTemplate:   { method: 'POST',   path: '/mail/templates',   args: ['data'],                           auth: 'mail.campaigns' },
+  updateMailTemplate:   { method: 'PATCH',  path: '/mail/templates/:templateId', args: ['templateId', 'data'],   auth: 'mail.campaigns' },
+  deleteMailTemplate:   { method: 'DELETE', path: '/mail/templates/:templateId', args: ['templateId'],           auth: 'mail.campaigns' },
   listMailForms:        { method: 'GET',    path: '/mail/forms',       args: [],                                 auth: 'mail.campaigns' },
   createMailForm:       { method: 'POST',   path: '/mail/forms',       args: ['data'],                           auth: 'mail.campaigns' },
   updateMailForm:       { method: 'PATCH',  path: '/mail/forms/:formId', args: ['formId', 'data'],             auth: 'mail.campaigns' },
@@ -269,6 +286,10 @@ export const ACTIONS = {
   // --- Public site copy: editing (reading is the public getSiteContent) ---
   getSiteContentForEdit:{ method: 'GET',   path: '/site-content',           args: [],                        auth: 'site.manage' },
   updateSiteContent:    { method: 'PATCH', path: '/site-content/:section',  args: ['section', 'data'],       auth: 'site.manage' },
+  // The page editor picks pictures from the library (Plan AN): the same library
+  // and upload as articles, open to site.manage without posts.manage.
+  listSiteMedia:        { method: 'GET',   path: '/site-content/media',     args: [],                        auth: 'site.manage' },
+  uploadSiteImage:      { method: 'POST',  path: '/site-content/media',     args: ['data'],                  auth: 'site.manage' },
 
   // --- Banks offered in the member bank form and used for transfer QR codes ---
   listBanksAdmin:       { method: 'GET',    path: '/banks',            args: [],                                 auth: 'settings.manage' },
@@ -306,11 +327,13 @@ export interface ApiSignatures {
   getSiteContentForEdit: [[], SiteContentForEdit];
   /** Returns the section as saved (validated and normalised). */
   updateSiteContent: [[section: SiteSection, data: unknown], SiteContent];
+  listSiteMedia: [[], MediaItem[]];
+  uploadSiteImage: [[data: UploadImageInput], MediaItem];
 
   listAllPosts: [[], AdminPost[]];
   getPostForEdit: [[postId: number], AdminPost];
   createPost: [[data: PostInput], { id: number; slug: string }];
-  updatePost: [[postId: number, data: PostInput], Ok];
+  updatePost: [[postId: number, data: PostInput], { id: number; slug: string }];
   setPostStatus: [[postId: number, published: boolean], Ok];
   deletePost: [[postId: number], Ok];
   schedulePost: [[postId: number, at: string | null], Ok];
@@ -330,6 +353,10 @@ export interface ApiSignatures {
   getGoogleStatus: [[], GoogleStatus];
   checkSheet: [[url: string], SheetCheck];
   setCampaignRecipientsFromSheet: [[campaignId: number, url: string, emailColumn?: string], RecipientsResult];
+  listMailTemplates: [[], MailTemplate[]];
+  createMailTemplate: [[data: MailTemplateInput], MailTemplate];
+  updateMailTemplate: [[templateId: number, data: MailTemplateInput], MailTemplate];
+  deleteMailTemplate: [[templateId: number], Ok];
   listMailForms: [[], MailForm[]];
   createMailForm: [[data: MailFormInput], { id: number }];
   updateMailForm: [[formId: number, data: MailFormInput], Ok];
@@ -384,6 +411,11 @@ export interface ApiSignatures {
   checkIn: [[eventId: number, code: string], CheckInResult];
   setAttendance: [[eventId: number, memberId: string, present: boolean], Ok];
   getMyAttendance: [[], MyAttendanceRow[]];
+  createTeam: [[data: TeamInput], Team];
+  updateTeam: [[teamId: number, data: TeamInput], Team];
+  archiveTeam: [[teamId: number, archived: boolean], Team];
+  deleteTeam: [[teamId: number], Ok];
+  setMembersTeam: [[memberIds: string[], teamId: number | null], TeamMoveResult];
   createProject: [[data: ProjectInput], Project];
   updateProject: [[projectId: number, data: ProjectInput], Project];
   deleteProject: [[projectId: number], Ok];
@@ -436,6 +468,8 @@ export interface ApiSignatures {
   markReimbursed: [[billId: number], Ok];
   getMemberActivity: [[memberId: string, period: ActivityPeriod], MemberActivity];
   getClubActivity: [[period: ActivityPeriod], ClubActivityRow[]];
+  getTeamActivity: [[period: ActivityPeriod], ClubActivityRow[]];
+  getLiveTicket: [[], { ticket: string | null }];
   listDocs: [[q: string], DocSummary[]];
   getDoc: [[slug: string], Doc];
   createDoc: [[data: DocInput], Doc];

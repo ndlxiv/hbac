@@ -1,9 +1,23 @@
-import { useEffect, useRef } from 'react';
+// The club pages' text face (Plan AO, as in the mock): Latin and Vietnamese only,
+// three weights; the files download only when text in them is on screen.
+import '@fontsource/be-vietnam-pro/latin-400.css';
+import '@fontsource/be-vietnam-pro/vietnamese-400.css';
+import '@fontsource/be-vietnam-pro/latin-600.css';
+import '@fontsource/be-vietnam-pro/vietnamese-600.css';
+import '@fontsource/be-vietnam-pro/latin-700.css';
+import '@fontsource/be-vietnam-pro/vietnamese-700.css';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { PublicFooter } from './components/PublicFooter';
 import { PublicHeader } from './components/PublicHeader';
 import { useRevealOnScroll } from './components/motion';
 import { prefetchPublicPages } from '../routes/lazy-pages';
+import { publicPaths } from '../routes/paths';
+
+// The HBAAC page's own header and footer come with that page's code, not with
+// every public page's first download.
+const HbaacHeader = lazy(() => import('./hbaac/Chrome').then((m) => ({ default: m.HbaacHeader })));
+const HbaacFooter = lazy(() => import('./hbaac/Chrome').then((m) => ({ default: m.HbaacFooter })));
 
 export function PublicLayout() {
   const { pathname, hash } = useLocation();
@@ -29,15 +43,31 @@ export function PublicLayout() {
     window.scrollTo({ top: 0 });
   }, [pathname, hash]);
 
+  // The HBAAC page is a competition's site: its own header and footer, and its
+  // dark ground from top to bottom (Plan AN, as in the mock).
+  const hbaac = pathname === publicPaths.competition;
+
   return (
-    <div className="min-h-app flex flex-col bg-white dark:bg-navy-900">
-      <PublicHeader />
+    <div className={`min-h-app flex flex-col ${hbaac ? 'bg-hbaac-ink' : 'club-site bg-white font-body dark:bg-navy-900'}`}>
+      {hbaac ? (
+        <Suspense fallback={null}>
+          <HbaacHeader />
+        </Suspense>
+      ) : (
+        <PublicHeader />
+      )}
       {/* At least a screen tall, so the footer starts below the fold and is not
           pushed down (a layout shift) when the page's data arrives. */}
       <main ref={mainRef} className="min-h-[100svh] flex-1">
         <Outlet />
       </main>
-      <PublicFooter />
+      {hbaac ? (
+        <Suspense fallback={null}>
+          <HbaacFooter />
+        </Suspense>
+      ) : (
+        <PublicFooter />
+      )}
     </div>
   );
 }

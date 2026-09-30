@@ -213,11 +213,18 @@
     min-height: 100vh;
     min-height: 100dvh;
   }
-  /* The home hero: the screen below the 4rem header. svh is the height with
-     the mobile browser's toolbars showing, so it never spills past them. */
+  /* The home hero: the screen below the header (4rem, 76px from md, as on the
+     HBAAC page). svh is the height with the mobile browser's toolbars showing,
+     so it never spills past them. */
   .min-h-hero {
     min-height: calc(100vh - 4rem);
     min-height: calc(100svh - 4rem);
+  }
+  @media (min-width: 768px) {
+    .min-h-hero {
+      min-height: calc(100vh - 76px);
+      min-height: calc(100svh - 76px);
+    }
   }
 }
 
@@ -390,6 +397,29 @@ html.dark {
 ::view-transition-new(root) {
   animation-duration: 280ms;
   animation-timing-function: ease-out;
+}
+/* The club pages set text in Be Vietnam Pro and headings in Plus Jakarta Sans,
+   as in the Claude Design mock (Plan AO). */
+.club-site :where(h1, h2, h3, h4) {
+  font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+/* Between the club pages and HBAAC (Plan AO) the logo glides from one header
+   to the other while the rest cross-fades. Hidden copies (display: none) are
+   not captured, so the light and dark logo can share the name. */
+.vt-logo {
+  view-transition-name: site-logo;
+}
+::view-transition-group(site-logo) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
 
 /* ===== Public site motion (see public/components/motion.tsx) ===== */

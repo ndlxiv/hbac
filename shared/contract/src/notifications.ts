@@ -67,7 +67,9 @@ export interface NotificationPage {
 export type Audience =
   | { kind: 'all' }
   | { kind: 'members'; memberIds: string[] }
-  | { kind: 'roles'; roleIds: number[] };
+  | { kind: 'roles'; roleIds: number[] }
+  /** Members of these Ban (Plan AL): a way to reach a group quickly, never a permission. */
+  | { kind: 'teams'; teamIds: number[] };
 
 export interface AnnouncementInput {
   title: string;
