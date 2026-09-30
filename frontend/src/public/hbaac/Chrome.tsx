@@ -85,9 +85,9 @@ export function HbaacHeader() {
       }`}
     >
       <div className="mx-auto flex h-16 w-full max-w-[1328px] items-center justify-between gap-4 px-4 md:h-[76px] md:px-6">
-        <a href="#top" className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" aria-label="HBAAC, về đầu trang">
-          <img src={LOGO} alt="" width={40} height={40} decoding="async" className="vt-logo h-10 w-10 rounded-full" />
-          <span className="font-tech text-lg tracking-[0.17em]">HBAAC</span>
+        {/* The competition's own logo (the three columns and its wordmark), not the club's. */}
+        <a href="#top" className="flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" aria-label="HBAAC, về đầu trang">
+          <img src="/logo/hbaac-lockup-white.png" alt="" width={139} height={44} decoding="async" className="h-9 w-auto md:h-11" />
         </a>
 
         <nav aria-label="Các phần của trang HBAAC" className="hidden items-center gap-8 lg:flex">

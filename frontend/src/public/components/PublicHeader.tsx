@@ -19,8 +19,8 @@ function NavTarget({ id, ...rest }: { id: string } & Omit<React.AnchorHTMLAttrib
   return <Link to={to} {...rest} />;
 }
 
-const HBAAC_PILL =
-  'inline-flex h-9 items-center gap-2 rounded-full bg-gradient-to-r from-hbaac-hot to-hbaac-violet px-4 text-[15px] font-bold text-white shadow-lg shadow-hbaac-pink/30 transition-transform duration-200 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hbaac-pink/60 focus-visible:ring-offset-2 motion-reduce:transition-none';
+const HBAAC_LOGO_LINK =
+  'flex items-center rounded-lg transition-transform duration-200 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 focus-visible:ring-offset-2 motion-reduce:transition-none';
 
 /**
  * Header for the public site.
@@ -119,10 +119,10 @@ export function PublicHeader() {
               {a.label}
             </NavTarget>
           ))}
-          {/* The competition stands out in its own colours (Plan AO), the same in both themes. */}
-          <Link {...toHbaac} className={HBAAC_PILL}>
-            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-white shadow-[0_0_6px_2px_rgba(255,255,255,0.7)]" />
-            HBAAC
+          {/* The competition by its own logo (Plan AO): violet on the light header, white on the dark. */}
+          <Link {...toHbaac} aria-label="HBAAC, cuộc thi của CLB" className={HBAAC_LOGO_LINK}>
+            <img src="/logo/hbaac-lockup.png" alt="" width={139} height={44} decoding="async" className="h-9 w-auto dark:hidden" />
+            <img src="/logo/hbaac-lockup-white.png" alt="" width={139} height={44} decoding="async" className="hidden h-9 w-auto dark:block" />
           </Link>
         </nav>
 
@@ -162,10 +162,11 @@ export function PublicHeader() {
             ))}
             <Link
               {...toHbaac}
-              className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-hbaac-hot to-hbaac-violet px-3 py-2.5 text-sm font-bold text-white"
+              aria-label="HBAAC, cuộc thi của CLB"
+              className="flex items-center rounded-xl px-3 py-2 hover:bg-slate-50 dark:hover:bg-navy-800"
             >
-              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-white shadow-[0_0_6px_2px_rgba(255,255,255,0.7)]" />
-              HBAAC · Cuộc thi phân tích dữ liệu
+              <img src="/logo/hbaac-lockup.png" alt="" width={139} height={44} loading="lazy" decoding="async" className="h-8 w-auto dark:hidden" />
+              <img src="/logo/hbaac-lockup-white.png" alt="" width={139} height={44} loading="lazy" decoding="async" className="hidden h-8 w-auto dark:block" />
             </Link>
             <Link
               to={token ? paths.portal : publicPaths.login}

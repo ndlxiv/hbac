@@ -710,6 +710,9 @@ this page's code. Code in `frontend/src/public/hbaac/`.
   (`hbaacLayout`, tested): while open, the form and the sponsors follow the
   introduction; once over, the closing band with the recap, the finalists and the
   moments take their place. Rounds with a start time show their state.
+- The competition's logo (three columns and the HBAAC wordmark, from `assets/LOGO ƒêEN 1.png`,
+  laid out flat: `/logo/hbaac-lockup.png` violet, `-white.png`) heads the HBAAC page and stands
+  for HBAAC in the club's menu; the club's round logo stays for the club.
 - The recap stays a YouTube/Facebook link, framed like a cinema screen; the player
   loads only when play is pressed.
 - A picture the page shows keeps its file (`imageInUse` counts `site_content`);
@@ -733,7 +736,8 @@ Plus Jakarta Sans for headings, the wordmark and figures (`.club-site :where(h1‚
 **The school of dolphins (Plan AP, 30/09/2026).** Behind the home page's first screen a
 school of the logo's dolphin (the vector shape, `public/dolphins/shape.ts`) swims on a
 canvas, after chimai.io: boids, parting round a moving pointer, circling one left still,
-scattering with bubbles on a press or tap (`dolphins/school.ts`, pure and tested). It
+scattering with bubbles on a press or tap (`dolphins/school.ts`, pure and tested). A swimmer turns at a limited rate
+and rolls over gradually past a margin, so none flickers or snaps round. It
 loads apart (~3 KB), takes no pointer events, runs only while the first screen is on
 screen and the tab shown, and holds still under reduced motion.
 
