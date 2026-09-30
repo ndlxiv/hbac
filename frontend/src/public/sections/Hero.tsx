@@ -1,14 +1,15 @@
 import { registrationState, vnDayMonth } from '@hbac/contract';
 import { ArrowRight, ChevronDown, Megaphone } from 'lucide-react';
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { publicPaths } from '../../routes/paths';
 import { useNow } from '../../hooks/use-now';
+import { lazyOptional } from '../../lib/lazy-optional';
 import { usePublicSiteContent } from '../../services/public-queries';
 import { SocialButtons } from '../components/SocialLinks';
 
 // The school of dolphins (Plan AP) comes with its own small chunk, after the page.
-const DolphinSchool = lazy(() => import('../dolphins/DolphinSchool'));
+const DolphinSchool = lazyOptional(() => import('../dolphins/DolphinSchool'));
 
 export function Hero() {
   const { content } = usePublicSiteContent();

@@ -6,18 +6,19 @@ import '@fontsource/be-vietnam-pro/latin-600.css';
 import '@fontsource/be-vietnam-pro/vietnamese-600.css';
 import '@fontsource/be-vietnam-pro/latin-700.css';
 import '@fontsource/be-vietnam-pro/vietnamese-700.css';
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { PublicFooter } from './components/PublicFooter';
 import { PublicHeader } from './components/PublicHeader';
 import { useRevealOnScroll } from './components/motion';
+import { lazyOptional } from '../lib/lazy-optional';
 import { prefetchPublicPages } from '../routes/lazy-pages';
 import { publicPaths } from '../routes/paths';
 
 // The HBAAC page's own header and footer come with that page's code, not with
 // every public page's first download.
-const HbaacHeader = lazy(() => import('./hbaac/Chrome').then((m) => ({ default: m.HbaacHeader })));
-const HbaacFooter = lazy(() => import('./hbaac/Chrome').then((m) => ({ default: m.HbaacFooter })));
+const HbaacHeader = lazyOptional(() => import('./hbaac/Chrome').then((m) => ({ default: m.HbaacHeader })));
+const HbaacFooter = lazyOptional(() => import('./hbaac/Chrome').then((m) => ({ default: m.HbaacFooter })));
 
 export function PublicLayout() {
   const { pathname, hash } = useLocation();
