@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan AO:** Trang chủ CLB cùng khung và kích cỡ với trang HBAAC, chuyển trang mượt, thêm phần giới thiệu HBAAC có nút sang trang cuộc thi, mục HBAAC trên menu nổi bật hơn (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: phần HBAAC giữa Hoạt động và Tin tức, header 76 px mọi trang công khai)
+- **Plan AO:** Trang chủ CLB cùng khung và kích cỡ với trang HBAAC, chuyển trang mượt, thêm phần giới thiệu HBAAC có nút sang trang cuộc thi, mục HBAAC trên menu nổi bật hơn (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: phần HBAAC giữa Hoạt động và Tin tức, header 76 px mọi trang công khai; ĐÃ LÀM cả 5 mục, mỗi mục một commit, lên staging; HBAC giữ màu xanh, chỉ phần của HBAAC mang màu HBAAC)
 - **Plan AN:** Làm lại trang HBAAC theo mock trên Claude Design, nội dung sửa được trên web (yêu cầu 30/09/2026, ĐÃ DUYỆT, ĐÃ LÀM cả 5 mục, mỗi mục một commit, nhánh `feat/landing-redesign`, ĐÃ LÊN PRODUCTION 30/09 kèm nội dung HBAAC 2026; trang chủ và Tuyển thành viên để sau)
 - **Plan AM:** Thông báo đẩy tức thì (popup góc trên phải) cho mọi tính năng, đăng bài nhanh hơn (tải ảnh, hộp sau khi đăng, trang bài rộng hơn), ảnh của bài không phụ thuộc thư viện, mẫu mail cấu hình được (yêu cầu 30/09/2026 qua /goal, ĐÃ LÀM cả 7 mục, nhánh `feat/live-notify`, migration 0031–0032, ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AL:** Ban (nhóm) tách khỏi vai trò: vai trò mang quyền, Ban chỉ để phân loại và lọc nhanh thành viên (yêu cầu 30/09/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/groups`, migration 0029–0030, ĐÃ LÊN PRODUCTION 30/09)
@@ -46,7 +46,7 @@
 
 ---
 
-# Plan AO: Trang chủ CLB cùng khung với HBAAC, chuyển trang mượt, phần giới thiệu HBAAC (ĐÃ DUYỆT)
+# Plan AO: Trang chủ CLB cùng khung với HBAAC, chuyển trang mượt, phần giới thiệu HBAAC (ĐÃ LÀM, lên staging)
 
 Anh yêu cầu 30/09/2026: chỉnh bố cục và kích cỡ các thành phần ở trang chủ CLB cho cùng cỡ với trang HBAAC, để bấm sang HBAAC chuyển tiếp mượt; thêm một phần về HBAAC trên trang chủ có nút sang trang cuộc thi; mục HBAAC trên menu nổi bật hơn. Làm tiếp trên nhánh `feat/landing-redesign`.
 

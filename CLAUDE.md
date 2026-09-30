@@ -717,6 +717,15 @@ this page's code. Code in `frontend/src/public/hbaac/`.
 - `tools/seed-hbaac-2026.mjs local|staging` puts the 2026 pictures (from the
   ignored `assets/_web`) and copy on the page; production needs `--yes-production`.
 
+**The club pages beside it (Plan AO, 30/09/2026).** The club's header, home page, news
+list and footer share the HBAAC page's 1280 px frame and header sizes (76 px from `md`,
+40 px logo), so moving between the two keeps the logo, menu and button in place. The
+two brands are not mixed (decided 30/09/2026): the club stays blue; only what is HBAAC
+(the menu pill, the home page's HBAAC part, `sections/HbaacSection.tsx`, loaded apart
+with its font) wears HBAAC's colours. Links between the pages use React Router's
+`viewTransition` (the logo glides, `.vt-logo`; off under reduced motion) and warm the
+HBAAC page on pointer, touch or focus (`public/hbaac-warm.ts`).
+
 ### Writing articles (Plan X5)
 
 The editor is a page, `/posts/new` and `/posts/:id/edit` (`posts.manage`), not a

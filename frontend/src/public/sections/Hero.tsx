@@ -5,6 +5,7 @@ import { publicPaths } from '../../routes/paths';
 import { useNow } from '../../hooks/use-now';
 import { usePublicSiteContent } from '../../services/public-queries';
 import { SocialButtons } from '../components/SocialLinks';
+import { warmHbaac } from '../hbaac-warm';
 
 export function Hero() {
   const { content } = usePublicSiteContent();
@@ -62,6 +63,10 @@ export function Hero() {
             </a>
             <Link
               to={publicPaths.competition}
+              viewTransition
+              onPointerEnter={() => warmHbaac(content?.competition.keyVisual)}
+              onTouchStart={() => warmHbaac(content?.competition.keyVisual)}
+              onFocus={() => warmHbaac(content?.competition.keyVisual)}
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-5 py-3 text-sm font-bold text-white ring-1 ring-white/25 transition hover:bg-white/20 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
             >
               Cuộc thi HBAAC

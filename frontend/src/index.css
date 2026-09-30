@@ -398,6 +398,23 @@ html.dark {
   animation-duration: 280ms;
   animation-timing-function: ease-out;
 }
+/* Between the club pages and HBAAC (Plan AO) the logo glides from one header
+   to the other while the rest cross-fades. Hidden copies (display: none) are
+   not captured, so the light and dark logo can share the name. */
+.vt-logo {
+  view-transition-name: site-logo;
+}
+::view-transition-group(site-logo) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
 
 /* ===== Public site motion (see public/components/motion.tsx) ===== */
 /* `translate`, not `transform`, so hover lifts on the same element still work. */

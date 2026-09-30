@@ -86,7 +86,7 @@ export function HbaacHeader() {
     >
       <div className="mx-auto flex h-16 w-full max-w-[1328px] items-center justify-between gap-4 px-4 md:h-[76px] md:px-6">
         <a href="#top" className="flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white" aria-label="HBAAC, về đầu trang">
-          <img src={LOGO} alt="" width={40} height={40} decoding="async" className="h-10 w-10 rounded-full" />
+          <img src={LOGO} alt="" width={40} height={40} decoding="async" className="vt-logo h-10 w-10 rounded-full" />
           <span className="font-tech text-lg tracking-[0.17em]">HBAAC</span>
         </a>
 
@@ -111,6 +111,7 @@ export function HbaacHeader() {
           )}
           <Link
             to={publicPaths.home}
+            viewTransition
             aria-label="HBAC, trang chủ câu lạc bộ"
             className={`hidden h-11 items-center justify-center rounded-full px-5 text-center text-sm font-bold text-white transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:inline-flex ${
               register ? 'ring-1 ring-inset ring-white/40 hover:bg-white/10' : 'bg-hbaac-hot'
@@ -160,6 +161,7 @@ export function HbaacHeader() {
           )}
           <Link
             to={publicPaths.home}
+            viewTransition
             aria-label="HBAC, trang chủ câu lạc bộ"
             className={`mt-3 flex min-h-12 items-center justify-center rounded-full text-base font-bold text-white ${register ? 'ring-1 ring-inset ring-white/40' : 'bg-hbaac-hot'}`}
           >
@@ -182,7 +184,8 @@ export function HbaacFooter() {
             <span className="text-sm text-hbaac-lilac">Tổ chức bởi HBAC, CLB Phân tích Kinh doanh Bách khoa</span>
           </div>
           <div className="flex items-center gap-6">
-            <Link to={publicPaths.home} className="-my-2 inline-flex shrink-0 items-center gap-1 py-2 text-sm font-semibold text-hbaac-soft hover:text-hbaac-pale">
+            <Link to={publicPaths.home}
+            viewTransition className="-my-2 inline-flex shrink-0 items-center gap-1 py-2 text-sm font-semibold text-hbaac-soft hover:text-hbaac-pale">
               Về HBAC <ArrowRight size={14} />
             </Link>
           </div>

@@ -71,7 +71,7 @@ export function PublicFooter() {
           <ul className="grid grid-cols-2 gap-x-4 text-sm text-slate-600 md:grid-cols-1 dark:text-slate-300">
             {links.map((l) => (
               <li key={l.label}>
-                <Link to={l.to} className={`inline-block py-1.5 ${LINK}`}>
+                <Link to={l.to} viewTransition={l.to === publicPaths.competition} className={`inline-block py-1.5 ${LINK}`}>
                   {l.label}
                 </Link>
               </li>

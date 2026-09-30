@@ -7,6 +7,7 @@ import { publicPaths } from '../../routes/paths';
 import { usePublicSiteContent } from '../../services/public-queries';
 import { CountUp } from '../components/motion';
 import { Pic } from '../hbaac/ui';
+import { warmHbaac } from '../hbaac-warm';
 import { hbaacTeaser } from './hbaac-teaser';
 
 /**
@@ -22,6 +23,7 @@ export default function HbaacSection() {
   if (!content) return null;
   const c = content.competition;
   const t = hbaacTeaser(c, now);
+  const warm = () => warmHbaac(c.keyVisual);
 
   return (
     <section id="hbaac" className="relative scroll-mt-20 overflow-hidden bg-hbaac-ink py-16 text-white md:py-24">
@@ -56,6 +58,10 @@ export default function HbaacSection() {
           <div className="flex flex-wrap gap-3 pt-2">
             <Link
               to={publicPaths.competition}
+              viewTransition
+              onPointerEnter={warm}
+              onTouchStart={warm}
+              onFocus={warm}
               className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-hbaac-hot px-7 text-base font-bold hbaac-teaser-cta text-white transition-transform duration-200 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none"
             >
               Khám phá HBAAC <ArrowRight size={18} />
@@ -74,7 +80,7 @@ export default function HbaacSection() {
         </div>
 
         {t.image && (
-          <Link to={publicPaths.competition} tabIndex={-1} aria-hidden data-reveal className="group relative block">
+          <Link to={publicPaths.competition} viewTransition onPointerEnter={warm} onTouchStart={warm} tabIndex={-1} aria-hidden data-reveal className="group relative block">
             <div className="relative aspect-video overflow-hidden rounded-3xl lg:aspect-[4/3] hbaac-teaser-frame ring-1 ring-hbaac-soft/30">
               <Pic
                 image={t.image}

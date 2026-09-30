@@ -6,6 +6,7 @@ import { useAuth } from '../../contexts/auth';
 import { loaders, prefetchMemberArea } from '../../routes/lazy-pages';
 import { homeAnchors, paths, publicPaths } from '../../routes/paths';
 import { usePublicSiteContent } from '../../services/public-queries';
+import { warmHbaac } from '../hbaac-warm';
 
 /**
  * A menu entry. "Tin tức" and "Tuyển thành viên" open their own pages; the
@@ -46,6 +47,14 @@ export function PublicHeader() {
   const anchors = homeAnchors.filter((a) => a.id !== 'join' || Boolean(content?.recruitment.enabled));
 
   const onHome = pathname === publicPaths.home;
+  // Links to the HBAAC page fetch it ahead and open it inside a view transition (Plan AO).
+  const toHbaac = {
+    to: publicPaths.competition,
+    viewTransition: true,
+    onPointerEnter: () => warmHbaac(content?.competition.keyVisual),
+    onTouchStart: () => warmHbaac(content?.competition.keyVisual),
+    onFocus: () => warmHbaac(content?.competition.keyVisual),
+  };
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -96,8 +105,8 @@ export function PublicHeader() {
     >
       <div className="mx-auto flex h-16 w-full max-w-[1328px] items-center justify-between gap-4 px-4 md:h-[76px] md:px-6">
         <Link to={publicPaths.home} className="flex items-center gap-2.5">
-          <img src="/logo/ava.webp" alt="" width={40} height={40} decoding="async" className="h-10 w-10 rounded-full dark:hidden" />
-          <img src="/logo/ava-white.webp" alt="" width={40} height={40} decoding="async" className="hidden h-10 w-10 rounded-full dark:block" />
+          <img src="/logo/ava.webp" alt="" width={40} height={40} decoding="async" className="vt-logo h-10 w-10 rounded-full dark:hidden" />
+          <img src="/logo/ava-white.webp" alt="" width={40} height={40} decoding="async" className="vt-logo hidden h-10 w-10 rounded-full dark:block" />
           <span className="text-lg font-bold tracking-tight text-slate-800 dark:text-white">HBAC</span>
         </Link>
 
@@ -108,7 +117,7 @@ export function PublicHeader() {
             </NavTarget>
           ))}
           {/* The competition stands out in its own colours (Plan AO), the same in both themes. */}
-          <Link to={publicPaths.competition} className={HBAAC_PILL}>
+          <Link {...toHbaac} className={HBAAC_PILL}>
             <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-white shadow-[0_0_6px_2px_rgba(255,255,255,0.7)] motion-safe:animate-pulse" />
             HBAAC
           </Link>
@@ -149,7 +158,7 @@ export function PublicHeader() {
               </NavTarget>
             ))}
             <Link
-              to={publicPaths.competition}
+              {...toHbaac}
               className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-hbaac-hot to-hbaac-violet px-3 py-2.5 text-sm font-bold text-white"
             >
               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-white shadow-[0_0_6px_2px_rgba(255,255,255,0.7)]" />
