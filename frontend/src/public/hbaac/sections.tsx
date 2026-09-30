@@ -56,7 +56,7 @@ export function Hero({ c, phase, label }: { c: C; phase: HbaacPhase; label: stri
           widths={[640, 1100]}
           sizes="(min-width: 768px) 57vw, 100vw"
           fade={false}
-          className="hbaac-visual absolute inset-y-0 right-0 -z-20 h-full w-full object-cover object-top opacity-45 md:w-[57%] md:opacity-100 md:[mask-image:linear-gradient(90deg,transparent,#000_30%)]"
+          className="hbaac-visual absolute inset-y-0 right-0 -z-20 h-full w-full object-cover object-top opacity-45 md:w-[57%] md:opacity-100 md:[mask-image:linear-gradient(90deg,transparent,#000_16%)]"
         />
       )}
       <div
