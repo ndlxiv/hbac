@@ -26,18 +26,31 @@ const SELECT = `
   SELECT md.id, md.key, md.content_type, md.size, md.original_name, md.created_at, m.full_name AS uploaded_by_name
   FROM media md JOIN members m ON m.id = md.uploaded_by`;
 
-/** Posts that reference a key, as cover or anywhere in the body. */
+/** Where each page of the public site is named in the library ("used by"). */
+const SITE_PAGE_NAMES: Record<string, string> = {
+  competition: 'Trang HBAAC',
+  about: 'Trang chủ',
+  activities: 'Trang chủ',
+  recruitment: 'Trang Tuyển thành viên',
+};
+
+/** Posts, and pages of the public site, that reference a key. */
 async function usage(env: Env, keys: string[]): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>(keys.map((k) => [k, []]));
   if (keys.length === 0) return out;
-  const { results } = await env.DB.prepare('SELECT title, cover_url, body FROM posts').all<{
-    title: string;
-    cover_url: string | null;
-    body: string;
-  }>();
-  for (const p of results) {
+  const [posts, pages] = await env.DB.batch([
+    env.DB.prepare('SELECT title, cover_url, body FROM posts'),
+    env.DB.prepare('SELECT section, data FROM site_content'),
+  ]);
+  for (const p of (posts?.results ?? []) as Array<{ title: string; cover_url: string | null; body: string }>) {
     for (const k of keys) {
       if ((p.cover_url ?? '').includes(k) || p.body.includes(k)) out.get(k)!.push(p.title);
+    }
+  }
+  for (const s of (pages?.results ?? []) as Array<{ section: string; data: string }>) {
+    for (const k of keys) {
+      const name = SITE_PAGE_NAMES[s.section] ?? 'Trang công khai';
+      if (s.data.includes(k) && !out.get(k)!.includes(name)) out.get(k)!.push(name);
     }
   }
   return out;
@@ -99,13 +112,15 @@ export async function uploadImage(env: Env, me: Me, data: unknown): Promise<Medi
 }
 
 /**
- * Whether any article (published, draft or scheduled) or anyone's unsaved draft
- * still shows this picture. One query, no article read into the Worker.
+ * Whether any article (published, draft or scheduled), anyone's unsaved draft
+ * or the public site's copy (the HBAAC page's pictures, Plan AN) still shows
+ * this picture. One query, no article read into the Worker.
  */
 export async function imageInUse(env: Env, key: string): Promise<boolean> {
   const hit = await env.DB.prepare(
     `SELECT 1 FROM posts WHERE instr(body, ?1) > 0 OR instr(COALESCE(cover_url, ''), ?1) > 0
-     UNION ALL SELECT 1 FROM post_drafts WHERE instr(data, ?1) > 0 LIMIT 1`,
+     UNION ALL SELECT 1 FROM post_drafts WHERE instr(data, ?1) > 0
+     UNION ALL SELECT 1 FROM site_content WHERE instr(data, ?1) > 0 LIMIT 1`,
   )
     .bind(key)
     .first();

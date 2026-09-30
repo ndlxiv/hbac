@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 150 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 152 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -734,7 +734,8 @@ cacheable forever. The `media` table is the library index. They are served
 anonymously by `media-serve.ts` at `/api/public/media/*`, which reads R2 and
 nothing else. **An article keeps its pictures whatever happens to the library**
 (Plan AM): deleting a picture from the library always takes it out of the
-library, and its file stays while any article or unsaved draft shows it
+library, and its file stays while any article, unsaved draft or public page
+(the HBAAC page's pictures, Plan AN) shows it
 (`imageInUse`, one SQL query); a picture an article stops using is let go once
 nothing needs it (`releaseImages`). Uploads travel as multipart bytes, not base64
 (the transport takes any Blob out of the arguments, `lib/multipart.ts` puts it

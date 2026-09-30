@@ -286,6 +286,10 @@ export const ACTIONS = {
   // --- Public site copy: editing (reading is the public getSiteContent) ---
   getSiteContentForEdit:{ method: 'GET',   path: '/site-content',           args: [],                        auth: 'site.manage' },
   updateSiteContent:    { method: 'PATCH', path: '/site-content/:section',  args: ['section', 'data'],       auth: 'site.manage' },
+  // The page editor picks pictures from the library (Plan AN): the same library
+  // and upload as articles, open to site.manage without posts.manage.
+  listSiteMedia:        { method: 'GET',   path: '/site-content/media',     args: [],                        auth: 'site.manage' },
+  uploadSiteImage:      { method: 'POST',  path: '/site-content/media',     args: ['data'],                  auth: 'site.manage' },
 
   // --- Banks offered in the member bank form and used for transfer QR codes ---
   listBanksAdmin:       { method: 'GET',    path: '/banks',            args: [],                                 auth: 'settings.manage' },
@@ -323,6 +327,8 @@ export interface ApiSignatures {
   getSiteContentForEdit: [[], SiteContentForEdit];
   /** Returns the section as saved (validated and normalised). */
   updateSiteContent: [[section: SiteSection, data: unknown], SiteContent];
+  listSiteMedia: [[], MediaItem[]];
+  uploadSiteImage: [[data: UploadImageInput], MediaItem];
 
   listAllPosts: [[], AdminPost[]];
   getPostForEdit: [[postId: number], AdminPost];

@@ -718,9 +718,19 @@ export function useUpdateSiteContent() {
 
 // --- Media (uploaded images) ----------------------------------------------
 
+/**
+ * The library. Article editors read it through the posts actions; someone who
+ * only edits the public pages (site.manage) reads the same library through the
+ * page editor's own actions (Plan AN).
+ */
 export function useMedia(enabled = true) {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.media, queryFn: () => api().listMedia(), enabled: enabled && can('posts.manage') });
+  const posts = can('posts.manage');
+  return useQuery({
+    queryKey: qk.media,
+    queryFn: () => (posts ? api().listMedia() : api().listSiteMedia()),
+    enabled: enabled && (posts || can('site.manage')),
+  });
 }
 
 /**
@@ -730,6 +740,8 @@ export function useMedia(enabled = true) {
  */
 export function useUploadImage() {
   const qc = useQueryClient();
+  const { can } = useAuth();
+  const posts = can('posts.manage');
   return useMutation({
     mutationFn: async (data: UploadImageInput): Promise<MediaItem> => {
       const file = data.dataBase64;
@@ -738,7 +750,7 @@ export function useUploadImage() {
         const hit = key ? qc.getQueryData<MediaItem[]>(qk.media)?.find((m) => m.key === key) : undefined;
         if (hit) return hit;
       }
-      return api().uploadImage(data);
+      return posts ? api().uploadImage(data) : api().uploadSiteImage(data);
     },
     onSuccess: (item) =>
       qc.setQueryData<MediaItem[]>(qk.media, (list) => (list ? (list.some((m) => m.id === item.id) ? list : [item, ...list]) : list)),

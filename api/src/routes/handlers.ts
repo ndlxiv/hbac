@@ -84,6 +84,8 @@ export const handlers: Record<ActionName, Handler> = {
   uploadImage: (env, m, [data]) => uploadImage(env, must(m), data),
   listMedia: (env) => listMedia(env),
   deleteMedia: (env, m, [id]) => deleteMedia(env, must(m), Number(id)),
+  listSiteMedia: (env) => listMedia(env),
+  uploadSiteImage: (env, m, [data]) => uploadImage(env, must(m), data),
 
   // --- Articles (CMS) ---
   listAllPosts: (env) => listAllPosts(env),
