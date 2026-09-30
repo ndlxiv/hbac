@@ -23,6 +23,17 @@ export function parseAppLive(data: unknown): AppLiveMessage | null {
 }
 
 /**
+ * Whether a notification pops up top right (decided 30/09/2026). Only news
+ * that comes with an action does: a task assigned, submitted, approved, sent
+ * back, edited or coming due, a bill, an announcement. The back-and-forth of a
+ * task's comments does not interrupt: it still reaches the inbox and the bell
+ * at once, quietly.
+ */
+export function popsUp(kind: string): boolean {
+  return kind !== 'TASK_COMMENT';
+}
+
+/**
  * Query-key prefixes a notification makes stale, beyond the inbox and the
  * counts (always): money for bill and payment news, one's own access for role
  * and membership news. Only queries on screen are read again.

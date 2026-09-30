@@ -365,7 +365,8 @@ members. Fan-out at write time: one row per recipient.
 - **Pushed at once (Plan AM).** Every notification is pushed to its recipient
   over their live channel as it is written (`deliver`, `deliverEach`,
   announcements; `notifyLive`): a pop-up top right (title, text, opens its link,
-  `contexts/live.tsx`), and the bell, the counts and what it concerns (money,
+  `contexts/live.tsx`), except a task's comments (`popsUp`, decided 30/09/2026:
+  only news with an action interrupts; comments reach the inbox and bell quietly), and the bell, the counts and what it concerns (money,
   one's access; `staleAfter`) are read again at once. The unread count also rides
   `getPendingCounts`, polled every 5 minutes while the channel is up and every
   60 s while it is not.

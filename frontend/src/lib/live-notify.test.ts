@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseAppLive, staleAfter } from './live-notify';
+import { parseAppLive, popsUp, staleAfter } from './live-notify';
 
 const note = (over: Record<string, unknown> = {}) => JSON.stringify({ kind: 'notification', notificationKind: 'TASK_ASSIGNED', title: 'Việc mới: Poster', body: 'An giao cho bạn.', link: '/tasks?task=3', ...over });
 
@@ -26,5 +26,14 @@ describe('staleAfter', () => {
     expect(staleAfter('BILL_NEW')).toContainEqual(['me']);
     expect(staleAfter('ROLE_GRANTED')).toContainEqual(['app-data']);
     expect(staleAfter('TASK_COMMENT')).toEqual([]);
+  });
+});
+
+describe('which notifications pop up', () => {
+  it('interrupts for news with an action, never for the chat of a task', () => {
+    for (const k of ['TASK_ASSIGNED', 'TASK_SUBMITTED', 'TASK_APPROVED', 'TASK_RETURNED', 'TASK_DUE', 'TASK_UPDATED', 'BILL_APPROVED', 'ANNOUNCEMENT']) {
+      expect(popsUp(k)).toBe(true);
+    }
+    expect(popsUp('TASK_COMMENT')).toBe(false);
   });
 });
