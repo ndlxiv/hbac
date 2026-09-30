@@ -370,7 +370,6 @@ export function Agenda({ c, now, tone }: { c: C; now: number; tone: Tone }) {
             )}
             <div className="flex flex-col gap-3 px-[26px] pb-[26px] pt-[22px]">
               <h3 className="text-[22px] font-extrabold leading-[1.25]">{r.title}</h3>
-              {r.when && <span className="self-start rounded-full bg-hbaac-pink/15 px-3 py-1.5 text-[13px] font-bold text-hbaac-pale">{r.when}</span>}
             </div>
           </li>
         ))}
