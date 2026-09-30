@@ -1,6 +1,7 @@
 import { friendlyError, type MediaItem } from '@hbac/contract';
 import { Check, Copy, ImagePlus, Images, Loader2, Trash2, X } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
@@ -16,6 +17,9 @@ const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} M
  */
 export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?: (m: MediaItem) => void }) {
   const { data: items, isPending } = useMedia();
+  // Someone who only edits the public pages (site.manage) picks and uploads, but
+  // removing from the library stays with article editors (Plan AN).
+  const canDelete = useAuth().can('posts.manage');
   const del = useDeleteMedia();
   const { upload, busy } = useImageUploader();
   const toast = useToast();
@@ -143,6 +147,7 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
                     >
                       {copied === m.id ? <Check size={14} /> : <Copy size={14} />}
                     </button>
+                    {canDelete && (
                     <button
                       onClick={() => void remove(m)}
                       disabled={deleteBusy === m.id}
@@ -152,6 +157,7 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
                     >
                       {deleteBusy === m.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
                     </button>
+                    )}
                   </div>
                 </div>
               </div>

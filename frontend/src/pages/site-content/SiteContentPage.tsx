@@ -12,6 +12,7 @@ import { ACTIVITY_ICON_COMPONENTS } from '../../public/sections/Activities';
 import { useSiteContentForEdit, useUpdateSiteContent } from '../../services/queries';
 import { moveItem, recruitmentStatus, removeItem, replaceItem } from './content-helpers';
 import { AddButton, Card, Field, Row, SaveBar } from './fields';
+import { HbaacExtraCards } from './HbaacExtras';
 import { Spinner } from '../../components/ui/Spinner';
 
 const TABS: Array<{ key: SiteSection; label: string }> = [
@@ -418,6 +419,8 @@ function CompetitionTab({ data }: { data: SiteContentForEdit }) {
             </p>
           ))}
       </Card>
+
+      <HbaacExtraCards draft={draft} set={set} />
 
       <Card title="Câu hỏi thường gặp">
         <div className="space-y-2">
