@@ -17,9 +17,9 @@ export function Section({ id, tone, children, className = '' }: { id: string; to
   return (
     <section
       id={id}
-      className={`relative scroll-mt-16 overflow-hidden py-16 text-white md:py-24 ${tone === 'ink' ? 'bg-hbaac-ink' : 'bg-hbaac-deep'} ${className}`}
+      className={`relative scroll-mt-[76px] overflow-hidden py-16 text-white md:py-24 ${tone === 'ink' ? 'bg-hbaac-ink' : 'bg-hbaac-deep'} ${className}`}
     >
-      <div className="relative mx-auto w-full max-w-6xl px-4 md:px-6">{children}</div>
+      <div className="relative mx-auto w-full max-w-[1328px] px-4 md:px-6">{children}</div>
     </section>
   );
 }
@@ -91,15 +91,22 @@ export function Pic({
   );
 }
 
-/** A logo on a white tile, all tiles the same size so a row of them lines up. */
-export function LogoTile({ name, image, big = false }: { name: string; image: string; big?: boolean }) {
+/**
+ * A logo on a white tile, all tiles of a row the same size so they line up.
+ * Sizes as in the mock: the diamond sponsor 320×112 with a glow, the expert
+ * patrons 280×100, every other sponsor 160×72.
+ */
+export function LogoTile({ name, image, size = 'small' }: { name: string; image: string; size?: 'diamond' | 'patron' | 'small' }) {
+  const box =
+    size === 'diamond'
+      ? 'h-24 w-64 rounded-[18px] px-6 py-4 shadow-[0_0_36px_rgba(125,211,252,0.35)] sm:h-28 sm:w-80 sm:px-[26px] sm:py-[18px]'
+      : size === 'patron'
+        ? 'h-[88px] w-60 rounded-2xl px-6 py-4 sm:h-[100px] sm:w-[280px]'
+        : 'h-16 w-36 rounded-[14px] px-4 py-3 sm:h-[72px] sm:w-40';
   return (
-    <div
-      className={`flex items-center justify-center rounded-2xl bg-white shadow-sm ${big ? 'h-24 w-56 px-6 py-3 sm:h-28 sm:w-72' : 'h-16 w-36 px-4 py-2 sm:h-[4.5rem] sm:w-40'}`}
-      title={name}
-    >
+    <div className={`flex items-center justify-center bg-white ${box}`} title={name}>
       {image ? (
-        <Pic image={image} alt={name} widths={[320]} sizes={big ? '288px' : '160px'} className="max-h-full max-w-full object-contain" />
+        <Pic image={image} alt={name} widths={[320]} sizes={size === 'small' ? '160px' : '320px'} className="max-h-full max-w-full object-contain" />
       ) : (
         <span className="text-center text-sm font-bold text-hbaac-ink">{name}</span>
       )}
@@ -109,7 +116,7 @@ export function LogoTile({ name, image, big = false }: { name: string; image: st
 
 /** The primary action: dark enough pink for white text, with the neon glow. */
 export const PRIMARY =
-  'inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-hbaac-hot px-7 text-base font-bold text-white shadow-[0_0_28px_rgba(255,62,165,0.45)] transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-hbaac-ink active:scale-[0.98]';
+  'inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full bg-hbaac-hot px-7 text-base font-bold text-white shadow-[0_0_28px_rgba(255,62,165,0.45)] transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-hbaac-ink active:scale-[0.98]';
 
 export const SECONDARY =
-  'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-7 text-base font-semibold text-white ring-1 ring-white/40 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
+  'inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full px-7 text-base font-semibold text-white ring-1 ring-white/40 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';

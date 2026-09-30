@@ -102,39 +102,62 @@ export function PhotoCarousel({ photos }: { photos: CaptionedImage[] }) {
 }
 
 /**
- * "Khoảnh khắc chung kết": the first picture large, the rest around it, each
- * opening in a full-screen viewer. Rows have a fixed height, so every picture
- * is cropped to its cell (centred on people, not on the logo strip above them).
+ * "Khoảnh khắc chung kết", laid out as in the mock: one large picture with its
+ * caption and second line, two stacked beside it, three below; any more follow
+ * three to a row. Every picture opens in a full-screen viewer. Heights are fixed
+ * per row, so each picture is cropped to its frame around the people in it.
  */
 export function MomentsGrid({ moments }: { moments: CaptionedImage[] }) {
   const [open, setOpen] = useState<number | null>(null);
+  const [lead, ...rest] = moments;
+  if (!lead) return null;
+  const side = rest.slice(0, 2);
+  const below = rest.slice(2);
+
+  const tile = (m: CaptionedImage, k: number, cls: string, pos: string, sizes: string) => (
+    <button
+      key={m.image + k}
+      type="button"
+      onClick={() => setOpen(k)}
+      aria-label={`Xem lớn${m.caption ? `: ${m.caption}` : ''}`}
+      className={`group relative block overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${cls}`}
+    >
+      <Pic
+        image={m.image}
+        alt={m.caption}
+        widths={k === 0 ? [640, 960, 1280] : [480, 800]}
+        sizes={sizes}
+        className={`absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none ${pos}`}
+      />
+    </button>
+  );
+
   return (
     <>
-      <ul className="grid auto-rows-[9.5rem] grid-cols-2 gap-3 sm:auto-rows-[12rem] md:auto-rows-[13.5rem] md:grid-cols-4">
-        {moments.map((m, k) => (
-          <li key={m.image + k} className={k === 0 ? 'col-span-2 row-span-2' : ''}>
-            <button
-              type="button"
-              onClick={() => setOpen(k)}
-              aria-label={`Xem lớn${m.caption ? `: ${m.caption}` : ''}`}
-              className="group relative block h-full w-full overflow-hidden rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-            >
-              <Pic
-                image={m.image}
-                alt={m.caption}
-                widths={k === 0 ? [640, 960] : [480]}
-                sizes={k === 0 ? '(min-width: 768px) 560px, 100vw' : '(min-width: 768px) 280px, 50vw'}
-                className="h-full w-full object-cover object-[center_60%] transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
-              />
-              {m.caption && (
-                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-hbaac-ink/90 to-transparent px-3 pb-2.5 pt-8 text-left text-xs font-semibold sm:text-sm">
-                  {m.caption}
-                </span>
-              )}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className="flex flex-col gap-3.5">
+        <div className="flex flex-col gap-3.5 md:h-[420px] md:flex-row">
+          <div className="relative aspect-[16/10] overflow-hidden rounded-[22px] md:aspect-auto md:h-full md:w-[61%] md:shrink-0">
+            {tile(lead, 0, 'absolute inset-0 h-full w-full', 'object-[center_62%]', '(min-width: 768px) 780px, 100vw')}
+            <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[120px] bg-gradient-to-t from-hbaac-ink/85 to-transparent" />
+            {(lead.caption || lead.note) && (
+              <span className="pointer-events-none absolute bottom-5 left-6 flex flex-col gap-1">
+                {lead.caption && <span className="text-lg font-extrabold md:text-xl">{lead.caption}</span>}
+                {lead.note && <span className="text-sm text-hbaac-mist">{lead.note}</span>}
+              </span>
+            )}
+          </div>
+          {side.length > 0 && (
+            <div className="grid grid-cols-2 gap-3.5 md:flex md:h-full md:flex-1 md:flex-col">
+              {side.map((m, j) => tile(m, j + 1, 'aspect-[4/3] rounded-[18px] md:aspect-auto md:flex-1', 'object-[center_56%]', '(min-width: 768px) 486px, 50vw'))}
+            </div>
+          )}
+        </div>
+        {below.length > 0 && (
+          <div className="grid grid-cols-2 gap-3.5 md:grid-cols-3">
+            {below.map((m, j) => tile(m, j + 3, 'aspect-[4/3] rounded-[18px] md:aspect-auto md:h-[220px]', 'object-[center_50%]', '(min-width: 768px) 418px, 50vw'))}
+          </div>
+        )}
+      </div>
       {open !== null && <Lightbox items={moments} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
     </>
   );

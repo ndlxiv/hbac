@@ -1,6 +1,7 @@
-import { vnTime } from '@hbac/contract';
+import { DEFAULT_SITE_CONTENT, EMPTY_HBAAC_EXTRAS, vnTime } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { hbaacPhase, phaseLabel, timeLeft, vnClock, vnDate } from './phase';
+import { hbaacLayout, hbaacPhase, phaseLabel, timeLeft, vnClock, vnDate } from './phase';
+import { registrationSpan } from './sections';
 
 const season = {
   season: '2026',
@@ -46,5 +47,30 @@ describe('dates read from the wall-clock string', () => {
     expect(vnDate('2026-05-29T18:00')).toBe('29/05/2026');
     expect(vnClock('2026-05-29T18:00')).toBe('18:00');
     expect(vnClock('2026-05-01T00:00')).toBe('');
+  });
+});
+
+describe('hbaacLayout', () => {
+  const base = {
+    ...DEFAULT_SITE_CONTENT.competition,
+    ...EMPTY_HBAAC_EXTRAS,
+    recapVideoUrl: 'https://youtu.be/abcdefghijk',
+    finalists: [{ image: '', team: 'LGPT', award: 'Quán quân', schools: '' }],
+    stats: [{ value: '350+', label: 'thí sinh' }],
+  };
+  it('leads with the form while open, the recap and results once over', () => {
+    expect(hbaacLayout(base, 'open')).toEqual(['about', 'register', 'agenda', 'prizes', 'recap', 'faq']);
+    expect(hbaacLayout(base, 'over')).toEqual(['about', 'recap', 'finalists', 'agenda', 'prizes', 'faq']);
+    expect(hbaacLayout(base, 'running')).toEqual(['about', 'finalists', 'agenda', 'prizes', 'recap', 'faq']);
+  });
+  it('leaves out a part with nothing in it', () => {
+    expect(hbaacLayout({ ...base, recapVideoUrl: '', faq: [] }, 'over')).toEqual(['about', 'finalists', 'agenda', 'prizes']);
+  });
+});
+
+describe('the registration span in the banner', () => {
+  it('names the month once when both days are in it', () => {
+    expect(registrationSpan({ opensAt: '2026-05-01T00:00', closesAt: '2026-05-16T23:59' })).toBe('01 – 16/05/2026');
+    expect(registrationSpan({ opensAt: '2026-04-25T00:00', closesAt: '2026-05-16T23:59' })).toBe('25/04 – 16/05/2026');
   });
 });

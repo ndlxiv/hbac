@@ -2,28 +2,28 @@ import '@fontsource/michroma/latin-400.css';
 import '@fontsource/great-vibes/latin-400.css';
 import '@fontsource/great-vibes/vietnamese-400.css';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { useDocumentTitle } from '../hooks/use-document-title';
 import { useNow } from '../hooks/use-now';
-import { publicPaths } from '../routes/paths';
 import { usePublicSiteContent } from '../services/public-queries';
-import { SocialButtons } from './components/SocialLinks';
 import { MomentsGrid } from './hbaac/Gallery';
-import { hbaacPhase, phaseLabel } from './hbaac/phase';
+import { hbaacLayout, hbaacPhase, phaseLabel, type HbaacPart } from './hbaac/phase';
 import { RecapCinema } from './hbaac/Recap';
-import { About, Agenda, FaqContact, Finalists, HBAAC_FULL_NAME, Hero, Judges, Partners, Prizes, Register, Sponsors } from './hbaac/sections';
-import { Section, Title, type Tone } from './hbaac/ui';
+import {
+  About, Agenda, ClosedBand, FaqContact, Finalists, HBAAC_FULL_NAME, Hero, Judges, Partners, Prizes, Register, Sponsors, finalLine,
+} from './hbaac/sections';
+import { Section, type Tone } from './hbaac/ui';
 
 export { HBAAC_FULL_NAME };
 
 /**
- * HBAAC, the club's annual data and AI competition (rebuilt from the Claude
- * Design mock, Plan AN).
+ * HBAAC, the club's annual data and AI competition, built to the Claude Design
+ * mock (Plan AN, "y hệt bản mock").
  *
  * All copy and pictures are edited on the web (Cài đặt → Nội dung trang →
- * HBAAC); a part left empty is not shown. The dates decide what the page leads
- * with: the form and its countdown while sign-ups are open, the recap, results
- * and moments once the season is over.
+ * HBAAC); a part left empty is not shown. The dates decide the order, as the
+ * mock's two branches do: while sign-ups are open, the form and the sponsors
+ * follow the introduction; once the season is over, the closing band with the
+ * recap, the finalists and the moments take their place (`hbaacLayout`).
  *
  * The registration button points at an external form. Taking sign-ups in-app
  * means a public write endpoint, which needs its own spam protection: a
@@ -39,76 +39,74 @@ export function CompetitionPage() {
 
   if (!content) {
     // Same ground as the page, so nothing flashes white while the copy loads.
-    return <div className="min-h-[calc(100svh-4rem)] bg-hbaac-ink" aria-busy="true" />;
+    return <div className="min-h-[100svh] bg-hbaac-ink" aria-busy="true" />;
   }
 
   const c = content.competition;
   const phase = hbaacPhase(c, now);
-  const label = phaseLabel(c, phase, now);
+  const where = finalLine(c);
+  const parts = hbaacLayout(c, phase);
 
-  // Each part renders only with content; screens alternate their ground.
-  const parts: Array<[string, false | ((tone: Tone) => ReactNode)]> = [];
-  const recap: (typeof parts)[number] = [
-    'recap',
-    Boolean(c.recapVideoUrl) &&
-      ((tone) => (
-        <Section id="recap" tone={tone}>
-          <Title tech="RECAP" script={phase === 'over' ? `mùa ${c.season}` : 'mùa trước'} />
-          <RecapCinema
-            url={c.recapVideoUrl}
-            poster={c.recapPoster}
-            title={c.recapTitle || `Recap ${HBAAC_FULL_NAME}`}
-            caption="Xem lại đêm chung kết"
-          />
-        </Section>
-      )),
-  ];
-  const finalists: (typeof parts)[number] = ['finalists', c.finalists.length > 0 && ((tone) => <Finalists c={c} tone={tone} phase={phase} />)];
-  const moments: (typeof parts)[number] = [
-    'moments',
-    c.moments.length > 0 &&
-      ((tone) => (
-        <Section id="moments" tone={tone}>
-          <Title title="Khoảnh khắc chung kết" script={`mùa ${c.season}`} />
-          <MomentsGrid moments={c.moments} />
-        </Section>
-      )),
-  ];
-  const about: (typeof parts)[number] = ['about', (c.photos.length > 0 || Boolean(c.intro) || c.stats.length > 0) && ((tone) => <About c={c} tone={tone} />)];
-  const rest: typeof parts = [
-    ['prizes', c.prizes.length > 0 && ((tone) => <Prizes c={c} tone={tone} />)],
-    ['judges', (c.judges.length > 0 || Boolean(c.training.title)) && ((tone) => <Judges c={c} tone={tone} />)],
-    ['partners', (c.organizers.length > 0 || c.patrons.length > 0) && ((tone) => <Partners c={c} tone={tone} />)],
-    ['sponsors', c.sponsorTiers.length > 0 && ((tone) => <Sponsors c={c} tone={tone} />)],
-  ];
-  const agenda: (typeof parts)[number] = ['agenda', c.highlights.length > 0 && ((tone) => <Agenda c={c} now={now} tone={tone} />)];
-  const register: (typeof parts)[number] = ['register', phase === 'open' && ((tone) => <Register c={c} now={now} tone={tone} />)];
-
-  if (phase === 'over') parts.push(recap, finalists, moments, about, agenda, ...rest);
-  else if (phase === 'running') parts.push(about, agenda, finalists, ...rest, recap);
-  else parts.push(about, register, agenda, ...rest, recap);
-  parts.push(['faq', (c.faq.length > 0 || Boolean(c.contact.mailbox || c.contact.fanpageUrl)) && ((tone) => <FaqContact c={c} tone={tone} />)]);
-
-  const shown = parts.filter((p): p is [string, (tone: Tone) => ReactNode] => Boolean(p[1]));
+  const render: Record<HbaacPart, (tone: Tone) => ReactNode> = {
+    about: (tone) => <About c={c} tone={tone} />,
+    register: (tone) => <Register c={c} now={now} tone={tone} />,
+    sponsors: (tone) => <Sponsors c={c} tone={tone} />,
+    agenda: (tone) => <Agenda c={c} now={now} tone={tone} />,
+    prizes: (tone) => <Prizes c={c} tone={tone} />,
+    partners: (tone) => <Partners c={c} tone={tone} />,
+    judges: (tone) => <Judges c={c} tone={tone} />,
+    finalists: (tone) => <Finalists c={c} tone={tone} phase={phase} />,
+    faq: (tone) => <FaqContact c={c} tone={tone} />,
+    recap: (tone) => (
+      <Section id="recap" tone={tone} className="md:!pb-16 md:!pt-16">
+        {/* The glow behind the screen, as in the mock. */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-1/3 h-[700px] bg-[radial-gradient(ellipse_at_center,rgba(255,62,165,0.22)_0%,rgba(124,92,255,0.12)_40%,transparent_70%)]" />
+        <div className="relative flex flex-col items-center gap-10">
+          {phase === 'over' && <ClosedBand c={c} />}
+          <div className="flex w-full flex-col items-center gap-5">
+            <h2 className="flex flex-wrap items-baseline justify-center gap-x-[18px]">
+              <span className="font-tech text-2xl tracking-[0.24em] md:text-[34px]">RECAP</span>
+              <span className="font-script text-[44px] leading-none text-hbaac-pink [text-shadow:0_0_20px_rgba(255,62,165,0.6)] md:text-[52px]">
+                {phase === 'over' ? `HBAAC ${c.season}` : 'mùa trước'}
+              </span>
+            </h2>
+            <RecapCinema
+              url={c.recapVideoUrl}
+              poster={c.recapPoster}
+              title={c.recapTitle || `Đêm chung kết ${HBAAC_FULL_NAME}`}
+              subtitle={where}
+              caption={`Xem lại đêm chung kết${c.recapLength ? ` · ${c.recapLength}` : ''}`}
+            />
+          </div>
+        </div>
+      </Section>
+    ),
+    moments: (tone) => (
+      <Section id="moments" tone={tone} className="md:!pb-16 md:!pt-[72px]">
+        <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-1">
+            <h2 className="font-tech text-2xl uppercase tracking-[0.17em] md:text-[30px]">Khoảnh khắc chung kết</h2>
+            {where && <p className="text-base text-hbaac-lilac">{where}</p>}
+          </div>
+          {c.albumUrl && (
+            <a href={c.albumUrl} target="_blank" rel="noreferrer noopener" className="-my-2 shrink-0 py-2 text-[15px] font-semibold text-hbaac-soft hover:text-hbaac-pale">
+              Xem toàn bộ album →
+            </a>
+          )}
+        </div>
+        <MomentsGrid moments={c.moments} />
+      </Section>
+    ),
+  };
 
   return (
     <div className="bg-hbaac-ink">
-      <Hero c={c} phase={phase} label={label} />
-      {shown.map(([key, render], i) => (
-        <div key={key}>{render(i % 2 === 0 ? 'deep' : 'ink')}</div>
+      <Hero c={c} phase={phase} label={phaseLabel(c, phase, now)} />
+      {/* Grounds alternate counting from the bottom, so the last part shares the
+          footer's ground, as the mock's FAQ board ends in the footer line. */}
+      {parts.map((part, i) => (
+        <div key={part}>{render[part]((parts.length - 1 - i) % 2 === 0 ? 'ink' : 'deep')}</div>
       ))}
-      <section className="relative overflow-hidden bg-gradient-to-br from-hbaac-hot via-hbaac-line to-hbaac-ink py-16 text-center text-white md:py-20">
-        <div className="relative mx-auto flex w-full max-w-3xl flex-col items-center gap-4 px-4 md:px-6">
-          <h2 className="text-balance font-display text-2xl font-extrabold md:text-3xl">Theo dõi HBAC để không bỏ lỡ mùa sau</h2>
-          <p className="max-w-xl text-sm text-hbaac-mist md:text-base">Thông báo mở đơn, đề thi và kết quả luôn được đăng trên Fanpage và trang Tin tức.</p>
-          <div className="mt-3 flex flex-col items-center gap-4">
-            <SocialButtons />
-            <Link to={publicPaths.news} className="-my-2 py-2 text-sm font-semibold text-hbaac-pale underline-offset-4 hover:text-white hover:underline">
-              Xem tin tức của HBAC
-            </Link>
-          </div>
-        </div>
-      </section>
     </div>
   );
 }
