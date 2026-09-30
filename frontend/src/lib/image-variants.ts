@@ -26,7 +26,10 @@ export function resized(url: string, width: number): string | null {
  */
 export function srcSetFor(url: string, widths: readonly number[], originalWidth = 1600): string | undefined {
   if (!own(url)) return undefined;
-  const all = [...new Set([...widths, originalWidth])].sort((a, b) => a - b);
+  // A 1280 step between the page's own widths and the largest: without it a picture
+  // needing ~1000 px (a 360 px phone at 3x, a 480 px tile at 2x) took the 1600 copy.
+  const steps = originalWidth > 1280 ? [1280] : [];
+  const all = [...new Set([...widths, ...steps, originalWidth])].filter((w) => w <= originalWidth).sort((a, b) => a - b);
   return all.map((w) => `${resized(url, w)} ${w}w`).join(', ');
 }
 
