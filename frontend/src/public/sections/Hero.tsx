@@ -1,10 +1,14 @@
 import { registrationState, vnDayMonth } from '@hbac/contract';
 import { ArrowRight, ChevronDown, Megaphone } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { publicPaths } from '../../routes/paths';
 import { useNow } from '../../hooks/use-now';
 import { usePublicSiteContent } from '../../services/public-queries';
 import { SocialButtons } from '../components/SocialLinks';
+
+// The school of dolphins (Plan AP) comes with its own small chunk, after the page.
+const DolphinSchool = lazy(() => import('../dolphins/DolphinSchool'));
 
 export function Hero() {
   const { content } = usePublicSiteContent();
@@ -22,6 +26,9 @@ export function Hero() {
         <div className="absolute -left-24 -top-24 h-72 w-72 rounded-full bg-brand-400 blur-3xl" />
         <div className="absolute -bottom-32 right-0 h-80 w-80 rounded-full bg-brand-500 blur-3xl" />
       </div>
+      <Suspense fallback={null}>
+        <DolphinSchool />
+      </Suspense>
 
       {/* Text left, the members' photo right from lg. Below lg the photo is left
           out so the first screen stays one screen on phones and tablets. */}

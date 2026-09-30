@@ -730,6 +730,13 @@ Type on the club pages follows the Claude Design mock: Be Vietnam Pro for text
 Plus Jakarta Sans for headings, the wordmark and figures (`.club-site :where(h1…h4)`,
 `font-display`); the member area and the HBAAC page keep their own faces.
 
+**The school of dolphins (Plan AP, 30/09/2026).** Behind the home page's first screen a
+school of the logo's dolphin (the vector shape, `public/dolphins/shape.ts`) swims on a
+canvas, after chimai.io: boids, parting round a moving pointer, circling one left still,
+scattering with bubbles on a press or tap (`dolphins/school.ts`, pure and tested). It
+loads apart (~3 KB), takes no pointer events, runs only while the first screen is on
+screen and the tab shown, and holds still under reduced motion.
+
 ### Writing articles (Plan X5)
 
 The editor is a page, `/posts/new` and `/posts/:id/edit` (`posts.manage`), not a
