@@ -100,8 +100,12 @@ export function JoinPage() {
       {r.benefits.length > 0 && (
         <EventSection id="benefits" tone={tone('benefits')} icon={Sparkles} eyebrow="Vì sao chọn HBAC" title="Vào HBAC, bạn được gì">
           {/* A row to swipe on phones (keeps the part to one screen), a grid from sm. */}
+          {/* Focusable, so the row can be scrolled from the keyboard too (axe: scrollable-region-focusable). */}
           <div
-            className={`no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:snap-none sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 sm:grid-cols-2 ${
+            tabIndex={0}
+            role="region"
+            aria-label="Quyền lợi khi vào HBAC"
+            className={`no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:snap-none sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 sm:grid-cols-2 ${
               r.benefits.length === 3 || r.benefits.length > 4 ? 'lg:grid-cols-3' : ''
             }`}
           >
@@ -114,7 +118,7 @@ export function JoinPage() {
                   style={revealDelay(i)}
                   className="flex w-[82%] shrink-0 snap-start flex-col gap-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm sm:w-auto sm:flex-row sm:gap-4 sm:p-6 dark:border-navy-700 dark:bg-navy-800"
                 >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
                     <Icon size={20} />
                   </span>
                   <div className="min-w-0">

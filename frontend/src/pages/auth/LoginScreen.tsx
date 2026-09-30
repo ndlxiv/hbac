@@ -14,7 +14,7 @@ import * as ui from '../../components/ui/styles';
 
 const FIELD = ui.field;
 const PRIMARY_BTN =
-  'flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 py-3 font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700';
+  'flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 py-3 font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-brand-700 dark:hover:bg-brand-800';
 
 type Mode = 'login' | 'forgot' | 'reset';
 
@@ -170,7 +170,7 @@ export function LoginScreen() {
   };
 
   return (
-    <div className="min-h-app flex items-center justify-center bg-slate-50 p-4 dark:bg-navy-950">
+    <main className="min-h-app flex items-center justify-center bg-slate-50 p-4 dark:bg-navy-950">
       <div className="fade-in w-full max-w-sm space-y-5 rounded-3xl border border-slate-100 bg-white p-8 shadow-sm dark:border-navy-700 dark:bg-navy-800">
         <div className="flex flex-col items-center gap-2 text-center">
           <Link to={publicPaths.home} aria-label="Về trang chủ">
@@ -181,7 +181,7 @@ export function LoginScreen() {
           </Link>
           <div>
             <h1 className="text-lg font-bold text-slate-800 dark:text-white">HBAC Hub</h1>
-            <p className="text-[11px] font-medium text-slate-400 dark:text-brand-200/80">
+            <p className="text-[11px] font-medium text-slate-500 dark:text-brand-200/80">
               HUST Business Analytics Club
             </p>
           </div>
@@ -192,7 +192,7 @@ export function LoginScreen() {
             <div>
               <label htmlFor="login-email" className={ui.label}>Email</label>
               <div className="relative">
-                <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input
                   id="login-email"
                   name="email"
@@ -210,7 +210,7 @@ export function LoginScreen() {
             <div>
               <label htmlFor="login-password" className={ui.label}>Mật khẩu</label>
               <div className="relative">
-                <Lock size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Lock size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input
                   id="login-password"
                   name="password"
@@ -227,7 +227,7 @@ export function LoginScreen() {
                   onClick={() => setShowPwd((s) => !s)}
                   aria-label={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                   title={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition-colors hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:text-slate-200"
+                  className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 transition-colors hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:text-slate-200"
                 >
                   {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -239,7 +239,7 @@ export function LoginScreen() {
                     setMode('forgot');
                     setStep(1);
                   }}
-                  className="text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400"
+                  className="text-xs font-semibold text-brand-700 hover:underline dark:text-brand-400"
                 >
                   Quên mật khẩu?
                 </button>
@@ -320,7 +320,7 @@ export function LoginScreen() {
             {step === 1 ? (
               <>
                 <div className="relative">
-                  <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                   <input
                     type="email"
                     value={email}
@@ -362,7 +362,7 @@ export function LoginScreen() {
                 <button
                   onClick={() => void doRequestCode()}
                   disabled={busy || cooldown > 0 || !human}
-                  className="w-full text-center text-xs font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  className="w-full text-center text-xs font-medium text-slate-500 hover:text-slate-600 dark:hover:text-slate-200"
                 >
                   {cooldown > 0 ? `Gửi lại mã sau ${cooldown}s` : 'Gửi lại mã'}
                 </button>
@@ -373,7 +373,7 @@ export function LoginScreen() {
                 setMode('login');
                 setStep(1);
               }}
-              className="w-full text-center text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400"
+              className="w-full text-center text-xs font-semibold text-brand-700 hover:underline dark:text-brand-400"
             >
               Quay lại đăng nhập
             </button>
@@ -381,11 +381,11 @@ export function LoginScreen() {
         )}
         <Link
           to={publicPaths.home}
-          className="block text-center text-xs font-medium text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+          className="block text-center text-xs font-medium text-slate-500 hover:text-slate-600 dark:hover:text-slate-200"
         >
           ← Về trang chủ HBAC
         </Link>
       </div>
-    </div>
+    </main>
   );
 }

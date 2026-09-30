@@ -171,9 +171,12 @@ export function CountUp({ value, duration = 1200 }: { value: string; duration?: 
   if (!animate) return <>{value}</>;
   // One text node, reserved to the final width, so nothing jumps and the
   // text content is always a real figure.
+  // Screen readers get the final figure as text: an aria-label on a plain span is
+  // not allowed (axe: aria-prohibited-attr) and was skipped.
   return (
-    <span ref={ref} aria-label={value} className="inline-block tabular-nums" style={{ minWidth: `${value.length}ch` }}>
+    <span ref={ref} className="inline-block tabular-nums" style={{ minWidth: `${value.length}ch` }}>
       <span aria-hidden>{n === null ? value : `${formatFigure(n, fig!.grouped)}${fig!.rest}`}</span>
+      <span className="sr-only">{value}</span>
     </span>
   );
 }

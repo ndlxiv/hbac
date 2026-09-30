@@ -75,7 +75,7 @@ export function NewsListPage() {
             aria-pressed={category === f.key}
             className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
               category === f.key
-                ? 'bg-brand-600 text-white'
+                ? 'bg-brand-700 text-white'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700'
             }`}
           >
@@ -89,11 +89,11 @@ export function NewsListPage() {
           ? [...Array(NEWS_PAGE_SIZE)].map((_, i) => (
               <div key={i} className="h-80 animate-pulse rounded-2xl bg-slate-100 dark:bg-navy-800" />
             ))
-          : posts.map((p, i) => <PostCard key={p.slug} post={p} priority={page === 1 && i === 0} />)}
+          : posts.map((p, i) => <PostCard key={p.slug} post={p} priority={page === 1 && i === 0} heading="h2" />)}
       </div>
 
       {!isPending && posts.length === 0 && (
-        <div className="flex flex-col items-center gap-3 py-20 text-slate-400">
+        <div className="flex flex-col items-center gap-3 py-20 text-slate-500">
           <Inbox size={36} strokeWidth={1.5} />
           <p className="text-sm">Chưa có bài viết nào trong mục này.</p>
         </div>

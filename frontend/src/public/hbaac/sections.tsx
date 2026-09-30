@@ -556,7 +556,8 @@ export function Finalists({ c, tone, phase }: { c: C; tone: Tone; phase: HbaacPh
       <ul className={`grid grid-cols-2 gap-[18px] ${n >= 5 ? 'md:grid-cols-3 lg:grid-cols-5' : n === 4 ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>
         {c.finalists.map((f, i) => (
           <li key={i} data-reveal style={revealDelay(i)} className="flex flex-col overflow-hidden rounded-[22px] border border-hbaac-soft/30 bg-hbaac-card">
-            {f.image && <Pic image={f.image} alt={`Đội ${f.team}`} widths={[320, 640]} sizes="(min-width: 1024px) 240px, 45vw" className="aspect-square w-full object-cover" />}
+            {/* The team's name is written right under it: the picture needs no alt of its own. */}
+            {f.image && <Pic image={f.image} alt="" widths={[320, 640]} sizes="(min-width: 1024px) 240px, 45vw" className="aspect-square w-full object-cover" />}
             <div className="flex flex-1 flex-col gap-1.5 px-[18px] pb-[18px] pt-4">
               {f.award && <span className="text-xs font-bold uppercase tracking-[0.15em] text-hbaac-soft">{f.award}</span>}
               <span className="text-[15px] uppercase">

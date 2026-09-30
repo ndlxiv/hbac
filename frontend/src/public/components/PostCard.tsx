@@ -16,8 +16,9 @@ export function formatPostDate(value: string): string {
 }
 
 /** `priority`: the card is above the fold, so its cover is the page's largest
- *  paint and should not wait for the lazy-loading heuristic. */
-export function PostCard({ post, priority = false }: { post: PublicPost; priority?: boolean }) {
+ *  paint and should not wait for the lazy-loading heuristic. `heading` is the
+ *  title's level: h2 on the news page (under its h1), h3 under a section's h2. */
+export function PostCard({ post, priority = false, heading: Heading = 'h3' }: { post: PublicPost; priority?: boolean; heading?: 'h2' | 'h3' }) {
   return (
     <Link
       to={`/news/${post.slug}`}
@@ -56,14 +57,14 @@ export function PostCard({ post, priority = false }: { post: PublicPost; priorit
           >
             {POST_CATEGORY_LABELS[post.category]}
           </span>
-          <span className="flex items-center gap-1 text-xs text-slate-400">
+          <span className="flex items-center gap-1 text-xs text-slate-500">
             <CalendarDays size={12} /> {formatPostDate(post.publishedAt)}
           </span>
         </div>
 
-        <h3 className="mt-3 line-clamp-2 text-base font-bold leading-snug text-slate-800 transition-colors group-hover:text-brand-600 dark:text-slate-100 dark:group-hover:text-brand-400">
+        <Heading className="mt-3 line-clamp-2 text-base font-bold leading-snug text-slate-800 transition-colors group-hover:text-brand-700 dark:text-slate-100 dark:group-hover:text-brand-400">
           {post.title}
-        </h3>
+        </Heading>
         {post.excerpt && (
           <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
             {post.excerpt}
