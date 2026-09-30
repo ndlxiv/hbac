@@ -1,5 +1,5 @@
 import { mediaUrl } from '@hbac/contract';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { dropVariants, srcSetFor } from '../../lib/image-variants';
 
 /**
@@ -11,6 +11,35 @@ import { dropVariants, srcSetFor } from '../../lib/image-variants';
  */
 
 export type Tone = 'ink' | 'deep';
+
+/**
+ * The display font for a piece of text: Michroma for plain English and figures
+ * (as in the mock), Saira at its widest for anything with a Vietnamese letter,
+ * "đ" included, which Michroma lacks.
+ */
+export const techFont = (text: string) => (/[^\x00-\x7F]/.test(text) ? 'font-techvi' : 'font-tech');
+
+/**
+ * Wide display text, font chosen word by word (decided with the user,
+ * 30/09/2026): a word in plain letters keeps Michroma, a word with a
+ * Vietnamese letter is set whole in the wide font that has it. Two fonts in one
+ * heading are the theme's signature; two fonts inside one word are a fault.
+ */
+export function TechText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(\s+)/).map((w, i) =>
+        !w || /^\s+$/.test(w) ? (
+          w
+        ) : (
+          <span key={i} className={techFont(w)}>
+            {w}
+          </span>
+        ),
+      )}
+    </>
+  );
+}
 
 /** One screen of the page. `scroll-mt` keeps its top clear of the sticky header. */
 export function Section({ id, tone, children, className = '' }: { id: string; tone: Tone; children: ReactNode; className?: string }) {
@@ -67,6 +96,7 @@ export function Pic({
   widths = [480, 960],
   sizes = '100vw',
   priority = false,
+  fade = true,
 }: {
   image: string;
   alt: string;
@@ -74,10 +104,20 @@ export function Pic({
   widths?: readonly number[];
   sizes?: string;
   priority?: boolean;
+  /** Fade in once loaded (off where the parent animates the picture itself). */
+  fade?: boolean;
 }) {
   const src = mediaUrl(image);
+  const ref = useRef<HTMLImageElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  // A picture already in the cache has loaded before React could listen.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    setLoaded(Boolean(el?.complete && el.naturalWidth));
+  }, [src]);
   return (
     <img
+      ref={ref}
       src={src}
       srcSet={srcSetFor(src, widths)}
       sizes={sizes}
@@ -85,8 +125,12 @@ export function Pic({
       loading={priority ? 'eager' : 'lazy'}
       decoding="async"
       fetchPriority={priority ? 'high' : 'auto'}
-      onError={(e) => dropVariants(e.currentTarget, src)}
-      className={className}
+      onLoad={() => setLoaded(true)}
+      onError={(e) => {
+        dropVariants(e.currentTarget, src);
+        setLoaded(true);
+      }}
+      className={`${fade ? `hbaac-img ${loaded ? 'is-loaded' : ''}` : ''} ${className}`}
     />
   );
 }
@@ -106,7 +150,7 @@ export function LogoTile({ name, image, size = 'small' }: { name: string; image:
   return (
     <div className={`flex items-center justify-center bg-white ${box}`} title={name}>
       {image ? (
-        <Pic image={image} alt={name} widths={[320]} sizes={size === 'small' ? '160px' : '320px'} className="max-h-full max-w-full object-contain" />
+        <Pic image={image} alt={name} widths={[320]} sizes={size === 'small' ? '160px' : '320px'} className="h-full w-full object-contain" />
       ) : (
         <span className="text-center text-sm font-bold text-hbaac-ink">{name}</span>
       )}
@@ -116,7 +160,7 @@ export function LogoTile({ name, image, size = 'small' }: { name: string; image:
 
 /** The primary action: dark enough pink for white text, with the neon glow. */
 export const PRIMARY =
-  'inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full bg-hbaac-hot px-7 text-base font-bold text-white shadow-[0_0_28px_rgba(255,62,165,0.45)] transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-hbaac-ink active:scale-[0.98]';
+  'inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full bg-hbaac-hot px-7 text-base font-bold text-white shadow-[0_0_28px_rgba(255,62,165,0.45)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_40px_rgba(255,62,165,0.65)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-hbaac-ink active:scale-[0.98]';
 
 export const SECONDARY =
-  'inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full px-7 text-base font-semibold text-white ring-1 ring-white/40 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
+  'inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full px-7 text-base font-semibold text-white ring-1 ring-white/40 transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';

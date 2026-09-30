@@ -112,14 +112,33 @@ export function Typewriter({ text, speed = 110, delay = 300 }: { text: string; s
 }
 
 /**
- * Counts a figure like "150+" up from zero when it first comes into view.
- * Years ("2019") and anything that is not a leading number are shown as is.
+ * A figure to count up: its number, whether it is written with a dot every
+ * three digits ("325.000+", as Vietnamese writes it) and what follows it.
+ * Null for a year ("2019") or anything that does not start with a number.
+ */
+export function parseFigure(value: string): { target: number; grouped: boolean; rest: string } | null {
+  const m = value.match(/^(\d{1,3}(?:\.\d{3})+|\d{1,6})(.*)$/);
+  if (!m) return null;
+  const grouped = m[1]!.includes('.');
+  const target = Number(m[1]!.replace(/\./g, ''));
+  const isYear = !grouped && m[1]!.length === 4 && target >= 1900 && target <= 2100;
+  return isYear || target <= 0 ? null : { target, grouped, rest: m[2] ?? '' };
+}
+
+/** A count on its way up, written the way the figure is ("12.345"). */
+export function formatFigure(n: number, grouped: boolean): string {
+  return grouped ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : String(n);
+}
+
+/**
+ * Counts a figure like "150+" or "325.000+" up from zero when it first comes
+ * into view. Years ("2019") and anything that is not a leading number are shown
+ * as is. Screen readers hear the final figure only.
  */
 export function CountUp({ value, duration = 1200 }: { value: string; duration?: number }) {
-  const match = value.match(/^(\d{1,6})(.*)$/);
-  const target = match ? Number(match[1]) : NaN;
-  const isYear = match?.[1]?.length === 4 && target >= 1900 && target <= 2100;
-  const animate = Boolean(match) && !isYear && target > 0;
+  const fig = parseFigure(value);
+  const target = fig?.target ?? NaN;
+  const animate = Boolean(fig);
 
   const ref = useRef<HTMLSpanElement>(null);
   const [n, setN] = useState<number | null>(animate && !prefersReducedMotion() ? 0 : null);
@@ -153,8 +172,8 @@ export function CountUp({ value, duration = 1200 }: { value: string; duration?: 
   // One text node, reserved to the final width, so nothing jumps and the
   // text content is always a real figure.
   return (
-    <span ref={ref} className="inline-block tabular-nums" style={{ minWidth: `${value.length}ch` }}>
-      {n === null ? value : `${n}${match![2]}`}
+    <span ref={ref} aria-label={value} className="inline-block tabular-nums" style={{ minWidth: `${value.length}ch` }}>
+      <span aria-hidden>{n === null ? value : `${formatFigure(n, fig!.grouped)}${fig!.rest}`}</span>
     </span>
   );
 }

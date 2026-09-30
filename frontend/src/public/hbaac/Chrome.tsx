@@ -83,7 +83,7 @@ export function HbaacHeader() {
 
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-40 text-white transition-colors ${
+      className={`fixed inset-x-0 top-0 z-40 text-white transition-[background-color,border-color,backdrop-filter] duration-300 ${
         scrolled || open ? 'border-b border-white/10 bg-hbaac-ink/90 backdrop-blur-md' : 'border-b border-transparent bg-transparent'
       }`}
     >
@@ -128,7 +128,7 @@ export function HbaacHeader() {
       </div>
 
       {open && (
-        <nav id="hbaac-menu" aria-label="Các phần của trang HBAAC" className="border-t border-white/10 bg-hbaac-ink px-4 pb-5 pt-2 lg:hidden">
+        <nav id="hbaac-menu" aria-label="Các phần của trang HBAAC" className="hbaac-menu border-t border-white/10 bg-hbaac-ink px-4 pb-5 pt-2 lg:hidden">
           <ul className="flex flex-col">
             {items.map((n) => (
               <li key={n.id}>

@@ -1,11 +1,12 @@
 import { timelineState, vnDayMonth, vnTime, type CompetitionContent } from '@hbac/contract';
 import { ExternalLink, Mail, MapPin, MessageCircle } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { formatVnd, prizeTotal } from '../../lib/prizes';
+import { CountUp, revealDelay } from '../components/motion';
 import { PhotoCarousel } from './Gallery';
 import type { HbaacPhase } from './phase';
 import { vnClock, vnDate } from './phase';
-import { LogoTile, Pic, PRIMARY, SECONDARY, Section, type Tone } from './ui';
+import { LogoTile, Pic, PRIMARY, SECONDARY, Section, TechText, techFont, type Tone } from './ui';
 
 /**
  * The parts of the HBAAC page, built to the Claude Design mock (Plan AN): the
@@ -33,8 +34,11 @@ export function finalLine(c: C): string {
   return f ? [vnDate(f.at), f.detail].filter(Boolean).join(' · ') : '';
 }
 
-/** A heading set like the mock's: Michroma, upper case, spaced. */
-const TECH = 'font-tech uppercase';
+/** The n-th piece of the banner, which rises in turn on arrival. */
+const step = (i: number) => ({ '--i': i }) as CSSProperties;
+
+/** A heading set like the mock's Michroma ones: upper case and spaced; the font is chosen per word (`TechText`). */
+const TECH = 'uppercase';
 
 // --- 1 · Hero -----------------------------------------------------------------
 
@@ -51,7 +55,8 @@ export function Hero({ c, phase, label }: { c: C; phase: HbaacPhase; label: stri
           priority
           widths={[640, 1100]}
           sizes="(min-width: 768px) 57vw, 100vw"
-          className="absolute inset-y-0 right-0 -z-20 h-full w-full object-cover object-top opacity-45 md:w-[57%] md:opacity-100"
+          fade={false}
+          className="hbaac-visual absolute inset-y-0 right-0 -z-20 h-full w-full object-cover object-top opacity-45 md:w-[57%] md:opacity-100 md:[mask-image:linear-gradient(90deg,transparent,#000_30%)]"
         />
       )}
       <div
@@ -59,8 +64,10 @@ export function Hero({ c, phase, label }: { c: C; phase: HbaacPhase; label: stri
         className="absolute inset-0 -z-10 bg-gradient-to-t from-hbaac-ink via-hbaac-ink/85 to-hbaac-ink/40 md:bg-gradient-to-r md:from-hbaac-ink md:from-40% md:via-hbaac-ink/55 md:via-60% md:to-hbaac-ink/0 md:to-80%"
       />
 
-      <div className="mx-auto flex min-h-[100svh] w-full max-w-[1328px] flex-col justify-center gap-[22px] px-4 pb-24 pt-28 md:px-6 md:pt-[172px] lg:min-h-[860px]">
-        <div className="flex flex-wrap items-center gap-3">
+      {/* One screen tall on any screen, 16:9 or 16:10 alike: the content is centred
+          under the header, and the spacing tightens on short screens (1366×768). */}
+      <div className="hbaac-enter mx-auto flex min-h-[100svh] w-full max-w-[1328px] flex-col justify-center gap-[22px] px-4 pb-20 pt-24 md:px-6 md:pb-24 md:pt-28 [@media(max-height:820px)]:gap-4 [@media(max-height:820px)]:pb-16">
+        <div className="flex flex-wrap items-center gap-3" style={step(0)}>
           <span
             role="status"
             className="inline-flex items-center gap-2 rounded-full border border-hbaac-pink/50 bg-hbaac-pink/15 px-3.5 py-[7px] text-[13px] font-extrabold uppercase tracking-[0.08em] text-hbaac-pale"
@@ -71,7 +78,7 @@ export function Hero({ c, phase, label }: { c: C; phase: HbaacPhase; label: stri
           {phase !== 'over' && <span className="text-[13px] font-bold uppercase tracking-[0.23em] text-hbaac-dim">Mùa {c.season}</span>}
         </div>
 
-        <h1 className="flex flex-col" aria-label={HBAAC_FULL_NAME}>
+        <h1 className="flex flex-col" aria-label={HBAAC_FULL_NAME} style={step(1)}>
           <span aria-hidden className="font-tech text-[1.45rem] leading-[1.25] tracking-[0.09em] sm:text-4xl lg:text-[44px]">
             HUST BUSINESS
           </span>
@@ -80,15 +87,17 @@ export function Hero({ c, phase, label }: { c: C; phase: HbaacPhase; label: stri
           </span>
           <span
             aria-hidden
-            className="ml-10 font-script text-6xl leading-[0.95] text-hbaac-pink [text-shadow:0_0_24px_rgba(255,62,165,0.65)] sm:ml-20 sm:text-8xl lg:ml-[120px] lg:text-[104px]"
+            className="ml-10 font-script text-6xl leading-[0.95] text-hbaac-pink [text-shadow:0_0_24px_rgba(255,62,165,0.65)] sm:ml-20 sm:text-8xl lg:ml-[120px] lg:text-[104px] lg:[@media(max-height:820px)]:text-[88px]"
           >
             Challenge
           </span>
         </h1>
 
-        <p className="max-w-[600px] text-pretty text-base leading-relaxed text-hbaac-mist sm:text-[19px] sm:leading-[1.6]">{c.tagline}</p>
+        <p className="max-w-[600px] text-pretty text-base leading-relaxed text-hbaac-mist sm:text-[19px] sm:leading-[1.6]" style={step(2)}>
+          {c.tagline}
+        </p>
 
-        <div className="flex flex-wrap gap-3.5 pt-2" data-testid="competition-cta" data-state={phase}>
+        <div className="flex flex-wrap gap-3.5 pt-2" data-testid="competition-cta" data-state={phase} style={step(3)}>
           {phase === 'open' ? (
             <a href={c.registerUrl} target="_blank" rel="noreferrer noopener" className={PRIMARY}>
               Đăng ký dự thi
@@ -107,7 +116,7 @@ export function Hero({ c, phase, label }: { c: C; phase: HbaacPhase; label: stri
           </a>
         </div>
 
-        <dl className="grid max-w-3xl grid-cols-2 gap-x-10 gap-y-4 pt-7 sm:flex sm:flex-wrap">
+        <dl className="grid max-w-3xl grid-cols-2 gap-x-10 gap-y-4 pt-7 sm:flex sm:flex-wrap [@media(max-height:820px)]:pt-3" style={step(4)}>
           <Fact label="Đăng ký">{registrationSpan(c)}</Fact>
           {last && (
             <Fact label={last.title}>
@@ -159,7 +168,7 @@ export function About({ c, tone }: { c: C; tone: Tone }) {
         <div className={`grid items-start gap-8 lg:gap-16 ${hasPhotos ? 'md:grid-cols-2 lg:grid-cols-[640px_1fr]' : ''}`}>
           {hasPhotos && <PhotoCarousel photos={c.photos} />}
           <div className={`flex flex-col gap-5 md:pt-3 ${hasPhotos ? '' : 'mx-auto max-w-3xl text-center'}`}>
-            <p className={`${TECH} text-sm tracking-[0.28em] text-hbaac-soft`}>Thông tin cuộc thi</p>
+            <p className={`${TECH} text-sm tracking-[0.28em] text-hbaac-soft`}><TechText text="Thông tin cuộc thi" /></p>
             <h2 className="text-balance text-3xl font-extrabold leading-[1.2] md:text-[40px]">{c.introTitle || `HBAAC ${c.season}`}</h2>
             {c.intro && <p className="text-pretty text-base leading-[1.65] text-hbaac-mist md:text-[17px]">{c.intro}</p>}
             {c.chips.length > 0 && (
@@ -177,12 +186,14 @@ export function About({ c, tone }: { c: C; tone: Tone }) {
 
       {c.stats.length > 0 && (
         <div className={`flex flex-col gap-7 ${hasPhotos || hasText ? 'mt-14' : ''}`}>
-          <h3 className={`${TECH} text-center text-lg tracking-[0.15em] md:text-xl`}>Những con số ấn tượng</h3>
+          <h3 className={`${TECH} text-center text-lg tracking-[0.15em] md:text-xl`}><TechText text="Những con số ấn tượng" /></h3>
           <dl className={`grid grid-cols-2 gap-3 sm:gap-5 ${c.stats.length >= 4 ? 'md:grid-cols-4' : c.stats.length === 3 ? 'md:grid-cols-3' : ''}`}>
             {c.stats.map((s, i) => (
-              <div key={i} className="flex flex-col-reverse items-center gap-2 rounded-[22px] border border-hbaac-soft/25 bg-hbaac-card px-3 py-6 text-center sm:px-4 sm:py-7">
+              <div key={i} data-reveal style={revealDelay(i)} className="flex flex-col-reverse items-center gap-2 rounded-[22px] border border-hbaac-soft/25 bg-hbaac-card px-3 py-6 text-center sm:px-4 sm:py-7">
                 <dt className="text-sm text-hbaac-lilac sm:text-[15px]">{s.label}</dt>
-                <dd className="font-tech text-2xl tabular-nums text-hbaac-pink [text-shadow:0_0_18px_rgba(255,62,165,0.5)] sm:text-3xl lg:text-[34px]">{s.value}</dd>
+                <dd className={`${techFont(s.value)} text-xl tabular-nums text-hbaac-pink [text-shadow:0_0_18px_rgba(255,62,165,0.5)] min-[400px]:text-2xl sm:text-3xl lg:text-[34px]`}>
+                  <CountUp value={s.value} />
+                </dd>
               </div>
             ))}
           </dl>
@@ -205,8 +216,8 @@ export function Register({ c, now, tone }: { c: C; now: number; tone: Tone }) {
       <div className="grid gap-10 lg:grid-cols-[440px_1fr] lg:gap-16">
         <div className="flex flex-col gap-5">
           <div className="flex flex-col">
-            <h2 className={`${TECH} text-2xl leading-[1.35] tracking-[0.12em] sm:text-[32px]`}>Đơn đăng ký</h2>
-            <p className="-mt-1 font-script text-5xl leading-none text-hbaac-pink">HBAAC {c.season}</p>
+            <h2 className={`${TECH} text-2xl leading-[1.35] tracking-[0.12em] sm:text-[32px]`}><TechText text="Đơn đăng ký" /></h2>
+            <p className="mt-1 font-script text-5xl leading-none text-hbaac-pink sm:-mt-1">HBAAC {c.season}</p>
           </div>
           {c.registerNote && <p className="text-base leading-[1.65] text-hbaac-mist">{c.registerNote}</p>}
           <div className="flex flex-col gap-1.5 rounded-[20px] border border-hbaac-pink/40 bg-hbaac-pink/10 px-[22px] py-5">
@@ -273,7 +284,7 @@ export function Sponsors({ c, tone }: { c: C; tone: Tone }) {
   return (
     <Section id="sponsors" tone={tone} className="md:!pb-14 md:!pt-16">
       <div className="mb-8 flex flex-col items-center gap-2 text-center">
-        <h2 className={`${TECH} text-2xl tracking-[0.17em] sm:text-[30px]`}>Nhà tài trợ &amp; đồng hành</h2>
+        <h2 className={`${TECH} text-2xl tracking-[0.17em] sm:text-[30px]`}><TechText text="Nhà tài trợ & đồng hành" /></h2>
         {count > 1 && (
           <p className="text-[15px] text-hbaac-lilac">
             {count} đơn vị đã đồng hành cùng HBAAC {c.season}
@@ -282,7 +293,7 @@ export function Sponsors({ c, tone }: { c: C; tone: Tone }) {
       </div>
       <div className="flex flex-col gap-6 md:gap-[22px]">
         {c.sponsorTiers.map((t, i) => (
-          <div key={i} className="flex flex-col gap-3 md:flex-row md:items-center md:gap-6">
+          <div key={i} data-reveal style={revealDelay(i)} className="flex flex-col gap-3 md:flex-row md:items-center md:gap-6">
             <h3 className={`shrink-0 text-[13px] font-bold uppercase leading-[1.5] tracking-[0.15em] md:w-[220px] ${i === 0 ? 'text-brand-300' : 'text-hbaac-soft'}`}>{t.tier}</h3>
             <ul className="flex flex-wrap gap-3">
               {t.logos.map((l, k) => (
@@ -315,13 +326,13 @@ export function Agenda({ c, now, tone }: { c: C; now: number; tone: Tone }) {
       </div>
 
       {states && (
-        <div aria-hidden className="relative mb-7 hidden h-7 gap-6 md:grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+        <div aria-hidden data-reveal className="relative mb-7 hidden h-7 gap-6 md:grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
           <div className="absolute top-[13px] h-0.5 bg-hbaac-lilac/25" style={{ left: `${50 / n}%`, right: `${50 / n}%` }} />
           {reach > 0 && (
-            <div className="absolute top-[13px] h-0.5 bg-hbaac-pink/80" style={{ left: `${50 / n}%`, width: `${(reach * 100) / n}%` }} />
+            <div className="hbaac-fill absolute top-[13px] h-0.5 bg-hbaac-pink/80" style={{ left: `${50 / n}%`, width: `${(reach * 100) / n}%` }} />
           )}
           <div
-            className="absolute top-[13px] h-0.5 bg-gradient-to-r from-hbaac-pink to-hbaac-pink/0"
+            className="hbaac-fill absolute top-[13px] h-0.5 bg-gradient-to-r from-hbaac-pink to-hbaac-pink/0"
             style={{ left: `${(50 + Math.max(reach, 0) * 100) / n}%`, width: `${100 / n / 2}%` }}
           />
           {rounds.map((_, i) => (
@@ -340,14 +351,17 @@ export function Agenda({ c, now, tone }: { c: C; now: number; tone: Tone }) {
 
       <ol className="grid gap-6 md:grid-cols-3">
         {rounds.map((r, i) => (
-          <li key={i} className="relative flex flex-col overflow-hidden rounded-3xl border border-hbaac-soft/30 bg-gradient-to-b from-hbaac-card to-hbaac-deep">
-            {r.image ? (
-              <Pic image={r.image} alt="" widths={[480, 640]} sizes="(min-width: 768px) 400px, 100vw" className="h-[190px] w-full object-cover object-[center_38%]" />
-            ) : (
-              <span aria-hidden className="flex h-[120px] items-center justify-center font-tech text-7xl text-white/10">
-                {i + 1}
+          <li key={i} data-reveal style={revealDelay(i)} className="relative flex flex-col overflow-hidden rounded-3xl border border-hbaac-soft/30 bg-gradient-to-b from-hbaac-card to-hbaac-deep">
+            {/* The round's number, drawn in the page's own type and colours rather
+                than a picture: a dot grid, a glow, and the numeral in neon. */}
+            <div aria-hidden className="relative flex h-[150px] items-end justify-between overflow-hidden bg-gradient-to-br from-hbaac-line/60 via-hbaac-card to-hbaac-deep px-[26px] pb-4 md:h-[170px]">
+              <span className="event-grid absolute inset-0 opacity-70" />
+              <span className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-hbaac-pink/25 blur-3xl" />
+              <span className="relative font-tech text-xs tracking-[0.3em] text-hbaac-lilac">ROUND</span>
+              <span className="relative bg-gradient-to-br from-white via-hbaac-pale to-hbaac-pink bg-clip-text font-tech text-[88px] leading-none text-transparent [filter:drop-shadow(0_0_18px_rgba(255,62,165,0.45))] md:text-[104px]">
+                {String(i + 1).padStart(2, '0')}
               </span>
-            )}
+            </div>
             {states && (
               <span
                 className={`absolute left-4 top-4 rounded-full px-3 py-1.5 text-xs font-extrabold tracking-[0.08em] ${
@@ -385,14 +399,14 @@ export function Prizes({ c, tone }: { c: C; tone: Tone }) {
   return (
     <Section id="prizes" tone={tone} className="md:!pb-16 md:!pt-[72px]">
       <div className="mb-8 flex flex-col items-center gap-2.5 text-center">
-        <h2 className={`${TECH} text-2xl tracking-[0.15em] sm:text-3xl md:text-[34px]`}>Cơ cấu giải thưởng</h2>
+        <h2 className={`${TECH} text-2xl tracking-[0.15em] sm:text-3xl md:text-[34px]`}><TechText text="Cơ cấu giải thưởng" /></h2>
         {total ? <p className="text-base text-hbaac-lilac">Tổng giá trị giải thưởng tiền mặt {formatVnd(total)}</p> : null}
       </div>
       <ol className="flex flex-col items-stretch gap-5 sm:flex-row sm:items-end sm:justify-center">
         {podium.map((p, i) => {
           const look = PODIUM[i]!;
           return (
-            <li key={i} className={`flex flex-col items-center gap-3 text-center sm:shrink ${look.order} ${look.width}`}>
+            <li key={i} data-reveal style={revealDelay(i === 0 ? 1 : i === 1 ? 0 : 2)} className={`flex flex-col items-center gap-3 text-center sm:shrink ${look.order} ${look.width}`}>
               {i === 0 && c.prizeImage && (
                 <Pic
                   image={c.prizeImage}
@@ -407,7 +421,7 @@ export function Prizes({ c, tone }: { c: C; tone: Tone }) {
               ) : (
                 <span className="text-[15px] font-bold uppercase tracking-[0.13em] text-hbaac-lilac">{p.place}</span>
               )}
-              <span className={`font-tech tabular-nums ${i === 0 ? 'text-2xl md:text-[32px]' : 'text-xl md:text-[26px]'}`}>{p.value}</span>
+              <span className={`${techFont(p.value)} tabular-nums ${i === 0 ? 'text-2xl md:text-[32px]' : 'text-xl md:text-[26px]'}`}>{p.value}</span>
               <span aria-hidden className={`hidden w-full justify-center rounded-t-[20px] pt-[18px] font-tech sm:flex ${look.block}`}>
                 {i + 1}
               </span>
@@ -418,9 +432,9 @@ export function Prizes({ c, tone }: { c: C; tone: Tone }) {
       {extras.length > 0 && (
         <ul className="mt-8 flex flex-col justify-center gap-5 sm:flex-row sm:flex-wrap">
           {extras.map((p, i) => (
-            <li key={i} className="flex items-center justify-between gap-4 rounded-[20px] border border-hbaac-soft/25 bg-hbaac-card px-6 py-5 sm:w-[460px]">
+            <li key={i} data-reveal style={revealDelay(i)} className="flex items-center justify-between gap-4 rounded-[20px] border border-hbaac-soft/25 bg-hbaac-card px-6 py-5 sm:w-[460px]">
               <span className="text-base font-bold">{p.place}</span>
-              <span className="shrink-0 font-tech text-base tabular-nums text-hbaac-soft">{p.value}</span>
+              <span className={`shrink-0 ${techFont(p.value)} text-base tabular-nums text-hbaac-soft`}>{p.value}</span>
             </li>
           ))}
         </ul>
@@ -437,10 +451,10 @@ export function Partners({ c, tone }: { c: C; tone: Tone }) {
       <div className="flex flex-col gap-8">
         {c.organizers.length > 0 && (
           <>
-            <h2 className={`${TECH} text-center text-2xl tracking-[0.18em] md:text-[28px]`}>Đơn vị tổ chức</h2>
+            <h2 className={`${TECH} text-center text-2xl tracking-[0.18em] md:text-[28px]`}><TechText text="Đơn vị tổ chức" /></h2>
             <ul className="grid gap-6 sm:grid-cols-2">
               {c.organizers.map((o, i) => (
-                <li key={i}>
+                <li key={i} data-reveal style={revealDelay(i)}>
                   <Pic
                     image={o.image}
                     alt={o.caption}
@@ -455,10 +469,10 @@ export function Partners({ c, tone }: { c: C; tone: Tone }) {
         )}
         {c.patrons.length > 0 && (
           <div className="flex flex-col items-center justify-center gap-5 pt-2 md:flex-row md:gap-7">
-            <h3 className={`${TECH} text-base tracking-[0.19em] text-hbaac-soft`}>Bảo trợ chuyên môn</h3>
+            <h3 className={`${TECH} text-base tracking-[0.19em] text-hbaac-soft`}><TechText text="Bảo trợ chuyên môn" /></h3>
             <ul className="flex flex-wrap justify-center gap-4 md:gap-7">
               {c.patrons.map((p, i) => (
-                <li key={i}>
+                <li key={i} data-reveal style={revealDelay(i)}>
                   <LogoTile name={p.name} image={p.image} size="patron" />
                 </li>
               ))}
@@ -483,12 +497,12 @@ export function Judges({ c, tone }: { c: C; tone: Tone }) {
       {c.judges.length > 0 && (
         <>
           <div className="mb-8 flex flex-col items-center gap-2.5 text-center">
-            <h2 className={`${TECH} text-2xl tracking-[0.18em] md:text-[28px]`}>Hội đồng giám khảo chung kết</h2>
+            <h2 className={`${TECH} text-2xl tracking-[0.18em] md:text-[28px]`}><TechText text="Hội đồng giám khảo chung kết" /></h2>
             <p className="text-base text-hbaac-lilac">Chuyên gia và đại diện doanh nghiệp "cầm cân nảy mực" vòng Pitching &amp; Demonstration</p>
           </div>
           <ul className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
             {c.judges.map((j, i) => (
-              <li key={i}>
+              <li key={i} data-reveal style={revealDelay(i)}>
                 <Pic image={j.image} alt={j.title ? `${j.name}, ${j.title}` : j.name} widths={[320, 640]} sizes="(min-width: 1024px) 305px, 45vw" className="aspect-square w-full rounded-[20px] object-cover" />
                 <p className="sr-only">
                   {j.name}
@@ -500,7 +514,7 @@ export function Judges({ c, tone }: { c: C; tone: Tone }) {
         </>
       )}
       {t.title && (
-        <div className={`flex flex-col gap-6 rounded-3xl border border-hbaac-soft/25 bg-hbaac-card p-5 sm:flex-row sm:items-center sm:gap-8 ${c.judges.length ? 'mt-8' : ''}`}>
+        <div data-reveal className={`flex flex-col gap-6 rounded-3xl border border-hbaac-soft/25 bg-hbaac-card p-5 sm:flex-row sm:items-center sm:gap-8 ${c.judges.length ? 'mt-8' : ''}`}>
           {t.image && <Pic image={t.image} alt="" widths={[480, 800]} sizes="(min-width: 640px) 320px, 100vw" className="aspect-[2/1] w-full shrink-0 rounded-2xl object-cover sm:h-40 sm:w-80" />}
           <div className="flex flex-col gap-2">
             <span className="font-tech text-[13px] tracking-[0.23em] text-hbaac-soft">TRAINING</span>
@@ -519,10 +533,10 @@ export function ClosedBand({ c }: { c: C }) {
   const note = c.closingNote || `Cảm ơn các đội, giám khảo và nhà tài trợ đã đồng hành cùng mùa ${c.season}. Hẹn gặp lại ở mùa sau!`;
   const small = (cls: string) => cls.replace('min-h-[54px]', 'min-h-[52px]').replace('text-base', 'text-[15px]').replace('px-7', 'px-6');
   return (
-    <div className="relative flex w-full flex-col gap-6 rounded-[28px] border border-hbaac-soft/35 bg-hbaac-card px-6 py-7 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-11 lg:py-8">
+    <div data-reveal className="relative flex w-full flex-col gap-6 rounded-[28px] border border-hbaac-soft/35 bg-hbaac-card px-6 py-7 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-11 lg:py-8">
       <div className="flex flex-col gap-3">
         <span className="self-start rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.17em] text-hbaac-lilac">Mùa {c.season} đã kết thúc</span>
-        <h2 className={`${TECH} text-xl leading-[1.35] tracking-[0.1em] sm:text-2xl lg:text-[30px]`}>Đã đóng đơn đăng ký HBAAC</h2>
+        <h2 className={`${TECH} text-xl leading-[1.35] tracking-[0.1em] sm:text-2xl lg:text-[30px]`}><TechText text="Đã đóng đơn đăng ký HBAAC" /></h2>
         <p className="max-w-[620px] text-base leading-[1.55] text-hbaac-mist">{note}</p>
       </div>
       <div className="flex shrink-0 flex-wrap gap-3">
@@ -551,11 +565,13 @@ export function Finalists({ c, tone, phase }: { c: C; tone: Tone; phase: HbaacPh
       </div>
       <ul className={`grid grid-cols-2 gap-[18px] ${n >= 5 ? 'md:grid-cols-3 lg:grid-cols-5' : n === 4 ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>
         {c.finalists.map((f, i) => (
-          <li key={i} className="flex flex-col overflow-hidden rounded-[22px] border border-hbaac-soft/30 bg-hbaac-card">
+          <li key={i} data-reveal style={revealDelay(i)} className="flex flex-col overflow-hidden rounded-[22px] border border-hbaac-soft/30 bg-hbaac-card">
             {f.image && <Pic image={f.image} alt={`Đội ${f.team}`} widths={[320, 640]} sizes="(min-width: 1024px) 240px, 45vw" className="aspect-square w-full object-cover" />}
             <div className="flex flex-1 flex-col gap-1.5 px-[18px] pb-[18px] pt-4">
               {f.award && <span className="text-xs font-bold uppercase tracking-[0.15em] text-hbaac-soft">{f.award}</span>}
-              <span className={`${TECH} text-[15px]`}>{f.team}</span>
+              <span className="text-[15px] uppercase">
+                <TechText text={f.team} />
+              </span>
               {f.schools && <span className="text-[13px] text-hbaac-lilac">{f.schools}</span>}
             </div>
           </li>
@@ -574,7 +590,7 @@ export function FaqContact({ c, tone }: { c: C; tone: Tone }) {
     <Section id="faq" tone={tone} className="md:!pb-12 md:!pt-[72px]">
       <div className="grid gap-10 md:grid-cols-[minmax(0,380px)_1fr] md:gap-16">
         <div className="flex flex-col gap-[18px]">
-          <p className={`${TECH} text-sm tracking-[0.28em] text-hbaac-soft`}>Hỏi đáp</p>
+          <p className={`${TECH} text-sm tracking-[0.28em] text-hbaac-soft`}><TechText text="Hỏi đáp" /></p>
           <h2 className="text-balance text-3xl font-extrabold leading-[1.2] md:text-[38px]">Bạn còn thắc mắc về cuộc thi?</h2>
           {(mailbox || fanpageUrl || location) && (
             <>
@@ -613,9 +629,10 @@ export function FaqContact({ c, tone }: { c: C; tone: Tone }) {
             <details key={i} className="group overflow-hidden rounded-[18px] border border-hbaac-soft/20 bg-hbaac-card" open={i === 0}>
               <summary className="flex min-h-[60px] cursor-pointer list-none items-center justify-between gap-4 px-[22px] py-4 text-[17px] font-bold marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white [&::-webkit-details-marker]:hidden">
                 {f.q}
-                <span aria-hidden className="shrink-0 text-2xl leading-none text-hbaac-soft">
-                  <span className="group-open:hidden">+</span>
-                  <span className="hidden group-open:inline">−</span>
+                {/* A plus whose upright bar turns flat: it becomes the minus, smoothly. */}
+                <span aria-hidden className="relative h-4 w-4 shrink-0">
+                  <span className="absolute left-0 top-1/2 h-0.5 w-4 -translate-y-1/2 rounded-full bg-hbaac-soft" />
+                  <span className="absolute left-1/2 top-0 h-4 w-0.5 -translate-x-1/2 rounded-full bg-hbaac-soft transition-transform duration-300 group-open:rotate-90 motion-reduce:transition-none" />
                 </span>
               </summary>
               <p className="faq-body px-[22px] pb-[18px] text-[15px] leading-[1.65] text-hbaac-mist">{f.a}</p>

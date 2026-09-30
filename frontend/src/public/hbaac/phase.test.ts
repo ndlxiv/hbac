@@ -74,3 +74,14 @@ describe('the registration span in the banner', () => {
     expect(registrationSpan({ opensAt: '2026-04-25T00:00', closesAt: '2026-05-16T23:59' })).toBe('25/04 – 16/05/2026');
   });
 });
+
+describe('the display font, word by word', async () => {
+  const { techFont } = await import('./ui');
+  it('keeps Michroma for plain words and figures, the wide Vietnamese font for any word with a Vietnamese letter', () => {
+    expect(techFont('HBAAC')).toBe('font-tech');
+    expect(techFont('325.000+')).toBe('font-tech');
+    expect(techFont('chung')).toBe('font-tech');
+    expect(techFont('Đơn')).toBe('font-techvi');
+    expect(techFont('10.000.000đ')).toBe('font-techvi');
+  });
+});

@@ -2,6 +2,7 @@ import type { CaptionedImage } from '@hbac/contract';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { revealDelay } from '../components/motion';
 import { Pic } from './ui';
 
 const ARROW =
@@ -52,16 +53,19 @@ export function PhotoCarousel({ photos }: { photos: CaptionedImage[] }) {
       }}
     >
       <div className="relative aspect-[16/10] overflow-hidden rounded-3xl ring-1 ring-hbaac-soft/35" {...swipe}>
-        <Pic
-          key={cur.image}
-          image={cur.image}
-          alt={cur.caption || `Ảnh ${i + 1}`}
-          sizes="(min-width: 768px) 560px, 100vw"
-          widths={[640, 960]}
-          className="h-full w-full object-cover"
-        />
+        {/* Every picture is stacked in place and the current one fades in over the
+            last: a cross-fade, and the next picture is already loaded when asked for. */}
+        {photos.map((p, k) => (
+          <div
+            key={p.image + k}
+            aria-hidden={k !== i}
+            className={`absolute inset-0 transition-opacity duration-500 ease-out motion-reduce:transition-none ${k === i ? 'opacity-100' : 'opacity-0'}`}
+          >
+            <Pic image={p.image} alt={k === i ? p.caption || `Ảnh ${k + 1}` : ''} sizes="(min-width: 768px) 640px, 100vw" widths={[640, 960]} className="h-full w-full object-cover" />
+          </div>
+        ))}
         {cur.caption && (
-          <p className="absolute bottom-3 left-3 max-w-[80%] rounded-lg bg-hbaac-ink/80 px-3 py-1.5 text-xs font-semibold sm:text-sm" aria-live="polite">
+          <p key={i} className="hbaac-caption absolute bottom-3 left-3 max-w-[80%] rounded-lg bg-hbaac-ink/80 px-3 py-1.5 text-xs font-semibold sm:text-sm" aria-live="polite">
             {cur.caption}
           </p>
         )}
@@ -88,7 +92,7 @@ export function PhotoCarousel({ photos }: { photos: CaptionedImage[] }) {
               onClick={() => setI(k)}
               aria-label={`Xem ảnh ${k + 1}${p.caption ? `: ${p.caption}` : ''}`}
               aria-current={k === i}
-              className={`aspect-[16/10] overflow-hidden rounded-xl transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+              className={`aspect-[16/10] overflow-hidden rounded-xl transition-[opacity,box-shadow] duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
                 k === i ? 'ring-2 ring-hbaac-pink' : 'opacity-60 hover:opacity-100'
               }`}
             >
@@ -120,6 +124,8 @@ export function MomentsGrid({ moments }: { moments: CaptionedImage[] }) {
       type="button"
       onClick={() => setOpen(k)}
       aria-label={`Xem lớn${m.caption ? `: ${m.caption}` : ''}`}
+      data-reveal
+      style={revealDelay(k)}
       className={`group relative block overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${cls}`}
     >
       <Pic
@@ -189,11 +195,19 @@ function Lightbox({ items, index, onIndex, onClose }: { items: CaptionedImage[];
       role="dialog"
       aria-modal="true"
       aria-label={cur.caption || 'Ảnh'}
-      className="fixed inset-0 z-[130] flex flex-col bg-hbaac-ink/95 text-white backdrop-blur"
+      className="overlay-in fixed inset-0 z-[130] flex flex-col bg-hbaac-ink/95 text-white backdrop-blur"
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose();
         if (e.key === 'ArrowLeft') prev();
         if (e.key === 'ArrowRight') next();
+        // Tab stays inside the viewer while it is open.
+        if (e.key === 'Tab') {
+          const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('button')].filter((b) => b.offsetParent !== null);
+          const first = stops[0];
+          const last = stops[stops.length - 1];
+          if (e.shiftKey && document.activeElement === first) (e.preventDefault(), last?.focus());
+          else if (!e.shiftKey && document.activeElement === last) (e.preventDefault(), first?.focus());
+        }
       }}
     >
       <div className="flex items-center justify-between gap-3 px-4 py-3">
@@ -205,7 +219,7 @@ function Lightbox({ items, index, onIndex, onClose }: { items: CaptionedImage[];
         </button>
       </div>
       <div className="relative flex min-h-0 flex-1 items-center justify-center px-2 pb-4 sm:px-16" {...swipe} onClick={(e) => e.target === e.currentTarget && onClose()}>
-        <Pic key={cur.image} image={cur.image} alt={cur.caption} widths={[960, 1600]} sizes="100vw" className="max-h-full max-w-full rounded-xl object-contain" />
+        <Pic key={cur.image} image={cur.image} alt={cur.caption} widths={[960, 1600]} sizes="100vw" className="modal-in max-h-full max-w-full rounded-xl object-contain" />
         {n > 1 && (
           <>
             <button type="button" onClick={prev} aria-label="Ảnh trước" className={`${ARROW} absolute left-3 top-1/2 hidden -translate-y-1/2 sm:flex`}>

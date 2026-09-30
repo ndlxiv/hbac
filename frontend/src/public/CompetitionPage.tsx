@@ -1,6 +1,7 @@
 import '@fontsource/michroma/latin-400.css';
 import '@fontsource/great-vibes/latin-400.css';
 import '@fontsource/great-vibes/vietnamese-400.css';
+import '@fontsource-variable/saira/wdth.css';
 import type { ReactNode } from 'react';
 import { useDocumentTitle } from '../hooks/use-document-title';
 import { useNow } from '../hooks/use-now';
@@ -11,7 +12,7 @@ import { RecapCinema } from './hbaac/Recap';
 import {
   About, Agenda, ClosedBand, FaqContact, Finalists, HBAAC_FULL_NAME, Hero, Judges, Partners, Prizes, Register, Sponsors, finalLine,
 } from './hbaac/sections';
-import { Section, type Tone } from './hbaac/ui';
+import { Section, TechText, type Tone } from './hbaac/ui';
 
 export { HBAAC_FULL_NAME };
 
@@ -85,7 +86,9 @@ export function CompetitionPage() {
       <Section id="moments" tone={tone} className="md:!pb-16 md:!pt-[72px]">
         <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-col gap-1">
-            <h2 className="font-tech text-2xl uppercase tracking-[0.17em] md:text-[30px]">Khoảnh khắc chung kết</h2>
+            <h2 className="text-2xl uppercase tracking-[0.14em] md:text-[30px]">
+              <TechText text="Khoảnh khắc chung kết" />
+            </h2>
             {where && <p className="text-base text-hbaac-lilac">{where}</p>}
           </div>
           {c.albumUrl && (
@@ -100,7 +103,7 @@ export function CompetitionPage() {
   };
 
   return (
-    <div className="bg-hbaac-ink">
+    <div className="hbaac-page bg-hbaac-ink">
       <Hero c={c} phase={phase} label={phaseLabel(c, phase, now)} />
       {/* Grounds alternate counting from the bottom, so the last part shares the
           footer's ground, as the mock's FAQ board ends in the footer line. */}
