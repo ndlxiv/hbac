@@ -69,12 +69,9 @@ export function HbaacHeader() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const cta =
-    c && phase === 'open'
-      ? { href: c.registerUrl, label: 'Đăng ký dự thi', external: true }
-      : c && phase === 'over' && c.recapVideoUrl
-        ? { href: '#recap', label: 'Recap', external: false }
-        : null;
+  // The pink button goes back to the club (decided 30/09/2026); while sign-ups
+  // are open it is the form, and the way back sits beside it.
+  const register = c && phase === 'open' ? c.registerUrl : null;
 
   const link = (isActive: boolean) =>
     `relative py-1 text-[15px] font-medium transition-colors after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:rounded-full after:bg-hbaac-pink after:transition-transform after:duration-300 hover:text-white hover:after:scale-x-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white ${
@@ -99,21 +96,28 @@ export function HbaacHeader() {
               {n.label}
             </a>
           ))}
-          <Link to={publicPaths.home} className={link(false)}>
-            Về HBAC
-          </Link>
         </nav>
 
         <div className="flex items-center gap-2">
-          {cta && (
+          {register && (
             <a
-              href={cta.href}
-              {...(cta.external ? { target: '_blank', rel: 'noreferrer noopener' } : {})}
+              href={register}
+              target="_blank"
+              rel="noreferrer noopener"
               className="hidden h-11 items-center justify-center rounded-full bg-hbaac-hot px-5 text-center text-sm font-bold text-white transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:inline-flex"
             >
-              {cta.label}
+              Đăng ký dự thi
             </a>
           )}
+          <Link
+            to={publicPaths.home}
+            aria-label="HBAC, trang chủ câu lạc bộ"
+            className={`hidden h-11 items-center justify-center rounded-full px-5 text-center text-sm font-bold text-white transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white sm:inline-flex ${
+              register ? 'ring-1 ring-inset ring-white/40 hover:bg-white/10' : 'bg-hbaac-hot'
+            }`}
+          >
+            HBAC
+          </Link>
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
@@ -142,22 +146,25 @@ export function HbaacHeader() {
                 </a>
               </li>
             ))}
-            <li>
-              <Link to={publicPaths.home} className="flex min-h-12 items-center text-base font-semibold text-hbaac-lilac">
-                Về HBAC
-              </Link>
-            </li>
           </ul>
-          {cta && (
+          {register && (
             <a
-              href={cta.href}
+              href={register}
               onClick={() => setOpen(false)}
-              {...(cta.external ? { target: '_blank', rel: 'noreferrer noopener' } : {})}
+              target="_blank"
+              rel="noreferrer noopener"
               className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-full bg-hbaac-hot text-base font-bold text-white"
             >
-              {cta.label} {cta.external && <ExternalLink size={16} />}
+              Đăng ký dự thi <ExternalLink size={16} />
             </a>
           )}
+          <Link
+            to={publicPaths.home}
+            aria-label="HBAC, trang chủ câu lạc bộ"
+            className={`mt-3 flex min-h-12 items-center justify-center rounded-full text-base font-bold text-white ${register ? 'ring-1 ring-inset ring-white/40' : 'bg-hbaac-hot'}`}
+          >
+            HBAC
+          </Link>
         </nav>
       )}
     </header>
