@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan AP:** Đàn cá heo HBAC bơi thành đàn, tương tác với chuột ở màn đầu trang chủ CLB, theo kiểu chimai.io (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: cá heo đặc xanh nhạt, đàn né chuột)
 - **Plan AO:** Trang chủ CLB cùng khung và kích cỡ với trang HBAAC, chuyển trang mượt, thêm phần giới thiệu HBAAC có nút sang trang cuộc thi, mục HBAAC trên menu nổi bật hơn (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: phần HBAAC giữa Hoạt động và Tin tức, header 76 px mọi trang công khai; ĐÃ LÀM cả 5 mục, mỗi mục một commit, lên staging; HBAC giữ màu xanh, chỉ phần của HBAAC mang màu HBAAC)
 - **Plan AN:** Làm lại trang HBAAC theo mock trên Claude Design, nội dung sửa được trên web (yêu cầu 30/09/2026, ĐÃ DUYỆT, ĐÃ LÀM cả 5 mục, mỗi mục một commit, nhánh `feat/landing-redesign`, ĐÃ LÊN PRODUCTION 30/09 kèm nội dung HBAAC 2026; trang chủ và Tuyển thành viên để sau)
 - **Plan AM:** Thông báo đẩy tức thì (popup góc trên phải) cho mọi tính năng, đăng bài nhanh hơn (tải ảnh, hộp sau khi đăng, trang bài rộng hơn), ảnh của bài không phụ thuộc thư viện, mẫu mail cấu hình được (yêu cầu 30/09/2026 qua /goal, ĐÃ LÀM cả 7 mục, nhánh `feat/live-notify`, migration 0031–0032, ĐÃ LÊN PRODUCTION 30/09)
@@ -43,6 +44,55 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AP: Đàn cá heo bơi ở màn đầu trang chủ, tương tác với chuột (ĐÃ DUYỆT)
+
+Anh yêu cầu 30/09/2026: thêm cá heo bơi theo chuột ở màn đầu trang chủ CLB, "tương tự https://chimai.io", "đẹp hơn cũng được, kiểu bơi thành đàn và có tương tác với chuột". Làm tiếp trên nhánh `feat/landing-redesign`.
+
+## chimai.io làm gì (em đã mở xem)
+
+Một lớp canvas phủ màn đầu, khoảng 60–80 chú chim nhỏ (logo của họ) vẽ nét mảnh màu xám, bay thành đàn theo luật "boids": không chen nhau, bay cùng hướng con bên cạnh, dạt về giữa đàn; đàn né con trỏ chuột; một con tô màu thương hiệu nổi bật.
+
+## HBAC sẽ làm
+
+- **Đàn cá heo** là cá heo trong logo HBAC (lấy từ file vector `assets/Bản sao của logo new.ai`), vẽ nhỏ 20–32 px, màu xanh nhạt của CLB mờ khoảng 30–45% trên nền navy của màn đầu; vài con to và sáng hơn làm điểm nhấn. Khoảng 50 con trên máy tính, 20–25 con trên điện thoại.
+- **Bơi thành đàn** (boids): tách ra khi quá gần, bơi cùng hướng, dạt về giữa đàn, đầu quay theo hướng bơi, lật mình khi đổi chiều, lượn nhẹ lên xuống như đang bơi; bơi vòng lại khi chạm mép màn đầu.
+- **Tương tác với chuột**:
+  - con trỏ lại gần thì đàn rẽ ra hai bên né quanh con trỏ rồi khép lại phía sau;
+  - bấm chuột thì đàn giật mình toả ra từ chỗ bấm, vài bong bóng nhỏ nổi lên, rồi đàn tụ lại;
+  - chuột đứng yên lâu thì một nhóm nhỏ tò mò bơi lại lượn quanh con trỏ.
+- **Điện thoại**: đàn tự bơi; chạm vào màn đầu thì đàn toả ra từ chỗ chạm (không cản cuộn trang).
+- **Không cản trở**: canvas nằm dưới chữ, không nhận chuột (không che nút, không chặn chọn chữ), không lệch bố cục; máy bật giảm chuyển động thì chỉ hiện đàn đứng yên, không chuyển động.
+
+## Hiệu năng
+
+- Canvas 2D, một vòng `requestAnimationFrame`, ảnh cá heo vẽ sẵn một lần rồi chỉ xoay và đặt vị trí; tìm hàng xóm bằng lưới ô nên 50 con vẫn nhẹ.
+- Chỉ chạy khi màn đầu còn trên màn hình và tab đang mở; cuộn qua hoặc chuyển tab thì dừng hẳn; nét vẽ sắc trên màn Retina.
+- Code và ảnh tải riêng sau khi trang đã hiện, không vào gói JS đầu trang (đang 137,3 / 138 KB).
+
+## Làm gì (mỗi mục một commit)
+
+1. **Ảnh cá heo** từ file vector: nền trong, một bản đặc và một bản nét viền, cỡ nhỏ.
+2. **Luật bơi** (boids, né chuột, toả ra khi bấm, tò mò khi chuột đứng yên, giữ trong màn đầu) là hàm thuần có unit test.
+3. **Lớp canvas** trong màn đầu trang chủ, tải lười, dừng khi khuất, giảm chuyển động.
+4. **Tinh chỉnh** số lượng, cỡ, độ mờ, tốc độ ở 360 đến 1920 px, chế độ sáng tối; quay video ngắn gửi anh xem.
+
+## Kiểm thử
+
+- Unit test: đàn không chen nhau, né được con trỏ, toả ra khi bấm, không bơi ra khỏi màn đầu.
+- Đo độ mượt khi rê chuột và khi cuộn (không thêm khung hình chậm so với bây giờ), CPU khi để yên, ngân sách JS đầu trang; `npm run typecheck`, `npm run test`.
+- Lên staging để anh xem trước.
+
+## Công sức
+
+- Khoảng nửa ngày.
+
+## Cần anh chốt
+
+1. **Kiểu vẽ cá heo**: cá heo đặc màu xanh nhạt (em đề xuất, hợp nền navy), hay nét viền mảnh như chim của chimai.io.
+2. **Chuột lại gần**: đàn né ra (như chimai.io, em đề xuất), hay đàn bơi theo chuột.
 
 ---
 
