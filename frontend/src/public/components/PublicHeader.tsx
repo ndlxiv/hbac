@@ -97,9 +97,12 @@ export function PublicHeader() {
 
   return (
     <header
-      className={`sticky top-0 z-40 border-b transition-colors ${
+      // No backdrop blur: switched on at the first pixels of a scroll it popped in
+      // while the colour faded, and a blurred header is re-rendered on every
+      // frame something inside it moves. A near-opaque ground fades in instead.
+      className={`sticky top-0 z-40 border-b transition-[background-color,border-color] duration-300 ${
         scrolled
-          ? 'border-slate-200 bg-white/90 backdrop-blur-md dark:border-navy-700 dark:bg-navy-900/90'
+          ? 'border-slate-200 bg-white/95 dark:border-navy-700 dark:bg-navy-900/95'
           : 'border-transparent bg-transparent'
       }`}
     >
@@ -118,7 +121,7 @@ export function PublicHeader() {
           ))}
           {/* The competition stands out in its own colours (Plan AO), the same in both themes. */}
           <Link {...toHbaac} className={HBAAC_PILL}>
-            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-white shadow-[0_0_6px_2px_rgba(255,255,255,0.7)] motion-safe:animate-pulse" />
+            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-white shadow-[0_0_6px_2px_rgba(255,255,255,0.7)]" />
             HBAAC
           </Link>
         </nav>
