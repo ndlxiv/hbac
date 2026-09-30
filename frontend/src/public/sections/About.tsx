@@ -17,7 +17,7 @@ export function About() {
     <section id="about" className="mx-auto w-full max-w-[1328px] scroll-mt-20 px-4 py-16 md:px-6 md:py-24">
       <div className="grid gap-10 md:grid-cols-2 md:items-center">
         <div>
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">Về chúng tôi</p>
+          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-brand-700 dark:text-brand-400">Về chúng tôi</p>
           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 md:text-4xl lg:text-[42px] lg:leading-[1.15] dark:text-white">
             HBAC là gì?
           </h2>
@@ -43,7 +43,7 @@ export function About() {
                       <p className="mt-2 font-display text-2xl font-extrabold text-slate-900 dark:text-white">
                         <CountUp value={s.value} />
                       </p>
-                      <p className="text-xs text-slate-400">{s.label}</p>
+                      <p className="text-xs text-slate-500">{s.label}</p>
                     </div>
                   );
                 })

@@ -26,7 +26,7 @@ export function Activities() {
   return (
     <section id="activities" className="scroll-mt-20 bg-slate-50 py-16 md:py-24 dark:bg-navy-950">
       <div className="mx-auto w-full max-w-[1328px] px-4 md:px-6">
-        <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">Hoạt động</p>
+        <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-brand-700 dark:text-brand-400">Hoạt động</p>
         <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 md:text-4xl lg:text-[42px] lg:leading-[1.15] dark:text-white">
           CLB làm gì?
         </h2>
@@ -42,7 +42,7 @@ export function Activities() {
                     style={revealDelay(i)}
                     className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm transition-shadow hover:shadow-md dark:border-navy-700 dark:bg-navy-800"
                   >
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-400">
                       <Icon size={20} />
                     </div>
                     <h3 className="mt-4 text-base font-bold text-slate-800 dark:text-slate-100">{a.title}</h3>

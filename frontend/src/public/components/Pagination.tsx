@@ -4,8 +4,8 @@ import { pageItems, type PageItem } from '../../lib/pagination';
 
 const BOX = 'flex h-10 min-w-10 items-center justify-center rounded-xl px-3 text-sm font-semibold tabular-nums transition active:scale-95';
 const IDLE =
-  'border border-slate-200 bg-white text-slate-600 transition-colors hover:border-brand-300 hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300 dark:hover:border-brand-500/50 dark:hover:text-brand-300';
-const CURRENT = 'bg-brand-600 text-white shadow-sm dark:bg-brand-500';
+  'border border-slate-200 bg-white text-slate-600 transition-colors hover:border-brand-300 hover:text-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300 dark:hover:border-brand-500/50 dark:hover:text-brand-300';
+const CURRENT = 'bg-brand-700 text-white shadow-sm dark:bg-brand-500';
 const OFF = 'border border-slate-100 text-slate-300 dark:border-navy-800 dark:text-navy-600';
 
 /**
@@ -28,7 +28,7 @@ export function Pagination({ page, pages, hrefFor }: { page: number; pages: numb
       </li>
       {items.map((it, i) =>
         it === 'gap' ? (
-          <li key={`gap-${i}`} aria-hidden className="px-1 text-slate-400">…</li>
+          <li key={`gap-${i}`} aria-hidden className="px-1 text-slate-500">…</li>
         ) : (
           <li key={it}>
             {it === page ? (

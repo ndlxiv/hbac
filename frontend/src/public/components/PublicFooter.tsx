@@ -21,8 +21,8 @@ const LINKS = [
   { to: publicPaths.competition, label: 'Cuộc thi HBAAC' },
 ];
 
-const HEADING = 'mb-4 text-xs font-bold uppercase tracking-[0.2em] text-slate-400 dark:text-slate-500';
-const LINK = 'hover:text-brand-600 dark:hover:text-brand-400';
+const HEADING = 'mb-4 text-xs font-bold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400';
+const LINK = 'hover:text-brand-700 dark:hover:text-brand-400';
 
 export function PublicFooter() {
   const { content } = usePublicSiteContent();
@@ -81,7 +81,7 @@ export function PublicFooter() {
       </div>
 
       <div className="border-t border-slate-200 dark:border-navy-800">
-        <p className="mx-auto w-full max-w-[1328px] px-4 py-5 text-center text-xs text-slate-400 md:px-6 dark:text-slate-500">
+        <p className="mx-auto w-full max-w-[1328px] px-4 py-5 text-center text-xs text-slate-500 md:px-6 dark:text-slate-400">
           © {new Date().getFullYear()} {CLUB.fullName}
         </p>
       </div>

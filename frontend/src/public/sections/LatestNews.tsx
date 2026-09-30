@@ -17,14 +17,14 @@ export function LatestNews() {
     <section id="news" className="mx-auto w-full max-w-[1328px] scroll-mt-20 px-4 py-16 md:px-6 md:py-24">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-brand-600 dark:text-brand-400">Tin tức</p>
+          <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-brand-700 dark:text-brand-400">Tin tức</p>
           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 md:text-4xl lg:text-[42px] lg:leading-[1.15] dark:text-white">
             Mới nhất từ HBAC
           </h2>
         </div>
         <Link
           to={publicPaths.news}
-          className="-my-2 inline-flex items-center gap-1.5 py-2 text-sm font-bold text-brand-600 hover:underline dark:text-brand-400"
+          className="-my-2 inline-flex items-center gap-1.5 py-2 text-sm font-bold text-brand-700 hover:underline dark:text-brand-400"
         >
           Tất cả bài viết <ArrowRight size={15} />
         </Link>

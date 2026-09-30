@@ -62,14 +62,14 @@ function Body({ text }: { text: string }) {
 export function ArticleView({ post }: { post: ArticleData }) {
   return (
     <>
-      <p className="mt-6 text-xs font-bold uppercase tracking-widest text-brand-600 dark:text-brand-400">
+      <p className="mt-6 text-xs font-bold uppercase tracking-widest text-brand-700 dark:text-brand-400">
         {POST_CATEGORY_LABELS[post.category]}
       </p>
       <h1 className="mt-2 text-3xl font-bold leading-tight tracking-tight text-slate-900 md:text-4xl dark:text-white">
         {post.title}
       </h1>
 
-      <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-slate-400">
+      <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-slate-500">
         <span className="flex items-center gap-1.5">
           <CalendarDays size={14} /> {post.publishedAt ? formatPostDate(post.publishedAt) : 'Chưa đăng'}
         </span>

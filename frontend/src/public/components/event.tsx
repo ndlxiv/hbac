@@ -101,7 +101,7 @@ export function EventSection({
   return (
     <section id={id} className={`${SCREEN} ${tone === 'grey' ? 'bg-slate-50 dark:bg-navy-950' : 'bg-white dark:bg-navy-900'}`}>
       <div className={`mx-auto w-full px-4 md:px-6 ${width}`}>
-        {eyebrow && <p className="text-xs font-bold uppercase tracking-widest text-brand-600 dark:text-brand-400">{eyebrow}</p>}
+        {eyebrow && <p className="text-xs font-bold uppercase tracking-widest text-brand-700 dark:text-brand-400">{eyebrow}</p>}
         <h2 className="mt-1 flex items-center gap-2 text-2xl font-bold tracking-tight text-slate-900 md:text-3xl dark:text-white">
           <Icon size={22} className="shrink-0 text-brand-500" /> {title}
         </h2>
@@ -151,7 +151,7 @@ export function Journey({ stages }: { stages: JourneyStage[] }) {
                 s.state === 'done'
                   ? 'bg-emerald-500 text-white'
                   : s.state === 'current'
-                    ? 'bg-brand-600 text-white ring-4 ring-brand-500/20'
+                    ? 'bg-brand-700 text-white ring-4 ring-brand-500/20'
                     : 'bg-white text-brand-700 ring-1 ring-slate-200 dark:bg-navy-800 dark:text-brand-300 dark:ring-navy-600'
               }`}
             >
@@ -167,7 +167,7 @@ export function Journey({ stages }: { stages: JourneyStage[] }) {
                     </span>
                   )}
                   {s.state === 'current' && (
-                    <span className="rounded-full bg-brand-600 px-2.5 py-0.5 text-xs font-semibold text-white">Đang diễn ra</span>
+                    <span className="rounded-full bg-brand-700 px-2.5 py-0.5 text-xs font-semibold text-white">Đang diễn ra</span>
                   )}
                 </p>
               )}
@@ -188,7 +188,7 @@ export function FaqList({ items }: { items: Array<{ q: string; a: string }> }) {
         <details key={i} className="group rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800">
           <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-5 text-base font-bold text-slate-800 marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/60 dark:text-slate-100 [&::-webkit-details-marker]:hidden">
             {f.q}
-            <ChevronDown size={18} className="mt-0.5 shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" />
+            <ChevronDown size={18} className="mt-0.5 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-180" />
           </summary>
           <p className="faq-body -mt-1 px-5 pb-5 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{f.a}</p>
         </details>

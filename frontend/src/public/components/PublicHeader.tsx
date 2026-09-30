@@ -91,8 +91,8 @@ export function PublicHeader() {
   // Sizes match the HBAAC page's header (Plan AO), so moving between the two
   // pages keeps the logo, the menu and the button where they were.
   const navLink = (active: boolean) =>
-    `relative py-1 text-[15px] font-semibold transition-colors after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:rounded-full after:bg-brand-500 after:transition-transform after:duration-300 hover:text-brand-600 hover:after:scale-x-100 dark:hover:text-brand-400 ${
-      active ? 'text-brand-600 after:scale-x-100 dark:text-brand-400' : 'text-slate-600 after:scale-x-0 dark:text-slate-300'
+    `relative py-1 text-[15px] font-semibold transition-colors after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:rounded-full after:bg-brand-500 after:transition-transform after:duration-300 hover:text-brand-700 hover:after:scale-x-100 dark:hover:text-brand-400 ${
+      active ? 'text-brand-700 after:scale-x-100 dark:text-brand-400' : 'text-slate-600 after:scale-x-0 dark:text-slate-300'
     }`;
 
   return (
@@ -132,7 +132,7 @@ export function PublicHeader() {
             to={token ? paths.portal : publicPaths.login}
             onPointerEnter={warmLogin}
             onFocus={warmLogin}
-            className="hidden h-11 items-center gap-1.5 rounded-full bg-navy-900 px-5 text-sm font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 md:flex dark:bg-brand-600 dark:hover:bg-brand-700"
+            className="hidden h-11 items-center gap-1.5 rounded-full bg-navy-900 px-5 text-sm font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 md:flex dark:bg-brand-700 dark:hover:bg-brand-800"
           >
             <LogIn size={15} /> Đăng nhập
           </Link>
@@ -172,7 +172,7 @@ export function PublicHeader() {
               to={token ? paths.portal : publicPaths.login}
             onPointerEnter={warmLogin}
             onFocus={warmLogin}
-              className="mt-1 flex items-center justify-center gap-1.5 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-bold text-white dark:bg-brand-600"
+              className="mt-1 flex items-center justify-center gap-1.5 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-bold text-white dark:bg-brand-700"
             >
               <LogIn size={15} /> Đăng nhập
             </Link>
