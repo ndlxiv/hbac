@@ -496,11 +496,8 @@ export function Judges({ c, tone }: { c: C; tone: Tone }) {
           <ul className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-4">
             {c.judges.map((j, i) => (
               <li key={i} data-reveal style={revealDelay(i)}>
+                {/* The card picture prints the judge's name and title; its alt says them once. */}
                 <Pic image={j.image} alt={j.title ? `${j.name}, ${j.title}` : j.name} widths={[320, 640]} sizes="(min-width: 1024px) 305px, 45vw" className="aspect-square w-full rounded-[20px] object-cover" />
-                <p className="sr-only">
-                  {j.name}
-                  {j.title ? `, ${j.title}` : ''}
-                </p>
               </li>
             ))}
           </ul>
