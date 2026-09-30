@@ -73,7 +73,7 @@ export function HbaacHeader() {
     c && phase === 'open'
       ? { href: c.registerUrl, label: 'Đăng ký dự thi', external: true }
       : c && phase === 'over' && c.recapVideoUrl
-        ? { href: '#recap', label: 'Xem recap', external: false }
+        ? { href: '#recap', label: 'Recap', external: false }
         : null;
 
   const link = (isActive: boolean) =>

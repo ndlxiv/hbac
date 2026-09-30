@@ -34,11 +34,7 @@ export function HbaacExtraCards({ draft, set }: { draft: CompetitionContent; set
       </Card>
 
       <Card title="Khi mùa thi đã khép lại">
-        <Field label="Lời cảm ơn" value={draft.closingNote} max={300} multiline onChange={(closingNote) => set({ closingNote })} />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Link bài tổng kết" type="url" value={draft.summaryUrl} max={500} placeholder="https://hbac.io.vn/news/…" onChange={(summaryUrl) => set({ summaryUrl })} />
-          <Field label="Thời lượng video recap" value={draft.recapLength} max={12} placeholder="3:11" onChange={(recapLength) => set({ recapLength })} />
-        </div>
+        <Field label="Link bài tổng kết (nút Đọc bài tổng kết)" type="url" value={draft.summaryUrl} max={500} placeholder="https://hbac.io.vn/news/… hoặc bài trên Fanpage" onChange={(summaryUrl) => set({ summaryUrl })} />
       </Card>
 
       <Card title="Nhãn ngắn dưới đoạn giới thiệu">

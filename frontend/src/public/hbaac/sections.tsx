@@ -1,7 +1,6 @@
 import { timelineState, vnDayMonth, vnTime, type CompetitionContent } from '@hbac/contract';
 import { ArrowUpRight, ExternalLink, Mail, MapPin, MessageCircle } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
-import { formatVnd, prizeTotal } from '../../lib/prizes';
 import { CountUp, revealDelay } from '../components/motion';
 import { PhotoCarousel } from './Gallery';
 import { messengerLink } from './links';
@@ -372,7 +371,6 @@ export function Agenda({ c, now, tone }: { c: C; now: number; tone: Tone }) {
             <div className="flex flex-col gap-3 px-[26px] pb-[26px] pt-[22px]">
               <h3 className="text-[22px] font-extrabold leading-[1.25]">{r.title}</h3>
               {r.when && <span className="self-start rounded-full bg-hbaac-pink/15 px-3 py-1.5 text-[13px] font-bold text-hbaac-pale">{r.when}</span>}
-              <p className="text-[15px] leading-[1.6] text-hbaac-mist">{r.body}</p>
             </div>
           </li>
         ))}
@@ -391,14 +389,12 @@ const PODIUM = [
 ];
 
 export function Prizes({ c, tone }: { c: C; tone: Tone }) {
-  const total = prizeTotal(c.prizes);
   const podium = c.prizes.slice(0, 3);
   const extras = c.prizes.slice(3);
   return (
     <Section id="prizes" tone={tone} className="md:!pb-16 md:!pt-[72px]">
       <div className="mb-8 flex flex-col items-center gap-2.5 text-center">
         <h2 className={`${TECH} text-2xl tracking-[0.15em] sm:text-3xl md:text-[34px]`}><TechText text="Cơ cấu giải thưởng" /></h2>
-        {total ? <p className="text-base text-hbaac-lilac">Tổng giá trị giải thưởng tiền mặt {formatVnd(total)}</p> : null}
       </div>
       <ol className="flex flex-col items-stretch gap-5 sm:flex-row sm:items-end sm:justify-center">
         {podium.map((p, i) => {
@@ -528,14 +524,12 @@ export function Judges({ c, tone }: { c: C; tone: Tone }) {
 // --- B1 · Đã đóng đơn (the season is over) -------------------------------------------
 
 export function ClosedBand({ c }: { c: C }) {
-  const note = c.closingNote || `Cảm ơn các đội, giám khảo và nhà tài trợ đã đồng hành cùng mùa ${c.season}. Hẹn gặp lại ở mùa sau!`;
   const small = (cls: string) => cls.replace('min-h-[54px]', 'min-h-[52px]').replace('text-base', 'text-[15px]').replace('px-7', 'px-6');
   return (
     <div data-reveal className="relative flex w-full flex-col gap-6 rounded-[28px] border border-hbaac-soft/35 bg-hbaac-card px-6 py-7 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-11 lg:py-8">
       <div className="flex flex-col gap-3">
         <span className="self-start rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.17em] text-hbaac-lilac">Mùa {c.season} đã kết thúc</span>
         <h2 className={`${TECH} text-xl leading-[1.35] tracking-[0.1em] sm:text-2xl lg:text-[30px]`}><TechText text="Đã đóng đơn đăng ký HBAAC" /></h2>
-        <p className="max-w-[620px] text-base leading-[1.55] text-hbaac-mist">{note}</p>
       </div>
       <div className="flex shrink-0 flex-wrap gap-3">
         {c.contact.fanpageUrl && (
@@ -626,7 +620,6 @@ export function FaqContact({ c, tone }: { c: C; tone: Tone }) {
           <h2 className="text-balance text-3xl font-extrabold leading-[1.2] md:text-[38px]">Bạn còn thắc mắc về cuộc thi?</h2>
           {(mailbox || fanpageUrl || location) && (
             <>
-              <p className="text-base leading-[1.6] text-hbaac-mist">Không thấy câu trả lời, nhắn Fanpage hoặc gửi email cho Ban tổ chức.</p>
               <ul className="flex flex-col gap-2.5 pt-2">
                 {fanpageUrl && (
                   <ContactRow

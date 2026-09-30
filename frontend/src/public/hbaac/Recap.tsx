@@ -15,14 +15,10 @@ export function RecapCinema({
   url,
   poster,
   title,
-  subtitle,
-  caption,
 }: {
   url: string;
   poster: string;
   title: string;
-  subtitle: string;
-  caption: string;
 }) {
   const video = parseVideoUrl(url);
   // idle: the poster; loading: the player loads under the poster, which stays
@@ -70,7 +66,8 @@ export function RecapCinema({
               video.thumbnail && <img src={video.thumbnail} alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
             )}
             <span aria-hidden className="absolute inset-0 bg-gradient-to-b from-hbaac-ink/10 from-40% to-hbaac-ink/85" />
-            <span className="absolute inset-0 flex flex-col items-center justify-center gap-[18px]">
+            {/* Only the button: no line under it (decided 30/09/2026). */}
+            <span className="absolute inset-0 flex items-center justify-center">
               <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-white/70 bg-hbaac-pink/90 shadow-[0_0_0_14px_rgba(255,62,165,0.18),0_0_48px_rgba(255,62,165,0.7)] transition-transform duration-300 group-hover:scale-105 group-focus-visible:ring-4 group-focus-visible:ring-white sm:h-[104px] sm:w-[104px] motion-reduce:transition-none">
                 {state === 'idle' ? (
                   <svg viewBox="0 0 24 24" fill="#ffffff" aria-hidden className="h-7 w-7 sm:h-10 sm:w-10">
@@ -80,12 +77,8 @@ export function RecapCinema({
                   <span aria-hidden className="h-7 w-7 animate-spin rounded-full border-[3px] border-white/40 border-t-white sm:h-9 sm:w-9" />
                 )}
               </span>
-              <span className="text-sm font-semibold sm:text-[15px]">{state === 'idle' ? caption : 'Đang mở video…'}</span>
             </span>
-            <span className="absolute inset-x-4 bottom-4 hidden flex-col gap-1 text-left sm:flex md:inset-x-8 md:bottom-7">
-              <span className="text-lg font-extrabold md:text-xl">{title}</span>
-              {subtitle && <span className="text-sm text-hbaac-lilac">{subtitle}</span>}
-            </span>
+            <span className="absolute inset-x-4 bottom-4 hidden text-left text-lg font-extrabold sm:block md:inset-x-8 md:bottom-7 md:text-xl">{title}</span>
           </button>
         </div>
       </div>

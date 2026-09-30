@@ -76,8 +76,6 @@ export function CompetitionPage() {
               url={c.recapVideoUrl}
               poster={c.recapPoster}
               title={c.recapTitle || `Đêm chung kết ${HBAAC_FULL_NAME}`}
-              subtitle={where}
-              caption={`Xem lại đêm chung kết${c.recapLength ? ` · ${c.recapLength}` : ''}`}
             />
           </div>
         </div>

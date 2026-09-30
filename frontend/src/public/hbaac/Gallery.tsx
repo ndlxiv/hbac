@@ -28,8 +28,8 @@ function useSwipe(onPrev: () => void, onNext: () => void) {
 }
 
 /**
- * The pictures beside the introduction: one at a time, with no thumbnails or
- * caption over it (decided 30/09/2026). Never moves by itself (a moving picture
+ * The pictures beside the introduction: one at a time, with no thumbnails,
+ * caption or counter over it (decided 30/09/2026). Never moves by itself (a moving picture
  * competes with the text being read); arrows, swipes and the arrow keys move it.
  */
 export function PhotoCarousel({ photos }: { photos: CaptionedImage[] }) {
@@ -65,9 +65,6 @@ export function PhotoCarousel({ photos }: { photos: CaptionedImage[] }) {
         ))}
         {n > 1 && (
           <>
-            <span className="absolute right-3 top-3 rounded-full bg-hbaac-ink/80 px-2.5 py-1 text-xs font-bold tabular-nums">
-              {i + 1} / {n}
-            </span>
             <button type="button" onClick={prev} aria-label="Ảnh trước" className={`${ARROW} absolute left-3 top-1/2 -translate-y-1/2`}>
               <ChevronLeft size={20} />
             </button>

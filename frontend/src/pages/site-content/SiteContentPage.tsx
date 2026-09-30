@@ -346,7 +346,6 @@ function CompetitionTab({ data }: { data: SiteContentForEdit }) {
           {draft.highlights.map((h, i) => (
             <div key={i} className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
               <Field label={`Vòng ${i + 1}`} value={h.title} max={60} onChange={(title) => set({ highlights: replaceItem(draft.highlights, i, { title }) })} />
-              <Field label="Mô tả" value={h.body} max={200} multiline onChange={(body) => set({ highlights: replaceItem(draft.highlights, i, { body }) })} />
               <Field label="Dòng ngày (hiện nguyên văn)" value={h.when} max={60} placeholder="17/05 – 21/05/2026" onChange={(when) => set({ highlights: replaceItem(draft.highlights, i, { when }) })} />
               <Field label="Bắt đầu (giờ VN, để đánh dấu vòng đang diễn ra)" type="datetime-local" value={h.at} onChange={(at) => set({ highlights: replaceItem(draft.highlights, i, { at }) })} />
             </div>
