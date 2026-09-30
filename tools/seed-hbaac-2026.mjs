@@ -178,7 +178,7 @@ const extras = {
 };
 
 /** The final night is the season's last milestone; the copy stops at the day before. */
-const FINAL = { title: 'Chung kết', at: '2026-05-29T18:00', detail: 'Hội trường B1, ĐHBK Hà Nội' };
+const FINAL = { title: 'Chung kết', at: '2026-05-29T18:00', detail: 'ĐHBK Hà Nội' };
 
 async function base() {
   if (name === 'production') {

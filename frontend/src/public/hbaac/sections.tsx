@@ -527,7 +527,6 @@ export function ClosedBand({ c }: { c: C }) {
   return (
     <div data-reveal className="relative flex w-full flex-col gap-6 rounded-[28px] border border-hbaac-soft/35 bg-hbaac-card px-6 py-7 lg:flex-row lg:items-center lg:justify-between lg:gap-10 lg:px-11 lg:py-8">
       <div className="flex flex-col gap-3">
-        <span className="self-start rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.17em] text-hbaac-lilac">Mùa {c.season} đã kết thúc</span>
         <h2 className={`${TECH} text-xl leading-[1.35] tracking-[0.1em] sm:text-2xl lg:text-[30px]`}><TechText text="Đã đóng đơn đăng ký HBAAC" /></h2>
       </div>
       <div className="flex shrink-0 flex-wrap gap-3">
