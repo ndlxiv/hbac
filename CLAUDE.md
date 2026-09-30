@@ -702,8 +702,13 @@ this page's code. Code in `frontend/src/public/hbaac/`.
   contact. Every part is optional and hides when empty; pictures are library keys
   (`img/…`, `MEDIA_KEY_PATTERN`), never URLs. The contact address is `mailbox`,
   not `email`, so the boundary tests stay strict.
-- The phase (`hbaacPhase`: before, open, running, over) decides the order: the form
-  and its countdown while open, the recap, results and moments once over.
+- Built to the Claude Design mock (tab Cuộc thi HBAAC), word for word and to its
+  sizes: its own header (menu of the page's parts, pink call to action) and footer
+  line (`hbaac/Chrome.tsx`, loaded with the page only), 1280 px content.
+- The phase (`hbaacPhase`: before, open, running, over) decides the order
+  (`hbaacLayout`, tested): while open, the form and the sponsors follow the
+  introduction; once over, the closing band with the recap, the finalists and the
+  moments take their place. Rounds with a start time show their state.
 - The recap stays a YouTube/Facebook link, framed like a cinema screen; the player
   loads only when play is pressed.
 - A picture the page shows keeps its file (`imageInUse` counts `site_content`);
