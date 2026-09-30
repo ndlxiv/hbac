@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (`main` `1e0e4ea`), migration tới 0028 ở cả hai.
 
-- **Plan AN:** Làm lại trang HBAAC theo mock trên Claude Design, nội dung sửa được trên web (yêu cầu 30/09/2026, CHỜ DUYỆT, chỉ HBAAC; trang chủ và Tuyển thành viên để sau, nhánh `feat/landing-redesign`)
+- **Plan AN:** Làm lại trang HBAAC theo mock trên Claude Design, nội dung sửa được trên web (yêu cầu 30/09/2026, ĐÃ DUYỆT, ĐÃ LÀM cả 5 mục, mỗi mục một commit, nhánh `feat/landing-redesign`, lên staging 30/09 kèm nội dung HBAAC 2026, chưa lên production; trang chủ và Tuyển thành viên để sau)
 - **Plan AM:** Thông báo đẩy tức thì (popup góc trên phải) cho mọi tính năng, đăng bài nhanh hơn (tải ảnh, hộp sau khi đăng, trang bài rộng hơn), ảnh của bài không phụ thuộc thư viện, mẫu mail cấu hình được (yêu cầu 30/09/2026 qua /goal, ĐÃ LÀM cả 7 mục, nhánh `feat/live-notify`, lên staging (migration 0031–0032), chưa lên production)
 - **Plan AL:** Ban (nhóm) tách khỏi vai trò: vai trò mang quyền, Ban chỉ để phân loại và lọc nhanh thành viên (yêu cầu 30/09/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/groups`, lên staging 30/09 (migration 0029–0030), chưa lên production)
 - **Plan AK:** Công việc mở tức thì: nhớ bảng và các việc vừa xem trên trình duyệt, tải trước khi di chuột hoặc chạm (yêu cầu 29/09/2026, ĐÃ DUYỆT mục 1 và 2, ĐÃ LÀM, nhánh `feat/tasks-cache`, lên staging, ĐÃ LÊN PRODUCTION 30/09)
@@ -45,7 +45,7 @@
 
 ---
 
-# Plan AN: Làm lại trang HBAAC theo mock (CHỜ DUYỆT)
+# Plan AN: Làm lại trang HBAAC theo mock (ĐÃ LÀM, lên staging)
 
 Mock: https://claude.ai/artifact/H7XcuWvBGP3yweHjzA8Xbr (tab Cuộc thi HBAAC). Anh chốt 30/09/2026: plan này chỉ làm HBAAC; trang chủ và Tuyển thành viên để sau. Nhánh `feat/landing-redesign`, tách từ `feat/live-notify` để staging chạy chung với AL và AM.
 

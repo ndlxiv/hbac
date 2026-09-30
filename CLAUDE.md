@@ -689,6 +689,28 @@ the unpaid **once per Vietnam day** (a reminder that day by anyone, the
 automatic job included, makes them wait), and never resends. Cài đặt has no
 Công cụ tab any more.
 
+### The HBAAC page (Plan AN)
+
+`/hbaac` is rebuilt from the Claude Design mock (30/09/2026): its own night-and-neon
+look (`hbaac` colours in Tailwind; dark in both themes on purpose), Michroma for
+English words only (it has no Vietnamese letters) and Great Vibes, both loaded with
+this page's code. Code in `frontend/src/public/hbaac/`.
+
+- Everything is `site_content.competition`, edited in Cài đặt → Nội dung trang →
+  HBAAC: intro, key visual, register poster, recap poster, reach figures, pictures,
+  organisers, expert patrons, sponsor tiers, judges, training, finalists, moments,
+  contact. Every part is optional and hides when empty; pictures are library keys
+  (`img/…`, `MEDIA_KEY_PATTERN`), never URLs. The contact address is `mailbox`,
+  not `email`, so the boundary tests stay strict.
+- The phase (`hbaacPhase`: before, open, running, over) decides the order: the form
+  and its countdown while open, the recap, results and moments once over.
+- The recap stays a YouTube/Facebook link, framed like a cinema screen; the player
+  loads only when play is pressed.
+- A picture the page shows keeps its file (`imageInUse` counts `site_content`);
+  `site.manage` picks and uploads through `listSiteMedia` / `uploadSiteImage`.
+- `tools/seed-hbaac-2026.mjs local|staging` puts the 2026 pictures (from the
+  ignored `assets/_web`) and copy on the page; production needs `--yes-production`.
+
 ### Writing articles (Plan X5)
 
 The editor is a page, `/posts/new` and `/posts/:id/edit` (`posts.manage`), not a
