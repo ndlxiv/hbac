@@ -162,7 +162,15 @@ export function sanitizeCompetition(v: unknown): CompetitionContent {
     ...window_(o.opensAt, o.closesAt, 'Đăng ký'),
     highlights: list(o.highlights, 'Điểm nổi bật', 3, 3).map((raw, i) => {
       const h = obj(raw, `Điểm nổi bật #${i + 1}`);
-      return { title: text(h.title, `Điểm nổi bật #${i + 1} (tiêu đề)`, 60), body: text(h.body, `Điểm nổi bật #${i + 1} (mô tả)`, 200) };
+      const at = String(h.at ?? '').trim();
+      return {
+        title: text(h.title, `Điểm nổi bật #${i + 1} (tiêu đề)`, 60),
+        body: text(h.body, `Điểm nổi bật #${i + 1} (mô tả)`, 200),
+        // Plan AN: optional; absent in content saved before, which reads as empty.
+        image: picture(h.image, `Vòng ${i + 1}`),
+        when: text(h.when, `Vòng ${i + 1} (ngày)`, 60, false),
+        at: at ? when(at, `Vòng ${i + 1} (bắt đầu)`) : '',
+      };
     }),
     timeline: steps(o.timeline, 'Lịch trình', true),
     prizes: list(o.prizes, 'Giải thưởng', 1, MAX_PRIZES).map((raw, i) => {
@@ -194,7 +202,12 @@ function picture(v: unknown, where: string, required = false): string {
 function captioned(v: unknown, where: string, max: number): CaptionedImage[] {
   return list(v ?? [], where, 0, max).map((raw, i) => {
     const o = obj(raw, `${where} #${i + 1}`);
-    return { image: picture(o.image, `${where} #${i + 1}`, true), caption: text(o.caption, `${where} #${i + 1} (chú thích)`, 120, false) };
+    const note = text(o.note, `${where} #${i + 1} (dòng phụ)`, 120, false);
+    return {
+      image: picture(o.image, `${where} #${i + 1}`, true),
+      caption: text(o.caption, `${where} #${i + 1} (chú thích)`, 120, false),
+      ...(note ? { note } : {}),
+    };
   });
 }
 
@@ -216,7 +229,9 @@ function hbaacExtras(o: Obj): typeof EMPTY_HBAAC_EXTRAS {
   const mailbox = text(contact.mailbox, 'Hộp thư liên hệ', 120, false);
   if (mailbox && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mailbox)) throw badRequest('Hộp thư liên hệ: không đúng định dạng.');
   return {
+    introTitle: text(o.introTitle, 'Tiêu đề giới thiệu', 120, false),
     intro: text(o.intro, 'Đoạn giới thiệu', 600, false),
+    chips: list(o.chips ?? [], 'Nhãn ngắn', 0, L.chips).map((raw, i) => text(raw, `Nhãn ngắn #${i + 1}`, 40)),
     keyVisual: picture(o.keyVisual, 'Ảnh nền'),
     registerPoster: picture(o.registerPoster, 'Poster đăng ký'),
     recapPoster: picture(o.recapPoster, 'Ảnh chờ video recap'),
@@ -255,6 +270,14 @@ function hbaacExtras(o: Obj): typeof EMPTY_HBAAC_EXTRAS {
       };
     }),
     moments: captioned(o.moments, 'Khoảnh khắc', L.moments),
+    albumUrl: optionalHttps(o.albumUrl, 'Link album'),
+    registerNote: text(o.registerNote, 'Ghi chú đăng ký', 300, false),
+    soloNote: text(o.soloNote, 'Chưa có đội', 200, false),
+    rulesUrl: optionalHttps(o.rulesUrl, 'Link thể lệ'),
+    recapLength: text(o.recapLength, 'Thời lượng video', 12, false),
+    closingNote: text(o.closingNote, 'Lời cảm ơn cuối mùa', 300, false),
+    summaryUrl: optionalHttps(o.summaryUrl, 'Link bài tổng kết'),
+    prizeImage: picture(o.prizeImage, 'Ảnh cúp'),
     contact: {
       mailbox,
       fanpageUrl: optionalHttps(contact.fanpageUrl, 'Link Fanpage'),

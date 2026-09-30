@@ -66,9 +66,45 @@ function img(file) {
 
 const logo = (file, name) => ({ name, image: img(`logos/${file}.png`) });
 
+// Word for word as the latest mock (Claude Design canvas, tab Cuộc thi HBAAC).
 const extras = {
-  intro:
-    'Cuộc thi học thuật về phân tích dữ liệu và ứng dụng trí tuệ nhân tạo do HBAC tổ chức dưới sự bảo trợ của Trường Kinh tế, ĐHBK Hà Nội. Ba vòng thi mô phỏng quy trình tuyển Business Analyst và Data Analyst: dữ liệu thật, mô hình thật và bài toán thật từ doanh nghiệp.',
+  closesAt: '2026-05-16T23:59',
+  highlights: [
+    {
+      title: 'Vòng 1 · The Opening',
+      body: 'Vòng mở màn của cuộc thi, kiểm tra nền tảng về phân tích dữ liệu và kinh doanh.',
+      image: img('round-1.jpg'),
+      when: 'Đăng ký 01/05 – 16/05/2026',
+      at: '2026-05-01T00:00',
+    },
+    {
+      title: 'Vòng 2 · Data Modeling Hackathon',
+      body: 'Dự báo nhu cầu 56 ngày cho 15.972 mã phụ tùng ô tô từ gần 5 năm dữ liệu giao dịch thật, chấm bằng WRMSSE.',
+      image: img('round-2.jpg'),
+      when: '17/05 – 21/05/2026 · Kaggle',
+      at: '2026-05-17T20:00',
+    },
+    {
+      title: 'Vòng 3 · Pitching & Demonstration',
+      body: 'Top 5 đội biến mô hình thành sản phẩm dữ liệu cho doanh nghiệp, demo trực tiếp, 15 phút thuyết trình và 5 phút hỏi đáp.',
+      image: img('round-3.jpg'),
+      when: '18:00, 29/05/2026 · Hội trường B1',
+      at: '2026-05-29T18:00',
+    },
+  ],
+  recapTitle: 'Đêm chung kết HUST Business Analytics & AI Challenge',
+  recapLength: '3:11',
+  introTitle: 'Từ dữ liệu tới sản phẩm dữ liệu cho doanh nghiệp',
+  intro: 'Cuộc thi học thuật về phân tích dữ liệu và ứng dụng trí tuệ nhân tạo do HBAC tổ chức dưới sự bảo trợ của Trường Kinh tế, ĐHBK Hà Nội.',
+  chips: ['Đội tối đa 4 người', 'Sinh viên toàn quốc', 'Không giới hạn ngành'],
+  registerNote: 'Đăng ký theo đội, tối đa 4 thành viên. Mỗi người chỉ tham gia một đội, và tên đội trên Kaggle phải trùng với tên đã đăng ký.',
+  soloNote: 'Đăng ký cá nhân, Ban tổ chức sẽ ghép đội cho bạn.',
+  rulesUrl: '',
+  closingNote:
+    'Đêm chung kết cuộc thi học thuật đầu tiên của HBAC đã diễn ra tối 29/05 tại Hội trường B1. Cảm ơn các đội, giám khảo và nhà tài trợ. Hẹn gặp lại ở mùa sau!',
+  summaryUrl: '',
+  albumUrl: '',
+  prizeImage: img('trophy.jpg'),
   keyVisual: img('hero-chess.jpg'),
   registerPoster: img('poster-register.jpg'),
   recapPoster: img('video-poster.jpg'),
@@ -90,10 +126,11 @@ const extras = {
   ],
   patrons: [logo('tomorrow-marketers', 'Tomorrow Marketers'), logo('fss', 'FSS (Financial Software Solutions)')],
   sponsorTiers: [
-    { tier: 'Nhà tài trợ Kim cương', logos: [logo('tomorrow-marketers', 'Tomorrow Marketers')] },
-    { tier: 'Nhà tài trợ Vàng', logos: [logo('navigos', 'Navigos Group'), logo('upzi', 'Upzi'), logo('toeic-doc', 'TOEIC DOC'), logo('lead-consulting', 'Lead Consulting')] },
-    { tier: 'Nhà tài trợ Bạc', logos: [logo('iconnex', 'iConnex'), logo('izone', 'IZONE IELTS Chiến Lược')] },
-    { tier: 'Nhà tài trợ Đồng hành', logos: [logo('eduwing', 'Eduwing Global'), logo('st-lighthouse', 'ST Lighthouse'), logo('prep', 'PREP')] },
+    { tier: 'Kim cương & Bảo trợ chuyên môn', logos: [logo('tomorrow-marketers', 'Tomorrow Marketers')] },
+    { tier: 'Vàng', logos: [logo('navigos', 'Navigos Group'), logo('upzi', 'Upzi'), logo('toeic-doc', 'TOEIC DOC'), logo('lead-consulting', 'Lead Consulting')] },
+    { tier: 'Bạc', logos: [logo('iconnex', 'iConnex'), logo('izone', 'IZONE IELTS Chiến Lược')] },
+    { tier: 'Đồng hành', logos: [logo('eduwing', 'Eduwing Global'), logo('st-lighthouse', 'ST Lighthouse'), logo('prep', 'PREP')] },
+    { tier: 'Bảo trợ chuyên môn', logos: [logo('fss', 'FSS (Financial Software Solutions)')] },
     { tier: 'Bảo trợ nền tảng', logos: [logo('base-vn', 'Base.vn'), logo('quickom', 'Quickom')] },
     {
       tier: 'Bảo trợ truyền thông',
@@ -108,10 +145,10 @@ const extras = {
     },
   ],
   judges: [
-    { image: img('judge-portrait-trang.jpg'), name: 'TS. Hà Thị Thư Trang', title: 'Giám đốc Chương trình đào tạo Phân tích Kinh doanh, Trường Kinh tế, ĐHBK Hà Nội' },
-    { image: img('judge-portrait-hoang.jpg'), name: 'Vũ Minh Hoàng', title: 'Chuyên gia Khoa học dữ liệu và Trí tuệ nhân tạo tại Viettel' },
-    { image: img('judge-portrait-quang.jpg'), name: 'ThS. Phạm Minh Quang', title: 'Founder và CEO Tomorrow Marketers Academy' },
-    { image: img('judge-portrait-kien.jpg'), name: 'Ngô Đoàn Kiên', title: 'Risk Data Scientist tại VPBank, Đại sứ Women in Data Science (WiDS) tại Việt Nam' },
+    { image: img('judge-trang.jpg'), name: 'TS. Hà Thị Thư Trang', title: 'Giám đốc Chương trình đào tạo Phân tích Kinh doanh, Trường Kinh tế, ĐHBK Hà Nội' },
+    { image: img('judge-hoang.jpg'), name: 'Vũ Minh Hoàng', title: 'Chuyên gia Khoa học dữ liệu và Trí tuệ nhân tạo tại Viettel' },
+    { image: img('judge-quang.jpg'), name: 'ThS. Phạm Minh Quang', title: 'Founder và CEO Tomorrow Marketers Academy' },
+    { image: img('judge-kien.jpg'), name: 'Ngô Đoàn Kiên', title: 'Risk Data Scientist tại VPBank, Đại sứ Women in Data Science (WiDS) tại Việt Nam' },
   ],
   training: {
     image: img('training.jpg'),
@@ -126,15 +163,12 @@ const extras = {
     { image: img('team-foty.jpg'), team: 'FOTY', award: 'Khuyến khích', schools: 'ĐH Bách khoa Hà Nội' },
   ],
   moments: [
-    { image: img('final-hall.jpg'), caption: 'Khép lại mùa đầu tiên' },
-    { image: img('g-champion-cheque.jpg'), caption: 'Quán quân LGPT' },
-    { image: img('g-peoples-choice.jpg'), caption: 'Niềm vui của Tiên Nữ Công Nghệ' },
-    { image: img('g-pitch-timer.jpg'), caption: '15 phút pitching' },
-    { image: img('g-judge-q.jpg'), caption: 'Giám khảo phản biện' },
-    { image: img('g-diamond.jpg'), caption: 'Nhà tài trợ Kim cương phát biểu' },
-    { image: img('g-organizer.jpg'), caption: 'Đại diện Ban tổ chức phát biểu' },
-    { image: img('g-pitch.jpg'), caption: 'Trình bày giải pháp' },
-    { image: img('g-team.jpg'), caption: 'Một đội trên sân khấu chung kết' },
+    { image: img('final-hall.jpg'), caption: 'Khép lại mùa đầu tiên', note: 'Thí sinh, giám khảo và Ban tổ chức sau lễ trao giải' },
+    { image: img('g-champion-cheque.jpg'), caption: 'Đội LGPT nhận giải quán quân' },
+    { image: img('g-peoples-choice.jpg'), caption: 'Đội Tiên Nữ Công Nghệ với giải thưởng' },
+    { image: img('g-pitch-timer.jpg'), caption: 'Một đội thuyết trình, đồng hồ đếm giờ trên màn hình' },
+    { image: img('g-judge-q.jpg'), caption: 'Giám khảo đặt câu hỏi cho đội thi' },
+    { image: img('g-diamond.jpg'), caption: 'Đại diện nhà tài trợ kim cương Tomorrow Marketers phát biểu' },
   ],
   contact: {
     mailbox: 'hustbusinessanalyticsclub.hbac@gmail.com',
@@ -144,7 +178,7 @@ const extras = {
 };
 
 /** The final night is the season's last milestone; the copy stops at the day before. */
-const FINAL = { title: 'Chung kết', at: '2026-05-29T18:00', detail: 'Hội trường B1, Đại học Bách khoa Hà Nội' };
+const FINAL = { title: 'Chung kết', at: '2026-05-29T18:00', detail: 'Hội trường B1, ĐHBK Hà Nội' };
 
 async function base() {
   if (name === 'production') {
@@ -178,7 +212,7 @@ try {
 
   console.log('2/3 Nội dung trang HBAAC');
   const current = await base();
-  const timeline = current.timeline.some((t) => t.at === FINAL.at) ? current.timeline : [...current.timeline, FINAL];
+  const timeline = [...current.timeline.filter((t) => t.at !== FINAL.at), FINAL];
   const data = { ...current, timeline, ...extras };
   const file = join(dir, 'competition.sql');
   writeFileSync(

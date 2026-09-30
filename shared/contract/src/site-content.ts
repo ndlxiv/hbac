@@ -94,6 +94,8 @@ export const MAX_PRIZES = 6;
 export interface CaptionedImage {
   image: string;
   caption: string;
+  /** A second, smaller line; the page shows it where the mock does (the large moment). */
+  note?: string;
 }
 
 export interface SiteLogo {
@@ -142,6 +144,7 @@ export interface SiteContact {
 /** How many of each the HBAAC page shows (Plan AN); the editor and the server both hold to it. */
 export const HBAAC_LIMITS = {
   stats: 4,
+  chips: 6,
   photos: 8,
   organizers: 4,
   patrons: 6,
@@ -152,14 +155,27 @@ export const HBAAC_LIMITS = {
   moments: 9,
 } as const;
 
+/**
+ * A round of the competition (the cards under "Agenda"). The picture, the date
+ * line and the start time are optional (Plan AN); with a start time on every
+ * round the page marks the one running and the ones ahead.
+ */
+export interface CompetitionRound extends Highlight {
+  image: string;
+  /** Shown as written, e.g. "17/05 – 21/05/2026 · Kaggle". */
+  when: string;
+  /** 'YYYY-MM-DDTHH:mm', Vietnam time, or ''. */
+  at: string;
+}
+
 export interface CompetitionContent {
   season: string;
   tagline: string;
   registerUrl: string;
   opensAt: string;
   closesAt: string;
-  /** Exactly three cards under the banner; each position has its own icon. */
-  highlights: Highlight[];
+  /** Exactly three rounds. */
+  highlights: CompetitionRound[];
   timeline: TimelineStep[];
   /** One to MAX_PRIZES. The first three are the podium (gold, silver, bronze);
    *  any after that (runners-up, special awards) show as a smaller row. */
@@ -170,8 +186,11 @@ export interface CompetitionContent {
   recapTitle: string;
   // Plan AN (30/09/2026). Every part below is optional: empty hides it, and
   // content saved before these existed reads as empty.
-  /** The paragraph beside the pictures, under the banner. */
+  /** The heading and paragraph beside the pictures, under the banner. */
+  introTitle: string;
   intro: string;
+  /** Short facts under the paragraph ("Đội tối đa 4 người"). */
+  chips: string[];
   /** The banner's background picture. */
   keyVisual: string;
   /** The poster with the registration QR code, next to the form link. */
@@ -193,16 +212,35 @@ export interface CompetitionContent {
   finalists: Finalist[];
   /** "Khoảnh khắc chung kết": the first picture is the large one. */
   moments: CaptionedImage[];
+  /** The full album (a Fanpage album), for "Xem toàn bộ album". */
+  albumUrl: string;
+  /** Beside the registration form: the team rules in a sentence or two. */
+  registerNote: string;
+  /** "Chưa có đội?": how to sign up alone; empty hides the box. */
+  soloNote: string;
+  /** "Đọc thể lệ đầy đủ": the rules document. */
+  rulesUrl: string;
+  /** The recap's length as shown ("3:11"). */
+  recapLength: string;
+  /** The band once the season is over: a thank-you line. */
+  closingNote: string;
+  /** "Đọc bài tổng kết": the season's closing article. */
+  summaryUrl: string;
+  /** The trophy over the podium. */
+  prizeImage: string;
   contact: SiteContact;
 }
 
 /** The parts Plan AN added, empty: what content saved before them reads as. */
 export const EMPTY_HBAAC_EXTRAS: Pick<
   CompetitionContent,
-  | 'intro' | 'keyVisual' | 'registerPoster' | 'recapPoster' | 'stats' | 'photos' | 'organizers' | 'patrons' | 'sponsorTiers'
-  | 'judges' | 'training' | 'finalists' | 'moments' | 'contact'
+  | 'introTitle' | 'intro' | 'chips' | 'keyVisual' | 'registerPoster' | 'recapPoster' | 'stats' | 'photos' | 'organizers' | 'patrons' | 'sponsorTiers'
+  | 'judges' | 'training' | 'finalists' | 'moments' | 'albumUrl' | 'prizeImage' | 'contact'
+  | 'registerNote' | 'soloNote' | 'rulesUrl' | 'recapLength' | 'closingNote' | 'summaryUrl'
 > = {
+  introTitle: '',
   intro: '',
+  chips: [],
   keyVisual: '',
   registerPoster: '',
   recapPoster: '',
@@ -215,7 +253,15 @@ export const EMPTY_HBAAC_EXTRAS: Pick<
   training: { image: '', title: '', body: '' },
   finalists: [],
   moments: [],
+  albumUrl: '',
+  prizeImage: '',
   contact: { mailbox: '', fanpageUrl: '', location: '' },
+  registerNote: '',
+  soloNote: '',
+  rulesUrl: '',
+  recapLength: '',
+  closingNote: '',
+  summaryUrl: '',
 };
 
 export interface SiteContent {
@@ -309,9 +355,9 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     opensAt: '2026-10-01T00:00',
     closesAt: '2026-10-19T23:59',
     highlights: [
-      { title: 'Đề bài thật', body: 'Case do doanh nghiệp tài trợ cung cấp, có dữ liệu thật.' },
-      { title: 'Thi theo đội', body: '3–4 thành viên, khuyến khích đội liên trường.' },
-      { title: 'Được training', body: 'Buổi hướng dẫn miễn phí trước vòng loại.' },
+      { title: 'Đề bài thật', body: 'Case do doanh nghiệp tài trợ cung cấp, có dữ liệu thật.', image: '', when: '', at: '' },
+      { title: 'Thi theo đội', body: '3–4 thành viên, khuyến khích đội liên trường.', image: '', when: '', at: '' },
+      { title: 'Được training', body: 'Buổi hướng dẫn miễn phí trước vòng loại.', image: '', when: '', at: '' },
     ],
     timeline: [
       { title: 'Mở đăng ký', at: '2026-10-01T00:00', detail: 'Đăng ký theo đội 3–4 người' },
@@ -332,7 +378,9 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     ],
     recapVideoUrl: '',
     recapTitle: '',
+    introTitle: '',
     intro: '',
+    chips: [],
     keyVisual: '',
     registerPoster: '',
     recapPoster: '',
@@ -345,7 +393,15 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     training: { image: '', title: '', body: '' },
     finalists: [],
     moments: [],
+    albumUrl: '',
+    prizeImage: '',
     contact: { mailbox: '', fanpageUrl: '', location: '' },
+    registerNote: '',
+    soloNote: '',
+    rulesUrl: '',
+    recapLength: '',
+    closingNote: '',
+    summaryUrl: '',
   },
 };
 

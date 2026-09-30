@@ -19,11 +19,37 @@ export function HbaacExtraCards({ draft, set }: { draft: CompetitionContent; set
   return (
     <>
       <Card title="Ảnh nền và poster">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-4">
           <ImageField label="Ảnh nền đầu trang" value={draft.keyVisual} onChange={(keyVisual) => set({ keyVisual })} />
           <ImageField label="Poster đăng ký (có QR)" value={draft.registerPoster} onChange={(registerPoster) => set({ registerPoster })} />
           <ImageField label="Ảnh chờ video recap" value={draft.recapPoster} onChange={(recapPoster) => set({ recapPoster })} />
+          <ImageField label="Ảnh cúp trên bục giải" value={draft.prizeImage} onChange={(prizeImage) => set({ prizeImage })} />
         </div>
+      </Card>
+
+      <Card title="Khối đơn đăng ký (khi đang mở đơn)">
+        <Field label="Ghi chú cạnh đơn" value={draft.registerNote} max={300} multiline placeholder="Đăng ký theo đội, tối đa 4 thành viên…" onChange={(registerNote) => set({ registerNote })} />
+        <Field label="Chưa có đội? (để trống thì ẩn)" value={draft.soloNote} max={200} placeholder="Đăng ký cá nhân, Ban tổ chức sẽ ghép đội cho bạn." onChange={(soloNote) => set({ soloNote })} />
+        <Field label="Link thể lệ đầy đủ" type="url" value={draft.rulesUrl} max={500} placeholder="https://…" onChange={(rulesUrl) => set({ rulesUrl })} />
+      </Card>
+
+      <Card title="Khi mùa thi đã khép lại">
+        <Field label="Lời cảm ơn" value={draft.closingNote} max={300} multiline onChange={(closingNote) => set({ closingNote })} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Link bài tổng kết" type="url" value={draft.summaryUrl} max={500} placeholder="https://hbac.io.vn/news/…" onChange={(summaryUrl) => set({ summaryUrl })} />
+          <Field label="Thời lượng video recap" value={draft.recapLength} max={12} placeholder="3:11" onChange={(recapLength) => set({ recapLength })} />
+        </div>
+      </Card>
+
+      <Card title="Nhãn ngắn dưới đoạn giới thiệu">
+        <ListEditor
+          items={draft.chips}
+          max={L.chips}
+          addLabel="Thêm nhãn"
+          blank=""
+          onChange={(chips) => set({ chips })}
+          render={(chip, _patch, replace) => <Field label="Nhãn" value={chip} max={40} placeholder="Đội tối đa 4 người" onChange={replace} />}
+        />
       </Card>
 
       <Card title="Những con số ấn tượng">
@@ -114,7 +140,10 @@ export function HbaacExtraCards({ draft, set }: { draft: CompetitionContent; set
         />
       </Card>
 
-      <CaptionedList title="Khoảnh khắc chung kết (ảnh đầu là ảnh lớn)" items={draft.moments} max={L.moments} onChange={(moments) => set({ moments })} />
+      <CaptionedList title="Khoảnh khắc chung kết (ảnh đầu là ảnh lớn, có thêm dòng phụ)" items={draft.moments} max={L.moments} withNote onChange={(moments) => set({ moments })} />
+      <Card title="Link toàn bộ album (không bắt buộc)">
+        <Field label="Link album" type="url" value={draft.albumUrl} max={500} placeholder="https://facebook.com/…" onChange={(albumUrl) => set({ albumUrl })} />
+      </Card>
 
       <Card title="Liên hệ">
         <div className="grid gap-3 sm:grid-cols-3">
@@ -154,7 +183,7 @@ function ListEditor<T>({
   addLabel: string;
   blank: T;
   onChange: (items: T[]) => void;
-  render: (item: T, patch: (p: Partial<T>) => void) => ReactNode;
+  render: (item: T, patch: (p: Partial<T>) => void, replace: (v: T) => void) => ReactNode;
 }) {
   return (
     <div className="space-y-2">
@@ -166,7 +195,11 @@ function ListEditor<T>({
           onMove={(d) => onChange(moveItem(items, i, d))}
           onRemove={() => onChange(removeItem(items, i))}
         >
-          {render(it, (p) => onChange(replaceItem(items, i, p)))}
+          {render(
+            it,
+            (p) => onChange(replaceItem(items, i, p)),
+            (v) => onChange(items.map((x, k) => (k === i ? v : x))),
+          )}
         </Row>
       ))}
       <AddButton label={`${addLabel} (${items.length}/${max})`} disabled={items.length >= max} onClick={() => onChange([...items, structuredClone(blank)])} />
@@ -180,12 +213,14 @@ function CaptionedList({
   max,
   onChange,
   captionLabel = 'Chú thích',
+  withNote = false,
 }: {
   title: string;
   items: CaptionedImage[];
   max: number;
   onChange: (items: CaptionedImage[]) => void;
   captionLabel?: string;
+  withNote?: boolean;
 }) {
   return (
     <Card title={title}>
@@ -198,7 +233,10 @@ function CaptionedList({
         render={(p, patch) => (
           <div className="grid gap-2 sm:grid-cols-[8rem_1fr]">
             <ImageField label="Ảnh" value={p.image} onChange={(image) => patch({ image })} />
-            <Field label={captionLabel} value={p.caption} max={120} onChange={(caption) => patch({ caption })} />
+            <div className="space-y-2">
+              <Field label={captionLabel} value={p.caption} max={120} onChange={(caption) => patch({ caption })} />
+              {withNote && <Field label="Dòng phụ" value={p.note ?? ''} max={120} onChange={(note) => patch({ note })} />}
+            </div>
           </div>
         )}
       />

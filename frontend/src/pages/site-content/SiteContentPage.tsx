@@ -12,7 +12,7 @@ import { ACTIVITY_ICON_COMPONENTS } from '../../public/sections/Activities';
 import { useSiteContentForEdit, useUpdateSiteContent } from '../../services/queries';
 import { moveItem, recruitmentStatus, removeItem, replaceItem } from './content-helpers';
 import { AddButton, Card, Field, Row, SaveBar } from './fields';
-import { HbaacExtraCards } from './HbaacExtras';
+import { HbaacExtraCards, ImageField } from './HbaacExtras';
 import { Spinner } from '../../components/ui/Spinner';
 
 const TABS: Array<{ key: SiteSection; label: string }> = [
@@ -337,6 +337,7 @@ function CompetitionTab({ data }: { data: SiteContentForEdit }) {
           <Field label="Đóng đăng ký (giờ VN)" type="datetime-local" value={draft.closesAt} onChange={(closesAt) => set({ closesAt })} />
         </div>
         <Field label="Khẩu hiệu" value={draft.tagline} max={200} onChange={(tagline) => set({ tagline })} />
+        <Field label="Tiêu đề giới thiệu (không bắt buộc)" value={draft.introTitle} max={120} onChange={(introTitle) => set({ introTitle })} />
         <Field label="Đoạn giới thiệu cạnh ảnh (không bắt buộc)" value={draft.intro} max={600} multiline onChange={(intro) => set({ intro })} />
       </Card>
 
@@ -346,6 +347,9 @@ function CompetitionTab({ data }: { data: SiteContentForEdit }) {
             <div key={i} className="space-y-2 rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
               <Field label={`Vòng ${i + 1}`} value={h.title} max={60} onChange={(title) => set({ highlights: replaceItem(draft.highlights, i, { title }) })} />
               <Field label="Mô tả" value={h.body} max={200} multiline onChange={(body) => set({ highlights: replaceItem(draft.highlights, i, { body }) })} />
+              <ImageField label="Ảnh vòng thi" value={h.image} onChange={(image) => set({ highlights: replaceItem(draft.highlights, i, { image }) })} />
+              <Field label="Dòng ngày (hiện nguyên văn)" value={h.when} max={60} placeholder="17/05 – 21/05/2026" onChange={(when) => set({ highlights: replaceItem(draft.highlights, i, { when }) })} />
+              <Field label="Bắt đầu (giờ VN, để đánh dấu vòng đang diễn ra)" type="datetime-local" value={h.at} onChange={(at) => set({ highlights: replaceItem(draft.highlights, i, { at }) })} />
             </div>
           ))}
         </div>
