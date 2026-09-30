@@ -98,7 +98,7 @@ type Rand = () => number;
 
 /** How many swim in a first screen this wide. */
 export function schoolSize(width: number): number {
-  return width < 640 ? 22 : width < 1024 ? 34 : 50;
+  return width < 640 ? 14 : width < 1024 ? 30 : 50;
 }
 
 export function createSchool(n: number, w: number, h: number, rand: Rand = Math.random): School {
