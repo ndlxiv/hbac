@@ -97,6 +97,7 @@ export function Pic({
   sizes = '100vw',
   priority = false,
   fade = true,
+  originalWidth,
 }: {
   image: string;
   alt: string;
@@ -106,6 +107,8 @@ export function Pic({
   priority?: boolean;
   /** Fade in once loaded (off where the parent animates the picture itself). */
   fade?: boolean;
+  /** How wide the uploaded original is, when it is not the usual 1600 px. */
+  originalWidth?: number;
 }) {
   const src = mediaUrl(image);
   const ref = useRef<HTMLImageElement>(null);
@@ -119,7 +122,7 @@ export function Pic({
     <img
       ref={ref}
       src={src}
-      srcSet={srcSetFor(src, widths)}
+      srcSet={srcSetFor(src, widths, originalWidth)}
       sizes={sizes}
       alt={alt}
       loading={priority ? 'eager' : 'lazy'}

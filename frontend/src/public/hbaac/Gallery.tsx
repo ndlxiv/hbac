@@ -10,7 +10,7 @@ const ARROW =
   'flex h-11 w-11 items-center justify-center rounded-full bg-hbaac-ink/75 text-white backdrop-blur transition-colors hover:bg-hbaac-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
 
 /** The full-screen viewer's picture: the same copies and sizes wherever it is asked for, so a picture loaded ahead is the one shown. */
-const BIG = { widths: [960, 1600], sizes: '100vw' } as const;
+const BIG = { widths: [1280, 1920], sizes: '100vw', original: 2048 } as const;
 const preloaded = new Set<string>();
 
 /** Starts downloading a picture as the viewer will show it; each picture once. */
@@ -21,7 +21,7 @@ function preloadBig(image: string | undefined) {
   const img = new Image();
   img.decoding = 'async';
   img.sizes = BIG.sizes;
-  const set = srcSetFor(src, BIG.widths);
+  const set = srcSetFor(src, BIG.widths, BIG.original);
   if (set) img.srcset = set;
   img.src = src;
 }
@@ -260,10 +260,10 @@ function Lightbox({
           // Both fill the same box and fit it the same way, so the sharp copy lands exactly on the preview.
           <div key={cur.image} className="modal-in relative h-full w-full">
             <img src={preview} alt="" aria-hidden decoding="sync" className="absolute inset-0 h-full w-full object-contain" />
-            <Pic image={cur.image} alt={cur.caption} widths={BIG.widths} sizes={BIG.sizes} priority className="hbaac-quick absolute inset-0 h-full w-full object-contain" />
+            <Pic image={cur.image} alt={cur.caption} widths={BIG.widths} sizes={BIG.sizes} originalWidth={BIG.original} priority className="hbaac-quick absolute inset-0 h-full w-full object-contain" />
           </div>
         ) : (
-          <Pic key={cur.image} image={cur.image} alt={cur.caption} widths={BIG.widths} sizes={BIG.sizes} priority className="modal-in max-h-full max-w-full rounded-xl object-contain" />
+          <Pic key={cur.image} image={cur.image} alt={cur.caption} widths={BIG.widths} sizes={BIG.sizes} originalWidth={BIG.original} priority className="modal-in max-h-full max-w-full rounded-xl object-contain" />
         )}
         {n > 1 && (
           <>
