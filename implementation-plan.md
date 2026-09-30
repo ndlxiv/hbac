@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (`main` `1e0e4ea`), migration tới 0028 ở cả hai.
 
+- **Plan AN:** Làm lại trang HBAAC theo mock trên Claude Design, nội dung sửa được trên web (yêu cầu 30/09/2026, CHỜ DUYỆT, chỉ HBAAC; trang chủ và Tuyển thành viên để sau, nhánh `feat/landing-redesign`)
 - **Plan AM:** Thông báo đẩy tức thì (popup góc trên phải) cho mọi tính năng, đăng bài nhanh hơn (tải ảnh, hộp sau khi đăng, trang bài rộng hơn), ảnh của bài không phụ thuộc thư viện, mẫu mail cấu hình được (yêu cầu 30/09/2026 qua /goal, ĐÃ LÀM cả 7 mục, nhánh `feat/live-notify`, lên staging (migration 0031–0032), chưa lên production)
 - **Plan AL:** Ban (nhóm) tách khỏi vai trò: vai trò mang quyền, Ban chỉ để phân loại và lọc nhanh thành viên (yêu cầu 30/09/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/groups`, lên staging 30/09 (migration 0029–0030), chưa lên production)
 - **Plan AK:** Công việc mở tức thì: nhớ bảng và các việc vừa xem trên trình duyệt, tải trước khi di chuột hoặc chạm (yêu cầu 29/09/2026, ĐÃ DUYỆT mục 1 và 2, ĐÃ LÀM, nhánh `feat/tasks-cache`, lên staging, ĐÃ LÊN PRODUCTION 30/09)
@@ -43,6 +44,60 @@
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
 
 ---
+
+# Plan AN: Làm lại trang HBAAC theo mock (CHỜ DUYỆT)
+
+Mock: https://claude.ai/artifact/H7XcuWvBGP3yweHjzA8Xbr (tab Cuộc thi HBAAC). Anh chốt 30/09/2026: plan này chỉ làm HBAAC; trang chủ và Tuyển thành viên để sau. Nhánh `feat/landing-redesign`, tách từ `feat/live-notify` để staging chạy chung với AL và AM.
+
+## Hiện trạng
+
+- `/hbaac` (`public/CompetitionPage.tsx`) dùng khung chung `public/components/event.tsx` với `/join`, màu sky/navy. Thành phần dùng chung giữ nguyên để `/join` không đổi.
+- Nội dung nằm trong `site_content` (4 mục: about, activities, recruitment, competition), sửa ở Cài đặt → Nội dung trang (`site.manage`), kiểm tra lại khi đọc (`domain/site-content.ts`, chỉ đọc bảng `site_content`).
+- Chưa có chỗ cho: số liệu HBAAC, đơn vị tổ chức, nhà tài trợ theo hạng kèm logo, giám khảo, training, top 5 và kết quả, album, liên hệ.
+- Ảnh: thư viện `img/<hash>` trên R2, phục vụ công khai qua `media-serve.ts`; `imageInUse` hiện chỉ tính bài viết và bản nháp.
+- Font tự host (`@fontsource`), CSP cho phép khung YouTube (nocookie) và Facebook, không cần mở thêm gì.
+
+## Nguyên tắc giữ nguyên
+
+- Trang công khai vẫn chỉ đọc `site_content` và `posts`. Giám khảo, đội thi, nhà tài trợ là nội dung biên tập viên nhập tay (tên, chức danh, ảnh tải lên thư viện), không nối với tài khoản thành viên.
+- Không thêm action công khai nào (vẫn đúng 7). Đơn đăng ký HBAAC vẫn là Google Form: nút và poster QR trên trang, không có form ghi dữ liệu (quy tắc public-surface số 8).
+- Video recap vẫn là link YouTube hoặc Facebook như bây giờ, chỉ tải khi bấm phát; không tự host file 235 MB.
+- Mọi ảnh trong nội dung là khoá thư viện `img/…` được kiểm bằng `MEDIA_KEY_PATTERN`; link vẫn chỉ https.
+
+## Làm gì (mỗi mục một commit)
+
+1. **Nội dung HBAAC mở rộng** (`shared/contract/src/site-content.ts`, `domain/site-content.ts`): thêm vào `competition` các phần tuỳ chọn, trống thì ẩn:
+   - `keyVisual` (ảnh nền hero), `stats` (tối đa 4 cặp số, nhãn), `gallery` ảnh ở phần Thông tin (tối đa 6, kèm chú thích);
+   - `organizers` và `patrons` (ảnh, tên), `sponsorTiers` (tên hạng, danh sách tên và logo, tối đa 8 hạng, 24 logo);
+   - `judges` (ảnh, tên, chức danh), `training` (ảnh, tiêu đề, mô tả, tuỳ chọn);
+   - `finalists` (ảnh, tên đội, giải, trường), `moments` (tối đa 6 ảnh có chú thích), `recapPoster` (ảnh chờ của video);
+   - `contact` (email, link Fanpage, địa điểm).
+   Nội dung cũ đã lưu vẫn đọc được (thiếu phần nào coi như trống). Test cho từng phần: giới hạn độ dài, khoá ảnh sai, link không phải https.
+2. **Ảnh trong nội dung trang không bị xoá mất**: `imageInUse` tính cả `site_content`; xoá ảnh khỏi thư viện khi trang còn dùng thì file vẫn giữ (như bài viết, Plan AM). Người có `site.manage` được mở thư viện và tải ảnh cho Nội dung trang.
+3. **Trình sửa HBAAC** (Cài đặt → Nội dung trang → HBAAC): thêm các khối ở mục 1, mỗi khối là danh sách thêm, xoá, kéo đổi thứ tự, ô chọn ảnh dùng lại hộp thư viện của trang soạn bài.
+4. **Trang `/hbaac` theo mock**, đáp ứng 360 đến 1920 px, có chế độ tối như quy định (trang HBAAC vốn nền tối nên hai chế độ gần như nhau):
+   - bảng màu tím và hồng neon riêng cho HBAAC, font Michroma và Great Vibes tự host, chỉ tải trong phần code của trang `/hbaac`;
+   - hero có nhãn trạng thái (sắp mở, đang mở, còn N ngày, đã đóng), số liệu, ảnh chạy và thanh tiến độ các vòng theo ngày (`timelineState` có sẵn);
+   - khi đang mở đơn: khối đăng ký (nút Google Form, poster QR, "Chưa có đội? đăng ký cá nhân") và nhà tài trợ;
+   - khi mùa đã khép lại: khối "Đã đóng đơn", video recap kiểu rạp chiếu, top 5 kèm giải, album khoảnh khắc;
+   - giám khảo, training, hỏi đáp, liên hệ, chân trang.
+5. **Nạp nội dung HBAAC 2026 lên staging**: một script trong `tools/` tải ảnh đã thu nhỏ trong `assets/_web` (thư mục không vào git) lên R2 và ghi nội dung mục `competition`. Chạy trên staging; production chỉ khi anh bảo.
+
+## Kiểm thử
+
+- Unit: kiểm tra từng phần nội dung mới; `imageInUse` thấy ảnh dùng trong `site_content`; trạng thái mùa thi theo ngày.
+- Giữ nguyên các test ranh giới công khai: `site-content.ts` chỉ có `FROM site_content`, danh sách action công khai đủ 7, `media-serve` không chạm D1.
+- Chạy local từng trang ở 360, 390, 768, 1280, 1920 px và 1366x657; chụp màn hình gửi anh trước khi lên staging.
+- `npm run typecheck`, `npm run test`, build xong mới commit.
+
+## Công sức
+
+- Khoảng 1 ngày làm. Xong lên staging để anh xem.
+
+## Cần anh chốt
+
+1. **Ảnh người trên trang HBAAC.** Quy định hiện ghi "trang công khai không hiện ảnh thành viên" (quyết 29/09, nói về avatar tài khoản). Trang HBAAC sẽ hiện ảnh giám khảo và các đội thi, lấy từ ấn phẩm BTC đã đăng công khai, do biên tập viên tải lên riêng, không dùng avatar. Em sẽ ghi rõ ngoại lệ này vào `docs/decisions.md` và quy định public-surface.
+2. ~~Nhãn 4 con số~~ Anh đã chốt (30/09/2026): số liệu tiếp cận của cuộc thi, không dùng số liệu đề bài: 325.000+ lượt xem, 4.300+ lượt tương tác, 350+ thí sinh đăng ký tham gia, 200+ khán giả cổ vũ đêm chung kết. Nạp sẵn ở mục 5, sửa được trên web.
 
 # Plan AM: Thông báo tức thì, đăng bài nhanh, mẫu mail (ĐÃ LÀM)
 

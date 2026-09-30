@@ -8,6 +8,21 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-09-30: The HBAAC page is rebuilt from the Claude Design mock; people's photos on it are an exception (Plan AN)
+
+- **Only the HBAAC page** (`/hbaac`) is rebuilt now; the club home page and
+  /join keep their design until a later plan.
+- **Photos of judges and competing teams may appear on the HBAAC page.** They
+  are the organisers' own published material (the posters and cards already on
+  the club's Fanpage), uploaded to the library by an editor for the page. They are
+  never members' avatars and never joined to an account, and the page still reads
+  `site_content` only. "No public page shows a member's picture" keeps meaning
+  account avatars.
+- **Registration stays a Google Form** and the recap stays a YouTube or Facebook
+  link, played only when pressed: no public write, no 235 MB video on R2.
+- The reach figures (views, interactions, sign-ups, audience) replace the
+  dataset figures in the sketch.
+
 ## 2026-09-30: Live notifications, articles independent of the library, mail templates (Plan AM)
 
 - **Every notification pops up at once** (top right) for its recipient, over one

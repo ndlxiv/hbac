@@ -24,3 +24,6 @@ dist-types/
 # Wrangler local dev secrets
 .dev.vars
 .wrangler/
+
+# Raw media for design mocks (photos, the 235 MB recap video): never committed
+/assets/

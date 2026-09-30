@@ -762,7 +762,8 @@ points at it.
   (`useAvatarOf(memberId)`), not from each query. `components/ui/Avatar` falls
   back to the initial with no picture or a broken one (staging has production's
   rows but not its R2).
-- Public pages never show member pictures.
+- Public pages never show member pictures. The HBAAC page may show photos of judges and teams uploaded
+  for it by editors (decided 30/09/2026, Plan AN), never avatars.
 
 ### Scheduled jobs
 
