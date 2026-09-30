@@ -1,11 +1,15 @@
 import { LEGACY_ANCHORS } from '@hbac/contract';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { About } from './sections/About';
 import { Activities } from './sections/Activities';
 import { Hero } from './sections/Hero';
 import { LatestNews } from './sections/LatestNews';
 import { SITE_TITLE, useDocumentTitle } from '../hooks/use-document-title';
+
+// HBAAC on the home page (Plan AO) comes with its own code and font, fetched
+// right after the page, so the first download does not grow.
+const HbaacSection = lazy(() => import('./sections/HbaacSection'));
 
 /**
  * The club landing page: one page, navigated by anchors.
@@ -46,6 +50,9 @@ export function LandingPage() {
       <Hero />
       <About />
       <Activities />
+      <Suspense fallback={<div aria-hidden className="min-h-[640px] bg-hbaac-ink" />}>
+        <HbaacSection />
+      </Suspense>
       <LatestNews />
     </>
   );

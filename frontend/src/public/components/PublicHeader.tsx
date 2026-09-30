@@ -19,7 +19,7 @@ function NavTarget({ id, ...rest }: { id: string } & Omit<React.AnchorHTMLAttrib
 }
 
 const HBAAC_PILL =
-  'inline-flex h-9 items-center gap-2 rounded-full bg-gradient-to-r from-hbaac-hot to-hbaac-violet px-4 text-[15px] font-bold text-white shadow-[0_0_18px_rgba(255,62,165,0.35)] transition-[transform,box-shadow] duration-200 hover:scale-[1.04] hover:shadow-[0_0_24px_rgba(255,62,165,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hbaac-pink/60 focus-visible:ring-offset-2 motion-reduce:transition-none';
+  'inline-flex h-9 items-center gap-2 rounded-full bg-gradient-to-r from-hbaac-hot to-hbaac-violet px-4 text-[15px] font-bold text-white shadow-lg shadow-hbaac-pink/30 transition-transform duration-200 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hbaac-pink/60 focus-visible:ring-offset-2 motion-reduce:transition-none';
 
 /**
  * Header for the public site.
@@ -68,7 +68,7 @@ export function PublicHeader() {
       { rootMargin: '-45% 0px -50% 0px' },
     );
     // Sections without a menu item are watched too, so no item stays lit while they are on screen.
-    const ids = [...homeAnchors.map((a) => a.id), 'activities', 'contact', 'hero'];
+    const ids = [...homeAnchors.map((a) => a.id), 'activities', 'hbaac', 'contact', 'hero'];
     ids.forEach((id) => {
       const el = document.getElementById(id);
       if (el) io.observe(el);
