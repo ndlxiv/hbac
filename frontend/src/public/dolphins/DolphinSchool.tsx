@@ -101,7 +101,7 @@ export default function DolphinSchool() {
       const r = host.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     };
-    // Fingers do not hover: on a touch screen only a tap counts, and scrolling stays free.
+    // The mouse only: a finger does not hover.
     const onMove = (e: PointerEvent) => {
       if (!school || e.pointerType === 'touch') return;
       school.pointer = { ...at(e), still: 0 };
@@ -109,8 +109,9 @@ export default function DolphinSchool() {
     const onLeave = () => {
       if (school) school.pointer = null;
     };
-    // A tap or a click, never the start of a swipe: the browser sends no click
-    // after a finger has scrolled, so scrolling past no longer blows bubbles.
+    // A click, never the start of a swipe (no click follows a scroll). On phones the
+    // school does not answer touches at all (decided 01/10/2026): it swims as a
+    // backdrop, and a finger is there to scroll.
     const onTap = (e: MouseEvent) => {
       if (!school) return;
       const r = host.getBoundingClientRect();
@@ -123,10 +124,11 @@ export default function DolphinSchool() {
       window.clearTimeout(scrollTimer);
       scrollTimer = window.setTimeout(() => (scrolling = false), 180);
     };
-    host.addEventListener('pointermove', onMove, { passive: true });
-    host.addEventListener('pointerleave', onLeave, { passive: true });
-    host.addEventListener('click', onTap, { passive: true });
-    if (touch) {
+    if (!touch) {
+      host.addEventListener('pointermove', onMove, { passive: true });
+      host.addEventListener('pointerleave', onLeave, { passive: true });
+      host.addEventListener('click', onTap, { passive: true });
+    } else {
       window.addEventListener('scroll', onScroll, { passive: true });
       host.addEventListener('touchmove', onScroll, { passive: true });
     }
