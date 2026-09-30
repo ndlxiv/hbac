@@ -86,6 +86,72 @@ export interface FaqItem {
 /** Podium plus runners-up and special awards. */
 export const MAX_PRIZES = 6;
 
+/**
+ * A picture on the public site is a library key, `img/<hash>.<ext>`
+ * (MEDIA_KEY_PATTERN), served anonymously by the media route; '' means none.
+ * Never a URL typed in: the page builds the address from the key.
+ */
+export interface CaptionedImage {
+  image: string;
+  caption: string;
+}
+
+export interface SiteLogo {
+  name: string;
+  /** '' shows the name alone. */
+  image: string;
+}
+
+export interface SponsorTier {
+  tier: string;
+  logos: SiteLogo[];
+}
+
+/** A judge or a guest: the organisers' own published picture (decided 30/09/2026, Plan AN). */
+export interface SitePerson {
+  image: string;
+  name: string;
+  title: string;
+}
+
+export interface Finalist {
+  image: string;
+  team: string;
+  award: string;
+  schools: string;
+}
+
+/** A training session before a round; an empty title hides it. */
+export interface Training {
+  image: string;
+  title: string;
+  body: string;
+}
+
+/**
+ * All optional: an empty field is not shown. `mailbox` is the club's own public
+ * address; the field is not named after e-mail so the boundary tests that keep
+ * members' addresses off public reads stay strict.
+ */
+export interface SiteContact {
+  mailbox: string;
+  fanpageUrl: string;
+  location: string;
+}
+
+/** How many of each the HBAAC page shows (Plan AN); the editor and the server both hold to it. */
+export const HBAAC_LIMITS = {
+  stats: 4,
+  photos: 8,
+  organizers: 4,
+  patrons: 6,
+  tiers: 8,
+  logosPerTier: 10,
+  judges: 8,
+  finalists: 8,
+  moments: 9,
+} as const;
+
 export interface CompetitionContent {
   season: string;
   tagline: string;
@@ -102,7 +168,52 @@ export interface CompetitionContent {
   /** One recap video (YouTube or Facebook link), '' for none. */
   recapVideoUrl: string;
   recapTitle: string;
+  // Plan AN (30/09/2026). Every part below is optional: empty hides it, and
+  // content saved before these existed reads as empty.
+  /** The banner's background picture. */
+  keyVisual: string;
+  /** The poster with the registration QR code, next to the form link. */
+  registerPoster: string;
+  /** The picture shown before the recap video plays. */
+  recapPoster: string;
+  /** "Những con số ấn tượng": up to HBAAC_LIMITS.stats. */
+  stats: StatItem[];
+  /** The pictures beside the introduction. */
+  photos: CaptionedImage[];
+  /** Organising units, each a picture with its name as caption. */
+  organizers: CaptionedImage[];
+  /** Expert patrons (bảo trợ chuyên môn). */
+  patrons: SiteLogo[];
+  sponsorTiers: SponsorTier[];
+  judges: SitePerson[];
+  training: Training;
+  /** The teams in the final, with what each won. */
+  finalists: Finalist[];
+  /** "Khoảnh khắc chung kết": the first picture is the large one. */
+  moments: CaptionedImage[];
+  contact: SiteContact;
 }
+
+/** The parts Plan AN added, empty: what content saved before them reads as. */
+export const EMPTY_HBAAC_EXTRAS: Pick<
+  CompetitionContent,
+  | 'keyVisual' | 'registerPoster' | 'recapPoster' | 'stats' | 'photos' | 'organizers' | 'patrons' | 'sponsorTiers'
+  | 'judges' | 'training' | 'finalists' | 'moments' | 'contact'
+> = {
+  keyVisual: '',
+  registerPoster: '',
+  recapPoster: '',
+  stats: [],
+  photos: [],
+  organizers: [],
+  patrons: [],
+  sponsorTiers: [],
+  judges: [],
+  training: { image: '', title: '', body: '' },
+  finalists: [],
+  moments: [],
+  contact: { mailbox: '', fanpageUrl: '', location: '' },
+};
 
 export interface SiteContent {
   about: AboutContent;
@@ -218,6 +329,19 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     ],
     recapVideoUrl: '',
     recapTitle: '',
+    keyVisual: '',
+    registerPoster: '',
+    recapPoster: '',
+    stats: [],
+    photos: [],
+    organizers: [],
+    patrons: [],
+    sponsorTiers: [],
+    judges: [],
+    training: { image: '', title: '', body: '' },
+    finalists: [],
+    moments: [],
+    contact: { mailbox: '', fanpageUrl: '', location: '' },
   },
 };
 

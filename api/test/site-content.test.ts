@@ -1,5 +1,5 @@
 import {
-  DEFAULT_SITE_CONTENT, registrationState, timelineState, vnDayMonth, vnNowString, vnTime,
+  DEFAULT_SITE_CONTENT, EMPTY_HBAAC_EXTRAS, registrationState, timelineState, vnDayMonth, vnNowString, vnTime,
 } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import {
@@ -136,5 +136,48 @@ describe('validation refuses what could break or abuse the public page', () => {
 
   it('refuses an unknown section', () => {
     expect(() => sanitizeSection('members' as never, {})).toThrow('không tồn tại');
+  });
+});
+
+describe('the HBAAC page parts (Plan AN)', () => {
+  const c = DEFAULT_SITE_CONTENT.competition;
+  const img = 'img/0123456789abcdef0123456789abcdef.webp';
+  const full = {
+    ...c,
+    keyVisual: img,
+    registerPoster: img,
+    recapPoster: img,
+    stats: [{ value: '325.000+', label: 'lượt xem' }],
+    photos: [{ image: img, caption: 'Toàn cảnh' }],
+    organizers: [{ image: img, caption: 'HBAC' }],
+    patrons: [{ name: 'FSS', image: img }],
+    sponsorTiers: [{ tier: 'Vàng', logos: [{ name: 'Upzi', image: img }, { name: 'Chưa có logo', image: '' }] }],
+    judges: [{ image: img, name: 'TS. A', title: 'Giảng viên' }],
+    training: { image: img, title: 'Forecasting 101', body: 'Online' },
+    finalists: [{ image: img, team: 'LGPT', award: 'Quán quân', schools: 'HUST' }],
+    moments: [{ image: img, caption: '' }],
+    contact: { mailbox: 'club@example.com', fanpageUrl: 'https://facebook.com/hbac', location: 'C9-410' },
+  };
+
+  it('keeps every part as given', () => {
+    expect(sanitizeCompetition(full)).toEqual(full);
+  });
+
+  it('reads content saved before these parts existed as empty', () => {
+    const older = Object.fromEntries(Object.entries(c).filter(([k]) => !(k in EMPTY_HBAAC_EXTRAS)));
+    expect(sanitizeCompetition(older)).toEqual({ ...older, ...EMPTY_HBAAC_EXTRAS });
+  });
+
+  it.each([
+    ['a URL instead of a library picture', { keyVisual: 'https://evil.example/x.png' }, 'thư viện'],
+    ['a key outside img/', { judges: [{ image: 'receipt/0123456789abcdef0123456789abcdef.jpg', name: 'A', title: '' }] }, 'thư viện'],
+    ['a judge without a picture', { judges: [{ image: '', name: 'A', title: '' }] }, 'chọn một ảnh'],
+    ['five stats', { stats: Array(5).fill({ value: '1', label: 'a' }) }, 'tối đa 4'],
+    ['ten moments', { moments: Array(10).fill({ image: img, caption: '' }) }, 'tối đa 9'],
+    ['a sponsor without a name', { sponsorTiers: [{ tier: 'Vàng', logos: [{ name: '', image: img }] }] }, 'không được để trống'],
+    ['a Fanpage on http', { contact: { mailbox: '', fanpageUrl: 'http://facebook.com/x', location: '' } }, 'https://'],
+    ['a broken address', { contact: { mailbox: 'not-an-address', fanpageUrl: '', location: '' } }, 'định dạng'],
+  ])('refuses %s', (_n, part, message) => {
+    expect(() => sanitizeCompetition({ ...full, ...part })).toThrow(message);
   });
 });
