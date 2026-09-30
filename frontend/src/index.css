@@ -213,11 +213,18 @@
     min-height: 100vh;
     min-height: 100dvh;
   }
-  /* The home hero: the screen below the 4rem header. svh is the height with
-     the mobile browser's toolbars showing, so it never spills past them. */
+  /* The home hero: the screen below the header (4rem, 76px from md, as on the
+     HBAAC page). svh is the height with the mobile browser's toolbars showing,
+     so it never spills past them. */
   .min-h-hero {
     min-height: calc(100vh - 4rem);
     min-height: calc(100svh - 4rem);
+  }
+  @media (min-width: 768px) {
+    .min-h-hero {
+      min-height: calc(100vh - 76px);
+      min-height: calc(100svh - 76px);
+    }
   }
 }
 

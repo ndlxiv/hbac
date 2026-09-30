@@ -10,7 +10,7 @@ import { revealDelay } from './motion';
  */
 
 /** One part per screen below the header, content centred; taller content grows. */
-const SCREEN = 'min-h-hero flex flex-col justify-center scroll-mt-16 py-8 md:py-20 md:[@media(max-height:800px)]:py-10';
+const SCREEN = 'min-h-hero flex flex-col justify-center scroll-mt-16 md:scroll-mt-[76px] py-8 md:py-20 md:[@media(max-height:800px)]:py-10';
 
 export interface Stat {
   value: string;

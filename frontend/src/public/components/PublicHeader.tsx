@@ -76,8 +76,10 @@ export function PublicHeader() {
   const current = onHome ? activeId : pathname.startsWith(publicPaths.news) ? 'news' : pathname === publicPaths.join ? 'join' : null;
 
   // A thin underline slides in on hover and stays under the current section.
+  // Sizes match the HBAAC page's header (Plan AO), so moving between the two
+  // pages keeps the logo, the menu and the button where they were.
   const navLink = (active: boolean) =>
-    `relative py-1 text-sm font-semibold transition-colors after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:rounded-full after:bg-brand-500 after:transition-transform after:duration-300 hover:text-brand-600 hover:after:scale-x-100 dark:hover:text-brand-400 ${
+    `relative py-1 text-[15px] font-semibold transition-colors after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:origin-left after:rounded-full after:bg-brand-500 after:transition-transform after:duration-300 hover:text-brand-600 hover:after:scale-x-100 dark:hover:text-brand-400 ${
       active ? 'text-brand-600 after:scale-x-100 dark:text-brand-400' : 'text-slate-600 after:scale-x-0 dark:text-slate-300'
     }`;
 
@@ -89,14 +91,14 @@ export function PublicHeader() {
           : 'border-transparent bg-transparent'
       }`}
     >
-      <div className="mx-auto flex h-16 w-full max-w-[1328px] items-center justify-between px-4 md:px-6">
+      <div className="mx-auto flex h-16 w-full max-w-[1328px] items-center justify-between gap-4 px-4 md:h-[76px] md:px-6">
         <Link to={publicPaths.home} className="flex items-center gap-2.5">
-          <img src="/logo/ava.webp" alt="" width={36} height={36} decoding="async" className="h-9 w-9 rounded-full dark:hidden" />
-          <img src="/logo/ava-white.webp" alt="" width={36} height={36} decoding="async" className="hidden h-9 w-9 rounded-full dark:block" />
-          <span className="text-base font-bold tracking-tight text-slate-800 dark:text-white">HBAC</span>
+          <img src="/logo/ava.webp" alt="" width={40} height={40} decoding="async" className="h-10 w-10 rounded-full dark:hidden" />
+          <img src="/logo/ava-white.webp" alt="" width={40} height={40} decoding="async" className="hidden h-10 w-10 rounded-full dark:block" />
+          <span className="text-lg font-bold tracking-tight text-slate-800 dark:text-white">HBAC</span>
         </Link>
 
-        <nav className="hidden items-center gap-6 md:flex">
+        <nav className="hidden items-center gap-6 md:flex lg:gap-8">
           {anchors.map((a) => (
             <NavTarget key={a.id} id={a.id} aria-current={current === a.id ? 'location' : undefined} className={navLink(current === a.id)}>
               {a.label}
@@ -113,7 +115,7 @@ export function PublicHeader() {
             to={token ? paths.portal : publicPaths.login}
             onPointerEnter={warmLogin}
             onFocus={warmLogin}
-            className="hidden items-center gap-1.5 rounded-xl bg-navy-900 px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 md:flex dark:bg-brand-600 dark:hover:bg-brand-700"
+            className="hidden h-11 items-center gap-1.5 rounded-full bg-navy-900 px-5 text-sm font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 md:flex dark:bg-brand-600 dark:hover:bg-brand-700"
           >
             <LogIn size={15} /> Đăng nhập
           </Link>
@@ -121,7 +123,7 @@ export function PublicHeader() {
             onClick={() => setOpen((v) => !v)}
             aria-label={open ? 'Đóng menu' : 'Mở menu'}
             aria-expanded={open}
-            className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 md:hidden dark:text-slate-300 dark:hover:bg-navy-800"
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 md:hidden dark:text-slate-300 dark:hover:bg-navy-800"
           >
             {open ? <X size={20} /> : <Menu size={20} />}
           </button>
