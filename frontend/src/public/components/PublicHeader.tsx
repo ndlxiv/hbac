@@ -18,6 +18,9 @@ function NavTarget({ id, ...rest }: { id: string } & Omit<React.AnchorHTMLAttrib
   return <Link to={to} {...rest} />;
 }
 
+const HBAAC_PILL =
+  'inline-flex h-9 items-center gap-2 rounded-full bg-gradient-to-r from-hbaac-hot to-hbaac-violet px-4 text-[15px] font-bold text-white shadow-[0_0_18px_rgba(255,62,165,0.35)] transition-[transform,box-shadow] duration-200 hover:scale-[1.04] hover:shadow-[0_0_24px_rgba(255,62,165,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hbaac-pink/60 focus-visible:ring-offset-2 motion-reduce:transition-none';
+
 /**
  * Header for the public site.
  *
@@ -104,7 +107,9 @@ export function PublicHeader() {
               {a.label}
             </NavTarget>
           ))}
-          <Link to={publicPaths.competition} className={navLink(pathname.startsWith(publicPaths.competition))}>
+          {/* The competition stands out in its own colours (Plan AO), the same in both themes. */}
+          <Link to={publicPaths.competition} className={HBAAC_PILL}>
+            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-white shadow-[0_0_6px_2px_rgba(255,255,255,0.7)] motion-safe:animate-pulse" />
             HBAAC
           </Link>
         </nav>
@@ -145,9 +150,10 @@ export function PublicHeader() {
             ))}
             <Link
               to={publicPaths.competition}
-              className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-navy-800"
+              className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-hbaac-hot to-hbaac-violet px-3 py-2.5 text-sm font-bold text-white"
             >
-              HBAAC
+              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-white shadow-[0_0_6px_2px_rgba(255,255,255,0.7)]" />
+              HBAAC · Cuộc thi phân tích dữ liệu
             </Link>
             <Link
               to={token ? paths.portal : publicPaths.login}
