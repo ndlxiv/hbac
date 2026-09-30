@@ -97,12 +97,14 @@ export const TurnstileBox = forwardRef<TurnstileHandle, { onReady?: (ready: bool
 
   // Space kept for the widget (65 px tall) so the button does not jump when it appears.
   // Cloudflare draws a 1 px light border inside its frame, which no style of ours can
-  // reach: the widget sits 1 px outside a rounded box that clips it, so the border is
-  // cut away and its logo and links stay whole.
+  // reach: the widget (always 300×65) sits 1 px outside a 298×63 rounded box that clips
+  // it, so the border is cut away and its logo and links stay whole. The box has a fixed
+  // size, and no line height, because the widget's frame is inline: the few pixels a
+  // line leaves under it had kept the bottom border inside the box.
   return turnstileSiteKey() ? (
     <div className="flex min-h-[63px] justify-center">
-      <div className="overflow-hidden rounded-[10px]">
-        <div ref={el} data-testid="turnstile" className="-m-px" />
+      <div className="h-[63px] w-[298px] overflow-hidden rounded-[10px]">
+        <div ref={el} data-testid="turnstile" className="-m-px text-[0px] leading-[0]" />
       </div>
     </div>
   ) : null;
