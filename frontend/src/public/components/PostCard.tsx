@@ -57,7 +57,7 @@ export function PostCard({ post, priority = false, heading: Heading = 'h3' }: { 
           >
             {POST_CATEGORY_LABELS[post.category]}
           </span>
-          <span className="flex items-center gap-1 text-xs text-slate-500">
+          <span className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
             <CalendarDays size={12} /> {formatPostDate(post.publishedAt)}
           </span>
         </div>

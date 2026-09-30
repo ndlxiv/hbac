@@ -188,7 +188,7 @@ export function FaqList({ items }: { items: Array<{ q: string; a: string }> }) {
         <details key={i} className="group rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800">
           <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-5 text-base font-bold text-slate-800 marker:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/60 dark:text-slate-100 [&::-webkit-details-marker]:hidden">
             {f.q}
-            <ChevronDown size={18} className="mt-0.5 shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-180" />
+            <ChevronDown size={18} className="mt-0.5 shrink-0 text-slate-500 dark:text-slate-400 transition-transform duration-200 group-open:rotate-180" />
           </summary>
           <p className="faq-body -mt-1 px-5 pb-5 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{f.a}</p>
         </details>

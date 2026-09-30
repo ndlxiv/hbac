@@ -69,7 +69,7 @@ export function ArticleView({ post }: { post: ArticleData }) {
         {post.title}
       </h1>
 
-      <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-slate-500">
+      <div className="mt-4 flex flex-wrap items-center gap-4 text-sm text-slate-500 dark:text-slate-400">
         <span className="flex items-center gap-1.5">
           <CalendarDays size={14} /> {post.publishedAt ? formatPostDate(post.publishedAt) : 'Chưa đăng'}
         </span>

@@ -28,7 +28,7 @@ export function Pagination({ page, pages, hrefFor }: { page: number; pages: numb
       </li>
       {items.map((it, i) =>
         it === 'gap' ? (
-          <li key={`gap-${i}`} aria-hidden className="px-1 text-slate-500">…</li>
+          <li key={`gap-${i}`} aria-hidden className="px-1 text-slate-500 dark:text-slate-400">…</li>
         ) : (
           <li key={it}>
             {it === page ? (

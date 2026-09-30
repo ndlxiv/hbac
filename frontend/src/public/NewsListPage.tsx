@@ -93,7 +93,7 @@ export function NewsListPage() {
       </div>
 
       {!isPending && posts.length === 0 && (
-        <div className="flex flex-col items-center gap-3 py-20 text-slate-500">
+        <div className="flex flex-col items-center gap-3 py-20 text-slate-500 dark:text-slate-400">
           <Inbox size={36} strokeWidth={1.5} />
           <p className="text-sm">Chưa có bài viết nào trong mục này.</p>
         </div>

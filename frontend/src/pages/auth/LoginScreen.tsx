@@ -192,7 +192,7 @@ export function LoginScreen() {
             <div>
               <label htmlFor="login-email" className={ui.label}>Email</label>
               <div className="relative">
-                <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                 <input
                   id="login-email"
                   name="email"
@@ -210,7 +210,7 @@ export function LoginScreen() {
             <div>
               <label htmlFor="login-password" className={ui.label}>Mật khẩu</label>
               <div className="relative">
-                <Lock size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                <Lock size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                 <input
                   id="login-password"
                   name="password"
@@ -227,7 +227,7 @@ export function LoginScreen() {
                   onClick={() => setShowPwd((s) => !s)}
                   aria-label={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                   title={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 transition-colors hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:text-slate-200"
+                  className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 dark:text-slate-400 transition-colors hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:text-slate-200"
                 >
                   {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
@@ -320,7 +320,7 @@ export function LoginScreen() {
             {step === 1 ? (
               <>
                 <div className="relative">
-                  <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                  <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                   <input
                     type="email"
                     value={email}
@@ -362,7 +362,7 @@ export function LoginScreen() {
                 <button
                   onClick={() => void doRequestCode()}
                   disabled={busy || cooldown > 0 || !human}
-                  className="w-full text-center text-xs font-medium text-slate-500 hover:text-slate-600 dark:hover:text-slate-200"
+                  className="w-full text-center text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                 >
                   {cooldown > 0 ? `Gửi lại mã sau ${cooldown}s` : 'Gửi lại mã'}
                 </button>
@@ -381,7 +381,7 @@ export function LoginScreen() {
         )}
         <Link
           to={publicPaths.home}
-          className="block text-center text-xs font-medium text-slate-500 hover:text-slate-600 dark:hover:text-slate-200"
+          className="block text-center text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
         >
           ← Về trang chủ HBAC
         </Link>

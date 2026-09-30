@@ -43,7 +43,7 @@ export function About() {
                       <p className="mt-2 font-display text-2xl font-extrabold text-slate-900 dark:text-white">
                         <CountUp value={s.value} />
                       </p>
-                      <p className="text-xs text-slate-500">{s.label}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{s.label}</p>
                     </div>
                   );
                 })
