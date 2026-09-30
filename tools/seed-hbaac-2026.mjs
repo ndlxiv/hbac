@@ -102,12 +102,12 @@ const extras = {
   rulesUrl: '',
   closingNote:
     'Đêm chung kết cuộc thi học thuật đầu tiên của HBAC đã diễn ra tối 29/05 tại Hội trường B1. Cảm ơn các đội, giám khảo và nhà tài trợ. Hẹn gặp lại ở mùa sau!',
-  summaryUrl: '',
+  summaryUrl: 'https://www.facebook.com/share/p/1BPLjmQbFd/',
   albumUrl: '',
   prizeImage: img('trophy.jpg'),
   keyVisual: img('hero-chess.jpg'),
   registerPoster: img('poster-register.jpg'),
-  recapPoster: img('video-poster.jpg'),
+  recapPoster: img('final-hall.jpg'),
   stats: [
     { value: '325.000+', label: 'lượt xem' },
     { value: '4.300+', label: 'lượt tương tác' },
