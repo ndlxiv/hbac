@@ -1,0 +1,54 @@
+import type { LucideIcon } from 'lucide-react';
+
+export interface TabItem<K extends string> {
+  key: K;
+  label: string;
+  /** A shorter label for phones, when the full one would wrap. */
+  short?: string;
+  icon?: LucideIcon;
+  count?: number;
+}
+
+/**
+ * The one tab bar of the member area (Plan AW): a segmented control, as wide as
+ * its tabs from a tablet up, the whole width (scrolling sideways if it must)
+ * on a phone. Labels never wrap.
+ */
+export function Tabs<K extends string>({ items, value, onChange, label, className = '' }: {
+  items: ReadonlyArray<TabItem<K>>;
+  value: K;
+  onChange: (key: K) => void;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className={`no-scrollbar flex w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800 sm:inline-flex sm:w-auto ${className}`}>
+      {items.map(({ key, label: text, short, icon: Icon, count }) => {
+        const on = value === key;
+        return (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            onClick={() => onChange(key)}
+            className={`flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 sm:flex-none sm:px-4 ${
+              on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            {Icon && <Icon size={15} className="shrink-0" />}
+            {short ? (
+              <>
+                <span className="sm:hidden">{short}</span>
+                <span className="hidden sm:inline">{text}</span>
+              </>
+            ) : (
+              text
+            )}
+            {count !== undefined && <span className={`tabular-nums ${on ? 'text-brand-500' : 'text-slate-400'}`}>{count}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
