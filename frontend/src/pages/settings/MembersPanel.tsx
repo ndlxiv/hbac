@@ -346,8 +346,9 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
         </span>
       </div>
 
-      {/* Desktop: table. Scrolls with the page: a second scrollbar inside a scrolling page is the "not smooth" part. */}
-      <div className="hidden rounded-xl border border-slate-100 dark:border-navy-700 sm:block">
+      {/* From lg: table. Scrolls with the page: a second scrollbar inside a scrolling page is the "not smooth" part.
+          Below lg the cards: a tablet's 628 px could not hold the five columns with real names and roles (02/10/2026). */}
+      <div className="hidden rounded-xl border border-slate-100 dark:border-navy-700 lg:block">
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-navy-900 dark:text-slate-400">
             <tr>
@@ -399,7 +400,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
       </div>
 
       {/* Mobile: card list */}
-      <div className="space-y-2 sm:hidden">
+      <div className="space-y-2 lg:hidden">
         {rows.length > 0 && (
           <label className="flex min-h-11 items-center gap-3 px-3 text-sm font-medium text-slate-600 dark:text-slate-300">
             <TriCheckbox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />
