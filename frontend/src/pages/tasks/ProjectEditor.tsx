@@ -61,7 +61,10 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
   onSaved?: (p: Project) => void;
 }) {
   const { member } = useAuth();
-  const { data: appData } = useAppData();
+  const { data: appData, dataUpdatedAt } = useAppData();
+  // A reload shows the tab's copy of the app data while it is read again (Plan AU 1):
+  // whole Ban are added only from a confirmed list, never from that copy.
+  const teamsConfirmed = dataUpdatedAt > 0;
   const avatarOf = useAvatarOf();
   const save = useSaveProject();
   const del = useDeleteProject();
@@ -275,6 +278,8 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
                     <select
                       aria-label="Thêm cả ban"
                       value=""
+                      disabled={!teamsConfirmed}
+                      title={teamsConfirmed ? undefined : 'Đang cập nhật danh sách ban…'}
                       onChange={(e) => e.target.value && addTeam(Number(e.target.value))}
                       className={`${ui.fieldBox} w-40 shrink-0 pl-3 pr-9 font-semibold`}
                     >
