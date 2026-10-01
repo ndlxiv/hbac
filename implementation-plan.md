@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan AU:** Bớt request và lượt gọi D1 cho thao tác hằng ngày của thành viên: đăng nhập, chạy ngầm khi để yên, sau mỗi thao tác, trang Duyệt (yêu cầu 01/10/2026, CHỜ DUYỆT)
 - **Plan AT:** Hộp chi tiết task dễ dùng hơn: bố cục theo kiểu Jira, Linear, OpenProject (nội dung và hoạt động bên trái, thuộc tính bên phải), sửa tại chỗ thay vì mở hộp thứ hai, hoạt động gọn hơn, điện thoại có tab (yêu cầu 01/10/2026, ĐÃ DUYỆT, ĐÃ LÀM cả 4 mục, mỗi mục một commit, nhánh `feat/task-roles`, chưa lên staging; chưa thêm lọc Bình luận / Lịch sử, Plan P vẫn tạm dừng)
 - **Plan AS:** Vai trò chuẩn theo sơ đồ tổ chức 2026, ai tạo dự án, ai thêm task, quyền chi quỹ (yêu cầu 01/10/2026, ĐÃ DUYỆT: thêm task phương án A, quyền `projects.create`, vai trò Gửi mail cấp tạm; ĐÃ LÀM mục 1, 2, nhánh `feat/task-roles`, migration 0033, lên staging 01/10 và đã chạy `tools/org-setup.mjs` trên staging; `fund.pay` theo Plan AR)
 - **Plan AR:** Siết chặt hoá đơn: không tự mở, tự duyệt khoản có lợi cho mình; sổ nợ không lệch khi huỷ, hoàn tác; giới hạn ngày, số tiền; gỡ kẹt khi người ứng bị khoá (yêu cầu 01/10/2026, ĐANG BÀN: đã chốt phương án (c) và tách quyền chi quỹ; chia vai trò ở Plan AS)
@@ -48,6 +49,52 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AU: Bớt request, bớt lượt gọi D1 (CHỜ DUYỆT)
+
+Anh yêu cầu 01/10/2026: tối ưu request và đảm bảo hệ thống mượt trên các thao tác của người dùng, test kỹ hiệu năng.
+
+## Đo hiện trạng (local, 01/10/2026; script `perf.mjs`, `smooth.mjs` trong scratchpad)
+
+**Độ mượt khi bấm đã tốt**: CPU chậm 4 lần, mọi thao tác trong khu thành viên phản hồi 5–330 ms (mở bảng 198–327 ms, mở task 99–115 ms, chuyển trang dưới 35 ms), không có long task. Phần đáng làm là **số request** (mỗi request trên mạng thật thêm khoảng 100–300 ms) và **số lượt gọi D1** mỗi request.
+
+| Thao tác | Request | Vấn đề |
+|---|---|---|
+| Đăng nhập → màn đầu | 8 | `app-data` đã trả kèm lúc đăng nhập nhưng bị bỏ đi và tải lại; `approvals/counts` 2 lần |
+| Tải lại trang chủ thành viên | 7 | `counts` 2 lần (lần hai do kênh live nối lại) |
+| Mở trang Duyệt | 6 | 6 request riêng, mỗi cái một lượt kiểm phiên; sau mỗi lần duyệt tải lại khoảng 6 cái |
+| Gửi bình luận, sửa task | 2 | Mỗi lần tải lại `counts` dù bình luận không đổi số đếm |
+| Để yên 10 phút, trang chủ | 9 | `counts` ×5, `me` ×2, `live/ticket` ×2: khoảng 54 request/giờ mỗi người |
+| Để yên 10 phút, bảng Công việc | 16 | thêm `tasks` ×7: khoảng 96 request/giờ |
+
+Đọc code (agent) thấy thêm: request đã huỷ vẫn chạy tới server (transport không truyền `signal` cho `fetch`); một thông báo về tiền làm tải lại hồ sơ và tải lại cả ảnh minh chứng đang hiện; bấm một thông báo đã đọc tải lại cả hộp thư; task đang mở tự hỏi lại dù bảng đã hỏi cùng một câu; `getBillDetail` 4 lượt D1 nối tiếp, `getAppData` 5 lượt; trang chủ thành viên tải cả danh sách thành viên chỉ để đọc một cấu hình; `getPendingBills` sẽ lỗi khi quá 99 bill chờ duyệt (cùng loại lỗi 100 tham số đã sửa ở `98d47be`).
+
+## Làm gì (mỗi mục một commit)
+
+1. **Khởi động**: dùng luôn `app-data` trả về lúc đăng nhập; kênh live nối lại chỉ đọc lại khi dữ liệu cũ hơn lúc bắt đầu nối; truyền `signal` cho `fetch` để request bị thay thế thật sự huỷ. Đích: đăng nhập 8 → 5 request, tải lại 7 → 5.
+2. **Chạy ngầm**: bỏ vòng hỏi `me` 5 phút (gộp "phiên bản quyền" vào `counts`, chỉ đọc lại hồ sơ khi số này đổi); vé kênh live chỉ xin khi cần nối; task đang mở không tự hỏi riêng nữa, theo bảng. Đích: để yên 10 phút trang chủ 9 → 3–5, bảng 16 → 8–10.
+3. **Sau mỗi thao tác**: bình luận không tải lại `counts`; bấm thông báo sửa thẳng trong bộ nhớ (server đã trả số chưa đọc); thông báo về tiền chỉ làm mới đúng phần liên quan, không tải lại hồ sơ và ảnh minh chứng.
+4. **Trang Duyệt một request**: action mới `getApprovalsView` đọc cả 6 phần trong một `db.batch`; duyệt, xác nhận trả về phần đã đổi để màn sửa thẳng; `getPendingBills` không còn mỗi bill một tham số. Đích: mở trang 6 → 1 request, 12 → 2 lượt D1.
+5. **Gộp lượt gọi D1** trên server: `getBillDetail` 4 → 2, `getAppData` 5 → 1 batch, `getTask` 3 → 2, `markNotificationsRead` và `listMyNotifications` 2 → 1; trang chủ thành viên nhận ngưỡng quá hạn kèm `getMyDebts`, không tải `app-data` chỉ vì nó.
+
+Chưa làm trong plan này: ảnh minh chứng thu nhỏ (đang tải nguyên ảnh dạng base64), cần đổi cách lưu.
+
+## Kiểm thử
+
+- Chạy lại `perf.mjs` và `smooth.mjs`, bảng trước / sau cho từng thao tác; chạy lại toàn bộ bộ kiểm đã có (`multi.mjs` 41, `inline.mjs` 24, `as-rules`, `as-projects`, `at3`, `at4`) và test API, giao diện.
+- Test mới cho `getApprovalsView` (đúng quyền: người duyệt, người ứng, người nợ thấy đúng phần của mình) và cho việc gộp batch.
+- Đo trên staging (độ trễ thật tới D1): cần một tài khoản thử trên staging. Em đề xuất tạo `perf@hbac.test` chỉ trên staging, vai trò như thành viên thường, xoá sau khi đo.
+
+## Công sức
+
+- Khoảng 1 ngày. Một action mới (`getApprovalsView`), không migration.
+
+## Cần anh chốt
+
+1. Làm cả 5 mục, hay ưu tiên mục nào trước (em đề xuất 1, 2, 3 trước: rẻ, lợi cho mọi người mỗi ngày).
+2. Cho tạo tài khoản thử `perf@hbac.test` trên staging để đo độ trễ thật.
 
 ---
 
