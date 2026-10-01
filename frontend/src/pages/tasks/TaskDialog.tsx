@@ -15,6 +15,7 @@ import { useCommentTask, useDeleteTask, useTask, useTasks } from '../../services
 import { Avatar } from '../../components/ui/Avatar';
 import { useAvatarOf } from '../../services/queries';
 import type { HeldDetail } from '../../lib/task-changes';
+import { activityTime, draftKey, groupActivity, readDraft, writeDraft } from './task-activity';
 import { dueState, vnToday } from './task-board';
 import { Avatars, STATUS_PILL } from './TaskBits';
 import { AssigneesField, DescriptionField, DueField, LinksField, PriorityField, TitleField, useTaskPatch } from './TaskInline';
@@ -59,11 +60,20 @@ function eventLook(a: TaskActivity): { icon: LucideIcon; tint: string; what: str
  * avatar for a comment, an icon for an event), a header line, and an optional
  * body box, so names, text and boxes line up down the whole list.
  */
-function ActivityLine({ a }: { a: TaskActivity }) {
+function ActivityLine({ a, continued }: { a: TaskActivity; continued: boolean }) {
   const avatarOf = useAvatarOf();
   const comment = a.kind === 'comment';
   const look = comment ? null : eventLook(a);
   const body = comment || (a.kind === 'status' && a.body) ? a.body : '';
+  // A comment right after the same person's last one: only its text (Plan AT 3).
+  if (continued) {
+    return (
+      <li data-testid="task-comment" data-continued="1" className="-mt-2 flex gap-3" title={activityTime(a.at)}>
+        <span className="w-7 shrink-0" />
+        <p className="min-w-0 flex-1 whitespace-pre-wrap break-words rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700 dark:bg-navy-900/60 dark:text-slate-200">{body}</p>
+      </li>
+    );
+  }
   return (
     <li data-testid={comment ? 'task-comment' : 'task-event'} className="flex gap-3">
       {look ? (
@@ -77,7 +87,7 @@ function ActivityLine({ a }: { a: TaskActivity }) {
         <p className="flex min-h-7 flex-wrap items-center gap-x-1.5 text-sm text-slate-500 dark:text-slate-400">
           <span className="font-semibold text-slate-700 dark:text-slate-200">{a.by.fullName}</span>
           {look && <span>{look.what}</span>}
-          <span className="text-xs tabular-nums text-slate-400">{vnClock(a.at)}</span>
+          <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400" title={vnClock(a.at)}>{activityTime(a.at)}</span>
         </p>
         {body && (
           <p
@@ -116,7 +126,7 @@ function PendingLine({ c, onRetry, onDrop }: { c: Pending; onRetry: () => void; 
               </button>
             </>
           ) : (
-            <span className="text-xs text-slate-400">Đang gửi…</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">Đang gửi…</span>
           )}
         </p>
         <p
@@ -200,6 +210,15 @@ function MoreMenu({ items }: { items: Array<{ label: string; icon: LucideIcon; o
   );
 }
 
+/** The tab's own storage, or null where the browser refuses it (private mode, blocked site data). */
+const session = (): Storage | null => {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+};
+
 const SECTION = 'mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400';
 
 /** One task: details, links, the moves this member may make, and the timeline with a comment box. */
@@ -267,7 +286,13 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
       if (!handleAuthError(e)) toast.error(`Chưa xoá được: ${friendlyError(e)}`);
     },
   });
-  const [text, setText] = useState('');
+  // What was being typed comes back when the task is opened again (Plan AT 3).
+  const draft = draftKey(member?.memberId ?? '', t.id);
+  const [text, setTextState] = useState(() => readDraft(session(), draft));
+  const setText = (v: string) => {
+    setTextState(v);
+    writeDraft(session(), draft, v);
+  };
   const [pending, setPending] = useState<Pending[]>([]);
   const box = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -292,6 +317,18 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
   const actions = ACTIONS[t.status].filter((a) => canMove(t, a.to));
   // One layout in the DOM, the one that fits (as the board does).
   const wide = useMediaQuery('(min-width: 1024px)');
+  // Opening a task shows its latest news: the conversation starts at its end.
+  const atEnd = useRef(false);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (partial || atEnd.current || !wide || !el) return;
+    atEnd.current = true;
+    const toEnd = () => (el.scrollTop = el.scrollHeight);
+    toEnd();
+    // Once more after the frame: faces and wrapped lines settle the height late.
+    const f = requestAnimationFrame(() => requestAnimationFrame(toEnd));
+    return () => cancelAnimationFrame(f);
+  }, [partial, wide]);
   const due = dueState(t, vnToday());
 
   const run = async (to: TaskStatus) => {
@@ -458,8 +495,8 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
     <section>
       <h4 className={SECTION}>Hoạt động</h4>
       <ul className="space-y-3">
-        {detail.activity.map((a) => (
-          <ActivityLine key={a.id} a={a} />
+        {groupActivity(detail.activity).map(({ a, continued }) => (
+          <ActivityLine key={a.id} a={a} continued={continued} />
         ))}
         {pending.map((c) => (
           <PendingLine key={c.key} c={c} onRetry={() => retry(c)} onDrop={() => setPending((ps) => ps.filter((p) => p.key !== c.key))} />
