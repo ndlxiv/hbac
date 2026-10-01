@@ -546,6 +546,15 @@ làm, and once submitted it is the reviewers' (`canCreateTask`, `canEditTask`).
   is what notification links use.
 - Comments: Enter sends; Ctrl+Enter, Cmd+Enter or Shift+Enter start a new line;
   Enter during IME composition (Telex, VNI) never sends.
+- **The task dialog (Plan AT, 01/10/2026)** is laid out like Jira or OpenProject: from
+  `lg` the task and its conversation on the left (comment box under it, opened at the
+  latest line), status, moves and details on the right; on a phone two tabs, Chi tiết
+  and Hoạt động, with the moves at the bottom of the details. Fields are **edited where
+  they are shown** (`TaskInline.tsx`), each saving on its own through `updateTask`,
+  one at a time so two quick edits never overwrite each other; delete is in a "⋯" menu.
+  One person's comments within 5 minutes read as one, times read "11:41", "Hôm qua
+  11:41", "30/09, 11:41" (`task-activity.ts`, tested), and a half-typed comment is
+  kept per member and task for the tab's life (sessionStorage).
 
 ### Reimbursements and receipts (Plan R)
 
