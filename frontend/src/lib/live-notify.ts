@@ -34,13 +34,20 @@ export function popsUp(kind: string): boolean {
 }
 
 /**
- * Query-key prefixes a notification makes stale, beyond the inbox and the
- * counts (always): money for bill and payment news, one's own access for role
- * and membership news. Only queries on screen are read again.
+ * Query keys a notification makes stale, beyond the inbox and the counts
+ * (always, by the caller): the money lists for bill, payment and reimbursement
+ * news, one's own profile and the app data for role and membership news. Only
+ * queries on screen are read again.
+ *
+ * Narrow on purpose (Plan AU 3): not the counts again (read once already; two
+ * invalidations in one tick sent two requests), not the profile for money news,
+ * not ['bills'] (a receipt's bytes live under it and never change).
  */
 export function staleAfter(kind: string): ReadonlyArray<readonly string[]> {
-  if (/^(BILL_|PAYMENT_|DEBT_)/.test(kind)) return [['approvals'], ['me'], ['bills']];
-  if (/^(ROLE_|MEMBER_|GEN_)/.test(kind)) return [['me'], ['app-data']];
+  if (/^(BILL_|PAYMENT_|DEBT_|REIMBURSE)/.test(kind)) {
+    return [['approvals', 'bills'], ['approvals', 'payments'], ['approvals', 'reimbursements'], ['me', 'debts'], ['me', 'bills']];
+  }
+  if (/^(ROLE_|MEMBER_|GEN_)/.test(kind)) return [['me', 'profile'], ['app-data']];
   if (kind === 'ANNOUNCEMENT') return [['announcements']];
   return [];
 }

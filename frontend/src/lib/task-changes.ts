@@ -108,3 +108,10 @@ export function parseTaskLive(data: unknown): TaskLiveMessage | null {
 
 /** A refresh (a project changed) matters only to a board that does not have its revision yet. */
 export const refreshNeeded = (board: TaskBoard | undefined, rev: number) => !board?.cards || rev > board.rev;
+
+/** Whether a task change can move the nav's "tasks for me": its status or its people, or the task coming or going. */
+export function countsMayMove(change: TaskChange, before: { status: string; assignees: Array<{ memberId: string }> } | undefined): boolean {
+  if (change.kind !== 'task' || !before) return true;
+  const ids = (a: Array<{ memberId: string }>) => a.map((x) => x.memberId).sort().join(',');
+  return change.task.status !== before.status || ids(change.task.assignees) !== ids(before.assignees);
+}

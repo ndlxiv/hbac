@@ -1,15 +1,15 @@
 import type {
-  ActivityPeriod, AnnouncementInput, AppData, Me, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, AppData, AppNotification, Me, NotificationPage, PendingCounts, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
 import { qk } from './keys';
 import { readCachedAppData, writeCachedAppData } from '../lib/app-data-cache';
 import { every } from '../lib/jitter';
-import { applyToBoard, applyToDetail, fromCard, refreshNeeded, type HeldDetail } from '../lib/task-changes';
+import { applyToBoard, applyToDetail, countsMayMove, fromCard, refreshNeeded, type HeldDetail } from '../lib/task-changes';
 import { keepBoard, keepDetail, readKeptBoard, readKeptDetail } from '../lib/task-store';
 import { mediaKeyOf } from '../lib/image-upload';
 
@@ -326,11 +326,24 @@ function useInvalidateInbox() {
     ]);
 }
 
+/**
+ * Marking read changes nothing the page does not already know: the items are
+ * marked where they are held and the server's unread count goes into the bell,
+ * with no list read again (Plan AU 3; it used to reload every loaded page).
+ */
 export function useMarkNotificationsRead() {
-  const invalidate = useInvalidateInbox();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (ids: number[] | 'all') => api().markNotificationsRead(ids),
-    onSuccess: invalidate,
+    onSuccess: ({ unread }, ids) => {
+      // "Mark all" skips an announcement that asks for confirmation, as the server does.
+      const mark = (n: AppNotification) => ((ids === 'all' ? !n.requiresAck : ids.includes(n.id)) ? { ...n, read: true } : n);
+      qc.setQueryData<NotificationPage>(qk.notificationPreview, (p) => p && { ...p, unread, items: p.items.map(mark) });
+      qc.setQueriesData<InfiniteData<NotificationPage>>({ queryKey: ['notifications', 'feed'] }, (d) =>
+        d && { ...d, pages: d.pages.map((pg) => ({ ...pg, unread, items: pg.items.map(mark) })) },
+      );
+      qc.setQueryData<PendingCounts>(qk.pendingCounts, (c) => c && { ...c, unreadNotifications: unread });
+    },
   });
 }
 
@@ -525,11 +538,12 @@ function useInvalidateBill() {
   const qc = useQueryClient();
   return (billId: number) =>
     Promise.all([
-      qc.invalidateQueries({ queryKey: qk.billDetail(billId) }),
+      // The bill itself, not its receipts' bytes under the same prefix: a receipt never changes (Plan AU 3).
+      qc.invalidateQueries({ queryKey: qk.billDetail(billId), exact: true }),
+      // Covers the unsettled list too (['me', 'bills', 'unsettled']).
       qc.invalidateQueries({ queryKey: qk.myCreatedBills }),
       qc.invalidateQueries({ queryKey: qk.myDebts }),
       qc.invalidateQueries({ queryKey: qk.dashboard }),
-      qc.invalidateQueries({ queryKey: qk.unsettled }),
       qc.invalidateQueries({ queryKey: ['approvals'] }),
     ]);
 }
@@ -1143,6 +1157,7 @@ export function useApplyTaskChange() {
   return useCallback(
     (change: TaskChange, own = true): boolean => {
       let gap = false;
+      const before = change.kind === 'task' ? qc.getQueryData<TaskBoard>(qk.tasks)?.cards?.find((c) => c.id === change.task.id) : undefined;
       qc.setQueryData<TaskBoard>(qk.tasks, (b) => {
         if (!b) return b;
         const r = applyToBoard(b, change);
@@ -1159,7 +1174,9 @@ export function useApplyTaskChange() {
       // A missed change: the board and any open task are read again (one read, however many gaps arrive together).
       if (gap) void qc.invalidateQueries({ queryKey: qk.tasks }, { cancelRefetch: false });
       // Someone else's change leaves the nav count to its own 60 s poll: 40 open boards must not all ask at once.
-      if (own) void qc.invalidateQueries({ queryKey: qk.pendingCounts });
+      // One's own counts only when it can have moved (Plan AU 3): a task made or deleted, or its
+      // status or people changed. A comment or a new title cannot change "tasks for me".
+      if (own && countsMayMove(change, before)) void qc.invalidateQueries({ queryKey: qk.pendingCounts });
       return gap;
     },
     [qc],

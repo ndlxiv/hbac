@@ -22,10 +22,21 @@ describe('parseAppLive', () => {
 
 describe('staleAfter', () => {
   it('reads money again after bill and payment news, access after role news', () => {
-    expect(staleAfter('PAYMENT_APPROVED')).toContainEqual(['approvals']);
-    expect(staleAfter('BILL_NEW')).toContainEqual(['me']);
-    expect(staleAfter('ROLE_GRANTED')).toContainEqual(['app-data']);
+    expect(staleAfter('PAYMENT_APPROVED')).toContainEqual(['approvals', 'payments']);
+    expect(staleAfter('BILL_NEW')).toContainEqual(['me', 'debts']);
+    expect(staleAfter('REIMBURSED')).toContainEqual(['approvals', 'reimbursements']);
+    expect(staleAfter('ROLE_GRANTED')).toEqual([['me', 'profile'], ['app-data']]);
     expect(staleAfter('TASK_COMMENT')).toEqual([]);
+  });
+
+  it('never reads the counts twice, the profile for money news, or receipt bytes (Plan AU 3)', () => {
+    for (const k of ['BILL_NEW', 'PAYMENT_APPROVED', 'DEBT_REMINDER', 'REIMBURSED', 'ROLE_GRANTED']) {
+      const keys = staleAfter(k);
+      // ['approvals'] alone, ['me'] alone or ['bills'] would cover the counts, every 'me' query or receipts.
+      for (const wide of [['approvals'], ['me'], ['bills']]) expect(keys).not.toContainEqual(wide);
+      expect(keys).not.toContainEqual(['approvals', 'counts']);
+    }
+    expect(staleAfter('BILL_NEW')).not.toContainEqual(['me', 'profile']);
   });
 });
 

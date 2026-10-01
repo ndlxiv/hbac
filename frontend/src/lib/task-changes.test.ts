@@ -1,6 +1,6 @@
 import type { Task, TaskActivity, TaskBoard, TaskChange } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { applyToBoard, applyToDetail, cardOf, parseTaskLive, refreshNeeded, type HeldDetail } from './task-changes';
+import { applyToBoard, applyToDetail, cardOf, countsMayMove, parseTaskLive, refreshNeeded, type HeldDetail } from './task-changes';
 
 const person = (memberId: string, fullName: string) => ({ memberId, fullName });
 const task = (over: Partial<Task> = {}): Task => ({
@@ -128,5 +128,19 @@ describe('refreshNeeded', () => {
     expect(refreshNeeded(board(10), 11)).toBe(true);
     expect(refreshNeeded(board(11), 11)).toBe(false);
     expect(refreshNeeded(undefined, 3)).toBe(true);
+  });
+});
+
+describe('countsMayMove (Plan AU 3)', () => {
+  const task = (status: string, ids: string[]) => ({ status, assignees: ids.map((memberId) => ({ memberId })) });
+  const change = (status: string, ids: string[]) => ({ kind: 'task', rev: 2, task: task(status, ids), activity: null }) as unknown as TaskChange;
+  it('stays quiet for a comment, a title or a priority: the same status and people', () => {
+    expect(countsMayMove(change('doing', ['1', '2']), task('doing', ['2', '1']))).toBe(false);
+  });
+  it('reads again when the status or the people change, or the task comes or goes', () => {
+    expect(countsMayMove(change('review', ['1']), task('doing', ['1']))).toBe(true);
+    expect(countsMayMove(change('doing', ['1', '3']), task('doing', ['1']))).toBe(true);
+    expect(countsMayMove(change('todo', ['1']), undefined)).toBe(true);
+    expect(countsMayMove({ kind: 'deleted', rev: 3, taskId: 1, projectId: 1 } as unknown as TaskChange, task('todo', ['1']))).toBe(true);
   });
 });
