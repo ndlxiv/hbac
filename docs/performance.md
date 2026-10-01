@@ -57,7 +57,7 @@ deploy nếu vượt:
 
 | | Giới hạn |
 |---|---|
-| JS + CSS trang đầu (gzip) | 138 KB |
+| JS + CSS trang đầu (gzip) | 139 KB |
 | Mỗi chunk tải lười (gzip) | 40 KB |
 | Chunk `charts` / `markdown` | 115 / 40 KB |
 | Mỗi file trong `public/logo` | 120 KB |
@@ -75,6 +75,12 @@ HBAAC không đổi gì; mục HBAAC nổi bật trên menu (viên gradient, c�
 0,2 KB JS và 0,2 KB CSS; phần HBAAC trên trang chủ thêm khoảng 0,2 KB (chỗ tải lười và class
 Tailwind, vì CSS của cả app nằm chung một file). Code, font Michroma và hiệu ứng của phần
 HBAAC nằm trong chunk riêng (khoảng 1,7 KB gz), không vào trang đầu.
+
+01/10/2026: nâng từ 138 lên 139 KB (Plan AS, AQ 1b). Trước đó trang đầu đã ở 137,9 KB. Đo
+từng commit: quyền `projects.create` (tên và mô tả trong danh mục quyền, nằm ở trang đầu)
+thêm 0,1 KB; bố cục màn rộng của Công việc (hộp task cao theo màn, hai cột cho hộp sửa
+task và dự án) thêm 0,16 KB CSS, JS không đổi, vì class Tailwind của cả app nằm chung một
+file CSS.
 
 ## Quy tắc khi thêm tính năng
 
