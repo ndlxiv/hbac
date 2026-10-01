@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan AV:** Bảng Công việc không phình theo thời gian: chỉ tải việc đang chạy (chưa xong, hoặc xong trong 30 ngày), việc cũ xem khi cần; bớt dòng D1 đọc mỗi lần tải bảng (yêu cầu 01/10/2026, CHỜ DUYỆT)
 - **Plan AU:** Bớt request và lượt gọi D1 cho thao tác hằng ngày của thành viên: đăng nhập, chạy ngầm khi để yên, sau mỗi thao tác, trang Duyệt (yêu cầu 01/10/2026, ĐÃ DUYỆT mục 1–3, ĐÃ LÀM, mỗi mục một commit, lên staging 01/10; mục 4–5 chưa làm)
 - **Plan AT:** Hộp chi tiết task dễ dùng hơn: bố cục theo kiểu Jira, Linear, OpenProject (nội dung và hoạt động bên trái, thuộc tính bên phải), sửa tại chỗ thay vì mở hộp thứ hai, hoạt động gọn hơn, điện thoại có tab (yêu cầu 01/10/2026, ĐÃ DUYỆT, ĐÃ LÀM cả 4 mục, mỗi mục một commit, nhánh `feat/task-roles`, chưa lên staging; chưa thêm lọc Bình luận / Lịch sử, Plan P vẫn tạm dừng)
 - **Plan AS:** Vai trò chuẩn theo sơ đồ tổ chức 2026, ai tạo dự án, ai thêm task, quyền chi quỹ (yêu cầu 01/10/2026, ĐÃ DUYỆT: thêm task phương án A, quyền `projects.create`, vai trò Gửi mail cấp tạm; ĐÃ LÀM mục 1, 2, nhánh `feat/task-roles`, migration 0033, lên staging 01/10 và đã chạy `tools/org-setup.mjs` trên staging; `fund.pay` theo Plan AR)
@@ -49,6 +50,56 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AV: Bảng Công việc không phình theo thời gian (CHỜ DUYỆT)
+
+Anh yêu cầu 01/10/2026, sau khi bơm dữ liệu thử lên staging: tìm phương án tối ưu hợp lý nhất cho bảng Công việc.
+
+## Đo trên staging (502 task, 742 lượt giao người, 373 thành viên dự án)
+
+- Mỗi lần tải bảng đầy đủ (mở trang Công việc, hoặc lượt hỏi khi bảng đã đổi) trả về **mọi thẻ của mọi dự án**, kể cả việc xong từ lâu: 219 KB JSON, **12,5 KB khi nén** (Cloudflare tự nén gzip). Băng thông không phải vấn đề.
+- Cái tốn thật là **D1: khoảng 4.900 dòng đọc mỗi lần** (task 1.506, người được giao 2.226 vì đọc cả bảng dù task không được trả về, thành viên dự án 1.119). Hạn mức Free 5 triệu dòng đọc mỗi ngày, dùng chung với production.
+  - Kênh live chạy bình thường: lượt hỏi định kỳ thường trả "không đổi" (1 dòng), rẻ.
+  - Mở trang Công việc, hoặc tải lại sau khi bảng đã đổi: mỗi lần một lượt đầy đủ. 30 người, mỗi người 20 lần một ngày, là khoảng 2,9 triệu dòng, và tăng theo số task.
+  - Kênh live sự cố: bảng hỏi 15 giây một lần, lượt nào cũng đầy đủ nếu có ai vừa sửa. 30 người mở bảng có thể đốt hết hạn mức đọc trong vòng một giờ.
+- **Giới hạn 1.000 thẻ** (`LIMIT 1000`, mới cập nhật trước): quá 1.000 task, việc cũ nhất (kể cả việc chưa xong của dự án ít hoạt động) biến khỏi bảng.
+- Production hiện **0 task**: chưa gấp, nên làm trước khi CLB dùng nhiều.
+
+## Ba hướng
+
+| | A. Bảng chỉ chứa việc đang chạy | B. Đồng bộ từng phần (chỉ gửi thẻ đã đổi) | C. Tải theo từng dự án |
+|---|---|---|---|
+| Làm gì | Thẻ chưa xong, hoặc xong trong 30 ngày, của dự án chưa lưu trữ. Việc xong cũ hơn và dự án đã lưu trữ: tải khi mở | Cột `rev` cho từng task, bảng ghi task đã xoá; `listTasks(since)` trả các thẻ đổi sau phiên bản đang giữ | Bảng chỉ tải dự án đang xem và "Việc của tôi" |
+| Dòng đọc mỗi lượt đầy đủ | Theo số việc đang chạy (thường 100–300), không theo tổng | Lượt nhỏ khi có thay đổi; lần đầu vẫn đọc tất cả | Theo một dự án |
+| Giới hạn 1.000 | Hết (việc đang chạy không tới 1.000) | Vẫn còn ở lần tải đầu | Theo dự án |
+| Độ phức tạp, rủi ro | Thấp: đổi câu truy vấn, một action mới, nút "Xem việc xong cũ hơn" | Cao: migration, xoá, đổi thành viên dự án, lệch phiên bản là sai dữ liệu | Trung bình: bộ chọn dự án cần số đếm riêng, mất chuyển dự án tức thì (Plan AK) |
+| Cách các nền tảng làm | Jira, Trello, Linear: bảng ẩn việc xong cũ, xem trong lưu trữ hoặc lịch sử | Linear (sync engine riêng) | Jira (mỗi board một dự án) |
+
+**Em đề xuất A**: đúng chỗ đau (dòng đọc, giới hạn 1.000), giữ nguyên cách đồng bộ hiện có (phiên bản bảng, kênh live, nhớ trên trình duyệt), ít rủi ro nhất. B để sau, chỉ khi số việc đang chạy lớn lên thật.
+
+## Làm gì (mỗi mục một commit)
+
+1. **Bảng chỉ chứa việc đang chạy**: `listTaskRows` lấy thẻ `status != 'done'` hoặc `done_at` trong 30 ngày (ngưỡng ở `system_config` `TASK_BOARD_DONE_DAYS`, mặc định 30), của dự án chưa lưu trữ; người được giao chỉ của các thẻ đó; kèm số việc xong cũ hơn theo dự án (một `COUNT ... GROUP BY`). Chỉ mục mới (migration 0034) để D1 không quét cả bảng. Giới hạn nâng lên 2.000 và ghi cảnh báo vào nhật ký nếu chạm.
+2. **Xem việc cũ khi cần**: action mới `listProjectHistory(projectId, before)` (đọc được như bảng, phân trang 100); cột Hoàn thành có nút "Xem việc xong cũ hơn (n)"; mở dự án đã lưu trữ thì tải việc của nó theo cách này. Thẻ cũ được mở lại (Mở lại) thì vào bảng như mọi thay đổi.
+3. **Kênh live sự cố**: bảng hỏi 30 giây thay vì 15 giây, để giữ hạn mức đọc khi có sự cố.
+
+Không đổi: thống kê (tính trên server từ D1), "Việc của tôi", số đếm nav, quyền, kênh live.
+
+## Kiểm thử
+
+- Unit test: điều kiện "đang chạy" (ranh giới 30 ngày, giờ Việt Nam), gộp việc cũ vào cột Hoàn thành, thẻ mở lại.
+- Đo lại trên staging với dữ liệu đã bơm: số dòng đọc mỗi lượt tải bảng (mục tiêu dưới 1.500 với dữ liệu hiện tại), dung lượng, thời gian; chạy lại toàn bộ bộ kiểm (122 trường hợp) và thử tải 30 người.
+
+## Công sức
+
+- Khoảng nửa ngày. Một action mới, migration 0034 chỉ thêm chỉ mục.
+
+## Cần anh chốt
+
+1. **Phương án A** (em đề xuất) hay B, C.
+2. **Ngưỡng 30 ngày** cho việc đã xong còn hiện trên bảng.
 
 ---
 
