@@ -2,7 +2,7 @@ import {
   canEditTask, friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type Project, type TaskActivity, type TaskStatus,
 } from '@hbac/contract';
 import {
-  Archive, ArrowRight, CalendarClock, Check, Eye, Flag, Loader2, MoreHorizontal, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
+  Archive, ArrowRight, CalendarClock, Check, Clock3, Eye, Flag, Loader2, MoreHorizontal, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/auth';
@@ -15,7 +15,7 @@ import { useCommentTask, useDeleteTask, useTask, useTasks } from '../../services
 import { Avatar } from '../../components/ui/Avatar';
 import { useAvatarOf } from '../../services/queries';
 import type { HeldDetail } from '../../lib/task-changes';
-import { activityTime, draftKey, groupActivity, readDraft, writeDraft } from './task-activity';
+import { activityTime, draftKey, groupActivity, readDraft, unconfirmed, writeDraft, type PendingComment } from './task-activity';
 import { dueState, vnToday } from './task-board';
 import { Avatars, STATUS_PILL } from './TaskBits';
 import { AssigneesField, DescriptionField, DueField, LinksField, PriorityField, TitleField, useTaskPatch } from './TaskInline';
@@ -68,14 +68,14 @@ function ActivityLine({ a, continued }: { a: TaskActivity; continued: boolean })
   // A comment right after the same person's last one: only its text (Plan AT 3).
   if (continued) {
     return (
-      <li data-testid="task-comment" data-continued="1" className="-mt-2 flex gap-3" title={activityTime(a.at)}>
+      <li data-testid="task-comment" data-continued="1" className="-mt-2 flex gap-3 pr-4" title={activityTime(a.at)}>
         <span className="w-7 shrink-0" />
         <p className="min-w-0 flex-1 whitespace-pre-wrap break-words rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700 dark:bg-navy-900/60 dark:text-slate-200">{body}</p>
       </li>
     );
   }
   return (
-    <li data-testid={comment ? 'task-comment' : 'task-event'} className="flex gap-3">
+    <li data-testid={comment ? 'task-comment' : 'task-event'} className={`flex gap-3 ${comment ? 'pr-4' : ''}`}>
       {look ? (
         <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${look.tint}`}>
           <look.icon size={14} />
@@ -103,39 +103,59 @@ function ActivityLine({ a, continued }: { a: TaskActivity; continued: boolean })
   );
 }
 
-/** A comment of mine on its way (Plan AJ 2.1): shown at once, confirmed by the server, or kept with a way to retry. */
-type Pending = { key: number; body: string; failed: boolean };
-
-function PendingLine({ c, onRetry, onDrop }: { c: Pending; onRetry: () => void; onDrop: () => void }) {
+/**
+ * A comment of mine on its way (Plan AJ 2.1), drawn exactly as its confirmed line
+ * will be (same grouping, same box), so the swap is invisible; only a small clock
+ * outside the box says it is still being sent. Refused, it turns red with a way to retry.
+ */
+function PendingLine({ c, continued, onRetry, onDrop }: { c: PendingComment; continued: boolean; onRetry: () => void; onDrop: () => void }) {
   const { member } = useAuth();
   const avatarOf = useAvatarOf();
+  const box = (
+    <div className="relative">
+      <p
+        className={`whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm text-slate-700 dark:text-slate-200 ${
+          c.failed ? 'bg-rose-50 dark:bg-rose-500/10' : 'bg-slate-50 dark:bg-navy-900/60'
+        }`}
+      >
+        {c.body}
+      </p>
+      {!c.failed && (
+        <Clock3 size={12} aria-label="Đang gửi" className="absolute -right-4 bottom-1 text-slate-400" />
+      )}
+    </div>
+  );
+  const failedLine = c.failed && (
+    <p className="mt-1 flex items-center gap-2 text-xs">
+      <span className="font-semibold text-rose-600 dark:text-rose-400">Chưa gửi được</span>
+      <button type="button" onClick={onRetry} className="-my-2 py-2 font-bold text-brand-600 hover:underline dark:text-brand-300">
+        Gửi lại
+      </button>
+      <button type="button" onClick={onDrop} className="-my-2 py-2 font-semibold text-slate-500 hover:underline dark:text-slate-400">
+        Bỏ
+      </button>
+    </p>
+  );
+  if (continued) {
+    return (
+      <li data-testid="task-comment-pending" data-failed={c.failed} data-continued="1" className="-mt-2 flex gap-3">
+        <span className="w-7 shrink-0" />
+        <div className="min-w-0 flex-1 pr-4">
+          {box}
+          {failedLine}
+        </div>
+      </li>
+    );
+  }
   return (
     <li data-testid="task-comment-pending" data-failed={c.failed} className="flex gap-3">
       <Avatar name={member?.fullName ?? ''} url={avatarOf(member?.memberId ?? '')} tint="bg-brand-600 text-white" />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 pr-4">
         <p className="flex min-h-7 flex-wrap items-center gap-x-1.5 text-sm text-slate-500 dark:text-slate-400">
           <span className="font-semibold text-slate-700 dark:text-slate-200">{member?.fullName}</span>
-          {c.failed ? (
-            <>
-              <span className="text-xs font-semibold text-rose-600 dark:text-rose-400">Chưa gửi được</span>
-              <button type="button" onClick={onRetry} className="-my-2 py-2 text-xs font-bold text-brand-600 hover:underline dark:text-brand-300">
-                Gửi lại
-              </button>
-              <button type="button" onClick={onDrop} className="-my-2 py-2 text-xs font-semibold text-slate-400 hover:underline">
-                Bỏ
-              </button>
-            </>
-          ) : (
-            <span className="text-xs text-slate-500 dark:text-slate-400">Đang gửi…</span>
-          )}
         </p>
-        <p
-          className={`mt-1 whitespace-pre-wrap break-words rounded-xl px-3 py-2 text-sm text-slate-700 dark:text-slate-200 ${
-            c.failed ? 'bg-rose-50 dark:bg-rose-500/10' : 'bg-slate-50 opacity-70 dark:bg-navy-900/60'
-          }`}
-        >
-          {c.body}
-        </p>
+        <div className="mt-1">{box}</div>
+        {failedLine}
       </div>
     </li>
   );
@@ -293,7 +313,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
     setTextState(v);
     writeDraft(session(), draft, v);
   };
-  const [pending, setPending] = useState<Pending[]>([]);
+  const [pending, setPending] = useState<PendingComment[]>([]);
   const box = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const sent = useRef(false);
@@ -317,8 +337,15 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
   const actions = ACTIONS[t.status].filter((a) => canMove(t, a.to));
   // One layout in the DOM, the one that fits (as the board does).
   const wide = useMediaQuery('(min-width: 1024px)');
+  // Mine on their way, until their confirmed lines are in: dropped in the very
+  // render that draws those lines, then forgotten (Plan AT 3, no flicker).
+  const me = member?.memberId ?? '';
+  const waiting = unconfirmed(detail.activity, pending, me);
+  useEffect(() => {
+    if (waiting.length !== pending.length) setPending(waiting);
+  }, [waiting.length, pending.length]);
   const [tab, setTab] = useState<'details' | 'activity'>('details');
-  const comments = detail.activity.filter((a) => a.kind === 'comment').length + pending.length;
+  const comments = detail.activity.filter((a) => a.kind === 'comment').length + waiting.length;
   // Opening a task shows its latest news: the conversation starts at its end.
   const atEnd = useRef(false);
   useLayoutEffect(() => {
@@ -352,11 +379,11 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
    */
   const post = async (body: string) => {
     const key = nextKey.current++;
+    const after = detail.activity.reduce((m, a) => Math.max(m, a.id), 0);
     sent.current = true;
-    setPending((ps) => [...ps, { key, body, failed: false }]);
+    setPending((ps) => [...ps, { key, body, failed: false, after }]);
     try {
       await comment.mutateAsync({ id: t.id, body });
-      setPending((ps) => ps.filter((p) => p.key !== key));
     } catch (e) {
       setPending((ps) => ps.map((p) => (p.key === key ? { ...p, failed: true } : p)));
       if (!handleAuthError(e)) toast.error(friendlyError(e));
@@ -369,7 +396,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
     setTab('activity');
     void post(body);
   };
-  const retry = (c: Pending) => {
+  const retry = (c: PendingComment) => {
     setPending((ps) => ps.filter((p) => p.key !== c.key));
     void post(c.body);
   };
@@ -504,9 +531,12 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
         {groupActivity(detail.activity).map(({ a, continued }) => (
           <ActivityLine key={a.id} a={a} continued={continued} />
         ))}
-        {pending.map((c) => (
-          <PendingLine key={c.key} c={c} onRetry={() => retry(c)} onDrop={() => setPending((ps) => ps.filter((p) => p.key !== c.key))} />
-        ))}
+        {waiting.map((c, i) => {
+          // Joined to the line above when that is mine too: a comment, confirmed or on its way.
+          const last = detail.activity[detail.activity.length - 1];
+          const continued = i > 0 || (last?.kind === 'comment' && last.by.memberId === me);
+          return <PendingLine key={c.key} c={c} continued={continued} onRetry={() => retry(c)} onDrop={() => setPending((ps) => ps.filter((p) => p.key !== c.key))} />;
+        })}
       </ul>
     </section>
   );

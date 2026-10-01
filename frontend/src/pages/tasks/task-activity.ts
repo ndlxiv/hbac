@@ -5,24 +5,46 @@ import type { TaskActivity } from '@hbac/contract';
  * without rendering.
  */
 
-/** Comments from one person this close together read as one message. */
-export const GROUP_GAP_MS = 5 * 60 * 1000;
-
 export interface TimelineLine {
   a: TaskActivity;
-  /** Same person's comment right after their last one: drawn without name and face again. */
+  /**
+   * The same person's comment right after their own: drawn under their name,
+   * without it again. Someone else's comment, or any event, in between brings the
+   * name back (decided 01/10/2026, as in a chat).
+   */
   continued: boolean;
 }
 
 export function groupActivity(list: readonly TaskActivity[]): TimelineLine[] {
   return list.map((a, i) => {
     const prev = list[i - 1];
-    const continued =
-      a.kind === 'comment' &&
-      prev?.kind === 'comment' &&
-      prev.by.memberId === a.by.memberId &&
-      Math.abs(Date.parse(a.at) - Date.parse(prev.at)) <= GROUP_GAP_MS;
-    return { a, continued };
+    return { a, continued: a.kind === 'comment' && prev?.kind === 'comment' && prev.by.memberId === a.by.memberId };
+  });
+}
+
+/** A comment of mine on its way: shown at once, until the server's own line for it arrives. */
+export interface PendingComment {
+  key: number;
+  body: string;
+  failed: boolean;
+  /** The newest timeline id when it was sent: its confirmed line comes after this. */
+  after: number;
+}
+
+/**
+ * The pending comments still to draw: one whose confirmed line is already in
+ * the timeline (mine, same text, newer than when it was sent) is left out, in
+ * the same render that draws that line, so the swap never shows two copies or
+ * a gap. Each confirmed line stands for one pending comment only.
+ */
+export function unconfirmed(activity: readonly TaskActivity[], pending: readonly PendingComment[], me: string): PendingComment[] {
+  const used = new Set<number>();
+  return pending.filter((p) => {
+    if (p.failed) return true;
+    const hit = activity.find((a) => !used.has(a.id) && a.kind === 'comment' && a.by.memberId === me && a.body === p.body && a.id > p.after);
+    if (!hit) return true;
+    used.add(hit.id);
+    return false;
   });
 }
 

@@ -1,35 +1,50 @@
 import type { TaskActivity } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { activityTime, draftKey, groupActivity, readDraft, writeDraft } from './task-activity';
+import { activityTime, draftKey, groupActivity, readDraft, unconfirmed, writeDraft } from './task-activity';
 
 const line = (id: number, who: string, at: string, kind: TaskActivity['kind'] = 'comment'): TaskActivity => ({
   id, kind, by: { memberId: who, fullName: who }, body: 'x', fromStatus: null, toStatus: null, at,
 });
 
 describe('groupActivity', () => {
-  it("joins one person's comments within 5 minutes", () => {
+  it("joins one person's comments however far apart, as in a chat", () => {
     const g = groupActivity([
       line(1, 'a', '2026-10-01T10:00:00+07:00'),
       line(2, 'a', '2026-10-01T10:04:59+07:00'),
-      line(3, 'a', '2026-10-01T10:09:59+07:00'),
+      line(3, 'a', '2026-10-03T08:00:00+07:00'),
     ]);
     expect(g.map((x) => x.continued)).toEqual([false, true, true]);
   });
 
-  it('starts again after a gap, another person or an event', () => {
+  it("brings the name back after someone else's comment or an event", () => {
     const g = groupActivity([
       line(1, 'a', '2026-10-01T10:00:00+07:00'),
-      line(2, 'a', '2026-10-01T10:05:01+07:00'),
-      line(3, 'b', '2026-10-01T10:05:30+07:00'),
-      line(4, 'b', '2026-10-01T10:06:00+07:00', 'status'),
-      line(5, 'b', '2026-10-01T10:06:30+07:00'),
+      line(2, 'b', '2026-10-01T10:01:00+07:00'),
+      line(3, 'a', '2026-10-01T10:02:00+07:00'),
+      line(4, 'a', '2026-10-01T10:03:00+07:00', 'status'),
+      line(5, 'a', '2026-10-01T10:04:00+07:00'),
+      line(6, 'a', '2026-10-01T10:05:00+07:00'),
     ]);
-    expect(g.map((x) => x.continued)).toEqual([false, false, false, false, false]);
+    expect(g.map((x) => x.continued)).toEqual([false, false, false, false, false, true]);
   });
+});
 
-  it('never continues an event', () => {
-    const g = groupActivity([line(1, 'a', '2026-10-01T10:00:00+07:00'), line(2, 'a', '2026-10-01T10:01:00+07:00', 'edit')]);
-    expect(g[1]!.continued).toBe(false);
+describe('unconfirmed', () => {
+  const sent = (key: number, body: string, after: number, failed = false) => ({ key, body, after, failed });
+  it('drops a pending comment once its own line is in, in that same render', () => {
+    const activity = [line(10, 'me', '2026-10-01T10:00:00+07:00'), { ...line(11, 'me', '2026-10-01T10:01:00+07:00'), body: 'chào' }];
+    expect(unconfirmed(activity, [sent(1, 'chào', 10)], 'me')).toEqual([]);
+  });
+  it('keeps it while the line is not there yet, or is older, or is someone else\'s', () => {
+    const older = [{ ...line(9, 'me', '2026-10-01T10:00:00+07:00'), body: 'chào' }];
+    expect(unconfirmed(older, [sent(1, 'chào', 10)], 'me')).toHaveLength(1);
+    const theirs = [{ ...line(11, 'b', '2026-10-01T10:00:00+07:00'), body: 'chào' }];
+    expect(unconfirmed(theirs, [sent(1, 'chào', 10)], 'me')).toHaveLength(1);
+  });
+  it('matches two identical comments one to one, and always keeps a failed one', () => {
+    const one = [{ ...line(11, 'me', '2026-10-01T10:00:00+07:00'), body: 'ok' }];
+    expect(unconfirmed(one, [sent(1, 'ok', 10), sent(2, 'ok', 10)], 'me').map((p) => p.key)).toEqual([2]);
+    expect(unconfirmed(one, [sent(1, 'ok', 10, true)], 'me')).toHaveLength(1);
   });
 });
 
