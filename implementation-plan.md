@@ -2,7 +2,8 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan AR:** Siết chặt hoá đơn: không tự mở, tự duyệt khoản có lợi cho mình; sổ nợ không lệch khi huỷ, hoàn tác; giới hạn ngày, số tiền; gỡ kẹt khi người ứng bị khoá (yêu cầu 01/10/2026, ĐANG BÀN: đã chốt phương án (c) và tách quyền chi quỹ; chờ danh sách thành viên kèm chức vụ để chia vai trò)
+- **Plan AS:** Vai trò chuẩn theo sơ đồ tổ chức 2026, ai tạo dự án, ai thêm task, quyền chi quỹ (yêu cầu 01/10/2026, CHỜ DUYỆT; vai trò và Ban đã áp trên staging bằng `tools/org-setup.mjs`)
+- **Plan AR:** Siết chặt hoá đơn: không tự mở, tự duyệt khoản có lợi cho mình; sổ nợ không lệch khi huỷ, hoàn tác; giới hạn ngày, số tiền; gỡ kẹt khi người ứng bị khoá (yêu cầu 01/10/2026, ĐANG BÀN: đã chốt phương án (c) và tách quyền chi quỹ; chia vai trò ở Plan AS)
 - **Plan AQ:** Hoàn thiện Công việc: bảng rộng hết màn, dự án gắn Ban, lọc theo Ban, người làm, hạn, ưu tiên (yêu cầu 01/10/2026, ĐÃ DUYỆT 01/10: Dự án ban bắt buộc thuộc một Ban, chọn Ban chỉ gợi ý thành viên; nhánh `feat/tasks-complete`)
 - **Plan AP:** Đàn cá heo HBAC bơi thành đàn, tương tác với chuột ở màn đầu trang chủ CLB, theo kiểu chimai.io (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: cá heo đặc xanh nhạt, đàn né chuột; ĐÃ LÀM, lên staging)
 - **Plan AO:** Trang chủ CLB cùng khung và kích cỡ với trang HBAAC, chuyển trang mượt, thêm phần giới thiệu HBAAC có nút sang trang cuộc thi, mục HBAAC trên menu nổi bật hơn (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: phần HBAAC giữa Hoạt động và Tin tức, header 76 px mọi trang công khai; ĐÃ LÀM cả 5 mục, mỗi mục một commit, lên staging; HBAC giữ màu xanh, chỉ phần của HBAAC mang màu HBAAC)
@@ -46,6 +47,61 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AS: Vai trò chuẩn, ai tạo dự án, ai thêm task (CHỜ DUYỆT)
+
+Anh yêu cầu 01/10/2026: Thủ quỹ là Trần Thị Minh Thư, dự phòng là Nguyễn Văn Lê Đạt, còn lại tự chia cho hợp lý; Trưởng ban và Phó ban đều tạo được Dự án ban; đề xuất ai được thêm task; viết script đưa cấu hình chuẩn lên staging.
+
+## Đã làm trên staging (01/10/2026)
+
+`tools/org-setup.mjs` (có test `tools/org-setup.test.mjs`) đọc sơ đồ tổ chức `assets/org/hbac-org-2026.csv` (ngoài git: chỉ Ban, họ tên, chức vụ, email), tìm tài khoản theo email rồi theo họ tên (trùng tên thì không đoán), và đặt:
+
+| Vai trò | Quyền | Ai giữ |
+|---|---|---|
+| Quản trị viên (hệ thống) | mọi quyền, kể cả cấu hình hệ thống, nhật ký, gửi link đặt lại mật khẩu | Nguyễn Đức Lâm, Nguyễn Văn Lê Đạt |
+| Ban Chủ nhiệm | mọi quyền trừ cấu hình hệ thống (và trừ 2 quyền chỉ của quản trị viên) | Chủ nhiệm, 3 Phó chủ nhiệm |
+| Thủ quỹ | duyệt bill, thống kê quỹ (thêm `fund.pay` khi có, Plan AR) | Trần Thị Minh Thư |
+| Trưởng ban | thống kê Ban mình, dự án (tạm `tasks.manage`), gửi thông báo | 3 Trưởng ban |
+| Phó ban | thống kê Ban mình, dự án (tạm `tasks.manage`) | 7 Phó ban |
+| Biên tập trang công khai | bài viết, nội dung trang, mail danh sách | Trưởng, Phó ban Truyền thông |
+| Phụ trách sự kiện | sự kiện và điểm danh, mail danh sách | Trưởng, Phó ban Đối ngoại & Sự kiện |
+| Phụ trách chuyên môn | tài liệu, sự kiện và điểm danh (buổi đào tạo) | Trưởng, Phó ban Chuyên môn |
+
+- Kết quả staging: khớp 69/69 người (60 theo email, 9 theo tên); cấp 25, thu hồi 4 (Quản trị viên của Nguyễn Huy Hoàng, Trần Thị Minh Thư, Nguyễn Anh Tùng, Nguyễn Thái Phong; nay họ có Ban Chủ nhiệm, Thủ quỹ, Trưởng ban); 69 người vào Ban (Chủ nhiệm 4, Chuyên môn 19, Đối ngoại & Sự kiện 31, Truyền thông 15). Chạy lần hai không đổi gì. Ghi `role_history` và một dòng log `ORG_SETUP`.
+- Không đụng vai trò ngoài bảng trên ("Gửi mail" trên staging), và không đổi Ban của 4 tài khoản không có trong sơ đồ.
+- Dự phòng thủ quỹ: Lê Đạt là Quản trị viên nên đã làm được mọi việc của Thủ quỹ (kể cả `fund.pay` sau này) mà không cần giữ thêm vai trò Thủ quỹ.
+
+## Vấn đề với cách tạm hiện nay
+
+`tasks.manage` là quyền quản lý **mọi** dự án (sửa, xoá task, duyệt, đổi thành viên, lưu trữ) chứ không riêng dự án Ban mình. Cho 10 Trưởng, Phó ban giữ nó thì Phó ban Truyền thông sửa được dự án của Ban Chuyên môn.
+
+## Làm gì (mỗi mục một commit)
+
+1. **Quyền mới `projects.create` ("Tạo dự án")**: tạo dự án, người tạo thành người quản lý dự án đó; không cho quyền gì trên dự án của người khác. `createProject` đổi từ `tasks.manage` sang `projects.create` (người có `tasks.manage` vẫn tạo được). Script đổi Trưởng ban, Phó ban sang `projects.create`; `tasks.manage` (quản lý mọi dự án) chỉ còn ở Ban Chủ nhiệm.
+2. **Ai thêm task** (em đề xuất phương án A, giống Trello, Asana, Jira, OpenProject với vai trò Member mặc định):
+   - **A. Mọi thành viên dự án thêm được task** và giao cho bất kỳ ai trong dự án (kể cả mình). Người tạo sửa, xoá task của mình khi task chưa sang Chờ duyệt. Duyệt sang Hoàn thành, trả lại, mở lại, sửa và xoá task của người khác vẫn chỉ người quản lý dự án. Người được giao được báo như hiện nay, nên giao bừa sẽ bị thấy ngay.
+   - B. Thành viên chỉ thêm task giao cho chính mình; giao cho người khác vẫn là quản lý. Chặt hơn nhưng thành viên không nhờ được nhau.
+   - C. Giữ như cũ: chỉ quản lý thêm task.
+   Luật nằm ở hàm thuần trong contract (`canCreateTask`, `canEditTask`), server và UI cùng dùng, có unit test.
+3. **`fund.pay`** theo Plan AR, script cấp cho Thủ quỹ.
+4. **Production**: chạy `node tools/org-setup.mjs production` (chỉ xem) để anh duyệt danh sách cấp, thu hồi; rồi `--apply --yes-production`. Trước đó ghi Time Travel bookmark. Production hiện có 7 Quản trị viên, sau khi chạy còn 2.
+
+## Kiểm thử
+
+- Unit test: `taskAccess` mới (thêm, sửa, xoá task theo người tạo, thành viên, quản lý, lưu trữ), `projects.create` không mở quyền trên dự án khác; test script (đã có, 6 test).
+- Local trước, rồi staging với các tài khoản theo từng vai trò.
+
+## Công sức
+
+- Mục 1 và 2 khoảng nửa ngày, migration không cần (quyền mới chỉ là tên trong danh mục).
+
+## Cần anh chốt
+
+1. **Ai thêm task: A, B hay C** (em đề xuất A).
+2. **Làm `projects.create`** để Trưởng, Phó ban không quản lý dự án của Ban khác (em đề xuất làm).
+3. Bảng vai trò ở trên có cần đổi gì không, và có xoá vai trò "Gửi mail" trên staging không.
 
 ---
 
@@ -111,7 +167,7 @@ Anh đã chốt 01/10/2026:
 **Anh đã chốt 01/10/2026:**
 - **Phương án (c):** bill có lợi cho chính người duyệt (họ tạo hoặc họ là người ứng) không bị chặn; mọi người duyệt khác được báo ngay trong app, kèm nút xem bill. Mục 1, 2 phía dưới đổi theo: báo thay vì chặn.
 - **Tách quyền chi quỹ:** quyền mới `fund.pay` ("Chi quỹ CLB") cho người cầm quỹ. Chỉ người giữ `fund.pay` bấm "đã hoàn" một khoản hoàn ứng, và luôn phải kèm minh chứng chuyển khoản. Người đó có thể trùng hoặc khác người duyệt.
-- **Chia vai trò theo danh sách thành viên kèm chức vụ:** chờ anh gửi file.
+- **Chia vai trò theo danh sách thành viên kèm chức vụ:** xem Plan AS.
 
 Anh yêu cầu 01/10/2026 sau bản phân tích luồng hoá đơn: những chỗ chưa chặt hoặc có thể cải tiến. Mỗi điểm dưới đây đã đối chiếu với code (`domain/bills.ts`, `approvals.ts`, `bill-edit.ts`, `reimburse.ts`).
 
