@@ -9,10 +9,12 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import {
   useAllPendingPayments, useApproveBill, useMyCreatedBills, usePendingBills, usePendingPayments,
-  useRejectBill, useReviewPayment, useSettlePayment, useUnsettledShares,
+  useReimbursements, useRejectBill, useReviewPayment, useSettlePayment, useUnsettledShares,
 } from '../../services/queries';
 import { ReimbursementsPanel } from './ReimbursementsPanel';
 import * as ui from '../../components/ui/styles';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Tabs, type TabItem } from '../../components/ui/Tabs';
 
 const STATUS_BADGE: Record<BillStatus, { label: string; cls: string }> = {
   PENDING_APPROVAL: { label: 'Chờ duyệt', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
@@ -33,6 +35,14 @@ const REIMBURSE_TAG = (
     <HandCoins size={11} /> Hoàn ứng
   </span>
 );
+
+type ApprovalTab = 'payments' | 'bills' | 'refunds' | 'unsettled' | 'others' | 'mine';
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">{children}</p>
+  );
+}
 
 export function Approvals() {
   const { can } = useAuth();
@@ -60,12 +70,30 @@ export function Approvals() {
   const [settleBusy, setSettleBusy] = useState<string | null>(null);
   const [openBillId, setOpenBillId] = useState<number | null>(null);
   // Notification links point here with ?bill=12: open that bill.
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const refunds = useReimbursements();
+  const [opening, setOpening] = useState<ApprovalTab | null>(null);
+  const pick = (k: ApprovalTab) => {
+    const next = new URLSearchParams(params);
+    next.set('tab', k);
+    next.delete('bill');
+    setParams(next, { replace: true });
+  };
   useEffect(() => {
     const id = Number(params.get('bill'));
     if (id) setOpenBillId(id);
   }, [params]);
   const settleMut = useSettlePayment();
+  const ready = !payments.isPending && !createdBills.isPending && !unsettled.isPending && (!approver || (!bills.isPending && !refunds.isPending && !allPayments.isPending));
+  useEffect(() => {
+    if (!ready || opening) return;
+    const work: Array<[ApprovalTab, number]> = [
+      ['payments', payments.data?.length ?? 0],
+      ['unsettled', unsettled.data?.length ?? 0],
+      ...(approver ? ([['bills', bills.data?.length ?? 0], ['refunds', refunds.data?.length ?? 0]] as Array<[ApprovalTab, number]>) : []),
+    ];
+    setOpening(work.find(([, n]) => n > 0)?.[0] ?? 'payments');
+  }, [ready, opening, approver, payments.data, bills.data, refunds.data, unsettled.data]);
 
   const handleBill = async (billId: string, approve: boolean) => {
     let reason: string | undefined;
@@ -131,7 +159,8 @@ export function Approvals() {
     }
   };
 
-  if (loading) {
+  // Without a tab in the address, wait for every list so the opening tab is chosen once.
+  if (loading || (!params.get('tab') && !opening)) {
     return (
       <div className={`${ui.page.manage} animate-pulse space-y-3`}>
         <div className="h-24 rounded-2xl bg-slate-200 dark:bg-navy-800" />
@@ -149,21 +178,36 @@ export function Approvals() {
   const billList = bills.data ?? [];
   const createdList = createdBills.data ?? [];
   const unsettledList = unsettled.data ?? [];
+  const refundCount = refunds.data?.length ?? 0;
+
+  // One tab per kind of work (Plan AW), each with its count, the most used first
+  // (production, 02/10/2026: 422 shares to confirm for 15 bills, no reimbursement yet);
+  // "Chờ người khác" is only to watch, so last.
+  const tabs: Array<TabItem<ApprovalTab>> = [
+    { key: 'payments', label: 'Thanh toán chờ duyệt', short: 'Thanh toán', count: paymentList.length },
+    { key: 'unsettled', label: 'Chưa thu', count: unsettledList.length },
+    ...(approver ? [{ key: 'bills' as const, label: 'Bill chờ duyệt', short: 'Bill', count: billList.length }] : []),
+    { key: 'mine', label: 'Bill tôi tạo', short: 'Của tôi', count: createdList.length },
+    ...(approver ? [
+      { key: 'refunds' as const, label: 'Quỹ cần hoàn', short: 'Hoàn quỹ', count: refundCount },
+      { key: 'others' as const, label: 'Chờ người khác', short: 'Người khác', count: othersPending.length },
+    ] : []),
+  ];
+  const asked = tabs.find((t) => t.key === params.get('tab'))?.key;
+  // Without a choice in the address, the first tab with work in it, picked once:
+  // approving the last item must not make the screen jump to another tab.
+  const tab: ApprovalTab = asked ?? opening ?? 'payments';
 
   return (
-    <div className={`${ui.page.manage} space-y-5`}>
-      <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-        <ClipboardCheck size={20} className="text-brand-600 dark:text-brand-400" /> Duyệt
-      </h2>
+    <div className={`${ui.page.manage} ${ui.stack}`} data-testid="approvals-page">
+      <PageHeader icon={ClipboardCheck} title="Duyệt" />
+      <Tabs label="Mục duyệt" items={tabs} value={tab} onChange={pick} />
 
-      <div className="space-y-3">
-        <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">
-          Thanh toán chờ bạn duyệt ({paymentList.length})
-        </h3>
+      {tab === 'payments' && (
+      <div className="space-y-3" data-testid="approvals-payments">
+        <p className="text-xs text-slate-500 dark:text-slate-400">Thành viên báo đã chuyển tiền vào tài khoản của bạn: kiểm tra rồi duyệt.</p>
         {paymentList.length === 0 && (
-          <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">
-            Không có khoản nào chờ bạn duyệt
-          </p>
+          <Empty>Không có khoản nào chờ bạn duyệt</Empty>
         )}
         {paymentList.map((p) => {
           const key = `${p.billId}:${p.memberId}`;
@@ -204,17 +248,16 @@ export function Approvals() {
           );
         })}
       </div>
+      )}
 
       {/* Everything still owed on bills I paid for — including shares nobody
           has claimed yet, which had no home on this screen before. */}
-      {unsettledList.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">
-            Chưa thu trên bill của tôi ({unsettledList.length})
-          </h3>
-          <p className="text-xs text-slate-400">
-            Dùng khi người ta trả tiền mặt hoặc không dùng app. Bạn tự xác nhận đã nhận được tiền.
+      {tab === 'unsettled' && (
+        <div className="space-y-3" data-testid="approvals-unsettled">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Chưa thu trên bill bạn ứng tiền. Dùng khi người ta trả tiền mặt hoặc không dùng app: bạn tự xác nhận đã nhận được tiền.
           </p>
+          {unsettledList.length === 0 && <Empty>Không còn ai nợ trên bill của bạn</Empty>}
           {unsettledList.map((u) => {
             const key = `${u.billId}:${u.memberId}`;
             const busy = settleBusy === key;
@@ -253,14 +296,12 @@ export function Approvals() {
         </div>
       )}
 
-      {approver && othersPending.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">
-            Chờ người khác duyệt ({othersPending.length})
-          </h3>
-          <p className="text-xs text-slate-400">
+      {tab === 'others' && (
+        <div className="space-y-3" data-testid="approvals-others">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Chỉ để theo dõi. Tiền vào tài khoản của người ứng nên chỉ họ xác nhận được.
           </p>
+          {othersPending.length === 0 && <Empty>Không có khoản nào chờ người khác duyệt</Empty>}
           {othersPending.map((p) => (
             <div
               key={`${p.billId}:${p.memberId}`}
@@ -285,13 +326,10 @@ export function Approvals() {
         </div>
       )}
 
-      {approver && (
-        <div className="space-y-3">
-          <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">Bill chờ duyệt ({billList.length})</h3>
+      {tab === 'bills' && (
+        <div className="space-y-3" data-testid="approvals-bills">
           {billList.length === 0 && (
-            <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">
-              Không có bill nào chờ duyệt
-            </p>
+            <Empty>Không có bill nào chờ duyệt</Empty>
           )}
           {billList.map((b) => {
             const busyA = billBusy === b.billId + ':a';
@@ -367,16 +405,12 @@ export function Approvals() {
         </div>
       )}
 
-      {approver && <ReimbursementsPanel onOpen={setOpenBillId} />}
+      {tab === 'refunds' && <ReimbursementsPanel onOpen={setOpenBillId} />}
 
-      <div className="space-y-3">
-        <h3 className="text-sm font-bold text-slate-600 dark:text-slate-200">
-          Bill bạn tạo ({createdList.length})
-        </h3>
+      {tab === 'mine' && (
+      <div className="space-y-3" data-testid="approvals-mine">
         {createdList.length === 0 && (
-          <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">
-            Bạn chưa tạo bill nào
-          </p>
+          <Empty>Bạn chưa tạo bill nào</Empty>
         )}
         {createdList.map((b) => {
           const st = (b.kind === 'reimburse' ? REIMBURSE_BADGE[b.status] : undefined) ?? STATUS_BADGE[b.status] ?? STATUS_BADGE.OPEN;
@@ -424,6 +458,7 @@ export function Approvals() {
           );
         })}
       </div>
+      )}
 
       {openBillId !== null && <BillDetailModal billId={openBillId} onClose={() => setOpenBillId(null)} />}
     </div>

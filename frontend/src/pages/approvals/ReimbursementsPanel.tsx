@@ -46,9 +46,7 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
 
   return (
     <div className="space-y-3" data-testid="reimbursements">
-      <h3 className="flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-slate-200">
-        <HandCoins size={16} className="text-amber-500" /> Quỹ CLB cần hoàn ({list.length})
-      </h3>
+      <p className="text-xs text-slate-500 dark:text-slate-400">Khoản thành viên đã ứng cho CLB, đã duyệt: chuyển khoản hoàn bằng mã QR rồi bấm Đã hoàn tiền.</p>
       {isPending && <Loader2 size={18} className="animate-spin text-brand-500" />}
       {!isPending && list.length === 0 && (
         <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">Không có khoản nào cần hoàn</p>

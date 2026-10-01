@@ -599,6 +599,12 @@ A reimbursement has no splits, so every member-debt query, all of which join
 - It **never skips the queue**, and **nobody approves or pays back their own**
   (`ownReimbursementProblem`); the system role is the escape hatch for a club
   whose only approver spent the money.
+- **/approvals is tabbed** (Plan AW 8, 02/10/2026), the most used first (on
+  production 422 shares to confirm against 15 bills): Thanh toán chờ duyệt, Chưa
+  thu, Bill chờ duyệt, Bill tôi tạo, Quỹ cần hoàn, Chờ người khác (watch only);
+  members without `bills.approve` get three. The tab is in the address
+  (`?tab=`); without one it opens, once, on the first tab with work in it, so
+  approving the last item never moves the screen. `?bill=` still opens the bill.
 - Approvers see "Quỹ CLB cần hoàn" on /approvals with a VietQR code into the
   requester's account: the one place a member's bank details reach someone else,
   and only holders of `bills.approve` (decided 28/09/2026).
@@ -822,6 +828,13 @@ device while writing (`post-draft.ts`, offered back after a reload), and a
 title bar pinned on top with Lưu nháp / Hẹn giờ / Đăng bài or Cập nhật. After
 publishing, a dialog (Plan AM) gives the article's address and Xem bài, which
 opens it as visitors see it. An article is 896 px wide on a computer (max-w-4xl).
+
+The list (`/posts`, Plan AW 7, 02/10/2026) is tabbed by category (Tất cả, Tin tức,
+Thông báo, Sự kiện) with state chips (Đã đăng, Hẹn giờ, Nháp), each with its count,
+and a search without accents; the filters live in the address in the news page's
+English words (`?category=announcements&status=published`, `posts-list.ts`). An
+article moves to another category from its ⋯ menu (`updatePost` with its own
+content; a published one asks first, since the news page files it there).
 
 Plan Z added, all tested end to end:
 - **Alignment** without HTML: a block `:::center` … `:::` (left, center, right,
