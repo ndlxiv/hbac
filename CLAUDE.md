@@ -552,8 +552,9 @@ làm, and once submitted it is the reviewers' (`canCreateTask`, `canEditTask`).
 - Comments: Enter sends; Ctrl+Enter, Cmd+Enter or Shift+Enter start a new line;
   Enter during IME composition (Telex, VNI) never sends.
 - **The task dialog (Plan AT, 01/10/2026)** is laid out like Jira or OpenProject: from
-  `lg` the task and its conversation on the left (comment box under it, opened at the
-  latest line), status, moves and details on the right; on a phone two tabs, Chi tiết
+  `lg` the task and its conversation on the left (comment box under it; the conversation
+  follows its newest line like a chat while the reader is at its end, and stays put
+  when they have scrolled up), status, moves and details on the right; on a phone two tabs, Chi tiết
   and Hoạt động, with the moves at the bottom of the details. Fields are **edited where
   they are shown** (`TaskInline.tsx`), each saving on its own through `updateTask`,
   one at a time so two quick edits never overwrite each other; delete is in a "⋯" menu.
