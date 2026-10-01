@@ -1,8 +1,8 @@
 import {
-  canEditTask, friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type TaskActivity, type TaskStatus,
+  canEditTask, friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type Project, type TaskActivity, type TaskStatus,
 } from '@hbac/contract';
 import {
-  Archive, ArrowRight, CalendarClock, Check, Eye, Flag, Loader2, MoreHorizontal, Pencil, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
+  Archive, ArrowRight, CalendarClock, Check, Eye, Flag, Loader2, MoreHorizontal, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/auth';
@@ -16,8 +16,8 @@ import { Avatar } from '../../components/ui/Avatar';
 import { useAvatarOf } from '../../services/queries';
 import type { HeldDetail } from '../../lib/task-changes';
 import { dueState, vnToday } from './task-board';
-import { Avatars, STATUS_PILL, TaskLinkRow } from './TaskBits';
-import { TaskEditor } from './TaskEditor';
+import { Avatars, STATUS_PILL } from './TaskBits';
+import { AssigneesField, DescriptionField, DueField, LinksField, PriorityField, TitleField, useTaskPatch } from './TaskInline';
 import { useTaskAccess, useTaskMover } from './use-task-mover';
 import * as ui from '../../components/ui/styles';
 
@@ -207,13 +207,12 @@ export function TaskDialog({ id, onClose }: { id: number; onClose: () => void })
   const { data, isPending, isError } = useTask(id);
   const { data: board } = useTasks();
   const project = board?.projects?.find((p) => p.id === data?.task.projectId) ?? null;
-  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !editing && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, editing]);
+  }, [onClose]);
 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4">
@@ -237,14 +236,14 @@ export function TaskDialog({ id, onClose }: { id: number; onClose: () => void })
             </button>
           </div>
         )}
-        {data && !data.deleted && <Body detail={data} projectName={project?.name ?? ''} onClose={onClose} onEdit={() => setEditing(true)} />}
+        {data && !data.deleted && <Body detail={data} project={project} onClose={onClose} />}
       </div>
-      {editing && data && project && <TaskEditor project={project} task={data.task} onClose={() => setEditing(false)} />}
     </div>
   );
 }
 
-function Body({ detail, projectName, onClose, onEdit }: { detail: HeldDetail; projectName: string; onClose: () => void; onEdit: () => void }) {
+function Body({ detail, project, onClose }: { detail: HeldDetail; project: Project | null; onClose: () => void }) {
+  const projectName = project?.name ?? '';
   const t = detail.task;
   // Only the card is known yet: the rest is on its way (Plan AJ 2.4).
   const partial = Boolean(detail.partial);
@@ -253,6 +252,10 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: HeldDetail; pr
   const { member } = useAuth();
   // Its reviewers, or its creator until it is submitted (Plan AS): the server's own rule.
   const mayEdit = canEditTask(actor, t.createdBy.memberId === member?.memberId, t.status);
+  // Fields are edited where they are shown (Plan AT 2), once the whole task is here.
+  const editable = mayEdit && !partial;
+  const { patch, saving } = useTaskPatch(t);
+  const inline = { task: t, editable, patch, saving };
   const { moveTo, canMove, busy } = useTaskMover();
   const comment = useCommentTask();
   const confirm = useConfirm();
@@ -356,15 +359,10 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: HeldDetail; pr
             </span>
           )}
         </p>
-        <h3 className="mt-1 break-words text-lg font-bold leading-snug text-slate-800 dark:text-slate-100 lg:text-xl">{t.title}</h3>
+        <TitleField {...inline} />
       </div>
       {mayEdit && (
-        <MoreMenu
-          items={[
-            { label: 'Sửa task', icon: Pencil, onClick: onEdit, disabled: partial },
-            { label: 'Xoá task', icon: Trash2, onClick: () => void remove(), danger: true },
-          ]}
-        />
+        <MoreMenu items={[{ label: 'Xoá task', icon: Trash2, onClick: () => void remove(), danger: true }]} />
       )}
       <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
         <X size={18} />
@@ -402,23 +400,29 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: HeldDetail; pr
         <h4 className={SECTION}>Chi tiết</h4>
         <dl className="divide-y divide-slate-100 dark:divide-navy-700/60">
           <Field label="Người được giao">
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              {t.assignees.length > 0 && <Avatars people={t.assignees} />}
-              <span className="break-words">{t.assignees.map((a) => a.fullName).join(', ')}</span>
-            </span>
+            <AssigneesField {...inline} project={project}>
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                {t.assignees.length > 0 && <Avatars people={t.assignees} />}
+                <span className="break-words">{t.assignees.map((a) => a.fullName).join(', ')}</span>
+              </span>
+            </AssigneesField>
           </Field>
           <Field label="Hạn chót">
-            <CalendarClock size={15} className={`shrink-0 ${due === 'overdue' ? 'text-rose-500' : due === 'today' ? 'text-amber-500' : 'text-slate-400'}`} />
-            <span
-              data-testid="task-due"
-              className={`tabular-nums ${due === 'overdue' ? 'text-rose-600 dark:text-rose-400' : due === 'today' ? 'text-amber-600 dark:text-amber-400' : ''}`}
-            >
-              {t.dueDate ? `${t.dueDate.split('-').reverse().join('/')}${due === 'overdue' ? ' · quá hạn' : due === 'today' ? ' · hôm nay' : ''}` : 'Không có'}
-            </span>
+            <DueField {...inline}>
+              <CalendarClock size={15} className={`shrink-0 ${due === 'overdue' ? 'text-rose-500' : due === 'today' ? 'text-amber-500' : 'text-slate-400'}`} />
+              <span
+                data-testid="task-due"
+                className={`tabular-nums ${due === 'overdue' ? 'text-rose-600 dark:text-rose-400' : due === 'today' ? 'text-amber-600 dark:text-amber-400' : ''}`}
+              >
+                {t.dueDate ? `${t.dueDate.split('-').reverse().join('/')}${due === 'overdue' ? ' · quá hạn' : due === 'today' ? ' · hôm nay' : ''}` : 'Không có'}
+              </span>
+            </DueField>
           </Field>
           <Field label="Ưu tiên">
-            <Flag size={15} className={`shrink-0 ${t.priority === 'high' ? 'fill-rose-500 text-rose-500' : 'text-slate-400'}`} />
-            <span className={t.priority === 'high' ? 'text-rose-600 dark:text-rose-400' : ''}>{TASK_PRIORITY_LABEL[t.priority]}</span>
+            <PriorityField {...inline}>
+              <Flag size={15} className={`shrink-0 ${t.priority === 'high' ? 'fill-rose-500 text-rose-500' : 'text-slate-400'}`} />
+              <span className={t.priority === 'high' ? 'text-rose-600 dark:text-rose-400' : ''}>{TASK_PRIORITY_LABEL[t.priority]}</span>
+            </PriorityField>
           </Field>
           <Field label="Người giao">
             <span className="min-w-0 truncate">{t.createdBy.fullName}</span>
@@ -442,24 +446,11 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: HeldDetail; pr
       )}
       {!partial && (
         <section>
-          <h4 className={SECTION}>Mô tả</h4>
-          {t.description ? (
-            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700 dark:text-slate-200">{t.description}</p>
-          ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400">Chưa có mô tả.</p>
-          )}
+          <h4 className={SECTION}>Mô tả {saving === 'description' && <Loader2 size={13} className="ml-1 inline animate-spin text-brand-500" />}</h4>
+          <DescriptionField {...inline} />
         </section>
       )}
-      {t.links.length > 0 && (
-        <section>
-          <h4 className={SECTION}>Link</h4>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {t.links.map((l, i) => (
-              <TaskLinkRow key={i} link={l} />
-            ))}
-          </div>
-        </section>
-      )}
+      {!partial && <LinksField {...inline} />}
     </>
   );
 
