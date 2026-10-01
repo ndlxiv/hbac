@@ -115,17 +115,18 @@ export function AppLayout() {
   const activeLabel = visibleNav.find((i) => location.pathname.startsWith(i.path))?.label ?? 'HBAC';
 
   /**
-   * Dot on the Duyệt tab: for an approver, bills awaiting approval plus every
-   * pending payment; for anyone else, only payments awaiting their own
-   * approval as bill owner.
+   * Dot on Duyệt: the work waiting on the viewer, the same counts as the red dots
+   * on that screen's tabs (02/10/2026): payments awaiting their own approval as
+   * bill owner, and for an approver the bills awaiting approval and the club's
+   * reimbursements still to pay back. Other owners' pending payments are only to
+   * watch (Chờ người khác), so they no longer light it.
    */
   const badgeFor = (key: NavItem['key']) => {
     if (!counts) return 0;
     if (key === 'notifications') return counts.unreadNotifications;
     if (key === 'tasks') return counts.tasksForMe;
     if (key !== 'approvals') return 0;
-    // Approvers also see the club's reimbursements still to pay back (Plan R).
-    return approver ? counts.pendingBills + counts.adminPending + (counts.reimbursePending ?? 0) : counts.ownerPending;
+    return counts.ownerPending + (approver ? counts.pendingBills + (counts.reimbursePending ?? 0) : 0);
   };
 
   const sidebarLinkClass = (active: boolean) =>

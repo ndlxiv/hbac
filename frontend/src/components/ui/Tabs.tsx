@@ -8,6 +8,8 @@ export interface TabItem<K extends string> {
   short?: string;
   icon?: LucideIcon;
   count?: number;
+  /** The count is work waiting on the viewer: a red dot, like the menu's. */
+  alert?: boolean;
 }
 
 /**
@@ -36,8 +38,8 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
   }, [value]);
 
   return (
-    <div ref={bar} role="tablist" aria-label={label} className={`no-scrollbar flex w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800 ${stretch ? '' : 'sm:inline-flex sm:w-auto'} ${className}`}>
-      {items.map(({ key, label: text, short, icon: Icon, count }) => {
+    <div ref={bar} role="tablist" aria-label={label} className={`no-scrollbar flex w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800 ${stretch ? '' : 'sm:inline-flex sm:w-auto sm:max-w-full'} ${className}`}>
+      {items.map(({ key, label: text, short, icon: Icon, count, alert }) => {
         const on = value === key;
         return (
           <button
@@ -46,7 +48,7 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
             role="tab"
             aria-selected={on}
             onClick={() => onChange(key)}
-            className={`flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 sm:px-4 ${stretch ? '' : 'sm:flex-none'} ${
+            className={`relative flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 sm:px-4 ${stretch ? '' : 'sm:flex-none'} ${
               on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
@@ -59,7 +61,15 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
             ) : (
               text
             )}
-            {count !== undefined && <span className={`tabular-nums ${on ? 'text-brand-500' : 'text-slate-400'}`}>{count}</span>}
+            {count !== undefined && (alert && count > 0 ? (
+              <span className="flex items-center gap-1 tabular-nums text-rose-600 dark:text-rose-400">
+                <span aria-hidden className="h-2 w-2 rounded-full bg-rose-500" />
+                {count}
+                <span className="sr-only"> cần xử lý</span>
+              </span>
+            ) : (
+              <span className={`tabular-nums ${on ? 'text-brand-500' : 'text-slate-400'}`}>{count}</span>
+            ))}
           </button>
         );
       })}

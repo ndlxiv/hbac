@@ -88,9 +88,10 @@ export function Approvals() {
   useEffect(() => {
     if (!ready || opening) return;
     const work: Array<[ApprovalTab, number]> = [
+      // What the red dot counts first, then money still owed to the viewer.
       ['payments', payments.data?.length ?? 0],
-      ['unsettled', unsettled.data?.length ?? 0],
       ...(approver ? ([['bills', bills.data?.length ?? 0], ['refunds', refunds.data?.length ?? 0]] as Array<[ApprovalTab, number]>) : []),
+      ['unsettled', unsettled.data?.length ?? 0],
     ];
     setOpening(work.find(([, n]) => n > 0)?.[0] ?? 'payments');
   }, [ready, opening, approver, payments.data, bills.data, refunds.data, unsettled.data]);
@@ -182,14 +183,15 @@ export function Approvals() {
 
   // One tab per kind of work (Plan AW), each with its count, the most used first
   // (production, 02/10/2026: 422 shares to confirm for 15 bills, no reimbursement yet);
-  // "Chờ người khác" is only to watch, so last.
+  // "Chờ người khác" is only to watch, so last. A red dot marks the work waiting on
+  // the viewer, the very counts the menu's dot adds up (AppLayout's badgeFor).
   const tabs: Array<TabItem<ApprovalTab>> = [
-    { key: 'payments', label: 'Thanh toán chờ duyệt', short: 'Thanh toán', count: paymentList.length },
+    { key: 'payments', label: 'Thanh toán chờ duyệt', short: 'Thanh toán', count: paymentList.length, alert: true },
     { key: 'unsettled', label: 'Chưa thu', count: unsettledList.length },
-    ...(approver ? [{ key: 'bills' as const, label: 'Bill chờ duyệt', short: 'Bill', count: billList.length }] : []),
+    ...(approver ? [{ key: 'bills' as const, label: 'Bill chờ duyệt', short: 'Bill', count: billList.length, alert: true }] : []),
     { key: 'mine', label: 'Bill tôi tạo', short: 'Của tôi', count: createdList.length },
     ...(approver ? [
-      { key: 'refunds' as const, label: 'Quỹ cần hoàn', short: 'Hoàn quỹ', count: refundCount },
+      { key: 'refunds' as const, label: 'Quỹ cần hoàn', short: 'Hoàn quỹ', count: refundCount, alert: true },
       { key: 'others' as const, label: 'Chờ người khác', short: 'Người khác', count: othersPending.length },
     ] : []),
   ];

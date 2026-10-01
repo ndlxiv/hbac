@@ -605,6 +605,11 @@ A reimbursement has no splits, so every member-debt query, all of which join
   members without `bills.approve` get three. The tab is in the address
   (`?tab=`); without one it opens, once, on the first tab with work in it, so
   approving the last item never moves the screen. `?bill=` still opens the bill.
+  A red dot marks the tabs holding work waiting on the viewer (payments to
+  confirm, bills to approve, refunds to pay), and the menu's Duyệt dot counts
+  exactly those (`badgeFor` in `AppLayout`): other owners' pending payments,
+  which an approver can only watch, no longer light it (02/10/2026). It opens on
+  that work first, then on money still owed to the viewer.
 - Approvers see "Quỹ CLB cần hoàn" on /approvals with a VietQR code into the
   requester's account: the one place a member's bank details reach someone else,
   and only holders of `bills.approve` (decided 28/09/2026).
