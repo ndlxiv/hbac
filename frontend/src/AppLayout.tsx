@@ -34,7 +34,8 @@ export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   /** Screens with their own bottom action bar (Tạo bill): no mobile menu under it, no padding for one. */
-  const actionScreen = location.pathname === paths.create;
+  // Screens with their own action bar at the bottom: Tạo bill, and a mail campaign (Plan AW).
+  const actionScreen = location.pathname === paths.create || /^\/mail\/\d+$/.test(location.pathname);
   // The task board takes every pixel of a wide screen (Plan AQ 1b); other pages keep a readable width.
   const fullWidth = location.pathname === paths.tasks;
 

@@ -1,6 +1,7 @@
 import { RECIPIENTS_PAGE, friendlyError, type CampaignDetail, type RecipientStatus, type RecipientsResult } from '@hbac/contract';
-import { ChevronLeft, ChevronRight, ClipboardPaste, Eye, FileUp, Loader2, Search, Sheet, Users } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardPaste, Eye, FileUp, Loader2, Search, Sheet, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { Tabs } from '../../components/ui/Tabs';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
@@ -47,10 +48,10 @@ function ListInput({ c, onLoaded }: { c: CampaignDetail; onLoaded: () => void })
     if (csv.current) csv.current.value = '';
   };
 
-  const sources: Array<[Source, string, typeof ClipboardPaste]> = [
-    ['paste', 'Dán danh sách', ClipboardPaste],
-    ['csv', 'File CSV', FileUp],
-    ...(google?.configured ? ([['sheet', 'Google Sheet', Sheet]] as Array<[Source, string, typeof Sheet]>) : []),
+  const sources: Array<[Source, string, typeof ClipboardPaste, string]> = [
+    ['paste', 'Dán danh sách', ClipboardPaste, 'Dán'],
+    ['csv', 'File CSV', FileUp, 'CSV'],
+    ...(google?.configured ? ([['sheet', 'Google Sheet', Sheet, 'Sheet']] as Array<[Source, string, typeof Sheet, string]>) : []),
   ];
 
   return (
@@ -66,14 +67,13 @@ function ListInput({ c, onLoaded }: { c: CampaignDetail; onLoaded: () => void })
 
       {open && (
         <div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-navy-600">
-          <div role="tablist" aria-label="Nguồn danh sách" className="flex gap-1 rounded-lg bg-slate-100 p-1 dark:bg-navy-900">
-            {sources.map(([k, label, Icon]) => (
-              <button key={k} type="button" role="tab" aria-selected={source === k} onClick={() => setSource(k)}
-                className={`flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-bold transition-colors ${source === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'}`}>
-                <Icon size={14} /> {label}
-              </button>
-            ))}
-          </div>
+          <Tabs
+            label="Nguồn danh sách"
+            value={source}
+            onChange={setSource}
+            stretch
+            items={sources.map(([key, label, icon, short]) => ({ key, label, short, icon }))}
+          />
 
           {source === 'paste' && (
             <>
@@ -196,17 +196,27 @@ function RecipientTable({ c, poll, previewId, onPreview }: { c: CampaignDetail; 
   );
 }
 
-/** Step 1 of a campaign: the list (Plan AD). */
-export function CampaignRecipients({ c, poll, previewId, onPreview, onLoaded }: {
-  c: CampaignDetail; poll: number | false; previewId: number | null; onPreview: (id: number) => void; onLoaded: () => void;
+/**
+ * Step 1 of a campaign: the list (Plan AD). Once loaded, a draft's list folds
+ * into its one-line summary (Plan AW); the table opens on request. While it
+ * sends, and after, the table stays open: it is where progress is read.
+ */
+export function CampaignRecipients({ c, poll, previewId, onPreview, onLoaded, id }: {
+  c: CampaignDetail; poll: number | false; previewId: number | null; onPreview: (id: number) => void; onLoaded: () => void; id?: string;
 }) {
+  const [showList, setShowList] = useState(c.status !== 'draft');
   return (
-    <section className={`${ui.card} space-y-3`}>
+    <section id={id} className={`${ui.card} scroll-mt-4 space-y-3`}>
       <p className={`flex items-center gap-1.5 ${ui.sectionTitle}`}><Users size={13} /> 1. Người nhận</p>
-      {c.status === 'draft' ? <ListInput c={c} onLoaded={onLoaded} /> : (
+      {c.status === 'draft' ? <ListInput c={c} onLoaded={() => { setShowList(false); onLoaded(); }} /> : (
         <p className="text-sm text-slate-600 dark:text-slate-300" data-testid="recipient-count"><strong>{c.total}</strong> người nhận · cột email <strong>{c.emailColumn}</strong></p>
       )}
-      {c.total > 0 && <RecipientTable key={c.status === 'draft' ? 'draft' : 'sent'} c={c} poll={poll} previewId={previewId} onPreview={onPreview} />}
+      {c.total > 0 && c.status === 'draft' && (
+        <button type="button" onClick={() => setShowList((v) => !v)} aria-expanded={showList} className="-my-1 inline-flex items-center gap-1 py-1 text-xs font-bold text-brand-700 hover:underline dark:text-brand-300">
+          {showList ? <ChevronUp size={14} /> : <ChevronDown size={14} />} {showList ? 'Thu gọn danh sách' : `Xem danh sách (${c.total})`}
+        </button>
+      )}
+      {c.total > 0 && showList && <RecipientTable key={c.status === 'draft' ? 'draft' : 'sent'} c={c} poll={poll} previewId={previewId} onPreview={onPreview} />}
     </section>
   );
 }

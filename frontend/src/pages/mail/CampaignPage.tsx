@@ -1,6 +1,6 @@
 import { friendlyError, templateVariables, type CampaignDetail, type MailStyle } from '@hbac/contract';
 import {
-  AlignCenter, ArrowLeft, Bold, BookmarkPlus, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Heading2, Italic, Link2, List, ListOrdered, Loader2, Minus, Monitor, MousePointerClick, Pause, Play, Quote,
+  AlignCenter, ArrowLeft, Bold, BookmarkPlus, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Eye, Heading2, Italic, Link2, List, ListOrdered, Loader2, Minus, Monitor, MousePointerClick, Pause, PencilLine, Play, Quote,
   RotateCcw, Send, Smartphone, Table, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -9,6 +9,9 @@ import { useAppData } from '../../services/queries';
 import { MailStyleFields } from './MailStyleFields';
 import { TemplateEditor } from './TemplatesPanel';
 import { campaignChecks, canSend } from './campaign-checks';
+import { MoreMenu } from '../../components/ui/MoreMenu';
+import { Tabs } from '../../components/ui/Tabs';
+import { useMediaQuery } from '../../hooks/use-media-query';
 import * as ui from '../../components/ui/styles';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -39,7 +42,7 @@ function VarChip({ name, missing, onClick }: { name: string; missing?: boolean; 
 }
 
 /** Sent, failed and waiting as one bar, with what happens next. */
-function Progress({ c, busy, onRetry }: { c: CampaignDetail; busy: boolean; onRetry: () => void }) {
+function Progress({ c }: { c: CampaignDetail }) {
   const pct = (n: number) => (c.total ? `${(n / c.total) * 100}%` : '0%');
   return (
     <section className={`${ui.card} space-y-3`} data-testid="campaign-progress">
@@ -57,9 +60,6 @@ function Progress({ c, busy, onRetry }: { c: CampaignDetail; busy: boolean; onRe
         {c.status === 'sending' && c.pending ? ` · ${c.pending} người còn lại tự gửi mỗi 5 phút` : ''}
       </p>
       {c.pausedReason && <p className="text-xs text-amber-600 dark:text-amber-400">{c.pausedReason}</p>}
-      {c.failed > 0 && c.status !== 'sending' && (
-        <button type="button" onClick={onRetry} disabled={busy} className={ui.button.secondarySm}><RotateCcw size={14} /> Gửi lại {c.failed} người lỗi</button>
-      )}
     </section>
   );
 }
@@ -243,129 +243,197 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   };
 
   const ready = canSend(checks);
+  const todo = checks.filter((k) => !k.ok && k.blocking);
+  const advice = checks.filter((k) => !k.ok && !k.blocking);
+  // Desktop: write and preview side by side. A phone: one at a time (Plan AW), as in the article editor.
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const [pane, setPane] = useState<'edit' | 'preview'>('edit');
+  const steps = [
+    { id: 'step-recipients', label: 'Người nhận', short: 'Người nhận', done: c.total > 0 },
+    { id: 'step-content', label: 'Nội dung', short: 'Nội dung', done: Boolean(subject.trim() && body.trim()) },
+    { id: 'step-checks', label: 'Kiểm tra và gửi', short: 'Kiểm tra', done: ready },
+  ];
+  const go = (target: string) => {
+    if (!wide) setPane('edit');
+    requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
+  const saveState = draft ? (save.isPending ? 'Đang lưu…' : changed ? 'Chưa lưu' : 'Đã lưu') : null;
+
+  const checksCard = draft && (
+    <section id="step-checks" className={`${ui.card} scroll-mt-4 space-y-3`} data-testid="campaign-checks">
+      <p className={ui.sectionTitle}>3. Kiểm tra</p>
+      <ul className="grid gap-1.5 sm:grid-cols-2">
+        {checks.map((k) => (
+          <li key={k.key} className={`flex items-start gap-1.5 text-xs ${k.ok ? 'text-slate-600 dark:text-slate-300' : k.blocking ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`}>
+            {k.ok ? <Check size={14} className="mt-px shrink-0 text-emerald-500" /> : <CircleAlert size={14} className="mt-px shrink-0" />} {k.label}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+
+  const quick = (kind: 'send' | 'retry' | 'pause' | 'test' | 'duplicate', label: string, Icon: LucideIcon, primary = false, disabled = false) => (
+    <button type="button" onClick={() => void run(kind, kind === 'test' ? previewId : undefined)} disabled={busy !== null || disabled}
+      className={`${primary ? ui.button.primary : ui.button.secondary} flex-1 sm:flex-none`} data-testid={kind === 'send' ? 'campaign-send' : undefined}>
+      {busy === kind ? <Loader2 size={16} className="animate-spin" /> : <Icon size={16} />} {label}
+    </button>
+  );
 
   return (
-    <div className="mx-auto max-w-screen-2xl space-y-4" data-testid="campaign-page">
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => navigate('/mail')} aria-label="Về danh sách" className={ui.iconButton}><ArrowLeft size={18} /></button>
-        <input value={name} onChange={(e) => setName(e.target.value)} disabled={!draft} aria-label="Tên đợt gửi"
-          className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-1 text-lg font-bold text-slate-800 outline-none focus:bg-white focus:ring-2 focus:ring-brand-500/40 disabled:opacity-100 dark:text-slate-100 dark:focus:bg-navy-800" />
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>
-        {draft && <span className="text-xs text-slate-400">{save.isPending ? 'Đang lưu…' : changed ? 'Chưa lưu' : 'Đã lưu'}</span>}
-        <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
-          {c.status === 'sending' && (
-            <button type="button" onClick={() => void run('pause')} disabled={busy !== null} className={`${ui.button.secondary} flex-1 sm:flex-none`}>
-              {busy === 'pause' ? <Loader2 size={16} className="animate-spin" /> : <Pause size={16} />} Tạm dừng
-            </button>
-          )}
-          {c.status === 'paused' && (
-            <button type="button" onClick={() => void run('send')} disabled={busy !== null} className={`${ui.button.primary} flex-1 sm:flex-none`}>
-              {busy === 'send' ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />} Gửi tiếp
-            </button>
-          )}
-          <button type="button" onClick={() => void run('duplicate')} disabled={busy !== null} className={`${ui.button.secondary} flex-1 sm:flex-none`} title="Tạo đợt mới cùng nội dung và danh sách">
-            {busy === 'duplicate' ? <Loader2 size={16} className="animate-spin" /> : <Copy size={16} />} Nhân bản
-          </button>
+    <div className={`${ui.page.work} ${ui.stack}`} data-testid="campaign-page">
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => navigate('/mail')} aria-label="Về danh sách" className={ui.iconButton}><ArrowLeft size={18} /></button>
+          <input value={name} onChange={(e) => setName(e.target.value)} disabled={!draft} aria-label="Tên đợt gửi"
+            className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-1 text-lg font-bold text-slate-800 outline-none focus:bg-white focus:ring-2 focus:ring-brand-500/40 disabled:opacity-100 dark:text-slate-100 dark:focus:bg-navy-800" />
+          <MoreMenu
+            items={[
+              { label: 'Nhân bản', icon: Copy, onClick: () => void run('duplicate'), disabled: busy !== null },
+              ...(c.status !== 'sending' ? [{ label: 'Xoá đợt gửi', icon: Trash2, onClick: () => void run('delete'), danger: true, disabled: busy !== null }] : []),
+            ]}
+          />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 pl-11 text-xs text-slate-500 dark:text-slate-400">
+          <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>
+          {c.total > 0 && <span className="tabular-nums">{c.total} người nhận</span>}
+          {saveState && <span data-testid="save-state">· {saveState}</span>}
         </div>
       </div>
 
+      {draft && (
+        <ol className="grid grid-cols-3 gap-1.5 sm:gap-2" aria-label="Các bước" data-testid="campaign-steps">
+          {steps.map((st, i) => (
+            <li key={st.id} className="min-w-0">
+              <button type="button" onClick={() => go(st.id)}
+                className={`flex w-full min-w-0 items-center gap-1.5 rounded-xl border px-2 py-2 text-left text-xs font-semibold transition-colors sm:gap-2 sm:px-3 sm:text-sm ${st.done ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200' : 'border-slate-200 bg-white text-slate-700 hover:border-brand-300 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200'}`}>
+                <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold sm:h-6 sm:w-6 sm:text-xs ${st.done ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
+                  {st.done ? <Check size={13} /> : i + 1}
+                </span>
+                <span className="min-w-0 truncate sm:hidden">{st.short}</span>
+                <span className="hidden min-w-0 truncate sm:inline">{st.label}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {!wide && (
+        <Tabs stretch label="Soạn hoặc xem trước" value={pane} onChange={setPane}
+          items={[{ key: 'edit', label: 'Soạn', icon: PencilLine }, { key: 'preview', label: 'Xem trước', icon: Eye }]} />
+      )}
+
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
-        <div className="min-w-0 space-y-4">
-          {!draft && <Progress c={c} busy={busy !== null} onRetry={() => void run('retry')} />}
+        {(wide || pane === 'edit') && (
+          <div className="min-w-0 space-y-4">
+            {!draft && <Progress c={c} />}
 
-          <CampaignRecipients c={c} poll={c.status === 'sending' ? 15_000 : false} previewId={previewId} onPreview={pick} onLoaded={() => setPreviewId(null)} />
+            <CampaignRecipients id="step-recipients" c={c} poll={c.status === 'sending' ? 15_000 : false} previewId={previewId} onPreview={pick} onLoaded={() => setPreviewId(null)} />
 
-          <section className={`${ui.card} space-y-3`}>
-            <div className="flex items-center justify-between gap-2">
-              <p className={ui.sectionTitle}>2. Nội dung</p>
-              {/* Plan AM: this content becomes a template the club starts from next time. */}
-              <button type="button" onClick={() => setSavingTemplate(true)} disabled={!subject.trim() && !body.trim()} className={ui.button.secondarySm}>
-                <BookmarkPlus size={15} /> Lưu thành mẫu
-              </button>
-            </div>
-            {savingTemplate && <TemplateEditor template={null} initial={{ subject, body, style }} onClose={() => setSavingTemplate(false)} />}
-            <div>
-              <label htmlFor="campaign-subject" className={ui.label}>Tiêu đề mail</label>
-              <input id="campaign-subject" ref={subjectRef} value={subject} onChange={(e) => setSubject(e.target.value)} onFocus={() => (lastField.current = 'subject')} disabled={!draft} className={ui.field} />
-            </div>
-            {draft && (c.columns.length > 0 || used.length > 0) && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs text-slate-400">Chèn biến:</span>
-                {c.columns.map((col) => <VarChip key={col} name={col} onClick={() => insertVariable(col)} />)}
-                {missing.map((v) => <VarChip key={v} name={v} missing onClick={() => undefined} />)}
+            <section id="step-content" className={`${ui.card} scroll-mt-4 space-y-3`}>
+              <div className="flex items-center justify-between gap-2">
+                <p className={ui.sectionTitle}>2. Nội dung</p>
+                {/* Plan AM: this content becomes a template the club starts from next time. */}
+                <button type="button" onClick={() => setSavingTemplate(true)} disabled={!subject.trim() && !body.trim()} className={ui.button.secondarySm}>
+                  <BookmarkPlus size={15} /> Lưu thành mẫu
+                </button>
               </div>
-            )}
-            {draft && (
-              <div className="flex flex-wrap gap-0.5 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-navy-600 dark:bg-navy-900" role="toolbar" aria-label="Định dạng">
-                <Tool icon={Bold} label="In đậm" onClick={() => apply((t, s, e) => wrap(t, s, e, '**', 'chữ đậm'))} />
-                <Tool icon={Italic} label="In nghiêng" onClick={() => apply((t, s, e) => wrap(t, s, e, '_', 'chữ nghiêng'))} />
-                <Tool icon={Heading2} label="Tiêu đề mục" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '## '))} />
-                <Tool icon={List} label="Danh sách" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '- '))} />
-                <Tool icon={ListOrdered} label="Danh sách đánh số" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '', true))} />
-                <Tool icon={Quote} label="Trích dẫn" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '> '))} />
-                <Tool icon={Table} label="Bảng" onClick={() => apply((t, s, e) => insertBlock(t, s, e, '| Mục | Thông tin |\n| --- | --- |\n|  |  |', 'Mục'))} />
-                <Tool icon={Link2} label="Liên kết" onClick={() => void addLink()} />
-                <Tool icon={MousePointerClick} label="Nút bấm" onClick={() => void addButton()} />
-                <Tool icon={Minus} label="Đường kẻ" onClick={() => apply((t, s, e) => insertBlock(t, s, e, '---', ''))} />
-                <Tool icon={AlignCenter} label="Căn giữa" onClick={() => apply((t, s, e) => alignLines(t, s, e, 'center'))} />
+              {savingTemplate && <TemplateEditor template={null} initial={{ subject, body, style }} onClose={() => setSavingTemplate(false)} />}
+              <div>
+                <label htmlFor="campaign-subject" className={ui.label}>Tiêu đề mail</label>
+                <input id="campaign-subject" ref={subjectRef} value={subject} onChange={(e) => setSubject(e.target.value)} onFocus={() => (lastField.current = 'subject')} disabled={!draft} className={ui.field} />
               </div>
-            )}
-            <textarea
-              ref={bodyRef}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              onFocus={() => (lastField.current = 'body')}
-              onPaste={(e) => {
-                const html = e.clipboardData?.getData('text/html') ?? '';
-                if (!html || !hasFormatting(html)) return;
-                e.preventDefault();
-                const el = e.currentTarget;
-                const s = el.selectionStart;
-                const en = el.selectionEnd;
-                void htmlToMarkdown(html).then((md) => apply((t) => ({ text: t.slice(0, s) + md + t.slice(en), start: s + md.length, end: s + md.length })));
-              }}
-              disabled={!draft}
-              rows={16}
-              aria-label="Nội dung mail"
-              placeholder="Nội dung mail. Dùng {{Tên cột}} để chèn thông tin của từng người."
-              className={`${ui.field} font-mono text-sm leading-relaxed`}
-            />
-            {/* Plan AM: the frame around the content, saved with it; the preview shows it. */}
-            <details className="rounded-xl border border-slate-200 p-3 dark:border-navy-600" open={Boolean(style.accent || style.header || style.footer)}>
-              <summary className="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">Khung mail: màu, dòng trên cùng, dòng cuối thư</summary>
-              <div className="mt-3">
-                <MailStyleFields value={style} onChange={setStyle} club={clubName} disabled={!draft} />
-              </div>
-            </details>
-          </section>
-
-          {c.status !== 'sending' && (
-            <button type="button" onClick={() => void run('delete')} disabled={busy !== null} className={`${ui.button.dangerSoft} hidden w-full lg:flex`}><Trash2 size={16} /> Xoá đợt gửi</button>
-          )}
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
-          <div ref={previewRef} className="scroll-mt-4">
-            <Preview id={c.id} recipientId={previewId} onPick={setPreviewId} onTest={(rid) => void run('test', rid)} testing={busy === 'test'} />
-          </div>
-          {draft && (
-            <section className={`${ui.card} space-y-3 lg:order-first`} data-testid="campaign-checks">
-              <p className={ui.sectionTitle}>3. Kiểm tra và gửi</p>
-              <ul className="grid gap-1.5 sm:grid-cols-2">
-                {checks.map((k) => (
-                  <li key={k.key} className={`flex items-start gap-1.5 text-xs ${k.ok ? 'text-slate-600 dark:text-slate-300' : k.blocking ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`}>
-                    {k.ok ? <Check size={14} className="mt-px shrink-0 text-emerald-500" /> : <CircleAlert size={14} className="mt-px shrink-0" />} {k.label}
-                  </li>
-                ))}
-              </ul>
-              <button type="button" onClick={() => void run('send')} disabled={!ready || busy !== null} className={`${ui.button.primary} w-full`} data-testid="campaign-send">
-                {busy === 'send' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Gửi {c.total ? `${c.total} người` : ''}
-              </button>
+              {draft && (c.columns.length > 0 || used.length > 0) && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">Bấm để chèn:</span>
+                  {c.columns.map((col) => <VarChip key={col} name={col} onClick={() => insertVariable(col)} />)}
+                  {missing.map((v) => <VarChip key={v} name={v} missing onClick={() => undefined} />)}
+                </div>
+              )}
+              {draft && (
+                <div className="flex flex-wrap gap-0.5 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-navy-600 dark:bg-navy-900" role="toolbar" aria-label="Định dạng">
+                  <Tool icon={Bold} label="In đậm" onClick={() => apply((t, s, e) => wrap(t, s, e, '**', 'chữ đậm'))} />
+                  <Tool icon={Italic} label="In nghiêng" onClick={() => apply((t, s, e) => wrap(t, s, e, '_', 'chữ nghiêng'))} />
+                  <Tool icon={Heading2} label="Tiêu đề mục" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '## '))} />
+                  <Tool icon={List} label="Danh sách" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '- '))} />
+                  <Tool icon={ListOrdered} label="Danh sách đánh số" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '', true))} />
+                  <Tool icon={Quote} label="Trích dẫn" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '> '))} />
+                  <Tool icon={Table} label="Bảng" onClick={() => apply((t, s, e) => insertBlock(t, s, e, '| Mục | Thông tin |\n| --- | --- |\n|  |  |', 'Mục'))} />
+                  <Tool icon={Link2} label="Liên kết" onClick={() => void addLink()} />
+                  <Tool icon={MousePointerClick} label="Nút bấm" onClick={() => void addButton()} />
+                  <Tool icon={Minus} label="Đường kẻ" onClick={() => apply((t, s, e) => insertBlock(t, s, e, '---', ''))} />
+                  <Tool icon={AlignCenter} label="Căn giữa" onClick={() => apply((t, s, e) => alignLines(t, s, e, 'center'))} />
+                </div>
+              )}
+              <textarea
+                ref={bodyRef}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                onFocus={() => (lastField.current = 'body')}
+                onPaste={(e) => {
+                  const html = e.clipboardData?.getData('text/html') ?? '';
+                  if (!html || !hasFormatting(html)) return;
+                  e.preventDefault();
+                  const el = e.currentTarget;
+                  const s = el.selectionStart;
+                  const en = el.selectionEnd;
+                  void htmlToMarkdown(html).then((md) => apply((t) => ({ text: t.slice(0, s) + md + t.slice(en), start: s + md.length, end: s + md.length })));
+                }}
+                disabled={!draft}
+                rows={16}
+                aria-label="Nội dung mail"
+                placeholder="Nội dung mail. Dùng {{Tên cột}} để chèn thông tin của từng người."
+                className={`${ui.field} min-h-[18rem] font-mono text-sm leading-relaxed lg:min-h-[24rem]`}
+              />
+              {/* Plan AM: the frame around the content, saved with it; the preview shows it. */}
+              <details className="rounded-xl border border-slate-200 p-3 dark:border-navy-600" open={Boolean(style.accent || style.header || style.footer)}>
+                <summary className="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">Khung mail: màu, dòng trên cùng, dòng cuối thư</summary>
+                <div className="mt-3">
+                  <MailStyleFields value={style} onChange={setStyle} club={clubName} disabled={!draft} />
+                </div>
+              </details>
             </section>
-          )}
-          {c.status !== 'sending' && (
-            <button type="button" onClick={() => void run('delete')} disabled={busy !== null} className={`${ui.button.dangerSoft} w-full lg:hidden`}><Trash2 size={16} /> Xoá đợt gửi</button>
-          )}
+            {!wide && checksCard}
+          </div>
+        )}
+
+        {(wide || pane === 'preview') && (
+          <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
+            {wide && checksCard}
+            <div ref={previewRef} className="scroll-mt-4">
+              <Preview id={c.id} recipientId={previewId} onPick={setPreviewId} onTest={(rid) => void run('test', rid)} testing={busy === 'test'} />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* The next step, always in reach (Plan AW): pinned to the bottom of the screen. */}
+      <div className="sticky bottom-0 z-20 -mx-4 border-t border-slate-200 bg-white/95 px-4 pb-safe backdrop-blur dark:border-navy-700 dark:bg-navy-900/95 md:-mx-8 md:px-8" data-testid="campaign-bar">
+        <div className="flex flex-wrap items-center gap-2 py-3">
+          <p className="min-w-0 flex-1 basis-48 text-xs" data-testid="campaign-bar-status">
+            {draft ? (
+              todo.length ? (
+                <button type="button" onClick={() => go(todo[0]!.key === 'recipients' ? 'step-recipients' : ['subject', 'body', 'variables'].includes(todo[0]!.key) ? 'step-content' : 'step-checks')} className="text-left font-semibold text-rose-600 hover:underline dark:text-rose-400">
+                  Còn {todo.length} việc: {todo[0]!.label}
+                </button>
+              ) : (
+                <span className={advice.length ? 'font-semibold text-amber-600 dark:text-amber-400' : 'font-semibold text-emerald-600 dark:text-emerald-400'}>
+                  Sẵn sàng gửi{advice.length ? ` · ${advice[0]!.label}` : ''}
+                </span>
+              )
+            ) : (
+              <span className="text-slate-600 dark:text-slate-300">
+                {c.status === 'sending' ? 'Đang gửi' : c.status === 'paused' ? 'Tạm dừng' : 'Đã gửi'} {c.sent}/{c.total}{c.failed ? `, ${c.failed} lỗi` : ''}
+              </span>
+            )}
+          </p>
+          <div className="flex w-full gap-2 sm:w-auto">
+            {draft && quick('test', 'Gửi thử cho tôi', Send)}
+            {draft && quick('send', `Gửi ${c.total ? `${c.total} người` : ''}`, Send, true, !ready)}
+            {c.status === 'sending' && quick('pause', 'Tạm dừng', Pause)}
+            {c.status === 'paused' && quick('send', 'Gửi tiếp', Play, true)}
+            {c.failed > 0 && c.status !== 'sending' && quick('retry', `Gửi lại ${c.failed} người lỗi`, RotateCcw)}
+            {c.status === 'done' && !c.failed && quick('duplicate', 'Nhân bản để gửi đợt mới', Copy)}
+          </div>
         </div>
       </div>
     </div>

@@ -29,7 +29,7 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const create = useCreateCampaign();
-  const { data: templates } = useMailTemplates();
+  const { data: templates, isPending: loadingTemplates } = useMailTemplates();
   const [picked, setPicked] = useState<number | 'blank' | null>(null);
   const preset = picked ?? templates?.[0]?.id ?? 'blank';
   const [name, setName] = useState('');
@@ -73,8 +73,10 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
           </div>
           <div>
             <p className={ui.label}>Bắt đầu từ</p>
-            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Mẫu mail">
-              {cards.map((t) => (
+            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Mẫu mail" aria-busy={loadingTemplates}>
+              {/* The club's templates are on their way: the cards wait for them, never a lone "Trống". */}
+              {loadingTemplates && [0, 1].map((i) => <div key={i} className="min-h-24 animate-pulse rounded-xl bg-slate-100 dark:bg-navy-700" />)}
+              {!loadingTemplates && cards.map((t) => (
                 <button key={t.key} type="button" role="radio" aria-checked={preset === t.key} onClick={() => setPicked(t.key)}
                   className={`flex min-h-24 flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
                     preset === t.key ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500 dark:bg-brand-500/10' : 'border-slate-200 hover:border-slate-300 dark:border-navy-600 dark:hover:border-navy-500'
@@ -93,7 +95,7 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
         </div>
         <div className="flex gap-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700">
           <button type="button" onClick={onClose} className={`${ui.button.secondary} flex-1 sm:flex-none`}>Huỷ</button>
-          <button type="submit" disabled={create.isPending} className={`${ui.button.primary} flex-1 sm:ml-auto sm:flex-none`}>
+          <button type="submit" disabled={create.isPending || loadingTemplates} className={`${ui.button.primary} flex-1 sm:ml-auto sm:flex-none`}>
             {create.isPending ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />} Tạo và soạn
           </button>
         </div>
@@ -163,6 +165,8 @@ function CampaignRow({ c }: { c: CampaignSummary }) {
 /** Gửi mail (Plan AB): campaigns to a list, forms that mail by themselves (?tab=forms), templates (?tab=templates). */
 export function MailPage() {
   const { data, isPending } = useCampaigns();
+  // Read ahead, so "Tạo đợt gửi" opens on the club's templates.
+  useMailTemplates();
   const [creating, setCreating] = useState(false);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<CampaignFilter>('all');

@@ -14,15 +14,17 @@ export interface TabItem<K extends string> {
  * its tabs from a tablet up, the whole width (scrolling sideways if it must)
  * on a phone. Labels never wrap.
  */
-export function Tabs<K extends string>({ items, value, onChange, label, className = '' }: {
+export function Tabs<K extends string>({ items, value, onChange, label, stretch = false, className = '' }: {
   items: ReadonlyArray<TabItem<K>>;
   value: K;
   onChange: (key: K) => void;
   label: string;
+  /** Tabs share the whole width at every size (a choice inside a card), not only on phones. */
+  stretch?: boolean;
   className?: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className={`no-scrollbar flex w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800 sm:inline-flex sm:w-auto ${className}`}>
+    <div role="tablist" aria-label={label} className={`no-scrollbar flex w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800 ${stretch ? '' : 'sm:inline-flex sm:w-auto'} ${className}`}>
       {items.map(({ key, label: text, short, icon: Icon, count }) => {
         const on = value === key;
         return (
@@ -32,7 +34,7 @@ export function Tabs<K extends string>({ items, value, onChange, label, classNam
             role="tab"
             aria-selected={on}
             onClick={() => onChange(key)}
-            className={`flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 sm:flex-none sm:px-4 ${
+            className={`flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 sm:px-4 ${stretch ? '' : 'sm:flex-none'} ${
               on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
             }`}
           >
