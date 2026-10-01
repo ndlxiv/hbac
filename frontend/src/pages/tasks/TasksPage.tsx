@@ -211,7 +211,9 @@ export function TasksPage() {
     'flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60';
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    // The whole width the app gives (up to 1536 px, Plan AQ): four columns of a
+    // 1024 px page were 247 px wide on every screen.
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
           <SquareKanban size={20} className="text-brand-600 dark:text-brand-400" /> Công việc
@@ -346,7 +348,8 @@ export function TasksPage() {
                           : 'bg-slate-100/70 dark:bg-navy-900/50'
                       } ${dragged && dragged.status !== s && !accepts(s) ? 'opacity-40' : ''}`}
                     >
-                      <h3 className="flex items-center gap-2 px-1.5 pb-2.5 pt-1 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                      {/* Stays in view while a long column scrolls (the page scrolls inside <main>, under the app bar). */}
+                      <h3 className="sticky top-0 z-10 -mx-1 flex items-center gap-2 rounded-xl bg-slate-100 px-2.5 pb-2.5 pt-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:bg-navy-900 dark:text-slate-400">
                         <span className={`h-2 w-2 rounded-full ${STATUS_DOT[s]}`} /> {TASK_STATUS_LABEL[s]}
                         <span className="ml-auto tabular-nums">{groups[s].length}</span>
                       </h3>
