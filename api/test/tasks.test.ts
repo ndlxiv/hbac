@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { canCreateTask, canEditTask, canManageProject, taskAccess, taskLinkKind, taskMoveProblem, type TaskInput, type TaskStatus } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import {
-  ASSIGNEES_MAX, LINKS_MAX, changedFields, editSummary, sanitizeProject, isCalendarDate, moveEvent, sanitizeComment, sanitizeMove, sanitizeTask, vnDate,
+  ASSIGNEES_MAX, LINKS_MAX, PROJECT_MEMBERS_MAX, changedFields, editSummary, sanitizeProject, isCalendarDate, moveEvent, sanitizeComment, sanitizeMove, sanitizeTask, vnDate,
 } from '../src/domain/task-rules';
 
 const assignee = { isAssignee: true, isReviewer: false };
@@ -267,5 +268,24 @@ describe('sanitizeProject', () => {
     expect(() => sanitizeProject({ ...base, kind: 'club' })).toThrow('Loại dự án');
     expect(() => sanitizeProject({ ...base, kind: 'event', startsOn: '2026-02-31' })).toThrow('bắt đầu');
     expect(() => sanitizeProject({ ...base, kind: 'event', startsOn: '2026-11-30', endsOn: '2026-10-01' })).toThrow('sau ngày bắt đầu');
+  });
+});
+
+describe("D1's 100-parameter limit (01/10/2026)", () => {
+  // A project holds up to 200 people; one placeholder each failed past 99 with
+  // "too many SQL variables". Only a task's assignees (30 at most) may still
+  // take one placeholder each; member lists go as one JSON parameter.
+  const src = readFileSync(new URL('../src/db/tasks.ts', import.meta.url), 'utf8');
+
+  it('binds project member lists as one parameter', () => {
+    const perPerson = src.split('\n').filter((l) => l.includes("map(() => '?')") || l.includes('map(() => `('));
+    expect(perPerson.length).toBeGreaterThan(0);
+    for (const line of perPerson) expect(line).toMatch(/task_assignees|releaseMember|const list|MEMBERS_PER_INSERT|chunk/);
+  });
+
+  it('keeps a task under the limit with every assignee', () => {
+    // updateTaskRow binds the task id and each assignee twice at most.
+    expect(ASSIGNEES_MAX * 2 + 1).toBeLessThan(100);
+    expect(PROJECT_MEMBERS_MAX).toBeGreaterThan(99);
   });
 });

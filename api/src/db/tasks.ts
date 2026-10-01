@@ -247,8 +247,16 @@ export async function projectContext(
   };
 }
 
+/**
+ * A list of member ids as ONE bound parameter, read back with json_each: a
+ * project has up to 200 members, and one placeholder each broke D1's
+ * 100-parameter limit past 99 people ("too many SQL variables", 01/10/2026).
+ */
+const IN_IDS = 'IN (SELECT value FROM json_each(?))';
+const idsParam = (ids: number[]) => JSON.stringify(ids.map(Number));
+
 const currentStatement = (db: D1Database, ids: number[]) =>
-  db.prepare(`SELECT id FROM members WHERE active = 1 AND status = 'active' AND id IN (${ids.map(() => '?').join(', ')})`).bind(...ids);
+  db.prepare(`SELECT id FROM members WHERE active = 1 AND status = 'active' AND id ${IN_IDS}`).bind(idsParam(ids));
 
 /** 2 parameters per member row: 40 rows keeps a statement well under D1's 100-parameter limit. */
 const MEMBERS_PER_INSERT = 40;
@@ -293,7 +301,7 @@ export async function updateProjectRow(db: D1Database, id: number, p: ProjectInp
          WHERE id = ?`,
       )
       .bind(p.name, p.description, p.kind, p.startsOn, p.endsOn, p.kind, id),
-    db.prepare(`DELETE FROM project_members WHERE project_id = ? AND member_id NOT IN (${keep.map(() => '?').join(', ')})`).bind(id, ...keep),
+    db.prepare(`DELETE FROM project_members WHERE project_id = ? AND member_id NOT ${IN_IDS}`).bind(id, idsParam(keep)),
     ...memberUpserts(db, id, p.members),
     bump(db),
   ]);
@@ -320,10 +328,10 @@ export async function openAssignments(db: D1Database, projectId: number, memberI
   const { results } = await db
     .prepare(
       `SELECT DISTINCT t.title FROM tasks t JOIN task_assignees ta ON ta.task_id = t.id
-       WHERE t.project_id = ? AND t.status != 'done' AND ta.member_id IN (${memberIds.map(() => '?').join(', ')})
+       WHERE t.project_id = ? AND t.status != 'done' AND ta.member_id ${IN_IDS}
        ORDER BY t.title LIMIT 5`,
     )
-    .bind(projectId, ...memberIds)
+    .bind(projectId, idsParam(memberIds))
     .all<{ title: string }>();
   return results.map((r) => r.title);
 }
@@ -345,8 +353,8 @@ export async function listActivity(db: D1Database, taskId: number): Promise<Acti
 export async function currentMemberIds(db: D1Database, ids: number[]): Promise<number[]> {
   if (ids.length === 0) return [];
   const { results } = await db
-    .prepare(`SELECT id FROM members WHERE active = 1 AND status = 'active' AND id IN (${ids.map(() => '?').join(', ')})`)
-    .bind(...ids)
+    .prepare(`SELECT id FROM members WHERE active = 1 AND status = 'active' AND id ${IN_IDS}`)
+    .bind(idsParam(ids))
     .all<{ id: number }>();
   return results.map((r) => r.id);
 }

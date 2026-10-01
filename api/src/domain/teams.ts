@@ -102,8 +102,9 @@ export async function setMembersTeam(env: Env, me: Me, memberIdsRaw: unknown, te
     teamName = team.name;
   }
   const { results } = await env.DB
-    .prepare(`SELECT id, full_name, status FROM members WHERE id IN (${ids.map(() => '?').join(', ')})`)
-    .bind(...ids)
+    // One JSON parameter, not one per person: up to TEAM_MOVE_MAX people, and D1 takes 100 at most.
+    .prepare('SELECT id, full_name, status FROM members WHERE id IN (SELECT value FROM json_each(?))')
+    .bind(JSON.stringify(ids))
     .all<{ id: number; full_name: string; status: string }>();
   const found = new Map(results.map((r) => [r.id, r]));
   const movable = ids.filter((id) => found.get(id)?.status === 'active');
