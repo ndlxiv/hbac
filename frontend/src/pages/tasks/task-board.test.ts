@@ -1,6 +1,6 @@
 import type { Project, TaskCard } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { archiveHint, dueState, filterCards, groupByStatus, projectMeta, shortDate, vnToday } from './task-board';
+import { archiveHint, dueState, filterCards, groupByStatus, projectMeta, shortDate, vnToday, withHistory } from './task-board';
 
 const person = (memberId: string, fullName: string) => ({ memberId, fullName });
 const card = (over: Partial<TaskCard>): TaskCard => ({
@@ -104,5 +104,25 @@ describe('dates', () => {
   it('reads today in Vietnam time and formats short dates', () => {
     expect(vnToday(Date.parse('2026-09-27T18:00:00Z'))).toBe('2026-09-28');
     expect(shortDate('2026-10-05')).toBe('05/10');
+  });
+});
+
+describe('older work read on request (Plan AV)', () => {
+  const card = (id: number, status: TaskCard['status'], doneAt: string | null = null) =>
+    ({ id, projectId: 1, title: `t${id}`, status, priority: 'normal', dueDate: null, assignees: [], createdBy: { memberId: '1', fullName: 'A' }, updatedAt: '2026-10-01T10:00:00+07:00', doneAt, commentCount: 0, linkCount: 0 }) as TaskCard;
+  const now = Date.parse('2026-10-01T12:00:00+07:00');
+  const old = card(3, 'done', '2026-07-01T10:00:00+07:00');
+
+  it('hides finished work older than the window, unless it was asked for', () => {
+    const cards = [card(1, 'todo'), card(2, 'done', '2026-09-25T10:00:00+07:00'), old];
+    expect(filterCards(cards, { view: 1, q: '', meId: '1', now }).map((c) => c.id)).toEqual([1, 2]);
+    expect(filterCards(cards, { view: 1, q: '', meId: '1', now, oldDone: true }).map((c) => c.id)).toEqual([1, 2, 3]);
+  });
+
+  it('merges the pages read on request, each task once, the board copy winning', () => {
+    const reopened = card(3, 'doing');
+    expect(withHistory([card(1, 'todo'), reopened], [old, card(4, 'done', '2026-06-01T10:00:00+07:00')]).map((c) => `${c.id}:${c.status}`)).toEqual(['1:todo', '3:doing', '4:done']);
+    const board = [card(1, 'todo')];
+    expect(withHistory(board, [])).toBe(board);
   });
 });

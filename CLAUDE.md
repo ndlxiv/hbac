@@ -514,14 +514,22 @@ làm, and once submitted it is the reviewers' (`canCreateTask`, `canEditTask`).
   (Plan AU 2). Green / grey dot next to
   Công việc. Others' changes do not refresh the nav count (its 60 s poll does).
 - **Free tier.** The board polls every 2 minutes while the channel is up, and
-  every 15 s while it is not, so a poll must be nearly free: `task_board.rev` is
+  every 30 s while it is not (15 s before Plan AV), so a poll must be nearly free: `task_board.rev` is
   bumped by every write batch, the client sends the rev it holds
   (`listTasks(since)`), and an unchanged board answers `{ rev, cards: null }` (1
   row, ~50 bytes, with the switch read in the same row) instead of the whole
   board. Any new write to tasks must bump it and push, or open boards will miss it
   (a test holds both).
 - Switch: `system_config` `TASKS_LIVE_ENABLED = 'false'` turns the channel off
-  with no deploy; boards fall back to polling every 15 s.
+  with no deploy; boards fall back to polling every 30 s.
+- **The board holds the work in progress (Plan AV, 01/10/2026)**: tasks not done,
+  or done within `TASK_BOARD_DONE_DAYS` (30, in the contract, the same window the
+  page shows), of projects not archived, found through `idx_tasks_board` (migration
+  0034); the assignees read are only those cards'. A project's older finished tasks,
+  and an archived project's, come on request ("Xem việc xong cũ hơn",
+  `listProjectHistory`, 100 a page, its own `['task-history', id]` key). Measured on
+  staging with 502 tasks: a full board read was ~4,900 D1 rows, most of it for work
+  long finished; it now grows with the work in progress, not with the club's history.
 - **Opens at once (Plan AK).** The browser remembers the board and the last 30
   tasks opened (`lib/task-store.ts`, localStorage per member, never the live
   ticket, forgotten on sign-out and when someone else signs in; no email or bank

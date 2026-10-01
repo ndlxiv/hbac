@@ -1,13 +1,13 @@
 import {
-  canCreateTask, canEditTask, canManageProject, taskAccess, taskMoveProblem,
+  TASK_HISTORY_PAGE, canCreateTask, canEditTask, canManageProject, taskAccess, taskMoveProblem,
   type Me, type Ok, type Project, type ProjectInput, type ProjectRole, type Task, type TaskActivity,
-  type TaskBoard, type TaskCard, type TaskDeleted, type TaskDetailPoll, type TaskInput, type TaskLink, type TaskPerson, type TaskSaved, vnIso } from '@hbac/contract';
+  type TaskBoard, type TaskCard, type TaskDeleted, type TaskDetailPoll, type TaskHistoryPage, type TaskInput, type TaskLink, type TaskPerson, type TaskSaved, vnIso } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import { nameTaken } from '../db/names';
 import {
   boardRev, commenterIds, currentMemberIds, deleteProjectRow, deleteTaskRow, getProjectRow, getTaskRow, insertComment,
-  insertProject, insertTask, listActivity, listTaskRows, moveTaskRow, openAssignments, projectContext, projectManagerIds,
+  BOARD_LIMIT, historyRows, insertProject, insertTask, listActivity, listTaskRows, moveTaskRow, openAssignments, projectContext, projectManagerIds,
   setProjectArchived, taskContext, tasksDueOn, updateProjectRow, updateTaskRow,
   type ActivityRow, type AssigneeRow, type ProjectMemberRow, type ProjectRow, type TaskRow, type WrittenTask,
 } from '../db/tasks';
@@ -145,6 +145,8 @@ export async function listTasks(env: Env, me: Me, since: unknown): Promise<TaskB
     if (since === head.rev) return { rev: since, cards: null, projects: null, liveTicket: await liveTicketFor(env, me, head.live) };
   }
   const { rev, live, projects, members, tasks, assignees } = await listTaskRows(env.DB);
+  // More work in progress than the board carries: older cards are cut. Visible in `wrangler tail`.
+  if (tasks.length >= BOARD_LIMIT) console.warn(`task board cut at ${BOARD_LIMIT} cards`);
   const byTask = new Map<number, AssigneeRow[]>();
   for (const a of assignees) byTask.set(a.task_id, [...(byTask.get(a.task_id) ?? []), a]);
   const byProject = new Map<number, ProjectMemberRow[]>();
@@ -155,6 +157,22 @@ export async function listTasks(env: Env, me: Me, since: unknown): Promise<TaskB
     projects: projects.map((p) => toProject(p, byProject.get(p.id) ?? [])),
     liveTicket: await liveTicketFor(env, me, live),
   };
+}
+
+/**
+ * A project's tasks that are not on the board (Plan AV), a page at a time, on
+ * request: an archived project's, or another's finished more than
+ * TASK_BOARD_DONE_DAYS ago. Readable by every current member, like the board.
+ */
+export async function listProjectHistory(env: Env, me: Me, projectId: number, before: unknown): Promise<TaskHistoryPage> {
+  mustBeCurrent(me);
+  if (!Number.isInteger(projectId) || projectId <= 0) throw badRequest('Dự án không hợp lệ.');
+  const from = before === null || before === undefined ? null : Number(before);
+  if (from !== null && (!Number.isInteger(from) || from <= 0)) throw badRequest('Trang không hợp lệ.');
+  const { tasks, assignees } = await historyRows(env.DB, projectId, from, TASK_HISTORY_PAGE + 1);
+  const byTask = new Map<number, AssigneeRow[]>();
+  for (const a of assignees) byTask.set(a.task_id, [...(byTask.get(a.task_id) ?? []), a]);
+  return { cards: tasks.slice(0, TASK_HISTORY_PAGE).map((t) => toCard(t, byTask.get(t.id) ?? [])), hasMore: tasks.length > TASK_HISTORY_PAGE };
 }
 
 /**

@@ -179,7 +179,7 @@ file left tables missing). Before applying one to production:
 staging). One object for the club (`idFromName('club')`); the first deploy
 creates it, no D1 migration. It carries the task board and, since Plan AM, every
 member's notifications (the pop-ups). If it misbehaves, switch it off without a
-deploy (boards poll every 15 s, the counts and bell every 60 s, no pop-ups):
+deploy (boards poll every 30 s, the counts and bell every 60 s, no pop-ups):
 
 ```bash
 npx wrangler d1 execute hbac --remote --command \

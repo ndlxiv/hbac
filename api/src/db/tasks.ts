@@ -1,4 +1,4 @@
-import type { ProjectInput, ProjectKind, ProjectRole, TaskActivityKind, TaskInput, TaskPriority, TaskStatus } from '@hbac/contract';
+import { TASK_BOARD_DONE_DAYS, type ProjectInput, type ProjectKind, type ProjectRole, type TaskActivityKind, type TaskInput, type TaskPriority, type TaskStatus } from '@hbac/contract';
 
 /** Projects, their members, tasks, assignees and timelines: the only place their SQL lives. */
 
@@ -145,17 +145,30 @@ export async function boardRev(db: D1Database): Promise<{ rev: number; live: str
   return { rev: row?.rev ?? 0, live: row?.live ?? null };
 }
 
-/** Every project, its members, every task and its assignees, and the board's number: one round trip. */
+/**
+ * On the board (Plan AV): not done, or done within TASK_BOARD_DONE_DAYS, of a
+ * project not archived. Written so idx_tasks_board answers it (two index
+ * searches), not a scan of every task the club ever had.
+ */
+const BOARD_FROM = `FROM tasks t JOIN projects p ON p.id = t.project_id AND p.archived_at IS NULL
+  WHERE (t.status IN ('todo', 'doing', 'review') OR (t.status = 'done' AND t.done_at >= datetime('now', '+7 hours', '-${TASK_BOARD_DONE_DAYS} days')))`;
+
+/** Most cards the board carries; past it the board is cut and says so in the Worker's log. */
+export const BOARD_LIMIT = 2000;
+
+/** Every project and its members, the board's tasks and their assignees, and the board's number: one round trip. */
 export async function listTaskRows(
   db: D1Database,
-  limit = 1000,
+  limit = BOARD_LIMIT,
 ): Promise<{ rev: number; live: string | null; projects: ProjectRow[]; members: ProjectMemberRow[]; tasks: TaskRow[]; assignees: AssigneeRow[] }> {
+  const onBoard = `SELECT t.id ${BOARD_FROM} ORDER BY t.updated_at DESC, t.id DESC LIMIT ${Number(limit)}`;
   const [rev, projects, members, tasks, assignees] = await db.batch([
     db.prepare(REV_AND_SWITCH),
     db.prepare(`${SELECT_PROJECT} ORDER BY p.name COLLATE NOCASE`),
     db.prepare(`${SELECT_PROJECT_MEMBERS} ORDER BY pm.role, m.full_name`),
-    db.prepare(`${SELECT_CARD} ORDER BY t.updated_at DESC, t.id DESC LIMIT ?`).bind(limit),
-    db.prepare(`${SELECT_ASSIGNEES} ORDER BY m.full_name`),
+    db.prepare(`${SELECT_CARD} WHERE t.id IN (${onBoard}) ORDER BY t.updated_at DESC, t.id DESC`),
+    // Only the board's tasks' people: the whole table was read before (2,226 rows for 742 on staging).
+    db.prepare(`${SELECT_ASSIGNEES} WHERE ta.task_id IN (${onBoard}) ORDER BY m.full_name`),
   ]);
   return {
     rev: ((rev?.results ?? [])[0] as { rev: number } | undefined)?.rev ?? 0,
@@ -165,6 +178,23 @@ export async function listTaskRows(
     tasks: (tasks?.results ?? []) as TaskRow[],
     assignees: (assignees?.results ?? []) as AssigneeRow[],
   };
+}
+
+/**
+ * A project's tasks that are not on the board (Plan AV), newest first, a page at
+ * a time by id: every task of an archived project, the older finished ones of
+ * any other. One round trip.
+ */
+export async function historyRows(db: D1Database, projectId: number, before: number | null, limit: number): Promise<{ tasks: TaskRow[]; assignees: AssigneeRow[] }> {
+  const page = `SELECT t.id FROM tasks t JOIN projects p ON p.id = t.project_id
+    WHERE t.project_id = ${Number(projectId)} ${before ? `AND t.id < ${Number(before)}` : ''}
+      AND (p.archived_at IS NOT NULL OR (t.status = 'done' AND (t.done_at IS NULL OR t.done_at < datetime('now', '+7 hours', '-${TASK_BOARD_DONE_DAYS} days'))))
+    ORDER BY t.id DESC LIMIT ${Number(limit)}`;
+  const [tasks, assignees] = await db.batch([
+    db.prepare(`${SELECT_CARD} WHERE t.id IN (${page}) ORDER BY t.id DESC`),
+    db.prepare(`${SELECT_ASSIGNEES} WHERE ta.task_id IN (${page}) ORDER BY m.full_name`),
+  ]);
+  return { tasks: (tasks?.results ?? []) as TaskRow[], assignees: (assignees?.results ?? []) as AssigneeRow[] };
 }
 
 export async function getProjectRow(db: D1Database, id: number): Promise<{ project: ProjectRow | null; members: ProjectMemberRow[] }> {

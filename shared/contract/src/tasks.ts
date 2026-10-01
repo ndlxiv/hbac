@@ -15,6 +15,14 @@
  */
 
 export type TaskStatus = 'todo' | 'doing' | 'review' | 'done';
+
+/**
+ * The board holds the work in progress only (Plan AV): tasks not done, or done
+ * within this many days, of projects not archived. Older finished tasks and an
+ * archived project's are read on request (listProjectHistory), 100 at a time.
+ */
+export const TASK_BOARD_DONE_DAYS = 30;
+export const TASK_HISTORY_PAGE = 100;
 export type TaskPriority = 'low' | 'normal' | 'high';
 
 export const TASK_STATUSES: readonly TaskStatus[] = ['todo', 'doing', 'review', 'done'];
@@ -215,6 +223,12 @@ export interface TaskBoard {
    * with every read. Null while the channel is switched off.
    */
   liveTicket?: string | null;
+}
+
+/** A page of a project's tasks that are not on the board (Plan AV), newest first. */
+export interface TaskHistoryPage {
+  cards: TaskCard[];
+  hasMore: boolean;
 }
 
 export interface Task extends TaskCard {

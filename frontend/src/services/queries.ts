@@ -1,5 +1,5 @@
 import type {
-  ActivityPeriod, AnnouncementInput, AppData, AppNotification, Me, NotificationPage, PendingCounts, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, AppData, AppNotification, Me, NotificationPage, PendingCounts, TaskHistoryPage, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
@@ -982,7 +982,8 @@ export function useTasksLive(): boolean {
     () => tasksLive,
   );
 }
-const taskPoll = (q: { state: { dataUpdatedAt: number } }) => every(tasksLive ? 120_000 : 15_000)(q);
+// Without the live channel every 30 s (Plan AV; 15 s before): each changed poll is a full board read.
+const taskPoll = (q: { state: { dataUpdatedAt: number } }) => every(tasksLive ? 120_000 : 30_000)(q);
 
 /**
  * The board. Refreshed while the tab is visible (taskPoll) and when the member
@@ -1022,6 +1023,22 @@ export function useTasks() {
     enabled: Boolean(token) && !isAlumni,
     refetchInterval: taskPoll,
     refetchOnWindowFocus: true,
+  });
+}
+
+/**
+ * A project's tasks that are not on the board (Plan AV), read only when asked
+ * for (or when an archived project is opened), 100 at a time. Its own key, not
+ * under ['tasks']: the board's catch-ups must not reload every page read.
+ */
+export function useProjectHistory(projectId: number | null, enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: ['task-history', projectId],
+    queryFn: ({ pageParam }) => api().listProjectHistory(projectId!, pageParam ?? null),
+    initialPageParam: null as number | null,
+    getNextPageParam: (last) => (last.hasMore ? (last.cards[last.cards.length - 1]?.id ?? null) : null),
+    enabled: enabled && projectId !== null,
+    staleTime: 5 * 60_000,
   });
 }
 
@@ -1171,6 +1188,12 @@ export function useApplyTaskChange() {
         const next = applyToDetail(held, change);
         // Deleted: kept, marked, so an open dialog says so instead of reading it again.
         qc.setQueryData<HeldDetail>(qk.task(id), next ?? { ...held, deleted: true });
+      }
+      // A deleted task leaves any older pages read on request (Plan AV) as well.
+      if (change.kind === 'deleted') {
+        qc.setQueriesData<InfiniteData<TaskHistoryPage>>({ queryKey: ['task-history'] }, (d) =>
+          d && { ...d, pages: d.pages.map((pg) => ({ ...pg, cards: pg.cards.filter((c) => c.id !== change.taskId) })) },
+        );
       }
       // A missed change: the board and any open task are read again (one read, however many gaps arrive together).
       if (gap) void qc.invalidateQueries({ queryKey: qk.tasks }, { cancelRefetch: false });

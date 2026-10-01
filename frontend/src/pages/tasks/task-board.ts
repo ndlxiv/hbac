@@ -1,4 +1,4 @@
-import { vnNowString, type Project, type TaskCard, type TaskPriority, type TaskStatus } from '@hbac/contract';
+import { TASK_BOARD_DONE_DAYS, vnNowString, type Project, type TaskCard, type TaskPriority, type TaskStatus } from '@hbac/contract';
 import { fold } from '../members/directory-filter';
 
 /** The board's pure logic: which cards show, in which column, in what order. */
@@ -7,7 +7,8 @@ import { fold } from '../members/directory-filter';
 export type View = number | 'mine';
 
 /** Finished tasks stay on the board this long; older ones are found by searching. */
-export const DONE_VISIBLE_DAYS = 30;
+/** Finished tasks stay on the board this long; the server sends no older ones (Plan AV). */
+export const DONE_VISIBLE_DAYS = TASK_BOARD_DONE_DAYS;
 
 const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, normal: 1, low: 2 };
 
@@ -38,7 +39,7 @@ export const fullDate = (date: string) => date.split('-').reverse().join('/');
  */
 export function filterCards(
   cards: readonly TaskCard[],
-  opts: { view: View; q: string; meId: string; archived?: ReadonlySet<number>; now?: number },
+  opts: { view: View; q: string; meId: string; archived?: ReadonlySet<number>; now?: number; oldDone?: boolean },
 ): TaskCard[] {
   const needle = fold(opts.q.trim());
   const cutoff = (opts.now ?? Date.now()) - DONE_VISIBLE_DAYS * 86_400_000;
@@ -47,7 +48,8 @@ export function filterCards(
       if (!c.assignees.some((a) => a.memberId === opts.meId) || opts.archived?.has(c.projectId)) return false;
     } else if (c.projectId !== opts.view) return false;
     if (needle) return fold(c.title).includes(needle) || c.assignees.some((a) => fold(a.fullName).includes(needle));
-    return c.status !== 'done' || !c.doneAt || Date.parse(c.doneAt) >= cutoff;
+    // Older finished work shows once it was asked for (Plan AV), never otherwise.
+    return opts.oldDone || c.status !== 'done' || !c.doneAt || Date.parse(c.doneAt) >= cutoff;
   });
 }
 
@@ -84,4 +86,15 @@ export function archiveHint(p: Pick<Project, 'kind' | 'genCurrent' | 'endsOn' | 
   if (p.kind === 'team' && !p.genCurrent) return 'Dự án của gen trước.';
   if (p.kind === 'event' && p.endsOn && p.endsOn < today) return `Sự kiện đã kết thúc ngày ${fullDate(p.endsOn)}.`;
   return null;
+}
+
+/**
+ * The board's cards and a project's older ones read on request (Plan AV): one
+ * list, each task once. The board's copy wins, as it is the one kept current by
+ * the live channel (an old task reopened comes back onto the board).
+ */
+export function withHistory(board: readonly TaskCard[], history: readonly TaskCard[]): TaskCard[] {
+  if (history.length === 0) return board as TaskCard[];
+  const onBoard = new Set(board.map((c) => c.id));
+  return [...board, ...history.filter((c) => !onBoard.has(c.id))];
 }

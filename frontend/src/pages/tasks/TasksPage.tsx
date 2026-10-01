@@ -1,13 +1,13 @@
 import { canCreateTask, canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
-import { Archive, ArchiveRestore, Eye, FolderPlus, Link2, MessageSquare, Plus, Search, SquareKanban, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, Eye, FolderPlus, History, Link2, Loader2, MessageSquare, Plus, Search, SquareKanban, Users, X } from 'lucide-react';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useMediaQuery } from '../../hooks/use-media-query';
-import { useKeepTasks, usePrefetchTasks, useTasks, useTasksLive } from '../../services/queries';
+import { useKeepTasks, usePrefetchTasks, useProjectHistory, useTasks, useTasksLive } from '../../services/queries';
 import { ProjectEditor, useProjectArchiver } from './ProjectEditor';
 import { ProjectPicker } from './ProjectPicker';
-import { archiveHint, dueState, filterCards, groupByStatus, projectMeta, vnToday, type View } from './task-board';
+import { archiveHint, dueState, filterCards, groupByStatus, projectMeta, vnToday, withHistory, type View } from './task-board';
 import { Avatars, DueBadge, HighFlag, STATUS_DOT } from './TaskBits';
 import { TaskDialog } from './TaskDialog';
 import { TaskEditor } from './TaskEditor';
@@ -155,9 +155,17 @@ export function TasksPage() {
   const hint = project && canArchive ? archiveHint(project, today) : null;
   const names = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects]);
 
+  // The board holds the work in progress (Plan AV). A project's older finished
+  // tasks are read when asked for, 100 at a time; an archived project's when it is opened.
+  const [askedHistory, setAskedHistory] = useState<ReadonlySet<number>>(() => new Set());
+  const historyFor = project && (archived || askedHistory.has(project.id)) ? project.id : null;
+  const history = useProjectHistory(historyFor, historyFor !== null);
+  const historyCards = useMemo(() => history.data?.pages.flatMap((pg) => pg.cards) ?? [], [history.data]);
+  const shown = useMemo(() => (historyFor !== null ? withHistory(cards ?? [], historyCards) : (cards ?? [])), [cards, historyCards, historyFor]);
+
   const groups = useMemo(
-    () => groupByStatus(filterCards(cards ?? [], { view, q, meId: me, archived: archivedIds })),
-    [cards, view, q, me, archivedIds],
+    () => groupByStatus(filterCards(shown, { view, q, meId: me, archived: archivedIds, oldDone: historyFor !== null })),
+    [shown, view, q, me, archivedIds, historyFor],
   );
 
   const setParam = useCallback(
@@ -208,6 +216,32 @@ export function TasksPage() {
     </li>
   );
   const empty = <li className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">Trống</li>;
+  // Below Hoàn thành (an archived project: below the board): older work, on request (Plan AV).
+  const olderWork = project && (
+    <div data-testid="older-work" className="pt-2 text-center">
+      {historyFor === null ? (
+        <button
+          type="button"
+          onClick={() => setAskedHistory((ids) => new Set(ids).add(project.id))}
+          className="-my-1 inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold text-brand-700 hover:bg-white/70 dark:text-brand-300 dark:hover:bg-navy-800"
+        >
+          <History size={14} /> Xem việc xong cũ hơn
+        </button>
+      ) : history.isFetching ? (
+        <Loader2 size={16} className="mx-auto animate-spin text-brand-500" aria-label="Đang tải việc cũ" />
+      ) : history.hasNextPage ? (
+        <button
+          type="button"
+          onClick={() => void history.fetchNextPage()}
+          className="-my-1 inline-flex items-center gap-1.5 rounded-lg px-2 py-2 text-xs font-bold text-brand-700 hover:bg-white/70 dark:text-brand-300 dark:hover:bg-navy-800"
+        >
+          <History size={14} /> Tải thêm việc cũ
+        </button>
+      ) : (
+        <p className="py-1 text-xs text-slate-500 dark:text-slate-400">{historyCards.length ? 'Đã hiện hết việc cũ' : archived ? '' : 'Không có việc xong cũ hơn'}</p>
+      )}
+    </div>
+  );
 
   const button =
     'flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60';
@@ -319,6 +353,7 @@ export function TasksPage() {
                   <ul className="space-y-2" data-testid="task-list">
                     {groups[tab].length ? groups[tab].map(cardFor) : empty}
                   </ul>
+                  {(archived || tab === 'done') && olderWork}
                 </div>
               )}
 
@@ -356,10 +391,12 @@ export function TasksPage() {
                         <span className="ml-auto tabular-nums">{groups[s].length}</span>
                       </h3>
                       <ul className="flex-1 space-y-2">{groups[s].length ? groups[s].map(cardFor) : empty}</ul>
+                      {s === 'done' && !archived && olderWork}
                     </section>
                   ))}
                 </div>
               )}
+              {wide && archived && olderWork}
             </>
           )}
         </>

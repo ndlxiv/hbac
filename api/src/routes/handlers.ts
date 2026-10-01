@@ -48,7 +48,7 @@ import {
   sendAnnouncement,
 } from '../domain/inbox';
 import {
-  archiveProject, commentTask, createProject, createTask, deleteProject, deleteTask, getTask, listTasks, moveTask, updateProject, updateTask,
+  archiveProject, commentTask, createProject, createTask, deleteProject, deleteTask, getTask, listProjectHistory, listTasks, moveTask, updateProject, updateTask,
 } from '../domain/tasks';
 import { checkIn, createEvent, deleteEvent, getEvent, getMyAttendance, listEvents, presentEvent, setAttendance, updateEvent } from '../domain/club-events';
 import {
@@ -229,6 +229,7 @@ export const handlers: Record<ActionName, Handler> = {
 
   listTasks: (env, m, [since]) => listTasks(env, must(m), since),
   getTask: (env, m, [id, since]) => getTask(env, must(m), Number(id), since),
+  listProjectHistory: (env, m, [projectId, before]) => listProjectHistory(env, must(m), Number(projectId), before),
   createTeam: (env, m, [data]) => createTeam(env, must(m), data),
   updateTeam: (env, m, [id, data]) => updateTeam(env, must(m), Number(id), data),
   archiveTeam: (env, m, [id, archived]) => archiveTeam(env, must(m), Number(id), archived),
