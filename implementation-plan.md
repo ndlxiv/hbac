@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan AS:** Vai trò chuẩn theo sơ đồ tổ chức 2026, ai tạo dự án, ai thêm task, quyền chi quỹ (yêu cầu 01/10/2026, CHỜ DUYỆT; vai trò và Ban đã áp trên staging bằng `tools/org-setup.mjs`)
+- **Plan AS:** Vai trò chuẩn theo sơ đồ tổ chức 2026, ai tạo dự án, ai thêm task, quyền chi quỹ (yêu cầu 01/10/2026, ĐÃ CHỐT thêm task phương án A và giữ vai trò Gửi mail cấp tạm; chờ chọn cách tạo dự án; vai trò và Ban đã áp trên staging bằng `tools/org-setup.mjs`)
 - **Plan AR:** Siết chặt hoá đơn: không tự mở, tự duyệt khoản có lợi cho mình; sổ nợ không lệch khi huỷ, hoàn tác; giới hạn ngày, số tiền; gỡ kẹt khi người ứng bị khoá (yêu cầu 01/10/2026, ĐANG BÀN: đã chốt phương án (c) và tách quyền chi quỹ; chia vai trò ở Plan AS)
 - **Plan AQ:** Hoàn thiện Công việc: bảng rộng hết màn, dự án gắn Ban, lọc theo Ban, người làm, hạn, ưu tiên (yêu cầu 01/10/2026, ĐÃ DUYỆT 01/10: Dự án ban bắt buộc thuộc một Ban, chọn Ban chỉ gợi ý thành viên; nhánh `feat/tasks-complete`)
 - **Plan AP:** Đàn cá heo HBAC bơi thành đàn, tương tác với chuột ở màn đầu trang chủ CLB, theo kiểu chimai.io (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: cá heo đặc xanh nhạt, đàn né chuột; ĐÃ LÀM, lên staging)
@@ -97,11 +97,34 @@ Anh yêu cầu 01/10/2026: Thủ quỹ là Trần Thị Minh Thư, dự phòng l
 
 - Mục 1 và 2 khoảng nửa ngày, migration không cần (quyền mới chỉ là tên trong danh mục).
 
+## Anh đã chốt 01/10/2026
+
+1. **Ai thêm task: phương án A.**
+2. **Giữ vai trò "Gửi mail"** (một quyền `mail.campaigns`) để cấp tạm cho một thành viên trong Ban khi cần rồi thu hồi. Script đặt quyền của nó nhưng không bao giờ đổi người giữ (đã áp trên staging).
+
+## Phân tích mục 1: ai tạo, ai quản lý dự án (chờ anh chọn)
+
+Các nền tảng tương tự đều tách **tạo dự án** khỏi **quản lý dự án**: tạo là một quyền chung, quản lý là theo từng dự án, người tạo thành quản lý của dự án mình tạo. Quyền quản lý mọi dự án chỉ dành cho quản trị.
+
+| Nền tảng | Ai tạo dự án | Ai quản lý |
+|---|---|---|
+| OpenProject (mẫu của trang Công việc) | quyền chung "Create projects" gán qua vai trò | người tạo là Project admin của dự án đó; quản trị hệ thống quản lý mọi dự án |
+| Jira | quyền chung tạo dự án (team-managed) | Project admin theo từng dự án |
+| Asana, Trello, Linear, ClickUp | mọi thành viên (admin có thể hạn chế) | chủ dự án, admin của dự án |
+| GitHub tổ chức | thành viên (tuỳ cài đặt) | người tạo là admin của repo |
+
+Với CLB 69 người, 4 Ban, 10 Trưởng và Phó ban:
+
+- **(a) Giữ `tasks.manage` cho Trưởng, Phó ban** (đang tạm áp trên staging): không phải code, nhưng 10 người sửa, duyệt, xoá được task và dự án của mọi Ban, kể cả nhầm tay. Ai chịu trách nhiệm duyệt task của Ban nào sẽ không rõ.
+- **(b) Quyền `projects.create`** (cách của OpenProject, Jira): Trưởng, Phó ban tạo dự án và quản lý dự án mình tạo; Trưởng ban thêm Phó ban làm đồng quản lý trong dự án. `tasks.manage` chỉ còn ở Ban Chủ nhiệm để gỡ kẹt. Khoảng 1–2 giờ code, không migration. **Em đề xuất.**
+- (c) Ai cũng tạo dự án (cách của Asana, Trello): đơn giản nhất nhưng với 69 người dễ sinh dự án rác và Dự án ban trùng nhau; bỏ.
+- (d) Trưởng, Phó ban quản lý mọi dự án của Ban mình (theo `projects.team_id`, Plan AQ mục 3): trái quyết định 30/09 "Ban chỉ để nhóm, code phân quyền không đọc Ban" (`teams.test.ts`); bỏ.
+
+Kết hợp với phương án A, thành viên tự thêm task nên người quản lý không bị dồn việc tạo task; họ giữ phần duyệt, trả lại và sửa task của người khác.
+
 ## Cần anh chốt
 
-1. **Ai thêm task: A, B hay C** (em đề xuất A).
-2. **Làm `projects.create`** để Trưởng, Phó ban không quản lý dự án của Ban khác (em đề xuất làm).
-3. Bảng vai trò ở trên có cần đổi gì không, và có xoá vai trò "Gửi mail" trên staging không.
+1. **Mục 1: (b) `projects.create`** (em đề xuất) hay giữ (a).
 
 ---
 
