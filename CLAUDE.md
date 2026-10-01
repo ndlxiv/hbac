@@ -216,6 +216,22 @@ owner) for its creator and its payer; the screen locks, the server refuses, and
 `Member.bankReady` tells the payer picker who qualifies without sending anyone's
 account number.
 
+**The form (Plan AX, 02/10/2026)** asks the kind first (two cards: shared among
+members, or paid back by the club fund), since it changes the whole form. On a
+computer it is one screen: what was spent, who shares it, and a summary with the
+button (a column on the right from xl, a bar below under it); the button opens the
+read-back (`BillReview`) before anything is created. Below lg it is **a step at a
+time** (`bill-steps.ts`): Khoản chi, Chia cho ai (a reimbursement skips it), Xem
+lại (the read-back itself, `BillReviewBody`); the step is in the address
+(`?step=2`) so the phone's Back goes back a step, and a step whose earlier ones
+are not ready is never shown (`reachableStep`). The payer is picked from a list
+with pictures and a search without accents, those without a complete bank account
+greyed with the reason (`PayerPicker`); "Cả ban …" adds a Ban's current members
+at once and takes them off again (`teamPicks`, `toggleTeam`; a Ban only groups);
+a custom split offers "Chia nốt" for what is left (`fillRemainder`). The bill
+being written is kept for the tab's life (`bill-draft.ts`, sessionStorage per
+member, no receipts, gone once created).
+
 A bill's date must be a real calendar day and its description at most 500
 characters (`sanitizeBillBasics`); a member's own bank number is digits (or
 the letters of an alias account), spaces and dashes dropped

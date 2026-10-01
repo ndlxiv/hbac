@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan AX:** Thiết kế lại màn Tạo bill: đẹp và dễ dùng hơn, trên điện thoại làm từng bước (yêu cầu 02/10/2026, CHỜ DUYỆT)
+- **Plan AX:** Thiết kế lại màn Tạo bill: đẹp và dễ dùng hơn, trên điện thoại làm từng bước (yêu cầu 02/10/2026; làm theo cả 3 đề xuất trong mục tiêu anh giao (/goal), ĐÃ LÀM, lên staging)
 - **Plan AW 7–8** (yêu cầu 02/10/2026, làm luôn theo bố cục AW): Bài viết xem và quản lý theo loại (tab loại, chip trạng thái, tìm không dấu, đổi loại trong menu ⋯); màn Duyệt chia tab ngang, tab dùng nhiều nhất đứng đầu (đếm trên production: 422 phần chia cần duyệt so với 15 bill, chưa có khoản hoàn ứng)
 - **Plan AW:** Bố cục chung cho khu thành viên (3 cỡ chiều rộng theo loại màn, tiêu đề, tab, thẻ thống nhất, vừa với 16:9, 16:10 và điện thoại) và làm lại chức năng Gửi mail cho dễ dùng (yêu cầu 01/10/2026, anh giao làm hết theo đề xuất của em (/goal 01/10), ĐÃ LÀM cả 6 mục, mỗi mục một commit, nhánh `feat/task-roles`, đã kiểm trên staging)
 - **Plan AV:** Bảng Công việc không phình theo thời gian: chỉ tải việc đang chạy (chưa xong, hoặc xong trong 30 ngày), việc cũ xem khi cần; bớt dòng D1 đọc mỗi lần tải bảng (yêu cầu 01/10/2026, ĐÃ DUYỆT phương án A ("chỉ load 1 phần, bấm mới load tiếp"), ĐÃ LÀM; ngưỡng 30 ngày là hằng số chung trong contract thay vì system_config, để server và trang không lệch; bảng không kèm số việc cũ từng dự án vì đếm cũng phải đọc chúng)
@@ -56,7 +56,9 @@
 
 ---
 
-# Plan AX: Thiết kế lại màn Tạo bill (CHỜ DUYỆT)
+# Plan AX: Thiết kế lại màn Tạo bill (ĐÃ LÀM)
+
+> Làm theo cả 3 đề xuất (3 bước trên điện thoại, chip "Cả ban …", giữ bill đang soạn). Khác plan: thẻ Tóm tắt bên phải từ 1280 px (xl), dưới đó là thanh nút; máy tính bảng (dưới 1024 px) cũng làm từng bước. Ba commit thay vì sáu (các mục 3–6 cùng nằm trong một màn). Đo (local, CPU chậm 4 lần): mọi thao tác 63–187 ms, không long task khi dùng; bộ kiểm `ax.mjs` 43/43.
 
 Anh yêu cầu 02/10/2026: thiết kế màn Tạo bill đẹp và dễ dùng hơn, dễ dùng cả trên điện thoại ("có thể là trên điện thoại thì thao tác từng bước một"). Tên người ứng bị cắt đã sửa riêng (`862f089`).
 
