@@ -791,7 +791,8 @@ Plus Jakarta Sans for headings, the wordmark and figures (`.club-site :where(h1�
 school of the logo's dolphin (the vector shape, `public/dolphins/shape.ts`) swims on a
 canvas, after chimai.io: boids, parting round a moving pointer, circling one left still,
 scattering with bubbles on a click (on phones it only swims: no touch answers, 14 of them,
-30 fps, 1.5× pixels, still while the page scrolls) (`dolphins/school.ts`, pure and tested). A swimmer turns at a limited rate
+30 fps, 1.5× pixels, and it keeps swimming while the page scrolls; its canvas only grows in height
+there, since Safari's toolbar changes the screen's height and a resized canvas is a cleared one) (`dolphins/school.ts`, pure and tested). A swimmer turns at a limited rate
 and rolls over gradually past a margin, so none flickers or snaps round. It
 loads apart (~3 KB), takes no pointer events, runs only while the first screen is on
 screen and the tab shown, and holds still under reduced motion.

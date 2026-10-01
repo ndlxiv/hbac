@@ -67,8 +67,9 @@ export default function DolphinSchool() {
     const ctx = canvas?.getContext('2d');
     if (!canvas || !host || !ctx) return;
 
-    // Phones and tablets (no hovering pointer): fewer pixels, half the frames, and
-    // nothing drawn while a finger scrolls the page, so scrolling keeps the CPU.
+    // Phones and tablets (no hovering pointer): fewer pixels and half the frames,
+    // and the school keeps swimming while the page scrolls (01/10/2026: it used to
+    // hold still, which read as a stutter). Nothing on a phone answers a finger.
     const touch = window.matchMedia('(hover: none), (pointer: coarse)').matches;
     const dpr = Math.min(window.devicePixelRatio || 1, touch ? 1.5 : 2);
     const frameMs = touch ? 1000 / 30 : 0;
@@ -76,8 +77,20 @@ export default function DolphinSchool() {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let school: School | null = null;
 
+    // On a phone the first screen's height follows Safari's toolbar as the page
+    // scrolls; a canvas resized is a canvas cleared, which flickered. Its height
+    // only grows there (the section clips it); a new width (turning the phone) starts over.
+    let keptW = 0, keptH = 0;
     const fit = () => {
-      const w = host.clientWidth, h = host.clientHeight;
+      const w = host.clientWidth;
+      let h = host.clientHeight;
+      if (touch) {
+        if (w !== keptW) keptH = 0;
+        keptW = w;
+        keptH = Math.max(keptH, h);
+        h = keptH;
+        canvas.style.height = `${h}px`;
+      }
       // Setting a canvas's size clears it: only when the size really changed.
       const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
       if (canvas.width !== cw || canvas.height !== ch) {
@@ -117,20 +130,10 @@ export default function DolphinSchool() {
       const r = host.getBoundingClientRect();
       burst(school, e.clientX - r.left, e.clientY - r.top);
     };
-    let scrolling = false;
-    let scrollTimer = 0;
-    const onScroll = () => {
-      scrolling = true;
-      window.clearTimeout(scrollTimer);
-      scrollTimer = window.setTimeout(() => (scrolling = false), 180);
-    };
     if (!touch) {
       host.addEventListener('pointermove', onMove, { passive: true });
       host.addEventListener('pointerleave', onLeave, { passive: true });
       host.addEventListener('click', onTap, { passive: true });
-    } else {
-      window.addEventListener('scroll', onScroll, { passive: true });
-      host.addEventListener('touchmove', onScroll, { passive: true });
     }
 
     let raf = 0;
@@ -139,12 +142,9 @@ export default function DolphinSchool() {
     const frame = (t: number) => {
       raf = requestAnimationFrame(frame);
       if (!school) return;
-      // Held still while scrolling; the next step starts fresh rather than jumping.
-      if (scrolling) {
-        last = 0;
-        return;
-      }
       if (last && t - last < frameMs - 2) return;
+      // A late frame (a busy scroll) moves the school on by at most 50 ms (step's own
+      // limit): it slows for a moment rather than jumping.
       step(school, last ? (t - last) / 1000 : 1 / 60);
       draw(ctx, school, sprite, dpr);
       last = t;
@@ -172,14 +172,12 @@ export default function DolphinSchool() {
       io.disconnect();
       ro.disconnect();
       document.removeEventListener('visibilitychange', run);
-      window.clearTimeout(scrollTimer);
-      window.removeEventListener('scroll', onScroll);
-      host.removeEventListener('touchmove', onScroll);
       host.removeEventListener('pointermove', onMove);
       host.removeEventListener('pointerleave', onLeave);
       host.removeEventListener('click', onTap);
     };
   }, []);
 
-  return <canvas ref={ref} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />;
+  // Top-anchored, its height set in fit() on phones (full height elsewhere).
+  return <canvas ref={ref} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-full w-full" />;
 }
