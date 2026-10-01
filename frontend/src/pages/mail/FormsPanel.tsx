@@ -217,7 +217,7 @@ export function FormsPanel() {
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
           {forms.map((f) => (
-            <section key={f.id} className={`${ui.card} flex flex-col gap-3`} data-testid="mail-form">
+            <section key={f.id} className={`${ui.card} flex min-w-0 flex-col gap-3`} data-testid="mail-form">
               <div className="flex items-center gap-2">
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${f.enabled ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300'}`}>{f.enabled ? 'Đang bật' : 'Tắt'}</span>
                 <p className="min-w-0 flex-1 truncate text-sm font-bold text-slate-800 dark:text-slate-100">{f.name}</p>

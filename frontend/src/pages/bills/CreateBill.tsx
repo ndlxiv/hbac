@@ -434,7 +434,7 @@ export function CreateBill() {
       <div className={`grid items-start gap-4 ${kind === 'split' ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] xl:grid-cols-[minmax(0,21rem)_minmax(0,1fr)_17rem]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_17rem]'}`}>
         {/* 1. What was spent */}
         {show(1) && (
-          <section aria-label="Khoản chi" className={`${ui.card} space-y-4`}>
+          <section aria-label="Khoản chi" className={`${ui.card} min-w-0 space-y-4`}>
             <h3 className={ui.sectionTitle}>Khoản chi</h3>
             <div>
               <label htmlFor="bill-amount" className={ui.label}>Số tiền</label>
@@ -508,7 +508,7 @@ export function CreateBill() {
 
         {/* 2. Who shares it, and how much each */}
         {kind === 'split' && show(2) && (
-          <section aria-label="Chia cho ai" className={`${ui.card} flex flex-col gap-3`}>
+          <section aria-label="Chia cho ai" className={`${ui.card} flex min-w-0 flex-col gap-3`}>
             <div className="flex items-center justify-between gap-3">
               <h3 className={ui.sectionTitle}>Chia cho ai</h3>
               <div role="radiogroup" aria-label="Cách chia" className="flex shrink-0 rounded-lg bg-slate-100 p-0.5 dark:bg-navy-900">
@@ -621,7 +621,7 @@ export function CreateBill() {
         )}
 
         {kind === 'reimburse' && wide && (
-          <section aria-label="Hoàn ứng" className={`${ui.card} space-y-3`} data-testid="reimburse-note">
+          <section aria-label="Hoàn ứng" className={`${ui.card} min-w-0 space-y-3`} data-testid="reimburse-note">
             <h3 className={ui.sectionTitle}>Ai trả</h3>
             <p className="flex items-start gap-2.5 rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
               <HandCoins size={18} className="mt-px shrink-0" />
@@ -674,7 +674,7 @@ export function CreateBill() {
 
       {/* 3. The read-back, as the last step on a phone */}
       {!wide && step === 3 && (
-        <section aria-label="Xem lại" className={`${ui.card} space-y-4`} data-testid="bill-review-step">
+        <section aria-label="Xem lại" className={`${ui.card} min-w-0 space-y-4`} data-testid="bill-review-step">
           <BillReviewBody {...reviewProps} />
           {emailBox}
         </section>

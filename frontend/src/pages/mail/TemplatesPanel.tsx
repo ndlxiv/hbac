@@ -64,7 +64,7 @@ export function TemplatesPanel() {
         {(data ?? []).map((t) => {
           const vars = templateVariables(`${t.subject}\n${t.body}`);
           return (
-            <li key={t.id} data-testid="mail-template" className={`${ui.card} flex flex-col gap-2`}>
+            <li key={t.id} data-testid="mail-template" className={`${ui.card} flex min-w-0 flex-col gap-2`}>
               <div className="flex items-start gap-2">
                 <LayoutTemplate size={18} className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400" />
                 <div className="min-w-0 flex-1">
