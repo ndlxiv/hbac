@@ -31,7 +31,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const LEADERSHIP = [
   'members.manage', 'generations.manage', 'teams.manage', 'roles.manage',
   'bills.approve', 'reports.view', 'reports.team',
-  'posts.manage', 'site.manage', 'events.manage', 'tasks.manage', 'docs.manage',
+  'posts.manage', 'site.manage', 'events.manage', 'projects.create', 'tasks.manage', 'docs.manage',
   'mail.campaigns', 'notifications.send',
 ];
 
@@ -65,15 +65,15 @@ export const ROLES = [
   },
   {
     name: 'Trưởng ban',
-    description: 'Lãnh đạo một Ban: thống kê của Ban mình, tạo và quản lý dự án, gửi thông báo.',
-    // tasks.manage until a narrower "create projects" permission exists (Plan AQ).
-    permissions: ['reports.team', 'tasks.manage', 'notifications.send'],
+    description: 'Lãnh đạo một Ban: thống kê của Ban mình, tạo dự án (quản lý dự án mình tạo), gửi thông báo.',
+    // Creating projects, not managing everyone's (tasks.manage stays with Ban Chủ nhiệm, Plan AS).
+    permissions: ['reports.team', 'projects.create', 'notifications.send'],
     holds: (r) => r.position === 'Trưởng ban',
   },
   {
     name: 'Phó ban',
-    description: 'Phó một Ban: thống kê của Ban mình, tạo và quản lý dự án.',
-    permissions: ['reports.team', 'tasks.manage'],
+    description: 'Phó một Ban: thống kê của Ban mình, tạo dự án (quản lý dự án mình tạo).',
+    permissions: ['reports.team', 'projects.create'],
     holds: (r) => r.position === 'Phó ban',
   },
   {
