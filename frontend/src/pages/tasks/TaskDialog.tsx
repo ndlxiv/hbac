@@ -327,12 +327,6 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
   }, [text]);
 
-  // After sending, show the new comment: the timeline scrolls to its end.
-  useEffect(() => {
-    if (!sent.current) return;
-    sent.current = false;
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' });
-  }, [detail.activity.length, pending.length]);
   const [moving, setMoving] = useState<TaskStatus | null>(null);
   const actions = ACTIONS[t.status].filter((a) => canMove(t, a.to));
   // One layout in the DOM, the one that fits (as the board does).
@@ -346,18 +340,30 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
   }, [waiting.length, pending.length]);
   const [tab, setTab] = useState<'details' | 'activity'>('details');
   const comments = detail.activity.filter((a) => a.kind === 'comment').length + waiting.length;
-  // Opening a task shows its latest news: the conversation starts at its end.
-  const atEnd = useRef(false);
+  /**
+   * The conversation follows its newest line, as a chat does: on opening, when
+   * the full task arrives after the one remembered, when someone writes, when I
+   * send. Only while the reader is at its end (within 80 px): scrolled up to read
+   * older lines, it stays put, except after one's own message.
+   */
+  const stick = useRef(true);
+  const followEnd = () => {
+    const el = scroller.current;
+    if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  };
+  const lines = detail.activity.length + waiting.length;
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (partial || !el || (wide ? atEnd.current : tab !== 'activity')) return;
-    atEnd.current = true;
+    if (partial || !el || (!wide && tab !== 'activity')) return;
+    if (!stick.current && !sent.current) return;
+    sent.current = false;
+    stick.current = true;
     const toEnd = () => (el.scrollTop = el.scrollHeight);
     toEnd();
     // Once more after the frame: faces and wrapped lines settle the height late.
     const f = requestAnimationFrame(() => requestAnimationFrame(toEnd));
     return () => cancelAnimationFrame(f);
-  }, [partial, wide, tab]);
+  }, [partial, wide, tab, lines]);
   const due = dueState(t, vnToday());
 
   const run = async (to: TaskStatus) => {
@@ -582,7 +588,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
         // left, the comment box right under it; where it stands and who on the right.
         <div className="flex min-h-0 flex-1">
           <div className="flex min-w-0 flex-1 flex-col">
-            <div ref={scroller} className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
+            <div ref={scroller} onScroll={followEnd} className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
               {about}
               {activity}
             </div>
@@ -602,7 +608,11 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
                 type="button"
                 role="tab"
                 aria-selected={tab === k}
-                onClick={() => setTab(k)}
+                onClick={() => {
+                  // Opening the conversation shows its end.
+                  if (k === 'activity') stick.current = true;
+                  setTab(k);
+                }}
                 className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-bold transition-colors ${
                   tab === k ? 'border-brand-600 text-brand-700 dark:border-brand-400 dark:text-brand-300' : 'border-transparent text-slate-500 dark:text-slate-400'
                 }`}
@@ -611,7 +621,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
               </button>
             ))}
           </div>
-          <div ref={scroller} role="tabpanel" className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+          <div ref={scroller} onScroll={tab === 'activity' ? followEnd : undefined} role="tabpanel" className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
             {tab === 'details' ? (
               <>
                 {side}
