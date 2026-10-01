@@ -307,6 +307,18 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
     const f = requestAnimationFrame(() => requestAnimationFrame(toEnd));
     return () => cancelAnimationFrame(f);
   }, [partial, wide, tab, lines]);
+  // Whatever settles later (a line wrapping once its font arrives, a description, a
+  // picture) keeps the end in view while the reader is there, instead of leaving the
+  // newest line half hidden (seen on staging 02/10/2026: 16 px short, one opening in two).
+  useEffect(() => {
+    const el = scroller.current;
+    if (partial || !el || (!wide && tab !== 'activity') || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      if (stick.current) el.scrollTop = el.scrollHeight;
+    });
+    for (const child of Array.from(el.children)) ro.observe(child);
+    return () => ro.disconnect();
+  }, [partial, wide, tab, lines]);
   const due = dueState(t, vnToday());
 
   const run = async (to: TaskStatus) => {
