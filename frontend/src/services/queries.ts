@@ -40,10 +40,11 @@ export function useAppData() {
     // Members, banks and settings change rarely; refetching on every mount
     // just adds latency to tab switches.
     staleTime: 5 * 60 * 1000,
-    // The copy signing in returned, or the last one read in this tab, dated
-    // (Plan AU 1): a reload within five minutes shows it without asking again.
+    // The last copy read in this tab shows at once on a reload, and is read
+    // again behind it (dated 0): F5 must bring what changed meanwhile, a Ban
+    // moved or a member added (Plan AU 1). Signing in sets it fresh instead.
     initialData: () => readCachedAppData(me)?.data,
-    initialDataUpdatedAt: () => readCachedAppData(me)?.at,
+    initialDataUpdatedAt: 0,
   });
 }
 

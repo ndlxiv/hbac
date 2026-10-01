@@ -4,9 +4,8 @@ import type { AppData } from '@hbac/contract';
  * The app data (members, banks, settings) kept for the tab's life, with when it
  * was read and for whom (Plan AU 1).
  *
- * Signing in already returns it, and a reload within its 5-minute freshness
- * shows it at once without asking again: `useAppData` starts from this copy,
- * dated, so React Query reads it again only once it is stale.
+ * Signing in already returns it, so the first screen does not ask again; a
+ * reload shows this copy at once while it is read again behind it.
  *
  * sessionStorage, not localStorage, on purpose: member emails and bank numbers
  * go when the tab closes, are cleared on sign-out, and a copy made for one
