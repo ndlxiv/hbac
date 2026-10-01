@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan AS:** Vai trò chuẩn theo sơ đồ tổ chức 2026, ai tạo dự án, ai thêm task, quyền chi quỹ (yêu cầu 01/10/2026, ĐÃ CHỐT thêm task phương án A và giữ vai trò Gửi mail cấp tạm; chờ chọn cách tạo dự án; vai trò và Ban đã áp trên staging bằng `tools/org-setup.mjs`)
+- **Plan AS:** Vai trò chuẩn theo sơ đồ tổ chức 2026, ai tạo dự án, ai thêm task, quyền chi quỹ (yêu cầu 01/10/2026, ĐÃ DUYỆT: thêm task phương án A, quyền `projects.create`, vai trò Gửi mail cấp tạm; ĐÃ LÀM mục 1, 2, nhánh `feat/task-roles`, migration 0033, lên staging 01/10 và đã chạy `tools/org-setup.mjs` trên staging; `fund.pay` theo Plan AR)
 - **Plan AR:** Siết chặt hoá đơn: không tự mở, tự duyệt khoản có lợi cho mình; sổ nợ không lệch khi huỷ, hoàn tác; giới hạn ngày, số tiền; gỡ kẹt khi người ứng bị khoá (yêu cầu 01/10/2026, ĐANG BÀN: đã chốt phương án (c) và tách quyền chi quỹ; chia vai trò ở Plan AS)
 - **Plan AQ:** Hoàn thiện Công việc: bảng rộng hết màn, dự án gắn Ban, lọc theo Ban, người làm, hạn, ưu tiên (yêu cầu 01/10/2026, ĐÃ DUYỆT 01/10: Dự án ban bắt buộc thuộc một Ban, chọn Ban chỉ gợi ý thành viên; nhánh `feat/tasks-complete`)
 - **Plan AP:** Đàn cá heo HBAC bơi thành đàn, tương tác với chuột ở màn đầu trang chủ CLB, theo kiểu chimai.io (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: cá heo đặc xanh nhạt, đàn né chuột; ĐÃ LÀM, lên staging)
@@ -50,7 +50,7 @@
 
 ---
 
-# Plan AS: Vai trò chuẩn, ai tạo dự án, ai thêm task (CHỜ DUYỆT)
+# Plan AS: Vai trò chuẩn, ai tạo dự án, ai thêm task (ĐÃ LÀM, lên staging)
 
 Anh yêu cầu 01/10/2026: Thủ quỹ là Trần Thị Minh Thư, dự phòng là Nguyễn Văn Lê Đạt, còn lại tự chia cho hợp lý; Trưởng ban và Phó ban đều tạo được Dự án ban; đề xuất ai được thêm task; viết script đưa cấu hình chuẩn lên staging.
 
@@ -122,9 +122,7 @@ Với CLB 69 người, 4 Ban, 10 Trưởng và Phó ban:
 
 Kết hợp với phương án A, thành viên tự thêm task nên người quản lý không bị dồn việc tạo task; họ giữ phần duyệt, trả lại và sửa task của người khác.
 
-## Cần anh chốt
-
-1. **Mục 1: (b) `projects.create`** (em đề xuất) hay giữ (a).
+Anh chốt (b) ngày 01/10/2026.
 
 ---
 
@@ -148,7 +146,7 @@ Anh yêu cầu 01/10/2026: hoàn thiện chức năng công việc, mở rộng 
 1. **Bảng rộng hết màn**: trang Công việc dùng hết khung app (tới 1536 px). Bốn cột chia đều, mỗi cột tối thiểu 280 px; màn hẹp hơn thì cuộn ngang trong bảng, không cuộn cả trang. Đầu cột dính trên cùng khi cuộn dài. Thanh bên app vẫn thu gọn thành biểu tượng trên trang này dưới 1536 px như hiện nay. Kiểm ở 1280, 1366×657, 1440, 1920, 2560 px.
 1b. **Rộng hơn nữa cho màn 16:9 và 16:10** (anh yêu cầu 01/10/2026, ĐÃ LÀM): trang Công việc bỏ giới hạn 1536 px; thanh bên chỉ hiện biểu tượng trên trang này tới 1920 px (1536 và 1680 là laptop phổ biến); hộp chi tiết task cao gần hết màn, rộng 1024 → 1152 → 1280 → 1440 px theo màn; hộp tạo/sửa task và hộp dự án hai cột từ `lg`, rộng 896–1024 px. Đo ở local: cột bảng 1536 px 295 → 344, 1680 px 331 → 380, 1920 px 359 → 395, 2560 px 359 → 555; hộp sửa task hết phải cuộn ở 1280×720 và 1366×768.
 2. **Hộp chi tiết task rộng hơn**: từ `lg` rộng tới 1024 px, hai cột: trái là tiêu đề, mô tả, link; phải là trạng thái, người làm, hạn, ưu tiên rồi bình luận và lịch sử. Điện thoại giữ một cột như cũ.
-3. **Dự án gắn Ban** (migration 0033: `projects.team_id`, cho phép trống, chỉ dùng cho Dự án ban):
+3. **Dự án gắn Ban** (migration 0034: `projects.team_id`, cho phép trống, chỉ dùng cho Dự án ban):
    - tạo hoặc sửa Dự án ban thì chọn Ban; chọn xong gợi ý sẵn thành viên của Ban đó và tên "Ban <tên> – <khoá>", vẫn sửa tay được;
    - dự án ban đã có: màn sửa gợi ý Ban mà đa số thành viên dự án đang thuộc, người quản lý xác nhận;
    - `Project.teamId` đi kèm mọi lần đọc dự án.
@@ -169,7 +167,7 @@ Anh yêu cầu 01/10/2026: hoàn thiện chức năng công việc, mở rộng 
 
 ## Công sức
 
-- Khoảng 1 ngày. Migration 0033 chỉ thêm cột, không dựng lại bảng.
+- Khoảng 1 ngày. Migration 0034 (0033 đã dùng cho Plan AS) chỉ thêm cột, không dựng lại bảng.
 
 ## Cần anh chốt
 
@@ -206,7 +204,7 @@ Anh yêu cầu 01/10/2026 sau bản phân tích luồng hoá đơn: những ch�
 
 3. **Không huỷ bill khi còn khoản "chờ xác nhận"** (A4): người ứng phải xác nhận hoặc bác trước.
 4. **Hoàn tác "đã trả" cần lý do** (A5), lý do vào thông báo gửi người nợ và vào log; quá 30 ngày thì chỉ người duyệt hoàn tác được.
-5. **Ngày bill trong khoảng hợp lý và quá hạn tính từ lúc bill mở** (B1): ngày chi từ 90 ngày trước tới hôm nay; mốc nhắc nợ là ngày duyệt (cột mới `opened_at`, migration 0034) thay cho ngày chi; khoá sửa ngày khi đã có người trả.
+5. **Ngày bill trong khoảng hợp lý và quá hạn tính từ lúc bill mở** (B1): ngày chi từ 90 ngày trước tới hôm nay; mốc nhắc nợ là ngày duyệt (cột mới `opened_at`, migration 0035) thay cho ngày chi; khoá sửa ngày khi đã có người trả.
 6. **Bác "đã chuyển" kèm lý do** (C2), tuỳ chọn, hiện trong thông báo cho người nợ.
 
 **Gỡ kẹt và chống nhầm (ưu tiên 3)**
@@ -220,7 +218,7 @@ Anh yêu cầu 01/10/2026 sau bản phân tích luồng hoá đơn: những ch�
 ## Kiểm thử
 
 - Unit test cho từng quy tắc mới (các hàm thuần tách riêng như `billMailRule`, `ownReimbursementProblem`), và test tích hợp cho các luồng duyệt, huỷ, hoàn tác.
-- Bill cũ không bị ảnh hưởng: migration 0034 điền `opened_at` cho bill đang mở bằng ngày chi hiện tại để lịch nhắc không đổi đột ngột.
+- Bill cũ không bị ảnh hưởng: migration 0035 điền `opened_at` cho bill đang mở bằng ngày chi hiện tại để lịch nhắc không đổi đột ngột.
 - Local trước, đối chiếu số đo, rồi staging.
 
 ## Công sức
