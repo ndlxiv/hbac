@@ -123,10 +123,14 @@ describe('permissions', () => {
     expect(ACTIONS.setMemberRoles.auth).toBe('members.manage');
   });
 
-  it('uses every catalogued permission on at least one action', () => {
-    // A permission nothing checks is a checkbox that does nothing.
+  it('checks every catalogued permission somewhere', () => {
+    // A permission nothing checks is a checkbox that does nothing. Most gate an
+    // action; tasks.manage (a manager of every project, Plan AS) is checked by the
+    // task handlers against the record, and only there.
     const used = new Set(ACTION_NAMES.map((n) => ACTIONS[n].auth));
-    expect(PERMISSION_NAMES.filter((p) => !used.has(p))).toEqual([]);
+    expect(PERMISSION_NAMES.filter((p) => !used.has(p))).toEqual(['tasks.manage']);
+    const tasks = readFileSync(new URL('../src/domain/tasks.ts', import.meta.url), 'utf8');
+    expect(tasks).toContain("can(me, 'tasks.manage')");
   });
 
   it('keeps every inbox action at session level and scoped to the caller', () => {

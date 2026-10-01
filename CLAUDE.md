@@ -452,7 +452,7 @@ read-only) switches project. Modelled on OpenProject.
 |---|---|---|---|---|
 | Not in the project | yes (**read-only**, decided 27/09/2026) | no | no | no |
 | Project member | yes | yes (assigning anyone in the project) | **their own, until submitted** | no |
-| Project manager, or `tasks.manage` | yes | yes | every task | yes |
+| Project manager (its creator included), or `tasks.manage` | yes | yes | every task | yes |
 
 Anyone in a project adds tasks, as in Trello, Asana or Jira (Plan AS, decided
 01/10/2026); its creator edits or deletes one while it is in Cần làm or Đang
@@ -468,8 +468,12 @@ làm, and once submitted it is the reviewers' (`canCreateTask`, `canEditTask`).
 - "Thêm cả ban" in the project editor adds every current member of a Ban (Plan
   AL; it used roles before) at once, as members; after that people are adjusted
   by hand. It never syncs (decided 27/09/2026).
-- `tasks.manage` ("Quản lý dự án & công việc") also creates projects; the
-  creator becomes a manager. Members are chosen one by one; a project keeps at
+- **Creating a project is `projects.create`** ("Tạo dự án", Plan AS, decided
+  01/10/2026; Trưởng ban and Phó ban hold it): the creator becomes its manager
+  and gets nothing on anyone else's project, as in OpenProject and Jira.
+  `tasks.manage` ("Quản lý mọi dự án & công việc", Ban Chủ nhiệm) is a manager
+  of every project, checked by the task handlers only (migration 0033 gave every
+  role holding it `projects.create` too). Members are chosen one by one; a project keeps at
   least one manager; someone with unfinished tasks cannot be removed until they
   are reassigned; only an empty project can be deleted. Alumni see nothing.
 - The rules are pure functions in the contract (`taskAccess`, `canCreateTask`,

@@ -67,9 +67,14 @@ export const PERMISSIONS = {
     description: 'Tạo sự kiện, cuộc họp; trình chiếu QR check-in; check-in hộ, huỷ và xem báo cáo điểm danh.',
     group: 'Thành viên',
   },
+  'projects.create': {
+    label: 'Tạo dự án',
+    description: 'Tạo dự án mới và làm quản lý dự án mình tạo. Không có quyền gì trên dự án của người khác.',
+    group: 'Thành viên',
+  },
   'tasks.manage': {
-    label: 'Quản lý dự án & công việc',
-    description: 'Tạo dự án; làm quản lý ở mọi dự án: thành viên dự án, tạo, giao, sửa, xoá, duyệt task.',
+    label: 'Quản lý mọi dự án & công việc',
+    description: 'Làm quản lý ở mọi dự án của CLB: thành viên dự án, sửa, xoá, duyệt task, lưu trữ. Dành cho Ban Chủ nhiệm.',
     group: 'Thành viên',
   },
   'docs.manage': {

@@ -187,7 +187,7 @@ export const ACTIONS = {
   setMembersTeam:       { method: 'POST',   path: '/teams/members',                     args: ['memberIds', 'teamId'],      auth: 'teams.manage' },
   // --- Projects and tasks: the Kanban board (Plans L, M). Current members read every
   //     project; what they may change depends on their role in it, checked per project. ---
-  createProject:        { method: 'POST',   path: '/projects',                          args: ['data'],                     auth: 'tasks.manage' },
+  createProject:        { method: 'POST',   path: '/projects',                          args: ['data'],                     auth: 'projects.create' },
   updateProject:        { method: 'PATCH',  path: '/projects/:projectId',               args: ['projectId', 'data'],        auth: 'session' },
   deleteProject:        { method: 'DELETE', path: '/projects/:projectId',               args: ['projectId'],                auth: 'session' },
   archiveProject:       { method: 'POST',   path: '/projects/:projectId/archive',       args: ['projectId', 'archived'],    auth: 'session' },

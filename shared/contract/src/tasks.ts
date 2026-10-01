@@ -6,8 +6,9 @@
  * are assigned and create tasks (assigned to anyone in the project), and edit or
  * delete the tasks they created until those are submitted (Plan AS, decided
  * 01/10/2026, as in Trello, Asana or Jira); its managers edit, review and delete
- * every task and manage its members. Holders of `tasks.manage` act as a manager
- * everywhere. Alumni see nothing.
+ * every task and manage its members. Holders of `projects.create` create
+ * projects and manage the ones they create; holders of `tasks.manage` act as a
+ * manager everywhere. Alumni see nothing.
  *
  * A project is a team's (one gen, then archived and replaced) or an event /
  * joint project (optional dates). An archived project is read-only for all.

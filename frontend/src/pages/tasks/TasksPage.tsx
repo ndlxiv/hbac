@@ -231,7 +231,7 @@ export function TasksPage() {
         </h2>
         <div className="flex items-center gap-2">
           {!isPending && <TaskSearch value={q} onChange={setQ} />}
-          {manageAll && (
+          {can('projects.create') && (
             <button onClick={() => setProjectDialog('new')} className={`${button} bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`}>
               <FolderPlus size={16} /> Dự án mới
             </button>

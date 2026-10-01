@@ -201,7 +201,7 @@ async function projectOut(env: Env, id: number): Promise<Project> {
   return toProject(project, members);
 }
 
-/** tasks.manage (checked by the router). The creator is always a manager of what they create. */
+/** projects.create (checked by the router, Plan AS). The creator is always a manager of what they create. */
 export async function createProject(env: Env, me: Me, raw: unknown): Promise<Project> {
   mustBeCurrent(me);
   const draft = sanitizeProject({ ...(raw as object), members: [...(((raw as ProjectInput | null)?.members) ?? []), { memberId: me.memberId, role: 'manager' }] });
