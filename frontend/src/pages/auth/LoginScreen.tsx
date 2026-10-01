@@ -7,8 +7,7 @@ import { OtpInput } from '../../components/ui/OtpInput';
 import { TurnstileBox, type TurnstileHandle } from '../../components/ui/TurnstileBox';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
-import { writeCachedAppData } from '../../lib/app-data-cache';
-import { bootstrap } from '../../lib/bootstrap';
+import { useKeepAppData } from '../../services/queries';
 import { paths, publicPaths } from '../../routes/paths';
 import * as ui from '../../components/ui/styles';
 
@@ -21,6 +20,7 @@ type Mode = 'login' | 'forgot' | 'reset';
 /** Login / first-time password / forgot-password screen. */
 export function LoginScreen() {
   const auth = useAuth();
+  const keepAppData = useKeepAppData();
   const toast = useToast();
   const api = getApi();
   const navigate = useNavigate();
@@ -80,11 +80,8 @@ export function LoginScreen() {
     setBusy(true);
     try {
       const res = await api.login(email.trim(), password, await captcha());
-      // Reuse login's payload so signing in costs one round-trip, not two.
-      if (res.appData) {
-        bootstrap.data = res.appData;
-        writeCachedAppData(res.appData);
-      }
+      // Signing in already returned the app data: it is used, not asked for again (Plan AU 1).
+      keepAppData(res);
       auth.login(res.token, res.profile);
     } catch (e) {
       if (errorCodeOf(e) === 'NO_PASSWORD_SET') {
@@ -133,10 +130,7 @@ export function LoginScreen() {
     try {
       const res = await api.setPasswordWithCode(email.trim(), code.trim(), newPass, await captcha());
       toast.success('Đặt mật khẩu thành công!');
-      if (res.appData) {
-        bootstrap.data = res.appData;
-        writeCachedAppData(res.appData);
-      }
+      keepAppData(res);
       auth.login(res.token, res.profile);
     } catch (e) {
       toast.error(friendlyError(e));
@@ -154,10 +148,7 @@ export function LoginScreen() {
     try {
       const res = await api.resetPasswordWithLink(resetToken, newPass, await captcha());
       toast.success('Đã đặt mật khẩu mới!');
-      if (res.appData) {
-        bootstrap.data = res.appData;
-        writeCachedAppData(res.appData);
-      }
+      keepAppData(res);
       setResetToken('');
       auth.login(res.token, res.profile);
     } catch (e) {

@@ -1,5 +1,5 @@
 import type { LiveNotification } from '@hbac/contract';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type Query } from '@tanstack/react-query';
 import { Bell, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -32,14 +32,27 @@ export function LiveChannel({ children }: { children: ReactNode }) {
   const [popups, setPopups] = useState<Popup[]>([]);
   const nextId = useRef(0);
 
+  // When the current connection attempt began (Plan AU 1).
+  const since = useRef(0);
+  /**
+   * Once the channel is up, what was read before this connection began is read
+   * again: it may have missed something. What was read since (the first screen's
+   * own reads, usually) is not, which used to fetch the counts twice on every load.
+   * A drop reads nothing: nothing new can be known at that moment, and the
+   * reconnect, seconds later, reads what was missed.
+   */
   const refresh = useCallback(() => {
-    tasks.catchUp();
-    void qc.invalidateQueries({ queryKey: qk.pendingCounts });
-    void qc.invalidateQueries({ queryKey: qk.notifications });
-  }, [qc, tasks]);
+    const before = (q: Query) => q.state.dataUpdatedAt < since.current;
+    void qc.invalidateQueries({ queryKey: qk.tasks, predicate: before }, { cancelRefetch: false });
+    void qc.invalidateQueries({ queryKey: qk.pendingCounts, predicate: before });
+    void qc.invalidateQueries({ queryKey: qk.notifications, predicate: before });
+  }, [qc]);
 
   const live = useLiveSocket(Boolean(token), {
-    ticket: async () => (await getApi().getLiveTicket()).ticket,
+    ticket: async () => {
+      since.current = Date.now();
+      return (await getApi().getLiveTicket()).ticket;
+    },
     message: (m) => {
       if (m.kind !== 'notification') return tasks.message(m);
       if (popsUp(m.notificationKind)) setPopups((list) => [...list, { ...m, id: nextId.current++ }].slice(-MAX_SHOWN));
@@ -47,7 +60,7 @@ export function LiveChannel({ children }: { children: ReactNode }) {
       void qc.invalidateQueries({ queryKey: qk.notifications });
       for (const key of staleAfter(m.notificationKind)) void qc.invalidateQueries({ queryKey: key });
     },
-    down: refresh,
+    down: () => {},
     up: refresh,
   });
   useEffect(() => setTasksLive(live), [live]);

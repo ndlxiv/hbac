@@ -1,5 +1,5 @@
 import type {
-  ActivityPeriod, AnnouncementInput, Me, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, AppData, Me, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
 } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
 import { qk } from './keys';
+import { readCachedAppData, writeCachedAppData } from '../lib/app-data-cache';
 import { every } from '../lib/jitter';
 import { applyToBoard, applyToDetail, fromCard, refreshNeeded, type HeldDetail } from '../lib/task-changes';
 import { keepBoard, keepDetail, readKeptBoard, readKeptDetail } from '../lib/task-store';
@@ -26,15 +27,41 @@ import { mediaKeyOf } from '../lib/image-upload';
 const api = () => getApi();
 
 export function useAppData() {
-  const { token } = useAuth();
+  const { token, member } = useAuth();
+  const me = member?.memberId ?? '';
   return useQuery({
     queryKey: qk.appData,
-    queryFn: () => api().getData(),
+    queryFn: async () => {
+      const data = await api().getData();
+      writeCachedAppData(data, me);
+      return data;
+    },
     enabled: Boolean(token),
     // Members, banks and settings change rarely; refetching on every mount
     // just adds latency to tab switches.
     staleTime: 5 * 60 * 1000,
+    // The copy signing in returned, or the last one read in this tab, dated
+    // (Plan AU 1): a reload within five minutes shows it without asking again.
+    initialData: () => readCachedAppData(me)?.data,
+    initialDataUpdatedAt: () => readCachedAppData(me)?.at,
   });
+}
+
+/**
+ * Signing in (or setting a password) already returns the app data: it goes
+ * straight into the cache and the tab's copy, so the first screen does not ask
+ * for it again (Plan AU 1).
+ */
+export function useKeepAppData() {
+  const qc = useQueryClient();
+  return useCallback(
+    (res: { appData?: AppData | null; profile: { memberId: string } }) => {
+      if (!res.appData) return;
+      qc.setQueryData(qk.appData, res.appData);
+      writeCachedAppData(res.appData, res.profile.memberId);
+    },
+    [qc],
+  );
 }
 
 /** Each member's picture by id (Plan AA), from the members list the app already holds: no request per face. */

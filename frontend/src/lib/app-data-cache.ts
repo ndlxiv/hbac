@@ -1,42 +1,51 @@
 import type { AppData } from '@hbac/contract';
 
 /**
- * Stale-while-revalidate cache for the initial payload (members/banks/settings).
+ * The app data (members, banks, settings) kept for the tab's life, with when it
+ * was read and for whom (Plan AU 1).
  *
- * The slow part of signing in is two serial Apps Script round-trips: login, then
- * getData. We cannot make the network faster, but on repeat visits within a
- * session we can stop *waiting* for it: show the last-known payload immediately
- * and refresh behind it.
+ * Signing in already returns it, and a reload within its 5-minute freshness
+ * shows it at once without asking again: `useAppData` starts from this copy,
+ * dated, so React Query reads it again only once it is stale.
  *
- * sessionStorage, not localStorage, on purpose — member emails and bank numbers
- * are dropped when the tab closes, and cleared on logout, so they never linger
- * on disk on a shared device.
+ * sessionStorage, not localStorage, on purpose: member emails and bank numbers
+ * go when the tab closes, are cleared on sign-out, and a copy made for one
+ * member is never shown to another.
  */
 
 const KEY = 'hbac-appdata';
 
-function parse(raw: string | null): AppData | null {
-  if (!raw) return null;
-  try {
-    const d = JSON.parse(raw) as AppData;
-    if (d && typeof d === 'object' && Array.isArray(d.members) && Array.isArray(d.banks)) return d;
-  } catch {
-    // Corrupt entry — treat as a cache miss.
-  }
-  return null;
+export interface CachedAppData {
+  data: AppData;
+  /** When it was read, epoch ms. */
+  at: number;
+  memberId: string;
 }
 
-export function readCachedAppData(): AppData | null {
+export function parseCachedAppData(raw: string | null, memberId: string): CachedAppData | null {
+  if (!raw || !memberId) return null;
   try {
-    return parse(sessionStorage.getItem(KEY));
+    const c = JSON.parse(raw) as Partial<CachedAppData>;
+    const d = c?.data;
+    if (c?.memberId !== memberId || typeof c.at !== 'number' || !d || !Array.isArray(d.members) || !Array.isArray(d.banks)) return null;
+    return { data: d, at: c.at, memberId };
+  } catch {
+    // Corrupt entry: a cache miss.
+    return null;
+  }
+}
+
+export function readCachedAppData(memberId: string): CachedAppData | null {
+  try {
+    return parseCachedAppData(sessionStorage.getItem(KEY), memberId);
   } catch {
     return null;
   }
 }
 
-export function writeCachedAppData(data: AppData | null | undefined): void {
+export function writeCachedAppData(data: AppData | null | undefined, memberId: string, at = Date.now()): void {
   try {
-    if (data) sessionStorage.setItem(KEY, JSON.stringify(data));
+    if (data && memberId) sessionStorage.setItem(KEY, JSON.stringify({ data, at, memberId } satisfies CachedAppData));
   } catch {
     // Quota or blocked storage: the cache is an optimisation, never required.
   }
@@ -46,6 +55,6 @@ export function clearCachedAppData(): void {
   try {
     sessionStorage.removeItem(KEY);
   } catch {
-    // Nothing to do — worst case a stale entry expires with the tab.
+    // Nothing to do: worst case a stale entry goes with the tab.
   }
 }
