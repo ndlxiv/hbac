@@ -2,6 +2,7 @@ import { friendlyError, type MailForm, type MailFormInput, type MailTemplate, ty
 import { AlertTriangle, CheckCircle2, Copy, Loader2, Pencil, Plus, RefreshCw, Sheet, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { MoreMenu } from '../../components/ui/MoreMenu';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
@@ -201,32 +202,51 @@ export function FormsPanel() {
   };
 
   return (
-    <div className="space-y-4" data-testid="forms-panel">
+    <div className="space-y-3" data-testid="forms-panel">
       <GoogleBanner />
-      <div className="flex justify-end">
-        <button type="button" onClick={() => setEditing('new')} disabled={!google?.configured} className={ui.button.primary}><Plus size={16} /> Thêm form</button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 flex-1 text-sm text-slate-500 dark:text-slate-400">
+          Mỗi 5 phút hệ thống đọc Sheet câu trả lời của Google Form: người mới điền nhận mail xác nhận, ban tổ chức nhận tin báo.
+        </p>
+        <button type="button" onClick={() => setEditing('new')} disabled={!google?.configured} className={`${ui.button.primary} w-full sm:w-auto`}><Plus size={16} /> Thêm form</button>
       </div>
       {isPending ? (
         <Spinner />
       ) : !forms?.length ? (
-        <p className={`${ui.card} text-center text-sm text-slate-400`}>Chưa có form nào.</p>
+        <p className={`${ui.card} text-center text-sm text-slate-500 dark:text-slate-400`}>Chưa có form nào.</p>
       ) : (
-        forms.map((f) => (
-          <section key={f.id} className={`${ui.card} space-y-2`} data-testid="mail-form">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${f.enabled ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300'}`}>{f.enabled ? 'Đang bật' : 'Tắt'}</span>
-              <p className="min-w-0 flex-1 truncate text-sm font-bold text-slate-800 dark:text-slate-100">{f.name}</p>
-              <button type="button" onClick={() => void run(f, 'check')} disabled={act.isPending} className={ui.button.secondarySm}><RefreshCw size={14} /> Kiểm tra ngay</button>
-              <button type="button" onClick={() => setEditing(f)} aria-label={`Sửa ${f.name}`} className={ui.iconButton}><Pencil size={15} /></button>
-              <button type="button" onClick={() => void run(f, 'delete')} aria-label={`Xoá ${f.name}`} className={ui.iconButton}><Trash2 size={15} /></button>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {[f.confirmEnabled ? `Xác nhận cho người điền (${f.sentToday}/${f.dailyCap} hôm nay)` : null, f.notifyEmails.length ? `Báo ${f.notifyEmails.length} người ban tổ chức` : null].filter(Boolean).join(' · ')}
-              {' · '}Đã thấy {f.seen} câu trả lời · Đọc lần cuối {when(f.lastCheckedAt)}
-            </p>
-            {f.lastError && <p className="flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400"><AlertTriangle size={13} /> {f.lastError}</p>}
-          </section>
-        ))
+        <div className="grid gap-3 lg:grid-cols-2">
+          {forms.map((f) => (
+            <section key={f.id} className={`${ui.card} flex flex-col gap-3`} data-testid="mail-form">
+              <div className="flex items-center gap-2">
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${f.enabled ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300'}`}>{f.enabled ? 'Đang bật' : 'Tắt'}</span>
+                <p className="min-w-0 flex-1 truncate text-sm font-bold text-slate-800 dark:text-slate-100">{f.name}</p>
+                <MoreMenu
+                  label={`Thao tác với form ${f.name}`}
+                  items={[
+                    { label: 'Sửa form', icon: Pencil, onClick: () => setEditing(f) },
+                    { label: 'Xoá form', icon: Trash2, onClick: () => void run(f, 'delete'), danger: true },
+                  ]}
+                />
+              </div>
+              <dl className="grid grid-cols-3 gap-2 text-center">
+                {[
+                  ['Câu trả lời', String(f.seen)],
+                  ['Xác nhận hôm nay', f.confirmEnabled ? `${f.sentToday}/${f.dailyCap}` : 'Tắt'],
+                  ['Đọc lần cuối', when(f.lastCheckedAt)],
+                ].map(([k, v]) => (
+                  <div key={k} className="rounded-xl bg-slate-50 px-2 py-2 dark:bg-navy-900/60">
+                    <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{k}</dt>
+                    <dd className="mt-0.5 text-sm font-bold tabular-nums text-slate-800 dark:text-slate-100">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              {f.notifyEmails.length > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">Báo {f.notifyEmails.length} người ban tổ chức khi có người điền.</p>}
+              {f.lastError && <p className="flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400"><AlertTriangle size={13} className="shrink-0" /> {f.lastError}</p>}
+              <button type="button" onClick={() => void run(f, 'check')} disabled={act.isPending} className={`${ui.button.secondarySm} mt-auto w-full`}><RefreshCw size={14} /> Kiểm tra ngay</button>
+            </section>
+          ))}
+        </div>
       )}
       {editing && <FormDialog form={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </div>

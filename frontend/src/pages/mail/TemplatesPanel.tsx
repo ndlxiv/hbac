@@ -1,10 +1,13 @@
 import { friendlyError, templateVariables, type MailStyle, type MailTemplate } from '@hbac/contract';
-import { FileText, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { LayoutTemplate, Loader2, Pencil, Plus, Send, Trash2, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { MoreMenu } from '../../components/ui/MoreMenu';
+import { excerpt } from './campaign-list';
 import { useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useDeleteMailTemplate, useMailTemplates, useSaveMailTemplate } from '../../services/mail-queries';
+import { useCreateCampaign, useDeleteMailTemplate, useMailTemplates, useSaveMailTemplate } from '../../services/mail-queries';
 import { useAppData } from '../../services/queries';
 import { MailStyleFields } from './MailStyleFields';
 import * as ui from '../../components/ui/styles';
@@ -22,6 +25,8 @@ export function TemplatesPanel() {
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const [editing, setEditing] = useState<MailTemplate | 'new' | null>(null);
+  const create = useCreateCampaign();
+  const navigate = useNavigate();
 
   const remove = async (t: MailTemplate) => {
     if (!(await confirm(`Xoá mẫu "${t.name}"? Các đợt gửi đã tạo từ mẫu này không bị ảnh hưởng.`, { title: 'Xoá mẫu mail', danger: true, confirmText: 'Xoá' }))) return;
@@ -33,35 +38,60 @@ export function TemplatesPanel() {
     }
   };
 
+  const use = async (t: MailTemplate) => {
+    try {
+      const { id } = await create.mutateAsync({ name: t.name, subject: t.subject, body: t.body, style: t.style });
+      navigate(`/mail/${id}`);
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+
+  // Cards that show what each template says (Plan AW), and start a campaign from it in one press.
   return (
-    <section className={`${ui.card} space-y-3`} data-testid="mail-templates">
-      <div className="flex items-center justify-between gap-2">
-        <p className={ui.sectionTitle}>Mẫu mail của CLB</p>
-        <button type="button" onClick={() => setEditing('new')} className={ui.button.primarySm}>
+    <section className="space-y-3" data-testid="mail-templates">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 flex-1 text-sm text-slate-500 dark:text-slate-400">
+          Mẫu dùng khi tạo đợt gửi hoặc mail xác nhận của form. Biến như {'{{Họ tên}}'} được điền theo từng người nhận khi gửi.
+        </p>
+        <button type="button" onClick={() => setEditing('new')} className={`${ui.button.primary} w-full sm:w-auto`}>
           <Plus size={16} /> Tạo mẫu
         </button>
       </div>
-      <p className="text-xs text-slate-500 dark:text-slate-400">
-        Chọn mẫu khi tạo đợt gửi hoặc mail xác nhận của form. Biến như {'{{Họ tên}}'} được điền theo từng người nhận khi gửi.
-      </p>
       {isPending && <Spinner />}
-      <ul className="divide-y divide-slate-100 dark:divide-navy-700">
-        {(data ?? []).map((t) => (
-          <li key={t.id} data-testid="mail-template" className="flex items-center gap-3 py-2.5">
-            <FileText size={18} className="shrink-0 text-slate-400" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{t.name}</p>
-              <p className="truncate text-xs text-slate-500 dark:text-slate-400">{t.subject || 'Chưa có tiêu đề'}</p>
-            </div>
-            <button type="button" onClick={() => setEditing(t)} aria-label={`Sửa mẫu ${t.name}`} className={ui.iconButton}>
-              <Pencil size={16} />
-            </button>
-            <button type="button" onClick={() => void remove(t)} aria-label={`Xoá mẫu ${t.name}`} className={`${ui.iconButton} hover:!text-rose-600`}>
-              <Trash2 size={16} />
-            </button>
-          </li>
-        ))}
-        {data && data.length === 0 && <li className="py-4 text-center text-sm text-slate-400">Chưa có mẫu nào.</li>}
+      {data && data.length === 0 && <p className={`${ui.card} text-center text-sm text-slate-500 dark:text-slate-400`}>Chưa có mẫu nào.</p>}
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {(data ?? []).map((t) => {
+          const vars = templateVariables(`${t.subject}\n${t.body}`);
+          return (
+            <li key={t.id} data-testid="mail-template" className={`${ui.card} flex flex-col gap-2`}>
+              <div className="flex items-start gap-2">
+                <LayoutTemplate size={18} className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-bold text-slate-800 dark:text-slate-100">{t.name}</p>
+                  <p className="truncate text-xs font-semibold text-slate-600 dark:text-slate-300">{t.subject || 'Chưa có tiêu đề'}</p>
+                </div>
+                <MoreMenu
+                  label={`Thao tác với mẫu ${t.name}`}
+                  items={[
+                    { label: 'Sửa mẫu', icon: Pencil, onClick: () => setEditing(t) },
+                    { label: 'Xoá mẫu', icon: Trash2, onClick: () => void remove(t), danger: true },
+                  ]}
+                />
+              </div>
+              <p className="line-clamp-3 min-h-[3.75rem] text-xs leading-5 text-slate-500 dark:text-slate-400">{excerpt(t.body, 220) || 'Chưa có nội dung.'}</p>
+              {vars.length > 0 && (
+                <p className="flex flex-wrap gap-1">
+                  {vars.slice(0, 4).map((v) => <span key={v} className="rounded-full bg-brand-50 px-2 py-0.5 font-mono text-[11px] text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">{`{{${v}}}`}</span>)}
+                  {vars.length > 4 && <span className="text-[11px] text-slate-500">+{vars.length - 4}</span>}
+                </p>
+              )}
+              <button type="button" onClick={() => void use(t)} disabled={create.isPending} className={`${ui.button.secondarySm} mt-auto w-full`}>
+                {create.isPending && create.variables?.name === t.name ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Dùng mẫu này
+              </button>
+            </li>
+          );
+        })}
       </ul>
       {editing && <TemplateEditor template={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </section>
