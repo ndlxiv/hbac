@@ -53,6 +53,8 @@ test('holders follow positions, Ban and the people the club named', () => {
   assert.deepEqual(holders('Phụ trách sự kiện'), [3, 4]);
   assert.deepEqual(holders('Biên tập trang công khai'), [6]);
   assert.deepEqual(holders('Phụ trách chuyên môn'), []);
+  // Handed out by hand: the chart decides nothing about it.
+  assert.equal(holders('Gửi mail'), undefined);
 });
 
 test('every permission given is in the catalogue and grantable', async () => {

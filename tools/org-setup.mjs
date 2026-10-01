@@ -40,7 +40,9 @@ const isLead = (p) => p === 'Trưởng ban' || p === 'Phó ban';
 /**
  * Each role: its permissions and the rule picking its holders from a row of the
  * org chart. `system` is the built-in administrator role (every permission,
- * computed by the app): only its holders are set here.
+ * computed by the app): only its holders are set here. A role with no `holds`
+ * is handed out by hand for a while and taken back: its permissions are set,
+ * its holders never touched.
  */
 export const ROLES = [
   {
@@ -91,6 +93,11 @@ export const ROLES = [
     description: 'Tài liệu (quy trình, hướng dẫn), buổi đào tạo và điểm danh (Ban Chuyên môn).',
     permissions: ['docs.manage', 'events.manage'],
     holds: (r) => r.ban === 'Chuyên môn' && isLead(r.position),
+  },
+  {
+    name: 'Gửi mail',
+    description: 'Gửi mail theo danh sách. Cấp tạm cho một thành viên khi cần, xong việc thì thu hồi.',
+    permissions: ['mail.campaigns'],
   },
 ];
 
@@ -146,7 +153,7 @@ export function matchMembers(rows, members) {
 
 /** What the database should hold: holders per role and a Ban per member. */
 export function desiredState(matched, cfg = NAMED) {
-  const holders = new Map(ROLES.map((role) => [role.name, matched.filter((x) => role.holds(x.row, cfg)).map((x) => x.member.id)]));
+  const holders = new Map(ROLES.filter((role) => role.holds).map((role) => [role.name, matched.filter((x) => role.holds(x.row, cfg)).map((x) => x.member.id)]));
   const ban = new Map(matched.map((x) => [x.member.id, x.row.ban]));
   return { holders, ban };
 }
@@ -216,14 +223,14 @@ async function main() {
 
   const changes = [];
   for (const role of ROLES) {
-    const want = new Set(holders.get(role.name));
     const id = roleId.get(role.name);
     const had = new Set(current.filter((c) => c.role_id === id).map((c) => c.member_id));
+    const want = role.holds ? new Set(holders.get(role.name)) : had;
     const add = [...want].filter((m) => !had.has(m));
     const drop = [...had].filter((m) => !want.has(m));
     changes.push({ role, id, want, add, drop });
     console.log(`\n• ${role.name}${id ? '' : ' (tạo mới)'}${role.system ? ' [hệ thống]' : `: ${role.permissions.join(', ')}`}`);
-    console.log(`  giữ (${want.size}): ${[...want].map((m) => nameOf.get(m)).join(', ') || '—'}`);
+    console.log(`  giữ (${want.size}${role.holds ? '' : ', cấp tay, không đổi'}): ${[...want].map((m) => nameOf.get(m)).join(', ') || '—'}`);
     if (add.length) console.log(`  + cấp: ${add.map((m) => nameOf.get(m)).join(', ')}`);
     if (drop.length) console.log(`  − thu hồi: ${drop.map((m) => nameOf.get(m)).join(', ')}`);
   }
