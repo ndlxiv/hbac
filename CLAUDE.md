@@ -552,7 +552,10 @@ làm, and once submitted it is the reviewers' (`canCreateTask`, `canEditTask`).
   and Hoạt động, with the moves at the bottom of the details. Fields are **edited where
   they are shown** (`TaskInline.tsx`), each saving on its own through `updateTask`,
   one at a time so two quick edits never overwrite each other; delete is in a "⋯" menu.
-  One person's comments within 5 minutes read as one, times read "11:41", "Hôm qua
+  One person's consecutive comments read as one, as in a chat: their name comes back
+  only after someone else's comment or an event (decided 01/10/2026); a comment on its
+  way is grouped the same and its confirmed line replaces it in the same frame, so
+  nothing flickers. Times read "11:41", "Hôm qua
   11:41", "30/09, 11:41" (`task-activity.ts`, tested), and a half-typed comment is
   kept per member and task for the tab's life (sessionStorage).
 
