@@ -163,7 +163,7 @@ export function TaskDialog({ id, onClose }: { id: number; onClose: () => void })
         aria-modal="true"
         aria-label={data?.task.title ?? 'Task'}
         data-testid="task-dialog"
-        className="modal-in relative flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800"
+        className="modal-in relative flex max-h-[92dvh] w-full max-w-2xl flex-col lg:max-w-5xl rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800"
       >
         {isPending && <Loader2 size={22} className="mx-auto my-16 animate-spin text-brand-500" />}
         {(isError || data?.deleted) && (
@@ -309,75 +309,88 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: HeldDetail; pr
         </button>
       </div>
 
-      <div ref={scroller} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-slate-50 p-4 dark:bg-navy-900/50">
-          <Field label="Người được giao">
-            {/* Names go under the faces when the column is too narrow for both (phones). */}
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              {t.assignees.length > 0 && <Avatars people={t.assignees} />}
-              <span className="break-words">{t.assignees.map((a) => a.fullName).join(', ')}</span>
-            </span>
-          </Field>
-          <Field label="Người giao">
-            <span className="min-w-0 truncate">{t.createdBy.fullName}</span>
-          </Field>
-          <Field label="Hạn chót">
-            <CalendarClock size={15} className={`shrink-0 ${due === 'overdue' ? 'text-rose-500' : due === 'today' ? 'text-amber-500' : 'text-slate-400'}`} />
-            <span
-              data-testid="task-due"
-              className={`tabular-nums ${due === 'overdue' ? 'text-rose-600 dark:text-rose-400' : due === 'today' ? 'text-amber-600 dark:text-amber-400' : ''}`}
-            >
-              {t.dueDate ? `${t.dueDate.split('-').reverse().join('/')}${due === 'overdue' ? ' · quá hạn' : due === 'today' ? ' · hôm nay' : ''}` : 'Không có'}
-            </span>
-          </Field>
-          <Field label="Ưu tiên">
-            <Flag size={15} className={`shrink-0 ${t.priority === 'high' ? 'fill-rose-500 text-rose-500' : 'text-slate-400'}`} />
-            <span className={t.priority === 'high' ? 'text-rose-600 dark:text-rose-400' : ''}>{TASK_PRIORITY_LABEL[t.priority]}</span>
-          </Field>
-        </dl>
-
-        {partial && (
-          <p data-testid="task-loading" className="flex items-center gap-2 text-sm text-slate-400">
-            <Loader2 size={15} className="animate-spin" /> Đang tải mô tả và hoạt động…
-          </p>
-        )}
-
-        {t.description && (
-          <section>
-            <h4 className={SECTION}>Mô tả</h4>
-            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700 dark:text-slate-200">{t.description}</p>
-          </section>
-        )}
-
-        {t.links.length > 0 && (
-          <section>
-            <h4 className={SECTION}>Link</h4>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {t.links.map((l, i) => (
-                <TaskLinkRow key={i} link={l} />
+      {/* One column on a phone; from lg two (Plan AQ): what the task is on the left,
+          who, when, its moves and its timeline on the right. */}
+      <div
+        ref={scroller}
+        className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr] lg:gap-x-6 lg:gap-y-5 lg:space-y-0"
+      >
+        <div className="space-y-4 lg:col-start-2 lg:row-start-1">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-slate-50 p-4 dark:bg-navy-900/50">
+            <Field label="Người được giao">
+              {/* Names go under the faces when the column is too narrow for both (phones). */}
+              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                {t.assignees.length > 0 && <Avatars people={t.assignees} />}
+                <span className="break-words">{t.assignees.map((a) => a.fullName).join(', ')}</span>
+              </span>
+            </Field>
+            <Field label="Người giao">
+              <span className="min-w-0 truncate">{t.createdBy.fullName}</span>
+            </Field>
+            <Field label="Hạn chót">
+              <CalendarClock size={15} className={`shrink-0 ${due === 'overdue' ? 'text-rose-500' : due === 'today' ? 'text-amber-500' : 'text-slate-400'}`} />
+              <span
+                data-testid="task-due"
+                className={`tabular-nums ${due === 'overdue' ? 'text-rose-600 dark:text-rose-400' : due === 'today' ? 'text-amber-600 dark:text-amber-400' : ''}`}
+              >
+                {t.dueDate ? `${t.dueDate.split('-').reverse().join('/')}${due === 'overdue' ? ' · quá hạn' : due === 'today' ? ' · hôm nay' : ''}` : 'Không có'}
+              </span>
+            </Field>
+            <Field label="Ưu tiên">
+              <Flag size={15} className={`shrink-0 ${t.priority === 'high' ? 'fill-rose-500 text-rose-500' : 'text-slate-400'}`} />
+              <span className={t.priority === 'high' ? 'text-rose-600 dark:text-rose-400' : ''}>{TASK_PRIORITY_LABEL[t.priority]}</span>
+            </Field>
+          </dl>
+          {actions.length > 0 && (
+            // On the right, the main action last (rightmost), as buttons at the end of
+            // a dialog usually are; the order on screen is the order of Tab.
+            <div data-testid="task-actions" className="flex flex-wrap justify-end gap-2">
+              {[...actions].sort((a, b) => Number(Boolean(a.primary)) - Number(Boolean(b.primary))).map((a) => (
+                <button
+                  key={a.to}
+                  onClick={() => void run(a.to)}
+                  disabled={busy}
+                  className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 sm:flex-none ${ a.primary ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600' }`}
+                >
+                  {moving === a.to ? <Loader2 size={16} className="animate-spin" /> : <a.icon size={16} />} {a.label}
+                </button>
               ))}
             </div>
-          </section>
-        )}
+          )}
+        </div>
 
-        {actions.length > 0 && (
-          // On the right, the main action last (rightmost), as buttons at the end of
-          // a dialog usually are; the order on screen is the order of Tab.
-          <div data-testid="task-actions" className="flex flex-wrap justify-end gap-2">
-            {[...actions].sort((a, b) => Number(Boolean(a.primary)) - Number(Boolean(b.primary))).map((a) => (
-              <button
-                key={a.to}
-                onClick={() => void run(a.to)}
-                disabled={busy}
-                className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 sm:flex-none ${ a.primary ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600' }`}
-              >
-                {moving === a.to ? <Loader2 size={16} className="animate-spin" /> : <a.icon size={16} />} {a.label}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="space-y-5 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          {partial && (
+            <p data-testid="task-loading" className="flex items-center gap-2 text-sm text-slate-400">
+              <Loader2 size={15} className="animate-spin" /> Đang tải mô tả và hoạt động…
+            </p>
+          )}
 
-        <section>
+          {t.description && (
+            <section>
+              <h4 className={SECTION}>Mô tả</h4>
+              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700 dark:text-slate-200">{t.description}</p>
+            </section>
+          )}
+
+          {t.links.length > 0 && (
+            <section>
+              <h4 className={SECTION}>Link</h4>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {t.links.map((l, i) => (
+                  <TaskLinkRow key={i} link={l} />
+                ))}
+              </div>
+            </section>
+          )}
+          {/* A wide dialog with nothing on its left reads as broken: say so instead. */}
+          {!partial && !t.description && t.links.length === 0 && (
+            <p className="hidden text-sm text-slate-500 dark:text-slate-400 lg:block">Chưa có mô tả.</p>
+          )}
+        </div>
+
+
+        <section className="lg:col-start-2 lg:row-start-2">
           <h4 className={SECTION}>Hoạt động</h4>
           <ul className="space-y-3">
             {detail.activity.map((a) => (
