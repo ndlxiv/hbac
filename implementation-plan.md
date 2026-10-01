@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan AR:** Siết chặt hoá đơn: không tự mở, tự duyệt khoản có lợi cho mình; sổ nợ không lệch khi huỷ, hoàn tác; giới hạn ngày, số tiền; gỡ kẹt khi người ứng bị khoá (yêu cầu 01/10/2026, ĐANG BÀN: ai là người duyệt khác, tách quyền chi quỹ)
+- **Plan AR:** Siết chặt hoá đơn: không tự mở, tự duyệt khoản có lợi cho mình; sổ nợ không lệch khi huỷ, hoàn tác; giới hạn ngày, số tiền; gỡ kẹt khi người ứng bị khoá (yêu cầu 01/10/2026, ĐANG BÀN: đã chốt phương án (c) và tách quyền chi quỹ; chờ danh sách thành viên kèm chức vụ để chia vai trò)
 - **Plan AQ:** Hoàn thiện Công việc: bảng rộng hết màn, dự án gắn Ban, lọc theo Ban, người làm, hạn, ưu tiên (yêu cầu 01/10/2026, ĐÃ DUYỆT 01/10: Dự án ban bắt buộc thuộc một Ban, chọn Ban chỉ gợi ý thành viên; nhánh `feat/tasks-complete`)
 - **Plan AP:** Đàn cá heo HBAC bơi thành đàn, tương tác với chuột ở màn đầu trang chủ CLB, theo kiểu chimai.io (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: cá heo đặc xanh nhạt, đàn né chuột; ĐÃ LÀM, lên staging)
 - **Plan AO:** Trang chủ CLB cùng khung và kích cỡ với trang HBAAC, chuyển trang mượt, thêm phần giới thiệu HBAAC có nút sang trang cuộc thi, mục HBAAC trên menu nổi bật hơn (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: phần HBAAC giữa Hoạt động và Tin tức, header 76 px mọi trang công khai; ĐÃ LÀM cả 5 mục, mỗi mục một commit, lên staging; HBAC giữ màu xanh, chỉ phần của HBAAC mang màu HBAAC)
@@ -107,6 +107,11 @@ Anh đã chốt 01/10/2026:
 - "Người duyệt khác" = một người giữ `bills.approve` khác người tạo và người ứng của bill, đang hoạt động. Vai trò hệ thống chỉ được tự duyệt khi không còn người duyệt nào khác (có lý do, log riêng, báo các quản trị viên).
 - Tách việc: Ban Chủ nhiệm duyệt (`bills.approve`); Thủ quỹ, người cầm quỹ, chi tiền hoàn ứng bằng quyền mới `fund.pay` (có thể trùng người duyệt), luôn kèm ảnh giao dịch (anh đã chốt mục này); người giữ `fund.pay` xem được tài khoản người được hoàn (mở rộng quyết định 28/09). Quản trị viên nên thu về 1–2 người.
 - Mức chặt cho bill có lợi cho chính người duyệt: (a) luôn cần người khác; (b) theo ngưỡng, dưới ngưỡng mở ngay nhưng báo các người duyệt khác kèm "Cần xem lại" 48 giờ, trên ngưỡng và mọi khoản hoàn ứng cần người khác (em đề xuất); (c) chỉ báo, không chặn.
+
+**Anh đã chốt 01/10/2026:**
+- **Phương án (c):** bill có lợi cho chính người duyệt (họ tạo hoặc họ là người ứng) không bị chặn; mọi người duyệt khác được báo ngay trong app, kèm nút xem bill. Mục 1, 2 phía dưới đổi theo: báo thay vì chặn.
+- **Tách quyền chi quỹ:** quyền mới `fund.pay` ("Chi quỹ CLB") cho người cầm quỹ. Chỉ người giữ `fund.pay` bấm "đã hoàn" một khoản hoàn ứng, và luôn phải kèm minh chứng chuyển khoản. Người đó có thể trùng hoặc khác người duyệt.
+- **Chia vai trò theo danh sách thành viên kèm chức vụ:** chờ anh gửi file.
 
 Anh yêu cầu 01/10/2026 sau bản phân tích luồng hoá đơn: những chỗ chưa chặt hoặc có thể cải tiến. Mỗi điểm dưới đây đã đối chiếu với code (`domain/bills.ts`, `approvals.ts`, `bill-edit.ts`, `reimburse.ts`).
 
