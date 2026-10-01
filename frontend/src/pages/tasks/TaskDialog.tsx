@@ -2,13 +2,14 @@ import {
   canEditTask, friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type TaskActivity, type TaskStatus,
 } from '@hbac/contract';
 import {
-  Archive, ArrowRight, CalendarClock, Check, Eye, Flag, Loader2, Pencil, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
+  Archive, ArrowRight, CalendarClock, Check, Eye, Flag, Loader2, MoreHorizontal, Pencil, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useMediaQuery } from '../../hooks/use-media-query';
 import { vnClock } from '../../lib/format';
 import { useCommentTask, useDeleteTask, useTask, useTasks } from '../../services/queries';
 import { Avatar } from '../../components/ui/Avatar';
@@ -130,17 +131,76 @@ function PendingLine({ c, onRetry, onDrop }: { c: Pending; onRetry: () => void; 
   );
 }
 
-/** A labelled value in the details panel: every field the same label, size and height. */
+/** A labelled value in the side panel: label on the left, value on the right, every row the same height. */
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0">
-      <dt className="text-xs font-semibold text-slate-400">{label}</dt>
-      <dd className="mt-1 flex min-h-5 items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">{children}</dd>
+    <div className="grid min-h-9 grid-cols-[7rem_minmax(0,1fr)] items-start gap-3 py-1">
+      <dt className="pt-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</dt>
+      <dd className="flex min-h-8 min-w-0 items-center gap-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">{children}</dd>
     </div>
   );
 }
 
-const SECTION = 'mb-2 text-xs font-bold uppercase tracking-wide text-slate-400';
+/** Edit and delete live in a menu, away from the close button (Plan AT 1). */
+function MoreMenu({ items }: { items: Array<{ label: string; icon: LucideIcon; onClick: () => void; danger?: boolean; disabled?: boolean }> }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
+  return (
+    <div
+      ref={root}
+      className="relative"
+      // Esc closes the menu, not the whole dialog.
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open) {
+          e.stopPropagation();
+          setOpen(false);
+        }
+      }}
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-label="Thêm thao tác"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700 dark:hover:text-slate-200"
+      >
+        <MoreHorizontal size={18} />
+      </button>
+      {open && (
+        <div role="menu" className={`${ui.popover} absolute right-0 top-full z-20 mt-1 w-48`}>
+          {items.map((it) => (
+            <button
+              key={it.label}
+              type="button"
+              role="menuitem"
+              disabled={it.disabled}
+              onClick={() => {
+                setOpen(false);
+                it.onClick();
+              }}
+              className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold disabled:opacity-50 ${
+                it.danger
+                  ? 'text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10'
+                  : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-700'
+              }`}
+            >
+              <it.icon size={16} /> {it.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const SECTION = 'mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400';
 
 /** One task: details, links, the moves this member may make, and the timeline with a comment box. */
 export function TaskDialog({ id, onClose }: { id: number; onClose: () => void }) {
@@ -227,6 +287,8 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: HeldDetail; pr
   }, [detail.activity.length, pending.length]);
   const [moving, setMoving] = useState<TaskStatus | null>(null);
   const actions = ACTIONS[t.status].filter((a) => canMove(t, a.to));
+  // One layout in the DOM, the one that fits (as the board does).
+  const wide = useMediaQuery('(min-width: 1024px)');
   const due = dueState(t, vnToday());
 
   const run = async (to: TaskStatus) => {
@@ -283,163 +345,198 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: HeldDetail; pr
     send();
   };
 
+  const header = (
+    <div className="flex items-start gap-2 border-b border-slate-100 py-4 pl-5 pr-3 dark:border-navy-700 lg:pl-6">
+      <div className="min-w-0 flex-1">
+        <p className="flex min-w-0 flex-wrap items-center gap-2">
+          {projectName && <span className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{projectName}</span>}
+          {!actor.canComment && (
+            <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-navy-700 dark:text-slate-300">
+              {actor.archived ? <><Archive size={12} /> Đã lưu trữ</> : <><Eye size={12} /> Chỉ xem</>}
+            </span>
+          )}
+        </p>
+        <h3 className="mt-1 break-words text-lg font-bold leading-snug text-slate-800 dark:text-slate-100 lg:text-xl">{t.title}</h3>
+      </div>
+      {mayEdit && (
+        <MoreMenu
+          items={[
+            { label: 'Sửa task', icon: Pencil, onClick: onEdit, disabled: partial },
+            { label: 'Xoá task', icon: Trash2, onClick: () => void remove(), danger: true },
+          ]}
+        />
+      )}
+      <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
+        <X size={18} />
+      </button>
+    </div>
+  );
+
+  /** Where the task stands and what this member may do next, then who and when (Plan AT 1). */
+  const side = (
+    <div className="space-y-5">
+      <section>
+        <h4 className={SECTION}>Trạng thái</h4>
+        <span data-testid="task-status" className={`inline-block rounded-lg px-3 py-1 text-sm font-bold ${STATUS_PILL[t.status]}`}>
+          {TASK_STATUS_LABEL[t.status]}
+        </span>
+        {actions.length > 0 && (
+          // The main move first, full width: the next step reads before the others.
+          <div data-testid="task-actions" className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-1">
+            {actions.map((a) => (
+              <button
+                key={a.to}
+                onClick={() => void run(a.to)}
+                disabled={busy}
+                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 ${
+                  a.primary ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 dark:bg-navy-700 dark:text-slate-200 dark:ring-navy-600 dark:hover:bg-navy-600'
+                }`}
+              >
+                {moving === a.to ? <Loader2 size={16} className="animate-spin" /> : <a.icon size={16} />} {a.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+      <section>
+        <h4 className={SECTION}>Chi tiết</h4>
+        <dl className="divide-y divide-slate-100 dark:divide-navy-700/60">
+          <Field label="Người được giao">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              {t.assignees.length > 0 && <Avatars people={t.assignees} />}
+              <span className="break-words">{t.assignees.map((a) => a.fullName).join(', ')}</span>
+            </span>
+          </Field>
+          <Field label="Hạn chót">
+            <CalendarClock size={15} className={`shrink-0 ${due === 'overdue' ? 'text-rose-500' : due === 'today' ? 'text-amber-500' : 'text-slate-400'}`} />
+            <span
+              data-testid="task-due"
+              className={`tabular-nums ${due === 'overdue' ? 'text-rose-600 dark:text-rose-400' : due === 'today' ? 'text-amber-600 dark:text-amber-400' : ''}`}
+            >
+              {t.dueDate ? `${t.dueDate.split('-').reverse().join('/')}${due === 'overdue' ? ' · quá hạn' : due === 'today' ? ' · hôm nay' : ''}` : 'Không có'}
+            </span>
+          </Field>
+          <Field label="Ưu tiên">
+            <Flag size={15} className={`shrink-0 ${t.priority === 'high' ? 'fill-rose-500 text-rose-500' : 'text-slate-400'}`} />
+            <span className={t.priority === 'high' ? 'text-rose-600 dark:text-rose-400' : ''}>{TASK_PRIORITY_LABEL[t.priority]}</span>
+          </Field>
+          <Field label="Người giao">
+            <span className="min-w-0 truncate">{t.createdBy.fullName}</span>
+          </Field>
+          {!partial && (
+            <Field label="Tạo lúc">
+              <span className="font-medium tabular-nums text-slate-500 dark:text-slate-400">{vnClock(t.createdAt)}</span>
+            </Field>
+          )}
+        </dl>
+      </section>
+    </div>
+  );
+
+  const about = (
+    <>
+      {partial && (
+        <p data-testid="task-loading" className="flex items-center gap-2 text-sm text-slate-400">
+          <Loader2 size={15} className="animate-spin" /> Đang tải mô tả và hoạt động…
+        </p>
+      )}
+      {!partial && (
+        <section>
+          <h4 className={SECTION}>Mô tả</h4>
+          {t.description ? (
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700 dark:text-slate-200">{t.description}</p>
+          ) : (
+            <p className="text-sm text-slate-500 dark:text-slate-400">Chưa có mô tả.</p>
+          )}
+        </section>
+      )}
+      {t.links.length > 0 && (
+        <section>
+          <h4 className={SECTION}>Link</h4>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {t.links.map((l, i) => (
+              <TaskLinkRow key={i} link={l} />
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
+
+  const activity = (
+    <section>
+      <h4 className={SECTION}>Hoạt động</h4>
+      <ul className="space-y-3">
+        {detail.activity.map((a) => (
+          <ActivityLine key={a.id} a={a} />
+        ))}
+        {pending.map((c) => (
+          <PendingLine key={c.key} c={c} onRetry={() => retry(c)} onDrop={() => setPending((ps) => ps.filter((p) => p.key !== c.key))} />
+        ))}
+      </ul>
+    </section>
+  );
+
+  const composer = actor.canComment && (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        send();
+      }}
+      className="flex items-end gap-2 border-t border-slate-100 p-3 sm:p-4 dark:border-navy-700"
+    >
+      <label className="min-w-0 flex-1">
+        <span className="sr-only">Bình luận</span>
+        <textarea
+          ref={box}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={onKey}
+          rows={1}
+          maxLength={2000}
+          enterKeyHint="send"
+          placeholder="Viết bình luận"
+          className={`${ui.field} min-h-[44px] resize-none overflow-y-auto`}
+        />
+      </label>
+      <button
+        type="submit"
+        disabled={!text.trim()}
+        aria-label="Gửi bình luận"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-40"
+      >
+        <Send size={18} />
+      </button>
+    </form>
+  );
+
   return (
     <>
-      <div className="flex items-start gap-3 border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
-        <div className="min-w-0 flex-1">
-          <p className="flex min-w-0 flex-wrap items-center gap-2">
-            <span data-testid="task-status" className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_PILL[t.status]}`}>
-              {TASK_STATUS_LABEL[t.status]}
-            </span>
-            {projectName && <span className="truncate text-xs font-semibold text-slate-400">{projectName}</span>}
-            {!actor.canComment && (
-              <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-navy-700 dark:text-slate-300">
-                {actor.archived ? <><Archive size={12} /> Đã lưu trữ</> : <><Eye size={12} /> Chỉ xem</>}
-              </span>
-            )}
-          </p>
-          <h3 className="mt-1.5 break-words text-lg font-bold leading-snug text-slate-800 dark:text-slate-100">{t.title}</h3>
-        </div>
-        {mayEdit && (
-          <>
-            <button onClick={onEdit} disabled={partial} aria-label="Sửa task" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700">
-              <Pencil size={17} />
-            </button>
-            <button onClick={() => void remove()} aria-label="Xoá task" className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10">
-              <Trash2 size={17} />
-            </button>
-          </>
-        )}
-        <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
-          <X size={18} />
-        </button>
-      </div>
-
-      {/* One column on a phone; from lg two (Plan AQ): what the task is on the left,
-          who, when, its moves and its timeline on the right. */}
-      <div
-        ref={scroller}
-        className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_1fr] lg:gap-x-6 lg:gap-y-5 lg:space-y-0"
-      >
-        <div className="space-y-4 lg:col-start-2 lg:row-start-1">
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-slate-50 p-4 dark:bg-navy-900/50">
-            <Field label="Người được giao">
-              {/* Names go under the faces when the column is too narrow for both (phones). */}
-              <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                {t.assignees.length > 0 && <Avatars people={t.assignees} />}
-                <span className="break-words">{t.assignees.map((a) => a.fullName).join(', ')}</span>
-              </span>
-            </Field>
-            <Field label="Người giao">
-              <span className="min-w-0 truncate">{t.createdBy.fullName}</span>
-            </Field>
-            <Field label="Hạn chót">
-              <CalendarClock size={15} className={`shrink-0 ${due === 'overdue' ? 'text-rose-500' : due === 'today' ? 'text-amber-500' : 'text-slate-400'}`} />
-              <span
-                data-testid="task-due"
-                className={`tabular-nums ${due === 'overdue' ? 'text-rose-600 dark:text-rose-400' : due === 'today' ? 'text-amber-600 dark:text-amber-400' : ''}`}
-              >
-                {t.dueDate ? `${t.dueDate.split('-').reverse().join('/')}${due === 'overdue' ? ' · quá hạn' : due === 'today' ? ' · hôm nay' : ''}` : 'Không có'}
-              </span>
-            </Field>
-            <Field label="Ưu tiên">
-              <Flag size={15} className={`shrink-0 ${t.priority === 'high' ? 'fill-rose-500 text-rose-500' : 'text-slate-400'}`} />
-              <span className={t.priority === 'high' ? 'text-rose-600 dark:text-rose-400' : ''}>{TASK_PRIORITY_LABEL[t.priority]}</span>
-            </Field>
-          </dl>
-          {actions.length > 0 && (
-            // On the right, the main action last (rightmost), as buttons at the end of
-            // a dialog usually are; the order on screen is the order of Tab.
-            <div data-testid="task-actions" className="flex flex-wrap justify-end gap-2">
-              {[...actions].sort((a, b) => Number(Boolean(a.primary)) - Number(Boolean(b.primary))).map((a) => (
-                <button
-                  key={a.to}
-                  onClick={() => void run(a.to)}
-                  disabled={busy}
-                  className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 sm:flex-none ${ a.primary ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600' }`}
-                >
-                  {moving === a.to ? <Loader2 size={16} className="animate-spin" /> : <a.icon size={16} />} {a.label}
-                </button>
-              ))}
+      {header}
+      {wide ? (
+        // Like Jira or OpenProject (Plan AT 1): the task and its conversation on the
+        // left, the comment box right under it; where it stands and who on the right.
+        <div className="flex min-h-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div ref={scroller} className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
+              {about}
+              {activity}
             </div>
-          )}
+            {composer}
+          </div>
+          <aside className="w-80 shrink-0 overflow-y-auto rounded-br-3xl border-l border-slate-100 bg-slate-50/70 p-5 dark:border-navy-700 dark:bg-navy-900/40 xl:w-[22rem]">
+            {side}
+          </aside>
         </div>
-
-        <div className="space-y-5 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          {partial && (
-            <p data-testid="task-loading" className="flex items-center gap-2 text-sm text-slate-400">
-              <Loader2 size={15} className="animate-spin" /> Đang tải mô tả và hoạt động…
-            </p>
-          )}
-
-          {t.description && (
-            <section>
-              <h4 className={SECTION}>Mô tả</h4>
-              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700 dark:text-slate-200">{t.description}</p>
-            </section>
-          )}
-
-          {t.links.length > 0 && (
-            <section>
-              <h4 className={SECTION}>Link</h4>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {t.links.map((l, i) => (
-                  <TaskLinkRow key={i} link={l} />
-                ))}
-              </div>
-            </section>
-          )}
-          {/* A wide dialog with nothing on its left reads as broken: say so instead. */}
-          {!partial && !t.description && t.links.length === 0 && (
-            <p className="hidden text-sm text-slate-500 dark:text-slate-400 lg:block">Chưa có mô tả.</p>
-          )}
-        </div>
-
-
-        <section className="lg:col-start-2 lg:row-start-2">
-          <h4 className={SECTION}>Hoạt động</h4>
-          <ul className="space-y-3">
-            {detail.activity.map((a) => (
-              <ActivityLine key={a.id} a={a} />
-            ))}
-            {pending.map((c) => (
-              <PendingLine key={c.key} c={c} onRetry={() => retry(c)} onDrop={() => setPending((ps) => ps.filter((p) => p.key !== c.key))} />
-            ))}
-          </ul>
-        </section>
-      </div>
-
-      {actor.canComment && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            send();
-          }}
-          className="flex items-end gap-2 border-t border-slate-100 p-3 sm:p-4 dark:border-navy-700"
-        >
-          <label className="min-w-0 flex-1">
-            <span className="sr-only">Bình luận</span>
-            <textarea
-              ref={box}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={onKey}
-              rows={1}
-              maxLength={2000}
-              enterKeyHint="send"
-              placeholder="Viết bình luận"
-              className={`${ui.field} min-h-[44px] resize-none overflow-y-auto`}
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={!text.trim()}
-            aria-label="Gửi bình luận"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-40"
-          >
-            <Send size={18} />
-          </button>
-        </form>
+      ) : (
+        <>
+          <div ref={scroller} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+            {side}
+            {about}
+            {activity}
+          </div>
+          {composer}
+        </>
       )}
     </>
   );
