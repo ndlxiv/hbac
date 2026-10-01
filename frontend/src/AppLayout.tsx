@@ -35,6 +35,8 @@ export function AppLayout() {
   const location = useLocation();
   /** Screens with their own bottom action bar (Tạo bill): no mobile menu under it, no padding for one. */
   const actionScreen = location.pathname === paths.create;
+  // The task board takes every pixel of a wide screen (Plan AQ 1b); other pages keep a readable width.
+  const fullWidth = location.pathname === paths.tasks;
 
   // Narrow or full by screen width and page (routes/sidebar-state.ts); a click wins where it was made.
   const { collapsed, toggle: toggleSidebar } = useSidebarState(location.pathname);
@@ -272,7 +274,7 @@ export function AppLayout() {
 
         <main className={`flex-1 overflow-y-auto ${actionScreen ? '' : 'pb-28 md:pb-10'}`}>
           {/* key on the path so the fade replays on navigation. */}
-          <div key={location.pathname} className="tab-fade mx-auto w-full max-w-screen-2xl px-4 py-4 md:px-8 md:py-6">
+          <div key={location.pathname} className={`tab-fade mx-auto w-full px-4 py-4 md:py-6 ${fullWidth ? 'md:px-6' : 'max-w-screen-2xl md:px-8'}`}>
             <Outlet />
           </div>
         </main>

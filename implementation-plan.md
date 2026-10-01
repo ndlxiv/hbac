@@ -146,6 +146,7 @@ Anh yêu cầu 01/10/2026: hoàn thiện chức năng công việc, mở rộng 
 ## Làm gì (mỗi mục một commit)
 
 1. **Bảng rộng hết màn**: trang Công việc dùng hết khung app (tới 1536 px). Bốn cột chia đều, mỗi cột tối thiểu 280 px; màn hẹp hơn thì cuộn ngang trong bảng, không cuộn cả trang. Đầu cột dính trên cùng khi cuộn dài. Thanh bên app vẫn thu gọn thành biểu tượng trên trang này dưới 1536 px như hiện nay. Kiểm ở 1280, 1366×657, 1440, 1920, 2560 px.
+1b. **Rộng hơn nữa cho màn 16:9 và 16:10** (anh yêu cầu 01/10/2026, ĐÃ LÀM): trang Công việc bỏ giới hạn 1536 px; thanh bên chỉ hiện biểu tượng trên trang này tới 1920 px (1536 và 1680 là laptop phổ biến); hộp chi tiết task cao gần hết màn, rộng 1024 → 1152 → 1280 → 1440 px theo màn; hộp tạo/sửa task và hộp dự án hai cột từ `lg`, rộng 896–1024 px. Đo ở local: cột bảng 1536 px 295 → 344, 1680 px 331 → 380, 1920 px 359 → 395, 2560 px 359 → 555; hộp sửa task hết phải cuộn ở 1280×720 và 1366×768.
 2. **Hộp chi tiết task rộng hơn**: từ `lg` rộng tới 1024 px, hai cột: trái là tiêu đề, mô tả, link; phải là trạng thái, người làm, hạn, ưu tiên rồi bình luận và lịch sử. Điện thoại giữ một cột như cũ.
 3. **Dự án gắn Ban** (migration 0033: `projects.team_id`, cho phép trống, chỉ dùng cho Dự án ban):
    - tạo hoặc sửa Dự án ban thì chọn Ban; chọn xong gợi ý sẵn thành viên của Ban đó và tên "Ban <tên> – <khoá>", vẫn sửa tay được;

@@ -70,7 +70,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
         aria-modal="true"
         aria-label={task ? `Sửa ${task.title}` : 'Tạo task'}
         data-testid="task-editor"
-        className="modal-in relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800"
+        className="modal-in relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800 lg:max-w-4xl xl:max-w-5xl"
       >
         <div className="flex items-center justify-between border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
           <div className="min-w-0">
@@ -82,17 +82,19 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
           </button>
         </div>
 
-        <div className="space-y-4 overflow-y-auto p-5">
-          <div>
+        {/* One column on a phone; from lg two (Plan AQ 1b): what the task is on the
+            left, when and who on the right, in the phone's order for the keyboard. */}
+        <div className="space-y-4 overflow-y-auto p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:content-start lg:gap-x-6 lg:gap-y-4 lg:space-y-0 xl:grid-cols-[minmax(0,1fr)_22rem]">
+          <div className="lg:col-start-1 lg:row-start-1">
             <label htmlFor="task-title" className={LABEL}>Tiêu đề</label>
             <input id="task-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="Thiết kế poster HBAAC" className={FIELD} />
           </div>
-          <div>
+          <div className="lg:col-start-1 lg:row-start-2">
             <label htmlFor="task-desc" className={LABEL}>Mô tả</label>
-            <textarea id="task-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} rows={3} className={`${FIELD} resize-y`} />
+            <textarea id="task-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={4000} rows={3} className={`${FIELD} resize-y lg:min-h-[12rem]`} />
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 lg:col-start-2 lg:row-start-1">
             <div>
               <label htmlFor="task-due" className={LABEL}>Hạn chót</label>
               <input id="task-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={FIELD} />
@@ -118,7 +120,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2 lg:col-start-2 lg:row-span-2 lg:row-start-2">
             <p className={LABEL}>Người được giao {assigneeIds.length > 0 && <span className="text-brand-600 dark:text-brand-400">({assigneeIds.length})</span>}</p>
             {assigneeIds.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
@@ -140,7 +142,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
               <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm thành viên" className={`${FIELD} pl-9`} />
             </label>
-            <div className="grid max-h-48 gap-1.5 overflow-y-auto sm:grid-cols-2">
+            <div className="grid max-h-48 gap-1.5 overflow-y-auto sm:grid-cols-2 lg:max-h-[min(40dvh,22rem)] lg:grid-cols-1">
               {shown.map((p) => (
                 <label
                   key={p.memberId}
@@ -157,7 +159,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2 lg:col-start-1 lg:row-start-3">
             <p className={LABEL}>Link Sheet, Drive, Doc, Slides, Form</p>
             {links.map((l, i) => (
               <div key={i} className="grid grid-cols-[1fr_auto] gap-2 rounded-xl border border-slate-100 p-2 dark:border-navy-700 sm:grid-cols-[1fr_10rem_auto]">

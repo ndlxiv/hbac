@@ -171,7 +171,10 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
         aria-modal="true"
         aria-label={project ? project.name : 'Tạo dự án'}
         data-testid="project-editor"
-        className="modal-in relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800"
+        // Editing is two columns from lg (Plan AQ 1b); reading the members stays narrow.
+        className={`modal-in relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800 ${
+          canEdit || !project ? 'lg:max-w-4xl xl:max-w-5xl' : ''
+        }`}
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
           <p className="min-w-0 truncate font-bold text-slate-800 dark:text-slate-100">
@@ -216,45 +219,47 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
           </div>
         ) : (
           <>
-            <div className="space-y-4 overflow-y-auto p-5">
-              <div>
-                <label htmlFor="project-name" className={LABEL}>Tên dự án</label>
-                <input id="project-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Truyền thông HBAAC" className={FIELD} />
-              </div>
-              <div>
-                <p className={LABEL}>Loại dự án</p>
-                <div role="radiogroup" aria-label="Loại dự án" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
-                  {KINDS.map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      role="radio"
-                      aria-checked={kind === k}
-                      onClick={() => setKind(k)}
-                      className={`rounded-lg px-2 py-2 text-xs font-bold transition-colors ${
-                        kind === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
-                      }`}
-                    >
-                      {PROJECT_KIND_LABEL[k]}
-                    </button>
-                  ))}
+            <div className="space-y-4 overflow-y-auto p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-6 lg:space-y-0">
+              <div className="space-y-4">
+                <div>
+                  <label htmlFor="project-name" className={LABEL}>Tên dự án</label>
+                  <input id="project-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Truyền thông HBAAC" className={FIELD} />
                 </div>
-              </div>
-              {kind === 'event' && (
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="project-start" className={LABEL}>Bắt đầu</label>
-                    <input id="project-start" type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} className={FIELD} />
-                  </div>
-                  <div>
-                    <label htmlFor="project-end" className={LABEL}>Kết thúc</label>
-                    <input id="project-end" type="date" value={endsOn} min={startsOn || undefined} onChange={(e) => setEndsOn(e.target.value)} className={FIELD} />
+                <div>
+                  <p className={LABEL}>Loại dự án</p>
+                  <div role="radiogroup" aria-label="Loại dự án" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
+                    {KINDS.map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        role="radio"
+                        aria-checked={kind === k}
+                        onClick={() => setKind(k)}
+                        className={`rounded-lg px-2 py-2 text-xs font-bold transition-colors ${
+                          kind === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                        }`}
+                      >
+                        {PROJECT_KIND_LABEL[k]}
+                      </button>
+                    ))}
                   </div>
                 </div>
-              )}
-              <div>
-                <label htmlFor="project-desc" className={LABEL}>Mô tả</label>
-                <textarea id="project-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} rows={2} className={`${FIELD} resize-none`} />
+                {kind === 'event' && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="project-start" className={LABEL}>Bắt đầu</label>
+                      <input id="project-start" type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} className={FIELD} />
+                    </div>
+                    <div>
+                      <label htmlFor="project-end" className={LABEL}>Kết thúc</label>
+                      <input id="project-end" type="date" value={endsOn} min={startsOn || undefined} onChange={(e) => setEndsOn(e.target.value)} className={FIELD} />
+                    </div>
+                  </div>
+                )}
+                <div>
+                  <label htmlFor="project-desc" className={LABEL}>Mô tả</label>
+                  <textarea id="project-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} rows={2} className={`${FIELD} resize-none lg:min-h-[9rem]`} />
+                </div>
               </div>
               <div className="space-y-2">
                 <p className={LABEL}>
@@ -282,7 +287,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
                     </select>
                   )}
                 </div>
-                <ul className="max-h-72 space-y-1.5 overflow-y-auto">
+                <ul className="max-h-72 space-y-1.5 overflow-y-auto lg:max-h-[min(52dvh,30rem)]">
                   {shown.map((p) => {
                     const role = roles.get(p.memberId);
                     return (

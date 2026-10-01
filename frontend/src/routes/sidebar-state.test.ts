@@ -12,7 +12,11 @@ describe('sidebar: automatic', () => {
   it('gives the task board room until the screen is really wide', () => {
     expect(autoCollapsed(1366, '/tasks')).toBe(true);
     expect(autoCollapsed(1366, '/events')).toBe(false);
-    expect(autoCollapsed(1600, '/tasks')).toBe(false);
+    expect(autoCollapsed(1536, '/tasks')).toBe(true);
+    expect(autoCollapsed(1680, '/tasks')).toBe(true);
+    expect(autoCollapsed(1680, '/events')).toBe(false);
+    expect(autoCollapsed(1919, '/tasks')).toBe(true);
+    expect(autoCollapsed(1920, '/tasks')).toBe(false);
   });
 });
 

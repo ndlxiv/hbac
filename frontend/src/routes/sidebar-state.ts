@@ -4,14 +4,16 @@ import { useCallback, useEffect, useState } from 'react';
  * When the desktop sidebar is narrow (icons only) or full (28/09/2026):
  *
  * - by width: icons only below 1280px, full from 1280px;
- * - the task board wants the room: icons only there below 1536px;
+ * - the task board wants the room: icons only there below 1920px (Plan AQ 1b:
+ *   1536 and 1680 are common 16:9 and 16:10 laptops, where the full menu took
+ *   a seventh of the board);
  * - a click on the toggle wins, but only in the situation it was made in
  *   (same width band, board or not): move to another and it is automatic again.
  */
 
-export type Band = 'narrow' | 'mid' | 'wide';
+export type Band = 'narrow' | 'mid' | 'wide' | 'huge';
 
-export const bandOf = (width: number): Band => (width < 1280 ? 'narrow' : width < 1536 ? 'mid' : 'wide');
+export const bandOf = (width: number): Band => (width < 1280 ? 'narrow' : width < 1536 ? 'mid' : width < 1920 ? 'wide' : 'huge');
 
 const isBoard = (path: string) => path === '/tasks' || path.startsWith('/tasks/');
 
@@ -20,7 +22,7 @@ export const situationOf = (width: number, path: string) => `${bandOf(width)}:${
 
 export function autoCollapsed(width: number, path: string): boolean {
   const band = bandOf(width);
-  return band === 'narrow' || (band === 'mid' && isBoard(path));
+  return band === 'narrow' || (band !== 'huge' && isBoard(path));
 }
 
 export type Overrides = Record<string, boolean>;
@@ -45,7 +47,7 @@ export function useSidebarState(path: string): { collapsed: boolean; toggle: () 
 
   useEffect(() => {
     // Only the band matters, so re-render when a band edge is crossed, not on every pixel.
-    const queries = [window.matchMedia('(min-width: 1280px)'), window.matchMedia('(min-width: 1536px)')];
+    const queries = ['1280px', '1536px', '1920px'].map((w) => window.matchMedia(`(min-width: ${w})`));
     const update = () => setWidth(window.innerWidth);
     queries.forEach((q) => q.addEventListener('change', update));
     return () => queries.forEach((q) => q.removeEventListener('change', update));

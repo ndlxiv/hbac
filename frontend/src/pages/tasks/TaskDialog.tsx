@@ -163,7 +163,9 @@ export function TaskDialog({ id, onClose }: { id: number; onClose: () => void })
         aria-modal="true"
         aria-label={data?.task.title ?? 'Task'}
         data-testid="task-dialog"
-        className="modal-in relative flex max-h-[92dvh] w-full max-w-2xl flex-col lg:max-w-5xl rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800"
+        // From lg a steady workspace: as tall as the screen allows and wider with it,
+        // from 1024 px (lg) to 1440 px on a 1920 screen (Plan AQ 1b).
+        className="modal-in relative flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800 lg:h-[min(92dvh,62rem)] lg:max-w-5xl xl:max-w-6xl 2xl:max-w-7xl min-[1800px]:max-w-[90rem]"
       >
         {isPending && <Loader2 size={22} className="mx-auto my-16 animate-spin text-brand-500" />}
         {(isError || data?.deleted) && (
@@ -316,7 +318,7 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: HeldDetail; pr
           who, when, its moves and its timeline on the right. */}
       <div
         ref={scroller}
-        className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr] lg:gap-x-6 lg:gap-y-5 lg:space-y-0"
+        className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-[auto_1fr] lg:gap-x-6 lg:gap-y-5 lg:space-y-0"
       >
         <div className="space-y-4 lg:col-start-2 lg:row-start-1">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl bg-slate-50 p-4 dark:bg-navy-900/50">

@@ -39,7 +39,7 @@
 ## Layout
 
 Desktop sidebar from the `md` breakpoint, mobile bottom nav below it. The sidebar
-is icons only below 1280px and on the task board below 1536px, full otherwise
+is icons only below 1280px and on the task board below 1920px, full otherwise
 (`routes/sidebar-state.ts`); a click on its toggle is kept for that width band
 and kind of page only. A narrow sidebar opens over the page while hovered or
 focused, without pushing the content. The mobile
