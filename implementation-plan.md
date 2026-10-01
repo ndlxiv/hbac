@@ -2,6 +2,8 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan AR:** Siết chặt hoá đơn: không tự mở, tự duyệt khoản có lợi cho mình; sổ nợ không lệch khi huỷ, hoàn tác; giới hạn ngày, số tiền; gỡ kẹt khi người ứng bị khoá (yêu cầu 01/10/2026, ĐANG BÀN: ai là người duyệt khác, tách quyền chi quỹ)
+- **Plan AQ:** Hoàn thiện Công việc: bảng rộng hết màn, dự án gắn Ban, lọc theo Ban, người làm, hạn, ưu tiên (yêu cầu 01/10/2026, ĐÃ DUYỆT 01/10: Dự án ban bắt buộc thuộc một Ban, chọn Ban chỉ gợi ý thành viên; nhánh `feat/tasks-complete`)
 - **Plan AP:** Đàn cá heo HBAC bơi thành đàn, tương tác với chuột ở màn đầu trang chủ CLB, theo kiểu chimai.io (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: cá heo đặc xanh nhạt, đàn né chuột; ĐÃ LÀM, lên staging)
 - **Plan AO:** Trang chủ CLB cùng khung và kích cỡ với trang HBAAC, chuyển trang mượt, thêm phần giới thiệu HBAAC có nút sang trang cuộc thi, mục HBAAC trên menu nổi bật hơn (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: phần HBAAC giữa Hoạt động và Tin tức, header 76 px mọi trang công khai; ĐÃ LÀM cả 5 mục, mỗi mục một commit, lên staging; HBAC giữ màu xanh, chỉ phần của HBAAC mang màu HBAAC)
 - **Plan AN:** Làm lại trang HBAAC theo mock trên Claude Design, nội dung sửa được trên web (yêu cầu 30/09/2026, ĐÃ DUYỆT, ĐÃ LÀM cả 5 mục, mỗi mục một commit, nhánh `feat/landing-redesign`, ĐÃ LÊN PRODUCTION 30/09 kèm nội dung HBAAC 2026; trang chủ và Tuyển thành viên để sau)
@@ -44,6 +46,108 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AQ: Hoàn thiện Công việc (ĐÃ DUYỆT)
+
+Anh yêu cầu 01/10/2026: hoàn thiện chức năng công việc, mở rộng chiều ngang màn hình, và các phần đã bàn (dự án gắn Ban, bộ lọc Ban). Làm trên nhánh mới tách từ `main`.
+
+## Hiện trạng
+
+- Trang `/tasks` bị giới hạn 1024 px (`max-w-5xl` trong `TasksPage.tsx`) dù khung app cho tới 1536 px: bốn cột Kanban mỗi cột ~245 px trên mọi màn rộng. Hộp chi tiết task tối đa 672 px, mô tả, link, bình luận và lịch sử xếp một cột.
+- "Dự án ban" chỉ là một loại dự án gắn với khoá (`kind = 'team'`, `gen_id`); bảng `projects` không ghi dự án thuộc Ban nào. "Thêm cả ban" chỉ thêm người một lần.
+- Bộ chọn dự án: Việc của tôi, Dự án của tôi, Dự án khác, Đã lưu trữ, ô tìm theo tên. Có ô tìm task. Không lọc theo Ban, loại dự án, người làm, hạn hay độ ưu tiên.
+
+## Nguyên tắc giữ nguyên
+
+- Ban chỉ để phân loại và lọc (quyết định 30/09/2026): ai xem, sửa được dự án vẫn theo `taskAccess` (thành viên, người quản lý, `tasks.manage`). `api/test/teams.test.ts` vẫn giữ: code phân quyền không đọc Ban.
+- Bảng vẫn kéo thả từ `lg`, dưới `lg` là tab cột; mọi thay đổi vẫn tức thì qua kênh live như Plan AJ, AM.
+
+## Làm gì (mỗi mục một commit)
+
+1. **Bảng rộng hết màn**: trang Công việc dùng hết khung app (tới 1536 px). Bốn cột chia đều, mỗi cột tối thiểu 280 px; màn hẹp hơn thì cuộn ngang trong bảng, không cuộn cả trang. Đầu cột dính trên cùng khi cuộn dài. Thanh bên app vẫn thu gọn thành biểu tượng trên trang này dưới 1536 px như hiện nay. Kiểm ở 1280, 1366×657, 1440, 1920, 2560 px.
+2. **Hộp chi tiết task rộng hơn**: từ `lg` rộng tới 1024 px, hai cột: trái là tiêu đề, mô tả, link; phải là trạng thái, người làm, hạn, ưu tiên rồi bình luận và lịch sử. Điện thoại giữ một cột như cũ.
+3. **Dự án gắn Ban** (migration 0033: `projects.team_id`, cho phép trống, chỉ dùng cho Dự án ban):
+   - tạo hoặc sửa Dự án ban thì chọn Ban; chọn xong gợi ý sẵn thành viên của Ban đó và tên "Ban <tên> – <khoá>", vẫn sửa tay được;
+   - dự án ban đã có: màn sửa gợi ý Ban mà đa số thành viên dự án đang thuộc, người quản lý xác nhận;
+   - `Project.teamId` đi kèm mọi lần đọc dự án.
+4. **Lọc dự án theo Ban và loại** trong bộ chọn dự án: hàng nút "Tất cả · <từng Ban> · Sự kiện/liên ban", lọc cả "Dự án của tôi" và "Dự án khác"; nhớ lựa chọn trên trình duyệt (localStorage, theo người).
+5. **Bộ lọc trên bảng**, ghi trên địa chỉ trang để chia sẻ được:
+   - người làm: "Của tôi", "Chưa giao", hoặc chọn người trong dự án;
+   - hạn: quá hạn, trong 7 ngày, chưa có hạn;
+   - độ ưu tiên;
+   - số task khớp hiện cạnh tên cột; nút "Bỏ lọc".
+   Luật lọc là hàm thuần trong `task-board.ts`, có unit test.
+6. **"Việc của tôi" theo Ban và theo dự án**: lọc theo Ban của dự án, nhóm task theo dự án, sắp theo hạn (quá hạn lên đầu, được đánh dấu đỏ).
+
+## Kiểm thử
+
+- Unit test: luật lọc (mục 5, 6), gợi ý Ban theo đa số (mục 3), `sanitize` của `team_id` (chỉ Ban đang hoạt động, chỉ cho Dự án ban).
+- Test ranh giới: `teams.test.ts` giữ nguyên; thêm kiểm tra `taskAccess` không đọc `teamId`.
+- Kiểm bằng trình duyệt ở local trước (các cỡ màn trên, sáng và tối, kéo thả, tab cột trên điện thoại), so số đo với mong đợi; rồi staging.
+
+## Công sức
+
+- Khoảng 1 ngày. Migration 0033 chỉ thêm cột, không dựng lại bảng.
+
+## Cần anh chốt
+
+Anh đã chốt 01/10/2026:
+
+1. **Mỗi Dự án ban bắt buộc thuộc một Ban.**
+2. **Chọn Ban chỉ gợi ý thành viên**, người tạo xác nhận; không tự đồng bộ về sau.
+
+---
+
+# Plan AR: Siết chặt hoá đơn (ĐANG BÀN)
+
+**Bàn thêm 01/10/2026.** Production có 3 vai trò: Quản trị viên (vai trò hệ thống, 7 người đang hoạt động), Thủ quỹ (có `bills.approve`, 0 người), Biên tập trang công khai (0 người). Mọi người duyệt hiện là Quản trị viên, mà quy tắc "không tự duyệt hoàn ứng của mình" miễn cho vai trò hệ thống, nên quy tắc đó đang không áp cho ai. Đề xuất đang chờ anh chọn:
+
+- "Người duyệt khác" = một người giữ `bills.approve` khác người tạo và người ứng của bill, đang hoạt động. Vai trò hệ thống chỉ được tự duyệt khi không còn người duyệt nào khác (có lý do, log riêng, báo các quản trị viên).
+- Tách việc: Ban Chủ nhiệm duyệt (`bills.approve`); Thủ quỹ, người cầm quỹ, chi tiền hoàn ứng bằng quyền mới `fund.pay` (có thể trùng người duyệt), luôn kèm ảnh giao dịch (anh đã chốt mục này); người giữ `fund.pay` xem được tài khoản người được hoàn (mở rộng quyết định 28/09). Quản trị viên nên thu về 1–2 người.
+- Mức chặt cho bill có lợi cho chính người duyệt: (a) luôn cần người khác; (b) theo ngưỡng, dưới ngưỡng mở ngay nhưng báo các người duyệt khác kèm "Cần xem lại" 48 giờ, trên ngưỡng và mọi khoản hoàn ứng cần người khác (em đề xuất); (c) chỉ báo, không chặn.
+
+Anh yêu cầu 01/10/2026 sau bản phân tích luồng hoá đơn: những chỗ chưa chặt hoặc có thể cải tiến. Mỗi điểm dưới đây đã đối chiếu với code (`domain/bills.ts`, `approvals.ts`, `bill-edit.ts`, `reimburse.ts`).
+
+## Làm gì (mỗi mục một commit)
+
+**Kiểm soát (ưu tiên 1)**
+
+1. **Không tự mở, tự duyệt khoản có lợi cho mình** (A1, A2): bill chia tiền mà người tạo hoặc người ứng là người duyệt vẫn vào hàng chờ, và chỉ người duyệt khác được duyệt. Ngoại lệ: vai trò hệ thống (như quy tắc hoàn ứng hiện có).
+2. **Sửa tiền, người chia, người ứng trên bill đang mở luôn quay lại chờ duyệt** (A3), kể cả khi người sửa có `bills.approve`; người sửa không được tự duyệt lại chính lần sửa đó.
+
+**Sổ nợ không lệch (ưu tiên 2)**
+
+3. **Không huỷ bill khi còn khoản "chờ xác nhận"** (A4): người ứng phải xác nhận hoặc bác trước.
+4. **Hoàn tác "đã trả" cần lý do** (A5), lý do vào thông báo gửi người nợ và vào log; quá 30 ngày thì chỉ người duyệt hoàn tác được.
+5. **Ngày bill trong khoảng hợp lý và quá hạn tính từ lúc bill mở** (B1): ngày chi từ 90 ngày trước tới hôm nay; mốc nhắc nợ là ngày duyệt (cột mới `opened_at`, migration 0034) thay cho ngày chi; khoá sửa ngày khi đã có người trả.
+6. **Bác "đã chuyển" kèm lý do** (C2), tuỳ chọn, hiện trong thông báo cho người nợ.
+
+**Gỡ kẹt và chống nhầm (ưu tiên 3)**
+
+7. **Người ứng tiền bị khoá thì người duyệt xác nhận thay** (C1): chỉ khi tài khoản người ứng đang khoá, bắt buộc lý do, log riêng (`SETTLE_ON_BEHALF`), báo cả người ứng lẫn người nợ. Đây là ngoại lệ của quyết định 28/09 "chỉ người ứng xác nhận".
+8. **Ngưỡng số tiền lớn** (B2): `system_config` `BILL_LARGE_AMOUNT` (mặc định 5.000.000đ); vượt ngưỡng luôn cần duyệt và màn hình hỏi xác nhận lại số tiền.
+9. **Dữ liệu sạch** (B3, B4, B5): không cho phần chia 0 đồng; lý do từ chối, huỷ tối đa 500 ký tự; cảnh báo khi cùng người tạo, cùng số tiền và nội dung trong 5 phút (bấm "vẫn tạo" để tiếp).
+10. **Sửa và gửi lại bill bị từ chối** (C3): người tạo sửa bill `REJECTED` rồi gửi duyệt lại, giữ lịch sử các lần từ chối.
+11. **Hoàn ứng chặt hơn** (C4): bấm "đã hoàn" phải kèm ảnh giao dịch; hoàn tác "đã hoàn" trong 24 giờ, có lý do.
+
+## Kiểm thử
+
+- Unit test cho từng quy tắc mới (các hàm thuần tách riêng như `billMailRule`, `ownReimbursementProblem`), và test tích hợp cho các luồng duyệt, huỷ, hoàn tác.
+- Bill cũ không bị ảnh hưởng: migration 0034 điền `opened_at` cho bill đang mở bằng ngày chi hiện tại để lịch nhắc không đổi đột ngột.
+- Local trước, đối chiếu số đo, rồi staging.
+
+## Công sức
+
+- Khoảng 1,5 ngày.
+
+## Cần anh chốt
+
+1. **Mục 1 và 2**: người duyệt cũng phải qua người duyệt khác cho khoản có lợi cho mình (em đề xuất làm).
+2. **Mục 7**: cho người duyệt xác nhận thay khi người ứng bị khoá, ngoại lệ của quyết định 28/09 (em đề xuất làm).
+3. **Mục 11**: người bấm "đã hoàn" có phải khác người duyệt không (em đề xuất: không bắt buộc, chỉ cần ảnh giao dịch).
+4. **Ngưỡng mục 8** (5 triệu?) và **khoảng ngày mục 5** (90 ngày?).
 
 ---
 
