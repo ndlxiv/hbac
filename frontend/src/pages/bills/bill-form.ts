@@ -66,3 +66,58 @@ export function pickerLists<M extends { memberId: string; fullName: string }>(
     .sort((a, b) => byGivenName(a.fullName, b.fullName));
   return { picked, rest };
 }
+
+export interface TeamPick {
+  id: number;
+  name: string;
+  /** The Ban's current members who can go on the bill, in the list's order. */
+  ids: string[];
+  /** Every one of them is already on the bill. */
+  all: boolean;
+}
+
+/**
+ * "Cả ban …" (Plan AX): each Ban in use with the people on the picker list in it.
+ * A Ban only groups people to pick them faster; it decides nothing else.
+ */
+export function teamPicks<M extends { memberId: string; fullName: string; teamId?: number | null }>(
+  people: readonly M[],
+  teams: readonly { id: number; name: string; archivedAt: string | null; sortOrder: number }[],
+  selected: readonly string[],
+): TeamPick[] {
+  const on = new Set(selected);
+  return [...teams]
+    .filter((t) => !t.archivedAt)
+    .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'vi'))
+    .map((t) => {
+      const ids = people
+        .filter((m) => m.teamId === t.id)
+        .sort((a, b) => byGivenName(a.fullName, b.fullName))
+        .map((m) => m.memberId);
+      return { id: t.id, name: t.name, ids, all: ids.length > 0 && ids.every((id) => on.has(id)) };
+    })
+    .filter((t) => t.ids.length > 0);
+}
+
+/** A Ban pressed: added after those already on the bill (none twice), or taken off when all were on. */
+export function toggleTeam(selected: readonly string[], team: TeamPick): string[] {
+  if (team.all) {
+    const off = new Set(team.ids);
+    return selected.filter((id) => !off.has(id));
+  }
+  const on = new Set(selected);
+  return [...selected, ...team.ids.filter((id) => !on.has(id))];
+}
+
+/**
+ * "Chia nốt" in a custom split: what is still unallocated goes, equally and to
+ * the đồng, to those who have no amount yet. Nothing changes when nothing is left
+ * or everyone already has one.
+ */
+export function fillRemainder(total: number, selected: readonly string[], custom: Record<string, number>): Record<string, number> {
+  const allocated = selected.reduce((s, id) => s + (custom[id] ?? 0), 0);
+  const empty = selected.filter((id) => !((custom[id] ?? 0) > 0));
+  const left = total - allocated;
+  if (left <= 0 || empty.length === 0) return custom;
+  return { ...custom, ...Object.fromEntries(splitEqually(left, empty)) };
+}
