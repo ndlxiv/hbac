@@ -1,4 +1,4 @@
-import { canManageProject, taskAccess, taskLinkKind, taskMoveProblem, type TaskInput, type TaskStatus } from '@hbac/contract';
+import { canCreateTask, canEditTask, canManageProject, taskAccess, taskLinkKind, taskMoveProblem, type TaskInput, type TaskStatus } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import {
   ASSIGNEES_MAX, LINKS_MAX, changedFields, editSummary, sanitizeProject, isCalendarDate, moveEvent, sanitizeComment, sanitizeMove, sanitizeTask, vnDate,
@@ -188,6 +188,41 @@ describe('taskAccess: what a project role allows (Plan M)', () => {
   it('combines with the move rule: a reader cannot move anything', () => {
     const reader = taskAccess(null, false, false);
     expect(taskMoveProblem('todo', 'doing', reader)).not.toBeNull();
+  });
+});
+
+describe('who adds, edits and deletes tasks (Plan AS, option A)', () => {
+  const member = taskAccess('member', false, false);
+  const manager = taskAccess('manager', false, false);
+  const outsider = taskAccess(null, false, false);
+  const archived = taskAccess('manager', true, false, true);
+
+  it('lets anyone in the project add tasks, and tasks.manage holders; nobody in an archived project', () => {
+    expect(canCreateTask('member', false)).toBe(true);
+    expect(canCreateTask('manager', false)).toBe(true);
+    expect(canCreateTask(null, true)).toBe(true);
+    expect(canCreateTask(null, false)).toBe(false);
+    expect(canCreateTask('manager', true, true)).toBe(false);
+  });
+
+  it('lets a member edit their own task until it is submitted, never someone else\'s', () => {
+    expect(canEditTask(member, true, 'todo')).toBe(true);
+    expect(canEditTask(member, true, 'doing')).toBe(true);
+    expect(canEditTask(member, true, 'review')).toBe(false);
+    expect(canEditTask(member, true, 'done')).toBe(false);
+    expect(canEditTask(member, false, 'todo')).toBe(false);
+  });
+
+  it('lets reviewers edit every task in every column', () => {
+    for (const s of ['todo', 'doing', 'review', 'done'] as const) {
+      expect(canEditTask(manager, false, s)).toBe(true);
+      expect(canEditTask(taskAccess(null, true, false), false, s)).toBe(true);
+    }
+  });
+
+  it('gives nothing to a creator who has left the project, or in an archived project', () => {
+    expect(canEditTask(outsider, true, 'todo')).toBe(false);
+    expect(canEditTask(archived, true, 'todo')).toBe(false);
   });
 });
 

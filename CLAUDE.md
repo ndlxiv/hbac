@@ -448,11 +448,15 @@ duyệt, Hoàn thành). The page opens on "Việc của tôi" (assigned to me, a
 projects); a searchable dropdown (`ProjectPicker`: mine, then the others
 read-only) switches project. Modelled on OpenProject.
 
-| | Read | Comment, be assigned, move own tasks | Create/edit/review/delete tasks, edit members |
-|---|---|---|---|
-| Not in the project | yes (**read-only**, decided 27/09/2026) | no | no |
-| Project member | yes | yes | no |
-| Project manager, or `tasks.manage` | yes | yes | yes |
+| | Read | Comment, be assigned, move own tasks, **create tasks** | Edit/delete a task | Review, edit members |
+|---|---|---|---|---|
+| Not in the project | yes (**read-only**, decided 27/09/2026) | no | no | no |
+| Project member | yes | yes (assigning anyone in the project) | **their own, until submitted** | no |
+| Project manager, or `tasks.manage` | yes | yes | every task | yes |
+
+Anyone in a project adds tasks, as in Trello, Asana or Jira (Plan AS, decided
+01/10/2026); its creator edits or deletes one while it is in Cần làm or Đang
+làm, and once submitted it is the reviewers' (`canCreateTask`, `canEditTask`).
 
 - A project is a **team's** ("Dự án ban": belongs to the gen it was made in)
   or an **event / joint project** (optional start and end dates). When the gen
@@ -468,8 +472,8 @@ read-only) switches project. Modelled on OpenProject.
   creator becomes a manager. Members are chosen one by one; a project keeps at
   least one manager; someone with unfinished tasks cannot be removed until they
   are reassigned; only an empty project can be deleted. Alumni see nothing.
-- The rules are pure functions in the contract (`taskAccess`,
-  `canManageProject`, `taskMoveProblem`), used by the server to decide and by the
+- The rules are pure functions in the contract (`taskAccess`, `canCreateTask`,
+  `canEditTask`, `canManageProject`, `taskMoveProblem`), used by the server to decide and by the
   UI to offer only what will succeed. Assignees must be project members.
 - A move carries the column the caller saw (`from`); if the task has moved
   since, it is refused instead of applied to a state nobody saw.

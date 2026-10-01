@@ -1,5 +1,5 @@
 import {
-  friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type TaskActivity, type TaskStatus,
+  canEditTask, friendlyError, TASK_PRIORITY_LABEL, TASK_STATUS_LABEL, type TaskActivity, type TaskStatus,
 } from '@hbac/contract';
 import {
   Archive, ArrowRight, CalendarClock, Check, Eye, Flag, Loader2, Pencil, PencilLine, Play, Plus, RotateCcw, Send, Trash2, Undo2, X, type LucideIcon,
@@ -187,6 +187,9 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: HeldDetail; pr
   const partial = Boolean(detail.partial);
   // Outside the task's project: everything reads, nothing is offered.
   const actor = useTaskAccess()(t);
+  const { member } = useAuth();
+  // Its reviewers, or its creator until it is submitted (Plan AS): the server's own rule.
+  const mayEdit = canEditTask(actor, t.createdBy.memberId === member?.memberId, t.status);
   const { moveTo, canMove, busy } = useTaskMover();
   const comment = useCommentTask();
   const confirm = useConfirm();
@@ -294,7 +297,7 @@ function Body({ detail, projectName, onClose, onEdit }: { detail: HeldDetail; pr
           </p>
           <h3 className="mt-1.5 break-words text-lg font-bold leading-snug text-slate-800 dark:text-slate-100">{t.title}</h3>
         </div>
-        {actor.isReviewer && (
+        {mayEdit && (
           <>
             <button onClick={onEdit} disabled={partial} aria-label="Sửa task" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700">
               <Pencil size={17} />

@@ -1,4 +1,4 @@
-import { canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
+import { canCreateTask, canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
 import { Archive, ArchiveRestore, Eye, FolderPlus, Link2, MessageSquare, Plus, Search, SquareKanban, Users, X } from 'lucide-react';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -148,6 +148,8 @@ export function TasksPage() {
   // Archiving and reopening are the managers'; while archived nobody changes anything else.
   const canArchive = project !== null && canManageProject(myRole, manageAll);
   const canManage = canArchive && !archived;
+  // Anyone in the project adds tasks (Plan AS); managers review them.
+  const canAddTask = project !== null && canCreateTask(myRole, manageAll, archived);
   const readOnly = project !== null && myRole === null && !manageAll;
   const meta = project ? projectMeta(project) : '';
   const hint = project && canArchive ? archiveHint(project, today) : null;
@@ -271,7 +273,7 @@ export function TasksPage() {
                 <Users size={16} /> <Avatars people={project.members} max={3} />
               </button>
             )}
-            {project && canManage && (
+            {canAddTask && (
               <button onClick={() => setCreatingTask(true)} className={`${button} bg-brand-600 text-white hover:bg-brand-700`}>
                 <Plus size={16} /> Tạo task
               </button>

@@ -2,10 +2,12 @@
  * Projects and their tasks on a Kanban board (Plans L and M).
  *
  * Like OpenProject: a project has members, each a manager or a member. Every
- * current club member can READ every project; only its members comment, move
- * tasks and are assigned; only its managers create, edit, review and delete
- * tasks and manage its members. Holders of `tasks.manage` create projects and
- * act as a manager everywhere. Alumni see nothing.
+ * current club member can READ every project; its members comment, move tasks,
+ * are assigned and create tasks (assigned to anyone in the project), and edit or
+ * delete the tasks they created until those are submitted (Plan AS, decided
+ * 01/10/2026, as in Trello, Asana or Jira); its managers edit, review and delete
+ * every task and manage its members. Holders of `tasks.manage` act as a manager
+ * everywhere. Alumni see nothing.
  *
  * A project is a team's (one gen, then archived and replaced) or an event /
  * joint project (optional dates). An archived project is read-only for all.
@@ -93,10 +95,23 @@ export function taskAccess(role: ProjectRole | null, manageAll: boolean, assigne
 }
 
 /**
- * Create tasks in a project, edit its details and members, archive or reopen
- * it: its managers and tasks.manage holders (only reopening while archived).
+ * Edit a project's details and members, archive or reopen it: its managers and
+ * tasks.manage holders (only reopening while archived).
  */
 export const canManageProject = (role: ProjectRole | null, manageAll: boolean) => role === 'manager' || manageAll;
+
+/** Create a task in a project: anyone in it, and tasks.manage holders; nobody while it is archived (Plan AS). */
+export const canCreateTask = (role: ProjectRole | null, manageAll: boolean, archived = false) =>
+  !archived && (role !== null || manageAll);
+
+/**
+ * Edit or delete a task: its reviewers always; its creator, while still in the
+ * project, until it is submitted. Once in Chờ duyệt or Hoàn thành it is the
+ * reviewers' alone, so nobody rewrites work that is being or has been approved.
+ */
+export function canEditTask(access: TaskAccess, createdByMe: boolean, status: TaskStatus): boolean {
+  return access.isReviewer || (createdByMe && access.canComment && (status === 'todo' || status === 'doing'));
+}
 
 /**
  * Why this move is not allowed, or null when it is.

@@ -1,5 +1,5 @@
 import {
-  canManageProject, taskAccess, taskMoveProblem,
+  canCreateTask, canEditTask, canManageProject, taskAccess, taskMoveProblem,
   type Me, type Ok, type Project, type ProjectInput, type ProjectRole, type Task, type TaskActivity,
   type TaskBoard, type TaskCard, type TaskDeleted, type TaskDetailPoll, type TaskInput, type TaskLink, type TaskPerson, type TaskSaved, vnIso } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
@@ -280,7 +280,6 @@ export async function archiveProject(env: Env, me: Me, id: number, archived: unk
 
 // --- Tasks -------------------------------------------------------------------
 
-/** A project's managers or tasks.manage; assignees must be in the project. */
 /** Why these people cannot be on a task in this project, or null: project members who are current club members. */
 function assigneeProblem(ids: number[], members: ProjectMemberRow[], current: number[]): string | null {
   const inProject = new Set(members.map((m) => m.member_id));
@@ -299,6 +298,7 @@ async function context(env: Env, me: Me, id: number, opts: { members?: boolean; 
   return { ...ctx, row: ctx.task, access: { ...access, archived: ctx.archived } };
 }
 
+/** Anyone in the project (and tasks.manage), assigning anyone in it (Plan AS). */
 export async function createTask(env: Env, me: Me, projectId: number, raw: unknown): Promise<TaskSaved> {
   mustBeCurrent(me);
   if (!Number.isInteger(projectId) || projectId <= 0) throw badRequest('Dự án không hợp lệ.');
@@ -307,8 +307,8 @@ export async function createTask(env: Env, me: Me, projectId: number, raw: unkno
   const { project, members, current } = await projectContext(env.DB, projectId, ids);
   if (!project) throw notFound('Không tìm thấy dự án.');
   const role: ProjectRole | null = members.find((m) => m.member_id === Number(me.memberId))?.role ?? null;
-  if (!canManageProject(role, can(me, 'tasks.manage'))) throw forbidden(`createTask in project #${projectId}`);
   if (project.archived_at) throw badRequest(ARCHIVED);
+  if (!canCreateTask(role, can(me, 'tasks.manage'))) throw forbidden(`createTask in project #${projectId}`);
   const problem = assigneeProblem(ids, members, current);
   if (problem) throw badRequest(problem);
   const out = saved(await insertTask(env.DB, projectId, input, Number(me.memberId)));
@@ -323,12 +323,13 @@ export async function createTask(env: Env, me: Me, projectId: number, raw: unkno
   return out;
 }
 
+/** Its reviewers; its creator until it is submitted (`canEditTask`). */
 export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Promise<TaskSaved> {
   mustBeCurrent(me);
   const input = sanitizeTask(raw);
   const { row, assignees, access, members, current } = await context(env, me, id, { members: true, check: input.assigneeIds.map(Number) });
   if (access.archived) throw badRequest(ARCHIVED);
-  if (!access.isReviewer) throw forbidden(`updateTask #${id}`);
+  if (!canEditTask(access, row.created_by === Number(me.memberId), row.status)) throw forbidden(`updateTask #${id}`);
   const before: TaskInput = {
     title: row.title,
     description: row.description,
@@ -378,7 +379,7 @@ export async function deleteTask(env: Env, me: Me, id: number): Promise<TaskDele
   mustBeCurrent(me);
   const { row, assignees, access } = await context(env, me, id);
   if (access.archived) throw badRequest(ARCHIVED);
-  if (!access.isReviewer) throw forbidden(`deleteTask #${id}`);
+  if (!canEditTask(access, row.created_by === Number(me.memberId), row.status)) throw forbidden(`deleteTask #${id}`);
   const gone: TaskDeleted = { kind: 'deleted', rev: await deleteTaskRow(env.DB, id), taskId: id, projectId: row.project_id };
   pushTasks(env, gone);
   after(env, async () => {
