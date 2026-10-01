@@ -55,7 +55,7 @@ export function DocsPage() {
   );
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4" data-testid="docs-page">
+    <div className={`${ui.page.manage} space-y-4`} data-testid="docs-page">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
           <BookMarked size={20} className="text-brand-600 dark:text-brand-400" /> Tài liệu

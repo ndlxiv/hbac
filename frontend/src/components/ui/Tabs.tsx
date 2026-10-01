@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 
 export interface TabItem<K extends string> {
   key: K;
@@ -23,8 +24,19 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
   stretch?: boolean;
   className?: string;
 }) {
+  const bar = useRef<HTMLDivElement>(null);
+  // A bar that scrolls sideways (many tabs on a phone) brings the chosen tab into
+  // view, so a link straight to the last tab does not open on a hidden one.
+  useEffect(() => {
+    const el = bar.current;
+    const on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!el || !on || el.scrollWidth <= el.clientWidth) return;
+    const left = on.offsetLeft - el.offsetLeft;
+    if (left < el.scrollLeft || left + on.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = left - (el.clientWidth - on.offsetWidth) / 2;
+  }, [value]);
+
   return (
-    <div role="tablist" aria-label={label} className={`no-scrollbar flex w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800 ${stretch ? '' : 'sm:inline-flex sm:w-auto'} ${className}`}>
+    <div ref={bar} role="tablist" aria-label={label} className={`no-scrollbar flex w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800 ${stretch ? '' : 'sm:inline-flex sm:w-auto'} ${className}`}>
       {items.map(({ key, label: text, short, icon: Icon, count }) => {
         const on = value === key;
         return (

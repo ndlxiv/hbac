@@ -15,6 +15,8 @@ import { MembersPanel } from './MembersPanel';
 import { RolesPanel } from './RolesPanel';
 import { TeamsPanel } from './TeamsPanel';
 import { Spinner } from '../../components/ui/Spinner';
+import * as ui from '../../components/ui/styles';
+import { Tabs } from '../../components/ui/Tabs';
 
 // The public-site editor is big and only for site.manage: its own chunk, fetched when the tab opens.
 const SiteContentPage = lazy(() => import('../site-content/SiteContentPage').then((m) => ({ default: m.SiteContentPage })));
@@ -53,23 +55,14 @@ export function SettingsTab() {
   const tab: TabKey = visible.some((t) => t.key === requested) ? requested! : 'account';
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className={`${ui.page.manage} space-y-4`}>
       {visible.length > 1 && (
-        <div role="tablist" aria-label="Mục cài đặt" className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800">
-          {visible.map((t) => (
-            <button
-              key={t.key}
-              role="tab"
-              aria-selected={tab === t.key}
-              onClick={() => setParams(t.key === 'account' ? {} : { tab: t.key }, { replace: true })}
-              className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-                tab === t.key ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-white' : 'text-slate-500 hover:text-slate-700 dark:text-slate-300'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          label="Mục cài đặt"
+          items={visible}
+          value={tab}
+          onChange={(k) => setParams(k === 'account' ? {} : { tab: k }, { replace: true })}
+        />
       )}
 
       {tab === 'account' && <AccountSettings banks={appData?.banks ?? []} />}

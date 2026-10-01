@@ -698,12 +698,21 @@ keeps a campaign's content as one.
   `MAIL_DAILY_BUDGET` (default 450, Gmail allows 500) mails from the queue in a
   rolling 24 hours, paused with a reason until there is room; 5 failures in a
   row pause the campaign (a broken account or template must not burn the list).
-- The campaign page (`pages/mail/`): list first, then content, then checks
-  (`campaign-checks.ts`: blocking problems disable Gửi, advice does not); a
-  recipient table (search, status, 50 a page, `listCampaignRecipients`); the
-  preview steps through every recipient at desktop or phone width, and "Gửi
-  thử" uses the one on screen; Tạm dừng / Gửi tiếp (`pauseCampaign`) and Nhân
-  bản (`duplicateCampaign`, content and list).
+- **The campaign list** (Plan AW): each campaign's status, progress bar and
+  quick Tạm dừng / Gửi tiếp / Nhân bản; status chips with counts and a search
+  without accents (`campaign-list.ts`). "Tạo đợt gửi" starts from a template card
+  (or Trống); templates are read ahead so the dialog never opens on a blank list.
+  Templates and forms are cards (a template's "Dùng mẫu này" makes a campaign).
+- The campaign page (`pages/mail/`) walks three steps, Người nhận, Nội dung,
+  Kiểm tra (`campaign-checks.ts`: blocking problems disable Gửi, advice does
+  not), with a bar pinned at the bottom holding what comes next (Gửi thử cho
+  tôi, Gửi N người, Tạm dừng, Gửi tiếp, Gửi lại người lỗi) and, when something
+  blocks, a link to the step to fix. A loaded list folds into one line; variables
+  are chips that insert; phones write and preview in two tabs and lose the bottom
+  nav there (`actionScreen` in `AppLayout`). A recipient table (search, status,
+  50 a page, `listCampaignRecipients`); the preview steps through every
+  recipient at desktop or phone width, and "Gửi thử" uses the one on screen;
+  Nhân bản (`duplicateCampaign`, content and list) is in the ⋯ menu.
 - Locally, `MAIL_PROVIDER = 'log'` writes mail to the log instead of sending
   it; the code honours that only when `ENVIRONMENT` is `development`.
 

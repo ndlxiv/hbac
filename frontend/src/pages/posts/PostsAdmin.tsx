@@ -8,6 +8,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAllPosts, useDeletePost, useSetPostStatus } from '../../services/queries';
 import { MediaLibrary } from './MediaLibrary';
+import * as ui from '../../components/ui/styles';
 
 export function PostsAdmin() {
   const { data: posts, isPending } = useAllPosts();
@@ -62,7 +63,7 @@ export function PostsAdmin() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className={`${ui.page.manage} space-y-4`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
           <FileText size={20} className="text-brand-600 dark:text-brand-400" /> Bài viết

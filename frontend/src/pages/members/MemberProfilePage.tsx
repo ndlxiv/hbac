@@ -15,6 +15,7 @@ import { MyAttendanceCard } from '../events/MyAttendanceCard';
 import { ActivityPanel } from './ActivityPanel';
 import * as ui from '../../components/ui/styles';
 import { Spinner } from '../../components/ui/Spinner';
+import { Tabs } from '../../components/ui/Tabs';
 
 const ACTION_LABEL: Record<RoleHistoryEntry['action'], string> = {
   grant: 'Nhận vai trò',
@@ -50,7 +51,7 @@ export function MemberProfilePage() {
   if (isError || !p) return <p className="py-12 text-center text-sm text-slate-400">Không tìm thấy thành viên.</p>;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className={`${ui.page.read} space-y-4`}>
       {/* The directory is gone (Plan X2): back to wherever the profile was opened from, else Thống kê. */}
       <button
         type="button"
@@ -109,24 +110,13 @@ export function MemberProfilePage() {
       {editingAvatar && <AvatarEditor onClose={() => setEditingAvatar(false)} />}
 
       {seesActivity && (
-        <div role="tablist" aria-label="Hồ sơ" className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-800">
-          {([
-            ['profile', 'Hồ sơ'],
-            ['activity', 'Hoạt động'],
-          ] as const).map(([k, text]) => (
-            <button
-              key={k}
-              role="tab"
-              aria-selected={tab === k}
-              onClick={() => setParams(k === 'activity' ? { tab: 'activity' } : {}, { replace: true })}
-              className={`min-h-9 flex-1 rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-                tab === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          label="Hồ sơ"
+          stretch
+          items={[{ key: 'profile', label: 'Hồ sơ' }, { key: 'activity', label: 'Hoạt động' }]}
+          value={tab}
+          onChange={(k) => setParams(k === 'activity' ? { tab: 'activity' } : {}, { replace: true })}
+        />
       )}
 
       {tab === 'activity' && memberId ? (

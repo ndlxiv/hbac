@@ -61,7 +61,7 @@ export function HandoverWizard() {
   const canNext = step !== 0 || (state.gen.name.trim() !== '' && /^\d{4}-\d{2}-\d{2}$/.test(state.gen.startedAt));
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className={`${ui.page.manage} space-y-4`}>
       <Link to={paths.generations} className="-my-2 inline-flex items-center gap-1 py-2 text-xs font-semibold text-slate-500 hover:text-brand-600 dark:text-slate-400">
         <ArrowLeft size={14} /> Gen & bàn giao
       </Link>

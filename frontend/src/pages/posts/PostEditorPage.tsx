@@ -28,6 +28,7 @@ import { useMediaQuery } from '../../hooks/use-media-query';
 const Preview = memo(PostPreview);
 import { useImageUploader } from './use-image-uploader';
 import { Spinner } from '../../components/ui/Spinner';
+import { Tabs } from '../../components/ui/Tabs';
 
 const CATEGORIES: PostCategory[] = ['tin-tuc', 'thong-bao', 'su-kien'];
 const EXCERPT_MAX = 400;
@@ -378,7 +379,7 @@ function Editor({ post }: { post: AdminPost | null }) {
   );
 
   return (
-    <div className="mx-auto max-w-screen-2xl space-y-4" data-testid="post-editor">
+    <div className={`${ui.page.work} space-y-4`} data-testid="post-editor">
       {/* Title bar: where you are, what state the article is in, and the two actions. It stays on top
           while a long article scrolls, so saving never means scrolling back up. */}
       <div className="sticky top-0 z-10 -mx-4 -mt-4 flex flex-wrap items-center gap-2 border-b border-slate-200/70 bg-slate-50/95 px-4 py-3 backdrop-blur dark:border-navy-700/70 dark:bg-navy-950/95 md:-mx-8 md:-mt-6 md:px-8">
@@ -433,17 +434,14 @@ function Editor({ post }: { post: AdminPost | null }) {
       )}
 
       {/* Phones: one column at a time. From lg the two sit side by side. */}
-      <div role="tablist" aria-label="Soạn hoặc xem trước" className="flex gap-1 rounded-xl bg-slate-100 p-1 lg:hidden dark:bg-navy-800">
-        {([
-          ['edit', 'Soạn', Pencil],
-          ['preview', 'Xem trước', Eye],
-        ] as const).map(([k, label, Icon]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-bold transition-colors ${tab === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'}`}>
-            <Icon size={15} /> {label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Soạn hoặc xem trước"
+        stretch
+        className="lg:hidden"
+        items={[{ key: 'edit', label: 'Soạn', icon: Pencil }, { key: 'preview', label: 'Xem trước', icon: Eye }]}
+        value={tab}
+        onChange={setTab}
+      />
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         <div className={`min-w-0 space-y-4 ${tab === 'edit' ? '' : 'hidden'} lg:block`}>

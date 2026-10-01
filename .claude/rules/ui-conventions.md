@@ -43,8 +43,23 @@ is icons only below 1280px and on the task board below 1920px, full otherwise
 (`routes/sidebar-state.ts`); a click on its toggle is kept for that width band
 and kind of page only. A narrow sidebar opens over the page while hovered or
 focused, without pushing the content. The mobile
-bar holds at most 5 slots; anything else goes in the "Thêm" sheet. Per-screen
-content is width-capped (`max-w-md` … `max-w-5xl`), not one full-width column.
+bar holds at most 5 slots; anything else goes in the "Thêm" sheet.
+
+**Three page widths (Plan AW, 01/10/2026)**, `ui.page` in `components/ui/styles.ts`;
+every screen takes one, never its own `max-w-*`:
+
+| | Width | For |
+|---|---|---|
+| `ui.page.read` | 768 px | a profile, a document, a one-column form: lines stay readable |
+| `ui.page.manage` | 1024 px, 1152 from `xl`, 1280 from 1800 px | lists, tables, settings, statistics, approvals, mail |
+| `ui.page.work` | the whole area (the main area stops at 1536 px; only the task board goes edge to edge, `fullWidth` in `AppLayout`) | the task board, the article and campaign editors |
+
+A screen's title row is `PageHeader` (icon, title, a line under it, its actions on
+the right, under the title on a phone). Tabs are `Tabs` (`components/ui/Tabs`): a
+segmented bar, as wide as its tabs from `sm`, the whole width on a phone, scrolling
+sideways when it must and bringing the chosen tab into view; `short` labels for
+phones, `stretch` for a choice inside a card. The ⋯ menu is `MoreMenu`. The task
+board and the task dialog keep their own tab bars (columns, counts).
 
 ## Tailwind
 

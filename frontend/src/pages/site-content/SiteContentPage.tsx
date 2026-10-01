@@ -14,11 +14,13 @@ import { moveItem, recruitmentStatus, removeItem, replaceItem } from './content-
 import { AddButton, Card, Field, Row, SaveBar } from './fields';
 import { HbaacExtraCards } from './HbaacExtras';
 import { Spinner } from '../../components/ui/Spinner';
+import * as ui from '../../components/ui/styles';
+import { Tabs, type TabItem } from '../../components/ui/Tabs';
 
-const TABS: Array<{ key: SiteSection; label: string }> = [
+const TABS: Array<TabItem<SiteSection>> = [
   { key: 'about', label: 'Giới thiệu' },
   { key: 'activities', label: 'Hoạt động' },
-  { key: 'recruitment', label: 'Tuyển thành viên' },
+  { key: 'recruitment', label: 'Tuyển thành viên', short: 'Tuyển' },
   { key: 'competition', label: 'HBAAC' },
 ];
 
@@ -34,7 +36,7 @@ export function SiteContentPage({ embedded = false }: { embedded?: boolean }) {
   const [tab, setTab] = useState<SiteSection>('about');
 
   return (
-    <div className={embedded ? 'space-y-4' : 'mx-auto max-w-4xl space-y-4'}>
+    <div className={embedded ? 'space-y-4' : `${ui.page.manage} space-y-4`}>
       <div className={`flex flex-wrap items-center gap-2 ${embedded ? 'justify-end' : 'justify-between'}`}>
         {/* Inside Cài đặt the tab already names it (Plan X4). */}
         {!embedded && (
@@ -52,21 +54,7 @@ export function SiteContentPage({ embedded = false }: { embedded?: boolean }) {
         </a>
       </div>
 
-      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:flex dark:bg-navy-800">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => setTab(t.key)}
-            className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-              tab === t.key ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-white' : 'text-slate-500 dark:text-slate-300'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs label="Phần của trang" items={TABS} value={tab} onChange={setTab} />
 
       {isPending || !data ? (
         <Spinner />

@@ -38,7 +38,7 @@ export function GenerationsPage() {
   if (isPending) return <Spinner area="page" />;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className={`${ui.page.manage} space-y-4`}>
       <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
         <GitBranch size={20} className="text-brand-600 dark:text-brand-400" /> Gen & bàn giao
       </h2>

@@ -12,6 +12,7 @@ import {
   useRejectBill, useReviewPayment, useSettlePayment, useUnsettledShares,
 } from '../../services/queries';
 import { ReimbursementsPanel } from './ReimbursementsPanel';
+import * as ui from '../../components/ui/styles';
 
 const STATUS_BADGE: Record<BillStatus, { label: string; cls: string }> = {
   PENDING_APPROVAL: { label: 'Chờ duyệt', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
@@ -132,7 +133,7 @@ export function Approvals() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-4xl animate-pulse space-y-3">
+      <div className={`${ui.page.manage} animate-pulse space-y-3`}>
         <div className="h-24 rounded-2xl bg-slate-200 dark:bg-navy-800" />
         <div className="h-24 rounded-2xl bg-slate-200 dark:bg-navy-800" />
       </div>
@@ -150,7 +151,7 @@ export function Approvals() {
   const unsettledList = unsettled.data ?? [];
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className={`${ui.page.manage} space-y-5`}>
       <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
         <ClipboardCheck size={20} className="text-brand-600 dark:text-brand-400" /> Duyệt
       </h2>

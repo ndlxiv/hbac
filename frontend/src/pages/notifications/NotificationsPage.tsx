@@ -13,11 +13,11 @@ import { AnnouncementsPanel } from './AnnouncementsPanel';
 import { NotificationItem } from './NotificationItem';
 import { useOpenNotification } from './use-open-notification';
 import { Spinner } from '../../components/ui/Spinner';
+import * as ui from '../../components/ui/styles';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Tabs, type TabItem } from '../../components/ui/Tabs';
 
 type Tab = 'inbox' | 'sent' | 'auto';
-
-const TAB =
-  'flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60';
 
 /**
  * Everything members are told, in one place: the inbox (everyone), the
@@ -29,36 +29,23 @@ export function NotificationsPage() {
   const { can } = useAuth();
   const { data: appData } = useAppData();
   const [params, setParams] = useSearchParams();
-  const tabs: Array<[Tab, string, typeof Inbox]> = [
-    ['inbox', 'Hộp thư', Inbox],
-    ...(can('notifications.send') ? [['sent', 'Gửi thông báo', Megaphone] as [Tab, string, typeof Inbox]] : []),
-    ...(can('settings.manage') ? [['auto', 'Tự động', Clock] as [Tab, string, typeof Inbox]] : []),
+  const tabs: Array<TabItem<Tab>> = [
+    { key: 'inbox', label: 'Hộp thư', icon: Inbox },
+    ...(can('notifications.send') ? [{ key: 'sent' as Tab, label: 'Gửi thông báo', short: 'Gửi', icon: Megaphone }] : []),
+    ...(can('settings.manage') ? [{ key: 'auto' as Tab, label: 'Tự động', icon: Clock }] : []),
   ];
   const asked = params.get('tab') as Tab | null;
-  const tab: Tab = tabs.some(([k]) => k === asked) ? asked! : 'inbox';
+  const tab: Tab = tabs.some((t) => t.key === asked) ? asked! : 'inbox';
 
   return (
-    <div className={`mx-auto space-y-4 ${tab === 'auto' ? 'max-w-4xl' : 'max-w-3xl'}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-          <Bell size={20} className="text-slate-600 dark:text-slate-300" /> Thông báo
-        </h2>
-        {tabs.length > 1 && (
-          <div role="tablist" className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-800">
-            {tabs.map(([k, label, Icon]) => (
-              <button
-                key={k}
-                role="tab"
-                aria-selected={tab === k}
-                onClick={() => setParams(k === 'inbox' ? {} : { tab: k }, { replace: true })}
-                className={`${TAB} ${tab === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-white' : 'text-slate-500 dark:text-slate-300'}`}
-              >
-                <Icon size={15} /> {label}
-              </button>
-            ))}
-          </div>
+    <div className={`${ui.page.manage} space-y-4`}>
+      <PageHeader
+        icon={Bell}
+        title="Thông báo"
+        actions={tabs.length > 1 && (
+          <Tabs label="Thông báo" items={tabs} value={tab} onChange={(k) => setParams(k === 'inbox' ? {} : { tab: k }, { replace: true })} />
         )}
-      </div>
+      />
 
       {tab === 'sent' ? (
         <AnnouncementsPanel />

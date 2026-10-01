@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan AW:** Bố cục chung cho khu thành viên (3 cỡ chiều rộng theo loại màn, tiêu đề, tab, thẻ thống nhất, vừa với 16:9, 16:10 và điện thoại) và làm lại chức năng Gửi mail cho dễ dùng (yêu cầu 01/10/2026, CHỜ DUYỆT)
+- **Plan AW:** Bố cục chung cho khu thành viên (3 cỡ chiều rộng theo loại màn, tiêu đề, tab, thẻ thống nhất, vừa với 16:9, 16:10 và điện thoại) và làm lại chức năng Gửi mail cho dễ dùng (yêu cầu 01/10/2026, anh giao làm hết theo đề xuất của em (/goal 01/10), ĐÃ LÀM cả 6 mục, mỗi mục một commit, nhánh `feat/task-roles`, đã kiểm trên staging)
 - **Plan AV:** Bảng Công việc không phình theo thời gian: chỉ tải việc đang chạy (chưa xong, hoặc xong trong 30 ngày), việc cũ xem khi cần; bớt dòng D1 đọc mỗi lần tải bảng (yêu cầu 01/10/2026, ĐÃ DUYỆT phương án A ("chỉ load 1 phần, bấm mới load tiếp"), ĐÃ LÀM; ngưỡng 30 ngày là hằng số chung trong contract thay vì system_config, để server và trang không lệch; bảng không kèm số việc cũ từng dự án vì đếm cũng phải đọc chúng)
 - **Plan AU:** Bớt request và lượt gọi D1 cho thao tác hằng ngày của thành viên: đăng nhập, chạy ngầm khi để yên, sau mỗi thao tác, trang Duyệt (yêu cầu 01/10/2026, ĐÃ DUYỆT mục 1–3, ĐÃ LÀM, mỗi mục một commit, lên staging 01/10; mục 4–5 chưa làm)
 - **Plan AT:** Hộp chi tiết task dễ dùng hơn: bố cục theo kiểu Jira, Linear, OpenProject (nội dung và hoạt động bên trái, thuộc tính bên phải), sửa tại chỗ thay vì mở hộp thứ hai, hoạt động gọn hơn, điện thoại có tab (yêu cầu 01/10/2026, ĐÃ DUYỆT, ĐÃ LÀM cả 4 mục, mỗi mục một commit, nhánh `feat/task-roles`, chưa lên staging; chưa thêm lọc Bình luận / Lịch sử, Plan P vẫn tạm dừng)
@@ -54,7 +54,7 @@
 
 ---
 
-# Plan AW: Bố cục chung và Gửi mail dễ dùng hơn (CHỜ DUYỆT)
+# Plan AW: Bố cục chung và Gửi mail dễ dùng hơn (ĐÃ LÀM)
 
 Anh yêu cầu 01/10/2026: chức năng gửi mail thân thiện, dễ dùng hơn; mở rộng chiều ngang và cỡ các thành phần cho vừa 16:10, 16:9 và điện thoại; bớt khoảng trắng hai bên; các màn tương đồng theo một theme; "không to quá, không bé quá", dễ nhìn, dễ dùng.
 
@@ -73,6 +73,7 @@ Anh yêu cầu 01/10/2026: chức năng gửi mail thân thiện, dễ dùng hơ
    - **Đọc** (tài liệu, hồ sơ, form một cột): 768 px, dòng chữ không quá dài.
    - **Quản lý** (danh sách, bảng, cài đặt, thống kê, duyệt, thông báo, mail): 1024 px trên laptop 1366, 1152 px từ 1536, 1280 px từ 1920; trên 1366 gần như dùng hết vùng.
    - **Làm việc** (Công việc, soạn bài, soạn đợt mail): hết vùng, tối đa 1600 px để màn 2560 không bị kéo dài quá.
+     Khi làm: soạn bài, soạn đợt mail dừng ở khung sẵn có của vùng chính (1536 px, nội dung 1472 px); riêng bảng Công việc vẫn tràn hết màn như anh đã chốt ở Plan AQ 1b.
    Kèm khung tiêu đề trang dùng chung (tiêu đề, mô tả ngắn, nút chính bên phải; điện thoại: nút xuống dưới), một kiểu thanh tab, khoảng cách giữa các khối như nhau. Cỡ giữ theo chuẩn đang có (ô nhập 42 px, nút 44 px, chữ 14 px), rà các chỗ lệch chuẩn.
 2. **Danh sách đợt gửi**: mỗi đợt một dòng có trạng thái, thanh tiến độ (đã gửi/tổng, lỗi), giờ gửi gần nhất, thao tác nhanh (Mở, Nhân bản, Tạm dừng/Gửi tiếp); ô tìm và lọc theo trạng thái; trang trống có lời dẫn.
 3. **Tạo đợt mới từ mẫu**: "Tạo đợt gửi" mở hộp chọn: Trống, hoặc một mẫu (thẻ có xem trước nhỏ), đặt tên luôn trong hộp.

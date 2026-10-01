@@ -6,6 +6,7 @@ import { wallTime } from '../../lib/format';
 import { useEvents } from '../../services/queries';
 import { EventEditor } from './EventEditor';
 import { Spinner } from '../../components/ui/Spinner';
+import * as ui from '../../components/ui/styles';
 
 /** Events and meetings: the list, and creating one. Everything else is on the event's own page. */
 export function EventsPage() {
@@ -14,7 +15,7 @@ export function EventsPage() {
   const navigate = useNavigate();
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4">
+    <div className={`${ui.page.manage} space-y-4`}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
           <CalendarCheck size={20} className="text-brand-600 dark:text-brand-400" /> Sự kiện & điểm danh

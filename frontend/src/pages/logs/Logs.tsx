@@ -16,7 +16,7 @@ export function Logs() {
   const filteredLogs = useMemo(() => filterLogs(logs, search, level), [logs, search, level]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <div className={`${ui.page.manage} space-y-4`}>
       <div className="flex items-end justify-between">
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
           <List size={20} className="text-slate-600 dark:text-slate-300" /> Logs

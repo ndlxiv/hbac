@@ -52,7 +52,7 @@ export function DocPage() {
   if (isPending) return <Spinner area="page" />;
   if (isError || !doc) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4">
+      <div className={`${ui.page.read} space-y-4`}>
         {back}
         <div className={`${ui.card} py-10 text-center text-sm text-slate-500`}>Không tìm thấy tài liệu.</div>
       </div>
@@ -66,7 +66,7 @@ export function DocPage() {
     (await copyToClipboard(`${window.location.origin}/docs/${doc.slug}`)) ? toast.success('Đã sao chép link') : toast.error('Không sao chép được');
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4" data-testid="doc-page">
+    <div className={`${ui.page.manage} space-y-4`} data-testid="doc-page">
       {back}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
         <article className="min-w-0 space-y-4">

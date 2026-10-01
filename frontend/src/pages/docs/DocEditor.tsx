@@ -102,7 +102,7 @@ function Form({ doc }: { doc: Doc | null }) {
   };
 
   return (
-    <form onSubmit={submit} className="mx-auto max-w-3xl space-y-4" data-testid="doc-editor">
+    <form onSubmit={submit} className={`${ui.page.read} space-y-4`} data-testid="doc-editor">
       <Link
         to={doc ? `/docs/${doc.slug}` : '/docs'}
         className="-my-2 inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-slate-500 hover:text-brand-600 dark:text-slate-400"

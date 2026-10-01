@@ -43,7 +43,7 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-6xl animate-pulse space-y-4">
+      <div className={`${ui.page.manage} animate-pulse space-y-4`}>
         <div className="mb-2 flex items-end justify-between">
           <div className="h-6 w-32 rounded bg-slate-200 dark:bg-navy-800" />
           <div className="h-8 w-8 rounded-full bg-slate-200 dark:bg-navy-800" />
@@ -65,7 +65,7 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
   if (!data) return <div className="p-10 text-center text-slate-400">Lỗi tải dữ liệu</div>;
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-5">
+    <div className={`${ui.page.manage} space-y-5`}>
       <div className="mb-2 flex items-end justify-between">
         <div>
           {!embedded && (

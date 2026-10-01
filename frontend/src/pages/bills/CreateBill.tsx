@@ -257,7 +257,7 @@ export function CreateBill() {
       ref={formRef}
       onSubmit={review}
       style={fitHeight ? { height: fitHeight } : undefined}
-      className="mx-auto flex w-full max-w-5xl flex-col gap-3 md:gap-4"
+      className={`${ui.page.manage} flex flex-col gap-3 md:gap-4`}
       data-testid="create-bill"
     >
       <div className={`grid gap-3 md:gap-4 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] ${fit ? 'min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] lg:grid-rows-1' : ''}`}>

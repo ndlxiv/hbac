@@ -9,6 +9,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { copyToClipboard } from '../../lib/format';
 import { useAppData, useConfirmPayment, useMyDebts } from '../../services/queries';
+import * as ui from '../../components/ui/styles';
 
 type View = 'unpaid' | 'history';
 
@@ -154,7 +155,7 @@ export function Portal() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-5xl animate-pulse space-y-4">
+      <div className={`${ui.page.manage} animate-pulse space-y-4`}>
         <div className="h-40 w-full rounded-2xl bg-slate-200 shadow-sm dark:bg-navy-800" />
         <div className="flex h-10 gap-2 sm:max-w-sm">
           <div className="flex-1 rounded-xl bg-slate-200 dark:bg-navy-800" />
@@ -184,7 +185,7 @@ export function Portal() {
   const listItems = (view === 'unpaid' ? debts?.debts : debts?.paidHistory) ?? [];
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-4">
+    <div className={`${ui.page.manage} space-y-4`}>
       {hero}
 
       {member?.status === 'alumni' && (
