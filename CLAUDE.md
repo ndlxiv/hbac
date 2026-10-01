@@ -713,8 +713,10 @@ this page's code. Code in `frontend/src/public/hbaac/`.
 - The competition's logo (three columns and the HBAAC wordmark, from `assets/LOGO ĐEN 1.png`,
   laid out flat: `/logo/hbaac-lockup.png` violet, `-white.png`) heads the HBAAC page and stands
   for HBAAC in the club's menu; the club's round logo stays for the club.
-- The recap stays a YouTube/Facebook link, framed like a cinema screen; the player
-  loads only when play is pressed.
+- The recap stays a YouTube/Facebook link, framed like a cinema screen, played only when
+  pressed, with one press (01/10/2026): the player loads, without playing, once the recap is
+  about a screen away, and the poster then lets presses through to it, since browsers start
+  a video with sound only for a press in the player itself (`hbaac/Recap.tsx`).
 - A picture the page shows keeps its file (`imageInUse` counts `site_content`);
   `site.manage` picks and uploads through `listSiteMedia` / `uploadSiteImage`.
 - `tools/seed-hbaac-2026.mjs local|staging` puts the 2026 pictures (from the
