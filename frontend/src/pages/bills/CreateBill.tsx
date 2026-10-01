@@ -283,7 +283,9 @@ export function CreateBill() {
               <label htmlFor="bill-desc" className={`${ui.label} sr-only lg:not-sr-only lg:mb-1 lg:block`}>Nội dung chi</label>
               <input id="bill-desc" value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={200} placeholder="Nội dung chi: tiền sân, ăn uống…" className={ui.field} />
             </div>
-            <div className="grid grid-cols-[minmax(0,1fr)_9.5rem] gap-2 sm:grid-cols-[minmax(0,1fr)_10rem] lg:gap-3">
+            {/* The payer gets a row of its own where the card is narrow (a phone, the
+                24rem column from lg), so a full name is never cut (02/10/2026). */}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem] lg:grid-cols-1 lg:gap-3">
               <div>
                 <label htmlFor="bill-payer" className={`${ui.label} sr-only lg:not-sr-only lg:mb-1 lg:block`}>Người ứng tiền</label>
                 <div className="relative">
