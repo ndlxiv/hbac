@@ -317,18 +317,20 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
   const actions = ACTIONS[t.status].filter((a) => canMove(t, a.to));
   // One layout in the DOM, the one that fits (as the board does).
   const wide = useMediaQuery('(min-width: 1024px)');
+  const [tab, setTab] = useState<'details' | 'activity'>('details');
+  const comments = detail.activity.filter((a) => a.kind === 'comment').length + pending.length;
   // Opening a task shows its latest news: the conversation starts at its end.
   const atEnd = useRef(false);
   useLayoutEffect(() => {
     const el = scroller.current;
-    if (partial || atEnd.current || !wide || !el) return;
+    if (partial || !el || (wide ? atEnd.current : tab !== 'activity')) return;
     atEnd.current = true;
     const toEnd = () => (el.scrollTop = el.scrollHeight);
     toEnd();
     // Once more after the frame: faces and wrapped lines settle the height late.
     const f = requestAnimationFrame(() => requestAnimationFrame(toEnd));
     return () => cancelAnimationFrame(f);
-  }, [partial, wide]);
+  }, [partial, wide, tab]);
   const due = dueState(t, vnToday());
 
   const run = async (to: TaskStatus) => {
@@ -364,6 +366,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
     const body = text.trim();
     if (!body) return;
     setText('');
+    setTab('activity');
     void post(body);
   };
   const retry = (c: Pending) => {
@@ -407,6 +410,25 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
     </div>
   );
 
+  // The main move first: the next step reads before the others. On a phone they
+  // stay in reach at the bottom of the details (Plan AT 4).
+  const moves = actions.length > 0 && (
+    <div data-testid="task-actions" className={wide ? 'mt-3 grid gap-2' : 'sticky -bottom-5 z-10 -mx-5 -mb-5 grid grid-cols-2 gap-2 border-t border-slate-100 bg-white/95 px-5 py-3 backdrop-blur dark:border-navy-700 dark:bg-navy-800/95'}>
+      {actions.map((a) => (
+        <button
+          key={a.to}
+          onClick={() => void run(a.to)}
+          disabled={busy}
+          className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 ${
+            a.primary ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 dark:bg-navy-700 dark:text-slate-200 dark:ring-navy-600 dark:hover:bg-navy-600'
+          }`}
+        >
+          {moving === a.to ? <Loader2 size={16} className="animate-spin" /> : <a.icon size={16} />} {a.label}
+        </button>
+      ))}
+    </div>
+  );
+
   /** Where the task stands and what this member may do next, then who and when (Plan AT 1). */
   const side = (
     <div className="space-y-5">
@@ -415,23 +437,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
         <span data-testid="task-status" className={`inline-block rounded-lg px-3 py-1 text-sm font-bold ${STATUS_PILL[t.status]}`}>
           {TASK_STATUS_LABEL[t.status]}
         </span>
-        {actions.length > 0 && (
-          // The main move first, full width: the next step reads before the others.
-          <div data-testid="task-actions" className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-1">
-            {actions.map((a) => (
-              <button
-                key={a.to}
-                onClick={() => void run(a.to)}
-                disabled={busy}
-                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 ${
-                  a.primary ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 dark:bg-navy-700 dark:text-slate-200 dark:ring-navy-600 dark:hover:bg-navy-600'
-                }`}
-              >
-                {moving === a.to ? <Loader2 size={16} className="animate-spin" /> : <a.icon size={16} />} {a.label}
-              </button>
-            ))}
-          </div>
-        )}
+        {wide && moves}
       </section>
       <section>
         <h4 className={SECTION}>Chi tiết</h4>
@@ -466,7 +472,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
           </Field>
           {!partial && (
             <Field label="Tạo lúc">
-              <span className="font-medium tabular-nums text-slate-500 dark:text-slate-400">{vnClock(t.createdAt)}</span>
+              <span className="font-medium tabular-nums text-slate-500 dark:text-slate-400" title={vnClock(t.createdAt)}>{activityTime(t.createdAt)}</span>
             </Field>
           )}
         </dl>
@@ -557,11 +563,34 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
           </aside>
         </div>
       ) : (
+        // A phone: the details or the conversation, one at a time (Plan AT 4).
         <>
-          <div ref={scroller} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
-            {side}
-            {about}
-            {activity}
+          <div role="tablist" aria-label="Phần của task" className="flex shrink-0 gap-1 border-b border-slate-100 px-3 dark:border-navy-700">
+            {(['details', 'activity'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={tab === k}
+                onClick={() => setTab(k)}
+                className={`-mb-px min-h-11 border-b-2 px-3 text-sm font-bold transition-colors ${
+                  tab === k ? 'border-brand-600 text-brand-700 dark:border-brand-400 dark:text-brand-300' : 'border-transparent text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {k === 'details' ? 'Chi tiết' : `Hoạt động${comments ? ` (${comments})` : ''}`}
+              </button>
+            ))}
+          </div>
+          <div ref={scroller} role="tabpanel" className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+            {tab === 'details' ? (
+              <>
+                {side}
+                {about}
+                {moves}
+              </>
+            ) : (
+              activity
+            )}
           </div>
           {composer}
         </>
