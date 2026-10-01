@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan AW:** Bố cục chung cho khu thành viên (3 cỡ chiều rộng theo loại màn, tiêu đề, tab, thẻ thống nhất, vừa với 16:9, 16:10 và điện thoại) và làm lại chức năng Gửi mail cho dễ dùng (yêu cầu 01/10/2026, CHỜ DUYỆT)
 - **Plan AV:** Bảng Công việc không phình theo thời gian: chỉ tải việc đang chạy (chưa xong, hoặc xong trong 30 ngày), việc cũ xem khi cần; bớt dòng D1 đọc mỗi lần tải bảng (yêu cầu 01/10/2026, ĐÃ DUYỆT phương án A ("chỉ load 1 phần, bấm mới load tiếp"), ĐÃ LÀM; ngưỡng 30 ngày là hằng số chung trong contract thay vì system_config, để server và trang không lệch; bảng không kèm số việc cũ từng dự án vì đếm cũng phải đọc chúng)
 - **Plan AU:** Bớt request và lượt gọi D1 cho thao tác hằng ngày của thành viên: đăng nhập, chạy ngầm khi để yên, sau mỗi thao tác, trang Duyệt (yêu cầu 01/10/2026, ĐÃ DUYỆT mục 1–3, ĐÃ LÀM, mỗi mục một commit, lên staging 01/10; mục 4–5 chưa làm)
 - **Plan AT:** Hộp chi tiết task dễ dùng hơn: bố cục theo kiểu Jira, Linear, OpenProject (nội dung và hoạt động bên trái, thuộc tính bên phải), sửa tại chỗ thay vì mở hộp thứ hai, hoạt động gọn hơn, điện thoại có tab (yêu cầu 01/10/2026, ĐÃ DUYỆT, ĐÃ LÀM cả 4 mục, mỗi mục một commit, nhánh `feat/task-roles`, chưa lên staging; chưa thêm lọc Bình luận / Lịch sử, Plan P vẫn tạm dừng)
@@ -50,6 +51,54 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AW: Bố cục chung và Gửi mail dễ dùng hơn (CHỜ DUYỆT)
+
+Anh yêu cầu 01/10/2026: chức năng gửi mail thân thiện, dễ dùng hơn; mở rộng chiều ngang và cỡ các thành phần cho vừa 16:10, 16:9 và điện thoại; bớt khoảng trắng hai bên; các màn tương đồng theo một theme; "không to quá, không bé quá", dễ nhìn, dễ dùng.
+
+## Hiện trạng (đo ở local, 1366×768, 1920×1080, 390 px)
+
+- Mỗi màn một chiều rộng tối đa: Tài liệu, Thành viên 768 px; Duyệt, Sự kiện, Cài đặt, Thông báo, Bài viết 896 px; Trang chủ thành viên, Nhật ký, Mail 1024 px; Thống kê 1152 px; Công việc không giới hạn. Ở 1920 px vùng nội dung rộng 1.664 px, nên màn 896 px trống hai bên mỗi bên khoảng 380 px.
+- Tiêu đề trang, thanh tab, khoảng cách giữa các khối mỗi màn một kiểu (Gửi mail: tab chia đều cả bề ngang; Công việc: chip; Cài đặt: tab khác).
+- Gửi mail:
+  - Danh sách đợt gửi: chỉ tên, tiêu đề, số người; không thấy tiến độ gửi, không tìm, không lọc; ở 1920 px chỉ chiếm 1024 px.
+  - Màn soạn: máy tính hai cột (soạn | kiểm tra, xem trước), nhưng nút Gửi ở đầu cột phải, xa chỗ đang soạn; người nhận đã nạp vẫn chiếm chỗ lớn; điện thoại: tên đợt bị cắt, "Nhân bản" chiếm một dòng, tab "Dán danh sách / File CSV / Google Sheet" xuống dòng, xem trước nằm cuối trang dài.
+  - Tạo đợt mới: luôn trống, chọn mẫu ở chỗ khác.
+
+## Làm gì (mỗi mục một commit)
+
+1. **Ba cỡ chiều rộng dùng chung** (`ui.page` trong `components/ui/styles.ts`), mỗi màn chọn một:
+   - **Đọc** (tài liệu, hồ sơ, form một cột): 768 px, dòng chữ không quá dài.
+   - **Quản lý** (danh sách, bảng, cài đặt, thống kê, duyệt, thông báo, mail): 1024 px trên laptop 1366, 1152 px từ 1536, 1280 px từ 1920; trên 1366 gần như dùng hết vùng.
+   - **Làm việc** (Công việc, soạn bài, soạn đợt mail): hết vùng, tối đa 1600 px để màn 2560 không bị kéo dài quá.
+   Kèm khung tiêu đề trang dùng chung (tiêu đề, mô tả ngắn, nút chính bên phải; điện thoại: nút xuống dưới), một kiểu thanh tab, khoảng cách giữa các khối như nhau. Cỡ giữ theo chuẩn đang có (ô nhập 42 px, nút 44 px, chữ 14 px), rà các chỗ lệch chuẩn.
+2. **Danh sách đợt gửi**: mỗi đợt một dòng có trạng thái, thanh tiến độ (đã gửi/tổng, lỗi), giờ gửi gần nhất, thao tác nhanh (Mở, Nhân bản, Tạm dừng/Gửi tiếp); ô tìm và lọc theo trạng thái; trang trống có lời dẫn.
+3. **Tạo đợt mới từ mẫu**: "Tạo đợt gửi" mở hộp chọn: Trống, hoặc một mẫu (thẻ có xem trước nhỏ), đặt tên luôn trong hộp.
+4. **Màn soạn đợt gửi**:
+   - Thanh bước trên cùng (1 Người nhận, 2 Nội dung, 3 Kiểm tra và gửi), bấm để nhảy tới; thanh thao tác dính ở đáy (trạng thái lưu, Gửi thử cho tôi, Gửi) để nút Gửi luôn trong tầm tay.
+   - Người nhận đã nạp thu gọn thành một dòng tóm tắt ("64 người, 3 cột, 2 dòng bị bỏ") kèm Xem và Đổi.
+   - Biến (`{{Cột}}`) là chip bấm để chèn.
+   - Xem trước dính bên phải khi cuộn (máy tính); điện thoại: hai tab Soạn / Xem trước như màn soạn bài.
+   - Điện thoại: tên đợt xuống dòng, Nhân bản vào menu "⋯", tab nguồn danh sách dùng biểu tượng và nhãn ngắn.
+5. **Mẫu mail và Form tự động**: mẫu dạng lưới thẻ có xem trước; form cùng kiểu thẻ, cùng thanh tác vụ.
+6. **Áp bố cục chung cho các màn còn lại** (Trang chủ thành viên, Duyệt, Thông báo, Sự kiện, Thống kê, Tài liệu, Bài viết, Cài đặt, Gen và bàn giao, Nhật ký), mỗi khu một commit.
+
+## Kiểm thử
+
+- Đo và chụp mọi màn ở 1280×720, 1366×768, 1536×864, 1680×1050, 1920×1080, 2560×1440, 390 và 360 px, sáng và tối: không cuộn ngang, chiều rộng đúng cỡ đã chọn, không chữ bị cắt.
+- Bộ kiểm mail mới: tạo từ mẫu, nạp danh sách (dán, CSV), tóm tắt người nhận, chèn biến, gửi thử (local `MAIL_PROVIDER=log`), thanh thao tác dính, tab Soạn/Xem trước trên điện thoại; chạy lại toàn bộ bộ kiểm đã có (122 trường hợp) và rà lỗi mọi màn (68 lượt).
+- Local trước, rồi staging (mọi mail trên staging chỉ về `MAIL_REDIRECT_TO`).
+
+## Công sức
+
+- Khoảng 1,5 ngày. Không đổi API, không migration (trừ khi danh sách đợt gửi cần thêm số đã gửi/lỗi trong một lần đọc: thêm vào action đang có).
+
+## Cần anh chốt
+
+1. Ba cỡ chiều rộng như trên (em đề xuất), nhất là cỡ **Quản lý** 1024 / 1152 / 1280 px.
+2. Làm cả 6 mục, hay Gửi mail trước (mục 1–5) rồi mới áp cho các màn khác (mục 6).
 
 ---
 
