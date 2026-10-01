@@ -369,7 +369,9 @@ members. Fan-out at write time: one row per recipient.
   only news with an action interrupts; comments reach the inbox and bell quietly), and the bell, the counts and what it concerns (money,
   one's access; `staleAfter`) are read again at once. The unread count also rides
   `getPendingCounts`, polled every 5 minutes while the channel is up and every
-  60 s while it is not.
+  60 s while it is not, and read on coming back to the tab. It also carries
+  `profileStamp`, a fingerprint of the caller's profile and access: the profile
+  has no poll of its own and is read again only when that changes (Plan AU 2).
 - Alumni are excluded from announcements (every audience) and from approver
   notifications; they still get what concerns their own money.
 - Withdrawing, reading receipts and emailing an announcement are its sender's
@@ -506,7 +508,10 @@ làm, and once submitted it is the reviewers' (`canCreateTask`, `canEditTask`).
   member must still be able to sign in when it is used; locking a member or making
   them alumni closes their sockets (`kickFromTasks`). The page
   applies pushes like its own answers, reads again on a gap in revisions, and
-  catches up when the socket opens, drops or comes back. Green / grey dot next to
+  catches up when the socket opens or comes back, reading again only what was read
+  before that connection began (Plan AU 1; a drop reads nothing). An open task has
+  no poll of its own: the board's poll reads it again when the revision moves
+  (Plan AU 2). Green / grey dot next to
   Công việc. Others' changes do not refresh the nav count (its 60 s poll does).
 - **Free tier.** The board polls every 2 minutes while the channel is up, and
   every 15 s while it is not, so a poll must be nearly free: `task_board.rev` is
@@ -558,6 +563,19 @@ làm, and once submitted it is the reviewers' (`canCreateTask`, `canEditTask`).
   nothing flickers. Times read "11:41", "Hôm qua
   11:41", "30/09, 11:41" (`task-activity.ts`, tested), and a half-typed comment is
   kept per member and task for the tab's life (sessionStorage).
+
+### Requests kept few (Plan AU, 01/10/2026)
+
+Measured with Playwright on staging (`perf@hbac.test`, staging only): signing in
+7 → 5 requests and 38.8 → 19.9 KB (it already returns the app data, which goes
+straight into the cache, `useKeepAppData`); a comment or a field edit 2 → 1 (the
+counts are read again only when a task's status or people change, `countsMayMove`);
+marking notifications read updates the lists in place with the unread count the
+server returns; money news (`staleAfter`) reads the money lists only, never the
+profile or a receipt's bytes; a bill edit invalidates the bill exactly, not its
+receipts. A reload shows the tab's copy of the app data (sessionStorage, per
+member, `app-data-cache.ts`) at once and reads it again behind it, so F5 still
+brings changes. Every interaction answers in 5–330 ms on a 4x slower CPU.
 
 ### Reimbursements and receipts (Plan R)
 
