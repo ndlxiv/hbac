@@ -1,19 +1,24 @@
 import { POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
-import { CalendarClock, Eye, EyeOff, FileText, Images, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { CalendarClock, CalendarDays, ExternalLink, Eye, EyeOff, FileText, Images, Loader2, Megaphone, Newspaper, Pencil, Plus, Search, Trash2, type LucideIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { paths } from '../../routes/paths';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useAllPosts, useDeletePost, useSetPostStatus } from '../../services/queries';
+import { useAllPosts, useDeletePost, useSetPostStatus, useUpdatePost } from '../../services/queries';
 import { MediaLibrary } from './MediaLibrary';
 import * as ui from '../../components/ui/styles';
+import { MoreMenu } from '../../components/ui/MoreMenu';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Tabs } from '../../components/ui/Tabs';
+import { POST_CATEGORIES, POST_STATES, categoryParam, filterPosts, postCounts, postState, readPostFilters, shortDate, type PostState } from './posts-list';
 
 export function PostsAdmin() {
   const { data: posts, isPending } = useAllPosts();
   const setStatus = useSetPostStatus();
   const remove = useDeletePost();
+  const update = useUpdatePost();
   const toast = useToast();
   const confirm = useConfirm();
   const handleAuthError = useAuthGuard();
@@ -62,27 +67,87 @@ export function PostsAdmin() {
     }
   };
 
+  const moveTo = async (p: AdminPost, category: PostCategory) => {
+    if (p.status === 'PUBLISHED') {
+      const ok = await confirm(`Chuyển bài "${p.title}" sang mục ${POST_CATEGORY_LABELS[category]}? Trang tin tức sẽ xếp bài vào mục này.`, {
+        title: 'Đổi loại bài',
+        confirmText: 'Chuyển',
+      });
+      if (!ok) return;
+    }
+    setBusyId(p.id);
+    try {
+      await update.mutateAsync({
+        postId: p.id,
+        data: { title: p.title, slug: p.slug, excerpt: p.excerpt, body: p.body, coverUrl: p.coverUrl ?? undefined, category },
+      });
+      toast.success(`Đã chuyển sang ${POST_CATEGORY_LABELS[category]}`);
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  // Filters live in the address (/posts?category=thong-bao&status=published), so a link keeps them.
+  const [params, setParams] = useSearchParams();
+  const { category, state, q } = readPostFilters(params);
+  const setFilter = (key: 'category' | 'status' | 'q', value: string) => {
+    const next = new URLSearchParams(params);
+    if (!value || value === 'all') next.delete(key);
+    else next.set(key, value);
+    setParams(next, { replace: true });
+  };
+  const [limit, setLimit] = useState(PAGE);
+  useEffect(() => setLimit(PAGE), [category, state, q]);
+  const counts = postCounts(list, category, state);
+  const shown = filterPosts(list, category, state, q);
+
   return (
-    <div className={`${ui.page.manage} space-y-4`}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-          <FileText size={20} className="text-brand-600 dark:text-brand-400" /> Bài viết
-        </h2>
-        <div className="flex gap-2">
-          <button
-            onClick={() => setShowLibrary(true)}
-            className="flex items-center gap-2 rounded-xl bg-slate-100 px-4 min-h-11 py-2 text-sm font-bold text-slate-600 transition-colors hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
-          >
-            <Images size={16} /> Thư viện ảnh
-          </button>
-          <button
-            onClick={() => navigate(paths.postNew)}
-            className="flex items-center gap-2 rounded-xl bg-brand-600 px-4 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700"
-          >
-            <Plus size={16} /> Viết bài mới
-          </button>
+    <div className={`${ui.page.manage} ${ui.stack}`} data-testid="posts-admin">
+      <PageHeader
+        icon={FileText}
+        title="Bài viết"
+        description="Tin tức, thông báo và sự kiện trên trang công khai của CLB."
+        actions={
+          <>
+            <button type="button" onClick={() => setShowLibrary(true)} className={ui.button.secondary}>
+              <Images size={16} /> Thư viện ảnh
+            </button>
+            <button type="button" onClick={() => navigate(paths.postNew)} className={ui.button.primary}>
+              <Plus size={16} /> Viết bài mới
+            </button>
+          </>
+        }
+      />
+
+      {list.length > 0 && (
+        <div className="space-y-3">
+          <Tabs
+            label="Loại bài"
+            value={category}
+            onChange={(k) => setFilter('category', categoryParam(k))}
+            items={[
+              { key: 'all', label: 'Tất cả', count: counts.byCategory.all },
+              ...POST_CATEGORIES.map((c) => ({ key: c, label: POST_CATEGORY_LABELS[c], count: counts.byCategory[c] })),
+            ]}
+          />
+          <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+            <div role="group" aria-label="Lọc theo trạng thái" className="no-scrollbar flex gap-1.5 overflow-x-auto">
+              {(['all', ...POST_STATES] as const).map((k) => (
+                <button key={k} type="button" onClick={() => setFilter('status', k)} aria-pressed={state === k}
+                  className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${state === k ? 'bg-brand-700 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-navy-800 dark:text-slate-300 dark:ring-navy-700'}`}>
+                  {k === 'all' ? 'Mọi trạng thái' : STATE_LABEL[k]} <span className="tabular-nums opacity-75">{counts.byState[k]}</span>
+                </button>
+              ))}
+            </div>
+            <div className="relative lg:ml-auto lg:w-72">
+              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm tiêu đề, đường dẫn, tác giả" aria-label="Tìm bài viết" className={`${ui.field} pl-9`} />
+            </div>
+          </div>
         </div>
-      </div>
+      )}
 
       {isPending ? (
         <div className="space-y-2">
@@ -94,71 +159,79 @@ export function PostsAdmin() {
         <p className="rounded-xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-400 dark:border-navy-700">
           Chưa có bài viết nào. Bấm &quot;Viết bài mới&quot; để bắt đầu.
         </p>
+      ) : shown.length === 0 ? (
+        <div className={`${ui.card} flex flex-col items-center gap-3 py-10 text-center`}>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Không có bài nào khớp.</p>
+          <button type="button" onClick={() => setParams({}, { replace: true })} className={ui.button.secondarySm}>Bỏ lọc</button>
+        </div>
       ) : (
-        <div className="space-y-2">
-          {list.map((p) => {
-            const published = p.status === 'PUBLISHED';
-            const busy = busyId === p.id;
-            return (
-              <div
-                key={p.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
-                        published
-                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                          : 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300'
-                      }`}
-                    >
-                      {published ? 'Đã đăng' : 'Nháp'}
-                    </span>
-                    {!published && p.scheduledAt && (
-                      <span className="flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
-                        <CalendarClock size={11} /> Hẹn đăng {p.scheduledAt.slice(8, 10)}/{p.scheduledAt.slice(5, 7)} {p.scheduledAt.slice(11, 16)}
+        <div className={`${ui.card} !p-0 overflow-hidden`}>
+          <ul className="divide-y divide-slate-100 dark:divide-navy-700" data-testid="posts-list">
+            {shown.slice(0, limit).map((p) => {
+              const st = postState(p);
+              const published = st === 'published';
+              const busy = busyId === p.id;
+              const CatIcon = CATEGORY_ICON[p.category];
+              return (
+                <li key={p.id} data-testid="post-row" className="flex items-center gap-3 px-4 py-3 sm:px-5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${STATE_CHIP[st]}`}>
+                        {st === 'scheduled' && p.scheduledAt ? (
+                          <span className="flex items-center gap-1"><CalendarClock size={11} /> Hẹn {p.scheduledAt.slice(8, 10)}/{p.scheduledAt.slice(5, 7)} {p.scheduledAt.slice(11, 16)}</span>
+                        ) : STATE_LABEL[st]}
                       </span>
-                    )}
-                    <span className="text-[11px] font-semibold text-brand-600 dark:text-brand-400">
-                      {POST_CATEGORY_LABELS[p.category as PostCategory]}
-                    </span>
+                      <span className="flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+                        <CatIcon size={11} /> {POST_CATEGORY_LABELS[p.category]}
+                      </span>
+                    </div>
+                    <button type="button" onClick={() => navigate(`/posts/${p.id}/edit`)} className="mt-1 block max-w-full truncate text-left text-sm font-bold text-slate-800 hover:text-brand-700 dark:text-slate-100 dark:hover:text-brand-300">
+                      {p.title}
+                    </button>
+                    <p className="truncate text-xs text-slate-400">
+                      {published && p.publishedAt ? `Đăng ${shortDate(p.publishedAt)} · ` : ''}{p.authorName ? `${p.authorName} · ` : ''}<span className="font-mono">/news/{p.slug}</span>
+                    </p>
                   </div>
-                  <p className="mt-1 truncate text-sm font-bold text-slate-800 dark:text-slate-100">{p.title}</p>
-                  <p className="truncate font-mono text-xs text-slate-400">/news/{p.slug}</p>
-                </div>
 
-                <div className="flex shrink-0 gap-1.5">
-                  <button
-                    onClick={() => void togglePublish(p)}
-                    disabled={busy}
-                    title={published ? 'Gỡ xuống nháp' : 'Đăng bài'}
-                    aria-label={published ? 'Gỡ xuống nháp' : 'Đăng bài'}
-                    className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 disabled:opacity-50 dark:bg-navy-700 dark:text-slate-300"
-                  >
-                    {busy ? <Loader2 size={16} className="animate-spin" /> : published ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                  <button
-                    onClick={() => navigate(`/posts/${p.id}/edit`)}
-                    title="Sửa"
-                    aria-label="Sửa"
-                    className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-600 text-white hover:bg-brand-700"
-                  >
-                    <Pencil size={16} />
-                  </button>
-                  <button
-                    onClick={() => void handleDelete(p)}
-                    disabled={busy}
-                    title="Xoá"
-                    aria-label="Xoá"
-                    className="flex h-10 w-10 items-center justify-center rounded-lg bg-rose-100 text-rose-700 hover:bg-rose-200 disabled:opacity-50 dark:bg-rose-500/15 dark:text-rose-300"
-                  >
-                    <Trash2 size={16} />
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void togglePublish(p)}
+                      disabled={busy}
+                      title={published ? 'Gỡ xuống nháp' : 'Đăng bài'}
+                      aria-label={published ? 'Gỡ xuống nháp' : 'Đăng bài'}
+                      className={ui.iconButton}
+                    >
+                      {busy ? <Loader2 size={16} className="animate-spin" /> : published ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                    <button type="button" onClick={() => navigate(`/posts/${p.id}/edit`)} title="Sửa" aria-label="Sửa" className={ui.iconButton}>
+                      <Pencil size={16} />
+                    </button>
+                    <MoreMenu
+                      label={`Thao tác với bài "${p.title}"`}
+                      items={[
+                        ...(published ? [{ label: 'Xem bài', icon: ExternalLink, onClick: () => window.open(`/news/${p.slug}`, '_blank', 'noopener') }] : []),
+                        ...POST_CATEGORIES.filter((c) => c !== p.category).map((c) => ({
+                          label: `Chuyển sang ${POST_CATEGORY_LABELS[c]}`,
+                          icon: CATEGORY_ICON[c],
+                          disabled: busy,
+                          onClick: () => void moveTo(p, c),
+                        })),
+                        { label: 'Xoá', icon: Trash2, danger: true, disabled: busy, onClick: () => void handleDelete(p) },
+                      ]}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          {shown.length > limit && (
+            <div className="border-t border-slate-100 p-3 text-center dark:border-navy-700">
+              <button type="button" onClick={() => setLimit((n) => n + PAGE)} className={ui.button.secondarySm}>
+                Xem thêm ({shown.length - limit} bài)
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -166,5 +239,17 @@ export function PostsAdmin() {
     </div>
   );
 }
+
+const PAGE = 30;
+
+const STATE_LABEL: Record<PostState, string> = { published: 'Đã đăng', scheduled: 'Hẹn giờ', draft: 'Nháp' };
+
+const STATE_CHIP: Record<PostState, string> = {
+  published: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+  scheduled: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+  draft: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300',
+};
+
+const CATEGORY_ICON: Record<PostCategory, LucideIcon> = { 'tin-tuc': Newspaper, 'thong-bao': Megaphone, 'su-kien': CalendarDays };
 
 export type { PostInput };
