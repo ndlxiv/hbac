@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan AT:** Hộp chi tiết task dễ dùng hơn: bố cục theo kiểu Jira, Linear, OpenProject (nội dung và hoạt động bên trái, thuộc tính bên phải), sửa tại chỗ thay vì mở hộp thứ hai, hoạt động gọn hơn, điện thoại có tab (yêu cầu 01/10/2026, CHỜ DUYỆT)
 - **Plan AS:** Vai trò chuẩn theo sơ đồ tổ chức 2026, ai tạo dự án, ai thêm task, quyền chi quỹ (yêu cầu 01/10/2026, ĐÃ DUYỆT: thêm task phương án A, quyền `projects.create`, vai trò Gửi mail cấp tạm; ĐÃ LÀM mục 1, 2, nhánh `feat/task-roles`, migration 0033, lên staging 01/10 và đã chạy `tools/org-setup.mjs` trên staging; `fund.pay` theo Plan AR)
 - **Plan AR:** Siết chặt hoá đơn: không tự mở, tự duyệt khoản có lợi cho mình; sổ nợ không lệch khi huỷ, hoàn tác; giới hạn ngày, số tiền; gỡ kẹt khi người ứng bị khoá (yêu cầu 01/10/2026, ĐANG BÀN: đã chốt phương án (c) và tách quyền chi quỹ; chia vai trò ở Plan AS)
 - **Plan AQ:** Hoàn thiện Công việc: bảng rộng hết màn, dự án gắn Ban, lọc theo Ban, người làm, hạn, ưu tiên (yêu cầu 01/10/2026, ĐÃ DUYỆT 01/10: Dự án ban bắt buộc thuộc một Ban, chọn Ban chỉ gợi ý thành viên; nhánh `feat/tasks-complete`)
@@ -47,6 +48,42 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AT: Hộp chi tiết task dễ dùng hơn (CHỜ DUYỆT)
+
+Anh yêu cầu 01/10/2026: chỉnh UI/UX hộp task cho dễ dùng và tối ưu hơn. Làm tiếp trên nhánh `feat/task-roles`.
+
+## Hiện trạng (chụp ở 1440 px và 390 px, task có 9 dòng hoạt động)
+
+- Máy tính: cột trái chỉ có mô tả (thường 1–2 dòng) nên gần như trống; bình luận và lịch sử, phần dùng nhiều nhất, bị dồn vào cột phải 384 px; ô viết bình luận nằm ngang cả hộp ở đáy, xa luồng bình luận.
+- Sửa bất kỳ trường nào (đổi hạn, thêm người) phải bấm bút chì, mở **hộp thứ hai chồng lên**, sửa, lưu, đóng.
+- Nút xoá nằm sát nút đóng ở góc trên, dễ bấm nhầm.
+- Trạng thái là một nhãn nhỏ; nút chuyển trạng thái ở giữa cột phải, không gắn với trạng thái.
+- Bình luận liên tiếp của cùng một người lặp lại tên và ảnh mỗi dòng; giờ hiện kiểu "11:41 30-09".
+- Điện thoại: phải cuộn qua hết thuộc tính và nút mới tới bình luận.
+
+## Làm gì (mỗi mục một commit)
+
+1. **Bố cục theo các nền tảng quen thuộc** (Jira, Linear, OpenProject): cột trái rộng là tiêu đề, mô tả, link, rồi **Hoạt động** với ô bình luận ngay dưới luồng; cột phải hẹp (khoảng 320 px) là **Trạng thái** (nhãn lớn kèm các nút chuyển ngay dưới), người được giao, hạn, ưu tiên, người giao, ngày tạo. Sửa, xoá vào menu "⋯", xa nút đóng.
+2. **Sửa tại chỗ, không mở hộp thứ hai** (cho ai `canEditTask` cho phép): bấm tiêu đề, mô tả để sửa ngay; người được giao, hạn, ưu tiên là ô chọn nhỏ ngay ở cột phải (chọn người có tìm không dấu); link thêm, xoá tại chỗ. Mỗi trường lưu riêng khi xong (Enter, bấm ra ngoài), có trạng thái "Đang lưu" riêng từng trường, Esc huỷ. Hộp Tạo task giữ như hiện nay.
+3. **Hoạt động gọn hơn**: gộp bình luận liên tiếp của cùng người trong 5 phút (một tên, một ảnh); giờ dạng "30/09, 11:41" (hôm nay: "11:41", hôm qua: "Hôm qua 11:41"); mở task thì cuộn tới dòng mới nhất; bình luận đang gõ dở được giữ lại khi đóng hộp (theo từng task, trên trình duyệt).
+4. **Điện thoại**: hai tab "Chi tiết" và "Hoạt động (n)", ô bình luận luôn ở đáy; nút chuyển trạng thái thành thanh dính dưới tab Chi tiết.
+
+## Kiểm thử
+
+- Unit test cho phần thuần: gộp bình luận, định dạng giờ, giữ bình luận dở.
+- Chạy lại `multi.mjs` (41 trường hợp) và thêm trường hợp sửa tại chỗ từng trường, người không có quyền không thấy ô sửa; đo ở 1280×720, 1366×768, 1536×864, 1920×1080 và 390 px, sáng và tối; anh xem chạy headful ở local trước khi lên staging.
+
+## Công sức
+
+- Khoảng 1 ngày, không đổi API hay migration.
+
+## Cần anh chốt
+
+1. **Mục 2, sửa tại chỗ** (em đề xuất làm: đỡ mở hộp chồng hộp).
+2. **Mục 3**: Plan P (tách tab Bình luận / Lịch sử) đang tạm dừng theo ý anh; mục này chỉ gộp bình luận liên tiếp, không tách tab. Có muốn thêm lọc "Tất cả · Bình luận · Lịch sử" không?
 
 ---
 
