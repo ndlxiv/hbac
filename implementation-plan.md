@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan AX:** Thiết kế lại màn Tạo bill: đẹp và dễ dùng hơn, trên điện thoại làm từng bước (yêu cầu 02/10/2026, CHỜ DUYỆT)
 - **Plan AW 7–8** (yêu cầu 02/10/2026, làm luôn theo bố cục AW): Bài viết xem và quản lý theo loại (tab loại, chip trạng thái, tìm không dấu, đổi loại trong menu ⋯); màn Duyệt chia tab ngang, tab dùng nhiều nhất đứng đầu (đếm trên production: 422 phần chia cần duyệt so với 15 bill, chưa có khoản hoàn ứng)
 - **Plan AW:** Bố cục chung cho khu thành viên (3 cỡ chiều rộng theo loại màn, tiêu đề, tab, thẻ thống nhất, vừa với 16:9, 16:10 và điện thoại) và làm lại chức năng Gửi mail cho dễ dùng (yêu cầu 01/10/2026, anh giao làm hết theo đề xuất của em (/goal 01/10), ĐÃ LÀM cả 6 mục, mỗi mục một commit, nhánh `feat/task-roles`, đã kiểm trên staging)
 - **Plan AV:** Bảng Công việc không phình theo thời gian: chỉ tải việc đang chạy (chưa xong, hoặc xong trong 30 ngày), việc cũ xem khi cần; bớt dòng D1 đọc mỗi lần tải bảng (yêu cầu 01/10/2026, ĐÃ DUYỆT phương án A ("chỉ load 1 phần, bấm mới load tiếp"), ĐÃ LÀM; ngưỡng 30 ngày là hằng số chung trong contract thay vì system_config, để server và trang không lệch; bảng không kèm số việc cũ từng dự án vì đếm cũng phải đọc chúng)
@@ -52,6 +53,58 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan AX: Thiết kế lại màn Tạo bill (CHỜ DUYỆT)
+
+Anh yêu cầu 02/10/2026: thiết kế màn Tạo bill đẹp và dễ dùng hơn, dễ dùng cả trên điện thoại ("có thể là trên điện thoại thì thao tác từng bước một"). Tên người ứng bị cắt đã sửa riêng (`862f089`).
+
+## Hiện trạng
+
+- **Máy tính**: hai thẻ cạnh nhau. Thẻ trái: số tiền, nội dung, người ứng, ngày, gắn sự kiện, minh chứng. Thẻ phải: chọn loại (Các thành viên / Quỹ CLB hoàn ứng) nằm lẫn trong phần chọn người, ô tìm, Chia đều / Tuỳ chỉnh, danh sách đã chọn, danh sách thành viên. Thanh dưới có tóm tắt và nút Tạo bill, bấm thì mở hộp Xem lại.
+- **Điện thoại**: dồn cả hai thẻ vào một màn, tính chiều cao cho vừa (`useFitHeight`); phần trên chỉ cao 60% màn và cuộn riêng, danh sách người cũng cuộn riêng. Nhãn ô bị ẩn để tiết kiệm chỗ. Một màn có ba vùng cuộn.
+- **Loại bill**: chọn ở giữa màn, nhưng nó đổi cả màn (hoàn ứng không có phần chia người), nên đáng lẽ phải chọn đầu tiên.
+- **Chọn người ứng**: ô chọn của trình duyệt, không tìm được, không có ảnh trong danh sách.
+- **Chọn người chia**: chỉ tích từng người hoặc "Chọn tất cả"; muốn chia cho cả một Ban thì phải tích từng người.
+
+## Làm gì (mỗi mục một commit)
+
+1. **Loại bill chọn đầu tiên**, hai thẻ lớn trên cùng: "Chia cho thành viên" và "Quỹ CLB hoàn ứng", mỗi thẻ một dòng giải thích. Chọn hoàn ứng thì phần chia người biến mất.
+2. **Ô chọn người ứng mới**: bấm mở danh sách có ảnh, ô tìm không dấu, người chưa đủ tài khoản ngân hàng hiện mờ kèm lý do (thay cho việc bị ẩn đi, khiến người dùng không hiểu vì sao không thấy tên).
+3. **Chia cho ai**:
+   - Hàng chip "Cả ban …" để thêm cả một Ban một lần, dùng đúng quy tắc của Ban: chỉ để chọn nhanh, không cấp quyền gì.
+   - Người đã chọn hiện dạng danh sách gọn kèm số tiền từng người.
+   - Ở chế độ Tuỳ chỉnh, một dòng cho biết "Còn thiếu / thừa X đ" và nút "Chia nốt phần còn lại đều cho mọi người".
+4. **Máy tính**: bố cục ba phần rõ ràng: Khoản chi | Chia cho ai | thẻ Tóm tắt dính bên phải. Thẻ Tóm tắt gồm tổng tiền, số người, mỗi người bao nhiêu, người ứng, nút Gửi duyệt / Tạo bill. Bấm nút vẫn qua bước Xem lại như bây giờ.
+5. **Điện thoại làm từng bước**:
+   - Ba bước: **1 Khoản chi** (loại, số tiền, nội dung, người ứng, ngày; gắn sự kiện và minh chứng gấp gọn), **2 Chia cho ai**, **3 Xem lại và gửi**. Bill hoàn ứng chỉ có bước 1 và 3.
+   - Thanh dưới có Quay lại / Tiếp và dòng "Bước 1/3". Nút Tiếp mờ kèm lý do khi bước chưa đủ (dùng chung `billFormProblem`).
+   - Bước nằm trong địa chỉ (`?step=2`), nên nút Back của điện thoại lùi một bước chứ không thoát màn.
+   - Mỗi bước một vùng cuộn, nhãn ô hiện đủ. Bỏ cách tính chiều cao cho vừa màn.
+6. **Không mất dữ liệu đang nhập**: lỡ rời màn rồi quay lại trong cùng tab thì bill đang soạn vẫn còn (sessionStorage, theo thành viên, xoá khi tạo xong). Không lưu số tài khoản hay ảnh minh chứng.
+
+Không đổi: API, quy tắc tiền (`bill-form`, `schema`: chia đều không lệch đồng nào, tổng tuỳ chỉnh phải khớp), khoá màn khi chưa có tài khoản ngân hàng, tải minh chứng sau khi tạo bill, gửi email thông báo (người duyệt).
+
+## Kiểm thử
+
+- Unit test: chia nốt phần còn lại, thêm cả Ban (chỉ thành viên hiện tại, không trùng), điều kiện qua từng bước, khôi phục bản đang soạn.
+- Bộ Playwright mới (local, mail ở chế độ log):
+  - tạo bill chia đều, tuỳ chỉnh, hoàn ứng, có minh chứng; thêm cả Ban; người ứng chưa đủ tài khoản;
+  - điện thoại 360 và 390 px: đi hết ba bước, nút Back lùi bước, tải lại vẫn giữ bill đang soạn;
+  - máy tính 1366, 1920 px, sáng và tối; không cuộn ngang.
+  Chạy lại bộ rà lỗi mọi màn và đo độ mượt.
+- Staging: kiểm giao diện, không tạo bill thật (mail trên staging về hộp thư của anh).
+
+## Công sức
+
+- Khoảng 1 ngày. Không đổi API, không migration.
+
+## Cần anh chốt
+
+1. Điện thoại **3 bước** (Khoản chi → Chia cho ai → Xem lại), máy tính giữ một màn, như trên (em đề xuất).
+2. Chip **"Cả ban …"** ở bước Chia cho ai (em đề xuất có).
+3. **Giữ bill đang soạn** khi lỡ rời màn (mục 6, em đề xuất có).
 
 ---
 
