@@ -53,8 +53,14 @@ export function Pagination({ page, pages, hrefFor }: { page: number; pages: numb
     </ul>
   );
 
+  // Stays at the bottom of the screen while the list is longer than it
+  // (01/10/2026): a new page starts at the top, and the next page is still one
+  // press away, without scrolling back down to find it.
   return (
-    <nav aria-label="Phân trang" className="mt-12">
+    <nav
+      aria-label="Phân trang"
+      className="sticky bottom-0 z-20 -mx-4 mt-12 border-t border-slate-100 bg-white/90 px-4 pb-safe pt-3 backdrop-blur-md dark:border-navy-800 dark:bg-navy-900/90 md:-mx-6 md:px-6 [&>ul]:pb-3"
+    >
       {row(pageItems(page, pages, 0), 'flex sm:hidden')}
       {row(pageItems(page, pages, 1), 'hidden sm:flex')}
     </nav>
