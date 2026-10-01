@@ -527,9 +527,11 @@ làm, and once submitted it is the reviewers' (`canCreateTask`, `canEditTask`).
   page shows), of projects not archived, found through `idx_tasks_board` (migration
   0034); the assignees read are only those cards'. A project's older finished tasks,
   and an archived project's, come on request ("Xem việc xong cũ hơn",
-  `listProjectHistory`, 100 a page, its own `['task-history', id]` key). Measured on
-  staging with 502 tasks: a full board read was ~4,900 D1 rows, most of it for work
-  long finished; it now grows with the work in progress, not with the club's history.
+  `listProjectHistory`, 100 a page, its own `['task-history', id]` key). Names are
+  joined in code from one read of the members, not row by row in SQL: measured on
+  staging with 502 tasks, a full board read went from 4,865 D1 rows to 2,518 (a first
+  version with `IN (subquery)` read 7,178, more than before), and it now grows with the
+  work in progress, not with the club's history.
 - **Opens at once (Plan AK).** The browser remembers the board and the last 30
   tasks opened (`lib/task-store.ts`, localStorage per member, never the live
   ticket, forgotten on sign-out and when someone else signs in; no email or bank

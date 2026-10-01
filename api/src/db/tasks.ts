@@ -146,37 +146,59 @@ export async function boardRev(db: D1Database): Promise<{ rev: number; live: str
 }
 
 /**
- * On the board (Plan AV): not done, or done within TASK_BOARD_DONE_DAYS, of a
- * project not archived. Written so idx_tasks_board answers it (two index
- * searches), not a scan of every task the club ever had.
+ * On the board (Plan AV): not done, or done within TASK_BOARD_DONE_DAYS. Written
+ * so idx_tasks_board answers it (two index searches), not a scan of every task
+ * the club ever had. Archived projects' cards are left out after the read.
  */
-const BOARD_FROM = `FROM tasks t JOIN projects p ON p.id = t.project_id AND p.archived_at IS NULL
-  WHERE (t.status IN ('todo', 'doing', 'review') OR (t.status = 'done' AND t.done_at >= datetime('now', '+7 hours', '-${TASK_BOARD_DONE_DAYS} days')))`;
+const ON_BOARD = `(t.status IN ('todo', 'doing', 'review') OR (t.status = 'done' AND t.done_at >= datetime('now', '+7 hours', '-${TASK_BOARD_DONE_DAYS} days')))`;
 
 /** Most cards the board carries; past it the board is cut and says so in the Worker's log. */
 export const BOARD_LIMIT = 2000;
 
-/** Every project and its members, the board's tasks and their assignees, and the board's number: one round trip. */
+/**
+ * Every project and its members, the board's tasks and their assignees, and
+ * the board's number: one round trip.
+ *
+ * Names are joined here from one read of the members (Plan AV): joining them
+ * row by row in SQL, and sorting there, made D1 read every row several times.
+ * Measured on staging (502 tasks, 367 on the board): 4,865 rows read before,
+ * 2,518 now, and it grows with the work in progress, not with the history.
+ */
 export async function listTaskRows(
   db: D1Database,
   limit = BOARD_LIMIT,
 ): Promise<{ rev: number; live: string | null; projects: ProjectRow[]; members: ProjectMemberRow[]; tasks: TaskRow[]; assignees: AssigneeRow[] }> {
-  const onBoard = `SELECT t.id ${BOARD_FROM} ORDER BY t.updated_at DESC, t.id DESC LIMIT ${Number(limit)}`;
-  const [rev, projects, members, tasks, assignees] = await db.batch([
+  const [rev, projects, people, projectMembers, tasks, assignees] = await db.batch([
     db.prepare(REV_AND_SWITCH),
     db.prepare(`${SELECT_PROJECT} ORDER BY p.name COLLATE NOCASE`),
-    db.prepare(`${SELECT_PROJECT_MEMBERS} ORDER BY pm.role, m.full_name`),
-    db.prepare(`${SELECT_CARD} WHERE t.id IN (${onBoard}) ORDER BY t.updated_at DESC, t.id DESC`),
-    // Only the board's tasks' people: the whole table was read before (2,226 rows for 742 on staging).
-    db.prepare(`${SELECT_ASSIGNEES} WHERE ta.task_id IN (${onBoard}) ORDER BY m.full_name`),
+    db.prepare('SELECT id, full_name FROM members'),
+    db.prepare('SELECT project_id, member_id, role FROM project_members'),
+    db.prepare(
+      `SELECT t.id, t.project_id, t.title, '' AS description, t.status, t.priority, t.due_date, '[]' AS links,
+              json_array_length(t.links) AS link_count, t.created_by, t.created_at, t.updated_at, t.done_at, t.comment_count
+       FROM tasks t WHERE ${ON_BOARD} ORDER BY t.updated_at DESC, t.id DESC LIMIT ?`,
+    ).bind(limit),
+    db.prepare(`SELECT ta.task_id, ta.member_id FROM tasks t JOIN task_assignees ta ON ta.task_id = t.id WHERE ${ON_BOARD}`),
   ]);
+  const name = new Map(((people?.results ?? []) as Array<{ id: number; full_name: string }>).map((m) => [m.id, m.full_name]));
+  const projectRows = (projects?.results ?? []) as ProjectRow[];
+  const archived = new Set(projectRows.filter((p) => p.archived_at).map((p) => p.id));
+  const byName = (a: { full_name: string }, b: { full_name: string }) => (a.full_name < b.full_name ? -1 : a.full_name > b.full_name ? 1 : 0);
+  const cards = ((tasks?.results ?? []) as Array<Omit<TaskRow, 'created_by_name'>>)
+    .filter((t) => !archived.has(t.project_id))
+    .map((t) => ({ ...t, created_by_name: name.get(t.created_by) ?? '' }) as TaskRow);
   return {
     rev: ((rev?.results ?? [])[0] as { rev: number } | undefined)?.rev ?? 0,
     live: ((rev?.results ?? [])[0] as { live: string | null } | undefined)?.live ?? null,
-    projects: (projects?.results ?? []) as ProjectRow[],
-    members: (members?.results ?? []) as ProjectMemberRow[],
-    tasks: (tasks?.results ?? []) as TaskRow[],
-    assignees: (assignees?.results ?? []) as AssigneeRow[],
+    projects: projectRows,
+    // As SQL ordered them before: managers first, then by name.
+    members: ((projectMembers?.results ?? []) as Array<Omit<ProjectMemberRow, 'full_name'>>)
+      .map((m) => ({ ...m, full_name: name.get(m.member_id) ?? '' }) as ProjectMemberRow)
+      .sort((a, b) => (a.role === b.role ? byName(a, b) : a.role < b.role ? -1 : 1)),
+    tasks: cards,
+    assignees: ((assignees?.results ?? []) as Array<Omit<AssigneeRow, 'full_name'>>)
+      .map((a) => ({ ...a, full_name: name.get(a.member_id) ?? '' }) as AssigneeRow)
+      .sort(byName),
   };
 }
 
