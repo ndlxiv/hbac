@@ -332,6 +332,11 @@ export interface PendingCounts {
   tasksForMe: number;
   /** Approved reimbursements the club still has to pay back (holders of bills.approve only; 0 otherwise). */
   reimbursePending: number;
+  /**
+   * A short fingerprint of the caller's own profile and access (Plan AU 2): the
+   * page reads its profile again only when this changes, instead of polling it.
+   */
+  profileStamp: string;
 }
 
 /** A receipt or other proof on a bill. The bytes are fetched with getBillAttachment. */

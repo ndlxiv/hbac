@@ -372,6 +372,37 @@ export async function getAllPendingPayments(env: Env): Promise<PendingPayment[]>
   return results.map(toPendingPayment);
 }
 
+/** JSON with every object's keys in order, so the same profile always gives the same text. */
+function stableJson(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;
+  if (v && typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    return `{${Object.keys(o).sort().map((k) => `${JSON.stringify(k)}:${stableJson(o[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(v) ?? 'null';
+}
+
+/**
+ * A fingerprint of a profile as the signed-in page holds it: roles, access,
+ * status, Ban, name, bank, picture. Order-proof (roles and permissions sorted)
+ * so it changes only when something did. FNV-1a, 32 bits: telling "changed"
+ * from "same", nothing secret.
+ */
+export function profileStamp(member: Me): string {
+  const shape = {
+    ...member,
+    roles: [...(member.roles ?? [])].sort((a, b) => a.id - b.id),
+    permissions: [...(member.permissions ?? [])].sort(),
+  };
+  const text = stableJson(shape);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
 export async function getPendingCounts(env: Env, member: Me): Promise<PendingCounts> {
   const approver = can(member, 'bills.approve');
   const me = Number(member.memberId);
@@ -409,6 +440,7 @@ export async function getPendingCounts(env: Env, member: Me): Promise<PendingCou
     unreadNotifications: count(unread),
     tasksForMe: tasks ? count(tasks) : 0,
     reimbursePending: approver ? count(reimburse) : 0,
+    profileStamp: profileStamp(member),
   };
 }
 

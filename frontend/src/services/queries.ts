@@ -178,15 +178,28 @@ export function useSettlePayment() {
   });
 }
 
+/** The profile fingerprint last seen on the counts (Plan AU 2). */
+let seenProfileStamp: string | null = null;
+
 export function usePendingCounts() {
   const { token } = useAuth();
+  const qc = useQueryClient();
   return useQuery({
     queryKey: qk.pendingCounts,
-    queryFn: () => api().getPendingCounts(),
+    queryFn: async () => {
+      const counts = await api().getPendingCounts();
+      // The profile is read again only when it changed (a role granted, a Ban
+      // changed), not on a timer of its own: this poll already runs.
+      if (seenProfileStamp !== null && counts.profileStamp !== seenProfileStamp) void qc.invalidateQueries({ queryKey: qk.me });
+      seenProfileStamp = counts.profileStamp;
+      return counts;
+    },
     enabled: Boolean(token),
     // Drives the nav dot and the bell. With the live channel up, whatever changes them is pushed
     // (Plan AM), so this is only a safety net every 5 minutes; without it, every 60 s as before.
     refetchInterval: (q) => every(tasksLive ? 5 * 60_000 : 60_000)(q),
+    // Coming back to the tab is when a stale count or nav would show: read them, and so the profile's fingerprint.
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -273,10 +286,8 @@ export function useMyProfile() {
     queryKey: qk.me,
     queryFn: () => api().getMyProfile(),
     enabled: Boolean(token),
-    refetchInterval: every(5 * 60_000),
-    // Off app-wide, but this is the one query where coming back to the tab is
-    // exactly when a stale answer would show the wrong nav.
-    refetchOnWindowFocus: true,
+    // No timer of its own (Plan AU 2): the counts poll carries a fingerprint of
+    // this profile and reads it again when that changes (usePendingCounts).
   });
 }
 
@@ -971,6 +982,13 @@ function tasksQuery(qc: QueryClient, me: string) {
     queryFn: async (): Promise<TaskBoard> => {
       const held = qc.getQueryData<TaskBoard>(qk.tasks);
       const next = await api().listTasks(held?.cards ? held.rev : null);
+      // The board moved on: an open task behind it is read again. The open task
+      // has no poll of its own (Plan AU 2); this one already asks the same question.
+      if (next.cards && held) {
+        void qc.invalidateQueries({
+          predicate: (q) => q.queryKey[0] === 'tasks' && typeof q.queryKey[1] === 'number' && (q.state.data as HeldDetail | undefined)?.rev !== next.rev,
+        });
+      }
       // Unchanged: keep the cards, take the fresh ticket for the live channel.
       return next.cards || !held ? next : { ...held, liveTicket: next.liveTicket };
     },
@@ -1041,9 +1059,9 @@ export function useTask(id: number | null) {
       const card = qc.getQueryData<TaskBoard>(qk.tasks)?.cards?.find((c) => c.id === id);
       return card ? fromCard(card) : undefined;
     },
-    // A task known to be deleted is not asked for again.
-    refetchInterval: (q) => (q.state.data?.deleted ? false : taskPoll(q)),
-    refetchOnWindowFocus: (q) => !q.state.data?.deleted,
+    // No poll of its own (Plan AU 2): the board's poll, running while a task is
+    // open, reads it again when the board's revision moves (tasksQuery), and the
+    // live channel applies changes to it directly.
   });
 }
 
