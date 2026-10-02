@@ -200,3 +200,25 @@ describe("a phone's calm school (02/10/2026)", () => {
     expect(desk.dolphins[0]!.phase).toBe(before);
   });
 });
+
+describe('a window that changes size (02/10/2026)', () => {
+  it('keeps every swimmer in its place in proportion, not piled against the new edge', () => {
+    const s = createSchool(50, 1366, 700, seeded(4));
+    const before = s.dolphins.map((d) => [d.x / 1366, d.y / 700]);
+    resize(s, 500, 700);
+    const atEdge = s.dolphins.filter((d) => d.x >= 499).length;
+    expect(atEdge).toBeLessThanOrEqual(2);
+    s.dolphins.forEach((d, i) => expect(d.x / 500).toBeCloseTo(before[i]![0]!, 6));
+    resize(s, 1366, 700);
+    s.dolphins.forEach((d, i) => expect(d.x / 1366).toBeCloseTo(before[i]![0]!, 6));
+  });
+
+  it('grows or shrinks to the number the new width holds', () => {
+    const s = createSchool(schoolSize(1366), 1366, 700, seeded(5));
+    resize(s, 800, 700, schoolSize(800));
+    expect(s.dolphins).toHaveLength(schoolSize(800));
+    resize(s, 1920, 900, schoolSize(1920));
+    expect(s.dolphins).toHaveLength(schoolSize(1920));
+    expect(s.dolphins.every((d) => d.x >= 0 && d.x <= 1920 && d.y >= 0 && d.y <= 900)).toBe(true);
+  });
+});

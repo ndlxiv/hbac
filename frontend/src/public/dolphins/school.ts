@@ -356,12 +356,24 @@ export function burst(s: School, x: number, y: number, rand: Rand = Math.random)
   if (s.bubbles.length > 60) s.bubbles.splice(0, s.bubbles.length - 60);
 }
 
-/** The screen changed size: the school stays, pulled back inside. */
-export function resize(s: School, w: number, h: number): void {
+/**
+ * The screen changed size: every swimmer keeps its place in proportion (02/10/2026:
+ * clamping them had piled the whole school against the edge of a narrowed window,
+ * and left it crowded in one corner when the window grew back), and the school
+ * grows or shrinks to the number this width holds.
+ */
+export function resize(s: School, w: number, h: number, n = s.dolphins.length, rand: Rand = Math.random): void {
+  const kx = s.w > 0 ? w / s.w : 1, ky = s.h > 0 ? h / s.h : 1;
   s.w = w;
   s.h = h;
   for (const d of s.dolphins) {
-    d.x = Math.min(Math.max(d.x, 0), w);
-    d.y = Math.min(Math.max(d.y, 0), h);
+    d.x = Math.min(Math.max(d.x * kx, 0), w);
+    d.y = Math.min(Math.max(d.y * ky, 0), h);
   }
+  for (const b of s.bubbles) {
+    b.x *= kx;
+    b.y *= ky;
+  }
+  if (n < s.dolphins.length) s.dolphins.length = n;
+  else if (n > s.dolphins.length) s.dolphins.push(...createSchool(n - s.dolphins.length, w, h, rand, s.tuning).dolphins);
 }
