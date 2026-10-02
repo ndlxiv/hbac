@@ -67,10 +67,13 @@ export default function DolphinSchool() {
     const ctx = canvas?.getContext('2d');
     if (!canvas || !host || !ctx) return;
 
-    // Phones and tablets (no hovering pointer): fewer pixels and half the frames,
-    // and the school keeps swimming while the page scrolls (01/10/2026: it used to
-    // hold still, which read as a stutter). Nothing on a phone answers a finger.
-    const touch = window.matchMedia('(hover: none), (pointer: coarse)').matches;
+    // A phone or a tablet without a mouse: fewer pixels and half the frames, and the
+    // school keeps swimming while the page scrolls (01/10/2026: it used to hold still,
+    // which read as a stutter). Nothing on a phone answers a finger. Anything with a
+    // mouse or a trackpad, a touch-screen laptop included, swims as it first did,
+    // answering the pointer (rolled back on 02/10/2026: "(pointer: coarse)" had taken
+    // such laptops for phones).
+    const touch = !window.matchMedia('(any-hover: hover) and (any-pointer: fine)').matches;
     const dpr = Math.min(window.devicePixelRatio || 1, touch ? 1.5 : 2);
     const frameMs = touch ? 1000 / 30 : 0;
     const sprite = makeSprite(dpr);
@@ -97,7 +100,7 @@ export default function DolphinSchool() {
         canvas.width = cw;
         canvas.height = ch;
       }
-      if (!school) school = createSchool(schoolSize(w), w, h);
+      if (!school) school = createSchool(schoolSize(w, touch), w, h);
       else resize(school, w, h);
       if (still) {
         // A settled school, drawn once.
@@ -122,18 +125,18 @@ export default function DolphinSchool() {
     const onLeave = () => {
       if (school) school.pointer = null;
     };
-    // A click, never the start of a swipe (no click follows a scroll). On phones the
-    // school does not answer touches at all (decided 01/10/2026): it swims as a
-    // backdrop, and a finger is there to scroll.
-    const onTap = (e: MouseEvent) => {
+    // Bubbles the moment the button goes down, as at first. On phones the school does
+    // not answer touches at all (decided 01/10/2026): it swims as a backdrop, and a
+    // finger is there to scroll.
+    const onDown = (e: PointerEvent) => {
       if (!school) return;
-      const r = host.getBoundingClientRect();
-      burst(school, e.clientX - r.left, e.clientY - r.top);
+      const p = at(e);
+      burst(school, p.x, p.y);
     };
     if (!touch) {
       host.addEventListener('pointermove', onMove, { passive: true });
       host.addEventListener('pointerleave', onLeave, { passive: true });
-      host.addEventListener('click', onTap, { passive: true });
+      host.addEventListener('pointerdown', onDown, { passive: true });
     }
 
     let raf = 0;
@@ -174,7 +177,7 @@ export default function DolphinSchool() {
       document.removeEventListener('visibilitychange', run);
       host.removeEventListener('pointermove', onMove);
       host.removeEventListener('pointerleave', onLeave);
-      host.removeEventListener('click', onTap);
+      host.removeEventListener('pointerdown', onDown);
     };
   }, []);
 

@@ -96,9 +96,13 @@ function turn(a: number, b: number): number {
 
 type Rand = () => number;
 
-/** How many swim in a first screen this wide. */
-export function schoolSize(width: number): number {
-  return width < 640 ? 14 : width < 1024 ? 30 : 50;
+/**
+ * How many swim in a first screen this wide. A phone gets a lighter school
+ * (01/10/2026); anything with a mouse or a trackpad keeps the first one (rolled
+ * back for laptops on 02/10/2026).
+ */
+export function schoolSize(width: number, phone = false): number {
+  return phone ? (width < 640 ? 14 : width < 1024 ? 30 : 50) : width < 640 ? 22 : width < 1024 ? 34 : 50;
 }
 
 export function createSchool(n: number, w: number, h: number, rand: Rand = Math.random): School {
