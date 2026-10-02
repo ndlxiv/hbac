@@ -11,23 +11,25 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | Site | https://hbac.io.vn (địa chỉ workers.dev tắt từ 28/09/2026; bật lại `workers_dev` nếu tên miền gặp sự cố) |
 | Repo | github.com/ndlxiv/hbac (private), deploy từ `main` |
 | Worker | `hbac` |
-| D1 | `hbac`, id `034adf7d-3b4d-4fc7-8c27-3167fcce6a86` (APAC), migration tới `0028` |
+| D1 | `hbac`, id `034adf7d-3b4d-4fc7-8c27-3167fcce6a86` (APAC), migration tới `0034` |
 | KV | `CACHE`, id `f55b12e2bb5c4d93a40c42aa1ea41321` |
 | R2 | `hbac-media` (ảnh bài viết) |
 | Cron | `0 * * * *` mỗi giờ; mỗi tác vụ chạy theo giờ đặt ở Thông báo → Tự động (giờ VN). Nhắc hạn task bật 09:00; nhắc nợ và báo chờ duyệt đang tắt |
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
 | Staging | https://staging.hbac.io.vn, Worker `hbac-staging`, D1 `hbac-staging` (74 thành viên chép từ prod ngày 29/09/2026, cùng một mật khẩu thử do anh đặt; không có bill), R2 `hbac-media-staging`, KV riêng. Cùng code, mọi mail về `MAIL_REDIRECT_TO` (đặt 28/09/2026 là hộp thư của tài khoản #1; còn thiếu mật khẩu SMTP ở Cài đặt → Email trên staging). Secret: `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `MAIL_REDIRECT_TO` |
 
-**Trên staging, chờ anh quyết lên production (02/10/2026)**: nhánh `feat/task-roles` tới `0cb9404`
-(74 commit sau `main`), staging version `ecdaff76`. Gồm Plan AS (vai trò chuẩn, quyền `projects.create`),
-AT (hộp task kiểu chat), AU 1–3 (bớt request), AV (bảng Công việc chỉ tải việc đang chạy), AW 1–8 (bố cục chung,
-Gửi mail dễ dùng, Bài viết theo loại, Duyệt chia tab có chấm đỏ), AX (Tạo bill làm lại, điện thoại từng bước),
-và thanh chuyển trang tin tức về như cũ. **Migration 0033, 0034 mới chạy trên staging**: production cần sao lưu,
-khôi phục thử và ghi mốc Time Travel trước. `tools/org-setup.mjs` (vai trò, Ban) đã chạy thử trên production
-(dry-run), chưa áp dụng. Kiểm trên staging 02/10/2026: 20 bộ Playwright đều đạt (rà lỗi 72 trang, tạo bill thật
-không gửi mail, multi 41/41), đo tràn 25 màn × 10 cỡ không lỗi; tài khoản thử `@hbac.test` đã khoá lại.
+**Lên production 02/10/2026** (anh duyệt): `main` tới `f6bc65f`, version `6e0306d1`, cùng code với staging
+(`ecdaff76`). Gồm Plan AS, AT, AU 1–3, AV, AW 1–8, AX và thanh chuyển trang tin tức về như cũ. Migration 0033
+(thêm 0 dòng: chưa vai trò nào có `tasks.manage`) và 0034 (index); sao lưu trước đó
+`.playwright-mcp/prod-backup-before-0033-20261002-0920.sql` (khôi phục thử, 37 bảng khớp số dòng), mốc Time Travel
+`00000466-00000000-000050f8-44eb9d925bff8459f85b381bab6cfab2`. Sau đó `tools/org-setup.mjs production --apply`
+(mốc trước khi chạy `00000466-0000000c-000050f8-1e53276e3a2ecfe831200ad8a0912d20`): 9 vai trò chuẩn, cấp 25, thu hồi 5,
+Quản trị viên còn 2 (Nguyễn Đức Lâm, Nguyễn Văn Lê Đạt), 68 người được xếp Ban (71 người đang ở Ban), Ban Cố vấn chưa
+có ai; Nguyễn Ngọc Duy, Nguyễn Thị Quỳnh Nga, Nguyễn Đức, Nguyễn Vũ Đạt không có trong sơ đồ nên giữ nguyên. Vai trò
+"Gửi mail" cấp tay khi cần. Kiểm sau khi lên: trang công khai và API công khai 200, khu thành viên đòi đăng nhập,
+không lỗi JavaScript (máy tính, điện thoại), một thành viên đặt mật khẩu qua OTP thành công ngay sau đó.
 
-Production: `main` tới commit `1e0e4ea` (deploy 30/09/2026, version `b300163f`): Plan Z, AA, AB, AD, AE, AF, AG, AI, AJ
+Trước đó, production: `main` tới commit `1e0e4ea` (deploy 30/09/2026, version `b300163f`): Plan Z, AA, AB, AD, AE, AF, AG, AI, AJ
 (công việc thời gian thực, Durable Object `TaskHub`), AK (công việc mở tức thì), https/HSTS, sửa màn trình chiếu.
 Migration 0022–0028 chạy 30/09/2026 (chỉ thêm cột, bảng, index); sao lưu trước đó
 `.playwright-mcp/prod-backup-2026-09-30-before-0022.sql` (khôi phục thử đạt), mốc Time Travel
