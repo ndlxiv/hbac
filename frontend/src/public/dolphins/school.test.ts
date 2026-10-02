@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { burst, createSchool, resize, schoolSize, step, TUNING, type Dolphin, type School } from './school';
+import { burst, CALM, createSchool, resize, schoolSize, step, TUNING, type Dolphin, type School } from './school';
 
 /** A repeatable random source, so a failing run can be replayed. */
 function seeded(seed = 7) {
@@ -15,7 +15,7 @@ const one = (x: number, y: number, vx = 60, vy = 0): Dolphin => {
   const face = Math.cos(angle) < 0 ? -1 : 1;
   return { x, y, vx, vy, size: 24, alpha: 0.5, phase: 0, angle, face, flip: face, wander: 0 };
 };
-const world = (dolphins: Dolphin[], w = 1200, h = 800): School => ({ w, h, dolphins, bubbles: [], pointer: null, time: 0 });
+const world = (dolphins: Dolphin[], w = 1200, h = 800): School => ({ w, h, dolphins, bubbles: [], pointer: null, time: 0, tuning: TUNING });
 const run = (s: School, seconds: number, rand = seeded()) => {
   for (let t = 0; t < seconds; t += 1 / 60) step(s, 1 / 60, rand);
 };
@@ -155,4 +155,48 @@ it('pulls the school back inside when the screen shrinks', () => {
     expect(d.x).toBeLessThanOrEqual(400);
     expect(d.y).toBeLessThanOrEqual(300);
   }
+});
+
+describe("a phone's calm school (02/10/2026)", () => {
+  // The same phone screen and seeds for both: how often each rolls over, how fast it goes.
+  const watch = (calm: boolean) => {
+    let rolls = 0, speed = 0, samples = 0, n = 0;
+    for (const seed of [1, 2, 3]) {
+      const s = createSchool(schoolSize(390, calm), 390, 700, seeded(seed), calm ? CALM : TUNING);
+      n = s.dolphins.length;
+      const face = s.dolphins.map((d) => d.face);
+      const rand = seeded(seed + 9);
+      for (let i = 0; i < 60 * 30; i++) {
+        step(s, 1 / 30, rand);
+        s.dolphins.forEach((d, j) => {
+          if (d.face !== face[j]) { rolls++; face[j] = d.face; }
+          speed += Math.hypot(d.vx, d.vy);
+          samples++;
+        });
+      }
+    }
+    return { n, rollsPerMinute: rolls / 3 / n, speed: speed / samples };
+  };
+
+  it('is a smaller school, swimming at half the speed or less and rolling over far less', () => {
+    const before = watch(false), calm = watch(true);
+    expect(calm.n).toBeLessThan(before.n);
+    expect(calm.speed).toBeLessThanOrEqual(before.speed / 2);
+    expect(calm.rollsPerMinute).toBeLessThan(before.rollsPerMinute / 2);
+  });
+
+  it("beats its tail faster as it swims faster; a computer's school keeps its own clock", () => {
+    const slow = createSchool(1, 390, 700, seeded(), CALM);
+    const fast = createSchool(1, 390, 700, seeded(), CALM);
+    slow.dolphins[0]!.vx = CALM.minSpeed; slow.dolphins[0]!.vy = 0;
+    fast.dolphins[0]!.vx = CALM.maxSpeed; fast.dolphins[0]!.vy = 0;
+    const p0 = slow.dolphins[0]!.phase;
+    step(slow, 0.02, () => 0.5);
+    step(fast, 0.02, () => 0.5);
+    expect(fast.dolphins[0]!.phase - p0).toBeGreaterThan(slow.dolphins[0]!.phase - p0);
+    const desk = createSchool(1, 1366, 700, seeded());
+    const before = desk.dolphins[0]!.phase;
+    step(desk, 0.02, () => 0.5);
+    expect(desk.dolphins[0]!.phase).toBe(before);
+  });
 });

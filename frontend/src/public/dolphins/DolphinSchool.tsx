@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { burst, createSchool, resize, schoolSize, step, type School } from './school';
+import { burst, CALM, createSchool, resize, schoolSize, step, TUNING, type School } from './school';
 import { DOLPHIN_LENGTH, DOLPHIN_PATH, DOLPHIN_TILT } from './shape';
 
 /** The drawn dolphin's length on its sprite, px (CSS); every swimmer is scaled from it. */
@@ -24,21 +24,73 @@ function makeSprite(dpr: number): HTMLCanvasElement {
   return c;
 }
 
-function draw(ctx: CanvasRenderingContext2D, s: School, sprite: HTMLCanvasElement, dpr: number) {
+/** How many pictures one beat of the tail is drawn in. */
+const BEAT_FRAMES = 16;
+
+/**
+ * The dolphin through one beat of its tail (02/10/2026: "swimming, not drifting"),
+ * drawn once: the body bends smoothly, more toward the tail, as a wave running
+ * back along it (a dolphin's flukes go up and down, which is what a side view shows),
+ * the head barely moving against it. Each picture is cut from the sprite in thin
+ * slices, each shifted on its own; drawn whole afterwards, no seam can show.
+ */
+function makeBeatFrames(sprite: HTMLCanvasElement, dpr: number): HTMLCanvasElement[] {
+  const box = sprite.width / dpr;
+  const half = SPRITE / 2;
+  // At the tail's tip the body moves a tenth of its length either way.
+  const amp = SPRITE * 0.1;
+  const slice = 1;
+  const frames: HTMLCanvasElement[] = [];
+  for (let f = 0; f < BEAT_FRAMES; f++) {
+    const phase = (f / BEAT_FRAMES) * Math.PI * 2;
+    const c = document.createElement('canvas');
+    c.width = sprite.width;
+    c.height = sprite.height;
+    const g = c.getContext('2d')!;
+    for (let x = -box / 2; x < box / 2; x += slice) {
+      const mid = x + slice / 2;
+      let dy: number;
+      if (mid < 0) {
+        const u = Math.min(-mid / half, 1.15);
+        dy = amp * u * u * Math.sin(phase - 1.1 * u);
+      } else {
+        dy = -amp * 0.12 * (mid / half) * Math.sin(phase);
+      }
+      const sx = (x + box / 2) * dpr;
+      // One CSS pixel wider than the step, so neighbouring slices meet without a gap.
+      g.drawImage(sprite, sx, 0, (slice + 1) * dpr, sprite.height, sx, dy * dpr, (slice + 1) * dpr, sprite.height);
+    }
+    frames.push(c);
+  }
+  return frames;
+}
+
+function draw(ctx: CanvasRenderingContext2D, s: School, sprite: HTMLCanvasElement, dpr: number, beats: HTMLCanvasElement[] | null) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, s.w, s.h);
   const box = sprite.width / dpr;
   for (const d of s.dolphins) {
-    // A small beat of the body as it swims.
-    const beat = Math.sin(s.time * 7 + d.phase) * 0.06;
     const k = d.size / SPRITE;
     ctx.save();
     ctx.globalAlpha = d.alpha;
     ctx.translate(d.x, d.y);
-    ctx.rotate(d.angle + beat);
-    // Heading left, it rolls over (flip eases from 1 to −1) so its back stays up.
-    ctx.scale(k, k * d.flip);
-    ctx.drawImage(sprite, -box / 2, -box / 2, box, box);
+    if (!beats) {
+      // A small beat of the body as it swims (a computer's school, as it was).
+      const beat = Math.sin(s.time * 7 + d.phase) * 0.06;
+      ctx.rotate(d.angle + beat);
+      // Heading left, it rolls over (flip eases from 1 to −1) so its back stays up.
+      ctx.scale(k, k * d.flip);
+      ctx.drawImage(sprite, -box / 2, -box / 2, box, box);
+    } else {
+      // Its own beat (quicker as it swims faster), and the whole body pitching a
+      // little a quarter beat behind, as each stroke lifts and settles it.
+      const turns = d.phase / (Math.PI * 2);
+      const frame = beats[(((Math.floor(turns * BEAT_FRAMES) % BEAT_FRAMES) + BEAT_FRAMES) % BEAT_FRAMES)]!;
+      const pitch = Math.sin(d.phase - 1.4) * 0.05;
+      ctx.rotate(d.angle + pitch * d.flip);
+      ctx.scale(k, k * d.flip);
+      ctx.drawImage(frame, -box / 2, -box / 2, box, box);
+    }
     ctx.restore();
   }
   ctx.globalAlpha = 1;
@@ -73,6 +125,8 @@ export default function DolphinSchool() {
     const dpr = Math.min(window.devicePixelRatio || 1, touch ? 1.5 : 2);
     const frameMs = touch ? 1000 / 30 : 0;
     const sprite = makeSprite(dpr);
+    // A phone's school beats its tail (the computer's is drawn as it was).
+    const beats = touch ? makeBeatFrames(sprite, dpr) : null;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let school: School | null = null;
 
@@ -84,12 +138,13 @@ export default function DolphinSchool() {
         canvas.width = cw;
         canvas.height = ch;
       }
-      if (!school) school = createSchool(schoolSize(w), w, h);
+      // A phone's school is smaller, slower and gentler (02/10/2026); a computer's is as it was.
+      if (!school) school = createSchool(schoolSize(w, touch), w, h, Math.random, touch ? CALM : TUNING);
       else resize(school, w, h);
       if (still) {
         // A settled school, drawn once.
         for (let i = 0; i < 90; i++) step(school, 1 / 30);
-        draw(ctx, school, sprite, dpr);
+        draw(ctx, school, sprite, dpr, beats);
       }
     };
     fit();
@@ -146,7 +201,7 @@ export default function DolphinSchool() {
       }
       if (last && t - last < frameMs - 2) return;
       step(school, last ? (t - last) / 1000 : 1 / 60);
-      draw(ctx, school, sprite, dpr);
+      draw(ctx, school, sprite, dpr, beats);
       last = t;
     };
     const run = () => {

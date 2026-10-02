@@ -49,9 +49,18 @@ export interface School {
   bubbles: Bubble[];
   pointer: Pointer | null;
   time: number;
+  /** How this school swims: TUNING on a computer, CALM on a phone. */
+  tuning: Tuning;
 }
 
-export const TUNING = {
+export const TUNING: {
+  sepR: number; viewR: number; minSpeed: number; maxSpeed: number; sepW: number; aliW: number; cohW: number;
+  edge: number; edgeW: number; avoidR: number; avoidW: number; curiousAfter: number; curiousR: number; orbitR: number;
+  curiousW: number; burstR: number; burstV: number; wander: number; maxForce: number; maxTurn: number; drawTurn: number;
+  faceMargin: number; roll: number; wanderDrift: number; vScale: number; startSpeed: number; startSpread: number;
+  startLevel: number; sizeMin: number; sizeSpread: number; leadMin: number; leadSpread: number;
+  kick: number; kickPerSpeed: number; surge: number;
+} = {
   /** Personal space and the distance it sees neighbours at. */
   sepR: 30,
   viewR: 85,
@@ -84,7 +93,71 @@ export const TUNING = {
   faceMargin: 0.3,
   /** Roll speed, full turns per second. */
   roll: 3.5,
-} as const;
+  /** How fast the idle wander drifts, rad/s at most. */
+  wanderDrift: 5,
+  /** Share of the up and down pushes kept (edges excepted): 1 swims every way. */
+  vScale: 1,
+  /** Starting speed, px/s: this much, plus up to the spread. */
+  startSpeed: 50,
+  startSpread: 30,
+  /** Starting headings within this of level, rad; 0 means any way at all. */
+  startLevel: 0,
+  /** Length on screen, px: the many, and the one in eleven that leads. */
+  sizeMin: 20,
+  sizeSpread: 12,
+  leadMin: 40,
+  leadSpread: 6,
+  /**
+   * The tail's beat, rad/s, plus this much per px/s of speed: 0 keeps a computer's
+   * school drawn as it was (one gentle sway on a shared clock).
+   */
+  kick: 0,
+  kickPerSpeed: 0,
+  /** How much each beat of the tail pushes it on: 0.2 is a fifth faster at the stroke. */
+  surge: 0,
+};
+
+export type Tuning = typeof TUNING;
+
+/**
+ * A phone's school (02/10/2026: "slower and gentler, fewer turns, less rolling
+ * over"). A first screen 390 px wide left the computer's school 250 px between its
+ * turning zones, so each crossed it in three seconds and turned and rolled over all
+ * the time. Here it swims at a third of the speed, arcs round slowly, turns back
+ * only near the edge, keeps mostly level (a tall screen had sent it up and down
+ * through the angle where it rolls), rolls over only once clearly heading back, and
+ * slowly.
+ */
+export const CALM: Tuning = {
+  ...TUNING,
+  sepR: 30,
+  viewR: 110,
+  minSpeed: 16,
+  maxSpeed: 40,
+  aliW: 1.6,
+  cohW: 0.3,
+  edge: 30,
+  edgeW: 3,
+  wander: 9,
+  maxForce: 200,
+  maxTurn: 0.9,
+  drawTurn: 2.5,
+  faceMargin: 0.6,
+  roll: 1.1,
+  wanderDrift: 1.4,
+  vScale: 0.45,
+  startSpeed: 18,
+  startSpread: 12,
+  startLevel: 0.35,
+  sizeMin: 18,
+  sizeSpread: 8,
+  leadMin: 30,
+  leadSpread: 4,
+  // About 1.6 beats a second when slowest, 2 at full speed: it swims, it does not drift.
+  kick: 8,
+  kickPerSpeed: 0.12,
+  surge: 0.22,
+};
 
 /** a − b, the short way round, in (−π, π]. */
 function turn(a: number, b: number): number {
@@ -96,25 +169,27 @@ function turn(a: number, b: number): number {
 
 type Rand = () => number;
 
-/** How many swim in a first screen this wide. */
-export function schoolSize(width: number): number {
+/** How many swim in a first screen this wide; a phone's calm school is a smaller one. */
+export function schoolSize(width: number, calm = false): number {
+  if (calm) return width < 640 ? 9 : width < 1024 ? 18 : 30;
   return width < 640 ? 14 : width < 1024 ? 30 : 50;
 }
 
-export function createSchool(n: number, w: number, h: number, rand: Rand = Math.random): School {
+export function createSchool(n: number, w: number, h: number, rand: Rand = Math.random, T: Tuning = TUNING): School {
   const dolphins: Dolphin[] = [];
   for (let i = 0; i < n; i++) {
     // Every eleventh one is larger and brighter: the eye has somewhere to rest.
     const lead = i % 11 === 0;
-    const a = rand() * Math.PI * 2;
-    const s = 50 + rand() * 30;
+    // Any heading, or (a calm school) near level, left or right.
+    const a = T.startLevel > 0 ? (rand() < 0.5 ? 0 : Math.PI) + (rand() - 0.5) * 2 * T.startLevel : rand() * Math.PI * 2;
+    const s = T.startSpeed + rand() * T.startSpread;
     const face = Math.cos(a) < 0 ? -1 : 1;
     dolphins.push({
       x: 40 + rand() * Math.max(1, w - 80),
       y: 40 + rand() * Math.max(1, h - 80),
       vx: Math.cos(a) * s,
       vy: Math.sin(a) * s,
-      size: lead ? 40 + rand() * 6 : 20 + rand() * 12,
+      size: lead ? T.leadMin + rand() * T.leadSpread : T.sizeMin + rand() * T.sizeSpread,
       alpha: lead ? 0.85 : 0.32 + rand() * 0.25,
       phase: rand() * Math.PI * 2,
       angle: a,
@@ -123,7 +198,7 @@ export function createSchool(n: number, w: number, h: number, rand: Rand = Math.
       wander: rand() * Math.PI * 2,
     });
   }
-  return { w, h, dolphins, bubbles: [], pointer: null, time: 0 };
+  return { w, h, dolphins, bubbles: [], pointer: null, time: 0, tuning: T };
 }
 
 /** One step of the school, dt seconds (capped, so a tab back from sleep does not jump). */
@@ -131,7 +206,7 @@ export function step(s: School, dtIn: number, rand: Rand = Math.random): void {
   const dt = Math.min(Math.max(dtIn, 0), 0.05);
   if (dt === 0) return;
   s.time += dt;
-  const T = TUNING;
+  const T = s.tuning;
   const ds = s.dolphins;
 
   // Neighbours through a grid of viewR cells: each looks at nine cells, not the whole school.
@@ -178,6 +253,8 @@ export function step(s: School, dtIn: number, rand: Rand = Math.random): void {
       fx += (avx / n - d.vx) * T.aliW + (cx / n - d.x) * T.cohW;
       fy += (avy / n - d.vy) * T.aliW + (cy / n - d.y) * T.cohW;
     }
+    // A calm school keeps mostly level (vScale 1 leaves a computer's as it was).
+    fy *= T.vScale;
 
     // Edges: turn back before reaching them, harder the closer.
     if (d.x < T.edge) fx += (T.edge - d.x) * T.edgeW;
@@ -202,9 +279,9 @@ export function step(s: School, dtIn: number, rand: Rand = Math.random): void {
     }
 
     // A wander that drifts, so the heading does not shiver frame to frame.
-    d.wander += (rand() - 0.5) * 5 * dt;
+    d.wander += (rand() - 0.5) * T.wanderDrift * dt;
     fx += Math.cos(d.wander) * T.wander;
-    fy += Math.sin(d.wander) * T.wander;
+    fy += Math.sin(d.wander) * T.wander * T.vScale;
     const f = Math.hypot(fx, fy);
     if (f > T.maxForce) {
       fx = (fx / f) * T.maxForce;
@@ -224,8 +301,15 @@ export function step(s: School, dtIn: number, rand: Rand = Math.random): void {
     const sp = Math.min(T.maxSpeed, Math.max(T.minSpeed, Math.hypot(nvx, nvy)));
     d.vx = Math.cos(heading) * sp;
     d.vy = Math.sin(heading) * sp;
-    d.x += d.vx * dt;
-    d.y += d.vy * dt;
+    // A school that beats its tail: the beat quickens with speed, and each stroke
+    // carries it on a little further than the glide between (surge 0: as it was).
+    let push = 1;
+    if (T.kick > 0) {
+      d.phase += (T.kick + sp * T.kickPerSpeed) * dt;
+      push = 1 + T.surge * Math.max(0, Math.sin(d.phase));
+    }
+    d.x += d.vx * push * dt;
+    d.y += d.vy * push * dt;
     // Never out of the screen, whatever pushed it.
     if (d.x < 0) { d.x = 0; d.vx = Math.abs(d.vx); }
     if (d.x > s.w) { d.x = s.w; d.vx = -Math.abs(d.vx); }
@@ -255,7 +339,7 @@ export function step(s: School, dtIn: number, rand: Rand = Math.random): void {
 
 /** A press: the school startles away from it, and a few bubbles rise. */
 export function burst(s: School, x: number, y: number, rand: Rand = Math.random): void {
-  const T = TUNING;
+  const T = s.tuning;
   for (const d of s.dolphins) {
     const dx = d.x - x, dy = d.y - y;
     const dist = Math.hypot(dx, dy) || 0.01;
