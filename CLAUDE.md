@@ -832,22 +832,23 @@ scattering with bubbles on a click (on phones it only swims: no touch answers, 1
 30 fps, 1.5× pixels, still while the page scrolls) (`dolphins/school.ts`, pure and tested). A swimmer turns at a limited rate
 and rolls over gradually past a margin, so none flickers or snaps round. It
 loads apart (~3 KB), takes no pointer events, runs only while the first screen is on
-screen and the tab shown, and holds still under reduced motion. A computer's school
-swims as on production on 01/10/2026 (`bc482cb`; a simulation from the same seed matched
-it exactly on 02/10/2026). A phone's is its own (`CALM`, 02/10/2026: "slower and gentler,
-fewer turns, less rolling over, swimming not drifting"): 9 smaller dolphins at about half
-the speed, arcing round slowly, turning back only near the edge, mostly level, rolling
-over only once clearly heading back (measured: 3.8 roll-overs a minute each instead of
-12.8), and beating their tails (the body bends smoothly toward the tail through 16
-pictures drawn once, `makeBeatFrames`, quicker as it swims faster, each stroke carrying
-it on a little). The phone's school answers no touch at all and keeps swimming while
-the page scrolls; its canvas only grows in height there, since Safari's toolbar changes
+screen and the tab shown, and holds still under reduced motion. Every dolphin is the
+logo's own shape, as drawn since 30/09. A computer's school swims as on production on
+01/10/2026 (`bc482cb`; a simulation from the same seed matched it exactly on 02/10/2026).
+A phone's swims as chimai.io's flock does (`CALM`, `stepDrift`, 02/10/2026): no turning back
+at the left and right edges (out of one side, back in on the other), each swimmer keeping
+near one of three group points that drift along their own course, left or right, and
+steered only gently (a quarter of chimai.io's strength: a dolphin glides where its birds
+whirl). Made for a dolphin seen from the side: never steeper than about 34°, kept off the
+top and the bottom by a soft push, always swimming on. Measured on a 390 px screen: no
+roll-overs in a minute (yesterday's 12.8 a dolphin), 0.14 rad/s of turning (0.93), 26 px/s
+(54). No tail beat and no body sway there. It answers no touch, keeps swimming while the
+page scrolls, and its canvas only grows in height on a phone, since Safari's toolbar changes
 the screen's height and a resized canvas is a cleared one. A window as narrow as a phone
 (under 640 px) gets the phone's school, and a browser's device mode is followed live.
-Every dolphin is drawn a little straighter than the logo's leaping arc (`STRAIGHTEN`:
-the bow of its middle line, measured column by column, reduced by 55%). Resizing keeps
-each swimmer in its place in proportion and grows or shrinks the school to the width
-(`resize`; clamping had piled the whole school against the edge of a narrowed window).
+Resizing keeps each swimmer in its place in proportion and grows or shrinks the school to
+the width (`resize`; clamping had piled the whole school against the edge of a narrowed
+window).
 
 ### Writing articles (Plan X5)
 

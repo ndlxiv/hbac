@@ -15,7 +15,7 @@ const one = (x: number, y: number, vx = 60, vy = 0): Dolphin => {
   const face = Math.cos(angle) < 0 ? -1 : 1;
   return { x, y, vx, vy, size: 24, alpha: 0.5, phase: 0, angle, face, flip: face, wander: 0 };
 };
-const world = (dolphins: Dolphin[], w = 1200, h = 800): School => ({ w, h, dolphins, bubbles: [], pointer: null, time: 0, tuning: TUNING });
+const world = (dolphins: Dolphin[], w = 1200, h = 800): School => ({ w, h, dolphins, bubbles: [], pointer: null, time: 0, tuning: TUNING, groups: [] });
 const run = (s: School, seconds: number, rand = seeded()) => {
   for (let t = 0; t < seconds; t += 1 / 60) step(s, 1 / 60, rand);
 };
@@ -157,7 +157,7 @@ it('pulls the school back inside when the screen shrinks', () => {
   }
 });
 
-describe("a phone's calm school (02/10/2026)", () => {
+describe("a phone's drifting school (02/10/2026, after chimai.io)", () => {
   // The same phone screen and seeds for both: how often each rolls over, how fast it goes.
   const watch = (calm: boolean) => {
     let rolls = 0, speed = 0, samples = 0, n = 0;
@@ -178,26 +178,36 @@ describe("a phone's calm school (02/10/2026)", () => {
     return { n, rollsPerMinute: rolls / 3 / n, speed: speed / samples };
   };
 
-  it('is a smaller school, swimming at half the speed or less and rolling over far less', () => {
+  it("is slower and rolls over far less than a computer's school on the same screen", () => {
     const before = watch(false), calm = watch(true);
-    expect(calm.n).toBeLessThan(before.n);
-    expect(calm.speed).toBeLessThanOrEqual(before.speed / 2);
+    expect(calm.speed).toBeLessThan(before.speed * 0.8);
     expect(calm.rollsPerMinute).toBeLessThan(before.rollsPerMinute / 2);
   });
 
-  it("beats its tail faster as it swims faster; a computer's school keeps its own clock", () => {
-    const slow = createSchool(1, 390, 700, seeded(), CALM);
-    const fast = createSchool(1, 390, 700, seeded(), CALM);
-    slow.dolphins[0]!.vx = CALM.minSpeed; slow.dolphins[0]!.vy = 0;
-    fast.dolphins[0]!.vx = CALM.maxSpeed; fast.dolphins[0]!.vy = 0;
-    const p0 = slow.dolphins[0]!.phase;
-    step(slow, 0.02, () => 0.5);
-    step(fast, 0.02, () => 0.5);
-    expect(fast.dolphins[0]!.phase - p0).toBeGreaterThan(slow.dolphins[0]!.phase - p0);
-    const desk = createSchool(1, 1366, 700, seeded());
-    const before = desk.dolphins[0]!.phase;
-    step(desk, 0.02, () => 0.5);
-    expect(desk.dolphins[0]!.phase).toBe(before);
+  it('never goes faster than its cruise, and leaves an edge to come back on the other side', () => {
+    const s = createSchool(1, 390, 700, seeded(), CALM);
+    const d = s.dolphins[0]!;
+    d.x = 388; d.y = 350; d.vx = CALM.cruise * 60; d.vy = 0;
+    s.groups.forEach((g) => { g.x = 389; g.y = 350; g.heading = 0; g.base = 0; });
+    let wrapped = false;
+    for (let i = 0; i < 120; i++) {
+      const before = d.x;
+      step(s, 1 / 30, () => 0.5);
+      if (d.x < before - 100) wrapped = true;
+      expect(Math.hypot(d.vx, d.vy)).toBeLessThanOrEqual(CALM.cruise * 60 + 1e-6);
+    }
+    expect(wrapped).toBe(true);
+  });
+
+  it('keeps each swimmer near its group as the groups wander', () => {
+    const s = createSchool(12, 390, 700, seeded(8), CALM);
+    for (let i = 0; i < 60 * 20; i++) step(s, 1 / 30, seeded(i));
+    expect(s.groups).toHaveLength(3);
+    const near = s.dolphins.filter((d, i) => {
+      const g = s.groups[i % 3]!;
+      return Math.hypot(d.x - g.x, d.y - g.y) < 200;
+    }).length;
+    expect(near).toBeGreaterThanOrEqual(8);
   });
 });
 
