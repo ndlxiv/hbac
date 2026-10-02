@@ -67,7 +67,11 @@ export default function DolphinSchool() {
     const ctx = canvas?.getContext('2d');
     if (!canvas || !host || !ctx) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Phones and tablets (no hovering pointer): fewer pixels, half the frames, and
+    // nothing drawn while a finger scrolls the page, so scrolling keeps the CPU.
+    const touch = window.matchMedia('(hover: none), (pointer: coarse)').matches;
+    const dpr = Math.min(window.devicePixelRatio || 1, touch ? 1.5 : 2);
+    const frameMs = touch ? 1000 / 30 : 0;
     const sprite = makeSprite(dpr);
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let school: School | null = null;
@@ -97,7 +101,7 @@ export default function DolphinSchool() {
       const r = host.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     };
-    // Fingers do not hover: on a touch screen only a tap counts, and scrolling stays free.
+    // The mouse only: a finger does not hover.
     const onMove = (e: PointerEvent) => {
       if (!school || e.pointerType === 'touch') return;
       school.pointer = { ...at(e), still: 0 };
@@ -105,25 +109,45 @@ export default function DolphinSchool() {
     const onLeave = () => {
       if (school) school.pointer = null;
     };
-    const onDown = (e: PointerEvent) => {
+    // A click, never the start of a swipe (no click follows a scroll). On phones the
+    // school does not answer touches at all (decided 01/10/2026): it swims as a
+    // backdrop, and a finger is there to scroll.
+    const onTap = (e: MouseEvent) => {
       if (!school) return;
-      const p = at(e);
-      burst(school, p.x, p.y);
+      const r = host.getBoundingClientRect();
+      burst(school, e.clientX - r.left, e.clientY - r.top);
     };
-    host.addEventListener('pointermove', onMove, { passive: true });
-    host.addEventListener('pointerleave', onLeave, { passive: true });
-    host.addEventListener('pointerdown', onDown, { passive: true });
+    let scrolling = false;
+    let scrollTimer = 0;
+    const onScroll = () => {
+      scrolling = true;
+      window.clearTimeout(scrollTimer);
+      scrollTimer = window.setTimeout(() => (scrolling = false), 180);
+    };
+    if (!touch) {
+      host.addEventListener('pointermove', onMove, { passive: true });
+      host.addEventListener('pointerleave', onLeave, { passive: true });
+      host.addEventListener('click', onTap, { passive: true });
+    } else {
+      window.addEventListener('scroll', onScroll, { passive: true });
+      host.addEventListener('touchmove', onScroll, { passive: true });
+    }
 
     let raf = 0;
     let last = 0;
     let onScreen = true;
     const frame = (t: number) => {
-      if (school) {
-        step(school, last ? (t - last) / 1000 : 1 / 60);
-        draw(ctx, school, sprite, dpr);
-      }
-      last = t;
       raf = requestAnimationFrame(frame);
+      if (!school) return;
+      // Held still while scrolling; the next step starts fresh rather than jumping.
+      if (scrolling) {
+        last = 0;
+        return;
+      }
+      if (last && t - last < frameMs - 2) return;
+      step(school, last ? (t - last) / 1000 : 1 / 60);
+      draw(ctx, school, sprite, dpr);
+      last = t;
     };
     const run = () => {
       const go = onScreen && document.visibilityState === 'visible';
@@ -148,9 +172,12 @@ export default function DolphinSchool() {
       io.disconnect();
       ro.disconnect();
       document.removeEventListener('visibilitychange', run);
+      window.clearTimeout(scrollTimer);
+      window.removeEventListener('scroll', onScroll);
+      host.removeEventListener('touchmove', onScroll);
       host.removeEventListener('pointermove', onMove);
       host.removeEventListener('pointerleave', onLeave);
-      host.removeEventListener('pointerdown', onDown);
+      host.removeEventListener('click', onTap);
     };
   }, []);
 
