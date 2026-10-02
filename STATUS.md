@@ -18,6 +18,13 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
 | Staging | https://staging.hbac.io.vn, Worker `hbac-staging`, D1 `hbac-staging` (74 thành viên chép từ prod ngày 29/09/2026, cùng một mật khẩu thử do anh đặt; không có bill), R2 `hbac-media-staging`, KV riêng. Cùng code, mọi mail về `MAIL_REDIRECT_TO` (đặt 28/09/2026 là hộp thư của tài khoản #1; còn thiếu mật khẩu SMTP ở Cài đặt → Email trên staging). Secret: `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `MAIL_REDIRECT_TO` |
 
+**Lên production 02/10/2026, đợt 2** (anh duyệt): `efd4c17`, version `10f5bdab`, cùng code với staging
+(`2430ac25`). Chỉ đàn cá ở màn đầu trang chủ: hình cá logo như cũ; máy tính bơi như bản 01/10; điện thoại
+là boids chậm hơn, mỗi con lượn vòng theo chiều cong của thân, lật khi đổi hướng, đầu xoay có quán tính
+(không giật, không trượt ngang), không tương tác khi chạm, vẫn bơi khi cuộn; đổi cỡ cửa sổ không dồn cá.
+Không migration. Kiểm trên production: trang công khai 200, không lỗi JavaScript, laptop 60 khung/giây,
+điện thoại 30 khung/giây.
+
 **Lên production 02/10/2026** (anh duyệt): `main` tới `f6bc65f`, version `6e0306d1`, cùng code với staging
 (`ecdaff76`). Gồm Plan AS, AT, AU 1–3, AV, AW 1–8, AX và thanh chuyển trang tin tức về như cũ. Migration 0033
 (thêm 0 dòng: chưa vai trò nào có `tasks.manage`) và 0034 (index); sao lưu trước đó
