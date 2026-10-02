@@ -24,6 +24,10 @@ export interface Dolphin {
   flip: number;
   /** Where its idle wander points; drifts slowly rather than jumping every frame. */
   wander: number;
+  /** Which way it circles where a school circles: 1 clockwise, −1 the other way. */
+  loop: 1 | -1;
+  /** How fast the drawing turns, rad/s, eased (a phone's school): it never jerks round. */
+  spin: number;
 }
 
 export interface Bubble {
@@ -51,17 +55,6 @@ export interface School {
   time: number;
   /** How this school swims: TUNING on a computer, CALM on a phone. */
   tuning: Tuning;
-  /** A drifting school's groups (CALM): the points each swimmer keeps near, wandering slowly. */
-  groups: Group[];
-}
-
-export interface Group {
-  x: number;
-  y: number;
-  /** Where it wanders, rad; it turns a little at a time, never far from its course. */
-  heading: number;
-  /** Its course, left (π) or right (0): a dolphin seen from the side swims level. */
-  base: number;
 }
 
 export const TUNING: {
@@ -71,7 +64,7 @@ export const TUNING: {
   faceMargin: number; roll: number; wanderDrift: number; vScale: number; startSpeed: number; startSpread: number;
   startLevel: number; sizeMin: number; sizeSpread: number; leadMin: number; leadSpread: number;
   kick: number; kickPerSpeed: number; surge: number;
-  drift: number; groups: number; cruise: number; groupSpeed: number; neighbour: number; personal: number; groupPull: number; steer: number;
+  curl: number;
 } = {
   /** Personal space and the distance it sees neighbours at. */
   sepR: 30,
@@ -128,56 +121,49 @@ export const TUNING: {
   /** How much each beat of the tail pushes it on: 0.2 is a fifth faster at the stroke. */
   surge: 0,
   /**
-   * 1 swims the drifting way (stepDrift, after chimai.io's flock); 0 the boids above.
-   * The drifting school's own numbers, per 60th of a second as chimai.io counts them:
-   * groups, top speed (px), how fast a group's point wanders (px), how far a swimmer
-   * sees its group (px), its personal space (px), and how hard its group's point pulls.
+   * How fast a swimmer circles, rad/s, always the same way round, so its course is a run
+   * of circles, as chimai.io's flock wheels: 0 leaves a computer's school as it was.
    */
-  drift: 0,
-  groups: 0,
-  cruise: 0,
-  groupSpeed: 0,
-  neighbour: 0,
-  personal: 0,
-  groupPull: 0,
-  /** chimai.io's steering strength (0.045 a frame), as a share: its birds whirl, a dolphin glides (02/10/2026, measured on a 390 px screen: at 1 it turned 1.37 rad/s, at 0.25 0.53, against yesterday's 0.93). */
-  steer: 0,
+  curl: 0,
 };
 
 export type Tuning = typeof TUNING;
 
 /**
- * A phone's school (02/10/2026), swimming as chimai.io's flock does: no turning back
- * at the edges (a swimmer leaving one side comes back on the other, which is what kept
- * the 390 px screen from making every one turn and roll over every few seconds), each
- * keeping near its group's point as the points wander slowly, and steered only gently,
- * so the school glides. A dolphin is seen from the side, so it keeps mostly level and
- * rolls over slowly, only once clearly heading back. No tail beat (asked the same day).
+ * A phone's school (02/10/2026): boids still, slower and gentler than a computer's, and
+ * each swimmer circling, as chimai.io's flock wheels round, always the same way round:
+ * clockwise for one heading right at the top of its circle, so its arched body follows
+ * the curve it swims (the logo's dolphin arches like a leap), the other way for one
+ * heading left. It rolls over as its circle takes it from left to right or back. No tail
+ * beat.
  */
 export const CALM: Tuning = {
   ...TUNING,
-  minSpeed: 0,
-  maxSpeed: 36,
-  drawTurn: 2.5,
+  sepR: 30,
+  viewR: 110,
+  minSpeed: 18,
+  maxSpeed: 40,
+  aliW: 1.4,
+  cohW: 0.3,
+  edge: 34,
+  edgeW: 3,
+  wander: 8,
+  maxForce: 200,
+  maxTurn: 1.1,
+  drawTurn: 1.6,
   faceMargin: 0.6,
   roll: 1.1,
+  wanderDrift: 1.4,
   vScale: 0.45,
-  startSpeed: 30,
-  startSpread: 6,
+  startSpeed: 26,
+  startSpread: 8,
   startLevel: 0.35,
   sizeMin: 18,
   sizeSpread: 8,
   leadMin: 30,
   leadSpread: 4,
-  drift: 1,
-  groups: 3,
-  // chimai.io: 0.72 px a frame and its points 0.4; a little slower here.
-  cruise: 0.6,
-  groupSpeed: 0.3,
-  neighbour: 70,
-  personal: 34,
-  groupPull: 0.5,
-  steer: 0.25,
+  // About three body lengths round: a full circle in some fifteen seconds.
+  curl: 0.42,
 };
 
 /** a − b, the short way round, in (−π, π]. */
@@ -217,21 +203,18 @@ export function createSchool(n: number, w: number, h: number, rand: Rand = Math.
       face,
       flip: face,
       wander: rand() * Math.PI * 2,
+      // Half one way, half the other (no draw on the random source: a computer's school stays as it was).
+      loop: face,
+      spin: 0,
     });
   }
-  const groups: Group[] = [];
-  for (let g = 0; g < T.groups; g++) {
-    const base = g % 2 === 0 ? 0 : Math.PI;
-    groups.push({ x: w * (0.15 + rand() * 0.7), y: h * (0.15 + rand() * 0.7), heading: base, base });
-  }
-  return { w, h, dolphins, bubbles: [], pointer: null, time: 0, tuning: T, groups };
+  return { w, h, dolphins, bubbles: [], pointer: null, time: 0, tuning: T };
 }
 
 /** One step of the school, dt seconds (capped, so a tab back from sleep does not jump). */
 export function step(s: School, dtIn: number, rand: Rand = Math.random): void {
   const dt = Math.min(Math.max(dtIn, 0), 0.05);
   if (dt === 0) return;
-  if (s.tuning.drift) return stepDrift(s, dt, rand);
   s.time += dt;
   const T = s.tuning;
   const ds = s.dolphins;
@@ -324,10 +307,21 @@ export function step(s: School, dtIn: number, rand: Rand = Math.random): void {
     const from = Math.atan2(d.vy, d.vx);
     const nvx = d.vx + ax[i]! * dt, nvy = d.vy + ay[i]! * dt;
     const lim = T.maxTurn * dt;
-    const heading = from + Math.min(lim, Math.max(-lim, turn(Math.atan2(nvy, nvx), from)));
+    let heading = from + Math.min(lim, Math.max(-lim, turn(Math.atan2(nvy, nvx), from)));
+    // Circling, always its own way round.
+    if (T.curl > 0) heading += d.loop * T.curl * dt;
     const sp = Math.min(T.maxSpeed, Math.max(T.minSpeed, Math.hypot(nvx, nvy)));
-    d.vx = Math.cos(heading) * sp;
-    d.vy = Math.sin(heading) * sp;
+    if (T.curl > 0) {
+      // A phone's dolphin swims where its head points (02/10/2026): the rules say where
+      // it wants to go, and it turns there with some weight, so it never slides sideways
+      // and its head never jerks round.
+      steerTo(d, Math.atan2(nvy, nvx), d.loop * T.curl, T, dt);
+      d.vx = Math.cos(d.angle) * sp;
+      d.vy = Math.sin(d.angle) * sp;
+    } else {
+      d.vx = Math.cos(heading) * sp;
+      d.vy = Math.sin(heading) * sp;
+    }
     // A school that beats its tail: the beat quickens with speed, and each stroke
     // carries it on a little further than the glide between (surge 0: as it was).
     let push = 1;
@@ -337,11 +331,18 @@ export function step(s: School, dtIn: number, rand: Rand = Math.random): void {
     }
     d.x += d.vx * push * dt;
     d.y += d.vy * push * dt;
-    // Never out of the screen, whatever pushed it.
-    if (d.x < 0) { d.x = 0; d.vx = Math.abs(d.vx); }
-    if (d.x > s.w) { d.x = s.w; d.vx = -Math.abs(d.vx); }
-    if (d.y < 0) { d.y = 0; d.vy = Math.abs(d.vy); }
-    if (d.y > s.h) { d.y = s.h; d.vy = -Math.abs(d.vy); }
+    // Never out of the screen, whatever pushed it. A computer's dolphin bounces back; a
+    // phone's is only held in, the edge's pull turning it round with the same weight as
+    // any turn, so it never points one way and swims another.
+    if (T.curl > 0) {
+      d.x = Math.min(Math.max(d.x, 0), s.w);
+      d.y = Math.min(Math.max(d.y, 0), s.h);
+    } else {
+      if (d.x < 0) { d.x = 0; d.vx = Math.abs(d.vx); }
+      if (d.x > s.w) { d.x = s.w; d.vx = -Math.abs(d.vx); }
+      if (d.y < 0) { d.y = 0; d.vy = Math.abs(d.vy); }
+      if (d.y > s.h) { d.y = s.h; d.vy = -Math.abs(d.vy); }
+    }
 
     settle(d, T, dt);
   });
@@ -356,134 +357,35 @@ export function step(s: School, dtIn: number, rand: Rand = Math.random): void {
   s.bubbles = s.bubbles.filter((b) => b.life > 0);
 }
 
+/** How fast a phone's dolphin may speed up or slow down its turning, rad/s². */
+const SPIN_EASE = 2.5;
+
+/**
+ * A phone's dolphin turning toward where it wants to swim, with some weight (02/10/2026,
+ * "no jerking head"): its turn speeds up and slows down gradually, never snapping from
+ * one way to the other between two frames.
+ */
+function steerTo(d: Dolphin, want: number, circling: number, T: Tuning, dt: number): void {
+  // Toward where the rules push it, plus its own steady circling.
+  const target = Math.min(T.drawTurn, Math.max(-T.drawTurn, turn(want, d.angle) * 2 + circling));
+  const ds = SPIN_EASE * dt;
+  d.spin += Math.min(ds, Math.max(-ds, target - d.spin));
+  d.angle += d.spin * dt;
+}
+
 /** What is drawn: the heading eased in, and a roll only past the margin. */
 function settle(d: Dolphin, T: Tuning, dt: number): void {
-  const want = Math.atan2(d.vy, d.vx);
-  const dl = T.drawTurn * dt;
-  d.angle += Math.min(dl, Math.max(-dl, turn(want, d.angle)));
+  // A phone's dolphin has turned already, in steerTo; a computer's drawing eases after its course.
+  if (!(T.curl > 0)) {
+    const want = Math.atan2(d.vy, d.vx);
+    const dl = T.drawTurn * dt;
+    d.angle += Math.min(dl, Math.max(-dl, turn(want, d.angle)));
+  }
   const c = Math.cos(d.angle);
   if (c > T.faceMargin) d.face = 1;
   else if (c < -T.faceMargin) d.face = -1;
   const r = T.roll * 2 * dt;
   d.flip += Math.min(r, Math.max(-r, d.face - d.flip));
-}
-
-const clampLen = (x: number, y: number, max: number): [number, number] => {
-  const l = Math.hypot(x, y);
-  return l > max ? [(x / l) * max, (y / l) * max] : [x, y];
-};
-
-/**
- * A drifting school's step, after chimai.io's flock (its numbers per 60th of a second,
- * scaled by the time that passed): each swimmer matches its group's neighbours'
- * course, closes on them and keeps its personal space, all gently, and is drawn to its
- * group's point; its speed is only capped. A swimmer leaving an edge comes back on the
- * other side. Made for a dolphin seen from the side: each group's point drifts along its
- * own course, left or right, wandering only a little off it and coming back on the other
- * side too, and its pull fades as a swimmer nears it, so the school travels with its
- * group like a current instead of circling the point (circling had rolled every
- * dolphin over and back, 17 times a minute).
- */
-export function stepDrift(s: School, dt: number, rand: Rand = Math.random): void {
-  const T = s.tuning;
-  const f = dt * 60;
-  s.time += dt;
-  const off = 0.45;
-  for (const g of s.groups) {
-    g.heading += (rand() - 0.5) * 0.06 * f;
-    g.heading = g.base + Math.min(off, Math.max(-off, turn(g.heading, g.base)));
-    g.x += Math.cos(g.heading) * T.groupSpeed * f;
-    g.y += Math.sin(g.heading) * T.groupSpeed * f;
-    if (g.x < -60) g.x = s.w + 60;
-    else if (g.x > s.w + 60) g.x = -60;
-    // Up and down it turns back off the top and the bottom.
-    if (g.y < 60 || g.y > s.h - 60) {
-      g.y = Math.min(s.h - 60, Math.max(60, g.y));
-      g.heading = g.base - turn(g.heading, g.base);
-    }
-  }
-  const ds = s.dolphins;
-  const K = 0.045 * T.steer;
-  const group = (i: number) => (s.groups.length ? i % s.groups.length : -1);
-  const out = ds.map(() => [0, 0] as [number, number]);
-  ds.forEach((d, i) => {
-    // chimai.io's units: px per frame.
-    const vx = d.vx / 60, vy = d.vy / 60;
-    let n = 0, ax = 0, ay = 0, cx = 0, cy = 0, sn = 0, sx = 0, sy = 0;
-    ds.forEach((o, j) => {
-      if (j === i || group(j) !== group(i)) return;
-      const dx = d.x - o.x, dy = d.y - o.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist <= 0 || dist >= T.neighbour) return;
-      n++;
-      ax += o.vx / 60; ay += o.vy / 60; cx += o.x; cy += o.y;
-      if (dist < T.personal) { sx += dx / dist; sy += dy / dist; sn++; }
-    });
-    let px = 0, py = 0;
-    if (n > 0) {
-      const [a1, a2] = clampLen(ax / n - vx, ay / n - vy, K);
-      px += a1; py += a2;
-      const [c1, c2] = clampLen(cx / n - d.x, cy / n - d.y, 1);
-      px += K * c1 * 0.4; py += K * c2 * 0.4;
-    }
-    if (sn > 0) {
-      const [s1, s2] = clampLen(sx, sy, 1);
-      px += K * s1 * 2.4; py += K * s2 * 2.4;
-    }
-    const g = s.groups[group(i)];
-    if (g) {
-      // The short way round the screen's width, and full strength only from 80 px away.
-      let gx = g.x - d.x;
-      if (gx > s.w / 2) gx -= s.w;
-      else if (gx < -s.w / 2) gx += s.w;
-      const [g1, g2] = clampLen(gx / 80, (g.y - d.y) / 80, 1);
-      px += K * g1 * T.groupPull; py += K * g2 * T.groupPull;
-    }
-    // Kept off the top and the bottom by a soft push back in, never wrapped there: a
-    // dolphin seen from the side is not to dive off the bottom and fall in from the top.
-    const band = 50;
-    if (d.y < band) py += K * 4 * (band - d.y) / band;
-    else if (d.y > s.h - band) py -= K * 4 * (d.y - (s.h - band)) / band;
-    out[i] = [px, py * T.vScale];
-  });
-  const cap = T.cruise;
-  ds.forEach((d, i) => {
-    const [px, py] = out[i]!;
-    let [vx, vy] = clampLen(d.vx / 60 + px * f, d.vy / 60 + py * f, cap);
-    // Never steeper than this: a dolphin seen from the side swims near level, and rolls
-    // over only when it truly turns from left to right or back.
-    const pitch = Math.tan(0.6);
-    if (Math.abs(vy) > Math.abs(vx) * pitch) {
-      const sp0 = Math.hypot(vx, vy);
-      const sx = Math.abs(vx) > 1e-6 ? Math.sign(vx) : Math.cos(s.groups[group(i)]?.base ?? 0) >= 0 ? 1 : -1;
-      vx = sx * sp0 * Math.cos(0.6);
-      vy = Math.sign(vy) * sp0 * Math.sin(0.6);
-    }
-    // Always swimming on, never idling: at a near standstill the smallest push swung its
-    // heading about (measured: 1.4 rad/s of turning), a fish treading water.
-    const sp = Math.hypot(vx, vy);
-    const floor = cap * 0.6;
-    if (sp < floor) {
-      const k = sp > 1e-6 ? floor / sp : 0;
-      if (k) { vx *= k; vy *= k; }
-      else { vx = Math.cos(d.angle) * floor; vy = Math.sin(d.angle) * floor; }
-    }
-    d.vx = vx * 60;
-    d.vy = vy * 60;
-    d.x += vx * f;
-    d.y += vy * f;
-    // Out of the left or the right, back in on the other side.
-    const z = d.size * 0.6;
-    if (d.x < -z) d.x = s.w + z;
-    else if (d.x > s.w + z) d.x = -z;
-    d.y = Math.min(s.h, Math.max(0, d.y));
-    settle(d, T, dt);
-  });
-  for (const b of s.bubbles) {
-    b.life -= dt;
-    b.y += b.vy * dt;
-  }
-  s.bubbles = s.bubbles.filter((b) => b.life > 0);
 }
 
 /** A press: the school startles away from it, and a few bubbles rise. */
@@ -523,10 +425,7 @@ export function resize(s: School, w: number, h: number, n = s.dolphins.length, r
     b.x *= kx;
     b.y *= ky;
   }
-  for (const g of s.groups) {
-    g.x *= kx;
-    g.y *= ky;
-  }
+
   if (n < s.dolphins.length) s.dolphins.length = n;
   else if (n > s.dolphins.length) s.dolphins.push(...createSchool(n - s.dolphins.length, w, h, rand, s.tuning).dolphins);
 }

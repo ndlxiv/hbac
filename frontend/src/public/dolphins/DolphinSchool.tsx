@@ -29,9 +29,8 @@ function draw(ctx: CanvasRenderingContext2D, s: School, sprite: HTMLCanvasElemen
   ctx.clearRect(0, 0, s.w, s.h);
   const box = sprite.width / dpr;
   for (const d of s.dolphins) {
-    // A small beat of the body as it swims; a phone's drifting school glides without it
-    // (02/10/2026: no tail beat, as chimai.io's flock).
-    const beat = s.tuning.drift ? 0 : Math.sin(s.time * 7 + d.phase) * 0.06;
+    // A small beat of the body as it swims; a phone's school glides without it (02/10/2026).
+    const beat = s.tuning.curl ? 0 : Math.sin(s.time * 7 + d.phase) * 0.06;
     const k = d.size / SPRITE;
     ctx.save();
     ctx.globalAlpha = d.alpha;

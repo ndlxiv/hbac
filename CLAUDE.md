@@ -835,14 +835,14 @@ loads apart (~3 KB), takes no pointer events, runs only while the first screen i
 screen and the tab shown, and holds still under reduced motion. Every dolphin is the
 logo's own shape, as drawn since 30/09. A computer's school swims as on production on
 01/10/2026 (`bc482cb`; a simulation from the same seed matched it exactly on 02/10/2026).
-A phone's swims as chimai.io's flock does (`CALM`, `stepDrift`, 02/10/2026): no turning back
-at the left and right edges (out of one side, back in on the other), each swimmer keeping
-near one of three group points that drift along their own course, left or right, and
-steered only gently (a quarter of chimai.io's strength: a dolphin glides where its birds
-whirl). Made for a dolphin seen from the side: never steeper than about 34°, kept off the
-top and the bottom by a soft push, always swimming on. Measured on a 390 px screen: no
-roll-overs in a minute (yesterday's 12.8 a dolphin), 0.14 rad/s of turning (0.93), 26 px/s
-(54). No tail beat and no body sway there. It answers no touch, keeps swimming while the
+A phone's is boids too, slower and gentler (`CALM`, 02/10/2026), each swimmer circling its own
+way round (`curl`, as chimai.io's flock wheels): clockwise for one heading right at the top
+of its circle, so the arched body follows the curve it swims, the other way for one heading
+left; it rolls over as its circle takes it from left to right or back. It swims where its
+head points, and its head turns with some weight (`steerTo`, `SPIN_EASE`): no sliding
+sideways, no jerk (its turn changes by under 0.2° from one frame to the next), and at the
+edge it is held in and turned round rather than bounced. No tail beat and no body sway there.
+It answers no touch, keeps swimming while the
 page scrolls, and its canvas only grows in height on a phone, since Safari's toolbar changes
 the screen's height and a resized canvas is a cleared one. A window as narrow as a phone
 (under 640 px) gets the phone's school, and a browser's device mode is followed live.

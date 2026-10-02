@@ -13,9 +13,9 @@ function seeded(seed = 7) {
 const one = (x: number, y: number, vx = 60, vy = 0): Dolphin => {
   const angle = Math.atan2(vy, vx);
   const face = Math.cos(angle) < 0 ? -1 : 1;
-  return { x, y, vx, vy, size: 24, alpha: 0.5, phase: 0, angle, face, flip: face, wander: 0 };
+  return { x, y, vx, vy, size: 24, alpha: 0.5, phase: 0, angle, face, flip: face, wander: 0, loop: face, spin: 0 };
 };
-const world = (dolphins: Dolphin[], w = 1200, h = 800): School => ({ w, h, dolphins, bubbles: [], pointer: null, time: 0, tuning: TUNING, groups: [] });
+const world = (dolphins: Dolphin[], w = 1200, h = 800): School => ({ w, h, dolphins, bubbles: [], pointer: null, time: 0, tuning: TUNING });
 const run = (s: School, seconds: number, rand = seeded()) => {
   for (let t = 0; t < seconds; t += 1 / 60) step(s, 1 / 60, rand);
 };
@@ -157,57 +157,75 @@ it('pulls the school back inside when the screen shrinks', () => {
   }
 });
 
-describe("a phone's drifting school (02/10/2026, after chimai.io)", () => {
-  // The same phone screen and seeds for both: how often each rolls over, how fast it goes.
+describe("a phone's school (02/10/2026): boids, each circling its own way round", () => {
+  // The same phone screen and seeds for a computer's school and a phone's.
   const watch = (calm: boolean) => {
-    let rolls = 0, speed = 0, samples = 0, n = 0;
+    let speed = 0, samples = 0, n = 0, ownWay = 0, otherWay = 0;
     for (const seed of [1, 2, 3]) {
       const s = createSchool(schoolSize(390, calm), 390, 700, seeded(seed), calm ? CALM : TUNING);
       n = s.dolphins.length;
-      const face = s.dolphins.map((d) => d.face);
+      const prev = s.dolphins.map((d) => Math.atan2(d.vy, d.vx));
       const rand = seeded(seed + 9);
       for (let i = 0; i < 60 * 30; i++) {
         step(s, 1 / 30, rand);
         s.dolphins.forEach((d, j) => {
-          if (d.face !== face[j]) { rolls++; face[j] = d.face; }
+          const h = Math.atan2(d.vy, d.vx);
+          let dh = h - prev[j]!;
+          while (dh > Math.PI) dh -= 2 * Math.PI;
+          while (dh < -Math.PI) dh += 2 * Math.PI;
+          prev[j] = h;
+          if (dh * d.loop > 0.002) ownWay++;
+          else if (dh * d.loop < -0.002) otherWay++;
           speed += Math.hypot(d.vx, d.vy);
           samples++;
         });
       }
     }
-    return { n, rollsPerMinute: rolls / 3 / n, speed: speed / samples };
+    return { n, speed: speed / samples, ownWay: ownWay / samples, otherWay: otherWay / samples };
   };
 
-  it("is slower and rolls over far less than a computer's school on the same screen", () => {
+  it('is a smaller, slower school', () => {
     const before = watch(false), calm = watch(true);
-    expect(calm.speed).toBeLessThan(before.speed * 0.8);
-    expect(calm.rollsPerMinute).toBeLessThan(before.rollsPerMinute / 2);
+    expect(calm.n).toBeLessThan(before.n);
+    expect(calm.speed).toBeLessThan(before.speed * 0.7);
   });
 
-  it('never goes faster than its cruise, and leaves an edge to come back on the other side', () => {
-    const s = createSchool(1, 390, 700, seeded(), CALM);
-    const d = s.dolphins[0]!;
-    d.x = 388; d.y = 350; d.vx = CALM.cruise * 60; d.vy = 0;
-    s.groups.forEach((g) => { g.x = 389; g.y = 350; g.heading = 0; g.base = 0; });
-    let wrapped = false;
-    for (let i = 0; i < 120; i++) {
-      const before = d.x;
-      step(s, 1 / 30, () => 0.5);
-      if (d.x < before - 100) wrapped = true;
-      expect(Math.hypot(d.vx, d.vy)).toBeLessThanOrEqual(CALM.cruise * 60 + 1e-6);
+  it('turns its own way round most of the time: it swims in circles', () => {
+    const calm = watch(true);
+    expect(calm.ownWay).toBeGreaterThan(0.6);
+    expect(calm.ownWay).toBeGreaterThan(calm.otherWay * 2);
+  });
+
+  it('circles the way its body arches: clockwise when it heads right, the other way when left', () => {
+    const right = createSchool(40, 390, 700, seeded(2), CALM).dolphins;
+    right.forEach((d) => expect(d.loop).toBe(d.face));
+  });
+
+  it('never jerks its head round, and swims where its head points', () => {
+    const wrap = (a: number) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+    let worstChange = 0, worstSlide = 0;
+    for (const seed of [1, 2, 3]) {
+      const s = createSchool(schoolSize(390, true), 390, 700, seeded(seed), CALM);
+      const last = s.dolphins.map((d) => d.angle), lastTurn = s.dolphins.map(() => 0);
+      const rand = seeded(seed + 3);
+      for (let i = 0; i < 60 * 30; i++) {
+        step(s, 1 / 30, rand);
+        s.dolphins.forEach((d, j) => {
+          const t = wrap(d.angle - last[j]!);
+          if (i > 0) worstChange = Math.max(worstChange, Math.abs(t - lastTurn[j]!));
+          worstSlide = Math.max(worstSlide, Math.abs(wrap(Math.atan2(d.vy, d.vx) - d.angle)));
+          last[j] = d.angle;
+          lastTurn[j] = t;
+        });
+      }
     }
-    expect(wrapped).toBe(true);
+    // Its turn changes by well under a degree from one frame to the next.
+    expect(worstChange).toBeLessThan((0.5 * Math.PI) / 180);
+    expect(worstSlide).toBeLessThan(1e-9);
   });
 
-  it('keeps each swimmer near its group as the groups wander', () => {
-    const s = createSchool(12, 390, 700, seeded(8), CALM);
-    for (let i = 0; i < 60 * 20; i++) step(s, 1 / 30, seeded(i));
-    expect(s.groups).toHaveLength(3);
-    const near = s.dolphins.filter((d, i) => {
-      const g = s.groups[i % 3]!;
-      return Math.hypot(d.x - g.x, d.y - g.y) < 200;
-    }).length;
-    expect(near).toBeGreaterThanOrEqual(8);
+  it("leaves a computer's school as it was: no circling", () => {
+    expect(TUNING.curl).toBe(0);
   });
 });
 
