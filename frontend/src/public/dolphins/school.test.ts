@@ -25,9 +25,6 @@ describe('the school', () => {
   it('is smaller on narrow screens', () => {
     expect(schoolSize(390)).toBeLessThan(schoolSize(800));
     expect(schoolSize(800)).toBeLessThan(schoolSize(1440));
-    // A computer keeps the first school; a phone a lighter one, never a bigger one.
-    expect([schoolSize(390), schoolSize(800), schoolSize(1440)]).toEqual([22, 34, 50]);
-    expect([schoolSize(390, true), schoolSize(800, true), schoolSize(1440, true)]).toEqual([14, 30, 50]);
   });
 
   it('keeps every dolphin between the slowest and the fastest speed', () => {

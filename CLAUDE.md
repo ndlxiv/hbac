@@ -828,12 +828,12 @@ Plus Jakarta Sans for headings, the wordmark and figures (`.club-site :where(h1â
 **The school of dolphins (Plan AP, 30/09/2026).** Behind the home page's first screen a
 school of the logo's dolphin (the vector shape, `public/dolphins/shape.ts`) swims on a
 canvas, after chimai.io: boids, parting round a moving pointer, circling one left still,
-scattering with bubbles the moment a button goes down (every device with a mouse or a trackpad, touch-screen laptops included, `(any-hover: hover) and (any-pointer: fine)`; rolled back to the first behaviour on 02/10/2026) (on phones it only swims: no touch answers, 14 of them,
-30 fps, 1.5Ã— pixels, and it keeps swimming while the page scrolls; its canvas only grows in height
-there, since Safari's toolbar changes the screen's height and a resized canvas is a cleared one) (`dolphins/school.ts`, pure and tested). A swimmer turns at a limited rate
+scattering with bubbles on a press or tap (`dolphins/school.ts`, pure and tested). A swimmer turns at a limited rate
 and rolls over gradually past a margin, so none flickers or snaps round. It
 loads apart (~3 KB), takes no pointer events, runs only while the first screen is on
-screen and the tab shown, and holds still under reduced motion.
+screen and the tab shown, and holds still under reduced motion. The same on every
+device: the phone-only versions of 01/10/2026 (a lighter school, no answer to touch)
+were rolled back on 02/10/2026, at the user's request, to this first one.
 
 ### Writing articles (Plan X5)
 
