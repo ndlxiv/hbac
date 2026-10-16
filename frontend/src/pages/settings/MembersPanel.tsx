@@ -19,6 +19,7 @@ import { LeaveSheet } from './LeaveSheet';
 import { MemberBulkBar } from './MemberBulkBar';
 import { DEFAULT_QUERY, STATE_LABEL, readQuery, stateOf, tableRows, writeQuery, type MemberState, type SortKey, type TableQuery } from './member-table';
 import { RoleAssignSheet } from './RoleAssignSheet';
+import { useModal } from '../../hooks/use-modal';
 
 interface Props {
   members: Member[];
@@ -127,6 +128,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
   const [newMember, setNewMember] = useState({ fullName: '', email: '' });
   const [adding, setAdding] = useState(false);
   const [actionMember, setActionMember] = useState<Member | null>(null);
+  const actionRef = useModal<HTMLDivElement>(() => setActionMember(null), actionMember !== null);
   const [rolesFor, setRolesFor] = useState<Member | null>(null);
   const [leaving, setLeaving] = useState<Member | null>(null);
   const [importing, setImporting] = useState(false);
@@ -472,7 +474,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
           return (
             <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
               <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={() => setActionMember(null)} />
-              <div role="dialog" aria-label={`Thao tác với ${m.fullName}`} className="modal-in relative w-full max-w-sm rounded-t-3xl bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+              <div ref={actionRef} role="dialog" aria-modal="true" aria-label={`Thao tác với ${m.fullName}`} className="modal-in relative w-full max-w-sm rounded-t-3xl bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
                 <div className="flex items-center gap-3 border-b border-slate-100 px-3 py-3 dark:border-navy-700">
                   <Avatar name={m.fullName} url={m.avatarUrl} className="h-10 w-10 text-sm" />
                   <div className="min-w-0">

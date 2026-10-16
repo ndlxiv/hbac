@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Loader2, Mail } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useEmailAnnouncement } from '../../services/queries';
 import { qk } from '../../services/keys';
+import { useModal } from '../../hooks/use-modal';
 
 /**
  * Sends an announcement's email in rounds and shows how far it got. Each round
@@ -12,6 +13,7 @@ import { qk } from '../../services/keys';
  * pending for "Gửi tiếp email".
  */
 export function EmailProgressDialog({ announcement, onClose }: { announcement: Announcement; onClose: () => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const round = useEmailAnnouncement();
   const qc = useQueryClient();
   const [state, setState] = useState<EmailRound | null>(null);
@@ -49,7 +51,7 @@ export function EmailProgressDialog({ announcement, onClose }: { announcement: A
   return (
     <div className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={running ? undefined : onClose} />
-      <div role="dialog" aria-label="Gửi email thông báo" data-testid="email-progress" className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl dark:bg-navy-800">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Gửi email thông báo" data-testid="email-progress" className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl dark:bg-navy-800">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
             {running ? <Loader2 size={20} className="animate-spin" /> : state?.stopped || error ? <AlertTriangle size={20} /> : <CheckCircle2 size={20} />}

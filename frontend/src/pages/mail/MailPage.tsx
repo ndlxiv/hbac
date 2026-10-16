@@ -14,6 +14,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCampaignAction, useCampaigns, useCreateCampaign, useMailTemplates } from '../../services/mail-queries';
 import { Spinner } from '../../components/ui/Spinner';
+import { useModal } from '../../hooks/use-modal';
 
 export const STATUS_LABEL: Record<CampaignStatus, string> = { draft: 'Nháp', sending: 'Đang gửi', paused: 'Tạm dừng', done: 'Đã gửi' };
 export const STATUS_CLASS: Record<CampaignStatus, string> = {
@@ -26,6 +27,7 @@ export const STATUS_CLASS: Record<CampaignStatus, string> = {
 
 /** A new campaign from one of the club's templates (Plan AM, kept in Mẫu mail), or blank: each a card showing what it says (Plan AW). */
 function NewCampaign({ onClose }: { onClose: () => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const navigate = useNavigate();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -36,11 +38,6 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const club = useAppData().data?.settings.configs.find((x) => x.key === 'CLUB_NAME')?.value?.toString() || 'HBAC';
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const submit = async () => {
     const p = preset === 'blank' ? null : (templates?.find((t) => t.id === preset) ?? null);
@@ -61,7 +58,7 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
   ];
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Tạo đợt gửi">
+    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Tạo đợt gửi">
       <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={onClose} />
       <form
         onSubmit={(e) => { e.preventDefault(); void submit(); }}

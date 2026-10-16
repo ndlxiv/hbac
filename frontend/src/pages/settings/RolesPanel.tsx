@@ -8,6 +8,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCreateRole, useDeleteRole, useRoles, useUpdateRole } from '../../services/queries';
 import { grantBlockedReason, permissionGroups } from './role-grant';
 import * as ui from '../../components/ui/styles';
+import { useModal } from '../../hooks/use-modal';
 
 const INPUT = ui.field;
 
@@ -128,6 +129,7 @@ export function RolesPanel() {
 }
 
 function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: readonly Permission[]; onClose: () => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const create = useCreateRole();
@@ -164,7 +166,7 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
       <div
-        role="dialog"
+        ref={dialogRef} role="dialog" aria-modal="true"
         aria-label={role ? `Sửa vai trò ${role.name}` : 'Tạo vai trò'}
         className="modal-in relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl"
       >

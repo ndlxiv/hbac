@@ -9,6 +9,7 @@ import { fold } from '../members/directory-filter';
 import { useAppData, useTeamAdmin } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
 import { Spinner } from '../../components/ui/Spinner';
+import { useModal } from '../../hooks/use-modal';
 
 /** null = closed, 'new' = creating, a team = editing it. */
 type Editing = null | 'new' | Team;
@@ -178,6 +179,7 @@ export function TeamsPanel() {
 }
 
 function TeamEditor({ team, nextOrder, onClose }: { team: Team | null; nextOrder: number; onClose: () => void }) {
+  const dialogRef = useModal<HTMLFormElement>(onClose);
   const admin = useTeamAdmin();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -204,7 +206,7 @@ function TeamEditor({ team, nextOrder, onClose }: { team: Team | null; nextOrder
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
       <form
-        role="dialog"
+        ref={dialogRef} role="dialog" aria-modal="true"
         aria-label={team ? 'Sửa ban' : 'Tạo ban'}
         onSubmit={(e) => {
           e.preventDefault();
@@ -232,6 +234,7 @@ function TeamEditor({ team, nextOrder, onClose }: { team: Team | null; nextOrder
 
 /** Current members, searchable; picking someone in another ban moves them (one ban each). */
 function AddPeople({ team, members, onClose }: { team: Team; members: Member[]; onClose: () => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const admin = useTeamAdmin();
   const { data: appData } = useAppData();
   const toast = useToast();
@@ -270,7 +273,7 @@ function AddPeople({ team, members, onClose }: { team: Team; members: Member[]; 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div role="dialog" aria-label={`Thêm người vào ban ${team.name}`} className="modal-in relative flex max-h-[85dvh] w-full max-w-md flex-col gap-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Thêm người vào ban ${team.name}`} className="modal-in relative flex max-h-[85dvh] w-full max-w-md flex-col gap-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
         <div className="flex items-center justify-between gap-2">
           <p className="font-bold text-slate-800 dark:text-slate-100">Thêm người vào ban {team.name}</p>
           <button type="button" onClick={onClose} aria-label="Đóng" className={ui.iconButton}><X size={16} /></button>

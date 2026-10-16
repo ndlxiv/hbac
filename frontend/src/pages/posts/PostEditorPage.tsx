@@ -29,6 +29,7 @@ const Preview = memo(PostPreview);
 import { useImageUploader } from './use-image-uploader';
 import { Spinner } from '../../components/ui/Spinner';
 import { Tabs } from '../../components/ui/Tabs';
+import { useModal } from '../../hooks/use-modal';
 
 const CATEGORIES: PostCategory[] = ['tin-tuc', 'thong-bao', 'su-kien'];
 const EXCERPT_MAX = 400;
@@ -69,8 +70,9 @@ const whenLabel = (iso: string) => {
 const vnTomorrow = () => new Date(Date.now() + 7 * 3600_000 + 86_400_000).toISOString().slice(0, 10);
 
 function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4" role="dialog" aria-label={title}>
+    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4" ref={dialogRef} role="dialog" aria-modal="true" aria-label={title}>
       <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={onClose} />
       <div className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
         <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">{title}</h3>
@@ -698,13 +700,9 @@ export function PostEditorPage() {
  * it as visitors see it. "Ở lại" keeps the editor open for a correction.
  */
 function PublishedDialog({ slug, title, onView, onList, onClose }: { slug: string; title: string; onView: () => void; onList: () => void; onClose: () => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const toast = useToast();
   const url = `${window.location.origin}${publicPaths.news}/${slug}`;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
@@ -716,7 +714,7 @@ function PublishedDialog({ slug, title, onView, onList, onClose }: { slug: strin
   return (
     <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-labelledby="published-title" data-testid="published-dialog"
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="published-title" data-testid="published-dialog"
         className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
         <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
           <CheckCircle2 size={26} />

@@ -10,6 +10,7 @@ import { fold } from '../members/directory-filter';
 import { Avatar } from '../../components/ui/Avatar';
 import { projectMeta } from './task-board';
 import * as ui from '../../components/ui/styles';
+import { useModal } from '../../hooks/use-modal';
 
 const FIELD = ui.field;
 const LABEL = ui.label;
@@ -60,6 +61,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
   onClose: () => void;
   onSaved?: (p: Project) => void;
 }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const { member } = useAuth();
   const { data: appData, dataUpdatedAt } = useAppData();
   // A reload shows the tab's copy of the app data while it is read again (Plan AU 1):
@@ -82,11 +84,6 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
   );
   const [q, setQ] = useState('');
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   // Current club members, plus anyone already in the project.
   const people = useMemo(() => {
@@ -170,7 +167,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
     <div className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
       <div
-        role="dialog"
+        ref={dialogRef} role="dialog"
         aria-modal="true"
         aria-label={project ? project.name : 'Tạo dự án'}
         data-testid="project-editor"

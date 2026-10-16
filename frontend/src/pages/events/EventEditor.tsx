@@ -6,12 +6,14 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useSaveEvent } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
+import { useModal } from '../../hooks/use-modal';
 
 const FIELD = ui.field;
 const LABEL = ui.label;
 
 /** Create an event (event = null) or edit one. */
 export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | null; onClose: () => void; onSaved?: (e: ClubEvent) => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const save = useSaveEvent();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -41,7 +43,7 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
     <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
       <div
-        role="dialog"
+        ref={dialogRef} role="dialog" aria-modal="true"
         aria-label={event ? `Sửa ${event.title}` : 'Tạo sự kiện'}
         className="modal-in relative flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800"
       >

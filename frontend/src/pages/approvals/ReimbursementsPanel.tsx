@@ -7,6 +7,7 @@ import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMarkReimbursed, useReimbursements } from '../../services/queries';
+import { useModal } from '../../hooks/use-modal';
 
 const money = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
 
@@ -24,6 +25,7 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
   const handleAuthError = useAuthGuard();
   const [busy, setBusy] = useState<number | null>(null);
   const [qr, setQr] = useState<Reimbursement | null>(null);
+  const qrRef = useModal<HTMLDivElement>(() => setQr(null), qr !== null);
   const isAdmin = member?.roles.some((r) => r.isSystem) ?? false;
   const list = data ?? [];
 
@@ -110,7 +112,7 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
         );
       })}
       {qr && (
-        <div role="dialog" aria-label="Mã QR" onClick={() => setQr(null)} className="overlay-in fixed inset-0 z-[160] grid cursor-zoom-out place-items-center bg-navy-950/85 p-4">
+        <div ref={qrRef} role="dialog" aria-modal="true" aria-label="Mã QR" onClick={() => setQr(null)} className="overlay-in fixed inset-0 z-[160] grid cursor-zoom-out place-items-center bg-navy-950/85 p-4">
           <div className="rounded-2xl bg-white p-3 text-center shadow-2xl">
             <img src={qr.qrUrl} alt={`QR chuyển khoản cho ${qr.requesterName}`} className="h-[min(80vw,24rem)] w-[min(80vw,24rem)] object-contain" />
             <p className="mt-2 text-sm font-bold text-slate-800">{qr.requesterName} · {money(qr.amount)}</p>

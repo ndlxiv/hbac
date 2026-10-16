@@ -8,6 +8,7 @@ import { fold } from '../members/directory-filter';
 import { useBanksAdmin, useCreateBank, useDeleteBank, useUpdateBank } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
 import { Spinner } from '../../components/ui/Spinner';
+import { useModal } from '../../hooks/use-modal';
 
 const FIELD = ui.field;
 
@@ -125,6 +126,7 @@ export function BanksPanel() {
 }
 
 function BankEditor({ bank, onClose }: { bank: BankAdminRow | null; onClose: () => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const create = useCreateBank();
   const update = useUpdateBank();
   const toast = useToast();
@@ -146,7 +148,7 @@ function BankEditor({ bank, onClose }: { bank: BankAdminRow | null; onClose: () 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div role="dialog" aria-label={bank ? `Sửa ngân hàng ${bank.code}` : 'Thêm ngân hàng'} className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={bank ? `Sửa ngân hàng ${bank.code}` : 'Thêm ngân hàng'} className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
         <div className="flex items-center justify-between">
           <p className="font-bold text-slate-800 dark:text-slate-100">{bank ? `Sửa ${bank.code}` : 'Thêm ngân hàng'}</p>
           <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">

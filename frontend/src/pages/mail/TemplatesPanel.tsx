@@ -13,6 +13,7 @@ import { useAppData } from '../../services/queries';
 import { MailStyleFields } from './MailStyleFields';
 import * as ui from '../../components/ui/styles';
 import { Spinner } from '../../components/ui/Spinner';
+import { useModal } from '../../hooks/use-modal';
 
 /**
  * The club's mail templates (Plan AM): what a campaign or a form's
@@ -104,6 +105,7 @@ export function TemplatesPanel() {
  * frame (Plan AY, 16/10/2026); Markdown, as before, stays a choice.
  */
 export function TemplateEditor({ template, initial, onClose }: { template: MailTemplate | null; initial?: { subject: string; body: string; style?: MailStyle; format?: MailFormat }; onClose: () => void }) {
+  const dialogRef = useModal<HTMLFormElement>(onClose);
   const save = useSaveMailTemplate();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -130,7 +132,7 @@ export function TemplateEditor({ template, initial, onClose }: { template: MailT
     <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={onClose} />
       <form
-        role="dialog"
+        ref={dialogRef} role="dialog" aria-modal="true"
         aria-label={template ? 'Sửa mẫu mail' : 'Tạo mẫu mail'}
         onSubmit={(e) => {
           e.preventDefault();

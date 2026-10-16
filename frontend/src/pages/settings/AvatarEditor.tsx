@@ -10,6 +10,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { MAX_ZOOM, MIN_ZOOM, clampOffset, cropRect, scaleFor, zoomTo, type Offset } from '../../lib/avatar';
 import { decodeImage, isImageFile } from '../../lib/image-decode';
 import { useSetMyAvatar } from '../../services/queries';
+import { useModal } from '../../hooks/use-modal';
 
 /** Side of the crop viewport on screen, in CSS pixels. */
 const VIEW = 240;
@@ -45,6 +46,7 @@ async function render(p: Picked, zoom: number, offset: Offset): Promise<Blob> {
  * circle, zoom with the slider or the wheel, save. Only ever the caller's own.
  */
 export function AvatarEditor({ onClose }: { onClose: () => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const { member } = useAuth();
   const save = useSetMyAvatar();
   const toast = useToast();
@@ -190,7 +192,7 @@ export function AvatarEditor({ onClose }: { onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={busy ? undefined : onClose} />
-      <div role="dialog" aria-label="Ảnh đại diện" className="modal-in relative w-full max-w-sm space-y-4 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Ảnh đại diện" className="modal-in relative w-full max-w-sm space-y-4 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
         <p className="font-bold text-slate-800 dark:text-slate-100">Ảnh đại diện</p>
 
         <div className="flex justify-center">

@@ -8,6 +8,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { copyToClipboard } from '../../lib/format';
 import { useDeleteMedia, useMedia } from '../../services/queries';
 import { useImageUploader } from './use-image-uploader';
+import { useModal } from '../../hooks/use-modal';
 
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -16,6 +17,7 @@ const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} M
  * from the editor with `onPick` to choose one.
  */
 export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?: (m: MediaItem) => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const { data: items, isPending } = useMedia();
   // Someone who only edits the public pages (site.manage) picks and uploads, but
   // removing from the library stays with article editors (Plan AN).
@@ -69,7 +71,7 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
     <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
       <div
-        role="dialog"
+        ref={dialogRef} role="dialog" aria-modal="true"
         aria-label="Thư viện ảnh"
         className="modal-in relative flex max-h-[90vh] w-full max-w-3xl flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl"
       >

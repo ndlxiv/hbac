@@ -22,6 +22,7 @@ import { AssigneesField, DescriptionField, DueField, LinksField, PriorityField, 
 import { useTaskAccess, useTaskMover } from './use-task-mover';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import * as ui from '../../components/ui/styles';
+import { useModal } from '../../hooks/use-modal';
 
 /** The moves offered as buttons, per column, before the rules filter them for this member. */
 const ACTIONS: Record<TaskStatus, Array<{ to: TaskStatus; label: string; icon: LucideIcon; primary?: boolean }>> = {
@@ -186,21 +187,17 @@ const SECTION = 'mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 d
 
 /** One task: details, links, the moves this member may make, and the timeline with a comment box. */
 export function TaskDialog({ id, onClose }: { id: number; onClose: () => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const { data, isPending, isError } = useTask(id);
   const { data: board } = useTasks();
   const project = board?.projects?.find((p) => p.id === data?.task.projectId) ?? null;
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
       <div
-        role="dialog"
+        ref={dialogRef} role="dialog"
         aria-modal="true"
         aria-label={data?.task.title ?? 'Task'}
         data-testid="task-dialog"

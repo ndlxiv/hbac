@@ -9,6 +9,7 @@ import { useAppData, useAvatarOf, useBillAction, useBillDetail, useCancelBill, u
 import { BillReceipts } from './Receipts';
 import * as ui from '../../components/ui/styles';
 import { Avatar } from '../../components/ui/Avatar';
+import { useModal } from '../../hooks/use-modal';
 
 const STATUS_CHIP: Record<string, { label: string; cls: string }> = {
   PENDING_APPROVAL: { label: 'Chờ duyệt', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
@@ -35,6 +36,7 @@ const FIELD = ui.field;
 const money = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
 
 export function BillDetailModal({ billId, onClose }: { billId: number; onClose: () => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const { data: bill, isPending } = useBillDetail(billId);
   const { data: appData } = useAppData();
   const avatarOf = useAvatarOf();
@@ -162,7 +164,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/50 backdrop-blur-sm" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label={`Bill #${billId}`} className="modal-in relative flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Bill #${billId}`} className="modal-in relative flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
         <div className="flex items-start justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           <div className="min-w-0">
             <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Bill #{billId}</h3>

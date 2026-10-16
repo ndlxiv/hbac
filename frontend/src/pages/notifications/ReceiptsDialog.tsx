@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { fold } from '../members/directory-filter';
 import { useAnnouncementReceipts } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
+import { useModal } from '../../hooks/use-modal';
 
 type Tab = 'read' | 'unread';
 
@@ -20,15 +21,11 @@ function vnStamp(iso: string): string {
 
 /** Who has read one announcement and who has not, for its sender. */
 export function ReceiptsDialog({ announcement, onClose }: { announcement: Announcement; onClose: () => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const { data, isPending } = useAnnouncementReceipts(announcement.id);
   const [tab, setTab] = useState<Tab>('read');
   const [q, setQ] = useState('');
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   const rows = useMemo(() => {
     const list = (tab === 'read' ? data?.read : data?.unread) ?? [];
@@ -53,7 +50,7 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
     <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
       <div
-        role="dialog"
+        ref={dialogRef} role="dialog" aria-modal="true"
         aria-label={`Ai đã đọc: ${announcement.title}`}
         data-testid="receipts-dialog"
         className="modal-in relative flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800"

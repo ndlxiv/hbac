@@ -6,6 +6,7 @@ import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAppData, useMemberAdmin, useRoles, useTeamAdmin } from '../../services/queries';
+import { useModal } from '../../hooks/use-modal';
 
 interface Outcome {
   fullName: string;
@@ -175,6 +176,7 @@ export function MemberBulkBar({ selected, onClear }: { selected: Member[]; onCle
     { key: 'lock', icon: XCircle, label: 'Khoá', onClick: () => void lock(), danger: true },
   ];
   const [sheet, setSheet] = useState(false);
+  const sheetRef = useModal<HTMLDivElement>(() => setSheet(false), sheet);
   const button = `${ui.button.secondarySm} whitespace-nowrap !px-2.5`;
   return (
     <>
@@ -199,7 +201,7 @@ export function MemberBulkBar({ selected, onClear }: { selected: Member[]; onCle
       {sheet && (
         <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
           <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={() => setSheet(false)} />
-          <div role="dialog" aria-label={`Thao tác với ${n} người`} className="modal-in relative w-full max-w-sm rounded-t-3xl bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+          <div ref={sheetRef} role="dialog" aria-modal="true" aria-label={`Thao tác với ${n} người`} className="modal-in relative w-full max-w-sm rounded-t-3xl bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
             <p className="border-b border-slate-100 px-3 py-3 font-bold text-slate-800 dark:border-navy-700 dark:text-slate-100">Thao tác với {n} người đã chọn</p>
             <div className="space-y-0.5 p-1">
               {actions.map((a) => (
@@ -231,13 +233,14 @@ export function MemberBulkBar({ selected, onClear }: { selected: Member[]; onCle
 }
 
 function RolePickSheet({ mode, count, onPick, onClose }: { mode: 'add' | 'remove'; count: number; onPick: (id: number, name: string) => void; onClose: () => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const { data: roles, isPending } = useRoles();
   const [picked, setPicked] = useState<number | null>(null);
   const role = roles?.find((r) => r.id === picked);
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div role="dialog" aria-label={mode === 'add' ? 'Thêm vai trò' : 'Gỡ vai trò'} className="modal-in relative w-full max-w-sm space-y-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={mode === 'add' ? 'Thêm vai trò' : 'Gỡ vai trò'} className="modal-in relative w-full max-w-sm space-y-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
         <p className="font-bold text-slate-800 dark:text-slate-100">{mode === 'add' ? `Thêm vai trò cho ${count} người` : `Gỡ vai trò khỏi ${count} người`}</p>
         {isPending ? (
           <Loader2 size={20} className="mx-auto animate-spin text-brand-700 dark:text-brand-300" />
@@ -266,13 +269,14 @@ function RolePickSheet({ mode, count, onPick, onClose }: { mode: 'add' | 'remove
 }
 
 function TeamPickSheet({ count, onPick, onClose }: { count: number; onPick: (id: number, name: string) => void; onClose: () => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const teams = (useAppData().data?.teams ?? []).filter((t) => !t.archivedAt);
   const [picked, setPicked] = useState<number | null>(null);
   const team = teams.find((t) => t.id === picked);
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div role="dialog" aria-label="Chuyển vào ban" className="modal-in relative w-full max-w-sm space-y-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Chuyển vào ban" className="modal-in relative w-full max-w-sm space-y-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
         <p className="font-bold text-slate-800 dark:text-slate-100">Chuyển {count} người vào ban</p>
         <div className="max-h-72 space-y-1 overflow-y-auto" role="radiogroup">
           {teams.map((t) => (
@@ -293,11 +297,12 @@ function TeamPickSheet({ count, onPick, onClose }: { count: number; onPick: (id:
 }
 
 function RunDialog({ run, onClose }: { run: Run; onClose: () => void }) {
+  const dialogRef = useModal<HTMLDivElement>(run.running ? undefined : onClose);
   const ok = run.done - run.failures.length;
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={run.running ? undefined : onClose} />
-      <div role="dialog" aria-label={run.title} aria-busy={run.running} className="modal-in relative w-full max-w-md space-y-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl" data-testid="bulk-run">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={run.title} aria-busy={run.running} className="modal-in relative w-full max-w-md space-y-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl" data-testid="bulk-run">
         <p className="font-bold text-slate-800 dark:text-slate-100">{run.title}</p>
         <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700">
           <div className="h-full rounded-full bg-brand-500 transition-all" style={{ width: `${run.total ? (run.done / run.total) * 100 : 100}%` }} />

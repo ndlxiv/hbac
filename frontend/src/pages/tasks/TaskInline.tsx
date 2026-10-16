@@ -7,6 +7,7 @@ import { useAppData, useSaveTask } from '../../services/queries';
 import { fold } from '../members/directory-filter';
 import { TaskLinkRow } from './TaskBits';
 import * as ui from '../../components/ui/styles';
+import { useModal } from '../../hooks/use-modal';
 
 /**
  * Editing a task where it is shown (Plan AT 2), instead of a second dialog on
@@ -185,6 +186,7 @@ export function AssigneesField({ task, project, editable, patch, saving, childre
   const { data: appData } = useAppData();
   const toast = useToast();
   const [chosen, setChosen] = useState<string[] | null>(null);
+  const chosenRef = useModal<HTMLDivElement>(() => setChosen(null), chosen !== null);
   const [q, setQ] = useState('');
   const root = useRef<HTMLDivElement>(null);
   const people = useMemo(() => {
@@ -227,7 +229,7 @@ export function AssigneesField({ task, project, editable, patch, saving, childre
       </Editable>
       {chosen !== null && (
         <div
-          role="dialog"
+          ref={chosenRef} role="dialog" aria-modal="true"
           aria-label="Chọn người được giao"
           onKeyDown={(e) => {
             if (e.key === 'Escape') {

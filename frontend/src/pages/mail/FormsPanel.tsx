@@ -12,6 +12,7 @@ import { useCheckSheet, useGoogleStatus, useMailFormAction, useMailForms, useMai
 import { Spinner } from '../../components/ui/Spinner';
 import { useAppData } from '../../services/queries';
 import { FormatSwitch, HtmlBodyEditor } from './MailBodyHtml';
+import { useModal } from '../../hooks/use-modal';
 
 const when = (iso: string | null) => {
   const m = iso && /^\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
@@ -54,6 +55,7 @@ const EMPTY: MailFormInput = {
 };
 
 function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const check = useCheckSheet();
@@ -92,7 +94,7 @@ function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => v
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4" role="dialog" aria-label={form ? 'Sửa form' : 'Thêm form'}>
+    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4" ref={dialogRef} role="dialog" aria-modal="true" aria-label={form ? 'Sửa form' : 'Thêm form'}>
       <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={onClose} />
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }}
         className="modal-in relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl">

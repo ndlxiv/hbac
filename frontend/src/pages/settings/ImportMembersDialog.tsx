@@ -7,6 +7,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { downloadCsv } from '../../lib/csv';
 import { useMemberAdmin } from '../../services/queries';
 import { CSV_HEADERS, CSV_TEMPLATE_ROWS, parseMemberCsv, type CsvResult } from './member-csv';
+import { useModal } from '../../hooks/use-modal';
 
 /**
  * Adding a list of new members from a CSV file (Plan AG): two columns, "Họ và
@@ -20,6 +21,7 @@ export function ImportMembersDialog({ members, onClose, onAdded }: {
   onClose: () => void;
   onAdded: (result: ImportMembersResult) => void;
 }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const admin = useMemberAdmin();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -63,7 +65,7 @@ export function ImportMembersDialog({ members, onClose, onAdded }: {
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={busy ? undefined : onClose} />
       <div
-        role="dialog"
+        ref={dialogRef} role="dialog" aria-modal="true"
         aria-label="Nhập thành viên từ file CSV"
         className="modal-in relative flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl"
         data-testid="import-dialog"

@@ -6,6 +6,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useRoles, useSetMemberRoles } from '../../services/queries';
 import { grantBlockedReason } from './role-grant';
+import { useModal } from '../../hooks/use-modal';
 
 /**
  * Pick the roles one member holds.
@@ -15,6 +16,7 @@ import { grantBlockedReason } from './role-grant';
  * as firmly as granting it.
  */
 export function RoleAssignSheet({ member, onClose }: { member: Member; onClose: () => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const { member: me } = useAuth();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -46,7 +48,7 @@ export function RoleAssignSheet({ member, onClose }: { member: Member; onClose: 
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
       <div
-        role="dialog"
+        ref={dialogRef} role="dialog" aria-modal="true"
         aria-label={`Vai trò của ${member.fullName}`}
         className="modal-in relative flex max-h-[85vh] w-full max-w-md flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl"
       >

@@ -4,6 +4,7 @@ import { Avatar } from '../../components/ui/Avatar';
 import * as ui from '../../components/ui/styles';
 import { formatVnd } from './bill-form';
 import { LocalImage } from './Receipts';
+import { useModal } from '../../hooks/use-modal';
 
 export interface ReviewPerson {
   memberId: string;
@@ -38,21 +39,17 @@ const dayText = (iso: string) => {
 export function BillReview(p: BillReviewProps) {
   const confirmRef = useRef<HTMLButtonElement>(null);
   const { busy, onCancel } = p;
+  const dialogRef = useModal<HTMLDivElement>(busy ? undefined : onCancel);
 
   useEffect(() => {
     confirmRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) onCancel();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [busy, onCancel]);
+  }, []);
 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={busy ? undefined : onCancel} />
       <div
-        role="dialog"
+        ref={dialogRef} role="dialog"
         aria-modal="true"
         aria-labelledby="bill-review-title"
         className="modal-in relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl"

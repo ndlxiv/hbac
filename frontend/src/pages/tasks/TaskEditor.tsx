@@ -6,6 +6,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useSaveTask } from '../../services/queries';
 import { fold } from '../members/directory-filter';
 import * as ui from '../../components/ui/styles';
+import { useModal } from '../../hooks/use-modal';
 
 const FIELD = ui.field;
 const LABEL = ui.label;
@@ -18,6 +19,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
   onClose: () => void;
   onSaved?: (t: Task) => void;
 }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
   const save = useSaveTask();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -66,7 +68,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
     <div className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
       <div
-        role="dialog"
+        ref={dialogRef} role="dialog"
         aria-modal="true"
         aria-label={task ? `Sửa ${task.title}` : 'Tạo task'}
         data-testid="task-editor"

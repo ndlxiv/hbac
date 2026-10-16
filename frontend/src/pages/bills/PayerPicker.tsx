@@ -5,6 +5,7 @@ import { Avatar } from '../../components/ui/Avatar';
 import * as ui from '../../components/ui/styles';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { fold } from '../members/directory-filter';
+import { useModal } from '../../hooks/use-modal';
 
 /**
  * Who advanced the money (Plan AX): the whole name with its picture, a search
@@ -25,6 +26,7 @@ export function PayerPicker({ id, people, ready, value, me, onChange }: {
   const root = useRef<HTMLDivElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const wide = useMediaQuery('(min-width: 640px)');
+  const sheetRef = useModal<HTMLDivElement>(() => setOpen(false), open && !wide);
   const current = people.find((m) => m.memberId === value);
 
   const list = useMemo(() => {
@@ -138,7 +140,7 @@ export function PayerPicker({ id, people, ready, value, me, onChange }: {
       {open && !wide && (
         <div className="fixed inset-0 z-[120] flex items-end">
           <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={() => setOpen(false)} />
-          <div role="dialog" aria-modal="true" aria-label="Chọn người ứng tiền" className="modal-in relative flex max-h-[80dvh] w-full flex-col rounded-t-3xl bg-white pb-safe shadow-2xl dark:bg-navy-800">
+          <div ref={sheetRef} role="dialog" aria-modal="true" aria-label="Chọn người ứng tiền" className="modal-in relative flex max-h-[80dvh] w-full flex-col rounded-t-3xl bg-white pb-safe shadow-2xl dark:bg-navy-800">
             <div className="flex items-center justify-between px-4 pb-1 pt-4">
               <p className="text-base font-bold text-slate-800 dark:text-slate-100">Ai đã ứng tiền?</p>
               <button type="button" onClick={() => setOpen(false)} aria-label="Đóng" className={ui.iconButton}><X size={18} /></button>

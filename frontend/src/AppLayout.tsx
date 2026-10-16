@@ -14,6 +14,7 @@ import { useSidebarState } from './routes/sidebar-state';
 import { useMyProfile, usePendingCounts, usePrefetchTasks } from './services/queries';
 import { prefetchMemberArea } from './routes/lazy-pages';
 import * as ui from './components/ui/styles';
+import { useModal } from './hooks/use-modal';
 
 /** The phone bar's four slots around "+", in order of preference among what the member can see. */
 const BAR_ORDER: NavItem['key'][] = ['portal', 'tasks', 'approvals', 'dashboard', 'events'];
@@ -54,6 +55,7 @@ export function AppLayout() {
   };
   const narrow = collapsed && !peek;
   const [showMore, setShowMore] = useState(false);
+  const moreRef = useModal<HTMLDivElement>(() => setShowMore(false), showMore);
 
   const { data: counts } = usePendingCounts();
   const { data: freshProfile } = useMyProfile();
@@ -331,7 +333,7 @@ export function AppLayout() {
         <div className="fixed inset-0 z-40 md:hidden">
           <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={() => setShowMore(false)} />
           <div
-            role="dialog"
+            ref={moreRef} role="dialog" aria-modal="true"
             aria-label="Menu"
             data-testid="mobile-menu"
             className={`modal-in absolute right-3 top-16 max-h-[calc(100dvh-5rem)] w-[min(22rem,calc(100vw-1.5rem))] overflow-y-auto ${ui.popover}`}

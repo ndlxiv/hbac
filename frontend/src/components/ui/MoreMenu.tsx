@@ -1,5 +1,5 @@
 import { MoreHorizontal, type LucideIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import * as ui from './styles';
 
 export interface MoreMenuItem {
@@ -12,58 +12,92 @@ export interface MoreMenuItem {
 
 /**
  * Actions a screen offers less often, in a "⋯" menu: away from the main ones
- * and from close (Plan AT 1, shared since Plan AW). Esc closes the menu only.
+ * and from close (Plan AT 1, shared since Plan AW). Keyboard as in the APG menu
+ * button (UX audit, 17/10/2026): opening puts focus on the first item, ↑/↓ move,
+ * Home/End jump, Esc or Tab closes; choosing or closing gives focus back to the
+ * button, so a confirmation opened from the menu returns there too. Esc closes the
+ * menu only, never the dialog it sits in.
  */
 export function MoreMenu({ items, label = 'Thêm thao tác' }: { items: MoreMenuItem[]; label?: string }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
     document.addEventListener('pointerdown', away);
+    menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not([disabled])')?.focus();
     return () => document.removeEventListener('pointerdown', away);
   }, [open]);
+
+  const close = (refocus = true) => {
+    setOpen(false);
+    if (refocus) trigger.current?.focus();
+  };
+
+  const move = (e: KeyboardEvent) => {
+    const list = [...(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ?? [])];
+    if (list.length === 0) return;
+    const i = list.indexOf(document.activeElement as HTMLButtonElement);
+    const to = { ArrowDown: (i + 1) % list.length, ArrowUp: (i - 1 + list.length) % list.length, Home: 0, End: list.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    list[to]?.focus();
+  };
+
   return (
     <div
       ref={root}
       className="relative"
-      // Esc closes the menu, not the whole dialog.
       onKeyDown={(e) => {
         if (e.key === 'Escape' && open) {
           e.stopPropagation();
-          setOpen(false);
+          e.preventDefault();
+          close();
+        } else if (e.key === 'Tab' && open) {
+          close(false);
         }
       }}
     >
       <button
+        ref={trigger}
         type="button"
         onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => {
+          if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !open) {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700 dark:hover:text-slate-200"
+        className={`${ui.iconButton} h-10 w-10`}
       >
         <MoreHorizontal size={18} />
       </button>
       {open && (
-        <div role="menu" className={`${ui.popover} absolute right-0 top-full z-20 mt-1 w-48`}>
+        <div ref={menu} role="menu" aria-label={label} onKeyDown={move} className={`${ui.popover} absolute right-0 top-full z-20 mt-1 w-52`}>
           {items.map((it) => (
             <button
               key={it.label}
               type="button"
               role="menuitem"
+              tabIndex={-1}
               disabled={it.disabled}
               onClick={() => {
-                setOpen(false);
+                close();
                 it.onClick();
               }}
-              className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold disabled:opacity-50 ${
+              className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold focus:outline-none disabled:opacity-50 ${
                 it.danger
-                  ? 'text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10'
-                  : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-700'
+                  ? 'text-rose-700 hover:bg-rose-50 focus:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10 dark:focus:bg-rose-500/10'
+                  : 'text-slate-700 hover:bg-slate-100 focus:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-700 dark:focus:bg-navy-700'
               }`}
             >
-              <it.icon size={16} /> {it.label}
+              <it.icon size={16} aria-hidden /> {it.label}
             </button>
           ))}
         </div>
