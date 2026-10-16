@@ -1,4 +1,4 @@
-import { friendlyError, templateVariables, type CampaignDetail, type MailStyle } from '@hbac/contract';
+import { friendlyError, templateVariables, type CampaignDetail, type MailFormat, type MailStyle } from '@hbac/contract';
 import {
   AlignCenter, ArrowLeft, Bold, BookmarkPlus, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Eye, Heading2, Italic, Link2, List, ListOrdered, Loader2, Minus, Monitor, MousePointerClick, Pause, PencilLine, Play, Quote,
   RotateCcw, Send, Smartphone, Table, Trash2, type LucideIcon } from 'lucide-react';
@@ -7,6 +7,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { CampaignRecipients } from './CampaignRecipients';
 import { useAppData } from '../../services/queries';
 import { MailStyleFields } from './MailStyleFields';
+import { FormatSwitch, HtmlBodyEditor } from './MailBodyHtml';
 import { TemplateEditor } from './TemplatesPanel';
 import { campaignChecks, canSend } from './campaign-checks';
 import { MoreMenu } from '../../components/ui/MoreMenu';
@@ -104,7 +105,7 @@ function Preview({ id, recipientId, onPick, onTest, testing }: {
           </div>
           {/* The mail's own HTML, shown sandboxed: no script runs, links do not navigate this page. */}
           <div className={`rounded-xl bg-slate-100 p-2 transition-opacity dark:bg-navy-900 ${isFetching ? 'opacity-70' : ''}`}>
-            <iframe title="Xem trước mail" sandbox="" srcDoc={`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0;padding:12px;background:#f1f5f9">${data.html}</body>`}
+            <iframe title="Xem trước mail" sandbox="" srcDoc={/^\s*<(!doctype|html)/i.test(data.html) ? data.html : `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0;padding:12px;background:#f1f5f9">${data.html}</body>`}
               className={`mx-auto block h-[70vh] max-h-[640px] rounded-lg border border-slate-200 bg-white transition-[width] dark:border-navy-700 ${phone ? 'w-[375px] max-w-full' : 'w-full'}`} />
           </div>
         </>
@@ -129,6 +130,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [body, setBody] = useState(c.body);
   const [style, setStyle] = useState<MailStyle>(c.style);
+  // How the body is written (Plan AY): HTML for anything new, Markdown for what was written before.
+  const [format, setFormat] = useState<MailFormat>(c.format);
   // The club's name, the top bar's text when the campaign names none.
   const clubName = useAppData().data?.settings.configs.find((x) => x.key === 'CLUB_NAME')?.value?.toString() || 'HBAC';
   const [previewId, setPreviewId] = useState<number | null>(null);
@@ -141,17 +144,17 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const lastField = useRef<'subject' | 'body'>('body');
 
   // Saved a moment after each change while it is a draft; the preview follows.
-  const changed = name !== c.name || subject !== c.subject || body !== c.body || JSON.stringify(style) !== JSON.stringify(c.style);
+  const changed = name !== c.name || subject !== c.subject || body !== c.body || format !== c.format || JSON.stringify(style) !== JSON.stringify(c.style);
   const onError = (e: unknown) => { if (!handleAuthError(e)) toast.error(friendlyError(e)); };
   useEffect(() => {
     if (!draft || !changed) return;
-    const t = window.setTimeout(() => save.mutate({ id: c.id, data: { name, subject, body, style } }, { onError }), 1000);
+    const t = window.setTimeout(() => save.mutate({ id: c.id, data: { name, subject, body, style, format } }, { onError }), 1000);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, subject, body, style]);
+  }, [name, subject, body, style, format]);
   // Leaving within that second still saves.
-  const pending = useRef({ changed, data: { name, subject, body, style } });
-  pending.current = { changed, data: { name, subject, body, style } };
+  const pending = useRef({ changed, data: { name, subject, body, style, format } });
+  pending.current = { changed, data: { name, subject, body, style, format } };
   useEffect(() => () => {
     if (draft && pending.current.changed) save.mutate({ id: c.id, data: pending.current.data });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,7 +162,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
 
   const used = templateVariables(`${subject}\n${body}`);
   const missing = c.total > 0 ? used.filter((v) => !c.columns.includes(v)) : [];
-  const checks = campaignChecks({ subject, body, total: c.total, used, missing, tested: testedFor === `${subject}\n${body}`, budgetLeft: c.budget.left });
+  const checks = campaignChecks({ subject, body, total: c.total, used, missing, tested: testedFor === `${subject}\n${body}`, budgetLeft: c.budget.left, format });
 
   /** Edits through the browser's insert command, so Ctrl+Z works (as in the article editor). */
   const apply = (fn: (text: string, start: number, end: number) => Edit) => {
@@ -222,7 +225,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
     if (kind === 'delete' && !(await confirm(`Xoá đợt gửi "${c.name}"?`, { title: 'Xoá đợt gửi', danger: true, confirmText: 'Xoá' }))) return;
     setBusy(kind);
     try {
-      if (changed && draft) await save.mutateAsync({ id: c.id, data: { name, subject, body, style } });
+      if (changed && draft) await save.mutateAsync({ id: c.id, data: { name, subject, body, style, format } });
       const r = await action.mutateAsync({ id: c.id, action: kind, recipientId });
       if (kind === 'delete') return navigate('/mail');
       if (kind === 'duplicate') {
@@ -337,11 +340,17 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
                   <BookmarkPlus size={15} /> Lưu thành mẫu
                 </button>
               </div>
-              {savingTemplate && <TemplateEditor template={null} initial={{ subject, body, style }} onClose={() => setSavingTemplate(false)} />}
+              {savingTemplate && <TemplateEditor template={null} initial={{ subject, body, style, format }} onClose={() => setSavingTemplate(false)} />}
               <div>
                 <label htmlFor="campaign-subject" className={ui.label}>Tiêu đề mail</label>
                 <input id="campaign-subject" ref={subjectRef} value={subject} onChange={(e) => setSubject(e.target.value)} onFocus={() => (lastField.current = 'subject')} disabled={!draft} className={ui.field} />
               </div>
+              {draft && (
+                <div>
+                  <span className={ui.label}>Kiểu soạn</span>
+                  <FormatSwitch format={format} body={body} style={style} club={clubName} onChange={(f, b) => { setFormat(f); setBody(b); }} />
+                </div>
+              )}
               {draft && (c.columns.length > 0 || used.length > 0) && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-xs text-slate-500 dark:text-slate-400">Bấm để chèn:</span>
@@ -349,7 +358,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
                   {missing.map((v) => <VarChip key={v} name={v} missing onClick={() => undefined} />)}
                 </div>
               )}
-              {draft && (
+              {draft && format === 'markdown' && (
                 <div className="flex flex-wrap gap-0.5 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-navy-600 dark:bg-navy-900" role="toolbar" aria-label="Định dạng">
                   <Tool icon={Bold} label="In đậm" onClick={() => apply((t, s, e) => wrap(t, s, e, '**', 'chữ đậm'))} />
                   <Tool icon={Italic} label="In nghiêng" onClick={() => apply((t, s, e) => wrap(t, s, e, '_', 'chữ nghiêng'))} />
@@ -364,6 +373,10 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
                   <Tool icon={AlignCenter} label="Căn giữa" onClick={() => apply((t, s, e) => alignLines(t, s, e, 'center'))} />
                 </div>
               )}
+              {format === 'html' ? (
+                <HtmlBodyEditor value={body} onChange={setBody} club={clubName} disabled={!draft} preview={false} fieldRef={bodyRef} onFocus={() => (lastField.current = 'body')} />
+              ) : (
+                <>
               <textarea
                 ref={bodyRef}
                 value={body}
@@ -391,6 +404,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
                   <MailStyleFields value={style} onChange={setStyle} club={clubName} disabled={!draft} />
                 </div>
               </details>
+                </>
+              )}
             </section>
             {!wide && checksCard}
           </div>

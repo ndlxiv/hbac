@@ -1,4 +1,4 @@
-import { friendlyError, type MailForm, type MailFormInput, type MailTemplate, type SheetCheck } from '@hbac/contract';
+import { friendlyError, starterMailHtml, type MailForm, type MailFormInput, type MailTemplate, type SheetCheck } from '@hbac/contract';
 import { AlertTriangle, CheckCircle2, Copy, Loader2, Pencil, Plus, RefreshCw, Sheet, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -10,6 +10,8 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCheckSheet, useGoogleStatus, useMailFormAction, useMailForms, useMailTemplates } from '../../services/mail-queries';
 import { Spinner } from '../../components/ui/Spinner';
+import { useAppData } from '../../services/queries';
+import { FormatSwitch, HtmlBodyEditor } from './MailBodyHtml';
 
 const when = (iso: string | null) => {
   const m = iso && /^\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
@@ -48,7 +50,7 @@ export function GoogleBanner() {
 }
 
 const EMPTY: MailFormInput = {
-  name: '', sheetUrl: '', emailColumn: '', nameColumn: '', confirmEnabled: true, confirmSubject: '', confirmBody: '', confirmFormat: 'markdown', notifyEmails: [], enabled: true, dailyCap: 200,
+  name: '', sheetUrl: '', emailColumn: '', nameColumn: '', confirmEnabled: true, confirmSubject: '', confirmBody: '', confirmFormat: 'html', notifyEmails: [], enabled: true, dailyCap: 200,
 };
 
 function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => void }) {
@@ -56,7 +58,9 @@ function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => v
   const handleAuthError = useAuthGuard();
   const check = useCheckSheet();
   const save = useMailFormAction();
-  const [f, setF] = useState<MailFormInput>(form ? { ...form } : EMPTY);
+  const club = useAppData().data?.settings.configs.find((x) => x.key === 'CLUB_NAME')?.value?.toString() || 'HBAC';
+  // A new form's confirmation starts in HTML from the club's frame (Plan AY); an existing one keeps its own way.
+  const [f, setF] = useState<MailFormInput>(form ? { ...form } : { ...EMPTY, confirmBody: starterMailHtml(club) });
   const [notify, setNotify] = useState((form?.notifyEmails ?? []).join(', '));
   const [sheet, setSheet] = useState<SheetCheck | null>(null);
   const set = (patch: Partial<MailFormInput>) => setF((x) => ({ ...x, ...patch }));
@@ -73,7 +77,7 @@ function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => v
   };
   // The club's templates (Plan AM, kept in Mẫu mail) as starting points for the confirmation.
   const { data: templates } = useMailTemplates();
-  const preset = (t: MailTemplate) => set({ confirmSubject: t.subject, confirmBody: t.body });
+  const preset = (t: MailTemplate) => set({ confirmSubject: t.subject, confirmBody: t.body, confirmFormat: t.format });
 
   const submit = async () => {
     const data = { ...f, notifyEmails: notify.split(/[,;\s]+/).filter(Boolean) };
@@ -144,8 +148,13 @@ function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => v
                   ))}
                 </div>
                 <input value={f.confirmSubject} onChange={(e) => set({ confirmSubject: e.target.value })} placeholder="Tiêu đề mail" aria-label="Tiêu đề mail xác nhận" className={ui.field} />
-                <textarea value={f.confirmBody} onChange={(e) => set({ confirmBody: e.target.value })} rows={8} aria-label="Nội dung mail xác nhận"
-                  placeholder="Nội dung. Dùng {{Tên cột}} để chèn câu trả lời của người điền." className={`${ui.field} font-mono text-xs`} />
+                <FormatSwitch format={f.confirmFormat} body={f.confirmBody} club={club} onChange={(confirmFormat, confirmBody) => set({ confirmFormat, confirmBody })} />
+                {f.confirmFormat === 'html' ? (
+                  <HtmlBodyEditor value={f.confirmBody} onChange={(confirmBody) => set({ confirmBody })} club={club} rows={10} />
+                ) : (
+                  <textarea value={f.confirmBody} onChange={(e) => set({ confirmBody: e.target.value })} rows={8} aria-label="Nội dung mail xác nhận"
+                    placeholder="Nội dung. Dùng {{Tên cột}} để chèn câu trả lời của người điền." className={`${ui.field} font-mono text-xs`} />
+                )}
                 {columns.length > 0 && (
                   <p className="flex flex-wrap gap-1 text-xs text-slate-400">Biến: {columns.map((c) => <code key={c} className="rounded bg-white px-1 dark:bg-navy-800">{`{{${c}}}`}</code>)}</p>
                 )}

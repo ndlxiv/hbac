@@ -1,4 +1,4 @@
-import { foldText, type CampaignStatus, type CampaignSummary } from '@hbac/contract';
+import { foldText, type CampaignStatus, type CampaignSummary, type MailFormat } from '@hbac/contract';
 
 /** The campaign list's filter (Plan AW): every status, or one. */
 export type CampaignFilter = CampaignStatus | 'all';
@@ -25,6 +25,22 @@ export function excerpt(markdown: string, max = 120): string {
     .replace(/^\s*\|?\s*:?-{3,}.*$/gm, '')
     .replace(/\|/g, ' ')
     .replace(/^[#>\-*+|]+\s*|[*_`~]/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
+/** A card's few words of a mail, whatever it is written in (Plan AY): an HTML mail's words, not its code. */
+export function mailExcerpt(body: string, format: MailFormat, max = 120): string {
+  if (format !== 'html') return excerpt(body, max);
+  const text = String(body ?? '')
+    .replace(/<(head|style|script|title)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\{\{\s*([^}]+?)\s*\}\}/g, '[$1]')
     .replace(/\s+/g, ' ')
     .trim();
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;

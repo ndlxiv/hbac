@@ -1,0 +1,198 @@
+import { friendlyError, MAIL_CLIP_BYTES, starterMailHtml, type MailFormat, type MailStyle } from '@hbac/contract';
+import { Code2, FileUp, Loader2, Monitor, RotateCcw, ShieldAlert, Smartphone, Type } from 'lucide-react';
+import { useRef, useState, type Ref } from 'react';
+import * as ui from '../../components/ui/styles';
+import { useConfirm } from '../../contexts/confirm';
+import { useToast } from '../../contexts/toast';
+import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useConvertMailToHtml, useMailHtmlCheck } from '../../services/mail-queries';
+
+/**
+ * How a mail's body is written (Plan AY, 16/10/2026): HTML, the default for anything
+ * new, the whole mail as the reader sees it; or Markdown set in the club's frame.
+ * Going to HTML carries a Markdown body over (frame included); going back cannot,
+ * so it asks first.
+ */
+export function FormatSwitch({ format, body, style, club, disabled, onChange }: {
+  format: MailFormat;
+  body: string;
+  style?: MailStyle;
+  club: string;
+  disabled?: boolean;
+  onChange: (format: MailFormat, body: string) => void;
+}) {
+  const convert = useConvertMailToHtml();
+  const confirm = useConfirm();
+  const toast = useToast();
+  const handleAuthError = useAuthGuard();
+
+  const pick = async (next: MailFormat) => {
+    if (next === format || disabled) return;
+    if (next === 'html') {
+      if (!body.trim()) return onChange('html', starterMailHtml(club, style?.accent || undefined));
+      try {
+        const { html } = await convert.mutateAsync({ body, style });
+        onChange('html', html);
+        toast.success('Đã chuyển nội dung sang HTML, khung mail đi kèm');
+      } catch (e) {
+        if (!handleAuthError(e)) toast.error(friendlyError(e));
+      }
+      return;
+    }
+    if (body.trim() && !(await confirm('Nội dung HTML không chuyển ngược sang Markdown được. Bỏ nội dung này để soạn lại bằng Markdown?', { title: 'Soạn bằng Markdown', danger: true, confirmText: 'Bỏ và soạn lại' }))) return;
+    onChange('markdown', '');
+  };
+
+  const seg = (on: boolean) =>
+    `flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50 ${
+      on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+    }`;
+  return (
+    <div role="radiogroup" aria-label="Kiểu soạn" className="flex rounded-xl bg-slate-100 p-1 dark:bg-navy-900" data-testid="mail-format">
+      <button type="button" role="radio" aria-checked={format === 'html'} disabled={disabled || convert.isPending} onClick={() => void pick('html')} className={seg(format === 'html')}>
+        {convert.isPending ? <Loader2 size={15} className="animate-spin" /> : <Code2 size={15} />} HTML
+      </button>
+      <button type="button" role="radio" aria-checked={format === 'markdown'} disabled={disabled} onClick={() => void pick('markdown')} className={seg(format === 'markdown')}>
+        <Type size={15} /> Markdown
+      </button>
+    </div>
+  );
+}
+
+/** The sanitized mail in an isolated frame: no script runs, no link navigates this page. */
+export function HtmlPreview({ html, phone }: { html: string; phone: boolean }) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-navy-600 dark:bg-navy-900">
+      <iframe
+        title="Xem trước mail"
+        sandbox=""
+        srcDoc={html}
+        className={`mx-auto block h-[32rem] bg-white transition-[width] ${phone ? 'w-[375px] max-w-full' : 'w-full'}`}
+      />
+    </div>
+  );
+}
+
+/**
+ * Writing a mail in HTML (Plan AY): code in a plain monospace field (Tab indents), a
+ * designed mail opened from its .html file, the club's starting frame a press away,
+ * and under it what the server will send: what it took out, how big the mail is, and
+ * (where the screen has no preview of its own) the mail itself, at a computer's or a
+ * phone's width.
+ */
+export function HtmlBodyEditor({ value, onChange, club, disabled, preview = true, fieldRef, onFocus, rows = 16 }: {
+  value: string;
+  onChange: (html: string) => void;
+  club: string;
+  disabled?: boolean;
+  /** Show the mail beside the code (templates, forms); a campaign has its own preview. */
+  preview?: boolean;
+  fieldRef?: Ref<HTMLTextAreaElement>;
+  onFocus?: () => void;
+  rows?: number;
+}) {
+  const check = useMailHtmlCheck(value);
+  const confirm = useConfirm();
+  const toast = useToast();
+  const file = useRef<HTMLInputElement>(null);
+  const [phone, setPhone] = useState(false);
+
+  const open = async (f: File | undefined) => {
+    if (!f) return;
+    if (f.size > 200_000) return toast.error('File quá lớn (tối đa 200 KB).');
+    const text = await f.text();
+    if (value.trim() && !(await confirm(`Thay nội dung hiện tại bằng "${f.name}"?`, { title: 'Mở file HTML', confirmText: 'Thay' }))) return;
+    onChange(text);
+    toast.success(`Đã mở ${f.name}`);
+  };
+
+  const reset = async () => {
+    if (value.trim() && !(await confirm('Bỏ nội dung hiện tại và bắt đầu lại từ khung mail của CLB?', { title: 'Khung mặc định', danger: true, confirmText: 'Bắt đầu lại' }))) return;
+    onChange(starterMailHtml(club));
+  };
+
+  const removed = check.data?.removed ?? [];
+  const bytes = check.data?.bytes ?? 0;
+  return (
+    <div className="space-y-3" data-testid="html-editor">
+      {!disabled && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button type="button" onClick={() => file.current?.click()} className={ui.button.secondarySm}>
+            <FileUp size={15} /> Mở file .html
+          </button>
+          <button type="button" onClick={() => void reset()} className={ui.button.secondarySm}>
+            <RotateCcw size={15} /> Khung mặc định
+          </button>
+          <input
+            ref={file}
+            type="file"
+            accept=".html,.htm,text/html"
+            className="hidden"
+            data-testid="html-file"
+            onChange={(e) => {
+              void open(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+        </div>
+      )}
+      <textarea
+        ref={fieldRef}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={onFocus}
+        onKeyDown={(e) => {
+          // Tab indents the code instead of leaving the field (Shift+Tab still leaves).
+          if (e.key !== 'Tab' || e.shiftKey) return;
+          e.preventDefault();
+          const el = e.currentTarget;
+          const s = el.selectionStart, en = el.selectionEnd;
+          const next = `${value.slice(0, s)}  ${value.slice(en)}`;
+          onChange(next);
+          requestAnimationFrame(() => el.setSelectionRange(s + 2, s + 2));
+        }}
+        disabled={disabled}
+        rows={rows}
+        spellCheck={false}
+        aria-label="Mã HTML của mail"
+        placeholder="<html>… dán mail thiết kế sẵn hoặc viết HTML ở đây. Dùng {{Tên cột}} để chèn thông tin của từng người."
+        className={`${ui.field} min-h-[18rem] whitespace-pre font-mono text-[13px] leading-relaxed lg:min-h-[24rem]`}
+        data-testid="html-body"
+      />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
+        {check.isFetching && <Loader2 size={13} className="animate-spin" />}
+        {bytes > 0 && (
+          <span className={bytes > MAIL_CLIP_BYTES ? 'font-semibold text-amber-600 dark:text-amber-400' : ''} data-testid="html-size">
+            {(bytes / 1000).toFixed(1)} KB{bytes > MAIL_CLIP_BYTES ? ': Gmail sẽ cắt bớt' : ''}
+          </span>
+        )}
+        <span>Cuối mail luôn có một dòng nhỏ: vì sao người nhận nhận được mail.</span>
+      </div>
+      {removed.length > 0 && (
+        <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" data-testid="html-removed">
+          <ShieldAlert size={15} className="mt-px shrink-0" />
+          <span>Để an toàn, khi gửi sẽ bỏ: {removed.join(', ')}.</span>
+        </p>
+      )}
+      {preview && check.data && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className={ui.sectionTitle}>Xem trước</p>
+            <div role="radiogroup" aria-label="Khổ xem trước" className="flex rounded-lg bg-slate-100 p-0.5 dark:bg-navy-900">
+              {([
+                [false, 'Máy tính', Monitor],
+                [true, 'Điện thoại', Smartphone],
+              ] as const).map(([k, label, Icon]) => (
+                <button key={label} type="button" role="radio" aria-checked={phone === k} aria-label={label} title={label} onClick={() => setPhone(k)}
+                  className={`flex min-h-8 items-center rounded-md px-2.5 ${phone === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'}`}>
+                  <Icon size={15} />
+                </button>
+              ))}
+            </div>
+          </div>
+          <HtmlPreview html={check.data.html} phone={phone} />
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,9 +1,11 @@
+import { MAIL_CLIP_BYTES, type MailFormat } from '@hbac/contract';
+
 /**
  * What stands between a draft and "Gửi" (Plan AD): blocking problems disable
  * the button, advice does not.
  */
 export interface CampaignCheck {
-  key: 'subject' | 'body' | 'recipients' | 'variables' | 'test' | 'budget';
+  key: 'subject' | 'body' | 'recipients' | 'variables' | 'test' | 'budget' | 'size' | 'style' | 'images';
   ok: boolean;
   /** A blocking check that fails keeps the send button off. */
   blocking: boolean;
@@ -19,6 +21,27 @@ export interface CheckInput {
   missing: string[];
   tested: boolean;
   budgetLeft: number;
+  /** How the body is written (Plan AY); absent, Markdown. */
+  format?: MailFormat;
+}
+
+/**
+ * Advice on a mail written in HTML (Plan AY), none of it blocking: too big for Gmail
+ * to show whole, a <style> block some mail apps ignore, pictures over plain http.
+ */
+export function htmlAdvice(body: string): CampaignCheck[] {
+  const out: CampaignCheck[] = [];
+  const bytes = new TextEncoder().encode(body).length;
+  if (bytes > MAIL_CLIP_BYTES) {
+    out.push({ key: 'size', ok: false, blocking: false, label: `Mail ${Math.round(bytes / 1000)} KB: Gmail cắt bớt mail trên 102 KB, nên rút gọn` });
+  }
+  if (/<style\b/i.test(body)) {
+    out.push({ key: 'style', ok: false, blocking: false, label: 'Có thẻ <style>: một số ứng dụng mail bỏ qua, nên viết CSS trong style="" của từng thẻ' });
+  }
+  if (/<img\b[^>]*\ssrc\s*=\s*["']?http:/i.test(body)) {
+    out.push({ key: 'images', ok: false, blocking: false, label: 'Ảnh dùng http: sẽ không hiện, cần địa chỉ https' });
+  }
+  return out;
 }
 
 export function campaignChecks(i: CheckInput): CampaignCheck[] {
@@ -35,6 +58,7 @@ export function campaignChecks(i: CheckInput): CampaignCheck[] {
       label: i.missing.length ? `Danh sách không có cột ${i.missing.map((m) => `{{${m}}}`).join(', ')}` : 'Biến khớp cột danh sách',
     });
   }
+  if (i.format === 'html') checks.push(...htmlAdvice(i.body));
   checks.push({ key: 'test', ok: i.tested, blocking: false, label: i.tested ? 'Đã gửi thử bản này' : 'Nên gửi thử cho mình trước' });
   if (i.total > i.budgetLeft) {
     checks.push({

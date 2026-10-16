@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { campaignChecks, canSend } from './campaign-checks';
+import { campaignChecks, canSend, htmlAdvice } from './campaign-checks';
 
 const base = { subject: 'Mời', body: 'Chào {{Tên}}', total: 3, used: ['Tên'], missing: [], tested: false, budgetLeft: 450 };
 
@@ -24,5 +24,18 @@ describe('campaignChecks', () => {
   });
   it('has no variable check when the mail uses none', () => {
     expect(campaignChecks({ ...base, used: [] }).some((c) => c.key === 'variables')).toBe(false);
+  });
+});
+
+describe('advice on an HTML mail (Plan AY)', () => {
+  it('warns of size, a style block and http pictures, never blocking', () => {
+    const big = `<p>${'x'.repeat(103_000)}</p><style>p{}</style><img src="http://a.test/x.png">`;
+    const checks = campaignChecks({ ...base, body: big, format: 'html' });
+    expect(checks.filter((c) => ['size', 'style', 'images'].includes(c.key)).map((c) => c.key)).toEqual(['size', 'style', 'images']);
+    expect(canSend(checks)).toBe(true);
+  });
+  it('says nothing of a tidy one, nor of a Markdown mail', () => {
+    expect(htmlAdvice('<table><tr><td style="color:red"><img src="https://a.test/x.png"></td></tr></table>')).toEqual([]);
+    expect(campaignChecks({ ...base, body: '<style>p{}</style>' }).some((c) => c.key === 'style')).toBe(false);
   });
 });

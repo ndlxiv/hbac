@@ -1,11 +1,12 @@
-import { friendlyError, type CampaignStatus, type CampaignSummary } from '@hbac/contract';
+import { friendlyError, starterMailHtml, type CampaignStatus, type CampaignSummary } from '@hbac/contract';
 import { Check, ClipboardList, Copy, FilePlus2, LayoutTemplate, Loader2, Mail, Pause, Play, Plus, Search, Send, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Tabs } from '../../components/ui/Tabs';
 import { useConfirm } from '../../contexts/confirm';
-import { excerpt, filterCampaigns, statusCounts, type CampaignFilter } from './campaign-list';
+import { filterCampaigns, mailExcerpt, statusCounts, type CampaignFilter } from './campaign-list';
+import { useAppData } from '../../services/queries';
 import { FormsPanel } from './FormsPanel';
 import { TemplatesPanel } from './TemplatesPanel';
 import * as ui from '../../components/ui/styles';
@@ -33,6 +34,7 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
   const [picked, setPicked] = useState<number | 'blank' | null>(null);
   const preset = picked ?? templates?.[0]?.id ?? 'blank';
   const [name, setName] = useState('');
+  const club = useAppData().data?.settings.configs.find((x) => x.key === 'CLUB_NAME')?.value?.toString() || 'HBAC';
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -43,7 +45,10 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
   const submit = async () => {
     const p = preset === 'blank' ? null : (templates?.find((t) => t.id === preset) ?? null);
     try {
-      const { id } = await create.mutateAsync({ name: name.trim() || p?.name || 'Đợt gửi mới', subject: p?.subject ?? '', body: p?.body ?? '', style: p?.style });
+      // A blank campaign starts in HTML from the club's frame (Plan AY); a template keeps its own way.
+      const { id } = await create.mutateAsync(p
+        ? { name: name.trim() || p.name, subject: p.subject, body: p.body, style: p.style, format: p.format }
+        : { name: name.trim() || 'Đợt gửi mới', subject: '', body: starterMailHtml(club), format: 'html' });
       navigate(`/mail/${id}`);
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
@@ -51,8 +56,8 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
   };
 
   const cards: Array<{ key: number | 'blank'; name: string; subject: string; text: string }> = [
-    ...(templates ?? []).map((t) => ({ key: t.id, name: t.name, subject: t.subject, text: excerpt(t.body) })),
-    { key: 'blank' as const, name: 'Trống', subject: '', text: 'Bắt đầu từ trang trắng.' },
+    ...(templates ?? []).map((t) => ({ key: t.id, name: t.name, subject: t.subject, text: mailExcerpt(t.body, t.format) })),
+    { key: 'blank' as const, name: 'Trống', subject: '', text: 'Bắt đầu từ khung mail HTML của CLB, sửa được mọi chỗ.' },
   ];
 
   return (

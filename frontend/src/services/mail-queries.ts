@@ -1,4 +1,5 @@
-import type { CampaignInput, CampaignSummary, MailFormInput, MailTemplate, MailTemplateInput, RecipientsQuery } from '@hbac/contract';
+import type { CampaignInput, CampaignSummary, MailFormInput, MailStyle, MailTemplate, MailTemplateInput, RecipientsQuery } from '@hbac/contract';
+import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
 import { every, spreadFor } from '../lib/jitter';
@@ -191,4 +192,29 @@ export function useDeleteMailTemplate() {
     mutationFn: (id: number) => api().deleteMailTemplate(id),
     onSuccess: (_r, id) => qc.setQueryData<MailTemplate[]>(qk.mailTemplates, (list) => list?.filter((t) => t.id !== id)),
   });
+}
+
+/**
+ * An HTML body as it will be sent (Plan AY): made safe on the server, what was taken
+ * out, its size. Asked again a moment after typing stops; the last answer stays on
+ * screen meanwhile, so the preview never blanks.
+ */
+export function useMailHtmlCheck(html: string, enabled = true) {
+  const [settled, setSettled] = useState(html);
+  useEffect(() => {
+    const t = window.setTimeout(() => setSettled(html), 450);
+    return () => window.clearTimeout(t);
+  }, [html]);
+  return useQuery({
+    queryKey: ['mail-html-check', settled],
+    queryFn: () => api().checkMailHtml(settled),
+    enabled: enabled && settled.trim() !== '',
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+  });
+}
+
+/** A Markdown mail written out in HTML, frame included, to carry on from (Plan AY). */
+export function useConvertMailToHtml() {
+  return useMutation({ mutationFn: (data: { body: string; style?: MailStyle }) => api().convertMailToHtml(data) });
 }

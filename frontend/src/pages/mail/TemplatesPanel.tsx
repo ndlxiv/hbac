@@ -1,8 +1,9 @@
-import { friendlyError, templateVariables, type MailStyle, type MailTemplate } from '@hbac/contract';
+import { friendlyError, starterMailHtml, templateVariables, type MailFormat, type MailStyle, type MailTemplate } from '@hbac/contract';
 import { LayoutTemplate, Loader2, Pencil, Plus, Send, Trash2, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { MoreMenu } from '../../components/ui/MoreMenu';
-import { excerpt } from './campaign-list';
+import { mailExcerpt } from './campaign-list';
+import { FormatSwitch, HtmlBodyEditor } from './MailBodyHtml';
 import { useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -40,7 +41,7 @@ export function TemplatesPanel() {
 
   const use = async (t: MailTemplate) => {
     try {
-      const { id } = await create.mutateAsync({ name: t.name, subject: t.subject, body: t.body, style: t.style });
+      const { id } = await create.mutateAsync({ name: t.name, subject: t.subject, body: t.body, style: t.style, format: t.format });
       navigate(`/mail/${id}`);
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
@@ -79,7 +80,7 @@ export function TemplatesPanel() {
                   ]}
                 />
               </div>
-              <p className="line-clamp-3 min-h-[3.75rem] text-xs leading-5 text-slate-500 dark:text-slate-400">{excerpt(t.body, 220) || 'Chưa có nội dung.'}</p>
+              <p className="line-clamp-3 min-h-[3.75rem] text-xs leading-5 text-slate-500 dark:text-slate-400">{mailExcerpt(t.body, t.format, 220) || 'Chưa có nội dung.'}</p>
               {vars.length > 0 && (
                 <p className="flex flex-wrap gap-1">
                   {vars.slice(0, 4).map((v) => <span key={v} className="rounded-full bg-brand-50 px-2 py-0.5 font-mono text-[11px] text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">{`{{${v}}}`}</span>)}
@@ -98,22 +99,26 @@ export function TemplatesPanel() {
   );
 }
 
-/** Name, subject and body of one template; the body is Markdown, as in a campaign. */
-export function TemplateEditor({ template, initial, onClose }: { template: MailTemplate | null; initial?: { subject: string; body: string; style?: MailStyle }; onClose: () => void }) {
+/**
+ * Name, subject and body of one template. A new one is written in HTML from the club's
+ * frame (Plan AY, 16/10/2026); Markdown, as before, stays a choice.
+ */
+export function TemplateEditor({ template, initial, onClose }: { template: MailTemplate | null; initial?: { subject: string; body: string; style?: MailStyle; format?: MailFormat }; onClose: () => void }) {
   const save = useSaveMailTemplate();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
+  const clubName = useAppData().data?.settings.configs.find((x) => x.key === 'CLUB_NAME')?.value?.toString() || 'HBAC';
   const [name, setName] = useState(template?.name ?? '');
   const [subject, setSubject] = useState(template?.subject ?? initial?.subject ?? '');
-  const [body, setBody] = useState(template?.body ?? initial?.body ?? '');
+  const [format, setFormat] = useState<MailFormat>(template?.format ?? initial?.format ?? 'html');
+  const [body, setBody] = useState(template?.body ?? initial?.body ?? (format === 'html' ? starterMailHtml(clubName) : ''));
   const [style, setStyle] = useState<MailStyle>(template?.style ?? initial?.style ?? { accent: '', header: '', footer: '' });
-  const clubName = useAppData().data?.settings.configs.find((x) => x.key === 'CLUB_NAME')?.value?.toString() || 'HBAC';
   const vars = templateVariables(`${subject}\n${body}`);
 
   const submit = async () => {
     if (!name.trim()) return toast.error('Đặt tên cho mẫu');
     try {
-      await save.mutateAsync({ id: template?.id ?? null, data: { name, subject, body, style } });
+      await save.mutateAsync({ id: template?.id ?? null, data: { name, subject, body, style, format } });
       toast.success(template ? 'Đã lưu mẫu' : 'Đã tạo mẫu');
       onClose();
     } catch (e) {
@@ -131,7 +136,7 @@ export function TemplateEditor({ template, initial, onClose }: { template: MailT
           e.preventDefault();
           void submit();
         }}
-        className="modal-in relative flex max-h-[92dvh] w-full max-w-2xl flex-col gap-3 overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-navy-800 sm:rounded-3xl"
+        className={`modal-in relative flex max-h-[92dvh] w-full flex-col gap-3 overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-navy-800 sm:rounded-3xl ${format === 'html' ? 'max-w-4xl' : 'max-w-2xl'}`}
       >
         <div className="flex items-center justify-between gap-2">
           <p className="text-base font-bold text-slate-800 dark:text-slate-100">{template ? 'Sửa mẫu mail' : 'Tạo mẫu mail'}</p>
@@ -145,15 +150,25 @@ export function TemplateEditor({ template, initial, onClose }: { template: MailT
           <span className={ui.label}>Tiêu đề mail</span>
           <input value={subject} onChange={(e) => setSubject(e.target.value)} className={ui.field} />
         </label>
-        <label className="block">
-          <span className={ui.label}>Nội dung (Markdown: **đậm**, _nghiêng_, ## tiêu đề, - danh sách)</span>
-          <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={12} className={`${ui.field} font-mono text-sm`} />
-        </label>
+        <div>
+          <span className={ui.label}>Kiểu soạn</span>
+          <FormatSwitch format={format} body={body} style={style} club={clubName} onChange={(f, b) => { setFormat(f); setBody(b); }} />
+        </div>
+        {format === 'html' ? (
+          <HtmlBodyEditor value={body} onChange={setBody} club={clubName} rows={14} />
+        ) : (
+          <label className="block">
+            <span className={ui.label}>Nội dung (Markdown: **đậm**, _nghiêng_, ## tiêu đề, - danh sách)</span>
+            <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={12} className={`${ui.field} font-mono text-sm`} />
+          </label>
+        )}
         {vars.length > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">Biến trong mẫu: {vars.map((v) => `{{${v}}}`).join(', ')}</p>}
-        <details className="rounded-xl border border-slate-200 p-3 dark:border-navy-600">
-          <summary className="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">Khung mail</summary>
-          <div className="mt-3"><MailStyleFields value={style} onChange={setStyle} club={clubName} /></div>
-        </details>
+        {format === 'markdown' && (
+          <details className="rounded-xl border border-slate-200 p-3 dark:border-navy-600">
+            <summary className="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">Khung mail</summary>
+            <div className="mt-3"><MailStyleFields value={style} onChange={setStyle} club={clubName} /></div>
+          </details>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={onClose} className={ui.button.secondary}>Huỷ</button>
           <button type="submit" disabled={save.isPending} className={ui.button.primary}>{template ? 'Lưu mẫu' : 'Tạo mẫu'}</button>
