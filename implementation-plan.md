@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan AY:** Mẫu mail và đợt gửi soạn bằng HTML tự do, không bị gò vào khung Markdown hiện tại (yêu cầu 16/10/2026, CHỜ DUYỆT)
+- **Plan AY:** Mẫu mail và đợt gửi soạn bằng HTML tự do, không bị gò vào khung Markdown hiện tại (yêu cầu 16/10/2026, HTML là mặc định ở màn Gửi mail; CHỜ DUYỆT)
 - **Plan AX:** Thiết kế lại màn Tạo bill: đẹp và dễ dùng hơn, trên điện thoại làm từng bước (yêu cầu 02/10/2026; làm theo cả 3 đề xuất trong mục tiêu anh giao (/goal), ĐÃ LÀM, lên staging)
 - **Plan AW 7–8** (yêu cầu 02/10/2026, làm luôn theo bố cục AW): Bài viết xem và quản lý theo loại (tab loại, chip trạng thái, tìm không dấu, đổi loại trong menu ⋯); màn Duyệt chia tab ngang, tab dùng nhiều nhất đứng đầu (đếm trên production: 422 phần chia cần duyệt so với 15 bill, chưa có khoản hoàn ứng)
 - **Plan AW:** Bố cục chung cho khu thành viên (3 cỡ chiều rộng theo loại màn, tiêu đề, tab, thẻ thống nhất, vừa với 16:9, 16:10 và điện thoại) và làm lại chức năng Gửi mail cho dễ dùng (yêu cầu 01/10/2026, anh giao làm hết theo đề xuất của em (/goal 01/10), ĐÃ LÀM cả 6 mục, mỗi mục một commit, nhánh `feat/task-roles`, đã kiểm trên staging)
@@ -60,7 +60,7 @@
 
 # Plan AY: Mẫu mail HTML tự do (CHỜ DUYỆT)
 
-Anh yêu cầu 16/10/2026: tính năng tạo mẫu mail HTML không cố định ở định dạng như hiện tại.
+Anh yêu cầu 16/10/2026: tính năng tạo mẫu mail HTML không cố định ở định dạng như hiện tại; HTML là mặc định ở màn gửi mail ra ngoài.
 
 ## Hiện trạng
 
@@ -69,8 +69,9 @@ Anh yêu cầu 16/10/2026: tính năng tạo mẫu mail HTML không cố định
 
 ## Làm gì (mỗi mục một commit)
 
-1. **Hai kiểu soạn cho mẫu, đợt gửi và mail xác nhận của Form**: "Markdown" (như bây giờ, giữ nguyên) và **"HTML"**.
-   - Migration 0035, chỉ thêm cột: `format` (`markdown` | `html`, mặc định `markdown`) cho `mail_templates`, `mail_campaigns`, `mail_forms`. Mọi mẫu, đợt gửi đang có vẫn là Markdown, không đổi gì.
+1. **Hai kiểu soạn cho mẫu, đợt gửi và mail xác nhận của Form: HTML là mặc định** (anh chốt 16/10/2026: "HTML cần là mặc định ở màn gửi mail ngoài"), Markdown vẫn chọn được.
+   - Migration 0035, chỉ thêm cột: `format` (`markdown` | `html`) cho `mail_templates`, `mail_campaigns`, `mail_forms`. Những gì **đang có** giữ `markdown` (gửi y như cũ); mọi thứ **tạo mới** ở màn Gửi mail là `html`.
+   - Mẫu, đợt gửi hay Form mới không mở ra trang trắng: có sẵn một **khung HTML khởi đầu** của CLB (dải màu, tên CLB, thân mail, chân mail, giống mail hiện tại nhưng viết bằng HTML nên sửa được mọi chỗ). Hộp "Tạo đợt gửi" vẫn cho chọn mẫu như bây giờ.
    - Đợt gửi tạo từ mẫu nhận luôn kiểu của mẫu; "Lưu thành mẫu" và "Nhân bản" giữ kiểu.
 2. **Mail HTML không bị bọc khung**: HTML anh viết hoặc dán vào là toàn bộ mail người nhận thấy. Chỉ giữ một dòng nhỏ cuối mail "Bạn nhận mail này từ HBAC. Liên hệ: …", vì nó giúp mail đỡ bị đánh dấu spam và người nhận biết vì sao nhận mail.
    - Biến `{{Tên cột}}` dùng được cả trong chữ lẫn trong đường link, ảnh. Giá trị điền vào được thoát ký tự HTML như hiện nay, nên dữ liệu trong danh sách không thể chèn mã vào mail.
@@ -94,7 +95,7 @@ Không đổi: hàng đợi gửi, giới hạn mỗi ngày, tạm dừng, gửi
 
 ## Công sức
 
-- Khoảng 1 ngày. Một migration chỉ thêm cột (0035), hai thư viện nhỏ (`rehype-parse`, `rehype-sanitize`). API giữ nguyên các action, chỉ thêm trường `format`.
+- Khoảng 1 ngày. Mail hệ thống (mã OTP, thông báo bill, nhắc nợ…) không thuộc màn Gửi mail nên không đổi. Một migration chỉ thêm cột (0035), hai thư viện nhỏ (`rehype-parse`, `rehype-sanitize`). API giữ nguyên các action, chỉ thêm trường `format`.
 
 ## Cần anh chốt
 
