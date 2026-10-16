@@ -64,7 +64,23 @@ export function LoginScreen() {
   const bot = useRef<TurnstileHandle>(null);
   const [human, setHuman] = useState(false);
   const captcha = () => bot.current?.token() ?? Promise.resolve('');
-  const check = <TurnstileBox ref={bot} onReady={setHuman} />;
+  // What went wrong is said where the person is looking, above the button they pressed,
+  // and stays until they try again (UX audit, 17/10/2026: a toast gone after 3.5 s).
+  const [formError, setFormError] = useState('');
+  const fail = (message: string) => {
+    setFormError(message);
+  };
+  useEffect(() => setFormError(''), [mode, step]);
+  const check = (
+    <>
+      {formError && (
+        <p role="alert" className="flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2.5 text-sm font-medium text-rose-800 dark:bg-rose-500/10 dark:text-rose-200" data-testid="login-error">
+          {formError}
+        </p>
+      )}
+      <TurnstileBox ref={bot} onReady={setHuman} />
+    </>
+  );
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -75,9 +91,10 @@ export function LoginScreen() {
   const doLogin = async () => {
     if (!human) return;
     if (busy) return;
-    if (!isEmail(email)) return toast.error('Email không đúng định dạng.');
-    if (!password) return toast.error('Vui lòng nhập mật khẩu.');
+    if (!isEmail(email)) return fail('Email không đúng định dạng.');
+    if (!password) return fail('Vui lòng nhập mật khẩu.');
     setBusy(true);
+    setFormError('');
     try {
       const res = await api.login(email.trim(), password, await captcha());
       // Signing in already returned the app data: it is used, not asked for again (Plan AU 1).
@@ -89,7 +106,7 @@ export function LoginScreen() {
         setMode('forgot');
         setStep(1);
       } else {
-        toast.error(friendlyError(e));
+        fail(friendlyError(e));
       }
     } finally {
       bot.current?.reset();
@@ -100,8 +117,9 @@ export function LoginScreen() {
   const doRequestCode = async () => {
     if (!human) return;
     if (busy || cooldown > 0) return;
-    if (!isEmail(email)) return toast.error('Email không đúng định dạng.');
+    if (!isEmail(email)) return fail('Email không đúng định dạng.');
     setBusy(true);
+    setFormError('');
     try {
       await api.requestPasswordCode(email.trim(), await captcha());
       toast.success('Đã gửi mã tới email (nếu email tồn tại). Kiểm tra hộp thư.');
@@ -113,7 +131,7 @@ export function LoginScreen() {
         setStep(2);
         setCooldown(60);
       }
-      toast.error(friendlyError(e));
+      fail(friendlyError(e));
     } finally {
       bot.current?.reset();
       setBusy(false);
@@ -123,17 +141,18 @@ export function LoginScreen() {
   const doSetPassword = async () => {
     if (!human) return;
     if (busy) return;
-    if (!code) return toast.error('Nhập mã xác nhận.');
-    if (newPass.length < 8) return toast.error('Mật khẩu cần tối thiểu 8 ký tự.');
-    if (newPass !== confirmPass) return toast.error('Mật khẩu xác nhận không khớp.');
+    if (!code) return fail('Nhập mã xác nhận.');
+    if (newPass.length < 8) return fail('Mật khẩu cần tối thiểu 8 ký tự.');
+    if (newPass !== confirmPass) return fail('Mật khẩu xác nhận không khớp.');
     setBusy(true);
+    setFormError('');
     try {
       const res = await api.setPasswordWithCode(email.trim(), code.trim(), newPass, await captcha());
       toast.success('Đặt mật khẩu thành công!');
       keepAppData(res);
       auth.login(res.token, res.profile);
     } catch (e) {
-      toast.error(friendlyError(e));
+      fail(friendlyError(e));
     } finally {
       bot.current?.reset();
       setBusy(false);
@@ -142,9 +161,10 @@ export function LoginScreen() {
 
   const doResetWithLink = async () => {
     if (!human || busy) return;
-    if (newPass.length < 8) return toast.error('Mật khẩu cần tối thiểu 8 ký tự.');
-    if (newPass !== confirmPass) return toast.error('Mật khẩu xác nhận không khớp.');
+    if (newPass.length < 8) return fail('Mật khẩu cần tối thiểu 8 ký tự.');
+    if (newPass !== confirmPass) return fail('Mật khẩu xác nhận không khớp.');
     setBusy(true);
+    setFormError('');
     try {
       const res = await api.resetPasswordWithLink(resetToken, newPass, await captcha());
       toast.success('Đã đặt mật khẩu mới!');
@@ -153,7 +173,7 @@ export function LoginScreen() {
       auth.login(res.token, res.profile);
     } catch (e) {
       if (errorCodeOf(e) === 'RESET_LINK_INVALID') setResetDead(true);
-      else toast.error(friendlyError(e));
+      else fail(friendlyError(e));
     } finally {
       bot.current?.reset();
       setBusy(false);

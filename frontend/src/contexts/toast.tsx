@@ -34,6 +34,9 @@ const TOAST_STYLES: Record<ToastType, { Icon: typeof CheckCircle2; ring: string;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
+  // Two live regions present from the start (UX audit, 17/10/2026): one added together
+  // with its text is often not read. Errors are said at once, the rest when quiet.
+  const [said, setSaid] = useState<{ polite: string; alert: string }>({ polite: '', alert: '' });
   const idRef = useRef(0);
 
   const remove = useCallback((id: number) => {
@@ -41,9 +44,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const push = useCallback(
-    (type: ToastType, message: string, durationMs = 3500) => {
+    (type: ToastType, message: string, durationMs?: number) => {
       const id = ++idRef.current;
       setToasts((ts) => [...ts, { id, type, message }]);
+      setSaid((s) => (type === 'error' ? { ...s, alert: message } : { ...s, polite: message }));
+      // An error stays long enough to be read and acted on (WCAG 2.2.1); it can be closed sooner.
+      durationMs ??= type === 'error' ? 10_000 : 4_000;
       if (durationMs) setTimeout(() => remove(id), durationMs);
       return id;
     },
@@ -62,6 +68,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={toast}>
       {children}
+      <div className="sr-only" role="status" aria-live="polite">{said.polite}</div>
+      <div className="sr-only" role="alert" aria-live="assertive">{said.alert}</div>
       {/* Topmost layer: feedback raised inside a modal must be visible over it. */}
       <div className="fixed top-4 left-1/2 z-[140] flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 flex-col gap-2">
         {toasts.map((t) => {
@@ -69,7 +77,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <div
               key={t.id}
-              role="status"
               className={`toast-in flex items-start gap-3 rounded-2xl border bg-white/95 p-3.5 pr-2 shadow-lg backdrop-blur dark:bg-navy-800/95 ${s.ring}`}
             >
               <s.Icon size={20} className={`mt-0.5 shrink-0 ${s.icon}`} />
