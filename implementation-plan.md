@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan AY:** Mẫu mail và đợt gửi soạn bằng HTML tự do, không bị gò vào khung Markdown hiện tại (yêu cầu 16/10/2026, CHỜ DUYỆT)
 - **Plan AX:** Thiết kế lại màn Tạo bill: đẹp và dễ dùng hơn, trên điện thoại làm từng bước (yêu cầu 02/10/2026; làm theo cả 3 đề xuất trong mục tiêu anh giao (/goal), ĐÃ LÀM, lên staging)
 - **Plan AW 7–8** (yêu cầu 02/10/2026, làm luôn theo bố cục AW): Bài viết xem và quản lý theo loại (tab loại, chip trạng thái, tìm không dấu, đổi loại trong menu ⋯); màn Duyệt chia tab ngang, tab dùng nhiều nhất đứng đầu (đếm trên production: 422 phần chia cần duyệt so với 15 bill, chưa có khoản hoàn ứng)
 - **Plan AW:** Bố cục chung cho khu thành viên (3 cỡ chiều rộng theo loại màn, tiêu đề, tab, thẻ thống nhất, vừa với 16:9, 16:10 và điện thoại) và làm lại chức năng Gửi mail cho dễ dùng (yêu cầu 01/10/2026, anh giao làm hết theo đề xuất của em (/goal 01/10), ĐÃ LÀM cả 6 mục, mỗi mục một commit, nhánh `feat/task-roles`, đã kiểm trên staging)
@@ -53,6 +54,53 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+
+# Plan AY: Mẫu mail HTML tự do (CHỜ DUYỆT)
+
+Anh yêu cầu 16/10/2026: tính năng tạo mẫu mail HTML không cố định ở định dạng như hiện tại.
+
+## Hiện trạng
+
+- Mẫu mail, đợt gửi và mail xác nhận của Form tự động đều chỉ có **nội dung Markdown**. Server dựng HTML từ Markdown, rồi luôn bọc trong **một khung cố định** (`campaignLayout`): dải màu có tên CLB ở trên, hộp bo góc rộng 600 px, chân mail xám ở dưới. Người soạn chỉ đổi được màu và hai dòng chữ (`MailStyle`).
+- Vì vậy không thể dùng mail thiết kế sẵn (Canva, Mailchimp, Stripo, BEE…), không đặt được ảnh banner tràn khung, không chia cột, không đổi phông, nền hay bố cục: mail nào cũng một kiểu.
+
+## Làm gì (mỗi mục một commit)
+
+1. **Hai kiểu soạn cho mẫu, đợt gửi và mail xác nhận của Form**: "Markdown" (như bây giờ, giữ nguyên) và **"HTML"**.
+   - Migration 0035, chỉ thêm cột: `format` (`markdown` | `html`, mặc định `markdown`) cho `mail_templates`, `mail_campaigns`, `mail_forms`. Mọi mẫu, đợt gửi đang có vẫn là Markdown, không đổi gì.
+   - Đợt gửi tạo từ mẫu nhận luôn kiểu của mẫu; "Lưu thành mẫu" và "Nhân bản" giữ kiểu.
+2. **Mail HTML không bị bọc khung**: HTML anh viết hoặc dán vào là toàn bộ mail người nhận thấy. Chỉ giữ một dòng nhỏ cuối mail "Bạn nhận mail này từ HBAC. Liên hệ: …", vì nó giúp mail đỡ bị đánh dấu spam và người nhận biết vì sao nhận mail.
+   - Biến `{{Tên cột}}` dùng được cả trong chữ lẫn trong đường link, ảnh. Giá trị điền vào được thoát ký tự HTML như hiện nay, nên dữ liệu trong danh sách không thể chèn mã vào mail.
+3. **Làm sạch HTML trên server, khi lưu và khi gửi**: bỏ `<script>`, `<iframe>`, `<object>`, `<embed>`, `<form>`, mọi thuộc tính `on…` (onclick…), link `javascript:`, `<base>`, `<meta http-equiv>`, `@import` và `expression()` trong CSS. Link chỉ nhận `http(s)`, `mailto`, `tel`; ảnh chỉ nhận `https` hoặc ảnh trong thư viện. Được giữ `<style>`, bảng, `style=""`, phông, màu, ảnh, nút: những gì mail thiết kế sẵn cần. Dùng `rehype-parse` + `rehype-sanitize` (cùng họ `unified` đang dùng để dựng Markdown, chạy được trên Worker), danh sách cho phép viết riêng cho mail.
+   - Màn soạn báo rõ những gì đã bị bỏ ("Đã bỏ 1 thẻ script, 2 thuộc tính onclick"), để anh không bất ngờ khi mail khác bản dán vào.
+4. **Màn soạn HTML**:
+   - Ô soạn mã (chữ đơn cách, phím Tab thụt dòng), nút **"Mở file .html"** để nạp file xuất từ Canva, Mailchimp…, và chip biến bấm để chèn như bây giờ.
+   - Xem trước đúng bản người nhận thấy, trong khung bị cô lập (đã có), ở độ rộng máy tính và điện thoại, từng người nhận.
+   - **"Chuyển sang HTML"** cho mẫu Markdown đang có: tạo HTML từ bản hiện tại, kể cả khung, để anh sửa tiếp từ đó thay vì bắt đầu từ trang trắng. Không có chiều ngược lại.
+   - Bước Kiểm tra thêm: mail quá 100 KB (Gmail cắt bớt mail trên 102 KB), có `<style>` (một số ứng dụng mail bỏ qua, nên viết CSS ngay trong `style=""`), ảnh `http` không an toàn, thiếu tiêu đề.
+5. **Bản chữ đi kèm**: mail HTML vẫn gửi kèm bản chữ thuần (tự lấy chữ từ HTML, giữ link), như mail Markdown bây giờ, để không bị chấm điểm spam vì chỉ có HTML.
+
+Không đổi: hàng đợi gửi, giới hạn mỗi ngày, tạm dừng, gửi lại, Google Sheet, quyền `mail.campaigns`.
+
+## Kiểm thử
+
+- Unit test bộ làm sạch: từng loại mã nguy hiểm ở trên bị bỏ; bảng, `style`, ảnh, nút, `<style>` hợp lệ được giữ; biến trong chữ và trong `href`/`src` được thoát ký tự, link độc hại sau khi điền bị bỏ; dòng chân mail luôn có; bản chữ thuần.
+- Chạy lại toàn bộ test mail đang có (mail Markdown không đổi một ký tự: so HTML trước và sau).
+- Playwright ở local (mail ghi ra log, không gửi thật): tạo mẫu HTML, dán một mail xuất từ trình thiết kế, xem trước máy tính và điện thoại, tạo đợt gửi từ mẫu, gửi thử, Form tự động với xác nhận HTML; bộ kiểm mail-aw chạy lại.
+- Staging: gửi thử cho chính mình (mail trên staging chỉ về hộp thư của anh), mở trong Gmail web, Gmail điện thoại, Outlook nếu có.
+
+## Công sức
+
+- Khoảng 1 ngày. Một migration chỉ thêm cột (0035), hai thư viện nhỏ (`rehype-parse`, `rehype-sanitize`). API giữ nguyên các action, chỉ thêm trường `format`.
+
+## Cần anh chốt
+
+1. Mail HTML **vẫn giữ một dòng chân mail nhỏ** "Bạn nhận mail này từ HBAC…" (em đề xuất giữ), hay bỏ hẳn để mail đúng 100% bản thiết kế?
+2. **Ảnh ngoài**: cho dùng ảnh từ bất kỳ địa chỉ `https` nào (mail xuất từ Canva, Mailchimp hay để ảnh trên máy chủ của họ; em đề xuất cho), hay chỉ ảnh trong thư viện của CLB?
+3. **Tự chuyển CSS trong `<style>` vào từng thẻ** cho Gmail và Outlook: em đề xuất **chưa làm** (mail xuất từ các trình thiết kế đều đã làm sẵn bước này), chỉ cảnh báo ở bước Kiểm tra.
 
 ---
 
