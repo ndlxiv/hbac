@@ -28,7 +28,7 @@ export const card = 'rounded-2xl border border-slate-100 bg-white p-4 shadow-sm 
 const buttonBase =
   'inline-flex items-center justify-center gap-2 rounded-xl font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:cursor-not-allowed disabled:opacity-60';
 
-/** Buttons: 44px ("md") for actions, 36px ("sm") inside lists and toolbars. */
+/** Buttons: 44px ("md") for actions, 36px ("sm") inside lists and toolbars, 40px on a phone (UX audit, 17/10/2026). */
 export const button = {
   primary: `${buttonBase} min-h-11 px-4 text-sm bg-brand-700 text-white hover:bg-brand-800`,
   secondary: `${buttonBase} min-h-11 px-4 text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`,
@@ -37,13 +37,13 @@ export const button = {
   dangerSoft: `${buttonBase} min-h-11 px-4 text-sm bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20`,
   /** Money that has actually moved: paid back, received. */
   success: `${buttonBase} min-h-11 px-4 text-sm bg-emerald-700 text-white hover:bg-emerald-800`,
-  primarySm: `${buttonBase} min-h-9 px-3 text-sm bg-brand-700 text-white hover:bg-brand-800`,
-  secondarySm: `${buttonBase} min-h-9 px-3 text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`,
+  primarySm: `${buttonBase} min-h-10 px-3 sm:min-h-9 text-sm bg-brand-700 text-white hover:bg-brand-800`,
+  secondarySm: `${buttonBase} min-h-10 px-3 sm:min-h-9 text-sm bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`,
 } as const;
 
 /** A 36px icon-only button (edit, delete, close). Give it an aria-label. */
 export const iconButton =
-  'grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:bg-navy-700 dark:hover:text-slate-200';
+  'grid h-10 w-10 shrink-0 place-items-center rounded-lg sm:h-9 sm:w-9 text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:bg-navy-700 dark:hover:text-slate-200';
 
 /** A dropdown panel we draw ourselves (pickers, menus). */
 export const popover = 'rounded-2xl border border-slate-100 bg-white p-1.5 shadow-xl dark:border-navy-700 dark:bg-navy-800';

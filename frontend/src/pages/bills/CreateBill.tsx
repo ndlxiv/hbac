@@ -238,6 +238,8 @@ export function CreateBill() {
   // The address never shows a step that cannot open yet (a reload, a link, the kind changed).
   useEffect(() => {
     if (wide || !loaded || asked === step) return;
+    // Said, not done silently: the page asked for opened on an earlier step (UX audit, 17/10/2026).
+    if (asked > step) toast.info(`Bước ${step} chưa xong: ${stepProblem(step, form) ?? 'kiểm tra lại thông tin'}`);
     const next = new URLSearchParams(params);
     if (step === 1) next.delete('step');
     else next.set('step', String(step));
