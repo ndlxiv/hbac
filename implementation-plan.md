@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan AY:** Mẫu mail và đợt gửi soạn bằng HTML tự do, không bị gò vào khung Markdown hiện tại (yêu cầu 16/10/2026, HTML là mặc định ở màn Gửi mail; CHỜ DUYỆT)
+- **Plan AY:** Mẫu mail và đợt gửi soạn bằng HTML tự do, không bị gò vào khung Markdown hiện tại (yêu cầu 16/10/2026, HTML là mặc định ở màn Gửi mail; anh duyệt, ĐÃ LÀM, nhánh `feat/mail-html`, migration 0035)
 - **Plan AX:** Thiết kế lại màn Tạo bill: đẹp và dễ dùng hơn, trên điện thoại làm từng bước (yêu cầu 02/10/2026; làm theo cả 3 đề xuất trong mục tiêu anh giao (/goal), ĐÃ LÀM, lên staging)
 - **Plan AW 7–8** (yêu cầu 02/10/2026, làm luôn theo bố cục AW): Bài viết xem và quản lý theo loại (tab loại, chip trạng thái, tìm không dấu, đổi loại trong menu ⋯); màn Duyệt chia tab ngang, tab dùng nhiều nhất đứng đầu (đếm trên production: 422 phần chia cần duyệt so với 15 bill, chưa có khoản hoàn ứng)
 - **Plan AW:** Bố cục chung cho khu thành viên (3 cỡ chiều rộng theo loại màn, tiêu đề, tab, thẻ thống nhất, vừa với 16:9, 16:10 và điện thoại) và làm lại chức năng Gửi mail cho dễ dùng (yêu cầu 01/10/2026, anh giao làm hết theo đề xuất của em (/goal 01/10), ĐÃ LÀM cả 6 mục, mỗi mục một commit, nhánh `feat/task-roles`, đã kiểm trên staging)
@@ -58,7 +58,9 @@
 ---
 
 
-# Plan AY: Mẫu mail HTML tự do (CHỜ DUYỆT)
+# Plan AY: Mẫu mail HTML tự do (ĐÃ LÀM)
+
+> Anh duyệt 16/10/2026, cả 3 điểm theo đề xuất (giữ dòng chân mail, ảnh https từ mọi nơi, chưa chuyển CSS vào từng thẻ). Khác plan: HTML lưu đúng như gõ và chỉ làm sạch khi xem trước, gửi thử, gửi thật, để màn soạn không tự viết lại mã đang gõ. Sửa thêm: hàng đợi trước đây không đọc khung riêng của đợt gửi (màu, dòng đầu, dòng cuối), nên mail gửi thật luôn dùng khung mặc định.
 
 Anh yêu cầu 16/10/2026: tính năng tạo mẫu mail HTML không cố định ở định dạng như hiện tại; HTML là mặc định ở màn gửi mail ra ngoài.
 

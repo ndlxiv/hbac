@@ -693,6 +693,24 @@ recruitment, HBAAC, are ordinary rows): a Mẫu mail tab to create, edit and del
 them, a new campaign or a form's confirmation starts from one, "Lưu thành mẫu"
 keeps a campaign's content as one.
 
+- **Free HTML (Plan AY, 16/10/2026), the default on the mail screen.** A template,
+  a campaign and a form's confirmation each have a `format` (migration 0035):
+  `html`, the whole mail as the reader sees it, with no frame of ours (new ones start
+  from `starterMailHtml`, the club's frame written in HTML), or `markdown`, as
+  everything written before (kept, sent as always). An HTML body is stored as typed
+  and made safe on every way out (`mail/render-html.ts`, `rehype-sanitize` with a
+  mail allow-list): scripts, frames, forms, `on…` attributes, `javascript:`,
+  `<base>`, `@import`, `expression()` and non-https CSS addresses go; tables, inline
+  styles, a `<style>` block, pictures (https, or the club's own) and links stay.
+  Variables fill in text and addresses, escaped, every address checked again once
+  filled; the line saying why the reader gets it is always added at the end (decided
+  16/10/2026), and a text part goes beside it (`htmlToText`). The editor
+  (`MailBodyHtml.tsx`) shows what will be taken out and the size (`checkMailHtml`;
+  Gmail clips past 102 KB), converts a Markdown mail to HTML (`convertMailToHtml`,
+  never back), opens a `.html` file, and previews at a computer's or a phone's width.
+  CSS in a `<style>` block is not moved inline (decided 16/10/2026): the checks warn.
+  Before this, the queue read a campaign's subject and body only, so its own frame
+  showed in the preview and test but not in what was sent; it reads it now.
 - **The mail's frame** (Plan AM, `MailStyle`, `sanitizeMailStyle` in the
   contract): accent colour, top line (the club's name when empty) and the
   sender's own line above the footer, which always says why the reader gets it;
