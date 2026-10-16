@@ -49,7 +49,8 @@ function ListInput({ c, onLoaded }: { c: CampaignDetail; onLoaded: () => void })
   };
 
   const sources: Array<[Source, string, typeof ClipboardPaste, string]> = [
-    ['paste', 'Dán danh sách', ClipboardPaste, 'Dán'],
+    // Short words at every width: the bar sits in a column and its longer labels were cut at its edge.
+    ['paste', 'Dán', ClipboardPaste, 'Dán'],
     ['csv', 'File CSV', FileUp, 'CSV'],
     ...(google?.configured ? ([['sheet', 'Google Sheet', Sheet, 'Sheet']] as Array<[Source, string, typeof Sheet, string]>) : []),
   ];

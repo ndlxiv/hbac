@@ -218,9 +218,15 @@ export function EventDetailPage() {
               <button
                 onClick={() => void toggle(r)}
                 disabled={busy === r.memberId}
-                className={`${ui.button.secondarySm} w-28 shrink-0 !text-xs ${r.status === 'absent' ? '' : 'hover:text-rose-600 dark:hover:text-rose-400'}`}
+                aria-label={`${r.status === 'absent' ? 'Check-in hộ' : 'Huỷ check-in của'} ${r.fullName}`}
+                className={`${ui.button.secondarySm} shrink-0 !px-2.5 !text-xs sm:w-28 ${r.status === 'absent' ? '' : 'hover:text-rose-700 dark:hover:text-rose-300'}`}
               >
-                {busy === r.memberId ? <Loader2 size={13} className="mx-auto animate-spin" /> : r.status === 'absent' ? 'Check-in hộ' : 'Huỷ check-in'}
+                {/* A phone keeps the name's room: the short word there. */}
+                {busy === r.memberId ? <Loader2 size={13} className="mx-auto animate-spin" /> : r.status === 'absent' ? (
+                  <><span className="sm:hidden">Điểm danh</span><span className="hidden sm:inline">Check-in hộ</span></>
+                ) : (
+                  <><span className="sm:hidden">Huỷ</span><span className="hidden sm:inline">Huỷ check-in</span></>
+                )}
               </button>
             </li>
           ))}

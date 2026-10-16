@@ -288,7 +288,7 @@ function StepLeaving({ state, set, members }: StepProps & { members: NonNullable
                 <button
                   onClick={() => toggle(m.memberId)}
                   aria-pressed={leaving}
-                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${leaving ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200'}`}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ${leaving ? 'bg-amber-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200'}`}
                 >
                   <LogOut size={13} /> {leaving ? 'Rời đi' : 'Ở lại'}
                 </button>

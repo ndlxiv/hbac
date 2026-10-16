@@ -13,9 +13,11 @@ import { MoreMenu } from '../../components/ui/MoreMenu';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Tabs } from '../../components/ui/Tabs';
 import { POST_CATEGORIES, POST_STATES, categoryParam, filterPosts, postCounts, postState, readPostFilters, shortDate, type PostState } from './posts-list';
+import { useMediaQuery } from '../../hooks/use-media-query';
 
 export function PostsAdmin() {
   const { data: posts, isPending } = useAllPosts();
+  const wide = useMediaQuery('(min-width: 640px)');
   const setStatus = useSetPostStatus();
   const remove = useDeletePost();
   const update = useUpdatePost();
@@ -185,7 +187,7 @@ export function PostsAdmin() {
                         <CatIcon size={11} /> {POST_CATEGORY_LABELS[p.category]}
                       </span>
                     </div>
-                    <button type="button" onClick={() => navigate(`/posts/${p.id}/edit`)} className="mt-1 block max-w-full truncate text-left text-sm font-bold text-slate-800 hover:text-brand-700 dark:text-slate-100 dark:hover:text-brand-300">
+                    <button type="button" onClick={() => navigate(`/posts/${p.id}/edit`)} className="mt-1 block min-h-6 max-w-full text-left text-sm font-bold text-slate-800 line-clamp-2 hover:text-brand-700 sm:truncate dark:text-slate-100 dark:hover:text-brand-300">
                       {p.title}
                     </button>
                     <p className="truncate text-xs text-slate-500 dark:text-slate-400">
@@ -194,22 +196,27 @@ export function PostsAdmin() {
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
+                    {/* A phone keeps the title's room: publishing and editing are in the ⋯ menu there. */}
                     <button
                       type="button"
                       onClick={() => void togglePublish(p)}
                       disabled={busy}
                       title={published ? 'Gỡ xuống nháp' : 'Đăng bài'}
                       aria-label={published ? 'Gỡ xuống nháp' : 'Đăng bài'}
-                      className={ui.iconButton}
+                      className={`${ui.iconButton} hidden sm:grid`}
                     >
                       {busy ? <Loader2 size={16} className="animate-spin" /> : published ? <EyeOff size={16} /> : <Eye size={16} />}
                     </button>
-                    <button type="button" onClick={() => navigate(`/posts/${p.id}/edit`)} title="Sửa" aria-label="Sửa" className={ui.iconButton}>
+                    <button type="button" onClick={() => navigate(`/posts/${p.id}/edit`)} title="Sửa" aria-label="Sửa" className={`${ui.iconButton} hidden sm:grid`}>
                       <Pencil size={16} />
                     </button>
                     <MoreMenu
                       label={`Thao tác với bài "${p.title}"`}
                       items={[
+                        ...(wide ? [] : [
+                          { label: 'Sửa', icon: Pencil, onClick: () => navigate(`/posts/${p.id}/edit`) },
+                          { label: published ? 'Gỡ xuống nháp' : 'Đăng bài', icon: published ? EyeOff : Eye, disabled: busy, onClick: () => void togglePublish(p) },
+                        ]),
                         ...(published ? [{ label: 'Xem bài', icon: ExternalLink, onClick: () => window.open(`/news/${p.slug}`, '_blank', 'noopener') }] : []),
                         ...POST_CATEGORIES.filter((c) => c !== p.category).map((c) => ({
                           label: `Chuyển sang ${POST_CATEGORY_LABELS[c]}`,

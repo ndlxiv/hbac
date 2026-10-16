@@ -44,7 +44,7 @@ export function LeaveSheet({ member, onClose }: { member: Member; onClose: () =>
           <button
             onClick={() => void submit()}
             disabled={setStatus.isPending}
-            className="flex items-center justify-center gap-2 rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-60"
+            className="flex items-center justify-center gap-2 rounded-xl bg-amber-700 py-2.5 text-sm font-bold text-white hover:bg-amber-800 disabled:opacity-60"
           >
             {setStatus.isPending && <Loader2 size={16} className="animate-spin" />} Chuyển thành cựu
           </button>

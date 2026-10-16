@@ -1,5 +1,5 @@
 import { LogIn, Menu, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { useAuth } from '../../contexts/auth';
@@ -64,6 +64,19 @@ export function PublicHeader() {
   }, []);
 
   useEffect(() => setOpen(false), [pathname]);
+
+  // The phone menu is a disclosure (APG): Esc closes it and gives focus back to its button.
+  const toggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      toggle.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
 
 
   // On the home page, the section in the middle of the screen is the "current" link.
@@ -137,6 +150,7 @@ export function PublicHeader() {
             <LogIn size={15} /> Đăng nhập
           </Link>
           <button
+            ref={toggle}
             onClick={() => setOpen((v) => !v)}
             aria-label={open ? 'Đóng menu' : 'Mở menu'}
             aria-expanded={open}

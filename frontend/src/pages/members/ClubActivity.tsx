@@ -78,12 +78,66 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
       {isPending ? (
         <Spinner />
       ) : (
-        <div className={`${ui.card} !p-0 overflow-x-auto`}>
+        <>
+        {/* A phone: one card per member, every figure labelled, sorted from a list (UX audit,
+            17/10/2026: six columns scrolled sideways and names broke over two lines). */}
+        <div className="space-y-2 sm:hidden">
+          <div className="flex items-center gap-1">
+            <select
+              value={sort.key}
+              onChange={(e) => setSort({ key: e.target.value as SortKey, desc: e.target.value !== 'name' })}
+              aria-label="Sắp xếp theo"
+              className={`${ui.fieldBox} min-h-10 flex-1 py-1.5 pr-8 text-sm`}
+            >
+              {COLUMNS.map((c) => (
+                <option key={c.key} value={c.key}>Xếp: {c.label}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setSort((s) => ({ ...s, desc: !s.desc }))}
+              aria-label={sort.desc ? 'Đang xếp giảm dần, bấm để xếp tăng dần' : 'Đang xếp tăng dần, bấm để xếp giảm dần'}
+              className={`${ui.iconButton} h-10 w-10`}
+            >
+              {sort.desc ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
+            </button>
+          </div>
+          <ul className="space-y-2">
+            {rows.map((r) => (
+              <li key={r.memberId} className={`${ui.card} !p-3`}>
+                <Link to={`/members/${r.memberId}?tab=activity`} className="-m-1 flex min-h-11 items-center gap-2 rounded-xl p-1 hover:bg-slate-50 dark:hover:bg-navy-700/40">
+                  <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-8 w-8 text-xs" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-slate-800 dark:text-slate-100">{r.fullName}</span>
+                    {r.genName && <span className="block text-xs text-slate-500 dark:text-slate-400">{r.genName}</span>}
+                  </span>
+                </Link>
+                <dl className="mt-2 grid grid-cols-3 gap-x-2 gap-y-1.5 text-center tabular-nums">
+                  {[
+                    ['Có mặt', pct(r.attendance.rate), TONE[rateTone(r.attendance.rate)]],
+                    ['Họp', pct(r.meetings.rate), TONE[rateTone(r.meetings.rate)]],
+                    ['Task xong', `${r.tasks.done}/${r.tasks.assigned}`, 'text-slate-700 dark:text-slate-200'],
+                    ['Đúng hạn', pct(onTimeRate(r.tasks)), TONE[rateTone(onTimeRate(r.tasks))]],
+                    ['Quá hạn', String(r.tasks.overdue), r.tasks.overdue ? 'text-rose-700 dark:text-rose-300' : 'text-slate-600 dark:text-slate-300'],
+                    ['Đã góp', vnd(r.sharePaid), 'text-slate-700 dark:text-slate-200'],
+                  ].map(([k, v, tone]) => (
+                    <div key={k} className="min-w-0 rounded-lg bg-slate-50 px-1 py-1.5 dark:bg-navy-900">
+                      <dt className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{k}</dt>
+                      <dd className={`truncate text-sm font-bold ${tone}`}>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+            {rows.length === 0 && <li className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">Chưa có dữ liệu</li>}
+          </ul>
+        </div>
+        <div className={`${ui.card} !p-0 hidden overflow-x-auto sm:block`}>
           <table className="w-full min-w-[640px] text-sm">
             <thead className="border-b border-slate-100 text-left text-xs text-slate-500 dark:text-slate-400 dark:border-navy-700">
               <tr>
                 {COLUMNS.map((c) => (
-                  <th key={c.key} className={`whitespace-nowrap px-3 py-2.5 font-semibold ${c.right ? 'text-right' : ''}`}>
+                  <th key={c.key} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined} className={`whitespace-nowrap px-3 py-2.5 font-semibold ${c.right ? 'text-right' : ''}`}>
                     <button
                       type="button"
                       onClick={() => setSort((s) => ({ key: c.key, desc: s.key === c.key ? !s.desc : c.key !== 'name' }))}
@@ -128,6 +182,7 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
             </tbody>
           </table>
         </div>
+        </>
       )}
     </div>
   );

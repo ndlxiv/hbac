@@ -48,7 +48,7 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
           <div className="h-6 w-32 rounded bg-slate-200 dark:bg-navy-800" />
           <div className="h-8 w-8 rounded-full bg-slate-200 dark:bg-navy-800" />
         </div>
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
           <div className="h-20 rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800" />
           <div className="h-20 rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800" />
           <div className="col-span-2 h-20 rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800" />
@@ -91,7 +91,7 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
       </div>
 
       {/* Four stat tiles — one row on desktop, 2x2 on mobile. */}
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
         <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
           <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Tổng nợ</p>
           <p className="mt-1 text-lg font-bold text-slate-800 dark:text-slate-100">
@@ -119,8 +119,8 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
       </div>
 
       {/* The club fund (reimbursements) and money per event or project (Plan R). */}
-      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
-        <div className="grid grid-cols-2 gap-3 lg:col-span-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start [&>*]:min-w-0">
+        <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:col-span-5 [&>*]:min-w-0">
           <div className="rounded-2xl border border-amber-100 bg-amber-50 p-4 dark:border-amber-500/20 dark:bg-amber-500/10">
             <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">
               <HandCoins size={13} /> Quỹ CLB cần hoàn
@@ -165,7 +165,7 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
         <AgingChart data={data.aging} isFetching={isFetching} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-12 lg:items-start">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start [&>*]:min-w-0">
         <div className="lg:col-span-7">
           <TopDebtorsChart data={topDebtors} isFetching={isFetching} />
         </div>

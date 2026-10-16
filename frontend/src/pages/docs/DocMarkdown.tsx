@@ -29,7 +29,7 @@ export function DocMarkdown({ body }: { body: string }) {
   return (
     <div
       className="space-y-3 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300 [&>*:first-child]:mt-0
-        [&_a]:font-medium [&_a]:text-brand-600 [&_a]:underline dark:[&_a]:text-brand-400
+        [&_a]:font-medium [&_a]:text-brand-700 [&_a]:underline [&_blockquote]:max-w-[68ch] [&_li]:max-w-[68ch] [&_p]:max-w-[68ch] dark:[&_a]:text-brand-400
         [&_blockquote]:border-l-4 [&_blockquote]:border-brand-200 [&_blockquote]:pl-4 [&_blockquote]:text-slate-500 dark:[&_blockquote]:border-brand-500/40 dark:[&_blockquote]:text-slate-400
         [&_code]:rounded [&_code]:bg-slate-100 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-sm dark:[&_code]:bg-navy-900
         [&_h1]:mt-6 [&_h1]:text-xl [&_h1]:font-bold [&_h1]:text-slate-900 dark:[&_h1]:text-white

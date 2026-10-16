@@ -1,5 +1,5 @@
 import { DOC_CATEGORY_LABEL } from '@hbac/contract';
-import { ArrowLeft, Link2, ListTree, Lock, Pencil, Pin } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Link2, ListTree, Lock, Pencil, Pin } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
@@ -106,11 +106,13 @@ export function DocPage() {
           </header>
 
           {toc.length > 2 && (
-            <details className={`${ui.card} lg:hidden`}>
-              <summary className={`flex min-h-6 cursor-pointer items-center gap-1.5 ${ui.sectionTitle}`}>
-                <ListTree size={13} /> Mục lục
+            <details className={`${ui.card} group !py-0 lg:hidden`}>
+              {/* A control that looks like one: a full-height row with a chevron that turns. */}
+              <summary className="-mx-4 flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-2xl px-4 text-sm font-bold text-slate-700 sm:-mx-5 sm:px-5 dark:text-slate-200 [&::-webkit-details-marker]:hidden">
+                <ListTree size={16} className="text-brand-700 dark:text-brand-300" aria-hidden /> Mục lục
+                <ChevronDown size={18} className="ml-auto text-slate-500 transition-transform group-open:rotate-180 dark:text-slate-400" aria-hidden />
               </summary>
-              <div className="mt-2">
+              <div className="pb-3">
                 <Toc items={toc} />
               </div>
             </details>

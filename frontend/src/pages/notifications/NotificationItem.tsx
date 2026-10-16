@@ -94,14 +94,14 @@ export function NotificationItem({
           )}
           <span className="mt-1 block text-xs font-medium text-slate-500 dark:text-slate-400">{timeAgo(n.createdAt)}</span>
         </span>
-        {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-label="Chưa đọc" />}
+        {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500"><span className="sr-only">Chưa đọc</span></span>}
       </button>
       {needsAck && onMarkRead && (
         <button
           onClick={() => onMarkRead(n)}
           disabled={marking}
           // Under the text on phones (aligned with it, past the icon), beside it from sm.
-          className="ml-12 flex w-fit shrink-0 items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 sm:ml-0 sm:self-center"
+          className="ml-12 flex w-fit shrink-0 items-center gap-1 rounded-lg bg-amber-700 px-2.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 sm:ml-0 sm:self-center"
         >
           {marking ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
           Xác nhận đã đọc
