@@ -248,18 +248,19 @@ body {
   }
 }
 
-/* Light fade between tabs — replayed via key={activeTab} on the content wrapper. */
+/* Light fade between tabs — replayed via key={activeTab} on the content wrapper.
+   Opacity only: a transform on this wrapper made it the box every `position: fixed`
+   dialog inside it was placed in, so a task opened from its link sat at the foot of the
+   board and jumped into place when the fade ended (CLS 0.9 on a phone, 17/10/2026). */
 .tab-fade {
   animation: tabFade 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 @keyframes tabFade {
   from {
     opacity: 0;
-    transform: translateY(4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 

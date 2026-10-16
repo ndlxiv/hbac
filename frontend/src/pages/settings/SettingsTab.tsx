@@ -165,7 +165,7 @@ export function SettingsTab() {
             <SiteContentPage embedded />
           </Suspense>
         )}
-        {open.key === 'members' && <MembersPanel members={appData?.members ?? []} onMembersChanged={onMembersChanged} />}
+        {open.key === 'members' && <MembersPanel members={appData?.members ?? []} loading={!appData} onMembersChanged={onMembersChanged} />}
         {open.key === 'teams' && <TeamsPanel />}
         {open.key === 'roles' && <RolesPanel />}
       </section>

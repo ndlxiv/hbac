@@ -203,8 +203,9 @@ export function TaskDialog({ id, onClose }: { id: number; onClose: () => void })
         data-testid="task-dialog"
         // From lg a steady workspace: as tall as the screen allows and wider with it,
         // from 1024 px (lg) to 1248 px on a 1920 screen (Plan AQ 1b; 01/10/2026 a little
-        // narrower than first built, which reached 1440 px).
-        className="modal-in relative flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800 lg:h-[min(92dvh,62rem)] lg:max-w-5xl xl:max-w-[68rem] 2xl:max-w-6xl min-[1800px]:max-w-[78rem]"
+        // narrower than first built, which reached 1440 px). One height from the first frame on
+        // every screen, so the task arriving does not move the sheet (CLS was 1.0 on a phone).
+        className="modal-in relative flex h-[92dvh] w-full max-w-2xl flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800 lg:h-[min(92dvh,62rem)] lg:max-w-5xl xl:max-w-[68rem] 2xl:max-w-6xl min-[1800px]:max-w-[78rem]"
       >
         {isPending && <Loader2 size={22} className="mx-auto my-16 animate-spin text-brand-700 dark:text-brand-300" />}
         {(isError || data?.deleted) && (

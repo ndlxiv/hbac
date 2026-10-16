@@ -23,6 +23,8 @@ import { useModal } from '../../hooks/use-modal';
 
 interface Props {
   members: Member[];
+  /** The list is still on its way: say so, never "no members" (UX audit, 17/10/2026). */
+  loading?: boolean;
   onMembersChanged: () => void;
 }
 
@@ -75,7 +77,7 @@ function TriCheckbox({ checked, some, onChange, label }: { checked: boolean; som
 }
 
 /** Member roster (Plan AG): filter, sort, select several, add one or a CSV list, and act on one or many. */
-export function MembersPanel({ members, onMembersChanged }: Props) {
+export function MembersPanel({ members, loading = false, onMembersChanged }: Props) {
   const handleAuthError = useAuthGuard();
   const toast = useToast();
   const confirm = useConfirm();
@@ -342,9 +344,15 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <span data-testid="member-count">
-          Hiện <strong className="text-slate-700 dark:text-slate-200">{rows.length}</strong> / {members.length} người
-          {hiddenSelected > 0 && <> · {hiddenSelected} người đã chọn đang bị bộ lọc ẩn</>}
+        <span data-testid="member-count" aria-live="polite">
+          {loading ? (
+            'Đang tải…'
+          ) : (
+            <>
+              Hiện <strong className="text-slate-700 dark:text-slate-200">{rows.length}</strong> / {members.length} người
+              {hiddenSelected > 0 && <> · {hiddenSelected} người đã chọn đang bị bộ lọc ẩn</>}
+            </>
+          )}
         </span>
         <span className="flex flex-wrap items-center gap-3">
           {filtered && (
@@ -416,7 +424,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-3 py-4 text-center text-slate-500 dark:text-slate-400">
-                  {members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc'}
+                  {loading ? 'Đang tải danh sách thành viên…' : members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc'}
                 </td>
               </tr>
             )}
@@ -459,7 +467,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
             </div>
           </div>
         ))}
-        {rows.length === 0 && <p className="py-4 text-center text-sm text-slate-500 dark:text-slate-400">{members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc'}</p>}
+        {rows.length === 0 && <p className="py-4 text-center text-sm text-slate-500 dark:text-slate-400">{loading ? 'Đang tải danh sách thành viên…' : members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc'}</p>}
       </div>
 
       {/* Per-member action sheet, opened by the ⋮ button. */}
