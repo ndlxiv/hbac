@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 export interface TabItem<K extends string> {
   key: K;
@@ -16,6 +16,11 @@ export interface TabItem<K extends string> {
  * The one tab bar of the member area (Plan AW): a segmented control, as wide as
  * its tabs from a tablet up, the whole width (scrolling sideways if it must)
  * on a phone. Labels never wrap.
+ *
+ * Keyboard as in the APG tabs pattern (UX audit, 17/10/2026): the bar is one stop of
+ * the Tab key (the chosen tab), ←/→ move to the next tab and open it, Home/End to the
+ * first and last. A bar wider than the screen fades at the side that has more, so
+ * nobody takes the visible tabs for all of them.
  */
 export function Tabs<K extends string>({ items, value, onChange, label, stretch = false, className = '' }: {
   items: ReadonlyArray<TabItem<K>>;
@@ -37,8 +42,42 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
     if (left < el.scrollLeft || left + on.offsetWidth > el.scrollLeft + el.clientWidth) el.scrollLeft = left - (el.clientWidth - on.offsetWidth) / 2;
   }, [value]);
 
+  // Which sides have tabs out of view: faded so the bar reads as one that scrolls.
+  const [more, setMore] = useState<{ left: boolean; right: boolean }>({ left: false, right: false });
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const measure = () => setMore({ left: el.scrollLeft > 2, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 });
+    measure();
+    el.addEventListener('scroll', measure, { passive: true });
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('scroll', measure);
+      ro.disconnect();
+    };
+  }, [items.length]);
+
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const i = items.findIndex((t) => t.key === value);
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: items.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = items[(to + items.length) % items.length];
+    if (!next) return;
+    onChange(next.key);
+    requestAnimationFrame(() => bar.current?.querySelector<HTMLElement>(`[data-tab="${next.key}"]`)?.focus());
+  };
+  const fade = more.left && more.right
+    ? '[mask-image:linear-gradient(to_right,transparent,#000_28px,#000_calc(100%-28px),transparent)]'
+    : more.right
+      ? '[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]'
+      : more.left
+        ? '[mask-image:linear-gradient(to_right,transparent,#000_28px)]'
+        : '';
+
   return (
-    <div ref={bar} role="tablist" aria-label={label} className={`no-scrollbar flex w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800 ${stretch ? '' : 'sm:inline-flex sm:w-auto sm:max-w-full'} ${className}`}>
+    <div ref={bar} role="tablist" aria-label={label} onKeyDown={onKey} className={`${fade} no-scrollbar flex w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800 ${stretch ? '' : 'sm:inline-flex sm:w-auto sm:max-w-full'} ${className}`}>
       {items.map(({ key, label: text, short, icon: Icon, count, alert }) => {
         const on = value === key;
         return (
@@ -47,6 +86,8 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
             type="button"
             role="tab"
             aria-selected={on}
+            tabIndex={on ? 0 : -1}
+            data-tab={key}
             onClick={() => onChange(key)}
             className={`relative flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 sm:px-4 ${stretch ? '' : 'sm:flex-none'} ${
               on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'

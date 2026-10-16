@@ -10,6 +10,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { copyToClipboard } from '../../lib/format';
 import { useAppData, useConfirmPayment, useMyDebts } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
+import { Tabs } from '../../components/ui/Tabs';
 
 type View = 'unpaid' | 'history';
 
@@ -212,20 +213,15 @@ export function Portal() {
         </Link>
       )}
 
-      <div className="flex gap-2 rounded-xl border border-slate-100 bg-white p-1 shadow-sm dark:border-navy-700 dark:bg-navy-800 sm:max-w-sm">
-        <button
-          onClick={() => setView('unpaid')}
-          className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${view === 'unpaid' ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-400' : 'text-slate-600 dark:text-slate-300'}`}
-        >
-          Chưa thanh toán
-        </button>
-        <button
-          onClick={() => setView('history')}
-          className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${view === 'history' ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-400' : 'text-slate-600 dark:text-slate-300'}`}
-        >
-          Lịch sử
-        </button>
-      </div>
+      <Tabs
+        label="Khoản của tôi"
+        items={[
+          { key: 'unpaid', label: 'Chưa thanh toán' },
+          { key: 'history', label: 'Lịch sử' },
+        ]}
+        value={view}
+        onChange={setView}
+      />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {listItems.map((item) => {
