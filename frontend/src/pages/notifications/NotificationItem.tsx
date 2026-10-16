@@ -7,34 +7,34 @@ import { timeAgo } from '../../lib/time-ago';
 
 /** Icon and tint per kind. Full class strings: Tailwind cannot see built ones. */
 const LOOK: Record<NotificationKind, { icon: LucideIcon; tint: string }> = {
-  BILL_NEW: { icon: FilePlus2, tint: 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300' },
-  BILL_PENDING_APPROVAL: { icon: ClipboardCheck, tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' },
-  BILL_APPROVED: { icon: BadgeCheck, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  BILL_NEW: { icon: FilePlus2, tint: 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300' },
+  BILL_PENDING_APPROVAL: { icon: ClipboardCheck, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+  BILL_APPROVED: { icon: BadgeCheck, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
   BILL_REJECTED: { icon: XCircle, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' },
   BILL_CHANGED: { icon: PencilLine, tint: 'bg-navy-100 text-navy-600 dark:bg-navy-700 dark:text-navy-200' },
   BILL_CANCELLED: { icon: Ban, tint: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
-  PAYMENT_CLAIMED: { icon: CircleDollarSign, tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' },
-  PAYMENT_APPROVED: { icon: BadgeCheck, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  PAYMENT_CLAIMED: { icon: CircleDollarSign, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+  PAYMENT_APPROVED: { icon: BadgeCheck, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
   PAYMENT_REJECTED: { icon: XCircle, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' },
-  PAYMENT_SETTLED: { icon: BadgeCheck, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  PAYMENT_SETTLED: { icon: BadgeCheck, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
   PAYMENT_UNSETTLED: { icon: Undo2, tint: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
   DEBT_REMINDER: { icon: AlarmClock, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' },
   ANNOUNCEMENT: { icon: Megaphone, tint: 'bg-navy-100 text-navy-700 dark:bg-white/10 dark:text-white' },
-  ROLE_GRANTED: { icon: Tag, tint: 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300' },
+  ROLE_GRANTED: { icon: Tag, tint: 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300' },
   ROLE_REVOKED: { icon: Tag, tint: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
-  GEN_STARTED: { icon: GitBranch, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300' },
-  MEMBER_LEFT: { icon: GraduationCap, tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' },
-  MEMBER_RETURNED: { icon: UserCheck, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300' },
-  TASK_ASSIGNED: { icon: SquareKanban, tint: 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300' },
+  GEN_STARTED: { icon: GitBranch, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  MEMBER_LEFT: { icon: GraduationCap, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+  MEMBER_RETURNED: { icon: UserCheck, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  TASK_ASSIGNED: { icon: SquareKanban, tint: 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300' },
   TASK_COMMENT: { icon: MessageSquare, tint: 'bg-navy-100 text-navy-600 dark:bg-navy-700 dark:text-navy-200' },
-  TASK_SUBMITTED: { icon: Send, tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' },
-  TASK_APPROVED: { icon: BadgeCheck, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  TASK_SUBMITTED: { icon: Send, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+  TASK_APPROVED: { icon: BadgeCheck, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
   TASK_RETURNED: { icon: Undo2, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' },
-  PROJECT_ADDED: { icon: FolderPlus, tint: 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300' },
-  REIMBURSE_TO_PAY: { icon: HandCoins, tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' },
-  REIMBURSED: { icon: HandCoins, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  PROJECT_ADDED: { icon: FolderPlus, tint: 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300' },
+  REIMBURSE_TO_PAY: { icon: HandCoins, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+  REIMBURSED: { icon: HandCoins, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
   TASK_UPDATED: { icon: PencilLine, tint: 'bg-navy-100 text-navy-600 dark:bg-navy-700 dark:text-navy-200' },
-  TASK_DUE: { icon: AlarmClock, tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' },
+  TASK_DUE: { icon: AlarmClock, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
 };
 
 export function NotificationIcon({ kind }: { kind: NotificationKind }) {
@@ -75,7 +75,7 @@ export function NotificationItem({
     >
       <button
         onClick={() => onOpen(n)}
-        className="flex min-w-0 flex-1 items-start gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+        className="flex min-w-0 flex-1 items-start gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
       >
         <NotificationIcon kind={n.kind} />
         <span className="min-w-0 flex-1">
@@ -92,7 +92,7 @@ export function NotificationItem({
               {n.body}
             </span>
           )}
-          <span className="mt-1 block text-xs font-medium text-slate-400">{timeAgo(n.createdAt)}</span>
+          <span className="mt-1 block text-xs font-medium text-slate-500 dark:text-slate-400">{timeAgo(n.createdAt)}</span>
         </span>
         {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-label="Chưa đọc" />}
       </button>
@@ -101,7 +101,7 @@ export function NotificationItem({
           onClick={() => onMarkRead(n)}
           disabled={marking}
           // Under the text on phones (aligned with it, past the icon), beside it from sm.
-          className="ml-12 flex w-fit shrink-0 items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 sm:ml-0 sm:self-center"
+          className="ml-12 flex w-fit shrink-0 items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-amber-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 sm:ml-0 sm:self-center"
         >
           {marking ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
           Xác nhận đã đọc

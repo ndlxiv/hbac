@@ -41,7 +41,7 @@ const ICONS: Record<SettingsKey, LucideIcon> = {
 };
 
 const itemBase =
-  'flex items-center gap-3 rounded-xl text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60';
+  'flex items-center gap-3 rounded-xl text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400';
 
 /**
  * Settings (UX audit, 17/10/2026): grouped sections, as settings pages are made. On a
@@ -77,14 +77,14 @@ export function SettingsTab() {
                 return (
                   <li key={s.key}>
                     <Link to={href(s.key) === paths.settings ? `${paths.settings}?tab=account` : href(s.key)} className={`${itemBase} min-h-14 w-full rounded-none px-4 py-3 hover:bg-slate-50 dark:hover:bg-navy-700/50`}>
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
                         <Icon size={18} />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-bold text-slate-800 dark:text-slate-100">{s.label}</span>
                         <span className="block text-xs text-slate-500 dark:text-slate-400">{s.hint}</span>
                       </span>
-                      <ChevronRight size={18} className="shrink-0 text-slate-400" aria-hidden />
+                      <ChevronRight size={18} className="shrink-0 text-slate-500 dark:text-slate-400" aria-hidden />
                     </Link>
                   </li>
                 );
@@ -144,7 +144,7 @@ export function SettingsTab() {
           )}
           <div className="min-w-0">
             <h2 id="settings-title" className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-              <OpenIcon size={20} className="hidden shrink-0 text-brand-600 dark:text-brand-400 lg:block" aria-hidden />
+              <OpenIcon size={20} className="hidden shrink-0 text-brand-700 dark:text-brand-400 lg:block" aria-hidden />
               {open.label}
             </h2>
             <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{open.hint}</p>
@@ -219,7 +219,7 @@ function SystemTab() {
         <button
           onClick={() => void save()}
           disabled={saving}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60"
         >
           {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu cấu hình
         </button>

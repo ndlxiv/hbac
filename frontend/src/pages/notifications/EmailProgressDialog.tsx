@@ -51,7 +51,7 @@ export function EmailProgressDialog({ announcement, onClose }: { announcement: A
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={running ? undefined : onClose} />
       <div role="dialog" aria-label="Gửi email thông báo" data-testid="email-progress" className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl dark:bg-navy-800">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
             {running ? <Loader2 size={20} className="animate-spin" /> : state?.stopped || error ? <AlertTriangle size={20} /> : <CheckCircle2 size={20} />}
           </span>
           <div className="min-w-0">

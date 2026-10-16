@@ -13,7 +13,7 @@ import * as ui from '../../components/ui/styles';
 
 const FIELD = ui.field;
 const PRIMARY_BTN =
-  'flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 py-3 font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-brand-700 dark:hover:bg-brand-800';
+  'flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 py-3 font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 dark:bg-brand-700 dark:hover:bg-brand-800';
 
 type Mode = 'login' | 'forgot' | 'reset';
 
@@ -218,7 +218,7 @@ export function LoginScreen() {
                   onClick={() => setShowPwd((s) => !s)}
                   aria-label={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                   title={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 dark:text-slate-400 transition-colors hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:text-slate-200"
+                  className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 dark:text-slate-400 transition-colors hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:text-slate-200"
                 >
                   {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>

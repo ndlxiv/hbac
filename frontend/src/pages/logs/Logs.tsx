@@ -24,7 +24,7 @@ export function Logs() {
         <button
           onClick={() => void refetch()}
           disabled={isFetching}
-          className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 transition-colors hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:text-brand-400"
+          className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand-700 transition-colors hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 dark:text-brand-400"
         >
           <RefreshCw size={12} className={isFetching ? 'animate-spin' : ''} /> Refresh
         </button>
@@ -44,7 +44,7 @@ export function Logs() {
               placeholder="Tìm kiếm..."
               className={`${ui.field} pl-8 pr-3 shadow-sm`}
             />
-            <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />
+            <Search size={14} className="absolute left-2.5 top-2.5 text-slate-500 dark:text-slate-400" />
           </div>
           <div className="relative">
             <label htmlFor="logs-level" className="sr-only">
@@ -60,7 +60,7 @@ export function Logs() {
               <option value="INFO">INFO</option>
               <option value="ERROR">ERROR</option>
             </select>
-            <Filter size={14} className="pointer-events-none absolute left-2.5 top-2.5 text-slate-400" />
+            <Filter size={14} className="pointer-events-none absolute left-2.5 top-2.5 text-slate-500 dark:text-slate-400" />
           </div>
         </div>
       </div>
@@ -81,7 +81,7 @@ export function Logs() {
           ))}
         </div>
       ) : filteredLogs.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 py-12 text-slate-400">
+        <div className="flex flex-col items-center gap-2 py-12 text-slate-500 dark:text-slate-400">
           <Inbox size={32} strokeWidth={1.5} />
           <p className="text-xs">Không tìm thấy log phù hợp</p>
         </div>
@@ -98,16 +98,16 @@ export function Logs() {
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-200">
                     {log.action}
                   </span>
-                  <span className="shrink-0 text-xs text-slate-400">{log.timestamp}</span>
+                  <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{log.timestamp}</span>
                 </div>
                 <div className="break-words text-xs text-slate-600 dark:text-slate-300">{log.details}</div>
                 <div className="mt-1 flex items-end justify-between">
                   <div
-                    className={`text-xs font-bold ${log.level === 'ERROR' ? 'text-rose-500' : 'text-emerald-500'}`}
+                    className={`text-xs font-bold ${log.level === 'ERROR' ? 'text-rose-600' : 'text-emerald-700 dark:text-emerald-400'}`}
                   >
                     {log.level}
                   </div>
-                  <div className="font-mono text-xs text-slate-400">by: {log.user}</div>
+                  <div className="font-mono text-xs text-slate-500 dark:text-slate-400">by: {log.user}</div>
                 </div>
               </div>
             ))}
@@ -138,7 +138,7 @@ export function Logs() {
                     </td>
                     <td className="px-4 py-3">
                       <span
-                        className={`text-xs font-bold ${log.level === 'ERROR' ? 'text-rose-500' : 'text-emerald-500'}`}
+                        className={`text-xs font-bold ${log.level === 'ERROR' ? 'text-rose-600' : 'text-emerald-700 dark:text-emerald-400'}`}
                       >
                         {log.level}
                       </span>

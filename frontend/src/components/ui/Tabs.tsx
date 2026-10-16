@@ -48,8 +48,8 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
             role="tab"
             aria-selected={on}
             onClick={() => onChange(key)}
-            className={`relative flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 sm:px-4 ${stretch ? '' : 'sm:flex-none'} ${
-              on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+            className={`relative flex min-h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 sm:px-4 ${stretch ? '' : 'sm:flex-none'} ${
+              on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
             }`}
           >
             {Icon && <Icon size={15} className="shrink-0" />}
@@ -63,12 +63,12 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
             )}
             {count !== undefined && (alert && count > 0 ? (
               <span className="flex items-center gap-1 tabular-nums text-rose-600 dark:text-rose-400">
-                <span aria-hidden className="h-2 w-2 rounded-full bg-rose-500" />
+                <span aria-hidden className="h-2 w-2 rounded-full bg-rose-600" />
                 {count}
                 <span className="sr-only"> cần xử lý</span>
               </span>
             ) : (
-              <span className={`tabular-nums ${on ? 'text-brand-500' : 'text-slate-400'}`}>{count}</span>
+              <span className={`tabular-nums ${on ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'}`}>{count}</span>
             ))}
           </button>
         );

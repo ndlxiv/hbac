@@ -52,15 +52,15 @@ export function RoleAssignSheet({ member, onClose }: { member: Member; onClose: 
       >
         <div className="border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           <p className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
-            <Tag size={16} className="text-brand-600 dark:text-brand-400" /> Vai trò của {member.fullName}
+            <Tag size={16} className="text-brand-700 dark:text-brand-400" /> Vai trò của {member.fullName}
           </p>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             Không chọn vai trò nào = thành viên thường: vẫn tạo bill, trả nợ và duyệt khoản mình ứng tiền.
           </p>
         </div>
 
         <div className="flex-1 space-y-2 overflow-y-auto p-4">
-          {isPending && <Loader2 size={20} className="mx-auto animate-spin text-brand-500" />}
+          {isPending && <Loader2 size={20} className="mx-auto animate-spin text-brand-700 dark:text-brand-300" />}
           {roles?.map((r) => {
             const blocked = grantBlockedReason(mine, r);
             const checked = selected.has(r.id);
@@ -86,7 +86,7 @@ export function RoleAssignSheet({ member, onClose }: { member: Member; onClose: 
                     {r.isSystem && <ShieldCheck size={14} className="text-amber-500" />} {r.name}
                   </span>
                   {r.description && <span className="block text-xs text-slate-500 dark:text-slate-400">{r.description}</span>}
-                  {blocked && <span className="mt-1 block text-xs text-rose-500 dark:text-rose-300">{blocked}</span>}
+                  {blocked && <span className="mt-1 block text-xs text-rose-600 dark:text-rose-300">{blocked}</span>}
                 </span>
               </label>
             );
@@ -96,14 +96,14 @@ export function RoleAssignSheet({ member, onClose }: { member: Member; onClose: 
         <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-4 dark:border-navy-700">
           <button
             onClick={onClose}
-            className="rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
+            className="rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
           >
             Huỷ
           </button>
           <button
             onClick={() => void save()}
             disabled={setRoles.isPending}
-            className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
+            className="flex items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60"
           >
             {setRoles.isPending && <Loader2 size={16} className="animate-spin" />} Lưu vai trò
           </button>

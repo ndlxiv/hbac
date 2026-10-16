@@ -41,7 +41,7 @@ export function MoreMenu({ items, label = 'Thêm thao tác' }: { items: MoreMenu
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700 dark:hover:text-slate-200"
+        className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700 dark:hover:text-slate-200"
       >
         <MoreHorizontal size={18} />
       </button>

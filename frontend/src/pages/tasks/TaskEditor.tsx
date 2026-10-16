@@ -77,7 +77,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
             <p className="font-bold text-slate-800 dark:text-slate-100">{task ? 'Sửa task' : 'Tạo task'}</p>
             <p className="truncate text-xs text-slate-500 dark:text-slate-400">{project.name}</p>
           </div>
-          <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
+          <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
             <X size={18} />
           </button>
         </div>
@@ -109,7 +109,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
                     role="radio"
                     aria-checked={priority === p}
                     onClick={() => setPriority(p)}
-                    className={`rounded-lg py-1.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                    className={`rounded-lg py-1.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                       priority === p ? 'bg-white text-slate-800 shadow-sm dark:bg-navy-700 dark:text-white' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
                     }`}
                   >
@@ -121,7 +121,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
           </div>
 
           <div className="space-y-2 lg:col-start-2 lg:row-span-2 lg:row-start-2">
-            <p className={LABEL}>Người được giao {assigneeIds.length > 0 && <span className="text-brand-600 dark:text-brand-400">({assigneeIds.length})</span>}</p>
+            <p className={LABEL}>Người được giao {assigneeIds.length > 0 && <span className="text-brand-700 dark:text-brand-400">({assigneeIds.length})</span>}</p>
             {assigneeIds.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {assigneeIds.map((id) => (
@@ -139,7 +139,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
             )}
             <label className="relative block">
               <span className="sr-only">Tìm thành viên</span>
-              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm thành viên" className={`${FIELD} pl-9`} />
             </label>
             <div className="grid max-h-48 gap-1.5 overflow-y-auto sm:grid-cols-2 lg:max-h-[min(40dvh,22rem)] lg:grid-cols-1">
@@ -176,7 +176,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
                   type="button"
                   onClick={() => setLinks((ls) => ls.filter((_, j) => j !== i))}
                   aria-label={`Xoá link ${i + 1}`}
-                  className="rounded-lg px-2.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
+                  className="rounded-lg px-2.5 text-slate-500 dark:text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
                 >
                   <Trash2 size={16} />
                 </button>
@@ -186,7 +186,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
               <button
                 type="button"
                 onClick={() => setLinks((ls) => [...ls, { url: '', title: '' }])}
-                className="-my-1 inline-flex items-center gap-1 py-1 text-sm font-bold text-brand-600 hover:text-brand-700 dark:text-brand-400"
+                className="-my-1 inline-flex items-center gap-1 py-1 text-sm font-bold text-brand-700 hover:text-brand-700 dark:text-brand-400"
               >
                 <Plus size={15} /> Thêm link
               </button>
@@ -201,7 +201,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
           <button
             onClick={() => void submit()}
             disabled={save.isPending}
-            className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+            className="flex items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800 disabled:opacity-60"
           >
             {save.isPending && <Loader2 size={16} className="animate-spin" />} {task ? 'Lưu' : 'Tạo task'}
           </button>

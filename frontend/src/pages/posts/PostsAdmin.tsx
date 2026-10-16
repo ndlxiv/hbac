@@ -137,12 +137,12 @@ export function PostsAdmin() {
               {(['all', ...POST_STATES] as const).map((k) => (
                 <button key={k} type="button" onClick={() => setFilter('status', k)} aria-pressed={state === k}
                   className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${state === k ? 'bg-brand-700 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-navy-800 dark:text-slate-300 dark:ring-navy-700'}`}>
-                  {k === 'all' ? 'Mọi trạng thái' : STATE_LABEL[k]} <span className="tabular-nums opacity-75">{counts.byState[k]}</span>
+                  {k === 'all' ? 'Mọi trạng thái' : STATE_LABEL[k]} <span className="tabular-nums">{counts.byState[k]}</span>
                 </button>
               ))}
             </div>
             <div className="relative lg:ml-auto lg:w-72">
-              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
               <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm tiêu đề, đường dẫn, tác giả" aria-label="Tìm bài viết" className={`${ui.field} pl-9`} />
             </div>
           </div>
@@ -156,7 +156,7 @@ export function PostsAdmin() {
           ))}
         </div>
       ) : list.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-400 dark:border-navy-700">
+        <p className="rounded-xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-navy-700">
           Chưa có bài viết nào. Bấm &quot;Viết bài mới&quot; để bắt đầu.
         </p>
       ) : shown.length === 0 ? (
@@ -188,7 +188,7 @@ export function PostsAdmin() {
                     <button type="button" onClick={() => navigate(`/posts/${p.id}/edit`)} className="mt-1 block max-w-full truncate text-left text-sm font-bold text-slate-800 hover:text-brand-700 dark:text-slate-100 dark:hover:text-brand-300">
                       {p.title}
                     </button>
-                    <p className="truncate text-xs text-slate-400">
+                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                       {published && p.publishedAt ? `Đăng ${shortDate(p.publishedAt)} · ` : ''}{p.authorName ? `${p.authorName} · ` : ''}<span className="font-mono">/news/{p.slug}</span>
                     </p>
                   </div>

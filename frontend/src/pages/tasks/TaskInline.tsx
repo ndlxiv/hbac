@@ -67,15 +67,15 @@ function Editable({ label, disabled, onOpen, children, className = '' }: {
       onClick={onOpen}
       disabled={disabled}
       aria-label={label}
-      className={`group/edit -mx-2 flex min-h-8 w-[calc(100%+1rem)] min-w-0 items-center gap-1.5 rounded-lg px-2 text-left transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:cursor-wait dark:hover:bg-navy-700/70 ${className}`}
+      className={`group/edit -mx-2 flex min-h-8 w-[calc(100%+1rem)] min-w-0 items-center gap-1.5 rounded-lg px-2 text-left transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:cursor-wait dark:hover:bg-navy-700/70 ${className}`}
     >
       <span className="flex min-w-0 flex-1 items-center gap-1.5">{children}</span>
-      <Pencil size={13} className="shrink-0 text-slate-400 opacity-0 transition-opacity group-hover/edit:opacity-100 group-focus-visible/edit:opacity-100" />
+      <Pencil size={13} className="shrink-0 text-slate-500 dark:text-slate-400 opacity-0 transition-opacity group-hover/edit:opacity-100 group-focus-visible/edit:opacity-100" />
     </button>
   );
 }
 
-const Saving = () => <Loader2 size={14} className="shrink-0 animate-spin text-brand-500" aria-label="Đang lưu" />;
+const Saving = () => <Loader2 size={14} className="shrink-0 animate-spin text-brand-700 dark:text-brand-300" aria-label="Đang lưu" />;
 
 /** Save and cancel under a multi-line editor. */
 function Buttons({ onSave, onCancel, busy }: { onSave: () => void; onCancel: () => void; busy: boolean }) {
@@ -239,7 +239,7 @@ export function AssigneesField({ task, project, editable, patch, saving, childre
         >
           <label className="relative block">
             <span className="sr-only">Tìm thành viên</span>
-            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm thành viên" className={`${ui.field} pl-9`} />
           </label>
           <ul className="mt-1.5 max-h-64 space-y-0.5 overflow-y-auto">
@@ -309,7 +309,7 @@ export function DueField({ task, editable, patch, saving, children }: { task: Ta
             onClick={() => void commit(null)}
             aria-label="Bỏ hạn"
             title="Bỏ hạn"
-            className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
+            className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
           >
             <X size={15} />
           </button>
@@ -342,9 +342,9 @@ export function PriorityField({ task, editable, patch, saving, children }: { tas
             className={`flex items-center justify-center gap-1 rounded-md py-1 text-xs font-bold transition-colors disabled:cursor-wait ${
               task.priority === p
                 ? p === 'high'
-                  ? 'bg-white text-rose-600 shadow-sm dark:bg-navy-700 dark:text-rose-400'
+                  ? 'bg-white text-rose-700 shadow-sm dark:bg-navy-700 dark:text-rose-300'
                   : 'bg-white text-slate-800 shadow-sm dark:bg-navy-700 dark:text-white'
-                : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
             }`}
           >
             {TASK_PRIORITY_LABEL[p]}
@@ -385,7 +385,7 @@ export function LinksField({ task, editable, patch, saving }: { task: Task; edit
                   onClick={() => remove(i)}
                   disabled={saving !== null}
                   aria-label={`Xoá link ${l.title || l.url}`}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg bg-white/90 p-1.5 text-slate-400 opacity-0 transition-opacity hover:text-rose-600 focus-visible:opacity-100 group-hover/link:opacity-100 dark:bg-navy-800/90 [@media(hover:none)]:opacity-100"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg bg-white/90 p-1.5 text-slate-500 dark:text-slate-400 opacity-0 transition-opacity hover:text-rose-600 focus-visible:opacity-100 group-hover/link:opacity-100 dark:bg-navy-800/90 [@media(hover:none)]:opacity-100"
                 >
                   <Trash2 size={14} />
                 </button>
@@ -421,7 +421,7 @@ export function LinksField({ task, editable, patch, saving }: { task: Task; edit
           type="button"
           onClick={() => setAdding({ url: '', title: '' })}
           disabled={saving !== null}
-          className="-my-1 mt-1 inline-flex items-center gap-1 py-1 text-sm font-bold text-brand-600 hover:text-brand-700 disabled:opacity-50 dark:text-brand-400"
+          className="-my-1 mt-1 inline-flex items-center gap-1 py-1 text-sm font-bold text-brand-700 hover:text-brand-700 disabled:opacity-50 dark:text-brand-400"
         >
           <Plus size={15} /> Thêm link
         </button>

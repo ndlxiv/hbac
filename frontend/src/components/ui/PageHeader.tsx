@@ -17,7 +17,7 @@ export function PageHeader({ icon: Icon, title, description, actions, children }
     <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <div className="min-w-0 flex-1">
         <h2 className="flex min-w-0 items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-          {Icon && <Icon size={20} className="shrink-0 text-brand-600 dark:text-brand-400" />}
+          {Icon && <Icon size={20} className="shrink-0 text-brand-700 dark:text-brand-400" />}
           <span className="min-w-0 break-words">{title}</span>
         </h2>
         {description && <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{description}</p>}

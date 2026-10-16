@@ -190,17 +190,17 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
                 disabled={archiver.busy}
                 aria-label="Lưu trữ dự án"
                 title="Lưu trữ dự án"
-                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-60 dark:hover:bg-navy-700 dark:hover:text-slate-200"
+                className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-60 dark:hover:bg-navy-700 dark:hover:text-slate-200"
               >
                 <Archive size={17} />
               </button>
             )}
             {project && canEdit && (
-              <button onClick={() => void remove()} aria-label="Xoá dự án" className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10">
+              <button onClick={() => void remove()} aria-label="Xoá dự án" className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10">
                 <Trash2 size={17} />
               </button>
             )}
-            <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
+            <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
               <X size={18} />
             </button>
           </div>
@@ -208,14 +208,14 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
 
         {!canEdit && project ? (
           <div className="space-y-4 overflow-y-auto p-5">
-            {projectMeta(project) && <p className="text-xs font-semibold text-slate-400">{projectMeta(project)}</p>}
+            {projectMeta(project) && <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{projectMeta(project)}</p>}
             {project.description && <p className="whitespace-pre-wrap break-words text-sm text-slate-600 dark:text-slate-300">{project.description}</p>}
             <ul className="divide-y divide-slate-100 dark:divide-navy-700/60" data-testid="project-members">
               {project.members.map((m) => (
                 <li key={m.memberId} className="flex items-center gap-3 py-2.5">
                   <Avatar name={m.fullName} url={avatarOf(m.memberId)} />
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{m.fullName}</span>
-                  <span className="text-xs text-slate-400">{PROJECT_ROLE_LABEL[m.role]}</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{PROJECT_ROLE_LABEL[m.role]}</span>
                 </li>
               ))}
             </ul>
@@ -239,7 +239,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
                         aria-checked={kind === k}
                         onClick={() => setKind(k)}
                         className={`rounded-lg px-2 py-2 text-xs font-bold transition-colors ${
-                          kind === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                          kind === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
                         }`}
                       >
                         {PROJECT_KIND_LABEL[k]}
@@ -266,12 +266,12 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
               </div>
               <div className="space-y-2">
                 <p className={LABEL}>
-                  Thành viên dự án <span className="text-brand-600 dark:text-brand-400">({roles.size})</span>
+                  Thành viên dự án <span className="text-brand-700 dark:text-brand-400">({roles.size})</span>
                 </p>
                 <div className="flex gap-2">
                   <label className="relative block min-w-0 flex-1">
                     <span className="sr-only">Tìm thành viên</span>
-                    <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                     <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm thành viên" className={`${FIELD} pl-9`} />
                   </label>
                   {teams.length > 0 && (
@@ -317,7 +317,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
                                 aria-checked={role === r}
                                 onClick={() => setRole(p.memberId, r)}
                                 className={`rounded-md px-2 py-1 text-xs font-bold transition-colors ${
-                                  role === r ? 'bg-brand-600 text-white' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                                  role === r ? 'bg-brand-700 text-white' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
                                 }`}
                               >
                                 {PROJECT_ROLE_LABEL[r]}
@@ -338,7 +338,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
               <button
                 onClick={() => void submit()}
                 disabled={save.isPending}
-                className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+                className="flex items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800 disabled:opacity-60"
               >
                 {save.isPending && <Loader2 size={16} className="animate-spin" />} {project ? 'Lưu' : 'Tạo dự án'}
               </button>

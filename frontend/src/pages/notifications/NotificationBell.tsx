@@ -42,13 +42,13 @@ export function NotificationBell({ className = '' }: { className?: string }) {
         onClick={() => setOpen((o) => !o)}
         aria-label={unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'}
         aria-expanded={open}
-        className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${className}`}
+        className={`relative flex h-10 w-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${className}`}
       >
         <Bell size={19} />
         {unread > 0 && (
           <span
             data-testid="bell-badge"
-            className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-navy-900"
+            className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-navy-900"
           >
             {unread > 99 ? '99+' : unread}
           </span>
@@ -67,16 +67,16 @@ export function NotificationBell({ className = '' }: { className?: string }) {
               <button
                 onClick={() => markRead.mutate('all')}
                 disabled={markRead.isPending}
-                className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50 dark:text-brand-300 dark:hover:bg-brand-500/10"
+                className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-50 dark:text-brand-300 dark:hover:bg-brand-500/10"
               >
                 <CheckCheck size={14} /> Đọc hết
               </button>
             )}
           </div>
           <div className="flex-1 space-y-1 overflow-y-auto p-1.5">
-            {preview.isPending && <Loader2 size={20} className="mx-auto my-6 animate-spin text-brand-500" />}
+            {preview.isPending && <Loader2 size={20} className="mx-auto my-6 animate-spin text-brand-700 dark:text-brand-300" />}
             {!preview.isPending && items.length === 0 && (
-              <p className="py-10 text-center text-sm text-slate-400">Chưa có thông báo nào</p>
+              <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">Chưa có thông báo nào</p>
             )}
             {items.map((n) => (
               <NotificationItem key={n.id} n={n} onOpen={openNotification} compact onMarkRead={(x) => markRead.mutate([x.id])} marking={markRead.isPending && markRead.variables !== 'all'} />
@@ -85,7 +85,7 @@ export function NotificationBell({ className = '' }: { className?: string }) {
           <Link
             to={paths.notifications}
             onClick={() => setOpen(false)}
-            className="border-t border-slate-100 py-3 text-center text-xs font-bold text-brand-600 hover:bg-slate-50 dark:border-navy-700 dark:text-brand-300 dark:hover:bg-navy-700"
+            className="border-t border-slate-100 py-3 text-center text-xs font-bold text-brand-700 hover:bg-slate-50 dark:border-navy-700 dark:text-brand-300 dark:hover:bg-navy-700"
           >
             Xem tất cả
           </Link>

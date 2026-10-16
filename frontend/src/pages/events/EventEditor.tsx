@@ -47,7 +47,7 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
       >
         <div className="flex items-center justify-between border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
           <p className="font-bold text-slate-800 dark:text-slate-100">{event ? 'Sửa sự kiện' : 'Tạo sự kiện'}</p>
-          <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
+          <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
             <X size={18} />
           </button>
         </div>
@@ -67,8 +67,8 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
                   role="radio"
                   aria-checked={kind === k}
                   onClick={() => setKind(k)}
-                  className={`min-h-9 rounded-lg px-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-                    kind === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+                  className={`min-h-9 rounded-lg px-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+                    kind === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
                   }`}
                 >
                   {EVENT_KIND_LABEL[k]}
@@ -99,7 +99,7 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
           <button
             onClick={() => void submit()}
             disabled={save.isPending}
-            className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+            className="flex items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800 disabled:opacity-60"
           >
             {save.isPending && <Loader2 size={16} className="animate-spin" />} {event ? 'Lưu' : 'Tạo'}
           </button>

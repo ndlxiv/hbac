@@ -37,7 +37,7 @@ const external = { target: '_blank', rel: 'noreferrer noopener' } as const;
 const VARIANT = {
   dark: 'bg-white/10 text-white ring-1 ring-white/20 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/60',
   light:
-    'bg-white text-slate-500 ring-1 ring-slate-200 hover:text-brand-700 hover:ring-brand-300 focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-900 dark:text-slate-300 dark:ring-navy-700 dark:hover:text-brand-300 dark:hover:ring-brand-500/40',
+    'bg-white text-slate-500 ring-1 ring-slate-200 hover:text-brand-700 hover:ring-brand-300 focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:bg-navy-900 dark:text-slate-300 dark:ring-navy-700 dark:hover:text-brand-300 dark:hover:ring-brand-500/40',
 } as const;
 
 /** Icon-only links. The name lives in aria-label and title. */

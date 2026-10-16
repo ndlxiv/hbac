@@ -38,7 +38,7 @@ export function GoogleBanner() {
   }
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:bg-navy-900 dark:text-slate-300">
-      <Sheet size={16} className="shrink-0 text-emerald-600" />
+      <Sheet size={16} className="shrink-0 text-emerald-700 dark:text-emerald-400" />
       <span>Chia sẻ Sheet (quyền Xem) cho</span>
       <code className="rounded bg-white px-1.5 py-0.5 text-xs dark:bg-navy-800">{data.serviceEmail}</code>
       <button type="button" className={ui.iconButton} aria-label="Chép email" title="Chép email"
@@ -142,7 +142,7 @@ function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => v
             {f.confirmEnabled && (
               <>
                 <div className="flex flex-wrap gap-1.5">
-                  <span className="text-xs text-slate-400">Mẫu:</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">Mẫu:</span>
                   {(templates ?? []).map((t) => (
                     <button key={t.id} type="button" onClick={() => preset(t)} className="rounded-full bg-white px-2 py-0.5 text-xs text-slate-600 hover:bg-slate-100 dark:bg-navy-800 dark:text-slate-300">{t.name}</button>
                   ))}
@@ -156,9 +156,9 @@ function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => v
                     placeholder="Nội dung. Dùng {{Tên cột}} để chèn câu trả lời của người điền." className={`${ui.field} font-mono text-xs`} />
                 )}
                 {columns.length > 0 && (
-                  <p className="flex flex-wrap gap-1 text-xs text-slate-400">Biến: {columns.map((c) => <code key={c} className="rounded bg-white px-1 dark:bg-navy-800">{`{{${c}}}`}</code>)}</p>
+                  <p className="flex flex-wrap gap-1 text-xs text-slate-500 dark:text-slate-400">Biến: {columns.map((c) => <code key={c} className="rounded bg-white px-1 dark:bg-navy-800">{`{{${c}}}`}</code>)}</p>
                 )}
-                <div className="flex items-center gap-2 text-xs text-slate-500">
+                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                   <label htmlFor="form-cap">Tối đa mỗi ngày</label>
                   <input id="form-cap" type="number" min={1} max={500} value={f.dailyCap} onChange={(e) => set({ dailyCap: Number(e.target.value) })} className={`${ui.fieldBox} w-24`} />
                   <span>mail xác nhận</span>
@@ -228,7 +228,7 @@ export function FormsPanel() {
           {forms.map((f) => (
             <section key={f.id} className={`${ui.card} flex min-w-0 flex-col gap-3`} data-testid="mail-form">
               <div className="flex items-center gap-2">
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${f.enabled ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300'}`}>{f.enabled ? 'Đang bật' : 'Tắt'}</span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${f.enabled ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>{f.enabled ? 'Đang bật' : 'Tắt'}</span>
                 <p className="min-w-0 flex-1 truncate text-sm font-bold text-slate-800 dark:text-slate-100">{f.name}</p>
                 <MoreMenu
                   label={`Thao tác với form ${f.name}`}

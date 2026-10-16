@@ -48,7 +48,7 @@ export function MemberProfilePage() {
   const [editingAvatar, setEditingAvatar] = useState(false);
 
   if (isPending) return <Spinner area="page" />;
-  if (isError || !p) return <p className="py-12 text-center text-sm text-slate-400">Không tìm thấy thành viên.</p>;
+  if (isError || !p) return <p className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">Không tìm thấy thành viên.</p>;
 
   return (
     <div className={`${ui.page.read} space-y-4`}>
@@ -69,11 +69,11 @@ export function MemberProfilePage() {
             onClick={() => setEditingAvatar(true)}
             title="Đổi ảnh đại diện"
             aria-label="Đổi ảnh đại diện"
-            className="group relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+            className="group relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
             data-testid="profile-avatar-edit"
           >
             <Avatar name={p.fullName} url={me?.avatarUrl} className="h-16 w-16 text-2xl" />
-            <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-brand-600 text-white ring-2 ring-white transition-colors group-hover:bg-brand-700 dark:ring-navy-800">
+            <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-brand-700 text-white ring-2 ring-white transition-colors group-hover:bg-brand-700 dark:ring-navy-800">
               <Camera size={12} />
             </span>
           </button>
@@ -103,7 +103,7 @@ export function MemberProfilePage() {
             </p>
           )}
           <div className="mt-3">
-            {p.roles.length > 0 ? <RoleChips roles={p.roles} /> : <span className="text-xs text-slate-400">Không giữ vai trò nào</span>}
+            {p.roles.length > 0 ? <RoleChips roles={p.roles} /> : <span className="text-xs text-slate-500 dark:text-slate-400">Không giữ vai trò nào</span>}
           </div>
         </div>
       </div>
@@ -128,7 +128,7 @@ export function MemberProfilePage() {
         {isMe && p.roles.length > 0 && (
           <div className="space-y-3">
             <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-              <NotebookPen size={16} className="text-brand-600 dark:text-brand-400" /> Ghi chú bàn giao
+              <NotebookPen size={16} className="text-brand-700 dark:text-brand-400" /> Ghi chú bàn giao
             </h3>
             {p.roles.map((r) => (
               <HandoverNotesCard key={r.id} roleId={r.id} />
@@ -138,10 +138,10 @@ export function MemberProfilePage() {
 
         <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
           <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-            <History size={16} className="text-brand-600 dark:text-brand-400" /> Vai trò qua các gen
+            <History size={16} className="text-brand-700 dark:text-brand-400" /> Vai trò qua các gen
           </h3>
           {p.roleHistory.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-400">Chưa từng giữ vai trò nào.</p>
+            <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">Chưa từng giữ vai trò nào.</p>
           ) : (
             <ol className="mt-4 space-y-3 border-l border-slate-200 pl-4 dark:border-navy-700" data-testid="role-history">
               {p.roleHistory.map((h, i) => (
@@ -149,9 +149,9 @@ export function MemberProfilePage() {
                   <span className={`absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-navy-800 ${ACTION_DOT[h.action]}`} />
                   <p className="text-sm text-slate-700 dark:text-slate-200">
                     <span className="font-semibold">{ACTION_LABEL[h.action]}</span> {h.roleName}
-                    {h.genName && <span className="text-slate-400"> · {h.genName}</span>}
+                    {h.genName && <span className="text-slate-500 dark:text-slate-400"> · {h.genName}</span>}
                   </p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     {new Date(h.at).toLocaleDateString('vi-VN')}
                     {h.byName ? ` · bởi ${h.byName}` : ''}
                   </p>
@@ -226,20 +226,20 @@ export function HandoverNotesCard({ roleId }: { roleId: number }) {
             className={ui.field}
           />
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-slate-500 dark:text-slate-400">
               {current ? `Lưu lần cuối ${timeAgo(current.updatedAt)}${current.updatedByName ? ` bởi ${current.updatedByName}` : ''}` : 'Chưa có ghi chú cho gen này'}
             </span>
             <button
               onClick={() => void submit()}
               disabled={save.isPending || draft.trim() === (current?.content ?? '')}
-              className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-40"
+              className="flex items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-2 text-xs font-bold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-40"
             >
               {save.isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Lưu ghi chú
             </button>
           </div>
         </div>
       ) : (
-        previous.length === 0 && <p className="text-xs text-slate-400">Chưa có ghi chú bàn giao nào.</p>
+        previous.length === 0 && <p className="text-xs text-slate-500 dark:text-slate-400">Chưa có ghi chú bàn giao nào.</p>
       )}
     </div>
   );

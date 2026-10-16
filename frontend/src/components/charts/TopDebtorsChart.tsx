@@ -22,8 +22,8 @@ export function TopDebtorsChart({ data, isFetching }: { data: Row[]; isFetching?
 
   if (data.length === 0) {
     return (
-      <ChartCard title="Top nợ" isFetching={isFetching} table={<p className="py-6 text-center text-xs text-slate-400">Không có khoản nợ nào</p>}>
-        <div className="flex h-[260px] items-center justify-center text-xs text-slate-400">
+      <ChartCard title="Top nợ" isFetching={isFetching} table={<p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">Không có khoản nợ nào</p>}>
+        <div className="flex h-[260px] items-center justify-center text-xs text-slate-500 dark:text-slate-400">
           Không có khoản nợ nào 🎉
         </div>
       </ChartCard>

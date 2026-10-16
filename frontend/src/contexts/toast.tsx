@@ -27,9 +27,9 @@ export function useToast(): ToastApi {
 }
 
 const TOAST_STYLES: Record<ToastType, { Icon: typeof CheckCircle2; ring: string; icon: string }> = {
-  success: { Icon: CheckCircle2, ring: 'border-emerald-200 dark:border-emerald-500/30', icon: 'text-emerald-500' },
-  error: { Icon: XCircle, ring: 'border-rose-200 dark:border-rose-500/30', icon: 'text-rose-500' },
-  info: { Icon: Info, ring: 'border-brand-200 dark:border-brand-500/30', icon: 'text-brand-500' },
+  success: { Icon: CheckCircle2, ring: 'border-emerald-200 dark:border-emerald-500/30', icon: 'text-emerald-700 dark:text-emerald-400' },
+  error: { Icon: XCircle, ring: 'border-rose-200 dark:border-rose-500/30', icon: 'text-rose-600 dark:text-rose-400' },
+  info: { Icon: Info, ring: 'border-brand-200 dark:border-brand-500/30', icon: 'text-brand-700 dark:text-brand-300' },
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -79,7 +79,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <button
                 onClick={() => remove(t.id)}
                 aria-label="Đóng"
-                className="shrink-0 rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-slate-300 dark:hover:bg-navy-700"
+                className="shrink-0 rounded-lg p-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:text-slate-300 dark:hover:bg-navy-700"
               >
                 <X size={16} />
               </button>

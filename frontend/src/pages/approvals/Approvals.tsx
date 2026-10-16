@@ -40,7 +40,7 @@ type ApprovalTab = 'payments' | 'bills' | 'refunds' | 'unsettled' | 'others' | '
 
 function Empty({ children }: { children: React.ReactNode }) {
   return (
-    <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">{children}</p>
+    <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-500 dark:text-slate-400 dark:border-navy-700">{children}</p>
   );
 }
 
@@ -222,11 +222,11 @@ export function Approvals() {
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">
                   {p.memberName}{' '}
-                  <span className="font-bold text-brand-600 dark:text-brand-400">
+                  <span className="font-bold text-brand-700 dark:text-brand-400">
                     {p.amount.toLocaleString()}đ
                   </span>
                 </p>
-                <p className="truncate text-xs text-slate-400">
+                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                   #{p.billId} · {p.description}
                 </p>
               </div>
@@ -241,7 +241,7 @@ export function Approvals() {
                 <button
                   onClick={() => void handlePayment(p.billId, p.memberId, true)}
                   disabled={busy}
-                  className="flex min-h-[40px] items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                  className="flex min-h-[40px] items-center gap-1 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-800 disabled:opacity-50"
                 >
                   {busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={15} />} Duyệt
                 </button>
@@ -271,7 +271,7 @@ export function Approvals() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">
                     {u.memberName}{' '}
-                    <span className="font-bold text-brand-600 dark:text-brand-400">
+                    <span className="font-bold text-brand-700 dark:text-brand-400">
                       {u.amount.toLocaleString('vi-VN')}đ
                     </span>
                     {u.paidStatus === 'PENDING' && (
@@ -280,7 +280,7 @@ export function Approvals() {
                       </span>
                     )}
                   </p>
-                  <p className="truncate text-xs text-slate-400">
+                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                     #{u.billId} · {u.description}
                     {u.daysOverdue > 0 && ` · ${u.daysOverdue} ngày`}
                   </p>
@@ -288,7 +288,7 @@ export function Approvals() {
                 <button
                   onClick={() => void handleSettle(u.billId, u.memberId, u.memberName, u.amount)}
                   disabled={busy}
-                  className="flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg bg-emerald-600 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
+                  className="flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-800 disabled:opacity-50"
                 >
                   {busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={15} />} Đã nhận tiền
                 </button>
@@ -316,7 +316,7 @@ export function Approvals() {
                     {p.amount.toLocaleString('vi-VN')}đ
                   </span>
                 </p>
-                <p className="truncate text-xs text-slate-400">
+                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                   #{p.billId} · {p.description} · Chờ {p.payerName} duyệt
                 </p>
               </div>
@@ -347,13 +347,13 @@ export function Approvals() {
                     <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
                       #{b.billId} · {b.description}
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-400">
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                       {b.date} · Người ứng:{' '}
                       <span className="font-semibold text-slate-600 dark:text-slate-300">{b.payerName}</span> ·
                       Người tạo: {b.createdByName}
                     </p>
                   </div>
-                  <span className="shrink-0 font-bold text-brand-600 dark:text-brand-400">
+                  <span className="shrink-0 font-bold text-brand-700 dark:text-brand-400">
                     {b.total.toLocaleString()} đ
                   </span>
                 </div>
@@ -365,7 +365,7 @@ export function Approvals() {
                         <Tag size={11} /> {b.tag.name}
                       </span>
                     )}
-                    <button type="button" onClick={() => setOpenBillId(Number(b.billId))} className="inline-flex items-center gap-1 font-semibold text-brand-600 hover:underline dark:text-brand-400">
+                    <button type="button" onClick={() => setOpenBillId(Number(b.billId))} className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline dark:text-brand-400">
                       <Paperclip size={11} /> {b.attachmentCount > 0 ? `Xem ${b.attachmentCount} minh chứng` : 'Xem chi tiết'}
                     </button>
                   </div>
@@ -396,7 +396,7 @@ export function Approvals() {
                   <button
                     onClick={() => void handleBill(b.billId, true)}
                     disabled={busy}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
                   >
                     {busyA ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />} Duyệt
                   </button>
@@ -423,7 +423,7 @@ export function Approvals() {
               tabIndex={0}
               onClick={() => setOpenBillId(Number(b.billId))}
               onKeyDown={(e) => e.key === 'Enter' && setOpenBillId(Number(b.billId))}
-              className="cursor-pointer rounded-2xl border border-slate-100 bg-white p-3 shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:border-navy-700 dark:bg-navy-800"
+              className="cursor-pointer rounded-2xl border border-slate-100 bg-white p-3 shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:border-navy-700 dark:bg-navy-800"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
@@ -431,9 +431,9 @@ export function Approvals() {
                     <span className="truncate">#{b.billId} · {b.description}</span>
                     {b.kind === 'reimburse' && REIMBURSE_TAG}
                   </p>
-                  <p className="truncate text-xs text-slate-400">
+                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                     {b.date} ·{' '}
-                    <span className="font-semibold text-brand-600 dark:text-brand-400">
+                    <span className="font-semibold text-brand-700 dark:text-brand-400">
                       {b.total.toLocaleString()} đ
                     </span>
                   </p>
@@ -447,7 +447,7 @@ export function Approvals() {
 
               {b.rejectionReason && (
                 <div className="mt-2 flex items-start gap-2 rounded-xl border-l-4 border-rose-400 bg-rose-50 px-3 py-2 dark:border-rose-500/60 dark:bg-rose-500/10">
-                  <MessageSquareWarning size={14} className="mt-0.5 shrink-0 text-rose-500" />
+                  <MessageSquareWarning size={14} className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-600 dark:text-rose-400">
                       Lý do từ chối

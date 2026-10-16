@@ -67,7 +67,7 @@ export function TemplatesPanel() {
           return (
             <li key={t.id} data-testid="mail-template" className={`${ui.card} flex min-w-0 flex-col gap-2`}>
               <div className="flex items-start gap-2">
-                <LayoutTemplate size={18} className="mt-0.5 shrink-0 text-brand-600 dark:text-brand-400" />
+                <LayoutTemplate size={18} className="mt-0.5 shrink-0 text-brand-700 dark:text-brand-400" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold text-slate-800 dark:text-slate-100">{t.name}</p>
                   <p className="truncate text-xs font-semibold text-slate-600 dark:text-slate-300">{t.subject || 'Chưa có tiêu đề'}</p>
@@ -84,7 +84,7 @@ export function TemplatesPanel() {
               {vars.length > 0 && (
                 <p className="flex flex-wrap gap-1">
                   {vars.slice(0, 4).map((v) => <span key={v} className="rounded-full bg-brand-50 px-2 py-0.5 font-mono text-[11px] text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">{`{{${v}}}`}</span>)}
-                  {vars.length > 4 && <span className="text-[11px] text-slate-500">+{vars.length - 4}</span>}
+                  {vars.length > 4 && <span className="text-[11px] text-slate-500 dark:text-slate-400">+{vars.length - 4}</span>}
                 </p>
               )}
               <button type="button" onClick={() => void use(t)} disabled={create.isPending} className={`${ui.button.secondarySm} mt-auto w-full`}>

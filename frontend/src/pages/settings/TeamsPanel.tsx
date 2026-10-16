@@ -87,7 +87,7 @@ export function TeamsPanel() {
             aria-expanded={expanded}
             className="flex min-w-0 flex-1 items-center gap-2 text-left"
           >
-            <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${expanded ? '' : '-rotate-90'}`} />
+            <ChevronDown size={16} className={`shrink-0 text-slate-500 dark:text-slate-400 transition-transform ${expanded ? '' : '-rotate-90'}`} />
             <span className="min-w-0">
               <span className="block truncate text-sm font-bold text-slate-800 dark:text-slate-100">{t.name}</span>
               {t.description && <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{t.description}</span>}
@@ -114,7 +114,7 @@ export function TeamsPanel() {
               {t.archivedAt ? <ArchiveRestore size={16} /> : <Archive size={16} />}
             </button>
             {t.memberCount === 0 && (
-              <button type="button" onClick={() => void remove(t)} disabled={busy !== null} aria-label={`Xoá ${t.name}`} className={`${ui.iconButton} hover:!text-rose-600`}>
+              <button type="button" onClick={() => void remove(t)} disabled={busy !== null} aria-label={`Xoá ${t.name}`} className={`${ui.iconButton} hover:!text-rose-600 dark:text-rose-400`}>
                 <Trash2 size={16} />
               </button>
             )}
@@ -131,7 +131,7 @@ export function TeamsPanel() {
                     <Avatar name={m.fullName} url={m.avatarUrl} className="h-6 w-6 text-[11px]" />
                     {m.fullName}
                     {!t.archivedAt && (
-                      <button type="button" onClick={() => void takeOut(t, m)} aria-label={`Bỏ ${m.fullName} khỏi ban`} className="rounded-full p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600 dark:hover:bg-navy-700">
+                      <button type="button" onClick={() => void takeOut(t, m)} aria-label={`Bỏ ${m.fullName} khỏi ban`} className="rounded-full p-1 text-slate-500 dark:text-slate-400 hover:bg-slate-200 hover:text-slate-600 dark:hover:bg-navy-700">
                         <UserMinus size={14} />
                       </button>
                     )}
@@ -277,7 +277,7 @@ function AddPeople({ team, members, onClose }: { team: Team; members: Member[]; 
         </div>
         <label className="relative block">
           <span className="sr-only">Tìm thành viên</span>
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên" className={`${ui.field} pl-9`} />
         </label>
         <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto">

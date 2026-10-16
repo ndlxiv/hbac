@@ -22,7 +22,7 @@ export function PostCard({ post, priority = false, heading: Heading = 'h3' }: { 
   return (
     <Link
       to={`/news/${post.slug}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-[box-shadow,transform] duration-200 hover:-translate-y-1 hover:shadow-md active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:border-navy-700 dark:bg-navy-800"
+      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-[box-shadow,transform] duration-200 hover:-translate-y-1 hover:shadow-md active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:border-navy-700 dark:bg-navy-800"
     >
       <div className="aspect-[16/9] overflow-hidden bg-slate-100 dark:bg-navy-900">
         {post.coverUrl ? (

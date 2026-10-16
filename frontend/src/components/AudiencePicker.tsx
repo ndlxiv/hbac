@@ -59,9 +59,9 @@ export function AudiencePicker({ value, onChange, label }: { value: Audience; on
       role="radio"
       aria-checked={value.kind === k}
       onClick={() => setKind(k)}
-      className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+      className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
         value.kind === k
-          ? 'bg-brand-600 text-white'
+          ? 'bg-brand-700 text-white'
           : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
       }`}
     >
@@ -85,7 +85,7 @@ export function AudiencePicker({ value, onChange, label }: { value: Audience; on
             <label key={t.id} className={`${CHIP} ${teamIds.includes(t.id) ? ON : OFF} text-slate-700 dark:text-slate-200`}>
               <input type="checkbox" checked={teamIds.includes(t.id)} onChange={() => onChange({ kind: 'teams', teamIds: flip(teamIds, t.id) })} />
               <span className="flex-1">{t.name}</span>
-              <span className="text-xs text-slate-400">{t.reach} người</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">{t.reach} người</span>
             </label>
           ))}
         </div>
@@ -101,7 +101,7 @@ export function AudiencePicker({ value, onChange, label }: { value: Audience; on
                 onChange={() => onChange({ kind: 'roles', roleIds: flip(roleIds, r.id) })}
               />
               <span className="flex-1">{r.name}</span>
-              <span className="text-xs text-slate-400">{r.memberCount} người</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">{r.memberCount} người</span>
             </label>
           ))}
         </div>

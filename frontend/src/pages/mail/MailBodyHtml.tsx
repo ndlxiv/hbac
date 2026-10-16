@@ -44,8 +44,8 @@ export function FormatSwitch({ format, body, style, club, disabled, onChange }: 
   };
 
   const seg = (on: boolean) =>
-    `flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50 ${
-      on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+    `flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-50 ${
+      on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
     }`;
   return (
     <div role="radiogroup" aria-label="Kiểu soạn" className="flex rounded-xl bg-slate-100 p-1 dark:bg-navy-900" data-testid="mail-format">
@@ -162,7 +162,7 @@ export function HtmlBodyEditor({ value, onChange, club, disabled, preview = true
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
         {check.isFetching && <Loader2 size={13} className="animate-spin" />}
         {bytes > 0 && (
-          <span className={bytes > MAIL_CLIP_BYTES ? 'font-semibold text-amber-600 dark:text-amber-400' : ''} data-testid="html-size">
+          <span className={bytes > MAIL_CLIP_BYTES ? 'font-semibold text-amber-700 dark:text-amber-400' : ''} data-testid="html-size">
             {(bytes / 1000).toFixed(1)} KB{bytes > MAIL_CLIP_BYTES ? ': Gmail sẽ cắt bớt' : ''}
           </span>
         )}

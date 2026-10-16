@@ -278,7 +278,7 @@ export function ImageField({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white text-slate-400 hover:border-brand-400 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:border-navy-600 dark:bg-navy-800"
+          className="flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white text-slate-500 dark:text-slate-400 hover:border-brand-400 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:border-navy-600 dark:bg-navy-800"
           aria-label={value ? `Đổi ảnh: ${label}` : `Chọn ảnh: ${label}`}
         >
           {value ? (
@@ -294,7 +294,7 @@ export function ImageField({
             type="button"
             onClick={() => onChange('')}
             aria-label={`Bỏ ảnh: ${label}`}
-            className="absolute right-1.5 top-1.5 rounded-full bg-white/90 p-1 text-slate-500 shadow hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-800/90"
+            className="absolute right-1.5 top-1.5 rounded-full bg-white/90 p-1 text-slate-500 dark:text-slate-400 shadow hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:bg-navy-800/90"
           >
             <X size={14} />
           </button>

@@ -20,7 +20,7 @@ function NavTarget({ id, ...rest }: { id: string } & Omit<React.AnchorHTMLAttrib
 }
 
 const HBAAC_LOGO_LINK =
-  'flex items-center rounded-lg transition-transform duration-200 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 focus-visible:ring-offset-2 motion-reduce:transition-none';
+  'flex items-center rounded-lg transition-transform duration-200 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 focus-visible:ring-offset-2 motion-reduce:transition-none';
 
 /**
  * Header for the public site.
@@ -132,7 +132,7 @@ export function PublicHeader() {
             to={token ? paths.portal : publicPaths.login}
             onPointerEnter={warmLogin}
             onFocus={warmLogin}
-            className="hidden h-11 items-center gap-1.5 rounded-full bg-navy-900 px-5 text-sm font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 md:flex dark:bg-brand-700 dark:hover:bg-brand-800"
+            className="hidden h-11 items-center gap-1.5 rounded-full bg-navy-900 px-5 text-sm font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 md:flex dark:bg-brand-700 dark:hover:bg-brand-800"
           >
             <LogIn size={15} /> Đăng nhập
           </Link>

@@ -38,7 +38,7 @@ function RoleChips({ roles, value, onChange, guarded, testId }: {
           >
             <input type="checkbox" checked={value.includes(r.id)} disabled={locked} onChange={() => onChange(flip(value, r.id))} />
             <span className="flex-1">{r.name}</span>
-            <span className="text-xs text-slate-400">{r.memberCount} người</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">{r.memberCount} người</span>
           </label>
         );
       })}
@@ -126,8 +126,8 @@ function Form({ doc }: { doc: Doc | null }) {
                 role="radio"
                 aria-checked={category === c}
                 onClick={() => setCategory(c)}
-                className={`min-h-9 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-                  category === c ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
+                className={`min-h-9 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+                  category === c ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
                 }`}
               >
                 {DOC_CATEGORY_LABEL[c]}
@@ -150,7 +150,7 @@ function Form({ doc }: { doc: Doc | null }) {
         </div>
         {preview ? (
           <div className="min-h-[16rem] rounded-xl border border-slate-100 p-4 dark:border-navy-700" data-testid="doc-preview">
-            {body.trim() ? <DocMarkdown body={body} /> : <p className="text-sm text-slate-400">Chưa có nội dung</p>}
+            {body.trim() ? <DocMarkdown body={body} /> : <p className="text-sm text-slate-500 dark:text-slate-400">Chưa có nội dung</p>}
           </div>
         ) : (
           <textarea
@@ -187,7 +187,7 @@ function Form({ doc }: { doc: Doc | null }) {
           <button
             type="button"
             onClick={() => setLinks((ls) => [...ls, { url: '', title: '' }])}
-            className="-my-1 inline-flex items-center gap-1 py-1 text-sm font-bold text-brand-600 hover:text-brand-700 dark:text-brand-400"
+            className="-my-1 inline-flex items-center gap-1 py-1 text-sm font-bold text-brand-700 hover:text-brand-700 dark:text-brand-400"
           >
             <Plus size={15} /> Thêm link
           </button>
@@ -244,7 +244,7 @@ export function DocEditor() {
   if (!slug) return <Form doc={null} />;
   if (isPending) return <Spinner area="page" />;
   if (isError || !doc || !doc.canEdit) {
-    return <div className={`${ui.card} mx-auto max-w-3xl py-10 text-center text-sm text-slate-500`}>Không tìm thấy tài liệu, hoặc bạn không được sửa tài liệu này.</div>;
+    return <div className={`${ui.card} mx-auto max-w-3xl py-10 text-center text-sm text-slate-500 dark:text-slate-400`}>Không tìm thấy tài liệu, hoặc bạn không được sửa tài liệu này.</div>;
   }
   return <Form key={doc.id} doc={doc} />;
 }

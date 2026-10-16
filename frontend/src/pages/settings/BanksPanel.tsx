@@ -62,13 +62,13 @@ export function BanksPanel() {
 
       <label className="relative block">
         <span className="sr-only">Tìm ngân hàng</span>
-        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo mã, tên hoặc BIN" className={`${FIELD} pl-9`} />
       </label>
 
       {isPending && <Spinner />}
       {!isPending && shown.length === 0 && (
-        <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-sm text-slate-400 dark:border-navy-700">
+        <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-navy-700">
           {banks?.length ? 'Không có ngân hàng nào khớp.' : 'Chưa có ngân hàng nào. Thành viên sẽ không chọn được ngân hàng cho tài khoản của mình.'}
         </p>
       )}
@@ -90,14 +90,14 @@ export function BanksPanel() {
                 <tr key={b.code} data-testid="bank-row" className="border-t border-slate-50 dark:border-navy-700/50">
                   <td className="px-3 py-2 font-mono text-xs font-bold text-slate-700 dark:text-slate-200">{b.code}</td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-200">{b.name}</td>
-                  <td className="hidden px-3 py-2 font-mono text-xs text-slate-500 sm:table-cell">{b.vietqrId || '-'}</td>
-                  <td className="px-3 py-2 text-right text-xs text-slate-500">{b.memberCount}</td>
+                  <td className="hidden px-3 py-2 font-mono text-xs text-slate-500 dark:text-slate-400 sm:table-cell">{b.vietqrId || '-'}</td>
+                  <td className="px-3 py-2 text-right text-xs text-slate-500 dark:text-slate-400">{b.memberCount}</td>
                   <td className="px-2 py-1 text-right">
                     <span className="inline-flex gap-0.5">
                       <button
                         onClick={() => setEditing(b)}
                         aria-label={`Sửa ${b.code}`}
-                        className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:bg-navy-700 dark:hover:text-slate-200"
+                        className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:bg-navy-700 dark:hover:text-slate-200"
                       >
                         <Pencil size={15} />
                       </button>
@@ -106,7 +106,7 @@ export function BanksPanel() {
                         disabled={b.memberCount > 0 || deleting === b.code}
                         aria-label={`Xoá ${b.code}`}
                         title={b.memberCount > 0 ? `${b.memberCount} thành viên đang dùng, không xoá được` : 'Xoá'}
-                        className="rounded-lg p-2 text-rose-400 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-30 dark:hover:bg-rose-500/10"
+                        className="rounded-lg p-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-30 dark:hover:bg-rose-500/10"
                       >
                         {deleting === b.code ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
                       </button>
@@ -149,7 +149,7 @@ function BankEditor({ bank, onClose }: { bank: BankAdminRow | null; onClose: () 
       <div role="dialog" aria-label={bank ? `Sửa ngân hàng ${bank.code}` : 'Thêm ngân hàng'} className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
         <div className="flex items-center justify-between">
           <p className="font-bold text-slate-800 dark:text-slate-100">{bank ? `Sửa ${bank.code}` : 'Thêm ngân hàng'}</p>
-          <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
+          <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
             <X size={18} />
           </button>
         </div>
@@ -163,7 +163,7 @@ function BankEditor({ bank, onClose }: { bank: BankAdminRow | null; onClose: () 
             placeholder="VCB"
             className={`${FIELD} font-mono uppercase`}
           />
-          {bank && <span className="mt-1 block text-xs text-slate-400">Mã không đổi được vì tài khoản của thành viên đang trỏ tới nó.</span>}
+          {bank && <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">Mã không đổi được vì tài khoản của thành viên đang trỏ tới nó.</span>}
         </label>
         <label className="block">
           <span className={ui.label}>Tên hiển thị</span>
@@ -187,7 +187,7 @@ function BankEditor({ bank, onClose }: { bank: BankAdminRow | null; onClose: () 
           <button
             onClick={() => void save()}
             disabled={busy}
-            className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+            className="flex items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800 disabled:opacity-60"
           >
             {busy && <Loader2 size={16} className="animate-spin" />} {bank ? 'Lưu' : 'Thêm'}
           </button>

@@ -66,7 +66,7 @@ export function HandoverWizard() {
         <ArrowLeft size={14} /> Gen & bàn giao
       </Link>
       <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-        <GitBranch size={20} className="text-brand-600 dark:text-brand-400" /> Chuyển từ {ctx.current.name} sang gen mới
+        <GitBranch size={20} className="text-brand-700 dark:text-brand-400" /> Chuyển từ {ctx.current.name} sang gen mới
       </h2>
 
       <ol className="grid grid-cols-5 gap-1" aria-label="Các bước">
@@ -78,10 +78,10 @@ export function HandoverWizard() {
               aria-current={i === step ? 'step' : undefined}
               className={`w-full rounded-lg px-1 py-2 text-center text-[11px] font-bold leading-tight transition-colors sm:text-xs ${
                 i === step
-                  ? 'bg-brand-600 text-white'
+                  ? 'bg-brand-700 text-white'
                   : i < step
                     ? 'bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-300'
-                    : 'bg-slate-100 text-slate-400 dark:bg-navy-800 dark:text-slate-500'
+                    : 'bg-slate-100 text-slate-600 dark:bg-navy-800 dark:text-slate-400'
               }`}
             >
               <span className="block">{i + 1}</span>
@@ -109,7 +109,7 @@ export function HandoverWizard() {
           <button
             onClick={next}
             disabled={!canNext}
-            className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-40"
+            className="flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800 disabled:opacity-40"
           >
             Tiếp <ArrowRight size={16} />
           </button>
@@ -180,14 +180,14 @@ function StepNewMembers({ state, set, existing }: StepProps & { existing: Array<
         <label htmlFor="paste-members" className="block text-sm font-bold text-slate-700 dark:text-slate-200">
           Dán danh sách
         </label>
-        <p className="text-xs text-slate-400">Mỗi dòng một người: "Họ tên, email". Copy thẳng từ Google Sheets cũng được.</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Mỗi dòng một người: "Họ tên, email". Copy thẳng từ Google Sheets cũng được.</p>
         <textarea id="paste-members" value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} className={INPUT} placeholder={'Nguyễn Văn A, a@gmail.com\nTrần Thị B, b@gmail.com'} />
         {invalid.length > 0 && (
           <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
             {invalid.length} dòng chưa đọc được (còn lại trong ô trên để sửa).
           </p>
         )}
-        <button onClick={importPaste} disabled={!paste.trim()} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-40">
+        <button onClick={importPaste} disabled={!paste.trim()} className="flex items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-2 text-xs font-bold text-white hover:bg-brand-800 disabled:opacity-40">
           <UserPlus size={14} /> Thêm vào danh sách
         </button>
       </div>
@@ -224,18 +224,18 @@ function StepNewMembers({ state, set, existing }: StepProps & { existing: Array<
               <li key={n.email} className="flex items-center justify-between gap-2 py-2" data-testid="new-member-row">
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold text-slate-700 dark:text-slate-100">{n.fullName}</span>
-                  <span className={`block text-xs ${clash ? 'text-rose-500' : 'text-slate-400'}`}>
+                  <span className={`block text-xs ${clash ? 'text-rose-600' : 'text-slate-500 dark:text-slate-400'}`}>
                     {n.email}
                     {clash ? (clash.alumni ? ' · là cựu thành viên: kích hoạt lại thay vì thêm mới' : ' · đã là thành viên') : ''}
                   </span>
                 </span>
-                <button onClick={() => set({ newMembers: state.newMembers.filter((_, k) => k !== i) })} aria-label={`Bỏ ${n.fullName}`} className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10">
+                <button onClick={() => set({ newMembers: state.newMembers.filter((_, k) => k !== i) })} aria-label={`Bỏ ${n.fullName}`} className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10">
                   <Trash2 size={15} />
                 </button>
               </li>
             );
           })}
-          {state.newMembers.length === 0 && <li className="py-4 text-center text-xs text-slate-400">Chưa có ai. Có thể bỏ qua nếu gen này không tuyển.</li>}
+          {state.newMembers.length === 0 && <li className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">Chưa có ai. Có thể bỏ qua nếu gen này không tuyển.</li>}
         </ul>
       </div>
     </div>
@@ -255,7 +255,7 @@ function StepLeaving({ state, set, members }: StepProps & { members: NonNullable
       <p className="text-sm text-slate-600 dark:text-slate-300">
         Mặc định mọi người ở lại. Đánh dấu người rời CLB: họ thành <strong>cựu thành viên</strong>, mất mọi vai trò, nhưng vẫn đăng nhập được để trả nợ và nhận tiền còn dở.
       </p>
-      <p className="text-xs font-semibold text-slate-500">
+      <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
         {members.length - leavingCount} ở lại · {leavingCount} rời đi
       </p>
       <ul className="space-y-2">
@@ -267,10 +267,10 @@ function StepLeaving({ state, set, members }: StepProps & { members: NonNullable
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold text-slate-700 dark:text-slate-100">{m.fullName}</span>
-                  <span className="block text-xs text-slate-400">
+                  <span className="block text-xs text-slate-500 dark:text-slate-400">
                     {m.genName ?? ''}
-                    {s.owes > 0 && <span className="text-rose-500"> · còn nợ {vnd(s.owes)}</span>}
-                    {s.owed > 0 && <span className="text-emerald-600 dark:text-emerald-400"> · được nợ {vnd(s.owed)}</span>}
+                    {s.owes > 0 && <span className="text-rose-600 dark:text-rose-400"> · còn nợ {vnd(s.owes)}</span>}
+                    {s.owed > 0 && <span className="text-emerald-700 dark:text-emerald-400"> · được nợ {vnd(s.owed)}</span>}
                   </span>
                 </span>
                 <button
@@ -331,7 +331,7 @@ function StepRoles({
               <p className="flex items-center gap-1.5 text-sm font-bold text-slate-700 dark:text-slate-100">
                 {r.isSystem && <ShieldCheck size={15} className="text-amber-500" />} {r.name}
               </p>
-              <p className="text-xs text-slate-400">{previous.length ? `Gen hiện tại: ${previous.join(', ')}` : 'Gen hiện tại: chưa ai giữ'}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{previous.length ? `Gen hiện tại: ${previous.join(', ')}` : 'Gen hiện tại: chưa ai giữ'}</p>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {holders.map((h) => (
@@ -343,7 +343,7 @@ function StepRoles({
                   </button>
                 </span>
               ))}
-              {holders.length === 0 && <span className="text-xs text-amber-600 dark:text-amber-400">Chưa có ai giữ ở gen mới</span>}
+              {holders.length === 0 && <span className="text-xs text-amber-700 dark:text-amber-400">Chưa có ai giữ ở gen mới</span>}
             </div>
             {candidates.length > 0 && (
               <label className="block">
@@ -428,7 +428,7 @@ function StepReview({
         )}
       </div>
 
-      {preview.isPending && !report && <Loader2 size={20} className="mx-auto animate-spin text-brand-500" />}
+      {preview.isPending && !report && <Loader2 size={20} className="mx-auto animate-spin text-brand-700 dark:text-brand-300" />}
       {report && report.errors.length > 0 && (
         <div className="space-y-1 rounded-2xl border border-rose-200 bg-rose-50 p-4 dark:border-rose-500/30 dark:bg-rose-500/10" data-testid="review-errors">
           <p className="text-sm font-bold text-rose-700 dark:text-rose-300">Cần sửa trước khi chuyển gen</p>
@@ -464,7 +464,7 @@ function StepReview({
       <button
         onClick={() => void go()}
         disabled={!report || report.errors.length > 0 || start.isPending}
-        className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-40"
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-40"
       >
         {start.isPending ? <Loader2 size={16} className="animate-spin" /> : <GitBranch size={16} />} Chuyển sang {state.gen.name}
       </button>
@@ -475,7 +475,7 @@ function StepReview({
 function Done({ result }: { result: HandoverResult }) {
   return (
     <div className="mx-auto max-w-lg space-y-4 rounded-2xl border border-emerald-200 bg-white p-6 text-center shadow-sm dark:border-emerald-500/30 dark:bg-navy-800" data-testid="handover-done">
-      <CheckCircle2 size={40} className="mx-auto text-emerald-500" />
+      <CheckCircle2 size={40} className="mx-auto text-emerald-700 dark:text-emerald-400" />
       <p className="text-lg font-bold text-slate-800 dark:text-slate-100">Đã chuyển sang {result.generation.name}</p>
       <p className="text-sm text-slate-600 dark:text-slate-300">
         {result.created} thành viên mới · {result.leftCount} cựu thành viên · {result.roleChanges} thay đổi vai trò
@@ -485,7 +485,7 @@ function Done({ result }: { result: HandoverResult }) {
         <Link to={paths.generations} className="rounded-xl bg-slate-100 px-4 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
           Gen & bàn giao
         </Link>
-        <Link to={`${paths.settings}?tab=members`} className="rounded-xl bg-brand-600 px-4 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700">
+        <Link to={`${paths.settings}?tab=members`} className="rounded-xl bg-brand-700 px-4 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800">
           Xem thành viên
         </Link>
       </div>

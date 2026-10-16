@@ -47,9 +47,9 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
   return (
     <div className="space-y-3" data-testid="reimbursements">
       <p className="text-xs text-slate-500 dark:text-slate-400">Khoản thành viên đã ứng cho CLB, đã duyệt: chuyển khoản hoàn bằng mã QR rồi bấm Đã hoàn tiền.</p>
-      {isPending && <Loader2 size={18} className="animate-spin text-brand-500" />}
+      {isPending && <Loader2 size={18} className="animate-spin text-brand-700 dark:text-brand-300" />}
       {!isPending && list.length === 0 && (
-        <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">Không có khoản nào cần hoàn</p>
+        <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-500 dark:text-slate-400 dark:border-navy-700">Không có khoản nào cần hoàn</p>
       )}
       {list.map((r) => {
         const own = r.requesterId === member?.memberId && !isAdmin;
@@ -61,7 +61,7 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
                   <img src={r.qrUrl} alt={`QR chuyển khoản cho ${r.requesterName}`} loading="lazy" className="h-24 w-24 object-contain" />
                 </button>
               ) : (
-                <div className="grid h-24 w-24 shrink-0 place-items-center rounded-xl bg-slate-50 px-2 text-center text-[11px] text-slate-400 dark:bg-navy-900">
+                <div className="grid h-24 w-24 shrink-0 place-items-center rounded-xl bg-slate-50 px-2 text-center text-[11px] text-slate-500 dark:text-slate-400 dark:bg-navy-900">
                   Chưa có tài khoản ngân hàng
                 </div>
               )}
@@ -73,7 +73,7 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
                     </p>
                     <p className="truncate text-xs text-slate-500 dark:text-slate-400">#{r.billId} · {r.description}</p>
                   </button>
-                  <span className="shrink-0 text-base font-bold tabular-nums text-amber-600 dark:text-amber-400">{money(r.amount)}</span>
+                  <span className="shrink-0 text-base font-bold tabular-nums text-amber-700 dark:text-amber-400">{money(r.amount)}</span>
                 </div>
                 <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                   {r.bankNumber && (
@@ -90,14 +90,14 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
                     </span>
                   )}
                   {r.attachmentCount > 0 && (
-                    <button type="button" onClick={() => onOpen(r.billId)} className="inline-flex items-center gap-1 font-semibold text-brand-600 hover:underline dark:text-brand-400">
+                    <button type="button" onClick={() => onOpen(r.billId)} className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline dark:text-brand-400">
                       <Paperclip size={11} /> {r.attachmentCount} minh chứng
                     </button>
                   )}
                 </div>
                 <div className="mt-3 flex justify-end">
                   {own ? (
-                    <p className="text-xs text-slate-400">Khoản của bạn, chờ người khác hoàn</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Khoản của bạn, chờ người khác hoàn</p>
                   ) : (
                     <button onClick={() => void paid(r)} disabled={busy === r.billId} className={ui.button.success}>
                       {busy === r.billId ? <Loader2 size={16} className="animate-spin" /> : <HandCoins size={16} />} Đã hoàn tiền

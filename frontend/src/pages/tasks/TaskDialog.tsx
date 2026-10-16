@@ -42,16 +42,16 @@ const ACTIONS: Record<TaskStatus, Array<{ to: TaskStatus; label: string; icon: L
 
 /** The icon and tint of a timeline event, in the same 28px column as a commenter's avatar. */
 function eventLook(a: TaskActivity): { icon: LucideIcon; tint: string; what: string } {
-  const slate = 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300';
+  const slate = 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300';
   if (a.kind === 'created') return { icon: Plus, tint: slate, what: 'tạo task' };
   if (a.kind === 'edit') return { icon: PencilLine, tint: slate, what: a.body.charAt(0).toLowerCase() + a.body.slice(1) };
-  if (a.toStatus === 'review') return { icon: Send, tint: 'bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300', what: 'nộp task' };
-  if (a.toStatus === 'done') return { icon: Check, tint: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300', what: 'duyệt task' };
+  if (a.toStatus === 'review') return { icon: Send, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300', what: 'nộp task' };
+  if (a.toStatus === 'done') return { icon: Check, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300', what: 'duyệt task' };
   if (a.fromStatus === 'review') return { icon: Undo2, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300', what: 'yêu cầu sửa' };
   if (a.fromStatus === 'done') return { icon: RotateCcw, tint: slate, what: 'mở lại task' };
   return {
     icon: ArrowRight,
-    tint: 'bg-brand-100 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300',
+    tint: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
     what: `chuyển sang ${TASK_STATUS_LABEL[a.toStatus ?? 'todo']}`,
   };
 }
@@ -82,7 +82,7 @@ function ActivityLine({ a, continued }: { a: TaskActivity; continued: boolean })
           <look.icon size={14} />
         </span>
       ) : (
-        <Avatar name={a.by.fullName} url={avatarOf(a.by.memberId)} tint="bg-brand-600 text-white" />
+        <Avatar name={a.by.fullName} url={avatarOf(a.by.memberId)} tint="bg-brand-700 text-white" />
       )}
       <div className="min-w-0 flex-1">
         <p className="flex min-h-7 flex-wrap items-center gap-x-1.5 text-sm text-slate-500 dark:text-slate-400">
@@ -122,14 +122,14 @@ function PendingLine({ c, continued, onRetry, onDrop }: { c: PendingComment; con
         {c.body}
       </p>
       {!c.failed && (
-        <Clock3 size={12} aria-label="Đang gửi" className="absolute -right-4 bottom-1 text-slate-400" />
+        <Clock3 size={12} aria-label="Đang gửi" className="absolute -right-4 bottom-1 text-slate-500 dark:text-slate-400" />
       )}
     </div>
   );
   const failedLine = c.failed && (
     <p className="mt-1 flex items-center gap-2 text-xs">
       <span className="font-semibold text-rose-600 dark:text-rose-400">Chưa gửi được</span>
-      <button type="button" onClick={onRetry} className="-my-2 py-2 font-bold text-brand-600 hover:underline dark:text-brand-300">
+      <button type="button" onClick={onRetry} className="-my-2 py-2 font-bold text-brand-700 hover:underline dark:text-brand-300">
         Gửi lại
       </button>
       <button type="button" onClick={onDrop} className="-my-2 py-2 font-semibold text-slate-500 hover:underline dark:text-slate-400">
@@ -150,7 +150,7 @@ function PendingLine({ c, continued, onRetry, onDrop }: { c: PendingComment; con
   }
   return (
     <li data-testid="task-comment-pending" data-failed={c.failed} className="flex gap-3">
-      <Avatar name={member?.fullName ?? ''} url={avatarOf(member?.memberId ?? '')} tint="bg-brand-600 text-white" />
+      <Avatar name={member?.fullName ?? ''} url={avatarOf(member?.memberId ?? '')} tint="bg-brand-700 text-white" />
       <div className="min-w-0 flex-1 pr-4">
         <p className="flex min-h-7 flex-wrap items-center gap-x-1.5 text-sm text-slate-500 dark:text-slate-400">
           <span className="font-semibold text-slate-700 dark:text-slate-200">{member?.fullName}</span>
@@ -209,7 +209,7 @@ export function TaskDialog({ id, onClose }: { id: number; onClose: () => void })
         // narrower than first built, which reached 1440 px).
         className="modal-in relative flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800 lg:h-[min(92dvh,62rem)] lg:max-w-5xl xl:max-w-[68rem] 2xl:max-w-6xl min-[1800px]:max-w-[78rem]"
       >
-        {isPending && <Loader2 size={22} className="mx-auto my-16 animate-spin text-brand-500" />}
+        {isPending && <Loader2 size={22} className="mx-auto my-16 animate-spin text-brand-700 dark:text-brand-300" />}
         {(isError || data?.deleted) && (
           <div className="p-8 text-center">
             <p className="text-sm text-slate-500 dark:text-slate-400">{data?.deleted ? 'Task đã bị xoá.' : 'Không tìm thấy task. Có thể task đã bị xoá.'}</p>
@@ -384,7 +384,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
         <p className="flex min-w-0 flex-wrap items-center gap-2">
           {projectName && <span className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{projectName}</span>}
           {!actor.canComment && (
-            <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-navy-700 dark:text-slate-300">
+            <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
               {actor.archived ? <><Archive size={12} /> Đã lưu trữ</> : <><Eye size={12} /> Chỉ xem</>}
             </span>
           )}
@@ -394,7 +394,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
       {mayEdit && (
         <MoreMenu items={[{ label: 'Xoá task', icon: Trash2, onClick: () => void remove(), danger: true }]} />
       )}
-      <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
+      <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
         <X size={18} />
       </button>
     </div>
@@ -409,8 +409,8 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
           key={a.to}
           onClick={() => void run(a.to)}
           disabled={busy}
-          className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 ${
-            a.primary ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 dark:bg-navy-700 dark:text-slate-200 dark:ring-navy-600 dark:hover:bg-navy-600'
+          className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 ${
+            a.primary ? 'bg-brand-700 text-white hover:bg-brand-800' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 dark:bg-navy-700 dark:text-slate-200 dark:ring-navy-600 dark:hover:bg-navy-600'
           }`}
         >
           {moving === a.to ? <Loader2 size={16} className="animate-spin" /> : <a.icon size={16} />} {a.label}
@@ -442,10 +442,10 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
           </Field>
           <Field label="Hạn chót">
             <DueField {...inline}>
-              <CalendarClock size={15} className={`shrink-0 ${due === 'overdue' ? 'text-rose-500' : due === 'today' ? 'text-amber-500' : 'text-slate-400'}`} />
+              <CalendarClock size={15} className={`shrink-0 ${due === 'overdue' ? 'text-rose-600' : due === 'today' ? 'text-amber-500' : 'text-slate-500 dark:text-slate-400'}`} />
               <span
                 data-testid="task-due"
-                className={`tabular-nums ${due === 'overdue' ? 'text-rose-600 dark:text-rose-400' : due === 'today' ? 'text-amber-600 dark:text-amber-400' : ''}`}
+                className={`tabular-nums ${due === 'overdue' ? 'text-rose-600 dark:text-rose-400' : due === 'today' ? 'text-amber-700 dark:text-amber-400' : ''}`}
               >
                 {t.dueDate ? `${t.dueDate.split('-').reverse().join('/')}${due === 'overdue' ? ' · quá hạn' : due === 'today' ? ' · hôm nay' : ''}` : 'Không có'}
               </span>
@@ -453,7 +453,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
           </Field>
           <Field label="Ưu tiên">
             <PriorityField {...inline}>
-              <Flag size={15} className={`shrink-0 ${t.priority === 'high' ? 'fill-rose-500 text-rose-500' : 'text-slate-400'}`} />
+              <Flag size={15} className={`shrink-0 ${t.priority === 'high' ? 'fill-rose-500 text-rose-600' : 'text-slate-500 dark:text-slate-400'}`} />
               <span className={t.priority === 'high' ? 'text-rose-600 dark:text-rose-400' : ''}>{TASK_PRIORITY_LABEL[t.priority]}</span>
             </PriorityField>
           </Field>
@@ -473,13 +473,13 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
   const about = (
     <>
       {partial && (
-        <p data-testid="task-loading" className="flex items-center gap-2 text-sm text-slate-400">
+        <p data-testid="task-loading" className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
           <Loader2 size={15} className="animate-spin" /> Đang tải mô tả và hoạt động…
         </p>
       )}
       {!partial && (
         <section>
-          <h4 className={SECTION}>Mô tả {saving === 'description' && <Loader2 size={13} className="ml-1 inline animate-spin text-brand-500" />}</h4>
+          <h4 className={SECTION}>Mô tả {saving === 'description' && <Loader2 size={13} className="ml-1 inline animate-spin text-brand-700 dark:text-brand-300" />}</h4>
           <DescriptionField {...inline} />
         </section>
       )}
@@ -530,7 +530,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
         type="submit"
         disabled={!text.trim()}
         aria-label="Gửi bình luận"
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white hover:bg-brand-700 disabled:opacity-40"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-white hover:bg-brand-800 disabled:opacity-40"
       >
         <Send size={18} />
       </button>

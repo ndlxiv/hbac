@@ -86,7 +86,7 @@ export function ImportMembersDialog({ members, onClose, onAdded }: {
         </div>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
-          {!parsed && <p className="py-6 text-center text-sm text-slate-400">Chưa chọn file.</p>}
+          {!parsed && <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Chưa chọn file.</p>}
           {parsed && !parsed.ok && (
             <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2.5 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300" data-testid="import-error">
               <strong>{fileName}</strong>: {parsed.error}
@@ -96,7 +96,7 @@ export function ImportMembersDialog({ members, onClose, onAdded }: {
             <>
               <p className="text-sm text-slate-600 dark:text-slate-300" data-testid="import-summary">
                 <strong>{fileName}</strong>: sẽ thêm <strong>{rows.length}</strong> người
-                {problems.length > 0 && <>, bỏ qua <strong className="text-amber-600 dark:text-amber-400">{problems.length}</strong> dòng</>}.
+                {problems.length > 0 && <>, bỏ qua <strong className="text-amber-700 dark:text-amber-400">{problems.length}</strong> dòng</>}.
               </p>
               {problems.length > 0 && (
                 <div className="rounded-xl border border-amber-200 dark:border-amber-500/30">
@@ -106,7 +106,7 @@ export function ImportMembersDialog({ members, onClose, onAdded }: {
                   <ul className="divide-y divide-amber-100 text-xs dark:divide-amber-500/20" data-testid="import-problems">
                     {problems.map((p) => (
                       <li key={p.line} className="flex gap-2 px-3 py-1.5 text-slate-600 dark:text-slate-300">
-                        <span className="shrink-0 tabular-nums text-slate-400">Dòng {p.line}</span>
+                        <span className="shrink-0 tabular-nums text-slate-500 dark:text-slate-400">Dòng {p.line}</span>
                         <span className="min-w-0 flex-1 truncate">{[p.fullName, p.email].filter(Boolean).join(' · ') || '(trống)'}</span>
                         <span className="shrink-0 font-semibold text-amber-700 dark:text-amber-300">{p.reason}</span>
                       </li>
@@ -127,7 +127,7 @@ export function ImportMembersDialog({ members, onClose, onAdded }: {
                     <tbody data-testid="import-rows">
                       {rows.map((r) => (
                         <tr key={r.line} className="border-t border-slate-50 text-slate-700 dark:border-navy-700/50 dark:text-slate-200">
-                          <td className="px-3 py-1.5 tabular-nums text-slate-400">{r.line}</td>
+                          <td className="px-3 py-1.5 tabular-nums text-slate-500 dark:text-slate-400">{r.line}</td>
                           <td className="px-3 py-1.5">{r.fullName}</td>
                           <td className="break-all px-3 py-1.5">{r.email}</td>
                         </tr>

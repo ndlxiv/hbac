@@ -46,7 +46,7 @@ function Lightbox({ src, name, onClose }: { src: string; name: string; onClose: 
 
 const TILE = 'relative grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-navy-600 dark:bg-navy-900';
 const REMOVE =
-  'absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-navy-950/70 text-white hover:bg-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
+  'absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-navy-950/70 text-white hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white';
 
 /**
  * A picked image, shown from the device before upload. The URL is made and
@@ -72,7 +72,7 @@ export function LocalImage({ file }: { file: File }) {
 function AddTiles({ onPick, busy, disabled }: { onPick: (list: FileList | null) => void; busy?: boolean; disabled?: boolean }) {
   const file = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
-  const tile = `${TILE} border-dashed text-slate-400 transition-colors hover:border-brand-400 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:hover:text-brand-300`;
+  const tile = `${TILE} border-dashed text-slate-500 dark:text-slate-400 transition-colors hover:border-brand-400 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 dark:hover:text-brand-300`;
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
     onPick(e.target.files);
     e.target.value = '';
@@ -141,7 +141,7 @@ export function ReceiptPicker({ files, onChange }: { files: File[]; onChange: (f
     <div className="flex flex-wrap gap-2" data-testid="receipt-picker">
       {files.map((f, i) => (
         <div key={`${f.name}-${i}`} className={TILE} title={f.name}>
-          {isPdf(f.type) ? <FileText size={26} className="text-rose-500" /> : <LocalImage file={f} />}
+          {isPdf(f.type) ? <FileText size={26} className="text-rose-600 dark:text-rose-400" /> : <LocalImage file={f} />}
           <button type="button" onClick={() => onChange(files.filter((_, j) => j !== i))} aria-label={`Bỏ ${f.name}`} className={REMOVE}>
             <X size={13} />
           </button>
@@ -149,7 +149,7 @@ export function ReceiptPicker({ files, onChange }: { files: File[]; onChange: (f
       ))}
       {Array.from({ length: pending }, (_, i) => (
         <div key={`pending-${i}`} className={TILE} aria-label="Đang xử lý ảnh" data-testid="receipt-pending">
-          <Loader2 size={18} className="animate-spin text-slate-400" />
+          <Loader2 size={18} className="animate-spin text-slate-500 dark:text-slate-400" />
         </div>
       ))}
       {files.length + pending < MAX_RECEIPTS && <AddTiles onPick={(l) => void add(l)} />}
@@ -187,9 +187,9 @@ function ReceiptTile({ billId, a, canRemove }: { billId: number; a: BillAttachme
 
   return (
     <div className={TILE} title={`${a.name} · ${a.uploadedByName}`}>
-      <button type="button" onClick={view} aria-label={`Xem ${a.name}`} className="grid h-full w-full place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/60">
+      <button type="button" onClick={view} aria-label={`Xem ${a.name}`} className="grid h-full w-full place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400">
         {file.isPending ? (
-          <Loader2 size={18} className="animate-spin text-slate-400" />
+          <Loader2 size={18} className="animate-spin text-slate-500 dark:text-slate-400" />
         ) : isPdf(a.contentType) ? (
           <span className="flex flex-col items-center gap-1 px-1 text-[10px] font-bold text-rose-600 dark:text-rose-300">
             <FileText size={24} /> PDF
@@ -239,7 +239,7 @@ export function BillReceipts({ billId, attachments, canAttach }: { billId: numbe
 
   return (
     <div data-testid="bill-receipts">
-      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">Minh chứng ({attachments.length})</p>
+      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Minh chứng ({attachments.length})</p>
       <div className="flex flex-wrap gap-2">
         {attachments.map((a) => (
           <ReceiptTile key={a.id} billId={billId} a={a} canRemove={canAttach} />

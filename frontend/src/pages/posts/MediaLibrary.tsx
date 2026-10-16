@@ -75,7 +75,7 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
       >
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           <p className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
-            <Images size={18} className="text-brand-600 dark:text-brand-400" /> {onPick ? 'Chọn ảnh' : 'Thư viện ảnh'}
+            <Images size={18} className="text-brand-700 dark:text-brand-400" /> {onPick ? 'Chọn ảnh' : 'Thư viện ảnh'}
           </p>
           <div className="flex items-center gap-2">
             <input
@@ -90,14 +90,14 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
             <button
               onClick={() => input.current?.click()}
               disabled={busy}
-              className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
+              className="flex items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-2 text-xs font-bold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60"
             >
               {busy ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />} Tải ảnh lên
             </button>
             <button
               onClick={onClose}
               aria-label="Đóng"
-              className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:bg-navy-700"
+              className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:bg-navy-700"
             >
               <X size={18} />
             </button>
@@ -105,9 +105,9 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
         </div>
 
         <div className="flex-1 overflow-y-auto p-4">
-          {isPending && <Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-500" />}
+          {isPending && <Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-700 dark:text-brand-300" />}
           {!isPending && (items?.length ?? 0) === 0 && (
-            <p className="rounded-xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-400 dark:border-navy-700">
+            <p className="rounded-xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-navy-700">
               Chưa có ảnh nào. Bấm “Tải ảnh lên”.
             </p>
           )}
@@ -122,7 +122,7 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
                   onClick={() => onPick?.(m)}
                   disabled={!onPick}
                   aria-label={onPick ? `Chọn ${m.originalName || m.key}` : undefined}
-                  className="block aspect-[4/3] w-full bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 enabled:hover:opacity-90 dark:bg-navy-700"
+                  className="block aspect-[4/3] w-full bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 enabled:hover:opacity-90 dark:bg-navy-700"
                 >
                   <img src={m.url} alt={m.originalName} loading="lazy" className="h-full w-full object-cover" />
                 </button>
@@ -130,11 +130,11 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
                   <p className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200" title={m.originalName}>
                     {m.originalName || m.key}
                   </p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     {kb(m.size)} · {m.uploadedByName}
                   </p>
                   {m.usedBy.length > 0 && (
-                    <p className="truncate text-xs text-brand-600 dark:text-brand-300" title={m.usedBy.join(', ')}>
+                    <p className="truncate text-xs text-brand-700 dark:text-brand-300" title={m.usedBy.join(', ')}>
                       Đang dùng: {m.usedBy.join(', ')}
                     </p>
                   )}
@@ -143,7 +143,7 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
                       onClick={() => void copy(m)}
                       aria-label="Copy link ảnh"
                       title="Copy link"
-                      className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-slate-300 dark:hover:bg-navy-700"
+                      className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:text-slate-300 dark:hover:bg-navy-700"
                     >
                       {copied === m.id ? <Check size={14} /> : <Copy size={14} />}
                     </button>
@@ -153,7 +153,7 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
                       disabled={deleteBusy === m.id}
                       aria-label={`Xoá ảnh ${m.originalName || m.key}`}
                       title={m.usedBy.length > 0 ? 'Gỡ khỏi thư viện (các bài vẫn giữ ảnh)' : 'Xoá'}
-                      className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-30 dark:hover:bg-rose-500/10"
+                      className="rounded-lg p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-30 dark:hover:bg-rose-500/10"
                     >
                       {deleteBusy === m.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
                     </button>

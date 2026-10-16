@@ -25,9 +25,9 @@ const REIMBURSE_CHIP: Record<string, { label: string; cls: string }> = {
 };
 
 const PAID_CHIP: Record<PaidStatus, { label: string; cls: string }> = {
-  PAID: { label: 'Đã trả', cls: 'text-emerald-600 dark:text-emerald-400' },
-  PENDING: { label: 'Chờ duyệt', cls: 'text-amber-600 dark:text-amber-400' },
-  UNPAID: { label: 'Chưa trả', cls: 'text-slate-400' },
+  PAID: { label: 'Đã trả', cls: 'text-emerald-700 dark:text-emerald-400' },
+  PENDING: { label: 'Chờ duyệt', cls: 'text-amber-700 dark:text-amber-400' },
+  UNPAID: { label: 'Chưa trả', cls: 'text-slate-500 dark:text-slate-400' },
 };
 
 const FIELD = ui.field;
@@ -167,7 +167,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
           <div className="min-w-0">
             <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Bill #{billId}</h3>
             {bill && (
-              <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+              <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${chip!.cls}`}>
                   {chip!.label}
                 </span>
@@ -184,7 +184,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
           <button
             onClick={onClose}
             aria-label="Đóng"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-navy-700"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-navy-700"
           >
             <X size={18} />
           </button>
@@ -216,7 +216,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                       type="number"
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
-                      className={`${FIELD} font-bold text-brand-600 dark:text-brand-400`}
+                      className={`${FIELD} font-bold text-brand-700 dark:text-brand-400`}
                     />
                   </div>
                   {bill.kind === 'split' && (
@@ -264,8 +264,8 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
           ) : (
             <>
               <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{bill.description}</p>
-              <p className="mt-0.5 text-xs text-slate-400">
-                {bill.date} · <span className="font-bold text-brand-600 dark:text-brand-400">{money(bill.total)}</span>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                {bill.date} · <span className="font-bold text-brand-700 dark:text-brand-400">{money(bill.total)}</span>
               </p>
 
               {bill.tag && (
@@ -299,7 +299,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
               ) : (
               <div className="mt-4 overflow-hidden rounded-xl border border-slate-100 dark:border-navy-700">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-400 dark:bg-navy-900">
+                  <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 dark:bg-navy-900">
                     <tr>
                       <th className="px-3 py-2 font-semibold">Thành viên</th>
                       <th className="px-3 py-2 text-right font-semibold">Phải trả</th>
@@ -355,7 +355,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                 </button>
               )}
             </div>
-            {bill.remindBlocked && <p className="text-xs text-slate-400">{bill.remindBlocked}</p>}
+            {bill.remindBlocked && <p className="text-xs text-slate-500 dark:text-slate-400">{bill.remindBlocked}</p>}
           </div>
         )}
 
@@ -372,7 +372,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                 <button
                   onClick={() => void handleSave()}
                   disabled={update.isPending}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800 disabled:opacity-60"
                 >
                   {update.isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu
                 </button>
@@ -400,7 +400,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                 {bill.canEditBasics && (
                   <button
                     onClick={() => setEditing(true)}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800"
                   >
                     <Pencil size={16} /> Sửa
                   </button>

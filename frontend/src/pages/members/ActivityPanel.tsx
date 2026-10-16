@@ -9,10 +9,10 @@ import { Spinner } from '../../components/ui/Spinner';
 const PERIODS = Object.keys(ACTIVITY_PERIOD_LABEL) as ActivityPeriod[];
 
 const TONE: Record<ReturnType<typeof rateTone>, string> = {
-  good: 'text-emerald-600 dark:text-emerald-400',
-  fair: 'text-amber-600 dark:text-amber-400',
+  good: 'text-emerald-700 dark:text-emerald-400',
+  fair: 'text-amber-700 dark:text-amber-400',
   low: 'text-rose-600 dark:text-rose-400',
-  none: 'text-slate-400',
+  none: 'text-slate-500 dark:text-slate-400',
 };
 
 /** Period chips, shared by the member panel and the club table. */
@@ -26,8 +26,8 @@ export function PeriodPicker({ value, onChange }: { value: ActivityPeriod; onCha
           role="radio"
           aria-checked={value === p}
           onClick={() => onChange(p)}
-          className={`min-h-9 shrink-0 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-            value === p ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
+          className={`min-h-9 shrink-0 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+            value === p ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
           }`}
         >
           {ACTIVITY_PERIOD_LABEL[p]}
@@ -61,7 +61,7 @@ function Card({ icon: Icon, title, big, bigTone, sub, children }: {
       </p>
       <div>
         <p className={`text-3xl font-extrabold tabular-nums ${bigTone ?? 'text-slate-800 dark:text-slate-100'}`}>{big}</p>
-        <p className="text-xs text-slate-400">{sub}</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{sub}</p>
       </div>
       <div className="space-y-1.5 border-t border-slate-100 pt-3 dark:border-navy-700">{children}</div>
     </section>
@@ -75,7 +75,7 @@ function Months({ a }: { a: MemberActivity }) {
     <section className={ui.card}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className={ui.sectionTitle}>6 tháng gần nhất</p>
-        <p className="flex items-center gap-3 text-[11px] text-slate-400">
+        <p className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-brand-500" /> Tỉ lệ có mặt</span>
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-500" /> Task xong</span>
         </p>
@@ -107,7 +107,7 @@ export function ActivityPanel({ memberId }: { memberId: string }) {
     <div className="space-y-4" data-testid="activity-panel">
       <PeriodPicker value={period} onChange={setPeriod} />
       {isPending && <Spinner />}
-      {isError && <p className="py-8 text-center text-sm text-slate-400">Không tải được số liệu</p>}
+      {isError && <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">Không tải được số liệu</p>}
       {a && (
         <>
           <div className="grid gap-4 md:grid-cols-3">
@@ -119,7 +119,7 @@ export function ActivityPanel({ memberId }: { memberId: string }) {
               sub={`có mặt ${a.attendance.present + a.attendance.late}/${a.attendance.invited} buổi`}
             >
               <Line label="Đúng giờ" value={a.attendance.present} />
-              <Line label="Muộn" value={a.attendance.late} tone={a.attendance.late ? 'text-amber-600 dark:text-amber-400' : undefined} />
+              <Line label="Muộn" value={a.attendance.late} tone={a.attendance.late ? 'text-amber-700 dark:text-amber-400' : undefined} />
               <Line label="Vắng" value={a.attendance.absent} tone={a.attendance.absent ? 'text-rose-600 dark:text-rose-400' : undefined} />
               <Line label={`Họp (${a.meetings.present + a.meetings.late}/${a.meetings.invited})`} value={pct(a.meetings.rate)} tone={TONE[rateTone(a.meetings.rate)]} />
             </Card>
@@ -146,7 +146,7 @@ export function ActivityPanel({ memberId }: { memberId: string }) {
             </Card>
           </div>
           <Months a={a} />
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             {period === 'all' ? 'Toàn bộ thời gian' : `Tính từ ${a.from.split('-').reverse().join('/')}`}. Chỉ bạn và ban quản lý xem được.
           </p>
         </>

@@ -18,11 +18,11 @@ export function EventsPage() {
     <div className={`${ui.page.manage} space-y-4`}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-          <CalendarCheck size={20} className="text-brand-600 dark:text-brand-400" /> Sự kiện & điểm danh
+          <CalendarCheck size={20} className="text-brand-700 dark:text-brand-400" /> Sự kiện & điểm danh
         </h2>
         <button
           onClick={() => setCreating(true)}
-          className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+          className="flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
         >
           <Plus size={16} /> Tạo sự kiện
         </button>
@@ -30,7 +30,7 @@ export function EventsPage() {
 
       {isPending && <Spinner />}
       {!isPending && (events?.length ?? 0) === 0 && (
-        <p className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-400 dark:border-navy-700">Chưa có sự kiện nào</p>
+        <p className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-navy-700">Chưa có sự kiện nào</p>
       )}
 
       <div className="space-y-3">
@@ -39,7 +39,7 @@ export function EventsPage() {
             key={e.id}
             to={`/events/${e.id}`}
             data-testid="event-row"
-            className="flex items-center gap-4 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm transition-colors hover:border-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-brand-500/40"
+            className="flex items-center gap-4 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm transition-colors hover:border-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-brand-500/40"
           >
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
@@ -63,7 +63,7 @@ export function EventsPage() {
             </div>
             <span className="shrink-0 text-right">
               <span className="block text-lg font-extrabold tabular-nums text-slate-800 dark:text-white">{e.checkedInCount}</span>
-              <span className="block text-[11px] font-medium text-slate-400">đã check-in</span>
+              <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">đã check-in</span>
             </span>
           </Link>
         ))}

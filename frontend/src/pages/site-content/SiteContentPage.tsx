@@ -41,7 +41,7 @@ export function SiteContentPage({ embedded = false }: { embedded?: boolean }) {
         {/* Inside Cài đặt the tab already names it (Plan X4). */}
         {!embedded && (
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-            <LayoutTemplate size={20} className="text-brand-600 dark:text-brand-400" /> Nội dung trang
+            <LayoutTemplate size={20} className="text-brand-700 dark:text-brand-400" /> Nội dung trang
           </h2>
         )}
         <a
@@ -144,9 +144,9 @@ function ActivitiesTab({ data }: { data: SiteContentForEdit }) {
                       aria-checked={a.icon === key}
                       aria-label={key}
                       onClick={() => set(replaceItem(draft.items, i, { icon: key }))}
-                      className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                      className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                         a.icon === key
-                          ? 'bg-brand-600 text-white'
+                          ? 'bg-brand-700 text-white'
                           : 'bg-white text-slate-500 ring-1 ring-slate-200 hover:text-brand-600 dark:bg-navy-800 dark:text-slate-300 dark:ring-navy-700'
                       }`}
                     >
@@ -207,8 +207,8 @@ function RecruitmentTab({ data }: { data: SiteContentForEdit }) {
             aria-label="Bật/tắt đợt tuyển"
             onClick={() => void toggle()}
             disabled={busy}
-            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 ${
-              saved.enabled ? 'bg-brand-600' : 'bg-slate-300 dark:bg-navy-600'
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 ${
+              saved.enabled ? 'bg-brand-700' : 'bg-slate-300 dark:bg-navy-600'
             }`}
           >
             <span className={`inline-block h-6 w-6 transform rounded-full bg-white shadow transition-transform ${saved.enabled ? 'translate-x-5' : 'translate-x-0.5'}`} />

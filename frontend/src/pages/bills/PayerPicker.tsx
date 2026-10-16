@@ -77,7 +77,7 @@ export function PayerPicker({ id, people, ready, value, me, onChange }: {
     <div onKeyDown={onKey} className="flex min-h-0 flex-col">
       <label className="relative block p-2">
         <span className="sr-only">Tìm người ứng</span>
-        <Search size={15} className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Search size={15} className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
         <input ref={search} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tên" className={`${ui.field} pl-9`} />
       </label>
       <div role="listbox" aria-label="Người ứng tiền" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-1.5">
@@ -91,21 +91,21 @@ export function PayerPicker({ id, people, ready, value, me, onChange }: {
               aria-selected={on}
               disabled={!ok}
               onClick={() => pick(m.memberId)}
-              className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:cursor-not-allowed ${on ? 'bg-brand-50 dark:bg-brand-500/15' : 'hover:bg-slate-50 dark:hover:bg-navy-700/60'}`}
+              className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:cursor-not-allowed ${on ? 'bg-brand-50 dark:bg-brand-500/15' : 'hover:bg-slate-50 dark:hover:bg-navy-700/60'}`}
             >
               <Avatar name={m.fullName} url={m.avatarUrl} className={`h-8 w-8 text-xs ${ok ? '' : 'opacity-50'}`} />
               <span className="min-w-0 flex-1">
-                <span className={`block break-words text-sm font-semibold ${ok ? 'text-slate-800 dark:text-slate-100' : 'text-slate-400 dark:text-slate-500'}`}>
+                <span className={`block break-words text-sm font-semibold ${ok ? 'text-slate-800 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'}`}>
                   {m.fullName}
-                  {m.memberId === me && <span className="ml-1.5 text-xs font-normal text-slate-400">(bạn)</span>}
+                  {m.memberId === me && <span className="ml-1.5 text-xs font-normal text-slate-500 dark:text-slate-400">(bạn)</span>}
                 </span>
-                {!ok && <span className="block text-xs text-slate-400 dark:text-slate-500">Chưa đủ tài khoản ngân hàng</span>}
+                {!ok && <span className="block text-xs text-slate-500 dark:text-slate-400">Chưa đủ tài khoản ngân hàng</span>}
               </span>
-              {on && <Check size={16} className="shrink-0 text-brand-600 dark:text-brand-400" />}
+              {on && <Check size={16} className="shrink-0 text-brand-700 dark:text-brand-400" />}
             </button>
           );
         })}
-        {list.length === 0 && <p className="px-3 py-6 text-center text-sm text-slate-400">Không tìm thấy ai</p>}
+        {list.length === 0 && <p className="px-3 py-6 text-center text-sm text-slate-500 dark:text-slate-400">Không tìm thấy ai</p>}
       </div>
     </div>
   );
@@ -127,9 +127,9 @@ export function PayerPicker({ id, people, ready, value, me, onChange }: {
             <span className="min-w-0 flex-1 break-words font-semibold text-slate-800 dark:text-slate-100">{current.fullName}</span>
           </>
         ) : (
-          <span className="flex-1 text-slate-400">Chọn người ứng tiền</span>
+          <span className="flex-1 text-slate-500 dark:text-slate-400">Chọn người ứng tiền</span>
         )}
-        <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={16} className={`shrink-0 text-slate-500 dark:text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && wide && (

@@ -73,13 +73,13 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
           type="button"
           onClick={() => setEditingAvatar(true)}
           aria-label={member?.avatarUrl ? 'Đổi ảnh đại diện' : 'Thêm ảnh đại diện'}
-          className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+          className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
         >
           <Avatar name={member?.fullName ?? ''} url={member?.avatarUrl} className="h-16 w-16 text-2xl" />
         </button>
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Ảnh đại diện</h3>
-          <p className="text-xs text-slate-400">Hiện cạnh tên bạn trong bill, công việc, điểm danh và thống kê. Chỉ bạn đổi được.</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Hiện cạnh tên bạn trong bill, công việc, điểm danh và thống kê. Chỉ bạn đổi được.</p>
           <button type="button" onClick={() => setEditingAvatar(true)} className={`${ui.button.secondarySm} mt-2`}>
             <Camera size={16} /> {member?.avatarUrl ? 'Đổi ảnh' : 'Thêm ảnh'}
           </button>
@@ -88,9 +88,9 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
       {editingAvatar && <AvatarEditor onClose={() => setEditingAvatar(false)} />}
       <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
         <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-          <Calculator size={16} className="text-brand-600 dark:text-brand-400" /> Thông tin ngân hàng
+          <Calculator size={16} className="text-brand-700 dark:text-brand-400" /> Thông tin ngân hàng
         </h3>
-        <p className="text-xs text-slate-400">Dùng để người khác chuyển khoản &amp; tạo mã QR cho bạn.</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Dùng để người khác chuyển khoản &amp; tạo mã QR cho bạn.</p>
         <div>
           <label className={LABEL}>Chủ tài khoản</label>
           <input
@@ -133,7 +133,7 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
         <button
           onClick={() => void saveBank()}
           disabled={savingBank}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60"
         >
           {savingBank ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu thông tin
         </button>
@@ -141,9 +141,9 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
 
       <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
         <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-          <KeyRound size={16} className="text-brand-600 dark:text-brand-400" /> Đổi mật khẩu
+          <KeyRound size={16} className="text-brand-700 dark:text-brand-400" /> Đổi mật khẩu
         </h3>
-        <p className="text-xs text-slate-400">Mật khẩu mới tối thiểu 8 ký tự.</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Mật khẩu mới tối thiểu 8 ký tự.</p>
         <div>
           <label className={LABEL}>Mật khẩu hiện tại</label>
           {/* autoComplete="new-password" stops the browser autofilling the saved login password here. */}
@@ -179,7 +179,7 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
         <button
           onClick={() => void savePassword()}
           disabled={savingPwd}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-brand-600 dark:hover:bg-brand-700"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 dark:bg-brand-700 dark:hover:bg-brand-700"
         >
           {savingPwd ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />} Đổi mật khẩu
         </button>

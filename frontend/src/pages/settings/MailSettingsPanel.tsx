@@ -94,7 +94,7 @@ export function MailSettingsPanel() {
   return (
     <div className="space-y-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
       <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-        <Mail size={16} className="text-brand-600 dark:text-brand-400" /> Email gửi đi
+        <Mail size={16} className="text-brand-700 dark:text-brand-400" /> Email gửi đi
       </h3>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -126,7 +126,7 @@ export function MailSettingsPanel() {
               <li>Đăng nhập Gmail của CLB, bật <strong>Xác minh 2 bước</strong> ở myaccount.google.com/security.</li>
               <li>
                 Mở{' '}
-                <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer noopener" className="font-semibold text-brand-600 underline dark:text-brand-300">
+                <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer noopener" className="font-semibold text-brand-700 underline dark:text-brand-300">
                   myaccount.google.com/apppasswords
                 </a>
                 , đặt tên "HBAC", bấm Tạo.
@@ -229,7 +229,7 @@ export function MailSettingsPanel() {
         <button
           onClick={() => void handleSave()}
           disabled={save.isPending}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
+          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60"
         >
           {save.isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu
         </button>
@@ -237,7 +237,7 @@ export function MailSettingsPanel() {
           onClick={() => void handleTest()}
           disabled={test.isPending}
           title={member?.email ? `Gửi tới ${member.email}` : undefined}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
+          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
         >
           {test.isPending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Gửi thử cho tôi
         </button>

@@ -83,13 +83,13 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
               {loadingTemplates && [0, 1].map((i) => <div key={i} className="min-h-24 animate-pulse rounded-xl bg-slate-100 dark:bg-navy-700" />)}
               {!loadingTemplates && cards.map((t) => (
                 <button key={t.key} type="button" role="radio" aria-checked={preset === t.key} onClick={() => setPicked(t.key)}
-                  className={`flex min-h-24 flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                  className={`flex min-h-24 flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                     preset === t.key ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500 dark:bg-brand-500/10' : 'border-slate-200 hover:border-slate-300 dark:border-navy-600 dark:hover:border-navy-500'
                   }`}>
                   <span className="flex w-full items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100">
-                    {t.key === 'blank' ? <FilePlus2 size={15} className="shrink-0 text-slate-400" /> : <LayoutTemplate size={15} className="shrink-0 text-brand-600 dark:text-brand-400" />}
+                    {t.key === 'blank' ? <FilePlus2 size={15} className="shrink-0 text-slate-500" /> : <LayoutTemplate size={15} className="shrink-0 text-brand-700 dark:text-brand-400" />}
                     <span className="min-w-0 flex-1 truncate">{t.name}</span>
-                    {preset === t.key && <Check size={15} className="shrink-0 text-brand-600 dark:text-brand-300" />}
+                    {preset === t.key && <Check size={15} className="shrink-0 text-brand-700 dark:text-brand-300" />}
                   </span>
                   {t.subject && <span className="w-full truncate text-xs font-semibold text-slate-600 dark:text-slate-300">{t.subject}</span>}
                   <span className="line-clamp-2 text-xs text-slate-500 dark:text-slate-400">{t.text}</span>
@@ -218,7 +218,7 @@ export function MailPage() {
                 ))}
               </div>
               <div className="relative lg:ml-auto lg:w-72">
-                <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tên, tiêu đề, người tạo" aria-label="Tìm đợt gửi" className={`${ui.field} pl-9`} />
               </div>
             </div>

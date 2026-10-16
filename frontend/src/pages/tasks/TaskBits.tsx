@@ -23,9 +23,9 @@ export const STATUS_PILL: Record<TaskStatus, string> = {
 };
 
 const LINK_LOOK: Record<TaskLinkKind, { icon: LucideIcon; label: string; tint: string }> = {
-  sheet: { icon: FileSpreadsheet, label: 'Sheet', tint: 'text-emerald-600 dark:text-emerald-400' },
-  doc: { icon: FileText, label: 'Doc', tint: 'text-brand-600 dark:text-brand-400' },
-  slides: { icon: Presentation, label: 'Slides', tint: 'text-amber-600 dark:text-amber-400' },
+  sheet: { icon: FileSpreadsheet, label: 'Sheet', tint: 'text-emerald-700 dark:text-emerald-400' },
+  doc: { icon: FileText, label: 'Doc', tint: 'text-brand-700 dark:text-brand-400' },
+  slides: { icon: Presentation, label: 'Slides', tint: 'text-amber-700 dark:text-amber-400' },
   form: { icon: ClipboardList, label: 'Form', tint: 'text-violet-600 dark:text-violet-400' },
   drive: { icon: FolderOpen, label: 'Drive', tint: 'text-slate-600 dark:text-slate-300' },
   link: { icon: Link2, label: 'Link', tint: 'text-slate-500 dark:text-slate-400' },
@@ -49,12 +49,12 @@ export function TaskLinkRow({ link }: { link: TaskLink }) {
       target="_blank"
       rel="noopener noreferrer"
       data-testid="task-link"
-      className="flex items-center gap-3 rounded-xl border border-slate-100 px-3 py-2.5 transition-colors hover:border-brand-200 hover:bg-brand-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:border-navy-700 dark:hover:border-brand-500/40 dark:hover:bg-navy-700/40"
+      className="flex items-center gap-3 rounded-xl border border-slate-100 px-3 py-2.5 transition-colors hover:border-brand-200 hover:bg-brand-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:border-navy-700 dark:hover:border-brand-500/40 dark:hover:bg-navy-700/40"
     >
       <Icon size={18} className={`shrink-0 ${look.tint}`} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{link.title || look.label}</span>
-        <span className="block truncate text-xs text-slate-400">{link.title ? `${look.label} · ${host(link.url)}` : host(link.url)}</span>
+        <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{link.title ? `${look.label} · ${host(link.url)}` : host(link.url)}</span>
       </span>
     </a>
   );
@@ -88,7 +88,7 @@ const DUE_TINT: Record<Exclude<DueState, null> | 'none', string> = {
   overdue: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
   today: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
   upcoming: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300',
-  none: 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-400',
+  none: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-400',
 };
 
 export function DueBadge({ date, state }: { date: string; state: DueState }) {
@@ -103,5 +103,5 @@ export function DueBadge({ date, state }: { date: string; state: DueState }) {
 /** Only "Cao" is worth a mark on a card; the dialog names every level. */
 export function HighFlag({ priority }: { priority: TaskPriority }) {
   if (priority !== 'high') return null;
-  return <Flag size={13} aria-label="Ưu tiên cao" className="shrink-0 fill-rose-500 text-rose-500" />;
+  return <Flag size={13} aria-label="Ưu tiên cao" className="shrink-0 fill-rose-500 text-rose-600 dark:text-rose-400" />;
 }

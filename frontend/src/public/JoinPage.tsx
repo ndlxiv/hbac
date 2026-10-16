@@ -105,7 +105,7 @@ export function JoinPage() {
             tabIndex={0}
             role="region"
             aria-label="Quyền lợi khi vào HBAC"
-            className={`no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:snap-none sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 sm:grid-cols-2 ${
+            className={`no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:snap-none sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 sm:grid-cols-2 ${
               r.benefits.length === 3 || r.benefits.length > 4 ? 'lg:grid-cols-3' : ''
             }`}
           >

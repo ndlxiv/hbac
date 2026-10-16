@@ -54,7 +54,7 @@ export function DocPage() {
     return (
       <div className={`${ui.page.read} space-y-4`}>
         {back}
-        <div className={`${ui.card} py-10 text-center text-sm text-slate-500`}>Không tìm thấy tài liệu.</div>
+        <div className={`${ui.card} py-10 text-center text-sm text-slate-500 dark:text-slate-400`}>Không tìm thấy tài liệu.</div>
       </div>
     );
   }
@@ -89,7 +89,7 @@ export function DocPage() {
             <h1 className="text-2xl font-extrabold leading-tight text-slate-900 dark:text-white">{doc.title}</h1>
             {doc.summary && <p className="text-slate-500 dark:text-slate-400">{doc.summary}</p>}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-navy-700">
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Cập nhật {vnDate(doc.updatedAt)} bởi {doc.updatedByName}
               </p>
               <div className="flex gap-2">

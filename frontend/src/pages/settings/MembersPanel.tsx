@@ -48,7 +48,7 @@ function RoleChips({ m, size }: { m: Member; size: number }) {
   return (
     <span className="inline-flex flex-wrap gap-1">
       {m.roles.length === 0 && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-navy-700 dark:text-slate-300">
+        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
           <User size={size} /> Thành viên
         </span>
       )}
@@ -233,7 +233,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
         <button
           type="button"
           onClick={() => setQuery({ sort: key, desc: on ? !query.desc : false })}
-          className={`-mx-1 inline-flex items-center gap-1 rounded px-1 py-1 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:text-slate-200 ${on ? 'text-slate-700 dark:text-slate-100' : ''}`}
+          className={`-mx-1 inline-flex items-center gap-1 rounded px-1 py-1 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:text-slate-200 ${on ? 'text-slate-700 dark:text-slate-100' : ''}`}
         >
           {label}
           {on && (query.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
@@ -308,7 +308,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]">
         <label className="relative col-span-2 block sm:col-span-4 xl:col-span-1">
           <span className="sr-only">Tìm thành viên</span>
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
           <input value={query.q} onChange={(e) => setQuery({ q: e.target.value })} placeholder="Tìm tên hoặc email" className={`${ui.field} pl-9 pr-3`} />
         </label>
         <select value={query.state} onChange={(e) => setQuery({ state: e.target.value as TableQuery['state'] })} aria-label="Lọc theo trạng thái" className={select}>
@@ -346,7 +346,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
         </span>
         <span className="flex flex-wrap items-center gap-3">
           {filtered && (
-            <button type="button" onClick={() => setQuery({ q: '', state: 'all', role: 'all', gen: 'all', team: 'all' })} className="-my-2 py-2 font-semibold text-brand-600 hover:underline dark:text-brand-400">
+            <button type="button" onClick={() => setQuery({ q: '', state: 'all', role: 'all', gen: 'all', team: 'all' })} className="-my-2 py-2 font-semibold text-brand-700 hover:underline dark:text-brand-400">
               Xoá bộ lọc
             </button>
           )}
@@ -399,7 +399,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
                         {m.fullName}
                         <GenChip name={m.genName} />
                       </span>
-                      <span className="block text-xs text-slate-400">{m.email || 'Chưa có email'}</span>
+                      <span className="block text-xs text-slate-500 dark:text-slate-400">{m.email || 'Chưa có email'}</span>
                     </span>
                   </span>
                 </td>
@@ -407,13 +407,13 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-300" data-testid="member-team">{teamName(m.teamId) || <span className="text-slate-300 dark:text-navy-600">—</span>}</td>
                 <td className="px-3 py-2"><StateChip m={m} /></td>
                 <td className="px-3 py-2 text-right">
-                  {actionButton(m, 'rounded-lg p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-slate-300 dark:hover:bg-navy-700')}
+                  {actionButton(m, 'rounded-lg p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:text-slate-300 dark:hover:bg-navy-700')}
                 </td>
               </tr>
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-3 py-4 text-center text-slate-400">
+                <td colSpan={6} className="px-3 py-4 text-center text-slate-500 dark:text-slate-400">
                   {members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc'}
                 </td>
               </tr>
@@ -445,7 +445,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
                     {m.fullName}
                     <GenChip name={m.genName} />
                   </p>
-                  <p className="truncate text-xs text-slate-400">{m.email || 'Chưa có email'}</p>
+                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">{m.email || 'Chưa có email'}</p>
                 </div>
                 {actionButton(m, 'flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700')}
               </div>
@@ -457,7 +457,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
             </div>
           </div>
         ))}
-        {rows.length === 0 && <p className="py-4 text-center text-sm text-slate-400">{members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc'}</p>}
+        {rows.length === 0 && <p className="py-4 text-center text-sm text-slate-500 dark:text-slate-400">{members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc'}</p>}
       </div>
 
       {/* Per-member action sheet, opened by the ⋮ button. */}
@@ -479,7 +479,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
                     <p className="flex flex-wrap items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
                       {m.fullName} <StateChip m={m} />
                     </p>
-                    <p className="truncate text-xs text-slate-400">{m.email || 'Chưa có email'}</p>
+                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">{m.email || 'Chưa có email'}</p>
                   </div>
                 </div>
                 <div className="space-y-0.5 p-1">
@@ -504,7 +504,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
                   )}
                   <button
                     onClick={close(() => (m.status === 'alumni' ? void handleReturn(m) : setLeaving(m)))}
-                    className={`${item} ${m.status === 'alumni' ? 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10' : 'text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-500/10'}`}
+                    className={`${item} ${m.status === 'alumni' ? 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10' : 'text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-500/10'}`}
                   >
                     <GraduationCap size={16} /> {m.status === 'alumni' ? 'Kích hoạt lại thành viên' : 'Chuyển thành cựu thành viên'}
                   </button>
@@ -512,7 +512,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
                     onClick={close(() => void handleToggleActive(m))}
                     disabled={m.memberId === me?.memberId && m.active}
                     title={m.memberId === me?.memberId && m.active ? 'Không tự khoá tài khoản của mình' : ''}
-                    className={`${item} disabled:opacity-40 ${m.active === false ? 'text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/10' : 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10'}`}
+                    className={`${item} disabled:opacity-40 ${m.active === false ? 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10' : 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10'}`}
                   >
                     {m.active === false ? <CheckCircle size={16} /> : <XCircle size={16} />} {m.active === false ? 'Mở khoá tài khoản' : 'Khoá tài khoản'}
                   </button>

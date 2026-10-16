@@ -11,10 +11,10 @@ import { PeriodPicker } from './ActivityPanel';
 import { Spinner } from '../../components/ui/Spinner';
 
 const TONE: Record<ReturnType<typeof rateTone>, string> = {
-  good: 'text-emerald-600 dark:text-emerald-400',
-  fair: 'text-amber-600 dark:text-amber-400',
+  good: 'text-emerald-700 dark:text-emerald-400',
+  fair: 'text-amber-700 dark:text-amber-400',
   low: 'text-rose-600 dark:text-rose-400',
-  none: 'text-slate-400',
+  none: 'text-slate-500 dark:text-slate-400',
 };
 
 const COLUMNS: Array<{ key: SortKey; label: string; right?: boolean }> = [
@@ -80,7 +80,7 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
       ) : (
         <div className={`${ui.card} !p-0 overflow-x-auto`}>
           <table className="w-full min-w-[640px] text-sm">
-            <thead className="border-b border-slate-100 text-left text-xs text-slate-400 dark:border-navy-700">
+            <thead className="border-b border-slate-100 text-left text-xs text-slate-500 dark:text-slate-400 dark:border-navy-700">
               <tr>
                 {COLUMNS.map((c) => (
                   <th key={c.key} className={`whitespace-nowrap px-3 py-2.5 font-semibold ${c.right ? 'text-right' : ''}`}>
@@ -106,7 +106,7 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
                         <Link to={`/members/${r.memberId}?tab=activity`} className="font-semibold text-slate-700 hover:text-brand-600 dark:text-slate-200">
                           {r.fullName}
                         </Link>
-                        {r.genName && <span className="ml-1.5 whitespace-nowrap text-xs text-slate-400">{r.genName}</span>}
+                        {r.genName && <span className="ml-1.5 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{r.genName}</span>}
                       </span>
                     </span>
                   </td>
@@ -116,13 +116,13 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
                   <td className={`px-3 py-2 text-right ${TONE[rateTone(r.meetings.rate)]}`}>{pct(r.meetings.rate)}</td>
                   <td className="px-3 py-2 text-right text-slate-700 dark:text-slate-200">{r.tasks.done}/{r.tasks.assigned}</td>
                   <td className={`px-3 py-2 text-right ${TONE[rateTone(onTimeRate(r.tasks))]}`}>{pct(onTimeRate(r.tasks))}</td>
-                  <td className={`px-3 py-2 text-right ${r.tasks.overdue ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-400'}`}>{r.tasks.overdue}</td>
+                  <td className={`px-3 py-2 text-right ${r.tasks.overdue ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-500'}`}>{r.tasks.overdue}</td>
                   <td className="px-3 py-2 text-right text-slate-700 dark:text-slate-200">{vnd(r.sharePaid)}</td>
                 </tr>
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={COLUMNS.length} className="py-8 text-center text-slate-400">Chưa có dữ liệu</td>
+                  <td colSpan={COLUMNS.length} className="py-8 text-center text-slate-500 dark:text-slate-400">Chưa có dữ liệu</td>
                 </tr>
               )}
             </tbody>

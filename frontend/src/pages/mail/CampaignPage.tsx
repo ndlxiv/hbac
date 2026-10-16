@@ -49,7 +49,7 @@ function Progress({ c }: { c: CampaignDetail }) {
     <section className={`${ui.card} space-y-3`} data-testid="campaign-progress">
       <div className="flex items-center justify-between gap-2">
         <p className={ui.sectionTitle}>Tiến độ</p>
-        {c.status === 'sending' && <Loader2 size={14} className="animate-spin text-brand-500" aria-label="Đang gửi" />}
+        {c.status === 'sending' && <Loader2 size={14} className="animate-spin text-brand-700 dark:text-brand-300" aria-label="Đang gửi" />}
       </div>
       <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700" role="progressbar" aria-valuemin={0} aria-valuemax={c.total} aria-valuenow={c.sent}>
         <div className="h-full bg-brand-500 transition-[width] duration-500" style={{ width: pct(c.sent) }} />
@@ -60,7 +60,7 @@ function Progress({ c }: { c: CampaignDetail }) {
         {c.failed ? <> · <span className="text-rose-600 dark:text-rose-400">{c.failed} lỗi</span></> : null}
         {c.status === 'sending' && c.pending ? ` · ${c.pending} người còn lại tự gửi mỗi 5 phút` : ''}
       </p>
-      {c.pausedReason && <p className="text-xs text-amber-600 dark:text-amber-400">{c.pausedReason}</p>}
+      {c.pausedReason && <p className="text-xs text-amber-700 dark:text-amber-400">{c.pausedReason}</p>}
     </section>
   );
 }
@@ -79,14 +79,14 @@ function Preview({ id, recipientId, onPick, onTest, testing }: {
           {data && data.total > 1 && (
             <>
               <button type="button" onClick={() => data.prevId && onPick(data.prevId)} disabled={!data.prevId} aria-label="Người trước" className={ui.iconButton}><ChevronLeft size={16} /></button>
-              <span className="min-w-14 text-center text-xs tabular-nums text-slate-500" data-testid="preview-position">{data.position}/{data.total}</span>
+              <span className="min-w-14 text-center text-xs tabular-nums text-slate-500 dark:text-slate-400" data-testid="preview-position">{data.position}/{data.total}</span>
               <button type="button" onClick={() => data.nextId && onPick(data.nextId)} disabled={!data.nextId} aria-label="Người sau" className={ui.iconButton}><ChevronRight size={16} /></button>
             </>
           )}
           <div className="ml-1 flex rounded-lg bg-slate-100 p-0.5 dark:bg-navy-900" role="group" aria-label="Khổ xem trước">
             {([[false, Monitor, 'Máy tính'], [true, Smartphone, 'Điện thoại']] as const).map(([v, Icon, label]) => (
               <button key={label} type="button" onClick={() => setPhone(v)} aria-pressed={phone === v} aria-label={label} title={label}
-                className={`grid h-8 w-8 place-items-center rounded-md ${phone === v ? 'bg-white text-brand-600 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-400 hover:text-slate-600'}`}>
+                className={`grid h-8 w-8 place-items-center rounded-md ${phone === v ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-600'}`}>
                 <Icon size={15} />
               </button>
             ))}
@@ -110,7 +110,7 @@ function Preview({ id, recipientId, onPick, onTest, testing }: {
           </div>
         </>
       ) : (
-        <Loader2 size={20} className="mx-auto my-8 animate-spin text-brand-500" />
+        <Loader2 size={20} className="mx-auto my-8 animate-spin text-brand-700 dark:text-brand-300" />
       )}
     </section>
   );
@@ -267,8 +267,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
       <p className={ui.sectionTitle}>3. Kiểm tra</p>
       <ul className="grid gap-1.5 sm:grid-cols-2">
         {checks.map((k) => (
-          <li key={k.key} className={`flex items-start gap-1.5 text-xs ${k.ok ? 'text-slate-600 dark:text-slate-300' : k.blocking ? 'text-rose-600 dark:text-rose-400' : 'text-amber-600 dark:text-amber-400'}`}>
-            {k.ok ? <Check size={14} className="mt-px shrink-0 text-emerald-500" /> : <CircleAlert size={14} className="mt-px shrink-0" />} {k.label}
+          <li key={k.key} className={`flex items-start gap-1.5 text-xs ${k.ok ? 'text-slate-600 dark:text-slate-300' : k.blocking ? 'text-rose-600 dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'}`}>
+            {k.ok ? <Check size={14} className="mt-px shrink-0 text-emerald-700 dark:text-emerald-400" /> : <CircleAlert size={14} className="mt-px shrink-0" />} {k.label}
           </li>
         ))}
       </ul>
@@ -288,7 +288,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => navigate('/mail')} aria-label="Về danh sách" className={ui.iconButton}><ArrowLeft size={18} /></button>
           <input value={name} onChange={(e) => setName(e.target.value)} disabled={!draft} aria-label="Tên đợt gửi"
-            className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-1 text-lg font-bold text-slate-800 outline-none focus:bg-white focus:ring-2 focus:ring-brand-500/40 disabled:opacity-100 dark:text-slate-100 dark:focus:bg-navy-800" />
+            className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-1 text-lg font-bold text-slate-800 outline-none focus:bg-white focus:ring-2 focus:ring-brand-600 dark:focus:ring-brand-400 disabled:opacity-100 dark:text-slate-100 dark:focus:bg-navy-800" />
           <MoreMenu
             items={[
               { label: 'Nhân bản', icon: Copy, onClick: () => void run('duplicate'), disabled: busy !== null },
@@ -431,7 +431,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
                   Còn {todo.length} việc: {todo[0]!.label}
                 </button>
               ) : (
-                <span className={advice.length ? 'font-semibold text-amber-600 dark:text-amber-400' : 'font-semibold text-emerald-600 dark:text-emerald-400'}>
+                <span className={advice.length ? 'font-semibold text-amber-700 dark:text-amber-400' : 'font-semibold text-emerald-700 dark:text-emerald-400'}>
                   Sẵn sàng gửi{advice.length ? ` · ${advice[0]!.label}` : ''}
                 </span>
               )
@@ -468,6 +468,6 @@ export function CampaignPage() {
   }, [fast]);
   const { data, isPending, isError } = useCampaign(id, fast);
   if (isPending) return <Spinner area="page" />;
-  if (isError || !data) return <p className="py-16 text-center text-sm text-slate-400">Không tìm thấy đợt gửi.</p>;
+  if (isError || !data) return <p className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">Không tìm thấy đợt gửi.</p>;
   return <Editor key={data.id} c={data} onActed={() => setFast(true)} />;
 }

@@ -17,7 +17,7 @@ function Switch({ on, label, onChange }: { on: boolean; label: string; onChange:
       aria-checked={on}
       aria-label={label}
       onClick={() => onChange(!on)}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${on ? 'bg-brand-600' : 'bg-slate-300 dark:bg-navy-600'}`}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${on ? 'bg-brand-700' : 'bg-slate-300 dark:bg-navy-600'}`}
     >
       <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
     </button>
@@ -63,7 +63,7 @@ function Job({ job, title, about, on, onToggle, run, children }: {
         <Switch on={on} label={title} onChange={onToggle} />
       </div>
       {on && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</div>}
-      <p className="flex items-center gap-1.5 text-xs text-slate-400">
+      <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
         <Clock size={12} className="shrink-0" /> {formatRun(run)}
       </p>
     </section>
@@ -122,7 +122,7 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
         <NumberField id="reminder-after" label="Quá hạn sau (ngày)" value={form.reminderAfter} min={0} max={60} onChange={(v) => set({ reminderAfter: v })} />
         <NumberField id="reminder-every" label="Nhắc lại mỗi (ngày)" value={form.reminderEvery} min={1} max={30} onChange={(v) => set({ reminderEvery: v })} />
         <NumberField id="reminder-max" label="Tối đa (lần, 0 = không giới hạn)" value={form.reminderMax} min={0} max={20} onChange={(v) => set({ reminderMax: v })} />
-        <p className="text-xs text-slate-400 sm:col-span-2 lg:col-span-4">Gmail gửi tối đa khoảng 500 mail mỗi ngày, tính chung mọi mail của hệ thống.</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400 sm:col-span-2 lg:col-span-4">Gmail gửi tối đa khoảng 500 mail mỗi ngày, tính chung mọi mail của hệ thống.</p>
       </Job>
 
       <Job job="digest" title="Báo thanh toán chờ duyệt" about="Gửi người ứng tiền danh sách khoản đang chờ họ xác nhận." on={form.digestOn} onToggle={(v) => set({ digestOn: v })} run={run('digest')}>

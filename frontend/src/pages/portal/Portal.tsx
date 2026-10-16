@@ -215,13 +215,13 @@ export function Portal() {
       <div className="flex gap-2 rounded-xl border border-slate-100 bg-white p-1 shadow-sm dark:border-navy-700 dark:bg-navy-800 sm:max-w-sm">
         <button
           onClick={() => setView('unpaid')}
-          className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${view === 'unpaid' ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400' : 'text-slate-400'}`}
+          className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${view === 'unpaid' ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-400' : 'text-slate-600 dark:text-slate-300'}`}
         >
           Chưa thanh toán
         </button>
         <button
           onClick={() => setView('history')}
-          className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${view === 'history' ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400' : 'text-slate-400'}`}
+          className={`flex-1 rounded-lg py-2 text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${view === 'history' ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-400' : 'text-slate-600 dark:text-slate-300'}`}
         >
           Lịch sử
         </button>
@@ -239,13 +239,13 @@ export function Portal() {
             >
               <div className="mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="text-[11px] font-bold text-slate-400">#{item.billId}</span>
+                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">#{item.billId}</span>
                   <p className="break-words text-sm font-semibold text-slate-800 dark:text-slate-100">
                     {item.description}
                   </p>
                 </div>
                 <span
-                  className={`shrink-0 font-bold ${overdue ? 'text-rose-500' : 'text-brand-600 dark:text-brand-400'}`}
+                  className={`shrink-0 font-bold ${overdue ? 'text-rose-600' : 'text-brand-700 dark:text-brand-400'}`}
                 >
                   {item.amount.toLocaleString()} đ
                 </span>
@@ -260,7 +260,7 @@ export function Portal() {
                   )}
                 </span>
                 {view === 'history' && (
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400">
                     Đã trả: {item.paidDate}
                   </span>
                 )}
@@ -273,7 +273,7 @@ export function Portal() {
                       alt="VietQR"
                       className="h-auto w-full max-w-[200px] rounded-lg bg-white object-contain p-1"
                     />
-                    <p className="text-xs text-slate-400">Quét QR bằng app ngân hàng để chuyển</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Quét QR bằng app ngân hàng để chuyển</p>
                   </div>
                   <div className="mb-2 mt-2 flex items-center justify-between gap-2 rounded-lg border-t border-slate-100 bg-slate-50 p-2 dark:border-navy-700 dark:bg-navy-900">
                     <span className="min-w-0 truncate font-mono text-xs text-slate-500 dark:text-slate-300">
@@ -285,23 +285,23 @@ export function Portal() {
                     <button
                       onClick={() => void copyText(item.transferContent)}
                       title="Sao chép nội dung"
-                      className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-brand-600 transition-colors hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/15"
+                      className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-brand-700 transition-colors hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/15"
                     >
                       <Copy size={13} /> Copy
                     </button>
                   </div>
                   {item.pending ? (
-                    <div className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-50 px-2 py-3 text-xs font-semibold text-amber-600 dark:bg-amber-500/15 dark:text-amber-300">
+                    <div className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-50 px-2 py-3 text-xs font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
                       <Clock size={16} /> Chờ duyệt
                     </div>
                   ) : (
                     <button
                       disabled={busy}
                       onClick={() => void handleConfirm(item.billId)}
-                      className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-2 text-sm font-bold transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                      className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-2 text-sm font-bold transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                         busy
-                          ? 'cursor-not-allowed bg-slate-100 text-slate-400 dark:bg-navy-700'
-                          : 'bg-brand-600 text-white hover:bg-brand-700'
+                          ? 'cursor-not-allowed bg-slate-100 text-slate-600 dark:text-slate-400 dark:bg-navy-700'
+                          : 'bg-brand-700 text-white hover:bg-brand-800'
                       }`}
                     >
                       {busy ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
@@ -314,7 +314,7 @@ export function Portal() {
           );
         })}
         {listItems.length === 0 && (
-          <div className="col-span-full flex flex-col items-center gap-2 py-12 text-slate-400">
+          <div className="col-span-full flex flex-col items-center gap-2 py-12 text-slate-500 dark:text-slate-400">
             <Inbox size={32} strokeWidth={1.5} />
             <p className="text-xs">
               {view === 'unpaid' ? 'Không có khoản nợ nào 🎉' : 'Chưa có lịch sử thanh toán'}

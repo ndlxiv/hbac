@@ -71,7 +71,7 @@ export function OtpInput({ value, onChange, length = 6 }: Props) {
           maxLength={1}
           autoComplete="one-time-code"
           aria-label={`Số thứ ${i + 1}`}
-          className="h-12 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white text-center text-xl font-bold text-slate-800 outline-none transition-shadow focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100"
+          className="h-12 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white text-center text-xl font-bold text-slate-800 outline-none transition-shadow focus:border-brand-600 focus:ring-1 focus:ring-brand-600 dark:focus:border-brand-400 dark:focus:ring-brand-400 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-100"
         />
       ))}
     </div>

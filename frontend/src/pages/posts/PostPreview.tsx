@@ -88,9 +88,9 @@ function Framed({ width, height, children }: { width: number; height: number; ch
   );
 }
 
-const SEGMENT = 'min-h-9 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60';
+const SEGMENT = 'min-h-9 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400';
 const segment = (on: boolean) =>
-  `${SEGMENT} ${on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'}`;
+  `${SEGMENT} ${on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'}`;
 
 /**
  * The editor's preview (Plan X5): the whole article exactly as the site shows
@@ -146,7 +146,7 @@ export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: P
           <div className="pointer-events-none mx-auto max-w-sm" aria-hidden>
             <PostCard post={{ slug: post.slug, title, excerpt: post.excerpt, coverUrl: cover, category: post.category, publishedAt: post.publishedAt, authorName: post.authorName }} />
           </div>
-          <p className="mt-4 text-center text-xs text-slate-400">Bài hiện thế này trong trang Tin tức và ở trang chủ.</p>
+          <p className="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">Bài hiện thế này trong trang Tin tức và ở trang chủ.</p>
         </div>
       )}
 
@@ -160,7 +160,7 @@ export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: P
               <p className="line-clamp-1 text-xs text-slate-500 dark:text-slate-400">{post.excerpt.trim() || SHARE_FALLBACK.description}</p>
             </div>
           </div>
-          <p className="mt-4 text-center text-xs text-slate-400">Khung hiện ra khi dán link bài lên Facebook, Zalo. Không có tóm tắt thì dùng mô tả chung của CLB.</p>
+          <p className="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">Khung hiện ra khi dán link bài lên Facebook, Zalo. Không có tóm tắt thì dùng mô tả chung của CLB.</p>
         </div>
       )}
     </div>

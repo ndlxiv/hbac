@@ -123,12 +123,12 @@ export function BillReviewBody(p: Omit<BillReviewProps, 'busy' | 'onCancel' | 'o
         <dt className={term}>Minh chứng</dt>
         <dd className={value}>
           {p.files.length === 0 ? (
-            <span className="font-normal text-slate-400">Không có</span>
+            <span className="font-normal text-slate-500 dark:text-slate-400">Không có</span>
           ) : (
             <span className="flex flex-wrap gap-1.5">
               {p.files.map((f, i) => (
                 <span key={`${f.name}-${i}`} title={f.name} className="grid h-11 w-11 place-items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 dark:border-navy-600 dark:bg-navy-900">
-                  {f.type === 'application/pdf' ? <FileText size={18} className="text-rose-500" /> : <LocalImage file={f} />}
+                  {f.type === 'application/pdf' ? <FileText size={18} className="text-rose-600 dark:text-rose-400" /> : <LocalImage file={f} />}
                 </span>
               ))}
             </span>
@@ -176,7 +176,7 @@ export function BillReviewBody(p: Omit<BillReviewProps, 'busy' | 'onCancel' | 'o
           {p.sendEmail ? `Gửi email thông báo cho ${p.people.length} người` : 'Không gửi email thông báo'}
         </p>
       )}
-      {p.needsApproval && <p className="font-semibold text-amber-600 dark:text-amber-400">Bill sẽ chờ duyệt trước khi có hiệu lực.</p>}
+      {p.needsApproval && <p className="font-semibold text-amber-700 dark:text-amber-400">Bill sẽ chờ duyệt trước khi có hiệu lực.</p>}
     </div>
     </>
   );

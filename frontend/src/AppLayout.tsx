@@ -130,7 +130,7 @@ export function AppLayout() {
   };
 
   const sidebarLinkClass = (active: boolean) =>
-    `flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold [@media(max-height:800px)]:py-2 [@media(max-height:700px)]:!py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+    `flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold [@media(max-height:800px)]:py-2 [@media(max-height:700px)]:!py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
       active
         ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-white'
         : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
@@ -157,7 +157,7 @@ export function AppLayout() {
           <img src="/logo/ava-white.webp" alt="HBAC" width={44} height={44} decoding="async" className="hidden h-11 w-11 max-w-none shrink-0 rounded-full dark:block" />
           <div className={`min-w-0 transition-opacity duration-200 ${narrow ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
             <p className="truncate text-base font-bold leading-tight text-slate-800 dark:text-white">HBAC Hub</p>
-            <p className="truncate text-[11px] font-medium leading-snug text-slate-400 dark:text-brand-200/80">
+            <p className="truncate text-[11px] font-medium leading-snug text-slate-500 dark:text-brand-200/80">
               HUST Business Analytics Club
             </p>
           </div>
@@ -167,7 +167,7 @@ export function AppLayout() {
           onClick={toggleSidebar}
           aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
           title={collapsed ? 'Mở rộng' : 'Thu gọn'}
-          className="absolute -right-3 top-1/2 z-30 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 shadow-sm transition-colors hover:bg-slate-50 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 md:flex dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700"
+          className="absolute -right-3 top-1/2 z-30 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition-colors hover:bg-slate-50 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 md:flex dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700"
         >
           {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
         </button>
@@ -187,7 +187,7 @@ export function AppLayout() {
                     icon={item.icon}
                     size={20}
                     strokeWidth={isActive ? 2.5 : 2}
-                    className={isActive ? 'text-brand-600 dark:text-brand-300' : ''}
+                    className={isActive ? 'text-brand-700 dark:text-brand-300' : ''}
                     badge={badgeFor(item.key)}
                   />
                   <span className={`whitespace-nowrap transition-opacity duration-200 ${narrow ? 'opacity-0' : 'opacity-100'}`}>
@@ -205,7 +205,7 @@ export function AppLayout() {
               onClick={auth.logout}
               title={`Đăng xuất (${auth.member.fullName})`}
               aria-label="Đăng xuất"
-              className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-rose-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
+              className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-rose-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
             >
               <LogOut size={16} />
             </button>
@@ -213,19 +213,19 @@ export function AppLayout() {
             <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-2.5 dark:bg-white/5">
               <div className="flex min-w-0 items-center gap-2">
                 {auth.member.avatarUrl ? (
-                  <NavLink to={`/members/${auth.member.memberId}`} title="Hồ sơ của bạn" className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60">
+                  <NavLink to={`/members/${auth.member.memberId}`} title="Hồ sơ của bạn" className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400">
                     <Avatar name={auth.member.fullName} url={auth.member.avatarUrl} className="h-8 w-8 text-xs" />
                   </NavLink>
                 ) : (
                   <div
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${isAdministrator ? 'bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-300' : 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300'}`}
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${isAdministrator ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' : 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300'}`}
                   >
                     {isAdministrator ? <ShieldCheck size={16} /> : <User size={16} />}
                   </div>
                 )}
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold text-slate-700 dark:text-slate-100">{auth.member.fullName}</p>
-                  <p className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-400" title={auth.member.roles?.map((r) => r.name).join(', ')}>
+                  <p className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400" title={auth.member.roles?.map((r) => r.name).join(', ')}>
                     {roleLabel}
                     {(auth.member.roles?.length ?? 0) > 1 && ` +${auth.member.roles.length - 1}`}
                   </p>
@@ -235,7 +235,7 @@ export function AppLayout() {
                 onClick={auth.logout}
                 title="Đăng xuất"
                 aria-label="Đăng xuất"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 transition-colors hover:bg-rose-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
               >
                 <LogOut size={16} />
               </button>
@@ -254,7 +254,7 @@ export function AppLayout() {
               <h1 className="text-lg font-bold tracking-tight text-slate-800 dark:text-slate-100 md:text-xl">
                 {activeLabel}
               </h1>
-              <p className="text-xs font-medium text-slate-400 md:hidden">HBAC Hub</p>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 md:hidden">HBAC Hub</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -264,11 +264,11 @@ export function AppLayout() {
               onClick={() => setShowMore((v) => !v)}
               aria-label="Menu"
               aria-expanded={showMore}
-              className="relative flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700 md:hidden"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700 md:hidden"
             >
               {showMore ? <X size={20} /> : <Menu size={20} />}
               {!showMore && visibleNav.some((i) => badgeFor(i.key)) && (
-                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-navy-900" />
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-600 ring-2 ring-white dark:ring-navy-900" />
               )}
             </button>
           </div>
@@ -293,10 +293,10 @@ export function AppLayout() {
                   to={item.path}
                   aria-label="Tạo bill"
                   className={({ isActive }) =>
-                    `flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-transform active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                    `flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-transform active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                       isActive
                         ? 'bg-brand-900 ring-4 ring-brand-100 dark:ring-brand-500/30'
-                        : 'bg-brand-600 shadow-brand-300 dark:shadow-brand-900'
+                        : 'bg-brand-700 shadow-brand-300 dark:shadow-brand-900'
                     }`
                   }
                 >
@@ -309,8 +309,8 @@ export function AppLayout() {
                 to={item.path}
                 {...warm(item.key)}
                 className={({ isActive }) =>
-                  `flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-                    isActive ? 'text-brand-600 dark:text-brand-400' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+                  `flex min-h-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+                    isActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
                   }`
                 }
               >
@@ -343,7 +343,7 @@ export function AppLayout() {
                   to={item.path}
                   {...warm(item.key)}
                   className={({ isActive }) =>
-                    `flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-center text-xs font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
+                    `flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-center text-xs font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                       isActive
                         ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-white'
                         : 'text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5'
@@ -358,11 +358,11 @@ export function AppLayout() {
             <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 px-2 pt-2 dark:border-navy-700">
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-slate-700 dark:text-slate-100">{auth.member.fullName}</p>
-                <p className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-400">{roleLabel}</p>
+                <p className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{roleLabel}</p>
               </div>
               <button
                 onClick={auth.logout}
-                className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-slate-300 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
+                className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:text-slate-300 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
               >
                 <LogOut size={16} /> Đăng xuất
               </button>

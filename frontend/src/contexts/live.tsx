@@ -106,14 +106,14 @@ function LivePopup({ popup, onClose }: { popup: Popup; onClose: () => void }) {
       onMouseLeave={start}
       className="toast-in pointer-events-auto flex w-full gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-navy-600 dark:bg-navy-800"
     >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
         <Bell size={16} />
       </span>
       <button type="button" onClick={open} className="min-w-0 flex-1 text-left">
         <span className="block text-sm font-bold leading-snug text-slate-800 dark:text-slate-100">{popup.title}</span>
         {popup.body && <span className="mt-0.5 line-clamp-2 block text-xs text-slate-500 dark:text-slate-400">{popup.body}</span>}
       </button>
-      <button type="button" onClick={onClose} aria-label="Đóng thông báo" className="-m-1 self-start rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700">
+      <button type="button" onClick={onClose} aria-label="Đóng thông báo" className="-m-1 self-start rounded-lg p-1 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700">
         <X size={14} />
       </button>
     </div>

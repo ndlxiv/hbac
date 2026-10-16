@@ -183,7 +183,7 @@ export function MemberBulkBar({ selected, onClear }: { selected: Member[]; onCle
         <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-navy-600 dark:bg-navy-800">
           <span className="whitespace-nowrap px-2 text-sm font-bold text-slate-700 dark:text-slate-100">Đã chọn {n}</span>
           {actions.map((a) => (
-            <button key={a.key} type="button" onClick={a.onClick} disabled={busy} className={`${button} hidden lg:inline-flex ${a.danger ? '!text-rose-600 dark:!text-rose-400' : ''}`}>
+            <button key={a.key} type="button" onClick={a.onClick} disabled={busy} className={`${button} hidden lg:inline-flex ${a.danger ? '!text-rose-600 dark:text-rose-400 dark:!text-rose-600 dark:text-rose-400' : ''}`}>
               <a.icon size={16} /> {a.label}
             </button>
           ))}
@@ -240,7 +240,7 @@ function RolePickSheet({ mode, count, onPick, onClose }: { mode: 'add' | 'remove
       <div role="dialog" aria-label={mode === 'add' ? 'Thêm vai trò' : 'Gỡ vai trò'} className="modal-in relative w-full max-w-sm space-y-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
         <p className="font-bold text-slate-800 dark:text-slate-100">{mode === 'add' ? `Thêm vai trò cho ${count} người` : `Gỡ vai trò khỏi ${count} người`}</p>
         {isPending ? (
-          <Loader2 size={20} className="mx-auto animate-spin text-brand-500" />
+          <Loader2 size={20} className="mx-auto animate-spin text-brand-700 dark:text-brand-300" />
         ) : (
           <div className="max-h-72 space-y-1 overflow-y-auto" role="radiogroup">
             {(roles ?? []).map((r) => (

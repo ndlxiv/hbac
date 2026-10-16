@@ -41,8 +41,8 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
       role="tab"
       aria-selected={tab === key}
       onClick={() => setTab(key)}
-      className={`flex-1 rounded-lg py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-        tab === key ? 'bg-white text-slate-800 shadow-sm dark:bg-navy-700 dark:text-white' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+      className={`flex-1 rounded-lg py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+        tab === key ? 'bg-white text-slate-800 shadow-sm dark:bg-navy-700 dark:text-white' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
       }`}
     >
       {label} {count !== undefined && <span className="tabular-nums">({count})</span>}
@@ -66,7 +66,7 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
               {announcement.requireAck && ' · Yêu cầu xác nhận'}
             </p>
           </div>
-          <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
+          <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
             <X size={18} />
           </button>
         </div>
@@ -78,7 +78,7 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
           </div>
           <label className="relative block">
             <span className="sr-only">Tìm theo tên</span>
-            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -89,9 +89,9 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
         </div>
 
         <div className="min-h-[12rem] flex-1 overflow-y-auto px-5 pb-5">
-          {isPending && <Loader2 size={20} className="mx-auto my-8 animate-spin text-brand-500" />}
+          {isPending && <Loader2 size={20} className="mx-auto my-8 animate-spin text-brand-700 dark:text-brand-300" />}
           {!isPending && rows.length === 0 && (
-            <p className="py-10 text-center text-sm text-slate-400">
+            <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
               {q ? 'Không có ai khớp tên này' : tab === 'read' ? 'Chưa có ai đọc' : 'Tất cả đã đọc'}
             </p>
           )}
@@ -99,17 +99,17 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
             {rows.map((r) => (
               <li key={r.memberId} data-testid={`receipt-${tab}`} className="flex items-center gap-3 py-2.5">
                 {r.readAt ? (
-                  <CheckCircle2 size={18} className="shrink-0 text-emerald-500" />
+                  <CheckCircle2 size={18} className="shrink-0 text-emerald-700 dark:text-emerald-400" />
                 ) : (
                   <Circle size={18} className="shrink-0 text-slate-300 dark:text-navy-600" />
                 )}
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{r.fullName}</span>
                 {r.genName && (
-                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-navy-700 dark:text-slate-300">
+                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
                     {r.genName}
                   </span>
                 )}
-                {r.readAt && <span className="shrink-0 text-xs tabular-nums text-slate-400">{vnStamp(r.readAt)}</span>}
+                {r.readAt && <span className="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">{vnStamp(r.readAt)}</span>}
               </li>
             ))}
           </ul>

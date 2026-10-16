@@ -51,16 +51,16 @@ const Card = memo(function Card({ card, projectName, today, dragging, locked, on
       onClick={() => onOpen(card.id)}
       data-testid="task-card"
       data-task-id={card.id}
-      className={`block w-full rounded-xl border border-slate-100 bg-white p-3 text-left shadow-sm transition-colors hover:border-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-brand-500/40 ${
+      className={`block w-full rounded-xl border border-slate-100 bg-white p-3 text-left shadow-sm transition-colors hover:border-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-brand-500/40 ${
         dragging ? 'opacity-40' : ''
       }`}
     >
-      {projectName && <span className="mb-1 block truncate text-[11px] font-bold uppercase tracking-wide text-brand-600 dark:text-brand-400">{projectName}</span>}
+      {projectName && <span className="mb-1 block truncate text-[11px] font-bold uppercase tracking-wide text-brand-700 dark:text-brand-400">{projectName}</span>}
       <span className="flex items-start gap-1.5">
         <HighFlag priority={card.priority} />
         <span className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-slate-800 dark:text-slate-100">{card.title}</span>
       </span>
-      <span className="mt-2.5 flex items-center gap-2 text-xs text-slate-400">
+      <span className="mt-2.5 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
         {card.dueDate && <DueBadge date={card.dueDate} state={dueState(card, today)} />}
         {card.commentCount > 0 && (
           <span className="flex items-center gap-0.5 tabular-nums" aria-label={`${card.commentCount} bình luận`}>
@@ -81,8 +81,8 @@ const Card = memo(function Card({ card, projectName, today, dragging, locked, on
 });
 
 const chip = (on: boolean) =>
-  `flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-    on ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
+  `flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+    on ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
   }`;
 
 /**
@@ -215,7 +215,7 @@ export function TasksPage() {
       />
     </li>
   );
-  const empty = <li className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400 dark:border-navy-700">Trống</li>;
+  const empty = <li className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-600 dark:text-slate-400 dark:border-navy-700">Trống</li>;
   // Below Hoàn thành (an archived project: below the board): older work, on request (Plan AV).
   const olderWork = project && (
     <div data-testid="older-work" className="pt-2 text-center">
@@ -228,7 +228,7 @@ export function TasksPage() {
           <History size={14} /> Xem việc xong cũ hơn
         </button>
       ) : history.isFetching ? (
-        <Loader2 size={16} className="mx-auto animate-spin text-brand-500" aria-label="Đang tải việc cũ" />
+        <Loader2 size={16} className="mx-auto animate-spin text-brand-700 dark:text-brand-300" aria-label="Đang tải việc cũ" />
       ) : history.hasNextPage ? (
         <button
           type="button"
@@ -244,7 +244,7 @@ export function TasksPage() {
   );
 
   const button =
-    'flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60';
+    'flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400';
 
   return (
     // The whole width the app gives (up to 1536 px, Plan AQ): four columns of a
@@ -252,7 +252,7 @@ export function TasksPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-          <SquareKanban size={20} className="text-brand-600 dark:text-brand-400" /> Công việc
+          <SquareKanban size={20} className="text-brand-700 dark:text-brand-400" /> Công việc
           {/* Green: others' changes show the moment they are made. Grey: reconnecting, the board refreshes every 15 s meanwhile. */}
           {!isPending && (
             <span
@@ -290,12 +290,12 @@ export function TasksPage() {
                   onChange={(v) => setParam('project', String(v))}
                 />
                 {(archived || readOnly) && (
-                  <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500 dark:bg-navy-700 dark:text-slate-300">
+                  <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
                     {archived ? <><Archive size={12} /> Đã lưu trữ</> : <><Eye size={12} /> Chỉ xem</>}
                   </span>
                 )}
               </div>
-              {meta && <p className="mt-0.5 text-xs font-semibold text-slate-400">{meta}</p>}
+              {meta && <p className="mt-0.5 text-xs font-semibold text-slate-500 dark:text-slate-400">{meta}</p>}
               {project?.description && <p className="mt-0.5 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">{project.description}</p>}
             </div>
             {project && (
@@ -308,7 +308,7 @@ export function TasksPage() {
               </button>
             )}
             {canAddTask && (
-              <button onClick={() => setCreatingTask(true)} className={`${button} bg-brand-600 text-white hover:bg-brand-700`}>
+              <button onClick={() => setCreatingTask(true)} className={`${button} bg-brand-700 text-white hover:bg-brand-800`}>
                 <Plus size={16} /> Tạo task
               </button>
             )}
@@ -337,7 +337,7 @@ export function TasksPage() {
           )}
 
           {projects.length === 0 && view !== 'mine' ? (
-            <p className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-400 dark:border-navy-700">Chưa có dự án nào</p>
+            <p className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-navy-700">Chưa có dự án nào</p>
           ) : (
             <>
               {/* Phones and tablets: one column at a time. */}
@@ -386,7 +386,7 @@ export function TasksPage() {
                       } ${dragged && dragged.status !== s && !accepts(s) ? 'opacity-40' : ''}`}
                     >
                       {/* Stays in view while a long column scrolls (the page scrolls inside <main>, under the app bar). */}
-                      <h3 className="sticky top-0 z-10 -mx-1 flex items-center gap-2 rounded-xl bg-slate-100 px-2.5 pb-2.5 pt-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:bg-navy-900 dark:text-slate-400">
+                      <h3 className="sticky top-0 z-10 -mx-1 flex items-center gap-2 rounded-xl bg-slate-100 px-2.5 pb-2.5 pt-2 text-xs font-bold uppercase tracking-wide text-slate-600 dark:bg-navy-900 dark:text-slate-400">
                         <span className={`h-2 w-2 rounded-full ${STATUS_DOT[s]}`} /> {TASK_STATUS_LABEL[s]}
                         <span className="ml-auto tabular-nums">{groups[s].length}</span>
                       </h3>
@@ -435,7 +435,7 @@ function TaskSearch({ value, onChange }: { value: string; onChange: (q: string) 
         }}
         aria-label="Tìm task"
         title="Tìm task"
-        className="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600"
+        className="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600"
       >
         <Search size={16} />
       </button>
@@ -444,7 +444,7 @@ function TaskSearch({ value, onChange }: { value: string; onChange: (q: string) 
   return (
     <label className="relative block">
       <span className="sr-only">Tìm task</span>
-      <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+      <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
       <input
         ref={input}
         value={value}
@@ -459,7 +459,7 @@ function TaskSearch({ value, onChange }: { value: string; onChange: (q: string) 
         onMouseDown={(e) => e.preventDefault()}
         onClick={close}
         aria-label="Xoá tìm kiếm"
-        className="absolute right-1 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700 dark:hover:text-slate-200"
+        className="absolute right-1 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700 dark:hover:text-slate-200"
       >
         <X size={14} />
       </button>

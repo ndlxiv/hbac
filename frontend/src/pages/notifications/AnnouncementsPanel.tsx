@@ -85,7 +85,7 @@ export function AnnouncementsPanel() {
     <div className="space-y-4">
       <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
         <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-          <Megaphone size={16} className="text-brand-600 dark:text-brand-400" /> Soạn thông báo
+          <Megaphone size={16} className="text-brand-700 dark:text-brand-400" /> Soạn thông báo
         </h3>
         <div>
           <label htmlFor="ann-title" className={ui.label}>
@@ -98,7 +98,7 @@ export function AnnouncementsPanel() {
             Nội dung
           </label>
           <textarea id="ann-body" value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} rows={4} className={INPUT} />
-          <p className="mt-1 text-right text-xs text-slate-400">{body.length}/2000</p>
+          <p className="mt-1 text-right text-xs text-slate-500 dark:text-slate-400">{body.length}/2000</p>
         </div>
 
         <AudiencePicker label="Người nhận" value={audience} onChange={setAudience} />
@@ -123,7 +123,7 @@ export function AnnouncementsPanel() {
         <button
           onClick={() => void submit()}
           disabled={send.isPending}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-60"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60"
         >
           {send.isPending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Gửi thông báo
         </button>
@@ -131,9 +131,9 @@ export function AnnouncementsPanel() {
 
       <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
         <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Đã gửi</h3>
-        {isPending && <Loader2 size={20} className="mx-auto animate-spin text-brand-500" />}
+        {isPending && <Loader2 size={20} className="mx-auto animate-spin text-brand-700 dark:text-brand-300" />}
         {!isPending && (sent?.length ?? 0) === 0 && (
-          <p className="py-6 text-center text-sm text-slate-400">Chưa gửi thông báo nào</p>
+          <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Chưa gửi thông báo nào</p>
         )}
         {sent?.map((a) => (
           <div
@@ -144,13 +144,13 @@ export function AnnouncementsPanel() {
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-slate-700 dark:text-slate-100">{a.title}</p>
               {a.body && <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-xs text-slate-500 dark:text-slate-400">{a.body}</p>}
-              <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                 <span className="flex items-center gap-1"><Users size={11} /> {a.audienceLabel}</span>
                 {owns(a) ? (
                   <button
                     onClick={() => setReceiptsOf(a)}
                     data-testid="receipts-open"
-                    className="-my-1 flex items-center gap-1 rounded-md py-1 font-semibold text-brand-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-brand-300"
+                    className="-my-1 flex items-center gap-1 rounded-md py-1 font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:text-brand-300"
                   >
                     <Eye size={11} /> Đã đọc {a.readCount}/{a.recipientCount}
                   </button>
@@ -163,7 +163,7 @@ export function AnnouncementsPanel() {
                     {a.email.pending > 0 && owns(a) && (
                       <button
                         onClick={() => setEmailing(a)}
-                        className="-my-1 ml-1 rounded-md py-1 font-semibold text-brand-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:text-brand-300"
+                        className="-my-1 ml-1 rounded-md py-1 font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:text-brand-300"
                       >
                         Gửi tiếp email
                       </button>
@@ -171,7 +171,7 @@ export function AnnouncementsPanel() {
                   </span>
                 )}
                 {a.requireAck && (
-                  <span className="flex items-center gap-1 font-semibold text-amber-600 dark:text-amber-300">
+                  <span className="flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-300">
                     <BadgeCheck size={11} /> Yêu cầu xác nhận
                   </span>
                 )}
@@ -184,7 +184,7 @@ export function AnnouncementsPanel() {
               disabled={deleteBusy === a.id}
               aria-label={`Thu hồi: ${a.title}`}
               title="Thu hồi"
-              className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
+              className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
             >
               {deleteBusy === a.id ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
             </button>

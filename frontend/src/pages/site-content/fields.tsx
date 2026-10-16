@@ -28,7 +28,7 @@ export function Field({
       <span className="mb-1 flex items-baseline justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
         {label}
         {max && value.length > max * 0.8 && (
-          <span className={`font-normal ${value.length > max ? 'text-rose-500' : 'text-slate-400'}`}>
+          <span className={`font-normal ${value.length > max ? 'text-rose-600' : 'text-slate-500 dark:text-slate-400'}`}>
             {value.length}/{max}
           </span>
         )}
@@ -71,10 +71,10 @@ export function Row({
   children: ReactNode;
 }) {
   const btn =
-    'rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-30 dark:hover:bg-navy-700 dark:hover:text-slate-200';
+    'rounded-lg p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-30 dark:hover:bg-navy-700 dark:hover:text-slate-200';
   return (
     <div className="flex gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-navy-700 dark:bg-navy-900" data-testid="content-row">
-      <span className="mt-2 w-5 shrink-0 text-center text-xs font-bold text-slate-400">{index + 1}</span>
+      <span className="mt-2 w-5 shrink-0 text-center text-xs font-bold text-slate-500 dark:text-slate-400">{index + 1}</span>
       <div className="min-w-0 flex-1 space-y-2">{children}</div>
       <div className="flex shrink-0 flex-col gap-0.5">
         {onMove && (
@@ -93,7 +93,7 @@ export function Row({
             onClick={onRemove}
             disabled={!canRemove}
             aria-label="Xoá dòng"
-            className="rounded-lg p-1.5 text-rose-400 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-30 dark:hover:bg-rose-500/10"
+            className="rounded-lg p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-30 dark:hover:bg-rose-500/10"
           >
             <Trash2 size={14} />
           </button>
@@ -109,7 +109,7 @@ export function AddButton({ label, onClick, disabled }: { label: string; onClick
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 py-2 text-xs font-semibold text-slate-500 hover:border-brand-400 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-40 dark:border-navy-600 dark:text-slate-300 dark:hover:text-brand-300"
+      className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 py-2 text-xs font-semibold text-slate-500 hover:border-brand-400 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-40 dark:border-navy-600 dark:text-slate-300 dark:hover:text-brand-300"
     >
       <Plus size={14} /> {label}
     </button>
@@ -136,7 +136,7 @@ export function SaveBar({
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-lg md:sticky md:bottom-4 md:z-10 md:bg-white/95 md:backdrop-blur dark:border-navy-700 dark:bg-navy-800 md:dark:bg-navy-800/95">
       <p className="text-xs text-slate-500 dark:text-slate-400">
         {dirty ? (
-          <span className="font-semibold text-amber-600 dark:text-amber-400">Có thay đổi chưa lưu</span>
+          <span className="font-semibold text-amber-700 dark:text-amber-400">Có thay đổi chưa lưu</span>
         ) : updated ? (
           <>Sửa lần cuối: {updated.by ?? 'không rõ'} · {new Date(updated.at).toLocaleString('vi-VN')}</>
         ) : (
@@ -148,7 +148,7 @@ export function SaveBar({
           type="button"
           onClick={onReset}
           disabled={!dirty || busy}
-          className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-40 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
+          className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-40 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
         >
           Hoàn tác
         </button>
@@ -156,7 +156,7 @@ export function SaveBar({
           type="button"
           onClick={onSave}
           disabled={!dirty || busy}
-          className="flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-40"
+          className="flex items-center gap-2 rounded-xl bg-brand-700 px-4 py-2 text-sm font-bold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-40"
         >
           {busy ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Lưu
         </button>

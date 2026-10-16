@@ -110,7 +110,7 @@ export function GooglePanel() {
           <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Kết nối Google Sheets</h3>
           <p className="text-sm text-slate-500 dark:text-slate-400">Để Gửi mail đọc danh sách và câu trả lời Google Form từ Google Sheet.</p>
         </div>
-        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${connected ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300'}`} data-testid="google-status">
+        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${connected ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`} data-testid="google-status">
           {connected ? 'Đã kết nối' : 'Chưa kết nối'}
         </span>
       </div>
@@ -150,8 +150,8 @@ export function GooglePanel() {
           <>
             <Step n={1} title="Tạo tài khoản dịch vụ trên Google Cloud">
               <ul className="list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">
-                <li>Bật <a href={CONSOLE.api} target="_blank" rel="noreferrer" className="font-medium text-brand-600 underline dark:text-brand-400">Google Sheets API <ExternalLink size={12} className="inline" /></a> cho project.</li>
-                <li>Vào <a href={CONSOLE.accounts} target="_blank" rel="noreferrer" className="font-medium text-brand-600 underline dark:text-brand-400">Service accounts <ExternalLink size={12} className="inline" /></a> → Create service account (không cần cấp vai trò).</li>
+                <li>Bật <a href={CONSOLE.api} target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline dark:text-brand-400">Google Sheets API <ExternalLink size={12} className="inline" /></a> cho project.</li>
+                <li>Vào <a href={CONSOLE.accounts} target="_blank" rel="noreferrer" className="font-medium text-brand-700 underline dark:text-brand-400">Service accounts <ExternalLink size={12} className="inline" /></a> → Create service account (không cần cấp vai trò).</li>
                 <li>Mở tài khoản vừa tạo → Keys → Add key → Create new key → JSON: máy tải về một file .json.</li>
               </ul>
             </Step>

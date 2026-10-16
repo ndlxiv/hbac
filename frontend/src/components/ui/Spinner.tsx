@@ -30,7 +30,7 @@ export function Spinner({ area = 'section', delay = 300 }: { area?: keyof typeof
       style={height ? { minHeight: height } : undefined}
       className={`flex w-full items-center justify-center ${height ? '' : AREA[area]}`}
     >
-      {shown && <Loader2 size={28} className="animate-spin text-brand-500" aria-hidden="true" />}
+      {shown && <Loader2 size={28} className="animate-spin text-brand-700 dark:text-brand-300" aria-hidden="true" />}
     </div>
   );
 }

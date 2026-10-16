@@ -70,8 +70,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <div
               className={`mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full ${
                 state.danger
-                  ? 'bg-rose-100 text-rose-500 dark:bg-rose-500/15'
-                  : 'bg-brand-100 text-brand-600 dark:bg-brand-500/15'
+                  ? 'bg-rose-100 text-rose-600 dark:text-rose-400 dark:bg-rose-500/15'
+                  : 'bg-brand-100 text-brand-700 dark:bg-brand-500/15'
               }`}
             >
               <AlertTriangle size={24} />
@@ -93,7 +93,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                   rows={3}
                   autoFocus
                   placeholder={state.inputPlaceholder || ''}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition-colors focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 transition-colors focus:border-brand-600 focus:outline-none focus:ring-1 focus:ring-brand-600 dark:focus:border-brand-400 dark:focus:ring-brand-400 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100"
                 />
               </div>
             )}
@@ -109,7 +109,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 disabled={confirmDisabled}
                 autoFocus={!state.withInput}
                 className={`flex-1 rounded-xl py-3 text-sm font-bold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                  state.danger ? 'bg-rose-500 hover:bg-rose-600' : 'bg-brand-600 hover:bg-brand-700'
+                  state.danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-brand-700 hover:bg-brand-800'
                 }`}
               >
                 {state.confirmText || 'Xác nhận'}

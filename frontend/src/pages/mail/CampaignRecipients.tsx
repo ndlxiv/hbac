@@ -112,7 +112,7 @@ function ListInput({ c, onLoaded }: { c: CampaignDetail; onLoaded: () => void })
       )}
 
       {c.columns.length > 1 && last && (
-        <label className="flex items-center gap-2 text-xs text-slate-500">
+        <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
           Cột email
           <select value={c.emailColumn} onChange={(e) => void load(last, e.target.value)} disabled={busy} className={`${ui.fieldBox} w-48 pr-8 text-xs`}>
             {c.columns.map((col) => <option key={col} value={col}>{col}</option>)}
@@ -157,7 +157,7 @@ function RecipientTable({ c, poll, previewId, onPreview }: { c: CampaignDetail; 
     <div className="space-y-2" data-testid="recipient-table">
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
-          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
           <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Tìm email, tên…" aria-label="Tìm người nhận" className={`${ui.field} pl-9 text-sm`} />
         </div>
         {c.status !== 'draft' && (
@@ -168,25 +168,25 @@ function RecipientTable({ c, poll, previewId, onPreview }: { c: CampaignDetail; 
       </div>
       <ul className={`max-h-96 divide-y divide-slate-100 overflow-y-auto overscroll-contain rounded-xl border border-slate-100 dark:divide-navy-700 dark:border-navy-700 ${isFetching && !data ? 'opacity-60' : ''}`}>
         {items.length === 0 ? (
-          <li className="px-3 py-6 text-center text-sm text-slate-400">{data ? 'Không có ai.' : <Loader2 size={18} className="mx-auto animate-spin" />}</li>
+          <li className="px-3 py-6 text-center text-sm text-slate-500 dark:text-slate-400">{data ? 'Không có ai.' : <Loader2 size={18} className="mx-auto animate-spin" />}</li>
         ) : items.map((r) => (
           <li key={r.id}>
             <button type="button" onClick={() => onPreview(r.id)} aria-current={previewId === r.id}
               className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-slate-50 dark:hover:bg-navy-700/50 ${previewId === r.id ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-slate-800 dark:text-slate-100">{r.name || r.email}</span>
-                {r.name && <span className="block truncate text-xs text-slate-400">{r.email}</span>}
+                {r.name && <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{r.email}</span>}
                 {r.error && <span className="block text-xs text-rose-600 dark:text-rose-400">{r.error}</span>}
               </span>
-              {r.sentAt && <span className="hidden text-xs tabular-nums text-slate-400 sm:inline">{time(r.sentAt)}</span>}
+              {r.sentAt && <span className="hidden text-xs tabular-nums text-slate-500 dark:text-slate-400 sm:inline">{time(r.sentAt)}</span>}
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
-              <Eye size={15} className={previewId === r.id ? 'text-brand-500' : 'text-slate-300 dark:text-slate-600'} aria-hidden />
+              <Eye size={15} className={previewId === r.id ? 'text-brand-700' : 'text-slate-300 dark:text-slate-600'} aria-hidden />
             </button>
           </li>
         ))}
       </ul>
       {total > RECIPIENTS_PAGE && (
-        <div className="flex items-center justify-end gap-2 text-xs text-slate-500">
+        <div className="flex items-center justify-end gap-2 text-xs text-slate-500 dark:text-slate-400">
           <span className="tabular-nums">{offset + 1}–{Math.min(offset + RECIPIENTS_PAGE, total)} / {total}</span>
           <button type="button" onClick={() => setOffset(Math.max(0, offset - RECIPIENTS_PAGE))} disabled={offset === 0} aria-label="Trang trước" className={ui.iconButton}><ChevronLeft size={16} /></button>
           <button type="button" onClick={() => setOffset(offset + RECIPIENTS_PAGE)} disabled={offset + RECIPIENTS_PAGE >= total} aria-label="Trang sau" className={ui.iconButton}><ChevronRight size={16} /></button>

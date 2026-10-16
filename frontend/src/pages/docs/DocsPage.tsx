@@ -11,11 +11,11 @@ import { countByCategory, filterDocs } from './doc-outline';
 import { Spinner } from '../../components/ui/Spinner';
 
 export const CATEGORY_LOOK: Record<DocCategory, { icon: LucideIcon; tint: string }> = {
-  process: { icon: BookOpen, tint: 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300' },
+  process: { icon: BookOpen, tint: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
   form: { icon: ClipboardList, tint: 'bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300' },
-  guide: { icon: Info, tint: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300' },
-  rule: { icon: Scale, tint: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300' },
-  other: { icon: FileText, tint: 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300' },
+  guide: { icon: Info, tint: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
+  rule: { icon: Scale, tint: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
+  other: { icon: FileText, tint: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
 };
 
 const isCategory = (s: string | null): s is DocCategory => DOC_CATEGORIES.includes(s as DocCategory);
@@ -45,12 +45,12 @@ export function DocsPage() {
       role="tab"
       aria-selected={category === key}
       onClick={() => setParams(key === 'all' ? {} : { category: key }, { replace: true })}
-      className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-        category === key ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
+      className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+        category === key ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
       }`}
     >
       {label}
-      <span className={category === key ? 'text-white/80' : 'text-slate-400'}>{counts[key]}</span>
+      <span className={category === key ? 'text-white/80' : 'text-slate-500 dark:text-slate-400'}>{counts[key]}</span>
     </button>
   );
 
@@ -58,7 +58,7 @@ export function DocsPage() {
     <div className={`${ui.page.manage} space-y-4`} data-testid="docs-page">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-          <BookMarked size={20} className="text-brand-600 dark:text-brand-400" /> Tài liệu
+          <BookMarked size={20} className="text-brand-700 dark:text-brand-400" /> Tài liệu
         </h2>
         {can('docs.manage') && (
           <Link to="/docs/new" className={ui.button.primarySm}>
@@ -68,7 +68,7 @@ export function DocsPage() {
       </div>
 
       <div className="relative">
-        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
         <input
           type="text"
           enterKeyHint="search"
@@ -79,10 +79,10 @@ export function DocsPage() {
           className={`${ui.field} pl-9 pr-9`}
         />
         {isFetching && q ? (
-          <Loader2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-slate-400" />
+          <Loader2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-slate-500 dark:text-slate-400" />
         ) : (
           text && (
-            <button type="button" onClick={() => setText('')} aria-label="Xoá tìm kiếm" className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-400 hover:text-slate-600">
+            <button type="button" onClick={() => setText('')} aria-label="Xoá tìm kiếm" className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-600">
               <X size={15} />
             </button>
           )
@@ -97,7 +97,7 @@ export function DocsPage() {
       {isPending ? (
         <Spinner />
       ) : shown.length === 0 ? (
-        <div className={`${ui.card} py-10 text-center text-sm text-slate-400`}>
+        <div className={`${ui.card} py-10 text-center text-sm text-slate-500 dark:text-slate-400`}>
           {q ? `Không có tài liệu nào khớp "${q}"` : 'Chưa có tài liệu nào'}
         </div>
       ) : (
@@ -117,11 +117,11 @@ export function DocsPage() {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
                       <span className="truncate font-semibold text-slate-800 dark:text-slate-100">{d.title}</span>
-                      {d.pinned && <Pin size={13} className="shrink-0 fill-current text-brand-500" aria-label="Đã ghim" />}
+                      {d.pinned && <Pin size={13} className="shrink-0 fill-current text-brand-700 dark:text-brand-300" aria-label="Đã ghim" />}
                       {d.restricted && <Lock size={13} className="shrink-0 text-amber-500" aria-label="Giới hạn người đọc" />}
                     </span>
                     {d.summary && <span className="mt-0.5 block truncate text-sm text-slate-500 dark:text-slate-400">{d.summary}</span>}
-                    <span className="mt-1 block text-xs text-slate-400">
+                    <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
                       {DOC_CATEGORY_LABEL[d.category]} · cập nhật {timeAgo(d.updatedAt).toLowerCase()}
                     </span>
                   </span>

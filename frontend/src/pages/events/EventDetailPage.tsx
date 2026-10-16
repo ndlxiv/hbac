@@ -26,7 +26,7 @@ const EMPTY: Record<Filter, string> = {
 const STATUS: Record<AttendanceStatus, { label: string; cls: string }> = {
   present: { label: 'Có mặt', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
   late: { label: 'Muộn', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
-  absent: { label: 'Vắng', cls: 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300' },
+  absent: { label: 'Vắng', cls: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
 };
 
 type Filter = 'all' | AttendanceStatus;
@@ -79,7 +79,7 @@ export function EventDetailPage() {
   }, [data, filter, q]);
 
   if (isPending) return <Spinner area="page" />;
-  if (isError || !data) return <p className="py-12 text-center text-sm text-slate-400">Không tìm thấy sự kiện.</p>;
+  if (isError || !data) return <p className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">Không tìm thấy sự kiện.</p>;
   const e = data.event;
 
   const toggle = async (r: AttendanceRow) => {
@@ -125,16 +125,16 @@ export function EventDetailPage() {
       aria-selected={filter === key}
       onClick={() => setFilter(key)}
       // Same chips as the other filters in the app (Tài liệu, Hoạt động): 36px, count dimmed.
-      className={`inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-bold sm:gap-1.5 sm:px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-        filter === key ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
+      className={`inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-bold sm:gap-1.5 sm:px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+        filter === key ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
       }`}
     >
-      {label} <span className={`tabular-nums ${filter === key ? 'text-white/80' : 'text-slate-400'}`}>{n}</span>
+      {label} <span className={`tabular-nums ${filter === key ? 'text-white/80' : 'text-slate-500 dark:text-slate-400'}`}>{n}</span>
     </button>
   );
 
   const iconButton =
-    'grid h-9 w-9 place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 dark:hover:bg-navy-700 dark:hover:text-slate-200';
+    'grid h-9 w-9 place-items-center rounded-lg text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:bg-navy-700 dark:hover:text-slate-200';
 
   return (
     <div className={`${ui.page.manage} space-y-4`}>
@@ -157,7 +157,7 @@ export function EventDetailPage() {
               onClick={() => void remove()}
               aria-label="Xoá sự kiện"
               title="Xoá"
-              className={`${iconButton} hover:!bg-rose-50 hover:!text-rose-600 dark:hover:!bg-rose-500/10 dark:hover:!text-rose-300`}
+              className={`${iconButton} hover:!bg-rose-50 hover:!text-rose-600 dark:text-rose-400 dark:hover:!bg-rose-500/10 dark:hover:!text-rose-300`}
             >
               <Trash2 size={17} />
             </button>
@@ -166,15 +166,15 @@ export function EventDetailPage() {
         {/* Details on the left, presenting the QR in the bottom-right corner (full width on phones). */}
         <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <ul className="flex min-w-0 flex-wrap gap-x-4 gap-y-1.5 text-sm text-slate-500 dark:text-slate-400">
-            <li className="flex items-center gap-1.5 tabular-nums"><Clock size={15} className="text-slate-400" /> {wallTime(e.startsAt)}</li>
-            {e.location && <li className="flex items-center gap-1.5"><MapPin size={15} className="text-slate-400" /> {e.location}</li>}
-            <li className="flex items-center gap-1.5"><Users size={15} className="text-slate-400" /> {e.audienceLabel}</li>
+            <li className="flex items-center gap-1.5 tabular-nums"><Clock size={15} className="text-slate-500 dark:text-slate-400" /> {wallTime(e.startsAt)}</li>
+            {e.location && <li className="flex items-center gap-1.5"><MapPin size={15} className="text-slate-500 dark:text-slate-400" /> {e.location}</li>}
+            <li className="flex items-center gap-1.5"><Users size={15} className="text-slate-500 dark:text-slate-400" /> {e.audienceLabel}</li>
             {e.kind !== 'event' && <li className="font-semibold text-violet-600 dark:text-violet-300">{EVENT_KIND_LABEL[e.kind]}</li>}
-            <li className="flex items-center gap-1.5"><Timer size={15} className="text-slate-400" /> Muộn sau {e.lateMinutes} phút</li>
+            <li className="flex items-center gap-1.5"><Timer size={15} className="text-slate-500 dark:text-slate-400" /> Muộn sau {e.lateMinutes} phút</li>
           </ul>
           <Link
             to={`/events/${e.id}/present`}
-            className="flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 min-h-11 py-2 text-sm font-bold text-white shadow-sm hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 sm:w-auto"
+            className="flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-700 px-5 min-h-11 py-2 text-sm font-bold text-white shadow-sm hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 sm:w-auto"
           >
             <Presentation size={17} /> Trình chiếu QR check-in
           </Link>
@@ -191,7 +191,7 @@ export function EventDetailPage() {
         </div>
         <label className="relative block">
           <span className="sr-only">Tìm theo tên</span>
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
           <input
             value={q}
             onChange={(ev) => setQ(ev.target.value)}
@@ -200,7 +200,7 @@ export function EventDetailPage() {
           />
         </label>
 
-        {rows.length === 0 && <p className="py-8 text-center text-sm text-slate-400">{q.trim() ? 'Không ai khớp tên này' : EMPTY[filter]}</p>}
+        {rows.length === 0 && <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">{q.trim() ? 'Không ai khớp tên này' : EMPTY[filter]}</p>}
         <ul className="divide-y divide-slate-100 dark:divide-navy-700/60">
           {rows.map((r) => (
             <li key={r.memberId} data-testid="attendance-row" data-status={r.status} className="flex items-center gap-3 py-2.5">
@@ -208,7 +208,7 @@ export function EventDetailPage() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{r.fullName}</p>
                 {/* One line whatever the status, so rows keep the same height in every filter. Time only: the date is the event's. */}
-                <p className="truncate text-xs text-slate-400">
+                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                   {r.genName ?? ''}
                   {r.checkedInAt && `${r.genName ? ' · ' : ''}${vnClock(r.checkedInAt).slice(0, 5)}${r.method === 'manual' ? ' · check-in hộ' : ''}`}
                 </p>

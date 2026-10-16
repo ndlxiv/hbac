@@ -96,7 +96,7 @@ function ToolButton({ icon: Icon, label, onClick, disabled }: { icon: LucideIcon
       disabled={disabled}
       aria-label={label}
       title={label}
-      className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-navy-700 dark:hover:text-white"
+      className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-navy-700 dark:hover:text-white"
     >
       <Icon size={17} />
     </button>
@@ -387,7 +387,7 @@ function Editor({ post }: { post: AdminPost | null }) {
           <ArrowLeft size={18} />
         </button>
         <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">{post ? 'Sửa bài viết' : 'Viết bài mới'}</h2>
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${published ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300'}`}>
+        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${published ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
           {published ? 'Đang đăng' : 'Nháp'}
         </span>
         {post?.scheduledAt && !published && (
@@ -398,7 +398,7 @@ function Editor({ post }: { post: AdminPost | null }) {
             </button>
           </span>
         )}
-        <span className="ml-auto text-xs text-slate-400" aria-live="polite">
+        <span className="ml-auto text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
           {stats.words.toLocaleString('vi-VN')} chữ · {stats.minutes} phút đọc ·{' '}
           {dirty ? (serverAt ? `Chưa lưu bài · nháp tự lưu lúc ${clock(Date.parse(serverAt))}` : keptAt ? `Chưa lưu · đã giữ trên máy lúc ${clock(keptAt)}` : 'Chưa lưu') : 'Đã lưu'}
         </span>
@@ -459,8 +459,8 @@ function Editor({ post }: { post: AdminPost | null }) {
               </div>
               <div>
                 <label htmlFor="post-slug" className={ui.label}>Đường dẫn</label>
-                <div className="flex items-center rounded-xl border border-slate-200 bg-white pl-3 focus-within:ring-2 focus-within:ring-brand-500/40 dark:border-navy-600 dark:bg-navy-900">
-                  <span className="shrink-0 text-xs text-slate-400">/news/</span>
+                <div className="flex items-center rounded-xl border border-slate-200 bg-white pl-3 focus-within:ring-2 focus-within:ring-brand-600 dark:focus-within:ring-brand-400 dark:border-navy-600 dark:bg-navy-900">
+                  <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">/news/</span>
                   <input id="post-slug" value={draft.slug} onChange={(e) => { set({ slug: e.target.value }); setSlugTouched(true); }} className="min-h-[42px] w-full min-w-0 bg-transparent px-1 font-mono text-xs text-slate-700 outline-none dark:text-slate-200" />
                 </div>
               </div>
@@ -499,13 +499,13 @@ function Editor({ post }: { post: AdminPost | null }) {
           <section className={`${ui.card} space-y-2`}>
             <div className="flex items-baseline justify-between gap-2">
               <label htmlFor="post-excerpt" className={ui.label}>Tóm tắt</label>
-              <span className={`text-xs tabular-nums ${draft.excerpt.length > EXCERPT_SHOWN ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'}`}>
+              <span className={`text-xs tabular-nums ${draft.excerpt.length > EXCERPT_SHOWN ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>
                 {draft.excerpt.length}/{EXCERPT_MAX}
               </span>
             </div>
             <textarea id="post-excerpt" value={draft.excerpt} maxLength={EXCERPT_MAX} onChange={(e) => set({ excerpt: e.target.value })} rows={2}
               placeholder="Một hai câu, hiện ở thẻ tin và khi chia sẻ link" className={ui.field} />
-            {draft.excerpt.length > EXCERPT_SHOWN && <p className="text-xs text-amber-600 dark:text-amber-400">Facebook và Zalo chỉ hiện khoảng {EXCERPT_SHOWN} ký tự đầu.</p>}
+            {draft.excerpt.length > EXCERPT_SHOWN && <p className="text-xs text-amber-700 dark:text-amber-400">Facebook và Zalo chỉ hiện khoảng {EXCERPT_SHOWN} ký tự đầu.</p>}
           </section>
 
           <section className={`${ui.card} space-y-2`}>
@@ -689,7 +689,7 @@ export function PostEditorPage() {
   const { data, isPending, isError } = usePostForEdit(id);
   if (id === null) return <Editor key="new" post={null} />;
   if (isPending) return <Spinner area="page" />;
-  if (isError || !data) return <p className="py-16 text-center text-sm text-slate-400">Không tìm thấy bài viết.</p>;
+  if (isError || !data) return <p className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">Không tìm thấy bài viết.</p>;
   return <Editor key={data.id} post={data} />;
 }
 
@@ -718,7 +718,7 @@ function PublishedDialog({ slug, title, onView, onList, onClose }: { slug: strin
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
       <div role="dialog" aria-modal="true" aria-labelledby="published-title" data-testid="published-dialog"
         className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-center shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
           <CheckCircle2 size={26} />
         </span>
         <div>

@@ -33,7 +33,7 @@ export function CheckInPage() {
       <div className="w-full space-y-5 rounded-3xl border border-slate-100 bg-white p-6 shadow-sm sm:p-8 dark:border-navy-700 dark:bg-navy-800" data-testid="checkin-card">
         {result ? (
           <>
-            <CheckCircle2 size={56} className="mx-auto text-emerald-500" />
+            <CheckCircle2 size={56} className="mx-auto text-emerald-700 dark:text-emerald-400" />
             <div>
               <p className="text-xl font-bold text-slate-800 dark:text-slate-100">{result.already ? 'Bạn đã check-in rồi' : 'Check-in thành công'}</p>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{result.eventTitle}</p>
@@ -42,7 +42,7 @@ export function CheckInPage() {
               <Clock size={14} /> {vnClock(result.checkedInAt)}
               {result.late && <span className="ml-1 rounded-full bg-amber-100 px-2 text-xs font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Muộn</span>}
             </p>
-            <Link to="/portal" className="block text-sm font-semibold text-brand-600 hover:underline dark:text-brand-300">
+            <Link to="/portal" className="block text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
               Về trang cá nhân
             </Link>
           </>
@@ -53,7 +53,7 @@ export function CheckInPage() {
           </>
         ) : (
           <>
-            <QrCode size={48} className="mx-auto text-brand-500" />
+            <QrCode size={48} className="mx-auto text-brand-700 dark:text-brand-300" />
             <p className="text-xl font-bold text-slate-800 dark:text-slate-100">Điểm danh</p>
             {error && (
               <p role="alert" className="flex items-start gap-2 rounded-xl bg-rose-50 p-3 text-left text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
@@ -63,7 +63,7 @@ export function CheckInPage() {
             <button
               onClick={() => void submit()}
               disabled={checkIn.isPending}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-600 py-4 text-lg font-bold text-white shadow-lg shadow-brand-600/20 transition-transform hover:bg-brand-700 active:scale-[0.98] disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-700 py-4 text-lg font-bold text-white shadow-lg shadow-brand-600/20 transition-transform hover:bg-brand-800 active:scale-[0.98] disabled:opacity-60"
             >
               {checkIn.isPending ? <Loader2 size={20} className="animate-spin" /> : <CheckCircle2 size={20} />} Check-in
             </button>

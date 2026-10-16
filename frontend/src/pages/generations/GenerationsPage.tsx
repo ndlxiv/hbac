@@ -40,7 +40,7 @@ export function GenerationsPage() {
   return (
     <div className={`${ui.page.manage} space-y-4`}>
       <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-        <GitBranch size={20} className="text-brand-600 dark:text-brand-400" /> Gen & bàn giao
+        <GitBranch size={20} className="text-brand-700 dark:text-brand-400" /> Gen & bàn giao
       </h2>
 
       {current && (
@@ -74,7 +74,7 @@ export function GenerationsPage() {
                   <input value={editing.term} onChange={(e) => setEditing({ ...editing, term: e.target.value })} maxLength={40} placeholder="2026-2027" className={INPUT} />
                 </label>
                 <div className="flex gap-1">
-                  <button onClick={() => void saveGen()} disabled={update.isPending} aria-label="Lưu" className="rounded-lg bg-brand-600 p-2 text-white hover:bg-brand-700 disabled:opacity-50">
+                  <button onClick={() => void saveGen()} disabled={update.isPending} aria-label="Lưu" className="rounded-lg bg-brand-700 p-2 text-white hover:bg-brand-800 disabled:opacity-50">
                     {update.isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                   </button>
                   <button onClick={() => setEditing(null)} aria-label="Huỷ" className="rounded-lg bg-slate-100 p-2 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
@@ -91,7 +91,7 @@ export function GenerationsPage() {
                       <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Hiện tại</span>
                     )}
                   </p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     {g.term ? `${g.term} · ` : ''}
                     {new Date(g.startedAt).toLocaleDateString('vi-VN')}
                     {g.endedAt ? ` đến ${new Date(g.endedAt).toLocaleDateString('vi-VN')}` : ''} · {g.memberCount} người gia nhập
@@ -100,7 +100,7 @@ export function GenerationsPage() {
                 <button
                   onClick={() => setEditing({ id: g.id, name: g.name, term: g.term })}
                   aria-label={`Sửa ${g.name}`}
-                  className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-navy-700 dark:hover:text-slate-200"
+                  className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-navy-700 dark:hover:text-slate-200"
                 >
                   <Pencil size={15} />
                 </button>
@@ -112,7 +112,7 @@ export function GenerationsPage() {
 
       <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
         <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-          <NotebookPen size={16} className="text-brand-600 dark:text-brand-400" /> Ghi chú bàn giao theo vai trò
+          <NotebookPen size={16} className="text-brand-700 dark:text-brand-400" /> Ghi chú bàn giao theo vai trò
         </h3>
         <label className="block">
           <span className="sr-only">Chọn vai trò</span>

@@ -207,7 +207,7 @@ export function AvatarEditor({ onClose }: { onClose: () => void }) {
               onPointerCancel={endDrag}
               onKeyDown={onKeyDown}
               style={{ width: VIEW, height: VIEW }}
-              className="relative cursor-grab touch-none select-none overflow-hidden rounded-2xl bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 active:cursor-grabbing"
+              className="relative cursor-grab touch-none select-none overflow-hidden rounded-2xl bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 active:cursor-grabbing"
             >
               <img
                 src={picked.url}
@@ -235,7 +235,7 @@ export function AvatarEditor({ onClose }: { onClose: () => void }) {
 
         {picked && (
           <label className="flex items-center gap-3">
-            <ZoomOut size={16} className="shrink-0 text-slate-400" aria-hidden="true" />
+            <ZoomOut size={16} className="shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
             <span className="sr-only">Thu phóng</span>
             <input
               type="range"
@@ -247,7 +247,7 @@ export function AvatarEditor({ onClose }: { onClose: () => void }) {
               className="w-full accent-brand-600"
               data-testid="avatar-zoom"
             />
-            <ZoomIn size={16} className="shrink-0 text-slate-400" aria-hidden="true" />
+            <ZoomIn size={16} className="shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
           </label>
         )}
 

@@ -56,7 +56,7 @@ const PickedRow = memo(function PickedRow({
               placeholder="0"
               className={`${ui.fieldBox} h-9 w-28 py-1.5 pr-7 text-right font-bold tabular-nums sm:w-36`}
             />
-            <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">đ</span>
+            <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 dark:text-slate-400">đ</span>
           </span>
         ) : (
           share > 0 && <span className="shrink-0 text-sm font-bold tabular-nums text-brand-700 dark:text-brand-300">{formatVnd(share)} đ</span>
@@ -334,8 +334,8 @@ export function CreateBill() {
 
   const busy = createBillMut.isPending || uploading;
   const seg = (on: boolean) =>
-    `rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 ${
-      on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+    `rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+      on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
     }`;
   const show = (s: BillStep) => wide || step === s;
   const reviewProps = {
@@ -388,14 +388,14 @@ export function CreateBill() {
                   disabled={!done}
                   onClick={() => goTo(s)}
                   aria-current={on ? 'step' : undefined}
-                  className="flex w-16 shrink-0 flex-col items-center gap-1 rounded-xl text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+                  className="flex w-16 shrink-0 flex-col items-center gap-1 rounded-xl text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
                 >
                   <span className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold transition-colors ${
-                    on ? 'bg-brand-600 text-white ring-4 ring-brand-100 dark:ring-brand-500/20' : done ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-400 dark:bg-navy-800 dark:text-slate-500'
+                    on ? 'bg-brand-700 text-white ring-4 ring-brand-100 dark:ring-brand-500/20' : done ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600 dark:bg-navy-800 dark:text-slate-400'
                   }`}>
                     {done ? <Check size={14} /> : i + 1}
                   </span>
-                  <span className={`whitespace-nowrap text-[11px] font-bold ${on ? 'text-brand-700 dark:text-brand-300' : done ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400 dark:text-slate-500'}`}>{STEP_TITLE[s]}</span>
+                  <span className={`whitespace-nowrap text-[11px] font-bold ${on ? 'text-brand-700 dark:text-brand-300' : done ? 'text-slate-600 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'}`}>{STEP_TITLE[s]}</span>
                 </button>
               </li>
             );
@@ -414,16 +414,16 @@ export function CreateBill() {
                 role="radio"
                 aria-checked={on}
                 onClick={() => setKind(key)}
-                className={`flex items-center gap-2.5 rounded-2xl border-2 p-3 text-left sm:items-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 sm:gap-3 sm:p-4 ${
+                className={`flex items-center gap-2.5 rounded-2xl border-2 p-3 text-left sm:items-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 sm:gap-3 sm:p-4 ${
                   on ? 'border-brand-500 bg-brand-50 dark:border-brand-400 dark:bg-brand-500/10' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-navy-600'
                 }`}
               >
-                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${on ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-navy-700 dark:text-slate-300'}`}>
+                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${on ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
                   <Icon size={18} />
                 </span>
                 <span className="min-w-0">
                   <span className={`block text-sm font-bold ${on ? 'text-brand-800 dark:text-brand-100' : 'text-slate-800 dark:text-slate-100'}`}>{title}</span>
-                  <span className="mt-0.5 hidden text-xs text-slate-500 dark:text-slate-400 sm:block">{text}</span>
+                  <span className="mt-0.5 hidden text-xs text-slate-600 dark:text-slate-400 sm:block">{text}</span>
                 </span>
               </button>
             );
@@ -449,7 +449,7 @@ export function CreateBill() {
                   placeholder="0"
                   className={`${ui.field} pr-10 !text-2xl font-bold tabular-nums text-brand-700 placeholder:text-slate-300 dark:text-brand-300 dark:placeholder:text-slate-600`}
                 />
-                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-lg font-bold text-slate-400">đ</span>
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-lg font-bold text-slate-500 dark:text-slate-400">đ</span>
               </div>
             </div>
             <div>
@@ -473,10 +473,10 @@ export function CreateBill() {
                 aria-controls="bill-more"
                 className="flex min-h-11 w-full items-center gap-2.5 rounded-xl border-t border-slate-100 pt-3 text-left text-sm font-semibold text-slate-700 dark:border-navy-700 dark:text-slate-200"
               >
-                <Paperclip size={16} className="shrink-0 text-slate-400" />
-                <span className="flex-1">Thêm chi tiết <span className="font-normal text-slate-400">(không bắt buộc)</span></span>
-                <span className="truncate text-xs font-semibold text-brand-600 dark:text-brand-400">{moreText || 'Sự kiện, minh chứng'}</span>
-                <ChevronDown size={16} className={`shrink-0 text-slate-400 transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
+                <Paperclip size={16} className="shrink-0 text-slate-500 dark:text-slate-400" />
+                <span className="flex-1">Thêm chi tiết <span className="font-normal text-slate-500 dark:text-slate-400">(không bắt buộc)</span></span>
+                <span className="truncate text-xs font-semibold text-brand-700 dark:text-brand-400">{moreText || 'Sự kiện, minh chứng'}</span>
+                <ChevronDown size={16} className={`shrink-0 text-slate-500 dark:text-slate-400 transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
               </button>
             )}
             <div id="bill-more" className={`space-y-4 ${wide || moreOpen ? '' : 'hidden'}`}>
@@ -525,7 +525,7 @@ export function CreateBill() {
 
             <label className="relative block">
               <span className="sr-only">Tìm thành viên</span>
-              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
               <input
                 type="search"
                 value={q}
@@ -546,7 +546,7 @@ export function CreateBill() {
                     onClick={() => setSelected((s) => toggleTeam(s, t))}
                     title={t.all ? `Bỏ cả ban ${t.name} khỏi bill` : `Thêm cả ban ${t.name}`}
                     className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
-                      t.all ? 'bg-brand-600 text-white hover:bg-brand-700' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-navy-800 dark:text-slate-300 dark:ring-navy-600 dark:hover:bg-navy-700'
+                      t.all ? 'bg-brand-700 text-white hover:bg-brand-800' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-navy-800 dark:text-slate-300 dark:ring-navy-600 dark:hover:bg-navy-700'
                     }`}
                   >
                     {t.all ? <Check size={12} /> : <Plus size={12} />} Cả ban {t.name}
@@ -578,7 +578,7 @@ export function CreateBill() {
                 </div>
               )}
               {picked.length === 0 ? (
-                <p className="rounded-xl border-[1.5px] border-dashed border-slate-200 px-3 py-3 text-center text-xs text-slate-400 dark:border-navy-600">
+                <p className="rounded-xl border-[1.5px] border-dashed border-slate-200 px-3 py-3 text-center text-xs text-slate-500 dark:text-slate-400 dark:border-navy-600">
                   Tích người ở danh sách dưới, hoặc thêm cả ban
                 </p>
               ) : (
@@ -604,7 +604,7 @@ export function CreateBill() {
                 <span className="font-bold">
                   Thành viên · <span className="tabular-nums">{rest.length}</span>
                 </span>
-                <button type="button" onClick={pickAllShown} disabled={allRestPicked} className="-my-2 py-2 font-bold text-brand-600 hover:underline disabled:opacity-40 dark:text-brand-400">
+                <button type="button" onClick={pickAllShown} disabled={allRestPicked} className="-my-2 py-2 font-bold text-brand-700 hover:underline disabled:opacity-40 dark:text-brand-400">
                   {q.trim() ? 'Chọn tất cả kết quả' : 'Chọn tất cả'}
                 </button>
               </div>
@@ -613,7 +613,7 @@ export function CreateBill() {
                   <MemberRow key={m.memberId} m={m} onToggle={toggle} />
                 ))}
                 {rest.length === 0 && (
-                  <li className="py-6 text-center text-sm text-slate-400">{q.trim() ? 'Không tìm thấy thành viên' : 'Đã chọn tất cả'}</li>
+                  <li className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">{q.trim() ? 'Không tìm thấy thành viên' : 'Đã chọn tất cả'}</li>
                 )}
               </ul>
             </div>
@@ -687,9 +687,9 @@ export function CreateBill() {
             {line ? (
               <p className={`truncate text-sm font-bold ${line.off ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-slate-100'}`}>{line.text}</p>
             ) : (
-              <p className="truncate text-sm text-slate-400">{missing}</p>
+              <p className="truncate text-sm text-slate-500 dark:text-slate-400">{missing}</p>
             )}
-            {line && missing ? <p className="mt-1 truncate text-xs font-semibold text-amber-600 dark:text-amber-400">{missing}</p> : <div className="mt-1">{emailBox}</div>}
+            {line && missing ? <p className="mt-1 truncate text-xs font-semibold text-amber-700 dark:text-amber-400">{missing}</p> : <div className="mt-1">{emailBox}</div>}
           </div>
           <button type="submit" disabled={missing !== null || busy} title={missing ?? undefined} className={`${ui.button.primary} shrink-0 px-5`}>
             {submitText}
@@ -739,7 +739,7 @@ function NeedsBank() {
   return (
     <div className="mx-auto max-w-md pt-6" data-testid="create-bill-locked">
       <section className={`${ui.card} space-y-4 text-center`}>
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-400">
           <Landmark size={22} />
         </span>
         <div className="space-y-1">

@@ -27,7 +27,7 @@ export function MailStyleFields({ value, onChange, club, disabled = false }: { v
               aria-label={`Màu ${c}`}
               disabled={disabled}
               onClick={() => set({ accent: c === DEFAULT_MAIL_ACCENT ? '' : c })}
-              className="flex h-8 w-8 items-center justify-center rounded-full ring-offset-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60 disabled:opacity-50 dark:ring-offset-navy-800"
+              className="flex h-8 w-8 items-center justify-center rounded-full ring-offset-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-50 dark:ring-offset-navy-800"
               style={{ backgroundColor: c }}
             >
               {accent === c && <Check size={16} color="white" />}
