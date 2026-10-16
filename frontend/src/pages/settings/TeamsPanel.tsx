@@ -152,18 +152,15 @@ export function TeamsPanel() {
 
   return (
     <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-slate-200">
-          <UsersRound size={16} /> Ban
-        </h3>
-        <button type="button" onClick={() => setEditing('new')} className={ui.button.primarySm}>
-          <Plus size={16} /> Tạo ban
-        </button>
-      </div>
-      <p className="text-xs text-slate-500 dark:text-slate-400">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
         Ban dùng để phân loại thành viên: gửi thông báo, mời sự kiện, thêm vào dự án và lọc danh sách theo ban. Mỗi người thuộc một ban.
         Ban không cấp quyền nào; quyền chỉ đến từ vai trò.
       </p>
+        <button type="button" onClick={() => setEditing('new')} className={`${ui.button.primarySm} shrink-0`}>
+          <Plus size={16} /> Tạo ban
+        </button>
+      </div>
       {isPending && <Spinner />}
       <ul className="space-y-2">{live.map((t, i) => row(t, i, live))}</ul>
       {archived.length > 0 && (

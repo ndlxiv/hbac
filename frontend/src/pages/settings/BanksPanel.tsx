@@ -51,14 +51,12 @@ export function BanksPanel() {
   return (
     <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-          <Landmark size={16} className="text-brand-600 dark:text-brand-400" /> Ngân hàng ({banks?.length ?? 0})
-        </h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{banks?.length ?? 0} ngân hàng thành viên chọn được khi nhập tài khoản nhận tiền.</p>
         <button
           onClick={() => setEditing('new')}
-          className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+          className={ui.button.primarySm}
         >
-          <Plus size={14} /> Thêm ngân hàng
+          <Plus size={16} /> Thêm ngân hàng
         </button>
       </div>
 

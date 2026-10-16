@@ -53,14 +53,12 @@ export function RolesPanel() {
   return (
     <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-slate-200">
-          <Tag size={16} /> Vai trò &amp; quyền
-        </h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Một người có thể giữ nhiều vai trò; quyền là tất cả quyền của các vai trò đó.</p>
         <button
           onClick={() => setEditing('new')}
-          className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-bold text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60"
+          className={ui.button.primarySm}
         >
-          <Plus size={14} /> Tạo vai trò
+          <Plus size={16} /> Tạo vai trò
         </button>
       </div>
 
