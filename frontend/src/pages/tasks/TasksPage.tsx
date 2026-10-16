@@ -390,10 +390,10 @@ export function TasksPage() {
                       } ${dragged && dragged.status !== s && !accepts(s) ? 'opacity-40' : ''}`}
                     >
                       {/* Stays in view while a long column scrolls (the page scrolls inside <main>, under the app bar). */}
-                      <h3 className="sticky top-0 z-10 -mx-1 flex items-center gap-2 rounded-xl bg-slate-100 px-2.5 pb-2.5 pt-2 text-xs font-bold uppercase tracking-wide text-slate-600 dark:bg-navy-900 dark:text-slate-400">
+                      <h2 className="sticky top-0 z-10 -mx-1 flex items-center gap-2 rounded-xl bg-slate-100 px-2.5 pb-2.5 pt-2 text-xs font-bold uppercase tracking-wide text-slate-600 dark:bg-navy-900 dark:text-slate-400">
                         <span className={`h-2 w-2 rounded-full ${STATUS_DOT[s]}`} /> {TASK_STATUS_LABEL[s]}
                         <span className="ml-auto tabular-nums">{groups[s].length}</span>
-                      </h3>
+                      </h2>
                       <ul className="flex-1 space-y-2">{groups[s].length ? groups[s].map(cardFor) : empty}</ul>
                       {s === 'done' && !archived && olderWork}
                     </section>

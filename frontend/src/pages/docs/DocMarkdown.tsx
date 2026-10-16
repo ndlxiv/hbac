@@ -57,6 +57,11 @@ export function DocMarkdown({ body }: { body: string }) {
                 {children}
               </a>
             ),
+          // A checklist's box says what it shows: done or not (it cannot be ticked here).
+          input: ({ type, checked, disabled }) =>
+            type === 'checkbox' ? (
+              <input type="checkbox" checked={Boolean(checked)} disabled={disabled} readOnly aria-label={checked ? 'Đã xong' : 'Chưa xong'} />
+            ) : null,
           table: ({ children }) => (
             <div className="overflow-x-auto rounded-xl border border-slate-100 dark:border-navy-700">
               <table>{children}</table>

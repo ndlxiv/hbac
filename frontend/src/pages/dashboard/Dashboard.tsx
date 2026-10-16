@@ -134,9 +134,9 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
           </div>
         </div>
         <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm lg:col-span-7 dark:border-navy-700 dark:bg-navy-800" data-testid="by-tag">
-          <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-slate-700 dark:text-slate-200">
+          <h2 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-slate-700 dark:text-slate-200">
             <Tag size={14} className="text-brand-700 dark:text-brand-300" /> Chi theo sự kiện, dự án
-          </h3>
+          </h2>
           {data.byTag.length === 0 ? (
             <p className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">Chưa có bill nào gắn với sự kiện hoặc dự án</p>
           ) : (
@@ -172,9 +172,9 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
 
         <div className="lg:col-span-5">
           <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-            <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-slate-700 dark:text-slate-200">
+            <h2 className="mb-3 flex items-center gap-1.5 text-sm font-bold text-slate-700 dark:text-slate-200">
               <AlertTriangle size={14} className="text-rose-600 dark:text-rose-400" /> Cần nhắc nhở
-            </h3>
+            </h2>
             <div className="max-h-[300px] space-y-2 overflow-y-auto">
               {data.overdueDebts.map((d, i) => (
                 <div

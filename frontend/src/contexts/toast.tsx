@@ -71,7 +71,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div className="sr-only" role="status" aria-live="polite">{said.polite}</div>
       <div className="sr-only" role="alert" aria-live="assertive">{said.alert}</div>
       {/* Topmost layer: feedback raised inside a modal must be visible over it. */}
-      <div className="fixed top-4 left-1/2 z-[140] flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 flex-col gap-2">
+      <section aria-label="Thông báo nhanh" className="fixed top-4 left-1/2 z-[140] flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 flex-col gap-2">
         {toasts.map((t) => {
           const s = TOAST_STYLES[t.type] ?? TOAST_STYLES.info;
           return (
@@ -93,7 +93,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             </div>
           );
         })}
-      </div>
+      </section>
     </ToastContext.Provider>
   );
 }

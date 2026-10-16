@@ -110,7 +110,7 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
   return (
     <div className={`${ui.card} space-y-3`}>
       <div>
-        <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Tác vụ tự động</h3>
+        <h2 className="text-sm font-bold text-slate-700 dark:text-slate-200">Tác vụ tự động</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">Giờ Việt Nam. Hệ thống kiểm tra mỗi giờ, tác vụ chạy một lần mỗi ngày vào giờ đã chọn.</p>
       </div>
 

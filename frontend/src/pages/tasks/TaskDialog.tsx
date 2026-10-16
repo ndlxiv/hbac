@@ -421,14 +421,14 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
   const side = (
     <div className="space-y-5">
       <section>
-        <h4 className={SECTION}>Trạng thái</h4>
+        <h3 className={SECTION}>Trạng thái</h3>
         <span data-testid="task-status" className={`inline-block rounded-lg px-3 py-1 text-sm font-bold ${STATUS_PILL[t.status]}`}>
           {TASK_STATUS_LABEL[t.status]}
         </span>
         {wide && moves}
       </section>
       <section>
-        <h4 className={SECTION}>Chi tiết</h4>
+        <h3 className={SECTION}>Chi tiết</h3>
         <dl className="divide-y divide-slate-100 dark:divide-navy-700/60">
           <Field label="Người được giao">
             <AssigneesField {...inline} project={project}>
@@ -477,7 +477,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
       )}
       {!partial && (
         <section>
-          <h4 className={SECTION}>Mô tả {saving === 'description' && <Loader2 size={13} className="ml-1 inline animate-spin text-brand-700 dark:text-brand-300" />}</h4>
+          <h3 className={SECTION}>Mô tả {saving === 'description' && <Loader2 size={13} className="ml-1 inline animate-spin text-brand-700 dark:text-brand-300" />}</h3>
           <DescriptionField {...inline} />
         </section>
       )}
@@ -487,7 +487,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
 
   const activity = (
     <section>
-      <h4 className={SECTION}>Hoạt động</h4>
+      <h3 className={SECTION}>Hoạt động</h3>
       <ul className="space-y-3">
         {groupActivity(detail.activity).map(({ a, continued }) => (
           <ActivityLine key={a.id} a={a} continued={continued} />

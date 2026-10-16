@@ -182,6 +182,7 @@ export function AppLayout() {
           open wider than it (peek) and then lies over the page instead of pushing it. */}
       <div className={`relative hidden shrink-0 transition-[width] duration-300 ease-in-out md:block ${collapsed ? 'w-[76px]' : 'w-60 lg:w-64'}`}>
       <aside
+        aria-label="Thanh bên"
         onMouseEnter={startPeek}
         onMouseLeave={endPeek}
         onFocus={startPeek}

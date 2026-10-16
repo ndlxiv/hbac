@@ -13,7 +13,7 @@ import { Spinner } from '../../components/ui/Spinner';
 const TONE: Record<ReturnType<typeof rateTone>, string> = {
   good: 'text-emerald-700 dark:text-emerald-400',
   fair: 'text-amber-700 dark:text-amber-400',
-  low: 'text-rose-600 dark:text-rose-400',
+  low: 'text-rose-700 dark:text-rose-400',
   none: 'text-slate-500 dark:text-slate-400',
 };
 

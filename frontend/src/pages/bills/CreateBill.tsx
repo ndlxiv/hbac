@@ -437,7 +437,7 @@ export function CreateBill() {
         {/* 1. What was spent */}
         {show(1) && (
           <section aria-label="Khoản chi" className={`${ui.card} min-w-0 space-y-4`}>
-            <h3 className={ui.sectionTitle}>Khoản chi</h3>
+            <h2 className={ui.sectionTitle}>Khoản chi</h2>
             <div>
               <label htmlFor="bill-amount" className={ui.label}>Số tiền</label>
               <div className="relative">
@@ -512,7 +512,7 @@ export function CreateBill() {
         {kind === 'split' && show(2) && (
           <section aria-label="Chia cho ai" className={`${ui.card} flex min-w-0 flex-col gap-3`}>
             <div className="flex items-center justify-between gap-3">
-              <h3 className={ui.sectionTitle}>Chia cho ai</h3>
+              <h2 className={ui.sectionTitle}>Chia cho ai</h2>
               <div role="radiogroup" aria-label="Cách chia" className="flex shrink-0 rounded-lg bg-slate-100 p-0.5 dark:bg-navy-900">
                 {([
                   [1, 'Chia đều'],
@@ -624,7 +624,7 @@ export function CreateBill() {
 
         {kind === 'reimburse' && wide && (
           <section aria-label="Hoàn ứng" className={`${ui.card} min-w-0 space-y-3`} data-testid="reimburse-note">
-            <h3 className={ui.sectionTitle}>Ai trả</h3>
+            <h2 className={ui.sectionTitle}>Ai trả</h2>
             <p className="flex items-start gap-2.5 rounded-xl bg-amber-50 px-3 py-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
               <HandCoins size={18} className="mt-px shrink-0" />
               <span>Quỹ CLB trả. Sau khi được duyệt, Thủ quỹ chuyển khoản hoàn lại toàn bộ số tiền cho người ứng. Không chia cho thành viên.</span>
@@ -637,7 +637,7 @@ export function CreateBill() {
         {wide && (
           <aside className="sticky top-4 hidden xl:block" aria-label="Tóm tắt">
             <div className={`${ui.card} space-y-4`} data-testid="bill-summary">
-              <h3 className={ui.sectionTitle}>Tóm tắt</h3>
+              <h2 className={ui.sectionTitle}>Tóm tắt</h2>
               <div>
                 <p className="text-2xl font-extrabold tabular-nums text-brand-700 dark:text-brand-300">{amount > 0 ? `${formatVnd(amount)} đ` : '0 đ'}</p>
                 <p className="break-words text-sm text-slate-600 dark:text-slate-300">{desc.trim() || 'Chưa có nội dung'}</p>

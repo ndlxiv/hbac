@@ -66,9 +66,9 @@ export function SettingsTab() {
   if (!open) {
     return (
       <nav aria-label="Mục cài đặt" className={`${ui.page.read} space-y-5`} data-testid="settings-index">
-        {groups.map((g) => (
-          <section key={g.label} aria-labelledby={`settings-g-${g.label}`}>
-            <h2 id={`settings-g-${g.label}`} className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+        {groups.map((g, gi) => (
+          <section key={g.label} aria-labelledby={`settings-g-${gi}`}>
+            <h2 id={`settings-g-${gi}`} className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               {g.label}
             </h2>
             <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:divide-navy-700 dark:border-navy-700 dark:bg-navy-800">

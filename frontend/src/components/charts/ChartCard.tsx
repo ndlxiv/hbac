@@ -23,7 +23,7 @@ export function ChartCard({ title, subtitle, children, table, isFetching = false
     <div className="viz rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">{title}</h3>
+          <h2 className="text-sm font-bold text-slate-700 dark:text-slate-200">{title}</h2>
           {subtitle && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
         </div>
         <button

@@ -96,7 +96,7 @@ function Buttons({ onSave, onCancel, busy }: { onSave: () => void; onCancel: () 
 export function TitleField({ task, editable, patch, saving }: { task: Task; editable: boolean; patch: Patch; saving: Field | null }) {
   const [draft, setDraft] = useState<string | null>(null);
   const cls = 'break-words text-lg font-bold leading-snug text-slate-800 dark:text-slate-100 lg:text-xl';
-  if (!editable) return <h3 className={`mt-1 ${cls}`}>{task.title}</h3>;
+  if (!editable) return <h2 className={`mt-1 ${cls}`}>{task.title}</h2>;
   const commit = async () => {
     const title = (draft ?? '').trim();
     if (!title || title === task.title) return setDraft(null);
@@ -124,12 +124,12 @@ export function TitleField({ task, editable, patch, saving }: { task: Task; edit
     );
   }
   return (
-    <h3 className="mt-1">
+    <h2 className="mt-1">
       <Editable label="Sửa tiêu đề" disabled={saving !== null} onOpen={() => setDraft(task.title)} className={cls}>
         {task.title}
         {saving === 'title' && <Saving />}
       </Editable>
-    </h3>
+    </h2>
   );
 }
 
@@ -373,9 +373,9 @@ export function LinksField({ task, editable, patch, saving }: { task: Task; edit
   if (!editable && task.links.length === 0) return null;
   return (
     <section>
-      <h4 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+      <h3 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
         Link {saving === 'links' && <Saving />}
-      </h4>
+      </h3>
       {task.links.length > 0 && (
         <div className="grid gap-2 sm:grid-cols-2">
           {task.links.map((l, i) => (
