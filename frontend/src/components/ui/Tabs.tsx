@@ -103,13 +103,13 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
               text
             )}
             {count !== undefined && (alert && count > 0 ? (
-              <span className="flex items-center gap-1 tabular-nums text-rose-600 dark:text-rose-400">
+              <span className="flex items-center gap-1 tabular-nums text-rose-700 dark:text-rose-300">
                 <span aria-hidden className="h-2 w-2 rounded-full bg-rose-600" />
                 {count}
                 <span className="sr-only"> cần xử lý</span>
               </span>
             ) : (
-              <span className={`tabular-nums ${on ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'}`}>{count}</span>
+              <span className={`tabular-nums ${on ? 'text-brand-700 dark:text-brand-300' : 'text-slate-600 dark:text-slate-300'}`}>{count}</span>
             ))}
           </button>
         );
