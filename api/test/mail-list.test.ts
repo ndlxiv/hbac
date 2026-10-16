@@ -45,8 +45,11 @@ describe('sanitizeCampaign', () => {
   it('needs a name, keeps the subject on one line', () => {
     expect(() => sanitizeCampaign({ name: ' ' })).toThrow();
     expect(sanitizeCampaign({ name: 'Mời tài trợ', subject: 'Thư\nmời', body: 'x' })).toEqual({
-      name: 'Mời tài trợ', subject: 'Thư mời', body: 'x', style: { accent: '', header: '', footer: '' },
+      name: 'Mời tài trợ', subject: 'Thư mời', body: 'x', style: { accent: '', header: '', footer: '' }, format: 'markdown',
     });
+    // Plan AY: written in HTML when it says so; anything else is the Markdown of before.
+    expect(sanitizeCampaign({ name: 'x', format: 'html' }).format).toBe('html');
+    expect(sanitizeCampaign({ name: 'x', format: '<b>' }).format).toBe('markdown');
   });
 
   it('keeps a frame that is one (Plan AM), and drops what is not', () => {

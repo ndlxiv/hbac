@@ -1,13 +1,14 @@
 import {
   MAX_RECIPIENTS, RECIPIENTS_PAGE, cleanRecipients, detectEmailColumn, detectNameColumn, fillTemplate, parseTable, tableFromRows, vnIso, type ParsedTable,
   type CampaignDetail, type CampaignInput, type CampaignRecipientsPage, type CampaignStatus, type CampaignSummary, type MailPreview, type Me,
-  type RecipientStatus, type RecipientsResult, sanitizeMailStyle, type MailStyle } from '@hbac/contract';
+  type RecipientStatus, type RecipientsResult, sanitizeMailStyle, type MailStyle, mailFormat } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
 import { openMailSession } from '../mail/send';
 import { campaignLayout, compileMailBody, fillMailBody, mailText } from '../mail/render-markdown';
+import { compileHtmlBody, fillHtmlMail, htmlToText, noticeLine } from '../mail/render-html';
 import { readSheet } from '../lib/google';
 
 /**
@@ -35,7 +36,8 @@ const CHUNK = 5;
 export const MAX_FAILS_IN_A_ROW = 5;
 /** Gmail allows 500 recipients a rolling day; a little is kept for reminders and sign-in codes. */
 const DEFAULT_DAILY_BUDGET = 450;
-const LIMITS = { name: 120, subject: 200, body: 100_000, columns: 30, value: 1000 };
+// A designed HTML mail runs longer than Markdown (inline styles on every cell): 200 KB, past Gmail's clip, which the checks warn of.
+const LIMITS = { name: 120, subject: 200, body: 200_000, columns: 30, value: 1000 };
 
 interface CampaignRow {
   id: number;
@@ -44,6 +46,8 @@ interface CampaignRow {
   body: string;
   /** The mail's frame as JSON (Plan AM, migration 0032). */
   style: string | null;
+  /** 'markdown' or 'html' (Plan AY, migration 0035). */
+  format: string;
   columns: string;
   email_column: string;
   status: CampaignStatus;
@@ -85,7 +89,7 @@ export function sanitizeCampaign(input: unknown): CampaignInput {
   if (subject.length > LIMITS.subject) throw badRequest(`Tiêu đề tối đa ${LIMITS.subject} ký tự.`);
   const body = String(d.body ?? '');
   if (body.length > LIMITS.body) throw badRequest('Nội dung quá dài.');
-  return { name, subject, body, style: sanitizeMailStyle(d.style) };
+  return { name, subject, body, style: sanitizeMailStyle(d.style), format: mailFormat(d.format) };
 }
 
 export async function listCampaigns(env: Env): Promise<CampaignSummary[]> {
@@ -99,6 +103,7 @@ export async function getCampaign(env: Env, id: number): Promise<CampaignDetail>
   return {
     ...toSummary(r),
     body: r.body,
+    format: mailFormat(r.format),
     style: styleOf(r.style),
     columns,
     emailColumn: r.email_column,
@@ -154,8 +159,8 @@ export async function listCampaignRecipients(env: Env, id: number, query?: unkno
 
 export async function createCampaign(env: Env, actor: Me, input: unknown): Promise<{ id: number }> {
   const c = sanitizeCampaign(input);
-  const res = await env.DB.prepare('INSERT INTO mail_campaigns (name, subject, body, style, created_by) VALUES (?, ?, ?, ?, ?)')
-    .bind(c.name, c.subject, c.body, JSON.stringify(c.style), Number(actor.memberId)).run();
+  const res = await env.DB.prepare('INSERT INTO mail_campaigns (name, subject, body, style, format, created_by) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(c.name, c.subject, c.body, JSON.stringify(c.style), c.format, Number(actor.memberId)).run();
   await logEvent(env.DB, 'INFO', 'CREATE_CAMPAIGN', c.name, actor.fullName);
   return { id: Number(res.meta.last_row_id) };
 }
@@ -168,8 +173,8 @@ export async function saveCampaign(env: Env, id: number, input: unknown): Promis
   const r = await row(env, id);
   mustBeDraft(r);
   const c = sanitizeCampaign(input);
-  await env.DB.prepare("UPDATE mail_campaigns SET name = ?, subject = ?, body = ?, style = ?, updated_at = datetime('now', '+7 hours') WHERE id = ?")
-    .bind(c.name, c.subject, c.body, JSON.stringify(c.style), id).run();
+  await env.DB.prepare("UPDATE mail_campaigns SET name = ?, subject = ?, body = ?, style = ?, format = ?, updated_at = datetime('now', '+7 hours') WHERE id = ?")
+    .bind(c.name, c.subject, c.body, JSON.stringify(c.style), c.format, id).run();
   return { success: true };
 }
 
@@ -227,11 +232,30 @@ export interface ComposedMail {
   text: string;
 }
 
+/** What a campaign, a template or a form's confirmation is written as, to be sent. */
+export interface MailSource {
+  subject: string;
+  body: string;
+  style?: string | null;
+  format?: string | null;
+}
+
 /**
  * A campaign ready to fill (Plan AD): its Markdown rendered once, each
- * recipient then costs a string replacement instead of a Markdown parse.
+ * recipient then costs a string replacement instead of a Markdown parse. An HTML
+ * body (Plan AY) is made safe once the same way, and sent as written, with only
+ * the line saying why the reader gets it added.
  */
-export function compileCampaign(c: { subject: string; body: string; style?: string | null }, ctx: MailContext): (fields: Record<string, string>) => ComposedMail {
+export function compileCampaign(c: MailSource, ctx: MailContext): (fields: Record<string, string>) => ComposedMail {
+  const subjectOf = (fields: Record<string, string>) => fillTemplate(c.subject, fields).replace(/[\r\n]+/g, ' ').slice(0, 250) || ctx.club;
+  if (mailFormat(c.format) === 'html') {
+    const html = compileHtmlBody(c.body, ctx.base);
+    const notice = noticeLine(ctx.club, ctx.contact);
+    return (fields) => {
+      const out = fillHtmlMail(html, fields, notice, ctx.base);
+      return { subject: subjectOf(fields), html: out, text: htmlToText(out) };
+    };
+  }
   const body = compileMailBody(c.body, ctx.base);
   const style = styleOf(c.style);
   return (fields) => ({
@@ -251,7 +275,7 @@ export function styleOf(raw: string | null | undefined): MailStyle {
   }
 }
 
-export function composeCampaignMail(c: { subject: string; body: string; style?: string | null }, fields: Record<string, string>, ctx: MailContext): ComposedMail {
+export function composeCampaignMail(c: MailSource, fields: Record<string, string>, ctx: MailContext): ComposedMail {
   return compileCampaign(c, ctx)(fields);
 }
 
@@ -363,8 +387,8 @@ export async function duplicateCampaign(env: Env, actor: Me, id: number): Promis
   const name = `${r.name.slice(0, 105)} (bản sao)`;
   // One transaction: the copy's recipients land with it or not at all.
   const [created] = await env.DB.batch<{ id: number }>([
-    env.DB.prepare('INSERT INTO mail_campaigns (name, subject, body, style, columns, email_column, created_by) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id')
-      .bind(name, r.subject, r.body, r.style ?? '{}', r.columns, r.email_column, Number(actor.memberId)),
+    env.DB.prepare('INSERT INTO mail_campaigns (name, subject, body, style, format, columns, email_column, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
+      .bind(name, r.subject, r.body, r.style ?? '{}', mailFormat(r.format), r.columns, r.email_column, Number(actor.memberId)),
     env.DB.prepare('INSERT INTO mail_recipients (campaign_id, email, fields) SELECT last_insert_rowid(), email, fields FROM mail_recipients WHERE campaign_id = ? ORDER BY id')
       .bind(id),
   ]);
@@ -492,7 +516,9 @@ export async function drainQueue(
         try {
           if (q.campaign_id) {
             if (!campaigns.has(q.campaign_id)) {
-              const c = await env.DB.prepare('SELECT subject, body FROM mail_campaigns WHERE id = ?').bind(q.campaign_id).first<{ subject: string; body: string }>();
+              // The frame and the format too: the queue had read subject and body only, so a campaign's own
+              // colours and lines showed in its preview and test but not in what was sent (fixed 16/10/2026).
+              const c = await env.DB.prepare('SELECT subject, body, style, format FROM mail_campaigns WHERE id = ?').bind(q.campaign_id).first<MailSource>();
               campaigns.set(q.campaign_id, c ? compileCampaign(c, ctx) : null);
             }
             mail = campaigns.get(q.campaign_id)?.(JSON.parse(q.fields) as Record<string, string>) ?? null;

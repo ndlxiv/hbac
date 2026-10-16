@@ -48,7 +48,7 @@ export function GoogleBanner() {
 }
 
 const EMPTY: MailFormInput = {
-  name: '', sheetUrl: '', emailColumn: '', nameColumn: '', confirmEnabled: true, confirmSubject: '', confirmBody: '', notifyEmails: [], enabled: true, dailyCap: 200,
+  name: '', sheetUrl: '', emailColumn: '', nameColumn: '', confirmEnabled: true, confirmSubject: '', confirmBody: '', confirmFormat: 'markdown', notifyEmails: [], enabled: true, dailyCap: 200,
 };
 
 function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => void }) {

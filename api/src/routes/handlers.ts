@@ -7,7 +7,7 @@ import { sanitizeSettings } from '../domain/settings';
 import type { Env } from '../env';
 import { verifyHuman } from '../lib/turnstile';
 import { getLiveTicket } from '../domain/live';
-import { createMailTemplate, deleteMailTemplate, listMailTemplates, updateMailTemplate } from '../domain/mail-templates';
+import { checkMailHtml, convertMailToHtml, createMailTemplate, deleteMailTemplate, listMailTemplates, updateMailTemplate } from '../domain/mail-templates';
 import { archiveTeam, createTeam, deleteTeam, setMembersTeam, updateTeam } from '../domain/teams';
 import { changePassword, login, requestPasswordCode, setPasswordWithCode } from '../domain/auth';
 import { removeMyAvatar, setMyAvatar } from '../domain/avatars';
@@ -115,6 +115,8 @@ export const handlers: Record<ActionName, Handler> = {
   testGoogleSheet: (env, _m, [url]) => testGoogleSheet(env, url),
   checkSheet: (env, _m, [url]) => checkSheet(env, url),
   setCampaignRecipientsFromSheet: (env, _m, [id, url, column]) => setCampaignRecipientsFromSheet(env, Number(id), url, column),
+  checkMailHtml: (env, _m, [html]) => checkMailHtml(env, html),
+  convertMailToHtml: (env, _m, [data]) => convertMailToHtml(env, data),
   listMailTemplates: (env) => listMailTemplates(env),
   createMailTemplate: (env, m, [data]) => createMailTemplate(env, must(m), data),
   updateMailTemplate: (env, m, [id, data]) => updateMailTemplate(env, must(m), Number(id), data),

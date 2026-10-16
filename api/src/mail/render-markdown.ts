@@ -150,7 +150,7 @@ export function mailText(markdown: string, fields: Record<string, string>, club:
  * signature, an address; Plan AM), and always why the reader gets it. Every
  * piece of the frame is text, escaped; the colour is checked by sanitizeMailStyle.
  */
-export function campaignLayout(bodyHtml: string, club: string, contact: string, style: MailStyle = sanitizeMailStyle({})): string {
+export function campaignLayout(bodyHtml: string, club: string, contact: string, style: MailStyle = sanitizeMailStyle({}), notice = true): string {
   const accent = style.accent || DEFAULT_MAIL_ACCENT;
   const top = style.header || club;
   const own = style.footer ? `<div style="margin-bottom:8px;color:#64748b;">${escapeHtml(style.footer).replace(/\n/g, '<br>')}</div>` : '';
@@ -159,7 +159,7 @@ export function campaignLayout(bodyHtml: string, club: string, contact: string, 
   <div style="background-color:${accent};padding:14px 24px;color:#ffffff;font-weight:bold;font-size:15px;">${escapeHtml(top)}</div>
   <div style="padding:24px 28px;font-size:15px;">${bodyHtml.replace(/HBACACCENT/g, accent)}</div>
   <div style="background-color:#f8fafc;padding:14px 24px;font-size:12px;color:#94a3b8;">
-    ${own}Bạn nhận mail này từ ${escapeHtml(club)}${contact ? `. Liên hệ: ${escapeHtml(contact)}` : ''}.
+    ${own}${notice ? `Bạn nhận mail này từ ${escapeHtml(club)}${contact ? `. Liên hệ: ${escapeHtml(contact)}` : ''}.` : ''}
   </div>
 </div>`.trim();
 }

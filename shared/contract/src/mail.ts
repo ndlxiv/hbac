@@ -21,6 +21,8 @@ export interface CampaignSummary {
 
 export interface CampaignDetail extends CampaignSummary {
   body: string;
+  /** How the body is written (Plan AY). */
+  format: MailFormat;
   style: MailStyle;
   columns: string[];
   emailColumn: string;
@@ -65,10 +67,22 @@ export function detectNameColumn(columns: string[], emailColumn = ''): string {
   return columns.find((c) => c !== emailColumn && /(họ\s*(và\s*)?tên|^tên|full\s*name|^name|tên người)/i.test(c.trim())) ?? '';
 }
 
+/**
+ * How a mail's body is written (Plan AY, 16/10/2026): free HTML, the whole mail as
+ * the reader sees it (the default for anything new on the mail screen), or Markdown
+ * set in the club's frame (everything written before).
+ */
+export type MailFormat = 'markdown' | 'html';
+
+/** A format as stored and used: anything but 'html' is the Markdown of before. */
+export const mailFormat = (raw: unknown): MailFormat => (raw === 'html' ? 'html' : 'markdown');
+
 export interface CampaignInput {
   name: string;
   subject: string;
   body: string;
+  /** Absent: Markdown, as every caller sent before Plan AY. */
+  format?: MailFormat;
   /** The mail's frame (Plan AM); absent or empty fields keep the defaults. */
   style?: MailStyle;
 }
@@ -108,12 +122,67 @@ export interface MailTemplate {
   name: string;
   subject: string;
   body: string;
+  format: MailFormat;
   style: MailStyle;
   /** ISO instant. */
   updatedAt: string;
 }
 
 export type MailTemplateInput = CampaignInput;
+
+/** An HTML body as it will be sent (Plan AY): made safe, what was taken out, its size. */
+export interface MailHtmlCheck {
+  html: string;
+  /** What the sanitizer took out, in words ("thẻ script × 1"). */
+  removed: string[];
+  /** The sent HTML's size in bytes: Gmail clips a mail past about 102 KB. */
+  bytes: number;
+}
+
+/** Past this a mail is clipped in Gmail ("[Message clipped]"). */
+export const MAIL_CLIP_BYTES = 102_000;
+
+/**
+ * Where a new HTML mail starts (Plan AY): the club's frame, as the Markdown mails
+ * have it, written out in HTML so every part of it can be changed. Tables and
+ * inline styles, as mail apps want them. The line saying why the reader gets the
+ * mail is added when sending, so it is not here.
+ */
+export function starterMailHtml(club: string, accent: string = DEFAULT_MAIL_ACCENT): string {
+  const name = String(club || 'HBAC').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+  return `<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${name}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f1f5f9;">
+  <tr>
+    <td align="center" style="padding:24px 12px;">
+      <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#ffffff;border-radius:12px;overflow:hidden;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;color:#334155;">
+        <tr>
+          <td style="background-color:${accent};padding:16px 24px;color:#ffffff;font-size:16px;font-weight:bold;">${name}</td>
+        </tr>
+        <tr>
+          <td style="padding:24px 28px;font-size:15px;line-height:1.6;">
+            <p style="margin:0 0 12px;">Xin chào {{Họ tên}},</p>
+            <p style="margin:0 0 12px;">Nội dung mail viết ở đây.</p>
+            <p style="margin:20px 0;">
+              <a href="https://hbac.io.vn" style="display:inline-block;background-color:${accent};color:#ffffff;text-decoration:none;font-weight:bold;padding:10px 20px;border-radius:8px;">Tìm hiểu thêm</a>
+            </p>
+            <p style="margin:0;">Trân trọng,<br>${name}</p>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>
+`;
+}
 
 export interface RecipientsResult {
   total: number;
@@ -252,6 +321,8 @@ export interface MailForm {
   confirmEnabled: boolean;
   confirmSubject: string;
   confirmBody: string;
+  /** How the confirmation's body is written (Plan AY). */
+  confirmFormat: MailFormat;
   /** Organisers told of each new answer; empty = nobody. */
   notifyEmails: string[];
   enabled: boolean;
@@ -264,7 +335,7 @@ export interface MailForm {
   createdByName: string;
 }
 
-export type MailFormInput = Pick<MailForm, 'name' | 'sheetUrl' | 'emailColumn' | 'nameColumn' | 'confirmEnabled' | 'confirmSubject' | 'confirmBody' | 'notifyEmails' | 'enabled' | 'dailyCap'>;
+export type MailFormInput = Pick<MailForm, 'name' | 'sheetUrl' | 'emailColumn' | 'nameColumn' | 'confirmEnabled' | 'confirmSubject' | 'confirmBody' | 'confirmFormat' | 'notifyEmails' | 'enabled' | 'dailyCap'>;
 
 export interface SheetCheck {
   title: string;
