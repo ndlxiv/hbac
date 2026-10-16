@@ -251,18 +251,22 @@ export function TasksPage() {
     // 1024 px page were 247 px wide on every screen.
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-          <SquareKanban size={20} className="text-brand-700 dark:text-brand-400" /> Công việc
-          {/* Green: others' changes show the moment they are made. Grey: reconnecting, the board refreshes every 15 s meanwhile. */}
+        {/* The shell's header names the screen. Green: others' changes show the moment they
+            are made; grey: reconnecting, the board refreshes by itself meanwhile. Said in words
+            too, not by colour alone (WCAG 1.4.1). */}
+        <p className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400" aria-live="polite">
           {!isPending && (
-            <span
-              data-testid="tasks-live"
-              data-live={live}
-              title={live ? 'Cập nhật tức thì' : 'Đang kết nối lại, bảng vẫn tự cập nhật mỗi 15 giây'}
-              className={`h-2 w-2 rounded-full ${live ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-navy-600'}`}
-            />
+            <>
+              <span
+                data-testid="tasks-live"
+                data-live={live}
+                aria-hidden
+                className={`h-2 w-2 rounded-full ${live ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-navy-600'}`}
+              />
+              {live ? 'Cập nhật tức thì' : 'Đang kết nối lại, bảng vẫn tự cập nhật'}
+            </>
           )}
-        </h2>
+        </p>
         <div className="flex items-center gap-2">
           {!isPending && <TaskSearch value={q} onChange={setQ} />}
           {can('projects.create') && (

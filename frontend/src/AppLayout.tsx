@@ -1,6 +1,6 @@
 import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, User, X } from 'lucide-react';
 import { legacyPath } from '@hbac/contract';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AppSkeleton } from './components/AppSkeleton';
 import { LiveChannel } from './contexts/live';
@@ -15,6 +15,7 @@ import { useMyProfile, usePendingCounts, usePrefetchTasks } from './services/que
 import { prefetchMemberArea } from './routes/lazy-pages';
 import * as ui from './components/ui/styles';
 import { useModal } from './hooks/use-modal';
+import { PageTitleContext } from './components/ui/PageHeader';
 
 /** The phone bar's four slots around "+", in order of preference among what the member can see. */
 const BAR_ORDER: NavItem['key'][] = ['portal', 'tasks', 'approvals', 'dashboard', 'events'];
@@ -101,6 +102,30 @@ export function AppLayout() {
 
   // Auth is handled by RequireAuth above this layout; by the time we render,
   // a token exists. A missing profile only means the payload is still loading.
+  // The screen's name: in the header, the tab title and the page's one h1 (UX audit,
+  // 17/10/2026: 37 of 39 screens were all "HBAC Hub" in the tab). A layout effect, so a
+  // screen naming itself more precisely (a document's title) still wins, after it.
+  const screenTitle = auth.member ? titleFor(location.pathname, navFor(auth.can, auth.isAlumni)) : null;
+  useLayoutEffect(() => {
+    if (screenTitle) document.title = `${screenTitle} · HBAC Hub`;
+  }, [screenTitle, location.pathname]);
+
+  // Moving to another screen puts focus at the start of its content, as a page load
+  // would: a screen reader hears the new screen, and PageDown or Space scroll it
+  // (the member area scrolls inside <main>, which nothing focused before).
+  const mainRef = useRef<HTMLElement>(null);
+  const hasMember = Boolean(auth.member);
+  const mounted = useRef(false);
+  useEffect(() => {
+    if (!hasMember) return;
+    const first = !mounted.current;
+    mounted.current = true;
+    // A dialog opened by the address (a task, a bill) takes focus itself.
+    if (document.querySelector('[aria-modal="true"]')) return;
+    if (first && document.activeElement && document.activeElement !== document.body) return;
+    mainRef.current?.focus({ preventScroll: true });
+  }, [location.pathname, hasMember]);
+
   if (!auth.member) return <AppSkeleton />;
 
   const { can, isAdministrator } = auth;
@@ -114,7 +139,7 @@ export function AppLayout() {
   // What the sidebar says you are: your first role, or plain member.
   const roleLabel = auth.member.roles?.[0]?.name ?? 'Thành viên';
 
-  const activeLabel = visibleNav.find((i) => location.pathname.startsWith(i.path))?.label ?? 'HBAC';
+  const activeLabel = screenTitle ?? 'HBAC Hub';
 
   /**
    * Dot on Duyệt: the work waiting on the viewer, the same counts as the red dots
@@ -141,6 +166,17 @@ export function AppLayout() {
   return (
     <LiveChannel>
     <div className="h-app flex overflow-hidden bg-slate-50 dark:bg-navy-950">
+      {/* Skip the menu (WCAG 2.4.1): the first stop of the keyboard, shown only when focused. */}
+      <a
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          mainRef.current?.focus();
+        }}
+        className="sr-only z-[200] rounded-xl bg-brand-700 px-4 py-3 text-sm font-bold text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+      >
+        Bỏ qua tới nội dung
+      </a>
       {/* ===== Desktop sidebar ===== */}
       {/* The outer box holds the sidebar's place in the layout; the sidebar itself can
           open wider than it (peek) and then lies over the page instead of pushing it. */}
@@ -276,10 +312,12 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className={`flex-1 overflow-y-auto ${actionScreen ? '' : 'pb-28 md:pb-10'}`}>
+        <main id="main" ref={mainRef} tabIndex={-1} className={`flex-1 overflow-y-auto focus:outline-none ${actionScreen ? '' : 'pb-28 md:pb-10'}`}>
           {/* key on the path so the fade replays on navigation. */}
           <div key={location.pathname} className={`tab-fade mx-auto w-full px-4 py-4 md:py-6 ${fullWidth ? 'md:px-6' : 'max-w-screen-2xl md:px-8'}`}>
-            <Outlet />
+            <PageTitleContext.Provider value={activeLabel}>
+              <Outlet />
+            </PageTitleContext.Provider>
           </div>
         </main>
       </div>
@@ -375,4 +413,14 @@ export function AppLayout() {
     </div>
     </LiveChannel>
   );
+}
+
+/** Screens outside the menu, named all the same (a member's profile had "HBAC" as its title). */
+const EXTRA_TITLES: Array<[RegExp, string]> = [
+  [/^\/members\/\d+/, 'Hồ sơ thành viên'],
+  [/^\/generations\/new/, 'Chuyển gen'],
+];
+
+function titleFor(path: string, nav: NavItem[]): string {
+  return nav.find((i) => path.startsWith(i.path))?.label ?? EXTRA_TITLES.find(([re]) => re.test(path))?.[1] ?? 'HBAC Hub';
 }

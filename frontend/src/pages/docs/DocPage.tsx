@@ -41,7 +41,7 @@ export function DocPage() {
   const { data: doc, isPending, isError } = useDoc(slug);
   const { data: roles } = useRoles();
   const toc = useMemo(() => outline(doc?.body ?? ''), [doc?.body]);
-  useDocumentTitle(doc?.title ?? 'Tài liệu');
+  useDocumentTitle(doc ? `${doc.title} · Tài liệu · HBAC Hub` : null);
 
   const back = (
     <Link to="/docs" className="-my-2 inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-slate-500 hover:text-brand-600 dark:text-slate-400">
@@ -86,7 +86,7 @@ export function DocPage() {
                 </span>
               )}
             </div>
-            <h1 className="text-2xl font-extrabold leading-tight text-slate-900 dark:text-white">{doc.title}</h1>
+            <h2 className="text-2xl font-extrabold leading-tight text-slate-900 dark:text-white">{doc.title}</h2>
             {doc.summary && <p className="text-slate-500 dark:text-slate-400">{doc.summary}</p>}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-navy-700">
               <p className="text-xs text-slate-500 dark:text-slate-400">

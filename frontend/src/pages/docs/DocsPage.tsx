@@ -22,7 +22,6 @@ const isCategory = (s: string | null): s is DocCategory => DOC_CATEGORIES.includ
 
 /** "Tài liệu": the club's processes, forms, guides and rules (Plan S). */
 export function DocsPage() {
-  useDocumentTitle('Tài liệu');
   const { can } = useAuth();
   const [params, setParams] = useSearchParams();
   const category = isCategory(params.get('category')) ? (params.get('category') as DocCategory) : 'all';
@@ -56,16 +55,13 @@ export function DocsPage() {
 
   return (
     <div className={`${ui.page.manage} space-y-4`} data-testid="docs-page">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-          <BookMarked size={20} className="text-brand-700 dark:text-brand-400" /> Tài liệu
-        </h2>
-        {can('docs.manage') && (
+      {can('docs.manage') && (
+        <div className="flex justify-end">
           <Link to="/docs/new" className={ui.button.primarySm}>
             <Plus size={16} /> Tài liệu mới
           </Link>
-        )}
-      </div>
+        </div>
+      )}
 
       <div className="relative">
         <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
