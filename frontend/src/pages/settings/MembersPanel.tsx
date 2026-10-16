@@ -1,6 +1,6 @@
 import { friendlyError, isEmail, type ImportMembersResult, type Member } from '@hbac/contract';
 import {
-  ArrowDown, ArrowUp, CheckCircle, FileText, FileUp, GraduationCap, KeyRound, Loader2, MoreVertical, Search, ShieldCheck, Tag, User, Users,
+  ArrowDown, ArrowUp, CheckCircle, FileText, FileUp, GraduationCap, KeyRound, Loader2, MoreVertical, Search, ShieldCheck, Tag, User, UserPlus, Users,
   XCircle,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -125,6 +125,7 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [addBusy, setAddBusy] = useState(false);
   const [newMember, setNewMember] = useState({ fullName: '', email: '' });
+  const [adding, setAdding] = useState(false);
   const [actionMember, setActionMember] = useState<Member | null>(null);
   const [rolesFor, setRolesFor] = useState<Member | null>(null);
   const [leaving, setLeaving] = useState<Member | null>(null);
@@ -251,39 +252,61 @@ export function MembersPanel({ members, onMembersChanged }: Props) {
 
   return (
     <div className={`space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-slate-200">
-          <Users size={16} /> Thành viên &amp; phân quyền
-        </h3>
-        <button type="button" onClick={() => setImporting(true)} className={ui.button.secondarySm} data-testid="import-open">
+      {/* The section's own actions first (the section title above already names it). */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setAdding((v) => !v)}
+          aria-expanded={adding}
+          aria-controls="member-add"
+          className={`${ui.button.primarySm} flex-1 sm:flex-none`}
+        >
+          <UserPlus size={16} /> Thêm thành viên
+        </button>
+        <button type="button" onClick={() => setImporting(true)} className={`${ui.button.secondarySm} flex-1 sm:flex-none`} data-testid="import-open">
           <FileUp size={16} /> Nhập từ file CSV
         </button>
       </div>
 
       {/* Add member: name + email only. Bank details are the member's own to fill in. */}
-      <div className="grid gap-2 rounded-xl bg-slate-50 p-3 dark:bg-navy-900 sm:grid-cols-[1fr_1fr_auto]">
-        <input
-          value={newMember.fullName}
-          onChange={(e) => setNewMember({ ...newMember, fullName: e.target.value })}
-          placeholder="Họ tên"
-          aria-label="Họ tên thành viên mới"
-          className={ui.field}
-        />
-        <input
-          value={newMember.email}
-          onChange={(e) => setNewMember({ ...newMember, email: e.target.value })}
-          placeholder="Email"
-          aria-label="Email thành viên mới"
-          className={ui.field}
-        />
-        <button onClick={() => void handleAddMember()} disabled={addBusy} className={ui.button.primary}>
-          {addBusy ? <Loader2 size={16} className="animate-spin" /> : <User size={16} />} Thêm
-        </button>
-      </div>
+      {adding && (
+        <form
+          id="member-add"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleAddMember();
+          }}
+          className="grid gap-3 rounded-xl bg-slate-50 p-3 dark:bg-navy-900 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+        >
+          <label className="block">
+            <span className={ui.label}>Họ tên</span>
+            <input
+              value={newMember.fullName}
+              onChange={(e) => setNewMember({ ...newMember, fullName: e.target.value })}
+              autoComplete="off"
+              autoFocus
+              className={ui.field}
+            />
+          </label>
+          <label className="block">
+            <span className={ui.label}>Email</span>
+            <input
+              type="email"
+              value={newMember.email}
+              onChange={(e) => setNewMember({ ...newMember, email: e.target.value })}
+              autoComplete="off"
+              className={ui.field}
+            />
+          </label>
+          <button type="submit" disabled={addBusy} className={ui.button.primary}>
+            {addBusy ? <Loader2 size={16} className="animate-spin" /> : <User size={16} />} Thêm
+          </button>
+        </form>
+      )}
 
       {/* Filters and sort. */}
-      <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
-        <label className="relative block sm:col-span-3 lg:col-span-1">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]">
+        <label className="relative col-span-2 block sm:col-span-4 xl:col-span-1">
           <span className="sr-only">Tìm thành viên</span>
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input value={query.q} onChange={(e) => setQuery({ q: e.target.value })} placeholder="Tìm tên hoặc email" className={`${ui.field} pl-9 pr-3`} />
