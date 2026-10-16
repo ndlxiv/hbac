@@ -132,7 +132,7 @@ navigates itself.
 
 Page paths are English: `/`, `/news`, `/news/pages/:n`, `/news/:slug`, `/hbaac`, `/join`, `/login`, and in
 the member area `/portal`, `/create-bill`, `/approvals`, `/notifications`, `/dashboard` (Thống kê),
-`/posts`, `/settings` (the site copy editor is its tab `?tab=site`; `/site-content` redirects there), `/dashboard`, `/logs`, `/events`, `/tasks`, `/docs`. Landing anchors
+`/posts`, `/settings` (grouped sections, `?tab=` names one: a column of them beside the open one from lg, on a phone `/settings` is the list and each section opens on its own screen, Plan BA; the site copy editor is `?tab=site`, `/site-content` redirects there), `/dashboard`, `/logs`, `/events`, `/tasks`, `/docs`. Landing anchors
 are `#about #activities #news #contact` (`#join` now redirects to `/join`); the news filter is
 `/news?category=news|announcements|events`.
 

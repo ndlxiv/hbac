@@ -16,14 +16,45 @@
   flag previously made unrelated buttons spin. Keep a busy id (`roleBusyId`,
   `payBusy`, …) when several rows can act independently.
 
+## Accessibility (Plan BA, 17/10/2026, WCAG 2.2 AA)
+
+An independent audit against WCAG 2.2 and the WAI-ARIA patterns found 1,043 contrast
+failures and dialogs that let the keyboard wander; these hold what fixed them. axe found
+nothing on the 39 member screens afterwards.
+
+- **Contrast.** Text on white or light grey is `slate-500` at the lightest (4.8:1), never
+  `slate-400` (2.6:1); in dark mode `slate-400`. Text and buttons in colour are a 700
+  (`brand-700`, `emerald-700`, `amber-700`, `rose-700`; white on `brand-600` is 4.1:1).
+  On a grey bar (`bg-slate-100`) unselected words are `slate-600`.
+- **Focus.** Rings are solid: `focus-visible:ring-2 ring-brand-600 dark:ring-brand-400`
+  (fields: border and `ring-1` in `brand-600`). A ring at 60 % opacity was 1.9:1.
+- **Dialogs use `useModal`** (`hooks/use-modal.ts`): `const ref = useModal<HTMLDivElement>(onClose, open?)`
+  on the element with `role="dialog" aria-modal="true"`. Focus moves in (`data-autofocus`
+  picks where), Tab stays inside, Esc closes the top one only, focus returns to the opener.
+  A confirmation of something that cannot be undone starts on Hủy. An Esc that something
+  inside handles (an inline edit, a menu) calls `preventDefault` or `stopPropagation`.
+- **Never put a `transform` animation on a wrapper of the page**: it becomes the box every
+  `position: fixed` dialog inside is placed in (a task opened from its link sat at the foot
+  of the board, CLS 1.0). `.tab-fade` is opacity only.
+- **One h1 per screen, the shell's.** `AppLayout` names the screen (header h1 and the tab
+  title "X · HBAC Hub"); `PageHeader` drops a title equal to it. Card titles under it are h2,
+  a dialog's title h2 and its sections h3.
+- **Tabs** (`components/ui/Tabs`) are one Tab stop, arrows and Home/End move; a bar wider
+  than the screen fades where tabs hide. **The ⋯ menu** opens on its first item and moves
+  with the arrows.
+- **Every field has a label tied to it** (`htmlFor`/`id` or wrapping); a placeholder is an
+  example, never the label. Errors that stop a form show in the form (`role="alert"`), not
+  only in a toast; error toasts stay 10 s.
+- **A list still loading says so**, never "no members".
+
 ## Shared styles (Plan Q, 28/09/2026)
 
 - **Fields, labels, buttons, cards and dropdown panels come from
   `components/ui/styles.ts`** (`ui.field`, `ui.fieldBox` for a field with its own
   width, `ui.label`, `ui.button.primary` …, `ui.iconButton`, `ui.card`, `ui.popover`).
   Do not declare a local `FIELD`/`INPUT` string: that is how 10 kinds of input crept in.
-- Sizes: fields about 42px, buttons 44px (`min-h-11`), 36px only in toolbars; text
-  14px, labels 12px.
+- Sizes: fields about 42px, buttons 44px (`min-h-11`), 36px only in toolbars (40px on a
+  phone: `primarySm`, `secondarySm`, `iconButton`); text 14px, labels 12px.
 - **Checkboxes and radios are drawn in `index.css`** (18px, brand colour, dark
   variant). Put no size or colour classes on them: without `@tailwindcss/forms`
   such classes did nothing, and `h-4 w-4` would now shrink the drawn box.

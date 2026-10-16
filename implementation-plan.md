@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan BA:** Soát và sửa UI/UX mọi màn theo chuẩn hiện hành (WCAG 2.2 AA, các design system lớn); Cài đặt chia nhóm, menu dọc trên máy tính, danh sách từng mục trên điện thoại (yêu cầu 17/10/2026 qua /goal, ĐANG LÀM, nhánh `feat/ux-audit`)
+- **Plan BA:** Soát và sửa UI/UX mọi màn theo chuẩn hiện hành (WCAG 2.2 AA, các design system lớn); Cài đặt chia nhóm, menu dọc trên máy tính, danh sách từng mục trên điện thoại (yêu cầu 17/10/2026 qua /goal, ĐÃ LÀM 14 mục, mỗi mục một commit, nhánh `feat/ux-audit`, lên staging 17/10; axe không còn lỗi trên 39 màn thành viên)
 - **Plan AZ:** Gửi mail chỉ còn HTML, đợt gửi đi từ mẫu đã dựng, sửa nhanh ngay trên mail khi soạn (yêu cầu 17/10/2026, CHỜ DUYỆT)
 - **Plan AY:** Mẫu mail và đợt gửi soạn bằng HTML tự do, không bị gò vào khung Markdown hiện tại (yêu cầu 16/10/2026, HTML là mặc định ở màn Gửi mail; anh duyệt, ĐÃ LÀM, nhánh `feat/mail-html`, migration 0035)
 - **Plan AX:** Thiết kế lại màn Tạo bill: đẹp và dễ dùng hơn, trên điện thoại làm từng bước (yêu cầu 02/10/2026; làm theo cả 3 đề xuất trong mục tiêu anh giao (/goal), ĐÃ LÀM, lên staging)
@@ -56,6 +56,36 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+
+# Plan BA: Soát và sửa UI/UX mọi màn theo chuẩn (ĐÃ LÀM)
+
+Anh giao 17/10/2026 qua /goal: một agent độc lập soát UI/UX mọi màn theo chuẩn hiện hành (trước hết tìm hiểu chuẩn bố cục), rồi sửa hết, sắp xếp lại bố cục và cách chuyển tab trong Cài đặt, tối ưu cả điện thoại lẫn laptop.
+
+**Agent soát** (đọc chuẩn WCAG 2.2 AA, WAI-ARIA APG, Material 3, Apple HIG, Atlassian, GOV.UK, Polaris, Carbon, Core Web Vitals; đo 46 đường dẫn × 7 khổ, sáng và tối, axe-core): 10 Phải sửa, 18 Nên sửa, 17 Có thể cải thiện.
+
+**Đã sửa** (mỗi mục một commit, `UX 1`–`UX 14`):
+
+1. Cài đặt chia nhóm (Cá nhân, Câu lạc bộ, Trang công khai, Hệ thống): máy tính có cột mục bên trái, điện thoại là danh sách, mỗi mục mở màn riêng có nút quay lại; mỗi mục có tiêu đề và một dòng nói nó chứa gì.
+2. Thành viên trong Cài đặt: nút của mục lên đầu, ô thêm người mở khi bấm (có nhãn), bộ lọc hai cột trên điện thoại; dạng thẻ (hai cột từ lg) tới 2xl.
+3. Vai trò, Ban, Ngân hàng không lặp tiêu đề mục.
+4. Tương phản: chữ phụ `slate-500`, nút `brand-700`, màu trạng thái đậm hơn, tab chưa chọn `slate-600`, vòng focus đặc (1.043 lỗi còn 0).
+5. Mọi hộp thoại giữ bàn phím (`useModal`): focus vào trong, Tab không thoát, Esc đóng hộp trên cùng, trả focus; xác nhận xoá bắt đầu ở Hủy; menu ⋯ theo mẫu APG.
+6. Khung app: mỗi màn một h1 và tên tab trình duyệt riêng, link bỏ qua menu, focus vào nội dung khi đổi màn (cuộn bằng phím được).
+7. Tabs dùng phím mũi tên, Home/End; thanh tab dài mờ ở phía còn tab.
+8. Thông báo đọc được bằng trình đọc màn hình, lỗi giữ 10 giây; lỗi đăng nhập hiện ngay trong form.
+9. Ô nhập có nhãn gắn đúng (Tài khoản, link ảnh bìa), một màu nút chính; wizard chuyển gen nói tên bước trên điện thoại và vì sao chưa sang bước được.
+10. Task mở từ link không nhảy (hiệu ứng chuyển trang dùng transform làm hộp thoại đứng sai chỗ; CLS 1,75 còn 0,04), danh sách đang tải không báo rỗng.
+11. Vùng chạm 16 px nâng lên 32 px; Nhật ký bằng tiếng Việt; ngày dd/mm/yyyy; nút Từ chối không nổi như nút chính.
+12. Điện thoại: Thống kê thành viên dạng thẻ, số liệu Quỹ vừa 320 px, Bài viết giữ tiêu đề, Sự kiện giữ tên, Mục lục tài liệu rõ là nút mở, dòng chữ tối đa 68 ký tự.
+13. Nút nhỏ 40 px trên điện thoại; Tạo bill nói bước nào chưa xong khi bị đưa về.
+14. Thứ tự tiêu đề, ô checklist có tên, landmark có tên.
+
+Ngân sách trang đầu nâng từ 139 lên 141 KB gz (thêm 1,6 KB, ghi ở `docs/performance.md`). Quy ước mới ở `.claude/rules/ui-conventions.md` mục Accessibility.
+
+**Chưa làm (để sau, mức Có thể cải thiện):** chữ 11 px ở nhãn và huy hiệu (vẫn trong quy ước), sidebar chỉ biểu tượng dưới 1280 px, khung xem trước bài viết ở 1280 px còn nhỏ, CLS 0,1–0,15 ở hồ sơ thành viên và Tạo bill khi dữ liệu về.
 
 ---
 
