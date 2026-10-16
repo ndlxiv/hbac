@@ -309,8 +309,8 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
       )}
 
       {/* Filters and sort. */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]">
-        <label className="relative col-span-2 block sm:col-span-4 xl:col-span-1">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 2xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]">
+        <label className="relative col-span-2 block sm:col-span-4 2xl:col-span-1">
           <span className="sr-only">Tìm thành viên</span>
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
           <input value={query.q} onChange={(e) => setQuery({ q: e.target.value })} placeholder="Tìm tên hoặc email" className={`${ui.field} pl-9 pr-3`} />
@@ -379,9 +379,10 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
         </span>
       </div>
 
-      {/* From lg: table. Scrolls with the page: a second scrollbar inside a scrolling page is the "not smooth" part.
-          Below lg the cards: a tablet's 628 px could not hold the five columns with real names and roles (02/10/2026). */}
-      <div className="hidden rounded-xl border border-slate-100 dark:border-navy-700 lg:block">
+      {/* From 2xl: table. Scrolls with the page: a second scrollbar inside a scrolling page is the "not smooth" part.
+          Below it the cards: a tablet's 628 px could not hold the five columns with real names and roles (02/10/2026),
+          nor could a laptop's once Cài đặt had its column of sections beside them (17/10/2026); two side by side from lg. */}
+      <div className="hidden rounded-xl border border-slate-100 dark:border-navy-700 2xl:block">
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-navy-900 dark:text-slate-400">
             <tr>
@@ -433,9 +434,9 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
       </div>
 
       {/* Mobile: card list */}
-      <div className="space-y-2 lg:hidden">
+      <div className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-2 lg:space-y-0 2xl:hidden">
         {rows.length > 0 && (
-          <label className="flex min-h-11 items-center gap-3 px-3 text-sm font-medium text-slate-600 dark:text-slate-300">
+          <label className="flex min-h-11 items-center gap-3 px-3 text-sm font-medium text-slate-600 lg:col-span-2 dark:text-slate-300">
             <TriCheckbox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />
             Chọn tất cả {rows.length} người đang hiện
           </label>
@@ -467,7 +468,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
             </div>
           </div>
         ))}
-        {rows.length === 0 && <p className="py-4 text-center text-sm text-slate-500 dark:text-slate-400">{loading ? 'Đang tải danh sách thành viên…' : members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc'}</p>}
+        {rows.length === 0 && <p className="py-4 text-center text-sm lg:col-span-2 text-slate-500 dark:text-slate-400">{loading ? 'Đang tải danh sách thành viên…' : members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc'}</p>}
       </div>
 
       {/* Per-member action sheet, opened by the ⋮ button. */}
