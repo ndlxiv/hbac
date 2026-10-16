@@ -495,7 +495,10 @@ function Editor({ post }: { post: AdminPost | null }) {
                 </button>
               </div>
             )}
-            <input id="post-cover" value={draft.coverUrl} onChange={(e) => set({ coverUrl: e.target.value })} placeholder="Hoặc dán link ảnh https://… (link Google Drive được tự chuyển)" className={`${ui.field} text-xs`} />
+            <div>
+              <label htmlFor="post-cover" className={ui.label}>Hoặc dán link ảnh (link Google Drive được tự chuyển)</label>
+              <input id="post-cover" type="url" inputMode="url" value={draft.coverUrl} onChange={(e) => set({ coverUrl: e.target.value })} placeholder="https://…" className={ui.field} />
+            </div>
           </section>
 
           <section className={`${ui.card} space-y-2`}>

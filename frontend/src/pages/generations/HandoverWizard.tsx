@@ -90,6 +90,10 @@ export function HandoverWizard() {
           </li>
         ))}
       </ol>
+      {/* A phone has room for the numbers only: the step's name is said under them. */}
+      <p className="text-sm font-bold text-slate-700 dark:text-slate-200 sm:hidden">
+        Bước {step + 1}/{STEPS.length}: {STEPS[step]}
+      </p>
 
       {step === 0 && <StepGen state={state} set={set} current={ctx.current.name} />}
       {step === 1 && <StepNewMembers state={state} set={set} existing={(appData?.members ?? []).map((m) => ({ email: m.email.toLowerCase(), alumni: m.status === 'alumni' }))} />}
@@ -98,6 +102,12 @@ export function HandoverWizard() {
       {step === 4 && <StepReview state={state} set={set} members={ctx.members} roles={roles} onDone={setResult} />}
 
       {step < 4 && (
+        <div className="space-y-2">
+        {!canNext && (
+          <p className="text-right text-xs text-slate-600 dark:text-slate-300" id="wizard-next-why">
+            Nhập tên gen mới và ngày bắt đầu để sang bước tiếp.
+          </p>
+        )}
         <div className="flex justify-between gap-2">
           <button
             onClick={() => setStep((s) => Math.max(0, s - 1))}
@@ -109,10 +119,12 @@ export function HandoverWizard() {
           <button
             onClick={next}
             disabled={!canNext}
+            aria-describedby={canNext ? undefined : 'wizard-next-why'}
             className="flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800 disabled:opacity-40"
           >
             Tiếp <ArrowRight size={16} />
           </button>
+        </div>
         </div>
       )}
     </div>
@@ -141,11 +153,11 @@ function StepGen({ state, set, current }: StepProps & { current: string }) {
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="block">
           <span className={ui.label}>Tên gen mới</span>
-          <input value={g.name} onChange={(e) => set({ gen: { ...g, name: e.target.value } })} maxLength={40} placeholder="Gen 8" className={INPUT} />
+          <input value={g.name} onChange={(e) => set({ gen: { ...g, name: e.target.value } })} maxLength={40} className={INPUT} />
         </label>
         <label className="block">
           <span className={ui.label}>Nhiệm kỳ</span>
-          <input value={g.term} onChange={(e) => set({ gen: { ...g, term: e.target.value } })} maxLength={40} placeholder="2027-2028" className={INPUT} />
+          <input value={g.term} onChange={(e) => set({ gen: { ...g, term: e.target.value } })} maxLength={40} placeholder="Ví dụ: 2027-2028" className={INPUT} />
         </label>
         <label className="block">
           <span className={ui.label}>Ngày bắt đầu</span>

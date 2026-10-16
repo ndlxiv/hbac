@@ -92,8 +92,8 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
         </h3>
         <p className="text-xs text-slate-500 dark:text-slate-400">Dùng để người khác chuyển khoản &amp; tạo mã QR cho bạn.</p>
         <div>
-          <label className={LABEL}>Chủ tài khoản</label>
-          <input
+          <label htmlFor="acc-owner" className={LABEL}>Chủ tài khoản</label>
+          <input id="acc-owner"
             value={bankOwner}
             onChange={(e) => setBankOwner(e.target.value)}
             placeholder="VD: NGUYEN VAN AN"
@@ -101,9 +101,9 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
           />
         </div>
         <div>
-          <label className={LABEL}>Ngân hàng</label>
+          <label htmlFor="acc-bank" className={LABEL}>Ngân hàng</label>
           {banks.length > 0 ? (
-            <select value={bankCode} onChange={(e) => setBankCode(e.target.value)} className={`${FIELD} pr-9`}>
+            <select id="acc-bank" value={bankCode} onChange={(e) => setBankCode(e.target.value)} className={`${FIELD} pr-9`}>
               <option value="">Chọn ngân hàng</option>
               {banks.map((b) => (
                 <option key={b.code} value={b.code}>
@@ -113,6 +113,7 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
             </select>
           ) : (
             <input
+              id="acc-bank"
               value={bankCode}
               onChange={(e) => setBankCode(e.target.value)}
               placeholder="Mã ngân hàng (VD: 970423)"
@@ -121,8 +122,8 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
           )}
         </div>
         <div>
-          <label className={LABEL}>Số tài khoản</label>
-          <input
+          <label htmlFor="acc-number" className={LABEL}>Số tài khoản</label>
+          <input id="acc-number"
             value={bankNumber}
             onChange={(e) => setBankNumber(e.target.value)}
             inputMode="numeric"
@@ -133,7 +134,7 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
         <button
           onClick={() => void saveBank()}
           disabled={savingBank}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60"
+          className={`${ui.button.primary} w-full`}
         >
           {savingBank ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu thông tin
         </button>
@@ -145,9 +146,9 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
         </h3>
         <p className="text-xs text-slate-500 dark:text-slate-400">Mật khẩu mới tối thiểu 8 ký tự.</p>
         <div>
-          <label className={LABEL}>Mật khẩu hiện tại</label>
+          <label htmlFor="acc-pass-current" className={LABEL}>Mật khẩu hiện tại</label>
           {/* autoComplete="new-password" stops the browser autofilling the saved login password here. */}
-          <input
+          <input id="acc-pass-current"
             type="password"
             autoComplete="new-password"
             value={oldPwd}
@@ -156,8 +157,8 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
           />
         </div>
         <div>
-          <label className={LABEL}>Mật khẩu mới</label>
-          <input
+          <label htmlFor="acc-pass-new" className={LABEL}>Mật khẩu mới</label>
+          <input id="acc-pass-new"
             type="password"
             autoComplete="new-password"
             value={newPwd}
@@ -166,8 +167,8 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
           />
         </div>
         <div>
-          <label className={LABEL}>Nhập lại mật khẩu mới</label>
-          <input
+          <label htmlFor="acc-pass-confirm" className={LABEL}>Nhập lại mật khẩu mới</label>
+          <input id="acc-pass-confirm"
             type="password"
             autoComplete="new-password"
             value={confirmPwd}
@@ -179,7 +180,7 @@ export function AccountSettings({ banks }: { banks: Bank[] }) {
         <button
           onClick={() => void savePassword()}
           disabled={savingPwd}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-navy-900 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 dark:bg-brand-700 dark:hover:bg-brand-700"
+          className={`${ui.button.primary} w-full`}
         >
           {savingPwd ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />} Đổi mật khẩu
         </button>
