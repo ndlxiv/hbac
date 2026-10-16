@@ -2,6 +2,8 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan BA:** Soát và sửa UI/UX mọi màn theo chuẩn hiện hành (WCAG 2.2 AA, các design system lớn); Cài đặt chia nhóm, menu dọc trên máy tính, danh sách từng mục trên điện thoại (yêu cầu 17/10/2026 qua /goal, ĐANG LÀM, nhánh `feat/ux-audit`)
+- **Plan AZ:** Gửi mail chỉ còn HTML, đợt gửi đi từ mẫu đã dựng, sửa nhanh ngay trên mail khi soạn (yêu cầu 17/10/2026, CHỜ DUYỆT)
 - **Plan AY:** Mẫu mail và đợt gửi soạn bằng HTML tự do, không bị gò vào khung Markdown hiện tại (yêu cầu 16/10/2026, HTML là mặc định ở màn Gửi mail; anh duyệt, ĐÃ LÀM, nhánh `feat/mail-html`, migration 0035)
 - **Plan AX:** Thiết kế lại màn Tạo bill: đẹp và dễ dùng hơn, trên điện thoại làm từng bước (yêu cầu 02/10/2026; làm theo cả 3 đề xuất trong mục tiêu anh giao (/goal), ĐÃ LÀM, lên staging)
 - **Plan AW 7–8** (yêu cầu 02/10/2026, làm luôn theo bố cục AW): Bài viết xem và quản lý theo loại (tab loại, chip trạng thái, tìm không dấu, đổi loại trong menu ⋯); màn Duyệt chia tab ngang, tab dùng nhiều nhất đứng đầu (đếm trên production: 422 phần chia cần duyệt so với 15 bill, chưa có khoản hoàn ứng)
@@ -54,6 +56,48 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+
+# Plan AZ: Gửi mail chỉ còn HTML, từ mẫu, sửa nhanh khi soạn (CHỜ DUYỆT)
+
+Anh yêu cầu 17/10/2026: hoàn thiện chức năng gửi mail, chỉ giữ gửi mail HTML, từ mẫu đã dựng sẵn, có thể chỉnh sửa nhanh trong lúc soạn mail.
+
+## Hiện trạng (sau Plan AY, chưa lên production)
+
+- Mẫu, đợt gửi, mail xác nhận của Form có hai kiểu soạn: HTML (mặc định) và Markdown, đổi qua lại bằng nút chuyển.
+- Soạn HTML là sửa **mã**: muốn đổi một câu, một ngày giờ hay địa chỉ nút phải tìm trong ô mã. Người không biết HTML khó dùng.
+- "Tạo đợt gửi" cho chọn một mẫu hoặc "Trống".
+
+## Làm gì (mỗi mục một commit)
+
+1. **Chỉ còn HTML.**
+   - Bỏ nút chuyển kiểu soạn, thanh định dạng Markdown, phần "Khung mail" (màu, dòng đầu, dòng cuối) ở mẫu, đợt gửi và Form.
+   - Server: mọi lần **lưu** mẫu, đợt gửi, Form mà nội dung còn là Markdown thì chuyển sang HTML trước khi lưu (dùng chính bộ chuyển của Plan AY, khung của CLB đi kèm), nên từ nay không còn gì mới lưu ở Markdown.
+   - Mẫu và bản nháp cũ đang là Markdown: mở ra là thấy ngay bản HTML đã chuyển (kèm một dòng báo), lưu là xong. Đợt đã gửi giữ nguyên, chỉ để xem.
+   - Form đang chạy với mail xác nhận Markdown vẫn gửi như cũ cho tới khi được sửa (server vẫn đọc được Markdown cũ, không gửi lệch).
+2. **Đợt gửi đi từ mẫu.**
+   - "Tạo đợt gửi" mở danh sách mẫu (thẻ có ảnh thu nhỏ của mail); "Trống" đổi thành mẫu "Khung CLB" có sẵn, nên mọi đợt đều bắt đầu từ một mẫu.
+   - Đợt gửi nhớ mẫu nó xuất phát (`template_id`, migration 0036, chỉ thêm cột). Ở đợt gửi có **"Lưu thay đổi vào mẫu"** (cập nhật mẫu gốc, hỏi trước) bên cạnh "Lưu thành mẫu mới".
+3. **Sửa nhanh ngay trên mail** (cách của Mailchimp, Brevo, Stripo):
+   - Màn soạn có hai chế độ: **Sửa nhanh** (mặc định) và **Mã HTML** (như bây giờ, cho người cần).
+   - Sửa nhanh: mail hiện như người nhận thấy; bấm vào một đoạn chữ, tiêu đề, ô bảng là gõ sửa ngay tại chỗ. Bấm vào nút hoặc liên kết, ảnh: một ô nhỏ hiện bên cạnh để đổi chữ và địa chỉ (liên kết), địa chỉ ảnh và chữ thay thế (ảnh).
+   - Chip biến (`{{Họ tên}}` …) chèn vào đúng chỗ con trỏ trong mail.
+   - Mọi chỉnh sửa ghi ngược vào mã HTML (một nguồn duy nhất). Hoàn tác bằng Ctrl+Z. Mail nằm trong khung cách ly: không chạy được script nào trong mail khi sửa.
+   - Mã đã qua bộ lọc an toàn của Plan AY như cũ khi xem trước, gửi thử, gửi thật.
+4. **Điện thoại:** sửa nhanh dùng được bằng chạm (ô sửa liên kết, ảnh hiện thành tấm trượt dưới đáy); chế độ Mã HTML vẫn có nhưng không mặc định.
+
+## Cần anh chốt
+
+- **Mẫu Markdown cũ trên production** (4 mẫu ban đầu và mẫu CLB đã tạo): em đề xuất **chuyển khi mở hoặc lưu** như trên, không chạy công cụ đổi hàng loạt. Hoặc: em viết công cụ chuyển hết một lần trước khi lên production.
+- **"Lưu thay đổi vào mẫu"** ghi đè mẫu gốc (sau khi hỏi): em đề xuất có. Hoặc chỉ cho "Lưu thành mẫu mới".
+
+## Kiểm tra
+
+- Test server: lưu Markdown thì thành HTML; Form Markdown cũ vẫn gửi đúng; `template_id` lưu và cập nhật mẫu.
+- Test giao diện (thuần): ghi ngược sửa nhanh vào mã (chữ, liên kết, ảnh, biến) không làm hỏng cấu trúc, không còn thuộc tính phụ của trình sửa.
+- Playwright local rồi staging: tạo đợt từ mẫu, sửa nhanh một câu, một nút, một ảnh, chèn biến, gửi thử cho mình; điện thoại 390 px.
 
 ---
 
