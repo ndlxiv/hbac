@@ -7,7 +7,7 @@ import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { copyToClipboard } from '../../lib/format';
+import { dayVN, copyToClipboard } from '../../lib/format';
 import { useAppData, useConfirmPayment, useMyDebts } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
 import { Tabs } from '../../components/ui/Tabs';
@@ -248,7 +248,7 @@ export function Portal() {
               </div>
               <div className="mb-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                 <span>
-                  {item.date}{' '}
+                  {dayVN(item.date)}{' '}
                   {overdue && (
                     <span className="ml-1 rounded bg-rose-100 px-1.5 py-0.5 text-xs font-bold text-rose-600 dark:bg-rose-500/20 dark:text-rose-300">
                       Quá hạn

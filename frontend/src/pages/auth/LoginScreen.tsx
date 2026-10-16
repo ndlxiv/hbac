@@ -250,7 +250,7 @@ export function LoginScreen() {
                     setMode('forgot');
                     setStep(1);
                   }}
-                  className="text-xs font-semibold text-brand-700 hover:underline dark:text-brand-400"
+                  className="-my-2 py-2 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-400"
                 >
                   Quên mật khẩu?
                 </button>

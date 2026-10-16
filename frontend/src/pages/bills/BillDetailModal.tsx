@@ -10,6 +10,7 @@ import { BillReceipts } from './Receipts';
 import * as ui from '../../components/ui/styles';
 import { Avatar } from '../../components/ui/Avatar';
 import { useModal } from '../../hooks/use-modal';
+import { dayVN } from '../../lib/format';
 
 const STATUS_CHIP: Record<string, { label: string; cls: string }> = {
   PENDING_APPROVAL: { label: 'Chờ duyệt', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
@@ -267,7 +268,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
             <>
               <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{bill.description}</p>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                {bill.date} · <span className="font-bold text-brand-700 dark:text-brand-400">{money(bill.total)}</span>
+                {dayVN(bill.date)} · <span className="font-bold text-brand-700 dark:text-brand-400">{money(bill.total)}</span>
               </p>
 
               {bill.tag && (

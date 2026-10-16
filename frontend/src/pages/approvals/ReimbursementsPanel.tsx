@@ -79,11 +79,11 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
                 </div>
                 <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                   {r.bankNumber && (
-                    <button type="button" onClick={() => copy(r.bankNumber)} className="inline-flex items-center gap-1 font-mono hover:text-brand-600" title="Sao chép số tài khoản">
+                    <button type="button" onClick={() => copy(r.bankNumber)} className="-my-1 inline-flex min-h-8 items-center gap-1 rounded-md font-mono hover:text-brand-700 dark:hover:text-brand-300" title="Sao chép số tài khoản" aria-label={`Sao chép số tài khoản ${r.bankNumber}`}>
                       {r.bankCode} {r.bankNumber} <Copy size={11} />
                     </button>
                   )}
-                  <button type="button" onClick={() => copy(r.transferContent)} className="inline-flex items-center gap-1 hover:text-brand-600" title="Sao chép nội dung">
+                  <button type="button" onClick={() => copy(r.transferContent)} className="-my-1 inline-flex min-h-8 items-center gap-1 rounded-md hover:text-brand-700 dark:hover:text-brand-300" title="Sao chép nội dung chuyển khoản">
                     {r.transferContent} <Copy size={11} />
                   </button>
                   {r.tag && (

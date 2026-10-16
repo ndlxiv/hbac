@@ -15,6 +15,7 @@ import { ReimbursementsPanel } from './ReimbursementsPanel';
 import * as ui from '../../components/ui/styles';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Tabs, type TabItem } from '../../components/ui/Tabs';
+import { dayVN } from '../../lib/format';
 
 const STATUS_BADGE: Record<BillStatus, { label: string; cls: string }> = {
   PENDING_APPROVAL: { label: 'Chờ duyệt', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
@@ -348,7 +349,7 @@ export function Approvals() {
                       #{b.billId} · {b.description}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      {b.date} · Người ứng:{' '}
+                      {dayVN(b.date)} · Người ứng:{' '}
                       <span className="font-semibold text-slate-600 dark:text-slate-300">{b.payerName}</span> ·
                       Người tạo: {b.createdByName}
                     </p>
@@ -389,7 +390,7 @@ export function Approvals() {
                   <button
                     onClick={() => void handleBill(b.billId, false)}
                     disabled={busy}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white transition-colors hover:bg-rose-700 disabled:opacity-60"
+                    className={`${ui.button.dangerSoft} flex-1`}
                   >
                     {busyR ? <Loader2 size={16} className="animate-spin" /> : <XCircle size={16} />} Từ chối
                   </button>
@@ -432,7 +433,7 @@ export function Approvals() {
                     {b.kind === 'reimburse' && REIMBURSE_TAG}
                   </p>
                   <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                    {b.date} ·{' '}
+                    {dayVN(b.date)} ·{' '}
                     <span className="font-semibold text-brand-700 dark:text-brand-400">
                       {b.total.toLocaleString()} đ
                     </span>

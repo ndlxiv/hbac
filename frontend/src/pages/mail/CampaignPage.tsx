@@ -427,7 +427,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
           <p className="min-w-0 flex-1 basis-48 text-xs" data-testid="campaign-bar-status">
             {draft ? (
               todo.length ? (
-                <button type="button" onClick={() => go(todo[0]!.key === 'recipients' ? 'step-recipients' : ['subject', 'body', 'variables'].includes(todo[0]!.key) ? 'step-content' : 'step-checks')} className="text-left font-semibold text-rose-600 hover:underline dark:text-rose-400">
+                <button type="button" onClick={() => go(todo[0]!.key === 'recipients' ? 'step-recipients' : ['subject', 'body', 'variables'].includes(todo[0]!.key) ? 'step-content' : 'step-checks')} className="-my-2 py-2 text-left font-semibold text-rose-700 hover:underline dark:text-rose-300">
                   Còn {todo.length} việc: {todo[0]!.label}
                 </button>
               ) : (

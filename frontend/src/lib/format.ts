@@ -21,3 +21,9 @@ export function wallTime(s: string): string {
 export function vnClock(iso: string): string {
   return new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 }
+
+/** A calendar day 'YYYY-MM-DD' (or a stored 'YYYY-MM-DD HH:MM:SS') as "17/10/2026", read from the string itself. */
+export function dayVN(s: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s ?? ''));
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(s ?? '');
+}

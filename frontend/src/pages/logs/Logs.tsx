@@ -17,16 +17,10 @@ export function Logs() {
 
   return (
     <div className={`${ui.page.manage} space-y-4`}>
-      <div className="flex items-end justify-between">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-          <List size={20} className="text-slate-600 dark:text-slate-300" /> Logs
-        </h2>
-        <button
-          onClick={() => void refetch()}
-          disabled={isFetching}
-          className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-brand-700 transition-colors hover:text-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 dark:text-brand-400"
-        >
-          <RefreshCw size={12} className={isFetching ? 'animate-spin' : ''} /> Refresh
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-slate-600 dark:text-slate-300">Việc đã diễn ra trên hệ thống, mới nhất ở trên.</p>
+        <button onClick={() => void refetch()} disabled={isFetching} className={`${ui.button.secondarySm} shrink-0`}>
+          <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} /> Tải lại
         </button>
       </div>
 
@@ -57,8 +51,8 @@ export function Logs() {
               className={`${ui.field} appearance-none pl-8 pr-9 shadow-sm`}
             >
               <option value="ALL">Tất cả</option>
-              <option value="INFO">INFO</option>
-              <option value="ERROR">ERROR</option>
+              <option value="INFO">Thông tin</option>
+              <option value="ERROR">Lỗi</option>
             </select>
             <Filter size={14} className="pointer-events-none absolute left-2.5 top-2.5 text-slate-500 dark:text-slate-400" />
           </div>
@@ -98,16 +92,16 @@ export function Logs() {
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-200">
                     {log.action}
                   </span>
-                  <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{log.timestamp}</span>
+                  <span className="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">{when(log.timestamp)}</span>
                 </div>
                 <div className="break-words text-xs text-slate-600 dark:text-slate-300">{log.details}</div>
                 <div className="mt-1 flex items-end justify-between">
                   <div
-                    className={`text-xs font-bold ${log.level === 'ERROR' ? 'text-rose-600' : 'text-emerald-700 dark:text-emerald-400'}`}
+                    className={`text-xs font-bold ${log.level === 'ERROR' ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-400'}`}
                   >
-                    {log.level}
+                    {LEVEL_LABEL[log.level] ?? log.level}
                   </div>
-                  <div className="font-mono text-xs text-slate-500 dark:text-slate-400">by: {log.user}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">{log.user}</div>
                 </div>
               </div>
             ))}
@@ -118,8 +112,8 @@ export function Logs() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-100 bg-slate-50 text-xs uppercase text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-300">
                 <tr>
-                  <th className="px-4 py-3 font-semibold">Action</th>
-                  <th className="px-4 py-3 font-semibold">Level</th>
+                  <th className="px-4 py-3 font-semibold">Thao tác</th>
+                  <th className="px-4 py-3 font-semibold">Mức</th>
                   <th className="px-4 py-3 font-semibold">Chi tiết</th>
                   <th className="px-4 py-3 font-semibold">Người dùng</th>
                   <th className="px-4 py-3 text-right font-semibold">Thời gian</th>
@@ -138,9 +132,9 @@ export function Logs() {
                     </td>
                     <td className="px-4 py-3">
                       <span
-                        className={`text-xs font-bold ${log.level === 'ERROR' ? 'text-rose-600' : 'text-emerald-700 dark:text-emerald-400'}`}
+                        className={`text-xs font-bold ${log.level === 'ERROR' ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-400'}`}
                       >
-                        {log.level}
+                        {LEVEL_LABEL[log.level] ?? log.level}
                       </span>
                     </td>
                     <td className="max-w-md px-4 py-3 text-slate-600 dark:text-slate-300">
@@ -148,7 +142,7 @@ export function Logs() {
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-slate-500 dark:text-slate-400">{log.user}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-right text-xs text-slate-500 dark:text-slate-400">
-                      {log.timestamp}
+                      {when(log.timestamp)}
                     </td>
                   </tr>
                 ))}
@@ -159,4 +153,12 @@ export function Logs() {
       )}
     </div>
   );
+}
+
+const LEVEL_LABEL: Record<string, string> = { INFO: 'Thông tin', WARN: 'Cảnh báo', WARNING: 'Cảnh báo', ERROR: 'Lỗi' };
+
+/** "2026-10-17 09:05:12" (Vietnam time, as stored) read as "17/10/2026 09:05". */
+function when(stamp: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(stamp ?? ''));
+  return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : String(stamp ?? '');
 }

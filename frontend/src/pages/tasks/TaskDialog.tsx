@@ -199,7 +199,7 @@ export function TaskDialog({ id, onClose }: { id: number; onClose: () => void })
       <div
         ref={dialogRef} role="dialog"
         aria-modal="true"
-        aria-label={data?.task.title ?? 'Task'}
+        aria-label={data?.task.title ?? 'Công việc'}
         data-testid="task-dialog"
         // From lg a steady workspace: as tall as the screen allows and wider with it,
         // from 1024 px (lg) to 1248 px on a 1920 screen (Plan AQ 1b; 01/10/2026 a little

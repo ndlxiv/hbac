@@ -89,7 +89,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'mail', path: paths.mail, icon: Mail, label: 'Gửi mail', permission: 'mail.campaigns' },
   { key: 'generations', path: paths.generations, icon: GitBranch, label: 'Gen & bàn giao', permission: 'generations.manage' },
   { key: 'settings', path: paths.settings, icon: Settings, label: 'Cài đặt' },
-  { key: 'logs', path: paths.logs, icon: List, label: 'Logs', permission: 'logs.view' },
+  { key: 'logs', path: paths.logs, icon: List, label: 'Nhật ký', permission: 'logs.view' },
 ];
 
 export const navFor = (can: (p: Permission) => boolean, isAlumni = false): NavItem[] =>
