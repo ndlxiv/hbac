@@ -57,7 +57,7 @@ deploy nếu vượt:
 
 | | Giới hạn |
 |---|---|
-| JS + CSS trang đầu (gzip) | 139 KB |
+| JS + CSS trang đầu (gzip) | 141 KB |
 | Mỗi chunk tải lười (gzip) | 40 KB |
 | Chunk `charts` / `markdown` | 115 / 40 KB |
 | Mỗi file trong `public/logo` | 120 KB |
@@ -81,6 +81,12 @@ từng commit: quyền `projects.create` (tên và mô tả trong danh mục quy
 thêm 0,1 KB; bố cục màn rộng của Công việc (hộp task cao theo màn, hai cột cho hộp sửa
 task và dự án) thêm 0,16 KB CSS, JS không đổi, vì class Tailwind của cả app nằm chung một
 file CSS.
+
+17/10/2026: nâng từ 139 lên 141 KB (Plan BA, soát UI/UX theo WCAG 2.2 AA). Trước đó trang
+đầu ở 138,8 KB, sau là 140,4 KB. JS thêm 1,25 KB: bộ giữ focus cho mọi hộp thoại
+(`useModal`, dùng ngay ở hộp xác nhận và menu điện thoại của khung app), tên màn trên tab
+trình duyệt, link bỏ qua menu, vùng thông báo đọc được. CSS thêm 0,4 KB: chữ phụ và nút
+đổi sang màu đậm hơn để đủ tương phản (thêm biến thể `dark:` riêng), vòng focus đặc.
 
 ## Quy tắc khi thêm tính năng
 
