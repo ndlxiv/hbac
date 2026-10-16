@@ -1,7 +1,10 @@
-import { friendlyError, type Permission } from '@hbac/contract';
-import { Loader2, Save } from 'lucide-react';
+import { friendlyError } from '@hbac/contract';
+import {
+  ChevronLeft, ChevronRight, FileSpreadsheet, Globe, Landmark, Loader2, Mail, Save, ShieldCheck, SlidersHorizontal,
+  UserRound, Users, UsersRound, type LucideIcon,
+} from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
 import { TextField } from '../../components/ui/TextField';
 import { useAuth } from '../../contexts/auth';
@@ -16,72 +19,156 @@ import { RolesPanel } from './RolesPanel';
 import { TeamsPanel } from './TeamsPanel';
 import { Spinner } from '../../components/ui/Spinner';
 import * as ui from '../../components/ui/styles';
-import { Tabs } from '../../components/ui/Tabs';
+import { useMediaQuery } from '../../hooks/use-media-query';
+import { paths } from '../../routes/paths';
+import { openSection, visibleGroups, type SettingsKey } from './settings-sections';
 
 // The public-site editor is big and only for site.manage: its own chunk, fetched when the tab opens.
 const SiteContentPage = lazy(() => import('../site-content/SiteContentPage').then((m) => ({ default: m.SiteContentPage })));
 // Plan AF: the Google connection, with its mail-queries hooks, only when its tab opens.
 const GooglePanel = lazy(() => import('./GooglePanel').then((m) => ({ default: m.GooglePanel })));
 
-type TabKey = 'account' | 'system' | 'email' | 'google' | 'banks' | 'site' | 'members' | 'teams' | 'roles';
+const ICONS: Record<SettingsKey, LucideIcon> = {
+  account: UserRound,
+  members: Users,
+  teams: UsersRound,
+  roles: ShieldCheck,
+  site: Globe,
+  system: SlidersHorizontal,
+  email: Mail,
+  google: FileSpreadsheet,
+  banks: Landmark,
+};
 
-/** Each tab and who sees it. Account is everyone's; the rest follow permissions. */
-const TABS: Array<{ key: TabKey; label: string; needs?: Permission[] }> = [
-  { key: 'account', label: 'Tài khoản' },
-  { key: 'system', label: 'Hệ thống', needs: ['settings.manage'] },
-  { key: 'email', label: 'Email', needs: ['settings.manage'] },
-  { key: 'google', label: 'Google', needs: ['settings.manage'] },
-  { key: 'banks', label: 'Ngân hàng', needs: ['settings.manage'] },
-  // The landing and HBAAC copy, moved here from its own menu item (Plan X4).
-  { key: 'site', label: 'Nội dung trang', needs: ['site.manage'] },
-  { key: 'members', label: 'Thành viên', needs: ['members.manage'] },
-  { key: 'teams', label: 'Ban', needs: ['teams.manage'] },
-  { key: 'roles', label: 'Vai trò', needs: ['roles.manage'] },
-];
+const itemBase =
+  'flex items-center gap-3 rounded-xl text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/60';
 
 /**
- * Settings, split into tabs so each concern is one screen rather than seven
- * stacked blocks. The open tab lives in the URL (/settings?tab=email), so a
- * link can point straight at it, and each tab only loads its own data.
+ * Settings (UX audit, 17/10/2026): grouped sections, as settings pages are made. On a
+ * computer a column of them sits beside the open one; on a phone /settings is the list,
+ * each section opens on its own screen with a way back. The open section lives in the
+ * URL (/settings?tab=email), so a link points straight at it and the phone's Back
+ * returns to the list; each section only loads its own data.
  */
 export function SettingsTab() {
   const { can } = useAuth();
   const { data: appData } = useAppData();
   const onMembersChanged = useInvalidateAppData();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const wide = useMediaQuery('(min-width: 1024px)');
 
-  const visible = TABS.filter((t) => !t.needs || t.needs.some((p) => can(p)));
-  const requested = params.get('tab') as TabKey | null;
-  const tab: TabKey = visible.some((t) => t.key === requested) ? requested! : 'account';
+  const groups = visibleGroups(can);
+  const single = groups.flatMap((g) => g.sections).length === 1;
+  const open = openSection(params.get('tab'), groups, wide);
+  const href = (k: SettingsKey) => (k === 'account' ? paths.settings : `${paths.settings}?tab=${k}`);
 
+  // A phone with no section asked for: the list, nothing else.
+  if (!open) {
+    return (
+      <nav aria-label="Mục cài đặt" className={`${ui.page.read} space-y-5`} data-testid="settings-index">
+        {groups.map((g) => (
+          <section key={g.label} aria-labelledby={`settings-g-${g.label}`}>
+            <h2 id={`settings-g-${g.label}`} className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              {g.label}
+            </h2>
+            <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:divide-navy-700 dark:border-navy-700 dark:bg-navy-800">
+              {g.sections.map((s) => {
+                const Icon = ICONS[s.key];
+                return (
+                  <li key={s.key}>
+                    <Link to={href(s.key) === paths.settings ? `${paths.settings}?tab=account` : href(s.key)} className={`${itemBase} min-h-14 w-full rounded-none px-4 py-3 hover:bg-slate-50 dark:hover:bg-navy-700/50`}>
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/10 dark:text-brand-300">
+                        <Icon size={18} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold text-slate-800 dark:text-slate-100">{s.label}</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400">{s.hint}</span>
+                      </span>
+                      <ChevronRight size={18} className="shrink-0 text-slate-400" aria-hidden />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </nav>
+    );
+  }
+
+  const OpenIcon = ICONS[open.key];
   return (
-    <div className={`${ui.page.manage} space-y-4`}>
-      {visible.length > 1 && (
-        <Tabs
-          label="Mục cài đặt"
-          items={visible}
-          value={tab}
-          onChange={(k) => setParams(k === 'account' ? {} : { tab: k }, { replace: true })}
-        />
+    <div className={`${ui.page.manage} ${single ? '' : 'lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:items-start lg:gap-6 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-8'}`}>
+      {!single && (
+        <nav aria-label="Mục cài đặt" className="sticky top-4 hidden space-y-4 lg:block" data-testid="settings-nav">
+          {groups.map((g) => (
+            <div key={g.label}>
+              <p className="mb-1 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{g.label}</p>
+              <ul className="space-y-0.5">
+                {g.sections.map((s) => {
+                  const Icon = ICONS[s.key];
+                  const on = s.key === open.key;
+                  return (
+                    <li key={s.key}>
+                      <Link
+                        to={href(s.key)}
+                        aria-current={on ? 'page' : undefined}
+                        className={`${itemBase} min-h-10 px-3 text-sm ${
+                          on
+                            ? 'bg-brand-50 font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-200'
+                            : 'font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-navy-700/60 dark:hover:text-white'
+                        }`}
+                      >
+                        <Icon size={17} className="shrink-0" aria-hidden />
+                        <span className="min-w-0 truncate">{s.label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
       )}
 
-      {tab === 'account' && <AccountSettings banks={appData?.banks ?? []} />}
-      {tab === 'system' && <SystemTab />}
-      {tab === 'email' && <MailSettingsPanel />}
-      {tab === 'google' && (
-        <Suspense fallback={<Spinner />}>
-          <GooglePanel />
-        </Suspense>
-      )}
-      {tab === 'banks' && <BanksPanel />}
-      {tab === 'site' && (
-        <Suspense fallback={<Spinner />}>
-          <SiteContentPage embedded />
-        </Suspense>
-      )}
-      {tab === 'members' && <MembersPanel members={appData?.members ?? []} onMembersChanged={onMembersChanged} />}
-      {tab === 'teams' && <TeamsPanel />}
-      {tab === 'roles' && <RolesPanel />}
+      <section aria-labelledby="settings-title" className={`min-w-0 ${ui.stack}`} data-testid={`settings-${open.key}`}>
+        <div className="flex items-start gap-2">
+          {!single && (
+            <Link
+              to={paths.settings}
+              aria-label="Về danh sách cài đặt"
+              className={`${ui.iconButton} -ml-2 shrink-0 lg:hidden`}
+            >
+              <ChevronLeft size={20} />
+            </Link>
+          )}
+          <div className="min-w-0">
+            <h2 id="settings-title" className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
+              <OpenIcon size={20} className="hidden shrink-0 text-brand-600 dark:text-brand-400 lg:block" aria-hidden />
+              {open.label}
+            </h2>
+            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{open.hint}</p>
+          </div>
+        </div>
+
+        {open.key === 'account' && <AccountSettings banks={appData?.banks ?? []} />}
+        {open.key === 'system' && <SystemTab />}
+        {open.key === 'email' && <MailSettingsPanel />}
+        {open.key === 'google' && (
+          <Suspense fallback={<Spinner />}>
+            <GooglePanel />
+          </Suspense>
+        )}
+        {open.key === 'banks' && <BanksPanel />}
+        {open.key === 'site' && (
+          <Suspense fallback={<Spinner />}>
+            <SiteContentPage embedded />
+          </Suspense>
+        )}
+        {open.key === 'members' && <MembersPanel members={appData?.members ?? []} onMembersChanged={onMembersChanged} />}
+        {open.key === 'teams' && <TeamsPanel />}
+        {open.key === 'roles' && <RolesPanel />}
+      </section>
     </div>
   );
 }
