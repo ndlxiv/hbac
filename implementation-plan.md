@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan BF:** Khu thành viên y hệt canvas: soát 38 khung canvas đặt cạnh màn thật cùng khổ, sửa mọi chỗ lệch (khung, hộp xác nhận, từng màn, chữ trên màn), thêm phần dữ liệu canvas cần (yêu cầu 17/10/2026, ĐANG LÀM)
 - **Plan BE:** Chuẩn hoá cách dùng từ trên nút và màn hình: bảng thuật ngữ, nhãn trạng thái một nguồn, tiền và ngày một kiểu, nút gọi đúng việc, lỗi nói lý do, test chặn từ cũ; thay Plan AH (yêu cầu 17/10/2026, CHỜ DUYỆT)
 - **Plan BD:** Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế của bản tham khảo anh gửi (canvas "eDiploma: Thiết kế lại giao diện") và các phong cách quản trị chuyên nghiệp: một bộ màu, chữ, khoảng cách, thành phần dùng chung; khung app; từng màn; các trạng thái đăng nhập, đang tải, lỗi, rỗng; gộp Plan BC và BB (yêu cầu 17/10/2026, ĐÃ LÀM cả 4 đợt theo canvas đã duyệt, nhánh `feat/bd-redesign`, lên staging; chờ anh duyệt production)
 - **Plan BC:** Thiết kế lại UI/UX khu thành viên theo kiểu trang quản trị Cloudflare (yêu cầu 17/10/2026, GỘP VÀO Plan BD; phần thanh bên, menu tài khoản, font Inter đã làm)
@@ -63,6 +64,45 @@
 
 ---
 
+
+# Plan BF: Khu thành viên y hệt canvas (ĐANG LÀM)
+
+Anh yêu cầu 17/10/2026: "cần code y hệt bản design trên canvas". Plan BD đã làm theo tinh thần
+canvas nhưng giữ nhiều thứ "đã gần đúng". Lần này đặt từng khung canvas (38 khung) cạnh màn thật cùng
+khổ (1440×900, 390×844) và sửa đến khi khớp: bố cục, thành phần, chữ trên màn, trạng thái. Nội dung
+canvas là dữ liệu mẫu; khớp là khớp cấu trúc và chữ cố định, không khớp số liệu.
+
+Cách so: canvas phục vụ ở máy (`hbac-canvas/project`), `pw/compare.mjs` chụp khung canvas và màn thật
+cùng khổ, ghép cạnh nhau (`bf/<khung>.png`). Danh sách lệch đầy đủ: `bf/diffs.md` (scratch).
+
+## Làm gì, theo nhóm (mỗi nhóm một hoặc vài commit, lên staging từng đợt)
+
+1. **Chung:** thanh bên (mục cao 40 px, khoảng cách, chữ), chuông là chấm đỏ thay số, tab không
+   biểu tượng, tiền viết "175.000đ", hộp xác nhận kiểu canvas (biểu tượng màu theo việc, nút X,
+   khung chi tiết, nút chính bên phải gọi đúng việc), thông báo góc, menu Cài đặt không biểu tượng.
+2. **Cá nhân:** thêm "Điểm danh gen này" (API sẵn có), "Sắp tới" (sự kiện và việc sắp đến hạn của
+   mình: API mới, chỉ đọc của chính mình), bảng theo canvas (chữ, chân bảng), điện thoại theo canvas.
+3. **Duyệt:** tìm kiếm trên tab, đầu thẻ bill có ngày và "bạn ứng", menu ⋯, dòng có giờ báo chuyển
+   (cột mới `splits.claimed_at`, migration 0037), nút như canvas; hộp xác nhận chi tiết; điện thoại.
+4. **Tạo bill:** bước Chia cho ai một lưới hai cột với "Xem thêm", dòng tóm tắt từng bước như canvas,
+   cột Tóm tắt (Mỗi người, thông báo chia đều), thanh dưới; điện thoại theo canvas.
+5. **Công việc:** hàng công cụ (chọn dự án dạng ô, trạng thái trực tiếp, tìm, Lọc, Thêm việc), tab
+   Bảng/Danh sách, "Thêm việc" cuối mỗi cột, thẻ việc.
+6. **Thông báo, Sự kiện, Thống kê:** khổ đọc cho Thông báo, dòng có kẻ, soạn và đã gửi theo canvas;
+   Sự kiện tab, "x/y" (số người được mời), ngày có thứ; Thống kê cột Ban/Điểm danh/Việc xong/Đúng hạn/
+   Còn nợ, bốn ô số như canvas; Quỹ theo canvas.
+7. **Gửi mail, Bài viết, Tài liệu:** hạn mức trong ngày, ảnh mẫu nhỏ, tab có số; trang soạn đợt gửi
+   (thanh trên có bước, cột trái, khung xem trước); chip bài viết; trang tài liệu.
+8. **Cài đặt, Gen, Nhật ký, Hồ sơ, bill, hoàn ứng, đăng nhập, check-in:** theo từng khung.
+
+## Ranh giới
+
+- Dữ liệu mới chỉ là của chính người xem hoặc thứ họ đã được xem; không thêm gì vào trang công khai.
+- Mọi phần thêm (tìm, lọc, chia trang) chạy trên dữ liệu màn đã có, trừ: "Sắp tới", giờ báo chuyển,
+  số người được mời của sự kiện, "Còn nợ" từng người trong bảng CLB (ai xem được bảng đó đã xem được nợ).
+- Kiểm như Plan BD: bộ so canvas (mỗi cặp phải khớp), bộ chạy thử từng màn, bài soát Plan BA, staging.
+
+---
 
 # Plan BE: Chuẩn hoá cách dùng từ trên nút và màn hình (CHỜ DUYỆT)
 
