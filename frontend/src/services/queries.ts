@@ -338,7 +338,9 @@ export function useMarkNotificationsRead() {
     mutationFn: (ids: number[] | 'all') => api().markNotificationsRead(ids),
     onSuccess: ({ unread }, ids) => {
       // "Mark all" skips an announcement that asks for confirmation, as the server does.
-      const mark = (n: AppNotification) => ((ids === 'all' ? !n.requiresAck : ids.includes(n.id)) ? { ...n, read: true } : n);
+      const now = new Date().toISOString();
+      const mark = (n: AppNotification) =>
+        (ids === 'all' ? !n.requiresAck : ids.includes(n.id)) && !n.read ? { ...n, read: true, readAt: now } : n;
       qc.setQueryData<NotificationPage>(qk.notificationPreview, (p) => p && { ...p, unread, items: p.items.map(mark) });
       qc.setQueriesData<InfiniteData<NotificationPage>>({ queryKey: ['notifications', 'feed'] }, (d) =>
         d && { ...d, pages: d.pages.map((pg) => ({ ...pg, unread, items: pg.items.map(mark) })) },

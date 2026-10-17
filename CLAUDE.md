@@ -402,9 +402,11 @@ members. Fan-out at write time: one row per recipient.
 - Nothing deletes a notification: members cannot delete their own and there is
   no retention sweep (decided 27/09/2026), so the read list of an announcement
   stays. Withdrawing an announcement (its sender) removes its inbox copies.
-- An announcement can require confirmation: "mark all as read" skips it; it counts
-  as read only when opened or confirmed. Its sender sees who read it and when
-  (`getAnnouncementReceipts`).
+- An announcement can require confirmation: "mark all as read" skips it, and so does opening
+  it (17/10/2026: a press on its row, in the bell with its text cut to two lines, used to
+  confirm it). Only "Xác nhận đã đọc", under its whole text on /notifications, reads it; the
+  bell says "Mở để đọc và xác nhận", and once confirmed the row says when. Its sender sees who
+  read it and when (`getAnnouncementReceipts`).
 - "Gửi kèm email" also emails each recipient. Each inbox row carries its own
   `email_status` (pending/sent/failed); the browser calls `emailAnnouncement`
   in rounds of 15 (Worker subrequest limit) until nothing is pending, and a

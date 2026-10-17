@@ -4,6 +4,7 @@ import {
   FolderPlus, HandCoins, MessageSquare, PencilLine, Send, SquareKanban, Tag, Undo2, UserCheck, XCircle, type LucideIcon,
 } from 'lucide-react';
 import { timeAgo } from '../../lib/time-ago';
+import * as ui from '../../components/ui/styles';
 
 /** Icon and tint per kind. Full class strings: Tailwind cannot see built ones. */
 const LOOK: Record<NotificationKind, { icon: LucideIcon; tint: string }> = {
@@ -63,12 +64,13 @@ export function NotificationItem({
   onMarkRead?: (n: AppNotification) => void;
   marking?: boolean;
 }) {
-  const needsAck = n.requiresAck && !n.read;
+  const asks = n.requiresAck;
+  const needsAck = asks && !n.read;
   return (
     <div
       data-testid="notification"
       data-read={n.read ? '1' : '0'}
-      className={`group flex flex-col gap-2 rounded-xl px-3 py-3 transition-colors sm:flex-row sm:items-start sm:gap-3 ${
+      className={`group flex flex-col gap-2 rounded-xl px-3 py-3 transition-colors ${
         // Separate tiles with a gap, not dividers: a divider under rounded rows bends at the corners.
         n.read ? 'hover:bg-slate-50 dark:hover:bg-navy-700/40' : 'bg-brand-50/70 dark:bg-brand-500/10'
       }`}
@@ -92,20 +94,35 @@ export function NotificationItem({
               {n.body}
             </span>
           )}
-          <span className="mt-1 block text-xs font-medium text-slate-500 dark:text-slate-400">{timeAgo(n.createdAt)}</span>
+          <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span>{timeAgo(n.createdAt)}</span>
+            {asks && n.read && (
+              <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
+                <span aria-hidden>·</span>
+                <BadgeCheck size={13} aria-hidden />
+                Đã xác nhận{n.readAt ? ` ${timeAgo(n.readAt).toLowerCase()}` : ''}
+              </span>
+            )}
+            {/* In the bell the text is cut to two lines: confirming happens on the page, after the whole of it. */}
+            {needsAck && compact && <span className="font-semibold text-amber-700 dark:text-amber-300">· Mở để đọc và xác nhận</span>}
+          </span>
         </span>
         {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500"><span className="sr-only">Chưa đọc</span></span>}
       </button>
-      {needsAck && onMarkRead && (
-        <button
-          onClick={() => onMarkRead(n)}
-          disabled={marking}
-          // Under the text on phones (aligned with it, past the icon), beside it from sm.
-          className="ml-12 flex w-fit shrink-0 items-center gap-1 rounded-lg bg-amber-700 px-2.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 sm:ml-0 sm:self-center"
-        >
-          {marking ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
-          Xác nhận đã đọc
-        </button>
+      {/* Under the whole text, never beside the title: read first, then confirm. Past the icon, aligned with the text. */}
+      {needsAck && !compact && onMarkRead && (
+        <div className="pl-12">
+          <button
+            type="button"
+            onClick={() => onMarkRead(n)}
+            disabled={marking}
+            aria-label={`Xác nhận đã đọc: ${n.title}`}
+            className={ui.button.primarySm}
+          >
+            {marking ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+            Xác nhận đã đọc
+          </button>
+        </div>
       )}
     </div>
   );

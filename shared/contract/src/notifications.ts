@@ -45,7 +45,9 @@ export interface AppNotification {
   link: string | null;
   createdAt: string;
   read: boolean;
-  /** An announcement that asked for confirmation: "mark all as read" skips it. */
+  /** When it was read (ISO, +07:00); for an announcement that asked for it, when it was confirmed. */
+  readAt: string | null;
+  /** An announcement that asked for confirmation: only its own button reads it ("mark all" and opening skip it). */
   requiresAck: boolean;
 }
 

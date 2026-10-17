@@ -81,13 +81,14 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
   getPendingBills: [],
   getPendingPaymentsForOwner: [],
   getAllPendingPayments: [],
-  getPendingCounts: { ownerPending: 1, pendingBills: 0, adminPending: 0, unreadNotifications: 1, tasksForMe: 1, reimbursePending: 0, profileStamp: 'mock' },
+  getPendingCounts: { ownerPending: 1, pendingBills: 0, adminPending: 0, unreadNotifications: 2, tasksForMe: 1, reimbursePending: 0, profileStamp: 'mock' },
   listMyNotifications: {
     items: [
-      { id: 2, kind: 'BILL_NEW', title: 'Khoản cần trả: Tiền sân cầu lông tháng 6', body: 'Bạn cần trả 200.000đ cho Nguyễn Văn An.', link: '/portal?bill=12', createdAt: '2026-09-25T02:00:00Z', read: false, requiresAck: false },
-      { id: 1, kind: 'ANNOUNCEMENT', title: 'Họp CLB tối thứ 6', body: '19h tại D9.', link: '/notifications', createdAt: '2026-09-24T12:00:00Z', read: true, requiresAck: false },
+      { id: 3, kind: 'ANNOUNCEMENT', title: 'Nộp minh chứng chi workshop SQL', body: 'Các bạn đã ứng tiền in ấn gửi ảnh hoá đơn trước thứ 6.', link: '/notifications', createdAt: '2026-09-25T03:00:00Z', read: false, readAt: null, requiresAck: true },
+      { id: 2, kind: 'BILL_NEW', title: 'Khoản cần trả: Tiền sân cầu lông tháng 6', body: 'Bạn cần trả 200.000đ cho Nguyễn Văn An.', link: '/portal?bill=12', createdAt: '2026-09-25T02:00:00Z', read: false, readAt: null, requiresAck: false },
+      { id: 1, kind: 'ANNOUNCEMENT', title: 'Họp CLB tối thứ 6', body: '19h tại D9.', link: '/notifications', createdAt: '2026-09-24T12:00:00Z', read: true, readAt: '2026-09-24T13:00:00Z', requiresAck: false },
     ],
-    unread: 1,
+    unread: 2,
     hasMore: false,
   },
   listAnnouncements: [],

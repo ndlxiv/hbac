@@ -33,6 +33,7 @@ const toNotification = (r: NotificationRow): AppNotification => ({
   // D1 returns 'YYYY-MM-DD HH:MM:SS' in UTC; make it unambiguous for the client.
   createdAt: vnIso(r.created_at),
   read: r.read_at !== null,
+  readAt: r.read_at === null ? null : vnIso(r.read_at),
   requiresAck: r.requires_ack === 1,
 });
 
