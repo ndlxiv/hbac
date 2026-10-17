@@ -278,6 +278,11 @@ export interface PendingPayment {
   amount: number;
   /** Owner of the bill — shown to admins reviewing someone else's bill. */
   payerName: string;
+  payerId: string;
+  /** The bill's day, 'YYYY-MM-DD'. */
+  billDate: string;
+  /** When the member said they transferred (ISO, +07:00); null for a claim made before 17/10/2026. */
+  claimedAt: string | null;
 }
 
 /**

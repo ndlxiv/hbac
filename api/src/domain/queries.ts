@@ -1,4 +1,4 @@
-import { VN_OFFSET_MS } from '@hbac/contract';
+import { VN_OFFSET_MS, vnIso } from '@hbac/contract';
 import type {
   AgingBucket, DashboardData, DebtItem, Me, MemberDebts, MonthlyPoint, PendingBill,
   PendingCounts, PendingPayment, UnpaidDebtSummaryRow, UnsettledShare,
@@ -339,7 +339,7 @@ export async function getPendingBills(env: Env): Promise<PendingBill[]> {
 
 const PENDING_PAYMENT_SELECT = `
   SELECT s.bill_id, s.member_id, m.full_name AS member_name, b.description, s.amount,
-         p.full_name AS payer_name
+         p.full_name AS payer_name, b.paid_by_member_id AS payer_id, b.bill_date, s.claimed_at
   FROM splits s
   JOIN bills   b ON b.id = s.bill_id
   JOIN members m ON m.id = s.member_id
@@ -354,6 +354,9 @@ function toPendingPayment(r: any): PendingPayment {
     description: r.description,
     amount: Number(r.amount),
     payerName: r.payer_name,
+    payerId: String(r.payer_id),
+    billDate: r.bill_date,
+    claimedAt: vnIso(r.claimed_at),
   };
 }
 

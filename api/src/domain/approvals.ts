@@ -17,7 +17,7 @@ export async function confirmMyPayment(env: Env, member: Member, billId: number)
   // is what made the unauthenticated confirmPayment bug in the roadmap
   // possible in the first place.
   const res = await env.DB.prepare(`
-    UPDATE splits SET paid_status = 'PENDING'
+    UPDATE splits SET paid_status = 'PENDING', claimed_at = datetime('now', '+7 hours')
     WHERE bill_id = ? AND member_id = ? AND paid_status = 'UNPAID'
       AND EXISTS (SELECT 1 FROM bills b WHERE b.id = splits.bill_id AND b.status = 'OPEN')`)
     .bind(billId, Number(member.memberId))
