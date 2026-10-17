@@ -39,13 +39,12 @@ export function NotificationsPage() {
 
   return (
     <div className={`${ui.page.manage} space-y-4`}>
-      <PageHeader
-        icon={Bell}
-        title="Thông báo"
-        actions={tabs.length > 1 && (
+      {/* The tabs at the left, where the eye starts (as drawn, Plan BD). */}
+      <PageHeader icon={Bell} title="Thông báo">
+        {tabs.length > 1 && (
           <Tabs label="Thông báo" items={tabs} value={tab} onChange={(k) => setParams(k === 'inbox' ? {} : { tab: k }, { replace: true })} />
         )}
-      />
+      </PageHeader>
 
       {tab === 'sent' ? (
         <AnnouncementsPanel />

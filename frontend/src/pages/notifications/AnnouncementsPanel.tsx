@@ -82,11 +82,12 @@ export function AnnouncementsPanel() {
   };
 
   return (
-    <div className="space-y-4">
+    // Writing at the left, what was sent at the right, from xl (as drawn, Plan BD).
+    <div className="grid items-start gap-4 xl:grid-cols-2">
       <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
+        <h2 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
           <Megaphone size={16} className="text-brand-700 dark:text-brand-400" /> Soạn thông báo
-        </h3>
+        </h2>
         <div>
           <label htmlFor="ann-title" className={ui.label}>
             Tiêu đề
@@ -103,22 +104,21 @@ export function AnnouncementsPanel() {
 
         <AudiencePicker label="Người nhận" value={audience} onChange={setAudience} />
 
-        <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 dark:border-navy-700 dark:text-slate-200">
-          <input
-            type="checkbox"
-            checked={requireAck}
-            onChange={(e) => setRequireAck(e.target.checked)}
-          />
-          Yêu cầu xác nhận đã đọc
-        </label>
-        <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 dark:border-navy-700 dark:text-slate-200">
-          <input
-            type="checkbox"
-            checked={sendEmail}
-            onChange={(e) => setSendEmail(e.target.checked)}
-          />
-          Gửi kèm email
-        </label>
+        {/* Two choices side by side, each saying what it does (as drawn, Plan BD). */}
+        <div className="grid gap-2 sm:grid-cols-2">
+          {([
+            [requireAck, setRequireAck, 'Yêu cầu xác nhận đã đọc', '"Đánh dấu đã đọc tất cả" không bỏ qua được'],
+            [sendEmail, setSendEmail, 'Gửi kèm email', 'Gửi theo từng lượt 15 mail'],
+          ] as const).map(([on, set, text, hint]) => (
+            <label key={text} className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 ${on ? 'border-brand-200 bg-brand-50 dark:border-brand-500/40 dark:bg-brand-500/10' : 'border-slate-200 dark:border-navy-700'}`}>
+              <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="mt-0.5" />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-slate-700 dark:text-slate-200">{text}</span>
+                <span className="block text-xs text-slate-500 dark:text-slate-400">{hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
 
         <button
           onClick={() => void submit()}
@@ -130,7 +130,7 @@ export function AnnouncementsPanel() {
       </div>
 
       <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">Đã gửi</h3>
+        <h2 className="text-sm font-bold text-slate-700 dark:text-slate-200">Đã gửi</h2>
         {isPending && <Loader2 size={20} className="mx-auto animate-spin text-brand-700 dark:text-brand-300" />}
         {!isPending && (sent?.length ?? 0) === 0 && (
           <p className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Chưa gửi thông báo nào</p>
