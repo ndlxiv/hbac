@@ -11,7 +11,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { dayVN, copyToClipboard, formatCurrency } from '../../lib/format';
 import { useModal } from '../../hooks/use-modal';
 import { Avatar } from '../../components/ui/Avatar';
-import { useAppData, useAvatarOf, useConfirmPayment, useMyDebts, useUnsettledShares } from '../../services/queries';
+import { useAppData, useAvatarOf, useConfirmPayment, useMemberActivity, useMyDebts, useMyUpcoming, useUnsettledShares } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
 import { Tabs } from '../../components/ui/Tabs';
 
@@ -31,6 +31,9 @@ export function Portal() {
   const unsettled = useUnsettledShares();
   const avatarOf = useAvatarOf();
   const [qrFor, setQrFor] = useState<DebtItem | null>(null);
+  // The band's attendance this gen (an existing read) and "Sắp tới" (the caller's own, Plan BF).
+  const activity = useMemberActivity(member?.memberId, 'gen', !isAlumni);
+  const upcoming = useMyUpcoming(!isAlumni);
 
   const [view, setView] = useState<View>('unpaid');
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
@@ -108,27 +111,35 @@ export function Portal() {
   };
 
   const total = debts?.totalDebt ?? 0;
-  const owed = (unsettled.data ?? []);
+  const owed = unsettled.data ?? [];
   const owedTotal = owed.reduce((sum, x) => sum + x.amount, 0);
   const owedPeople = new Set(owed.map((x) => x.memberId)).size;
+  const overdue = (debts?.debts ?? []).filter((d) => d.daysOverdue > overdueThreshold);
+  const overdueText = overdue.length === 1 ? ` · 1 khoản quá hạn ${overdue[0]!.daysOverdue} ngày` : overdue.length > 1 ? ` · ${overdue.length} khoản quá hạn` : '';
+  const rate = activity.data?.attendance.rate;
+  const rateText = rate === null || rate === undefined ? '–' : `${Math.round(rate * 100)}%`;
 
-  // Navy band (canvas, Plan BD): what you owe, large; what others owe you; the one action.
+  // The navy band, as drawn (Plan BF): what you owe; what others owe you and your attendance this
+  // gen, divided; Tạo bill. On a phone the two figures sit under a line and the button is the bar's.
   const hero = (
-    <section aria-label="Tóm tắt" className="flex flex-col gap-5 rounded-2xl bg-navy-900 p-5 text-white shadow-sm sm:p-6 md:flex-row md:items-center md:justify-between">
+    <section aria-label="Tóm tắt" className="flex flex-col gap-3 rounded-2xl bg-navy-900 p-5 text-white md:flex-row md:items-center md:justify-between md:gap-6 md:px-6">
       <div className="min-w-0">
         <p className="text-xs font-bold uppercase tracking-wider text-brand-200">Bạn cần trả</p>
-        <p className="mt-1 text-3xl font-extrabold tabular-nums sm:text-4xl">{formatCurrency(total)}</p>
-        <p className="mt-1 text-sm text-slate-300">
-          {debts?.debts.length ?? 0} khoản{overdueCount > 0 ? ` · ${overdueCount} khoản quá hạn` : ''}
-        </p>
+        <p className="mt-1 text-[30px] font-extrabold leading-[38px] tabular-nums md:text-[32px] md:leading-10">{formatCurrency(total)}</p>
+        <p className="mt-0.5 text-xs text-slate-300 md:text-sm">{debts?.debts.length ?? 0} khoản{overdueText}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+      <div className="flex items-center justify-between border-t border-white/15 pt-3 md:gap-8 md:border-0 md:pt-0">
         <div>
           <p className="text-xs text-slate-300">Người khác nợ bạn</p>
-          <p className="text-xl font-bold tabular-nums">{unsettled.isPending ? '…' : formatCurrency(owedTotal)}</p>
+          <p className="font-bold tabular-nums md:text-xl">{unsettled.isPending ? '…' : formatCurrency(owedTotal)}</p>
+        </div>
+        <span aria-hidden className="hidden h-10 w-px bg-white/15 md:block" />
+        <div className="text-right md:text-left">
+          <p className="text-xs text-slate-300"><span className="md:hidden">Điểm danh</span><span className="hidden md:inline">Điểm danh gen này</span></p>
+          <p className="font-bold tabular-nums md:text-xl">{activity.isPending ? '…' : rateText}</p>
         </div>
         {!isAlumni && (
-          <Link to={paths.create} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 dark:bg-brand-700 dark:text-white dark:hover:bg-brand-800">
+          <Link to={paths.create} className="hidden min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 md:inline-flex dark:bg-brand-700 dark:text-white dark:hover:bg-brand-800">
             <Plus size={16} aria-hidden /> Tạo bill
           </Link>
         )}
@@ -139,8 +150,8 @@ export function Portal() {
   if (loading) {
     return (
       <div className={`${ui.page.manage} animate-pulse space-y-5`}>
-        <div className="h-36 w-full rounded-2xl bg-slate-200 dark:bg-navy-800" />
-        <div className="grid gap-5 min-[1400px]:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="h-32 w-full rounded-2xl bg-slate-200 dark:bg-navy-800" />
+        <div className="grid gap-5 min-[1400px]:grid-cols-[minmax(0,1fr)_22.5rem]">
           <div className="h-72 rounded-2xl bg-slate-200 dark:bg-navy-800" />
           <div className="h-56 rounded-2xl bg-slate-200 dark:bg-navy-800" />
         </div>
@@ -150,30 +161,31 @@ export function Portal() {
 
   const listItems = (view === 'unpaid' ? debts?.debts : debts?.paidHistory) ?? [];
 
-  /** The state of one share, as a chip (canvas: Chưa trả, Quá hạn N ngày, Chờ duyệt, Đã trả). */
+  /** The state of one share, as a chip (canvas: Chưa trả, Quá hạn N ngày, Đã báo chuyển, Đã trả). */
   const stateChip = (item: (typeof listItems)[number]) => {
     if (view === 'history') return <span className={chip.ok}>Đã trả{item.paidDate ? ` ${item.paidDate}` : ''}</span>;
-    if (item.pending) return <span className={chip.info}><Clock size={12} aria-hidden /> Chờ duyệt</span>;
+    if (item.pending) return <span className={chip.info}>Đã báo chuyển</span>;
     if (item.daysOverdue > overdueThreshold) return <span className={chip.err}>Quá hạn {item.daysOverdue} ngày</span>;
     return <span className={chip.warn}>Chưa trả</span>;
   };
 
-  const actions = (item: (typeof listItems)[number], wide = false) => {
-    if (view === 'history' || item.pending) return null;
+  const actions = (item: (typeof listItems)[number], phone = false) => {
+    if (view === 'history') return null;
+    if (item.pending) return <span className="text-xs text-slate-500 dark:text-slate-400">Chờ người ứng xác nhận</span>;
     const busy = confirmingId === item.billId;
     return (
-      <div className={`flex gap-2 ${wide ? 'w-full sm:w-auto' : 'justify-end'}`}>
-        <button type="button" onClick={() => setQrFor(item)} aria-label={`Mã QR chuyển khoản bill #${item.billId}`} className={`${ui.button.secondarySm} whitespace-nowrap ${wide ? 'flex-1' : ''}`}>
-          <QrCode size={15} aria-hidden /> Mã QR
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={() => setQrFor(item)} aria-label={`Mã QR chuyển khoản bill #${item.billId}`} className={`${ui.button.secondarySm} whitespace-nowrap`}>
+          <QrCode size={15} aria-hidden /> {phone ? 'QR' : 'Mã QR'}
         </button>
-        {/* Short in the row; the whole action is in its name and in the question it asks. */}
-        <button type="button" disabled={busy} onClick={() => void handleConfirm(item.billId)} aria-label={`Xác nhận đã chuyển khoản bill #${item.billId}`} className={`${ui.button.primarySm} whitespace-nowrap ${wide ? 'flex-[2]' : ''}`}>
-          {busy ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <CheckCircle size={15} aria-hidden />}
-          {busy ? 'Đang xử lý…' : 'Đã chuyển khoản'}
+        <button type="button" disabled={busy} onClick={() => void handleConfirm(item.billId)} aria-label={`Xác nhận đã chuyển khoản bill #${item.billId}`} className={`${ui.button.primarySm} whitespace-nowrap`}>
+          {busy && <Loader2 size={15} className="animate-spin" aria-hidden />}
+          Đã chuyển
         </button>
       </div>
     );
   };
+  const who = (item: (typeof listItems)[number], short = false) => `Người ứng ${item.payerName} · ${short ? dayVN(item.date).slice(0, 5) : dayVN(item.date)}`;
 
   const empty = (
     <div className="flex flex-col items-center gap-2 px-4 py-12 text-slate-500 dark:text-slate-400">
@@ -181,7 +193,6 @@ export function Portal() {
       <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
         {view === 'unpaid' ? 'Không có khoản nợ nào' : 'Chưa có lịch sử thanh toán'}
       </p>
-      {/* An empty list says what one can do next (UX audit, 17/10/2026). */}
       <p className="max-w-xs text-center text-sm">
         {view === 'unpaid' ? 'Khi bạn ứng tiền cho một khoản chung, tạo bill để mọi người chuyển trả.' : 'Các khoản bạn đã trả sẽ hiện ở đây.'}
       </p>
@@ -194,9 +205,23 @@ export function Portal() {
   );
 
   const ring = (id: number) => (dlHighlight === String(id) ? 'ring-2 ring-inset ring-brand-500' : '');
+  const viewTabs = (phone = false) => (
+    <Tabs
+      className={phone ? '!inline-flex !w-auto' : ''}
+      label="Khoản của tôi"
+      items={[
+        { key: 'unpaid', label: 'Chưa xong' },
+        { key: 'history', label: 'Đã xong' },
+      ]}
+      value={view}
+      onChange={setView}
+    />
+  );
+  const upcomingEvents = upcoming.data?.events ?? [];
+  const upcomingTasks = upcoming.data?.tasks ?? [];
 
   return (
-    <div className={`${ui.page.manage} space-y-5`}>
+    <div className={`${ui.page.manage} space-y-4 md:space-y-5`}>
       {hero}
 
       {member?.status === 'alumni' && (
@@ -223,104 +248,150 @@ export function Portal() {
         </Link>
       )}
 
-      <div className="grid items-start gap-5 min-[1400px]:grid-cols-[minmax(0,1fr)_22rem]">
-        <section aria-labelledby="portal-debts" className={`${ui.card} !p-0 overflow-hidden`}>
-          <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-navy-700">
+      <div className="grid items-start gap-5 min-[1400px]:grid-cols-[minmax(0,1fr)_22.5rem]">
+        {/* A phone: the title and the tabs on one line, then a card per share (as drawn). */}
+        <section aria-labelledby="portal-debts-m" className="space-y-3 lg:hidden">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="portal-debts-m" className="whitespace-nowrap text-sm font-bold text-slate-800 dark:text-slate-100">Khoản cần trả</h2>
+            {viewTabs(true)}
+          </div>
+          {listItems.length === 0 ? <div className={ui.card}>{empty}</div> : listItems.map((item) => (
+            <article key={item.billId} id={'portal-bill-m-' + item.billId} className={`${ui.card} space-y-2.5 !px-4 !py-3.5 ${ring(item.billId)}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="break-words font-semibold text-slate-800 dark:text-slate-100">{item.description}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{who(item, true)}</p>
+                </div>
+                <p className="shrink-0 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(item.amount)}</p>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                {stateChip(item)}
+                {actions(item, true)}
+              </div>
+            </article>
+          ))}
+        </section>
+
+        <section aria-labelledby="portal-debts" className={`${ui.card} hidden !p-0 overflow-hidden lg:block`}>
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
             <div>
               <h2 id="portal-debts" className="text-sm font-bold text-slate-800 dark:text-slate-100">Khoản cần trả</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Chuyển xong thì bấm Đã chuyển khoản, người ứng sẽ duyệt</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Chuyển xong thì bấm Đã chuyển, người ứng sẽ xác nhận</p>
             </div>
-            <Tabs
-              label="Khoản của tôi"
-              items={[
-                { key: 'unpaid', label: 'Chưa thanh toán', count: debts?.debts.length },
-                { key: 'history', label: 'Lịch sử' },
-              ]}
-              value={view}
-              onChange={setView}
-            />
+            {viewTabs()}
           </div>
-
           {listItems.length === 0 ? empty : (
             <>
-              {/* From lg, a table; narrower, one card per share (the row's two buttons need the width). */}
-              <table className="hidden w-full text-sm lg:table">
+              <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
-                    <th scope="col" className="px-5 py-2.5">Khoản</th>
-                    <th scope="col" className="px-3 py-2.5">Trạng thái</th>
-                    <th scope="col" className="px-3 py-2.5 text-right">Số tiền</th>
-                    {view === 'unpaid' && <th scope="col" className="px-5 py-2.5"><span className="sr-only">Thao tác</span></th>}
+                    <th scope="col" className="px-4 py-2.5">Khoản</th>
+                    <th scope="col" className="px-4 py-2.5">Trạng thái</th>
+                    <th scope="col" className="px-4 py-2.5 text-right">Số tiền</th>
+                    <th scope="col" className="px-4 py-2.5"><span className="sr-only">Thao tác</span></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-navy-700">
                   {listItems.map((item) => (
                     <tr key={item.billId} id={'portal-bill-' + item.billId} className={ring(item.billId)}>
-                      <td className="px-5 py-3">
+                      <td className="px-4 py-3">
                         <p className="font-semibold text-slate-800 dark:text-slate-100">{item.description}</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">Bill #{item.billId} · người ứng {item.payerName} · {dayVN(item.date)}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{who(item)}</p>
                       </td>
-                      <td className="px-3 py-3">{stateChip(item)}</td>
-                      <td className="whitespace-nowrap px-3 py-3 text-right font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(item.amount)}</td>
-                      {view === 'unpaid' && <td className="px-5 py-3">{actions(item)}</td>}
+                      <td className="px-4 py-3">{stateChip(item)}</td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(item.amount)}</td>
+                      <td className="px-4 py-3 text-right">{actions(item)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              <ul className="divide-y divide-slate-100 lg:hidden dark:divide-navy-700">
-                {listItems.map((item) => (
-                  <li key={item.billId} id={'portal-bill-m-' + item.billId} className={`space-y-3 px-4 py-4 ${ring(item.billId)}`}>
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="break-words font-semibold text-slate-800 dark:text-slate-100">{item.description}</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">Bill #{item.billId} · người ứng {item.payerName} · {dayVN(item.date)}</p>
-                      </div>
-                      <p className="shrink-0 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(item.amount)}</p>
-                    </div>
-                    <div>{stateChip(item)}</div>
-                    {actions(item, true)}
-                  </li>
-                ))}
-              </ul>
+              <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 text-xs text-slate-500 dark:border-navy-700 dark:text-slate-400">
+                <span>{listItems.length} khoản</span>
+                <Link to={`${paths.approvals}?tab=mine`} className="font-semibold text-brand-700 hover:underline dark:text-brand-300">Xem tất cả bill của tôi</Link>
+              </div>
             </>
           )}
         </section>
 
-        <section aria-labelledby="portal-owed" className={`${ui.card} !p-0 overflow-hidden`}>
-          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
-            <h2 id="portal-owed" className="text-sm font-bold text-slate-800 dark:text-slate-100">Người khác nợ bạn</h2>
-            {owedPeople > 0 && <span className={chip.warn}>{owedPeople} người</span>}
-          </div>
-          {unsettled.isPending ? (
-            <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">Đang tải…</p>
-          ) : owed.length === 0 ? (
-            <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">Không ai còn nợ bạn.</p>
-          ) : (
-            <>
+        <div className="flex flex-col gap-5">
+          <section aria-labelledby="portal-owed" className={`${ui.card} !p-0 overflow-hidden`}>
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+              <h2 id="portal-owed" className="text-sm font-bold text-slate-800 dark:text-slate-100">Người khác nợ bạn</h2>
+              {owedPeople > 0 && <span className={chip.warn}>{owedPeople} người</span>}
+            </div>
+            {unsettled.isPending ? (
+              <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">Đang tải…</p>
+            ) : owed.length === 0 ? (
+              <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">Không ai còn nợ bạn.</p>
+            ) : (
               <ul className="divide-y divide-slate-100 dark:divide-navy-700">
                 {owed.slice(0, 5).map((x) => (
-                  <li key={`${x.billId}-${x.memberId}`} className="flex items-center justify-between gap-3 px-5 py-3">
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Avatar name={x.memberName} url={avatarOf(x.memberId)} className="h-8 w-8 text-xs" />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{x.memberName}</p>
-                        <p className="truncate text-xs text-slate-500 dark:text-slate-400">{x.description}{x.paidStatus === 'PENDING' ? ' · đã báo chuyển' : ''}</p>
-                      </div>
-                    </div>
-                    <span className="shrink-0 text-sm font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(x.amount)}</span>
+                  <li key={`${x.billId}-${x.memberId}`}>
+                    <Link to={`${paths.approvals}?tab=unsettled`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-navy-700/40">
+                      <span className="flex min-w-0 items-center gap-3">
+                        <Avatar name={x.memberName} url={avatarOf(x.memberId)} className="h-7 w-7 text-xs" />
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{x.memberName}</span>
+                          <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{x.description}</span>
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-sm font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(x.amount)}</span>
+                    </Link>
                   </li>
                 ))}
               </ul>
-              <Link to={`${paths.approvals}?tab=unsettled`} className="-my-0 flex min-h-11 items-center justify-center border-t border-slate-100 text-sm font-semibold text-brand-700 hover:bg-slate-50 dark:border-navy-700 dark:text-brand-300 dark:hover:bg-navy-700">
-                {owed.length > 5 ? `Xem cả ${owed.length} khoản ở Duyệt` : 'Mở ở Duyệt'}
-              </Link>
-            </>
-          )}
-        </section>
+            )}
+          </section>
+
+          <section aria-labelledby="portal-next" className={`${ui.card} !p-0 overflow-hidden`}>
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+              <h2 id="portal-next" className="text-sm font-bold text-slate-800 dark:text-slate-100">Sắp tới</h2>
+              <Link to={paths.tasks} className="text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">Lịch</Link>
+            </div>
+            {upcoming.isPending ? (
+              <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">Đang tải…</p>
+            ) : upcomingEvents.length + upcomingTasks.length === 0 ? (
+              <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">Chưa có sự kiện hay việc nào sắp tới.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100 dark:divide-navy-700">
+                {upcomingEvents.map((e) => (
+                  <li key={`e${e.eventId}`} className="flex items-start gap-3 px-5 py-3">
+                    <DateBlock top={`TH ${Number(e.startsAt.slice(5, 7))}`} day={e.startsAt.slice(8, 10)} />
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-800 dark:text-slate-100">{e.title}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{e.startsAt.slice(11, 16)}{e.location ? ` · ${e.location}` : ''} · điểm danh bằng mã QR</p>
+                    </div>
+                  </li>
+                ))}
+                {upcomingTasks.map((t) => (
+                  <li key={`t${t.taskId}`}>
+                    <Link to={`${paths.tasks}?task=${t.taskId}`} className="flex items-start gap-3 px-5 py-3 hover:bg-slate-50 dark:hover:bg-navy-700/40">
+                      <DateBlock top="HẠN" day={t.dueDate.slice(8, 10)} warn />
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-slate-800 dark:text-slate-100">{t.title}</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400">Công việc · {t.projectName}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       </div>
 
       {qrFor && <QrDialog item={qrFor} onClose={() => setQrFor(null)} onCopy={(t) => void copyText(t)} />}
     </div>
+  );
+}
+
+/** A day in a small block (as drawn): what it is above (the month, or "HẠN"), the day large. */
+function DateBlock({ top, day, warn = false }: { top: string; day: string; warn?: boolean }) {
+  return (
+    <span aria-hidden className="w-11 shrink-0 text-center">
+      <span className={`block text-xs font-bold ${warn ? 'text-amber-700 dark:text-amber-300' : 'text-brand-700 dark:text-brand-300'}`}>{top}</span>
+      <span className="block text-xl font-extrabold leading-6 tabular-nums text-slate-800 dark:text-white">{day}</span>
+    </span>
   );
 }
 
