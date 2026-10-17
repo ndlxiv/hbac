@@ -243,17 +243,17 @@ export function AppLayout() {
             }}
             aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
             aria-expanded={!collapsed}
+            title={collapsed ? undefined : 'Thu gọn thanh bên'}
             onMouseEnter={(e) => showTip('Mở rộng thanh bên', e.currentTarget)}
             onMouseLeave={() => setTip(null)}
             onFocus={(e) => showTip('Mở rộng thanh bên', e.currentTarget)}
             onBlur={() => setTip(null)}
-            className={`flex h-9 items-center gap-3 rounded-lg text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white dark:focus-visible:ring-brand-400 ${
-              collapsed ? 'mx-auto w-10 justify-center' : 'w-full px-3'
+            className={`flex h-9 w-10 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white dark:focus-visible:ring-brand-400 ${
+              collapsed ? 'mx-auto' : 'ml-1'
             }`}
             data-testid="sidebar-toggle"
           >
             {collapsed ? <PanelLeftOpen size={18} aria-hidden /> : <PanelLeftClose size={18} aria-hidden />}
-            {!collapsed && 'Thu gọn'}
           </button>
         </div>
       </aside>
@@ -395,12 +395,12 @@ export function AppLayout() {
 
 /** The menu's groups, in order, under their headings. */
 const NAV_GROUPS = [
-  { key: 'daily', label: 'Hằng ngày' },
+  { key: 'daily', label: 'Hoạt động' },
   { key: 'content', label: 'Nội dung' },
   { key: 'admin', label: 'Quản trị' },
 ] as const;
 
-/** Which part of the menu a screen belongs to: everyday, the club's content, its administration. */
+/** Which part of the menu a screen belongs to: the club's activity, its content, its administration. */
 const NAV_GROUP: Record<NavItem['key'], 'daily' | 'content' | 'admin'> = {
   portal: 'daily', notifications: 'daily', tasks: 'daily', events: 'daily', create: 'daily', approvals: 'daily', dashboard: 'daily',
   docs: 'content', posts: 'content', mail: 'content',
