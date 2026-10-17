@@ -14,6 +14,8 @@ import { EventEditor } from './EventEditor';
 import { applyToReport } from './present-live';
 import { useLiveChannel } from './use-live-channel';
 import * as ui from '../../components/ui/styles';
+import { FilterPills } from '../../components/ui/FilterPills';
+import { StatCard } from '../../components/ui/StatCard';
 import { Spinner } from '../../components/ui/Spinner';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 
@@ -120,20 +122,6 @@ export function EventDetailPage() {
       ]),
     ]);
 
-  const filterButton = (key: Filter, label: string, n: number) => (
-    <button
-      role="tab"
-      aria-selected={filter === key}
-      onClick={() => setFilter(key)}
-      // Same chips as the other filters in the app (Tài liệu, Hoạt động): 36px, count dimmed.
-      className={`inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg px-1.5 text-xs font-bold sm:gap-1.5 sm:px-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-        filter === key ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
-      }`}
-    >
-      {label} <span className={`tabular-nums ${filter === key ? 'text-white/80' : 'text-slate-500 dark:text-slate-400'}`}>{n}</span>
-    </button>
-  );
-
   const iconButton =
     'grid h-10 w-10 sm:h-9 sm:w-9 place-items-center rounded-lg text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:bg-navy-700 dark:hover:text-slate-200';
 
@@ -180,24 +168,39 @@ export function EventDetailPage() {
         </div>
       </div>
 
+      {/* The figures first (as drawn, Plan BD): who came on time, late, not at all, and the rate. */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label="Có mặt" value={counts.present} sub="đúng giờ" tone="success" />
+        <StatCard label="Muộn" value={counts.late} sub={`sau ${e.lateMinutes} phút`} tone={counts.late ? 'warning' : 'plain'} />
+        <StatCard label="Vắng" value={counts.absent} sub={`trên ${data.rows.length} người`} />
+        <StatCard label="Tỉ lệ" value={data.rows.length ? `${Math.round(((counts.present + counts.late) / data.rows.length) * 100)}%` : '–'} sub="có mặt và muộn" />
+      </div>
+
       <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-5 dark:border-navy-700 dark:bg-navy-800">
-        {/* Four equal chips on a phone (a scrolling row cut "Tất cả" off), a plain row from sm. */}
-        <div role="tablist" aria-label="Lọc điểm danh" className="grid grid-cols-4 gap-1.5 sm:flex sm:gap-2">
-          {filterButton('all', 'Tất cả', data.rows.length)}
-          {filterButton('present', 'Có mặt', counts.present)}
-          {filterButton('late', 'Muộn', counts.late)}
-          {filterButton('absent', 'Vắng', counts.absent)}
-        </div>
-        <label className="relative block">
-          <span className="sr-only">Tìm theo tên</span>
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-          <input
-            value={q}
-            onChange={(ev) => setQ(ev.target.value)}
-            placeholder="Tìm theo tên"
-            className={`${ui.field} pl-9 pr-3`}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <FilterPills
+            label="Lọc điểm danh"
+            className="flex-wrap"
+            value={filter}
+            onChange={setFilter}
+            items={[
+              { key: 'all', label: 'Tất cả', count: data.rows.length },
+              { key: 'present', label: 'Có mặt', count: counts.present },
+              { key: 'late', label: 'Muộn', count: counts.late },
+              { key: 'absent', label: 'Vắng', count: counts.absent },
+            ]}
           />
-        </label>
+          <label className="relative block lg:w-72">
+            <span className="sr-only">Tìm theo tên</span>
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+            <input
+              value={q}
+              onChange={(ev) => setQ(ev.target.value)}
+              placeholder="Tìm theo tên"
+              className={`${ui.field} pl-9 pr-3`}
+            />
+          </label>
+        </div>
 
         {rows.length === 0 && <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">{q.trim() ? 'Không ai khớp tên này' : EMPTY[filter]}</p>}
         <ul className="divide-y divide-slate-100 dark:divide-navy-700/60">

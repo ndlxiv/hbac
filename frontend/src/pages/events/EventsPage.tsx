@@ -1,72 +1,98 @@
-import { EVENT_KIND_LABEL } from '@hbac/contract';
-import { CalendarCheck, MapPin, Plus, Radio, Users } from 'lucide-react';
+import { EVENT_KIND_LABEL, vnNowString } from '@hbac/contract';
+import { ChevronRight, MapPin, Plus, Radio, Users } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { FilterPills } from '../../components/ui/FilterPills';
+import { dateBlock, filterEvents, type EventFilter } from './events-list';
 import { wallTime } from '../../lib/format';
 import { useEvents } from '../../services/queries';
 import { EventEditor } from './EventEditor';
 import { Spinner } from '../../components/ui/Spinner';
 import * as ui from '../../components/ui/styles';
 
-/** Events and meetings: the list, and creating one. Everything else is on the event's own page. */
+/**
+ * Events and meetings: the list, and creating one; everything else is on the event's own page.
+ * As drawn (Plan BD): all, those to come or those past (in the address, ?show=), each row with
+ * its date in a block, what it is, and how many checked in.
+ */
 export function EventsPage() {
   const { data: events, isPending } = useEvents();
   const [creating, setCreating] = useState(false);
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const show = (['all', 'upcoming', 'past'] as const).find((k) => k === params.get('show')) ?? 'all';
+  const now = vnNowString();
+  const all = events ?? [];
+  const list = filterEvents(all, show, now);
+  const count = (f: EventFilter) => (isPending ? undefined : filterEvents(all, f, now).length);
 
   return (
     <div className={`${ui.page.manage} space-y-4`}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-          <CalendarCheck size={20} className="text-brand-700 dark:text-brand-400" /> Sự kiện & điểm danh
-        </h2>
-        <button
-          onClick={() => setCreating(true)}
-          className="flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
-        >
-          <Plus size={16} /> Tạo sự kiện
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <FilterPills
+          label="Sự kiện nào"
+          value={show}
+          onChange={(k) => setParams(k === 'all' ? {} : { show: k }, { replace: true })}
+          items={[
+            { key: 'all', label: 'Tất cả', count: count('all') },
+            { key: 'upcoming', label: 'Sắp tới', count: count('upcoming') },
+            { key: 'past', label: 'Đã qua', count: count('past') },
+          ]}
+        />
+        <button type="button" onClick={() => setCreating(true)} className={ui.button.primary}>
+          <Plus size={16} aria-hidden /> Tạo sự kiện
         </button>
       </div>
 
       {isPending && <Spinner />}
-      {!isPending && (events?.length ?? 0) === 0 && (
-        <p className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-navy-700">Chưa có sự kiện nào</p>
+      {!isPending && list.length === 0 && (
+        <p className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-navy-700">
+          {all.length === 0 ? 'Chưa có sự kiện nào' : show === 'upcoming' ? 'Không có sự kiện sắp tới' : 'Chưa có sự kiện nào đã qua'}
+        </p>
       )}
 
       <div className="space-y-3">
-        {events?.map((e) => (
-          <Link
-            key={e.id}
-            to={`/events/${e.id}`}
-            data-testid="event-row"
-            className="flex items-center gap-4 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm transition-colors hover:border-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-brand-500/40"
-          >
-            <div className="min-w-0 flex-1">
-              <p className="flex flex-wrap items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
-                {e.title}
-                {e.kind !== 'event' && (
-                  <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
-                    {EVENT_KIND_LABEL[e.kind]}
-                  </span>
-                )}
-                {e.live && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                    <Radio size={11} /> Đang trình chiếu
-                  </span>
-                )}
-              </p>
-              <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                <span className="tabular-nums">{wallTime(e.startsAt)}</span>
-                {e.location && <span className="flex items-center gap-1"><MapPin size={12} /> {e.location}</span>}
-                <span className="flex items-center gap-1"><Users size={12} /> {e.audienceLabel}</span>
-              </p>
-            </div>
-            <span className="shrink-0 text-right">
-              <span className="block text-lg font-extrabold tabular-nums text-slate-800 dark:text-white">{e.checkedInCount}</span>
-              <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">đã check-in</span>
-            </span>
-          </Link>
-        ))}
+        {list.map((e) => {
+          const d = dateBlock(e.startsAt);
+          return (
+            <Link
+              key={e.id}
+              to={`/events/${e.id}`}
+              data-testid="event-row"
+              className="flex items-center gap-4 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm transition-colors hover:border-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 sm:px-5 dark:focus-visible:ring-brand-400 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-brand-500/40"
+            >
+              <span aria-hidden className="flex w-12 shrink-0 flex-col items-center border-r border-slate-100 pr-4 dark:border-navy-700">
+                <span className="text-xs font-bold text-brand-700 dark:text-brand-300">{d.month}</span>
+                <span className="text-2xl font-extrabold leading-7 tabular-nums text-slate-800 dark:text-white">{d.day}</span>
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
+                  {e.title}
+                  {e.kind !== 'event' && (
+                    <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-200">
+                      {EVENT_KIND_LABEL[e.kind]}
+                    </span>
+                  )}
+                  {e.live && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                      <Radio size={11} aria-hidden /> Đang trình chiếu
+                    </span>
+                  )}
+                </p>
+                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                  <span className="tabular-nums">{wallTime(e.startsAt)}</span>
+                  {e.location && <span className="flex items-center gap-1"><MapPin size={12} aria-hidden /> {e.location}</span>}
+                  <span className="flex items-center gap-1"><Users size={12} aria-hidden /> {e.audienceLabel}</span>
+                </p>
+              </div>
+              <span className="shrink-0 text-right">
+                <span className="block text-xl font-extrabold tabular-nums text-slate-800 dark:text-white">{e.checkedInCount}</span>
+                <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">đã check-in</span>
+              </span>
+              <ChevronRight size={16} aria-hidden className="hidden shrink-0 text-slate-400 sm:block" />
+            </Link>
+          );
+        })}
       </div>
 
       {creating && <EventEditor event={null} onClose={() => setCreating(false)} onSaved={(e) => navigate(`/events/${e.id}`)} />}
