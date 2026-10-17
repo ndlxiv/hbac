@@ -124,3 +124,23 @@ describe('a campaign sent in HTML goes through the same door as Markdown (compil
     expect(mail.html).toContain('Bạn nhận mail này từ HBAC');
   });
 });
+
+describe('mail is saved in HTML only (Plan AZ)', () => {
+  it('writes a Markdown mail out in HTML, in its frame, its variables kept as written', async () => {
+    const { markdownMailAsHtml } = await import('../src/mail/render-html');
+    const html = markdownMailAsHtml('**Chào {{Họ tên}}**\n\n[Đăng ký](https://hbac.io.vn/join "nút")', { accent: '#0f766e', header: '', footer: '' }, 'HBAC', 'hbac@example.com', BASE);
+    expect(html).toMatch(/^<!doctype html>/);
+    expect(html).toContain('<strong>Chào {{Họ tên}}</strong>');
+    expect(html).toContain('background-color:#0f766e');
+    expect(html).not.toContain('Bạn nhận mail này từ');
+    // What it became sends cleanly: nothing to take out, the variable filled.
+    expect(compileHtmlBody(html, BASE).removed).toEqual([]);
+    expect(send(html, { 'Họ tên': 'An' })).toContain('<strong>Chào An</strong>');
+  });
+
+  it('leaves an HTML mail exactly as typed', async () => {
+    const { htmlOnly } = await import('../src/domain/campaigns');
+    const c = { name: 'x', subject: 's', body: '<p>Đúng như gõ</p>', format: 'html' as const };
+    expect(await htmlOnly({} as never, c)).toBe(c);
+  });
+});

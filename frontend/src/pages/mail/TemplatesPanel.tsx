@@ -3,14 +3,13 @@ import { LayoutTemplate, Loader2, Pencil, Plus, Send, Trash2, X } from 'lucide-r
 import { useNavigate } from 'react-router-dom';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { mailExcerpt } from './campaign-list';
-import { FormatSwitch, HtmlBodyEditor } from './MailBodyHtml';
+import { HtmlBodyEditor, useHtmlOnly } from './MailBodyHtml';
 import { useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCreateCampaign, useDeleteMailTemplate, useMailTemplates, useSaveMailTemplate } from '../../services/mail-queries';
 import { useAppData } from '../../services/queries';
-import { MailStyleFields } from './MailStyleFields';
 import * as ui from '../../components/ui/styles';
 import { Spinner } from '../../components/ui/Spinner';
 import { useModal } from '../../hooks/use-modal';
@@ -101,8 +100,9 @@ export function TemplatesPanel() {
 }
 
 /**
- * Name, subject and body of one template. A new one is written in HTML from the club's
- * frame (Plan AY, 16/10/2026); Markdown, as before, stays a choice.
+ * Name, subject and body of one template, written in HTML (Plan AZ, 17/10/2026: the
+ * only way now). A new one starts from the club's frame; an old Markdown one opens
+ * written out in HTML.
  */
 export function TemplateEditor({ template, initial, onClose }: { template: MailTemplate | null; initial?: { subject: string; body: string; style?: MailStyle; format?: MailFormat }; onClose: () => void }) {
   const dialogRef = useModal<HTMLFormElement>(onClose);
@@ -114,7 +114,8 @@ export function TemplateEditor({ template, initial, onClose }: { template: MailT
   const [subject, setSubject] = useState(template?.subject ?? initial?.subject ?? '');
   const [format, setFormat] = useState<MailFormat>(template?.format ?? initial?.format ?? 'html');
   const [body, setBody] = useState(template?.body ?? initial?.body ?? (format === 'html' ? starterMailHtml(clubName) : ''));
-  const [style, setStyle] = useState<MailStyle>(template?.style ?? initial?.style ?? { accent: '', header: '', footer: '' });
+  const [style] = useState<MailStyle>(template?.style ?? initial?.style ?? { accent: '', header: '', footer: '' });
+  const converting = useHtmlOnly(format, body, style, (html) => { setBody(html); setFormat('html'); });
   const vars = templateVariables(`${subject}\n${body}`);
 
   const submit = async () => {
@@ -138,7 +139,7 @@ export function TemplateEditor({ template, initial, onClose }: { template: MailT
           e.preventDefault();
           void submit();
         }}
-        className={`modal-in relative flex max-h-[92dvh] w-full flex-col gap-3 overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-navy-800 sm:rounded-3xl ${format === 'html' ? 'max-w-4xl' : 'max-w-2xl'}`}
+        className={`modal-in relative flex max-h-[92dvh] w-full flex-col gap-3 overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-navy-800 sm:rounded-3xl max-w-4xl`}
       >
         <div className="flex items-center justify-between gap-2">
           <p className="text-base font-bold text-slate-800 dark:text-slate-100">{template ? 'Sửa mẫu mail' : 'Tạo mẫu mail'}</p>
@@ -152,25 +153,12 @@ export function TemplateEditor({ template, initial, onClose }: { template: MailT
           <span className={ui.label}>Tiêu đề mail</span>
           <input value={subject} onChange={(e) => setSubject(e.target.value)} className={ui.field} />
         </label>
-        <div>
-          <span className={ui.label}>Kiểu soạn</span>
-          <FormatSwitch format={format} body={body} style={style} club={clubName} onChange={(f, b) => { setFormat(f); setBody(b); }} />
-        </div>
-        {format === 'html' ? (
-          <HtmlBodyEditor value={body} onChange={setBody} club={clubName} rows={14} />
+        {converting ? (
+          <p className="flex items-center gap-2 py-6 text-sm text-slate-500 dark:text-slate-400"><Loader2 size={16} className="animate-spin" /> Đang chuyển nội dung sang HTML…</p>
         ) : (
-          <label className="block">
-            <span className={ui.label}>Nội dung (Markdown: **đậm**, _nghiêng_, ## tiêu đề, - danh sách)</span>
-            <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={12} className={`${ui.field} font-mono text-sm`} />
-          </label>
+          <HtmlBodyEditor value={body} onChange={setBody} club={clubName} rows={14} />
         )}
         {vars.length > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">Biến trong mẫu: {vars.map((v) => `{{${v}}}`).join(', ')}</p>}
-        {format === 'markdown' && (
-          <details className="rounded-xl border border-slate-200 p-3 dark:border-navy-600">
-            <summary className="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">Khung mail</summary>
-            <div className="mt-3"><MailStyleFields value={style} onChange={setStyle} club={clubName} /></div>
-          </details>
-        )}
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={onClose} className={ui.button.secondary}>Huỷ</button>
           <button type="submit" disabled={save.isPending} className={ui.button.primary}>{template ? 'Lưu mẫu' : 'Tạo mẫu'}</button>

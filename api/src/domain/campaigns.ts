@@ -1,14 +1,14 @@
 import {
   MAX_RECIPIENTS, RECIPIENTS_PAGE, cleanRecipients, detectEmailColumn, detectNameColumn, fillTemplate, parseTable, tableFromRows, vnIso, type ParsedTable,
   type CampaignDetail, type CampaignInput, type CampaignRecipientsPage, type CampaignStatus, type CampaignSummary, type MailPreview, type Me,
-  type RecipientStatus, type RecipientsResult, sanitizeMailStyle, type MailStyle, mailFormat } from '@hbac/contract';
+  type RecipientStatus, type RecipientsResult, sanitizeMailStyle, type MailStyle, type MailFormat, mailFormat } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
 import { openMailSession } from '../mail/send';
 import { campaignLayout, compileMailBody, fillMailBody, mailText } from '../mail/render-markdown';
-import { compileHtmlBody, fillHtmlMail, htmlToText, noticeLine } from '../mail/render-html';
+import { compileHtmlBody, fillHtmlMail, htmlToText, markdownMailAsHtml, noticeLine } from '../mail/render-html';
 import { readSheet } from '../lib/google';
 
 /**
@@ -92,6 +92,17 @@ export function sanitizeCampaign(input: unknown): CampaignInput {
   return { name, subject, body, style: sanitizeMailStyle(d.style), format: mailFormat(d.format) };
 }
 
+/**
+ * Mail is written in HTML only (Plan AZ, decided 17/10/2026): a Markdown body that is
+ * saved (an old template or draft, an old client) is written out in HTML first, in the
+ * club's frame it was sent in. What was already sent in Markdown stays as it was.
+ */
+export async function htmlOnly<T extends { body: string; style?: MailStyle; format?: MailFormat }>(env: Env, c: T): Promise<T & { format: 'html' }> {
+  if (c.format === 'html') return c as T & { format: 'html' };
+  const ctx = await mailContext(env);
+  return { ...c, body: markdownMailAsHtml(c.body, sanitizeMailStyle(c.style), ctx.club, ctx.contact, ctx.base), style: sanitizeMailStyle(null), format: 'html' };
+}
+
 export async function listCampaigns(env: Env): Promise<CampaignSummary[]> {
   const { results } = await env.DB.prepare(`${SELECT_LIST} ORDER BY c.id DESC LIMIT 100`).all<CampaignRow>();
   return results.map(toSummary);
@@ -158,7 +169,7 @@ export async function listCampaignRecipients(env: Env, id: number, query?: unkno
 }
 
 export async function createCampaign(env: Env, actor: Me, input: unknown): Promise<{ id: number }> {
-  const c = sanitizeCampaign(input);
+  const c = await htmlOnly(env, sanitizeCampaign(input));
   const res = await env.DB.prepare('INSERT INTO mail_campaigns (name, subject, body, style, format, created_by) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(c.name, c.subject, c.body, JSON.stringify(c.style), c.format, Number(actor.memberId)).run();
   await logEvent(env.DB, 'INFO', 'CREATE_CAMPAIGN', c.name, actor.fullName);
@@ -172,7 +183,7 @@ function mustBeDraft(r: CampaignRow): void {
 export async function saveCampaign(env: Env, id: number, input: unknown): Promise<{ success: true }> {
   const r = await row(env, id);
   mustBeDraft(r);
-  const c = sanitizeCampaign(input);
+  const c = await htmlOnly(env, sanitizeCampaign(input));
   await env.DB.prepare("UPDATE mail_campaigns SET name = ?, subject = ?, body = ?, style = ?, format = ?, updated_at = datetime('now', '+7 hours') WHERE id = ?")
     .bind(c.name, c.subject, c.body, JSON.stringify(c.style), c.format, id).run();
   return { success: true };
@@ -385,10 +396,12 @@ export async function retryCampaign(env: Env, actor: Me, id: number): Promise<Ca
 export async function duplicateCampaign(env: Env, actor: Me, id: number): Promise<{ id: number }> {
   const r = await row(env, id);
   const name = `${r.name.slice(0, 105)} (bản sao)`;
+  // A copy is a new draft, so it is written in HTML like every draft (Plan AZ).
+  const content = await htmlOnly(env, { body: r.body, style: styleOf(r.style), format: mailFormat(r.format) });
   // One transaction: the copy's recipients land with it or not at all.
   const [created] = await env.DB.batch<{ id: number }>([
     env.DB.prepare('INSERT INTO mail_campaigns (name, subject, body, style, format, columns, email_column, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
-      .bind(name, r.subject, r.body, r.style ?? '{}', mailFormat(r.format), r.columns, r.email_column, Number(actor.memberId)),
+      .bind(name, r.subject, content.body, JSON.stringify(content.style ?? {}), content.format, r.columns, r.email_column, Number(actor.memberId)),
     env.DB.prepare('INSERT INTO mail_recipients (campaign_id, email, fields) SELECT last_insert_rowid(), email, fields FROM mail_recipients WHERE campaign_id = ? ORDER BY id')
       .bind(id),
   ]);

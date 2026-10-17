@@ -6,7 +6,7 @@ import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
 import { googleAccount, googleConfigured, parseSheetUrl, readSheet, readSheetFrom } from '../lib/google';
-import { compileCampaign, composeCampaignMail, type ComposedMail, type MailContext, type QueueRow } from './campaigns';
+import { compileCampaign, composeCampaignMail, htmlOnly, type ComposedMail, type MailContext, type QueueRow } from './campaigns';
 
 /**
  * Forms that mail by themselves (Plan AB part 2). Each watches its responses
@@ -82,6 +82,12 @@ export function sanitizeForm(input: unknown): MailFormInput {
   return { name, sheetUrl, emailColumn, nameColumn: String(d.nameColumn ?? '').trim(), confirmEnabled, confirmSubject, confirmBody, confirmFormat: mailFormat(d.confirmFormat), notifyEmails, enabled: d.enabled !== false, dailyCap };
 }
 
+/** A form's confirmation is saved in HTML (Plan AZ); an old Markdown one keeps sending as it is until edited. */
+async function confirmInHtml(env: Env, f: MailFormInput): Promise<MailFormInput> {
+  const c = await htmlOnly(env, { body: f.confirmBody, format: f.confirmFormat });
+  return { ...f, confirmBody: c.body, confirmFormat: c.format };
+}
+
 export async function listMailForms(env: Env): Promise<MailForm[]> {
   const { results } = await env.DB.prepare(`${SELECT} ORDER BY f.id DESC`).all<FormRow>();
   return results.map(toForm);
@@ -111,7 +117,7 @@ function mustHaveColumns(f: MailFormInput, columns: string[]): void {
 }
 
 export async function createMailForm(env: Env, actor: Me, input: unknown): Promise<{ id: number }> {
-  const f = sanitizeForm(input);
+  const f = await confirmInHtml(env, sanitizeForm(input));
   // Reading the Sheet now proves it is shared, and marks the answers already there as seen.
   const now = await answersNow(env, f.sheetUrl);
   mustHaveColumns(f, now.columns);
@@ -125,7 +131,7 @@ export async function createMailForm(env: Env, actor: Me, input: unknown): Promi
 
 export async function updateMailForm(env: Env, actor: Me, id: number, input: unknown): Promise<{ success: true }> {
   const cur = await formRow(env, id);
-  const f = sanitizeForm(input);
+  const f = await confirmInHtml(env, sanitizeForm(input));
   const now = await answersNow(env, f.sheetUrl);
   mustHaveColumns(f, now.columns);
   // A different Sheet starts from what it holds now, like a new form.

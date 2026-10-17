@@ -1,13 +1,12 @@
 import { friendlyError, templateVariables, type CampaignDetail, type MailFormat, type MailStyle } from '@hbac/contract';
 import {
-  AlignCenter, ArrowLeft, Bold, BookmarkPlus, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Eye, Heading2, Italic, Link2, List, ListOrdered, Loader2, Minus, Monitor, MousePointerClick, Pause, PencilLine, Play, Quote,
-  RotateCcw, Send, Smartphone, Table, Trash2, type LucideIcon } from 'lucide-react';
+  ArrowLeft, BookmarkPlus, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Eye, Loader2, Monitor, Pause, PencilLine, Play,
+  RotateCcw, Send, Smartphone, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { CampaignRecipients } from './CampaignRecipients';
 import { useAppData } from '../../services/queries';
-import { MailStyleFields } from './MailStyleFields';
-import { FormatSwitch, HtmlBodyEditor } from './MailBodyHtml';
+import { HtmlBodyEditor, useHtmlOnly } from './MailBodyHtml';
 import { TemplateEditor } from './TemplatesPanel';
 import { campaignChecks, canSend } from './campaign-checks';
 import { MoreMenu } from '../../components/ui/MoreMenu';
@@ -17,20 +16,11 @@ import * as ui from '../../components/ui/styles';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { alignLines, diffRange, insertBlock, isLinkTarget, prefixLines, wrap, type Edit } from '../../lib/markdown-edit';
-import { hasFormatting, htmlToMarkdown } from '../../lib/paste-markdown';
+import { diffRange, type Edit } from '../../lib/markdown-edit';
 import { useCampaign, useCampaignAction, useCampaignPreview, useSaveCampaign } from '../../services/mail-queries';
 import { STATUS_CLASS, STATUS_LABEL } from './MailPage';
 import { Spinner } from '../../components/ui/Spinner';
 
-function Tool({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
-  return (
-    <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onClick} aria-label={label} title={label}
-      className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-300 dark:hover:bg-navy-700 dark:hover:text-white">
-      <Icon size={17} />
-    </button>
-  );
-}
 
 /** A variable chip: a column of the list, inserted as {{Cột}} where the caret is. */
 function VarChip({ name, missing, onClick }: { name: string; missing?: boolean; onClick: () => void }) {
@@ -129,9 +119,11 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const [subject, setSubject] = useState(c.subject);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [body, setBody] = useState(c.body);
-  const [style, setStyle] = useState<MailStyle>(c.style);
+  const [style] = useState<MailStyle>(c.style);
   // How the body is written (Plan AY): HTML for anything new, Markdown for what was written before.
   const [format, setFormat] = useState<MailFormat>(c.format);
+  // A draft still in Markdown (written before Plan AZ) opens written out in HTML; a sent one is only looked at.
+  useHtmlOnly(draft ? c.format : 'html', c.body, c.style, (html) => { setBody(html); setFormat('html'); });
   // The club's name, the top bar's text when the campaign names none.
   const clubName = useAppData().data?.settings.configs.find((x) => x.key === 'CLUB_NAME')?.value?.toString() || 'HBAC';
   const [previewId, setPreviewId] = useState<number | null>(null);
@@ -186,29 +178,6 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
     }
     apply((t, s, e) => ({ text: t.slice(0, s) + token + t.slice(e), start: s + token.length, end: s + token.length }));
   };
-  const addLink = async () => {
-    const url = await confirm('Địa chỉ web (https://…), email (mailto:) hoặc số điện thoại (tel:).', { title: 'Chèn liên kết', withInput: true, inputLabel: 'Địa chỉ', inputRequired: true, confirmText: 'Chèn' });
-    if (typeof url !== 'string') return;
-    if (!isLinkTarget(url)) return toast.error('Địa chỉ không hợp lệ.');
-    apply((t, s, e) => {
-      const label = t.slice(s, e) || 'liên kết';
-      const inserted = `[${label}](${url.trim()})`;
-      return { text: t.slice(0, s) + inserted + t.slice(e), start: s + inserted.length, end: s + inserted.length };
-    });
-  };
-
-  /** A call to action (Plan AM): a link titled "nút", which the mail draws as a button in its accent colour. */
-  const addButton = async () => {
-    const url = await confirm('Nút dẫn tới địa chỉ web (https://…). Chữ trên nút là phần đang chọn, hoặc "Đăng ký ngay".', { title: 'Chèn nút bấm', withInput: true, inputLabel: 'Địa chỉ', inputRequired: true, confirmText: 'Chèn' });
-    if (typeof url !== 'string') return;
-    if (!/^https?:\/\//i.test(url.trim()) || !isLinkTarget(url)) return toast.error('Nút cần một địa chỉ web bắt đầu bằng https://');
-    apply((t, s, e) => {
-      const label = (t.slice(s, e) || 'Đăng ký ngay').replace(/[[\]]/g, '');
-      const inserted = `\n\n[${label}](${url.trim()} "nút")\n\n`;
-      return { text: t.slice(0, s) + inserted + t.slice(e), start: s + inserted.length, end: s + inserted.length };
-    });
-  };
-
   const pick = (id: number) => {
     setPreviewId(id);
     // On a phone the preview is below: bring it into view.
@@ -347,12 +316,6 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
                 <label htmlFor="campaign-subject" className={ui.label}>Tiêu đề mail</label>
                 <input id="campaign-subject" ref={subjectRef} value={subject} onChange={(e) => setSubject(e.target.value)} onFocus={() => (lastField.current = 'subject')} disabled={!draft} className={ui.field} />
               </div>
-              {draft && (
-                <div>
-                  <span className={ui.label}>Kiểu soạn</span>
-                  <FormatSwitch format={format} body={body} style={style} club={clubName} onChange={(f, b) => { setFormat(f); setBody(b); }} />
-                </div>
-              )}
               {draft && (c.columns.length > 0 || used.length > 0) && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-xs text-slate-500 dark:text-slate-400">Bấm để chèn:</span>
@@ -360,53 +323,13 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
                   {missing.map((v) => <VarChip key={v} name={v} missing onClick={() => undefined} />)}
                 </div>
               )}
-              {draft && format === 'markdown' && (
-                <div className="flex flex-wrap gap-0.5 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-navy-600 dark:bg-navy-900" role="toolbar" aria-label="Định dạng">
-                  <Tool icon={Bold} label="In đậm" onClick={() => apply((t, s, e) => wrap(t, s, e, '**', 'chữ đậm'))} />
-                  <Tool icon={Italic} label="In nghiêng" onClick={() => apply((t, s, e) => wrap(t, s, e, '_', 'chữ nghiêng'))} />
-                  <Tool icon={Heading2} label="Tiêu đề mục" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '## '))} />
-                  <Tool icon={List} label="Danh sách" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '- '))} />
-                  <Tool icon={ListOrdered} label="Danh sách đánh số" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '', true))} />
-                  <Tool icon={Quote} label="Trích dẫn" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '> '))} />
-                  <Tool icon={Table} label="Bảng" onClick={() => apply((t, s, e) => insertBlock(t, s, e, '| Mục | Thông tin |\n| --- | --- |\n|  |  |', 'Mục'))} />
-                  <Tool icon={Link2} label="Liên kết" onClick={() => void addLink()} />
-                  <Tool icon={MousePointerClick} label="Nút bấm" onClick={() => void addButton()} />
-                  <Tool icon={Minus} label="Đường kẻ" onClick={() => apply((t, s, e) => insertBlock(t, s, e, '---', ''))} />
-                  <Tool icon={AlignCenter} label="Căn giữa" onClick={() => apply((t, s, e) => alignLines(t, s, e, 'center'))} />
-                </div>
-              )}
               {format === 'html' ? (
                 <HtmlBodyEditor value={body} onChange={setBody} club={clubName} disabled={!draft} preview={false} fieldRef={bodyRef} onFocus={() => (lastField.current = 'body')} />
               ) : (
-                <>
-              <textarea
-                ref={bodyRef}
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                onFocus={() => (lastField.current = 'body')}
-                onPaste={(e) => {
-                  const html = e.clipboardData?.getData('text/html') ?? '';
-                  if (!html || !hasFormatting(html)) return;
-                  e.preventDefault();
-                  const el = e.currentTarget;
-                  const s = el.selectionStart;
-                  const en = el.selectionEnd;
-                  void htmlToMarkdown(html).then((md) => apply((t) => ({ text: t.slice(0, s) + md + t.slice(en), start: s + md.length, end: s + md.length })));
-                }}
-                disabled={!draft}
-                rows={16}
-                aria-label="Nội dung mail"
-                placeholder="Nội dung mail. Dùng {{Tên cột}} để chèn thông tin của từng người."
-                className={`${ui.field} min-h-[18rem] font-mono text-sm leading-relaxed lg:min-h-[24rem]`}
-              />
-              {/* Plan AM: the frame around the content, saved with it; the preview shows it. */}
-              <details className="rounded-xl border border-slate-200 p-3 dark:border-navy-600" open={Boolean(style.accent || style.header || style.footer)}>
-                <summary className="cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">Khung mail: màu, dòng trên cùng, dòng cuối thư</summary>
-                <div className="mt-3">
-                  <MailStyleFields value={style} onChange={setStyle} club={clubName} disabled={!draft} />
-                </div>
-              </details>
-                </>
+                // Only a campaign sent before mail became HTML-only (Plan AZ) is still Markdown: it is only looked at.
+                <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-600 dark:bg-navy-900 dark:text-slate-300">
+                  Đợt này được soạn bằng Markdown trước khi chuyển sang chỉ soạn HTML. Xem nội dung ở phần xem trước; Nhân bản để gửi lại bằng HTML.
+                </p>
               )}
             </section>
             {!wide && checksCard}

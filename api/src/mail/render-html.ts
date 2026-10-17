@@ -3,7 +3,8 @@ import rehypeParse from 'rehype-parse';
 import rehypeSanitize, { type Options as SanitizeSchema } from 'rehype-sanitize';
 import rehypeStringify from 'rehype-stringify';
 import { unified } from 'unified';
-import { safeMailUrl, type CompiledBody } from './render-markdown';
+import type { MailStyle } from '@hbac/contract';
+import { campaignLayout, compileMailBody, safeMailUrl, type CompiledBody } from './render-markdown';
 import { escapeHtml } from './templates';
 
 /**
@@ -197,4 +198,27 @@ export function checkMailHtml(html: string, base: string, notice: string): MailH
   // Variables shown as written, so the preview reads like the template.
   const out = fillHtmlMail(compiled, Object.fromEntries(compiled.names.map((n) => [n, `{{${n}}}`])), notice, base);
   return { html: out, removed: compiled.removed, bytes: new TextEncoder().encode(out).length };
+}
+
+/**
+ * A Markdown mail written out in HTML (Plan AY's "Chuyển sang HTML", and since Plan AZ
+ * every Markdown body that is saved): its frame and content as they were sent, its
+ * {{variables}} kept as written, so it can be changed anywhere from there. The line
+ * saying why the reader gets it is left out: it is added when sending.
+ */
+export function markdownMailAsHtml(body: string, style: MailStyle, club: string, contact: string, base: string): string {
+  const compiled = compileMailBody(body, base);
+  const inner = compiled.html.replace(/HBACVAR(\d+)X/g, (_all, i: string) => `{{${compiled.names[Number(i)]}}}`);
+  const frame = campaignLayout(inner, club, contact, style, false);
+  return `<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body style="margin:0;padding:24px 12px;background-color:#f1f5f9;">
+${frame}
+</body>
+</html>
+`;
 }

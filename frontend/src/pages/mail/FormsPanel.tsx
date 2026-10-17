@@ -11,7 +11,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCheckSheet, useGoogleStatus, useMailFormAction, useMailForms, useMailTemplates } from '../../services/mail-queries';
 import { Spinner } from '../../components/ui/Spinner';
 import { useAppData } from '../../services/queries';
-import { FormatSwitch, HtmlBodyEditor } from './MailBodyHtml';
+import { HtmlBodyEditor, useHtmlOnly } from './MailBodyHtml';
 import { useModal } from '../../hooks/use-modal';
 
 const when = (iso: string | null) => {
@@ -66,6 +66,8 @@ function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => v
   const [notify, setNotify] = useState((form?.notifyEmails ?? []).join(', '));
   const [sheet, setSheet] = useState<SheetCheck | null>(null);
   const set = (patch: Partial<MailFormInput>) => setF((x) => ({ ...x, ...patch }));
+  // An old Markdown confirmation, or a Markdown template picked as one, is written out in HTML (Plan AZ).
+  const converting = useHtmlOnly(f.confirmFormat, f.confirmBody, undefined, (html) => set({ confirmBody: html, confirmFormat: 'html' }));
   const columns = sheet?.columns ?? (form ? [form.emailColumn, form.nameColumn].filter(Boolean) : []);
 
   const runCheck = async () => {
@@ -150,12 +152,10 @@ function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => v
                   ))}
                 </div>
                 <input value={f.confirmSubject} onChange={(e) => set({ confirmSubject: e.target.value })} placeholder="Tiêu đề mail" aria-label="Tiêu đề mail xác nhận" className={ui.field} />
-                <FormatSwitch format={f.confirmFormat} body={f.confirmBody} club={club} onChange={(confirmFormat, confirmBody) => set({ confirmFormat, confirmBody })} />
-                {f.confirmFormat === 'html' ? (
-                  <HtmlBodyEditor value={f.confirmBody} onChange={(confirmBody) => set({ confirmBody })} club={club} rows={10} />
+                {converting ? (
+                  <p className="flex items-center gap-2 py-4 text-sm text-slate-500 dark:text-slate-400"><Loader2 size={16} className="animate-spin" /> Đang chuyển nội dung sang HTML…</p>
                 ) : (
-                  <textarea value={f.confirmBody} onChange={(e) => set({ confirmBody: e.target.value })} rows={8} aria-label="Nội dung mail xác nhận"
-                    placeholder="Nội dung. Dùng {{Tên cột}} để chèn câu trả lời của người điền." className={`${ui.field} font-mono text-xs`} />
+                  <HtmlBodyEditor value={f.confirmBody} onChange={(confirmBody) => set({ confirmBody })} club={club} rows={10} />
                 )}
                 {columns.length > 0 && (
                   <p className="flex flex-wrap gap-1 text-xs text-slate-500 dark:text-slate-400">Biến: {columns.map((c) => <code key={c} className="rounded bg-white px-1 dark:bg-navy-800">{`{{${c}}}`}</code>)}</p>

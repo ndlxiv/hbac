@@ -1,6 +1,6 @@
 import { friendlyError, MAIL_CLIP_BYTES, starterMailHtml, type MailFormat, type MailStyle } from '@hbac/contract';
-import { Code2, FileUp, Loader2, Monitor, RotateCcw, ShieldAlert, Smartphone, Type } from 'lucide-react';
-import { useRef, useState, type Ref } from 'react';
+import { FileUp, Loader2, Monitor, RotateCcw, ShieldAlert, Smartphone } from 'lucide-react';
+import { useEffect, useRef, useState, type Ref } from 'react';
 import * as ui from '../../components/ui/styles';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -8,55 +8,28 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useConvertMailToHtml, useMailHtmlCheck } from '../../services/mail-queries';
 
 /**
- * How a mail's body is written (Plan AY, 16/10/2026): HTML, the default for anything
- * new, the whole mail as the reader sees it; or Markdown set in the club's frame.
- * Going to HTML carries a Markdown body over (frame included); going back cannot,
- * so it asks first.
+ * Mail is written in HTML only (Plan AZ, 17/10/2026). A template, a draft or a form's
+ * confirmation still in Markdown (written before) is written out in HTML when it is
+ * opened, in the club's frame it was sent in, and `apply` puts that in the editor; it is
+ * saved that way. The server does the same on any save, whoever sends Markdown.
  */
-export function FormatSwitch({ format, body, style, club, disabled, onChange }: {
-  format: MailFormat;
-  body: string;
-  style?: MailStyle;
-  club: string;
-  disabled?: boolean;
-  onChange: (format: MailFormat, body: string) => void;
-}) {
+export function useHtmlOnly(format: MailFormat, body: string, style: MailStyle | undefined, apply: (html: string) => void) {
   const convert = useConvertMailToHtml();
-  const confirm = useConfirm();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
-
-  const pick = async (next: MailFormat) => {
-    if (next === format || disabled) return;
-    if (next === 'html') {
-      if (!body.trim()) return onChange('html', starterMailHtml(club, style?.accent || undefined));
-      try {
-        const { html } = await convert.mutateAsync({ body, style });
-        onChange('html', html);
-        toast.success('Đã chuyển nội dung sang HTML, khung mail đi kèm');
-      } catch (e) {
-        if (!handleAuthError(e)) toast.error(friendlyError(e));
-      }
-      return;
-    }
-    if (body.trim() && !(await confirm('Nội dung HTML không chuyển ngược sang Markdown được. Bỏ nội dung này để soạn lại bằng Markdown?', { title: 'Soạn bằng Markdown', danger: true, confirmText: 'Bỏ và soạn lại' }))) return;
-    onChange('markdown', '');
-  };
-
-  const seg = (on: boolean) =>
-    `flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-50 ${
-      on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
-    }`;
-  return (
-    <div role="radiogroup" aria-label="Kiểu soạn" className="flex rounded-xl bg-slate-100 p-1 dark:bg-navy-900" data-testid="mail-format">
-      <button type="button" role="radio" aria-checked={format === 'html'} disabled={disabled || convert.isPending} onClick={() => void pick('html')} className={seg(format === 'html')}>
-        {convert.isPending ? <Loader2 size={15} className="animate-spin" /> : <Code2 size={15} />} HTML
-      </button>
-      <button type="button" role="radio" aria-checked={format === 'markdown'} disabled={disabled} onClick={() => void pick('markdown')} className={seg(format === 'markdown')}>
-        <Type size={15} /> Markdown
-      </button>
-    </div>
-  );
+  const key = format === 'markdown' ? body : null;
+  useEffect(() => {
+    if (key === null) return;
+    convert.mutate({ body: key, style }, {
+      onSuccess: ({ html }) => {
+        apply(html);
+        toast.info('Nội dung soạn bằng Markdown đã được chuyển sang HTML, khung mail đi kèm.');
+      },
+      onError: (e) => { if (!handleAuthError(e)) toast.error(friendlyError(e)); },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return convert.isPending;
 }
 
 /** The sanitized mail in an isolated frame: no script runs, no link navigates this page. */

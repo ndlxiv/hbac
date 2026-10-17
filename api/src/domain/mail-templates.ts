@@ -4,9 +4,8 @@ import { logEvent } from '../db/log';
 import { nameTaken } from '../db/names';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
-import { mailContext, sanitizeCampaign, styleOf } from './campaigns';
-import { campaignLayout, compileMailBody } from '../mail/render-markdown';
-import { checkMailHtml as checkHtml, noticeLine } from '../mail/render-html';
+import { htmlOnly, mailContext, sanitizeCampaign, styleOf } from './campaigns';
+import { checkMailHtml as checkHtml, markdownMailAsHtml, noticeLine } from '../mail/render-html';
 
 /**
  * The club's mail templates (Plan AM, mail.campaigns): the starting points of a
@@ -39,7 +38,7 @@ async function one(env: Env, id: number): Promise<MailTemplate> {
 }
 
 export async function createMailTemplate(env: Env, me: Me, raw: unknown): Promise<MailTemplate> {
-  const t = sanitizeCampaign(raw);
+  const t = await htmlOnly(env, sanitizeCampaign(raw));
   if (await nameTaken(env.DB, 'mail_templates', t.name, null)) throw badRequest('Đã có mẫu cùng tên.');
   const res = await env.DB.prepare(
     `INSERT INTO mail_templates (name, subject, body, style, format, sort_order, created_by)
@@ -52,7 +51,7 @@ export async function createMailTemplate(env: Env, me: Me, raw: unknown): Promis
 }
 
 export async function updateMailTemplate(env: Env, me: Me, id: number, raw: unknown): Promise<MailTemplate> {
-  const t = sanitizeCampaign(raw);
+  const t = await htmlOnly(env, sanitizeCampaign(raw));
   await one(env, id);
   if (await nameTaken(env.DB, 'mail_templates', t.name, id)) throw badRequest('Đã có mẫu cùng tên.');
   await env.DB.prepare("UPDATE mail_templates SET name = ?, subject = ?, body = ?, style = ?, format = ?, updated_at = datetime('now', '+7 hours') WHERE id = ?")
@@ -77,31 +76,11 @@ export async function checkMailHtml(env: Env, raw: unknown): Promise<MailHtmlChe
   return checkHtml(html, ctx.base, noticeLine(ctx.club, ctx.contact));
 }
 
-/**
- * A Markdown mail written out in HTML (Plan AY, "Chuyển sang HTML"): its frame and
- * content as they are sent today, its {{variables}} kept as written, so it can be
- * changed anywhere from there. The line saying why the reader gets it is left out:
- * it is added when sending.
- */
+/** A Markdown mail written out in HTML, for the editor (markdownMailAsHtml). */
 export async function convertMailToHtml(env: Env, raw: unknown): Promise<{ html: string }> {
   const d = (raw ?? {}) as { body?: unknown; style?: unknown };
   const body = String(d.body ?? '');
   if (body.length > 200_000) throw badRequest('Nội dung quá dài.');
   const ctx = await mailContext(env);
-  const compiled = compileMailBody(body, ctx.base);
-  const inner = compiled.html.replace(/HBACVAR(\d+)X/g, (_all, i: string) => `{{${compiled.names[Number(i)]}}}`);
-  const frame = campaignLayout(inner, ctx.club, ctx.contact, sanitizeMailStyle(d.style), false);
-  return {
-    html: `<!doctype html>
-<html lang="vi">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-</head>
-<body style="margin:0;padding:24px 12px;background-color:#f1f5f9;">
-${frame}
-</body>
-</html>
-`,
-  };
+  return { html: markdownMailAsHtml(body, sanitizeMailStyle(d.style), ctx.club, ctx.contact, ctx.base) };
 }
