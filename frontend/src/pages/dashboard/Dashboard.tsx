@@ -41,22 +41,42 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
     }
   };
 
+  // The title row needs no data: it stands from the first frame, and the tiles' places are
+  // kept the same size, so nothing below moves when the figures arrive (CLS 0.40 at 320 px, 17/10/2026).
+  const header = (
+        <div className="mb-2 flex items-end justify-between">
+          <div>
+            {!embedded && (
+              <h2 className="flex items-center gap-2 text-xl font-bold text-slate-800 dark:text-slate-100">
+                <PieChart size={20} className="text-brand-700 dark:text-brand-400" /> Tổng quan
+              </h2>
+            )}
+            <p className="text-xs text-slate-500 dark:text-slate-400">Số liệu tài chính quỹ</p>
+          </div>
+          <div className="flex items-center gap-2">
+          <button type="button" onClick={() => setReportOpen(true)} disabled={report.isFetching} className={ui.button.secondarySm}>
+            {report.isFetching ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />} Báo cáo nợ
+          </button>
+          <button
+            onClick={() => void refetch()}
+            disabled={isFetching}
+            aria-label="Tải lại"
+            className="rounded-full bg-white p-2 text-brand-700 shadow-sm transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 dark:bg-navy-800 dark:text-brand-400 dark:hover:bg-navy-700"
+          >
+            <RefreshCw size={16} className={isFetching ? 'animate-spin' : ''} />
+          </button>
+          </div>
+        </div>
+  );
+
   if (loading) {
     return (
-      <div className={`${ui.page.manage} animate-pulse space-y-4`}>
-        <div className="mb-2 flex items-end justify-between">
-          <div className="h-6 w-32 rounded bg-slate-200 dark:bg-navy-800" />
-          <div className="h-8 w-8 rounded-full bg-slate-200 dark:bg-navy-800" />
-        </div>
-        <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
-          <div className="h-20 rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800" />
-          <div className="h-20 rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800" />
-          <div className="col-span-2 h-20 rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800" />
-        </div>
-        <div className="mt-4 space-y-2">
-          <div className="mb-2 h-4 w-32 rounded bg-slate-200 dark:bg-navy-800" />
-          <div className="h-16 rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800" />
-          <div className="h-16 rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800" />
+      <div className={`${ui.page.manage} space-y-5`} aria-busy="true">
+        {header}
+        <div className="grid animate-pulse grid-cols-1 gap-3 min-[360px]:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-[86px] rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800" />
+          ))}
         </div>
       </div>
     );
@@ -66,29 +86,7 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
 
   return (
     <div className={`${ui.page.manage} space-y-5`}>
-      <div className="mb-2 flex items-end justify-between">
-        <div>
-          {!embedded && (
-            <h2 className="flex items-center gap-2 text-xl font-bold text-slate-800 dark:text-slate-100">
-              <PieChart size={20} className="text-brand-700 dark:text-brand-400" /> Tổng quan
-            </h2>
-          )}
-          <p className="text-xs text-slate-500 dark:text-slate-400">Số liệu tài chính quỹ</p>
-        </div>
-        <div className="flex items-center gap-2">
-        <button type="button" onClick={() => setReportOpen(true)} disabled={report.isFetching} className={ui.button.secondarySm}>
-          {report.isFetching ? <Loader2 size={15} className="animate-spin" /> : <FileText size={15} />} Báo cáo nợ
-        </button>
-        <button
-          onClick={() => void refetch()}
-          disabled={isFetching}
-          aria-label="Tải lại"
-          className="rounded-full bg-white p-2 text-brand-700 shadow-sm transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 dark:bg-navy-800 dark:text-brand-400 dark:hover:bg-navy-700"
-        >
-          <RefreshCw size={16} className={isFetching ? 'animate-spin' : ''} />
-        </button>
-        </div>
-      </div>
+      {header}
 
       {/* Four stat tiles — one row on desktop, 2x2 on mobile. */}
       <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
