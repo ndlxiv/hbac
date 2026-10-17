@@ -48,6 +48,9 @@ interface CampaignRow {
   style: string | null;
   /** 'markdown' or 'html' (Plan AY, migration 0035). */
   format: string;
+  /** The template it started from (Plan AZ, migration 0036). */
+  template_id: number | null;
+  template_name: string | null;
   columns: string;
   email_column: string;
   status: CampaignStatus;
@@ -65,7 +68,7 @@ const COUNTS = `(SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = c.
          (SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = c.id AND r.status = 'failed') AS failed,
          (SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = c.id AND r.status = 'pending') AS pending
   FROM mail_campaigns c JOIN members m ON m.id = c.created_by`;
-const SELECT = `SELECT c.*, m.full_name AS created_by_name, ${COUNTS}`;
+const SELECT = `SELECT c.*, m.full_name AS created_by_name, (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${COUNTS}`;
 /** The list leaves out bodies (up to 100 KB each). */
 const SELECT_LIST = `SELECT c.id, c.name, c.subject, c.status, c.created_at, m.full_name AS created_by_name, ${COUNTS}`;
 
@@ -89,7 +92,8 @@ export function sanitizeCampaign(input: unknown): CampaignInput {
   if (subject.length > LIMITS.subject) throw badRequest(`Tiêu đề tối đa ${LIMITS.subject} ký tự.`);
   const body = String(d.body ?? '');
   if (body.length > LIMITS.body) throw badRequest('Nội dung quá dài.');
-  return { name, subject, body, style: sanitizeMailStyle(d.style), format: mailFormat(d.format) };
+  const tid = Number(d.templateId);
+  return { name, subject, body, style: sanitizeMailStyle(d.style), format: mailFormat(d.format), templateId: Number.isInteger(tid) && tid > 0 ? tid : null };
 }
 
 /**
@@ -120,6 +124,8 @@ export async function getCampaign(env: Env, id: number): Promise<CampaignDetail>
     emailColumn: r.email_column,
     nameColumn: detectNameColumn(columns, r.email_column),
     ...(r.paused_reason ? { pausedReason: r.paused_reason } : {}),
+    templateId: r.template_name ? r.template_id : null,
+    templateName: r.template_name,
     budget,
   };
 }
@@ -170,8 +176,10 @@ export async function listCampaignRecipients(env: Env, id: number, query?: unkno
 
 export async function createCampaign(env: Env, actor: Me, input: unknown): Promise<{ id: number }> {
   const c = await htmlOnly(env, sanitizeCampaign(input));
-  const res = await env.DB.prepare('INSERT INTO mail_campaigns (name, subject, body, style, format, created_by) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(c.name, c.subject, c.body, JSON.stringify(c.style), c.format, Number(actor.memberId)).run();
+  // A template that is not there (deleted meanwhile) is simply not remembered.
+  const res = await env.DB.prepare(
+    'INSERT INTO mail_campaigns (name, subject, body, style, format, template_id, created_by) VALUES (?, ?, ?, ?, ?, (SELECT id FROM mail_templates WHERE id = ?), ?)',
+  ).bind(c.name, c.subject, c.body, JSON.stringify(c.style), c.format, c.templateId ?? null, Number(actor.memberId)).run();
   await logEvent(env.DB, 'INFO', 'CREATE_CAMPAIGN', c.name, actor.fullName);
   return { id: Number(res.meta.last_row_id) };
 }
@@ -400,8 +408,8 @@ export async function duplicateCampaign(env: Env, actor: Me, id: number): Promis
   const content = await htmlOnly(env, { body: r.body, style: styleOf(r.style), format: mailFormat(r.format) });
   // One transaction: the copy's recipients land with it or not at all.
   const [created] = await env.DB.batch<{ id: number }>([
-    env.DB.prepare('INSERT INTO mail_campaigns (name, subject, body, style, format, columns, email_column, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
-      .bind(name, r.subject, content.body, JSON.stringify(content.style ?? {}), content.format, r.columns, r.email_column, Number(actor.memberId)),
+    env.DB.prepare('INSERT INTO mail_campaigns (name, subject, body, style, format, template_id, columns, email_column, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
+      .bind(name, r.subject, content.body, JSON.stringify(content.style ?? {}), content.format, r.template_name ? r.template_id : null, r.columns, r.email_column, Number(actor.memberId)),
     env.DB.prepare('INSERT INTO mail_recipients (campaign_id, email, fields) SELECT last_insert_rowid(), email, fields FROM mail_recipients WHERE campaign_id = ? ORDER BY id')
       .bind(id),
   ]);

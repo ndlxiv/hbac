@@ -169,3 +169,26 @@ export function HtmlBodyEditor({ value, onChange, club, disabled, preview = true
     </div>
   );
 }
+
+/**
+ * A small picture of a mail, for choosing a template (Plan AZ): the HTML drawn at a
+ * computer's width (600 px) and shrunk into the card, in a sandboxed frame that runs
+ * nothing and takes no clicks. A Markdown body (an old template) shows its words.
+ */
+export function MailThumb({ body, format }: { body: string; format: MailFormat }) {
+  if (format !== 'html') {
+    return <div className="h-28 overflow-hidden rounded-lg bg-white p-2 text-[9px] leading-tight text-slate-500 ring-1 ring-slate-200 dark:bg-navy-900 dark:ring-navy-600" aria-hidden>{body.slice(0, 300)}</div>;
+  }
+  return (
+    <div className="relative h-28 w-full overflow-hidden rounded-lg bg-white ring-1 ring-slate-200 dark:ring-navy-600" aria-hidden>
+      <iframe
+        title=""
+        tabIndex={-1}
+        sandbox=""
+        loading="lazy"
+        srcDoc={body}
+        className="pointer-events-none absolute left-0 top-0 h-[600px] w-[640px] origin-top-left scale-[0.42] border-0"
+      />
+    </div>
+  );
+}

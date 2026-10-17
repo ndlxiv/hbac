@@ -1,7 +1,7 @@
 import { friendlyError, templateVariables, type CampaignDetail, type MailFormat, type MailStyle } from '@hbac/contract';
 import {
   ArrowLeft, BookmarkPlus, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Eye, Loader2, Monitor, Pause, PencilLine, Play,
-  RotateCcw, Send, Smartphone, Trash2, type LucideIcon } from 'lucide-react';
+  RotateCcw, Save, Send, Smartphone, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { CampaignRecipients } from './CampaignRecipients';
@@ -17,7 +17,7 @@ import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { diffRange, type Edit } from '../../lib/markdown-edit';
-import { useCampaign, useCampaignAction, useCampaignPreview, useSaveCampaign } from '../../services/mail-queries';
+import { useCampaign, useCampaignAction, useCampaignPreview, useSaveCampaign, useSaveMailTemplate } from '../../services/mail-queries';
 import { STATUS_CLASS, STATUS_LABEL } from './MailPage';
 import { Spinner } from '../../components/ui/Spinner';
 
@@ -178,6 +178,22 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
     }
     apply((t, s, e) => ({ text: t.slice(0, s) + token + t.slice(e), start: s + token.length, end: s + token.length }));
   };
+  const saveTemplate = useSaveMailTemplate();
+  const [savingBack, setSavingBack] = useState(false);
+  const saveToTemplate = async () => {
+    if (c.templateId === null || !c.templateName) return;
+    if (!(await confirm(`Ghi tiêu đề và nội dung của đợt này vào mẫu "${c.templateName}"? Nội dung cũ của mẫu sẽ được thay; các đợt đã tạo từ mẫu không đổi.`, { title: 'Lưu vào mẫu', confirmText: 'Lưu vào mẫu' }))) return;
+    setSavingBack(true);
+    try {
+      await saveTemplate.mutateAsync({ id: c.templateId, data: { name: c.templateName, subject, body, format: 'html' } });
+      toast.success(`Đã lưu vào mẫu "${c.templateName}"`);
+    } catch (e) {
+      onError(e);
+    } finally {
+      setSavingBack(false);
+    }
+  };
+
   const pick = (id: number) => {
     setPreviewId(id);
     // On a phone the preview is below: bring it into view.
@@ -306,10 +322,18 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
             <section id="step-content" className={`${ui.card} scroll-mt-4 space-y-3`}>
               <div className="flex items-center justify-between gap-2">
                 <p className={ui.sectionTitle}>2. Nội dung</p>
-                {/* Plan AM: this content becomes a template the club starts from next time. */}
-                <button type="button" onClick={() => setSavingTemplate(true)} disabled={!subject.trim() && !body.trim()} className={ui.button.secondarySm}>
-                  <BookmarkPlus size={15} /> Lưu thành mẫu
-                </button>
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  {/* Plan AZ: the template this campaign started from takes its changes, after asking. */}
+                  {draft && c.templateId !== null && c.templateName && (
+                    <button type="button" onClick={() => void saveToTemplate()} disabled={savingBack || (!subject.trim() && !body.trim())} className={ui.button.secondarySm} data-testid="save-to-template">
+                      {savingBack ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Lưu vào mẫu
+                    </button>
+                  )}
+                  {/* Plan AM: this content becomes a template the club starts from next time. */}
+                  <button type="button" onClick={() => setSavingTemplate(true)} disabled={!subject.trim() && !body.trim()} className={ui.button.secondarySm}>
+                    <BookmarkPlus size={15} /> Lưu thành mẫu mới
+                  </button>
+                </div>
               </div>
               {savingTemplate && <TemplateEditor template={null} initial={{ subject, body, style, format }} onClose={() => setSavingTemplate(false)} />}
               <div>

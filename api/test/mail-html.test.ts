@@ -144,3 +144,12 @@ describe('mail is saved in HTML only (Plan AZ)', () => {
     expect(await htmlOnly({} as never, c)).toBe(c);
   });
 });
+
+describe('a campaign remembers its template (Plan AZ)', () => {
+  it('keeps a positive template id, drops anything else', async () => {
+    const { sanitizeCampaign } = await import('../src/domain/campaigns');
+    expect(sanitizeCampaign({ name: 'x', templateId: 3 }).templateId).toBe(3);
+    expect(sanitizeCampaign({ name: 'x', templateId: '3' }).templateId).toBe(3);
+    for (const bad of [undefined, null, 0, -1, 1.5, 'abc']) expect(sanitizeCampaign({ name: 'x', templateId: bad }).templateId).toBeNull();
+  });
+});

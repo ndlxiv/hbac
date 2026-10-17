@@ -29,6 +29,9 @@ export interface CampaignDetail extends CampaignSummary {
   /** The column read as each recipient's name in the list, if one looks like it. */
   nameColumn: string;
   pausedReason?: string;
+  /** The template it started from (Plan AZ), to save changes back to; null when none or deleted. */
+  templateId: number | null;
+  templateName: string | null;
   /** The rolling day's sending budget (MAIL_DAILY_BUDGET), shared by every mail the system sends from the queue. */
   budget: { sent24h: number; budget: number; left: number };
 }
@@ -85,6 +88,8 @@ export interface CampaignInput {
   format?: MailFormat;
   /** The mail's frame (Plan AM); absent or empty fields keep the defaults. */
   style?: MailStyle;
+  /** On creation only: the template it starts from (Plan AZ). */
+  templateId?: number | null;
 }
 
 /**
