@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan BE:** Chuẩn hoá cách dùng từ trên nút và màn hình: bảng thuật ngữ, nhãn trạng thái một nguồn, tiền và ngày một kiểu, nút gọi đúng việc, lỗi nói lý do, test chặn từ cũ; thay Plan AH (yêu cầu 17/10/2026, CHỜ DUYỆT)
 - **Plan BD:** Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế của bản tham khảo anh gửi (canvas "eDiploma: Thiết kế lại giao diện") và các phong cách quản trị chuyên nghiệp: một bộ màu, chữ, khoảng cách, thành phần dùng chung; khung app; từng màn; các trạng thái đăng nhập, đang tải, lỗi, rỗng; gộp Plan BC và BB (yêu cầu 17/10/2026, CHỜ DUYỆT)
 - **Plan BC:** Thiết kế lại UI/UX khu thành viên theo kiểu trang quản trị Cloudflare (yêu cầu 17/10/2026, GỘP VÀO Plan BD; phần thanh bên, menu tài khoản, font Inter đã làm)
 - **Plan BB:** Tạo bill theo từng bước ở mọi màn hình (cả máy tính): làm xong bước này mới hiện bước sau, thay vì mọi thứ trên một màn (yêu cầu 17/10/2026, GỘP VÀO Plan BC, mục 8)
@@ -25,7 +26,7 @@
 - **Plan AK:** Công việc mở tức thì: nhớ bảng và các việc vừa xem trên trình duyệt, tải trước khi di chuột hoặc chạm (yêu cầu 29/09/2026, ĐÃ DUYỆT mục 1 và 2, ĐÃ LÀM, nhánh `feat/tasks-cache`, lên staging, ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AJ:** Công việc thời gian thực, không cần F5: thao tác và bình luận hiện ngay, người khác thấy dưới 1 giây, máy chủ ghi nhanh (yêu cầu 29/09/2026, ĐÃ DUYỆT, ĐÃ LÀM đợt 1–3, mỗi mục một commit, nhánh `feat/tasks-realtime`, lên staging 29/09 (migration 0028 đã áp trên staging); đợt 4 chưa cần, ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AI:** Tạo bill gọn trong một màn hình, người đã chọn lên đầu, xác nhận trước khi tạo (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging (kiểm 29/09), ĐÃ LÊN PRODUCTION 30/09)
-- **Plan AH:** Rà toàn bộ nội dung chữ (màn hình, thông báo, lỗi) cho trang trọng, ngắn gọn, thống nhất thuật ngữ (yêu cầu 29/09/2026, CHỜ DUYỆT)
+- **Plan AH:** Rà toàn bộ nội dung chữ (màn hình, thông báo, lỗi) cho trang trọng, ngắn gọn, thống nhất thuật ngữ (yêu cầu 29/09/2026, THAY BẰNG Plan BE)
 - **Plan AG:** Thành viên trong Cài đặt: lọc, sắp xếp, cột Trạng thái, chọn nhiều người, gửi mail đặt lại mật khẩu bằng link, nhập danh sách từ CSV (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging (kiểm 29/09), ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AF:** Kết nối Google Sheet ngay trên web, không cần chạy lệnh (yêu cầu 29/09/2026, ĐÃ LÀM, lên staging, ĐÃ LÊN PRODUCTION 30/09)
 - **Plan AE:** Tối ưu toàn web theo từng tính năng, từ nghiên cứu `docs/optimization-research.md` (yêu cầu 29/09/2026 qua /goal, ĐÃ LÀM cả 4 đợt, mỗi mục một commit, lên staging; 2.2 chạy từ khi bật Image transformations (29/09), ĐÃ LÊN PRODUCTION 30/09)
@@ -59,6 +60,155 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+
+# Plan BE: Chuẩn hoá cách dùng từ trên nút và màn hình (CHỜ DUYỆT)
+
+Yêu cầu 17/10/2026: "Chuẩn hoá cách dùng từ trên các nút và màn hình". Thay Plan AH (29/09, chưa
+duyệt): AH rà theo giọng văn, BE rà theo thuật ngữ, nút, nhãn trạng thái và định dạng, có đếm và
+có test giữ chuẩn. Hai đợt rà độc lập đã đọc khoảng 2.300 chuỗi ở khu thành viên và khoảng 750
+chuỗi ở server, mail, thông báo trong app, nhãn trong contract. Chưa sửa gì.
+
+## Hiện trạng: lệch ở đâu
+
+**Chính tả đã thống nhất**, chỉ còn một chỗ lệch nhưng hiện ở mọi nơi: nút huỷ của hộp xác nhận
+dùng chung ghi "Hủy" (`contexts/confirm.tsx:131`), trong khi 34 nút khác ghi "Huỷ". Quy ước
+trong `ui-conventions.md` cũng đang ghi "Hủy".
+
+**Một thứ, nhiều tên** (đếm trên mã):
+
+| Khái niệm | Đang có | Ví dụ |
+|---|---|---|
+| Công việc | task ~58, việc ~18, công việc ~8 | menu "Công việc", trong màn "Tạo task", "Xoá task"; thông báo "Việc mới" cạnh "Task được sửa" |
+| Điểm danh | check-in 20, điểm danh 8 | cùng một nút: "Điểm danh" trên điện thoại, "Check-in hộ" trên máy tính |
+| Email/mail | email ~100, mail ~90 | "Chưa có email" và "chưa có mail"; "Không gửi được email" và "Không gửi được mail" |
+| Trạng thái bill đang mở | Đang mở, Đã duyệt | hai bảng nhãn riêng ở `BillDetailModal.tsx:20` và `Approvals.tsx:24`; server in thẳng mã "OPEN" (`bills.ts:270`) |
+| Bill đã xong | Hoàn tất, Bill đã đóng, Bill đã khép lại | |
+| Người ứng tiền | Người ứng, người ứng tiền, đứng tên ứng tiền, Chủ bill, Người trả | "Chủ bill" ở `Portal.tsx:82` còn sai nghĩa |
+| Người cùng trả | Ai trả, Người trả, người chia, Thành viên | |
+| Báo đã chuyển tiền | Xác nhận đã chuyển khoản, Báo đã chuyển, Đã báo chuyển | |
+| Chưa trả | Chưa trả, Chưa thanh toán | cùng màn Cá nhân |
+| Hoàn ứng | Hoàn ứng, Quỹ CLB cần hoàn, Quỹ cần hoàn, Hoàn quỹ | "Hoàn quỹ" đọc thành chiều ngược lại |
+| Nhắc nợ | Nhắc nợ, Nhắc thanh toán, Nhắc người chưa trả, Nhắc bill #45, Cần nhắc nhở | |
+| Tài khoản bị khoá | Đã khoá, Bị khoá, đang bị khoá, ngừng hoạt động | "Đang hoạt động" lại là nhãn của thành viên hiện tại |
+| Quản trị viên | Quản trị viên, admin ~27 | |
+| Sao chép | Copy 6, Sao chép 12, Chép 4 | một nút ghi "Copy" nhưng gợi ý "Sao chép nội dung" |
+| Nút tạo | Tạo X, X mới, Viết X mới, Tạo | "Dự án mới" mở hộp "Tạo dự án" |
+| Gỡ/bỏ | Xoá, Gỡ, Bỏ, Thu hồi, Bỏ lọc / Xoá bộ lọc | |
+| Đánh dấu đã đọc | Đọc hết, Đánh dấu đã đọc tất cả | |
+| Bài đã đăng | Đã đăng (danh sách), Đang đăng (trình soạn) | |
+
+**Nút mơ hồ:** hộp xác nhận để mặc định "Xác nhận" (sửa tên, sửa email, báo chuyển tiền); nút chỉ
+ghi "Gửi" cho cả nhắc nợ lẫn gửi lại; nút mang chữ trạng thái ("Đã hoàn", "Đã nhận", "Đã hoàn
+tiền"); "Thay"; "Lưu" trả lời câu hỏi "Tiếp tục?".
+
+**Định dạng:**
+- Tiền có hai kiểu: "100.000 đ" (29 chỗ, mọi mail) và "100.000đ" (12 chỗ, thông báo trong app).
+  10 chỗ gọi `toLocaleString()` không truyền `vi-VN`, nên trình duyệt tiếng Anh hiện
+  "1,250,000 đ". `formatCurrency` có sẵn nhưng không ai dùng; server có 5 hàm tiền riêng.
+- Ngày có lúc "05/01/2026", có lúc "5/1/2026". Giờ và ngày có ba thứ tự khác nhau.
+- Có 3 chỗ dùng "..." thay vì "…". Thông báo nhanh có chỗ kết bằng "!" hoặc ".", có chỗ mở
+  đầu bằng "Lỗi:". Có 3 chỗ ghi "(tuỳ chọn)" và 4 chỗ "VD:".
+
+**Lọt ra người dùng:**
+- tiếng Anh và mã kỹ thuật: "Không tìm thấy endpoint.", "Cần kết nối WebSocket.", khoá quyền "bills.approve", "OPEN";
+- lỗi gốc của SMTP hoặc Google nối thẳng sau câu;
+- 41 lỗi chỉ ghi "X không hợp lệ." mà không nói vì sao;
+- chân mail ghi cứng "HBAC" thay vì tên CLB trong cấu hình.
+
+**Nhãn trạng thái chưa có một nguồn.** Đã có một nguồn trong contract: công việc, sự kiện, tài
+liệu, loại bài, quyền, mã lỗi. Còn nằm rải ở màn hình, có chỗ trùng hai lần và trái với câu của
+server: trạng thái bill, hoàn ứng, phần chia, thành viên, đợt gửi, người nhận, bài viết, điểm danh.
+
+## Cần anh chốt
+
+| # | Câu hỏi | Đề xuất |
+|---|---|---|
+| 1 | "task" hay "việc" | **việc / công việc**. Menu đã ghi "Công việc"; nút ghi "Tạo việc", "Xoá việc", "Việc của tôi". (Plan AH từng đề xuất giữ "task".) |
+| 2 | "email" hay "mail" | **Cả hai, mỗi từ một nghĩa.** "Email" là địa chỉ ("Email", "Chưa có email"). "Mail" là thư hệ thống gửi đi ("Gửi mail", "mẫu mail", "mail nhắc nợ"). Cách này khớp hai điều đã chốt: "Gửi mail đặt lại mật khẩu" và cột CSV "Mail". |
+| 3 | "check-in" hay "điểm danh" | **điểm danh** ("Điểm danh hộ", "Quét mã để điểm danh", "Đã điểm danh 37/42") |
+| 4 | Tên trạng thái bill | Bill chia: **Chờ duyệt, Đang thu, Đã thu đủ, Bị từ chối, Đã huỷ**. Hoàn ứng: **Chờ duyệt, Chờ hoàn ứng, Đã hoàn ứng**. Phần chia: **Chưa trả, Chờ duyệt, Đã trả** |
+| 5 | Viết tiền | **100.000 đ**: dấu chấm ngăn nghìn, cách một khoảng không ngắt dòng, giống mail và chuẩn vi-VN |
+| 6 | "link" hay "liên kết" | **liên kết** trên nhãn và nút; giữ "form", "file", "CSV", "QR", "HTML" như đang dùng |
+
+## Làm gì (mỗi mục một commit)
+
+1. **Bảng thuật ngữ và quy tắc viết**
+   - Thêm `docs/wording.md`:
+     - bảng "khái niệm → từ dùng → từ bỏ";
+     - quy tắc nút: một động từ cụ thể, nút xác nhận gọi đúng việc ("Từ chối bill", "Gửi 125 mail");
+     - quy tắc hộp xác nhận, thông báo nhanh, màn trống, lỗi;
+     - định dạng tiền, ngày, giờ.
+   - Quy tắc ngắn trỏ tới bảng: thêm vào `ui-conventions.md`, sửa "Hủy" thành "Huỷ" ở đó.
+   - Ghi các điểm đã chốt vào `docs/decisions.md`.
+2. **Nhãn trạng thái một nguồn**
+   - Thêm `shared/contract/src/labels.ts` cho: bill, hoàn ứng, phần chia, thành viên (hiện tại / cựu / đã khoá), đợt gửi, người nhận, bài viết, điểm danh.
+   - Màn hình, câu lỗi của server, tiêu đề mail và thông báo trong app đều lấy chữ từ đây.
+   - Bỏ hai bảng nhãn đang lệch nhau; không còn in mã "OPEN".
+3. **Tiền, ngày, giờ một chỗ**
+   - `formatMoney` trong `money.ts` của contract; ngày giờ trong `time.ts` (dd/MM/yyyy, "HH:mm dd/MM").
+   - Thay 10 chỗ `toLocaleString()` thiếu locale, 5 hàm tiền ở server, 3 hàm ở trình duyệt, và các chỗ ngày không đệm số 0.
+4. **Nút và hộp xác nhận**
+   - Hộp xác nhận dùng chung ghi "Huỷ".
+   - Mọi hộp xác nhận gọi đúng việc, không còn "Xác nhận" chung chung. Nút "Gửi" tách thành "Nhắc nợ" và "Gửi lại".
+   - Nút mang chữ trạng thái đổi thành động từ: "Đã hoàn tiền" → "Xác nhận đã hoàn tiền", "Đã nhận" → "Xác nhận đã nhận".
+   - Nút mở hộp tạo ghi giống tiêu đề hộp: "Tạo dự án", "Tạo tài liệu", "Tạo đợt gửi".
+5. **Thuật ngữ khu thành viên**, theo bảng ở mục 1: việc, điểm danh, email/mail, liên kết, sao chép, người ứng tiền, người cùng trả, báo đã chuyển, chưa trả, hoàn ứng, nhắc nợ, đã khoá, cựu thành viên, tài khoản ngân hàng, đánh dấu đã đọc, xoá bộ lọc, Khung CLB, Cả CLB, Đã đăng. Sửa từng file, không thay hàng loạt mù.
+6. **Server, mail, thông báo trong app, nhãn quyền**
+   - Dùng cùng các từ ở mục 5.
+   - "admin" → "quản trị viên". "Bill #12" khi đứng đầu câu, "bill #12" khi ở giữa câu.
+   - Tiêu đề mail và thông báo của cùng một việc gọi cùng một tên (hiện có "Khoản cần thanh toán", "Khoản cần trả", "Nhắc thanh toán", "Nhắc nợ").
+   - Chân mail lấy tên CLB từ cấu hình.
+   - Mã kỹ thuật thành chữ: tên quyền thay khoá quyền, bỏ "endpoint" và "WebSocket".
+7. **Lỗi nói lý do và cách sửa**
+   - Các lỗi người dùng gặp được mà chỉ ghi "không hợp lệ" nói rõ thêm: giới hạn bao nhiêu, thiếu gì, sửa ở đâu.
+   - Lỗi gốc của SMTP hoặc Google đứng sau một câu tiếng Việt nói việc gì hỏng, không đứng một mình.
+   - Mã lỗi và các câu mà code đang so khớp giữ nguyên.
+8. **Dấu câu và định dạng**
+   - "…" thay "...". Thông báo nhanh không "!" và không dấu chấm khi chỉ có một vế.
+   - Lỗi viết "Không … được: {lý do}", bỏ tiền tố "Lỗi:".
+   - Màn trống viết "Chưa có X" hoặc "Không có X khớp", không chấm cuối.
+   - "(không bắt buộc)", "Ví dụ:", "giờ VN".
+   - Câu viết "và"; "&" chỉ giữ trong tên menu ngắn ("Gen & bàn giao").
+9. **Test giữ chuẩn.** Một test đọc chuỗi trong `frontend/src`, `api/src`, `shared/contract/src` và báo lỗi khi gặp:
+   - từ đã bỏ: "Hủy", "Xóa", "Khóa", "task" trong chuỗi tiếng Việt, "Copy", "check-in";
+   - "..." trong chuỗi tiếng Việt;
+   - `toLocaleString()` không có `vi-VN`;
+   - tiền tố "Lỗi:";
+   - bảng nhãn trạng thái tự định nghĩa ngoài `labels.ts`.
+10. **Bản thiết kế trên canvas** sửa theo cùng bảng thuật ngữ, để Plan BD làm vào code là đã đúng từ.
+
+## Ranh giới
+
+- **Không đổi gì ngoài chữ:** logic, đường dẫn, mã lỗi, tên quyền trong DB và dữ liệu đã lưu đều giữ nguyên. Bài viết, nội dung trang, mẫu mail và đợt gửi đã lưu cũng giữ nguyên.
+- **Trang công khai giữ giọng quảng bá** (điều Plan AH đã nêu); chỉ sửa những từ dùng chung với khu thành viên.
+- **Các câu mà code so khớp giữ nguyên:** "Google Sheets API chưa được bật", "chưa được chia sẻ cho …", "Cài lại ở Cài đặt → Google", "chưa cập nhật đủ tài khoản".
+- **Câu trùng giữa server và màn hình sửa cùng một commit:**
+  - `tasks.ts` ↔ `use-task-mover.ts`
+  - `password-reset.ts` ↔ `MemberBulkBar.tsx`
+  - `permissions.ts` ↔ nhãn trong Cài đặt
+
+## Thứ tự với Plan BD
+
+Nên làm BE trước. BE nhỏ hơn và chỉ đổi chữ, lên staging trước được. Sau đó Plan BD vẽ lại từng
+màn trên chữ đã chuẩn, mục 9 chặn từ cũ quay lại.
+
+## Kiểm tra
+
+- **Test tự động:**
+  - typecheck và toàn bộ test api, frontend;
+  - sửa các test đang khớp chữ nguyên văn (`password-reset.test.ts:92`, `mail-render.test.ts:36`, `mail-batch.test.ts:37`, `task-board.test.ts:71,73`, cùng các test khác mà mục 2 và 3 làm đổi).
+- **Rà giao diện** bằng bộ quét của Plan BA ở 360, 390, 768, 1280 và 1920 px: chữ dài hơn không làm tràn nút, tab hay thanh thao tác hàng loạt; axe vẫn không lỗi.
+- **Kiểm trên staging:**
+  - mail thật về `MAIL_REDIRECT_TO`: thông báo bill, nhắc nợ, đặt lại mật khẩu;
+  - thông báo trong app của bill và công việc;
+  - hộp xác nhận ở Duyệt, Cài đặt → Thành viên, Công việc.
+
+## Công sức
+
+Khoảng 1,5 ngày: 10 commit; mục 5 và 6 là phần dài nhất.
 
 ---
 
@@ -1236,7 +1386,7 @@ Khoảng nửa ngày đến một ngày, một commit, lên staging để thử.
 
 ---
 
-# Plan AH: Nội dung chữ trang trọng, ngắn gọn, thống nhất (CHỜ DUYỆT)
+# Plan AH: Nội dung chữ trang trọng, ngắn gọn, thống nhất (THAY BẰNG Plan BE)
 
 Yêu cầu 29/09/2026, sau khi đã viết lại các mail tự động (`fix/mail-copy`). Rà xong
 khoảng 320 chỗ ở 4 nhóm: Cài đặt/thành viên/đăng nhập (88), bill/task/sự kiện/thông
