@@ -18,10 +18,16 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
 | Staging | https://staging.hbac.io.vn, Worker `hbac-staging`, D1 `hbac-staging` (74 thành viên chép từ prod ngày 29/09/2026, cùng một mật khẩu thử do anh đặt; không có bill), R2 `hbac-media-staging`, KV riêng. Cùng code, mọi mail về `MAIL_REDIRECT_TO` (đặt 28/09/2026 là hộp thư của tài khoản #1; còn thiếu mật khẩu SMTP ở Cài đặt → Email trên staging). Secret: `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `MAIL_REDIRECT_TO` |
 
-**Staging 17/10/2026** (chưa lên production): nhánh `feat/ux-audit` (trên `feat/mail-html`), version
-`4f795991`. Gồm Plan AY (mail HTML tự do, migration 0035 đã áp trên staging) và Plan BA (soát và sửa
-UI/UX theo WCAG 2.2 AA, Cài đặt chia nhóm). Production cần migration 0035 trước khi deploy. Plan AZ
-(gửi mail chỉ còn HTML, sửa nhanh trên mail) chờ anh duyệt.
+**Lên production 17/10/2026** (anh duyệt): `main` tới `58166c2`, version `6dc5c574`, cùng code với staging
+(`1dc18df1`). Gồm Plan AY (mail HTML tự do), Plan BA (soát và sửa UI/UX theo WCAG 2.2 AA, Cài đặt chia
+nhóm) và việc tắt đợt tuyển đóng luôn `/join` (link cũ chỉ báo đợt tuyển đã đóng). Migration 0035 (thêm cột
+`format`, mọi mẫu cũ giữ `markdown`; số dòng khớp bản sao lưu); sao lưu
+`.playwright-mcp/prod-backup-before-0035-20261017.sql` (đã thử khôi phục), mốc Time Travel trước migration
+`0000178d-00000000-00005107-ae43685ef696d7115630f2373f2a1f94`.
+
+**Staging 17/10/2026**: nhánh `fix/turnstile-edge`, version `5a0c6a9f`: ô xác thực Cloudflare không còn vạch
+sáng ở mép trên trong chế độ tối trên máy tính (chờ anh duyệt lên production). Plan AZ (gửi mail chỉ còn HTML,
+sửa nhanh trên mail) chờ anh duyệt.
 
 **Lên production 02/10/2026, đợt 2** (anh duyệt): `efd4c17`, version `10f5bdab`, cùng code với staging
 (`2430ac25`). Chỉ đàn cá ở màn đầu trang chủ: hình cá logo như cũ; máy tính bơi như bản 01/10; điện thoại
