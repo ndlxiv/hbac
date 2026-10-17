@@ -2,7 +2,8 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan BC:** Thiết kế lại UI/UX khu thành viên theo chuẩn trang quản trị quốc tế, lấy trang Cloudflare (hệ thiết kế Kumo) làm mẫu: đầu trang có đường dẫn, tab gạch chân nhỏ, thẻ cài đặt hai cột, bảng gọn, trạng thái rỗng; gộp Plan BB (yêu cầu 17/10/2026, CHỜ DUYỆT)
+- **Plan BD:** Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế của bản tham khảo anh gửi (canvas "eDiploma: Thiết kế lại giao diện") và các phong cách quản trị chuyên nghiệp: một bộ màu, chữ, khoảng cách, thành phần dùng chung; khung app; từng màn; các trạng thái đăng nhập, đang tải, lỗi, rỗng; gộp Plan BC và BB (yêu cầu 17/10/2026, CHỜ DUYỆT)
+- **Plan BC:** Thiết kế lại UI/UX khu thành viên theo kiểu trang quản trị Cloudflare (yêu cầu 17/10/2026, GỘP VÀO Plan BD; phần thanh bên, menu tài khoản, font Inter đã làm)
 - **Plan BB:** Tạo bill theo từng bước ở mọi màn hình (cả máy tính): làm xong bước này mới hiện bước sau, thay vì mọi thứ trên một màn (yêu cầu 17/10/2026, GỘP VÀO Plan BC, mục 8)
 - **Plan BA:** Soát và sửa UI/UX mọi màn theo chuẩn hiện hành (WCAG 2.2 AA, các design system lớn); Cài đặt chia nhóm, menu dọc trên máy tính, danh sách từng mục trên điện thoại (yêu cầu 17/10/2026 qua /goal, ĐÃ LÀM 19 mục, mỗi mục một commit, nhánh `feat/ux-audit`, lên staging; axe không còn lỗi, không tràn ngang, không vùng chạm hỏng, CLS dưới 0,1 trên 39 màn thành viên ở 5 khổ)
 - **Plan AZ:** Gửi mail chỉ còn HTML, đợt gửi đi từ mẫu đã dựng, sửa nhanh ngay trên mail khi soạn (yêu cầu 17/10/2026, anh duyệt cả hai đề xuất, ĐÃ LÀM cả 4 mục, mỗi mục một commit, nhánh `feat/mail-html-only`, migration 0036)
@@ -97,7 +98,50 @@ Cả 45 phát hiện của bản soát đã được xử lý (mục 1–19).
 ---
 
 
-# Plan BC: Thiết kế lại UI/UX khu thành viên theo kiểu trang quản trị Cloudflare (CHỜ DUYỆT)
+# Plan BD: Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế tham khảo (CHỜ DUYỆT)
+
+Anh yêu cầu 17/10/2026: redesign lại toàn bộ các màn hình, tham khảo https://claude.ai/artifact/J2CxgYnqNafiJy5ZwTLxAF và các phong cách design chuyên nghiệp, để hoàn thiện toàn bộ hệ thống HBAC. Gộp Plan BC (kiểu Cloudflare) và Plan BB (Tạo bill từng bước).
+
+## Bản tham khảo có gì
+
+Canvas "eDiploma: Thiết kế lại giao diện", 486 màn, một hệ thiết kế dùng chung (`ed.css`) và các màn của một hệ thống quản trị: khung app, đăng nhập, danh sách, biểu mẫu, hộp thoại, thông báo, các trạng thái tải, lỗi, rỗng, không có quyền. Những điểm em lấy:
+
+- **Nguyên tắc:** mỗi màn **một hành động chính**, đặt ở góc phải đầu trang, việc phụ gom vào menu; **thất bại phải nói lý do** và việc cần làm tiếp; **chỉ hiện việc được làm** (không có quyền thì ẩn); chữ tiếng Việt thống nhất ("xoá, khoá, huỷ", gọi đúng tên nghiệp vụ).
+- **Màu theo vai trò:** chữ chính `#1B2437`, chữ phụ `#3E4A63`, chú thích `#5F6C85` (5,3:1), đường kẻ `#E2E7F0`, nền trang `#F4F6FA`; nút chính đậm đủ cho chữ trắng (4,9:1); bốn cặp trạng thái chữ trên nền nhạt, đều trên 4,5:1 (thành công `#1C7A43`/`#E5F4EB`, chú ý `#8A5300`/`#FFF2D6`, lỗi `#B42318`/`#FDECEA`, thông tin `#2F55C7`/`#EEF3FF`).
+- **Chữ:** tiêu đề trang 24/32 đậm, tiêu đề khối 18/26, tiêu đề nhỏ 16/24, nội dung 14/22, phụ 13/20, chú thích 12/16.
+- **Khung:** thanh bên 270 px nền trắng (logo ở đầu cao 64 px, tiêu đề nhóm chữ in nhỏ, mục đang mở **nền màu chính chữ trắng**, mục con có chấm), thanh trên 64 px, **đầu trang** (tiêu đề lớn, đường dẫn, nút chính bên phải, kẻ dưới), thanh hành động dính đáy cho biểu mẫu (Huỷ, nút chính).
+- **Thành phần:** thẻ viền 1 px bo 12 px bóng rất nhẹ, có đầu thẻ; bảng đầu cột chữ in nhỏ trên nền `#F8FAFC`, hàng 12 px trên dưới, rê chuột đổi nền; nhãn trạng thái dạng viên thuốc 24 px tối đa 3 từ; nút cao 40 (nhỏ 32), bo 8; ô nhập 40 viền `#CFD7E4`, focus viền màu chính và vòng 3 px nhạt; nhãn ô 13/600; lỗi ngay dưới ô; tab gạch chân; bộ lọc dạng viên thuốc; nút gộp; hộp thoại ba cỡ (S 440 xác nhận, M 600 biểu mẫu, L 840 xem trước, XL toàn màn) với đầu, thân, chân có kẻ trên, nút chính bên phải đúng động từ, việc không hoàn tác dùng nút đỏ; thông báo góc phải trên nền màu theo loại, lỗi giữ đến khi đóng; trạng thái rỗng có biểu tượng, câu, nút; bước làm (wizard) và tiến độ.
+
+## Làm gì (mỗi mục một commit)
+
+1. **Nền tảng:** màu theo vai trò (`ink`, `ink-2`, `ink-3`, `line`, `line-2`, `canvas`, bốn cặp trạng thái) trong `tailwind.config` cho sáng và tối; cỡ chữ, bo góc (8, 12, 16), bóng (nhẹ cho thẻ, sâu cho hộp thoại và menu). Mọi màn dùng chung, không màu lẻ.
+2. **Bộ thành phần dùng chung** (`components/ui/`): Button (chính, phụ, nhẹ, đỏ, đỏ viền; 40 và 32 trên máy tính, 44 trên điện thoại), IconButton, Field/Input/Select/Textarea (nhãn, gợi ý, lỗi ngay dưới), Chip năm sắc, Card (đầu, thân), Table và Toolbar (tìm, lọc, ẩn hiện cột), Pager, Pills, Segmented, Tabs gạch chân, Alert bốn sắc, Toast bốn sắc và "đang xử lý", Modal S/M/L/XL, Menu, EmptyState, Stepper, thanh tiến độ, danh sách khoá-giá trị, vùng kéo thả tệp, Tooltip. Các thành phần cũ trỏ sang bộ mới, không để hai kiểu song song.
+3. **Khung app:** thanh bên 270 px theo bản tham khảo (giữ ba nhóm và nút thu gọn đã làm, mục đang mở nền màu chính), thanh trên 64 px (menu tài khoản đã làm), **đầu trang mới** cho mọi màn (tiêu đề, đường dẫn ở trang con, nút chính bên phải), thanh hành động dính đáy cho biểu mẫu.
+4. **Từng màn**, theo thứ tự dùng nhiều, mỗi màn đủ máy tính và điện thoại, sáng và tối: Cá nhân; Duyệt; **Tạo bill** (các bước như Plan BB); Công việc (bảng, hộp chi tiết); Thông báo; Sự kiện (danh sách, chi tiết, trình chiếu); Thống kê; Gửi mail (đợt gửi, mẫu, Form); Bài viết (danh sách, trình viết); Tài liệu; Cài đặt (mọi mục); Nhật ký; Gen & bàn giao; Hồ sơ.
+5. **Trạng thái hệ thống:** đăng nhập kiểu hai nửa (giới thiệu HBAC bên trái, thẻ đăng nhập bên phải; điện thoại chỉ thẻ), quên và đặt lại mật khẩu, đang khởi động, đang tải trang, lỗi trong trang và toàn trang, không tìm thấy, không có quyền; trạng thái rỗng và lỗi tải riêng cho từng danh sách.
+6. **Chữ trên màn:** soát mọi thông báo lỗi để luôn nói lý do và việc cần làm; mỗi màn một nút chính; ẩn việc không có quyền; thống nhất từ ngữ.
+7. **Soát lại toàn bộ** bằng bài soát của Plan BA (axe, tràn ngang, vùng chạm, nhảy bố cục; 5 khổ; sáng và tối) và các bộ kiểm tra hiện có; cập nhật `.claude/rules/ui-conventions.md`.
+
+Trang công khai (trang chủ, Tin tức, HBAAC, Tuyển thành viên) **không đổi**: chúng có thiết kế riêng đã duyệt.
+
+## Cần anh chốt
+
+1. **Font:** em đề xuất **giữ Inter** (anh vừa chọn theo Cloudflare). Bản tham khảo dùng Plus Jakarta Sans (font khu thành viên dùng trước hôm nay); chọn nó thì đổi lại.
+2. **Màu chính:** em đề xuất **giữ xanh HBAC** (nút `#0369A1`, đã đạt tương phản) và lấy cách dùng màu của bản tham khảo. Hoặc: đổi sang xanh của bản tham khảo `#3D68E4`.
+3. **Xem trước:** em đề xuất **làm canvas thiết kế HBAC trước** (khoảng 12 màn chính, máy tính và điện thoại) để anh duyệt mắt, rồi mới sửa code. Hoặc: làm thẳng vào code, duyệt trên staging từng nhóm màn.
+4. **Tạo bill** (từ Plan BB): bước xong thu thành một dòng có nút Sửa (đề xuất) hay để mở; 6 bước (đề xuất) hay 4; bỏ hộp xem lại bật lên (đề xuất) hay giữ.
+
+## Kiểm tra
+
+- Mỗi mục: typecheck, test, chụp màn 390/768/1280/1366×657/1920, sáng và tối.
+- Bài soát Plan BA không được kém hơn hiện nay (0 lỗi axe, 0 tràn ngang, 0 vùng chạm hỏng, CLS dưới 0,1); các bộ kiểm tra Tạo bill, Gửi mail, Duyệt chạy lại ở local và staging.
+- Ngân sách trang đầu: thành phần mới thay thành phần cũ; vượt thì báo trước.
+- Làm trên nhánh riêng, lên staging theo từng nhóm màn để anh xem dần.
+
+---
+
+
+# Plan BC: Thiết kế lại UI/UX khu thành viên theo kiểu trang quản trị Cloudflare (GỘP VÀO Plan BD)
 
 Anh yêu cầu 17/10/2026: tham khảo cách thiết kế trang và các tab nhỏ hơn giống các trang của Cloudflare; redesign lại UI/UX đúng chuẩn quốc tế. Gộp Plan BB (Tạo bill từng bước) vào đây, làm theo cùng kiểu.
 
