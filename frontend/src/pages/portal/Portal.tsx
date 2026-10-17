@@ -250,8 +250,8 @@ export function Portal() {
 
       <div className="grid items-start gap-5 min-[1400px]:grid-cols-[minmax(0,1fr)_22.5rem]">
         {/* A phone: the title and the tabs on one line, then a card per share (as drawn). */}
-        <section aria-labelledby="portal-debts-m" className="space-y-3 lg:hidden">
-          <div className="flex items-center justify-between gap-3">
+        <section aria-labelledby="portal-debts-m" className="min-w-0 space-y-3 lg:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <h2 id="portal-debts-m" className="whitespace-nowrap text-sm font-bold text-slate-800 dark:text-slate-100">Khoản cần trả</h2>
             {viewTabs(true)}
           </div>
@@ -264,7 +264,7 @@ export function Portal() {
                 </div>
                 <p className="shrink-0 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(item.amount)}</p>
               </div>
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 {stateChip(item)}
                 {actions(item, true)}
               </div>
