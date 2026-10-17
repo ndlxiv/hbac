@@ -1,5 +1,5 @@
 import { friendlyError, type BillStatus } from '@hbac/contract';
-import { CheckCircle, ClipboardCheck, HandCoins, Loader2, MessageSquareWarning, Paperclip, Tag, XCircle } from 'lucide-react';
+import { CheckCheck, CheckCircle, ClipboardCheck, HandCoins, Loader2, MessageSquareWarning, Paperclip, Search, Tag, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BillDetailModal } from '../bills/BillDetailModal';
@@ -9,13 +9,15 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import {
   useAllPendingPayments, useApproveBill, useMyCreatedBills, usePendingBills, usePendingPayments,
-  useReimbursements, useRejectBill, useReviewPayment, useSettlePayment, useUnsettledShares,
+  useAvatarOf, useReimbursements, useRejectBill, useReviewPayment, useSettlePayment, useUnsettledShares,
 } from '../../services/queries';
+import { Avatar } from '../../components/ui/Avatar';
+import { groupByBill, matchShares } from './approval-groups';
 import { ReimbursementsPanel } from './ReimbursementsPanel';
 import * as ui from '../../components/ui/styles';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Tabs, type TabItem } from '../../components/ui/Tabs';
-import { dayVN } from '../../lib/format';
+import { dayVN, formatCurrency } from '../../lib/format';
 
 const STATUS_BADGE: Record<BillStatus, { label: string; cls: string }> = {
   PENDING_APPROVAL: { label: 'Chờ duyệt', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
@@ -51,6 +53,8 @@ export function Approvals() {
   const handleAuthError = useAuthGuard();
   const toast = useToast();
   const confirm = useConfirm();
+  const [q, setQ] = useState('');
+  const [bulkBusy, setBulkBusy] = useState<number | null>(null);
 
   // Each list is its own query, so the member view simply never issues the
   // admin-only requests — rather than the component branching around them.
@@ -170,6 +174,33 @@ export function Approvals() {
     }
   };
 
+  /**
+   * Every payment of one bill at once, after one question naming how many and how much; each goes
+   * through the same action as one (the server checks each), one after the other. Refusals are
+   * listed, the rest stays approved.
+   */
+  const handleGroup = async (g: { billId: number; description: string; rows: Array<{ memberId: string; memberName: string; amount: number }>; total: number }) => {
+    const ok = await confirm(
+      `Xác nhận ${g.rows.length} người đã chuyển tổng ${formatCurrency(g.total)} cho bill #${g.billId} (${g.description})? Các khoản này được ghi là đã trả.`,
+      { title: 'Duyệt cả bill', confirmText: `Duyệt ${g.rows.length} khoản` },
+    );
+    if (!ok) return;
+    setBulkBusy(g.billId);
+    const failed: string[] = [];
+    for (const r of g.rows) {
+      try {
+        await reviewPaymentMut.mutateAsync({ billId: g.billId, memberId: r.memberId, approve: true });
+      } catch (e) {
+        if (handleAuthError(e)) break;
+        failed.push(`${r.memberName}: ${friendlyError(e)}`);
+      }
+    }
+    setBulkBusy(null);
+    const done = g.rows.length - failed.length;
+    if (failed.length === 0) toast.success(`Đã duyệt ${done} khoản của bill #${g.billId}`);
+    else toast.error(`Duyệt được ${done}/${g.rows.length} khoản. ${failed.join('; ')}`);
+  };
+
   // Without a tab in the address, wait for every list so the opening tab is chosen once.
   if (loading || (!params.get('tab') && !opening)) {
     return (
@@ -190,6 +221,10 @@ export function Approvals() {
   const createdList = createdBills.data ?? [];
   const unsettledList = unsettled.data ?? [];
   const refundCount = refunds.data?.length ?? 0;
+  // One card per bill, searched without accents (Plan BD).
+  const paymentGroups = groupByBill(matchShares(paymentList, q));
+  const unsettledGroups = groupByBill(matchShares(unsettledList, q));
+  const otherGroups = groupByBill(matchShares(othersPending, q));
 
   // One tab per kind of work (Plan AW), each with its count, the most used first
   // (production, 02/10/2026: 422 shares to confirm for 15 bills, no reimbursement yet);
@@ -215,125 +250,120 @@ export function Approvals() {
       <PageHeader icon={ClipboardCheck} title="Duyệt" />
       <Tabs label="Mục duyệt" items={tabs} value={tab} onChange={pick} />
 
+      {(tab === 'payments' || tab === 'unsettled' || tab === 'others') && (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {tab === 'payments'
+              ? 'Thành viên báo đã chuyển tiền vào tài khoản của bạn: kiểm tra rồi duyệt.'
+              : tab === 'unsettled'
+                ? 'Chưa thu trên bill bạn ứng tiền. Dùng khi người ta trả tiền mặt hoặc không dùng app: bạn tự xác nhận đã nhận được tiền.'
+                : 'Chỉ để theo dõi. Tiền vào tài khoản của người ứng nên chỉ họ xác nhận được.'}
+          </p>
+          <div className="relative sm:w-72 sm:shrink-0">
+            <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tên, nội dung, số bill" aria-label="Tìm trong danh sách" className={`${ui.field} pl-9`} />
+          </div>
+        </div>
+      )}
+
       {tab === 'payments' && (
-      <div className="space-y-3" data-testid="approvals-payments">
-        <p className="text-xs text-slate-500 dark:text-slate-400">Thành viên báo đã chuyển tiền vào tài khoản của bạn: kiểm tra rồi duyệt.</p>
-        {paymentList.length === 0 && (
-          <Empty>Không có khoản nào chờ bạn duyệt</Empty>
-        )}
-        {paymentList.map((p) => {
-          const key = `${p.billId}:${p.memberId}`;
-          const busy = payBusy === key;
-          return (
-            <div
-              key={key}
-              className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">
-                  {p.memberName}{' '}
-                  <span className="font-bold text-brand-700 dark:text-brand-400">
-                    {p.amount.toLocaleString()}đ
-                  </span>
-                </p>
-                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                  #{p.billId} · {p.description}
-                </p>
-              </div>
-              <div className="flex shrink-0 gap-1.5">
-                <button
-                  onClick={() => void handlePayment(p.billId, p.memberId, false, p.memberName, p.amount)}
-                  disabled={busy}
-                  className="flex min-h-[40px] items-center gap-1 rounded-lg bg-rose-100 px-3 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-200 disabled:opacity-50 dark:bg-rose-500/15 dark:text-rose-300"
-                >
-                  <XCircle size={15} /> Từ chối
-                </button>
-                <button
-                  onClick={() => void handlePayment(p.billId, p.memberId, true, p.memberName, p.amount)}
-                  disabled={busy}
-                  className="flex min-h-[40px] items-center gap-1 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-800 disabled:opacity-50"
-                >
-                  {busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={15} />} Duyệt
-                </button>
-              </div>
-            </div>
-          );
-        })}
+      <div className="space-y-4" data-testid="approvals-payments">
+        {paymentList.length === 0 && <Empty>Không có khoản nào chờ bạn duyệt</Empty>}
+        {paymentList.length > 0 && paymentGroups.length === 0 && <Empty>Không có khoản nào khớp</Empty>}
+        {paymentGroups.map((g) => (
+          <ShareGroup
+            key={g.billId}
+            group={g}
+            action={g.rows.length > 1 && (
+              <button type="button" onClick={() => void handleGroup(g)} disabled={bulkBusy !== null} className={`${ui.button.secondarySm} whitespace-nowrap`}>
+                {bulkBusy === g.billId ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <CheckCheck size={15} aria-hidden />} Duyệt cả {g.rows.length}
+              </button>
+            )}
+          >
+            {g.rows.map((p) => {
+              const key = `${p.billId}:${p.memberId}`;
+              const busy = payBusy === key || bulkBusy === p.billId;
+              return (
+                <ShareRowView key={key} name={p.memberName} memberId={p.memberId} amount={p.amount}>
+                  <button
+                    type="button"
+                    onClick={() => void handlePayment(p.billId, p.memberId, false, p.memberName, p.amount)}
+                    disabled={busy}
+                    aria-label={`Từ chối khoản của ${p.memberName}`}
+                    className={`${ui.button.dangerSoft} min-h-11 flex-1 sm:min-h-9 sm:flex-none sm:px-3`}
+                  >
+                    <XCircle size={15} aria-hidden /> Từ chối
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handlePayment(p.billId, p.memberId, true, p.memberName, p.amount)}
+                    disabled={busy}
+                    aria-label={`Duyệt khoản của ${p.memberName}`}
+                    className={`${ui.button.success} min-h-11 flex-1 sm:min-h-9 sm:flex-none sm:px-3`}
+                  >
+                    {payBusy === key ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <CheckCircle size={15} aria-hidden />} Duyệt
+                  </button>
+                </ShareRowView>
+              );
+            })}
+          </ShareGroup>
+        ))}
       </div>
       )}
 
       {/* Everything still owed on bills I paid for — including shares nobody
           has claimed yet, which had no home on this screen before. */}
       {tab === 'unsettled' && (
-        <div className="space-y-3" data-testid="approvals-unsettled">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Chưa thu trên bill bạn ứng tiền. Dùng khi người ta trả tiền mặt hoặc không dùng app: bạn tự xác nhận đã nhận được tiền.
-          </p>
+        <div className="space-y-4" data-testid="approvals-unsettled">
           {unsettledList.length === 0 && <Empty>Không còn ai nợ trên bill của bạn</Empty>}
-          {unsettledList.map((u) => {
-            const key = `${u.billId}:${u.memberId}`;
-            const busy = settleBusy === key;
-            return (
-              <div
-                key={key}
-                className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm dark:border-navy-700 dark:bg-navy-800"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-100">
-                    {u.memberName}{' '}
-                    <span className="font-bold text-brand-700 dark:text-brand-400">
-                      {u.amount.toLocaleString('vi-VN')}đ
-                    </span>
-                    {u.paidStatus === 'PENDING' && (
-                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold uppercase text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-                        Đã báo chuyển
-                      </span>
-                    )}
-                  </p>
-                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                    #{u.billId} · {u.description}
-                    {u.daysOverdue > 0 && ` · ${u.daysOverdue} ngày`}
-                  </p>
-                </div>
-                <button
-                  onClick={() => void handleSettle(u.billId, u.memberId, u.memberName, u.amount)}
-                  disabled={busy}
-                  className="flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-800 disabled:opacity-50"
-                >
-                  {busy ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={15} />} Đã nhận tiền
-                </button>
-              </div>
-            );
-          })}
+          {unsettledList.length > 0 && unsettledGroups.length === 0 && <Empty>Không có khoản nào khớp</Empty>}
+          {unsettledGroups.map((g) => (
+            <ShareGroup key={g.billId} group={g}>
+              {g.rows.map((u) => {
+                const key = `${u.billId}:${u.memberId}`;
+                const busy = settleBusy === key;
+                return (
+                  <ShareRowView
+                    key={key}
+                    name={u.memberName}
+                    memberId={u.memberId}
+                    amount={u.amount}
+                    note={
+                      <>
+                        {u.paidStatus === 'PENDING' && <span className={CHIP_WARN}>Đã báo chuyển</span>}
+                        {u.daysOverdue > 0 && <span>{u.daysOverdue} ngày</span>}
+                      </>
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void handleSettle(u.billId, u.memberId, u.memberName, u.amount)}
+                      disabled={busy}
+                      aria-label={`Đã nhận tiền của ${u.memberName}`}
+                      className={`${ui.button.success} min-h-11 flex-1 whitespace-nowrap sm:min-h-9 sm:flex-none sm:px-3`}
+                    >
+                      {busy ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <CheckCircle size={15} aria-hidden />} Đã nhận tiền
+                    </button>
+                  </ShareRowView>
+                );
+              })}
+            </ShareGroup>
+          ))}
         </div>
       )}
 
       {tab === 'others' && (
-        <div className="space-y-3" data-testid="approvals-others">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Chỉ để theo dõi. Tiền vào tài khoản của người ứng nên chỉ họ xác nhận được.
-          </p>
+        <div className="space-y-4" data-testid="approvals-others">
           {othersPending.length === 0 && <Empty>Không có khoản nào chờ người khác duyệt</Empty>}
-          {othersPending.map((p) => (
-            <div
-              key={`${p.billId}:${p.memberId}`}
-              className="flex items-center justify-between gap-2 rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-3 dark:border-navy-700 dark:bg-navy-900/40"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-slate-600 dark:text-slate-300">
-                  {p.memberName}{' '}
-                  <span className="font-bold text-slate-500 dark:text-slate-400">
-                    {p.amount.toLocaleString('vi-VN')}đ
-                  </span>
-                </p>
-                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                  #{p.billId} · {p.description} · Chờ {p.payerName} duyệt
-                </p>
-              </div>
-              <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-                Chờ duyệt
-              </span>
-            </div>
+          {othersPending.length > 0 && otherGroups.length === 0 && <Empty>Không có khoản nào khớp</Empty>}
+          {otherGroups.map((g) => (
+            <ShareGroup key={g.billId} group={g} sub={`chờ ${g.rows[0]?.payerName ?? 'người ứng'} duyệt`}>
+              {g.rows.map((p) => (
+                <ShareRowView key={`${p.billId}:${p.memberId}`} name={p.memberName} memberId={p.memberId} amount={p.amount}>
+                  <span className={CHIP_WARN}>Chờ duyệt</span>
+                </ShareRowView>
+              ))}
+            </ShareGroup>
           ))}
         </div>
       )}
@@ -388,14 +418,14 @@ export function Approvals() {
                         key={`${b.billId}-${i}`}
                         className="rounded-lg bg-slate-50 px-2 py-1 text-xs text-slate-600 dark:bg-navy-900 dark:text-slate-300"
                       >
-                        {m.name}: <span className="font-semibold">{m.amount.toLocaleString()}đ</span>
+                        {m.name}: <span className="font-semibold">{formatCurrency(m.amount)}</span>
                       </span>
                     ))}
                   </div>
                   </div>
                   <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
                     <span className="font-bold text-brand-700 dark:text-brand-400">
-                      {b.total.toLocaleString()} đ
+                      {formatCurrency(b.total)}
                     </span>
                     <div className="flex gap-2">
                       <button
@@ -448,7 +478,7 @@ export function Approvals() {
                   <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                     {dayVN(b.date)} ·{' '}
                     <span className="font-semibold text-brand-700 dark:text-brand-400">
-                      {b.total.toLocaleString()} đ
+                      {formatCurrency(b.total)}
                     </span>
                   </p>
                 </div>
@@ -478,5 +508,60 @@ export function Approvals() {
 
       {openBillId !== null && <BillDetailModal billId={openBillId} onClose={() => setOpenBillId(null)} />}
     </div>
+  );
+}
+
+const CHIP_WARN = 'inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300';
+
+/** One bill's card: what it was, its number, how many people and how much in all; an action at the right. */
+function ShareGroup({ group, action, sub, children }: {
+  group: { billId: number; description: string; rows: unknown[]; total: number };
+  action?: React.ReactNode;
+  sub?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section aria-label={`Bill #${group.billId}: ${group.description}`} className={`${ui.card} !p-0 overflow-hidden`}>
+      <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-navy-700">
+        <div className="min-w-0">
+          <h2 className="truncate text-sm font-bold text-slate-800 dark:text-slate-100">{group.description}</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Bill #{group.billId}{sub ? ` · ${sub}` : ''}</p>
+        </div>
+        <div className="flex items-center justify-between gap-3 sm:justify-end">
+          <span className="whitespace-nowrap text-sm text-slate-600 dark:text-slate-300">
+            {group.rows.length} khoản · <b className="tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(group.total)}</b>
+          </span>
+          {action}
+        </div>
+      </div>
+      <ul className="divide-y divide-slate-100 dark:divide-navy-700">{children}</ul>
+    </section>
+  );
+}
+
+/** One person's share in a bill's card: who, a note, how much, and what one can do about it. */
+function ShareRowView({ name, memberId, amount, note, children }: {
+  name: string;
+  memberId: string;
+  amount: number;
+  note?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  const avatarOf = useAvatarOf();
+  return (
+    <li className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+      <div className="flex min-w-0 items-center gap-3">
+        <Avatar name={name} url={avatarOf(memberId)} className="h-8 w-8 text-xs" />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{name}</p>
+          {note && <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">{note}</div>}
+        </div>
+        <span className="ml-auto shrink-0 text-sm font-bold tabular-nums text-slate-800 sm:hidden dark:text-slate-100">{formatCurrency(amount)}</span>
+      </div>
+      <div className="flex items-center gap-2 sm:gap-4">
+        <span className="hidden whitespace-nowrap text-sm font-bold tabular-nums text-slate-800 sm:inline dark:text-slate-100">{formatCurrency(amount)}</span>
+        {children}
+      </div>
+    </li>
   );
 }
