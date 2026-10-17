@@ -1,8 +1,10 @@
 import { registrationState, timelineState, vnDayMonth } from '@hbac/contract';
 import {
-  CalendarCheck, CheckCircle2, FolderKanban, GraduationCap, Handshake, HelpCircle, Lightbulb, Rocket, Route, Sparkles, Trophy, UserSearch, Users,
+  CalendarCheck, CheckCircle2, FolderKanban, Home, GraduationCap, Handshake, HelpCircle, Lightbulb, Rocket, Route, Sparkles, Trophy, UserSearch, Users,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { SITE_TITLE, useDocumentTitle } from '../hooks/use-document-title';
+import { publicPaths } from '../routes/paths';
 import { useNow } from '../hooks/use-now';
 import { usePublicSiteContent } from '../services/public-queries';
 import { ClosingCta, EventHero, EventSection, FaqList, Journey } from './components/event';
@@ -14,10 +16,11 @@ import { revealDelay } from './components/motion';
  * Tuyển thành viên, the club's own page (it used to be a block at the foot of
  * the home page). Same design as /hbaac.
  *
- * The page always exists: with the round switched off it says there is no
- * round now and points to the Fanpage, rather than being a dead link that was
- * shared last season. The process, with dates, only shows during a round:
- * applicants need the deadline, unlike the competition page.
+ * With the round switched off the address stays (a link shared last season must not
+ * be dead) but shows only that the round is closed, where to follow the club and the
+ * way home: none of the round's content, no form (decided 17/10/2026; the server keeps
+ * it out of the index and the sitemap). The process, with dates, only shows during a
+ * round: applicants need the deadline, unlike the competition page.
  */
 
 /** Each benefit position keeps its icon. */
@@ -26,8 +29,8 @@ const BENEFIT_ICONS = [GraduationCap, FolderKanban, Trophy, Handshake, Lightbulb
 type Tone = 'white' | 'grey';
 
 export function JoinPage() {
-  useDocumentTitle(`Tuyển thành viên | ${SITE_TITLE}`);
   const { content } = usePublicSiteContent();
+  useDocumentTitle(content && !content.recruitment.enabled ? `Đợt tuyển thành viên đã đóng | ${SITE_TITLE}` : `Tuyển thành viên | ${SITE_TITLE}`);
   const now = useNow();
 
   if (!content) {
@@ -40,6 +43,7 @@ export function JoinPage() {
   }
 
   const r = content.recruitment;
+  if (!r.enabled) return <RecruitmentClosed />;
   // 'idle' = no round announced (the switch is off).
   const phase = r.enabled ? registrationState(r.opensAt, r.closesAt, now) : 'idle';
   const states = timelineState(r.steps, now);
@@ -187,5 +191,33 @@ export function JoinPage() {
         </ClosingCta>
       )}
     </>
+  );
+}
+
+/** What an old link to /join shows while no round is open. */
+function RecruitmentClosed() {
+  return (
+    <div data-testid="recruitment-closed">
+      <EventHero
+        badge={
+          <>
+            <Users size={12} /> Tuyển thành viên
+          </>
+        }
+        title="Đợt tuyển thành viên đã đóng"
+        lead={'Hiện HBAC chưa mở đợt tuyển mới.\nThông báo mở đơn luôn được đăng trên Fanpage trước tiên.'}
+        action={
+          <div className="flex flex-col items-center gap-5">
+            <SocialButtons />
+            <Link
+              to={publicPaths.home}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-6 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              <Home size={16} aria-hidden /> Về trang chủ
+            </Link>
+          </div>
+        }
+      />
+    </div>
   );
 }

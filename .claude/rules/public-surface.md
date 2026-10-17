@@ -51,7 +51,9 @@ invariant in this codebase.
 6. **`/robots.txt` and `/sitemap.xml` are the other hand-registered public
    routes** (`api/src/sitemap.ts`, text not JSON). The sitemap reads `posts`
    and nothing else, published rows only, and only slugs and dates; a test
-   asserts its only `FROM` is `posts`.
+   asserts its only `FROM` is `posts`. Whether /join is listed follows the
+   recruitment switch, read through `getSiteContent` (`site_content` only,
+   decided 17/10/2026).
 
 7. **The password-reset link is the one public action that writes** (Plan AG,
    decided 29/09/2026): `resetPasswordWithLink` reads KV by the link's hash and

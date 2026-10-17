@@ -1,3 +1,4 @@
+import { getSiteContent } from './domain/site-content';
 import type { Env } from './env';
 
 /**
@@ -5,7 +6,9 @@ import type { Env } from './env';
  *
  * Public and outside the contract (they are text, not JSON), like the media
  * route. The sitemap reads the posts table and nothing else, and only what is
- * already public: published slugs and their dates (rules/public-surface.md).
+ * already public: published slugs and their dates (rules/public-surface.md). Whether
+ * /join is listed follows the recruitment switch, read through the public site-content
+ * function (only `site_content`): a closed round's page is not one to index.
  */
 
 /** Public pages that are not articles. */
@@ -67,8 +70,9 @@ export async function sitemapXml(env: Env, url: URL): Promise<Response> {
   const entry = (path: string, lastmod: string | null) =>
     `  <url><loc>${xmlEscape(origin + path)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`;
   const newest = day(results[0]?.published_at ?? null);
+  const recruiting = await getSiteContent(env).then((c) => c.recruitment.enabled, () => true);
   const urls = [
-    ...STATIC_PATHS.map((p) => entry(p, p === '/' || p === '/news' ? newest : null)),
+    ...STATIC_PATHS.filter((p) => p !== '/join' || recruiting).map((p) => entry(p, p === '/' || p === '/news' ? newest : null)),
     ...results.map((r) => entry(`/news/${encodeURIComponent(r.slug)}`, day(r.updated_at ?? r.published_at))),
   ];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;

@@ -187,7 +187,10 @@ async function bootFor(env: Env, url: URL): Promise<PublicBoot> {
 /** Rewrites the shell's title and social tags for the requested path. */
 export async function renderShellWithMeta(env: Env, request: Request, shell: Response): Promise<Response> {
   const url = new URL(request.url);
-  const [meta, boot] = await Promise.all([metaFor(env, url.pathname), bootFor(env, url).catch((): PublicBoot => ({}))]);
+  const [found, boot] = await Promise.all([metaFor(env, url.pathname), bootFor(env, url).catch((): PublicBoot => ({}))]);
+  // /join with no round open (decided 17/10/2026): an old link shows that the round is
+  // closed, and that page is kept out of search results.
+  const meta = isJoin(url.pathname) && boot.siteContent && !boot.siteContent.recruitment.enabled ? JOIN_CLOSED : found;
   // Links and structured data name the address search engines should index,
   // whichever one was asked (the old workers.dev address serves the same pages).
   const origin = searchOrigin(env, url);
@@ -222,6 +225,15 @@ export async function renderShellWithMeta(env: Env, request: Request, shell: Res
 
   return new Response(html, { status: shell.status, headers });
 }
+
+const isJoin = (pathname: string) => pathname.replace(/\/$/, '') === '/join';
+
+const JOIN_CLOSED: Meta = {
+  ...DEFAULTS,
+  title: `Đợt tuyển thành viên đã đóng | ${SITE}`,
+  description: 'Hiện HBAC chưa mở đợt tuyển mới. Thông báo mở đơn luôn được đăng trên Fanpage trước tiên.',
+  noindex: true,
+};
 
 /** Public paths whose shell is worth rewriting. */
 export function needsMeta(pathname: string): boolean {

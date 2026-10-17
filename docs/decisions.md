@@ -8,6 +8,17 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-10-17: Switching the recruitment round off closes /join, not only its links
+
+Before, switching the round off hid the menu, footer and home-page links, but /join
+still showed the whole page (benefits, audience, FAQ) with a "no round now" line, and
+stayed in the sitemap. Decided by the user: an old link to /join now shows only that
+the round is closed ("Đợt tuyển thành viên đã đóng"), where to follow the club and the
+way home; no content of the round, no form. The page answers 200 with
+`X-Robots-Tag: noindex` and its own title, and the sitemap leaves /join out, reading the
+switch through `getSiteContent` (site_content only). Switching it back on restores the
+page; public pages are cached 60 s at the edge, so either change shows within a minute.
+
 ## 2026-09-30: The HBAAC page is rebuilt from the Claude Design mock; people's photos on it are an exception (Plan AN)
 
 - **Only the HBAAC page** (`/hbaac`) is rebuilt now; the club home page and

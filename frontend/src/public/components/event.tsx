@@ -30,8 +30,8 @@ export function EventHero({
   lead?: string;
   action?: ReactNode;
   stats?: Stat[];
-  /** id of the part the "more below" arrow scrolls to. */
-  next: string;
+  /** id of the part the "more below" arrow scrolls to; none, no arrow (a page that is only its hero). */
+  next?: string;
 }) {
   return (
     <section className="min-h-hero relative flex items-center overflow-hidden bg-gradient-to-br from-navy-900 via-navy-800 to-brand-700">
@@ -67,13 +67,13 @@ export function EventHero({
         )}
       </div>
 
-      <a
+      {next && <a
         href={`#${next}`}
         aria-label="Xem tiếp"
         className="hero-cue absolute bottom-5 left-1/2 flex h-10 w-10 -translate-x-1/2 items-center justify-center rounded-full text-white/50 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
       >
         <ChevronDown size={22} />
-      </a>
+      </a>}
     </section>
   );
 }

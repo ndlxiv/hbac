@@ -188,7 +188,7 @@ function RecruitmentTab({ data }: { data: SiteContentForEdit }) {
   // never publishes half-finished edits sitting in the form.
   const toggle = async () => {
     const next = !saved.enabled;
-    if (await save({ ...saved, enabled: next }, next ? 'Đã bật đợt tuyển: trang /join và mục trên menu đã hiện' : 'Đã tắt đợt tuyển')) {
+    if (await save({ ...saved, enabled: next }, next ? 'Đã bật đợt tuyển: trang /join và mục trên menu đã hiện' : 'Đã tắt đợt tuyển: mục trên menu đã ẩn, link /join chỉ còn báo đợt tuyển đã đóng')) {
       setDraft((d) => ({ ...d, enabled: next }));
     }
   };
