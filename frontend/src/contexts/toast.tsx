@@ -73,17 +73,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {/* Topmost layer: feedback raised inside a modal must be visible over it. */}
       {/* A live region present from the start (UX audit, 17/10/2026): one added together with
           its text is often not read. Each error is an alert, said at once. */}
-      <section aria-label="Thông báo nhanh" aria-live="polite" className="fixed top-4 left-1/2 z-[140] flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 flex-col gap-2">
+      <section aria-label="Thông báo nhanh" aria-live="polite" className="fixed left-1/2 top-4 z-[140] flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 flex-col gap-2 md:left-auto md:right-6 md:top-20 md:w-[22.5rem] md:translate-x-0">
         {toasts.map((t) => {
           const s = TOAST_STYLES[t.type] ?? TOAST_STYLES.info;
           return (
             <div
               key={t.id}
               role={t.type === 'error' ? 'alert' : undefined}
-              className={`toast-in flex items-start gap-3 rounded-2xl border bg-white/95 p-3.5 pr-2 shadow-lg backdrop-blur dark:bg-navy-800/95 ${s.ring}`}
+              className="toast-in flex items-start gap-3 rounded-2xl border border-slate-100 bg-white p-3.5 pr-2 shadow-lg dark:border-navy-700 dark:bg-navy-800"
             >
               <s.Icon size={20} className={`mt-0.5 shrink-0 ${s.icon}`} />
-              <p className="flex-1 text-sm font-medium leading-snug text-slate-700 dark:text-slate-100">
+              <p className="flex-1 text-sm font-semibold leading-snug text-slate-800 dark:text-slate-100">
                 {t.message}
               </p>
               <button

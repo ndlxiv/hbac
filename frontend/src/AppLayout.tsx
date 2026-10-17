@@ -182,16 +182,16 @@ export function AppLayout() {
           {!collapsed && <p className="truncate text-[17px] font-extrabold tracking-tight text-slate-900 dark:text-white">HBAC Hub</p>}
         </div>
 
-        <nav aria-label="Menu chính" className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-3" onScroll={() => setTip(null)}>
+        <nav aria-label="Menu chính" className={`flex-1 overflow-y-auto overflow-x-hidden pb-3 ${collapsed ? 'px-2 pt-3' : 'px-3'}`} onScroll={() => setTip(null)}>
           {NAV_GROUPS.map((g, gi) => {
             const items = visibleNav.filter((it) => NAV_GROUP[it.key] === g.key);
             if (items.length === 0) return null;
             return (
-              <div key={g.key} className={gi === 0 ? '' : 'mt-3 [@media(max-height:700px)]:mt-2'}>
+              <div key={g.key} className={collapsed && gi > 0 ? 'mt-3 [@media(max-height:700px)]:mt-2' : ''}>
                 {collapsed ? (
                   gi > 0 && <div aria-hidden className="mx-2 mb-3 border-t border-slate-100 dark:border-navy-800 [@media(max-height:700px)]:mb-2" />
                 ) : (
-                  <p className="px-3 pb-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{g.label}</p>
+                  <p className="px-3 pb-1.5 pt-3.5 text-xs font-bold uppercase tracking-wider text-slate-500 [@media(max-height:800px)]:pt-2 dark:text-slate-400">{g.label}</p>
                 )}
                 <ul className="space-y-0.5">
                   {items.map((item) => (
@@ -205,8 +205,8 @@ export function AppLayout() {
                         onFocus={(e) => showTip(item.label, e.currentTarget)}
                         onBlur={() => setTip(null)}
                         className={({ isActive }) =>
-                          `flex h-9 items-center gap-3 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 [@media(max-height:700px)]:h-8 ${
-                            collapsed ? 'mx-auto w-10 justify-center' : 'px-3'
+                          `flex h-10 items-center gap-3 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 [@media(max-height:800px)]:h-9 [@media(max-height:700px)]:!h-8 ${
+                            collapsed ? 'mx-auto w-11 justify-center' : 'px-3'
                           } ${
                             isActive
                               ? 'bg-brand-50 font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-200'

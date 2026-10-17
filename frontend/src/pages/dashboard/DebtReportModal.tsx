@@ -21,7 +21,7 @@ export function DebtReportModal({ rows, onClose, onDownloaded }: Props) {
               <FileText size={18} className="text-brand-700 dark:text-brand-400" /> Báo cáo nợ
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {rows.length} người · Tổng {total.toLocaleString()} đ
+              {rows.length} người · Tổng {total.toLocaleString()}đ
             </p>
           </div>
           <button
@@ -53,7 +53,7 @@ export function DebtReportModal({ rows, onClose, onDownloaded }: Props) {
                   <tr key={r.memberId} className="border-t border-slate-50 dark:border-navy-700/50">
                     <td className="py-2 pr-2 text-slate-700 dark:text-slate-200">{r.fullName}</td>
                     <td className="py-2 text-right font-bold text-rose-600 dark:text-rose-400">
-                      {r.totalDebt.toLocaleString()} đ
+                      {r.totalDebt.toLocaleString()}đ
                     </td>
                   </tr>
                 ))}

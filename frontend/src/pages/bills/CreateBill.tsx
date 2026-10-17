@@ -58,7 +58,7 @@ const PickedRow = memo(function PickedRow({
             <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 dark:text-slate-400">đ</span>
           </span>
         ) : (
-          share > 0 && <span className="shrink-0 text-sm font-bold tabular-nums text-brand-700 dark:text-brand-300">{formatVnd(share)} đ</span>
+          share > 0 && <span className="shrink-0 text-sm font-bold tabular-nums text-brand-700 dark:text-brand-300">{formatVnd(share)}đ</span>
         )}
       </label>
     </li>
@@ -201,7 +201,7 @@ export function CreateBill() {
   const line =
     kind === 'reimburse'
       ? amount > 0 && payerName
-        ? { text: `Quỹ CLB hoàn ${formatVnd(amount)} đ cho ${payerName}`, off: false }
+        ? { text: `Quỹ CLB hoàn ${formatVnd(amount)}đ cho ${payerName}`, off: false }
         : null
       : amount > 0 && selected.length > 0
         ? summary(amount, selected, mode, custom)
@@ -393,7 +393,7 @@ export function CreateBill() {
   const doneText = (s: BillStep): string => {
     switch (s) {
       case 1: return KINDS.find((k) => k.key === kind)!.title;
-      case 2: return [desc.trim(), `${formatVnd(amount)} đ`, dayVN(date), tagLabel].filter(Boolean).join(' · ');
+      case 2: return [desc.trim(), `${formatVnd(amount)}đ`, dayVN(date), tagLabel].filter(Boolean).join(' · ');
       case 3: return payerName || 'Chưa chọn';
       case 4: return `${selected.length} người · ${mode === 1 ? 'chia đều' : 'tuỳ chỉnh'}`;
       case 5: return files.length ? `${files.length} tệp` : 'Không kèm';
@@ -715,7 +715,7 @@ export function CreateBill() {
             </div>
             <div>
               <p className="text-xs text-slate-500 dark:text-slate-400">Tổng</p>
-              <p className="text-3xl font-extrabold tabular-nums text-slate-900 dark:text-white">{amount > 0 ? `${formatVnd(amount)} đ` : '0 đ'}</p>
+              <p className="text-3xl font-extrabold tabular-nums text-slate-900 dark:text-white">{amount > 0 ? `${formatVnd(amount)}đ` : '0đ'}</p>
             </div>
             <dl className="space-y-2 text-sm">
               {[

@@ -9,7 +9,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMarkReimbursed, useReimbursements } from '../../services/queries';
 import { useModal } from '../../hooks/use-modal';
 
-const money = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
+const money = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 
 /**
  * "Quỹ CLB cần hoàn" (Plan R): approved reimbursements, each with the QR to

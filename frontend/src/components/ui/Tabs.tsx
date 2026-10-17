@@ -78,7 +78,7 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
 
   return (
     <div ref={bar} role="tablist" aria-label={label} onKeyDown={onKey} className={`${fade} no-scrollbar flex w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800 ${stretch ? '' : 'sm:inline-flex sm:w-auto sm:max-w-full'} ${className}`}>
-      {items.map(({ key, label: text, short, icon: Icon, count, alert }) => {
+      {items.map(({ key, label: text, short, count, alert }) => {
         const on = value === key;
         return (
           <button
@@ -93,7 +93,7 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
               on ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
             }`}
           >
-            {Icon && <Icon size={15} className="shrink-0" />}
+            {/* Tabs carry words only, as drawn (Plan BF); `icon` is kept on the item for menus that list them. */}
             {short ? (
               <>
                 <span className="sm:hidden">{short}</span>

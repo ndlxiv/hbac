@@ -8,7 +8,7 @@ export const pct = (rate: number | null | undefined) => (rate === null || rate =
 /** Finished on time among finished tasks that had a deadline; null with none. */
 export const onTimeRate = (t: Pick<TaskStats, 'doneWithDue' | 'doneOnTime'>) => (t.doneWithDue ? t.doneOnTime / t.doneWithDue : null);
 
-export const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')} đ`;
+export const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
 
 /** "2026-09" → "T9". */
 export const monthLabel = (m: string) => `T${Number(m.slice(5, 7))}`;

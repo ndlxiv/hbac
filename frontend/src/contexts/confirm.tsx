@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-react';
+import { Check, CheckCircle2, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import * as ui from '../components/ui/styles';
 import { useModal } from '../hooks/use-modal';
@@ -6,6 +6,12 @@ import { useModal } from '../hooks/use-modal';
 export interface ConfirmOptions {
   title?: string;
   danger?: boolean;
+  /** Money that moved, an approval: the button green, a check in a green circle beside the title. */
+  success?: boolean;
+  /** One line under the title: what it is about ("100.000đ cho bill …"). */
+  subtitle?: string;
+  /** Label and value rows in a box, before the message (who, how much, when). */
+  details?: Array<[string, string]>;
   confirmText?: string;
   /** Turns the dialog into a prompt; resolves with the trimmed text. */
   withInput?: boolean;
@@ -71,9 +77,11 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 }
 
 /**
- * The dialog itself (APG alert dialog): focus starts on the field when there is one, on
- * Hủy when the action cannot be undone (one Enter must never delete), otherwise on the
- * confirm button; Esc or a click outside cancels; closing gives focus back.
+ * The dialog itself (APG alert dialog), as drawn (Plan BF): the question as its title at the left,
+ * a close button at the right, what it is about under it, the details in a box, then the action's
+ * words at the bottom right beside Huỷ. Focus starts on the field when there is one, on Huỷ when
+ * the action cannot be undone (one Enter must never delete), otherwise on the action; Esc or a
+ * click outside cancels; closing gives focus back.
  */
 function ConfirmDialog({ state, inputValue, setInputValue, confirmDisabled, onCancel, onConfirm }: {
   state: DialogState;
@@ -84,59 +92,80 @@ function ConfirmDialog({ state, inputValue, setInputValue, confirmDisabled, onCa
   onConfirm: () => void;
 }) {
   const ref = useModal<HTMLDivElement>(onCancel);
+  const tone = state.danger ? ui.button.danger : state.success ? ui.button.success : ui.button.primary;
   return (
     <div className="fixed inset-0 z-[130] flex items-center justify-center p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onCancel} />
+      <div className="overlay-in absolute inset-0 bg-slate-900/50" onClick={onCancel} />
       <div
         ref={ref}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
         aria-describedby="confirm-message"
-        className="modal-in relative w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl focus:outline-none dark:bg-navy-800"
+        className="modal-in relative w-full max-w-md rounded-3xl bg-white shadow-2xl focus:outline-none dark:bg-navy-800"
       >
-        <div
-          className={`mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full ${
-            state.danger ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' : 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
-          }`}
-          aria-hidden
-        >
-          <AlertTriangle size={24} />
-        </div>
-        <h2 id="confirm-title" className="text-center text-base font-bold text-slate-800 [overflow-wrap:anywhere] dark:text-slate-100">
-          {state.title || 'Xác nhận'}
-        </h2>
-        <p id="confirm-message" className="mt-2 text-center text-sm text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">{state.message}</p>
-        {state.withInput && (
-          <div className="mt-4 text-left">
-            {state.inputLabel && (
-              <label htmlFor="confirm-input" className={ui.label}>
-                {state.inputLabel}
-              </label>
+        <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-6">
+          <div className="flex min-w-0 items-start gap-3">
+            {state.success && (
+              <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                <CheckCircle2 size={20} />
+              </span>
             )}
-            <textarea
-              id="confirm-input"
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              rows={3}
-              data-autofocus
-              aria-label={state.inputLabel ? undefined : state.title || 'Nội dung'}
-              placeholder={state.inputPlaceholder || ''}
-              className={ui.field}
-            />
+            <div className="min-w-0">
+              <h2 id="confirm-title" className="text-lg font-bold text-slate-800 [overflow-wrap:anywhere] dark:text-slate-100">
+                {state.title || 'Xác nhận'}
+              </h2>
+              {state.subtitle && <p className="mt-1 text-sm text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">{state.subtitle}</p>}
+            </div>
           </div>
-        )}
-        <div className="mt-6 flex gap-3">
-          <button type="button" onClick={onCancel} data-autofocus={state.danger && !state.withInput ? true : undefined} className={`${ui.button.secondary} flex-1`}>
-            Hủy
+          <button type="button" onClick={onCancel} aria-label="Đóng" className={`${ui.iconButton} -mr-2 -mt-1`}>
+            <X size={18} aria-hidden />
+          </button>
+        </div>
+        <div className="flex flex-col gap-3 px-6 pb-5 pt-2">
+          {state.details && state.details.length > 0 && (
+            <dl className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-navy-600 dark:bg-navy-900">
+              {state.details.map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-slate-500 dark:text-slate-400">{k}</dt>
+                  <dd className="min-w-0 font-semibold text-slate-800 [overflow-wrap:anywhere] dark:text-slate-100">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <p id="confirm-message" className="text-sm text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">{state.message}</p>
+          {state.withInput && (
+            <div>
+              {state.inputLabel && (
+                <label htmlFor="confirm-input" className={ui.label}>
+                  {state.inputLabel} {state.inputRequired && <span className="text-rose-700 dark:text-rose-300">*</span>}
+                </label>
+              )}
+              <textarea
+                id="confirm-input"
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                rows={3}
+                data-autofocus
+                aria-label={state.inputLabel ? undefined : state.title || 'Nội dung'}
+                placeholder={state.inputPlaceholder || ''}
+                className={ui.field}
+              />
+            </div>
+          )}
+        </div>
+        <div className="flex justify-end gap-2 px-6 pb-6">
+          <button type="button" onClick={onCancel} data-autofocus={state.danger && !state.withInput ? true : undefined} className={ui.button.secondary}>
+            Huỷ
           </button>
           <button
             type="button"
             onClick={onConfirm}
             disabled={confirmDisabled}
             data-autofocus={!state.danger && !state.withInput ? true : undefined}
-            className={`${state.danger ? ui.button.danger : ui.button.primary} flex-1`}
+            className={tone}
           >
+            {state.success && <Check size={16} aria-hidden />}
             {state.confirmText || 'Xác nhận'}
           </button>
         </div>

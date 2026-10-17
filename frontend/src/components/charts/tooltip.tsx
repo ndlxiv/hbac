@@ -1,6 +1,6 @@
 import type { TooltipProps } from 'recharts';
 
-const fmt = (n: number) => `${Number(n || 0).toLocaleString('vi-VN')} đ`;
+const fmt = (n: number) => `${Number(n || 0).toLocaleString('vi-VN')}đ`;
 
 /**
  * Shared tooltip.

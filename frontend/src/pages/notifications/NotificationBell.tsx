@@ -46,12 +46,8 @@ export function NotificationBell({ className = '' }: { className?: string }) {
       >
         <Bell size={19} />
         {unread > 0 && (
-          <span
-            data-testid="bell-badge"
-            className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-xs font-bold leading-none text-white ring-2 ring-white dark:ring-navy-900"
-          >
-            {unread > 99 ? '99+' : unread}
-          </span>
+          // A dot, as drawn (Plan BF): how many is in the button's name and on the inbox's tab.
+          <span data-testid="bell-badge" aria-hidden className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose-600 ring-2 ring-white dark:ring-navy-900" />
         )}
       </button>
 

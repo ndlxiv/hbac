@@ -165,7 +165,7 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
                     {d.memberName || 'Unknown'}
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">
-                    {d.description} • {d.amount.toLocaleString('vi-VN')} đ
+                    {d.description} • {d.amount.toLocaleString('vi-VN')}đ
                   </div>
                   <div className="mt-0.5 flex items-center justify-between gap-2">
                     <span className="flex items-center gap-1 text-xs font-bold text-rose-600 dark:text-rose-400">

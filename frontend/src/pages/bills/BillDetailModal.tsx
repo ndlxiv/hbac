@@ -34,7 +34,7 @@ const PAID_CHIP: Record<PaidStatus, { label: string; cls: string }> = {
 
 const FIELD = ui.field;
 
-const money = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
+const money = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 
 export function BillDetailModal({ billId, onClose }: { billId: number; onClose: () => void }) {
   const dialogRef = useModal<HTMLDivElement>(onClose);
