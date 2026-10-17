@@ -1,11 +1,12 @@
 import { friendlyError, type MailProviderName, type MailSettingsInput } from '@hbac/contract';
-import { AlertTriangle, CheckCircle2, ChevronDown, Loader2, Mail, Save, Send } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, Loader2, Send } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMailSettings, useSendTestEmail, useUpdateMailSettings } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
+import { useMailBudget } from '../../services/mail-queries';
 
 const FIELD = ui.field;
 const LABEL = ui.label;
@@ -23,6 +24,8 @@ const KEPT = '•••• •••• •••• •••• (đã lưu)';
  */
 export function MailSettingsPanel() {
   const { member } = useAuth();
+  // The day's sending, beside the account (Plan BF); read only by those who send campaigns.
+  const budget = useMailBudget();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const { data: settings } = useMailSettings();
@@ -91,13 +94,18 @@ export function MailSettingsPanel() {
     }
   };
 
+  const b = budget.data;
   return (
-    <div className="space-y-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-      <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-        <Mail size={16} className="text-brand-700 dark:text-brand-400" /> Email gửi đi
-      </h3>
+    // As drawn (Plan BF): the account in a card, the day's sending beside it.
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+    <section aria-labelledby="mail-out" className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800">
+      <div className="border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+        <h3 id="mail-out" className="text-sm font-bold text-slate-800 dark:text-slate-100">Email gửi đi</h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Mail thông báo bill, nhắc nợ, đợt gửi và mời thành viên đều đi từ đây</p>
+      </div>
+      <div className="space-y-4 p-5">
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3">
         <div>
           <label htmlFor="mail-from" className={LABEL}>{gmail ? 'Gmail gửi' : 'Địa chỉ gửi'}</label>
           <input id="mail-from" type="email" value={fromAddress} onChange={(e) => setFromAddress(e.target.value)} placeholder="ten-clb@gmail.com" className={FIELD} />
@@ -118,8 +126,10 @@ export function MailSettingsPanel() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder={settings?.hasPassword && settings.smtpHost === GMAIL_HOST ? KEPT : 'abcd efgh ijkl mnop'}
+            aria-describedby="mail-app-password-hint"
             className={`${FIELD} font-mono`}
           />
+          <p id="mail-app-password-hint" className="mt-1 text-xs text-slate-500 dark:text-slate-400">Mật khẩu ứng dụng 16 ký tự của Google, không phải mật khẩu Gmail.</p>
           <details className="mt-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600 dark:bg-navy-900 dark:text-slate-300">
             <summary className="-my-1 cursor-pointer py-1 font-semibold">Lấy App Password ở đâu?</summary>
             <ol className="mt-2 list-decimal space-y-1 pl-4">
@@ -137,18 +147,18 @@ export function MailSettingsPanel() {
         </div>
       )}
 
-      <div className="rounded-xl border border-slate-200 dark:border-navy-700">
+      <div className="border-t border-slate-100 pt-3 dark:border-navy-700">
         <button
           type="button"
           onClick={() => setAdvanced((a) => !a)}
           aria-expanded={advanced}
-          className="flex w-full items-center justify-between px-3 py-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300"
+          className="-my-1 flex items-center gap-1.5 py-1 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300"
         >
+          <ChevronDown size={16} aria-hidden className={`transition-transform ${advanced ? '' : '-rotate-90'}`} />
           Nâng cao: máy chủ SMTP khác hoặc Resend
-          <ChevronDown size={16} className={`transition-transform ${advanced ? 'rotate-180' : ''}`} />
         </button>
         {advanced && (
-          <div className="space-y-3 border-t border-slate-200 p-3 dark:border-navy-700">
+          <div className="mt-3 space-y-3 rounded-xl border border-slate-200 p-3 dark:border-navy-700">
             <div>
               <label htmlFor="mail-provider" className={LABEL}>Kênh gửi</label>
               <select id="mail-provider" value={provider} onChange={(e) => setProvider(e.target.value as MailProviderName)} className={`${FIELD} pr-9`}>
@@ -210,6 +220,14 @@ export function MailSettingsPanel() {
         )}
       </div>
 
+      <div className="flex flex-wrap gap-2">
+        <button onClick={() => void handleSave()} disabled={save.isPending} className={ui.button.primary}>
+          {save.isPending && <Loader2 size={16} className="animate-spin" aria-hidden />} Lưu
+        </button>
+        <button onClick={() => void handleTest()} disabled={test.isPending} title={member?.email ? `Gửi tới ${member.email}` : undefined} className={ui.button.secondary}>
+          {test.isPending ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Send size={16} aria-hidden />} Gửi thử cho tôi
+        </button>
+      </div>
       {lastTest && (
         <p
           role="status"
@@ -225,23 +243,19 @@ export function MailSettingsPanel() {
         </p>
       )}
 
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <button
-          onClick={() => void handleSave()}
-          disabled={save.isPending}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white transition-colors hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60"
-        >
-          {save.isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu
-        </button>
-        <button
-          onClick={() => void handleTest()}
-          disabled={test.isPending}
-          title={member?.email ? `Gửi tới ${member.email}` : undefined}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
-        >
-          {test.isPending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Gửi thử cho tôi
-        </button>
       </div>
+    </section>
+
+    {b && (
+      <section aria-label="Mail đã gửi hôm nay" className="space-y-2.5 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+        <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Hôm nay</p>
+        <p><b className="text-3xl font-extrabold tabular-nums text-slate-900 dark:text-white">{b.sent24h}</b><span className="text-slate-500 dark:text-slate-400"> / {b.budget} mail</span></p>
+        <div aria-hidden className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700">
+          <div className={`h-full rounded-full ${b.left === 0 ? 'bg-rose-500' : 'bg-brand-600'}`} style={{ width: `${Math.min(100, (b.sent24h / Math.max(1, b.budget)) * 100)}%` }} />
+        </div>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Hệ thống tự dừng ở {b.budget} mail trong 24 giờ để Gmail không khoá tài khoản.</p>
+      </section>
+    )}
     </div>
   );
 }

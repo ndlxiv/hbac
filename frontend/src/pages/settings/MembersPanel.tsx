@@ -1,6 +1,6 @@
 import { friendlyError, isEmail, type ImportMembersResult, type Member } from '@hbac/contract';
 import {
-  ArrowDown, ArrowUp, CheckCircle, FileText, FileUp, GraduationCap, KeyRound, Loader2, MoreVertical, Search, ShieldCheck, Tag, User, UserPlus, Users,
+  ArrowDown, ArrowUp, CheckCircle, ChevronLeft, ChevronRight, FileText, GraduationCap, KeyRound, Loader2, MoreHorizontal, Search, ShieldCheck, Tag, Upload, User, UserPlus,
   XCircle,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -13,12 +13,13 @@ import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useAppData, useMemberAdmin, useSetMemberStatus } from '../../services/queries';
+import { useAppData, useGenerations, useMemberAdmin, useSetMemberStatus } from '../../services/queries';
 import { ImportMembersDialog } from './ImportMembersDialog';
 import { LeaveSheet } from './LeaveSheet';
 import { MemberBulkBar } from './MemberBulkBar';
 import { DEFAULT_QUERY, STATE_LABEL, readQuery, stateOf, tableRows, writeQuery, type MemberState, type SortKey, type TableQuery } from './member-table';
 import { RoleAssignSheet } from './RoleAssignSheet';
+import { SettingsActions, useSettingsAbout } from './settings-actions';
 import { useModal } from '../../hooks/use-modal';
 
 interface Props {
@@ -106,7 +107,13 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
     return [...byId].sort((a, b) => a[1].localeCompare(b[1], 'vi'));
   }, [members]);
 
+  // Under the title, as drawn (Plan BF): "48 người · Gen 7 là gen hiện tại".
+  const currentGen = useGenerations().data?.find((g) => g.status === 'current')?.name;
+  const current = members.filter((m) => m.status === 'active').length;
+  useSettingsAbout(loading ? null : `${current} người${currentGen ? ` · ${currentGen} là gen hiện tại` : ''}`);
+
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [page, setPage] = useState(0);
   const selectedMembers = members.filter((m) => selected.has(m.memberId));
   const hiddenSelected = selectedMembers.filter((m) => !rows.includes(m)).length;
   const allShown = rows.length > 0 && rows.every((m) => selected.has(m.memberId));
@@ -248,29 +255,29 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
 
   const actionButton = (m: Member, className: string) => (
     <button onClick={() => setActionMember(m)} title="Thao tác" aria-label={`Thao tác với ${m.fullName}`} className={className}>
-      {busyId === m.memberId ? <Loader2 size={16} className="animate-spin" /> : <MoreVertical size={16} />}
+      {busyId === m.memberId ? <Loader2 size={16} className="animate-spin" /> : <MoreHorizontal size={18} />}
     </button>
   );
 
-  const select = `${ui.fieldBox} min-w-0 pr-8`;
+  const select = `${ui.fieldBox} min-w-0 truncate pr-8 sm:w-36`;
+
+  const PAGE = 25;
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  const at = Math.min(page, pages - 1);
+  const shown = rows.slice(at * PAGE, at * PAGE + PAGE);
+  const empty = loading ? 'Đang tải danh sách thành viên…' : members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc';
 
   return (
-    <div className={`space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800`}>
-      {/* The section's own actions first (the section title above already names it). */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setAdding((v) => !v)}
-          aria-expanded={adding}
-          aria-controls="member-add"
-          className={`${ui.button.primarySm} flex-1 sm:flex-none`}
-        >
-          <UserPlus size={16} /> Thêm thành viên
+    <div className={`${ui.card} !p-0`}>
+      {/* The section's own buttons beside its title (as drawn, Plan BF). */}
+      <SettingsActions>
+        <button type="button" onClick={() => setImporting(true)} className={ui.button.secondary} data-testid="import-open">
+          <Upload size={16} aria-hidden /> Nhập từ CSV
         </button>
-        <button type="button" onClick={() => setImporting(true)} className={`${ui.button.secondarySm} flex-1 sm:flex-none`} data-testid="import-open">
-          <FileUp size={16} /> Nhập từ file CSV
+        <button type="button" onClick={() => setAdding((v) => !v)} aria-expanded={adding} aria-controls="member-add" className={ui.button.primary}>
+          <UserPlus size={16} aria-hidden /> Thêm thành viên
         </button>
-      </div>
+      </SettingsActions>
 
       {/* Add member: name + email only. Bank details are the member's own to fill in. */}
       {adding && (
@@ -280,7 +287,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
             e.preventDefault();
             void handleAddMember();
           }}
-          className="grid gap-3 rounded-xl bg-slate-50 p-3 dark:bg-navy-900 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+          className="grid gap-3 border-b border-slate-100 bg-slate-50 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:px-5 dark:border-navy-700 dark:bg-navy-900"
         >
           <label className="block">
             <span className={ui.label}>Họ tên</span>
@@ -308,125 +315,95 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
         </form>
       )}
 
-      {/* Filters and sort. */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 2xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]">
-        <label className="relative col-span-2 block sm:col-span-4 2xl:col-span-1">
+      {/* Search and filters in the card's head (as drawn). */}
+      <div className="grid grid-cols-2 gap-2 border-b border-slate-100 px-4 py-3 sm:flex sm:flex-wrap sm:items-center sm:px-5 dark:border-navy-700">
+        <label className="relative col-span-2 block sm:min-w-[11rem] sm:flex-1">
           <span className="sr-only">Tìm thành viên</span>
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-          <input value={query.q} onChange={(e) => setQuery({ q: e.target.value })} placeholder="Tìm tên hoặc email" className={`${ui.field} pl-9 pr-3`} />
+          <input value={query.q} onChange={(e) => { setQuery({ q: e.target.value }); setPage(0); }} placeholder="Tìm tên hoặc email" className={`${ui.field} pl-9 pr-3`} />
         </label>
-        <select value={query.state} onChange={(e) => setQuery({ state: e.target.value as TableQuery['state'] })} aria-label="Lọc theo trạng thái" className={select}>
+        <select value={query.state} onChange={(e) => { setQuery({ state: e.target.value as TableQuery['state'] }); setPage(0); }} aria-label="Lọc theo trạng thái" className={select}>
           <option value="all">Mọi trạng thái</option>
           <option value="active">{STATE_LABEL.active}</option>
           <option value="alumni">{STATE_LABEL.alumni}</option>
           <option value="locked">{STATE_LABEL.locked}</option>
         </select>
-        <select value={query.role} onChange={(e) => setQuery({ role: e.target.value })} aria-label="Lọc theo vai trò" className={select}>
+        <select value={query.role} onChange={(e) => { setQuery({ role: e.target.value }); setPage(0); }} aria-label="Lọc theo vai trò" className={select}>
           <option value="all">Mọi vai trò</option>
           <option value="none">Không có vai trò</option>
           {roles.map(([id, name]) => (
             <option key={id} value={String(id)}>{name}</option>
           ))}
         </select>
-        <select value={query.team} onChange={(e) => setQuery({ team: e.target.value })} aria-label="Lọc theo ban" className={select}>
+        <select value={query.team} onChange={(e) => { setQuery({ team: e.target.value }); setPage(0); }} aria-label="Lọc theo ban" className={select}>
           <option value="all">Mọi ban</option>
           <option value="none">Chưa có ban</option>
           {teams.map((t) => (
             <option key={t.id} value={String(t.id)}>{t.name}{t.archivedAt ? ' (đã lưu trữ)' : ''}</option>
           ))}
         </select>
-        <select value={query.gen} onChange={(e) => setQuery({ gen: e.target.value })} aria-label="Lọc theo gen" className={select}>
+        <select value={query.gen} onChange={(e) => { setQuery({ gen: e.target.value }); setPage(0); }} aria-label="Lọc theo gen" className={select}>
           <option value="all">Mọi gen</option>
           {gens.map((g) => (
             <option key={g} value={g}>{g}</option>
           ))}
         </select>
+        {filtered && (
+          <button type="button" onClick={() => { setQuery({ q: '', state: 'all', role: 'all', gen: 'all', team: 'all' }); setPage(0); }} className="col-span-2 -my-1 justify-self-start py-1 text-xs font-bold text-brand-700 hover:underline sm:col-span-1 dark:text-brand-400">
+            Xoá bộ lọc
+          </button>
+        )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <span data-testid="member-count" aria-live="polite">
-          {loading ? (
-            'Đang tải…'
-          ) : (
-            <>
-              Hiện <strong className="text-slate-700 dark:text-slate-200">{rows.length}</strong> / {members.length} người
-              {hiddenSelected > 0 && <> · {hiddenSelected} người đã chọn đang bị bộ lọc ẩn</>}
-            </>
-          )}
-        </span>
-        <span className="flex flex-wrap items-center gap-3">
-          {filtered && (
-            <button type="button" onClick={() => setQuery({ q: '', state: 'all', role: 'all', gen: 'all', team: 'all' })} className="-my-2 py-2 font-semibold text-brand-700 hover:underline dark:text-brand-400">
-              Xoá bộ lọc
-            </button>
-          )}
-          <div className="flex items-center gap-1">
-            <select value={query.sort} onChange={(e) => setQuery({ sort: e.target.value as SortKey })} aria-label="Sắp xếp theo" className={`${ui.fieldBox} min-h-9 py-1.5 pr-8 text-xs`}>
-              {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
-                <option key={k} value={k}>Xếp: {SORT_LABEL[k]}</option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => setQuery({ desc: !query.desc })}
-              title={query.desc ? 'Đang xếp ngược, bấm để xếp xuôi' : 'Đang xếp xuôi, bấm để xếp ngược'}
-              aria-label={query.desc ? 'Xếp xuôi' : 'Xếp ngược'}
-              className={`${ui.iconButton} shrink-0 self-center`}
-            >
-              {query.desc ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
-            </button>
-          </div>
-        </span>
-      </div>
+      {/* What is selected, and what can be done to it: a navy bar under the filters (as drawn). */}
+      {selected.size > 0 && <MemberBulkBar selected={selectedMembers} onClear={() => setSelected(new Set())} />}
 
-      {/* From xl: table (Plan BD, as drawn; the roles wrap within their column). Scrolls with the page: a second scrollbar inside a scrolling page is the "not smooth" part.
-          Below it the cards: a tablet's 628 px could not hold the five columns with real names and roles (02/10/2026),
-          nor could a laptop's once Cài đặt had its column of sections beside them (17/10/2026); two side by side from lg. */}
-      <div className="hidden rounded-xl border border-slate-100 dark:border-navy-700 xl:block">
+      {/* From xl: the table (Plan BD). Below it the cards: a tablet's 628 px could not hold the five
+          columns with real names and roles (02/10/2026), nor a laptop beside Cài đặt's column. */}
+      <div className="hidden xl:block">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500 dark:bg-navy-900 dark:text-slate-400">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
             <tr>
-              <th className="w-10 px-3 py-2">
+              <th className="w-12 py-2.5 pl-5 pr-2">
                 <TriCheckbox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />
               </th>
               {sortHeader('name', 'Thành viên')}
               {sortHeader('roles', 'Vai trò')}
-              <th className="px-3 py-2 font-semibold">Ban</th>
+              <th className="px-3 py-2.5 font-semibold">Ban</th>
               {sortHeader('status', 'Trạng thái')}
-              <th className="w-12 px-3 py-2 text-right font-semibold"><span className="sr-only">Thao tác</span></th>
+              <th className="w-14 py-2.5 pl-3 pr-5 text-right font-semibold"><span className="sr-only">Thao tác</span></th>
             </tr>
           </thead>
-          <tbody>
-            {rows.map((m) => (
-              <tr key={m.memberId} data-testid="member-row" className={`border-t border-slate-50 dark:border-navy-700/50 ${selected.has(m.memberId) ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}>
-                <td className="px-3 py-2">
+          <tbody className="divide-y divide-slate-100 dark:divide-navy-700">
+            {shown.map((m) => (
+              <tr key={m.memberId} data-testid="member-row" className={selected.has(m.memberId) ? 'bg-brand-50 dark:bg-brand-500/10' : ''}>
+                <td className="py-2.5 pl-5 pr-2">
                   <input type="checkbox" checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} aria-label={`Chọn ${m.fullName}`} />
                 </td>
-                <td className="px-3 py-2">
+                <td className="px-3 py-2.5">
                   <span className="flex items-center gap-2.5">
                     <Avatar name={m.fullName} url={m.avatarUrl} className="h-8 w-8 text-xs" />
                     <span className="min-w-0">
-                      <span className="flex flex-wrap items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
-                        {m.fullName}
-                        <GenChip name={m.genName} />
-                      </span>
+                      <span className="block font-semibold text-slate-800 dark:text-slate-100">{m.fullName}</span>
                       <span className="block text-xs text-slate-500 dark:text-slate-400">{m.email || 'Chưa có email'}</span>
                     </span>
                   </span>
                 </td>
-                <td className="px-3 py-2"><RoleChips m={m} size={11} /></td>
-                <td className="px-3 py-2 text-slate-600 dark:text-slate-300" data-testid="member-team">{teamName(m.teamId) || <span className="text-slate-300 dark:text-navy-600">—</span>}</td>
-                <td className="px-3 py-2"><StateChip m={m} /></td>
-                <td className="px-3 py-2 text-right">
-                  {actionButton(m, 'rounded-lg p-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:text-slate-300 dark:hover:bg-navy-700')}
+                <td className={`px-3 py-2.5 ${m.roles.length ? 'text-slate-700 dark:text-slate-200' : 'text-slate-500 dark:text-slate-400'}`}>
+                  {m.status === 'active' ? (m.roles.length ? m.roles.map((r) => r.name).join(', ') : 'Thành viên') : '–'}
+                </td>
+                <td className="px-3 py-2.5" data-testid="member-team">
+                  {teamName(m.teamId) ? <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-navy-700 dark:text-slate-300">{teamName(m.teamId)}</span> : <span className="text-slate-500 dark:text-slate-400">–</span>}
+                </td>
+                <td className="px-3 py-2.5"><StateChip m={m} /></td>
+                <td className="py-2.5 pl-3 pr-5 text-right">
+                  {actionButton(m, ui.iconButton)}
                 </td>
               </tr>
             ))}
             {rows.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-3 py-4 text-center text-slate-500 dark:text-slate-400">
-                  {loading ? 'Đang tải danh sách thành viên…' : members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc'}
-                </td>
+                <td colSpan={6} className="px-3 py-6 text-center text-slate-500 dark:text-slate-400">{empty}</td>
               </tr>
             )}
           </tbody>
@@ -434,14 +411,26 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
       </div>
 
       {/* Mobile: card list */}
-      <div className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-2 lg:space-y-0 xl:hidden">
+      <div className="space-y-2 p-3 lg:grid lg:grid-cols-2 lg:gap-2 lg:space-y-0 xl:hidden">
         {rows.length > 0 && (
-          <label className="flex min-h-11 items-center gap-3 px-3 text-sm font-medium text-slate-600 lg:col-span-2 dark:text-slate-300">
-            <TriCheckbox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />
-            Chọn tất cả {rows.length} người đang hiện
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2 lg:col-span-2">
+            <label className="flex min-h-11 items-center gap-3 px-3 text-sm font-medium text-slate-600 dark:text-slate-300">
+              <TriCheckbox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />
+              Chọn tất cả {rows.length} người đang hiện
+            </label>
+            <span className="flex items-center gap-1">
+              <select value={query.sort} onChange={(e) => setQuery({ sort: e.target.value as SortKey })} aria-label="Sắp xếp theo" className={`${ui.fieldBox} min-h-10 py-1.5 pr-8 text-sm`}>
+                {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
+                  <option key={k} value={k}>Xếp: {SORT_LABEL[k]}</option>
+                ))}
+              </select>
+              <button type="button" onClick={() => setQuery({ desc: !query.desc })} aria-label={query.desc ? 'Xếp xuôi' : 'Xếp ngược'} className={`${ui.iconButton} shrink-0`}>
+                {query.desc ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
+              </button>
+            </span>
+          </div>
         )}
-        {rows.map((m) => (
+        {shown.map((m) => (
           <div
             key={m.memberId}
             data-testid="member-card"
@@ -471,8 +460,23 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
             </div>
           </div>
         ))}
-        {rows.length === 0 && <p className="py-4 text-center text-sm lg:col-span-2 text-slate-500 dark:text-slate-400">{loading ? 'Đang tải danh sách thành viên…' : members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc'}</p>}
+        {rows.length === 0 && <p className="py-4 text-center text-sm lg:col-span-2 text-slate-500 dark:text-slate-400">{empty}</p>}
       </div>
+
+      {/* "1–7 trên 48" and the pages (as drawn). */}
+      {rows.length > 0 && (
+        <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500 sm:px-5 dark:border-navy-700 dark:text-slate-400" data-testid="member-count" aria-live="polite">
+          <span>
+            {at * PAGE + 1}–{at * PAGE + shown.length} trên {rows.length}
+            {rows.length < members.length && ` (lọc từ ${members.length})`}
+            {hiddenSelected > 0 && ` · ${hiddenSelected} người đã chọn đang bị bộ lọc ẩn`}
+          </span>
+          <span className="flex items-center gap-1">
+            <button type="button" onClick={() => setPage(at - 1)} disabled={at === 0} aria-label="Trang trước" className={ui.iconButton}><ChevronLeft size={16} /></button>
+            <button type="button" onClick={() => setPage(at + 1)} disabled={at >= pages - 1} aria-label="Trang sau" className={ui.iconButton}><ChevronRight size={16} /></button>
+          </span>
+        </div>
+      )}
 
       {/* Per-member action sheet, opened by the ⋮ button. */}
       {actionMember &&
@@ -542,7 +546,6 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
           );
         })()}
 
-      {selected.size > 0 && <MemberBulkBar selected={selectedMembers} onClear={() => setSelected(new Set())} />}
       {importing && <ImportMembersDialog members={members} onClose={() => setImporting(false)} onAdded={onImported} />}
       {rolesFor && <RoleAssignSheet member={rolesFor} onClose={() => setRolesFor(null)} />}
       {leaving && <LeaveSheet member={leaving} onClose={() => setLeaving(null)} />}

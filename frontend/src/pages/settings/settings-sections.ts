@@ -12,8 +12,10 @@ export type SettingsKey = 'account' | 'system' | 'email' | 'google' | 'banks' | 
 export interface SettingsSection {
   key: SettingsKey;
   label: string;
-  /** One line under the label: what is in there, so nobody opens three to find one. */
+  /** One line under the label in the column: what is in there, so nobody opens three to find one. */
   hint: string;
+  /** The line under the open section's title, when it says more than the hint (Plan BF). */
+  about?: string;
   needs?: Permission[];
 }
 
@@ -25,28 +27,28 @@ export interface SettingsGroup {
 export const SETTINGS_GROUPS: SettingsGroup[] = [
   {
     label: 'Cá nhân',
-    sections: [{ key: 'account', label: 'Tài khoản', hint: 'Ảnh đại diện, ngân hàng nhận tiền, mật khẩu' }],
+    sections: [{ key: 'account', label: 'Tài khoản', hint: 'Ảnh đại diện, ngân hàng, mật khẩu', about: 'Ảnh đại diện, ngân hàng nhận tiền, mật khẩu' }],
   },
   {
     label: 'Câu lạc bộ',
     sections: [
-      { key: 'members', label: 'Thành viên', hint: 'Danh sách, trạng thái, nhập từ CSV', needs: ['members.manage'] },
-      { key: 'teams', label: 'Ban', hint: 'Các ban và người trong từng ban', needs: ['teams.manage'] },
-      { key: 'roles', label: 'Vai trò', hint: 'Vai trò và quyền của từng vai trò', needs: ['roles.manage'] },
+      { key: 'members', label: 'Thành viên', hint: 'Danh sách, trạng thái, nhập CSV', needs: ['members.manage'] },
+      { key: 'teams', label: 'Ban', hint: 'Các ban và người trong ban', about: 'Các ban và người trong từng ban. Ban chỉ để nhóm người, không cấp quyền.', needs: ['teams.manage'] },
+      { key: 'roles', label: 'Vai trò', hint: 'Vai trò và quyền', about: 'Một người có thể giữ nhiều vai trò; quyền là tất cả quyền của các vai trò đó.', needs: ['roles.manage'] },
     ],
   },
   {
     label: 'Trang công khai',
     // The landing and HBAAC copy, moved here from its own menu item (Plan X4).
-    sections: [{ key: 'site', label: 'Nội dung trang', hint: 'Trang chủ CLB và trang HBAAC', needs: ['site.manage'] }],
+    sections: [{ key: 'site', label: 'Nội dung trang', hint: 'Trang chủ CLB và HBAAC', about: 'Chữ và hình trên trang chủ CLB và trang HBAAC', needs: ['site.manage'] }],
   },
   {
     label: 'Hệ thống',
     sections: [
-      { key: 'system', label: 'Thông tin chung', hint: 'Tên CLB, địa chỉ website', needs: ['settings.manage'] },
-      { key: 'email', label: 'Email', hint: 'Tài khoản gửi mail của hệ thống', needs: ['settings.manage'] },
-      { key: 'google', label: 'Google', hint: 'Kết nối đọc Google Sheets', needs: ['settings.manage'] },
-      { key: 'banks', label: 'Ngân hàng', hint: 'Danh sách ngân hàng cho mã QR', needs: ['settings.manage'] },
+      { key: 'system', label: 'Thông tin chung', hint: 'Tên CLB, website', about: 'Tên CLB và địa chỉ website dùng trong mail', needs: ['settings.manage'] },
+      { key: 'email', label: 'Email', hint: 'Tài khoản gửi mail', about: 'Tài khoản gửi mail của hệ thống', needs: ['settings.manage'] },
+      { key: 'google', label: 'Google', hint: 'Đọc Google Sheets', about: 'Kết nối để đọc danh sách và câu trả lời từ Google Sheets', needs: ['settings.manage'] },
+      { key: 'banks', label: 'Ngân hàng', hint: 'Ngân hàng cho mã QR', about: 'Danh sách ngân hàng thành viên chọn, và mã BIN để tạo mã QR', needs: ['settings.manage'] },
     ],
   },
 ];

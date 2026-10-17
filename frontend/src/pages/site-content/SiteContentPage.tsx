@@ -2,8 +2,10 @@ import {
   ACTIVITY_ICONS, MAX_AUDIENCE, MAX_BENEFITS, MAX_PRIZES, friendlyError, parseVideoUrl, vnNowString, type AboutContent, type ActivitiesContent, type CompetitionContent,
   type RecruitmentContent, type SiteContent, type SiteContentForEdit, type SiteSection,
 } from '@hbac/contract';
-import { ExternalLink, LayoutTemplate } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Eye, LayoutTemplate } from 'lucide-react';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { SettingsActions, useSettingsAbout } from '../settings/settings-actions';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useNow } from '../../hooks/use-now';
@@ -16,6 +18,16 @@ import { HbaacExtraCards } from './HbaacExtras';
 import { Spinner } from '../../components/ui/Spinner';
 import * as ui from '../../components/ui/styles';
 import { Tabs, type TabItem } from '../../components/ui/Tabs';
+
+/** Where a tab's unsaved-changes bar goes: above the tabs. */
+const BarSlot = createContext<HTMLElement | null>(null);
+
+/** An ISO time as "14/10 22:41", Vietnam's clock. */
+function lastEdit(iso: string): string {
+  const d = new Date(Date.parse(iso) + 7 * 3_600_000);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
 
 const TABS: Array<TabItem<SiteSection>> = [
   { key: 'about', label: 'Giới thiệu' },
@@ -35,25 +47,28 @@ export function SiteContentPage({ embedded = false }: { embedded?: boolean }) {
   const { data, isPending } = useSiteContentForEdit();
   const [tab, setTab] = useState<SiteSection>('about');
 
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
+  const view = (
+    <a href={tab === 'competition' ? '/hbaac' : '/'} target="_blank" rel="noreferrer" className={ui.button.secondary}>
+      <Eye size={16} aria-hidden /> Xem trang
+    </a>
+  );
+
   return (
     <div className={embedded ? 'space-y-4' : `${ui.page.manage} space-y-4`}>
-      <div className={`flex flex-wrap items-center gap-2 ${embedded ? 'justify-end' : 'justify-between'}`}>
-        {/* Inside Cài đặt the tab already names it (Plan X4). */}
-        {!embedded && (
+      {/* Inside Cài đặt, its title row holds Xem trang (as drawn, Plan BF). */}
+      {embedded ? <SettingsActions>{view}</SettingsActions> : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
             <LayoutTemplate size={20} className="text-brand-700 dark:text-brand-400" /> Nội dung trang
           </h2>
-        )}
-        <a
-          href={tab === 'competition' ? '/hbaac' : '/'}
-          target="_blank"
-          rel="noreferrer"
-          className="flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
-        >
-          <ExternalLink size={14} /> Xem trang
-        </a>
-      </div>
+          {view}
+        </div>
+      )}
+      {/* Unsaved changes of the open tab show here, above the tabs. */}
+      <div ref={setBarSlot} className="empty:hidden md:sticky md:top-0 md:z-10" />
 
+      <BarSlot.Provider value={barSlot}>
       <Tabs label="Phần của trang" items={TABS} value={tab} onChange={setTab} />
 
       {isPending || !data ? (
@@ -66,6 +81,7 @@ export function SiteContentPage({ embedded = false }: { embedded?: boolean }) {
           {tab === 'competition' && <CompetitionTab data={data} />}
         </>
       )}
+      </BarSlot.Provider>
     </div>
   );
 }
@@ -91,9 +107,13 @@ function useDraft<S extends SiteSection>(data: SiteContentForEdit, section: S) {
     }
   };
 
-  const bar = (
-    <SaveBar dirty={dirty} busy={update.isPending} onSave={() => void save()} onReset={() => setDraft(saved)} updated={data.updated[section]} />
-  );
+  // Who saved it last, under Cài đặt's title (as drawn); unsaved changes in the bar above the tabs.
+  const updated = data.updated[section];
+  useSettingsAbout(updated ? `Sửa lần cuối: ${updated.by ?? 'không rõ'} · ${lastEdit(updated.at)}` : 'Đang dùng nội dung mặc định');
+  const slot = useContext(BarSlot);
+  const bar = slot
+    ? createPortal(<SaveBar dirty={dirty} busy={update.isPending} onSave={() => void save()} onReset={() => setDraft(saved)} />, slot)
+    : <SaveBar dirty={dirty} busy={update.isPending} onSave={() => void save()} onReset={() => setDraft(saved)} />;
   return { saved, draft, setDraft, dirty, save, busy: update.isPending, bar };
 }
 
@@ -194,12 +214,14 @@ function RecruitmentTab({ data }: { data: SiteContentForEdit }) {
   };
 
   return (
-    <div className="space-y-4">
+    // Two columns from lg, as drawn (Plan BF): the round and its words on the left, its dates and lists on the right.
+    <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="space-y-5">
       <Card title="Đợt tuyển thành viên">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 dark:bg-navy-900">
-          <div>
-            <p className="text-sm font-bold text-slate-700 dark:text-slate-100">Hiện mục Tuyển thành viên</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Lưu ngay khi bấm.</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Hiện mục Tuyển thành viên</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Tắt thì /join báo đợt tuyển đã đóng và rời sitemap. Lưu ngay khi bấm.</p>
           </div>
           <button
             role="switch"
@@ -228,7 +250,9 @@ function RecruitmentTab({ data }: { data: SiteContentForEdit }) {
         </div>
         <Field label="Đoạn giới thiệu" value={draft.intro} max={500} multiline onChange={(intro) => set({ intro })} />
       </Card>
+      </div>
 
+      <div className="space-y-5">
       <Card title="Các mốc">
         <div className="space-y-2">
           {draft.steps.map((s, i) => (
@@ -240,7 +264,7 @@ function RecruitmentTab({ data }: { data: SiteContentForEdit }) {
               onRemove={() => set({ steps: removeItem(draft.steps, i) })}
               canRemove={draft.steps.length > 1}
             >
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_13.5rem]">
                 <Field label="Tên mốc" value={s.title} max={80} onChange={(title) => set({ steps: replaceItem(draft.steps, i, { title }) })} />
                 <Field label="Ngày giờ (giờ VN)" type="datetime-local" value={s.at} onChange={(at) => set({ steps: replaceItem(draft.steps, i, { at }) })} />
               </div>
@@ -306,6 +330,7 @@ function RecruitmentTab({ data }: { data: SiteContentForEdit }) {
           <AddButton label="Thêm câu hỏi" disabled={draft.faq.length >= 20} onClick={() => set({ faq: [...draft.faq, { q: '', a: '' }] })} />
         </div>
       </Card>
+      </div>
       {bar}
     </div>
   );

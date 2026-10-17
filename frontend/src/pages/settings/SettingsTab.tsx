@@ -1,9 +1,7 @@
 import { friendlyError } from '@hbac/contract';
-import {
-  ChevronLeft, ChevronRight, FileSpreadsheet, Globe, Landmark, Loader2, Mail, Save, ShieldCheck, SlidersHorizontal,
-  UserRound, Users, UsersRound, type LucideIcon,
-} from 'lucide-react';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, Loader2, Save } from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { SectionHead } from './settings-actions';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
 import { TextField } from '../../components/ui/TextField';
@@ -28,17 +26,6 @@ const SiteContentPage = lazy(() => import('../site-content/SiteContentPage').the
 // Plan AF: the Google connection, with its mail-queries hooks, only when its tab opens.
 const GooglePanel = lazy(() => import('./GooglePanel').then((m) => ({ default: m.GooglePanel })));
 
-const ICONS: Record<SettingsKey, LucideIcon> = {
-  account: UserRound,
-  members: Users,
-  teams: UsersRound,
-  roles: ShieldCheck,
-  site: Globe,
-  system: SlidersHorizontal,
-  email: Mail,
-  google: FileSpreadsheet,
-  banks: Landmark,
-};
 
 const itemBase =
   'flex items-center gap-3 rounded-xl text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400';
@@ -61,6 +48,9 @@ export function SettingsTab() {
   const single = groups.flatMap((g) => g.sections).length === 1;
   const open = openSection(params.get('tab'), groups, wide);
   const href = (k: SettingsKey) => (k === 'account' ? paths.settings : `${paths.settings}?tab=${k}`);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [about, setAbout] = useState<string | null>(null);
+  const head = useMemo(() => ({ slot, setAbout }), [slot]);
 
   // A phone with no section asked for: the list, nothing else.
   if (!open) {
@@ -73,13 +63,9 @@ export function SettingsTab() {
             </h2>
             <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:divide-navy-700 dark:border-navy-700 dark:bg-navy-800">
               {g.sections.map((s) => {
-                const Icon = ICONS[s.key];
                 return (
                   <li key={s.key}>
                     <Link to={href(s.key) === paths.settings ? `${paths.settings}?tab=account` : href(s.key)} className={`${itemBase} min-h-14 w-full rounded-none px-4 py-3 hover:bg-slate-50 dark:hover:bg-navy-700/50`}>
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
-                        <Icon size={18} />
-                      </span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-bold text-slate-800 dark:text-slate-100">{s.label}</span>
                         <span className="block text-xs text-slate-500 dark:text-slate-400">{s.hint}</span>
@@ -96,35 +82,36 @@ export function SettingsTab() {
     );
   }
 
-  const OpenIcon = ICONS[open.key];
   return (
-    <div className={`${ui.page.manage} ${single ? '' : 'lg:grid lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:items-start lg:gap-6 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-8'}`}>
+    // From lg, as drawn (Plan BF): the sections in a white column against the sidebar, the open one
+    // beside it with its title, what it holds, and its own buttons at the right.
+    <div className={single ? ui.page.manage : 'lg:flex lg:items-start'}>
       {!single && (
-        <nav aria-label="Mục cài đặt" className="sticky top-4 hidden space-y-4 lg:block" data-testid="settings-nav">
+        <nav
+          aria-label="Mục cài đặt"
+          className="sticky top-0 -my-6 -ml-8 mr-8 hidden h-[calc(100dvh-4rem)] w-[15.5rem] shrink-0 space-y-1 overflow-y-auto border-r border-slate-200 bg-white px-3 py-2 lg:block dark:border-navy-700 dark:bg-navy-800"
+          data-testid="settings-nav"
+        >
           {groups.map((g) => (
             <div key={g.label}>
-              <p className="mb-1 px-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{g.label}</p>
+              <p className="px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{g.label}</p>
               <ul className="space-y-0.5">
                 {g.sections.map((s) => {
-                  const Icon = ICONS[s.key];
                   const on = s.key === open.key;
                   return (
                     <li key={s.key}>
                       <Link
                         to={href(s.key)}
                         aria-current={on ? 'page' : undefined}
-                        className={`${itemBase} min-h-10 !items-start px-3 py-2 text-sm ${
+                        className={`block rounded-xl px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                           on
                             ? 'bg-brand-50 font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-200'
-                            : 'font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-navy-700/60 dark:hover:text-white'
+                            : 'font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-navy-700/60 dark:hover:text-white'
                         }`}
                       >
-                        <Icon size={17} className="mt-0.5 shrink-0" aria-hidden />
                         {/* What is in there, under its name (as drawn, Plan BD): nobody opens three to find one. */}
-                        <span className="min-w-0">
-                          <span className="block truncate">{s.label}</span>
-                          <span className={`block text-xs font-normal leading-snug ${on ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'}`}>{s.hint}</span>
-                        </span>
+                        <span className="block truncate">{s.label}</span>
+                        <span className={`block text-xs font-normal leading-snug ${on ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'}`}>{s.hint}</span>
                       </Link>
                     </li>
                   );
@@ -135,26 +122,27 @@ export function SettingsTab() {
         </nav>
       )}
 
-      <section aria-labelledby="settings-title" className={`min-w-0 ${ui.stack}`} data-testid={`settings-${open.key}`}>
-        <div className="flex items-start gap-2">
-          {!single && (
-            <Link
-              to={paths.settings}
-              aria-label="Về danh sách cài đặt"
-              className={`${ui.iconButton} -ml-2 shrink-0 lg:hidden`}
-            >
-              <ChevronLeft size={20} />
-            </Link>
-          )}
-          <div className="min-w-0">
-            <h2 id="settings-title" className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-              <OpenIcon size={20} className="hidden shrink-0 text-brand-700 dark:text-brand-400 lg:block" aria-hidden />
-              {open.label}
-            </h2>
-            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{open.hint}</p>
+      <section aria-labelledby="settings-title" className={`min-w-0 flex-1 lg:max-w-[65rem] ${ui.stack}`} data-testid={`settings-${open.key}`}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-2">
+            {!single && (
+              <Link
+                to={paths.settings}
+                aria-label="Về danh sách cài đặt"
+                className={`${ui.iconButton} -ml-2 shrink-0 lg:hidden`}
+              >
+                <ChevronLeft size={20} />
+              </Link>
+            )}
+            <div className="min-w-0">
+              <h2 id="settings-title" className="text-xl font-bold text-slate-800 dark:text-slate-100">{open.label}</h2>
+              <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">{about ?? open.about ?? open.hint}</p>
+            </div>
           </div>
+          <div ref={setSlot} className="flex flex-wrap items-center gap-2 empty:hidden" />
         </div>
 
+        <SectionHead.Provider value={head}>
         {open.key === 'account' && <AccountSettings banks={appData?.banks ?? []} />}
         {open.key === 'system' && <SystemTab />}
         {open.key === 'email' && <MailSettingsPanel />}
@@ -172,6 +160,7 @@ export function SettingsTab() {
         {open.key === 'members' && <MembersPanel members={appData?.members ?? []} loading={!appData} onMembersChanged={onMembersChanged} />}
         {open.key === 'teams' && <TeamsPanel />}
         {open.key === 'roles' && <RolesPanel />}
+        </SectionHead.Provider>
       </section>
     </div>
   );

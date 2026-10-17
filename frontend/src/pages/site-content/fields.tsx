@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Loader2, Plus, Save, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, Loader2, Plus, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import * as ui from '../../components/ui/styles';
 
@@ -44,13 +44,14 @@ export function Field({
 
 export function Card({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800 sm:p-5">
-      <div className="flex items-start justify-between gap-2">
-        <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">{title}</h3>
+    // A title over a line, then the fields (as drawn, Plan BF).
+    <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3.5 sm:px-5 dark:border-navy-700">
+        <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">{title}</h3>
         {action}
       </div>
-      {children}
-    </div>
+      <div className="space-y-3 p-4 sm:p-5">{children}</div>
+    </section>
   );
 }
 
@@ -117,48 +118,34 @@ export function AddButton({ label, onClick, disabled }: { label: string; onClick
 }
 
 /** Sticky footer: who saved last, whether there are unsaved edits, and Save. */
+/**
+ * Unsaved changes, as drawn (Plan BF): an amber bar above the tabs, Hoàn tác and Lưu at its right,
+ * that stays in view while the form scrolls. Nothing when there is nothing to save; who last saved
+ * the section is said under Cài đặt's title.
+ */
 export function SaveBar({
   dirty,
   busy,
   onSave,
   onReset,
-  updated,
 }: {
   dirty: boolean;
   busy: boolean;
   onSave: () => void;
   onReset: () => void;
-  updated: { by: string | null; at: string } | null;
 }) {
+  if (!dirty && !busy) return null;
   return (
-    // Sticky only on desktop: on a phone the bottom nav and the keyboard leave
-    // no room, and a floating bar would sit on top of the fields being edited.
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-lg md:sticky md:bottom-4 md:z-10 md:bg-white/95 md:backdrop-blur dark:border-navy-700 dark:bg-navy-800 md:dark:bg-navy-800/95">
-      <p className="text-xs text-slate-500 dark:text-slate-400">
-        {dirty ? (
-          <span className="font-semibold text-amber-700 dark:text-amber-400">Có thay đổi chưa lưu</span>
-        ) : updated ? (
-          <>Sửa lần cuối: {updated.by ?? 'không rõ'} · {new Date(updated.at).toLocaleString('vi-VN')}</>
-        ) : (
-          'Đang dùng nội dung mặc định'
-        )}
+    <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 md:sticky md:top-0 md:z-10 dark:border-amber-500/30 dark:bg-amber-950">
+      <p className="flex items-center gap-2 text-sm font-semibold text-amber-800 dark:text-amber-200">
+        <AlertTriangle size={16} aria-hidden /> Có thay đổi chưa lưu
       </p>
       <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={onReset}
-          disabled={!dirty || busy}
-          className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-40 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
-        >
+        <button type="button" onClick={onReset} disabled={!dirty || busy} className={ui.button.secondarySm}>
           Hoàn tác
         </button>
-        <button
-          type="button"
-          onClick={onSave}
-          disabled={!dirty || busy}
-          className="flex items-center gap-2 rounded-xl bg-brand-700 px-4 py-2 text-sm font-bold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-40"
-        >
-          {busy ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Lưu
+        <button type="button" onClick={onSave} disabled={!dirty || busy} className={ui.button.primarySm}>
+          {busy && <Loader2 size={15} className="animate-spin" aria-hidden />} Lưu
         </button>
       </div>
     </div>

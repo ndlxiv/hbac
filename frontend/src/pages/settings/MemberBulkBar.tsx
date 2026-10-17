@@ -1,5 +1,5 @@
 import { friendlyError, type Member } from '@hbac/contract';
-import { CheckCircle, GraduationCap, KeyRound, Loader2, Tag, Tags, UserMinus, UsersRound, X, XCircle } from 'lucide-react';
+import { CheckCircle, GraduationCap, KeyRound, Loader2, Lock, Mail, ShieldCheck, Tag, Tags, UserMinus, Users, UsersRound, X, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
@@ -162,43 +162,51 @@ export function MemberBulkBar({ selected, onClear }: { selected: Member[]; onCle
 
   // The same list twice: in a row on wider screens, in a sheet on phones (a row there hides most of it off-screen).
   const actions: Array<{ key: string; icon: typeof Tag; label: string; onClick: () => void; danger?: boolean }> = [
-    ...(can('members.resetPassword') ? [{ key: 'reset', icon: KeyRound, label: 'Gửi mail đặt lại mật khẩu', onClick: () => void sendResets() }] : []),
-    { key: 'add-role', icon: Tag, label: 'Thêm vai trò', onClick: () => setRolePick('add') },
+    { key: 'add-role', icon: ShieldCheck, label: 'Thêm vai trò', onClick: () => setRolePick('add') },
     { key: 'remove-role', icon: Tags, label: 'Gỡ vai trò', onClick: () => setRolePick('remove') },
     ...(can('teams.manage')
       ? [
-          { key: 'team', icon: UsersRound, label: 'Chuyển vào ban…', onClick: () => setTeamPick(true) },
+          { key: 'team', icon: Users, label: 'Chuyển vào ban…', onClick: () => setTeamPick(true) },
           { key: 'no-team', icon: UserMinus, label: 'Bỏ khỏi ban', onClick: () => void applyTeam(null, '') },
         ]
       : []),
+    ...(can('members.resetPassword') ? [{ key: 'reset', icon: Mail, label: 'Gửi link đặt lại mật khẩu', onClick: () => void sendResets() }] : []),
     { key: 'alumni', icon: GraduationCap, label: 'Chuyển thành cựu TV', onClick: () => void makeAlumni() },
     ...(unlockable.length > 0 ? [{ key: 'unlock', icon: CheckCircle, label: 'Mở khoá', onClick: () => void unlock() }] : []),
-    { key: 'lock', icon: XCircle, label: 'Khoá', onClick: () => void lock(), danger: true },
+    { key: 'lock', icon: Lock, label: 'Khoá', onClick: () => void lock(), danger: true },
   ];
+  // As drawn (Plan BF): four on the bar, the rest under "Thêm".
+  const onBar = new Set(['add-role', 'team', 'reset', 'lock']);
   const [sheet, setSheet] = useState(false);
   const sheetRef = useModal<HTMLDivElement>(() => setSheet(false), sheet);
   // On navy (as drawn, Plan BD): light buttons on the dark bar, what is selected stands out from the page.
   const button = 'inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-white/10 px-2.5 text-sm font-bold text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 disabled:opacity-60 sm:min-h-9';
   return (
     <>
-      {/* Sticks to the bottom of the screen while the table is in view, inside the content: never over the sidebar. */}
-      <div className="sticky bottom-20 z-30 flex justify-center md:bottom-4" data-testid="bulk-bar">
-        <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-navy-800 bg-navy-900 p-2 text-white shadow-xl dark:border-navy-600 dark:bg-navy-950">
-          <span className="whitespace-nowrap px-2 text-sm font-bold text-white">Đã chọn {n}</span>
-          {actions.map((a) => (
-            <button key={a.key} type="button" onClick={a.onClick} disabled={busy} className={`${button} hidden lg:inline-flex ${a.danger ? '!text-rose-300' : ''}`}>
-              <a.icon size={16} /> {a.label}
+      {/* Under the filters as a navy band from xl, as drawn (Plan BF); below it a bar that sticks to
+          the bottom of the screen while the list is in view, inside the content: never over the sidebar. */}
+      <div className="sticky bottom-20 z-30 flex justify-center px-3 md:bottom-4 xl:static xl:block xl:px-0" data-testid="bulk-bar">
+        <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-navy-800 bg-navy-900 p-2 text-white shadow-xl xl:justify-start xl:rounded-none xl:border-0 xl:px-5 xl:py-2.5 xl:shadow-none dark:border-navy-600 dark:bg-navy-950">
+          <span className="whitespace-nowrap px-2 text-sm font-bold text-white xl:pl-0">Đã chọn {n}</span>
+          <span aria-hidden className="hidden text-white/40 lg:inline">|</span>
+          {actions.filter((a) => onBar.has(a.key)).map((a) => (
+            <button key={a.key} type="button" onClick={a.onClick} disabled={busy} className={`${button} hidden lg:inline-flex`}>
+              <a.icon size={16} aria-hidden /> {a.label}
             </button>
           ))}
+          {actions.some((a) => !onBar.has(a.key)) && (
+            <button type="button" onClick={() => setSheet(true)} disabled={busy} className={`${button} hidden lg:inline-flex`}>
+              Thêm…
+            </button>
+          )}
           <button type="button" onClick={() => setSheet(true)} disabled={busy} className={`${button} !bg-white !text-navy-900 lg:hidden`}>
             Thao tác
           </button>
-          <button type="button" onClick={onClear} title="Bỏ chọn" aria-label="Bỏ chọn" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 sm:h-9 sm:w-9">
+          <button type="button" onClick={onClear} title="Bỏ chọn" aria-label="Bỏ chọn" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 sm:h-9 sm:w-9 xl:ml-auto">
             <X size={16} />
           </button>
         </div>
       </div>
-
       {sheet && (
         <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
           <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={() => setSheet(false)} />
