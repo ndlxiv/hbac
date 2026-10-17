@@ -3,7 +3,7 @@
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
 - **Plan BE:** Chuẩn hoá cách dùng từ trên nút và màn hình: bảng thuật ngữ, nhãn trạng thái một nguồn, tiền và ngày một kiểu, nút gọi đúng việc, lỗi nói lý do, test chặn từ cũ; thay Plan AH (yêu cầu 17/10/2026, CHỜ DUYỆT)
-- **Plan BD:** Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế của bản tham khảo anh gửi (canvas "eDiploma: Thiết kế lại giao diện") và các phong cách quản trị chuyên nghiệp: một bộ màu, chữ, khoảng cách, thành phần dùng chung; khung app; từng màn; các trạng thái đăng nhập, đang tải, lỗi, rỗng; gộp Plan BC và BB (yêu cầu 17/10/2026, CHỜ DUYỆT)
+- **Plan BD:** Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế của bản tham khảo anh gửi (canvas "eDiploma: Thiết kế lại giao diện") và các phong cách quản trị chuyên nghiệp: một bộ màu, chữ, khoảng cách, thành phần dùng chung; khung app; từng màn; các trạng thái đăng nhập, đang tải, lỗi, rỗng; gộp Plan BC và BB (yêu cầu 17/10/2026, ĐANG LÀM theo canvas đã duyệt)
 - **Plan BC:** Thiết kế lại UI/UX khu thành viên theo kiểu trang quản trị Cloudflare (yêu cầu 17/10/2026, GỘP VÀO Plan BD; phần thanh bên, menu tài khoản, font Inter đã làm)
 - **Plan BB:** Tạo bill theo từng bước ở mọi màn hình (cả máy tính): làm xong bước này mới hiện bước sau, thay vì mọi thứ trên một màn (yêu cầu 17/10/2026, GỘP VÀO Plan BC, mục 8)
 - **Plan BA:** Soát và sửa UI/UX mọi màn theo chuẩn hiện hành (WCAG 2.2 AA, các design system lớn); Cài đặt chia nhóm, menu dọc trên máy tính, danh sách từng mục trên điện thoại (yêu cầu 17/10/2026 qua /goal, ĐÃ LÀM 19 mục, mỗi mục một commit, nhánh `feat/ux-audit`, lên staging; axe không còn lỗi, không tràn ngang, không vùng chạm hỏng, CLS dưới 0,1 trên 39 màn thành viên ở 5 khổ)
@@ -248,7 +248,7 @@ Cả 45 phát hiện của bản soát đã được xử lý (mục 1–19).
 ---
 
 
-# Plan BD: Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế tham khảo (CHỜ DUYỆT)
+# Plan BD: Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế tham khảo (ĐANG LÀM)
 
 Anh yêu cầu 17/10/2026: redesign lại toàn bộ các màn hình, tham khảo https://claude.ai/artifact/J2CxgYnqNafiJy5ZwTLxAF và các phong cách design chuyên nghiệp, để hoàn thiện toàn bộ hệ thống HBAC. Gộp Plan BC (kiểu Cloudflare) và Plan BB (Tạo bill từng bước).
 
@@ -274,12 +274,21 @@ Canvas "eDiploma: Thiết kế lại giao diện", 486 màn, một hệ thiết 
 
 Trang công khai (trang chủ, Tin tức, HBAAC, Tuyển thành viên) **không đổi**: chúng có thiết kế riêng đã duyệt.
 
-## Cần anh chốt
+## Đã chốt (17/10/2026)
 
-1. **Font:** em đề xuất **giữ Inter** (anh vừa chọn theo Cloudflare). Bản tham khảo dùng Plus Jakarta Sans (font khu thành viên dùng trước hôm nay); chọn nó thì đổi lại.
-2. **Màu chính:** em đề xuất **giữ xanh HBAC** (nút `#0369A1`, đã đạt tương phản) và lấy cách dùng màu của bản tham khảo. Hoặc: đổi sang xanh của bản tham khảo `#3D68E4`.
-3. **Xem trước:** em đề xuất **làm canvas thiết kế HBAC trước** (khoảng 12 màn chính, máy tính và điện thoại) để anh duyệt mắt, rồi mới sửa code. Hoặc: làm thẳng vào code, duyệt trên staging từng nhóm màn.
-4. **Tạo bill** (từ Plan BB): bước xong thu thành một dòng có nút Sửa (đề xuất) hay để mở; 6 bước (đề xuất) hay 4; bỏ hộp xem lại bật lên (đề xuất) hay giữ.
+Anh duyệt canvas "HBAC Hub: Thiết kế lại giao diện" (https://claude.ai/artifact/BSiS1j9nQ6bMzwycA8jJvw, 41 khung) và giao "code theo design mới và đưa lên staging, đảm bảo testing cẩn thận". Theo canvas:
+
+1. **Font Inter**, **màu xanh HBAC**: không đổi nền tảng. Canvas dựng từ Design System HBAC Hub (https://claude.ai/artifact/KmeVhrwu9oov11sR2RcGpQ), lấy đúng token trong code (slate, brand, navy; nút 44 px; bo 12/16/24), nên mục 1 ở trên thu về: không thêm bộ màu mới.
+2. **Tạo bill:** 6 bước (Loại bill, Khoản chi, Người ứng tiền, Chia cho ai, Hoá đơn, Xem lại và tạo); bước xong thu thành một dòng có nút Sửa; cột Tóm tắt bên phải; thanh dưới có Quay lại và Tiếp tục; bước cuối là phần xem lại, không còn hộp bật lên. Điện thoại cùng các bước, một bước một màn.
+3. **Chữ giữ như hiện tại**: chuẩn hoá từ ngữ là Plan BE, chưa duyệt. Canvas có vài chữ khác code (ví dụ "Điểm danh hộ"): làm theo chữ trong code.
+4. **Không thêm API mới** chỉ để vẽ cho giống canvas: phần nào chưa có dữ liệu thì bỏ, hoặc dùng dữ liệu đang có.
+
+## Làm theo đợt (mỗi mục một commit, mỗi đợt lên staging)
+
+- **Đợt 1:** khung (thanh bên, thanh trên); thành phần dùng chung còn thiếu (lọc dạng viên thuốc, thẻ số liệu, dải tóm tắt navy); Cá nhân; Duyệt; Tạo bill; Đăng nhập.
+- **Đợt 2:** Công việc (bảng, hộp chi tiết); Thông báo; Sự kiện (danh sách, điểm danh, trình chiếu); Thống kê (Thành viên, Quỹ).
+- **Đợt 3:** Gửi mail (danh sách, soạn đợt gửi); Bài viết (danh sách, soạn); Tài liệu (danh sách, một bài).
+- **Đợt 4:** Cài đặt (Thành viên, Tài khoản, Vai trò, Email, Nội dung trang và các mục còn lại); Gen & bàn giao; Nhật ký; Hồ sơ; chi tiết bill; Quỹ cần hoàn.
 
 ## Kiểm tra
 
