@@ -93,8 +93,8 @@ export function MemberProfilePage() {
           </div>
           {/* Empty unless it is you, or you manage members: the server leaves it out. */}
           {p.email && (
-            <a href={`mailto:${p.email}`} className="mt-1 -mb-2 inline-flex items-center gap-1.5 pb-2 pt-1 text-sm text-slate-500 hover:text-brand-600 dark:text-slate-400">
-              <Mail size={14} /> {p.email}
+            <a href={`mailto:${p.email}`} className="mt-1 -mb-2 inline-flex max-w-full items-center gap-1.5 pb-2 pt-1 text-sm text-slate-500 hover:text-brand-700 dark:text-slate-400">
+              <Mail size={14} className="shrink-0" /> <span className="min-w-0 [overflow-wrap:anywhere]">{p.email}</span>
             </a>
           )}
           {p.status === 'alumni' && (

@@ -86,7 +86,7 @@ export function TeamsPanel() {
             type="button"
             onClick={() => setOpen(expanded ? null : t.id)}
             aria-expanded={expanded}
-            className="flex min-w-0 flex-1 items-center gap-2 text-left"
+            className="flex min-h-11 min-w-0 flex-1 basis-48 items-center gap-2 text-left"
           >
             <ChevronDown size={16} className={`shrink-0 text-slate-500 dark:text-slate-400 transition-transform ${expanded ? '' : '-rotate-90'}`} />
             <span className="min-w-0">

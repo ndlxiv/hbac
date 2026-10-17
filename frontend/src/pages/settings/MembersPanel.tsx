@@ -447,7 +447,10 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
             data-testid="member-card"
             className={`flex gap-3 rounded-xl border p-3 ${selected.has(m.memberId) ? 'border-brand-300 bg-brand-50/60 dark:border-brand-500/40 dark:bg-brand-500/10' : 'border-slate-100 bg-slate-50 dark:border-navy-700 dark:bg-navy-900'}`}
           >
-            <input type="checkbox" className="mt-2.5" checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} aria-label={`Chọn ${m.fullName}`} />
+            {/* The box's whole corner is the target (44 px), not the 18 px box alone. */}
+            <label className="-m-2 grid h-11 w-11 shrink-0 cursor-pointer place-items-center">
+              <input type="checkbox" checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} aria-label={`Chọn ${m.fullName}`} />
+            </label>
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex items-start gap-2.5">
                 <Avatar name={m.fullName} url={m.avatarUrl} className="h-9 w-9 text-sm" />
