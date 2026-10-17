@@ -254,7 +254,11 @@ export function TasksPage() {
         {/* The shell's header names the screen. Green: others' changes show the moment they
             are made; grey: reconnecting, the board refreshes by itself meanwhile. Said in words
             too, not by colour alone (WCAG 1.4.1). */}
-        <p className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400" aria-live="polite">
+        <p
+          className="flex min-w-0 items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400"
+          aria-live="polite"
+          title={live ? 'Thay đổi của người khác hiện ngay' : 'Đang kết nối lại; trong lúc đó bảng vẫn tự cập nhật'}
+        >
           {!isPending && (
             <>
               <span
@@ -263,7 +267,8 @@ export function TasksPage() {
                 aria-hidden
                 className={`h-2 w-2 rounded-full ${live ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-navy-600'}`}
               />
-              {live ? 'Cập nhật tức thì' : 'Đang kết nối lại, bảng vẫn tự cập nhật'}
+              {/* Two words of about the same width: a longer one wrapped the row at 320 px and moved the board. */}
+              <span className="truncate">{live ? 'Cập nhật tức thì' : 'Đang kết nối lại'}</span>
             </>
           )}
         </p>
