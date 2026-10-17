@@ -81,7 +81,7 @@ function Months({ a }: { a: MemberActivity }) {
   return (
     <section className={ui.card}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">6 tháng gần nhất</h3>
+        <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">6 tháng gần nhất</h2>
         <p className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-brand-500" /> Tỉ lệ có mặt</span>
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-500" /> Task xong</span>

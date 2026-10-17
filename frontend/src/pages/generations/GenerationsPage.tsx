@@ -61,7 +61,7 @@ export function GenerationsPage() {
       )}
 
       <section aria-labelledby="gens-title" className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <h3 id="gens-title" className="border-b border-slate-100 px-5 py-4 text-sm font-bold text-slate-800 dark:border-navy-700 dark:text-slate-100">Các gen</h3>
+        <h2 id="gens-title" className="border-b border-slate-100 px-5 py-4 text-sm font-bold text-slate-800 dark:border-navy-700 dark:text-slate-100">Các gen</h2>
         <div className="divide-y divide-slate-100 px-5 dark:divide-navy-700/60">
           {gens?.map((g) =>
             editing?.id === g.id ? (
@@ -111,7 +111,7 @@ export function GenerationsPage() {
       </section>
 
       <section aria-labelledby="notes-title" className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <h3 id="notes-title" className="border-b border-slate-100 px-5 py-4 text-sm font-bold text-slate-800 dark:border-navy-700 dark:text-slate-100">Ghi chú bàn giao theo vai trò</h3>
+        <h2 id="notes-title" className="border-b border-slate-100 px-5 py-4 text-sm font-bold text-slate-800 dark:border-navy-700 dark:text-slate-100">Ghi chú bàn giao theo vai trò</h2>
         <div className="space-y-3 p-5">
         <label className="block">
           <span className={ui.label}>Vai trò</span>
