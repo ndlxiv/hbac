@@ -64,8 +64,6 @@ export interface NavItem {
   path: string;
   icon: LucideIcon;
   label: string;
-  /** A shorter name where room is short: under the icon in the narrow sidebar. */
-  short?: string;
   /** Routes needing a permission are hidden from the nav AND blocked by the guard. */
   permission?: Permission;
   /** Hidden from alumni (they settle old bills, they do not start new ones). */
@@ -89,7 +87,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'docs', path: paths.docs, icon: BookMarked, label: 'Tài liệu', membersOnly: true },
   { key: 'posts', path: paths.posts, icon: FileText, label: 'Bài viết', permission: 'posts.manage' },
   { key: 'mail', path: paths.mail, icon: Mail, label: 'Gửi mail', permission: 'mail.campaigns' },
-  { key: 'generations', path: paths.generations, icon: GitBranch, label: 'Gen & bàn giao', short: 'Gen', permission: 'generations.manage' },
+  { key: 'generations', path: paths.generations, icon: GitBranch, label: 'Gen & bàn giao', permission: 'generations.manage' },
   { key: 'settings', path: paths.settings, icon: Settings, label: 'Cài đặt' },
   { key: 'logs', path: paths.logs, icon: List, label: 'Nhật ký', permission: 'logs.view' },
 ];

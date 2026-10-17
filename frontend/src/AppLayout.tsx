@@ -211,40 +211,42 @@ export function AppLayout() {
           {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
         </button>
 
-        {/* Narrow, the sidebar is a navigation rail (Material 3): each icon with its name under
-            it when the screen is tall enough, so a tablet that cannot hover still reads what the
-            icons mean (UX audit, 17/10/2026); 13 items fit from 760 px of height (a tablet held
-            sideways); a shorter screen keeps icons, named on hover and focus. */}
-        <nav aria-label="Menu chính" className={`flex-1 overflow-y-auto overflow-x-hidden [@media(max-height:700px)]:space-y-0.5 ${narrow ? 'space-y-0.5 px-1.5 py-0.5' : 'space-y-1 px-3 py-2'}`}>
-          {visibleNav.map((item) => (
-            <NavLink
-              key={item.key}
-              to={item.path}
-              {...warm(item.key)}
-              title={narrow ? item.label : undefined}
-              aria-label={narrow ? item.label : undefined}
-              className={({ isActive }) =>
-                `${sidebarLinkClass(isActive)} ${narrow ? 'justify-center !px-0 [@media(min-height:760px)]:flex-col [@media(min-height:760px)]:gap-0.5 [@media(min-height:760px)]:!py-1.5' : ''}`
-              }
-            >
-              {({ isActive }) => (
-                <>
-                  <NavIcon
-                    icon={item.icon}
-                    size={20}
-                    strokeWidth={isActive ? 2.5 : 2}
-                    className={isActive ? 'text-brand-700 dark:text-brand-300' : ''}
-                    badge={badgeFor(item.key)}
-                  />
-                  {narrow ? (
-                    <span className="hidden max-w-full truncate text-xs leading-none [@media(min-height:760px)]:block">{item.short ?? item.label}</span>
-                  ) : (
-                    <span className="whitespace-nowrap">{item.label}</span>
+        {/* Narrow, icons only (decided 17/10/2026: a name under each icon looked crowded): each
+            keeps its name for screen readers and the browser's tooltip, and the whole sidebar opens
+            over the page while the pointer or the keyboard is on it, names fading in once it has.
+            The active item carries a bar on its left; thin rules part the everyday screens, the
+            club's content and its administration, so a row of icons is quicker to scan. */}
+        <nav aria-label="Menu chính" className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-2">
+          {visibleNav.map((item, i) => {
+            const prev = visibleNav[i - 1];
+            const parted = prev !== undefined && NAV_GROUP[prev.key] !== NAV_GROUP[item.key];
+            return (
+              <div key={item.key} className={parted ? 'mt-2 border-t border-slate-100 pt-2 dark:border-white/10 [@media(max-height:700px)]:mt-1 [@media(max-height:700px)]:pt-1' : 'mt-1 first:mt-0 [@media(max-height:700px)]:mt-0.5'}>
+                <NavLink
+                  to={item.path}
+                  {...warm(item.key)}
+                  title={narrow ? item.label : undefined}
+                  className={({ isActive }) => `relative ${sidebarLinkClass(isActive)}`}
+                >
+                  {({ isActive }) => (
+                    <>
+                      {isActive && <span aria-hidden className="absolute -left-3 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-brand-700 dark:bg-brand-300" />}
+                      <NavIcon
+                        icon={item.icon}
+                        size={20}
+                        strokeWidth={isActive ? 2.5 : 2}
+                        className={isActive ? 'text-brand-700 dark:text-brand-300' : ''}
+                        badge={badgeFor(item.key)}
+                      />
+                      <span className={`whitespace-nowrap transition-opacity ${narrow ? 'opacity-0 duration-100' : 'opacity-100 delay-150 duration-200'}`}>
+                        {item.label}
+                      </span>
+                    </>
                   )}
-                </>
-              )}
-            </NavLink>
-          ))}
+                </NavLink>
+              </div>
+            );
+          })}
         </nav>
 
         <div className="overflow-hidden border-t border-slate-200 px-4 py-3 dark:border-white/10">
@@ -432,6 +434,13 @@ export function AppLayout() {
     </LiveChannel>
   );
 }
+
+/** Which part of the menu a screen belongs to: everyday, the club's content, its administration. */
+const NAV_GROUP: Record<NavItem['key'], 'daily' | 'content' | 'admin'> = {
+  portal: 'daily', notifications: 'daily', tasks: 'daily', events: 'daily', create: 'daily', approvals: 'daily', dashboard: 'daily',
+  docs: 'content', posts: 'content', mail: 'content',
+  generations: 'admin', settings: 'admin', logs: 'admin',
+} as Record<NavItem['key'], 'daily' | 'content' | 'admin'>;
 
 /** Screens outside the menu, named all the same (a member's profile had "HBAC" as its title). */
 const EXTRA_TITLES: Array<[RegExp, string]> = [
