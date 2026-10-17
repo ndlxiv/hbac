@@ -192,7 +192,7 @@ export function LoginScreen() {
           </Link>
           <div>
             <h1 className="text-lg font-bold text-slate-800 dark:text-white">HBAC Hub</h1>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-brand-200/80">
+            <p className="text-xs font-medium text-slate-500 dark:text-brand-200/80">
               HUST Business Analytics Club
             </p>
           </div>

@@ -67,13 +67,14 @@ export function NewsListPage() {
         Hoạt động, thông báo và sự kiện của câu lạc bộ.
       </p>
 
-      <div className="mt-6 flex flex-wrap gap-2">
+      {/* One row on a phone, scrolled sideways, rather than two lines of chips. */}
+      <div className="no-scrollbar -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
         {FILTERS.map((f) => (
           <button
             key={f.key}
             onClick={() => pick(f.key)}
             aria-pressed={category === f.key}
-            className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+            className={`min-h-10 shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
               category === f.key
                 ? 'bg-brand-700 text-white'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700'

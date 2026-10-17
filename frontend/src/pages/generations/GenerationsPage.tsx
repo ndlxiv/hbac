@@ -88,7 +88,7 @@ export function GenerationsPage() {
                   <p className="font-semibold text-slate-800 dark:text-slate-100">
                     {g.name}
                     {g.status === 'current' && (
-                      <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Hiện tại</span>
+                      <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">Hiện tại</span>
                     )}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">

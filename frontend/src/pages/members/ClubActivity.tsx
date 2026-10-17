@@ -122,7 +122,7 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
                     ['Đã góp', vnd(r.sharePaid), 'text-slate-700 dark:text-slate-200'],
                   ].map(([k, v, tone]) => (
                     <div key={k} className="min-w-0 rounded-lg bg-slate-50 px-1 py-1.5 dark:bg-navy-900">
-                      <dt className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{k}</dt>
+                      <dt className="text-xs font-semibold text-slate-600 dark:text-slate-300">{k}</dt>
                       <dd className={`truncate text-sm font-bold ${tone}`}>{v}</dd>
                     </div>
                   ))}

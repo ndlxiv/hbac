@@ -127,7 +127,7 @@ export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChang
             {flat.length === 0 && <li className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">Không có dự án khớp</li>}
             {groups.list.map((g) => (
               <li key={g.title ?? 'mine'} role="presentation">
-                {g.title && <p className="px-2.5 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{g.title}</p>}
+                {g.title && <p className="px-2.5 pb-1 pt-2.5 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{g.title}</p>}
                 <ul role="presentation">
                   {g.items.map((o) => {
                     index += 1;

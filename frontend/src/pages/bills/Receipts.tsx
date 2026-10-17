@@ -77,12 +77,12 @@ function AddTiles({ onPick, busy, disabled }: { onPick: (list: FileList | null) 
   return (
     <>
       <button type="button" onClick={() => file.current?.click()} disabled={disabled} className={tile}>
-        <span className="flex flex-col items-center gap-1 text-[11px] font-bold">
+        <span className="flex flex-col items-center gap-1 text-xs font-bold">
           {busy ? <Loader2 size={18} className="animate-spin" /> : <Paperclip size={18} />} Thêm
         </span>
       </button>
       <button type="button" onClick={() => camera.current?.click()} disabled={disabled} className={`${tile} [@media(pointer:fine)]:hidden`}>
-        <span className="flex flex-col items-center gap-1 text-[11px] font-bold">
+        <span className="flex flex-col items-center gap-1 text-xs font-bold">
           <Camera size={18} /> Chụp
         </span>
       </button>
@@ -188,7 +188,7 @@ function ReceiptTile({ billId, a, canRemove }: { billId: number; a: BillAttachme
         {file.isPending ? (
           <Loader2 size={18} className="animate-spin text-slate-500 dark:text-slate-400" />
         ) : isPdf(a.contentType) ? (
-          <span className="flex flex-col items-center gap-1 px-1 text-[10px] font-bold text-rose-600 dark:text-rose-300">
+          <span className="flex flex-col items-center gap-1 px-1 text-xs font-bold text-rose-600 dark:text-rose-300">
             <FileText size={24} /> PDF
           </span>
         ) : (

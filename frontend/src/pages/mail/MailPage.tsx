@@ -136,7 +136,7 @@ function CampaignRow({ c }: { c: CampaignSummary }) {
   return (
     <li className="flex items-center gap-1 pr-2 transition-colors hover:bg-slate-50 dark:hover:bg-navy-700/50" data-testid="campaign-row">
       <Link to={`/mail/${c.id}`} className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-3 md:grid-cols-[6rem_minmax(0,1fr)_12rem]">
-        <span className={`justify-self-start rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>
+        <span className={`justify-self-start rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{c.name}</span>
           <span className="block truncate text-xs text-slate-500 dark:text-slate-400">

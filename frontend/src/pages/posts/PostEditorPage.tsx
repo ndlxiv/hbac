@@ -389,11 +389,11 @@ function Editor({ post }: { post: AdminPost | null }) {
           <ArrowLeft size={18} />
         </button>
         <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">{post ? 'Sửa bài viết' : 'Viết bài mới'}</h2>
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${published ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
+        <span className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase ${published ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
           {published ? 'Đang đăng' : 'Nháp'}
         </span>
         {post?.scheduledAt && !published && (
-          <span className="flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" data-testid="scheduled-chip">
+          <span className="flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" data-testid="scheduled-chip">
             <CalendarClock size={12} /> Hẹn đăng {whenLabel(post.scheduledAt)}
             <button type="button" aria-label="Huỷ hẹn giờ" title="Huỷ hẹn giờ" onClick={() => void cancelSchedule()} className="-my-1 -mr-1 rounded-full p-0.5 hover:bg-brand-100 dark:hover:bg-brand-500/20">
               <X size={12} />

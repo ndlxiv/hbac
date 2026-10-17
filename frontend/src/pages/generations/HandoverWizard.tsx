@@ -76,7 +76,7 @@ export function HandoverWizard() {
               onClick={() => i < step && setStep(i)}
               disabled={i > step}
               aria-current={i === step ? 'step' : undefined}
-              className={`w-full rounded-lg px-1 py-2 text-center text-[11px] font-bold leading-tight transition-colors sm:text-xs ${
+              className={`w-full rounded-lg px-1 py-2 text-center text-xs font-bold leading-tight transition-colors sm:text-xs ${
                 i === step
                   ? 'bg-brand-700 text-white'
                   : i < step
@@ -349,7 +349,7 @@ function StepRoles({
               {holders.map((h) => (
                 <span key={h.key} className="inline-flex items-center gap-1 rounded-full bg-brand-50 py-1 pl-3 pr-1 text-xs font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
                   {nameOf.get(h.key)}
-                  {h.isNew && <span className="text-[11px] font-normal opacity-70">(mới)</span>}
+                  {h.isNew && <span className="text-xs font-normal opacity-70">(mới)</span>}
                   <button onClick={() => setHolder(h.key, r.id, false)} aria-label={`Bỏ ${h.name} khỏi ${r.name}`} className="rounded-full p-0.5 hover:bg-brand-100 dark:hover:bg-brand-500/25">
                     <X size={12} />
                   </button>

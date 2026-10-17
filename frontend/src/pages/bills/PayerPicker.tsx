@@ -125,7 +125,7 @@ export function PayerPicker({ id, people, ready, value, me, onChange }: {
       >
         {current ? (
           <>
-            <Avatar name={current.fullName} url={current.avatarUrl} className="h-6 w-6 text-[11px]" />
+            <Avatar name={current.fullName} url={current.avatarUrl} className="h-6 w-6 text-xs" />
             <span className="min-w-0 flex-1 break-words font-semibold text-slate-800 dark:text-slate-100">{current.fullName}</span>
           </>
         ) : (

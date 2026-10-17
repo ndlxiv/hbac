@@ -82,7 +82,7 @@ export function RolesPanel() {
                   </p>
                   {r.description && <p className="text-xs text-slate-500 dark:text-slate-400">{r.description}</p>}
                 </div>
-                <span className="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400" title="Số người đang mang">
+                <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400" title="Số người đang mang">
                   <Users size={12} /> {r.memberCount}
                 </span>
               </div>
@@ -91,7 +91,7 @@ export function RolesPanel() {
                 {r.permissions.map((p) => (
                   <span
                     key={p}
-                    className="rounded-full bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:ring-navy-700"
+                    className="rounded-full bg-white px-2 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:ring-navy-700"
                   >
                     {PERMISSIONS[p].label}
                   </span>
@@ -203,7 +203,7 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
             )}
             {permissionGroups().map((g) => (
               <fieldset key={g.group} className="space-y-1.5">
-                <legend className="mb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{g.group}</legend>
+                <legend className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{g.group}</legend>
                 {g.permissions.map((p) => {
                   const lacking = !mine.includes(p);
                   return (

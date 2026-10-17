@@ -81,7 +81,7 @@ export function NotificationItem({
         <span className="min-w-0 flex-1">
           <span className={`block text-sm ${n.read ? 'font-medium text-slate-600 dark:text-slate-300' : 'font-bold text-slate-800 dark:text-white'}`}>
             {needsAck && (
-              <span className="mr-1.5 inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 align-[1px] text-[11px] font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+              <span className="mr-1.5 inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 align-[1px] text-xs font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
                 Cần xác nhận
               </span>
             )}

@@ -45,12 +45,12 @@ export function EventsPage() {
               <p className="flex flex-wrap items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
                 {e.title}
                 {e.kind !== 'event' && (
-                  <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-bold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+                  <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
                     {EVENT_KIND_LABEL[e.kind]}
                   </span>
                 )}
                 {e.live && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
                     <Radio size={11} /> Đang trình chiếu
                   </span>
                 )}
@@ -63,7 +63,7 @@ export function EventsPage() {
             </div>
             <span className="shrink-0 text-right">
               <span className="block text-lg font-extrabold tabular-nums text-slate-800 dark:text-white">{e.checkedInCount}</span>
-              <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">đã check-in</span>
+              <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">đã check-in</span>
             </span>
           </Link>
         ))}

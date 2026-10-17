@@ -32,7 +32,7 @@ const REIMBURSE_BADGE: Partial<Record<BillStatus, { label: string; cls: string }
 };
 
 const REIMBURSE_TAG = (
-  <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-bold uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+  <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
     <HandCoins size={11} /> Hoàn ứng
   </span>
 );
@@ -276,7 +276,7 @@ export function Approvals() {
                       {u.amount.toLocaleString('vi-VN')}đ
                     </span>
                     {u.paidStatus === 'PENDING' && (
-                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold uppercase text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold uppercase text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
                         Đã báo chuyển
                       </span>
                     )}
@@ -321,7 +321,7 @@ export function Approvals() {
                   #{p.billId} · {p.description} · Chờ {p.payerName} duyệt
                 </p>
               </div>
-              <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+              <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
                 Chờ duyệt
               </span>
             </div>
@@ -440,7 +440,7 @@ export function Approvals() {
                   </p>
                 </div>
                 <span
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide ${st.cls}`}
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold uppercase tracking-wide ${st.cls}`}
                 >
                   {st.label}
                 </span>
@@ -450,7 +450,7 @@ export function Approvals() {
                 <div className="mt-2 flex items-start gap-2 rounded-xl border-l-4 border-rose-400 bg-rose-50 px-3 py-2 dark:border-rose-500/60 dark:bg-rose-500/10">
                   <MessageSquareWarning size={14} className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
                   <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-600 dark:text-rose-400">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-rose-600 dark:text-rose-400">
                       Lý do từ chối
                     </p>
                     <p className="break-words text-xs text-slate-600 dark:text-slate-300">{b.rejectionReason}</p>

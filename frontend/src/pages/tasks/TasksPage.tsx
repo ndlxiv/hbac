@@ -55,7 +55,7 @@ const Card = memo(function Card({ card, projectName, today, dragging, locked, on
         dragging ? 'opacity-40' : ''
       }`}
     >
-      {projectName && <span className="mb-1 block truncate text-[11px] font-bold uppercase tracking-wide text-brand-700 dark:text-brand-400">{projectName}</span>}
+      {projectName && <span className="mb-1 block truncate text-xs font-bold uppercase tracking-wide text-brand-700 dark:text-brand-400">{projectName}</span>}
       <span className="flex items-start gap-1.5">
         <HighFlag priority={card.priority} />
         <span className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-slate-800 dark:text-slate-100">{card.title}</span>
@@ -294,7 +294,7 @@ export function TasksPage() {
                   onChange={(v) => setParam('project', String(v))}
                 />
                 {(archived || readOnly) && (
-                  <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
+                  <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
                     {archived ? <><Archive size={12} /> Đã lưu trữ</> : <><Eye size={12} /> Chỉ xem</>}
                   </span>
                 )}

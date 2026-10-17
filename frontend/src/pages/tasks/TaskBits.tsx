@@ -72,11 +72,11 @@ export function Avatars({ people, max = 3 }: { people: TaskPerson[]; max?: numbe
           key={p.memberId}
           name={p.fullName}
           url={avatarOf(p.memberId)}
-          className="h-6 w-6 text-[11px] ring-2 ring-white dark:ring-navy-800"
+          className="h-6 w-6 text-xs ring-2 ring-white dark:ring-navy-800"
         />
       ))}
       {rest > 0 && (
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-[11px] font-bold text-slate-600 ring-2 ring-white dark:bg-navy-700 dark:text-slate-300 dark:ring-navy-800">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600 ring-2 ring-white dark:bg-navy-700 dark:text-slate-300 dark:ring-navy-800">
           +{rest}
         </span>
       )}
@@ -94,7 +94,7 @@ const DUE_TINT: Record<Exclude<DueState, null> | 'none', string> = {
 export function DueBadge({ date, state }: { date: string; state: DueState }) {
   const label = state === 'overdue' ? `Quá hạn ${shortDate(date)}` : state === 'today' ? 'Hạn hôm nay' : shortDate(date);
   return (
-    <span data-testid="task-due" data-state={state ?? 'none'} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${DUE_TINT[state ?? 'none']}`}>
+    <span data-testid="task-due" data-state={state ?? 'none'} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${DUE_TINT[state ?? 'none']}`}>
       <CalendarClock size={12} /> {label}
     </span>
   );

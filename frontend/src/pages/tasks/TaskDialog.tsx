@@ -382,7 +382,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
         <p className="flex min-w-0 flex-wrap items-center gap-2">
           {projectName && <span className="truncate text-xs font-semibold text-slate-500 dark:text-slate-400">{projectName}</span>}
           {!actor.canComment && (
-            <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
+            <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
               {actor.archived ? <><Archive size={12} /> Đã lưu trữ</> : <><Eye size={12} /> Chỉ xem</>}
             </span>
           )}

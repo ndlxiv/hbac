@@ -129,7 +129,7 @@ export function TeamsPanel() {
               <ul className="flex flex-wrap gap-2" data-testid="team-members">
                 {people.map((m) => (
                   <li key={m.memberId} className="flex items-center gap-1.5 rounded-full bg-slate-50 py-1 pl-1 pr-1.5 text-sm text-slate-700 dark:bg-navy-900/60 dark:text-slate-200">
-                    <Avatar name={m.fullName} url={m.avatarUrl} className="h-6 w-6 text-[11px]" />
+                    <Avatar name={m.fullName} url={m.avatarUrl} className="h-6 w-6 text-xs" />
                     {m.fullName}
                     {!t.archivedAt && (
                       <button type="button" onClick={() => void takeOut(t, m)} aria-label={`Bỏ ${m.fullName} khỏi ban`} className="rounded-full p-1 text-slate-500 dark:text-slate-400 hover:bg-slate-200 hover:text-slate-600 dark:hover:bg-navy-700">

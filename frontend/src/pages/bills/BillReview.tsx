@@ -106,7 +106,7 @@ export function BillReviewBody(p: Omit<BillReviewProps, 'busy' | 'onCancel' | 'o
       <div className={row}>
         <dt className={term}>Người ứng</dt>
         <dd className={`${value} flex items-center gap-2`}>
-          {p.payer && <Avatar name={p.payer.fullName} url={p.payer.avatarUrl} className="h-6 w-6 text-[11px]" />}
+          {p.payer && <Avatar name={p.payer.fullName} url={p.payer.avatarUrl} className="h-6 w-6 text-xs" />}
           <span className="truncate">{p.payer?.fullName}</span>
         </dd>
       </div>
@@ -149,7 +149,7 @@ export function BillReviewBody(p: Omit<BillReviewProps, 'busy' | 'onCancel' | 'o
         <ul className="max-h-60 divide-y divide-slate-100 overflow-y-auto dark:divide-navy-700" data-testid="bill-review-people">
           {p.people.map((x) => (
             <li key={x.memberId} className="flex items-center gap-2.5 px-4 py-2 text-sm">
-              <Avatar name={x.fullName} url={x.avatarUrl} className="h-6 w-6 text-[11px]" />
+              <Avatar name={x.fullName} url={x.avatarUrl} className="h-6 w-6 text-xs" />
               <span className="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-200">{x.fullName}</span>
               <span className="shrink-0 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatVnd(x.share)} đ</span>
             </li>

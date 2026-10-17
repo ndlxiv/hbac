@@ -102,7 +102,7 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
                 )}
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{r.fullName}</span>
                 {r.genName && (
-                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
+                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
                     {r.genName}
                   </span>
                 )}

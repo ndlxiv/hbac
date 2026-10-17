@@ -84,8 +84,8 @@ export function TemplatesPanel() {
               <p className="line-clamp-3 min-h-[3.75rem] text-xs leading-5 text-slate-500 dark:text-slate-400">{mailExcerpt(t.body, t.format, 220) || 'Chưa có nội dung.'}</p>
               {vars.length > 0 && (
                 <p className="flex flex-wrap gap-1">
-                  {vars.slice(0, 4).map((v) => <span key={v} className="rounded-full bg-brand-50 px-2 py-0.5 font-mono text-[11px] text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">{`{{${v}}}`}</span>)}
-                  {vars.length > 4 && <span className="text-[11px] text-slate-500 dark:text-slate-400">+{vars.length - 4}</span>}
+                  {vars.slice(0, 4).map((v) => <span key={v} className="rounded-full bg-brand-50 px-2 py-0.5 font-mono text-xs text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">{`{{${v}}}`}</span>)}
+                  {vars.length > 4 && <span className="text-xs text-slate-500 dark:text-slate-400">+{vars.length - 4}</span>}
                 </p>
               )}
               <button type="button" onClick={() => void use(t)} disabled={create.isPending} className={`${ui.button.secondarySm} mt-auto w-full`}>

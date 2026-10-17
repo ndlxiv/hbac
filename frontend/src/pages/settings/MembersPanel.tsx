@@ -44,21 +44,21 @@ const SORT_LABEL: Record<SortKey, string> = {
 
 function StateChip({ m }: { m: Member }) {
   const s = stateOf(m);
-  return <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold ${STATE_CHIP[s]}`}>{STATE_LABEL[s]}</span>;
+  return <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold ${STATE_CHIP[s]}`}>{STATE_LABEL[s]}</span>;
 }
 
 function RoleChips({ m, size }: { m: Member; size: number }) {
   return (
     <span className="inline-flex flex-wrap gap-1">
       {m.roles.length === 0 && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
+        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
           <User size={size} /> Thành viên
         </span>
       )}
       {m.roles.map((r) => (
         <span
           key={r.id}
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${r.isSystem ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'}`}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${r.isSystem ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'}`}
         >
           {r.isSystem ? <ShieldCheck size={size} /> : <Tag size={size} />} {r.name}
         </span>
@@ -462,7 +462,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
               </div>
               <div className="flex flex-wrap items-center gap-1">
                 <StateChip m={m} />
-                {m.teamId && <span className="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">Ban {teamName(m.teamId)}</span>}
+                {m.teamId && <span className="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">Ban {teamName(m.teamId)}</span>}
                 <RoleChips m={m} size={12} />
               </div>
             </div>

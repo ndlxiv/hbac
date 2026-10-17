@@ -75,7 +75,7 @@ function Months({ a }: { a: MemberActivity }) {
     <section className={ui.card}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className={ui.sectionTitle}>6 tháng gần nhất</p>
-        <p className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+        <p className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-brand-500" /> Tỉ lệ có mặt</span>
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-500" /> Task xong</span>
         </p>
@@ -89,7 +89,7 @@ function Months({ a }: { a: MemberActivity }) {
                 <div className="w-3 rounded-t bg-brand-500/90 sm:w-4" style={{ height: `${Math.max(m.invited ? 4 : 0, rate * 100)}%` }} />
                 <div className="w-3 rounded-t bg-emerald-500/90 sm:w-4" style={{ height: `${Math.max(m.tasksDone ? 4 : 0, (m.tasksDone / maxTasks) * 100)}%` }} />
               </div>
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{monthLabel(m.month)}</span>
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{monthLabel(m.month)}</span>
             </div>
           );
         })}

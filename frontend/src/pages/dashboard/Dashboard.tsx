@@ -93,17 +93,17 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
       {/* Four stat tiles — one row on desktop, 2x2 on mobile. */}
       <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
         <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Tổng nợ</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Tổng nợ</p>
           <p className="mt-1 text-lg font-bold text-slate-800 dark:text-slate-100">
             {data.stats.totalDebt.toLocaleString()}
           </p>
         </div>
         <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-rose-600 dark:text-rose-400">Quá hạn</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-rose-600 dark:text-rose-400">Quá hạn</p>
           <p className="mt-1 text-lg font-bold text-rose-600 dark:text-rose-400">{data.stats.overdueCount} khoản</p>
         </div>
         <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/10">
-          <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
             <TrendingUp size={13} /> Đã thu (Tháng này)
           </p>
           <p className="mt-1 text-lg font-bold text-emerald-700 dark:text-emerald-300">
@@ -111,7 +111,7 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
           </p>
         </div>
         <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-brand-700 dark:text-brand-400">
+          <p className="text-xs font-bold uppercase tracking-wide text-brand-700 dark:text-brand-400">
             Người còn nợ
           </p>
           <p className="mt-1 text-lg font-bold text-slate-800 dark:text-slate-100">{topDebtors.length}</p>
@@ -122,14 +122,14 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start [&>*]:min-w-0">
         <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:col-span-5 [&>*]:min-w-0">
           <div className="rounded-2xl border border-amber-100 bg-amber-50 p-4 dark:border-amber-500/20 dark:bg-amber-500/10">
-            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+            <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">
               <HandCoins size={13} /> Quỹ CLB cần hoàn
             </p>
             <p className="mt-1 text-lg font-bold text-amber-700 dark:text-amber-300">{data.reimburse.owed.toLocaleString('vi-VN')} đ</p>
             <p className="text-xs text-amber-700 dark:text-amber-300/70">{data.reimburse.owedCount} khoản</p>
           </div>
           <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Đã hoàn (tháng này)</p>
+            <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Đã hoàn (tháng này)</p>
             <p className="mt-1 text-lg font-bold text-slate-800 dark:text-slate-100">{data.reimburse.paidThisMonth.toLocaleString('vi-VN')} đ</p>
           </div>
         </div>

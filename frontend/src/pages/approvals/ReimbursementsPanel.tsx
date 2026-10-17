@@ -63,7 +63,7 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
                   <img src={r.qrUrl} alt={`QR chuyển khoản cho ${r.requesterName}`} loading="lazy" className="h-24 w-24 object-contain" />
                 </button>
               ) : (
-                <div className="grid h-24 w-24 shrink-0 place-items-center rounded-xl bg-slate-50 px-2 text-center text-[11px] text-slate-500 dark:text-slate-400 dark:bg-navy-900">
+                <div className="grid h-24 w-24 shrink-0 place-items-center rounded-xl bg-slate-50 px-2 text-center text-xs text-slate-500 dark:text-slate-400 dark:bg-navy-900">
                   Chưa có tài khoản ngân hàng
                 </div>
               )}

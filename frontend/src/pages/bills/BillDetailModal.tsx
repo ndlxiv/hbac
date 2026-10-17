@@ -171,11 +171,11 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
             <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Bill #{billId}</h3>
             {bill && (
               <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${chip!.cls}`}>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase ${chip!.cls}`}>
                   {chip!.label}
                 </span>
                 {bill.kind === 'reimburse' && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-bold uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
                     <HandCoins size={11} /> Hoàn ứng
                   </span>
                 )}
@@ -286,7 +286,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
               {bill.kind === 'reimburse' ? (
                 <div className="mt-4 rounded-xl border border-slate-100 p-3 text-sm dark:border-navy-700" data-testid="reimburse-box">
                   <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-slate-700 dark:text-slate-200">
-                    Quỹ CLB hoàn cho <Avatar name={bill.payerName} url={avatarOf(bill.payerId)} className="h-6 w-6 text-[11px]" />
+                    Quỹ CLB hoàn cho <Avatar name={bill.payerName} url={avatarOf(bill.payerId)} className="h-6 w-6 text-xs" />
                     <strong>{bill.payerName}</strong>: <strong className="tabular-nums">{money(bill.total)}</strong>
                   </p>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -314,7 +314,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                       <tr key={s.memberId} className="border-t border-slate-50 dark:border-navy-700/50">
                         <td className="px-3 py-2 text-slate-700 dark:text-slate-200">
                           <span className="flex items-center gap-2">
-                            <Avatar name={s.memberName} url={avatarOf(s.memberId)} className="h-6 w-6 text-[11px]" />
+                            <Avatar name={s.memberName} url={avatarOf(s.memberId)} className="h-6 w-6 text-xs" />
                             <span className="min-w-0">{s.memberName}</span>
                           </span>
                         </td>
