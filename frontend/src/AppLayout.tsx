@@ -196,7 +196,7 @@ export function AppLayout() {
           <img src="/logo/ava-white.webp" alt="HBAC" width={44} height={44} decoding="async" className="hidden h-11 w-11 max-w-none shrink-0 rounded-full dark:block" />
           <div className={`min-w-0 transition-opacity duration-200 ${narrow ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
             <p className="truncate text-base font-bold leading-tight text-slate-800 dark:text-white">HBAC Hub</p>
-            <p className="truncate text-[11px] font-medium leading-snug text-slate-500 dark:text-brand-200/80">
+            <p className="truncate text-xs font-medium leading-snug text-slate-500 dark:text-brand-200/80">
               HUST Business Analytics Club
             </p>
           </div>
@@ -211,14 +211,20 @@ export function AppLayout() {
           {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
         </button>
 
-        <nav className="flex-1 space-y-1 overflow-x-hidden px-3 py-2 [@media(max-height:700px)]:space-y-0.5">
+        {/* Narrow, the sidebar is a navigation rail (Material 3): each icon with its name under
+            it when the screen is tall enough, so a tablet that cannot hover still reads what the
+            icons mean (UX audit, 17/10/2026); a short screen keeps icons, named on hover and focus. */}
+        <nav aria-label="Menu chính" className={`flex-1 space-y-1 overflow-y-auto overflow-x-hidden py-2 [@media(max-height:700px)]:space-y-0.5 ${narrow ? 'px-1.5' : 'px-3'}`}>
           {visibleNav.map((item) => (
             <NavLink
               key={item.key}
               to={item.path}
               {...warm(item.key)}
               title={narrow ? item.label : undefined}
-              className={({ isActive }) => sidebarLinkClass(isActive)}
+              aria-label={narrow ? item.label : undefined}
+              className={({ isActive }) =>
+                `${sidebarLinkClass(isActive)} ${narrow ? 'justify-center !px-0 [@media(min-height:800px)]:flex-col [@media(min-height:800px)]:gap-1 [@media(min-height:800px)]:!py-2' : ''}`
+              }
             >
               {({ isActive }) => (
                 <>
@@ -229,9 +235,11 @@ export function AppLayout() {
                     className={isActive ? 'text-brand-700 dark:text-brand-300' : ''}
                     badge={badgeFor(item.key)}
                   />
-                  <span className={`whitespace-nowrap transition-opacity duration-200 ${narrow ? 'opacity-0' : 'opacity-100'}`}>
-                    {item.label}
-                  </span>
+                  {narrow ? (
+                    <span className="hidden max-w-full truncate text-xs leading-tight [@media(min-height:800px)]:block">{item.short ?? item.label}</span>
+                  ) : (
+                    <span className="whitespace-nowrap">{item.label}</span>
+                  )}
                 </>
               )}
             </NavLink>
@@ -264,7 +272,7 @@ export function AppLayout() {
                 )}
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold text-slate-700 dark:text-slate-100">{auth.member.fullName}</p>
-                  <p className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400" title={auth.member.roles?.map((r) => r.name).join(', ')}>
+                  <p className="truncate text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400" title={auth.member.roles?.map((r) => r.name).join(', ')}>
                     {roleLabel}
                     {(auth.member.roles?.length ?? 0) > 1 && ` +${auth.member.roles.length - 1}`}
                   </p>
@@ -313,7 +321,9 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main id="main" ref={mainRef} tabIndex={-1} className={`flex-1 overflow-y-auto focus:outline-none ${actionScreen ? '' : 'pb-28 md:pb-10'}`}>
+        {/* The scrollbar's room is kept from the start: content arriving and making the page scroll
+            no longer pushes everything sideways (CLS 0.1–0.15 on several screens, 17/10/2026). */}
+        <main id="main" ref={mainRef} tabIndex={-1} className={`flex-1 overflow-y-auto [scrollbar-gutter:stable] focus:outline-none ${actionScreen ? '' : 'pb-28 md:pb-10'}`}>
           {/* key on the path so the fade replays on navigation. */}
           <div key={location.pathname} className={`tab-fade mx-auto w-full px-4 py-4 md:py-6 ${fullWidth ? 'md:px-6' : 'max-w-screen-2xl md:px-8'}`}>
             <PageTitleContext.Provider value={activeLabel}>
@@ -329,21 +339,27 @@ export function AppLayout() {
         <div className="relative flex h-16 items-stretch justify-around px-2">
           {mobileBar.map((item) =>
             item.key === 'create' ? (
-              <div key={item.key} className="relative -top-6 flex flex-1 justify-center">
-                <NavLink
-                  to={item.path}
-                  aria-label="Tạo bill"
-                  className={({ isActive }) =>
-                    `flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-transform active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-                      isActive
-                        ? 'bg-brand-900 ring-4 ring-brand-100 dark:ring-brand-500/30'
-                        : 'bg-brand-700 shadow-brand-300 dark:shadow-brand-900'
-                    }`
-                  }
-                >
-                  <Plus size={28} color="white" strokeWidth={3} />
-                </NavLink>
-              </div>
+              // The middle button says what it does in words too, like the four around it (UX audit, 17/10/2026).
+              <NavLink
+                key={item.key}
+                to={item.path}
+                className={({ isActive }) =>
+                  `group flex flex-1 flex-col items-center justify-end gap-1 pb-1.5 focus-visible:outline-none ${isActive ? 'text-brand-700 dark:text-brand-400' : 'text-slate-600 dark:text-slate-400'}`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <span
+                      className={`-mt-8 flex h-14 w-14 items-center justify-center rounded-full shadow-lg transition-transform group-active:scale-90 group-focus-visible:ring-2 group-focus-visible:ring-brand-600 group-focus-visible:ring-offset-2 dark:group-focus-visible:ring-brand-400 dark:group-focus-visible:ring-offset-navy-900 ${
+                        isActive ? 'bg-brand-900 ring-4 ring-brand-100 dark:ring-brand-500/30' : 'bg-brand-700 shadow-brand-300 dark:shadow-brand-900'
+                      }`}
+                    >
+                      <Plus size={28} color="white" strokeWidth={3} aria-hidden />
+                    </span>
+                    <span className="text-xs font-semibold">{item.label}</span>
+                  </>
+                )}
+              </NavLink>
             ) : (
               <NavLink
                 key={item.key}
@@ -358,7 +374,7 @@ export function AppLayout() {
                 {({ isActive }) => (
                   <>
                     <NavIcon icon={item.icon} size={24} strokeWidth={isActive ? 2.5 : 2} badge={badgeFor(item.key)} />
-                    <span className="text-[11px] font-semibold">{item.label}</span>
+                    <span className="text-xs font-semibold">{item.label}</span>
                   </>
                 )}
               </NavLink>
@@ -399,7 +415,7 @@ export function AppLayout() {
             <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 px-2 pt-2 dark:border-navy-700">
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-slate-700 dark:text-slate-100">{auth.member.fullName}</p>
-                <p className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{roleLabel}</p>
+                <p className="truncate text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{roleLabel}</p>
               </div>
               <button
                 onClick={auth.logout}
