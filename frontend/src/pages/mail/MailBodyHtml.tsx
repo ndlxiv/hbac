@@ -142,7 +142,8 @@ export const HtmlBodyEditor = forwardRef<BodyEditorHandle, {
             </button>
           ))}
         </div>
-        {mode === 'visual' && <div className="ml-auto">{widthSwitch}</div>}
+        {/* A phone is already a phone's width: the switch is for computers. */}
+        {mode === 'visual' && <div className="ml-auto hidden sm:block">{widthSwitch}</div>}
         {!disabled && mode === 'code' && (
           <>
             <button type="button" onClick={() => file.current?.click()} className={ui.button.secondarySm}>
