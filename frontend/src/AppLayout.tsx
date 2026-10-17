@@ -213,8 +213,9 @@ export function AppLayout() {
 
         {/* Narrow, the sidebar is a navigation rail (Material 3): each icon with its name under
             it when the screen is tall enough, so a tablet that cannot hover still reads what the
-            icons mean (UX audit, 17/10/2026); a short screen keeps icons, named on hover and focus. */}
-        <nav aria-label="Menu chính" className={`flex-1 space-y-1 overflow-y-auto overflow-x-hidden py-2 [@media(max-height:700px)]:space-y-0.5 ${narrow ? 'px-1.5' : 'px-3'}`}>
+            icons mean (UX audit, 17/10/2026); 13 items fit from 760 px of height (a tablet held
+            sideways); a shorter screen keeps icons, named on hover and focus. */}
+        <nav aria-label="Menu chính" className={`flex-1 overflow-y-auto overflow-x-hidden [@media(max-height:700px)]:space-y-0.5 ${narrow ? 'space-y-0.5 px-1.5 py-0.5' : 'space-y-1 px-3 py-2'}`}>
           {visibleNav.map((item) => (
             <NavLink
               key={item.key}
@@ -223,7 +224,7 @@ export function AppLayout() {
               title={narrow ? item.label : undefined}
               aria-label={narrow ? item.label : undefined}
               className={({ isActive }) =>
-                `${sidebarLinkClass(isActive)} ${narrow ? 'justify-center !px-0 [@media(min-height:800px)]:flex-col [@media(min-height:800px)]:gap-1 [@media(min-height:800px)]:!py-2' : ''}`
+                `${sidebarLinkClass(isActive)} ${narrow ? 'justify-center !px-0 [@media(min-height:760px)]:flex-col [@media(min-height:760px)]:gap-0.5 [@media(min-height:760px)]:!py-1.5' : ''}`
               }
             >
               {({ isActive }) => (
@@ -236,7 +237,7 @@ export function AppLayout() {
                     badge={badgeFor(item.key)}
                   />
                   {narrow ? (
-                    <span className="hidden max-w-full truncate text-xs leading-tight [@media(min-height:800px)]:block">{item.short ?? item.label}</span>
+                    <span className="hidden max-w-full truncate text-xs leading-none [@media(min-height:760px)]:block">{item.short ?? item.label}</span>
                   ) : (
                     <span className="whitespace-nowrap">{item.label}</span>
                   )}
