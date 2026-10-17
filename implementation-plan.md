@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan BB:** Tạo bill theo từng bước ở mọi màn hình (cả máy tính): làm xong bước này mới hiện bước sau, thay vì mọi thứ trên một màn (yêu cầu 17/10/2026, CHỜ DUYỆT)
 - **Plan BA:** Soát và sửa UI/UX mọi màn theo chuẩn hiện hành (WCAG 2.2 AA, các design system lớn); Cài đặt chia nhóm, menu dọc trên máy tính, danh sách từng mục trên điện thoại (yêu cầu 17/10/2026 qua /goal, ĐÃ LÀM 19 mục, mỗi mục một commit, nhánh `feat/ux-audit`, lên staging; axe không còn lỗi, không tràn ngang, không vùng chạm hỏng, CLS dưới 0,1 trên 39 màn thành viên ở 5 khổ)
 - **Plan AZ:** Gửi mail chỉ còn HTML, đợt gửi đi từ mẫu đã dựng, sửa nhanh ngay trên mail khi soạn (yêu cầu 17/10/2026, anh duyệt cả hai đề xuất, ĐÃ LÀM cả 4 mục, mỗi mục một commit, nhánh `feat/mail-html-only`, migration 0036)
 - **Plan AY:** Mẫu mail và đợt gửi soạn bằng HTML tự do, không bị gò vào khung Markdown hiện tại (yêu cầu 16/10/2026, HTML là mặc định ở màn Gửi mail; anh duyệt, ĐÃ LÀM, nhánh `feat/mail-html`, migration 0035)
@@ -91,6 +92,47 @@ Anh giao 17/10/2026 qua /goal: một agent độc lập soát UI/UX mọi màn t
 Ngân sách trang đầu nâng từ 139 lên 141 KB gz (thêm 1,6 KB, ghi ở `docs/performance.md`). Quy ước mới ở `.claude/rules/ui-conventions.md` mục Accessibility.
 
 Cả 45 phát hiện của bản soát đã được xử lý (mục 1–19).
+
+---
+
+
+# Plan BB: Tạo bill theo từng bước, làm xong bước này mới hiện bước sau (CHỜ DUYỆT)
+
+Anh yêu cầu 17/10/2026: thiết kế màn Tạo bill thành các bước, thực hiện xong từng bước mới hiện phần tiếp theo, thay vì để tất cả trên một màn hình như hiện tại.
+
+## Hiện trạng (Plan AX, 02/10/2026)
+
+- **Máy tính (từ lg):** một màn. Chọn loại bill (2 thẻ), rồi cùng lúc hiện "Khoản chi" (số tiền, nội dung, người ứng, ngày, gắn sự kiện/dự án, hoá đơn), "Chia cho ai" (danh sách người, cách chia), cột Tóm tắt bên phải (từ xl) và nút Tạo bill mở hộp xem lại.
+- **Điện thoại, máy tính bảng (dưới lg):** đã đi từng bước (Khoản chi → Chia cho ai → Xem lại, bước nằm trên địa chỉ `?step=`), nhưng mỗi bước vẫn dồn nhiều ô; bước sau chỉ hiện khi bấm Tiếp.
+- Cả hai cách cùng dùng một bộ quy tắc (`bill-steps.ts`, `schema.ts`) và nháp giữ trong tab (`bill-draft.ts`).
+
+## Làm gì (mỗi mục một commit)
+
+1. **Một kiểu từng bước cho mọi màn hình** (bỏ bố cục một màn của máy tính), theo mẫu "vertical stepper" của Material 3 và trang thanh toán của Shopify/Stripe:
+   - Các bước xếp dọc trong một cột đọc được (768 px, `ui.page.read`). Chỉ **bước đang làm mở ra**; bước **đã xong thu lại thành một dòng tóm tắt** (ví dụ "350.000 đ · Tiền sân · 17/10") có nút **Sửa**; bước **chưa tới hiện tên mờ, khoá**, để người tạo biết còn gì phía trước.
+   - Mỗi bước có nút **Tiếp** ở cuối: bấm thì kiểm tra bước đó (báo lỗi ngay dưới ô sai), đạt thì thu bước lại và mở bước sau, cuộn tới và đặt focus vào ô đầu tiên của bước mới.
+   - Bước nằm trên địa chỉ (`?step=`) ở mọi màn hình: nút Back của trình duyệt và điện thoại quay về bước trước; mở một bước chưa tới được thì về bước đầu còn thiếu và nói vì sao (như hiện nay).
+2. **Các bước, mỗi bước một việc:**
+   1. **Loại bill:** chia cho thành viên, hay quỹ CLB hoàn lại. Bấm một thẻ là sang bước sau luôn.
+   2. **Khoản chi:** số tiền, nội dung, ngày chi.
+   3. **Người ứng tiền:** chọn người (danh sách có ảnh, tìm không dấu; ai thiếu tài khoản ngân hàng thì mờ kèm lý do).
+   4. **Chia cho ai** (chỉ bill chia; hoàn ứng bỏ qua): chọn người, "Cả ban …", chia đều hay tuỳ chỉnh, "Chia nốt".
+   5. **Thêm (không bắt buộc):** gắn sự kiện hoặc dự án, ảnh hoá đơn, gửi email thông báo. Có nút **Bỏ qua**.
+   6. **Xem lại và tạo:** bản đọc lại đầy đủ (`BillReviewBody`), nút **Tạo bill**. Không còn hộp xem lại bật lên riêng.
+3. **Sửa một bước đã xong:** bấm Sửa mở lại bước đó, các bước sau thu lại nhưng giữ giá trị. Nếu sửa làm bước sau không còn đúng (đổi số tiền khi đang chia tuỳ chỉnh, đổi người ứng khi người đó đang nằm trong danh sách chia…), bước đó được đánh dấu **"Cần xem lại"** và phải bấm Tiếp lại khi tới nó.
+4. **Tóm tắt luôn thấy:** máy tính từ xl giữ cột Tóm tắt bên phải (số tiền, người ứng, số người, mỗi người trả), cập nhật theo từng bước; dưới xl là một dòng tóm tắt ở thanh dưới, cạnh nút Tiếp.
+5. **Bàn phím và trình đọc màn hình:** dòng tiêu đề mỗi bước là nút (`aria-expanded`, `aria-current="step"` cho bước đang làm); Enter trong ô cuối của bước bằng bấm Tiếp; khi mở bước mới có một dòng thông báo cho trình đọc màn hình ("Bước 3 trên 6: Người ứng tiền").
+
+## Cần anh chốt
+
+- **Bước đã xong:** em đề xuất **thu lại thành một dòng tóm tắt có nút Sửa** (gọn, nhìn vào biết ngay đã nhập gì). Hoặc: giữ nguyên mở phía trên, bước mới hiện bên dưới (trang dài dần).
+- **Chia nhỏ:** em đề xuất **6 bước như trên** (mỗi bước một việc, "Người ứng tiền" và "Thêm" thành bước riêng). Hoặc: 4 bước (Loại → Khoản chi gồm cả người ứng và phần thêm → Chia cho ai → Xem lại).
+- **Hộp xem lại bật lên của máy tính:** em đề xuất **bỏ**, vì bước Xem lại đã là bản đọc lại. Hoặc: giữ hộp xác nhận cuối.
+
+## Kiểm tra
+
+- Test thuần cho thứ tự bước, bước nào tới được, bước nào cần xem lại sau khi sửa (`bill-steps.ts`).
+- Playwright local rồi staging, điện thoại 390 px và máy tính 1366/1920: đi hết các bước của bill chia và bill hoàn ứng; nút Back; mở `?step=` chưa tới; sửa một bước đã xong làm bước sau "Cần xem lại"; nháp còn sau khi tải lại trang; chỉ dùng bàn phím; bài soát UI/UX (axe, tràn ngang, vùng chạm, nhảy bố cục) cho màn này.
 
 ---
 
