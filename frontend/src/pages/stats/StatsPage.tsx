@@ -35,13 +35,12 @@ export function StatsPage() {
 
   return (
     <div className={`${ui.page.manage} space-y-4`} data-testid="stats-page">
-      <PageHeader
-        icon={PieChart}
-        title="Thống kê"
-        actions={tabs.length > 1 && (
+      {/* The tabs at the left, where the eye starts (as drawn, Plan BD). */}
+      <PageHeader icon={PieChart} title="Thống kê">
+        {tabs.length > 1 && (
           <Tabs label="Thống kê" items={tabs} value={tab} onChange={(k) => setParams(k === 'members' ? {} : { tab: k }, { replace: true })} />
         )}
-      />
+      </PageHeader>
 
       {tab === 'fund' ? (
         <Suspense fallback={<Spinner />}>

@@ -1,10 +1,12 @@
 import { friendlyError } from '@hbac/contract';
-import { AlertTriangle, Bell, FileText, HandCoins, Loader2, PartyPopper, PieChart, RefreshCw, Tag, TrendingUp } from 'lucide-react';
+import { AlertTriangle, Bell, FileText, HandCoins, Loader2, PartyPopper, PieChart, RefreshCw, Tag } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AgingChart } from '../../components/charts/AgingChart';
 import { MonthlyTrendChart } from '../../components/charts/MonthlyTrendChart';
 import { TopDebtorsChart } from '../../components/charts/TopDebtorsChart';
 import * as ui from '../../components/ui/styles';
+import { StatCard } from '../../components/ui/StatCard';
+import { formatCurrency } from '../../lib/format';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -88,32 +90,12 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
     <div className={`${ui.page.manage} space-y-5`}>
       {header}
 
-      {/* Four stat tiles — one row on desktop, 2x2 on mobile. */}
+      {/* Four figures (as drawn, Plan BD): one row on a computer, 2x2 on a phone. */}
       <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
-        <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Tổng nợ</p>
-          <p className="mt-1 text-lg font-bold text-slate-800 dark:text-slate-100">
-            {data.stats.totalDebt.toLocaleString()}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <p className="text-xs font-bold uppercase tracking-wide text-rose-600 dark:text-rose-400">Quá hạn</p>
-          <p className="mt-1 text-lg font-bold text-rose-600 dark:text-rose-400">{data.stats.overdueCount} khoản</p>
-        </div>
-        <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 dark:border-emerald-500/20 dark:bg-emerald-500/10">
-          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-            <TrendingUp size={13} /> Đã thu (Tháng này)
-          </p>
-          <p className="mt-1 text-lg font-bold text-emerald-700 dark:text-emerald-300">
-            {data.stats.paidAmount.toLocaleString()} đ
-          </p>
-        </div>
-        <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-          <p className="text-xs font-bold uppercase tracking-wide text-brand-700 dark:text-brand-400">
-            Người còn nợ
-          </p>
-          <p className="mt-1 text-lg font-bold text-slate-800 dark:text-slate-100">{topDebtors.length}</p>
-        </div>
+        <StatCard label="Tổng nợ" value={formatCurrency(data.stats.totalDebt)} sub={`${topDebtors.length} người còn nợ`} />
+        <StatCard label="Quá hạn" value={`${data.stats.overdueCount} khoản`} tone={data.stats.overdueCount ? 'danger' : 'plain'} sub="quá ngưỡng nhắc nợ" />
+        <StatCard label="Đã thu tháng này" value={formatCurrency(data.stats.paidAmount)} tone="success" />
+        <StatCard label="Người còn nợ" value={topDebtors.length} />
       </div>
 
       {/* The club fund (reimbursements) and money per event or project (Plan R). */}
@@ -123,12 +105,12 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
             <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">
               <HandCoins size={13} /> Quỹ CLB cần hoàn
             </p>
-            <p className="mt-1 text-lg font-bold text-amber-700 dark:text-amber-300">{data.reimburse.owed.toLocaleString('vi-VN')} đ</p>
+            <p className="mt-1 text-lg font-bold text-amber-700 dark:text-amber-300">{formatCurrency(data.reimburse.owed)}</p>
             <p className="text-xs text-amber-700 dark:text-amber-300/70">{data.reimburse.owedCount} khoản</p>
           </div>
           <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
             <p className="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Đã hoàn (tháng này)</p>
-            <p className="mt-1 text-lg font-bold text-slate-800 dark:text-slate-100">{data.reimburse.paidThisMonth.toLocaleString('vi-VN')} đ</p>
+            <p className="mt-1 text-lg font-bold text-slate-800 dark:text-slate-100">{formatCurrency(data.reimburse.paidThisMonth)}</p>
           </div>
         </div>
         <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm lg:col-span-7 dark:border-navy-700 dark:bg-navy-800" data-testid="by-tag">
@@ -145,7 +127,7 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
                     <span className="min-w-0 truncate font-semibold text-slate-700 dark:text-slate-200">
                       {t.name} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">· {t.kind === 'event' ? 'sự kiện' : 'dự án'}, {t.bills} khoản</span>
                     </span>
-                    <span className="shrink-0 font-bold tabular-nums text-slate-800 dark:text-slate-100">{t.total.toLocaleString('vi-VN')} đ</span>
+                    <span className="shrink-0 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(t.total)}</span>
                   </div>
                   <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700">
                     <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.max(3, (t.total / data.byTag[0]!.total) * 100)}%` }} />

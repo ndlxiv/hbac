@@ -1,6 +1,6 @@
 import type { AttendanceStats, TaskStats } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { monthLabel, onTimeRate, pct, rateTone, sortRows } from './activity-format';
+import { clubSummary, monthLabel, onTimeRate, pct, rateTone, sortRows } from './activity-format';
 
 const att = (rate: number | null): AttendanceStats => ({ invited: 0, present: 0, late: 0, absent: 0, rate });
 const tasks = (done: number, doneWithDue = 0, doneOnTime = 0, overdue = 0): TaskStats => ({
@@ -30,5 +30,27 @@ describe('club table sorting', () => {
   it('sorts names the Vietnamese way', () => {
     expect(sortRows(rows, 'name', false).map((r) => r.fullName)).toEqual(['An', 'Bình', 'Cường']);
     expect(sortRows(rows, 'tasksDone', true).map((r) => r.fullName)).toEqual(['An', 'Bình', 'Cường']);
+  });
+});
+
+describe('clubSummary', () => {
+  const a = (present: number, late: number, invited: number) => ({ invited, present, late, absent: invited - present - late, rate: invited ? (present + late) / invited : null });
+  const t = (doneWithDue: number, doneOnTime: number, overdue: number) => ({ assigned: 0, done: doneWithDue, doneWithDue, doneOnTime, open: 0, overdue, projects: 0 });
+  it('pools attendance, meetings and tasks over the rows', () => {
+    const s = clubSummary([
+      { attendance: a(8, 1, 10), meetings: a(4, 0, 4), tasks: t(4, 3, 1) },
+      { attendance: a(1, 0, 2), meetings: a(0, 0, 0), tasks: t(0, 0, 2) },
+    ]);
+    expect(s.attendance).toBeCloseTo(10 / 12);
+    expect(s.invited).toBe(12);
+    expect(s.meetings).toBe(1);
+    expect(s.onTime).toBe(0.75);
+    expect(s.overdue).toBe(3);
+  });
+  it('says nothing to count as null', () => {
+    const s = clubSummary([]);
+    expect(s.attendance).toBeNull();
+    expect(s.onTime).toBeNull();
+    expect(s.overdue).toBe(0);
   });
 });

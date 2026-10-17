@@ -59,3 +59,27 @@ export function sortRows<T extends Sortable>(rows: readonly T[], key: SortKey, d
     return desc ? -c : c;
   });
 }
+
+/**
+ * The club in four figures, over the rows on screen (Plan BD, above the table): attendance
+ * pooled (everyone's present + late over everyone's invitations, so one person invited once
+ * weighs as little as that), meetings the same, tasks finished on time over those finished with
+ * a deadline, and tasks still open past their deadline.
+ */
+export function clubSummary(rows: ReadonlyArray<Pick<Sortable, 'attendance' | 'meetings' | 'tasks'>>) {
+  const sum = (f: (r: (typeof rows)[number]) => number) => rows.reduce((s, r) => s + f(r), 0);
+  const rate = (came: number, of: number) => (of ? came / of : null);
+  const invited = sum((r) => r.attendance.invited);
+  const meetings = sum((r) => r.meetings.invited);
+  const withDue = sum((r) => r.tasks.doneWithDue);
+  return {
+    attendance: rate(sum((r) => r.attendance.present + r.attendance.late), invited),
+    invited,
+    meetings: rate(sum((r) => r.meetings.present + r.meetings.late), meetings),
+    meetingsInvited: meetings,
+    onTime: rate(sum((r) => r.tasks.doneOnTime), withDue),
+    onTimeOf: withDue,
+    onTimeDone: sum((r) => r.tasks.doneOnTime),
+    overdue: sum((r) => r.tasks.overdue),
+  };
+}

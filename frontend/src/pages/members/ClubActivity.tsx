@@ -6,7 +6,8 @@ import * as ui from '../../components/ui/styles';
 import { dateStamp, downloadCsv } from '../../lib/csv';
 import { Avatar } from '../../components/ui/Avatar';
 import { useAppData, useAvatarOf, useClubActivity, useTeamActivity } from '../../services/queries';
-import { onTimeRate, pct, rateTone, sortRows, vnd, type SortKey } from './activity-format';
+import { clubSummary, onTimeRate, pct, rateTone, sortRows, vnd, type SortKey } from './activity-format';
+import { StatCard } from '../../components/ui/StatCard';
 import { PeriodPicker } from './ActivityPanel';
 import { Spinner } from '../../components/ui/Spinner';
 
@@ -45,6 +46,7 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
     const picked = (data ?? []).filter((r) => team === 'all' || (team === 'none' ? r.teamId === null : String(r.teamId) === team));
     return sortRows(picked, sort.key, sort.desc);
   }, [data, sort, team]);
+  const summary = useMemo(() => clubSummary(rows), [rows]);
 
   const exportCsv = () =>
     downloadCsv(`hoat-dong-${period}-${dateStamp()}.csv`, [
@@ -74,6 +76,13 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
         <button onClick={exportCsv} disabled={!rows.length} className={ui.button.secondarySm}>
           <Download size={15} /> Xuất CSV
         </button>
+      </div>
+      {/* The club in four figures, over the rows on screen (as drawn, Plan BD). */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="club-summary">
+        <StatCard label="Có mặt trung bình" value={isPending ? '…' : pct(summary.attendance)} sub={`${rows.length} thành viên`} />
+        <StatCard label="Họp" value={isPending ? '…' : pct(summary.meetings)} sub={`${summary.meetingsInvited} lượt được mời`} />
+        <StatCard label="Task xong đúng hạn" value={isPending ? '…' : pct(summary.onTime)} sub={`${summary.onTimeDone} trên ${summary.onTimeOf} task có hạn`} />
+        <StatCard label="Task quá hạn" value={isPending ? '…' : summary.overdue} sub="chưa xong, đã quá hạn" tone={summary.overdue ? 'danger' : 'plain'} />
       </div>
       {isPending ? (
         <Spinner />
@@ -134,10 +143,10 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
         </div>
         <div className={`${ui.card} !p-0 hidden overflow-x-auto sm:block`}>
           <table className="w-full min-w-[640px] text-sm">
-            <thead className="border-b border-slate-100 text-left text-xs text-slate-500 dark:text-slate-400 dark:border-navy-700">
+            <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
               <tr>
                 {COLUMNS.map((c) => (
-                  <th key={c.key} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined} className={`whitespace-nowrap px-3 py-2.5 font-semibold ${c.right ? 'text-right' : ''}`}>
+                  <th key={c.key} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined} className={`whitespace-nowrap px-3 py-2.5 font-bold ${c.right ? 'text-right' : ''}`}>
                     <button
                       type="button"
                       onClick={() => setSort((s) => ({ key: c.key, desc: s.key === c.key ? !s.desc : c.key !== 'name' }))}
@@ -153,7 +162,7 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
             <tbody className="tabular-nums">
               {rows.map((r) => (
                 <tr key={r.memberId} className="border-b border-slate-50 last:border-0 hover:bg-slate-50 dark:border-navy-700/50 dark:hover:bg-navy-700/40">
-                  <td className="px-3 py-2">
+                  <td className="px-3 py-2.5">
                     <span className="flex items-center gap-2">
                       <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-7 w-7 text-xs" />
                       <span className="min-w-0">
@@ -164,8 +173,16 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
                       </span>
                     </span>
                   </td>
-                  <td className={`px-3 py-2 text-right font-semibold ${TONE[rateTone(r.attendance.rate)]}`} title={`${r.attendance.present + r.attendance.late}/${r.attendance.invited}`}>
-                    {pct(r.attendance.rate)}
+                  <td className="px-3 py-2" title={`${r.attendance.present + r.attendance.late}/${r.attendance.invited}`}>
+                    {/* The rate with its bar (as drawn): green from 80%. */}
+                    <span className="flex items-center justify-end gap-2">
+                      {r.attendance.rate !== null && (
+                        <span aria-hidden className="hidden h-2 w-20 overflow-hidden rounded-full bg-slate-100 lg:block dark:bg-navy-700">
+                          <span className={`block h-full rounded-full ${r.attendance.rate >= 0.8 ? 'bg-emerald-500' : 'bg-brand-600'}`} style={{ width: `${Math.round(r.attendance.rate * 100)}%` }} />
+                        </span>
+                      )}
+                      <span className={`w-10 text-right font-semibold ${TONE[rateTone(r.attendance.rate)]}`}>{pct(r.attendance.rate)}</span>
+                    </span>
                   </td>
                   <td className={`px-3 py-2 text-right ${TONE[rateTone(r.meetings.rate)]}`}>{pct(r.meetings.rate)}</td>
                   <td className="px-3 py-2 text-right text-slate-700 dark:text-slate-200">{r.tasks.done}/{r.tasks.assigned}</td>

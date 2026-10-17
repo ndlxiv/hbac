@@ -18,7 +18,8 @@ const TONE: Record<ReturnType<typeof rateTone>, string> = {
 /** Period chips, shared by the member panel and the club table. */
 export function PeriodPicker({ value, onChange }: { value: ActivityPeriod; onChange: (p: ActivityPeriod) => void }) {
   return (
-    <div role="radiogroup" aria-label="Khoảng thời gian" className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
+    // A segmented bar, as the app's tabs (Plan BD).
+    <div role="radiogroup" aria-label="Khoảng thời gian" className="no-scrollbar flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800">
       {PERIODS.map((p) => (
         <button
           key={p}
@@ -26,8 +27,8 @@ export function PeriodPicker({ value, onChange }: { value: ActivityPeriod; onCha
           role="radio"
           aria-checked={value === p}
           onClick={() => onChange(p)}
-          className={`min-h-9 shrink-0 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-            value === p ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
+          className={`min-h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+            value === p ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
           }`}
         >
           {ACTIVITY_PERIOD_LABEL[p]}
