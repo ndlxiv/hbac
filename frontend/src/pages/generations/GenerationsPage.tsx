@@ -52,7 +52,7 @@ export function GenerationsPage() {
           </p>
           <Link
             to={paths.handover}
-            className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 dark:bg-brand-600 dark:text-white dark:hover:bg-brand-500"
+            className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 dark:bg-brand-700 dark:text-white dark:hover:bg-brand-800"
           >
             Chuyển sang gen mới <ArrowRight size={16} />
           </Link>
