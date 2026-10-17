@@ -179,12 +179,7 @@ export function AppLayout() {
         <div className={`flex h-16 shrink-0 items-center gap-2.5 overflow-hidden border-b border-slate-100 dark:border-navy-800 ${collapsed ? 'justify-center px-0' : 'px-4'}`}>
           <img src="/logo/ava.webp" alt="HBAC" width={32} height={32} decoding="async" className="h-8 w-8 max-w-none shrink-0 rounded-full dark:hidden" />
           <img src="/logo/ava-white.webp" alt="HBAC" width={32} height={32} decoding="async" className="hidden h-8 w-8 max-w-none shrink-0 rounded-full dark:block" />
-          {!collapsed && (
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold leading-tight text-slate-800 dark:text-white">HBAC Hub</p>
-              <p className="truncate text-xs leading-snug text-slate-500 dark:text-slate-400">HUST Business Analytics Club</p>
-            </div>
-          )}
+          {!collapsed && <p className="truncate text-[17px] font-extrabold tracking-tight text-slate-900 dark:text-white">HBAC Hub</p>}
         </div>
 
         <nav aria-label="Menu chính" className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-3" onScroll={() => setTip(null)}>
@@ -196,7 +191,7 @@ export function AppLayout() {
                 {collapsed ? (
                   gi > 0 && <div aria-hidden className="mx-2 mb-3 border-t border-slate-100 dark:border-navy-800 [@media(max-height:700px)]:mb-2" />
                 ) : (
-                  <p className="px-3 pb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">{g.label}</p>
+                  <p className="px-3 pb-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{g.label}</p>
                 )}
                 <ul className="space-y-0.5">
                   {items.map((item) => (
@@ -221,8 +216,15 @@ export function AppLayout() {
                       >
                         {({ isActive }) => (
                           <>
-                            <NavIcon icon={item.icon} size={18} strokeWidth={isActive ? 2.4 : 2} badge={badgeFor(item.key)} />
-                            {!collapsed && <span className="min-w-0 truncate">{item.label}</span>}
+                            {/* Folded, a dot on the icon; open, the count at the end of the row (canvas, 17/10/2026). */}
+                            <NavIcon icon={item.icon} size={18} strokeWidth={isActive ? 2.4 : 2} badge={collapsed ? badgeFor(item.key) : 0} />
+                            {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+                            {!collapsed && badgeFor(item.key) > 0 && (
+                              <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-600 px-1.5 text-xs font-bold tabular-nums leading-none text-white">
+                                {badgeFor(item.key) > 99 ? '99+' : badgeFor(item.key)}
+                                <span className="sr-only"> cần xem</span>
+                              </span>
+                            )}
                           </>
                         )}
                       </NavLink>
