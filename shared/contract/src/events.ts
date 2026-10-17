@@ -30,6 +30,8 @@ export interface ClubEvent extends EventInput {
   /** e.g. "Cả CLB", "Vai trò: Thủ quỹ". */
   audienceLabel: string;
   checkedInCount: number;
+  /** How many current members its audience reaches (Plan BF: "37/42"). */
+  invitedCount: number;
   /** The presentation screen is open right now (its QR works). */
   live: boolean;
   createdByName: string;
@@ -96,6 +98,9 @@ export interface CheckInResult {
   eventTitle: string;
   checkedInAt: string;
   late: boolean;
+  /** The event's start (wall clock) and late mark, for "Muộn sau 14:15" (Plan BF). */
+  startsAt: string;
+  lateMinutes: number;
   /** Already checked in before this scan: nothing changed. */
   already: boolean;
 }

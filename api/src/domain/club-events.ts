@@ -25,7 +25,7 @@ import { audienceLabel } from './inbox';
 
 const iso = (utc: string) => vnIso(utc);
 
-function toEvent(r: EventRow, roles: Array<{ id: number; name: string }>, teams: Array<{ id: number; name: string }>): ClubEvent {
+function toEvent(r: EventRow, roles: Array<{ id: number; name: string }>, teams: Array<{ id: number; name: string }>, invited: number): ClubEvent {
   const audience = JSON.parse(r.audience) as Audience;
   return {
     id: r.id,
@@ -37,6 +37,7 @@ function toEvent(r: EventRow, roles: Array<{ id: number; name: string }>, teams:
     audience,
     audienceLabel: audienceLabel(audience, roles, teams),
     checkedInCount: r.checked_in_count,
+    invitedCount: invited,
     live: r.present_code !== null,
     createdByName: r.created_by_name,
   };
@@ -48,14 +49,23 @@ async function mustGet(env: Env, id: number): Promise<EventRow> {
   return row;
 }
 
+/** How many each audience reaches, each different audience resolved once (most events share "Cả CLB"). */
+async function reach(env: Env, rows: EventRow[]): Promise<Map<string, number>> {
+  const audiences = [...new Set(rows.map((r) => r.audience))];
+  const counts = await Promise.all(audiences.map(async (a) => [a, (await resolveAudience(env.DB, JSON.parse(a) as Audience)).length] as const));
+  return new Map(counts);
+}
+
 export async function listEvents(env: Env): Promise<ClubEvent[]> {
   const [rows, roles, teams] = await Promise.all([listEventRows(env.DB), listRoleSummaries(env.DB), listTeams(env.DB)]);
-  return rows.map((r) => toEvent(r, roles, teams));
+  const invited = await reach(env, rows);
+  return rows.map((r) => toEvent(r, roles, teams, invited.get(r.audience) ?? 0));
 }
 
 async function one(env: Env, id: number): Promise<ClubEvent> {
   const [row, roles, teams] = await Promise.all([mustGet(env, id), listRoleSummaries(env.DB), listTeams(env.DB)]);
-  return toEvent(row, roles, teams);
+  const invited = await reach(env, [row]);
+  return toEvent(row, roles, teams, invited.get(row.audience) ?? 0);
 }
 
 export async function createEvent(env: Env, me: Me, raw: unknown): Promise<ClubEvent> {
@@ -82,13 +92,14 @@ export async function deleteEvent(env: Env, me: Me, id: number): Promise<Ok> {
 /** The report: everyone expected, plus anyone checked in who has since left the audience. */
 export async function getEvent(env: Env, id: number): Promise<EventDetail> {
   const [row, roles, teams] = await Promise.all([mustGet(env, id), listRoleSummaries(env.DB), listTeams(env.DB)]);
-  const event = toEvent(row, roles, teams);
+  const audience = JSON.parse(row.audience) as Audience;
   const [expected, checkins, people, liveOn] = await Promise.all([
-    resolveAudience(env.DB, event.audience),
+    resolveAudience(env.DB, audience),
     listCheckins(env.DB, id),
     memberDirectory(env.DB),
     liveEnabled(env),
   ]);
+  const event = toEvent(row, roles, teams, expected.length);
   const byMember = new Map(checkins.map((c) => [c.member_id, c]));
   const ids = [...new Set([...expected, ...checkins.map((c) => c.member_id)])];
   const rows: AttendanceRow[] = ids.map((mid) => {
@@ -181,6 +192,8 @@ export async function checkIn(env: Env, me: Me, id: number, code: unknown): Prom
     eventTitle: row.title,
     checkedInAt: at,
     late: attendanceStatus(Date.parse(at), row.starts_at, row.late_minutes) === 'late',
+    startsAt: row.starts_at,
+    lateMinutes: row.late_minutes,
     already: !fresh,
   };
 }
