@@ -216,15 +216,16 @@ owner) for its creator and its payer; the screen locks, the server refuses, and
 `Member.bankReady` tells the payer picker who qualifies without sending anyone's
 account number.
 
-**The form (Plan AX, 02/10/2026)** asks the kind first (two cards: shared among
-members, or paid back by the club fund), since it changes the whole form. On a
-computer it is one screen: what was spent, who shares it, and a summary with the
-button (a column on the right from xl, a bar below under it); the button opens the
-read-back (`BillReview`) before anything is created. Below lg it is **a step at a
-time** (`bill-steps.ts`): Khoản chi, Chia cho ai (a reimbursement skips it), Xem
-lại (the read-back itself, `BillReviewBody`); the step is in the address
-(`?step=2`) so the phone's Back goes back a step, and a step whose earlier ones
-are not ready is never shown (`reachableStep`). The payer is picked from a list
+**The form is a step at a time on every screen (Plan BD, 17/10/2026; Plan AX did it
+on a phone only)** (`bill-steps.ts`): Loại bill (two cards: shared among members, or
+paid back by the club fund), Khoản chi, Người ứng tiền, Chia cho ai (a reimbursement
+skips it), Hoá đơn, Xem lại và tạo (the read-back, `BillReviewBody`, with the button
+that creates it; there is no read-back dialog any more). A step done folds into one
+line with Sửa; the steps ahead are named, greyed, from lg; the summary sits on the
+right from xl; back and next are in a bar at the bottom. The step is in the address
+(`?step=4`) so Back goes back a step, a step whose earlier ones are not ready is never
+shown (`reachableStep`), and a step that opens takes the focus (its first field with a
+mouse, its title otherwise). The payer is picked from a list
 with pictures and a search without accents, those without a complete bank account
 greyed with the reason (`PayerPicker`); "Cả ban …" adds a Ban's current members
 at once and takes them off again (`teamPicks`, `toggleTeam`; a Ban only groups);

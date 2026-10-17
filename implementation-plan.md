@@ -3,7 +3,7 @@
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
 - **Plan BE:** Chuẩn hoá cách dùng từ trên nút và màn hình: bảng thuật ngữ, nhãn trạng thái một nguồn, tiền và ngày một kiểu, nút gọi đúng việc, lỗi nói lý do, test chặn từ cũ; thay Plan AH (yêu cầu 17/10/2026, CHỜ DUYỆT)
-- **Plan BD:** Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế của bản tham khảo anh gửi (canvas "eDiploma: Thiết kế lại giao diện") và các phong cách quản trị chuyên nghiệp: một bộ màu, chữ, khoảng cách, thành phần dùng chung; khung app; từng màn; các trạng thái đăng nhập, đang tải, lỗi, rỗng; gộp Plan BC và BB (yêu cầu 17/10/2026, ĐANG LÀM theo canvas đã duyệt)
+- **Plan BD:** Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế của bản tham khảo anh gửi (canvas "eDiploma: Thiết kế lại giao diện") và các phong cách quản trị chuyên nghiệp: một bộ màu, chữ, khoảng cách, thành phần dùng chung; khung app; từng màn; các trạng thái đăng nhập, đang tải, lỗi, rỗng; gộp Plan BC và BB (yêu cầu 17/10/2026, ĐÃ LÀM cả 4 đợt theo canvas đã duyệt, nhánh `feat/bd-redesign`, lên staging; chờ anh duyệt production)
 - **Plan BC:** Thiết kế lại UI/UX khu thành viên theo kiểu trang quản trị Cloudflare (yêu cầu 17/10/2026, GỘP VÀO Plan BD; phần thanh bên, menu tài khoản, font Inter đã làm)
 - **Plan BB:** Tạo bill theo từng bước ở mọi màn hình (cả máy tính): làm xong bước này mới hiện bước sau, thay vì mọi thứ trên một màn (yêu cầu 17/10/2026, GỘP VÀO Plan BC, mục 8)
 - **Plan BA:** Soát và sửa UI/UX mọi màn theo chuẩn hiện hành (WCAG 2.2 AA, các design system lớn); Cài đặt chia nhóm, menu dọc trên máy tính, danh sách từng mục trên điện thoại (yêu cầu 17/10/2026 qua /goal, ĐÃ LÀM 19 mục, mỗi mục một commit, nhánh `feat/ux-audit`, lên staging; axe không còn lỗi, không tràn ngang, không vùng chạm hỏng, CLS dưới 0,1 trên 39 màn thành viên ở 5 khổ)
@@ -248,7 +248,7 @@ Cả 45 phát hiện của bản soát đã được xử lý (mục 1–19).
 ---
 
 
-# Plan BD: Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế tham khảo (ĐANG LÀM)
+# Plan BD: Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế tham khảo (ĐÃ LÀM, lên staging)
 
 Anh yêu cầu 17/10/2026: redesign lại toàn bộ các màn hình, tham khảo https://claude.ai/artifact/J2CxgYnqNafiJy5ZwTLxAF và các phong cách design chuyên nghiệp, để hoàn thiện toàn bộ hệ thống HBAC. Gộp Plan BC (kiểu Cloudflare) và Plan BB (Tạo bill từng bước).
 
@@ -289,6 +289,16 @@ Anh duyệt canvas "HBAC Hub: Thiết kế lại giao diện" (https://claude.ai
 - **Đợt 2:** Công việc (bảng, hộp chi tiết); Thông báo; Sự kiện (danh sách, điểm danh, trình chiếu); Thống kê (Thành viên, Quỹ).
 - **Đợt 3:** Gửi mail (danh sách, soạn đợt gửi); Bài viết (danh sách, soạn); Tài liệu (danh sách, một bài).
 - **Đợt 4:** Cài đặt (Thành viên, Tài khoản, Vai trò, Email, Nội dung trang và các mục còn lại); Gen & bàn giao; Nhật ký; Hồ sơ; chi tiết bill; Quỹ cần hoàn.
+
+**Đã làm (17/10/2026):** cả 4 đợt, mỗi màn một commit, mỗi đợt lên staging và kiểm ở đó (chỉ đọc).
+Kiểm ở local: bộ chạy thử từng màn (Cá nhân 18 bước, Duyệt 9, Tạo bill đủ 6 bước và hoàn ứng 5
+bước rồi tạo thật, đăng nhập thật, điểm danh hộ và huỷ, lọc ở Bài viết, Tài liệu, Gửi mail, bảng
+Thành viên và thanh hàng loạt, chi tiết bill), bài soát Plan BA trên 418 trang (7 khổ, sáng và
+tối, thành viên và quản trị): 0 lỗi axe, 0 tràn ngang, 0 vùng chạm hỏng, CLS cao nhất 0,063.
+Giữ như cũ vì đã khớp canvas: bảng và hộp Công việc, trang soạn đợt gửi, trình viết bài, trang
+một tài liệu, Nhật ký, Hồ sơ, Quỹ cần hoàn, trình chiếu QR. Chưa vẽ theo canvas (để sau nếu anh
+muốn): thanh bước của trình chuyển gen, mã QR mẫu ở Tài khoản, ô "Sắp tới" ở Cá nhân (cần API).
+Trang đầu 141,1 KB, ngân sách nâng 141 → 143 KB (`docs/performance.md`).
 
 ## Kiểm tra
 

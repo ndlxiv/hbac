@@ -31,7 +31,7 @@ nothing on the 39 member screens afterwards.
 - **Dialogs use `useModal`** (`hooks/use-modal.ts`): `const ref = useModal<HTMLDivElement>(onClose, open?)`
   on the element with `role="dialog" aria-modal="true"`. Focus moves in (`data-autofocus`
   picks where), Tab stays inside, Esc closes the top one only, focus returns to the opener.
-  A confirmation of something that cannot be undone starts on Hủy. An Esc that something
+  A confirmation of something that cannot be undone starts on Huỷ. An Esc that something
   inside handles (an inline edit, a menu) calls `preventDefault` or `stopPropagation`.
 - **Never put a `transform` animation on a wrapper of the page**: it becomes the box every
   `position: fixed` dialog inside is placed in (a task opened from its link sat at the foot
@@ -64,6 +64,23 @@ nothing on the 39 member screens afterwards.
   variant). Put no size or colour classes on them: without `@tailwindcss/forms`
   such classes did nothing, and `h-4 w-4` would now shrink the drawn box.
 
+## The redesign's widgets (Plan BD, 17/10/2026)
+
+The member area follows the canvas "HBAC Hub: Thiết kế lại giao diện" and the HBAC Hub design
+system (both artifacts, built from this code's own tokens).
+
+- **Filters by state or kind are `FilterPills`** (`components/ui/FilterPills`): pills with their
+  count, the chosen one light brand with a brand outline. Never a local row of chips.
+- **A row of figures is `StatCard`s** (`components/ui/StatCard`): label, the number large, one
+  line under it; `tone` colours the number only.
+- **A screen's tabs sit at the left**, its main action at the right of the same row (put the
+  tabs in `PageHeader`'s children, not its `actions`).
+- **A list's filters and search go in its card's head**, above the rows, not floating above it.
+- A navy band (`bg-navy-900`) summarises a screen's state (Cá nhân, Gen & bàn giao); a light
+  button on it is `brand-700` in dark mode, never white.
+- The sidebar's group headings are small capitals; what waits on the member is a count at the
+  end of the row (a dot on the icon when folded).
+
 ## Structure
 
 - Screens live in `features/<area>/`. Shared widgets in `components/ui/`.
@@ -76,8 +93,8 @@ nothing on the 39 member screens afterwards.
 
 Desktop sidebar from the `md` breakpoint, mobile bottom nav below it. **As Cloudflare's
 dashboard (decided 17/10/2026):** the screens in three groups under small headings
-(Hằng ngày, Nội dung, Quản trị; `NAV_GROUPS` in `AppLayout`), the button that folds the
-sidebar at its foot ("Thu gọn"); folded it is 64 px of icons only, each named in a
+(Hoạt động, Nội dung, Quản trị; `NAV_GROUPS` in `AppLayout`), the button that folds the
+sidebar at its foot (icon only); folded it is 64 px of icons only, each named in a
 tooltip beside it on hover or keyboard focus (never a name under the icon, never opening
 over the page). It is folded below 1280px and on the task board below 1920px, full
 otherwise (`routes/sidebar-state.ts`); a click on its toggle is kept for that width band
