@@ -58,10 +58,13 @@ export const menuItem =
  * - read: a document, a profile, a one-column form (768px: lines stay readable).
  * - manage: lists, tables, settings, statistics, approvals, mail (1024px on a
  *   1366 laptop, 1152px from 1280 wide, 1280px from 1800 wide).
+ * - feed: a list read from top to bottom, one item under another (Thông báo, Gen; 848px, as
+ *   drawn in Plan BF): wider than a document, since each line carries a time or an action.
  * - work: a workspace that wants every pixel (the board, editors), up to the shell's own limit.
  */
 export const page = {
   read: 'mx-auto w-full max-w-3xl',
+  feed: 'mx-auto w-full max-w-[53rem]',
   manage: 'mx-auto w-full max-w-5xl xl:max-w-6xl min-[1800px]:max-w-7xl',
   work: 'mx-auto w-full',
 } as const;

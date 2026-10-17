@@ -1,10 +1,9 @@
 import type { AppNotification, NotificationKind } from '@hbac/contract';
 import {
-  AlarmClock, BadgeCheck, Ban, Bell, Check, CircleDollarSign, ClipboardCheck, FilePlus2, GitBranch, GraduationCap, Loader2, Megaphone,
+  AlarmClock, BadgeCheck, Ban, Bell, CircleDollarSign, ClipboardCheck, FilePlus2, GitBranch, GraduationCap, Loader2, Megaphone,
   FolderPlus, HandCoins, MessageSquare, PencilLine, Send, SquareKanban, Tag, Undo2, UserCheck, XCircle, type LucideIcon,
 } from 'lucide-react';
 import { timeAgo } from '../../lib/time-ago';
-import * as ui from '../../components/ui/styles';
 
 /** Icon and tint per kind. Full class strings: Tailwind cannot see built ones. */
 const LOOK: Record<NotificationKind, { icon: LucideIcon; tint: string }> = {
@@ -66,13 +65,13 @@ export function NotificationItem({
 }) {
   const asks = n.requiresAck;
   const needsAck = asks && !n.read;
+  const when = timeAgo(n.createdAt);
   return (
     <div
       data-testid="notification"
       data-read={n.read ? '1' : '0'}
-      className={`group flex flex-col gap-2 rounded-xl px-3 py-3 transition-colors ${
-        // Separate tiles with a gap, not dividers: a divider under rounded rows bends at the corners.
-        n.read ? 'hover:bg-slate-50 dark:hover:bg-navy-700/40' : 'bg-brand-50/70 dark:bg-brand-500/10'
+      className={`group flex flex-col gap-2 transition-colors ${compact ? 'rounded-xl px-3 py-3' : 'px-3.5 py-3 sm:px-5 sm:py-3.5'} ${
+        n.read ? 'hover:bg-slate-50 dark:hover:bg-navy-700/40' : compact ? 'bg-brand-50/70 dark:bg-brand-500/10' : 'bg-brand-50 dark:bg-brand-500/10'
       }`}
     >
       <button
@@ -81,7 +80,7 @@ export function NotificationItem({
       >
         <NotificationIcon kind={n.kind} />
         <span className="min-w-0 flex-1">
-          <span className={`block text-sm ${n.read ? 'font-medium text-slate-600 dark:text-slate-300' : 'font-bold text-slate-800 dark:text-white'}`}>
+          <span className={`block text-sm ${n.read ? 'font-medium text-slate-700 dark:text-slate-200' : 'font-bold text-slate-800 dark:text-white'}`}>
             {needsAck && (
               <span className="mr-1.5 inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 align-[1px] text-xs font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
                 Cần xác nhận
@@ -90,24 +89,28 @@ export function NotificationItem({
             {n.title}
           </span>
           {n.body && (
-            <span className={`mt-0.5 block whitespace-pre-line text-xs text-slate-500 dark:text-slate-400 ${compact ? 'line-clamp-2' : ''}`}>
+            <span className={`mt-0.5 block whitespace-pre-line text-slate-600 dark:text-slate-300 ${compact ? 'line-clamp-2 text-xs' : 'text-sm'}`}>
               {n.body}
             </span>
           )}
-          <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span>{timeAgo(n.createdAt)}</span>
-            {asks && n.read && (
-              <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
-                <span aria-hidden>·</span>
-                <BadgeCheck size={13} aria-hidden />
-                Đã xác nhận{n.readAt ? ` ${timeAgo(n.readAt).toLowerCase()}` : ''}
-              </span>
-            )}
-            {/* In the bell the text is cut to two lines: confirming happens on the page, after the whole of it. */}
-            {needsAck && compact && <span className="font-semibold text-amber-700 dark:text-amber-300">· Mở để đọc và xác nhận</span>}
-          </span>
+          {(compact || (asks && n.read)) && (
+            <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+              {compact && <span>{when}</span>}
+              {asks && n.read && (
+                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
+                  {compact && <span aria-hidden>·</span>}
+                  <BadgeCheck size={13} aria-hidden />
+                  Đã xác nhận{n.readAt ? ` ${timeAgo(n.readAt).toLowerCase()}` : ''}
+                </span>
+              )}
+              {/* In the bell the text is cut to two lines: confirming happens on the page, after the whole of it. */}
+              {needsAck && compact && <span className="font-semibold text-amber-700 dark:text-amber-300">· Mở để đọc và xác nhận</span>}
+            </span>
+          )}
         </span>
-        {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500"><span className="sr-only">Chưa đọc</span></span>}
+        {/* On the page, as drawn (Plan BF): when, at the right, then the unread dot. */}
+        {!compact && <span className="shrink-0 whitespace-nowrap pt-0.5 text-xs text-slate-600 dark:text-slate-400">{when}</span>}
+        <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.read ? '' : 'bg-brand-500'}`}>{!n.read && <span className="sr-only">Chưa đọc</span>}</span>
       </button>
       {/* Under the whole text, never beside the title: read first, then confirm. Past the icon, aligned with the text. */}
       {needsAck && !compact && onMarkRead && (
@@ -117,9 +120,9 @@ export function NotificationItem({
             onClick={() => onMarkRead(n)}
             disabled={marking}
             aria-label={`Xác nhận đã đọc: ${n.title}`}
-            className={ui.button.primarySm}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-amber-100 px-3.5 text-sm font-bold text-amber-800 transition-colors hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600 disabled:opacity-60 sm:min-h-9 dark:bg-amber-500/15 dark:text-amber-200 dark:hover:bg-amber-500/25"
           >
-            {marking ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
+            {marking && <Loader2 size={15} className="animate-spin" aria-hidden />}
             Xác nhận đã đọc
           </button>
         </div>

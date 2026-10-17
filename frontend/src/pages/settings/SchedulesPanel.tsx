@@ -44,27 +44,31 @@ function NumberField({ id, label, value, min, max, onChange }: { id: string; lab
 }
 
 /** One job: what it does, its switch, its settings when on, and when it last ran. */
-function Job({ job, title, about, on, onToggle, run, children }: {
+const COLS = { 1: '', 2: 'sm:grid-cols-2', 4: 'sm:grid-cols-2 lg:grid-cols-4' } as const;
+
+/** One job, as drawn (Plan BF): a white tile, its switch, its settings in a row when on, when it last ran under a line. */
+function Job({ job, title, about, on, onToggle, run, cols, children }: {
   job: ScheduleJob;
   title: string;
   about: string;
   on: boolean;
   onToggle: (v: boolean) => void;
   run: ScheduleRun | undefined;
+  cols: keyof typeof COLS;
   children: React.ReactNode;
 }) {
   return (
-    <section className="space-y-3 rounded-xl bg-slate-50 p-4 dark:bg-navy-900" data-testid={`job-${job}`}>
+    <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-navy-700 dark:bg-navy-800" data-testid={`job-${job}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">{title}</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">{about}</p>
+          <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">{title}</h3>
+          <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">{about}</p>
         </div>
         <Switch on={on} label={title} onChange={onToggle} />
       </div>
-      {on && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{children}</div>}
-      <p className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-        <Clock size={12} className="shrink-0" /> {formatRun(run)}
+      {on && <div className={`grid gap-3 ${COLS[cols]}`}>{children}</div>}
+      <p className="flex items-center gap-1.5 border-t border-slate-100 pt-2.5 text-xs text-slate-500 dark:border-navy-700 dark:text-slate-400">
+        <Clock size={14} className="shrink-0" aria-hidden /> {on ? formatRun(run) : 'Đang tắt'}
       </p>
     </section>
   );
@@ -108,13 +112,14 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
   };
 
   return (
-    <div className={`${ui.card} space-y-3`}>
-      <div>
-        <h2 className="text-sm font-bold text-slate-700 dark:text-slate-200">Tác vụ tự động</h2>
+    <section aria-labelledby="jobs-title" className={`${ui.card} !p-0 overflow-hidden`}>
+      <div className="border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+        <h2 id="jobs-title" className="text-sm font-bold text-slate-800 dark:text-slate-100">Tác vụ tự động</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">Giờ Việt Nam. Hệ thống kiểm tra mỗi giờ, tác vụ chạy một lần mỗi ngày vào giờ đã chọn.</p>
       </div>
+      <div className="space-y-4 p-5">
 
-      <Job job="reminder" title="Nhắc nợ qua email" about="Gửi mail cho người còn nợ quá hạn, kèm mã QR chuyển khoản." on={form.reminderOn} onToggle={(v) => set({ reminderOn: v })} run={run('reminder')}>
+      <Job job="reminder" title="Nhắc nợ qua email" about="Gửi mail cho người còn nợ quá hạn, kèm mã QR chuyển khoản." on={form.reminderOn} onToggle={(v) => set({ reminderOn: v })} run={run('reminder')} cols={4}>
         <div>
           <label htmlFor="reminder-hour" className={ui.label}>Giờ gửi</label>
           <HourSelect id="reminder-hour" value={form.reminderHour} onChange={(v) => set({ reminderHour: v })} />
@@ -122,17 +127,17 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
         <NumberField id="reminder-after" label="Quá hạn sau (ngày)" value={form.reminderAfter} min={0} max={60} onChange={(v) => set({ reminderAfter: v })} />
         <NumberField id="reminder-every" label="Nhắc lại mỗi (ngày)" value={form.reminderEvery} min={1} max={30} onChange={(v) => set({ reminderEvery: v })} />
         <NumberField id="reminder-max" label="Tối đa (lần, 0 = không giới hạn)" value={form.reminderMax} min={0} max={20} onChange={(v) => set({ reminderMax: v })} />
-        <p className="text-xs text-slate-500 dark:text-slate-400 sm:col-span-2 lg:col-span-4">Gmail gửi tối đa khoảng 500 mail mỗi ngày, tính chung mọi mail của hệ thống.</p>
       </Job>
+      <p className="-mt-1 text-xs text-slate-500 dark:text-slate-400">Gmail cho gửi khoảng 500 mail mỗi ngày, tính chung với đợt gửi mail.</p>
 
-      <Job job="digest" title="Báo thanh toán chờ duyệt" about="Gửi người ứng tiền danh sách khoản đang chờ họ xác nhận." on={form.digestOn} onToggle={(v) => set({ digestOn: v })} run={run('digest')}>
+      <Job job="digest" title="Báo thanh toán chờ duyệt" about="Mỗi người ứng nhận một mail tóm tắt các khoản đang chờ họ xác nhận." on={form.digestOn} onToggle={(v) => set({ digestOn: v })} run={run('digest')} cols={1}>
         <div>
           <label htmlFor="digest-hour" className={ui.label}>Giờ gửi</label>
           <HourSelect id="digest-hour" value={form.digestHour} onChange={(v) => set({ digestHour: v })} />
         </div>
       </Job>
 
-      <Job job="tasks" title="Nhắc hạn công việc" about="Thông báo trong app cho người được giao task sắp đến hạn." on={form.tasksOn} onToggle={(v) => set({ tasksOn: v })} run={run('tasks')}>
+      <Job job="tasks" title="Nhắc hạn công việc" about="Thông báo trong app cho người được giao trước khi đến hạn." on={form.tasksOn} onToggle={(v) => set({ tasksOn: v })} run={run('tasks')} cols={2}>
         <div>
           <label htmlFor="tasks-hour" className={ui.label}>Giờ nhắc</label>
           <HourSelect id="tasks-hour" value={form.tasksHour} onChange={(v) => set({ tasksHour: v })} />
@@ -141,8 +146,9 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
       </Job>
 
       <button type="button" onClick={() => void submit()} disabled={!dirty || save.isPending} className={`${ui.button.primary} w-full`}>
-        {save.isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} {dirty ? 'Lưu lịch tác vụ' : 'Đã lưu'}
+        {save.isPending && <Loader2 size={16} className="animate-spin" aria-hidden />} {dirty ? 'Lưu lịch tác vụ' : 'Đã lưu'}
       </button>
-    </div>
+      </div>
+    </section>
   );
 }
