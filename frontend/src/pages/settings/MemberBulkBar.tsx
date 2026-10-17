@@ -177,22 +177,23 @@ export function MemberBulkBar({ selected, onClear }: { selected: Member[]; onCle
   ];
   const [sheet, setSheet] = useState(false);
   const sheetRef = useModal<HTMLDivElement>(() => setSheet(false), sheet);
-  const button = `${ui.button.secondarySm} whitespace-nowrap !px-2.5`;
+  // On navy (as drawn, Plan BD): light buttons on the dark bar, what is selected stands out from the page.
+  const button = 'inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-white/10 px-2.5 text-sm font-bold text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 disabled:opacity-60 sm:min-h-9';
   return (
     <>
       {/* Sticks to the bottom of the screen while the table is in view, inside the content: never over the sidebar. */}
       <div className="sticky bottom-20 z-30 flex justify-center md:bottom-4" data-testid="bulk-bar">
-        <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-navy-600 dark:bg-navy-800">
-          <span className="whitespace-nowrap px-2 text-sm font-bold text-slate-700 dark:text-slate-100">Đã chọn {n}</span>
+        <div className="flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-navy-800 bg-navy-900 p-2 text-white shadow-xl dark:border-navy-600 dark:bg-navy-950">
+          <span className="whitespace-nowrap px-2 text-sm font-bold text-white">Đã chọn {n}</span>
           {actions.map((a) => (
-            <button key={a.key} type="button" onClick={a.onClick} disabled={busy} className={`${button} hidden lg:inline-flex ${a.danger ? '!text-rose-600 dark:text-rose-400 dark:!text-rose-600 dark:text-rose-400' : ''}`}>
+            <button key={a.key} type="button" onClick={a.onClick} disabled={busy} className={`${button} hidden lg:inline-flex ${a.danger ? '!text-rose-300' : ''}`}>
               <a.icon size={16} /> {a.label}
             </button>
           ))}
-          <button type="button" onClick={() => setSheet(true)} disabled={busy} className={`${ui.button.primarySm} lg:hidden`}>
+          <button type="button" onClick={() => setSheet(true)} disabled={busy} className={`${button} !bg-white !text-navy-900 lg:hidden`}>
             Thao tác
           </button>
-          <button type="button" onClick={onClear} title="Bỏ chọn" aria-label="Bỏ chọn" className={ui.iconButton}>
+          <button type="button" onClick={onClear} title="Bỏ chọn" aria-label="Bỏ chọn" className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 sm:h-9 sm:w-9">
             <X size={16} />
           </button>
         </div>

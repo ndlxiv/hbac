@@ -379,12 +379,12 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
         </span>
       </div>
 
-      {/* From 2xl: table. Scrolls with the page: a second scrollbar inside a scrolling page is the "not smooth" part.
+      {/* From xl: table (Plan BD, as drawn; the roles wrap within their column). Scrolls with the page: a second scrollbar inside a scrolling page is the "not smooth" part.
           Below it the cards: a tablet's 628 px could not hold the five columns with real names and roles (02/10/2026),
           nor could a laptop's once Cài đặt had its column of sections beside them (17/10/2026); two side by side from lg. */}
-      <div className="hidden rounded-xl border border-slate-100 dark:border-navy-700 2xl:block">
+      <div className="hidden rounded-xl border border-slate-100 dark:border-navy-700 xl:block">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-navy-900 dark:text-slate-400">
+          <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500 dark:bg-navy-900 dark:text-slate-400">
             <tr>
               <th className="w-10 px-3 py-2">
                 <TriCheckbox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />
@@ -393,7 +393,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
               {sortHeader('roles', 'Vai trò')}
               <th className="px-3 py-2 font-semibold">Ban</th>
               {sortHeader('status', 'Trạng thái')}
-              <th className="px-3 py-2 text-right font-semibold">Thao tác</th>
+              <th className="w-12 px-3 py-2 text-right font-semibold"><span className="sr-only">Thao tác</span></th>
             </tr>
           </thead>
           <tbody>
@@ -434,7 +434,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
       </div>
 
       {/* Mobile: card list */}
-      <div className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-2 lg:space-y-0 2xl:hidden">
+      <div className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-2 lg:space-y-0 xl:hidden">
         {rows.length > 0 && (
           <label className="flex min-h-11 items-center gap-3 px-3 text-sm font-medium text-slate-600 lg:col-span-2 dark:text-slate-300">
             <TriCheckbox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />

@@ -113,14 +113,18 @@ export function SettingsTab() {
                       <Link
                         to={href(s.key)}
                         aria-current={on ? 'page' : undefined}
-                        className={`${itemBase} min-h-10 px-3 text-sm ${
+                        className={`${itemBase} min-h-10 !items-start px-3 py-2 text-sm ${
                           on
                             ? 'bg-brand-50 font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-200'
                             : 'font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-navy-700/60 dark:hover:text-white'
                         }`}
                       >
-                        <Icon size={17} className="shrink-0" aria-hidden />
-                        <span className="min-w-0 truncate">{s.label}</span>
+                        <Icon size={17} className="mt-0.5 shrink-0" aria-hidden />
+                        {/* What is in there, under its name (as drawn, Plan BD): nobody opens three to find one. */}
+                        <span className="min-w-0">
+                          <span className="block truncate">{s.label}</span>
+                          <span className={`block text-xs font-normal leading-snug ${on ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'}`}>{s.hint}</span>
+                        </span>
                       </Link>
                     </li>
                   );

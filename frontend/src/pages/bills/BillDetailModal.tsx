@@ -300,6 +300,33 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                   </p>
                 </div>
               ) : (
+              <>
+              {/* How much is in, at a glance (as drawn, Plan BD): the total, what is paid and by how
+                  many, the day; then a bar of it. */}
+              {(() => {
+                const paid = bill.splits.filter((x) => x.paidStatus === 'PAID');
+                const paidSum = paid.reduce((t, x) => t + x.amount, 0);
+                const share = bill.total ? Math.min(100, Math.round((paidSum / bill.total) * 100)) : 0;
+                return (
+                  <div className="mt-4 space-y-2" data-testid="bill-figures">
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        ['Tổng', money(bill.total)],
+                        ['Đã thu', `${money(paidSum)} · ${paid.length}/${bill.splits.length}`],
+                        ['Ngày chi', dayVN(bill.date)],
+                      ].map(([k, v]) => (
+                        <div key={k} className="min-w-0 rounded-xl bg-slate-50 px-3 py-2 dark:bg-navy-900">
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{k}</p>
+                          <p className="truncate text-sm font-bold tabular-nums text-slate-800 dark:text-slate-100">{v}</p>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700" role="progressbar" aria-label="Đã thu" aria-valuenow={share} aria-valuemin={0} aria-valuemax={100}>
+                      <div className="h-full rounded-full bg-emerald-500" style={{ width: `${share}%` }} />
+                    </div>
+                  </div>
+                );
+              })()}
               <div className="mt-4 overflow-hidden rounded-xl border border-slate-100 dark:border-navy-700">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 dark:bg-navy-900">
@@ -327,6 +354,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                   </tbody>
                 </table>
               </div>
+              </>
               )}
 
               <div className="mt-4">
