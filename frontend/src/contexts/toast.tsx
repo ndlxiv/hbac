@@ -83,9 +83,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               className="toast-in flex items-start gap-3 rounded-2xl border border-slate-100 bg-white p-3.5 pr-2 shadow-lg dark:border-navy-700 dark:bg-navy-800"
             >
               <s.Icon size={20} className={`mt-0.5 shrink-0 ${s.icon}`} />
-              <p className="flex-1 text-sm font-semibold leading-snug text-slate-800 dark:text-slate-100">
-                {t.message}
-              </p>
+              {/* A second line after a line break says what it was about (as drawn: who, then how much and which bill). */}
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold leading-snug text-slate-800 dark:text-slate-100">{t.message.split('\n')[0]}</p>
+                {t.message.includes('\n') && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{t.message.slice(t.message.indexOf('\n') + 1)}</p>}
+              </div>
               <button
                 onClick={() => remove(t.id)}
                 aria-label="Đóng"

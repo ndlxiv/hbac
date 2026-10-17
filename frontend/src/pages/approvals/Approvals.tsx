@@ -1,5 +1,5 @@
 import { friendlyError, type BillStatus } from '@hbac/contract';
-import { CheckCheck, CheckCircle, ClipboardCheck, HandCoins, Loader2, MessageSquareWarning, Paperclip, Search, Tag, XCircle } from 'lucide-react';
+import { Check, CheckCheck, CheckCircle, FileText, HandCoins, Loader2, MessageSquareWarning, Paperclip, Search, Tag, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BillDetailModal } from '../bills/BillDetailModal';
@@ -12,10 +12,10 @@ import {
   useAvatarOf, useReimbursements, useRejectBill, useReviewPayment, useSettlePayment, useUnsettledShares,
 } from '../../services/queries';
 import { Avatar } from '../../components/ui/Avatar';
-import { groupByBill, matchShares } from './approval-groups';
+import { claimedWhen, groupByBill, matchShares } from './approval-groups';
+import { MoreMenu } from '../../components/ui/MoreMenu';
 import { ReimbursementsPanel } from './ReimbursementsPanel';
 import * as ui from '../../components/ui/styles';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { Tabs, type TabItem } from '../../components/ui/Tabs';
 import { dayVN, formatCurrency } from '../../lib/format';
 
@@ -134,21 +134,32 @@ export function Approvals() {
     }
   };
 
-  const handlePayment = async (billId: number, memberId: string, approve: boolean, who: string, amount: number) => {
-    // Money changes hands either way: asked first, saying who, how much and which bill (17/10/2026).
-    const money = `${amount.toLocaleString('vi-VN')}đ`;
+  const handlePayment = async (p: { billId: number; memberId: string; memberName: string; amount: number; description: string; claimedAt: string | null }, approve: boolean) => {
+    // Money changes hands either way: asked first, saying who, how much and which bill (17/10/2026);
+    // an approval as drawn (Plan BF): the payer, the sum and when they said so, in a box.
+    const { billId, memberId, memberName: who, amount } = p;
+    const money = formatCurrency(amount);
+    const firstName = who.trim().split(/\s+/).pop() ?? who;
     const ok = await confirm(
       approve
-        ? `Xác nhận ${who} đã chuyển ${money} cho bill #${billId}? Khoản này được ghi là đã trả.`
+        ? `Chỉ duyệt khi tiền đã về tài khoản của bạn. ${firstName} sẽ nhận thông báo đã trả xong.`
         : `Từ chối khoản ${money} ${who} báo đã chuyển cho bill #${billId}? Khoản này trở lại chưa trả, ${who} cần báo chuyển lại.`,
-      approve ? { title: 'Duyệt thanh toán', confirmText: 'Duyệt' } : { title: 'Từ chối thanh toán', danger: true, confirmText: 'Từ chối' },
+      approve
+        ? {
+            title: `Duyệt khoản của ${who}?`,
+            subtitle: `${money} cho bill "${p.description}".`,
+            details: [['Người trả', who], ['Số tiền', money], ['Báo chuyển', claimedWhen(p.claimedAt, Date.now()) || 'không ghi giờ']],
+            success: true,
+            confirmText: `Duyệt ${money}`,
+          }
+        : { title: 'Từ chối thanh toán', danger: true, confirmText: 'Từ chối' },
     );
     if (!ok) return;
     const key = `${billId}:${memberId}`;
     setPayBusy(key);
     try {
       await reviewPaymentMut.mutateAsync({ billId, memberId, approve });
-      toast.success(approve ? 'Đã duyệt thanh toán!' : 'Đã từ chối.');
+      toast.success(approve ? `Đã duyệt khoản của ${who}\n${money} · ${p.description}` : 'Đã từ chối.');
     } catch (e) {
       if (!handleAuthError(e)) toast.error('Lỗi: ' + friendlyError(e));
     } finally {
@@ -212,6 +223,7 @@ export function Approvals() {
   }
 
   const paymentList = payments.data ?? [];
+  const now = Date.now();
   // Oversight only. Excludes the ones already actionable above, so the admin
   // does not see the same row twice.
   const othersPending = (allPayments.data ?? []).filter(
@@ -247,24 +259,17 @@ export function Approvals() {
 
   return (
     <div className={`${ui.page.manage} ${ui.stack}`} data-testid="approvals-page">
-      <PageHeader icon={ClipboardCheck} title="Duyệt" />
-      <Tabs label="Mục duyệt" items={tabs} value={tab} onChange={pick} />
-
-      {(tab === 'payments' || tab === 'unsettled' || tab === 'others') && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {tab === 'payments'
-              ? 'Thành viên báo đã chuyển tiền vào tài khoản của bạn: kiểm tra rồi duyệt.'
-              : tab === 'unsettled'
-                ? 'Chưa thu trên bill bạn ứng tiền. Dùng khi người ta trả tiền mặt hoặc không dùng app: bạn tự xác nhận đã nhận được tiền.'
-                : 'Chỉ để theo dõi. Tiền vào tài khoản của người ứng nên chỉ họ xác nhận được.'}
-          </p>
-          <div className="relative sm:w-72 sm:shrink-0">
+      {/* As drawn (Plan BF): what this tab asks of you and the search, above the tabs. A phone has the tabs only. */}
+      <div className="hidden min-h-11 items-center justify-between gap-4 md:flex">
+        <p className="text-sm text-slate-600 dark:text-slate-300">{TAB_HINT[tab]}</p>
+        {(tab === 'payments' || tab === 'unsettled' || tab === 'others') && (
+          <div className="relative w-72 shrink-0">
             <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tên, nội dung, số bill" aria-label="Tìm trong danh sách" className={`${ui.field} pl-9`} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên, bill…" aria-label="Tìm trong danh sách" className={`${ui.field} pl-9`} />
           </div>
-        </div>
-      )}
+        )}
+      </div>
+      <Tabs label="Mục duyệt" items={tabs} value={tab} onChange={pick} className="max-md:!mt-0" />
 
       {tab === 'payments' && (
       <div className="space-y-4" data-testid="approvals-payments">
@@ -274,9 +279,12 @@ export function Approvals() {
           <ShareGroup
             key={g.billId}
             group={g}
+            sub={`bạn ứng · ${dayVN(g.rows[0]?.billDate)}`}
+            onOpen={() => setOpenBillId(g.billId)}
+            onAll={g.rows.length > 1 && bulkBusy === null ? () => void handleGroup(g) : undefined}
             action={g.rows.length > 1 && (
               <button type="button" onClick={() => void handleGroup(g)} disabled={bulkBusy !== null} className={`${ui.button.secondarySm} whitespace-nowrap`}>
-                {bulkBusy === g.billId ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <CheckCheck size={15} aria-hidden />} Duyệt cả {g.rows.length}
+                {bulkBusy === g.billId && <Loader2 size={15} className="animate-spin" aria-hidden />} Duyệt cả {g.rows.length}
               </button>
             )}
           >
@@ -284,24 +292,33 @@ export function Approvals() {
               const key = `${p.billId}:${p.memberId}`;
               const busy = payBusy === key || bulkBusy === p.billId;
               return (
-                <ShareRowView key={key} name={p.memberName} memberId={p.memberId} amount={p.amount}>
+                <ShareRowView
+                  key={key}
+                  name={p.memberName}
+                  memberId={p.memberId}
+                  amount={p.amount}
+                  note={p.claimedAt ? <>
+                    <span className="sm:hidden">Báo chuyển {claimedWhen(p.claimedAt, now, true)}</span>
+                    <span className="hidden sm:inline">Báo đã chuyển {claimedWhen(p.claimedAt, now)}</span>
+                  </> : undefined}
+                >
                   <button
                     type="button"
-                    onClick={() => void handlePayment(p.billId, p.memberId, false, p.memberName, p.amount)}
+                    onClick={() => void handlePayment(p, false)}
                     disabled={busy}
                     aria-label={`Từ chối khoản của ${p.memberName}`}
                     className={`${ui.button.dangerSoft} min-h-11 flex-1 sm:min-h-9 sm:flex-none sm:px-3`}
                   >
-                    <XCircle size={15} aria-hidden /> Từ chối
+                    Từ chối
                   </button>
                   <button
                     type="button"
-                    onClick={() => void handlePayment(p.billId, p.memberId, true, p.memberName, p.amount)}
+                    onClick={() => void handlePayment(p, true)}
                     disabled={busy}
                     aria-label={`Duyệt khoản của ${p.memberName}`}
                     className={`${ui.button.success} min-h-11 flex-1 sm:min-h-9 sm:flex-none sm:px-3`}
                   >
-                    {payBusy === key ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <CheckCircle size={15} aria-hidden />} Duyệt
+                    {payBusy === key ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Check size={15} aria-hidden />} Duyệt
                   </button>
                 </ShareRowView>
               );
@@ -318,7 +335,7 @@ export function Approvals() {
           {unsettledList.length === 0 && <Empty>Không còn ai nợ trên bill của bạn</Empty>}
           {unsettledList.length > 0 && unsettledGroups.length === 0 && <Empty>Không có khoản nào khớp</Empty>}
           {unsettledGroups.map((g) => (
-            <ShareGroup key={g.billId} group={g}>
+            <ShareGroup key={g.billId} group={g} sub="bạn ứng" onOpen={() => setOpenBillId(g.billId)}>
               {g.rows.map((u) => {
                 const key = `${u.billId}:${u.memberId}`;
                 const busy = settleBusy === key;
@@ -357,7 +374,7 @@ export function Approvals() {
           {othersPending.length === 0 && <Empty>Không có khoản nào chờ người khác duyệt</Empty>}
           {othersPending.length > 0 && otherGroups.length === 0 && <Empty>Không có khoản nào khớp</Empty>}
           {otherGroups.map((g) => (
-            <ShareGroup key={g.billId} group={g} sub={`chờ ${g.rows[0]?.payerName ?? 'người ứng'} duyệt`}>
+            <ShareGroup key={g.billId} group={g} sub={`${g.rows[0]?.payerName ?? 'người ứng'} ứng · ${dayVN(g.rows[0]?.billDate)}`} onOpen={() => setOpenBillId(g.billId)}>
               {g.rows.map((p) => (
                 <ShareRowView key={`${p.billId}:${p.memberId}`} name={p.memberName} memberId={p.memberId} amount={p.amount}>
                   <span className={CHIP_WARN}>Chờ duyệt</span>
@@ -511,27 +528,51 @@ export function Approvals() {
   );
 }
 
+const TAB_HINT: Record<ApprovalTab, string> = {
+  payments: 'Xác nhận tiền đã về tài khoản của bạn trước khi duyệt.',
+  unsettled: 'Người còn nợ trên bill bạn ứng. Ai trả tiền mặt thì bấm Đã nhận tiền.',
+  bills: 'Bill mới chỉ có hiệu lực sau khi được duyệt.',
+  mine: 'Mọi bill bạn đã tạo, ở mọi trạng thái.',
+  refunds: 'Thành viên đã ứng tiền cho CLB, chờ quỹ hoàn lại.',
+  others: 'Chỉ để theo dõi: tiền vào tài khoản người ứng nên chỉ họ duyệt được.',
+};
+
 const CHIP_WARN = 'inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300';
 
-/** One bill's card: what it was, its number, how many people and how much in all; an action at the right. */
-function ShareGroup({ group, action, sub, children }: {
+/**
+ * One bill's card, as drawn: what it was, its number and who paid it, how many shares and how much
+ * in all, an action and a ⋯ menu (the bill itself). A phone has the title and the ⋯ on one line,
+ * the count and the total under it, and approving the lot in the menu.
+ */
+function ShareGroup({ group, action, sub, onOpen, onAll, children }: {
   group: { billId: number; description: string; rows: unknown[]; total: number };
   action?: React.ReactNode;
   sub?: string;
+  onOpen: () => void;
+  onAll?: () => void;
   children: React.ReactNode;
 }) {
+  const open = { label: 'Xem bill', icon: FileText, onClick: onOpen };
   return (
     <section aria-label={`Bill #${group.billId}: ${group.description}`} className={`${ui.card} !p-0 overflow-hidden`}>
-      <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-navy-700">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:items-center sm:px-5 dark:border-navy-700">
         <div className="min-w-0">
           <h2 className="truncate text-sm font-bold text-slate-800 dark:text-slate-100">{group.description}</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Bill #{group.billId}{sub ? ` · ${sub}` : ''}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Bill #{group.billId}
+            <span className="hidden sm:inline">{sub ? ` · ${sub}` : ''}</span>
+            <span className="sm:hidden"> · {group.rows.length} khoản · {formatCurrency(group.total)}</span>
+          </p>
         </div>
-        <div className="flex items-center justify-between gap-3 sm:justify-end">
+        <div className="-my-1.5 -mr-2 sm:hidden">
+          <MoreMenu items={onAll ? [{ label: `Duyệt cả ${group.rows.length}`, icon: CheckCheck, onClick: onAll }, open] : [open]} />
+        </div>
+        <div className="hidden items-center gap-3 sm:flex">
           <span className="whitespace-nowrap text-sm text-slate-600 dark:text-slate-300">
             {group.rows.length} khoản · <b className="tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(group.total)}</b>
           </span>
           {action}
+          <MoreMenu items={[open]} />
         </div>
       </div>
       <ul className="divide-y divide-slate-100 dark:divide-navy-700">{children}</ul>
