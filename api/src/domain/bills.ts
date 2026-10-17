@@ -1,4 +1,4 @@
-import { bankComplete, splitEqually, vnDate, type BillAction, type BillActionResult, type CreateBillInput, type CreateBillResult, type Me, type MyCreatedBill } from '@hbac/contract';
+import { bankComplete, splitEqually, vnDate, vnMs, type BillAction, type BillActionResult, type CreateBillInput, type CreateBillResult, type Me, type MyCreatedBill } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { billOpened, billPendingApproval } from './events';
 import { ineligibleForNewBill } from './membership';
@@ -175,12 +175,11 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
   if (status === 'OPEN') await billOpened(env, billId);
   else await billPendingApproval(env, billId);
 
-  if (data.sendEmail && status === 'OPEN') {
-    const { notifyBill } = await import('./notify');
-    await notifyBill(env, billId);
-  }
-
-  return { billId, status };
+  // The email notice is not sent here: creating answers at once, and the creator's screen
+  // asks for the mail next (NOTIFY_NEW), showing that it is being sent and then how it went.
+  // Sending after the answer (waitUntil) is capped at 30 s, too short for a large bill.
+  const mailToSend = Boolean(data.sendEmail && status === 'OPEN');
+  return { billId, status, ...(mailToSend ? { mailToSend } : {}) };
 }
 
 export async function getMyCreatedBills(env: Env, member: Me): Promise<MyCreatedBill[]> {
@@ -234,11 +233,18 @@ export async function syncBillStatusIfDone(db: D1Database, billId: number): Prom
  */
 export function billMailRule(
   actor: { memberId: string; approver: boolean },
-  bill: { status: string; kind: string; paid_by_member_id: number; reminder_sent_at: string | null },
+  bill: { status: string; kind: string; paid_by_member_id: number; reminder_sent_at: string | null; created_by?: number; created_at?: string },
   action: BillAction,
   today: string,
+  nowMs: number = Date.now(),
 ): { forbidden?: string; wait?: string } {
   if (bill.kind === 'reimburse') return { forbidden: 'Bill hoàn ứng không có ai phải trả.' };
+  if (action === 'NOTIFY_NEW') {
+    // The first notice, right after creating: the creator (or an approver), within 15 minutes.
+    if (!actor.approver && String(bill.created_by) !== String(actor.memberId)) return { forbidden: 'Chỉ người tạo bill gửi thông báo đầu tiên được.' };
+    if (!bill.created_at || nowMs - vnMs(bill.created_at) > 15 * 60_000) return { forbidden: 'Đã quá lúc gửi thông báo đầu tiên; nhờ người duyệt bill gửi lại.' };
+    return {};
+  }
   if (actor.approver) return {};
   if (action !== 'REMIND_UNPAID') return { forbidden: 'Chỉ người duyệt bill gửi lại thông báo được.' };
   if (String(bill.paid_by_member_id) !== String(actor.memberId)) return { forbidden: 'Chỉ người ứng tiền hoặc người duyệt bill nhắc nợ được.' };
@@ -265,6 +271,18 @@ export async function triggerBillAction(
   }
 
   const { notifyBill, remindBill } = await import('./notify');
+
+  if (action === 'NOTIFY_NEW') {
+    // Once: a second press, or a retried request, never mails everyone twice.
+    const key = `billmail:new:${billId}`;
+    if (await env.CACHE.get(key)) return { success: false, message: `Thông báo của Bill #${billId} đã được gửi.` };
+    await env.CACHE.put(key, '1', { expirationTtl: 86_400 });
+    const r = await notifyBill(env, billId);
+    return {
+      success: r.failed === 0,
+      message: r.failed === 0 ? `Đã gửi mail thông báo Bill #${billId} cho ${r.sent} người.` : `Bill #${billId}: đã gửi ${r.sent} mail, ${r.failed} mail lỗi.`,
+    };
+  }
 
   if (action === 'RESEND_ALL') {
     const r = await notifyBill(env, billId);

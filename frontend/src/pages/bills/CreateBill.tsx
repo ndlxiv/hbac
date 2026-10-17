@@ -9,7 +9,7 @@ import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMediaQuery } from '../../hooks/use-media-query';
-import { useAppData, useBillTags, useCreateBill, useUploadBillAttachment } from '../../services/queries';
+import { useAppData, useBillAction, useBillTags, useCreateBill, useUploadBillAttachment } from '../../services/queries';
 import { Avatar } from '../../components/ui/Avatar';
 import { fillRemainder, formatVnd, pickerLists, shares, summary, teamPicks, toAmount, toggleTeam, type SplitMode } from './bill-form';
 import { clearDraft, hasContent, readDraft, sessionStore, writeDraft } from './bill-draft';
@@ -107,6 +107,7 @@ export function CreateBill() {
   const { data: appData } = useAppData();
   const { data: tags } = useBillTags();
   const createBillMut = useCreateBill();
+  const billAction = useBillAction();
   const uploadMut = useUploadBillAttachment();
   const wide = useMediaQuery('(min-width: 1024px)');
   const [params, setParams] = useSearchParams();
@@ -326,6 +327,23 @@ export function CreateBill() {
       setReviewing(false);
       reset();
       pushed.current = 0;
+      // The email notice goes after the bill is made (17/10/2026): the screen is free at once,
+      // a note in the corner says the mail is on its way, and how it went replaces it.
+      if (res.mailToSend) {
+        const billId = res.billId;
+        const note = toast.loading(`Đang gửi mail thông báo Bill #${billId}…`);
+        billAction.mutateAsync({ billId, action: 'NOTIFY_NEW' }).then(
+          (r) => {
+            toast.dismiss(note);
+            if (r.success) toast.success(r.message);
+            else toast.error(r.message);
+          },
+          (e) => {
+            toast.dismiss(note);
+            toast.error(`Chưa gửi được mail thông báo Bill #${billId}: ${friendlyError(e)}. Người duyệt có thể gửi lại từ bill.`);
+          },
+        );
+      }
       if (!wide) {
         setParams({}, { replace: true });
         toTop();

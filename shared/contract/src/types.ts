@@ -245,6 +245,11 @@ export interface CreateBillResult {
   billId: number;
   /** OPEN when the creator holds bills.approve, PENDING_APPROVAL otherwise. */
   status: BillStatus;
+  /**
+   * The email notice was asked for and the bill is live: the creator's screen sends it
+   * next (triggerBillAction NOTIFY_NEW), so creating never waits for the mail (17/10/2026).
+   */
+  mailToSend?: boolean;
 }
 
 /**
@@ -490,7 +495,8 @@ export interface UpdateBillInput {
   customAmounts?: Record<string, number>;
 }
 
-export type BillAction = 'RESEND_ALL' | 'REMIND_UNPAID';
+/** NOTIFY_NEW: the first notice of a bill just created, sent once by its creator's screen (17/10/2026). */
+export type BillAction = 'RESEND_ALL' | 'REMIND_UNPAID' | 'NOTIFY_NEW';
 
 export type MailProviderName = 'smtp' | 'resend';
 

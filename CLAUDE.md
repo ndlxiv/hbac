@@ -232,6 +232,13 @@ a custom split offers "Chia nốt" for what is left (`fillRemainder`). The bill
 being written is kept for the tab's life (`bill-draft.ts`, sessionStorage per
 member, no receipts, gone once created).
 
+**Its email notice never holds the screen (17/10/2026).** Creating answers at once
+(`mailToSend` in the result); the screen then asks for the mail itself
+(`triggerBillAction` `NOTIFY_NEW`: the creator or an approver, within 15 minutes, once,
+guarded in KV) while a note in the corner says it is being sent, replaced by how it went.
+Sending after the answer (`waitUntil`) was not an option: it stops at 30 s, short for a
+large bill.
+
 A bill's date must be a real calendar day and its description at most 500
 characters (`sanitizeBillBasics`); a member's own bank number is digits (or
 the letters of an alias account), spaces and dashes dropped

@@ -1,9 +1,9 @@
-import { CheckCircle2, Info, X, XCircle } from 'lucide-react';
+import { CheckCircle2, Info, Loader2, X, XCircle } from 'lucide-react';
 import {
   createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode,
 } from 'react';
 
-export type ToastType = 'success' | 'error' | 'info';
+export type ToastType = 'success' | 'error' | 'info' | 'loading';
 
 interface Toast {
   id: number;
@@ -15,6 +15,9 @@ export interface ToastApi {
   success: (message: string, durationMs?: number) => number;
   error: (message: string, durationMs?: number) => number;
   info: (message: string, durationMs?: number) => number;
+  /** Work going on in the background (a mail being sent): stays until dismissed. */
+  loading: (message: string) => number;
+  dismiss: (id: number) => void;
 }
 
 const ToastContext = createContext<ToastApi | null>(null);
@@ -30,6 +33,7 @@ const TOAST_STYLES: Record<ToastType, { Icon: typeof CheckCircle2; ring: string;
   success: { Icon: CheckCircle2, ring: 'border-emerald-200 dark:border-emerald-500/30', icon: 'text-emerald-700 dark:text-emerald-400' },
   error: { Icon: XCircle, ring: 'border-rose-200 dark:border-rose-500/30', icon: 'text-rose-600 dark:text-rose-400' },
   info: { Icon: Info, ring: 'border-brand-200 dark:border-brand-500/30', icon: 'text-brand-700 dark:text-brand-300' },
+  loading: { Icon: Loader2, ring: 'border-slate-200 dark:border-navy-600', icon: 'animate-spin text-brand-700 dark:text-brand-300' },
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -45,7 +49,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       const id = ++idRef.current;
       setToasts((ts) => [...ts, { id, type, message }]);
       // An error stays long enough to be read and acted on (WCAG 2.2.1); it can be closed sooner.
-      durationMs ??= type === 'error' ? 10_000 : 4_000;
+      durationMs ??= type === 'error' ? 10_000 : type === 'loading' ? 0 : 4_000;
       if (durationMs) setTimeout(() => remove(id), durationMs);
       return id;
     },
@@ -57,8 +61,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       success: (m, d) => push('success', m, d),
       error: (m, d) => push('error', m, d),
       info: (m, d) => push('info', m, d),
+      loading: (m) => push('loading', m, 0),
+      dismiss: remove,
     }),
-    [push],
+    [push, remove],
   );
 
   return (
