@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fillRemainder, teamPicks, toggleTeam } from './bill-form';
 import { clearDraft, readDraft, writeDraft, type BillDraft } from './bill-draft';
-import { nextStep, reachableStep, stepProblem, stepsFor } from './bill-steps';
+import { nextStep, prevStep, reachableStep, stepProblem, stepsFor } from './bill-steps';
 import type { CreateBillForm } from './schema';
 
 const people = [
@@ -55,29 +55,38 @@ const form = (over: Partial<CreateBillForm> = {}): CreateBillForm => ({
   selectedMembers: ['1', '2'], splitType: 1, sendEmail: true, customAmounts: {}, ...over,
 });
 
-describe('steps on a phone', () => {
-  it('has three steps for a shared bill, two for a reimbursement', () => {
-    expect(stepsFor('split')).toEqual([1, 2, 3]);
-    expect(stepsFor('reimburse')).toEqual([1, 3]);
-    expect(nextStep(1, 'reimburse')).toBe(3);
-    expect(nextStep(2, 'split')).toBe(3);
-    expect(nextStep(3, 'split')).toBeNull();
+describe('steps (Plan BD: every screen)', () => {
+  it('has six steps for a shared bill, five for a reimbursement (no one shares it)', () => {
+    expect(stepsFor('split')).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(stepsFor('reimburse')).toEqual([1, 2, 3, 5, 6]);
+    expect(nextStep(3, 'reimburse')).toBe(5);
+    expect(nextStep(3, 'split')).toBe(4);
+    expect(prevStep(5, 'reimburse')).toBe(3);
+    expect(prevStep(1, 'split')).toBeNull();
+    expect(nextStep(6, 'split')).toBeNull();
   });
 
   it('checks only what each step holds', () => {
-    expect(stepProblem(1, form({ selectedMembers: [] }))).toBeNull();
-    expect(stepProblem(1, form({ description: ' ' }))).toBe('Nhập nội dung chi');
-    expect(stepProblem(2, form({ selectedMembers: [] }))).toBe('Chọn người chia');
-    expect(stepProblem(2, form({ splitType: 2, customAmounts: { 1: '10000' } }))).toMatch(/^Tổng chia/);
+    expect(stepProblem(1, form({ totalAmount: '' }))).toBeNull();
+    expect(stepProblem(2, form({ description: ' ' }))).toBe('Nhập nội dung chi');
+    expect(stepProblem(2, form({ totalAmount: '0' }))).toBe('Nhập số tiền');
+    expect(stepProblem(2, form({ selectedMembers: [] }))).toBeNull();
+    expect(stepProblem(3, form({ paidByMemberId: '' }))).toBe('Chọn người ứng tiền');
+    expect(stepProblem(4, form({ selectedMembers: [] }))).toBe('Chọn người chia');
+    expect(stepProblem(4, form({ splitType: 2, customAmounts: { 1: '10000' } }))).toMatch(/^Tổng chia/);
+    expect(stepProblem(5, form({ selectedMembers: [] }))).toBeNull();
+    expect(stepProblem(6, form())).toBeNull();
   });
 
   it('never opens a step whose earlier ones are not ready', () => {
-    expect(reachableStep(3, form())).toBe(3);
-    expect(reachableStep(3, form({ selectedMembers: [] }))).toBe(2);
-    expect(reachableStep(2, form({ totalAmount: '' }))).toBe(1);
-    expect(reachableStep(2, form({ kind: 'reimburse' }))).toBe(1);
-    expect(reachableStep(3, form({ kind: 'reimburse', selectedMembers: [] }))).toBe(3);
-    expect(reachableStep(9, form())).toBe(3);
+    expect(reachableStep(6, form())).toBe(6);
+    expect(reachableStep(6, form({ selectedMembers: [] }))).toBe(4);
+    expect(reachableStep(4, form({ paidByMemberId: '' }))).toBe(3);
+    expect(reachableStep(3, form({ totalAmount: '' }))).toBe(2);
+    expect(reachableStep(5, form({ kind: 'reimburse', selectedMembers: [] }))).toBe(5);
+    expect(reachableStep(4, form({ kind: 'reimburse' }))).toBe(3);
+    expect(reachableStep(9, form())).toBe(6);
+    expect(reachableStep(0, form())).toBe(1);
   });
 });
 

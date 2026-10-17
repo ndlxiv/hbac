@@ -1,21 +1,43 @@
 import { billFormProblem, type CreateBillForm } from './schema';
 
 /**
- * The bill form a step at a time on a phone (Plan AX): what was spent, who
- * shares it, then a read-back. A reimbursement has no one to share it, so it
- * skips the middle step.
+ * Tạo bill a step at a time, on every screen (Plan BD, 17/10/2026; before, Plan AX did it on a
+ * phone only, in three steps): the kind, what was spent, who fronted it, who shares it, the
+ * receipts, then the read-back that creates it. A reimbursement is paid back by the club fund,
+ * so it skips "who shares it". A step done folds into one line with Sửa.
  */
-export type BillStep = 1 | 2 | 3;
+export type BillStep = 1 | 2 | 3 | 4 | 5 | 6;
+
+export const STEP_TITLE: Record<BillStep, string> = {
+  1: 'Loại bill',
+  2: 'Khoản chi',
+  3: 'Người ứng tiền',
+  4: 'Chia cho ai',
+  5: 'Hoá đơn',
+  6: 'Xem lại và tạo',
+};
 
 export function stepsFor(kind: CreateBillForm['kind']): BillStep[] {
-  return kind === 'reimburse' ? [1, 3] : [1, 2, 3];
+  return kind === 'reimburse' ? [1, 2, 3, 5, 6] : [1, 2, 3, 4, 5, 6];
 }
 
-/** What stops leaving this step, in the order of the page; null when the next one may open. */
+/** What stops leaving this step, checking only what it holds; null when the next one may open. */
 export function stepProblem(step: BillStep, v: CreateBillForm): string | null {
-  // Step 1 holds what every bill needs: the rules a reimbursement stops at.
-  if (step === 1) return billFormProblem({ ...v, kind: 'reimburse' });
-  return billFormProblem(v);
+  switch (step) {
+    case 2:
+      if (!(Number(v.totalAmount) > 0)) return 'Nhập số tiền';
+      if (!v.description.trim()) return 'Nhập nội dung chi';
+      if (!v.date) return 'Chọn ngày';
+      return null;
+    case 3:
+      return v.paidByMemberId ? null : 'Chọn người ứng tiền';
+    // Who shares it, and the read-back: everything the bill needs (the steps before are already ready).
+    case 4:
+    case 6:
+      return billFormProblem(v);
+    default:
+      return null;
+  }
 }
 
 /** The step the address asks for, brought back to the first one that is not yet ready. */
@@ -33,4 +55,9 @@ export function reachableStep(asked: number, v: CreateBillForm): BillStep {
 export function nextStep(step: BillStep, kind: CreateBillForm['kind']): BillStep | null {
   const steps = stepsFor(kind);
   return steps[steps.indexOf(step) + 1] ?? null;
+}
+
+export function prevStep(step: BillStep, kind: CreateBillForm['kind']): BillStep | null {
+  const steps = stepsFor(kind);
+  return steps[steps.indexOf(step) - 1] ?? null;
 }

@@ -1,10 +1,7 @@
-import { FileText, Loader2, Mail } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { FileText, Mail } from 'lucide-react';
 import { Avatar } from '../../components/ui/Avatar';
-import * as ui from '../../components/ui/styles';
 import { formatVnd } from './bill-form';
 import { LocalImage } from './Receipts';
-import { useModal } from '../../hooks/use-modal';
 
 export interface ReviewPerson {
   memberId: string;
@@ -25,9 +22,6 @@ export interface BillReviewProps {
   people: ReviewPerson[];
   sendEmail: boolean;
   needsApproval: boolean;
-  busy: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
 }
 
 const dayText = (iso: string) => {
@@ -35,54 +29,11 @@ const dayText = (iso: string) => {
   return y && m && d ? `${d}/${m}/${y}` : iso;
 };
 
-/** Everything the bill will hold, read back before it is created. Nothing is sent until Xác nhận. */
-export function BillReview(p: BillReviewProps) {
-  const confirmRef = useRef<HTMLButtonElement>(null);
-  const { busy, onCancel } = p;
-  const dialogRef = useModal<HTMLDivElement>(busy ? undefined : onCancel);
-
-  useEffect(() => {
-    confirmRef.current?.focus();
-  }, []);
-
-  return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={busy ? undefined : onCancel} />
-      <div
-        ref={dialogRef} role="dialog"
-        aria-modal="true"
-        aria-labelledby="bill-review-title"
-        className="modal-in relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl"
-        data-testid="bill-review"
-      >
-        <div className="space-y-0.5 px-5 pb-2 pt-5 sm:px-6">
-          <p id="bill-review-title" className="text-lg font-bold text-slate-800 dark:text-slate-100">Xem lại bill</p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">Bill chỉ được tạo sau khi bạn xác nhận.</p>
-        </div>
-
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-3 sm:px-6">
-          <BillReviewBody {...p} />
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 border-t border-slate-100 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 dark:border-navy-700 sm:px-6">
-          <button type="button" onClick={onCancel} disabled={busy} className={ui.button.secondary}>
-            Quay lại sửa
-          </button>
-          <button ref={confirmRef} type="button" onClick={p.onConfirm} disabled={busy} className={ui.button.primary} data-testid="bill-review-confirm">
-            {busy && <Loader2 size={16} className="animate-spin" />}
-            {p.needsApproval ? 'Xác nhận gửi duyệt' : 'Xác nhận tạo bill'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /**
- * What the bill will hold, read back (Plan AX): inside the dialog on a computer,
- * and as the last step of the form on a phone.
+ * What the bill will hold, read back: the last step of the form, on every screen (Plan BD;
+ * before, a dialog on a computer). Nothing is sent until its button.
  */
-export function BillReviewBody(p: Omit<BillReviewProps, 'busy' | 'onCancel' | 'onConfirm'>) {
+export function BillReviewBody(p: BillReviewProps) {
   const allocated = p.people.reduce((s, x) => s + x.share, 0);
   const row = 'grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 py-1.5 text-sm';
   const term = 'text-slate-500 dark:text-slate-400';
