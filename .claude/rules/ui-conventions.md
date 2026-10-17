@@ -46,6 +46,13 @@ nothing on the 39 member screens afterwards.
   example, never the label. Errors that stop a form show in the form (`role="alert"`), not
   only in a toast; error toasts stay 10 s.
 - **A list still loading says so**, never "no members".
+- **Nothing moves when data arrives** (CLS under 0.1 on every screen): what needs no data
+  (a title row, filter bars) stands from the first frame, a placeholder keeps the size of
+  what replaces it, and parts read later go below what is already there.
+- **The narrow sidebar is a navigation rail**: a name under each icon (`short` in the nav
+  table when the label is long) from 800px of height; below that, icons named on hover/focus.
+- **A destructive action goes in the ⋯ menu**, never beside a routine one; a disabled button
+  says why next to it, or stays enabled and says what is missing when pressed.
 
 ## Shared styles (Plan Q, 28/09/2026)
 
@@ -53,7 +60,7 @@ nothing on the 39 member screens afterwards.
   `components/ui/styles.ts`** (`ui.field`, `ui.fieldBox` for a field with its own
   width, `ui.label`, `ui.button.primary` …, `ui.iconButton`, `ui.card`, `ui.popover`).
   Do not declare a local `FIELD`/`INPUT` string: that is how 10 kinds of input crept in.
-- Sizes: fields about 42px, buttons 44px (`min-h-11`), 36px only in toolbars (40px on a
+- Sizes: fields about 42px, buttons 44px (`min-h-11`), 36px only in toolbars (44px on a
   phone: `primarySm`, `secondarySm`, `iconButton`); text 14px, labels 12px.
 - **Checkboxes and radios are drawn in `index.css`** (18px, brand colour, dark
   variant). Put no size or colour classes on them: without `@tailwindcss/forms`
@@ -111,8 +118,8 @@ viewport (1366x657, the visible area of a 1366x768 screen).
 - Fixed bars at the bottom take `pb-safe`; `body` pads the landscape notch.
 - **Tap targets at least 24px tall on mobile**, 44px for primary controls. A
   small text link gets `-my-2 py-2`: a bigger hit area, same layout.
-- **Text sizes:** 12px (`text-xs`) is the floor for sentences, timestamps and
-  error messages. 11px only for uppercase labels, badges and bottom-nav labels.
+- **Text sizes:** 12px (`text-xs`) is the floor in the member area, badges and nav labels
+  included (Plan BA, 17/10/2026: 11px always came with a pale grey and failed contrast).
 - The sidebar has to fit 13 items (an admin's full menu) on a 1366x768 laptop;
   items tighten below 800px of height (`[@media(max-height:800px)]:py-2`) and
   again below 700px (`!py-1.5`, `space-y-0.5`; the `!` because the 800px rule is emitted later).

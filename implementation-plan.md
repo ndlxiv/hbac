@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan BA:** Soát và sửa UI/UX mọi màn theo chuẩn hiện hành (WCAG 2.2 AA, các design system lớn); Cài đặt chia nhóm, menu dọc trên máy tính, danh sách từng mục trên điện thoại (yêu cầu 17/10/2026 qua /goal, ĐÃ LÀM 14 mục, mỗi mục một commit, nhánh `feat/ux-audit`, lên staging 17/10; axe không còn lỗi trên 39 màn thành viên)
+- **Plan BA:** Soát và sửa UI/UX mọi màn theo chuẩn hiện hành (WCAG 2.2 AA, các design system lớn); Cài đặt chia nhóm, menu dọc trên máy tính, danh sách từng mục trên điện thoại (yêu cầu 17/10/2026 qua /goal, ĐÃ LÀM 19 mục, mỗi mục một commit, nhánh `feat/ux-audit`, lên staging; axe không còn lỗi, không tràn ngang, không vùng chạm hỏng, CLS dưới 0,1 trên 39 màn thành viên ở 5 khổ)
 - **Plan AZ:** Gửi mail chỉ còn HTML, đợt gửi đi từ mẫu đã dựng, sửa nhanh ngay trên mail khi soạn (yêu cầu 17/10/2026, CHỜ DUYỆT)
 - **Plan AY:** Mẫu mail và đợt gửi soạn bằng HTML tự do, không bị gò vào khung Markdown hiện tại (yêu cầu 16/10/2026, HTML là mặc định ở màn Gửi mail; anh duyệt, ĐÃ LÀM, nhánh `feat/mail-html`, migration 0035)
 - **Plan AX:** Thiết kế lại màn Tạo bill: đẹp và dễ dùng hơn, trên điện thoại làm từng bước (yêu cầu 02/10/2026; làm theo cả 3 đề xuất trong mục tiêu anh giao (/goal), ĐÃ LÀM, lên staging)
@@ -82,10 +82,15 @@ Anh giao 17/10/2026 qua /goal: một agent độc lập soát UI/UX mọi màn t
 12. Điện thoại: Thống kê thành viên dạng thẻ, số liệu Quỹ vừa 320 px, Bài viết giữ tiêu đề, Sự kiện giữ tên, Mục lục tài liệu rõ là nút mở, dòng chữ tối đa 68 ký tự.
 13. Nút nhỏ 40 px trên điện thoại; Tạo bill nói bước nào chưa xong khi bị đưa về.
 14. Thứ tự tiêu đề, ô checklist có tên, landmark có tên.
+15. Sidebar thu gọn thành thanh điều hướng kiểu Material (tên dưới biểu tượng khi màn đủ cao); nút Tạo bill giữa thanh dưới có chữ.
+16. Xem trước bài viết phóng to được (bên cạnh form trên laptop chữ chỉ còn 6–8 px).
+17. Không còn nhảy bố cục khi dữ liệu về: hồ sơ thành viên, danh sách bài, Tạo bill, Quỹ ở 320 px, bảng Công việc ở 320 px (đều dưới 0,1).
+18. Xoá sự kiện vào menu ⋯; Cá nhân trống nói bước tiếp theo; bước của đợt gửi mail tick theo thứ tự; Nạp danh sách nói thiếu gì thay vì xám.
+19. Không chữ nào dưới 12 px trong khu thành viên; chuyên mục tin và bộ lọc tin một hàng trên điện thoại; nút nhỏ 44 px trên điện thoại.
 
 Ngân sách trang đầu nâng từ 139 lên 141 KB gz (thêm 1,6 KB, ghi ở `docs/performance.md`). Quy ước mới ở `.claude/rules/ui-conventions.md` mục Accessibility.
 
-**Chưa làm (để sau, mức Có thể cải thiện):** chữ 11 px ở nhãn và huy hiệu (vẫn trong quy ước), sidebar chỉ biểu tượng dưới 1280 px, khung xem trước bài viết ở 1280 px còn nhỏ, CLS 0,1–0,15 ở hồ sơ thành viên và Tạo bill khi dữ liệu về.
+Cả 45 phát hiện của bản soát đã được xử lý (mục 1–19).
 
 ---
 
