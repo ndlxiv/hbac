@@ -1,6 +1,6 @@
 import type { Project, TaskCard } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { archiveHint, dueState, filterCards, groupByStatus, projectMeta, shortDate, vnToday, withHistory } from './task-board';
+import { archiveHint, dueState, filterCards, groupByStatus, projectMeta, shortDate, vnToday, withHistory, dueLabel, refineCards, NO_FILTER } from './task-board';
 
 const person = (memberId: string, fullName: string) => ({ memberId, fullName });
 const card = (over: Partial<TaskCard>): TaskCard => ({
@@ -125,4 +125,36 @@ describe('older work read on request (Plan AV)', () => {
     const board = [card(1, 'todo')];
     expect(withHistory(board, [])).toBe(board);
   });
+});
+
+describe('dueLabel', () => {
+  const today = '2026-10-17';
+  it('says how late, today, tomorrow, or the day', () => {
+    expect(dueLabel('2026-10-16', today)).toEqual({ text: 'Quá hạn 1 ngày', tone: 'late' });
+    expect(dueLabel('2026-10-17', today)).toEqual({ text: 'Hôm nay', tone: 'soon' });
+    expect(dueLabel('2026-10-18', today)).toEqual({ text: 'Mai', tone: 'soon' });
+    expect(dueLabel('2026-10-25', today)).toEqual({ text: '25/10', tone: 'later' });
+  });
+  it('counts days across a month', () => {
+    expect(dueLabel('2026-09-30', today).text).toBe('Quá hạn 17 ngày');
+  });
+});
+
+describe('refineCards', () => {
+  const today = '2026-10-17';
+  const c = (id: number, extra: object) => ({ id, projectId: 1, title: `T${id}`, status: 'todo', priority: 'normal', dueDate: null, assignees: [], ...extra }) as never;
+  const cards = [
+    c(1, { assignees: [{ memberId: '7', fullName: 'A' }] }),
+    c(2, { priority: 'high' }),
+    c(3, { dueDate: '2026-10-24' }),
+    c(4, { dueDate: '2026-10-25' }),
+    c(5, { dueDate: '2026-10-01', status: 'done' }),
+    c(6, { dueDate: '2026-10-01' }),
+  ];
+  const ids = (f: object) => refineCards(cards, { ...NO_FILTER, ...f }, '7', today).map((x: { id: number }) => x.id);
+  it('keeps everything without a filter', () => expect(ids({})).toEqual([1, 2, 3, 4, 5, 6]));
+  it('mine', () => expect(ids({ mine: true })).toEqual([1]));
+  it('high priority', () => expect(ids({ high: true })).toEqual([2]));
+  it('due within a week or late, not finished', () => expect(ids({ dueSoon: true })).toEqual([3, 6]));
+  it('filters add up', () => expect(ids({ high: true, dueSoon: true })).toEqual([]));
 });

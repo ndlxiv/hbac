@@ -12,13 +12,20 @@ const FIELD = ui.field;
 const LABEL = ui.label;
 const PRIORITIES: TaskPriority[] = ['low', 'normal', 'high'];
 
-/** Create a task in a project (task = null) or edit one. Only the project's members can be assigned. */
-export function TaskEditor({ project, task, onClose, onSaved }: {
-  project: Project;
+/**
+ * Create a task in a project (task = null) or edit one. Only the project's members can be assigned.
+ * From "Việc của tôi" (Plan BF) there is no project yet: `choices` are those one may add to, and the
+ * editor asks which first.
+ */
+export function TaskEditor({ project: given, choices, task, onClose, onSaved }: {
+  project: Project | null;
+  choices?: Project[];
   task: Task | null;
   onClose: () => void;
   onSaved?: (t: Task) => void;
 }) {
+  const [pid, setPid] = useState<number | null>(given?.id ?? choices?.[0]?.id ?? null);
+  const project = given ?? choices?.find((p) => p.id === pid) ?? choices?.[0] ?? null;
   const dialogRef = useModal<HTMLDivElement>(onClose);
   const save = useSaveTask();
   const toast = useToast();
@@ -36,7 +43,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
   // the task (so an edit never silently drops them).
   const people = useMemo(() => {
     const current = new Set((appData?.members ?? []).filter((m) => m.active && m.status === 'active').map((m) => m.memberId));
-    const inProject = project.members.filter((m) => current.has(m.memberId)).map((m) => ({ memberId: m.memberId, fullName: m.fullName }));
+    const inProject = (project?.members ?? []).filter((m) => current.has(m.memberId)).map((m) => ({ memberId: m.memberId, fullName: m.fullName }));
     const extra = (task?.assignees ?? []).filter((a) => !inProject.some((m) => m.memberId === a.memberId));
     return [...inProject, ...extra].sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi'));
   }, [appData, project, task]);
@@ -49,6 +56,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
   const setLink = (i: number, patch: Partial<TaskLink>) => setLinks((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   const submit = async () => {
+    if (!project) return toast.error('Chọn dự án');
     if (!title.trim()) return toast.error('Nhập tiêu đề task');
     if (assigneeIds.length === 0) return toast.error('Chọn ít nhất một người được giao');
     const cleanLinks = links.map((l) => ({ url: l.url.trim(), title: l.title.trim() })).filter((l) => l.url);
@@ -77,7 +85,7 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
         <div className="flex items-center justify-between border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
           <div className="min-w-0">
             <p className="font-bold text-slate-800 dark:text-slate-100">{task ? 'Sửa task' : 'Tạo task'}</p>
-            <p className="truncate text-xs text-slate-500 dark:text-slate-400">{project.name}</p>
+            {!choices && <p className="truncate text-xs text-slate-500 dark:text-slate-400">{project?.name}</p>}
           </div>
           <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
             <X size={18} />
@@ -88,6 +96,24 @@ export function TaskEditor({ project, task, onClose, onSaved }: {
             left, when and who on the right, in the phone's order for the keyboard. */}
         <div className="space-y-4 overflow-y-auto p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:content-start lg:gap-x-6 lg:gap-y-4 lg:space-y-0 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="lg:col-start-1 lg:row-start-1">
+            {choices && (
+              <div className="mb-4">
+                <label htmlFor="task-project" className={LABEL}>Dự án</label>
+                <select
+                  id="task-project"
+                  value={project?.id ?? ''}
+                  onChange={(e) => {
+                    setPid(Number(e.target.value));
+                    setAssigneeIds([]);
+                  }}
+                  className={`${FIELD} pr-9`}
+                >
+                  {choices.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <label htmlFor="task-title" className={LABEL}>Tiêu đề</label>
             <input id="task-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="Thiết kế poster HBAAC" className={FIELD} />
           </div>

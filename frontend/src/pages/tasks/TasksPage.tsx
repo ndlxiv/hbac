@@ -1,19 +1,21 @@
 import { canCreateTask, canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
-import { Archive, ArchiveRestore, Eye, FolderPlus, History, Link2, Loader2, MessageSquare, Plus, Search, SquareKanban, Users, X } from 'lucide-react';
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { Archive, ArchiveRestore, Eye, Filter, History, Link2, Loader2, MessageSquare, Paperclip, Plus, Search, Users, X } from 'lucide-react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { useKeepTasks, usePrefetchTasks, useProjectHistory, useTasks, useTasksLive } from '../../services/queries';
 import { ProjectEditor, useProjectArchiver } from './ProjectEditor';
 import { ProjectPicker } from './ProjectPicker';
-import { archiveHint, dueState, filterCards, groupByStatus, projectMeta, vnToday, withHistory, type View } from './task-board';
-import { Avatars, DueBadge, HighFlag, STATUS_DOT } from './TaskBits';
+import { archiveHint, dueState, filterCards, filterCount, groupByStatus, NO_FILTER, projectMeta, refineCards, vnToday, withHistory, type CardFilter, type View } from './task-board';
+import { Avatars, DueBadge, HighFlag, STATUS_PILL } from './TaskBits';
 import { TaskDialog } from './TaskDialog';
 import { TaskEditor } from './TaskEditor';
 import { useTaskMover } from './use-task-mover';
 import * as ui from '../../components/ui/styles';
 import { Spinner } from '../../components/ui/Spinner';
+import { Tabs } from '../../components/ui/Tabs';
+import { useToast } from '../../contexts/toast';
 
 /** Memoised: a drag, a column highlight or a refetch re-renders only the cards that changed. */
 const Card = memo(function Card({ card, projectName, today, dragging, locked, onOpen, onWarm, onDragStart, onDragEnd }: {
@@ -62,7 +64,7 @@ const Card = memo(function Card({ card, projectName, today, dragging, locked, on
         <span className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-slate-800 dark:text-slate-100">{card.title}</span>
       </span>
       <span className="mt-2.5 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-        {card.dueDate && <DueBadge date={card.dueDate} state={dueState(card, today)} />}
+        {card.dueDate && <DueBadge date={card.dueDate} state={dueState(card, today)} today={today} />}
         {card.commentCount > 0 && (
           <span className="flex items-center gap-0.5 tabular-nums" aria-label={`${card.commentCount} bình luận`}>
             <MessageSquare size={12} /> {card.commentCount}
@@ -70,7 +72,7 @@ const Card = memo(function Card({ card, projectName, today, dragging, locked, on
         )}
         {card.linkCount > 0 && (
           <span className="flex items-center gap-0.5 tabular-nums" aria-label={`${card.linkCount} link`}>
-            <Link2 size={12} /> {card.linkCount}
+            <Paperclip size={12} /> {card.linkCount}
           </span>
         )}
         <span className="ml-auto">
@@ -113,7 +115,11 @@ export function TasksPage() {
   const openId = Number(params.get('task')) || null;
   const [q, setQ] = useState('');
   const [tab, setTab] = useState<TaskStatus>('todo');
-  const [creatingTask, setCreatingTask] = useState(false);
+  // A new task, from Thêm việc (the column it was asked in: the task then moves there).
+  const [creating, setCreating] = useState<TaskStatus | null>(null);
+  const [filter, setFilter] = useState<CardFilter>(NO_FILTER);
+  const toast = useToast();
+  const layout = params.get('layout') === 'list' ? 'list' : 'board';
   const [projectDialog, setProjectDialog] = useState<'new' | 'current' | null>(null);
   const [dragId, setDragId] = useState<number | null>(null);
   const [over, setOver] = useState<TaskStatus | null>(null);
@@ -155,6 +161,20 @@ export function TasksPage() {
   const meta = project ? projectMeta(project) : '';
   const hint = project && canArchive ? archiveHint(project, today) : null;
   const names = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects]);
+  // From "Việc của tôi", a task goes into a project one may add to (Plan BF): the editor asks which.
+  const addable = useMemo(
+    () => projects.filter((p) => canCreateTask(p.members.find((m) => m.memberId === me)?.role ?? null, manageAll, Boolean(p.archivedAt))),
+    [projects, me, manageAll],
+  );
+  const canAddHere = view === 'mine' ? addable.length > 0 : canAddTask;
+  const addTask = (status: TaskStatus = 'todo') => {
+    if (isPending) return;
+    if (!canAddHere) {
+      toast.info(view === 'mine' ? 'Bạn chưa ở dự án nào để thêm việc.' : archived ? 'Dự án đã lưu trữ, không thêm việc được.' : 'Bạn chỉ xem dự án này; người trong dự án mới thêm việc được.');
+      return;
+    }
+    setCreating(status);
+  };
 
   // The board holds the work in progress (Plan AV). A project's older finished
   // tasks are read when asked for, 100 at a time; an archived project's when it is opened.
@@ -165,8 +185,8 @@ export function TasksPage() {
   const shown = useMemo(() => (historyFor !== null ? withHistory(cards ?? [], historyCards) : (cards ?? [])), [cards, historyCards, historyFor]);
 
   const groups = useMemo(
-    () => groupByStatus(filterCards(shown, { view, q, meId: me, archived: archivedIds, oldDone: historyFor !== null })),
-    [shown, view, q, me, archivedIds, historyFor],
+    () => groupByStatus(refineCards(filterCards(shown, { view, q, meId: me, archived: archivedIds, oldDone: historyFor !== null }), filter, me, today)),
+    [shown, view, q, me, archivedIds, historyFor, filter, today],
   );
 
   const setParam = useCallback(
@@ -246,97 +266,102 @@ export function TasksPage() {
 
   const button =
     'flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400';
+  const addAtFoot = (s: TaskStatus) =>
+    canAddHere && !archived ? (
+      <button type="button" onClick={() => addTask(s)} className="mt-2 flex min-h-9 w-full items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-brand-700 hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-brand-300 dark:hover:bg-navy-800 dark:focus-visible:ring-brand-400">
+        <Plus size={15} aria-hidden /> Thêm việc
+      </button>
+    ) : null;
 
   return (
     // The whole width the app gives (up to 1536 px, Plan AQ): four columns of a
     // 1024 px page were 247 px wide on every screen.
     <div className="space-y-4">
-      {/* One line at every width: the status words truncate rather than push the buttons down
-          (a 3 px difference between its two wordings wrapped the row at 320 px, CLS 0.13). */}
-      <div className="flex items-center justify-between gap-3">
-        {/* The shell's header names the screen. Green: others' changes show the moment they
-            are made; grey: reconnecting, the board refreshes by itself meanwhile. Said in words
-            too, not by colour alone (WCAG 1.4.1). */}
-        <p
-          className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400"
-          aria-live="polite"
-          title={live ? 'Thay đổi của người khác hiện ngay' : 'Đang kết nối lại; trong lúc đó bảng vẫn tự cập nhật'}
-        >
-          {/* There from the first frame, hidden while the board loads: arriving later, its width
-              wrapped the row at 320 px (CLS 0.13). */}
-          {(
-            <span className={`contents ${isPending ? '[&>*]:invisible' : ''}`}>
-              <span
-                data-testid="tasks-live"
-                data-live={live}
-                aria-hidden
-                className={`h-2 w-2 rounded-full ${live ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-navy-600'}`}
-              />
-              {/* Two words of about the same width: a longer one wrapped the row at 320 px and moved the board. */}
-              <span className="truncate">{live ? 'Cập nhật tức thì' : 'Đang kết nối lại'}</span>
-            </span>
-          )}
-        </p>
-        <div className="flex shrink-0 items-center gap-2">
-          {/* Its room is kept while the board loads: the button arriving wrapped the row at 320 px (CLS 0.13). */}
-          {isPending ? <span aria-hidden className="h-9 w-9 shrink-0" /> : <TaskSearch value={q} onChange={setQ} />}
-          {can('projects.create') && (
-            <button onClick={() => setProjectDialog('new')} className={`${button} bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`}>
-              <FolderPlus size={16} /> Dự án mới
-            </button>
-          )}
+      {/* As drawn (Plan BF): which board, whether it is live, then the search, Lọc and Thêm việc,
+          on one row from sm. Everything stands from the first frame (CLS). */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-w-0 basis-full items-center gap-3 sm:flex-1 sm:basis-auto">
+          <div className="min-w-0 flex-1 sm:w-[300px] sm:flex-none">
+            <ProjectPicker
+              view={view}
+              projects={projects}
+              meId={me}
+              openCount={openCount}
+              myOpen={myOpen}
+              disabled={isPending}
+              onChange={(v) => setParam('project', String(v))}
+              onNewProject={can('projects.create') ? () => setProjectDialog('new') : undefined}
+            />
+          </div>
+          {/* Green: others' changes show the moment they are made; grey: reconnecting, the board
+              refreshes by itself meanwhile. Said in words too, not by colour alone (WCAG 1.4.1). */}
+          <p
+            className={`flex shrink-0 items-center gap-2 text-xs font-semibold ${live ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'} ${isPending ? 'invisible' : ''}`}
+            aria-live="polite"
+            title={live ? 'Thay đổi của người khác hiện ngay' : 'Đang kết nối lại; trong lúc đó bảng vẫn tự cập nhật'}
+          >
+            <span data-testid="tasks-live" data-live={live} aria-hidden className={`h-2 w-2 rounded-full ${live ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-navy-600'}`} />
+            <span className="sr-only sm:not-sr-only">{live ? 'Đang cập nhật trực tiếp' : 'Đang kết nối lại'}</span>
+          </p>
+        </div>
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <label className="relative block min-w-0 flex-1 sm:w-60 sm:flex-none">
+            <span className="sr-only">Tìm việc</span>
+            <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQ('')} placeholder="Tìm việc…" className={`${ui.field} pl-9`} />
+          </label>
+          <FilterMenu value={filter} onChange={setFilter} mineOption={view !== 'mine'} />
+          <button type="button" onClick={() => addTask()} className={`${ui.button.primarySm} shrink-0 whitespace-nowrap`} data-testid="task-add">
+            <Plus size={15} aria-hidden /> Thêm việc
+          </button>
         </div>
       </div>
+
+      <Tabs
+        label="Cách xem"
+        items={[
+          { key: 'board', label: 'Bảng' },
+          { key: 'list', label: 'Danh sách' },
+        ]}
+        value={layout}
+        onChange={(k) => setParam('layout', k === 'list' ? 'list' : null, true)}
+        className="sm:!flex sm:!w-full"
+      />
 
       {isPending && <Spinner />}
 
       {!isPending && (
         <>
-          <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-            {/* At least 16rem for the name: on a phone the buttons wrap below it rather than cut it short. */}
-            <div className="min-w-[min(100%,16rem)] flex-1">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <ProjectPicker
-                  view={view}
-                  projects={projects}
-                  meId={me}
-                  openCount={openCount}
-                  myOpen={myOpen}
-                  onChange={(v) => setParam('project', String(v))}
-                />
-                {(archived || readOnly) && (
-                  <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
-                    {archived ? <><Archive size={12} /> Đã lưu trữ</> : <><Eye size={12} /> Chỉ xem</>}
-                  </span>
+          {project && (
+            // A project's own line: what it is, its people, whether one only reads it.
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+              {(archived || readOnly) && (
+                <span data-testid="read-only" className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
+                  {archived ? <><Archive size={12} /> Đã lưu trữ</> : <><Eye size={12} /> Chỉ xem</>}
+                </span>
+              )}
+              {meta && <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{meta}</span>}
+              {project.description && <span className="line-clamp-1 min-w-0 flex-1 text-slate-600 dark:text-slate-300">{project.description}</span>}
+              <span className="ml-auto flex items-center gap-2">
+                <button
+                  onClick={() => setProjectDialog('current')}
+                  aria-label="Thành viên dự án"
+                  className={`${button} bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`}
+                >
+                  <Users size={16} /> <Avatars people={project.members} max={3} />
+                </button>
+                {archived && canArchive && (
+                  <button
+                    onClick={() => void archiver.run(project, false)}
+                    disabled={archiver.busy}
+                    className={`${button} bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`}
+                  >
+                    <ArchiveRestore size={16} /> Mở lại
+                  </button>
                 )}
-              </div>
-              {meta && <p className="mt-0.5 text-xs font-semibold text-slate-500 dark:text-slate-400">{meta}</p>}
-              {project?.description && <p className="mt-0.5 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">{project.description}</p>}
+              </span>
             </div>
-            {project && (
-              <button
-                onClick={() => setProjectDialog('current')}
-                aria-label="Thành viên dự án"
-                className={`${button} bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`}
-              >
-                <Users size={16} /> <Avatars people={project.members} max={3} />
-              </button>
-            )}
-            {canAddTask && (
-              <button onClick={() => setCreatingTask(true)} className={`${button} bg-brand-700 text-white hover:bg-brand-800`}>
-                <Plus size={16} /> Tạo task
-              </button>
-            )}
-            {project && archived && canArchive && (
-              <button
-                onClick={() => void archiver.run(project, false)}
-                disabled={archiver.busy}
-                className={`${button} bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-60 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`}
-              >
-                <ArchiveRestore size={16} /> Mở lại
-              </button>
-            )}
-          </div>
+          )}
 
           {project && hint && (
             <div data-testid="archive-hint" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
@@ -351,7 +376,9 @@ export function TasksPage() {
             </div>
           )}
 
-          {projects.length === 0 && view !== 'mine' ? (
+          {layout === 'list' ? (
+            <TaskTable groups={groups} names={view === 'mine' ? names : null} today={today} onOpen={open} onWarm={prefetch.task} />
+          ) : projects.length === 0 && view !== 'mine' ? (
             <p className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-navy-700">Chưa có dự án nào</p>
           ) : (
             <>
@@ -368,13 +395,14 @@ export function TasksPage() {
                   <ul className="space-y-2" data-testid="task-list">
                     {groups[tab].length ? groups[tab].map(cardFor) : empty}
                   </ul>
+                  {addAtFoot(tab)}
                   {(archived || tab === 'done') && olderWork}
                 </div>
               )}
 
               {/* Laptops: the board. */}
               {wide && (
-                <div className="grid grid-cols-4 gap-3">
+                <div className="grid grid-cols-4 items-start gap-4">
                   {TASK_STATUSES.map((s) => (
                     <section
                       key={s}
@@ -394,18 +422,19 @@ export function TasksPage() {
                         drop(s);
                       }}
                       data-accepts={dragged ? String(accepts(s)) : undefined}
-                      className={`flex min-h-[16rem] flex-col rounded-2xl p-2.5 transition-[background-color,opacity] ${
+                      className={`flex flex-col self-start rounded-2xl p-2.5 transition-[background-color,opacity] ${
                         over === s
                           ? 'bg-brand-50 ring-2 ring-brand-300 dark:bg-brand-500/10 dark:ring-brand-500/40'
                           : 'bg-slate-100/70 dark:bg-navy-900/50'
                       } ${dragged && dragged.status !== s && !accepts(s) ? 'opacity-40' : ''}`}
                     >
                       {/* Stays in view while a long column scrolls (the page scrolls inside <main>, under the app bar). */}
-                      <h2 className="sticky top-0 z-10 -mx-1 flex items-center gap-2 rounded-xl bg-slate-100 px-2.5 pb-2.5 pt-2 text-xs font-bold uppercase tracking-wide text-slate-600 dark:bg-navy-900 dark:text-slate-400">
-                        <span className={`h-2 w-2 rounded-full ${STATUS_DOT[s]}`} /> {TASK_STATUS_LABEL[s]}
-                        <span className="ml-auto tabular-nums">{groups[s].length}</span>
+                      <h2 className="sticky top-0 z-10 -mx-1 flex items-center gap-2 rounded-xl bg-slate-100 px-2.5 pb-2.5 pt-2 text-xs font-bold uppercase tracking-wide text-slate-600 dark:bg-navy-900 dark:text-slate-300">
+                        {TASK_STATUS_LABEL[s]}
+                        <span className="ml-auto rounded-md bg-white px-2 py-0.5 tabular-nums text-slate-600 dark:bg-navy-800 dark:text-slate-300">{groups[s].length}</span>
                       </h2>
-                      <ul className="flex-1 space-y-2">{groups[s].length ? groups[s].map(cardFor) : empty}</ul>
+                      <ul className="space-y-2">{groups[s].length ? groups[s].map(cardFor) : empty}</ul>
+                      {addAtFoot(s)}
                       {s === 'done' && !archived && olderWork}
                     </section>
                   ))}
@@ -418,8 +447,18 @@ export function TasksPage() {
       )}
 
       {openId !== null && <TaskDialog id={openId} onClose={close} />}
-      {creatingTask && project && (
-        <TaskEditor project={project} task={null} onClose={() => setCreatingTask(false)} onSaved={(t) => open(t.id)} />
+      {creating && (
+        <TaskEditor
+          project={project}
+          choices={project ? undefined : addable}
+          task={null}
+          onClose={() => setCreating(null)}
+          onSaved={(t) => {
+            // Asked in another column: the new task goes there, by the same rules as a drag.
+            if (creating !== 'todo') void moveTo(t, creating);
+            else open(t.id);
+          }}
+        />
       )}
       {projectDialog === 'new' && (
         <ProjectEditor project={null} canEdit onClose={() => setProjectDialog(null)} onSaved={(p) => setParam('project', String(p.id))} />
@@ -431,53 +470,89 @@ export function TasksPage() {
   );
 }
 
-/** Task search as a small button; it opens into a field and stays open while it holds text. */
-function TaskSearch({ value, onChange }: { value: string; onChange: (q: string) => void }) {
+/** Lọc (Plan BF, as drawn): narrows the board to mine, high priority, or due within a week. */
+function FilterMenu({ value, onChange, mineOption }: { value: CardFilter; onChange: (f: CardFilter) => void; mineOption: boolean }) {
   const [open, setOpen] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const close = () => {
-    onChange('');
-    setOpen(false);
-  };
-
-  if (!open && !value)
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          setOpen(true);
-          requestAnimationFrame(() => input.current?.focus());
-        }}
-        aria-label="Tìm task"
-        title="Tìm task"
-        className="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-slate-600 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600"
-      >
-        <Search size={16} />
-      </button>
-    );
-
-  return (
-    <label className="relative block">
-      <span className="sr-only">Tìm task</span>
-      <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-      <input
-        ref={input}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => e.key === 'Escape' && close()}
-        onBlur={() => !value && setOpen(false)}
-        placeholder="Tìm task"
-        className={`${ui.fieldBox} h-9 w-44 pl-8 pr-8 sm:w-60`}
-      />
-      <button
-        type="button"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={close}
-        aria-label="Xoá tìm kiếm"
-        className="absolute right-1 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-lg text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700 dark:hover:text-slate-200"
-      >
-        <X size={14} />
-      </button>
+  const root = useRef<HTMLDivElement>(null);
+  const n = filterCount(value);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  const box = (key: keyof CardFilter, label: string) => (
+    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700">
+      <input type="checkbox" checked={value[key]} onChange={(e) => onChange({ ...value, [key]: e.target.checked })} /> {label}
     </label>
+  );
+  return (
+    <div ref={root} className="relative shrink-0">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={`${ui.button.secondarySm} whitespace-nowrap`}>
+        <Filter size={15} aria-hidden /> Lọc{n > 0 && <span className="tabular-nums text-brand-700 dark:text-brand-300"> · {n}</span>}
+      </button>
+      {open && (
+        <div role="group" aria-label="Lọc việc" className={`absolute right-0 top-full z-40 mt-2 w-64 ${ui.popover}`}>
+          {mineOption && box('mine', 'Việc giao cho tôi')}
+          {box('high', 'Ưu tiên cao')}
+          {box('dueSoon', 'Hạn trong 7 ngày hoặc quá hạn')}
+          {n > 0 && (
+            <button type="button" onClick={() => onChange(NO_FILTER)} className="mt-1 w-full rounded-lg border-t border-slate-100 px-2.5 py-2 text-left text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-navy-700 dark:text-slate-300 dark:hover:bg-navy-700">
+              Bỏ lọc
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Danh sách (Plan BF): every task of the board in one table, column by column; a row opens it. */
+function TaskTable({ groups, names, today, onOpen, onWarm }: {
+  groups: Record<TaskStatus, TaskCard[]>;
+  /** Project names, for "Việc của tôi" where tasks of several projects sit together. */
+  names: Map<number, string> | null;
+  today: string;
+  onOpen: (id: number) => void;
+  onWarm: (id: number) => void;
+}) {
+  const rows = TASK_STATUSES.flatMap((s) => groups[s]);
+  if (rows.length === 0) return <p className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400">Không có việc nào</p>;
+  return (
+    <div className={`${ui.card} !p-0 overflow-hidden`}>
+      <table className="w-full text-sm" data-testid="task-table">
+        <thead className="hidden lg:table-header-group">
+          <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
+            <th scope="col" className="px-4 py-2.5">Việc</th>
+            {names && <th scope="col" className="px-4 py-2.5">Dự án</th>}
+            <th scope="col" className="px-4 py-2.5">Trạng thái</th>
+            <th scope="col" className="px-4 py-2.5">Hạn</th>
+            <th scope="col" className="px-4 py-2.5">Người làm</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100 dark:divide-navy-700">
+          {rows.map((c) => (
+            <tr key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 hover:bg-slate-50 lg:table-row lg:p-0 dark:hover:bg-navy-700/40">
+              <td className="w-full lg:w-auto lg:px-4 lg:py-3">
+                <button type="button" onClick={() => onOpen(c.id)} onFocus={() => onWarm(c.id)} onPointerEnter={() => onWarm(c.id)} className="flex items-start gap-1.5 text-left font-semibold text-slate-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-100 dark:focus-visible:ring-brand-400">
+                  <HighFlag priority={c.priority} /> {c.title}
+                </button>
+              </td>
+              {names && <td className="text-xs text-slate-500 lg:px-4 lg:py-3 lg:text-sm dark:text-slate-400">{names.get(c.projectId)}</td>}
+              <td className="lg:px-4 lg:py-3">
+                <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_PILL[c.status]}`}>{TASK_STATUS_LABEL[c.status]}</span>
+              </td>
+              <td className="lg:px-4 lg:py-3">{c.dueDate ? <DueBadge date={c.dueDate} state={dueState(c, today)} today={today} /> : <span className="hidden text-slate-500 lg:inline">–</span>}</td>
+              <td className="ml-auto lg:ml-0 lg:px-4 lg:py-3"><Avatars people={c.assignees} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

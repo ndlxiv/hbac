@@ -1,5 +1,5 @@
 import type { Project } from '@hbac/contract';
-import { Archive, Check, ChevronDown, ChevronRight, Eye, Search, UserRound } from 'lucide-react';
+import { Archive, Check, ChevronDown, ChevronRight, Eye, FolderPlus, Search, SquareKanban } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { fold } from '../members/directory-filter';
 import type { View } from './task-board';
@@ -20,7 +20,7 @@ interface Option {
  * searching). A searchable dropdown rather than a row of tabs, so it stays one
  * line however many projects the club has (as in OpenProject).
  */
-export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChange }: {
+export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChange, onNewProject, disabled = false }: {
   view: View;
   projects: Project[];
   meId: string;
@@ -28,6 +28,10 @@ export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChang
   openCount: Map<number, number>;
   myOpen: number;
   onChange: (v: View) => void;
+  /** "Dự án mới" at the foot of the list, for those who may create one. */
+  onNewProject?: () => void;
+  /** While the board loads: the box stands, nothing to choose yet. */
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -59,6 +63,8 @@ export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChang
   const flat = useMemo(() => groups.list.flatMap((g) => g.items), [groups]);
 
   const current = view === 'mine' ? 'Việc của tôi' : (projects.find((p) => p.id === view)?.name ?? 'Chọn dự án');
+  // As drawn: "Việc của tôi · 4 dự án", the projects one is in.
+  const myProjects = projects.filter((p) => !p.archivedAt && p.members.some((m) => m.memberId === meId)).length;
 
   useEffect(() => {
     if (!open) return;
@@ -95,18 +101,20 @@ export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChang
   let index = -1;
   return (
     <div ref={root} className="relative min-w-0" onKeyDown={onKey}>
+      {/* A box like a select, as drawn (Plan BF). */}
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
+        disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         data-testid="project-picker"
-        // -mx-2 lets the hover background bleed past the text; the max width has to add those 16px back.
-        className="-mx-2 flex max-w-[calc(100%+1rem)] items-center gap-1.5 rounded-lg px-2 py-1 text-left font-bold text-slate-800 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:text-slate-100 dark:hover:bg-navy-700"
+        className="flex h-11 w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-left text-sm font-semibold text-slate-800 transition-colors hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-100 dark:focus-visible:ring-brand-400"
       >
-        {view === 'mine' && <UserRound size={17} className="shrink-0 text-brand-700 dark:text-brand-400" />}
+        <SquareKanban size={16} aria-hidden className="shrink-0 text-brand-700 dark:text-brand-400" />
         <span className="truncate">{current}</span>
-        <ChevronDown size={17} className={`shrink-0 text-slate-500 dark:text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+        {view === 'mine' && !disabled && <span className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">· {myProjects} dự án</span>}
+        <ChevronDown size={17} aria-hidden className={`ml-auto shrink-0 text-slate-500 dark:text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
@@ -163,6 +171,18 @@ export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChang
               className="mt-1 flex w-full items-center gap-1.5 rounded-lg border-t border-slate-100 px-2.5 py-2 text-left text-xs font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:border-navy-700 dark:hover:bg-navy-700 dark:hover:text-slate-200"
             >
               <ChevronRight size={14} /> Đã lưu trữ ({groups.archivedCount})
+            </button>
+          )}
+          {onNewProject && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onNewProject();
+              }}
+              className="mt-1 flex w-full items-center gap-2 rounded-lg border-t border-slate-100 px-2.5 py-2.5 text-left text-sm font-bold text-brand-700 hover:bg-slate-100 dark:border-navy-700 dark:text-brand-300 dark:hover:bg-navy-700"
+            >
+              <FolderPlus size={15} aria-hidden /> Dự án mới
             </button>
           )}
         </div>

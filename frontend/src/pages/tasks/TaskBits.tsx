@@ -1,10 +1,10 @@
 import { taskLinkKind, type TaskLink, type TaskLinkKind, type TaskPerson, type TaskPriority, type TaskStatus } from '@hbac/contract';
 import {
-  CalendarClock, ClipboardList, FileSpreadsheet, FileText, Flag, FolderOpen, Link2, Presentation, type LucideIcon,
+  Clock, ClipboardList, FileSpreadsheet, FileText, Flag, FolderOpen, Link2, Presentation, type LucideIcon,
 } from 'lucide-react';
 import { Avatar } from '../../components/ui/Avatar';
 import { useAvatarOf } from '../../services/queries';
-import { shortDate, type DueState } from './task-board';
+import { dueLabel, shortDate, type DueState } from './task-board';
 
 /** Small pieces shared by the board, the card and the task dialog. Full class strings: Tailwind cannot see built ones. */
 
@@ -66,7 +66,7 @@ export function Avatars({ people, max = 3 }: { people: TaskPerson[]; max?: numbe
   const shown = people.slice(0, max);
   const rest = people.length - shown.length;
   return (
-    <span className="flex -space-x-1.5" aria-label={people.map((p) => p.fullName).join(', ')} title={people.map((p) => p.fullName).join(', ')}>
+    <span role="img" className="flex -space-x-1.5" aria-label={people.map((p) => p.fullName).join(', ')} title={people.map((p) => p.fullName).join(', ')}>
       {shown.map((p) => (
         <Avatar
           key={p.memberId}
@@ -84,18 +84,18 @@ export function Avatars({ people, max = 3 }: { people: TaskPerson[]; max?: numbe
   );
 }
 
-const DUE_TINT: Record<Exclude<DueState, null> | 'none', string> = {
-  overdue: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
-  today: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-  upcoming: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300',
-  none: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-400',
-};
+const DUE_TINT = {
+  late: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+  soon: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+  later: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300',
+} as const;
 
-export function DueBadge({ date, state }: { date: string; state: DueState }) {
-  const label = state === 'overdue' ? `Quá hạn ${shortDate(date)}` : state === 'today' ? 'Hạn hôm nay' : shortDate(date);
+/** A card's deadline, as drawn: a clock and "25/10", "Mai" or "Quá hạn 1 ngày". */
+export function DueBadge({ date, state, today }: { date: string; state: DueState; today: string }) {
+  const { text, tone } = state === null ? { text: shortDate(date), tone: 'later' as const } : dueLabel(date, today);
   return (
-    <span data-testid="task-due" data-state={state ?? 'none'} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${DUE_TINT[state ?? 'none']}`}>
-      <CalendarClock size={12} /> {label}
+    <span data-testid="task-due" data-state={state ?? 'none'} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums ${DUE_TINT[tone]}`}>
+      <Clock size={12} aria-hidden /> {text}
     </span>
   );
 }

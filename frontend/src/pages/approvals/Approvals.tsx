@@ -269,7 +269,7 @@ export function Approvals() {
           </div>
         )}
       </div>
-      <Tabs label="Mục duyệt" items={tabs} value={tab} onChange={pick} className="max-md:!mt-0" />
+      <Tabs label="Mục duyệt" items={tabs} value={tab} onChange={pick} className="max-md:!mt-0 sm:!flex sm:!w-full" />
 
       {tab === 'payments' && (
       <div className="space-y-4" data-testid="approvals-payments">

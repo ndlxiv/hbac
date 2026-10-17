@@ -30,6 +30,38 @@ export function shortDate(date: string): string {
   return `${d}/${m}`;
 }
 
+/**
+ * What a card's deadline says, as drawn (Plan BF): "Quá hạn 3 ngày", "Hôm nay", "Mai", or the
+ * day ("25/10"); and how it is coloured: late red, today and tomorrow amber, later grey.
+ */
+export function dueLabel(date: string, today: string): { text: string; tone: 'late' | 'soon' | 'later' } {
+  const days = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+  if (days < 0) return { text: `Quá hạn ${-days} ngày`, tone: 'late' };
+  if (days === 0) return { text: 'Hôm nay', tone: 'soon' };
+  if (days === 1) return { text: 'Mai', tone: 'soon' };
+  return { text: shortDate(date), tone: 'later' };
+}
+
+/** What Lọc narrows the board to (Plan BF): mine only, high priority only, due within a week or late. */
+export interface CardFilter {
+  mine: boolean;
+  high: boolean;
+  dueSoon: boolean;
+}
+export const NO_FILTER: CardFilter = { mine: false, high: false, dueSoon: false };
+export const filterCount = (f: CardFilter) => Number(f.mine) + Number(f.high) + Number(f.dueSoon);
+
+export function refineCards(cards: readonly TaskCard[], f: CardFilter, meId: string, today: string): TaskCard[] {
+  if (!filterCount(f)) return [...cards];
+  const week = new Date(Date.parse(`${today}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
+  return cards.filter(
+    (c) =>
+      (!f.mine || c.assignees.some((a) => a.memberId === meId)) &&
+      (!f.high || c.priority === 'high') &&
+      (!f.dueSoon || (c.status !== 'done' && c.dueDate !== null && c.dueDate <= week)),
+  );
+}
+
 /** '2026-10-05' as '05/10/2026'. */
 export const fullDate = (date: string) => date.split('-').reverse().join('/');
 
