@@ -97,13 +97,16 @@ export const TurnstileBox = forwardRef<TurnstileHandle, { onReady?: (ready: bool
 
   // Space kept for the widget (65 px tall) so the button does not jump when it appears.
   // Cloudflare draws a 1 px light border inside its frame, which no style of ours can
-  // reach. The widget's own box is clipped 1 px in on every side, with rounded corners,
+  // reach. The widget's own box is clipped 2 px in on every side, with rounded corners,
   // at whatever size the widget takes (300 px, or narrower on a phone's sign-in card).
+  // 2 px, not 1: the sign-in card is centred on the screen, so the widget often sits on
+  // half a pixel (y = 616.5 on a 1920×1080 screen) or on a 125 %/150 % scaled laptop,
+  // and a 1 px clip then left a light line along its top edge in dark mode (17/10/2026).
   // No line height: the frame is inline, and the gap a line leaves under it had kept
   // the bottom border inside the clip.
   return turnstileSiteKey() ? (
     <div className="flex min-h-[65px] justify-center">
-      <div ref={el} data-testid="turnstile" className="text-[0px] leading-[0] [clip-path:inset(1px_round_10px)]" />
+      <div ref={el} data-testid="turnstile" className="text-[0px] leading-[0] [clip-path:inset(2px_round_9px)]" />
     </div>
   ) : null;
 });
