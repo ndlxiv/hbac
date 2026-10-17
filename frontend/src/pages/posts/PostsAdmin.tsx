@@ -119,7 +119,7 @@ export function PostsAdmin() {
               <Images size={16} /> Thư viện ảnh
             </button>
             <button type="button" onClick={() => navigate(paths.postNew)} className={ui.button.primary}>
-              <Plus size={16} /> Viết bài mới
+              <Pencil size={16} aria-hidden /> Viết bài mới
             </button>
           </>
         }
@@ -190,7 +190,6 @@ export function PostsAdmin() {
               const st = postState(p);
               const published = st === 'published';
               const busy = busyId === p.id;
-              const CatIcon = CATEGORY_ICON[p.category];
               return (
                 <li key={p.id} data-testid="post-row" className="flex items-center gap-4 px-4 py-3 sm:px-5">
                   {/* The cover, small (a resized copy, never the upload itself), from sm (as drawn). */}
@@ -201,45 +200,32 @@ export function PostsAdmin() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${STATE_CHIP[st]}`}>
-                        {st === 'scheduled' && p.scheduledAt ? (
-                          <span className="flex items-center gap-1"><CalendarClock size={11} /> Hẹn {p.scheduledAt.slice(8, 10)}/{p.scheduledAt.slice(5, 7)} {p.scheduledAt.slice(11, 16)}</span>
-                        ) : STATE_LABEL[st]}
+                      {/* As drawn (Plan BF): the state as a chip in words, the category as a grey tag. */}
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATE_CHIP[st]}`}>
+                        {st === 'scheduled' && p.scheduledAt ? `Hẹn ${p.scheduledAt.slice(8, 10)}/${p.scheduledAt.slice(5, 7)} ${p.scheduledAt.slice(11, 16)}` : STATE_LABEL[st]}
                       </span>
-                      <span className="flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
-                        <CatIcon size={11} /> {POST_CATEGORY_LABELS[p.category]}
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
+                        {POST_CATEGORY_LABELS[p.category]}
                       </span>
                     </div>
                     <button type="button" onClick={() => navigate(`/posts/${p.id}/edit`)} className="mt-1 block min-h-6 max-w-full text-left text-sm font-bold text-slate-800 line-clamp-2 hover:text-brand-700 sm:truncate dark:text-slate-100 dark:hover:text-brand-300">
                       {p.title}
                     </button>
                     <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                      {published && p.publishedAt ? `Đăng ${shortDate(p.publishedAt)} · ` : ''}{p.authorName ? `${p.authorName} · ` : ''}<span className="font-mono">/news/{p.slug}</span>
+                      {published && p.publishedAt ? `Đăng ${shortDate(p.publishedAt)} · ` : st === 'scheduled' ? 'Hẹn đăng · ' : 'Chưa đăng · '}{p.authorName ? `${p.authorName} · ` : ''}<span className="font-mono">/news/{p.slug}</span>
                     </p>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1.5">
                     {/* A phone keeps the title's room: publishing and editing are in the ⋯ menu there. */}
-                    <button
-                      type="button"
-                      onClick={() => void togglePublish(p)}
-                      disabled={busy}
-                      title={published ? 'Gỡ xuống nháp' : 'Đăng bài'}
-                      aria-label={published ? 'Gỡ xuống nháp' : 'Đăng bài'}
-                      className={`${ui.iconButton} hidden sm:grid`}
-                    >
-                      {busy ? <Loader2 size={16} className="animate-spin" /> : published ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
                     <button type="button" onClick={() => navigate(`/posts/${p.id}/edit`)} title="Sửa" aria-label="Sửa" className={`${ui.iconButton} hidden sm:grid`}>
                       <Pencil size={16} />
                     </button>
                     <MoreMenu
                       label={`Thao tác với bài "${p.title}"`}
                       items={[
-                        ...(wide ? [] : [
-                          { label: 'Sửa', icon: Pencil, onClick: () => navigate(`/posts/${p.id}/edit`) },
-                          { label: published ? 'Gỡ xuống nháp' : 'Đăng bài', icon: published ? EyeOff : Eye, disabled: busy, onClick: () => void togglePublish(p) },
-                        ]),
+                        ...(wide ? [] : [{ label: 'Sửa', icon: Pencil, onClick: () => navigate(`/posts/${p.id}/edit`) }]),
+                        { label: published ? 'Gỡ xuống nháp' : 'Đăng bài', icon: published ? EyeOff : Eye, disabled: busy, onClick: () => void togglePublish(p) },
                         ...(published ? [{ label: 'Xem bài', icon: ExternalLink, onClick: () => window.open(`/news/${p.slug}`, '_blank', 'noopener') }] : []),
                         ...POST_CATEGORIES.filter((c) => c !== p.category).map((c) => ({
                           label: `Chuyển sang ${POST_CATEGORY_LABELS[c]}`,

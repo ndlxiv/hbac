@@ -1,5 +1,5 @@
 import { friendlyError } from '@hbac/contract';
-import { ArrowRight, GitBranch, Loader2, NotebookPen, Pencil, Save, X } from 'lucide-react';
+import { ChevronRight, Loader2, Pencil, Save, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useToast } from '../../contexts/toast';
@@ -8,6 +8,7 @@ import { paths } from '../../routes/paths';
 import { useGenerations, useRoles, useUpdateGeneration } from '../../services/queries';
 import { HandoverNotesCard } from '../members/MemberProfilePage';
 import * as ui from '../../components/ui/styles';
+import { dayVN } from '../../lib/format';
 import { Spinner } from '../../components/ui/Spinner';
 
 const INPUT = ui.field;
@@ -38,30 +39,30 @@ export function GenerationsPage() {
   if (isPending) return <Spinner area="page" />;
 
   return (
-    <div className={`${ui.page.manage} space-y-4`}>
-      <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-        <GitBranch size={20} className="text-brand-700 dark:text-brand-400" /> Gen & bàn giao
-      </h2>
-
+    // As drawn (Plan BF): a list's width, the current gen on a flat navy band with its button at the
+    // right, then the gens and the handover notes as cards with their titles over a line.
+    <div className={`${ui.page.feed} space-y-4`}>
       {current && (
-        <div className="rounded-2xl bg-gradient-to-br from-navy-800 via-navy-700 to-brand-700 p-5 text-white shadow-lg">
-          <p className="text-xs font-semibold uppercase tracking-wide text-brand-100">Gen hiện tại</p>
-          <p className="mt-1 text-2xl font-extrabold" data-testid="current-gen">{current.name}</p>
-          <p className="text-sm text-brand-100/90">
-            {current.term ? `${current.term} · ` : ''}từ {new Date(current.startedAt).toLocaleDateString('vi-VN')} · {current.memberCount} người gia nhập
-          </p>
+        <div className="flex flex-col gap-4 rounded-2xl bg-navy-900 p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-brand-200">Gen hiện tại</p>
+            <p className="text-[28px] font-extrabold leading-9" data-testid="current-gen">{current.name}</p>
+            <p className="text-sm text-slate-300">
+              {current.term ? `${current.term} · ` : ''}từ {dayVN(current.startedAt)} · {current.memberCount} người gia nhập
+            </p>
+          </div>
           <Link
             to={paths.handover}
-            className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 dark:bg-brand-700 dark:text-white dark:hover:bg-brand-800"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 self-start rounded-xl bg-white px-4 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 sm:self-auto dark:bg-brand-700 dark:text-white dark:hover:bg-brand-800"
           >
-            Chuyển sang gen mới <ArrowRight size={16} />
+            Chuyển sang gen mới <ChevronRight size={16} aria-hidden />
           </Link>
         </div>
       )}
 
-      <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <h3 className="mb-3 text-sm font-bold text-slate-700 dark:text-slate-200">Các gen</h3>
-        <div className="divide-y divide-slate-100 dark:divide-navy-700/60">
+      <section aria-labelledby="gens-title" className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800">
+        <h3 id="gens-title" className="border-b border-slate-100 px-5 py-4 text-sm font-bold text-slate-800 dark:border-navy-700 dark:text-slate-100">Các gen</h3>
+        <div className="divide-y divide-slate-100 px-5 dark:divide-navy-700/60">
           {gens?.map((g) =>
             editing?.id === g.id ? (
               <div key={g.id} className="grid gap-2 py-3 sm:grid-cols-[1fr_1fr_auto]">
@@ -92,9 +93,8 @@ export function GenerationsPage() {
                     )}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {g.term ? `${g.term} · ` : ''}
-                    {new Date(g.startedAt).toLocaleDateString('vi-VN')}
-                    {g.endedAt ? ` đến ${new Date(g.endedAt).toLocaleDateString('vi-VN')}` : ''} · {g.memberCount} người gia nhập
+                    {g.term ? `${g.term} · ` : ''}từ {dayVN(g.startedAt)}
+                    {g.endedAt ? ` đến ${dayVN(g.endedAt)}` : ' đến nay'} · {g.memberCount} người gia nhập
                   </p>
                 </div>
                 <button
@@ -108,14 +108,13 @@ export function GenerationsPage() {
             ),
           )}
         </div>
-      </div>
+      </section>
 
-      <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-          <NotebookPen size={16} className="text-brand-700 dark:text-brand-400" /> Ghi chú bàn giao theo vai trò
-        </h3>
+      <section aria-labelledby="notes-title" className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800">
+        <h3 id="notes-title" className="border-b border-slate-100 px-5 py-4 text-sm font-bold text-slate-800 dark:border-navy-700 dark:text-slate-100">Ghi chú bàn giao theo vai trò</h3>
+        <div className="space-y-3 p-5">
         <label className="block">
-          <span className="sr-only">Chọn vai trò</span>
+          <span className={ui.label}>Vai trò</span>
           <select value={notesRole ?? ''} onChange={(e) => setNotesRole(e.target.value ? Number(e.target.value) : null)} className={`${INPUT} pr-9`}>
             <option value="">Chọn vai trò…</option>
             {roles?.filter((r) => !r.isSystem).map((r) => (
@@ -126,7 +125,8 @@ export function GenerationsPage() {
           </select>
         </label>
         {notesRole !== null && <HandoverNotesCard roleId={notesRole} />}
-      </div>
+        </div>
+      </section>
     </div>
   );
 }

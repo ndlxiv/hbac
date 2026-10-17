@@ -1,6 +1,6 @@
 import { DOC_CATEGORY_LABEL } from '@hbac/contract';
-import { ArrowLeft, ChevronDown, Link2, ListTree, Lock, Pencil, Pin } from 'lucide-react';
-import { useMemo } from 'react';
+import { ArrowLeft, ChevronDown, Link2, ListTree, Lock, Pencil } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
@@ -9,27 +9,53 @@ import { copyToClipboard } from '../../lib/format';
 import { useDoc, useRoles } from '../../services/queries';
 import { TaskLinkRow } from '../tasks/TaskBits';
 import { DocMarkdown } from './DocMarkdown';
-import { CATEGORY_LOOK } from './DocsPage';
 import { outline, type OutlineItem } from './doc-outline';
 import { Spinner } from '../../components/ui/Spinner';
 
 const vnDate = (iso: string) =>
   new Date(iso).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' });
 
-function Toc({ items }: { items: OutlineItem[] }) {
+/** The heading being read: the last one above the top of the reading area (Plan BF). */
+function useReading(items: OutlineItem[]): string | null {
+  const [at, setAt] = useState<string | null>(items[0]?.id ?? null);
+  useEffect(() => {
+    const main = document.querySelector('main');
+    if (!main || items.length === 0) return;
+    const pick = () => {
+      const top = main.getBoundingClientRect().top + 96;
+      let current = items[0]!.id;
+      for (const i of items) {
+        const el = document.getElementById(i.id);
+        if (el && el.getBoundingClientRect().top <= top) current = i.id;
+      }
+      setAt(current);
+    };
+    pick();
+    main.addEventListener('scroll', pick, { passive: true });
+    return () => main.removeEventListener('scroll', pick);
+  }, [items]);
+  return at;
+}
+
+/** The outline, as drawn: a line down its left, the heading being read in brand colour. */
+function Toc({ items, at }: { items: OutlineItem[]; at?: string | null }) {
   return (
-    <nav aria-label="Mục lục" className="space-y-0.5 text-sm">
-      {items.map((i) => (
-        <a
-          key={i.id}
-          href={`#${i.id}`}
-          className={`block rounded-lg py-1.5 pr-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-navy-700 dark:hover:text-slate-100 ${
-            i.level === 3 ? 'pl-6' : 'pl-3 font-semibold'
-          }`}
-        >
-          {i.text}
-        </a>
-      ))}
+    <nav aria-label="Mục lục" className="text-sm">
+      {items.map((i) => {
+        const on = i.id === at;
+        return (
+          <a
+            key={i.id}
+            href={`#${i.id}`}
+            aria-current={on ? 'location' : undefined}
+            className={`block border-l-2 py-1.5 pr-2 transition-colors hover:text-slate-900 dark:hover:text-white ${i.level === 3 ? 'pl-6' : 'pl-3'} ${
+              on ? 'border-brand-600 font-semibold text-brand-700 dark:border-brand-400 dark:text-brand-300' : 'border-slate-200 font-medium text-slate-600 dark:border-navy-600 dark:text-slate-300'
+            }`}
+          >
+            {i.text}
+          </a>
+        );
+      })}
     </nav>
   );
 }
@@ -41,6 +67,7 @@ export function DocPage() {
   const { data: doc, isPending, isError } = useDoc(slug);
   const { data: roles } = useRoles();
   const toc = useMemo(() => outline(doc?.body ?? ''), [doc?.body]);
+  const reading = useReading(toc);
   useDocumentTitle(doc ? `${doc.title} · Tài liệu · HBAC Hub` : null);
 
   const back = (
@@ -59,35 +86,27 @@ export function DocPage() {
     );
   }
 
-  const look = CATEGORY_LOOK[doc.category];
-  const Icon = look.icon;
   const roleNames = (ids: number[]) => ids.map((id) => roles?.find((r) => r.id === id)?.name).filter(Boolean).join(', ');
   const copyLink = async () =>
     (await copyToClipboard(`${window.location.origin}/docs/${doc.slug}`)) ? toast.success('Đã sao chép link') : toast.error('Không sao chép được');
 
   return (
-    <div className={`${ui.page.manage} space-y-4`} data-testid="doc-page">
+    <div className={`${ui.page.article} space-y-4`} data-testid="doc-page">
       {back}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_15rem]">
         <article className="min-w-0 space-y-4">
           <header className={`${ui.card} space-y-3`}>
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-              <span className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 ${look.tint}`}>
-                <Icon size={13} /> {DOC_CATEGORY_LABEL[doc.category]}
-              </span>
-              {doc.pinned && (
-                <span className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2 py-1 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
-                  <Pin size={12} /> Đã ghim
-                </span>
-              )}
+              <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">{DOC_CATEGORY_LABEL[doc.category]}</span>
+              {doc.pinned && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600 dark:bg-navy-700 dark:text-slate-300">Đã ghim</span>}
               {doc.restricted && (
                 <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300" title="Chỉ các vai trò này đọc được">
                   <Lock size={12} /> {roleNames(doc.readerRoleIds) || 'Giới hạn người đọc'}
                 </span>
               )}
             </div>
-            <h2 className="text-2xl font-extrabold leading-tight text-slate-900 dark:text-white">{doc.title}</h2>
-            {doc.summary && <p className="text-slate-500 dark:text-slate-400">{doc.summary}</p>}
+            <h2 className="text-[28px] font-extrabold leading-9 text-slate-900 dark:text-white">{doc.title}</h2>
+            {doc.summary && <p className="text-slate-600 dark:text-slate-300">{doc.summary}</p>}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-navy-700">
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Cập nhật {vnDate(doc.updatedAt)} bởi {doc.updatedByName}
@@ -97,7 +116,7 @@ export function DocPage() {
                   <Link2 size={15} /> Sao chép link
                 </button>
                 {doc.canEdit && (
-                  <Link to={`/docs/${doc.slug}/edit`} className={ui.button.primarySm}>
+                  <Link to={`/docs/${doc.slug}/edit`} className={ui.button.secondarySm}>
                     <Pencil size={15} /> Sửa
                   </Link>
                 )}
@@ -138,11 +157,9 @@ export function DocPage() {
 
         {toc.length > 0 && (
           <aside className="sticky top-4 hidden lg:block">
-            <div className={`${ui.card} !p-3`}>
-              <p className={`mb-1.5 flex items-center gap-1.5 px-3 ${ui.sectionTitle}`}>
-                <ListTree size={13} /> Mục lục
-              </p>
-              <Toc items={toc} />
+            <div className={`${ui.card} space-y-2`}>
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Mục lục</p>
+              <Toc items={toc} at={reading} />
             </div>
           </aside>
         )}

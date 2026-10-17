@@ -1,5 +1,6 @@
 import { DOC_CATEGORIES, DOC_CATEGORY_LABEL, type DocCategory } from '@hbac/contract';
-import { BookMarked, BookOpen, ClipboardList, FileText, Info, Loader2, Lock, Pin, Plus, Scale, Search, X, type LucideIcon } from 'lucide-react';
+import { BookMarked, BookOpen, ChevronRight, ClipboardList, FileText, Info, Loader2, Lock, Pin, Plus, Scale, Search, X, type LucideIcon } from 'lucide-react';
+import { updatedAgo } from './doc-time';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
@@ -42,14 +43,14 @@ export function DocsPage() {
     <div className={`${ui.page.manage} space-y-4`} data-testid="docs-page">
       {/* The search and the screen's action on one row; the kinds as pills (as drawn, Plan BD). */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1 sm:max-w-xl">
+        <div className="relative flex-1 sm:max-w-[30rem]">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
           <input
             type="text"
             enterKeyHint="search"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Tìm quy trình, biểu mẫu…"
+            placeholder="Tìm quy trình, biểu mẫu… (gõ không dấu cũng được)"
             aria-label="Tìm tài liệu"
             className={`${ui.field} pl-9 pr-9`}
           />
@@ -94,20 +95,21 @@ export function DocsPage() {
                   to={`/docs/${d.slug}`}
                   className="flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none dark:hover:bg-navy-700/40 dark:focus-visible:bg-navy-700/40 sm:px-5"
                 >
-                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${look.tint}`}>
+                  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${look.tint}`}>
                     <Icon size={17} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5">
-                      <span className="truncate font-semibold text-slate-800 dark:text-slate-100">{d.title}</span>
+                      <span className="truncate font-bold text-slate-800 dark:text-slate-100">{d.title}</span>
                       {d.pinned && <Pin size={13} className="shrink-0 fill-current text-brand-700 dark:text-brand-300" aria-label="Đã ghim" />}
-                      {d.restricted && <Lock size={13} className="shrink-0 text-amber-500" aria-label="Giới hạn người đọc" />}
+                      {d.restricted && <Lock size={13} className="shrink-0 text-slate-500 dark:text-slate-400" aria-label="Giới hạn người đọc" />}
                     </span>
-                    {d.summary && <span className="mt-0.5 block truncate text-sm text-slate-500 dark:text-slate-400">{d.summary}</span>}
+                    {d.summary && <span className="mt-0.5 block truncate text-sm text-slate-600 dark:text-slate-300">{d.summary}</span>}
                     <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-                      {DOC_CATEGORY_LABEL[d.category]} · cập nhật {timeAgo(d.updatedAt).toLowerCase()}
+                      {DOC_CATEGORY_LABEL[d.category]} · cập nhật {updatedAgo(d.updatedAt)}
                     </span>
                   </span>
+                  <ChevronRight size={16} aria-hidden className="mt-2.5 shrink-0 text-slate-400" />
                 </Link>
               </li>
             );

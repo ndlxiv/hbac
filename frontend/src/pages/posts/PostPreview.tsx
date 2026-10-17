@@ -1,5 +1,5 @@
 import type { PostCategory } from '@hbac/contract';
-import { Maximize2, Monitor, Smartphone, X } from 'lucide-react';
+import { Maximize2, X } from 'lucide-react';
 import { useModal } from '../../hooks/use-modal';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -115,7 +115,7 @@ export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: P
   return (
     <div className="space-y-3" data-testid="post-preview">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" aria-label="Kiểu xem trước" className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
+        <div role="tablist" aria-label="Kiểu xem trước" className="flex gap-1 rounded-xl bg-slate-200/70 p-1 dark:bg-navy-800">
           {([
             ['article', 'Bài viết'],
             ['card', 'Thẻ tin'],
@@ -127,17 +127,17 @@ export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: P
           ))}
         </div>
         {mode === 'article' && (
-          <div role="radiogroup" aria-label="Khung xem" className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
-            <button type="button" role="radio" aria-checked={device === 'desktop'} aria-label="Máy tính" title="Máy tính" onClick={() => setDevice('desktop')} className={segment(device === 'desktop')}>
-              <Monitor size={15} />
+          <div role="radiogroup" aria-label="Khung xem" className="flex gap-1 rounded-xl bg-slate-200/70 p-1 dark:bg-navy-800">
+            <button type="button" role="radio" aria-checked={device === 'desktop'} onClick={() => setDevice('desktop')} className={segment(device === 'desktop')}>
+              Máy tính
             </button>
-            <button type="button" role="radio" aria-checked={device === 'phone'} aria-label="Điện thoại" title="Điện thoại" onClick={() => setDevice('phone')} className={segment(device === 'phone')}>
-              <Smartphone size={15} />
+            <button type="button" role="radio" aria-checked={device === 'phone'} onClick={() => setDevice('phone')} className={segment(device === 'phone')}>
+              Điện thoại
             </button>
           </div>
         )}
         {mode === 'article' && (
-          <button type="button" onClick={() => setZoomed(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-sm font-bold text-slate-700 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:bg-navy-900 dark:text-slate-200 dark:hover:bg-navy-700 dark:focus-visible:ring-brand-400" data-testid="preview-zoom">
+          <button type="button" onClick={() => setZoomed(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-bold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:bg-navy-900 dark:text-slate-200 dark:hover:bg-navy-700 dark:focus-visible:ring-brand-400" data-testid="preview-zoom">
             <Maximize2 size={15} aria-hidden /> Phóng to
           </button>
         )}

@@ -2,7 +2,7 @@ import {
   friendlyError, parseMemberList, vnNowString, type HandoverPreview, type HandoverResult, type RoleSummary,
 } from '@hbac/contract';
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, GitBranch, Loader2, LogOut, Plus, ShieldCheck, Trash2, UserPlus, X,
+  AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, GitBranch, Loader2, LogOut, Plus, ShieldCheck, Trash2, UserPlus, X, ChevronLeft, ChevronRight,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -59,38 +59,42 @@ export function HandoverWizard() {
     setStep((x) => x + 1);
   };
   const canNext = step !== 0 || (state.gen.name.trim() !== '' && /^\d{4}-\d{2}-\d{2}$/.test(state.gen.startedAt));
+  // At the roles step, the bar says how many roles nobody will hold (as drawn, Plan BF).
+  const unheld = step === 3 && roles
+    ? (() => {
+        const keys = peopleInNewGen(ctx.members, state.leaving, state.newMembers).map((p) => p.key);
+        return roles.filter((r) => !keys.some((k) => (state.roles[k] ?? []).includes(r.id))).length;
+      })()
+    : 0;
 
   return (
-    <div className={`${ui.page.manage} space-y-4`}>
-      <Link to={paths.generations} className="-my-2 inline-flex items-center gap-1 py-2 text-xs font-semibold text-slate-500 hover:text-brand-600 dark:text-slate-400">
-        <ArrowLeft size={14} /> Gen & bàn giao
+    // As drawn (Plan BF): a list's width, the steps as bars with their names under them, and the
+    // way on in a bar pinned to the bottom.
+    <div className={`${ui.page.feed} space-y-4 pb-28 md:pb-4`}>
+      <Link to={paths.generations} className="-my-2 inline-flex items-center gap-1 py-2 text-sm font-semibold text-slate-600 hover:text-brand-700 dark:text-slate-300">
+        <ChevronLeft size={16} aria-hidden /> Gen & bàn giao
       </Link>
-      <h2 className="flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
-        <GitBranch size={20} className="text-brand-700 dark:text-brand-400" /> Chuyển từ {ctx.current.name} sang gen mới
-      </h2>
+      <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">Chuyển từ {ctx.current.name} sang gen mới</h2>
 
-      <ol className="grid grid-cols-5 gap-1" aria-label="Các bước">
+      <ol className="grid grid-cols-5 gap-2" aria-label="Các bước">
         {STEPS.map((label, i) => (
           <li key={label}>
             <button
               onClick={() => i < step && setStep(i)}
               disabled={i > step}
               aria-current={i === step ? 'step' : undefined}
-              className={`w-full rounded-lg px-1 py-2 text-center text-xs font-bold leading-tight transition-colors sm:text-xs ${
-                i === step
-                  ? 'bg-brand-700 text-white'
-                  : i < step
-                    ? 'bg-brand-50 text-brand-700 hover:bg-brand-100 dark:bg-brand-500/15 dark:text-brand-300'
-                    : 'bg-slate-100 text-slate-600 dark:bg-navy-800 dark:text-slate-400'
-              }`}
+              className="w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
             >
-              <span className="block">{i + 1}</span>
-              <span className="hidden sm:block">{label}</span>
+              <span aria-hidden className={`block h-1 rounded-full ${i < step ? 'bg-emerald-500' : i === step ? 'bg-brand-600' : 'bg-slate-200 dark:bg-navy-700'}`} />
+              <span className={`mt-1.5 hidden text-xs sm:block ${i === step ? 'font-bold text-brand-700 dark:text-brand-300' : 'font-medium text-slate-500 dark:text-slate-400'}`}>
+                {i + 1}. {label}
+              </span>
+              <span className="sr-only sm:hidden">{i + 1}. {label}</span>
             </button>
           </li>
         ))}
       </ol>
-      {/* A phone has room for the numbers only: the step's name is said under them. */}
+      {/* A phone has room for the bars only: the step's name is said under them. */}
       <p className="text-sm font-bold text-slate-700 dark:text-slate-200 sm:hidden">
         Bước {step + 1}/{STEPS.length}: {STEPS[step]}
       </p>
@@ -102,29 +106,22 @@ export function HandoverWizard() {
       {step === 4 && <StepReview state={state} set={set} members={ctx.members} roles={roles} onDone={setResult} />}
 
       {step < 4 && (
-        <div className="space-y-2">
-        {!canNext && (
-          <p className="text-right text-xs text-slate-600 dark:text-slate-300" id="wizard-next-why">
-            Nhập tên gen mới và ngày bắt đầu để sang bước tiếp.
-          </p>
-        )}
-        <div className="flex justify-between gap-2">
-          <button
-            onClick={() => setStep((s) => Math.max(0, s - 1))}
-            disabled={step === 0}
-            className="flex items-center gap-1.5 rounded-xl bg-slate-100 px-4 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 disabled:opacity-40 dark:bg-navy-700 dark:text-slate-200"
-          >
-            <ArrowLeft size={16} /> Quay lại
-          </button>
-          <button
-            onClick={next}
-            disabled={!canNext}
-            aria-describedby={canNext ? undefined : 'wizard-next-why'}
-            className="flex items-center gap-1.5 rounded-xl bg-brand-700 px-4 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800 disabled:opacity-40"
-          >
-            Tiếp <ArrowRight size={16} />
-          </button>
-        </div>
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_16px_-8px_rgba(15,23,42,0.12)] md:sticky md:-mx-1 md:rounded-2xl md:border md:pb-3 md:shadow-[0_12px_32px_-8px_rgba(15,23,42,0.22)] dark:border-navy-700 dark:bg-navy-800">
+          <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
+            <p className="min-w-0 flex-1 truncate text-sm text-slate-600 dark:text-slate-300" id="wizard-next-why">
+              Bước {step + 1}/{STEPS.length}: {STEPS[step]}
+              {!canNext && ' · Nhập tên gen mới và ngày bắt đầu để sang bước tiếp'}
+              {unheld > 0 && ` · ${unheld} vai trò chưa có người`}
+            </p>
+            <div className="flex gap-2">
+              <button onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0} className={`${ui.button.secondary} flex-1 md:flex-none`}>
+                <ChevronLeft size={16} aria-hidden /> Quay lại
+              </button>
+              <button onClick={next} disabled={!canNext} aria-describedby={canNext ? undefined : 'wizard-next-why'} className={`${ui.button.primary} flex-[2] md:flex-none`}>
+                Tiếp: {STEPS[step + 1]} <ChevronRight size={16} aria-hidden />
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -332,49 +329,64 @@ function StepRoles({
     });
 
   return (
-    <div className="space-y-3">
+    // One card, as drawn (Plan BF): its title and rule over a line, then a tile per role with who
+    // held it, who will, and adding someone at its right.
+    <section aria-labelledby="roles-step" className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800">
+      <div className="border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+        <h3 id="roles-step" className="text-sm font-bold text-slate-800 dark:text-slate-100">Chuyển giao vai trò</h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Người mới (chưa có mật khẩu) giữ vai trò được, nhưng phải còn ít nhất một người cũ giữ Quản trị viên.</p>
+      </div>
+      <div className="space-y-3 p-5">
       {roles.map((r) => {
         const holders = holdersOf(r.id);
         const candidates = people.filter((p) => !holders.some((h) => h.key === p.key));
         const previous = members.filter((m) => m.roleIds.includes(r.id)).map((m) => m.fullName);
         return (
-          <div key={r.id} className={CARD} data-testid={`role-step-${r.name}`}>
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="flex items-center gap-1.5 text-sm font-bold text-slate-700 dark:text-slate-100">
-                {r.isSystem && <ShieldCheck size={15} className="text-amber-500" />} {r.name}
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{previous.length ? `Gen hiện tại: ${previous.join(', ')}` : 'Gen hiện tại: chưa ai giữ'}</p>
+          <div key={r.id} className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-navy-700" data-testid={`role-step-${r.name}`}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="flex items-center gap-1.5 text-sm font-bold text-slate-800 dark:text-slate-100">
+                  {r.isSystem && <ShieldCheck size={15} className="text-amber-600" aria-hidden />} {r.name}
+                </p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{previous.length ? `Gen hiện tại: ${previous.join(', ')}` : 'Gen hiện tại: chưa ai giữ'}</p>
+              </div>
+              {candidates.length > 0 && (
+                <label className="relative block">
+                  <span className="sr-only">Thêm người giữ {r.name}</span>
+                  <Plus size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 dark:text-slate-300" />
+                  <select value="" onChange={(e) => e.target.value && setHolder(e.target.value as PersonKey, r.id, true)} className="min-h-9 cursor-pointer appearance-none rounded-xl border-0 bg-slate-100 py-1.5 pl-8 pr-3 text-sm font-bold text-slate-700 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600">
+                    <option value="">Thêm người giữ vai trò này</option>
+                    {candidates.map((p) => (
+                      <option key={p.key} value={p.key}>
+                        {p.name}
+                        {p.isNew ? ' (thành viên mới)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {holders.map((h) => (
-                <span key={h.key} className="inline-flex items-center gap-1 rounded-full bg-brand-50 py-1 pl-3 pr-1 text-xs font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+                <span key={h.key} className="inline-flex h-8 items-center gap-1 rounded-full border border-brand-200 bg-brand-50 pl-3 pr-1.5 text-sm font-semibold text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/15 dark:text-brand-300">
                   {nameOf.get(h.key)}
-                  {h.isNew && <span className="text-xs font-normal opacity-70">(mới)</span>}
+                  {h.isNew && <span className="text-xs font-normal">(mới)</span>}
                   <button onClick={() => setHolder(h.key, r.id, false)} aria-label={`Bỏ ${h.name} khỏi ${r.name}`} className="rounded-full p-0.5 hover:bg-brand-100 dark:hover:bg-brand-500/25">
-                    <X size={12} />
+                    <X size={14} />
                   </button>
                 </span>
               ))}
-              {holders.length === 0 && <span className="text-xs text-amber-700 dark:text-amber-400">Chưa có ai giữ ở gen mới</span>}
+              {holders.length === 0 && (
+                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-700 dark:text-amber-400">
+                  <AlertTriangle size={15} aria-hidden /> Chưa có ai giữ ở gen mới
+                </span>
+              )}
             </div>
-            {candidates.length > 0 && (
-              <label className="block">
-                <span className="sr-only">Thêm người giữ {r.name}</span>
-                <select value="" onChange={(e) => e.target.value && setHolder(e.target.value as PersonKey, r.id, true)} className={`${INPUT} pr-9`}>
-                  <option value="">+ Thêm người giữ vai trò này…</option>
-                  {candidates.map((p) => (
-                    <option key={p.key} value={p.key}>
-                      {p.name}
-                      {p.isNew ? ' (thành viên mới)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
           </div>
         );
       })}
-    </div>
+      </div>
+    </section>
   );
 }
 

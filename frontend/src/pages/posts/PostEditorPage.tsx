@@ -384,13 +384,13 @@ function Editor({ post }: { post: AdminPost | null }) {
     <div className={`${ui.page.work} space-y-4`} data-testid="post-editor">
       {/* Title bar: where you are, what state the article is in, and the two actions. It stays on top
           while a long article scrolls, so saving never means scrolling back up. */}
-      <div className="sticky top-0 z-10 -mx-4 -mt-4 flex flex-wrap items-center gap-2 border-b border-slate-200/70 bg-slate-50/95 px-4 py-3 backdrop-blur dark:border-navy-700/70 dark:bg-navy-950/95 md:-mx-8 md:-mt-6 md:px-8">
+      <div className="sticky top-0 z-10 -mx-4 -mt-4 flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-4 py-3 dark:border-navy-700 dark:bg-navy-800 md:-mx-8 md:-mt-6 md:px-6">
         <button type="button" onClick={() => void leave()} aria-label="Về danh sách bài viết" className={ui.iconButton}>
           <ArrowLeft size={18} />
         </button>
-        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">{post ? 'Sửa bài viết' : 'Viết bài mới'}</h2>
-        <span className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase ${published ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
-          {published ? 'Đang đăng' : 'Nháp'}
+        <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">{post ? 'Sửa bài viết' : 'Viết bài mới'}</h2>
+        <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${published ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
+          {published ? 'Đã đăng' : 'Nháp'}
         </span>
         {post?.scheduledAt && !published && (
           <span className="flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300" data-testid="scheduled-chip">
@@ -400,11 +400,11 @@ function Editor({ post }: { post: AdminPost | null }) {
             </button>
           </span>
         )}
-        <span className="ml-auto text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
+        <span className="text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
           {stats.words.toLocaleString('vi-VN')} chữ · {stats.minutes} phút đọc ·{' '}
           {dirty ? (serverAt ? `Chưa lưu bài · nháp tự lưu lúc ${clock(Date.parse(serverAt))}` : keptAt ? `Chưa lưu · đã giữ trên máy lúc ${clock(keptAt)}` : 'Chưa lưu') : 'Đã lưu'}
         </span>
-        <div className="flex w-full gap-2 sm:w-auto">
+        <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
           <button type="button" onClick={() => void onSave()} disabled={busy || (!dirty && Boolean(post))} className={`${published ? ui.button.primary : ui.button.secondary} flex-1 sm:flex-none`}>
             {busy && !setStatus.isPending ? <Loader2 size={16} className="animate-spin" /> : null} {published ? 'Cập nhật' : 'Lưu nháp'}
           </button>
@@ -596,7 +596,8 @@ function Editor({ post }: { post: AdminPost | null }) {
         </div>
 
         <div className={`min-w-0 ${tab === 'preview' ? '' : 'hidden'} lg:sticky lg:top-20 lg:block`}>
-          <section className={ui.card}>
+          {/* On a grey pane, as drawn (Plan BF). */}
+          <section aria-label="Xem trước" className="rounded-2xl bg-slate-100 p-4 dark:bg-navy-900">
             {(wide || tab === 'preview') && <Preview post={preview} mode={mode} onMode={setMode} />}
           </section>
         </div>
