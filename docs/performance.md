@@ -57,7 +57,7 @@ deploy nếu vượt:
 
 | | Giới hạn |
 |---|---|
-| JS + CSS trang đầu (gzip) | 141 KB |
+| JS + CSS trang đầu (gzip) | 143 KB |
 | Mỗi chunk tải lười (gzip) | 40 KB |
 | Chunk `charts` / `markdown` | 115 / 40 KB |
 | Mỗi file trong `public/logo` | 120 KB |
@@ -87,6 +87,12 @@ file CSS.
 (`useModal`, dùng ngay ở hộp xác nhận và menu điện thoại của khung app), tên màn trên tab
 trình duyệt, link bỏ qua menu, vùng thông báo đọc được. CSS thêm 0,4 KB: chữ phụ và nút
 đổi sang màu đậm hơn để đủ tương phản (thêm biến thể `dark:` riêng), vòng focus đặc.
+
+17/10/2026: nâng từ 141 lên 143 KB (Plan BD, thiết kế lại khu thành viên theo canvas). Đợt 1
+(khung, Cá nhân, Duyệt, Tạo bill, Đăng nhập) đưa trang đầu lên 141,1 KB: các màn đều tải
+sau, nhưng class Tailwind của bố cục mới (lưới hai cột, thanh bước, dải tóm tắt) vào chung file
+CSS mà mọi trang đều tải, cùng nút xác nhận thông báo và số đếm ở thanh bên. Còn ba đợt màn
+nữa, nên chừa 2 KB thay vì nâng từng lần; đợt nào vượt thì xem lại class trước khi nâng tiếp.
 
 ## Quy tắc khi thêm tính năng
 

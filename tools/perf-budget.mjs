@@ -18,8 +18,9 @@ export const BUDGETS = {
   // 137 since 29/09/2026: the contract's action table grows with each feature; 138 since
   // 30/09/2026, the club header's HBAAC pill and the home page's HBAAC part; 139 since
   // 01/10/2026, the task board's wide-screen layout and projects.create; 141 since 17/10/2026,
-  // the accessibility pass (dialog focus, contrast colours) (docs/performance.md).
-  entryGzipKB: 141,
+  // the accessibility pass (dialog focus, contrast colours); 143 since 17/10/2026, the redesign's
+  // layouts, whose Tailwind classes land in the one CSS file every page loads (docs/performance.md).
+  entryGzipKB: 143,
   /** gzip KB of any single lazy chunk, except the ones listed below. */
   chunkGzipKB: 40,
   /** Lazy chunks allowed to be big, with their own ceiling (gzip KB). */
