@@ -9,6 +9,8 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAllPosts, useDeletePost, useSetPostStatus, useUpdatePost } from '../../services/queries';
 import { MediaLibrary } from './MediaLibrary';
 import * as ui from '../../components/ui/styles';
+import { FilterPills } from '../../components/ui/FilterPills';
+import { dropVariants, srcSetFor } from '../../lib/image-variants';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Tabs } from '../../components/ui/Tabs';
@@ -135,20 +137,6 @@ export function PostsAdmin() {
               ...POST_CATEGORIES.map((c) => ({ key: c, label: POST_CATEGORY_LABELS[c], count: isPending ? undefined : counts.byCategory[c] })),
             ]}
           />
-          <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-            <div role="group" aria-label="Lọc theo trạng thái" className="no-scrollbar flex gap-1.5 overflow-x-auto">
-              {(['all', ...POST_STATES] as const).map((k) => (
-                <button key={k} type="button" onClick={() => setFilter('status', k)} aria-pressed={state === k}
-                  className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${state === k ? 'bg-brand-700 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-navy-800 dark:text-slate-300 dark:ring-navy-700'}`}>
-                  {k === 'all' ? 'Mọi trạng thái' : STATE_LABEL[k]} {!isPending && <span className="tabular-nums">{counts.byState[k]}</span>}
-                </button>
-              ))}
-            </div>
-            <div className="relative lg:ml-auto lg:w-72">
-              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-              <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm tiêu đề, đường dẫn, tác giả" aria-label="Tìm bài viết" className={`${ui.field} pl-9`} />
-            </div>
-          </div>
         </div>
       )}
 
@@ -163,12 +151,40 @@ export function PostsAdmin() {
           Chưa có bài viết nào. Bấm &quot;Viết bài mới&quot; để bắt đầu.
         </p>
       ) : shown.length === 0 ? (
-        <div className={`${ui.card} flex flex-col items-center gap-3 py-10 text-center`}>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Không có bài nào khớp.</p>
-          <button type="button" onClick={() => setParams({}, { replace: true })} className={ui.button.secondarySm}>Bỏ lọc</button>
+        <div className={`${ui.card} !p-0 overflow-hidden`}>
+          {/* The state pills and the search in the list's head (as drawn, Plan BD). */}
+          <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
+            <FilterPills
+              label="Lọc theo trạng thái"
+              value={state}
+              onChange={(k) => setFilter('status', k)}
+              items={(['all', ...POST_STATES] as const).map((k) => ({ key: k, label: k === 'all' ? 'Mọi trạng thái' : STATE_LABEL[k], count: isPending ? undefined : counts.byState[k] }))}
+            />
+            <div className="relative lg:ml-auto lg:w-72">
+              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+              <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm tiêu đề, đường dẫn, tác giả" aria-label="Tìm bài viết" className={`${ui.field} pl-9`} />
+            </div>
+          </div>
+          <div className="flex flex-col items-center gap-3 py-10 text-center">
+            <p className="text-sm text-slate-500 dark:text-slate-400">Không có bài nào khớp.</p>
+            <button type="button" onClick={() => setParams({}, { replace: true })} className={ui.button.secondarySm}>Bỏ lọc</button>
+          </div>
         </div>
       ) : (
         <div className={`${ui.card} !p-0 overflow-hidden`}>
+          {/* The state pills and the search in the list's head (as drawn, Plan BD). */}
+          <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
+            <FilterPills
+              label="Lọc theo trạng thái"
+              value={state}
+              onChange={(k) => setFilter('status', k)}
+              items={(['all', ...POST_STATES] as const).map((k) => ({ key: k, label: k === 'all' ? 'Mọi trạng thái' : STATE_LABEL[k], count: isPending ? undefined : counts.byState[k] }))}
+            />
+            <div className="relative lg:ml-auto lg:w-72">
+              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+              <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm tiêu đề, đường dẫn, tác giả" aria-label="Tìm bài viết" className={`${ui.field} pl-9`} />
+            </div>
+          </div>
           <ul className="divide-y divide-slate-100 dark:divide-navy-700" data-testid="posts-list">
             {shown.slice(0, limit).map((p) => {
               const st = postState(p);
@@ -176,7 +192,13 @@ export function PostsAdmin() {
               const busy = busyId === p.id;
               const CatIcon = CATEGORY_ICON[p.category];
               return (
-                <li key={p.id} data-testid="post-row" className="flex items-center gap-3 px-4 py-3 sm:px-5">
+                <li key={p.id} data-testid="post-row" className="flex items-center gap-4 px-4 py-3 sm:px-5">
+                  {/* The cover, small (a resized copy, never the upload itself), from sm (as drawn). */}
+                  <span aria-hidden className="hidden h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-brand-100 to-brand-300 sm:block dark:from-navy-700 dark:to-brand-900">
+                    {p.coverUrl && (
+                      <img src={p.coverUrl} srcSet={srcSetFor(p.coverUrl, [96, 192], 192)} sizes="96px" alt="" loading="lazy" decoding="async" onError={(e) => dropVariants(e.currentTarget, String(p.coverUrl))} className="h-full w-full object-cover" />
+                    )}
+                  </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${STATE_CHIP[st]}`}>

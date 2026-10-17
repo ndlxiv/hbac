@@ -3,6 +3,7 @@ import { BookMarked, BookOpen, ClipboardList, FileText, Info, Loader2, Lock, Pin
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
+import { FilterPills } from '../../components/ui/FilterPills';
 import { useAuth } from '../../contexts/auth';
 import { useDocumentTitle } from '../../hooks/use-document-title';
 import { timeAgo } from '../../lib/time-ago';
@@ -37,58 +38,44 @@ export function DocsPage() {
   const counts = useMemo(() => countByCategory(docs), [docs]);
   const shown = useMemo(() => filterDocs(docs, category), [docs, category]);
 
-  const tab = (key: DocCategory | 'all', label: string) => (
-    <button
-      key={key}
-      type="button"
-      role="tab"
-      aria-selected={category === key}
-      onClick={() => setParams(key === 'all' ? {} : { category: key }, { replace: true })}
-      className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-        category === key ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-300 dark:hover:bg-navy-600'
-      }`}
-    >
-      {label}
-      <span className={category === key ? 'text-white/80' : 'text-slate-500 dark:text-slate-400'}>{counts[key]}</span>
-    </button>
-  );
-
   return (
     <div className={`${ui.page.manage} space-y-4`} data-testid="docs-page">
-      {can('docs.manage') && (
-        <div className="flex justify-end">
-          <Link to="/docs/new" className={ui.button.primarySm}>
+      {/* The search and the screen's action on one row; the kinds as pills (as drawn, Plan BD). */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative flex-1 sm:max-w-xl">
+          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+          <input
+            type="text"
+            enterKeyHint="search"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Tìm quy trình, biểu mẫu…"
+            aria-label="Tìm tài liệu"
+            className={`${ui.field} pl-9 pr-9`}
+          />
+          {isFetching && q ? (
+            <Loader2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-slate-500 dark:text-slate-400" />
+          ) : (
+            text && (
+              <button type="button" onClick={() => setText('')} aria-label="Xoá tìm kiếm" className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-600">
+                <X size={15} />
+              </button>
+            )
+          )}
+        </div>
+        {can('docs.manage') && (
+          <Link to="/docs/new" className={`${ui.button.primary} sm:ml-auto`}>
             <Plus size={16} /> Tài liệu mới
           </Link>
-        </div>
-      )}
-
-      <div className="relative">
-        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-        <input
-          type="text"
-          enterKeyHint="search"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Tìm quy trình, biểu mẫu…"
-          aria-label="Tìm tài liệu"
-          className={`${ui.field} pl-9 pr-9`}
-        />
-        {isFetching && q ? (
-          <Loader2 size={16} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-slate-500 dark:text-slate-400" />
-        ) : (
-          text && (
-            <button type="button" onClick={() => setText('')} aria-label="Xoá tìm kiếm" className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-600">
-              <X size={15} />
-            </button>
-          )
         )}
       </div>
 
-      <div role="tablist" aria-label="Nhóm tài liệu" className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
-        {tab('all', 'Tất cả')}
-        {DOC_CATEGORIES.map((c) => tab(c, DOC_CATEGORY_LABEL[c]))}
-      </div>
+      <FilterPills
+        label="Nhóm tài liệu"
+        value={category}
+        onChange={(k) => setParams(k === 'all' ? {} : { category: k }, { replace: true })}
+        items={[{ key: 'all' as const, label: 'Tất cả', count: counts.all }, ...DOC_CATEGORIES.map((c) => ({ key: c, label: DOC_CATEGORY_LABEL[c], count: counts[c] }))]}
+      />
 
       {isPending ? (
         <Spinner />
