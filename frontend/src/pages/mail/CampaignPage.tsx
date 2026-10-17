@@ -1,7 +1,7 @@
 import { friendlyError, templateVariables, type CampaignDetail, type MailFormat, type MailStyle } from '@hbac/contract';
 import {
-  ArrowLeft, BookmarkPlus, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Eye, Loader2, Monitor, Pause, PencilLine, Play,
-  RotateCcw, Save, Send, Smartphone, Trash2, type LucideIcon } from 'lucide-react';
+  ArrowLeft, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Loader2, Pause, Play,
+  RotateCcw, Send, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { CampaignRecipients } from './CampaignRecipients';
@@ -54,50 +54,41 @@ function Progress({ c }: { c: CampaignDetail }) {
   );
 }
 
-/** The mail one recipient gets, stepping through the list, at desktop or phone width. */
-function Preview({ id, recipientId, onPick, onTest, testing }: {
-  id: number; recipientId: number | null; onPick: (id: number) => void; onTest: (recipientId: number | null) => void; testing: boolean;
-}) {
+/**
+ * The mail one recipient gets, as drawn (Plan BF): on a grey pane, "Người 3/200" with arrows and the
+ * width as two tabs, then the mail in a card with who it goes to and its subject. "Gửi thử cho tôi"
+ * is in the bar at the bottom and sends the one on screen.
+ */
+function Preview({ id, recipientId, onPick }: { id: number; recipientId: number | null; onPick: (id: number) => void }) {
   const { data, isFetching } = useCampaignPreview(id, recipientId);
   const [phone, setPhone] = useState(false);
   return (
-    <section className={`${ui.card} space-y-3`} data-testid="campaign-preview">
+    <section aria-label="Xem trước" className="space-y-3 rounded-2xl bg-slate-100 p-4 dark:bg-navy-900" data-testid="campaign-preview">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className={ui.sectionTitle}>Xem trước</p>
         <div className="flex items-center gap-1">
-          {data && data.total > 1 && (
+          {data && data.total > 1 ? (
             <>
               <button type="button" onClick={() => data.prevId && onPick(data.prevId)} disabled={!data.prevId} aria-label="Người trước" className={ui.iconButton}><ChevronLeft size={16} /></button>
-              <span className="min-w-14 text-center text-xs tabular-nums text-slate-500 dark:text-slate-400" data-testid="preview-position">{data.position}/{data.total}</span>
+              <span className="text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200" data-testid="preview-position">Người {data.position}/{data.total}</span>
               <button type="button" onClick={() => data.nextId && onPick(data.nextId)} disabled={!data.nextId} aria-label="Người sau" className={ui.iconButton}><ChevronRight size={16} /></button>
             </>
+          ) : (
+            <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Xem trước</span>
           )}
-          <div className="ml-1 flex rounded-lg bg-slate-100 p-0.5 dark:bg-navy-900" role="group" aria-label="Khổ xem trước">
-            {([[false, Monitor, 'Máy tính'], [true, Smartphone, 'Điện thoại']] as const).map(([v, Icon, label]) => (
-              <button key={label} type="button" onClick={() => setPhone(v)} aria-pressed={phone === v} aria-label={label} title={label}
-                className={`grid h-8 w-8 place-items-center rounded-md ${phone === v ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 hover:text-slate-600'}`}>
-                <Icon size={15} />
-              </button>
-            ))}
-          </div>
         </div>
+        <Tabs label="Khổ xem trước" value={phone ? 'phone' : 'desktop'} onChange={(k) => setPhone(k === 'phone')} className="!inline-flex !w-auto bg-white dark:bg-navy-800"
+          items={[{ key: 'desktop', label: 'Máy tính' }, { key: 'phone', label: 'Điện thoại' }]} />
       </div>
       {data ? (
-        <>
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <p className="min-w-0 text-xs text-slate-500 dark:text-slate-400">
-              Tới: <strong className="break-all">{data.to || '(chưa có người nhận)'}</strong><br />Tiêu đề: <strong>{data.subject}</strong>
-            </p>
-            <button type="button" onClick={() => onTest(data.recipientId)} disabled={testing} className={ui.button.secondarySm}>
-              {testing ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Gửi thử cho tôi
-            </button>
+        <div className={`overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-opacity dark:border-navy-700 dark:bg-navy-800 ${isFetching ? 'opacity-70' : ''}`}>
+          <div className="border-b border-slate-100 px-4 py-3 text-sm dark:border-navy-700">
+            <p className="min-w-0 break-all"><span className="text-slate-500 dark:text-slate-400">Tới:</span> {data.to || '(chưa có người nhận)'}</p>
+            <p className="min-w-0"><span className="text-slate-500 dark:text-slate-400">Tiêu đề:</span> <strong>{data.subject}</strong></p>
           </div>
           {/* The mail's own HTML, shown sandboxed: no script runs, links do not navigate this page. */}
-          <div className={`rounded-xl bg-slate-100 p-2 transition-opacity dark:bg-navy-900 ${isFetching ? 'opacity-70' : ''}`}>
-            <iframe title="Xem trước mail" sandbox="" srcDoc={/^\s*<(!doctype|html)/i.test(data.html) ? data.html : `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0;padding:12px;background:#f1f5f9">${data.html}</body>`}
-              className={`mx-auto block h-[70vh] max-h-[640px] rounded-lg border border-slate-200 bg-white transition-[width] dark:border-navy-700 ${phone ? 'w-[375px] max-w-full' : 'w-full'}`} />
-          </div>
-        </>
+          <iframe title="Xem trước mail" sandbox="" srcDoc={/^\s*<(!doctype|html)/i.test(data.html) ? data.html : `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0;padding:12px;background:#ffffff">${data.html}</body>`}
+            className={`mx-auto block h-[70vh] max-h-[640px] bg-white transition-[width] ${phone ? 'w-[375px] max-w-full border-x border-slate-100' : 'w-full'}`} />
+        </div>
       ) : (
         <Loader2 size={20} className="mx-auto my-8 animate-spin text-brand-700 dark:text-brand-300" />
       )}
@@ -240,7 +231,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
 
   const checksCard = draft && (
     <section id="step-checks" className={`${ui.card} scroll-mt-4 space-y-3`} data-testid="campaign-checks">
-      <p className={ui.sectionTitle}>3. Kiểm tra</p>
+      <p className={ui.sectionTitle}>Kiểm tra trước khi gửi</p>
       <ul className="grid gap-1.5 sm:grid-cols-2">
         {checks.map((k) => (
           <li key={k.key} className={`flex items-start gap-1.5 text-xs ${k.ok ? 'text-slate-600 dark:text-slate-300' : k.blocking ? 'text-rose-600 dark:text-rose-400' : 'text-amber-700 dark:text-amber-400'}`}>
@@ -251,41 +242,78 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
     </section>
   );
 
-  const quick = (kind: 'send' | 'retry' | 'pause' | 'test' | 'duplicate', label: string, Icon: LucideIcon, primary = false, disabled = false) => (
+  const quick = (kind: 'send' | 'retry' | 'pause' | 'test' | 'duplicate', label: string, Icon: LucideIcon | null, primary = false, disabled = false) => (
     <button type="button" onClick={() => void run(kind, kind === 'test' ? previewId : undefined)} disabled={busy !== null || disabled}
       className={`${primary ? ui.button.primary : ui.button.secondary} flex-1 sm:flex-none`} data-testid={kind === 'send' ? 'campaign-send' : undefined}>
-      {busy === kind ? <Loader2 size={16} className="animate-spin" /> : <Icon size={16} />} {label}
+      {busy === kind ? <Loader2 size={16} className="animate-spin" /> : Icon && <Icon size={16} aria-hidden />} {label}
     </button>
+  );
+
+  // The step one is on: the first not done (the last once everything is).
+  const firstOpen = steps.findIndex((x) => !x.done);
+  const at = firstOpen === -1 ? 3 : firstOpen + 1;
+  const templateActions = draft && (
+    <>
+      {/* Plan AZ: the template this campaign started from takes its changes, after asking. */}
+      {c.templateId !== null && c.templateName && (
+        <button type="button" onClick={() => void saveToTemplate()} disabled={savingBack || (!subject.trim() && !body.trim())} className={ui.button.secondarySm} data-testid="save-to-template">
+          {savingBack && <Loader2 size={15} className="animate-spin" aria-hidden />} Lưu vào mẫu
+        </button>
+      )}
+      {/* Plan AM: this content becomes a template the club starts from next time. */}
+      <button type="button" onClick={() => setSavingTemplate(true)} disabled={!subject.trim() && !body.trim()} className="inline-flex min-h-11 items-center rounded-lg px-2.5 text-sm font-bold text-brand-700 hover:bg-brand-50 disabled:opacity-50 sm:min-h-9 dark:text-brand-300 dark:hover:bg-brand-500/10">
+        Lưu thành mẫu mới
+      </button>
+    </>
   );
 
   return (
     <div className={`${ui.page.work} ${ui.stack}`} data-testid="campaign-page">
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => navigate('/mail')} aria-label="Về danh sách" className={ui.iconButton}><ArrowLeft size={18} /></button>
+      {/* A bar across the top, as drawn (Plan BF): back, the name and where it stands, the steps, ⋯. */}
+      <div className="-mx-4 -mt-4 flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 md:-mx-8 md:-mt-6 md:px-6 dark:border-navy-700 dark:bg-navy-800">
+        <button type="button" onClick={() => navigate('/mail')} aria-label="Về danh sách" className={ui.iconButton}><ArrowLeft size={18} /></button>
+        <div className="min-w-0 flex-1">
           <input value={name} onChange={(e) => setName(e.target.value)} disabled={!draft} aria-label="Tên đợt gửi"
-            className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-1 text-lg font-bold text-slate-800 outline-none focus:bg-white focus:ring-2 focus:ring-brand-600 dark:focus:ring-brand-400 disabled:opacity-100 dark:text-slate-100 dark:focus:bg-navy-800" />
-          <MoreMenu
-            items={[
-              { label: 'Nhân bản', icon: Copy, onClick: () => void run('duplicate'), disabled: busy !== null },
-              ...(c.status !== 'sending' ? [{ label: 'Xoá đợt gửi', icon: Trash2, onClick: () => void run('delete'), danger: true, disabled: busy !== null }] : []),
-            ]}
-          />
+            className="-mx-1 w-full min-w-0 rounded-md bg-transparent px-1 text-base font-bold text-slate-800 outline-none focus:ring-2 focus:ring-brand-600 disabled:opacity-100 dark:text-slate-100 dark:focus:ring-brand-400" />
+          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500 dark:text-slate-400">
+            {!draft && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>}
+            <span className="tabular-nums">{c.total ? `${c.total} người nhận` : 'Chưa có người nhận'}</span>
+            {saveState && <span data-testid="save-state">· {saveState}</span>}
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 pl-11 text-xs text-slate-500 dark:text-slate-400">
-          <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>
-          {c.total > 0 && <span className="tabular-nums">{c.total} người nhận</span>}
-          {saveState && <span data-testid="save-state">· {saveState}</span>}
-        </div>
+        {draft && (
+          <ol className="hidden items-center gap-6 lg:flex" aria-label="Các bước" data-testid="campaign-steps-bar">
+            {steps.map((st, i) => {
+              const on = i + 1 === at && !st.done;
+              return (
+                <li key={st.id}>
+                  <button type="button" onClick={() => go(st.id)} aria-current={on ? 'step' : undefined}
+                    className={`flex items-center gap-2 rounded-lg text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${on ? 'font-bold text-brand-700 dark:text-brand-300' : 'font-medium text-slate-600 dark:text-slate-300'}`}>
+                    <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${st.done ? 'bg-emerald-700 text-white' : on ? 'bg-brand-700 text-white' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
+                      {st.done ? <Check size={14} aria-hidden /> : i + 1}
+                    </span>
+                    {st.label}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        <MoreMenu
+          items={[
+            { label: 'Nhân bản', icon: Copy, onClick: () => void run('duplicate'), disabled: busy !== null },
+            ...(c.status !== 'sending' ? [{ label: 'Xoá đợt gửi', icon: Trash2, onClick: () => void run('delete'), danger: true, disabled: busy !== null }] : []),
+          ]}
+        />
       </div>
 
       {draft && (
-        <ol className="grid grid-cols-3 gap-1.5 sm:gap-2" aria-label="Các bước" data-testid="campaign-steps">
+        <ol className="grid grid-cols-3 gap-1.5 sm:gap-2 lg:hidden" aria-label="Các bước" data-testid="campaign-steps">
           {steps.map((st, i) => (
             <li key={st.id} className="min-w-0">
               <button type="button" onClick={() => go(st.id)}
                 className={`flex w-full min-w-0 items-center gap-1.5 rounded-xl border px-2 py-2 text-left text-xs font-semibold transition-colors sm:gap-2 sm:px-3 sm:text-sm ${st.done ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200' : 'border-slate-200 bg-white text-slate-700 hover:border-brand-300 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200'}`}>
-                <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold sm:h-6 sm:w-6 sm:text-xs ${st.done ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
+                <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold sm:h-6 sm:w-6 sm:text-xs ${st.done ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
                   {st.done ? <Check size={13} /> : i + 1}
                 </span>
                 <span className="min-w-0 truncate sm:hidden">{st.short}</span>
@@ -298,7 +326,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
 
       {!wide && (
         <Tabs stretch label="Soạn hoặc xem trước" value={pane} onChange={setPane}
-          items={[{ key: 'edit', label: 'Soạn', icon: PencilLine }, { key: 'preview', label: 'Xem trước', icon: Eye }]} />
+          items={[{ key: 'edit', label: 'Soạn' }, { key: 'preview', label: 'Xem trước' }]} />
       )}
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
@@ -308,36 +336,24 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
 
             <CampaignRecipients id="step-recipients" c={c} poll={c.status === 'sending' ? 15_000 : false} previewId={previewId} onPreview={pick} onLoaded={() => setPreviewId(null)} />
 
-            <section id="step-content" className={`${ui.card} scroll-mt-4 space-y-3`}>
-              <div className="flex items-center justify-between gap-2">
-                <p className={ui.sectionTitle}>2. Nội dung</p>
-                <div className="flex flex-wrap justify-end gap-1.5">
-                  {/* Plan AZ: the template this campaign started from takes its changes, after asking. */}
-                  {draft && c.templateId !== null && c.templateName && (
-                    <button type="button" onClick={() => void saveToTemplate()} disabled={savingBack || (!subject.trim() && !body.trim())} className={ui.button.secondarySm} data-testid="save-to-template">
-                      {savingBack ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Lưu vào mẫu
-                    </button>
-                  )}
-                  {/* Plan AM: this content becomes a template the club starts from next time. */}
-                  <button type="button" onClick={() => setSavingTemplate(true)} disabled={!subject.trim() && !body.trim()} className={ui.button.secondarySm}>
-                    <BookmarkPlus size={15} /> Lưu thành mẫu mới
-                  </button>
-                </div>
-              </div>
-              {savingTemplate && <TemplateEditor template={null} initial={{ subject, body, style, format }} onClose={() => setSavingTemplate(false)} />}
+            <section id="step-content" aria-label="Nội dung" className={`${ui.card} scroll-mt-4 space-y-3`}>
               <div>
                 <label htmlFor="campaign-subject" className={ui.label}>Tiêu đề mail</label>
                 <input id="campaign-subject" ref={subjectRef} value={subject} onChange={(e) => setSubject(e.target.value)} onFocus={() => (lastField.current = 'subject')} disabled={!draft} className={ui.field} />
               </div>
-              {draft && (c.columns.length > 0 || used.length > 0) && (
+              {draft && (c.columns.length > 0 || missing.length > 0) && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-xs text-slate-500 dark:text-slate-400">Bấm để chèn:</span>
                   {c.columns.map((col) => <VarChip key={col} name={col} onClick={() => insertVariable(col)} />)}
                   {missing.map((v) => <VarChip key={v} name={v} missing onClick={() => undefined} />)}
                 </div>
               )}
+            </section>
+
+            <section aria-label="Nội dung mail" className={`${ui.card} space-y-3`}>
+              {savingTemplate && <TemplateEditor template={null} initial={{ subject, body, style, format }} onClose={() => setSavingTemplate(false)} />}
               {format === 'html' ? (
-                <HtmlBodyEditor ref={bodyEditor} value={body} onChange={setBody} club={clubName} disabled={!draft} preview={false} onFocus={() => (lastField.current = 'body')} />
+                <HtmlBodyEditor ref={bodyEditor} value={body} onChange={setBody} club={clubName} disabled={!draft} preview={false} onFocus={() => (lastField.current = 'body')} actions={templateActions || undefined} />
               ) : (
                 // Only a campaign sent before mail became HTML-only (Plan AZ) is still Markdown: it is only looked at.
                 <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-600 dark:bg-navy-900 dark:text-slate-300">
@@ -345,16 +361,13 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
                 </p>
               )}
             </section>
-            {!wide && checksCard}
+            {checksCard}
           </div>
         )}
 
         {(wide || pane === 'preview') && (
-          <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
-            {wide && checksCard}
-            <div ref={previewRef} className="scroll-mt-4">
-              <Preview id={c.id} recipientId={previewId} onPick={setPreviewId} onTest={(rid) => void run('test', rid)} testing={busy === 'test'} />
-            </div>
+          <div ref={previewRef} className="min-w-0 scroll-mt-4 lg:sticky lg:top-4">
+            <Preview id={c.id} recipientId={previewId} onPick={setPreviewId} />
           </div>
         )}
       </div>
@@ -365,9 +378,12 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
           <p className="min-w-0 flex-1 basis-48 text-xs" data-testid="campaign-bar-status">
             {draft ? (
               todo.length ? (
-                <button type="button" onClick={() => go(todo[0]!.key === 'recipients' ? 'step-recipients' : ['subject', 'body', 'variables'].includes(todo[0]!.key) ? 'step-content' : 'step-checks')} className="-my-2 py-2 text-left font-semibold text-rose-700 hover:underline dark:text-rose-300">
-                  Còn {todo.length} việc: {todo[0]!.label}
-                </button>
+                <span className="text-sm text-slate-600 dark:text-slate-300">
+                  Còn {todo.length} việc:{' '}
+                  <button type="button" onClick={() => go(todo[0]!.key === 'recipients' ? 'step-recipients' : ['subject', 'body', 'variables'].includes(todo[0]!.key) ? 'step-content' : 'step-checks')} className="-my-2 py-2 text-left font-semibold text-brand-700 hover:underline dark:text-brand-300">
+                    {todo[0]!.label}
+                  </button>
+                </span>
               ) : (
                 <span className={advice.length ? 'font-semibold text-amber-700 dark:text-amber-400' : 'font-semibold text-emerald-700 dark:text-emerald-400'}>
                   Sẵn sàng gửi{advice.length ? ` · ${advice[0]!.label}` : ''}
@@ -381,7 +397,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
           </p>
           <div className="flex w-full gap-2 sm:w-auto">
             {draft && quick('test', 'Gửi thử cho tôi', Send)}
-            {draft && quick('send', `Gửi ${c.total ? `${c.total} người` : ''}`, Send, true, !ready)}
+            {draft && quick('send', `Gửi ${c.total ? `${c.total} người` : ''}`, null, true, !ready)}
             {c.status === 'sending' && quick('pause', 'Tạm dừng', Pause)}
             {c.status === 'paused' && quick('send', 'Gửi tiếp', Play, true)}
             {c.failed > 0 && c.status !== 'sending' && quick('retry', `Gửi lại ${c.failed} người lỗi`, RotateCcw)}

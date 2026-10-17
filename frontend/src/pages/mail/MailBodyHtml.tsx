@@ -71,7 +71,9 @@ export const HtmlBodyEditor = forwardRef<BodyEditorHandle, {
   preview?: boolean;
   onFocus?: () => void;
   rows?: number;
-}>(function HtmlBodyEditor({ value, onChange, club, disabled, preview = true, onFocus, rows = 16 }, ref) {
+  /** Buttons at the right of the tab bar (a campaign's Lưu vào mẫu, Plan BF); its own preview then sets the width. */
+  actions?: React.ReactNode;
+}>(function HtmlBodyEditor({ value, onChange, club, disabled, preview = true, onFocus, rows = 16, actions }, ref) {
   const check = useMailHtmlCheck(value);
   const confirm = useConfirm();
   const toast = useToast();
@@ -138,12 +140,12 @@ export const HtmlBodyEditor = forwardRef<BodyEditorHandle, {
               className={`flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                 mode === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
               }`}>
-              <Icon size={15} aria-hidden /> {label}
+              {!actions && <Icon size={15} aria-hidden />} {label}
             </button>
           ))}
         </div>
         {/* A phone is already a phone's width: the switch is for computers. */}
-        {mode === 'visual' && <div className="ml-auto hidden sm:block">{widthSwitch}</div>}
+        {mode === 'visual' && !actions && <div className="ml-auto hidden sm:block">{widthSwitch}</div>}
         {!disabled && mode === 'code' && (
           <>
             <button type="button" onClick={() => file.current?.click()} className={ui.button.secondarySm}>
@@ -154,6 +156,7 @@ export const HtmlBodyEditor = forwardRef<BodyEditorHandle, {
             </button>
           </>
         )}
+        {actions && <div className="ml-auto flex flex-wrap items-center gap-1.5">{actions}</div>}
         <input
           ref={file}
           type="file"

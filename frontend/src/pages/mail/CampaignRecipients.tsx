@@ -1,5 +1,5 @@
 import { RECIPIENTS_PAGE, friendlyError, type CampaignDetail, type RecipientStatus, type RecipientsResult } from '@hbac/contract';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardPaste, Eye, FileUp, Loader2, Search, Sheet, Users } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardPaste, Eye, FileUp, Loader2, Search, Sheet, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Tabs } from '../../components/ui/Tabs';
 import * as ui from '../../components/ui/styles';
@@ -10,13 +10,13 @@ import { useCampaignRecipients, useGoogleStatus, useSetCampaignRecipients, useSe
 type Source = 'paste' | 'csv' | 'sheet';
 
 /** Where a draft's list comes from: pasted, a CSV file, or a Google Sheet. Folds away once a list is loaded. */
-function ListInput({ c, onLoaded }: { c: CampaignDetail; onLoaded: () => void }) {
+function ListInput({ c, onLoaded, startOpen = false }: { c: CampaignDetail; onLoaded: () => void; startOpen?: boolean }) {
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const setList = useSetCampaignRecipients();
   const fromSheet = useSetCampaignRecipientsFromSheet();
   const { data: google } = useGoogleStatus();
-  const [open, setOpen] = useState(c.total === 0);
+  const [open, setOpen] = useState(c.total === 0 || startOpen);
   const [source, setSource] = useState<Source>('paste');
   const [listText, setListText] = useState('');
   const [emptyList, setEmptyList] = useState(false);
@@ -210,10 +210,29 @@ export function CampaignRecipients({ c, poll, previewId, onPreview, onLoaded, id
   c: CampaignDetail; poll: number | false; previewId: number | null; onPreview: (id: number) => void; onLoaded: () => void; id?: string;
 }) {
   const [showList, setShowList] = useState(c.status !== 'draft');
+  const [replacing, setReplacing] = useState(false);
+  // A draft with its list loaded is one line, as drawn (Plan BF): how many, which column, and the
+  // two things one may want next.
+  if (c.status === 'draft' && c.total > 0 && !replacing) {
+    const link = '-my-2 py-2 text-sm font-bold text-brand-700 hover:underline dark:text-brand-300';
+    return (
+      <section id={id} className={`${ui.card} scroll-mt-4 space-y-3 !py-3`}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-700 text-white"><Check size={14} aria-hidden /></span>
+          <p className="min-w-0 flex-1 text-sm text-slate-800 dark:text-slate-100" data-testid="recipient-count">
+            <strong>{c.total} người nhận</strong> <span className="text-slate-500 dark:text-slate-400">· cột email "{c.emailColumn}"</span>
+          </p>
+          <button type="button" onClick={() => setShowList((v) => !v)} aria-expanded={showList} className={link}>{showList ? 'Thu gọn' : 'Xem danh sách'}</button>
+          <button type="button" onClick={() => setReplacing(true)} className={link}>Thay danh sách</button>
+        </div>
+        {showList && <RecipientTable key="draft" c={c} poll={poll} previewId={previewId} onPreview={onPreview} />}
+      </section>
+    );
+  }
   return (
     <section id={id} className={`${ui.card} scroll-mt-4 space-y-3`}>
       <p className={`flex items-center gap-1.5 ${ui.sectionTitle}`}><Users size={13} /> 1. Người nhận</p>
-      {c.status === 'draft' ? <ListInput c={c} onLoaded={() => { setShowList(false); onLoaded(); }} /> : (
+      {c.status === 'draft' ? <ListInput c={c} startOpen={replacing} onLoaded={() => { setShowList(false); setReplacing(false); onLoaded(); }} /> : (
         <p className="text-sm text-slate-600 dark:text-slate-300" data-testid="recipient-count"><strong>{c.total}</strong> người nhận · cột email <strong>{c.emailColumn}</strong></p>
       )}
       {c.total > 0 && c.status === 'draft' && (
