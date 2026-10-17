@@ -18,7 +18,7 @@ export function Logs() {
   return (
     <div className={`${ui.page.manage} space-y-4`}>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-slate-600 dark:text-slate-300">Việc đã diễn ra trên hệ thống, mới nhất ở trên.</p>
+        <p className="min-w-0 text-sm text-slate-600 dark:text-slate-300">Việc đã diễn ra trên hệ thống, mới nhất ở trên.</p>
         <button onClick={() => void refetch()} disabled={isFetching} className={`${ui.button.secondarySm} shrink-0`}>
           <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} /> Tải lại
         </button>
@@ -26,7 +26,7 @@ export function Logs() {
 
       <div className="sticky top-0 z-10 space-y-2 border-b border-slate-100 bg-slate-50 py-2 dark:border-navy-800 dark:bg-navy-950">
         <div className="flex gap-2">
-          <div className="relative flex-1">
+          <div className="relative min-w-0 flex-1">
             <label htmlFor="logs-search" className="sr-only">
               Tìm kiếm log
             </label>
