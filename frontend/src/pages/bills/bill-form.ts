@@ -42,6 +42,20 @@ export function summary(total: number, selected: string[], mode: SplitMode, cust
   return { text: diff > 0 ? `Còn thiếu ${formatVnd(diff)}đ` : `Chia thừa ${formatVnd(-diff)}đ`, off: true };
 }
 
+/**
+ * An equal split as the summary says it (Plan BF, as drawn): each one's share ("100.000đ", or
+ * "33.333 đến 33.334đ"), and whether it came out even. The server gives the odd đồng to the first
+ * ones on the bill, one each.
+ */
+export function equalNote(total: number, n: number): { each: string; text: string } | null {
+  if (total <= 0 || n <= 0) return null;
+  const low = Math.floor(total / n);
+  const extra = total - low * n;
+  return extra === 0
+    ? { each: `${formatVnd(low)}đ`, text: 'Chia đều, không lệch đồng nào.' }
+    : { each: `${formatVnd(low)} đến ${formatVnd(low + 1)}đ`, text: `Chia đều, ${extra} người đầu danh sách trả thêm 1đ.` };
+}
+
 const byGivenName = (a: string, b: string) => {
   const given = (s: string) => s.trim().split(/\s+/).pop() ?? '';
   return given(a).localeCompare(given(b), 'vi') || a.localeCompare(b, 'vi');

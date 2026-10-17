@@ -1,5 +1,5 @@
-import { bankComplete, friendlyError, type BillKind, type Member, vnNowString } from '@hbac/contract';
-import { Check, ChevronLeft, ChevronRight, Clock, HandCoins, Landmark, Loader2, Pencil, Plus, Search, Users } from 'lucide-react';
+import { bankComplete, foldText, friendlyError, type BillKind, type Member, vnNowString } from '@hbac/contract';
+import { Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, HandCoins, Landmark, Loader2, Pencil, Search, Users } from 'lucide-react';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { paths } from '../../routes/paths';
@@ -10,7 +10,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useBillAction, useBillTags, useCreateBill, useUploadBillAttachment } from '../../services/queries';
 import { Avatar } from '../../components/ui/Avatar';
-import { fillRemainder, formatVnd, pickerLists, shares, summary, teamPicks, toAmount, toggleTeam, type SplitMode } from './bill-form';
+import { equalNote, fillRemainder, formatVnd, pickerLists, shares, summary, teamPicks, toAmount, toggleTeam, type SplitMode } from './bill-form';
 import { clearDraft, hasContent, readDraft, sessionStore, writeDraft } from './bill-draft';
 import { nextStep, prevStep, reachableStep, STEP_TITLE, stepProblem, stepsFor, type BillStep } from './bill-steps';
 import { BillReviewBody } from './BillReview';
@@ -20,8 +20,15 @@ import { billFormProblem, type CreateBillForm } from './schema';
 
 const finePointer = () => typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches;
 
-const PickedRow = memo(function PickedRow({
+/**
+ * One person in the split's list, as drawn (Plan BF): a tick, the face, the name and their Ban (or
+ * that it is you, the payer), and their share on the right: the amount, a field for a custom
+ * split, a dash when they are not on the bill.
+ */
+const PersonRow = memo(function PersonRow({
   m,
+  on,
+  sub,
   share,
   custom,
   amount,
@@ -30,6 +37,8 @@ const PickedRow = memo(function PickedRow({
   inputRef,
 }: {
   m: Member;
+  on: boolean;
+  sub: string;
   share: number;
   custom: boolean;
   amount: number;
@@ -39,11 +48,14 @@ const PickedRow = memo(function PickedRow({
 }) {
   return (
     <li>
-      <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-brand-50 px-3 py-1.5 dark:bg-brand-500/10">
-        <input type="checkbox" checked onChange={() => onToggle(m.memberId)} aria-label={`Bỏ chọn ${m.fullName}`} />
-        <Avatar name={m.fullName} url={m.avatarUrl} tint="bg-brand-200 text-brand-800 dark:bg-brand-500/30 dark:text-brand-100" />
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{m.fullName}</span>
-        {custom ? (
+      <label className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 transition-colors ${on ? 'bg-brand-50 dark:bg-brand-500/10' : 'hover:bg-slate-50 dark:hover:bg-navy-700/60'}`}>
+        <input type="checkbox" checked={on} onChange={() => onToggle(m.memberId)} aria-label={`${on ? 'Bỏ chọn' : 'Chọn'} ${m.fullName}`} />
+        <Avatar name={m.fullName} url={m.avatarUrl} tint={on ? 'bg-brand-200 text-brand-800 dark:bg-brand-500/30 dark:text-brand-100' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-200'} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{m.fullName}</span>
+          {sub && <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{sub}</span>}
+        </span>
+        {on && custom ? (
           <span className="relative shrink-0" onClick={(e) => e.preventDefault()}>
             <input
               ref={(el) => inputRef(m.memberId, el)}
@@ -53,29 +65,22 @@ const PickedRow = memo(function PickedRow({
               value={formatVnd(amount)}
               onChange={(e) => onAmount(m.memberId, toAmount(e.target.value))}
               placeholder="0"
-              className={`${ui.fieldBox} h-9 w-28 py-1.5 pr-7 text-right font-bold tabular-nums sm:w-36`}
+              className={`${ui.fieldBox} h-9 w-28 py-1.5 pr-7 text-right font-bold tabular-nums`}
             />
             <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-500 dark:text-slate-400">đ</span>
           </span>
         ) : (
-          share > 0 && <span className="shrink-0 text-sm font-bold tabular-nums text-brand-700 dark:text-brand-300">{formatVnd(share)}đ</span>
+          <span className={`shrink-0 text-sm font-bold tabular-nums ${on ? 'text-slate-800 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'}`}>
+            {on && share > 0 ? `${formatVnd(share)}đ` : '–'}
+          </span>
         )}
       </label>
     </li>
   );
 });
 
-const MemberRow = memo(function MemberRow({ m, onToggle }: { m: Member; onToggle: (id: string) => void }) {
-  return (
-    <li>
-      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-1 transition-colors hover:bg-slate-50 dark:hover:bg-navy-700/60">
-        <input type="checkbox" checked={false} onChange={() => onToggle(m.memberId)} aria-label={`Chọn ${m.fullName}`} />
-        <Avatar name={m.fullName} url={m.avatarUrl} tint="bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-200" />
-        <span className="min-w-0 flex-1 truncate text-sm text-slate-700 dark:text-slate-200">{m.fullName}</span>
-      </label>
-    </li>
-  );
-});
+/** How many of the list show before "Xem thêm" (everyone ticked always shows). */
+const FIRST_SHOWN = 12;
 
 const KINDS: ReadonlyArray<{ key: BillKind; title: string; text: string; icon: typeof Users }> = [
   { key: 'split', title: 'Chia cho thành viên', text: 'Mọi người trên bill chuyển khoản cho người ứng', icon: Users },
@@ -124,6 +129,7 @@ export function CreateBill() {
   const [custom, setCustom] = useState<Record<string, number>>(initial?.custom ?? {});
   const [sendEmail, setSendEmail] = useState(initial?.sendEmail ?? true);
   const [q, setQ] = useState('');
+  const [showAll, setShowAll] = useState(false);
   const query = useDeferredValue(q);
   // Who pays it back: the members on it (split), or the club fund (reimbursement, Plan R).
   const [kind, setKind] = useState<BillKind>(initial?.kind ?? 'split');
@@ -140,6 +146,7 @@ export function CreateBill() {
   const payerMember = people.find((m) => m.memberId === payer && canPay(m));
   const { picked, rest } = useMemo(() => pickerLists(people, selected, query), [people, selected, query]);
   const teams = useMemo(() => teamPicks(people, appData?.teams ?? [], selected), [people, appData?.teams, selected]);
+  const teamName = useMemo(() => new Map((appData?.teams ?? []).map((t) => [t.id, t.name])), [appData?.teams]);
 
   // A restored draft may name someone who has since left or lost their bank account.
   useEffect(() => {
@@ -149,7 +156,6 @@ export function CreateBill() {
     if (payer && !people.some((m) => m.memberId === payer && canPay(m))) setPayer(canPay(people.find((m) => m.memberId === me) ?? ({} as Member)) ? me : '');
   }, [people]);
 
-  const pickedBox = useRef<HTMLUListElement>(null);
   const amountInputs = useRef(new Map<string, HTMLInputElement>());
   const focusNext = useRef<string | null>(null);
   const lastCount = useRef(0);
@@ -167,17 +173,14 @@ export function CreateBill() {
     else amountInputs.current.delete(id);
   }, []);
 
-  // Someone just ticked shows at the end of the picked list, scrolled into view; with a custom
-  // split and a mouse, the cursor goes to their amount (a phone keyboard would cover the list).
+  // With a custom split and a mouse, the cursor goes to the amount of someone just ticked (a
+  // phone keyboard would cover the list).
   useEffect(() => {
     const grew = selected.length > lastCount.current;
     lastCount.current = selected.length;
     const id = focusNext.current;
     focusNext.current = null;
-    if (!grew) return;
-    const box = pickedBox.current;
-    if (box && box.scrollHeight > box.clientHeight) box.scrollTop = box.scrollHeight;
-    if (id && mode === 2 && finePointer()) amountInputs.current.get(id)?.focus();
+    if (grew && id && mode === 2 && finePointer()) amountInputs.current.get(id)?.focus();
   }, [selected, mode]);
 
   const allRestPicked = rest.length === 0;
@@ -206,6 +209,7 @@ export function CreateBill() {
       : amount > 0 && selected.length > 0
         ? summary(amount, selected, mode, custom)
         : null;
+  const even = kind === 'split' && mode === 1 ? equalNote(amount, selected.length) : null;
   const allocated = selected.reduce((s, id) => s + (custom[id] ?? 0), 0);
   const canFill = mode === 2 && amount > allocated && selected.some((id) => !((custom[id] ?? 0) > 0));
   // A reimbursement always waits for someone else to approve it.
@@ -259,7 +263,9 @@ export function CreateBill() {
     const card = stepCard.current;
     if (!card) return;
     const field = finePointer() ? card.querySelector<HTMLElement>('input:not([type=checkbox]):not([type=file]), select, button[role=radio][aria-checked=true]') : null;
-    (field ?? card.querySelector<HTMLElement>('h2'))?.focus({ preventScroll: true });
+    // The step's title: inside the card from md, above the steps on a phone (as drawn).
+    const title = [...document.querySelectorAll<HTMLElement>('[data-step-title]')].find((el) => el.offsetParent !== null);
+    (field ?? title)?.focus({ preventScroll: true });
   }, [step]);
 
   const goTo = (s: BillStep) => {
@@ -394,12 +400,20 @@ export function CreateBill() {
     switch (s) {
       case 1: return KINDS.find((k) => k.key === kind)!.title;
       case 2: return [desc.trim(), `${formatVnd(amount)}đ`, dayVN(date), tagLabel].filter(Boolean).join(' · ');
-      case 3: return payerName || 'Chưa chọn';
+      case 3: {
+        // Your own account is in the session; nobody else's number reaches this screen (bankReady only).
+        if (!payerMember) return 'Chưa chọn';
+        if (payer !== me || !member?.bankNumber) return payerName;
+        const bank = appData?.banks.find((b) => b.code === member.bankCode)?.name ?? member.bankCode;
+        return `${payerName} (bạn) · ${bank} ••• ${member.bankNumber.replace(/\s/g, '').slice(-4)}`;
+      }
       case 4: return `${selected.length} người · ${mode === 1 ? 'chia đều' : 'tuỳ chỉnh'}`;
       case 5: return files.length ? `${files.length} tệp` : 'Không kèm';
       default: return '';
     }
   };
+  /** A step done, on a phone: "Loại: Chia cho thành viên" (as drawn). */
+  const SHORT: Record<BillStep, string> = { 1: 'Loại', 2: 'Khoản chi', 3: 'Người ứng', 4: 'Chia cho', 5: 'Hoá đơn', 6: '' };
   const HINT: Record<BillStep, string> = {
     1: 'Chia cho thành viên, hay quỹ CLB hoàn lại cho người ứng',
     2: 'Khoản gì, bao nhiêu, ngày nào',
@@ -444,7 +458,7 @@ export function CreateBill() {
         return (
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="bill-amount" className={ui.label}>Số tiền</label>
+              <label htmlFor="bill-amount" className={ui.label}>Số tiền <span aria-hidden className="text-rose-700 dark:text-rose-400">*</span></label>
               <div className="relative">
                 <input
                   id="bill-amount"
@@ -463,16 +477,16 @@ export function CreateBill() {
               <label htmlFor="bill-date" className={ui.label}>Ngày chi</label>
               <input id="bill-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={ui.field} />
             </div>
-            <div className="sm:col-span-2">
-              <label htmlFor="bill-desc" className={ui.label}>Nội dung chi</label>
+            <div className="max-sm:order-first sm:col-span-2">
+              <label htmlFor="bill-desc" className={ui.label}>Nội dung chi <span aria-hidden className="text-rose-700 dark:text-rose-400">*</span></label>
               <input id="bill-desc" value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={200} enterKeyHint="next" placeholder="Tiền sân, ăn uống, in ấn…" className={ui.field} />
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Ai đọc cũng biết khoản này là gì</p>
             </div>
             {(tags?.length ?? 0) > 0 && (
               <div className="sm:col-span-2">
-                <label htmlFor="bill-tag" className={ui.label}>Gắn với sự kiện hoặc dự án <span className="font-normal text-slate-500 dark:text-slate-400">(không bắt buộc)</span></label>
+                <label htmlFor="bill-tag" className={ui.label}>Gắn với <span className="font-normal text-slate-500 dark:text-slate-400">(không bắt buộc)</span></label>
                 <select id="bill-tag" value={tag} onChange={(e) => setTag(e.target.value)} className={`${ui.field} pr-9`}>
-                  <option value="">Không gắn</option>
+                  <option value="">Sự kiện hoặc dự án</option>
                   <optgroup label="Sự kiện">
                     {tags!.filter((t) => t.kind === 'event').map((t) => (
                       <option key={`e${t.id}`} value={`event:${t.id}`}>{t.name}</option>
@@ -495,22 +509,41 @@ export function CreateBill() {
             <PayerPicker id="bill-payer" people={people} ready={canPay} value={payerMember ? payer : ''} me={me} onChange={setPayer} />
           </div>
         );
-      case 4:
+      case 4: {
+        // One list, as drawn: whoever is on the bill first (in the order ticked, the order the
+        // server splits in), then everyone else; the first few, then "Xem thêm". A search shows all
+        // it finds.
+        const searching = q.trim() !== '';
+        const shownPicked = searching ? picked.filter((m) => foldText(m.fullName).includes(foldText(q.trim()))) : picked;
+        const restShown = searching || showAll ? rest : rest.slice(0, Math.max(0, FIRST_SHOWN - picked.length));
+        const hidden = rest.length - restShown.length;
+        const subOf = (m: Member) =>
+          m.memberId === me ? (m.memberId === payer ? 'Bạn · người ứng' : 'Bạn') : m.memberId === payer ? 'Người ứng' : (m.teamId ? teamName.get(m.teamId) : '') ?? '';
         return (
           <div className="flex min-w-0 flex-col gap-3">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <label className="relative block flex-1">
-                <span className="sr-only">Tìm thành viên</span>
-                <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-                <input
-                  type="search"
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
-                  placeholder="Tìm thành viên"
-                  className={`${ui.field} pl-9`}
-                />
-              </label>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              {teams.length > 0 ? (
+                <div role="group" aria-labelledby="bill-teams-label" className="no-scrollbar -mx-1 flex min-w-0 items-center gap-2 overflow-x-auto px-1 pb-0.5" data-testid="bill-teams">
+                  <span id="bill-teams-label" className="shrink-0 whitespace-nowrap text-xs font-semibold text-slate-600 dark:text-slate-300">Thêm cả ban</span>
+                  {teams.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      aria-pressed={t.all}
+                      onClick={() => setSelected((s) => toggleTeam(s, t))}
+                      title={t.all ? `Bỏ cả ban ${t.name} khỏi bill` : `Thêm cả ban ${t.name}`}
+                      className={`flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+                        t.all
+                          ? 'border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/15 dark:text-brand-200'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700'
+                      }`}
+                    >
+                      {t.all && <Check size={14} aria-hidden />} {t.name}
+                      <span className="tabular-nums text-slate-500 dark:text-slate-400">{t.ids.length}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : <span />}
               <div role="radiogroup" aria-label="Cách chia" className="flex shrink-0 rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
                 {([
                   [1, 'Chia đều'],
@@ -523,93 +556,64 @@ export function CreateBill() {
               </div>
             </div>
 
-            {teams.length > 0 && (
-              <div role="group" aria-label="Thêm cả ban" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5 sm:flex-wrap" data-testid="bill-teams">
-                {teams.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    aria-pressed={t.all}
-                    onClick={() => setSelected((s) => toggleTeam(s, t))}
-                    title={t.all ? `Bỏ cả ban ${t.name} khỏi bill` : `Thêm cả ban ${t.name}`}
-                    className={`flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition-colors ${
-                      t.all
-                        ? 'border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/15 dark:text-brand-200'
-                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700'
-                    }`}
-                  >
-                    {t.all ? <Check size={14} /> : <Plus size={14} />} Cả ban {t.name}
-                    <span className="tabular-nums text-slate-500 dark:text-slate-400">{t.ids.length}</span>
+            <label className="relative block">
+              <span className="sr-only">Tìm thành viên</span>
+              <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+              <input
+                type="search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+                placeholder="Tìm thành viên (gõ không dấu cũng được)"
+                className={`${ui.field} pl-9`}
+              />
+            </label>
+
+            {mode === 2 && picked.length > 0 && amount > 0 && (
+              <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${line?.off ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'}`} data-testid="bill-remainder">
+                <span>{line?.text}</span>
+                {canFill && (
+                  <button type="button" onClick={() => setCustom((c) => fillRemainder(amount, selected, c))} className="-my-1 rounded-lg bg-white/70 px-2.5 py-1 font-bold hover:bg-white dark:bg-navy-900/60 dark:hover:bg-navy-900">
+                    Chia nốt cho người chưa có số
                   </button>
-                ))}
+                )}
               </div>
             )}
 
-            <div className="grid gap-4 lg:grid-cols-2">
-              <div className="flex min-w-0 flex-col gap-1">
-                <div className="flex items-center justify-between px-1 text-xs">
-                  <span className="font-bold text-brand-700 dark:text-brand-300">
-                    Đã chọn · <span className="tabular-nums">{picked.length}</span>
-                  </span>
-                  {picked.length > 0 && (
-                    <button type="button" onClick={() => setSelected([])} className="-my-2 py-2 font-bold text-slate-500 hover:underline dark:text-slate-400">
-                      Bỏ chọn tất cả
-                    </button>
-                  )}
-                </div>
-                {mode === 2 && picked.length > 0 && amount > 0 && (
-                  <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${line?.off ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'}`} data-testid="bill-remainder">
-                    <span>{line?.text}</span>
-                    {canFill && (
-                      <button type="button" onClick={() => setCustom((c) => fillRemainder(amount, selected, c))} className="-my-1 rounded-lg bg-white/70 px-2.5 py-1 font-bold hover:bg-white dark:bg-navy-900/60 dark:hover:bg-navy-900">
-                        Chia nốt cho người chưa có số
-                      </button>
-                    )}
-                  </div>
-                )}
-                {picked.length === 0 ? (
-                  <p className="rounded-xl border-[1.5px] border-dashed border-slate-200 px-3 py-3 text-center text-xs text-slate-500 dark:text-slate-400 dark:border-navy-600">
-                    Tích người ở danh sách, hoặc thêm cả ban
-                  </p>
-                ) : (
-                  <ul ref={pickedBox} className="space-y-1 lg:max-h-[24rem] lg:overflow-y-auto lg:overscroll-contain" data-testid="bill-picked">
-                    {picked.map((m) => (
-                      <PickedRow
-                        key={m.memberId}
-                        m={m}
-                        share={each.get(m.memberId) ?? 0}
-                        custom={mode === 2}
-                        amount={custom[m.memberId] ?? 0}
-                        onToggle={toggle}
-                        onAmount={setShare}
-                        inputRef={inputRef}
-                      />
-                    ))}
-                  </ul>
-                )}
-              </div>
+            <ul className="grid gap-x-3 gap-y-1 sm:grid-cols-2" data-testid="bill-members">
+              {shownPicked.map((m) => (
+                <PersonRow key={m.memberId} m={m} on sub={subOf(m)} share={each.get(m.memberId) ?? 0} custom={mode === 2} amount={custom[m.memberId] ?? 0} onToggle={toggle} onAmount={setShare} inputRef={inputRef} />
+              ))}
+              {restShown.map((m) => (
+                <PersonRow key={m.memberId} m={m} on={false} sub={subOf(m)} share={0} custom={false} amount={0} onToggle={toggle} onAmount={setShare} inputRef={inputRef} />
+              ))}
+              {searching && shownPicked.length + restShown.length === 0 && (
+                <li className="py-6 text-center text-sm text-slate-500 sm:col-span-2 dark:text-slate-400">Không tìm thấy thành viên</li>
+              )}
+            </ul>
 
-              <div className="flex min-w-0 flex-col gap-1 border-t border-slate-100 pt-2 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0 dark:border-navy-700">
-                <div className="flex items-center justify-between px-1 text-xs text-slate-500 dark:text-slate-400">
-                  <span className="font-bold">
-                    Thành viên · <span className="tabular-nums">{rest.length}</span>
-                  </span>
-                  <button type="button" onClick={pickAllShown} disabled={allRestPicked} className="-my-2 py-2 font-bold text-brand-700 hover:underline disabled:opacity-40 dark:text-brand-400">
-                    {q.trim() ? 'Chọn tất cả kết quả' : 'Chọn tất cả'}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {hidden > 0 ? (
+                <button type="button" onClick={() => setShowAll(true)} className="-ml-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-brand-300 dark:hover:bg-brand-500/10 dark:focus-visible:ring-brand-400">
+                  <ChevronDown size={16} aria-hidden /> Xem thêm {hidden} thành viên
+                </button>
+              ) : <span />}
+              <span className="flex gap-4 text-xs font-bold">
+                {!allRestPicked && (searching || rest.length <= restShown.length) && (
+                  <button type="button" onClick={pickAllShown} className="-my-2 py-2 text-brand-700 hover:underline dark:text-brand-300">
+                    {searching ? 'Chọn tất cả kết quả' : 'Chọn tất cả'}
                   </button>
-                </div>
-                <ul className="space-y-0.5 lg:max-h-[24rem] lg:overflow-y-auto lg:overscroll-contain" data-testid="bill-members">
-                  {rest.map((m) => (
-                    <MemberRow key={m.memberId} m={m} onToggle={toggle} />
-                  ))}
-                  {rest.length === 0 && (
-                    <li className="py-6 text-center text-sm text-slate-500 dark:text-slate-400">{q.trim() ? 'Không tìm thấy thành viên' : 'Đã chọn tất cả'}</li>
-                  )}
-                </ul>
-              </div>
+                )}
+                {picked.length > 0 && (
+                  <button type="button" onClick={() => setSelected([])} className="-my-2 py-2 text-slate-500 hover:underline dark:text-slate-400">
+                    Bỏ chọn tất cả
+                  </button>
+                )}
+              </span>
             </div>
           </div>
         );
+      }
       case 5:
         return (
           <div className="space-y-3">
@@ -652,7 +656,13 @@ export function CreateBill() {
             </li>
           ))}
         </ol>
-        <span className="whitespace-nowrap text-xs font-semibold text-slate-600 dark:text-slate-300" aria-hidden>Bước {at + 1}/{steps.length}</span>
+        <span className="hidden whitespace-nowrap text-xs font-semibold text-slate-600 md:inline dark:text-slate-300" aria-hidden data-testid="bill-count">Bước {at + 1}/{steps.length}</span>
+      </div>
+
+      {/* A phone: where one is and the step's name first, then what is done, then the fields. */}
+      <div className="md:hidden">
+        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Bước {at + 1}/{steps.length}</p>
+        <h2 data-step-title tabIndex={-1} className="text-lg font-bold text-slate-800 focus:outline-none dark:text-slate-100">{STEP_TITLE[step]}</h2>
       </div>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
@@ -660,8 +670,13 @@ export function CreateBill() {
           {steps.map((s, i) => {
             if (i < at) {
               // Done: one line, with Sửa (the read-back step lists everything, so these fold away there on a phone).
-              return (
-                <div key={s} className={`${step === 6 ? 'hidden lg:flex' : 'flex'} items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-3 shadow-sm dark:border-navy-700 dark:bg-navy-800`} data-testid={`bill-done-${s}`}>
+              return [
+                <div key={`${s}m`} className={`${step === 6 ? 'hidden' : 'flex'} items-center gap-2.5 rounded-2xl border border-slate-100 bg-white px-3.5 py-2.5 shadow-sm md:hidden dark:border-navy-700 dark:bg-navy-800`}>
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-700 text-white"><Check size={14} aria-hidden /></span>
+                  <p className="min-w-0 flex-1 truncate text-sm"><span className="text-slate-500 dark:text-slate-400">{SHORT[s]}:</span> <b className="text-slate-800 dark:text-slate-100">{doneText(s)}</b></p>
+                  <button type="button" onClick={() => goTo(s)} disabled={busy} aria-label={`Sửa ${STEP_TITLE[s].toLowerCase()}`} className="-my-2 py-2 text-sm font-bold text-brand-700 hover:underline dark:text-brand-300">Sửa</button>
+                </div>,
+                <div key={s} className={`${step === 6 ? 'hidden lg:flex' : 'hidden md:flex'} items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-3 shadow-sm dark:border-navy-700 dark:bg-navy-800`} data-testid={`bill-done-${s}`}>
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-700 text-white"><Check size={14} aria-hidden /></span>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs text-slate-500 dark:text-slate-400">Bước {i + 1} · {STEP_TITLE[s]}</p>
@@ -670,8 +685,8 @@ export function CreateBill() {
                   <button type="button" onClick={() => goTo(s)} disabled={busy} aria-label={`Sửa ${STEP_TITLE[s].toLowerCase()}`} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-bold text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 sm:min-h-9 dark:text-brand-300 dark:hover:bg-brand-500/10 dark:focus-visible:ring-brand-400">
                     <Pencil size={14} aria-hidden /> Sửa
                   </button>
-                </div>
-              );
+                </div>,
+              ];
             }
             if (i > at) {
               // Still ahead: named, greyed, from lg only (a phone shows the step it is on).
@@ -690,17 +705,17 @@ export function CreateBill() {
                 key={s}
                 ref={stepCard}
                 aria-labelledby="bill-step-title"
-                className="rounded-2xl border border-brand-200 bg-white shadow-[0_0_0_3px_theme(colors.brand.50)] dark:border-brand-500/40 dark:bg-navy-800 dark:shadow-none"
+                className="max-md:order-last md:rounded-2xl md:border md:border-brand-200 md:bg-white md:shadow-[0_0_0_3px_theme(colors.brand.50)] dark:md:border-brand-500/40 dark:md:bg-navy-800 dark:md:shadow-none"
                 data-testid={`bill-step-${s}`}
               >
-                <div className="flex items-start gap-3 px-4 pb-3 pt-4 sm:px-5">
+                <div className="hidden items-start gap-3 px-5 pb-3 pt-4 md:flex">
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-700 text-xs font-bold text-white">{i + 1}</span>
                   <div className="min-w-0">
-                    <h2 id="bill-step-title" tabIndex={-1} className="text-base font-bold text-slate-800 focus:outline-none dark:text-slate-100">{STEP_TITLE[s]}</h2>
+                    <h2 id="bill-step-title" data-step-title tabIndex={-1} className="text-base font-bold text-slate-800 focus:outline-none dark:text-slate-100">{STEP_TITLE[s]}</h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">{HINT[s]}</p>
                   </div>
                 </div>
-                <div className="px-4 pb-5 sm:px-5 sm:pl-14">{body(s)}</div>
+                <div className="pt-1 md:px-5 md:pb-5 md:pl-14 md:pt-0">{body(s)}</div>
               </section>
             );
           })}
@@ -722,6 +737,7 @@ export function CreateBill() {
                 ['Khoản chi', desc.trim() || '…'],
                 ['Người ứng', payerName || '…'],
                 [kind === 'split' ? 'Chia cho' : 'Ai trả', kind === 'split' ? `${selected.length} người` : 'Quỹ CLB'],
+                ...(even ? [['Mỗi người', even.each]] : []),
               ].map(([k, v]) => (
                 <div key={k} className="flex items-start justify-between gap-3">
                   <dt className="shrink-0 text-slate-500 dark:text-slate-400">{k}</dt>
@@ -729,7 +745,11 @@ export function CreateBill() {
                 </div>
               ))}
             </dl>
-            {line && <p className={`text-sm font-bold ${line.off ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}`}>{line.text}</p>}
+            {(even ?? line) && (
+              <p className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-sm ${line?.off ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300' : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200'}`}>
+                <CheckCircle2 size={16} aria-hidden className="mt-0.5 shrink-0" /> {even?.text ?? line?.text}
+              </p>
+            )}
             {missing ? (
               <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 dark:bg-amber-500/10 dark:text-amber-300">Còn thiếu: {missing}</p>
             ) : (
@@ -746,25 +766,23 @@ export function CreateBill() {
       {/* Back and next, and what still stops this step: on the bottom edge of a phone, a pinned bar on a computer. */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_16px_-8px_rgba(15,23,42,0.12)] md:sticky md:-mx-1 md:rounded-2xl md:border md:pb-3 md:shadow-[0_12px_32px_-8px_rgba(15,23,42,0.22)] dark:border-navy-700 dark:bg-navy-800" data-testid="bill-bar">
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
-          <p className={`min-w-0 flex-1 truncate text-xs font-semibold md:text-sm ${problem ? 'text-slate-500 dark:text-slate-400' : line?.off ? 'text-rose-700 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200'}`} data-testid="bill-bar-status">
-            Bước {at + 1}/{steps.length}
-            {' · '}
-            {step === 6 ? (needsApproval ? 'Bill sẽ chờ duyệt trước khi có hiệu lực' : 'Bấm Tạo bill để tạo') : problem ?? line?.text ?? 'Bản nháp được giữ đến khi đóng tab'}
+          <p className={`${problem ? '' : 'max-md:hidden'} min-w-0 flex-1 truncate text-xs font-semibold md:text-sm ${problem ? 'text-slate-500 dark:text-slate-400' : line?.off ? 'text-rose-700 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200'}`} data-testid="bill-bar-status">
+            {step === 6 ? (needsApproval ? 'Bill sẽ chờ duyệt trước khi có hiệu lực.' : 'Bản nháp được giữ đến khi đóng tab.') : problem ?? 'Bản nháp được giữ đến khi đóng tab.'}
           </p>
           <div className="flex gap-3">
             {at > 0 && (
-              <button type="button" onClick={goBack} disabled={busy} className={`${ui.button.secondary} flex-1 md:flex-none`}>
-                <ChevronLeft size={16} /> Quay lại
+              <button type="button" onClick={goBack} disabled={busy} aria-label="Quay lại" className={`${ui.button.secondary} w-[3.25rem] shrink-0 !px-0 md:w-auto md:!px-4`}>
+                <ChevronLeft size={16} aria-hidden /> <span className="hidden md:inline">Quay lại</span>
               </button>
             )}
             {step === 6 ? (
-              <button type="submit" disabled={missing !== null || busy} className={`${ui.button.primary} flex-[2] md:flex-none md:px-6`} data-testid="bill-submit">
+              <button type="submit" disabled={missing !== null || busy} className={`${ui.button.primary} flex-1 md:flex-none md:px-6`} data-testid="bill-submit">
                 {busy && <Loader2 size={16} className="animate-spin" />}
                 {submitText}
               </button>
             ) : (
-              <button type="submit" disabled={problem !== null} title={problem ?? undefined} className={`${ui.button.primary} flex-[2] md:flex-none md:px-5`} data-testid="bill-next">
-                Tiếp: {STEP_TITLE[next ?? 6]} <ChevronRight size={16} />
+              <button type="submit" disabled={problem !== null} title={problem ?? undefined} className={`${ui.button.primary} flex-1 md:flex-none md:px-5`} data-testid="bill-next">
+                <span><span className="md:hidden">Tiếp:</span><span className="hidden md:inline">Tiếp tục:</span> {STEP_TITLE[next ?? 6]}</span> <ChevronRight size={16} aria-hidden />
               </button>
             )}
           </div>

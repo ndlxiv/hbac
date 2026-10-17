@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatVnd, pickerLists, shares, summary, toAmount } from './bill-form';
+import { equalNote, formatVnd, pickerLists, shares, summary, toAmount } from './bill-form';
 
 describe('amounts', () => {
   it('reads digits only, however they are typed', () => {
@@ -61,5 +61,18 @@ describe('the picker lists', () => {
 
   it('drops a picked id that is no longer among the people', () => {
     expect(names(pickerLists(people, ['9', '4'], '').picked)).toEqual(['Đỗ Tuấn Kiệt']);
+  });
+});
+
+describe('equalNote', () => {
+  it('says an even split is even', () => {
+    expect(equalNote(600_000, 6)).toEqual({ each: '100.000đ', text: 'Chia đều, không lệch đồng nào.' });
+  });
+  it('says who pays the odd đồng', () => {
+    expect(equalNote(100_000, 3)).toEqual({ each: '33.333 đến 33.334đ', text: 'Chia đều, 1 người đầu danh sách trả thêm 1đ.' });
+  });
+  it('says nothing without an amount or people', () => {
+    expect(equalNote(0, 3)).toBeNull();
+    expect(equalNote(100, 0)).toBeNull();
   });
 });
