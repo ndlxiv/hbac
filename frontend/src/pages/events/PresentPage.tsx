@@ -1,5 +1,6 @@
 import { friendlyError, type LiveMessage, type PresentState } from '@hbac/contract';
-import { Clock, MapPin, Maximize2, Minimize2, ScanLine, Users, X } from 'lucide-react';
+import { ScanLine, X } from 'lucide-react';
+import { eventWhen } from './events-list';
 import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -49,10 +50,9 @@ function LiveList({ list, live }: { list: PresentState['recent'] | null; live: b
   });
 
   return (
-    <section className="flex min-h-0 flex-col rounded-3xl bg-white/5 ring-1 ring-white/10 lg:h-full">
-      <p className="flex items-baseline justify-between gap-3 px-5 pb-2 pt-4 text-sm font-bold uppercase tracking-widest text-brand-300">
+    <section className="flex min-h-0 flex-col gap-1 rounded-3xl border border-white/10 bg-white/[0.04] p-4 lg:h-full">
+      <p className="flex items-center justify-between gap-3 px-2 pb-3 pt-1 font-bold">
         <span className="flex items-center gap-2">
-          Đã check-in
           {/* Green: names arrive the moment they check in. Grey: the connection is being restored, the list still refreshes every 5 s. */}
           <span
             data-testid="live-dot"
@@ -60,28 +60,27 @@ function LiveList({ list, live }: { list: PresentState['recent'] | null; live: b
             title={live ? 'Cập nhật tức thì' : 'Đang kết nối lại, danh sách vẫn cập nhật mỗi 5 giây'}
             className={`h-2 w-2 rounded-full ${live ? 'bg-emerald-400' : 'bg-white/30'}`}
           />
+          Đã check-in
         </span>
-        <span className="tabular-nums text-white/60">{people.length}</span>
+        <span className="tabular-nums text-slate-400">{people.length}</span>
       </p>
       {people.length === 0 ? (
         <p className="px-5 pb-6 pt-2 text-white/40">Chưa có ai</p>
       ) : (
-        <ol ref={box} aria-live="polite" className="max-h-[40vh] min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-3 lg:max-h-none" data-testid="present-list">
-          {people.map((r) => (
+        <ol ref={box} aria-live="polite" className="max-h-[40vh] min-h-0 flex-1 space-y-1 overflow-y-auto lg:max-h-none" data-testid="present-list">
+          {/* As drawn (Plan BF): face, name and Muộn on one line, the time at the right; the newest lit. */}
+          {people.map((r, i) => (
             <li
               key={keyOf(r)}
               data-testid="present-recent"
-              className={`flex items-start gap-3 rounded-xl px-3 py-2 ${fresh.has(keyOf(r)) ? 'toast-in bg-emerald-400/15' : ''}`}
+              className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3 ${fresh.has(keyOf(r)) ? 'toast-in bg-brand-400/15' : i === 0 ? 'bg-brand-400/15' : ''}`}
             >
-              <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="mt-0.5 h-10 w-10 text-base ring-2 ring-emerald-400/70" tint="bg-white/10 text-white" />
-              {/* The name gets the whole line: it is what people look for on the screen. */}
-              <span className="min-w-0 flex-1">
-                <span className="block break-words text-lg font-semibold leading-snug">{r.fullName}</span>
-                <span className="mt-0.5 flex items-center gap-2 text-sm tabular-nums text-white/50">
-                  {vnClock(r.checkedInAt).slice(0, 5)}
-                  {r.late && <span className="rounded-full bg-amber-400/20 px-2 py-px text-xs font-bold text-amber-200">Muộn</span>}
-                </span>
+              <span className="flex min-w-0 items-center gap-3">
+                <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-9 w-9 shrink-0 text-sm" tint="bg-white/10 text-white" />
+                <span className="min-w-0 text-base font-semibold leading-snug text-white">{r.fullName}</span>
+                {r.late && <span className="shrink-0 rounded-full bg-amber-400/20 px-2 py-0.5 text-xs font-bold text-amber-300">Muộn</span>}
               </span>
+              <span className="shrink-0 tabular-nums text-slate-400">{vnClock(r.checkedInAt).slice(0, 5)}</span>
             </li>
           ))}
         </ol>
@@ -265,60 +264,54 @@ export function PresentPage() {
   const progress = expected ? Math.min(100, Math.round((checkedIn / expected) * 100)) : 0;
 
   return (
-    <div className="fixed inset-0 z-[150] flex flex-col bg-gradient-to-br from-navy-950 via-navy-900 to-brand-900 text-white" data-testid="present-screen">
-      <div className="flex items-center justify-end gap-2 p-4">
-        <button
-          onClick={toggleFullscreen}
-          aria-label={fullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}
-          title={fullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}
-          className="rounded-xl p-2.5 text-white/60 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-        >
-          {fullscreen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
-        </button>
-        <button
-          onClick={() => navigate(`/events/${id}`)}
-          className="flex items-center gap-1.5 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-bold hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-        >
-          <X size={16} /> Đóng trình chiếu
-        </button>
+    <div className="fixed inset-0 z-[150] flex flex-col bg-navy-950 text-white" data-testid="present-screen">
+      {/* As drawn (Plan BF): the club at the left, the size and closing in words at the right. */}
+      <div className="flex items-center justify-between gap-2 px-6 py-5 lg:px-10">
+        <span className="flex items-center gap-3">
+          <img src="/logo/ava.webp" alt="" width={36} height={36} className="h-9 w-9 rounded-full" />
+          <span className="font-bold text-slate-300">HBAC Hub</span>
+        </span>
+        <span className="flex items-center gap-2">
+          <button
+            onClick={toggleFullscreen}
+            className="min-h-10 rounded-xl bg-white/[0.08] px-4 text-sm font-bold hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          >
+            {fullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}
+          </button>
+          <button
+            onClick={() => navigate(`/events/${id}`)}
+            className="flex min-h-10 items-center gap-1.5 rounded-xl bg-white/[0.08] px-4 text-sm font-bold hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          >
+            <X size={16} aria-hidden /> Đóng trình chiếu
+          </button>
+        </span>
       </div>
 
       {/* QR left, the event in the middle, the live list on the right (stacked on small screens). */}
-      <div className="grid min-h-0 flex-1 auto-rows-max content-start items-start gap-8 overflow-y-auto lg:auto-rows-auto lg:content-center lg:items-center px-6 pb-8 lg:grid-cols-[auto_minmax(0,1fr)_17rem] lg:gap-10 lg:overflow-hidden lg:px-10 2xl:grid-cols-[auto_minmax(0,1fr)_22rem] 2xl:gap-14 2xl:px-14">
-        <div className="mx-auto aspect-square w-[min(78vw,60vh)] overflow-hidden rounded-3xl bg-white p-3 shadow-2xl lg:w-[min(32vw,70vh)]">
+      <div className="grid min-h-0 flex-1 auto-rows-max content-start items-start gap-8 overflow-y-auto lg:auto-rows-auto lg:content-center lg:items-center px-6 pb-8 lg:grid-cols-[auto_minmax(0,1fr)_22rem] lg:gap-10 lg:overflow-hidden lg:px-10 2xl:grid-cols-[auto_minmax(0,1fr)_24rem] 2xl:gap-14 2xl:px-14">
+        <div className="mx-auto aspect-square w-[min(78vw,60vh)] overflow-hidden rounded-3xl bg-white p-3 shadow-2xl lg:w-[min(30vw,66vh)]">
           {url ? <Qr text={url} /> : <div className="h-full w-full animate-pulse rounded-2xl bg-slate-200" />}
         </div>
 
         <div className="flex min-w-0 flex-col items-center gap-8 text-center lg:items-start lg:text-left">
           <div className="space-y-4">
-            <p className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-brand-400/15 px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-brand-200 ring-1 ring-brand-300/30 lg:text-sm">
-              <ScanLine size={15} /> Quét mã để check-in
+            <p className="inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-full bg-brand-400/15 px-3.5 text-sm font-semibold text-brand-300">
+              <ScanLine size={15} aria-hidden /> Quét mã để check-in
             </p>
             <h1 className="text-balance break-words text-4xl font-extrabold leading-[1.1] tracking-tight lg:text-5xl 2xl:text-6xl">{event?.title ?? ''}</h1>
             {event && (
-              <p className="flex flex-wrap justify-center gap-x-5 gap-y-1.5 text-base font-medium text-white/70 lg:justify-start lg:text-lg">
-                <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                  <Clock size={18} className="text-brand-300" /> {wallTime(event.startsAt)}
-                </span>
-                {event.location && (
-                  <span className="inline-flex min-w-0 items-center gap-2">
-                    <MapPin size={18} className="shrink-0 text-brand-300" /> {event.location}
-                  </span>
-                )}
-              </p>
+              <p className="text-lg text-slate-400">{[eventWhen(event.startsAt), event.location].filter(Boolean).join(' · ')}</p>
             )}
           </div>
 
           <div className="w-full max-w-sm" data-testid="present-count">
             <p className="flex items-baseline justify-center gap-2 lg:justify-start">
               <span className="text-7xl font-extrabold leading-none tabular-nums lg:text-8xl">{checkedIn}</span>
-              <span className="text-2xl font-bold tabular-nums text-white/40 lg:text-3xl">/ {expected ?? '…'}</span>
+              <span className="text-3xl font-extrabold tabular-nums text-slate-500 lg:text-5xl">/ {expected ?? '…'}</span>
             </p>
-            <p className="mt-2 flex items-center justify-center gap-2 text-sm font-semibold uppercase tracking-widest text-white/50 lg:justify-start">
-              <Users size={16} /> đã có mặt
-            </p>
-            <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/10">
-              <div className="h-full rounded-full bg-gradient-to-r from-brand-400 to-emerald-400 transition-[width] duration-700" style={{ width: `${progress}%` }} />
+            <p className="mt-2 text-lg text-slate-400">đã có mặt</p>
+            <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/10">
+              <div className="h-full rounded-full bg-brand-400 transition-[width] duration-700" style={{ width: `${progress}%` }} />
             </div>
           </div>
 

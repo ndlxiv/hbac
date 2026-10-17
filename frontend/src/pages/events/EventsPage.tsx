@@ -1,10 +1,9 @@
 import { EVENT_KIND_LABEL, vnNowString } from '@hbac/contract';
-import { ChevronRight, MapPin, Plus, Radio, Users } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { FilterPills } from '../../components/ui/FilterPills';
-import { dateBlock, filterEvents, type EventFilter } from './events-list';
-import { wallTime } from '../../lib/format';
+import { Tabs } from '../../components/ui/Tabs';
+import { dateBlock, eventWhen, filterEvents, type EventFilter } from './events-list';
 import { useEvents } from '../../services/queries';
 import { EventEditor } from './EventEditor';
 import { Spinner } from '../../components/ui/Spinner';
@@ -29,7 +28,7 @@ export function EventsPage() {
   return (
     <div className={`${ui.page.manage} space-y-4`}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <FilterPills
+        <Tabs
           label="Sự kiện nào"
           value={show}
           onChange={(k) => setParams(k === 'all' ? {} : { show: k }, { replace: true })}
@@ -74,19 +73,20 @@ export function EventsPage() {
                     </span>
                   )}
                   {e.live && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                      <Radio size={11} aria-hidden /> Đang trình chiếu
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Đang trình chiếu
                     </span>
                   )}
                 </p>
-                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
-                  <span className="tabular-nums">{wallTime(e.startsAt)}</span>
-                  {e.location && <span className="flex items-center gap-1"><MapPin size={12} aria-hidden /> {e.location}</span>}
-                  <span className="flex items-center gap-1"><Users size={12} aria-hidden /> {e.audienceLabel}</span>
+                {/* As drawn (Plan BF): when, where and for whom, in words. */}
+                <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
+                  {[eventWhen(e.startsAt), e.location, e.audienceLabel].filter(Boolean).join(' · ')}
                 </p>
               </div>
               <span className="shrink-0 text-right">
-                <span className="block text-xl font-extrabold tabular-nums text-slate-800 dark:text-white">{e.checkedInCount}</span>
+                <span className="block text-xl font-extrabold tabular-nums text-slate-800 dark:text-white">
+                  {e.checkedInCount}<span className="text-sm font-medium text-slate-500 dark:text-slate-400">/{e.invitedCount}</span>
+                </span>
                 <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">đã check-in</span>
               </span>
               <ChevronRight size={16} aria-hidden className="hidden shrink-0 text-slate-400 sm:block" />

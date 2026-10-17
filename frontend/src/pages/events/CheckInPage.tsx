@@ -1,9 +1,11 @@
 import { friendlyError, type CheckInResult } from '@hbac/contract';
-import { AlertTriangle, CheckCircle2, Clock, Loader2, QrCode } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Clock, Loader2, QrCode } from 'lucide-react';
+import { lateFrom } from './events-list';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { vnClock } from '../../lib/format';
+import * as ui from '../../components/ui/styles';
 import { useCheckIn } from '../../services/queries';
 
 /**
@@ -33,16 +35,26 @@ export function CheckInPage() {
       <div className="w-full space-y-5 rounded-3xl border border-slate-100 bg-white p-6 shadow-sm sm:p-8 dark:border-navy-700 dark:bg-navy-800" data-testid="checkin-card">
         {result ? (
           <>
-            <CheckCircle2 size={56} className="mx-auto text-emerald-700 dark:text-emerald-400" />
+            {/* As drawn (Plan BF): a tick in a green circle, what and when, whether late, then home. */}
+            <span className="mx-auto grid h-[72px] w-[72px] place-items-center rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+              <Check size={36} aria-hidden />
+            </span>
             <div>
-              <p className="text-xl font-bold text-slate-800 dark:text-slate-100">{result.already ? 'Bạn đã check-in rồi' : 'Check-in thành công'}</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{result.eventTitle}</p>
+              <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">{result.already ? 'Bạn đã check-in rồi' : 'Check-in thành công'}</h2>
+              <p className="mt-1 text-slate-600 dark:text-slate-300">{result.eventTitle}</p>
             </div>
-            <p className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-600 dark:bg-navy-700 dark:text-slate-200">
-              <Clock size={14} /> {vnClock(result.checkedInAt)}
-              {result.late && <span className="ml-1 rounded-full bg-amber-100 px-2 text-xs font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Muộn</span>}
+            <p className="flex items-center justify-center gap-2">
+              <span className="inline-flex h-7 items-center gap-1.5 rounded-md bg-slate-100 px-2.5 text-sm font-semibold tabular-nums text-slate-600 dark:bg-navy-700 dark:text-slate-200">
+                <Clock size={14} aria-hidden /> {vnClock(result.checkedInAt).slice(0, 5)}
+              </span>
+              <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${result.late ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'}`}>
+                {result.late ? 'Muộn' : 'Đúng giờ'}
+              </span>
             </p>
-            <Link to="/portal" className="block text-sm font-semibold text-brand-700 hover:underline dark:text-brand-300">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {result.late ? `Muộn sau ${lateFrom(result.startsAt, result.lateMinutes)}. ` : ''}Đã ghi vào điểm danh của bạn.
+            </p>
+            <Link to="/portal" className={`${ui.button.secondary} w-full`}>
               Về trang cá nhân
             </Link>
           </>

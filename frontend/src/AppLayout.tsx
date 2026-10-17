@@ -413,6 +413,7 @@ const NAV_GROUP: Record<NavItem['key'], 'daily' | 'content' | 'admin'> = {
 const EXTRA_TITLES: Array<[RegExp, string]> = [
   [/^\/members\/\d+/, 'Hồ sơ thành viên'],
   [/^\/generations\/new/, 'Chuyển gen'],
+  [/^\/checkin/, 'Điểm danh'],
 ];
 
 function titleFor(path: string, nav: NavItem[]): string {
