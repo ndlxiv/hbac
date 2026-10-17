@@ -1,3 +1,4 @@
+import { PartyPopper } from 'lucide-react';
 import { Bar, BarChart, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { ChartCard, ChartTable } from './ChartCard';
 import { compactVnd, formatVnd, VizTooltip } from './tooltip';
@@ -23,8 +24,8 @@ export function TopDebtorsChart({ data, isFetching }: { data: Row[]; isFetching?
   if (data.length === 0) {
     return (
       <ChartCard title="Top nợ" isFetching={isFetching} table={<p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">Không có khoản nợ nào</p>}>
-        <div className="flex h-[260px] items-center justify-center text-xs text-slate-500 dark:text-slate-400">
-          Không có khoản nợ nào 🎉
+        <div className="flex h-[260px] items-center justify-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+          <PartyPopper size={15} aria-hidden /> Không có khoản nợ nào
         </div>
       </ChartCard>
     );

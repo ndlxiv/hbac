@@ -1,5 +1,5 @@
 import { friendlyError } from '@hbac/contract';
-import { AlertTriangle, Bell, FileText, HandCoins, Loader2, PieChart, RefreshCw, Tag, TrendingUp } from 'lucide-react';
+import { AlertTriangle, Bell, FileText, HandCoins, Loader2, PartyPopper, PieChart, RefreshCw, Tag, TrendingUp } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AgingChart } from '../../components/charts/AgingChart';
 import { MonthlyTrendChart } from '../../components/charts/MonthlyTrendChart';
@@ -203,7 +203,7 @@ export function Dashboard({ embedded = false }: { embedded?: boolean }) {
                 </div>
               ))}
               {data.overdueDebts.length === 0 && (
-                <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">Không có khoản quá hạn 🎉</div>
+                <div className="flex items-center justify-center gap-1.5 py-6 text-xs text-slate-500 dark:text-slate-400"><PartyPopper size={15} aria-hidden /> Không có khoản quá hạn</div>
               )}
             </div>
           </div>

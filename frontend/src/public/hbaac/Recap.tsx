@@ -1,3 +1,4 @@
+import { Play } from 'lucide-react';
 import { parseVideoUrl } from '@hbac/contract';
 import { useEffect, useRef, useState } from 'react';
 import { Pic } from './ui';
@@ -134,9 +135,7 @@ export function RecapCinema({ url, poster, title }: { url: string; poster: strin
                 {asked && !playing ? (
                   <span aria-hidden className="h-7 w-7 animate-spin rounded-full border-[3px] border-white/40 border-t-white sm:h-9 sm:w-9" />
                 ) : (
-                  <svg viewBox="0 0 24 24" fill="#ffffff" aria-hidden className="h-7 w-7 sm:h-10 sm:w-10">
-                    <path d="M8 5v14l11-7z" />
-                  </svg>
+                  <Play aria-hidden fill="#ffffff" strokeWidth={0} className="h-7 w-7 text-white sm:h-10 sm:w-10" />
                 )}
               </span>
             </span>

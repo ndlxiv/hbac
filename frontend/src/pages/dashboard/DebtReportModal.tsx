@@ -1,5 +1,5 @@
 import type { UnpaidDebtSummaryRow } from '@hbac/contract';
-import { FileText, Inbox, Save, X } from 'lucide-react';
+import { FileText, Inbox, PartyPopper, Save, X } from 'lucide-react';
 import { downloadDebtCsv } from './debt-csv';
 
 interface Props {
@@ -37,8 +37,8 @@ export function DebtReportModal({ rows, onClose, onDownloaded }: Props) {
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-3">
           {rows.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-12 text-slate-500 dark:text-slate-400">
-              <Inbox size={32} strokeWidth={1.5} />
-              <p className="text-sm">Không có khoản nợ nào 🎉</p>
+              <PartyPopper size={32} strokeWidth={1.5} aria-hidden />
+              <p className="text-sm">Không có khoản nợ nào</p>
             </div>
           ) : (
             <table className="w-full text-left text-sm">

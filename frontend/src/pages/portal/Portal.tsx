@@ -1,5 +1,5 @@
 import { friendlyError } from '@hbac/contract';
-import { CheckCircle, ChevronRight, Clock, Copy, GraduationCap, Inbox, Landmark, Loader2, Mail, ShieldCheck, User } from 'lucide-react';
+import { CheckCircle, ChevronRight, Clock, Copy, GraduationCap, Inbox, Landmark, Loader2, Mail, PartyPopper, ShieldCheck, User } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { paths } from '../../routes/paths';
@@ -311,9 +311,9 @@ export function Portal() {
         })}
         {listItems.length === 0 && (
           <div className="col-span-full flex flex-col items-center gap-2 py-12 text-slate-500 dark:text-slate-400">
-            <Inbox size={32} strokeWidth={1.5} />
+            {view === 'unpaid' ? <PartyPopper size={32} strokeWidth={1.5} aria-hidden /> : <Inbox size={32} strokeWidth={1.5} aria-hidden />}
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-              {view === 'unpaid' ? 'Không có khoản nợ nào 🎉' : 'Chưa có lịch sử thanh toán'}
+              {view === 'unpaid' ? 'Không có khoản nợ nào' : 'Chưa có lịch sử thanh toán'}
             </p>
             {/* An empty list says what one can do next (UX audit, 17/10/2026). */}
             <p className="max-w-xs text-center text-sm">

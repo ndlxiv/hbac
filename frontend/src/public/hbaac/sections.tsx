@@ -1,5 +1,5 @@
 import { timelineState, vnDayMonth, vnTime, type CompetitionContent } from '@hbac/contract';
-import { ArrowUpRight, ExternalLink, Mail, MapPin, MessageCircle } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, ExternalLink, Mail, MapPin, MessageCircle } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { CountUp, revealDelay } from '../components/motion';
 import { PhotoCarousel } from './Gallery';
@@ -136,9 +136,7 @@ export function Hero({ c, phase, label }: { c: C; phase: HbaacPhase; label: stri
         className="absolute bottom-6 left-1/2 hidden w-[120px] -translate-x-1/2 flex-col items-center gap-1.5 text-xs font-semibold tracking-[0.17em] text-hbaac-lilac hover:text-white md:flex [@media(max-height:760px)]:hidden"
       >
         KHÁM PHÁ
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <ChevronDown size={20} aria-hidden />
       </a>
     </section>
   );
