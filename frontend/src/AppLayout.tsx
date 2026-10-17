@@ -1,5 +1,4 @@
 import { Menu, PanelLeftClose, PanelLeftOpen, Plus, X } from 'lucide-react';
-import { createPortal } from 'react-dom';
 import { AccountMenu } from './components/AccountMenu';
 import { legacyPath } from '@hbac/contract';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -44,14 +43,20 @@ export function AppLayout() {
 
   // Narrow or full by screen width and page (routes/sidebar-state.ts); a click wins where it was made.
   const { collapsed, toggle: toggleSidebar } = useSidebarState(location.pathname);
-  // Collapsed, the sidebar is icons only; each names itself in a tooltip beside it on hover
-  // or keyboard focus (as Cloudflare's dashboard does), drawn outside the scrolling menu.
-  const [tip, setTip] = useState<{ label: string; top: number } | null>(null);
-  const showTip = (label: string, el: HTMLElement) => {
-    if (!collapsed) return;
-    const r = el.getBoundingClientRect();
-    setTip({ label, top: r.top + r.height / 2 });
+  // Folded, the sidebar opens over the page while the pointer (or keyboard focus) is on it and
+  // folds again when it leaves, as it always did (kept on the user's word, 17/10/2026).
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<number | undefined>(undefined);
+  const startPeek = () => {
+    window.clearTimeout(peekTimer.current);
+    if (collapsed) peekTimer.current = window.setTimeout(() => setPeek(true), 200);
   };
+  const endPeek = () => {
+    window.clearTimeout(peekTimer.current);
+    setPeek(false);
+  };
+  // Drawn narrow: folded and not opened by the pointer.
+  const narrow = collapsed && !peek;
   const [showMore, setShowMore] = useState(false);
   const moreRef = useModal<HTMLDivElement>(() => setShowMore(false), showMore);
 
@@ -92,7 +97,7 @@ export function AppLayout() {
   // Close the mobile sheet whenever the route changes.
   useEffect(() => {
     setShowMore(false);
-    setTip(null);
+    setPeek(false);
   }, [location.pathname]);
 
 
@@ -170,25 +175,32 @@ export function AppLayout() {
       {/* As Cloudflare's dashboard (17/10/2026): the screens in groups under small headings, the
           button that folds the sidebar at its foot; folded, icons only, each named in a tooltip.
           Who is signed in, and signing out, sit top right (AccountMenu). */}
+      {/* The outer box holds the sidebar's place; opened by the pointer while folded, the
+          sidebar lies over the page instead of pushing it. */}
+      <div className={`relative hidden shrink-0 transition-[width] duration-200 ease-out md:block ${collapsed ? 'w-16' : 'w-60'}`}>
       <aside
         aria-label="Thanh bên"
-        className={`hidden shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 transition-[width] duration-200 ease-out md:flex dark:border-navy-800 dark:bg-navy-900 dark:text-white ${
-          collapsed ? 'w-16' : 'w-60'
-        }`}
+        onMouseEnter={startPeek}
+        onMouseLeave={endPeek}
+        onFocus={startPeek}
+        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && endPeek()}
+        className={`absolute inset-y-0 left-0 z-40 flex flex-col border-r border-slate-200 bg-white text-slate-700 transition-[width,box-shadow] duration-200 ease-out dark:border-navy-800 dark:bg-navy-900 dark:text-white ${
+          narrow ? 'w-16' : 'w-60'
+        } ${collapsed && peek ? 'shadow-2xl' : ''}`}
       >
-        <div className={`flex h-16 shrink-0 items-center gap-2.5 overflow-hidden border-b border-slate-100 dark:border-navy-800 ${collapsed ? 'justify-center px-0' : 'px-4'}`}>
+        <div className={`flex h-16 shrink-0 items-center gap-2.5 overflow-hidden border-b border-slate-100 dark:border-navy-800 ${narrow ? 'justify-center px-0' : 'px-4'}`}>
           <img src="/logo/ava.webp" alt="HBAC" width={32} height={32} decoding="async" className="h-8 w-8 max-w-none shrink-0 rounded-full dark:hidden" />
           <img src="/logo/ava-white.webp" alt="HBAC" width={32} height={32} decoding="async" className="hidden h-8 w-8 max-w-none shrink-0 rounded-full dark:block" />
-          {!collapsed && <p className="truncate text-[17px] font-extrabold tracking-tight text-slate-900 dark:text-white">HBAC Hub</p>}
+          {!narrow && <p className="truncate text-[17px] font-extrabold tracking-tight text-slate-900 dark:text-white">HBAC Hub</p>}
         </div>
 
-        <nav aria-label="Menu chính" className={`flex-1 overflow-y-auto overflow-x-hidden pb-3 ${collapsed ? 'px-2 pt-3' : 'px-3'}`} onScroll={() => setTip(null)}>
+        <nav aria-label="Menu chính" className={`flex-1 overflow-y-auto overflow-x-hidden pb-3 ${narrow ? 'px-2 pt-3' : 'px-3'}`}>
           {NAV_GROUPS.map((g, gi) => {
             const items = visibleNav.filter((it) => NAV_GROUP[it.key] === g.key);
             if (items.length === 0) return null;
             return (
-              <div key={g.key} className={collapsed && gi > 0 ? 'mt-3 [@media(max-height:700px)]:mt-2' : ''}>
-                {collapsed ? (
+              <div key={g.key} className={narrow && gi > 0 ? 'mt-3 [@media(max-height:700px)]:mt-2' : ''}>
+                {narrow ? (
                   gi > 0 && <div aria-hidden className="mx-2 mb-3 border-t border-slate-100 dark:border-navy-800 [@media(max-height:700px)]:mb-2" />
                 ) : (
                   <p className="px-3 pb-1.5 pt-3.5 text-xs font-bold uppercase tracking-wider text-slate-500 [@media(max-height:800px)]:pt-2 dark:text-slate-400">{g.label}</p>
@@ -199,14 +211,10 @@ export function AppLayout() {
                       <NavLink
                         to={item.path}
                         {...warm(item.key)}
-                        aria-label={collapsed ? item.label : undefined}
-                        onMouseEnter={(e) => showTip(item.label, e.currentTarget)}
-                        onMouseLeave={() => setTip(null)}
-                        onFocus={(e) => showTip(item.label, e.currentTarget)}
-                        onBlur={() => setTip(null)}
+                        aria-label={narrow ? item.label : undefined}
                         className={({ isActive }) =>
                           `flex h-10 items-center gap-3 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 [@media(max-height:800px)]:h-9 [@media(max-height:700px)]:!h-8 ${
-                            collapsed ? 'mx-auto w-11 justify-center' : 'px-3'
+                            narrow ? 'mx-auto w-11 justify-center' : 'px-3'
                           } ${
                             isActive
                               ? 'bg-brand-50 font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-200'
@@ -217,9 +225,9 @@ export function AppLayout() {
                         {({ isActive }) => (
                           <>
                             {/* Folded, a dot on the icon; open, the count at the end of the row (canvas, 17/10/2026). */}
-                            <NavIcon icon={item.icon} size={18} strokeWidth={isActive ? 2.4 : 2} badge={collapsed ? badgeFor(item.key) : 0} />
-                            {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
-                            {!collapsed && badgeFor(item.key) > 0 && (
+                            <NavIcon icon={item.icon} size={18} strokeWidth={isActive ? 2.4 : 2} badge={narrow ? badgeFor(item.key) : 0} />
+                            {!narrow && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+                            {!narrow && badgeFor(item.key) > 0 && (
                               <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-600 px-1.5 text-xs font-bold tabular-nums leading-none text-white">
                                 {badgeFor(item.key) > 99 ? '99+' : badgeFor(item.key)}
                                 <span className="sr-only"> cần xem</span>
@@ -240,18 +248,14 @@ export function AppLayout() {
           <button
             type="button"
             onClick={() => {
-              setTip(null);
+              endPeek();
               toggleSidebar();
             }}
             aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
             aria-expanded={!collapsed}
             title={collapsed ? undefined : 'Thu gọn thanh bên'}
-            onMouseEnter={(e) => showTip('Mở rộng thanh bên', e.currentTarget)}
-            onMouseLeave={() => setTip(null)}
-            onFocus={(e) => showTip('Mở rộng thanh bên', e.currentTarget)}
-            onBlur={() => setTip(null)}
             className={`flex h-9 w-10 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white dark:focus-visible:ring-brand-400 ${
-              collapsed ? 'mx-auto' : 'ml-1'
+              narrow ? 'mx-auto' : 'ml-1'
             }`}
             data-testid="sidebar-toggle"
           >
@@ -259,13 +263,7 @@ export function AppLayout() {
           </button>
         </div>
       </aside>
-      {tip && collapsed && createPortal(
-        <div role="tooltip" style={{ top: tip.top }} className="pointer-events-none fixed left-[72px] z-[60] -translate-y-1/2 whitespace-nowrap rounded-md bg-navy-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg dark:bg-slate-100 dark:text-navy-900">
-          {tip.label}
-        </div>,
-        document.body,
-      )}
-
+      </div>
       {/* ===== Main column ===== */}
       <div className="flex flex-1 flex-col overflow-hidden">
         <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between border-b border-slate-100 bg-white/80 px-4 py-3 backdrop-blur-md dark:border-navy-800 dark:bg-navy-900/80 md:h-16 md:px-8 md:py-0">

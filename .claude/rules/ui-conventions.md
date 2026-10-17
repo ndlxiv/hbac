@@ -94,9 +94,10 @@ system (both artifacts, built from this code's own tokens).
 Desktop sidebar from the `md` breakpoint, mobile bottom nav below it. **As Cloudflare's
 dashboard (decided 17/10/2026):** the screens in three groups under small headings
 (Hoạt động, Nội dung, Quản trị; `NAV_GROUPS` in `AppLayout`), the button that folds the
-sidebar at its foot (icon only); folded it is 64 px of icons only, each named in a
-tooltip beside it on hover or keyboard focus (never a name under the icon, never opening
-over the page). It is folded below 1280px and on the task board below 1920px, full
+sidebar at its foot (icon only); folded it is 64 px of icons only, and it **opens over
+the page while the pointer or keyboard focus is on it, folding again when they leave** (kept
+on the user's word, 17/10/2026: the tooltip-only version replaced it for a day and was asked
+back; the page never moves, the sidebar lies over it). Never a name under the icon. It is folded below 1280px and on the task board below 1920px, full
 otherwise (`routes/sidebar-state.ts`); a click on its toggle is kept for that width band
 and kind of page only. **Who is signed in sits top right** (`components/AccountMenu`): the
 picture opens name, email, roles, Hồ sơ của tôi, Cài đặt tài khoản and Đăng xuất, on every
