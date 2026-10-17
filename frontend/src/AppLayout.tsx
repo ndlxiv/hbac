@@ -1,10 +1,11 @@
-import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, User, X } from 'lucide-react';
+import { Menu, PanelLeftClose, PanelLeftOpen, Plus, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { AccountMenu } from './components/AccountMenu';
 import { legacyPath } from '@hbac/contract';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AppSkeleton } from './components/AppSkeleton';
 import { LiveChannel } from './contexts/live';
-import { Avatar } from './components/ui/Avatar';
 import { NavIcon } from './components/ui/NavIcon';
 import { ThemeToggle } from './components/ui/ThemeToggle';
 import { useAuth } from './contexts/auth';
@@ -43,18 +44,14 @@ export function AppLayout() {
 
   // Narrow or full by screen width and page (routes/sidebar-state.ts); a click wins where it was made.
   const { collapsed, toggle: toggleSidebar } = useSidebarState(location.pathname);
-  // A narrow sidebar opens over the page while the pointer (or keyboard focus) is on it.
-  const [peek, setPeek] = useState(false);
-  const peekTimer = useRef<number | undefined>(undefined);
-  const startPeek = () => {
-    window.clearTimeout(peekTimer.current);
-    if (collapsed) peekTimer.current = window.setTimeout(() => setPeek(true), 200);
+  // Collapsed, the sidebar is icons only; each names itself in a tooltip beside it on hover
+  // or keyboard focus (as Cloudflare's dashboard does), drawn outside the scrolling menu.
+  const [tip, setTip] = useState<{ label: string; top: number } | null>(null);
+  const showTip = (label: string, el: HTMLElement) => {
+    if (!collapsed) return;
+    const r = el.getBoundingClientRect();
+    setTip({ label, top: r.top + r.height / 2 });
   };
-  const endPeek = () => {
-    window.clearTimeout(peekTimer.current);
-    setPeek(false);
-  };
-  const narrow = collapsed && !peek;
   const [showMore, setShowMore] = useState(false);
   const moreRef = useModal<HTMLDivElement>(() => setShowMore(false), showMore);
 
@@ -95,7 +92,7 @@ export function AppLayout() {
   // Close the mobile sheet whenever the route changes.
   useEffect(() => {
     setShowMore(false);
-    setPeek(false);
+    setTip(null);
   }, [location.pathname]);
 
 
@@ -128,7 +125,7 @@ export function AppLayout() {
 
   if (!auth.member) return <AppSkeleton />;
 
-  const { can, isAdministrator } = auth;
+  const { can } = auth;
   const approver = can('bills.approve');
   const visibleNav = navFor(can, auth.isAlumni);
   // Phones: every screen is in the ☰ menu at the top; the bottom bar keeps four
@@ -136,8 +133,6 @@ export function AppLayout() {
   const barSides = BAR_ORDER.flatMap((k) => visibleNav.filter((i) => i.key === k)).slice(0, 4);
   const createItem = visibleNav.find((i) => i.key === 'create');
   const mobileBar = createItem ? [...barSides.slice(0, 2), createItem, ...barSides.slice(2)] : barSides;
-  // What the sidebar says you are: your first role, or plain member.
-  const roleLabel = auth.member.roles?.[0]?.name ?? 'Thành viên';
 
   const activeLabel = screenTitle ?? 'HBAC Hub';
 
@@ -156,12 +151,6 @@ export function AppLayout() {
     return counts.ownerPending + (approver ? counts.pendingBills + (counts.reimbursePending ?? 0) : 0);
   };
 
-  const sidebarLinkClass = (active: boolean) =>
-    `flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold [@media(max-height:800px)]:py-2 [@media(max-height:700px)]:!py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-      active
-        ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-white'
-        : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
-    }`;
 
   return (
     <LiveChannel>
@@ -178,126 +167,106 @@ export function AppLayout() {
         Bỏ qua tới nội dung
       </a>
       {/* ===== Desktop sidebar ===== */}
-      {/* The outer box holds the sidebar's place in the layout; the sidebar itself can
-          open wider than it (peek) and then lies over the page instead of pushing it. */}
-      <div className={`relative hidden shrink-0 transition-[width] duration-300 ease-in-out md:block ${collapsed ? 'w-[76px]' : 'w-60 lg:w-64'}`}>
+      {/* As Cloudflare's dashboard (17/10/2026): the screens in groups under small headings, the
+          button that folds the sidebar at its foot; folded, icons only, each named in a tooltip.
+          Who is signed in, and signing out, sit top right (AccountMenu). */}
       <aside
         aria-label="Thanh bên"
-        onMouseEnter={startPeek}
-        onMouseLeave={endPeek}
-        onFocus={startPeek}
-        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && endPeek()}
-        className={`absolute inset-y-0 left-0 z-40 flex flex-col border-r border-slate-200 bg-white text-slate-700 transition-[width,box-shadow] duration-300 ease-in-out dark:border-navy-800 dark:bg-navy-900 dark:text-white ${
-          narrow ? 'w-[76px]' : 'w-60 lg:w-64'
-        } ${collapsed && peek ? 'shadow-2xl' : ''}`}
+        className={`hidden shrink-0 flex-col border-r border-slate-200 bg-white text-slate-700 transition-[width] duration-200 ease-out md:flex dark:border-navy-800 dark:bg-navy-900 dark:text-white ${
+          collapsed ? 'w-16' : 'w-60'
+        }`}
       >
-        <div className={`flex items-center gap-3 overflow-hidden py-6 transition-[padding] duration-300 [@media(max-height:800px)]:py-4 ${narrow ? 'px-4' : 'px-[18px]'}`}>
-          <img src="/logo/ava.webp" alt="HBAC" width={44} height={44} decoding="async" className="h-11 w-11 max-w-none shrink-0 rounded-full dark:hidden" />
-          <img src="/logo/ava-white.webp" alt="HBAC" width={44} height={44} decoding="async" className="hidden h-11 w-11 max-w-none shrink-0 rounded-full dark:block" />
-          <div className={`min-w-0 transition-opacity duration-200 ${narrow ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
-            <p className="truncate text-base font-bold leading-tight text-slate-800 dark:text-white">HBAC Hub</p>
-            <p className="truncate text-xs font-medium leading-snug text-slate-500 dark:text-brand-200/80">
-              HUST Business Analytics Club
-            </p>
-          </div>
+        <div className={`flex h-16 shrink-0 items-center gap-2.5 overflow-hidden border-b border-slate-100 dark:border-navy-800 ${collapsed ? 'justify-center px-0' : 'px-4'}`}>
+          <img src="/logo/ava.webp" alt="HBAC" width={32} height={32} decoding="async" className="h-8 w-8 max-w-none shrink-0 rounded-full dark:hidden" />
+          <img src="/logo/ava-white.webp" alt="HBAC" width={32} height={32} decoding="async" className="hidden h-8 w-8 max-w-none shrink-0 rounded-full dark:block" />
+          {!collapsed && (
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold leading-tight text-slate-800 dark:text-white">HBAC Hub</p>
+              <p className="truncate text-xs leading-snug text-slate-500 dark:text-slate-400">HUST Business Analytics Club</p>
+            </div>
+          )}
         </div>
 
-        <button
-          onClick={toggleSidebar}
-          aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-          title={collapsed ? 'Mở rộng' : 'Thu gọn'}
-          className="absolute -right-3 top-1/2 z-30 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition-colors hover:bg-slate-50 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 md:flex dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700"
-        >
-          {collapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
-        </button>
-
-        {/* Narrow, icons only (decided 17/10/2026: a name under each icon looked crowded): each
-            keeps its name for screen readers and the browser's tooltip, and the whole sidebar opens
-            over the page while the pointer or the keyboard is on it, names fading in once it has.
-            The active item carries a bar on its left; thin rules part the everyday screens, the
-            club's content and its administration, so a row of icons is quicker to scan. */}
-        <nav aria-label="Menu chính" className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-2">
-          {visibleNav.map((item, i) => {
-            const prev = visibleNav[i - 1];
-            const parted = prev !== undefined && NAV_GROUP[prev.key] !== NAV_GROUP[item.key];
+        <nav aria-label="Menu chính" className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-3" onScroll={() => setTip(null)}>
+          {NAV_GROUPS.map((g, gi) => {
+            const items = visibleNav.filter((it) => NAV_GROUP[it.key] === g.key);
+            if (items.length === 0) return null;
             return (
-              <div key={item.key} className={parted ? 'mt-2 border-t border-slate-100 pt-2 dark:border-white/10 [@media(max-height:700px)]:mt-1 [@media(max-height:700px)]:pt-1' : 'mt-1 first:mt-0 [@media(max-height:700px)]:mt-0.5'}>
-                <NavLink
-                  to={item.path}
-                  {...warm(item.key)}
-                  title={narrow ? item.label : undefined}
-                  className={({ isActive }) => `relative ${sidebarLinkClass(isActive)}`}
-                >
-                  {({ isActive }) => (
-                    <>
-                      {isActive && <span aria-hidden className="absolute -left-3 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-brand-700 dark:bg-brand-300" />}
-                      <NavIcon
-                        icon={item.icon}
-                        size={20}
-                        strokeWidth={isActive ? 2.5 : 2}
-                        className={isActive ? 'text-brand-700 dark:text-brand-300' : ''}
-                        badge={badgeFor(item.key)}
-                      />
-                      <span className={`whitespace-nowrap transition-opacity ${narrow ? 'opacity-0 duration-100' : 'opacity-100 delay-150 duration-200'}`}>
-                        {item.label}
-                      </span>
-                    </>
-                  )}
-                </NavLink>
+              <div key={g.key} className={gi === 0 ? '' : 'mt-3 [@media(max-height:700px)]:mt-2'}>
+                {collapsed ? (
+                  gi > 0 && <div aria-hidden className="mx-2 mb-3 border-t border-slate-100 dark:border-navy-800 [@media(max-height:700px)]:mb-2" />
+                ) : (
+                  <p className="px-3 pb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">{g.label}</p>
+                )}
+                <ul className="space-y-0.5">
+                  {items.map((item) => (
+                    <li key={item.key}>
+                      <NavLink
+                        to={item.path}
+                        {...warm(item.key)}
+                        aria-label={collapsed ? item.label : undefined}
+                        onMouseEnter={(e) => showTip(item.label, e.currentTarget)}
+                        onMouseLeave={() => setTip(null)}
+                        onFocus={(e) => showTip(item.label, e.currentTarget)}
+                        onBlur={() => setTip(null)}
+                        className={({ isActive }) =>
+                          `flex h-9 items-center gap-3 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 [@media(max-height:700px)]:h-8 ${
+                            collapsed ? 'mx-auto w-10 justify-center' : 'px-3'
+                          } ${
+                            isActive
+                              ? 'bg-brand-50 font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-200'
+                              : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
+                          }`
+                        }
+                      >
+                        {({ isActive }) => (
+                          <>
+                            <NavIcon icon={item.icon} size={18} strokeWidth={isActive ? 2.4 : 2} badge={badgeFor(item.key)} />
+                            {!collapsed && <span className="min-w-0 truncate">{item.label}</span>}
+                          </>
+                        )}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
               </div>
             );
           })}
         </nav>
 
-        <div className="overflow-hidden border-t border-slate-200 px-4 py-3 dark:border-white/10">
-          {narrow ? (
-            <button
-              onClick={auth.logout}
-              title={`Đăng xuất (${auth.member.fullName})`}
-              aria-label="Đăng xuất"
-              className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition-colors hover:bg-rose-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
-            >
-              <LogOut size={16} />
-            </button>
-          ) : (
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 p-2.5 dark:bg-white/5">
-              <div className="flex min-w-0 items-center gap-2">
-                {auth.member.avatarUrl ? (
-                  <NavLink to={`/members/${auth.member.memberId}`} title="Hồ sơ của bạn" className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400">
-                    <Avatar name={auth.member.fullName} url={auth.member.avatarUrl} className="h-8 w-8 text-xs" />
-                  </NavLink>
-                ) : (
-                  <div
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${isAdministrator ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' : 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300'}`}
-                  >
-                    {isAdministrator ? <ShieldCheck size={16} /> : <User size={16} />}
-                  </div>
-                )}
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-slate-700 dark:text-slate-100">{auth.member.fullName}</p>
-                  <p className="truncate text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400" title={auth.member.roles?.map((r) => r.name).join(', ')}>
-                    {roleLabel}
-                    {(auth.member.roles?.length ?? 0) > 1 && ` +${auth.member.roles.length - 1}`}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={auth.logout}
-                title="Đăng xuất"
-                aria-label="Đăng xuất"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 transition-colors hover:bg-rose-100 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
-              >
-                <LogOut size={16} />
-              </button>
-            </div>
-          )}
+        <div className="shrink-0 border-t border-slate-100 p-2 dark:border-navy-800">
+          <button
+            type="button"
+            onClick={() => {
+              setTip(null);
+              toggleSidebar();
+            }}
+            aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+            aria-expanded={!collapsed}
+            onMouseEnter={(e) => showTip('Mở rộng thanh bên', e.currentTarget)}
+            onMouseLeave={() => setTip(null)}
+            onFocus={(e) => showTip('Mở rộng thanh bên', e.currentTarget)}
+            onBlur={() => setTip(null)}
+            className={`flex h-9 items-center gap-3 rounded-lg text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white dark:focus-visible:ring-brand-400 ${
+              collapsed ? 'mx-auto w-10 justify-center' : 'w-full px-3'
+            }`}
+            data-testid="sidebar-toggle"
+          >
+            {collapsed ? <PanelLeftOpen size={18} aria-hidden /> : <PanelLeftClose size={18} aria-hidden />}
+            {!collapsed && 'Thu gọn'}
+          </button>
         </div>
       </aside>
-      </div>
+      {tip && collapsed && createPortal(
+        <div role="tooltip" style={{ top: tip.top }} className="pointer-events-none fixed left-[72px] z-[60] -translate-y-1/2 whitespace-nowrap rounded-md bg-navy-900 px-2.5 py-1.5 text-xs font-semibold text-white shadow-lg dark:bg-slate-100 dark:text-navy-900">
+          {tip.label}
+        </div>,
+        document.body,
+      )}
 
       {/* ===== Main column ===== */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-100 bg-white/80 px-4 py-3 backdrop-blur-md dark:border-navy-700 dark:bg-navy-900/80 md:px-8 md:py-4">
+        <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between border-b border-slate-100 bg-white/80 px-4 py-3 backdrop-blur-md dark:border-navy-800 dark:bg-navy-900/80 md:h-16 md:px-8 md:py-0">
           <div className="flex items-center gap-3">
             <img src="/logo/ava.webp" alt="HBAC" width={36} height={36} decoding="async" className="h-9 w-9 rounded-full md:hidden" />
             <div>
@@ -310,6 +279,7 @@ export function AppLayout() {
           <div className="flex items-center gap-2">
             <NotificationBell className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
             <ThemeToggle className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
+            <AccountMenu />
             <button
               onClick={() => setShowMore((v) => !v)}
               aria-label="Menu"
@@ -415,18 +385,6 @@ export function AppLayout() {
                 </NavLink>
               ))}
             </nav>
-            <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 px-2 pt-2 dark:border-navy-700">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-slate-700 dark:text-slate-100">{auth.member.fullName}</p>
-                <p className="truncate text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">{roleLabel}</p>
-              </div>
-              <button
-                onClick={auth.logout}
-                className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:text-slate-300 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
-              >
-                <LogOut size={16} /> Đăng xuất
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -434,6 +392,13 @@ export function AppLayout() {
     </LiveChannel>
   );
 }
+
+/** The menu's groups, in order, under their headings. */
+const NAV_GROUPS = [
+  { key: 'daily', label: 'Hằng ngày' },
+  { key: 'content', label: 'Nội dung' },
+  { key: 'admin', label: 'Quản trị' },
+] as const;
 
 /** Which part of the menu a screen belongs to: everyday, the club's content, its administration. */
 const NAV_GROUP: Record<NavItem['key'], 'daily' | 'content' | 'admin'> = {

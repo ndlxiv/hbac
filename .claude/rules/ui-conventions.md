@@ -49,8 +49,6 @@ nothing on the 39 member screens afterwards.
 - **Nothing moves when data arrives** (CLS under 0.1 on every screen): what needs no data
   (a title row, filter bars) stands from the first frame, a placeholder keeps the size of
   what replaces it, and parts read later go below what is already there.
-- **The narrow sidebar is a navigation rail**: a name under each icon (`short` in the nav
-  table when the label is long) from 800px of height; below that, icons named on hover/focus.
 - **A destructive action goes in the ⋯ menu**, never beside a routine one; a disabled button
   says why next to it, or stays enabled and says what is missing when pressed.
 
@@ -76,12 +74,17 @@ nothing on the 39 member screens afterwards.
 
 ## Layout
 
-Desktop sidebar from the `md` breakpoint, mobile bottom nav below it. The sidebar
-is icons only below 1280px and on the task board below 1920px, full otherwise
-(`routes/sidebar-state.ts`); a click on its toggle is kept for that width band
-and kind of page only. A narrow sidebar opens over the page while hovered or
-focused, without pushing the content. The mobile
-bar holds at most 5 slots; anything else goes in the "Thêm" sheet.
+Desktop sidebar from the `md` breakpoint, mobile bottom nav below it. **As Cloudflare's
+dashboard (decided 17/10/2026):** the screens in three groups under small headings
+(Hằng ngày, Nội dung, Quản trị; `NAV_GROUPS` in `AppLayout`), the button that folds the
+sidebar at its foot ("Thu gọn"); folded it is 64 px of icons only, each named in a
+tooltip beside it on hover or keyboard focus (never a name under the icon, never opening
+over the page). It is folded below 1280px and on the task board below 1920px, full
+otherwise (`routes/sidebar-state.ts`); a click on its toggle is kept for that width band
+and kind of page only. **Who is signed in sits top right** (`components/AccountMenu`): the
+picture opens name, email, roles, Hồ sơ của tôi, Cài đặt tài khoản and Đăng xuất, on every
+screen size; the sidebar holds no profile. The mobile bar holds at most 5 slots; anything
+else goes in the "Thêm" sheet.
 
 **Three page widths (Plan AW, 01/10/2026)**, `ui.page` in `components/ui/styles.ts`;
 every screen takes one, never its own `max-w-*`:
