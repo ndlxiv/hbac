@@ -97,17 +97,17 @@ export function Approvals() {
     setOpening(work.find(([, n]) => n > 0)?.[0] ?? 'payments');
   }, [ready, opening, approver, payments.data, bills.data, refunds.data, unsettled.data]);
 
-  const handleBill = async (billId: string, approve: boolean) => {
+  const handleBill = async (billId: string, approve: boolean, what = '') => {
     let reason: string | undefined;
     if (approve) {
       const ok = await confirm(
-        `Duyệt & kích hoạt Bill #${billId}? Hệ thống sẽ chia tiền và gửi thông báo.`,
-        { title: 'Duyệt bill' },
+        `Duyệt Bill #${billId}${what ? ` (${what})` : ''}? Bill có hiệu lực, tiền được chia và mọi người trên bill nhận thông báo.`,
+        { title: 'Duyệt bill', confirmText: 'Duyệt' },
       );
       if (!ok) return;
     } else {
       const entered = await confirm(
-        `Từ chối Bill #${billId}? Người tạo sẽ nhận email kèm lý do, và bill sẽ bị xoá khỏi danh sách chờ.`,
+        `Từ chối Bill #${billId}${what ? ` (${what})` : ''}? Người tạo nhận email kèm lý do, và bill rời khỏi danh sách chờ.`,
         {
           title: 'Từ chối bill', danger: true, confirmText: 'Từ chối',
           withInput: true, inputLabel: 'Lý do từ chối',
@@ -130,7 +130,16 @@ export function Approvals() {
     }
   };
 
-  const handlePayment = async (billId: number, memberId: string, approve: boolean) => {
+  const handlePayment = async (billId: number, memberId: string, approve: boolean, who: string, amount: number) => {
+    // Money changes hands either way: asked first, saying who, how much and which bill (17/10/2026).
+    const money = `${amount.toLocaleString('vi-VN')}đ`;
+    const ok = await confirm(
+      approve
+        ? `Xác nhận ${who} đã chuyển ${money} cho bill #${billId}? Khoản này được ghi là đã trả.`
+        : `Từ chối khoản ${money} ${who} báo đã chuyển cho bill #${billId}? Khoản này trở lại chưa trả, ${who} cần báo chuyển lại.`,
+      approve ? { title: 'Duyệt thanh toán', confirmText: 'Duyệt' } : { title: 'Từ chối thanh toán', danger: true, confirmText: 'Từ chối' },
+    );
+    if (!ok) return;
     const key = `${billId}:${memberId}`;
     setPayBusy(key);
     try {
@@ -233,14 +242,14 @@ export function Approvals() {
               </div>
               <div className="flex shrink-0 gap-1.5">
                 <button
-                  onClick={() => void handlePayment(p.billId, p.memberId, false)}
+                  onClick={() => void handlePayment(p.billId, p.memberId, false, p.memberName, p.amount)}
                   disabled={busy}
                   className="flex min-h-[40px] items-center gap-1 rounded-lg bg-rose-100 px-3 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-200 disabled:opacity-50 dark:bg-rose-500/15 dark:text-rose-300"
                 >
                   <XCircle size={15} /> Từ chối
                 </button>
                 <button
-                  onClick={() => void handlePayment(p.billId, p.memberId, true)}
+                  onClick={() => void handlePayment(p.billId, p.memberId, true, p.memberName, p.amount)}
                   disabled={busy}
                   className="flex min-h-[40px] items-center gap-1 rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white transition-colors hover:bg-emerald-800 disabled:opacity-50"
                 >
@@ -343,64 +352,68 @@ export function Approvals() {
                 key={b.billId}
                 className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800"
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                      #{b.billId} · {b.description}
+                {/* The decision sits beside what it is about, at the card's right, under the amount
+                    (17/10/2026); on a phone the amount and the two buttons share the last row. */}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                  <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                        #{b.billId} · {b.description}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        {dayVN(b.date)} · Người ứng:{' '}
+                        <span className="font-semibold text-slate-600 dark:text-slate-300">{b.payerName}</span> ·
+                        Người tạo: {b.createdByName}
+                      </p>
+                  {(b.kind === 'reimburse' || b.tag || b.attachmentCount > 0) && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      {b.kind === 'reimburse' && REIMBURSE_TAG}
+                      {b.tag && (
+                        <span className="inline-flex items-center gap-1">
+                          <Tag size={11} /> {b.tag.name}
+                        </span>
+                      )}
+                      <button type="button" onClick={() => setOpenBillId(Number(b.billId))} className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline dark:text-brand-400">
+                        <Paperclip size={11} /> {b.attachmentCount > 0 ? `Xem ${b.attachmentCount} minh chứng` : 'Xem chi tiết'}
+                      </button>
+                    </div>
+                  )}
+                  {b.kind === 'reimburse' && (
+                    <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+                      Quỹ CLB hoàn cho <strong>{b.payerName}</strong> toàn bộ số tiền.
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      {dayVN(b.date)} · Người ứng:{' '}
-                      <span className="font-semibold text-slate-600 dark:text-slate-300">{b.payerName}</span> ·
-                      Người tạo: {b.createdByName}
-                    </p>
-                  </div>
-                  <span className="shrink-0 font-bold text-brand-700 dark:text-brand-400">
-                    {b.total.toLocaleString()} đ
-                  </span>
-                </div>
-                {(b.kind === 'reimburse' || b.tag || b.attachmentCount > 0) && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                    {b.kind === 'reimburse' && REIMBURSE_TAG}
-                    {b.tag && (
-                      <span className="inline-flex items-center gap-1">
-                        <Tag size={11} /> {b.tag.name}
+                  )}
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {b.members.map((m, i) => (
+                      <span
+                        key={`${b.billId}-${i}`}
+                        className="rounded-lg bg-slate-50 px-2 py-1 text-xs text-slate-600 dark:bg-navy-900 dark:text-slate-300"
+                      >
+                        {m.name}: <span className="font-semibold">{m.amount.toLocaleString()}đ</span>
                       </span>
-                    )}
-                    <button type="button" onClick={() => setOpenBillId(Number(b.billId))} className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline dark:text-brand-400">
-                      <Paperclip size={11} /> {b.attachmentCount > 0 ? `Xem ${b.attachmentCount} minh chứng` : 'Xem chi tiết'}
-                    </button>
+                    ))}
                   </div>
-                )}
-                {b.kind === 'reimburse' && (
-                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
-                    Quỹ CLB hoàn cho <strong>{b.payerName}</strong> toàn bộ số tiền.
-                  </p>
-                )}
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {b.members.map((m, i) => (
-                    <span
-                      key={`${b.billId}-${i}`}
-                      className="rounded-lg bg-slate-50 px-2 py-1 text-xs text-slate-600 dark:bg-navy-900 dark:text-slate-300"
-                    >
-                      {m.name}: <span className="font-semibold">{m.amount.toLocaleString()}đ</span>
+                  </div>
+                  <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
+                    <span className="font-bold text-brand-700 dark:text-brand-400">
+                      {b.total.toLocaleString()} đ
                     </span>
-                  ))}
-                </div>
-                <div className="mt-3 flex gap-2">
-                  <button
-                    onClick={() => void handleBill(b.billId, false)}
-                    disabled={busy}
-                    className={`${ui.button.dangerSoft} flex-1`}
-                  >
-                    {busyR ? <Loader2 size={16} className="animate-spin" /> : <XCircle size={16} />} Từ chối
-                  </button>
-                  <button
-                    onClick={() => void handleBill(b.billId, true)}
-                    disabled={busy}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 py-2.5 text-sm font-bold text-white transition-colors hover:bg-emerald-800 disabled:opacity-60"
-                  >
-                    {busyA ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />} Duyệt
-                  </button>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => void handleBill(b.billId, false, `${b.description}, ${b.total.toLocaleString('vi-VN')}đ`)}
+                        disabled={busy}
+                        className={`${ui.button.dangerSoft} sm:min-h-9 sm:px-3`}
+                      >
+                        {busyR ? <Loader2 size={16} className="animate-spin" /> : <XCircle size={16} />} Từ chối
+                      </button>
+                      <button
+                        onClick={() => void handleBill(b.billId, true, `${b.description}, ${b.total.toLocaleString('vi-VN')}đ`)}
+                        disabled={busy}
+                        className={`${ui.button.success} sm:min-h-9 sm:px-3`}
+                      >
+                        {busyA ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />} Duyệt
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             );
