@@ -1,5 +1,6 @@
 import type { PostCategory } from '@hbac/contract';
-import { Monitor, Smartphone } from 'lucide-react';
+import { Maximize2, Monitor, Smartphone, X } from 'lucide-react';
+import { useModal } from '../../hooks/use-modal';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArticleView } from '../../public/components/ArticleView';
@@ -102,6 +103,14 @@ export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: P
   const [device, setDevice] = useState<Device>(() => (typeof window !== 'undefined' && window.innerWidth < 1024 ? 'phone' : 'desktop'));
   const title = post.title.trim() || 'Tiêu đề bài viết';
   const cover = post.coverUrl.trim() || null;
+  // The panel beside the form is narrow on a laptop: the article can be read at near its own size (UX audit, 17/10/2026).
+  const [zoomed, setZoomed] = useState(false);
+  const zoomRef = useModal<HTMLDivElement>(() => setZoomed(false), zoomed);
+  const article = (
+    <article className="mx-auto w-full max-w-4xl px-4 py-10 md:px-6 md:py-14">
+      <ArticleView post={{ category: post.category, title, publishedAt: post.publishedAt, authorName: post.authorName, coverUrl: cover, body: post.body || '_Chưa có nội dung._' }} />
+    </article>
+  );
 
   return (
     <div className="space-y-3" data-testid="post-preview">
@@ -127,16 +136,46 @@ export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: P
             </button>
           </div>
         )}
+        {mode === 'article' && (
+          <button type="button" onClick={() => setZoomed(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-sm font-bold text-slate-700 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:bg-navy-900 dark:text-slate-200 dark:hover:bg-navy-700 dark:focus-visible:ring-brand-400" data-testid="preview-zoom">
+            <Maximize2 size={15} aria-hidden /> Phóng to
+          </button>
+        )}
       </div>
 
       {mode === 'article' && (
         <div className={device === 'phone' ? 'mx-auto w-[390px] max-w-full' : ''}>
           {/* 1000: the desktop layout with the article at its full width (max-w-4xl, Plan AM), scaled to the panel. */}
           <Framed key={device} width={device === 'phone' ? 390 : 1000} height={device === 'phone' ? 760 : 1200}>
-            <article className="mx-auto w-full max-w-4xl px-4 py-10 md:px-6 md:py-14">
-              <ArticleView post={{ category: post.category, title, publishedAt: post.publishedAt, authorName: post.authorName, coverUrl: cover, body: post.body || '_Chưa có nội dung._' }} />
-            </article>
+            {article}
           </Framed>
+        </div>
+      )}
+
+      {zoomed && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-0 sm:p-4">
+          <div className="overlay-in absolute inset-0 bg-navy-950/60 backdrop-blur-sm" onClick={() => setZoomed(false)} />
+          <div
+            ref={zoomRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Xem trước bài viết"
+            className="modal-in relative flex h-full w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-[94dvh] sm:max-w-[1040px] sm:rounded-3xl dark:bg-navy-900"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-2 dark:border-navy-700">
+              <p className="text-sm font-bold text-slate-700 dark:text-slate-200">Xem trước · {device === 'phone' ? 'điện thoại' : 'máy tính'}</p>
+              <button type="button" onClick={() => setZoomed(false)} aria-label="Đóng xem trước" className="grid h-10 w-10 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-navy-700">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-2 sm:p-4">
+              <div className={device === 'phone' ? 'mx-auto w-[390px] max-w-full' : ''}>
+                <Framed key={`zoom-${device}`} width={device === 'phone' ? 390 : 1000} height={device === 'phone' ? 2400 : 3000}>
+                  {article}
+                </Framed>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -155,7 +194,7 @@ export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: P
           <div className="mx-auto max-w-md overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-navy-700 dark:bg-navy-800" data-testid="share-card">
             <img src={cover ?? SHARE_FALLBACK.image} alt="" className="aspect-[1.91/1] w-full object-cover" />
             <div className="space-y-0.5 bg-slate-100 px-3 py-2.5 dark:bg-navy-900">
-              <p className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">hbac.io.vn</p>
+              <p className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">hbac.io.vn</p>
               <p className="line-clamp-2 text-sm font-bold text-slate-800 dark:text-slate-100">{title} | HBAC</p>
               <p className="line-clamp-1 text-xs text-slate-500 dark:text-slate-400">{post.excerpt.trim() || SHARE_FALLBACK.description}</p>
             </div>
