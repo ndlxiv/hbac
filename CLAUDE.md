@@ -693,6 +693,18 @@ recruitment, HBAAC, are ordinary rows): a Mẫu mail tab to create, edit and del
 them, a new campaign or a form's confirmation starts from one, "Lưu thành mẫu"
 keeps a campaign's content as one.
 
+- **HTML only, edited on the mail itself (Plan AZ, 17/10/2026).** There is no Markdown
+  way of writing any more: an old Markdown template, draft or form confirmation opens
+  written out in HTML in the frame it was sent in (`useHtmlOnly`), and the server writes
+  any Markdown it is sent out in HTML before saving (`htmlOnly`, `markdownMailAsHtml`);
+  what was sent in Markdown stays as it was. The editor's default is **Sửa nhanh**
+  (`MailVisualEditor.tsx`): the mail in a frame that runs nothing (`sandbox=allow-same-origin`),
+  words edited where they stand, a button, link or picture picked and changed in a panel
+  (unsafe addresses refused), variables put at the caret; every change is written back to
+  the HTML without the editor's traces (`mail-visual.ts`). **Mã HTML** is one press away.
+  Every campaign starts from a template (the club's own frame is the card "Khung CLB"),
+  remembers it (`template_id`, migration 0036) and can save its changes back to it after
+  asking ("Lưu vào mẫu").
 - **Free HTML (Plan AY, 16/10/2026), the default on the mail screen.** A template,
   a campaign and a form's confirmation each have a `format` (migration 0035):
   `html`, the whole mail as the reader sees it, with no frame of ours (new ones start

@@ -3,7 +3,7 @@
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
 - **Plan BA:** Soát và sửa UI/UX mọi màn theo chuẩn hiện hành (WCAG 2.2 AA, các design system lớn); Cài đặt chia nhóm, menu dọc trên máy tính, danh sách từng mục trên điện thoại (yêu cầu 17/10/2026 qua /goal, ĐÃ LÀM 19 mục, mỗi mục một commit, nhánh `feat/ux-audit`, lên staging; axe không còn lỗi, không tràn ngang, không vùng chạm hỏng, CLS dưới 0,1 trên 39 màn thành viên ở 5 khổ)
-- **Plan AZ:** Gửi mail chỉ còn HTML, đợt gửi đi từ mẫu đã dựng, sửa nhanh ngay trên mail khi soạn (yêu cầu 17/10/2026, CHỜ DUYỆT)
+- **Plan AZ:** Gửi mail chỉ còn HTML, đợt gửi đi từ mẫu đã dựng, sửa nhanh ngay trên mail khi soạn (yêu cầu 17/10/2026, anh duyệt cả hai đề xuất, ĐÃ LÀM cả 4 mục, mỗi mục một commit, nhánh `feat/mail-html-only`, migration 0036)
 - **Plan AY:** Mẫu mail và đợt gửi soạn bằng HTML tự do, không bị gò vào khung Markdown hiện tại (yêu cầu 16/10/2026, HTML là mặc định ở màn Gửi mail; anh duyệt, ĐÃ LÀM, nhánh `feat/mail-html`, migration 0035)
 - **Plan AX:** Thiết kế lại màn Tạo bill: đẹp và dễ dùng hơn, trên điện thoại làm từng bước (yêu cầu 02/10/2026; làm theo cả 3 đề xuất trong mục tiêu anh giao (/goal), ĐÃ LÀM, lên staging)
 - **Plan AW 7–8** (yêu cầu 02/10/2026, làm luôn theo bố cục AW): Bài viết xem và quản lý theo loại (tab loại, chip trạng thái, tìm không dấu, đổi loại trong menu ⋯); màn Duyệt chia tab ngang, tab dùng nhiều nhất đứng đầu (đếm trên production: 422 phần chia cần duyệt so với 15 bill, chưa có khoản hoàn ứng)
@@ -95,7 +95,9 @@ Cả 45 phát hiện của bản soát đã được xử lý (mục 1–19).
 ---
 
 
-# Plan AZ: Gửi mail chỉ còn HTML, từ mẫu, sửa nhanh khi soạn (CHỜ DUYỆT)
+# Plan AZ: Gửi mail chỉ còn HTML, từ mẫu, sửa nhanh khi soạn (ĐÃ LÀM)
+
+> Anh duyệt 17/10/2026 cả hai đề xuất: mẫu Markdown cũ chuyển sang HTML khi mở hoặc lưu (không chạy công cụ đổi hàng loạt); có "Lưu vào mẫu" ghi đè mẫu gốc sau khi hỏi. Khác plan: nút "Lưu thành mẫu" đổi tên thành "Lưu thành mẫu mới" để phân biệt; Enter trong chế độ Sửa nhanh xuống dòng trong cùng ô thay vì tạo một khối mới.
 
 Anh yêu cầu 17/10/2026: hoàn thiện chức năng gửi mail, chỉ giữ gửi mail HTML, từ mẫu đã dựng sẵn, có thể chỉnh sửa nhanh trong lúc soạn mail.
 
