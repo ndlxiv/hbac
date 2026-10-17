@@ -128,7 +128,7 @@ export function Portal() {
           <p className="text-xl font-bold tabular-nums">{unsettled.isPending ? '…' : formatCurrency(owedTotal)}</p>
         </div>
         {!isAlumni && (
-          <Link to={paths.create} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300">
+          <Link to={paths.create} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 dark:bg-brand-600 dark:text-white dark:hover:bg-brand-500">
             <Plus size={16} aria-hidden /> Tạo bill
           </Link>
         )}

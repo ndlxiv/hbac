@@ -183,7 +183,7 @@ export function LoginScreen() {
   return (
     // Two halves from lg, as drawn (Plan BD): the club on navy at the left, the form at the right;
     // narrower, the form alone in its card.
-    <main className="min-h-app grid bg-slate-50 lg:grid-cols-2 dark:bg-navy-950">
+    <main className="min-h-app grid grid-cols-1 bg-slate-50 lg:grid-cols-2 dark:bg-navy-950">
       <section aria-label="HBAC Hub" className="relative hidden flex-col justify-between overflow-hidden bg-navy-900 px-14 py-12 text-white lg:flex">
         <Link to={publicPaths.home} className="flex w-fit items-center gap-3 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300">
           <img src="/logo/ava-white.webp" alt="" width={44} height={44} decoding="async" className="h-11 w-11 rounded-full" />
@@ -204,7 +204,7 @@ export function LoginScreen() {
         </p>
       </section>
       <div className="flex items-center justify-center p-4 sm:p-8">
-      <div className="fade-in w-full max-w-sm space-y-5 rounded-3xl border border-slate-100 bg-white p-8 shadow-sm lg:max-w-md lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none dark:border-navy-700 dark:bg-navy-800 lg:dark:bg-transparent">
+      <div className="fade-in w-full max-w-sm space-y-5 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm min-[400px]:p-8 lg:max-w-md lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none dark:border-navy-700 dark:bg-navy-800 lg:dark:bg-transparent">
         <div className="flex flex-col items-center gap-2 text-center lg:items-start lg:text-left">
           <Link to={publicPaths.home} aria-label="Về trang chủ" className="lg:hidden">
             <img src="/logo/ava.webp" alt="HBAC" width={56} height={56} decoding="async" className="h-14 w-14 rounded-full dark:hidden" />
