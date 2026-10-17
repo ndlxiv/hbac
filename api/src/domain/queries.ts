@@ -118,10 +118,12 @@ export async function getDashboardData(env: Env): Promise<DashboardData> {
   // The first of this month in Vietnam, not in UTC (which lags 7 hours).
   const monthStartStr = `${vnDate(Date.now()).slice(0, 8)}01`;
 
-  const [owedRows, paidRow, overdueRows] = await env.DB.batch<any>([
+  // A share is overdue past the threshold: its bill is older than this day (daysSince > threshold).
+  const overdueBefore = vnDate(Date.now(), -threshold);
+  const [owedRows, paidRow, overdueRows, overdueSum, memberCount] = await env.DB.batch<any>([
     // Outstanding per member, biggest first.
     env.DB.prepare(`
-      SELECT s.member_id, m.full_name, SUM(s.amount) AS total
+      SELECT s.member_id, m.full_name, SUM(s.amount) AS total, COUNT(*) AS n
       FROM splits s
       JOIN bills   b ON b.id = s.bill_id
       JOIN members m ON m.id = s.member_id
@@ -130,7 +132,7 @@ export async function getDashboardData(env: Env): Promise<DashboardData> {
       ORDER BY total DESC`),
     // Collected this month.
     env.DB.prepare(`
-      SELECT COALESCE(SUM(amount), 0) AS paid
+      SELECT COALESCE(SUM(amount), 0) AS paid, COUNT(*) AS n
       FROM splits
       WHERE paid_status = 'PAID' AND paid_date >= ?`).bind(monthStartStr),
     // Overdue lines for the "needs chasing" panel.
@@ -142,8 +144,15 @@ export async function getDashboardData(env: Env): Promise<DashboardData> {
       WHERE s.paid_status != 'PAID' AND b.status IN ('OPEN', 'DONE')
       ORDER BY b.bill_date ASC
       LIMIT 100`),
+    // Every overdue share, counted and summed (the list above stops at 20).
+    env.DB.prepare(`
+      SELECT COUNT(*) AS n, COALESCE(SUM(s.amount), 0) AS total
+      FROM splits s JOIN bills b ON b.id = s.bill_id
+      WHERE s.paid_status != 'PAID' AND b.status IN ('OPEN', 'DONE') AND b.bill_date < ?`).bind(overdueBefore),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM members WHERE active = 1 AND status = 'active'"),
   ]);
 
+  const debtCount = rows<any>(owedRows).reduce((s: number, r: any) => s + Number(r.n ?? 0), 0);
   const byMember = rows<any>(owedRows).map((r: any) => ({
     memberId: String(r.member_id),
     memberName: r.full_name as string,
@@ -182,8 +191,12 @@ export async function getDashboardData(env: Env): Promise<DashboardData> {
   return {
     stats: {
       totalDebt: byMember.reduce((s, m) => s + m.totalDebt, 0),
-      overdueCount: overdueDebts.length,
+      debtCount,
+      overdueCount: Number(firstRow<any>(overdueSum)?.n ?? 0),
+      overdueAmount: Number(firstRow<any>(overdueSum)?.total ?? 0),
       paidAmount: Number(firstRow<any>(paidRow)?.paid ?? 0),
+      paidCount: Number(firstRow<any>(paidRow)?.n ?? 0),
+      members: Number(firstRow<any>(memberCount)?.n ?? 0),
     },
     overdueDebts,
     byMember,

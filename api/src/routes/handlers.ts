@@ -16,7 +16,7 @@ import { approveBill, confirmMyPayment, rejectBill, reviewPayment, settlePayment
 import {
   deleteBillAttachment, getBillAttachment, getReimbursements, listBillTags, markReimbursed, uploadBillAttachment,
 } from '../domain/reimburse';
-import { getClubActivity, getMemberActivity, getTeamActivity } from '../domain/activity';
+import { getActivityOverview, getClubActivity, getMemberActivity, getTeamActivity } from '../domain/activity';
 import { createDoc, deleteDoc, getDoc, listDocs, updateDoc } from '../domain/docs';
 import { cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
 import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
@@ -184,6 +184,7 @@ export const handlers: Record<ActionName, Handler> = {
   markReimbursed: (env, m, [billId]) => markReimbursed(env, must(m), Number(billId)),
   getMemberActivity: (env, m, [memberId, period]) => getMemberActivity(env, must(m), String(memberId), period),
   getClubActivity: (env, m, [period]) => getClubActivity(env, must(m), period),
+  getActivityOverview: (env, m, [period, team]) => getActivityOverview(env, must(m), period, team),
   getTeamActivity: (env, m, [period]) => getTeamActivity(env, must(m), period),
   getLiveTicket: (env, m) => getLiveTicket(env, must(m)),
   listDocs: (env, m, [q]) => listDocs(env, must(m), q),

@@ -136,7 +136,19 @@ export interface AgingBucket {
 }
 
 export interface DashboardData {
-  stats: { totalDebt: number; overdueCount: number; paidAmount: number };
+  stats: {
+    totalDebt: number;
+    /** Unpaid shares, all of them (Plan BF: "31 khoản"). */
+    debtCount: number;
+    /** Shares past the reminder threshold: how many and how much (no longer capped by the list below). */
+    overdueCount: number;
+    overdueAmount: number;
+    paidAmount: number;
+    /** Shares paid this month. */
+    paidCount: number;
+    /** Current members, for "14 trên 48 người". */
+    members: number;
+  };
   overdueDebts: Array<{
     billId: number;
     memberName: string;

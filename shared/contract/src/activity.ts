@@ -87,4 +87,22 @@ export interface ClubActivityRow {
   meetings: AttendanceStats;
   tasks: TaskStats;
   sharePaid: number;
+  /** What they owe right now and in how many shares (not limited to the period; Plan BF). */
+  owesNow: number;
+  owesCount: number;
+}
+
+/**
+ * The club table's figures that its rows cannot give (Plan BF, as drawn): how many meetings were
+ * held in the period, and attendance over the same people in the period before it (the previous
+ * gen, or as many days before), to say "↑ 6 điểm so với gen trước".
+ */
+export interface ActivityOverview {
+  /** 'YYYY-MM-DD', where the period starts. */
+  from: string;
+  /** The current gen's name, for the period 'gen'. */
+  genName: string | null;
+  meetingsHeld: number;
+  /** 0..1; null with nothing to compare (the period 'all', no earlier events). */
+  previousRate: number | null;
 }

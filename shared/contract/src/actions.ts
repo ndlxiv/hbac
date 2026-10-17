@@ -35,7 +35,7 @@ import type { AvatarInput } from './avatar.js';
 import type { Project, ProjectInput, TaskBoard, TaskDeleted, TaskDetail, TaskDetailPoll, TaskHistoryPage, TaskInput, TaskMove, TaskSaved } from './tasks.js';
 import type { Team, TeamInput, TeamMoveResult } from './teams.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
-import type { ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
+import type { ActivityOverview, ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
 import type { ScheduleRun } from './schedules.js';
 import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck, MailTemplate, MailTemplateInput, MailHtmlCheck, MailStyle } from './mail.js';
@@ -221,6 +221,7 @@ export const ACTIONS = {
   /** A ticket onto the member's own live channel (Plan AM): notifications, and board changes for current members. */
   getLiveTicket:        { method: 'GET',    path: '/live/ticket',                                 args: [],                              auth: 'session' },
   getTeamActivity:      { method: 'GET',    path: '/reports/activity/team',                       args: ['period'],                      auth: 'reports.team' },
+  getActivityOverview:  { method: 'GET',    path: '/reports/activity/overview/:period',           args: ['period', 'team'],              auth: 'session' },
   // --- Documents (Plan S): members only, never public. Who reads and who edits one
   //     document is checked in the handler (docAccess); a document the caller may not
   //     read is a 404, as if it did not exist. ---
@@ -477,6 +478,8 @@ export interface ApiSignatures {
   getMemberActivity: [[memberId: string, period: ActivityPeriod], MemberActivity];
   getClubActivity: [[period: ActivityPeriod], ClubActivityRow[]];
   getTeamActivity: [[period: ActivityPeriod], ClubActivityRow[]];
+  /** `team`: 'all', 'none' (no Ban) or a Ban's id; reports.team alone reads its own Ban whatever it asks. */
+  getActivityOverview: [[period: ActivityPeriod, team: string], ActivityOverview];
   getLiveTicket: [[], { ticket: string | null }];
   listDocs: [[q: string], DocSummary[]];
   getDoc: [[slug: string], Doc];
