@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan BF:** Khu thành viên y hệt canvas: soát 38 khung canvas đặt cạnh màn thật cùng khổ, sửa mọi chỗ lệch (khung, hộp xác nhận, từng màn, chữ trên màn), thêm phần dữ liệu canvas cần (yêu cầu 17/10/2026, ĐANG LÀM)
+- **Plan BF:** Khu thành viên y hệt canvas: soát 38 khung canvas đặt cạnh màn thật cùng khổ, sửa mọi chỗ lệch (khung, hộp xác nhận, từng màn, chữ trên màn), thêm phần dữ liệu canvas cần (yêu cầu 17/10/2026, ĐÃ LÀM, lên staging)
 - **Plan BE:** Chuẩn hoá cách dùng từ trên nút và màn hình: bảng thuật ngữ, nhãn trạng thái một nguồn, tiền và ngày một kiểu, nút gọi đúng việc, lỗi nói lý do, test chặn từ cũ; thay Plan AH (yêu cầu 17/10/2026, CHỜ DUYỆT)
 - **Plan BD:** Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế của bản tham khảo anh gửi (canvas "eDiploma: Thiết kế lại giao diện") và các phong cách quản trị chuyên nghiệp: một bộ màu, chữ, khoảng cách, thành phần dùng chung; khung app; từng màn; các trạng thái đăng nhập, đang tải, lỗi, rỗng; gộp Plan BC và BB (yêu cầu 17/10/2026, ĐÃ LÀM cả 4 đợt theo canvas đã duyệt, nhánh `feat/bd-redesign`, lên staging; chờ anh duyệt production)
 - **Plan BC:** Thiết kế lại UI/UX khu thành viên theo kiểu trang quản trị Cloudflare (yêu cầu 17/10/2026, GỘP VÀO Plan BD; phần thanh bên, menu tài khoản, font Inter đã làm)
@@ -65,7 +65,7 @@
 ---
 
 
-# Plan BF: Khu thành viên y hệt canvas (ĐANG LÀM)
+# Plan BF: Khu thành viên y hệt canvas (ĐÃ LÀM)
 
 Anh yêu cầu 17/10/2026: "cần code y hệt bản design trên canvas". Plan BD đã làm theo tinh thần
 canvas nhưng giữ nhiều thứ "đã gần đúng". Lần này đặt từng khung canvas (38 khung) cạnh màn thật cùng
@@ -101,6 +101,25 @@ cùng khổ, ghép cạnh nhau (`bf/<khung>.png`). Danh sách lệch đầy đ�
 - Mọi phần thêm (tìm, lọc, chia trang) chạy trên dữ liệu màn đã có, trừ: "Sắp tới", giờ báo chuyển,
   số người được mời của sự kiện, "Còn nợ" từng người trong bảng CLB (ai xem được bảng đó đã xem được nợ).
 - Kiểm như Plan BD: bộ so canvas (mỗi cặp phải khớp), bộ chạy thử từng màn, bài soát Plan BA, staging.
+
+## Đã làm (17/10/2026)
+
+Cả 8 nhóm, mỗi nhóm một hoặc vài commit (c070ab4 → b0e7cac), so lại từng khung cạnh màn thật.
+Dữ liệu thêm: `getMyUpcoming` (Sắp tới của chính mình), `splits.claimed_at` (migration 0037, giờ
+báo chuyển), `ClubEvent.invitedCount`, `getActivityOverview` (số buổi họp, điểm danh kỳ trước),
+"Còn nợ" từng người trong bảng CLB, số đếm của tab Quỹ, `getMailBudget` (hạn mức trong ngày).
+Hai khổ trang mới: `ui.page.feed` (848 px: Thông báo, Gen) và `ui.page.article` (1056 px: một tài liệu).
+
+Chỗ không theo canvas, có lý do:
+- **Thanh bên** thu gọn vẫn tự mở đè lên trang khi rê chuột hoặc đưa bàn phím vào, rời ra thì thu
+  lại (anh yêu cầu giữ như bản trước, 17/10/2026); tooltip của bản Cloudflare bỏ.
+- **Quỹ** không có chọn khoảng thời gian: số liệu quỹ không tính theo kỳ, một nút không làm gì thì
+  không đặt.
+- **Bài nháp** ghi "Chưa đăng" thay "Sửa 2 giờ trước": bài chưa lưu giờ sửa.
+- **Check-in** ghi "Đã ghi vào điểm danh của bạn" thay tên gen.
+- **Vai trò hệ thống** vẫn đổi được tên (như trước), nên ghi "chỉ đổi được tên" thay "không sửa được".
+- **Còn nợ** trong bảng Ban của `reports.team`: người giữ quyền này vốn đã xem "Đã góp" của người
+  trong Ban; nếu anh muốn giấu nợ với họ thì bỏ cột này ở bảng Ban.
 
 ---
 

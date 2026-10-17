@@ -601,6 +601,19 @@ làm, and once submitted it is the reviewers' (`canCreateTask`, `canEditTask`).
   11:41", "30/09, 11:41" (`task-activity.ts`, tested), and a half-typed comment is
   kept per member and task for the tab's life (sessionStorage).
 
+### The member area as drawn (Plan BF, 17/10/2026)
+
+Every member screen was set beside its board on the design canvas at the same size and fixed until
+it matched. It added: Cá nhân's Sắp tới (`getMyUpcoming`, the caller's own events and tasks due),
+the time a share was said to be transferred (`splits.claimed_at`, migration 0037, shown on Duyệt
+and in its approval dialog), `ClubEvent.invitedCount` ("37/42"), Thống kê's figures the rows cannot
+give (`getActivityOverview`: meetings held, attendance in the period before; reports.team reads its
+own Ban whatever it asks) and each member's debt in its table, the fund's counts, and the day's
+sending budget over the campaign list (`getMailBudget`). Two page widths joined the three:
+`ui.page.feed` (Thông báo, Gen) and `ui.page.article` (a document). Cài đặt's sections put their
+buttons and their own line beside the title through `settings-actions.tsx`. The folded sidebar
+still opens over the page on hover or focus (kept on the user's word).
+
 ### Requests kept few (Plan AU, 01/10/2026)
 
 Measured with Playwright on staging (`perf@hbac.test`, staging only): signing in
