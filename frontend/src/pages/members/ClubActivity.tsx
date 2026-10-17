@@ -60,9 +60,11 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
 
   return (
     <div className="space-y-4" data-testid="club-activity">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <PeriodPicker value={period} onChange={setPeriod} />
+      {/* The period on its own row below lg; the Ban filter and the export share the next, so
+          the filter arriving with the app's data never wraps the row (CLS 0.12 at 768 px). */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <PeriodPicker value={period} onChange={setPeriod} />
+        <div className="flex items-center gap-2">
           {scope === 'club' && teams.length > 0 && (
             <select value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Lọc theo ban" className={`${ui.fieldBox} min-h-9 py-1.5 pr-8 text-sm`}>
               <option value="all">Mọi ban</option>
@@ -72,10 +74,10 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
               ))}
             </select>
           )}
+          <button onClick={exportCsv} disabled={!rows.length} className={`${ui.button.secondarySm} ml-auto`}>
+            <Download size={15} /> Xuất CSV
+          </button>
         </div>
-        <button onClick={exportCsv} disabled={!rows.length} className={ui.button.secondarySm}>
-          <Download size={15} /> Xuất CSV
-        </button>
       </div>
       {/* The club in four figures, over the rows on screen (as drawn, Plan BD). */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="club-summary">

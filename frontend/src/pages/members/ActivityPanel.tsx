@@ -19,7 +19,7 @@ const TONE: Record<ReturnType<typeof rateTone>, string> = {
 export function PeriodPicker({ value, onChange }: { value: ActivityPeriod; onChange: (p: ActivityPeriod) => void }) {
   return (
     // A segmented bar, as the app's tabs (Plan BD).
-    <div role="radiogroup" aria-label="Khoảng thời gian" className="no-scrollbar flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800">
+    <div role="radiogroup" aria-label="Khoảng thời gian" className="no-scrollbar flex max-w-full gap-1 self-start overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800">
       {PERIODS.map((p) => (
         <button
           key={p}
