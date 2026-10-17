@@ -15,6 +15,7 @@ import { applyToReport } from './present-live';
 import { useLiveChannel } from './use-live-channel';
 import * as ui from '../../components/ui/styles';
 import { Spinner } from '../../components/ui/Spinner';
+import { MoreMenu } from '../../components/ui/MoreMenu';
 
 const EMPTY: Record<Filter, string> = {
   all: 'Sự kiện chưa có ai được mời',
@@ -134,7 +135,7 @@ export function EventDetailPage() {
   );
 
   const iconButton =
-    'grid h-9 w-9 place-items-center rounded-lg text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:bg-navy-700 dark:hover:text-slate-200';
+    'grid h-10 w-10 sm:h-9 sm:w-9 place-items-center rounded-lg text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:bg-navy-700 dark:hover:text-slate-200';
 
   return (
     <div className={`${ui.page.manage} space-y-4`}>
@@ -150,17 +151,15 @@ export function EventDetailPage() {
             <button onClick={() => setEditing(true)} aria-label="Sửa sự kiện" title="Sửa" className={iconButton}>
               <Pencil size={17} />
             </button>
-            <button onClick={exportCsv} aria-label="Xuất CSV" title="Xuất CSV" className={iconButton}>
-              <Download size={17} />
-            </button>
-            <button
-              onClick={() => void remove()}
-              aria-label="Xoá sự kiện"
-              title="Xoá"
-              className={`${iconButton} hover:!bg-rose-50 hover:!text-rose-600 dark:text-rose-400 dark:hover:!bg-rose-500/10 dark:hover:!text-rose-300`}
-            >
-              <Trash2 size={17} />
-            </button>
+            {/* Deleting sits in the ⋯ menu, apart from the everyday actions (Polaris: never a
+                destructive action beside a routine one). */}
+            <MoreMenu
+              label="Thao tác khác với sự kiện"
+              items={[
+                { label: 'Xuất CSV điểm danh', icon: Download, onClick: exportCsv },
+                { label: 'Xoá sự kiện', icon: Trash2, danger: true, onClick: () => void remove() },
+              ]}
+            />
           </div>
         </div>
         {/* Details on the left, presenting the QR in the bottom-right corner (full width on phones). */}
@@ -214,7 +213,7 @@ export function EventDetailPage() {
                 </p>
               </div>
               {/* Fixed widths, so the badge and the button line up whichever filter is on. */}
-              <span className={`w-16 shrink-0 rounded-full py-0.5 text-center text-[11px] font-bold ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
+              <span className={`w-16 shrink-0 rounded-full py-0.5 text-center text-xs font-bold ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
               <button
                 onClick={() => void toggle(r)}
                 disabled={busy === r.memberId}

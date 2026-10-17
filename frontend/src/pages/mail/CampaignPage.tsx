@@ -251,11 +251,13 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   // Desktop: write and preview side by side. A phone: one at a time (Plan AW), as in the article editor.
   const wide = useMediaQuery('(min-width: 1024px)');
   const [pane, setPane] = useState<'edit' | 'preview'>('edit');
+  // A step is ticked only once every step before it is too: a numbered row read as an order,
+  // and a tick on 2 beside an open 1 looked wrong (UX audit, 17/10/2026).
   const steps = [
     { id: 'step-recipients', label: 'Người nhận', short: 'Người nhận', done: c.total > 0 },
     { id: 'step-content', label: 'Nội dung', short: 'Nội dung', done: Boolean(subject.trim() && body.trim()) },
     { id: 'step-checks', label: 'Kiểm tra và gửi', short: 'Kiểm tra', done: ready },
-  ];
+  ].map((st, i, all) => ({ ...st, done: all.slice(0, i + 1).every((x) => x.done) }));
   const go = (target: string) => {
     if (!wide) setPane('edit');
     requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
@@ -297,7 +299,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
           />
         </div>
         <div className="flex flex-wrap items-center gap-2 pl-11 text-xs text-slate-500 dark:text-slate-400">
-          <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>
+          <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>
           {c.total > 0 && <span className="tabular-nums">{c.total} người nhận</span>}
           {saveState && <span data-testid="save-state">· {saveState}</span>}
         </div>
@@ -309,7 +311,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
             <li key={st.id} className="min-w-0">
               <button type="button" onClick={() => go(st.id)}
                 className={`flex w-full min-w-0 items-center gap-1.5 rounded-xl border px-2 py-2 text-left text-xs font-semibold transition-colors sm:gap-2 sm:px-3 sm:text-sm ${st.done ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200' : 'border-slate-200 bg-white text-slate-700 hover:border-brand-300 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200'}`}>
-                <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold sm:h-6 sm:w-6 sm:text-xs ${st.done ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
+                <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold sm:h-6 sm:w-6 sm:text-xs ${st.done ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
                   {st.done ? <Check size={13} /> : i + 1}
                 </span>
                 <span className="min-w-0 truncate sm:hidden">{st.short}</span>

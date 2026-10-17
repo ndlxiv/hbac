@@ -15,7 +15,7 @@ import { Tabs } from '../../components/ui/Tabs';
 type View = 'unpaid' | 'history';
 
 export function Portal() {
-  const { member } = useAuth();
+  const { member, isAlumni } = useAuth();
   const handleAuthError = useAuthGuard();
   const toast = useToast();
   const confirm = useConfirm();
@@ -106,7 +106,7 @@ export function Portal() {
       {roles.map((r) => (
         <span
           key={r.id}
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${r.isSystem ? 'bg-amber-400/20 text-amber-100' : 'bg-white/15 text-brand-100'}`}
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${r.isSystem ? 'bg-amber-400/20 text-amber-100' : 'bg-white/15 text-brand-100'}`}
         >
           {r.isSystem ? <ShieldCheck size={11} /> : <User size={11} />} {r.name}
         </span>
@@ -121,10 +121,10 @@ export function Portal() {
         <h2 className="break-words text-2xl font-bold">{member?.fullName}</h2>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {member?.genName && (
-            <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-brand-100">{member.genName}</span>
+            <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-brand-100">{member.genName}</span>
           )}
           {member?.status === 'alumni' ? (
-            <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-100">Cựu thành viên</span>
+            <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-amber-100">Cựu thành viên</span>
           ) : (
             roleBadge
           )}
@@ -137,17 +137,17 @@ export function Portal() {
       </div>
       <div className="mt-6 flex gap-6 md:mt-0 md:shrink-0">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Tổng nợ</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-brand-200">Tổng nợ</p>
           <p className="text-xl font-bold">{(debts?.totalDebt ?? 0).toLocaleString()} đ</p>
         </div>
         <div className="w-px bg-white/20" />
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Chưa trả</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-brand-200">Chưa trả</p>
           <p className="text-xl font-bold">{debts?.debts.length ?? 0}</p>
         </div>
         <div className="w-px bg-white/20" />
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-brand-200">Quá hạn</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-brand-200">Quá hạn</p>
           <p className="text-xl font-bold">{overdueCount}</p>
         </div>
       </div>
@@ -235,7 +235,7 @@ export function Portal() {
             >
               <div className="mb-2 flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">#{item.billId}</span>
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">#{item.billId}</span>
                   <p className="break-words text-sm font-semibold text-slate-800 dark:text-slate-100">
                     {item.description}
                   </p>
@@ -281,7 +281,7 @@ export function Portal() {
                     <button
                       onClick={() => void copyText(item.transferContent)}
                       title="Sao chép nội dung"
-                      className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold text-brand-700 transition-colors hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/15"
+                      className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-50 dark:text-brand-400 dark:hover:bg-brand-500/15"
                     >
                       <Copy size={13} /> Copy
                     </button>
@@ -312,9 +312,18 @@ export function Portal() {
         {listItems.length === 0 && (
           <div className="col-span-full flex flex-col items-center gap-2 py-12 text-slate-500 dark:text-slate-400">
             <Inbox size={32} strokeWidth={1.5} />
-            <p className="text-xs">
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
               {view === 'unpaid' ? 'Không có khoản nợ nào 🎉' : 'Chưa có lịch sử thanh toán'}
             </p>
+            {/* An empty list says what one can do next (UX audit, 17/10/2026). */}
+            <p className="max-w-xs text-center text-sm">
+              {view === 'unpaid' ? 'Khi bạn ứng tiền cho một khoản chung, tạo bill để mọi người chuyển trả.' : 'Các khoản bạn đã trả sẽ hiện ở đây.'}
+            </p>
+            {view === 'unpaid' && !isAlumni && (
+              <Link to="/create-bill" className={`${ui.button.secondarySm} mt-1`}>
+                Tạo bill
+              </Link>
+            )}
           </div>
         )}
       </div>

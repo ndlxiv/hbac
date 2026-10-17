@@ -19,6 +19,7 @@ function ListInput({ c, onLoaded }: { c: CampaignDetail; onLoaded: () => void })
   const [open, setOpen] = useState(c.total === 0);
   const [source, setSource] = useState<Source>('paste');
   const [listText, setListText] = useState('');
+  const [emptyList, setEmptyList] = useState(false);
   const [sheetUrl, setSheetUrl] = useState('');
   // What the list was last loaded from, so another email column can be picked without pasting again.
   const [last, setLast] = useState<{ kind: 'text'; text: string } | { kind: 'sheet'; url: string } | null>(null);
@@ -78,12 +79,15 @@ function ListInput({ c, onLoaded }: { c: CampaignDetail; onLoaded: () => void })
 
           {source === 'paste' && (
             <>
-              <textarea value={listText} onChange={(e) => setListText(e.target.value)} rows={5} aria-label="Danh sách người nhận"
+              <textarea value={listText} onChange={(e) => { setListText(e.target.value); setEmptyList(false); }} rows={5} aria-label="Danh sách người nhận"
+                aria-invalid={emptyList || undefined} aria-describedby={emptyList ? 'list-empty' : undefined}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => { e.preventDefault(); void readFile(e.dataTransfer.files?.[0]); }}
                 placeholder={'Dán từ Excel hoặc Google Sheets, dòng đầu là tên cột.\nHọ tên\tEmail\tĐội'}
                 className={`${ui.field} font-mono text-xs`} />
-              <button type="button" onClick={() => void load({ kind: 'text', text: listText })} disabled={busy || !listText.trim()} className={ui.button.primary}>
+              {/* The button says what is missing rather than staying grey (GOV.UK: avoid disabled buttons). */}
+              {emptyList && <p id="list-empty" role="alert" className="text-sm font-medium text-rose-700 dark:text-rose-300">Dán danh sách vào ô trên trước (dòng đầu là tên cột).</p>}
+              <button type="button" onClick={() => (listText.trim() ? void load({ kind: 'text', text: listText }) : setEmptyList(true))} disabled={busy} className={ui.button.primary}>
                 {busy ? <Loader2 size={16} className="animate-spin" /> : <Users size={16} />} Nạp danh sách
               </button>
             </>
@@ -180,7 +184,7 @@ function RecipientTable({ c, poll, previewId, onPreview }: { c: CampaignDetail; 
                 {r.error && <span className="block text-xs text-rose-600 dark:text-rose-400">{r.error}</span>}
               </span>
               {r.sentAt && <span className="hidden text-xs tabular-nums text-slate-500 dark:text-slate-400 sm:inline">{time(r.sentAt)}</span>}
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
               <Eye size={15} className={previewId === r.id ? 'text-brand-700' : 'text-slate-300 dark:text-slate-600'} aria-hidden />
             </button>
           </li>
