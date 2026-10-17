@@ -38,7 +38,7 @@ import type { SiteContent, SiteContentForEdit, SiteSection } from './site-conten
 import type { ActivityOverview, ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
 import type { ScheduleRun } from './schedules.js';
-import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck, MailTemplate, MailTemplateInput, MailHtmlCheck, MailStyle } from './mail.js';
+import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck, MailTemplate, MailTemplateInput, MailHtmlCheck, MailStyle, MailBudget } from './mail.js';
 import type {
   Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
   MemberStanding, MemberStatus, RoleHandoverNotes,
@@ -249,6 +249,7 @@ export const ACTIONS = {
   listCampaigns:        { method: 'GET',    path: '/mail/campaigns',   args: [],                                 auth: 'mail.campaigns' },
   createCampaign:       { method: 'POST',   path: '/mail/campaigns',   args: ['data'],                           auth: 'mail.campaigns' },
   getCampaign:          { method: 'GET',    path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'mail.campaigns' },
+  getMailBudget:        { method: 'GET',    path: '/mail/budget',      args: [],                                 auth: 'mail.campaigns' },
   saveCampaign:         { method: 'PATCH',  path: '/mail/campaigns/:campaignId', args: ['campaignId', 'data'],   auth: 'mail.campaigns' },
   deleteCampaign:       { method: 'DELETE', path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'mail.campaigns' },
   setCampaignRecipients:{ method: 'POST',   path: '/mail/campaigns/:campaignId/recipients', args: ['campaignId', 'text', 'emailColumn'], auth: 'mail.campaigns' },
@@ -345,6 +346,7 @@ export interface ApiSignatures {
   listCampaigns: [[], CampaignSummary[]];
   createCampaign: [[data: CampaignInput], { id: number }];
   getCampaign: [[campaignId: number], CampaignDetail];
+  getMailBudget: [[], MailBudget];
   saveCampaign: [[campaignId: number, data: CampaignInput], Ok];
   deleteCampaign: [[campaignId: number], Ok];
   setCampaignRecipients: [[campaignId: number, text: string, emailColumn?: string], RecipientsResult];

@@ -26,7 +26,7 @@ import {
 } from '../domain/posts';
 import { deletePostDraft, getPostDraft, savePostDraft } from '../domain/post-drafts';
 import {
-  createCampaign, deleteCampaign, duplicateCampaign, getCampaign, listCampaignRecipients, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignTest, setCampaignRecipients,
+  createCampaign, deleteCampaign, duplicateCampaign, getCampaign, listCampaignRecipients, mailBudget, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignTest, setCampaignRecipients,
   setCampaignRecipientsFromSheet,
 } from '../domain/campaigns';
 import { getGoogleSettings, removeGoogleKey, saveGoogleKey, testGoogleSheet } from '../domain/google-settings';
@@ -98,6 +98,7 @@ export const handlers: Record<ActionName, Handler> = {
   listCampaigns: (env) => listCampaigns(env),
   createCampaign: (env, m, [data]) => createCampaign(env, must(m), data),
   getCampaign: (env, _m, [id]) => getCampaign(env, Number(id)),
+  getMailBudget: (env) => mailBudget(env),
   saveCampaign: (env, _m, [id, data]) => saveCampaign(env, Number(id), data),
   deleteCampaign: (env, m, [id]) => deleteCampaign(env, must(m), Number(id)),
   setCampaignRecipients: (env, _m, [id, text, column]) => setCampaignRecipients(env, Number(id), text, column),

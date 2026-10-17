@@ -56,6 +56,8 @@ interface CampaignRow {
   status: CampaignStatus;
   paused_reason: string | null;
   created_at: string;
+  updated_at: string;
+  last_sent: string | null;
   created_by_name: string;
   total: number;
   sent: number;
@@ -66,15 +68,19 @@ interface CampaignRow {
 const COUNTS = `(SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = c.id) AS total,
          (SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = c.id AND r.status = 'sent') AS sent,
          (SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = c.id AND r.status = 'failed') AS failed,
-         (SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = c.id AND r.status = 'pending') AS pending
+         (SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = c.id AND r.status = 'pending') AS pending,
+         (SELECT MAX(r.sent_at) FROM mail_recipients r WHERE r.campaign_id = c.id) AS last_sent
   FROM mail_campaigns c JOIN members m ON m.id = c.created_by`;
 const SELECT = `SELECT c.*, m.full_name AS created_by_name, (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${COUNTS}`;
 /** The list leaves out bodies (up to 100 KB each). */
-const SELECT_LIST = `SELECT c.id, c.name, c.subject, c.status, c.created_at, m.full_name AS created_by_name, ${COUNTS}`;
+const SELECT_LIST = `SELECT c.id, c.name, c.subject, c.status, c.created_at, c.updated_at, c.paused_reason, m.full_name AS created_by_name,
+  (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${COUNTS}`;
 
 const toSummary = (r: CampaignRow): CampaignSummary => ({
   id: r.id, name: r.name, subject: r.subject, status: r.status, total: r.total, sent: r.sent, failed: r.failed, pending: r.pending,
   createdAt: vnIso(r.created_at), createdByName: r.created_by_name,
+  updatedAt: vnIso(r.updated_at), lastSentAt: vnIso(r.last_sent), templateName: r.template_name,
+  ...(r.paused_reason ? { pausedReason: r.paused_reason } : {}),
 });
 
 async function row(env: Env, id: number): Promise<CampaignRow> {
@@ -123,9 +129,7 @@ export async function getCampaign(env: Env, id: number): Promise<CampaignDetail>
     columns,
     emailColumn: r.email_column,
     nameColumn: detectNameColumn(columns, r.email_column),
-    ...(r.paused_reason ? { pausedReason: r.paused_reason } : {}),
     templateId: r.template_name ? r.template_id : null,
-    templateName: r.template_name,
     budget,
   };
 }

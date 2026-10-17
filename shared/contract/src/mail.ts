@@ -17,6 +17,19 @@ export interface CampaignSummary {
   pending: number;
   createdAt: string;
   createdByName: string;
+  /** Plan BF, for the list's line ("Mẫu: Sự kiện · Gửi lúc 15:02 hôm nay"). */
+  updatedAt: string;
+  /** The last mail that went out, ISO; null before any. */
+  lastSentAt: string | null;
+  templateName: string | null;
+  pausedReason?: string;
+}
+
+/** The rolling day's sending budget (MAIL_DAILY_BUDGET), shared by every mail the system sends from the queue. */
+export interface MailBudget {
+  sent24h: number;
+  budget: number;
+  left: number;
 }
 
 export interface CampaignDetail extends CampaignSummary {
@@ -31,9 +44,7 @@ export interface CampaignDetail extends CampaignSummary {
   pausedReason?: string;
   /** The template it started from (Plan AZ), to save changes back to; null when none or deleted. */
   templateId: number | null;
-  templateName: string | null;
-  /** The rolling day's sending budget (MAIL_DAILY_BUDGET), shared by every mail the system sends from the queue. */
-  budget: { sent24h: number; budget: number; left: number };
+  budget: MailBudget;
 }
 
 export type RecipientStatus = 'held' | 'pending' | 'sent' | 'failed';
