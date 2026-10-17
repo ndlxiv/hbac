@@ -1,4 +1,4 @@
-import type { AttendanceStats, TaskStats } from '@hbac/contract';
+import type { ActivityPeriod, AttendanceStats, TaskStats } from '@hbac/contract';
 
 /** The activity screens' small formatting rules, pure so they are tested without rendering. */
 
@@ -19,7 +19,7 @@ export function rateTone(rate: number | null): 'good' | 'fair' | 'low' | 'none' 
   return rate >= 0.8 ? 'good' : rate >= 0.5 ? 'fair' : 'low';
 }
 
-export type SortKey = 'name' | 'attendance' | 'meetings' | 'tasksDone' | 'onTime' | 'overdue' | 'sharePaid';
+export type SortKey = 'name' | 'attendance' | 'meetings' | 'tasksDone' | 'onTime' | 'overdue' | 'sharePaid' | 'owes';
 
 interface Sortable {
   fullName: string;
@@ -27,6 +27,9 @@ interface Sortable {
   meetings: AttendanceStats;
   tasks: TaskStats;
   sharePaid: number;
+  /** What they owe right now, and in how many shares (Plan BF). */
+  owesNow?: number;
+  owesCount?: number;
 }
 
 /** Sorts the club table; rates with nothing to count go last whichever way. */
@@ -47,6 +50,8 @@ export function sortRows<T extends Sortable>(rows: readonly T[], key: SortKey, d
         return r.tasks.overdue;
       case 'sharePaid':
         return r.sharePaid;
+      case 'owes':
+        return r.owesNow ?? 0;
     }
   };
   return [...rows].sort((a, b) => {
@@ -66,7 +71,7 @@ export function sortRows<T extends Sortable>(rows: readonly T[], key: SortKey, d
  * weighs as little as that), meetings the same, tasks finished on time over those finished with
  * a deadline, and tasks still open past their deadline.
  */
-export function clubSummary(rows: ReadonlyArray<Pick<Sortable, 'attendance' | 'meetings' | 'tasks'>>) {
+export function clubSummary(rows: ReadonlyArray<Pick<Sortable, 'attendance' | 'meetings' | 'tasks' | 'owesNow' | 'owesCount'>>) {
   const sum = (f: (r: (typeof rows)[number]) => number) => rows.reduce((s, r) => s + f(r), 0);
   const rate = (came: number, of: number) => (of ? came / of : null);
   const invited = sum((r) => r.attendance.invited);
@@ -81,5 +86,21 @@ export function clubSummary(rows: ReadonlyArray<Pick<Sortable, 'attendance' | 'm
     onTimeOf: withDue,
     onTimeDone: sum((r) => r.tasks.doneOnTime),
     overdue: sum((r) => r.tasks.overdue),
+    owed: sum((r) => r.owesNow ?? 0),
+    owedPeople: rows.filter((r) => (r.owesNow ?? 0) > 0).length,
+    owedShares: sum((r) => r.owesCount ?? 0),
   };
+}
+
+const BEFORE: Record<ActivityPeriod, string> = { gen: 'gen trước', '3m': '3 tháng trước', '6m': '6 tháng trước', all: '' };
+
+/**
+ * Attendance against the period before, in points, as drawn (Plan BF): "↑ 6 điểm so với gen
+ * trước", green up, red down; null with nothing to compare.
+ */
+export function compareLine(rate: number | null, previous: number | null, period: ActivityPeriod): { text: string; tone: 'success' | 'danger' | undefined } | null {
+  if (rate === null || previous === null || period === 'all') return null;
+  const d = Math.round(rate * 100) - Math.round(previous * 100);
+  if (d === 0) return { text: `Bằng ${BEFORE[period]}`, tone: undefined };
+  return { text: `${d > 0 ? '↑' : '↓'} ${Math.abs(d)} điểm so với ${BEFORE[period]}`, tone: d > 0 ? 'success' : 'danger' };
 }

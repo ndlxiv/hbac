@@ -1,6 +1,6 @@
 import type { AttendanceStats, TaskStats } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { clubSummary, monthLabel, onTimeRate, pct, rateTone, sortRows } from './activity-format';
+import { clubSummary, compareLine, monthLabel, onTimeRate, pct, rateTone, sortRows } from './activity-format';
 
 const att = (rate: number | null): AttendanceStats => ({ invited: 0, present: 0, late: 0, absent: 0, rate });
 const tasks = (done: number, doneWithDue = 0, doneOnTime = 0, overdue = 0): TaskStats => ({
@@ -52,5 +52,31 @@ describe('clubSummary', () => {
     expect(s.attendance).toBeNull();
     expect(s.onTime).toBeNull();
     expect(s.overdue).toBe(0);
+  });
+});
+
+describe('compareLine', () => {
+  it('says how many points up or down against the period before', () => {
+    expect(compareLine(0.78, 0.72, 'gen')).toEqual({ text: '↑ 6 điểm so với gen trước', tone: 'success' });
+    expect(compareLine(0.6, 0.65, '3m')).toEqual({ text: '↓ 5 điểm so với 3 tháng trước', tone: 'danger' });
+    expect(compareLine(0.5, 0.5, '6m')).toEqual({ text: 'Bằng 6 tháng trước', tone: undefined });
+  });
+  it('says nothing without both, or for all time', () => {
+    expect(compareLine(null, 0.5, 'gen')).toBeNull();
+    expect(compareLine(0.5, null, 'gen')).toBeNull();
+    expect(compareLine(0.5, 0.4, 'all')).toBeNull();
+  });
+});
+
+describe('clubSummary money', () => {
+  it('adds up what is owed, by how many people and in how many shares', () => {
+    const z = { invited: 0, present: 0, late: 0, absent: 0, rate: null };
+    const t = { assigned: 0, done: 0, doneWithDue: 0, doneOnTime: 0, open: 0, overdue: 0, projects: 0 };
+    const s = clubSummary([
+      { attendance: z, meetings: z, tasks: t, owesNow: 45_000, owesCount: 2 },
+      { attendance: z, meetings: z, tasks: t, owesNow: 0, owesCount: 0 },
+      { attendance: z, meetings: z, tasks: t, owesNow: 100_000, owesCount: 1 },
+    ]);
+    expect([s.owed, s.owedPeople, s.owedShares]).toEqual([145_000, 2, 3]);
   });
 });

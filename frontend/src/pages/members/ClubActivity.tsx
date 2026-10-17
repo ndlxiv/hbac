@@ -1,14 +1,14 @@
-import type { ActivityPeriod } from '@hbac/contract';
-import { ArrowDown, ArrowUp, Download } from 'lucide-react';
+import { foldText, type ActivityPeriod } from '@hbac/contract';
+import { ArrowDown, ArrowUp, Download, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
 import { dateStamp, downloadCsv } from '../../lib/csv';
 import { Avatar } from '../../components/ui/Avatar';
-import { useAppData, useAvatarOf, useClubActivity, useTeamActivity } from '../../services/queries';
-import { clubSummary, onTimeRate, pct, rateTone, sortRows, vnd, type SortKey } from './activity-format';
+import { useActivityOverview, useAppData, useAvatarOf, useClubActivity, useTeamActivity } from '../../services/queries';
+import { dayVN } from '../../lib/format';
+import { clubSummary, compareLine, onTimeRate, pct, rateTone, sortRows, vnd, type SortKey } from './activity-format';
 import { StatCard } from '../../components/ui/StatCard';
-import { PeriodPicker } from './ActivityPanel';
 import { Spinner } from '../../components/ui/Spinner';
 
 const TONE: Record<ReturnType<typeof rateTone>, string> = {
@@ -18,81 +18,102 @@ const TONE: Record<ReturnType<typeof rateTone>, string> = {
   none: 'text-slate-500 dark:text-slate-400',
 };
 
-const COLUMNS: Array<{ key: SortKey; label: string; right?: boolean }> = [
+const COLUMNS: Array<{ key: SortKey | null; label: string; right?: boolean }> = [
   { key: 'name', label: 'Thành viên' },
-  { key: 'attendance', label: 'Có mặt', right: true },
-  { key: 'meetings', label: 'Họp', right: true },
-  { key: 'tasksDone', label: 'Task xong', right: true },
-  { key: 'onTime', label: 'Đúng hạn', right: true },
-  { key: 'overdue', label: 'Quá hạn', right: true },
-  { key: 'sharePaid', label: 'Đã góp', right: true },
+  { key: null, label: 'Ban' },
+  { key: 'attendance', label: 'Điểm danh' },
+  { key: 'tasksDone', label: 'Việc xong' },
+  { key: 'onTime', label: 'Đúng hạn' },
+  { key: 'owes', label: 'Còn nợ', right: true },
 ];
+const SORTS = COLUMNS.filter((c): c is { key: SortKey; label: string } => c.key !== null);
 
 /**
- * Current members side by side. `club`: everyone, for members.manage or
- * reports.view, with a Ban filter. `team`: the caller's own Ban, for reports.team
+ * Current members side by side, as drawn (Plan BF): four figures over the rows on screen, then
+ * "Từng thành viên" with a search and the export. `club`: everyone, for members.manage or
+ * reports.view, narrowed by the Ban chosen above. `team`: the caller's own Ban, for reports.team
  * (Plan AL): the permission is a role's, the team only narrows the rows.
  */
-export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
-  const [period, setPeriod] = useState<ActivityPeriod>('gen');
+export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' | 'team'; period: ActivityPeriod; team: string }) {
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'attendance', desc: true });
-  const [team, setTeam] = useState<string>('all');
+  const [q, setQ] = useState('');
   const club = useClubActivity(period, scope === 'club');
   const own = useTeamActivity(period, scope === 'team');
+  const overview = useActivityOverview(period, scope === 'club' ? team : 'all');
   const { data, isPending } = scope === 'club' ? club : own;
   const teams = useAppData().data?.teams ?? [];
+  const teamName = useMemo(() => new Map(teams.map((t) => [t.id, t.name])), [teams]);
   const avatarOf = useAvatarOf();
+  // The figures count the Ban chosen; the search only narrows the table under them.
+  const inBan = useMemo(
+    () => (data ?? []).filter((r) => team === 'all' || (team === 'none' ? r.teamId === null : String(r.teamId) === team)),
+    [data, team],
+  );
   const rows = useMemo(() => {
-    const picked = (data ?? []).filter((r) => team === 'all' || (team === 'none' ? r.teamId === null : String(r.teamId) === team));
-    return sortRows(picked, sort.key, sort.desc);
-  }, [data, sort, team]);
-  const summary = useMemo(() => clubSummary(rows), [rows]);
+    const needle = foldText(q.trim());
+    return sortRows(needle ? inBan.filter((r) => foldText(r.fullName).includes(needle)) : inBan, sort.key, sort.desc);
+  }, [inBan, q, sort]);
+  const summary = useMemo(() => clubSummary(inBan), [inBan]);
+  const o = overview.data;
+  const versus = compareLine(summary.attendance, o?.previousRate ?? null, period);
+  const since = o ? (period === 'all' ? 'từ trước đến nay' : `${o.genName ? `${o.genName} · ` : ''}từ ${dayVN(o.from)}`) : '…';
 
   const exportCsv = () =>
     downloadCsv(`hoat-dong-${period}-${dateStamp()}.csv`, [
-      ['Thành viên', 'Gen', 'Có mặt', 'Được mời', 'Muộn', 'Vắng', 'Tỉ lệ có mặt', 'Họp có mặt', 'Họp được mời', 'Task được giao', 'Task xong', 'Đúng hạn', 'Có hạn', 'Quá hạn', 'Đã góp (đ)'],
+      ['Thành viên', 'Gen', 'Ban', 'Có mặt', 'Được mời', 'Muộn', 'Vắng', 'Tỉ lệ có mặt', 'Họp có mặt', 'Họp được mời', 'Việc được giao', 'Việc xong', 'Đúng hạn', 'Có hạn', 'Quá hạn', 'Đã góp (đ)', 'Còn nợ (đ)'],
       ...rows.map((r) => [
-        r.fullName, r.genName ?? '', r.attendance.present + r.attendance.late, r.attendance.invited, r.attendance.late, r.attendance.absent,
+        r.fullName, r.genName ?? '', r.teamId ? (teamName.get(r.teamId) ?? '') : '', r.attendance.present + r.attendance.late, r.attendance.invited, r.attendance.late, r.attendance.absent,
         pct(r.attendance.rate), r.meetings.present + r.meetings.late, r.meetings.invited, r.tasks.assigned, r.tasks.done,
-        r.tasks.doneOnTime, r.tasks.doneWithDue, r.tasks.overdue, r.sharePaid,
+        r.tasks.doneOnTime, r.tasks.doneWithDue, r.tasks.overdue, r.sharePaid, r.owesNow,
       ]),
     ]);
+  const owes = (n: number) => <span className={n > 0 ? 'font-semibold text-amber-700 dark:text-amber-300' : 'text-slate-500 dark:text-slate-400'}>{vnd(n)}</span>;
+  const banTag = (id: number | null) =>
+    id && teamName.get(id) ? <span className="inline-block max-w-full truncate rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-navy-700 dark:text-slate-300">{teamName.get(id)}</span> : <span className="text-xs text-slate-500 dark:text-slate-400">–</span>;
 
   return (
     <div className="space-y-4" data-testid="club-activity">
-      {/* The period on its own row below lg; the Ban filter and the export share the next, so
-          the filter arriving with the app's data never wraps the row (CLS 0.12 at 768 px). */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <PeriodPicker value={period} onChange={setPeriod} />
-        <div className="flex items-center gap-2">
-          {scope === 'club' && teams.length > 0 && (
-            <select value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Lọc theo ban" className={`${ui.fieldBox} min-h-9 py-1.5 pr-8 text-sm`}>
-              <option value="all">Mọi ban</option>
-              <option value="none">Chưa có ban</option>
-              {teams.map((t) => (
-                <option key={t.id} value={String(t.id)}>{t.name}</option>
-              ))}
-            </select>
-          )}
-          <button onClick={exportCsv} disabled={!rows.length} className={`${ui.button.secondarySm} ml-auto`}>
-            <Download size={15} /> Xuất CSV
-          </button>
-        </div>
-      </div>
-      {/* The club in four figures, over the rows on screen (as drawn, Plan BD). */}
+      {/* The club in four figures, over the Ban chosen (as drawn, Plan BF). */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="club-summary">
-        <StatCard label="Có mặt trung bình" value={isPending ? '…' : pct(summary.attendance)} sub={`${rows.length} thành viên`} />
-        <StatCard label="Họp" value={isPending ? '…' : pct(summary.meetings)} sub={`${summary.meetingsInvited} lượt được mời`} />
-        <StatCard label="Task xong đúng hạn" value={isPending ? '…' : pct(summary.onTime)} sub={`${summary.onTimeDone} trên ${summary.onTimeOf} task có hạn`} />
-        <StatCard label="Task quá hạn" value={isPending ? '…' : summary.overdue} sub="chưa xong, đã quá hạn" tone={summary.overdue ? 'danger' : 'plain'} />
+        <StatCard
+          label="Điểm danh trung bình"
+          value={isPending ? '…' : pct(summary.attendance)}
+          sub={versus?.text ?? `${inBan.length} thành viên`}
+          subTone={versus?.tone}
+        />
+        <StatCard label="Buổi họp đã diễn ra" value={o ? o.meetingsHeld : '…'} sub={since} />
+        <StatCard label="Việc xong đúng hạn" value={isPending ? '…' : pct(summary.onTime)} sub={`${summary.onTimeDone} trên ${summary.onTimeOf} việc có hạn`} />
+        <StatCard
+          label="Còn nợ trong CLB"
+          value={isPending ? '…' : vnd(summary.owed)}
+          sub={`${summary.owedPeople} người · ${summary.owedShares} khoản`}
+          subTone={summary.owed > 0 ? 'warning' : undefined}
+        />
       </div>
+      <section className={`${ui.card} !p-0 overflow-hidden`} aria-labelledby="club-rows">
+        <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-5 md:flex-row md:items-center md:justify-between dark:border-navy-700">
+          <div>
+            <h2 id="club-rows" className="text-sm font-bold text-slate-800 dark:text-slate-100">Từng thành viên</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Chỉ tính sự kiện họ được mời và đã bắt đầu</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="relative block min-w-0 flex-1 md:w-60 md:flex-none">
+              <span className="sr-only">Tìm thành viên</span>
+              <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm thành viên" className={`${ui.field} pl-9`} />
+            </label>
+            <button onClick={exportCsv} disabled={!rows.length} className={`${ui.button.secondarySm} shrink-0 whitespace-nowrap`}>
+              <Download size={15} aria-hidden /> Xuất CSV
+            </button>
+          </div>
+        </div>
       {isPending ? (
         <Spinner />
       ) : (
         <>
         {/* A phone: one card per member, every figure labelled, sorted from a list (UX audit,
             17/10/2026: six columns scrolled sideways and names broke over two lines). */}
-        <div className="space-y-2 sm:hidden">
+        <div className="space-y-2 p-3 sm:hidden">
           <div className="flex items-center gap-1">
             <select
               value={sort.key}
@@ -100,7 +121,7 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
               aria-label="Sắp xếp theo"
               className={`${ui.fieldBox} min-h-10 flex-1 py-1.5 pr-8 text-sm`}
             >
-              {COLUMNS.map((c) => (
+              {SORTS.map((c) => (
                 <option key={c.key} value={c.key}>Xếp: {c.label}</option>
               ))}
             </select>
@@ -115,22 +136,20 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
           </div>
           <ul className="space-y-2">
             {rows.map((r) => (
-              <li key={r.memberId} className={`${ui.card} !p-3`}>
+              <li key={r.memberId} className="rounded-xl border border-slate-100 p-3 dark:border-navy-700">
                 <Link to={`/members/${r.memberId}?tab=activity`} className="-m-1 flex min-h-11 items-center gap-2 rounded-xl p-1 hover:bg-slate-50 dark:hover:bg-navy-700/40">
                   <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-8 w-8 text-xs" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-slate-800 dark:text-slate-100">{r.fullName}</span>
-                    {r.genName && <span className="block text-xs text-slate-500 dark:text-slate-400">{r.genName}</span>}
+                    <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{r.teamId ? (teamName.get(r.teamId) ?? '') : 'Chưa có ban'}</span>
                   </span>
                 </Link>
-                <dl className="mt-2 grid grid-cols-3 gap-x-2 gap-y-1.5 text-center tabular-nums">
+                <dl className="mt-2 grid grid-cols-2 gap-x-2 gap-y-1.5 text-center tabular-nums">
                   {[
-                    ['Có mặt', pct(r.attendance.rate), TONE[rateTone(r.attendance.rate)]],
-                    ['Họp', pct(r.meetings.rate), TONE[rateTone(r.meetings.rate)]],
-                    ['Task xong', `${r.tasks.done}/${r.tasks.assigned}`, 'text-slate-700 dark:text-slate-200'],
+                    ['Điểm danh', pct(r.attendance.rate), TONE[rateTone(r.attendance.rate)]],
+                    ['Việc xong', `${r.tasks.done}/${r.tasks.assigned}`, 'text-slate-700 dark:text-slate-200'],
                     ['Đúng hạn', pct(onTimeRate(r.tasks)), TONE[rateTone(onTimeRate(r.tasks))]],
-                    ['Quá hạn', String(r.tasks.overdue), r.tasks.overdue ? 'text-rose-700 dark:text-rose-300' : 'text-slate-600 dark:text-slate-300'],
-                    ['Đã góp', vnd(r.sharePaid), 'text-slate-700 dark:text-slate-200'],
+                    ['Còn nợ', vnd(r.owesNow), r.owesNow > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-300'],
                   ].map(([k, v, tone]) => (
                     <div key={k} className="min-w-0 rounded-lg bg-slate-50 px-1 py-1.5 dark:bg-navy-900">
                       <dt className="text-xs font-semibold text-slate-600 dark:text-slate-300">{k}</dt>
@@ -143,20 +162,22 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
             {rows.length === 0 && <li className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">Chưa có dữ liệu</li>}
           </ul>
         </div>
-        <div className={`${ui.card} !p-0 hidden overflow-x-auto sm:block`}>
+        <div className="hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[640px] text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
               <tr>
                 {COLUMNS.map((c) => (
-                  <th key={c.key} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined} className={`whitespace-nowrap px-3 py-2.5 font-bold ${c.right ? 'text-right' : ''}`}>
+                  <th key={c.label} scope="col" aria-sort={c.key && sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined} className={`whitespace-nowrap px-4 py-2.5 font-bold ${c.right ? 'text-right' : ''}`}>
+                    {c.key === null ? c.label : (
                     <button
                       type="button"
-                      onClick={() => setSort((s) => ({ key: c.key, desc: s.key === c.key ? !s.desc : c.key !== 'name' }))}
-                      className={`inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200 ${sort.key === c.key ? 'text-slate-700 dark:text-slate-200' : ''}`}
+                      onClick={() => setSort((s) => ({ key: c.key!, desc: s.key === c.key ? !s.desc : c.key !== 'name' }))}
+                      className={`inline-flex items-center gap-1 uppercase tracking-wider hover:text-slate-700 dark:hover:text-slate-200 ${sort.key === c.key ? 'text-slate-700 dark:text-slate-200' : ''}`}
                     >
                       {c.label}
                       {sort.key === c.key && (sort.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
                     </button>
+                    )}
                   </th>
                 ))}
               </tr>
@@ -164,33 +185,27 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
             <tbody className="tabular-nums">
               {rows.map((r) => (
                 <tr key={r.memberId} className="border-b border-slate-50 last:border-0 hover:bg-slate-50 dark:border-navy-700/50 dark:hover:bg-navy-700/40">
-                  <td className="px-3 py-2.5">
-                    <span className="flex items-center gap-2">
+                  <td className="px-4 py-2.5">
+                    <span className="flex items-center gap-2.5">
                       <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-7 w-7 text-xs" />
-                      <span className="min-w-0">
-                        <Link to={`/members/${r.memberId}?tab=activity`} className="font-semibold text-slate-700 hover:text-brand-600 dark:text-slate-200">
-                          {r.fullName}
-                        </Link>
-                        {r.genName && <span className="ml-1.5 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">{r.genName}</span>}
-                      </span>
+                      <Link to={`/members/${r.memberId}?tab=activity`} className="font-semibold text-slate-800 hover:text-brand-700 dark:text-slate-100">
+                        {r.fullName}
+                      </Link>
                     </span>
                   </td>
-                  <td className="px-3 py-2" title={`${r.attendance.present + r.attendance.late}/${r.attendance.invited}`}>
+                  <td className="px-4 py-2.5">{banTag(r.teamId)}</td>
+                  <td className="px-4 py-2.5" title={`${r.attendance.present + r.attendance.late}/${r.attendance.invited}`}>
                     {/* The rate with its bar (as drawn): green from 80%. */}
-                    <span className="flex items-center justify-end gap-2">
-                      {r.attendance.rate !== null && (
-                        <span aria-hidden className="hidden h-2 w-20 overflow-hidden rounded-full bg-slate-100 lg:block dark:bg-navy-700">
-                          <span className={`block h-full rounded-full ${r.attendance.rate >= 0.8 ? 'bg-emerald-500' : 'bg-brand-600'}`} style={{ width: `${Math.round(r.attendance.rate * 100)}%` }} />
-                        </span>
-                      )}
-                      <span className={`w-10 text-right font-semibold ${TONE[rateTone(r.attendance.rate)]}`}>{pct(r.attendance.rate)}</span>
+                    <span className="flex items-center gap-2.5">
+                      <span aria-hidden className="hidden h-2 w-28 overflow-hidden rounded-full bg-slate-100 lg:block dark:bg-navy-700">
+                        {r.attendance.rate !== null && <span className={`block h-full rounded-full ${r.attendance.rate >= 0.8 ? 'bg-emerald-500' : 'bg-brand-600'}`} style={{ width: `${Math.round(r.attendance.rate * 100)}%` }} />}
+                      </span>
+                      <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{pct(r.attendance.rate)}</span>
                     </span>
                   </td>
-                  <td className={`px-3 py-2 text-right ${TONE[rateTone(r.meetings.rate)]}`}>{pct(r.meetings.rate)}</td>
-                  <td className="px-3 py-2 text-right text-slate-700 dark:text-slate-200">{r.tasks.done}/{r.tasks.assigned}</td>
-                  <td className={`px-3 py-2 text-right ${TONE[rateTone(onTimeRate(r.tasks))]}`}>{pct(onTimeRate(r.tasks))}</td>
-                  <td className={`px-3 py-2 text-right ${r.tasks.overdue ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-slate-500'}`}>{r.tasks.overdue}</td>
-                  <td className="px-3 py-2 text-right text-slate-700 dark:text-slate-200">{vnd(r.sharePaid)}</td>
+                  <td className="px-4 py-2.5 text-slate-700 dark:text-slate-200">{r.tasks.done}/{r.tasks.assigned}</td>
+                  <td className="px-4 py-2.5 text-slate-700 dark:text-slate-200">{pct(onTimeRate(r.tasks))}</td>
+                  <td className="px-4 py-2.5 text-right">{owes(r.owesNow)}</td>
                 </tr>
               ))}
               {rows.length === 0 && (
@@ -203,6 +218,7 @@ export function ClubActivity({ scope = 'club' }: { scope?: 'club' | 'team' }) {
         </div>
         </>
       )}
+      </section>
     </div>
   );
 }

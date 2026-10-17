@@ -614,6 +614,11 @@ export function useClubActivity(period: ActivityPeriod, enabled = true) {
   return useQuery({ queryKey: qk.clubActivity(period), queryFn: () => api().getClubActivity(period), enabled, staleTime: 60_000 });
 }
 
+/** The figures above the club table that its rows cannot give (Plan BF). */
+export function useActivityOverview(period: ActivityPeriod, team: string, enabled = true) {
+  return useQuery({ queryKey: qk.activityOverview(period, team), queryFn: () => api().getActivityOverview(period, team), enabled, staleTime: 60_000 });
+}
+
 /** The caller's own Ban (reports.team, Plan AL). */
 export function useTeamActivity(period: ActivityPeriod, enabled = true) {
   return useQuery({ queryKey: qk.teamActivity(period), queryFn: () => api().getTeamActivity(period), enabled, staleTime: 60_000 });
