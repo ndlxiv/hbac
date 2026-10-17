@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { CampaignRecipients } from './CampaignRecipients';
 import { useAppData } from '../../services/queries';
-import { HtmlBodyEditor, useHtmlOnly } from './MailBodyHtml';
+import { HtmlBodyEditor, useHtmlOnly, type BodyEditorHandle } from './MailBodyHtml';
 import { TemplateEditor } from './TemplatesPanel';
 import { campaignChecks, canSend } from './campaign-checks';
 import { MoreMenu } from '../../components/ui/MoreMenu';
@@ -16,7 +16,6 @@ import * as ui from '../../components/ui/styles';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { diffRange, type Edit } from '../../lib/markdown-edit';
 import { useCampaign, useCampaignAction, useCampaignPreview, useSaveCampaign, useSaveMailTemplate } from '../../services/mail-queries';
 import { STATUS_CLASS, STATUS_LABEL } from './MailPage';
 import { Spinner } from '../../components/ui/Spinner';
@@ -130,7 +129,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   // The content a test was last sent for: editing after it asks for a new test.
   const [testedFor, setTestedFor] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const bodyEditor = useRef<BodyEditorHandle>(null);
   const subjectRef = useRef<HTMLInputElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const lastField = useRef<'subject' | 'body'>('body');
@@ -156,17 +155,6 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const missing = c.total > 0 ? used.filter((v) => !c.columns.includes(v)) : [];
   const checks = campaignChecks({ subject, body, total: c.total, used, missing, tested: testedFor === `${subject}\n${body}`, budgetLeft: c.budget.left, format });
 
-  /** Edits through the browser's insert command, so Ctrl+Z works (as in the article editor). */
-  const apply = (fn: (text: string, start: number, end: number) => Edit) => {
-    const el = bodyRef.current;
-    if (!el) return;
-    const r = fn(el.value, el.selectionStart, el.selectionEnd);
-    const d = diffRange(el.value, r.text);
-    el.focus();
-    el.setSelectionRange(d.start, d.end);
-    if (!(d.start === d.end && d.text === '') && (!document.execCommand('insertText', false, d.text) || el.value !== r.text)) setBody(r.text);
-    requestAnimationFrame(() => el.setSelectionRange(r.start, r.end));
-  };
   const insertVariable = (v: string) => {
     const token = `{{${v}}}`;
     if (lastField.current === 'subject' && subjectRef.current) {
@@ -176,7 +164,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
       setSubject(subject.slice(0, s) + token + subject.slice(e));
       return;
     }
-    apply((t, s, e) => ({ text: t.slice(0, s) + token + t.slice(e), start: s + token.length, end: s + token.length }));
+    // In the mail, where the caret is (Sửa nhanh or the code); without one chosen, say where to press.
+    if (!bodyEditor.current?.insert(token)) toast.info('Bấm vào chỗ cần chèn trong mail trước, rồi bấm biến.');
   };
   const saveTemplate = useSaveMailTemplate();
   const [savingBack, setSavingBack] = useState(false);
@@ -348,7 +337,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
                 </div>
               )}
               {format === 'html' ? (
-                <HtmlBodyEditor value={body} onChange={setBody} club={clubName} disabled={!draft} preview={false} fieldRef={bodyRef} onFocus={() => (lastField.current = 'body')} />
+                <HtmlBodyEditor ref={bodyEditor} value={body} onChange={setBody} club={clubName} disabled={!draft} preview={false} onFocus={() => (lastField.current = 'body')} />
               ) : (
                 // Only a campaign sent before mail became HTML-only (Plan AZ) is still Markdown: it is only looked at.
                 <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-600 dark:bg-navy-900 dark:text-slate-300">

@@ -1,6 +1,7 @@
 import { friendlyError, MAIL_CLIP_BYTES, starterMailHtml, type MailFormat, type MailStyle } from '@hbac/contract';
-import { FileUp, Loader2, Monitor, RotateCcw, ShieldAlert, Smartphone } from 'lucide-react';
-import { useEffect, useRef, useState, type Ref } from 'react';
+import { Code2, FileUp, Loader2, Monitor, MousePointerClick, RotateCcw, ShieldAlert, Smartphone } from 'lucide-react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { MailVisualEditor, type VisualEditorHandle } from './MailVisualEditor';
 import * as ui from '../../components/ui/styles';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -46,29 +47,54 @@ export function HtmlPreview({ html, phone }: { html: string; phone: boolean }) {
   );
 }
 
+export interface BodyEditorHandle {
+  /** Puts text (a {{variable}}) where the caret is, in whichever way the mail is being edited. */
+  insert(text: string): boolean;
+}
+
+type EditMode = 'visual' | 'code';
+
 /**
- * Writing a mail in HTML (Plan AY): code in a plain monospace field (Tab indents), a
- * designed mail opened from its .html file, the club's starting frame a press away,
- * and under it what the server will send: what it took out, how big the mail is, and
- * (where the screen has no preview of its own) the mail itself, at a computer's or a
- * phone's width.
+ * Writing a mail in HTML (Plan AY; Plan AZ 3 adds Sửa nhanh, the default): the mail itself,
+ * its words edited where they stand and its links and pictures changed in a panel; or its
+ * code in a plain monospace field (Tab indents) for whoever needs it. A designed mail opens
+ * from its .html file, the club's frame is a press away, and under it what the server will
+ * send: what it took out and how big the mail is, and (in code, where the screen has no
+ * preview of its own) the mail itself, at a computer's or a phone's width.
  */
-export function HtmlBodyEditor({ value, onChange, club, disabled, preview = true, fieldRef, onFocus, rows = 16 }: {
+export const HtmlBodyEditor = forwardRef<BodyEditorHandle, {
   value: string;
   onChange: (html: string) => void;
   club: string;
   disabled?: boolean;
   /** Show the mail beside the code (templates, forms); a campaign has its own preview. */
   preview?: boolean;
-  fieldRef?: Ref<HTMLTextAreaElement>;
   onFocus?: () => void;
   rows?: number;
-}) {
+}>(function HtmlBodyEditor({ value, onChange, club, disabled, preview = true, onFocus, rows = 16 }, ref) {
   const check = useMailHtmlCheck(value);
   const confirm = useConfirm();
   const toast = useToast();
   const file = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const visual = useRef<VisualEditorHandle>(null);
   const [phone, setPhone] = useState(false);
+  const [mode, setMode] = useState<EditMode>('visual');
+
+  useImperativeHandle(ref, () => ({
+    insert(text: string) {
+      if (mode === 'visual') return visual.current?.insert(text) ?? false;
+      const el = field.current;
+      if (!el) return false;
+      const s = el.selectionStart, e = el.selectionEnd;
+      onChange(`${value.slice(0, s)}${text}${value.slice(e)}`);
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(s + text.length, s + text.length);
+      });
+      return true;
+    },
+  }));
 
   const open = async (f: File | undefined) => {
     if (!f) return;
@@ -86,52 +112,88 @@ export function HtmlBodyEditor({ value, onChange, club, disabled, preview = true
 
   const removed = check.data?.removed ?? [];
   const bytes = check.data?.bytes ?? 0;
+  const widthSwitch = (
+    <div role="radiogroup" aria-label="Khổ xem" className="flex rounded-lg bg-slate-100 p-0.5 dark:bg-navy-900">
+      {([
+        [false, 'Máy tính', Monitor],
+        [true, 'Điện thoại', Smartphone],
+      ] as const).map(([k, label, Icon]) => (
+        <button key={label} type="button" role="radio" aria-checked={phone === k} aria-label={label} title={label} onClick={() => setPhone(k)}
+          className={`flex min-h-9 items-center rounded-md px-2.5 ${phone === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 dark:text-slate-300'}`}>
+          <Icon size={15} />
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="space-y-3" data-testid="html-editor">
-      {!disabled && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" onClick={() => file.current?.click()} className={ui.button.secondarySm}>
-            <FileUp size={15} /> Mở file .html
-          </button>
-          <button type="button" onClick={() => void reset()} className={ui.button.secondarySm}>
-            <RotateCcw size={15} /> Khung mặc định
-          </button>
-          <input
-            ref={file}
-            type="file"
-            accept=".html,.htm,text/html"
-            className="hidden"
-            data-testid="html-file"
-            onChange={(e) => {
-              void open(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-          />
+      <div className="flex flex-wrap items-center gap-1.5">
+        <div role="radiogroup" aria-label="Cách sửa" className="flex rounded-xl bg-slate-100 p-1 dark:bg-navy-900" data-testid="edit-mode">
+          {([
+            ['visual', 'Sửa nhanh', MousePointerClick],
+            ['code', 'Mã HTML', Code2],
+          ] as const).map(([k, label, Icon]) => (
+            <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)}
+              className={`flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+                mode === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100'
+              }`}>
+              <Icon size={15} aria-hidden /> {label}
+            </button>
+          ))}
         </div>
+        {mode === 'visual' && <div className="ml-auto">{widthSwitch}</div>}
+        {!disabled && mode === 'code' && (
+          <>
+            <button type="button" onClick={() => file.current?.click()} className={ui.button.secondarySm}>
+              <FileUp size={15} /> Mở file .html
+            </button>
+            <button type="button" onClick={() => void reset()} className={ui.button.secondarySm}>
+              <RotateCcw size={15} /> Khung mặc định
+            </button>
+          </>
+        )}
+        <input
+          ref={file}
+          type="file"
+          accept=".html,.htm,text/html"
+          className="hidden"
+          data-testid="html-file"
+          onChange={(e) => {
+            void open(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
+      </div>
+      {mode === 'visual' ? (
+        <div onFocus={onFocus}>
+          <MailVisualEditor ref={visual} value={value} onChange={onChange} disabled={disabled} phone={phone} />
+        </div>
+      ) : (
+        <textarea
+          ref={field}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onFocus={onFocus}
+          onKeyDown={(e) => {
+            // Tab indents the code instead of leaving the field (Shift+Tab still leaves).
+            if (e.key !== 'Tab' || e.shiftKey) return;
+            e.preventDefault();
+            const el = e.currentTarget;
+            const s = el.selectionStart, en = el.selectionEnd;
+            const next = `${value.slice(0, s)}  ${value.slice(en)}`;
+            onChange(next);
+            requestAnimationFrame(() => el.setSelectionRange(s + 2, s + 2));
+          }}
+          disabled={disabled}
+          rows={rows}
+          spellCheck={false}
+          aria-label="Mã HTML của mail"
+          placeholder="<html>… dán mail thiết kế sẵn hoặc viết HTML ở đây. Dùng {{Tên cột}} để chèn thông tin của từng người."
+          className={`${ui.field} min-h-[18rem] whitespace-pre font-mono text-[13px] leading-relaxed lg:min-h-[24rem]`}
+          data-testid="html-body"
+        />
       )}
-      <textarea
-        ref={fieldRef}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onFocus={onFocus}
-        onKeyDown={(e) => {
-          // Tab indents the code instead of leaving the field (Shift+Tab still leaves).
-          if (e.key !== 'Tab' || e.shiftKey) return;
-          e.preventDefault();
-          const el = e.currentTarget;
-          const s = el.selectionStart, en = el.selectionEnd;
-          const next = `${value.slice(0, s)}  ${value.slice(en)}`;
-          onChange(next);
-          requestAnimationFrame(() => el.setSelectionRange(s + 2, s + 2));
-        }}
-        disabled={disabled}
-        rows={rows}
-        spellCheck={false}
-        aria-label="Mã HTML của mail"
-        placeholder="<html>… dán mail thiết kế sẵn hoặc viết HTML ở đây. Dùng {{Tên cột}} để chèn thông tin của từng người."
-        className={`${ui.field} min-h-[18rem] whitespace-pre font-mono text-[13px] leading-relaxed lg:min-h-[24rem]`}
-        data-testid="html-body"
-      />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
         {check.isFetching && <Loader2 size={13} className="animate-spin" />}
         {bytes > 0 && (
@@ -147,28 +209,18 @@ export function HtmlBodyEditor({ value, onChange, club, disabled, preview = true
           <span>Để an toàn, khi gửi sẽ bỏ: {removed.join(', ')}.</span>
         </p>
       )}
-      {preview && check.data && (
+      {preview && mode === 'code' && check.data && (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <p className={ui.sectionTitle}>Xem trước</p>
-            <div role="radiogroup" aria-label="Khổ xem trước" className="flex rounded-lg bg-slate-100 p-0.5 dark:bg-navy-900">
-              {([
-                [false, 'Máy tính', Monitor],
-                [true, 'Điện thoại', Smartphone],
-              ] as const).map(([k, label, Icon]) => (
-                <button key={label} type="button" role="radio" aria-checked={phone === k} aria-label={label} title={label} onClick={() => setPhone(k)}
-                  className={`flex min-h-8 items-center rounded-md px-2.5 ${phone === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'}`}>
-                  <Icon size={15} />
-                </button>
-              ))}
-            </div>
+            {widthSwitch}
           </div>
           <HtmlPreview html={check.data.html} phone={phone} />
         </div>
       )}
     </div>
   );
-}
+});
 
 /**
  * A small picture of a mail, for choosing a template (Plan AZ): the HTML drawn at a

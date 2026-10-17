@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { EDIT_STYLE, cleanEditorMarks, isImageAddress, isLinkAddress, serializeMail } from './mail-visual';
+
+describe('the quick editor leaves nothing of itself in the mail', () => {
+  it('takes out marks, editability, the picked outline and its style block', () => {
+    const edited = `<html><head><style data-hbac-edit="">${EDIT_STYLE}</style></head><body>`
+      + '<p data-hbac-edit="" contenteditable="true" spellcheck="false">Chào {{Họ tên}}</p>'
+      + '<a href="https://hbac.io.vn" data-hbac-picked="" style="color:#fff">Đăng ký</a>'
+      + '<td data-hbac-edit contenteditable="true">x</td></body></html>';
+    const clean = cleanEditorMarks(edited);
+    expect(clean).toBe('<html><head></head><body><p>Chào {{Họ tên}}</p><a href="https://hbac.io.vn" style="color:#fff">Đăng ký</a><td>x</td></body></html>');
+  });
+
+  it('leaves the mail\'s own attributes, even ones that look alike', () => {
+    const own = '<div data-role="card" contenteditable-note="x" title="contenteditable">Hi</div>';
+    expect(cleanEditorMarks(own)).toBe(own);
+  });
+
+  it('puts the doctype back when the mail had one', () => {
+    expect(serializeMail('html', '<html><body>a</body></html>')).toBe('<!doctype html>\n<html><body>a</body></html>');
+    expect(serializeMail(null, '<html><body>a</body></html>')).toBe('<html><body>a</body></html>');
+  });
+});
+
+describe('what a link or a picture may point to', () => {
+  it('links: web, mail, phone, an anchor or a variable; never script', () => {
+    for (const ok of ['https://hbac.io.vn', 'http://a.test', 'mailto:a@b.c', 'tel:0900', '#top', '{{Link}}']) expect(isLinkAddress(ok)).toBe(true);
+    for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'hbac.io.vn', '']) expect(isLinkAddress(bad)).toBe(false);
+  });
+  it('pictures: https or a variable', () => {
+    expect(isImageAddress('https://cdn.test/a.png')).toBe(true);
+    expect(isImageAddress('{{Ảnh}}')).toBe(true);
+    expect(isImageAddress('http://cdn.test/a.png')).toBe(false);
+    expect(isImageAddress('data:image/png;base64,x')).toBe(false);
+  });
+});
