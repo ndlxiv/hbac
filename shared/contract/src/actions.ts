@@ -29,7 +29,7 @@ import type {
 } from './types.js';
 import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, NotificationFilter, NotificationPage } from './notifications.js';
-import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow, PresentState } from './events.js';
+import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow, MyUpcoming, PresentState } from './events.js';
 import type { MediaItem, UploadImageInput } from './media.js';
 import type { AvatarInput } from './avatar.js';
 import type { Project, ProjectInput, TaskBoard, TaskDeleted, TaskDetail, TaskDetailPoll, TaskHistoryPage, TaskInput, TaskMove, TaskSaved } from './tasks.js';
@@ -177,6 +177,7 @@ export const ACTIONS = {
   /** Check someone in by hand (present=true) or undo a check-in (false). */
   setAttendance:        { method: 'POST',   path: '/events/:eventId/attendance/:memberId', args: ['eventId', 'memberId', 'present'], auth: 'events.manage' },
   getMyAttendance:      { method: 'GET',    path: '/me/attendance',                     args: [],                           auth: 'session' },
+  getMyUpcoming:        { method: 'GET',    path: '/me/upcoming',                       args: [],                           auth: 'session' },
 
   // --- Ban (teams, Plan AL): grouping members, never a permission. Read through getData. ---
   createTeam:           { method: 'POST',   path: '/teams',                             args: ['data'],                     auth: 'teams.manage' },
@@ -416,6 +417,7 @@ export interface ApiSignatures {
   checkIn: [[eventId: number, code: string], CheckInResult];
   setAttendance: [[eventId: number, memberId: string, present: boolean], Ok];
   getMyAttendance: [[], MyAttendanceRow[]];
+  getMyUpcoming: [[], MyUpcoming];
   createTeam: [[data: TeamInput], Team];
   updateTeam: [[teamId: number, data: TeamInput], Team];
   archiveTeam: [[teamId: number, archived: boolean], Team];

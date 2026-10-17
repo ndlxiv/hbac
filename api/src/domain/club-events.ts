@@ -1,12 +1,13 @@
 import type {
-  AttendanceRow, Audience, CheckInResult, ClubEvent, EventDetail, Me, MyAttendanceRow, Ok, PresentState,
+  AttendanceRow, Audience, CheckInResult, ClubEvent, EventDetail, EventKind, Me, MyAttendanceRow, MyUpcoming, Ok, PresentState,
 } from '@hbac/contract';
-import { vnIso, vnStamp } from '@hbac/contract';
+import { vnDate, vnIso, vnStamp } from '@hbac/contract';
 import {
   deleteCheckin, deleteEventRow, getEventRow, insertCheckin, insertEvent, listCheckins, listCheckinsOf, listEventRows,
   memberDirectory, setPresentation, updateEventRow, type EventRow,
 } from '../db/events';
 import { logEvent } from '../db/log';
+import { listMyDueTasks } from '../db/tasks';
 import { resolveAudience } from '../db/notification-delivery';
 import { listRoleSummaries } from '../db/roles';
 import { listTeams } from '../db/teams';
@@ -217,4 +218,23 @@ export async function getMyAttendance(env: Env, me: Me): Promise<MyAttendanceRow
       startsAt: e.starts_at,
       status: attendanceStatus(checkedAt.get(e.id) ?? null, e.starts_at, e.late_minutes),
     }));
+}
+
+/**
+ * What is coming for the caller (Plan BF): their next three events (expected at, starting today or
+ * later) and their three unfinished tasks with the nearest deadlines. Their own only.
+ */
+export async function getMyUpcoming(env: Env, me: Me, nowMs = Date.now()): Promise<MyUpcoming> {
+  const memberId = Number(me.memberId);
+  const today = vnDate(nowMs);
+  const self = { id: memberId, status: me.status, active: me.active, roleIds: me.roles.map((r) => r.id), teamId: me.teamId };
+  const [events, tasks] = await Promise.all([listEventRows(env.DB), listMyDueTasks(env.DB, memberId)]);
+  return {
+    events: events
+      .filter((e) => e.starts_at.slice(0, 10) >= today && inAudience(JSON.parse(e.audience) as Audience, self))
+      .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+      .slice(0, 3)
+      .map((e) => ({ eventId: e.id, title: e.title, startsAt: e.starts_at, location: e.location, kind: e.kind as EventKind })),
+    tasks: tasks.map((t) => ({ taskId: t.id, title: t.title, projectName: t.project_name, dueDate: t.due_date })),
+  };
 }

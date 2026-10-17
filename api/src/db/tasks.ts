@@ -581,3 +581,23 @@ export function tasksForMeStatement(db: D1Database, memberId: number): D1Prepare
     )
     .bind(memberId, memberId);
 }
+
+/**
+ * A member's own unfinished tasks with a deadline, nearest first (Cá nhân's "Sắp tới", Plan BF):
+ * only projects still open, only tasks they are on.
+ */
+export async function listMyDueTasks(db: D1Database, memberId: number, limit = 3): Promise<Array<{ id: number; title: string; due_date: string; project_name: string }>> {
+  const { results } = await db
+    .prepare(
+      `SELECT t.id, t.title, t.due_date, p.name AS project_name
+         FROM task_assignees a
+         JOIN tasks t ON t.id = a.task_id AND t.status != 'done' AND t.due_date IS NOT NULL
+         JOIN projects p ON p.id = t.project_id AND p.archived_at IS NULL
+        WHERE a.member_id = ?
+        ORDER BY t.due_date, t.id
+        LIMIT ?`,
+    )
+    .bind(memberId, limit)
+    .all<{ id: number; title: string; due_date: string; project_name: string }>();
+  return results;
+}

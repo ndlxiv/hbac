@@ -40,6 +40,7 @@ export const qk = {
   events: ['events'] as const,
   event: (id: number) => ['events', id] as const,
   myAttendance: ['me', 'attendance'] as const,
+  myUpcoming: ['me', 'upcoming'] as const,
   /** The board and every task share this prefix, so one invalidation refreshes both. */
   tasks: ['tasks'] as const,
   task: (id: number) => ['tasks', id] as const,

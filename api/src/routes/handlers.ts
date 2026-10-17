@@ -50,7 +50,7 @@ import {
 import {
   archiveProject, commentTask, createProject, createTask, deleteProject, deleteTask, getTask, listProjectHistory, listTasks, moveTask, updateProject, updateTask,
 } from '../domain/tasks';
-import { checkIn, createEvent, deleteEvent, getEvent, getMyAttendance, listEvents, presentEvent, setAttendance, updateEvent } from '../domain/club-events';
+import { checkIn, createEvent, deleteEvent, getEvent, getMyAttendance, getMyUpcoming, listEvents, presentEvent, setAttendance, updateEvent } from '../domain/club-events';
 import {
   getAllPendingPayments, getDashboardData, getMyDebts, getPendingBills, getPendingCounts,
   getPendingPaymentsForOwner, getUnpaidDebtSummary, getUnsettledShares,
@@ -228,6 +228,7 @@ export const handlers: Record<ActionName, Handler> = {
   checkIn: (env, m, [id, code]) => checkIn(env, must(m), Number(id), code),
   setAttendance: (env, m, [id, memberId, present]) => setAttendance(env, must(m), Number(id), memberId, present),
   getMyAttendance: (env, m) => getMyAttendance(env, must(m)),
+  getMyUpcoming: (env, m) => getMyUpcoming(env, must(m)),
 
   listTasks: (env, m, [since]) => listTasks(env, must(m), since),
   getTask: (env, m, [id, since]) => getTask(env, must(m), Number(id), since),

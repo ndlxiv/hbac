@@ -107,3 +107,13 @@ export interface MyAttendanceRow {
   startsAt: string;
   status: AttendanceStatus;
 }
+
+/**
+ * What is coming for the caller (Plan BF, Cá nhân's "Sắp tới"): their own next events (those
+ * they are expected at, not started before today) and their own unfinished tasks with the
+ * nearest deadlines, three of each. Nothing about anyone else.
+ */
+export interface MyUpcoming {
+  events: Array<{ eventId: number; title: string; startsAt: string; location: string; kind: EventKind }>;
+  tasks: Array<{ taskId: number; title: string; projectName: string; dueDate: string }>;
+}

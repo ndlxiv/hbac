@@ -1330,3 +1330,8 @@ export function useDeleteDoc() {
   const invalidate = useInvalidateDocs();
   return useMutation({ mutationFn: (id: number) => api().deleteDoc(id), onSuccess: invalidate });
 }
+
+/** Cá nhân's "Sắp tới" (Plan BF): the caller's own next events and tasks due. */
+export function useMyUpcoming(enabled = true) {
+  return useQuery({ queryKey: qk.myUpcoming, queryFn: () => api().getMyUpcoming(), enabled, staleTime: 60_000 });
+}
