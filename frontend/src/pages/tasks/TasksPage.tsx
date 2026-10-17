@@ -251,17 +251,21 @@ export function TasksPage() {
     // The whole width the app gives (up to 1536 px, Plan AQ): four columns of a
     // 1024 px page were 247 px wide on every screen.
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* One line at every width: the status words truncate rather than push the buttons down
+          (a 3 px difference between its two wordings wrapped the row at 320 px, CLS 0.13). */}
+      <div className="flex items-center justify-between gap-3">
         {/* The shell's header names the screen. Green: others' changes show the moment they
             are made; grey: reconnecting, the board refreshes by itself meanwhile. Said in words
             too, not by colour alone (WCAG 1.4.1). */}
         <p
-          className="flex min-w-0 items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400"
+          className="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400"
           aria-live="polite"
           title={live ? 'Thay đổi của người khác hiện ngay' : 'Đang kết nối lại; trong lúc đó bảng vẫn tự cập nhật'}
         >
-          {!isPending && (
-            <>
+          {/* There from the first frame, hidden while the board loads: arriving later, its width
+              wrapped the row at 320 px (CLS 0.13). */}
+          {(
+            <span className={`contents ${isPending ? '[&>*]:invisible' : ''}`}>
               <span
                 data-testid="tasks-live"
                 data-live={live}
@@ -270,11 +274,12 @@ export function TasksPage() {
               />
               {/* Two words of about the same width: a longer one wrapped the row at 320 px and moved the board. */}
               <span className="truncate">{live ? 'Cập nhật tức thì' : 'Đang kết nối lại'}</span>
-            </>
+            </span>
           )}
         </p>
-        <div className="flex items-center gap-2">
-          {!isPending && <TaskSearch value={q} onChange={setQ} />}
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Its room is kept while the board loads: the button arriving wrapped the row at 320 px (CLS 0.13). */}
+          {isPending ? <span aria-hidden className="h-9 w-9 shrink-0" /> : <TaskSearch value={q} onChange={setQ} />}
           {can('projects.create') && (
             <button onClick={() => setProjectDialog('new')} className={`${button} bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600`}>
               <FolderPlus size={16} /> Dự án mới
