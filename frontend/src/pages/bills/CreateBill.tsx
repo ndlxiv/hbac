@@ -233,7 +233,10 @@ export function CreateBill() {
   const asked = Number(params.get('step')) || 1;
   // Until the members are read, the payer cannot be checked: hold the asked step.
   const loaded = people.length > 0;
-  const step: BillStep = wide ? 1 : loaded ? reachableStep(asked, form) : (stepsFor(kind).includes(asked as BillStep) ? (asked as BillStep) : 1);
+  // Before the members arrive, a bill without an amount or a description cannot be past step 1
+  // whatever the address says: open there at once rather than on step 2 and then move (CLS 0.11).
+  const surelyFirst = !form.totalAmount.trim() || !form.description.trim();
+  const step: BillStep = wide ? 1 : loaded ? reachableStep(asked, form) : surelyFirst ? 1 : (stepsFor(kind).includes(asked as BillStep) ? (asked as BillStep) : 1);
   const pushed = useRef(0);
   // The address never shows a step that cannot open yet (a reload, a link, the kind changed).
   useEffect(() => {
@@ -397,7 +400,7 @@ export function CreateBill() {
                   }`}>
                     {done ? <Check size={14} /> : i + 1}
                   </span>
-                  <span className={`whitespace-nowrap text-[11px] font-bold ${on ? 'text-brand-700 dark:text-brand-300' : done ? 'text-slate-600 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'}`}>{STEP_TITLE[s]}</span>
+                  <span className={`whitespace-nowrap text-xs font-bold ${on ? 'text-brand-700 dark:text-brand-300' : done ? 'text-slate-600 dark:text-slate-300' : 'text-slate-500 dark:text-slate-400'}`}>{STEP_TITLE[s]}</span>
                 </button>
               </li>
             );
@@ -646,7 +649,7 @@ export function CreateBill() {
                 <div className="flex items-center justify-between gap-2">
                   <dt className="text-slate-500 dark:text-slate-400">Người ứng</dt>
                   <dd className="flex min-w-0 items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-100">
-                    {payerMember && <Avatar name={payerMember.fullName} url={payerMember.avatarUrl} className="h-5 w-5 text-[10px]" />}
+                    {payerMember && <Avatar name={payerMember.fullName} url={payerMember.avatarUrl} className="h-5 w-5 text-xs" />}
                     <span className="truncate">{payerName || '…'}</span>
                   </dd>
                 </div>

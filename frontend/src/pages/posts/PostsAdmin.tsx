@@ -123,15 +123,16 @@ export function PostsAdmin() {
         }
       />
 
-      {list.length > 0 && (
+      {/* The bars stand from the first frame, counts filled in when the list arrives: the list no longer drops under them (CLS 0.1). */}
+      {(isPending || list.length > 0) && (
         <div className="space-y-3">
           <Tabs
             label="Loại bài"
             value={category}
             onChange={(k) => setFilter('category', categoryParam(k))}
             items={[
-              { key: 'all', label: 'Tất cả', count: counts.byCategory.all },
-              ...POST_CATEGORIES.map((c) => ({ key: c, label: POST_CATEGORY_LABELS[c], count: counts.byCategory[c] })),
+              { key: 'all', label: 'Tất cả', count: isPending ? undefined : counts.byCategory.all },
+              ...POST_CATEGORIES.map((c) => ({ key: c, label: POST_CATEGORY_LABELS[c], count: isPending ? undefined : counts.byCategory[c] })),
             ]}
           />
           <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
@@ -139,7 +140,7 @@ export function PostsAdmin() {
               {(['all', ...POST_STATES] as const).map((k) => (
                 <button key={k} type="button" onClick={() => setFilter('status', k)} aria-pressed={state === k}
                   className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${state === k ? 'bg-brand-700 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-navy-800 dark:text-slate-300 dark:ring-navy-700'}`}>
-                  {k === 'all' ? 'Mọi trạng thái' : STATE_LABEL[k]} <span className="tabular-nums">{counts.byState[k]}</span>
+                  {k === 'all' ? 'Mọi trạng thái' : STATE_LABEL[k]} {!isPending && <span className="tabular-nums">{counts.byState[k]}</span>}
                 </button>
               ))}
             </div>
@@ -178,12 +179,12 @@ export function PostsAdmin() {
                 <li key={p.id} data-testid="post-row" className="flex items-center gap-3 px-4 py-3 sm:px-5">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${STATE_CHIP[st]}`}>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${STATE_CHIP[st]}`}>
                         {st === 'scheduled' && p.scheduledAt ? (
                           <span className="flex items-center gap-1"><CalendarClock size={11} /> Hẹn {p.scheduledAt.slice(8, 10)}/{p.scheduledAt.slice(5, 7)} {p.scheduledAt.slice(11, 16)}</span>
                         ) : STATE_LABEL[st]}
                       </span>
-                      <span className="flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+                      <span className="flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
                         <CatIcon size={11} /> {POST_CATEGORY_LABELS[p.category]}
                       </span>
                     </div>

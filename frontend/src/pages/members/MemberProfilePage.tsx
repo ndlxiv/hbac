@@ -85,7 +85,7 @@ export function MemberProfilePage() {
             <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">{p.fullName}</h2>
             <GenChip name={p.genName} />
             {teamName && (
-              <span data-testid="profile-team" className="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
+              <span data-testid="profile-team" className="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
                 Ban {teamName}
               </span>
             )}
@@ -123,19 +123,8 @@ export function MemberProfilePage() {
         <ActivityPanel memberId={memberId} />
       ) : (
         <>
-        {isMe && <MyAttendanceCard />}
-
-        {isMe && p.roles.length > 0 && (
-          <div className="space-y-3">
-            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-              <NotebookPen size={16} className="text-brand-700 dark:text-brand-400" /> Ghi chú bàn giao
-            </h3>
-            {p.roles.map((r) => (
-              <HandoverNotesCard key={r.id} roleId={r.id} />
-            ))}
-          </div>
-        )}
-
+        {/* What is already here comes first; what is read after it (notes, attendance) follows, so its
+            arrival never pushes the page down (CLS 0.15, 17/10/2026). */}
         <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
           <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
             <History size={16} className="text-brand-700 dark:text-brand-400" /> Vai trò qua các gen
@@ -160,6 +149,19 @@ export function MemberProfilePage() {
             </ol>
           )}
         </div>
+
+        {isMe && p.roles.length > 0 && (
+          <div className="space-y-3">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
+              <NotebookPen size={16} className="text-brand-700 dark:text-brand-400" /> Ghi chú bàn giao
+            </h3>
+            {p.roles.map((r) => (
+              <HandoverNotesCard key={r.id} roleId={r.id} />
+            ))}
+          </div>
+        )}
+
+        {isMe && <MyAttendanceCard />}
         </>
       )}
     </div>

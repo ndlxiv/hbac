@@ -32,7 +32,7 @@ export function MyAttendanceCard() {
               <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{r.title}</p>
               <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{wallTime(r.startsAt)}</p>
             </div>
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${CHIP[r.status].cls}`}>{CHIP[r.status].label}</span>
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${CHIP[r.status].cls}`}>{CHIP[r.status].label}</span>
           </li>
         ))}
       </ul>
