@@ -2,7 +2,8 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan BB:** Tạo bill theo từng bước ở mọi màn hình (cả máy tính): làm xong bước này mới hiện bước sau, thay vì mọi thứ trên một màn (yêu cầu 17/10/2026, CHỜ DUYỆT)
+- **Plan BC:** Thiết kế lại UI/UX khu thành viên theo chuẩn trang quản trị quốc tế, lấy trang Cloudflare (hệ thiết kế Kumo) làm mẫu: đầu trang có đường dẫn, tab gạch chân nhỏ, thẻ cài đặt hai cột, bảng gọn, trạng thái rỗng; gộp Plan BB (yêu cầu 17/10/2026, CHỜ DUYỆT)
+- **Plan BB:** Tạo bill theo từng bước ở mọi màn hình (cả máy tính): làm xong bước này mới hiện bước sau, thay vì mọi thứ trên một màn (yêu cầu 17/10/2026, GỘP VÀO Plan BC, mục 8)
 - **Plan BA:** Soát và sửa UI/UX mọi màn theo chuẩn hiện hành (WCAG 2.2 AA, các design system lớn); Cài đặt chia nhóm, menu dọc trên máy tính, danh sách từng mục trên điện thoại (yêu cầu 17/10/2026 qua /goal, ĐÃ LÀM 19 mục, mỗi mục một commit, nhánh `feat/ux-audit`, lên staging; axe không còn lỗi, không tràn ngang, không vùng chạm hỏng, CLS dưới 0,1 trên 39 màn thành viên ở 5 khổ)
 - **Plan AZ:** Gửi mail chỉ còn HTML, đợt gửi đi từ mẫu đã dựng, sửa nhanh ngay trên mail khi soạn (yêu cầu 17/10/2026, anh duyệt cả hai đề xuất, ĐÃ LÀM cả 4 mục, mỗi mục một commit, nhánh `feat/mail-html-only`, migration 0036)
 - **Plan AY:** Mẫu mail và đợt gửi soạn bằng HTML tự do, không bị gò vào khung Markdown hiện tại (yêu cầu 16/10/2026, HTML là mặc định ở màn Gửi mail; anh duyệt, ĐÃ LÀM, nhánh `feat/mail-html`, migration 0035)
@@ -96,7 +97,51 @@ Cả 45 phát hiện của bản soát đã được xử lý (mục 1–19).
 ---
 
 
-# Plan BB: Tạo bill theo từng bước, làm xong bước này mới hiện bước sau (CHỜ DUYỆT)
+# Plan BC: Thiết kế lại UI/UX khu thành viên theo kiểu trang quản trị Cloudflare (CHỜ DUYỆT)
+
+Anh yêu cầu 17/10/2026: tham khảo cách thiết kế trang và các tab nhỏ hơn giống các trang của Cloudflare; redesign lại UI/UX đúng chuẩn quốc tế. Gộp Plan BB (Tạo bill từng bước) vào đây, làm theo cùng kiểu.
+
+## Cloudflare làm thế nào (hệ thiết kế Kumo, mã nguồn mở)
+
+- **Đầu trang** (khối Page Header): đường dẫn (breadcrumb), tiêu đề và một dòng mô tả, nút hành động bên phải, và **hàng tab nằm ngay dưới**, ngăn với nội dung bằng một đường kẻ mảnh.
+- **Hai kiểu tab:** tab **gạch chân** cho các phần của một trang (Overview, Metrics, Settings…), chữ đậm hơn khi chọn, vạch màu chính ở dưới. Tab **dạng nút gộp** cỡ nhỏ (cao 26 px, chữ 12 px) cho bộ lọc và thanh công cụ. Phím mũi tên chuyển tab; tab tràn thì có nút cuộn ở mép.
+- **Bề mặt phẳng:** thẻ nền trắng, viền mảnh 1 px, gần như không bóng, bo góc nhỏ. Chữ dày đặc hơn (14 px), màu trung tính, một màu chính cho hành động.
+- **Thẻ cài đặt:** mỗi mục là một hàng; bên trái tiêu đề và mô tả, bên phải nút gạt hoặc ô nhập; chân thẻ có link hướng dẫn.
+- **Danh sách tài nguyên** (Resource List): thanh công cụ trên bảng (tìm, lọc, nút chính bên phải), bảng hàng gọn, menu ⋯ cuối hàng, phân trang dưới. **Trạng thái rỗng** (Empty) có biểu tượng, tiêu đề, một câu giải thích và nút làm việc đầu tiên.
+
+Nguồn: [Kumo Tabs](https://kumo-ui.com/components/tabs), [Kumo Page Header](https://kumo-ui.com/blocks/page-header), [Kumo Layer Card](https://kumo-ui.com/components/layer-card), [Kumo trên GitHub](https://github.com/cloudflare/kumo/releases).
+
+## Làm gì (mỗi mục một commit)
+
+1. **Nền tảng: màu và cỡ theo vai trò** (semantic tokens trong `tailwind.config`): `surface`, `surface-muted`, `hairline`, `text`, `text-muted`, `primary` cho sáng và tối, để mọi màn dùng chung thay vì từng màu lẻ. Bề mặt phẳng hơn: viền 1 px, bo góc 8–12 px (thay 16 px), bóng rất nhẹ. Giữ màu xanh HBAC làm màu chính, giữ các mức tương phản đã đạt ở Plan BA.
+2. **Đầu trang mới** (`PageHeader` làm lại): đường dẫn ở các trang con (Sự kiện › Tên sự kiện, Gửi mail › Đợt gửi, Bài viết › Sửa bài, Tài liệu › Tên tài liệu, Thống kê › Hồ sơ) thay cho link "← Quay lại"; tiêu đề trang (h1) và mô tả nằm trong trang; nút hành động bên phải; hàng tab gạch chân ngay dưới, có đường kẻ chạy hết chiều ngang. Thanh trên cùng chỉ còn chuông, giao diện sáng/tối, tài khoản (trên điện thoại vẫn hiện tên màn ngắn gọn).
+3. **Tab nhỏ hai kiểu** (`Tabs` làm lại): gạch chân cho các phần của trang (Duyệt, Thống kê, Gửi mail, Thông báo, Bài viết, Hồ sơ); nút gộp cỡ nhỏ cho lựa chọn trong thẻ và bộ lọc (kỳ thống kê, cách chia bill, Sửa nhanh/Mã HTML, máy tính/điện thoại). Chữ 14 px, cao 36 px trên máy tính; trên điện thoại vùng chạm vẫn 44 px. Tab tràn có nút cuộn ở mép (thay vì chỉ mờ dần).
+4. **Thẻ cài đặt hai cột** (`SettingRow`): tiêu đề và mô tả bên trái, điều khiển bên phải, xếp chồng trên điện thoại; chân thẻ có nút Lưu và link hướng dẫn. Áp cho Cài đặt (Tài khoản, Thông tin chung, Email, Google, Ngân hàng), Thông báo → Tự động, Nội dung trang.
+5. **Danh sách gọn kiểu Resource List** (`ResourceTable`): thanh công cụ (tìm, lọc dạng ô chọn nhỏ, nút chính bên phải), hàng cao 44–48 px, đầu cột chữ nhỏ màu nhạt, menu ⋯ cuối hàng, phân trang dưới; trên điện thoại thành danh sách thẻ. Áp cho Thành viên, Ban, Vai trò, Nhật ký, Bài viết, Đợt gửi mail, Sự kiện, Tài liệu.
+6. **Trạng thái rỗng và đang tải thống nhất** (`EmptyState`, khung chờ đúng cỡ): mọi danh sách trống có biểu tượng, tiêu đề, một câu và nút việc đầu tiên.
+7. **Áp từng màn** theo thứ tự dùng nhiều: Cá nhân, Duyệt, Tạo bill (mục 8), Công việc (đầu bảng), Thống kê, Thông báo, Sự kiện, Gửi mail, Bài viết, Tài liệu, Cài đặt, Nhật ký, Gen & bàn giao.
+8. **Tạo bill từng bước** (Plan BB, theo kiểu này): các bước xếp dọc, chỉ bước đang làm mở ra, bước xong thu thành một dòng tóm tắt có nút Sửa, bước chưa tới hiện tên mờ; Tiếp kiểm tra bước rồi mở bước sau; bước nằm trên địa chỉ (Back quay lại bước trước); sáu bước: Loại bill → Khoản chi → Người ứng tiền → Chia cho ai (hoàn ứng bỏ qua) → Thêm (sự kiện/dự án, hoá đơn, email; bỏ qua được) → Xem lại và tạo; sửa bước trước làm bước sau "Cần xem lại"; Tóm tắt luôn thấy (cột phải từ xl, dòng dưới trên màn nhỏ).
+9. **Soát lại toàn bộ** bằng bài soát của Plan BA (axe, tràn ngang, vùng chạm, nhảy bố cục, sáng và tối, 5 khổ) và các bộ kiểm tra hiện có; cập nhật quy ước UI (`.claude/rules/ui-conventions.md`).
+
+Trang công khai (trang chủ, Tin tức, HBAAC, Tuyển thành viên) **không đổi**: chúng có thiết kế riêng đã duyệt.
+
+## Cần anh chốt
+
+1. **Tiêu đề trang:** em đề xuất **đưa vào trong trang** như Cloudflare (đường dẫn, tiêu đề, mô tả, nút, tab), thanh trên cùng chỉ còn công cụ. Hoặc: giữ tiêu đề trên thanh trên cùng như bây giờ.
+2. **Độ phẳng:** em đề xuất **phẳng như Cloudflare** (viền mảnh, bo góc 8–12 px, gần như không bóng). Hoặc: giữ thẻ bo tròn 16 px có bóng như hiện tại, chỉ đổi tab và đầu trang.
+3. **Xem trước:** em đề xuất **làm bản mẫu tĩnh 3 màn** (Duyệt, Cài đặt → Thành viên, Tạo bill) ở máy tính và điện thoại, sáng và tối, để anh duyệt mắt trước khi sửa cả app. Hoặc: làm thẳng vào code, duyệt trên staging.
+4. **Ba điểm của Tạo bill** (từ Plan BB): bước xong thu thành một dòng (đề xuất) hay để mở; 6 bước (đề xuất) hay 4; bỏ hộp xem lại bật lên (đề xuất) hay giữ.
+
+## Kiểm tra
+
+- Mỗi mục: typecheck, test, chụp màn 390/768/1280/1366×657/1920 sáng và tối.
+- Cuối cùng: bài soát Plan BA không được kém hơn hiện nay (0 lỗi axe, 0 tràn ngang, 0 vùng chạm hỏng, CLS dưới 0,1), các bộ kiểm tra Tạo bill, Gửi mail, Duyệt chạy lại ở local và staging.
+- Ngân sách trang đầu: các thành phần mới thay thành phần cũ, không cộng thêm; nếu vượt, báo trước.
+
+---
+
+
+# Plan BB: Tạo bill theo từng bước, làm xong bước này mới hiện bước sau (GỘP VÀO Plan BC, mục 8)
 
 Anh yêu cầu 17/10/2026: thiết kế màn Tạo bill thành các bước, thực hiện xong từng bước mới hiện phần tiếp theo, thay vì để tất cả trên một màn hình như hiện tại.
 
