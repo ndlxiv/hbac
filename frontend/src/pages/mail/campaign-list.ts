@@ -1,4 +1,24 @@
-import { foldText, type CampaignStatus, type CampaignSummary, type MailFormat } from '@hbac/contract';
+import { foldText, vnDate, type CampaignStatus, type CampaignSummary, type MailFormat } from '@hbac/contract';
+
+/**
+ * A campaign's line under its name, as drawn (Plan BF): "Mẫu: Sự kiện · Gửi lúc 15:02 hôm nay",
+ * "Mẫu: Đối tác · <why it paused>", "Mẫu: Tuyển thành viên · 14/10/2026, 3 lỗi", "Trống · Sửa lần
+ * cuối 13/10". Times are the stored Vietnam wall clock, read from the text.
+ */
+export function campaignLine(c: Pick<CampaignSummary, 'status' | 'templateName' | 'lastSentAt' | 'updatedAt' | 'failed' | 'pausedReason'>, nowMs: number): string {
+  const from = c.templateName ? `Mẫu: ${c.templateName}` : 'Trống';
+  const parts = (iso: string | null) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso ?? '');
+    return m ? { day: `${m[1]}-${m[2]}-${m[3]}`, dm: `${m[3]}/${m[2]}`, dmy: `${m[3]}/${m[2]}/${m[1]}`, hm: `${m[4]}:${m[5]}` } : null;
+  };
+  const sent = parts(c.lastSentAt);
+  let note: string;
+  if (c.status === 'draft') note = `Sửa lần cuối ${parts(c.updatedAt)?.dm ?? ''}`.trim();
+  else if (c.status === 'paused') note = c.pausedReason || 'Đã tạm dừng';
+  else if (c.status === 'sending') note = sent ? `Gửi lúc ${sent.hm} ${sent.day === vnDate(nowMs) ? 'hôm nay' : sent.dm}` : 'Đang bắt đầu gửi';
+  else note = `${sent?.dmy ?? 'Đã gửi'}${c.failed ? `, ${c.failed} lỗi` : ''}`;
+  return `${from} · ${note}`;
+}
 
 /** The campaign list's filter (Plan AW): every status, or one. */
 export type CampaignFilter = CampaignStatus | 'all';

@@ -1,12 +1,13 @@
 import { friendlyError, starterMailHtml, type CampaignStatus, type CampaignSummary, type MailFormat } from '@hbac/contract';
-import { Check, ClipboardList, Copy, FilePlus2, LayoutTemplate, Loader2, Mail, Pause, Play, Plus, Search, Send, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, FilePlus2, Info, LayoutTemplate, Loader2, Mail, Pause, Pencil, Play, Plus, Search, Send, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { dayVN } from '../../lib/format';
 import { Tabs } from '../../components/ui/Tabs';
 import { useConfirm } from '../../contexts/confirm';
-import { filterCampaigns, statusCounts, type CampaignFilter } from './campaign-list';
+import { campaignLine, filterCampaigns, statusCounts, type CampaignFilter } from './campaign-list';
+import { MoreMenu } from '../../components/ui/MoreMenu';
 import { useAppData } from '../../services/queries';
 import { FormsPanel } from './FormsPanel';
 import { TemplatesPanel } from './TemplatesPanel';
@@ -14,11 +15,11 @@ import { MailThumb } from './MailBodyHtml';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useCampaignAction, useCampaigns, useCreateCampaign, useMailTemplates } from '../../services/mail-queries';
+import { useCampaignAction, useCampaigns, useCreateCampaign, useMailBudget, useMailForms, useMailTemplates } from '../../services/mail-queries';
 import { Spinner } from '../../components/ui/Spinner';
 import { useModal } from '../../hooks/use-modal';
 
-export const STATUS_LABEL: Record<CampaignStatus, string> = { draft: 'Nháp', sending: 'Đang gửi', paused: 'Tạm dừng', done: 'Đã gửi' };
+export const STATUS_LABEL: Record<CampaignStatus, string> = { draft: 'Nháp', sending: 'Đang gửi', paused: 'Tạm dừng', done: 'Đã gửi xong' };
 export const STATUS_CLASS: Record<CampaignStatus, string> = {
   draft: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300',
   sending: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
@@ -131,33 +132,37 @@ function CampaignRow({ c }: { c: CampaignSummary }) {
     }
   };
   const pct = (n: number) => (c.total ? `${(n / c.total) * 100}%` : '0%');
-  const quick = (kind: 'duplicate' | 'pause' | 'send', label: string, Icon: typeof Copy, labelled: boolean) => (
-    <button type="button" onClick={() => void act(kind)} disabled={busy !== null} aria-label={`${label}: ${c.name}`} title={label} className={labelled ? `${ui.button.secondarySm} whitespace-nowrap` : ui.iconButton}>
-      {busy === kind ? <Loader2 size={16} className="animate-spin" /> : <Icon size={16} />}
-      {labelled && <span className="hidden sm:inline">{label}</span>}
-    </button>
-  );
   const done = c.total ? Math.round((c.sent / c.total) * 100) : 0;
-  // As drawn (Plan BD): the name with its state, a progress block with its count, the action that
-  // fits the state in words (Tạm dừng, Gửi tiếp, otherwise Nhân bản).
+  const open = () => navigate(`/mail/${c.id}`);
+  // As drawn (Plan BF): a small picture of a mail, the name with its state and where it stands,
+  // the progress with its count, the one action that fits the state in words, the rest in a ⋯ menu.
+  const main =
+    c.status === 'sending' ? { label: 'Tạm dừng', Icon: Pause, run: () => void act('pause') }
+    : c.status === 'paused' ? { label: 'Gửi tiếp', Icon: Play, run: () => void act('send') }
+    : c.status === 'draft' ? { label: 'Soạn tiếp', Icon: Pencil, run: open }
+    : { label: 'Nhân bản', Icon: Copy, run: () => void act('duplicate') };
+  const busyMain = (c.status === 'sending' && busy === 'pause') || (c.status === 'paused' && busy === 'send') || (c.status === 'done' && busy === 'duplicate');
   return (
-    <li className="flex items-center gap-2 pr-3 transition-colors hover:bg-slate-50 sm:pr-4 dark:hover:bg-navy-700/50" data-testid="campaign-row">
-      <Link to={`/mail/${c.id}`} className="grid min-w-0 flex-1 grid-cols-1 items-center gap-x-6 gap-y-2 py-3.5 pl-4 sm:pl-5 md:grid-cols-[minmax(0,1fr)_13rem]">
-        <span className="min-w-0">
+    <li className="flex items-center gap-3 pr-3 transition-colors hover:bg-slate-50 sm:gap-4 sm:pr-5 dark:hover:bg-navy-700/50" data-testid="campaign-row">
+      <Link to={`/mail/${c.id}`} className="flex min-w-0 flex-1 flex-col gap-2.5 py-4 pl-4 sm:pl-5 md:flex-row md:items-center md:gap-4">
+        <span aria-hidden className="hidden h-[52px] w-[72px] shrink-0 flex-col gap-1 overflow-hidden rounded-md border border-slate-200 bg-white px-2 pt-4 [background-image:linear-gradient(theme(colors.brand.700)_0_10px,transparent_10px)] sm:flex dark:border-navy-600">
+          <span className="h-1 w-[70%] rounded bg-slate-300" />
+          <span className="h-1 w-[90%] rounded bg-slate-200" />
+          <span className="mt-0.5 h-1.5 w-[40%] rounded bg-brand-600" />
+        </span>
+        <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-sm font-bold text-slate-800 dark:text-slate-100">{c.name}</span>
+            <span className="truncate font-bold text-slate-800 dark:text-slate-100">{c.name}</span>
             <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>
           </span>
-          <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">
-            {c.subject || 'Chưa có tiêu đề'} · {c.createdByName} · {dayVN(c.createdAt)}
-          </span>
+          <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">{campaignLine(c, Date.now())}</span>
         </span>
-        <span className="flex flex-col gap-1.5">
+        <span className="flex w-full flex-col gap-1.5 md:w-52 md:shrink-0">
           <span className="flex items-center justify-between text-xs tabular-nums">
             <span className="font-semibold text-slate-600 dark:text-slate-300">
-              {c.status === 'draft' ? (c.total ? `${c.total} người nhận` : 'Chưa có người nhận') : `${c.sent}/${c.total} đã gửi${c.failed ? ` · ${c.failed} lỗi` : ''}`}
+              {c.status === 'draft' ? (c.total ? `${c.total} người` : 'Chưa có người nhận') : `${c.sent}/${c.total}`}
             </span>
-            {c.total > 0 && c.status !== 'draft' && <span className="text-slate-500 dark:text-slate-400">{done}%</span>}
+            <span className="text-slate-500 dark:text-slate-400">{c.status === 'draft' ? '0' : done}%</span>
           </span>
           <span className="flex h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700" aria-hidden>
             <span className={`h-full ${c.status === 'done' && !c.failed ? 'bg-emerald-500' : 'bg-brand-600'}`} style={{ width: pct(c.sent) }} />
@@ -165,10 +170,18 @@ function CampaignRow({ c }: { c: CampaignSummary }) {
           </span>
         </span>
       </Link>
-      <span className="flex shrink-0 items-center gap-1">
-        {c.status === 'sending' && quick('pause', 'Tạm dừng', Pause, true)}
-        {c.status === 'paused' && quick('send', 'Gửi tiếp', Play, true)}
-        {quick('duplicate', 'Nhân bản', Copy, c.status !== 'sending' && c.status !== 'paused')}
+      <span className="flex shrink-0 items-center gap-1 md:w-40 md:justify-end">
+        <button type="button" onClick={main.run} disabled={busy !== null} aria-label={`${main.label}: ${c.name}`} className={`${ui.button.secondarySm} whitespace-nowrap`}>
+          {busyMain ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <main.Icon size={16} aria-hidden />}
+          <span className="hidden sm:inline">{main.label}</span>
+        </button>
+        <MoreMenu
+          label={`Thêm thao tác: ${c.name}`}
+          items={[
+            { label: 'Mở đợt gửi', icon: ExternalLink, onClick: open },
+            ...(c.status !== 'done' ? [{ label: 'Nhân bản', icon: Copy, onClick: () => void act('duplicate'), disabled: busy !== null }] : []),
+          ]}
+        />
       </span>
     </li>
   );
@@ -177,8 +190,10 @@ function CampaignRow({ c }: { c: CampaignSummary }) {
 /** Gửi mail (Plan AB): campaigns to a list, forms that mail by themselves (?tab=forms), templates (?tab=templates). */
 export function MailPage() {
   const { data, isPending } = useCampaigns();
-  // Read ahead, so "Tạo đợt gửi" opens on the club's templates.
-  useMailTemplates();
+  // Read ahead, so "Tạo đợt gửi" opens on the club's templates; with the forms, they count their tabs.
+  const templates = useMailTemplates();
+  const forms = useMailForms();
+  const budget = useMailBudget();
   const [creating, setCreating] = useState(false);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<CampaignFilter>('all');
@@ -197,9 +212,9 @@ export function MailPage() {
           value={tab}
           onChange={(k) => setParams(k === 'campaigns' ? {} : { tab: k }, { replace: true })}
           items={[
-            { key: 'campaigns', label: 'Đợt gửi', icon: Send, count: isPending ? undefined : all.length },
-            { key: 'forms', label: 'Form tự động', short: 'Form', icon: ClipboardList },
-            { key: 'templates', label: 'Mẫu mail', short: 'Mẫu', icon: LayoutTemplate },
+            { key: 'campaigns', label: 'Đợt gửi', count: isPending ? undefined : all.length },
+            { key: 'templates', label: 'Mẫu mail', short: 'Mẫu', count: templates.data?.length },
+            { key: 'forms', label: 'Form tự động', short: 'Form', count: forms.data?.length },
           ]}
         />
         {tab === 'campaigns' && (
@@ -210,7 +225,14 @@ export function MailPage() {
       </div>
 
       {tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
-        <div className="space-y-3">
+        <div className="space-y-4">
+          {/* The day's budget, shared by every mail the queue sends (as drawn, Plan BF). */}
+          {budget.data && (
+            <p className="flex items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
+              <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
+              <span>Hôm nay đã gửi {budget.data.sent24h} trên {budget.data.budget} mail của hạn mức ngày. Đợt gửi vượt hạn mức tự tạm dừng và gửi tiếp khi có chỗ.</span>
+            </p>
+          )}
           <div className={`${ui.card} !p-0 overflow-hidden`}>
             {all.length > 0 && (
               <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
@@ -218,11 +240,11 @@ export function MailPage() {
                   label="Lọc theo trạng thái"
                   value={filter}
                   onChange={setFilter}
-                  items={(['all', 'draft', 'sending', 'paused', 'done'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : STATUS_LABEL[k], count: counts[k] }))}
+                  items={(['all', 'sending', 'paused', 'done', 'draft'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : STATUS_LABEL[k], count: counts[k] }))}
                 />
                 <div className="relative lg:ml-auto lg:w-72">
                   <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tên, tiêu đề, người tạo" aria-label="Tìm đợt gửi" className={`${ui.field} pl-9`} />
+                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm đợt gửi" aria-label="Tìm đợt gửi" className={`${ui.field} pl-9`} />
                 </div>
               </div>
             )}

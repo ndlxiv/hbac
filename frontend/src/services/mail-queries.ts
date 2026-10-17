@@ -17,6 +17,12 @@ export function useCampaigns() {
   return useQuery({ queryKey: qk.campaigns, queryFn: () => api().listCampaigns(), enabled: can('mail.campaigns') });
 }
 
+/** The rolling day's sending budget, over the campaign list (Plan BF). Moves with every send, so read again each minute. */
+export function useMailBudget() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: [...qk.campaigns, 'budget'], queryFn: () => api().getMailBudget(), enabled: can('mail.campaigns'), staleTime: 60_000 });
+}
+
 /**
  * One campaign. While it sends, every 3 s for a minute after a click (the
  * first round goes out in the background then), every 15 s after that; a

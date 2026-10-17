@@ -1,10 +1,10 @@
 import type { CampaignSummary } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import { excerpt, filterCampaigns, statusCounts } from './campaign-list';
-import { mailExcerpt } from './campaign-list';
+import { campaignLine, mailExcerpt } from './campaign-list';
 
 const c = (id: number, status: CampaignSummary['status'], name: string, subject = ''): CampaignSummary =>
-  ({ id, name, subject, status, total: 10, sent: 0, failed: 0, pending: 0, createdAt: '2026-10-01T10:00:00+07:00', createdByName: 'An' });
+  ({ id, name, subject, status, total: 10, sent: 0, failed: 0, pending: 0, createdAt: '2026-10-01T10:00:00+07:00', createdByName: 'An', updatedAt: '2026-10-01T10:00:00+07:00', lastSentAt: null, templateName: null });
 const list = [c(1, 'draft', 'Mời workshop'), c(2, 'sending', 'Xác nhận HBAAC', 'Đăng ký thành công'), c(3, 'done', 'Tuyển thành viên')];
 
 describe('campaign list (Plan AW)', () => {
@@ -28,5 +28,19 @@ describe('mailExcerpt (Plan AY)', () => {
   it('reads an HTML mail\'s words, not its code', () => {
     expect(mailExcerpt('<html><head><style>p{color:red}</style><title>T</title></head><body><h1>Chào {{Họ tên}}</h1><p>Hẹn&nbsp;gặp &amp; vui</p></body></html>', 'html')).toBe('Chào [Họ tên] Hẹn gặp & vui');
     expect(mailExcerpt('**Chào**', 'markdown')).toBe('Chào');
+  });
+});
+
+describe('campaignLine', () => {
+  const now = Date.parse('2026-10-17T16:00:00+07:00');
+  const base = { templateName: 'Sự kiện', lastSentAt: '2026-10-17T15:02:00+07:00', updatedAt: '2026-10-13T09:00:00+07:00', failed: 0 };
+  it('says where each state stands', () => {
+    expect(campaignLine({ ...base, status: 'sending' }, now)).toBe('Mẫu: Sự kiện · Gửi lúc 15:02 hôm nay');
+    expect(campaignLine({ ...base, status: 'paused', pausedReason: 'Hết hạn mức ngày' }, now)).toBe('Mẫu: Sự kiện · Hết hạn mức ngày');
+    expect(campaignLine({ ...base, status: 'done', failed: 3 }, now)).toBe('Mẫu: Sự kiện · 17/10/2026, 3 lỗi');
+    expect(campaignLine({ ...base, status: 'draft', templateName: null }, now)).toBe('Trống · Sửa lần cuối 13/10');
+  });
+  it('a send from another day names the day', () => {
+    expect(campaignLine({ ...base, status: 'sending', lastSentAt: '2026-10-16T23:10:00+07:00' }, now)).toBe('Mẫu: Sự kiện · Gửi lúc 23:10 16/10');
   });
 });
