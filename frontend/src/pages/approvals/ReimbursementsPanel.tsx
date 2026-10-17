@@ -1,7 +1,9 @@
 import { friendlyError, type Reimbursement } from '@hbac/contract';
-import { Copy, HandCoins, Loader2, Paperclip, Tag } from 'lucide-react';
+import { Copy, HandCoins, Loader2, Paperclip, Tag, Check, Info } from 'lucide-react';
 import { useState } from 'react';
 import * as ui from '../../components/ui/styles';
+import { Avatar } from '../../components/ui/Avatar';
+import { useAvatarOf } from '../../services/queries';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -16,6 +18,8 @@ const money = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
  * transfer into the requester's account and the button to record it as paid.
  * Holders of bills.approve only; nobody pays back their own.
  */
+const TAG = 'inline-flex h-7 items-center gap-1.5 rounded-md bg-slate-100 px-2 dark:bg-navy-700';
+
 export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => void }) {
   const { data, isPending } = useReimbursements();
   const { member } = useAuth();
@@ -42,13 +46,17 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
     }
   };
 
+  const avatarOf = useAvatarOf();
   const copy = (text: string) => {
     void navigator.clipboard?.writeText(text).then(() => toast.success('Đã sao chép'), () => undefined);
   };
 
   return (
     <div className="space-y-3" data-testid="reimbursements">
-      <p className="text-xs text-slate-500 dark:text-slate-400">Khoản thành viên đã ứng cho CLB, đã duyệt: chuyển khoản hoàn bằng mã QR rồi bấm Đã hoàn tiền.</p>
+      <p className="flex items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
+        <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
+        Khoản thành viên đã ứng cho CLB, đã duyệt: chuyển khoản hoàn bằng mã QR rồi bấm Đã hoàn tiền.
+      </p>
       {isPending && <Loader2 size={18} className="animate-spin text-brand-700 dark:text-brand-300" />}
       {!isPending && list.length === 0 && (
         <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-500 dark:text-slate-400 dark:border-navy-700">Không có khoản nào cần hoàn</p>
@@ -56,11 +64,11 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
       {list.map((r) => {
         const own = r.requesterId === member?.memberId && !isAdmin;
         return (
-          <div key={r.billId} className={`${ui.card} !p-4`}>
-            <div className="flex gap-4">
+          <div key={r.billId} className={`${ui.card} !p-5`}>
+            <div className="flex gap-5">
               {r.qrUrl ? (
                 <button type="button" onClick={() => setQr(r)} aria-label="Phóng to mã QR" className="shrink-0 overflow-hidden rounded-xl border border-slate-100 bg-white p-1 dark:border-navy-700">
-                  <img src={r.qrUrl} alt={`QR chuyển khoản cho ${r.requesterName}`} loading="lazy" className="h-24 w-24 object-contain" />
+                  <img src={r.qrUrl} alt={`QR chuyển khoản cho ${r.requesterName}`} loading="lazy" className="h-[104px] w-[104px] object-contain" />
                 </button>
               ) : (
                 <div className="grid h-24 w-24 shrink-0 place-items-center rounded-xl bg-slate-50 px-2 text-center text-xs text-slate-500 dark:text-slate-400 dark:bg-navy-900">
@@ -69,31 +77,29 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
               )}
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-3">
-                  <button type="button" onClick={() => onOpen(r.billId)} className="min-w-0 text-left">
-                    <p className="truncate text-sm font-bold text-slate-800 hover:underline dark:text-slate-100">
-                      {r.requesterName}
-                    </p>
-                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">#{r.billId} · {r.description}</p>
+                  <button type="button" onClick={() => onOpen(r.billId)} className="flex min-w-0 items-center gap-3 text-left">
+                    <Avatar name={r.requesterName} url={avatarOf(r.requesterId)} className="h-8 w-8 shrink-0 text-xs" />
+                    <span className="min-w-0">
+                      <span className="block truncate font-bold text-slate-800 hover:underline dark:text-slate-100">{r.requesterName}</span>
+                      <span className="block truncate text-sm text-slate-600 dark:text-slate-300">#{r.billId} · {r.description}</span>
+                    </span>
                   </button>
-                  <span className="shrink-0 text-base font-bold tabular-nums text-amber-700 dark:text-amber-400">{money(r.amount)}</span>
+                  <span className="shrink-0 text-xl font-bold tabular-nums text-amber-700 dark:text-amber-400">{money(r.amount)}</span>
                 </div>
-                <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                {/* What to copy into the bank's app, and what the money was for, as grey tags (as drawn). */}
+                <div className="mt-2 flex flex-wrap gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
                   {r.bankNumber && (
-                    <button type="button" onClick={() => copy(r.bankNumber)} className="-my-1 inline-flex min-h-8 items-center gap-1 rounded-md font-mono hover:text-brand-700 dark:hover:text-brand-300" title="Sao chép số tài khoản" aria-label={`Sao chép số tài khoản ${r.bankNumber}`}>
-                      {r.bankCode} {r.bankNumber} <Copy size={11} />
+                    <button type="button" onClick={() => copy(r.bankNumber)} className={`${TAG} font-mono hover:bg-slate-200 dark:hover:bg-navy-600`} title="Sao chép số tài khoản" aria-label={`Sao chép số tài khoản ${r.bankNumber}`}>
+                      <Copy size={14} aria-hidden /> {r.bankCode} {r.bankNumber}
                     </button>
                   )}
-                  <button type="button" onClick={() => copy(r.transferContent)} className="-my-1 inline-flex min-h-8 items-center gap-1 rounded-md hover:text-brand-700 dark:hover:text-brand-300" title="Sao chép nội dung chuyển khoản">
-                    {r.transferContent} <Copy size={11} />
+                  <button type="button" onClick={() => copy(r.transferContent)} className={`${TAG} hover:bg-slate-200 dark:hover:bg-navy-600`} title="Sao chép nội dung chuyển khoản">
+                    <Copy size={14} aria-hidden /> {r.transferContent}
                   </button>
-                  {r.tag && (
-                    <span className="inline-flex items-center gap-1">
-                      <Tag size={11} /> {r.tag.name}
-                    </span>
-                  )}
+                  {r.tag && <span className={TAG}>{r.tag.name}</span>}
                   {r.attachmentCount > 0 && (
-                    <button type="button" onClick={() => onOpen(r.billId)} className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline dark:text-brand-400">
-                      <Paperclip size={11} /> {r.attachmentCount} minh chứng
+                    <button type="button" onClick={() => onOpen(r.billId)} className={`${TAG} hover:bg-slate-200 dark:hover:bg-navy-600`}>
+                      <Paperclip size={14} aria-hidden /> {r.attachmentCount} minh chứng
                     </button>
                   )}
                 </div>
@@ -102,7 +108,7 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
                     <p className="text-xs text-slate-500 dark:text-slate-400">Khoản của bạn, chờ người khác hoàn</p>
                   ) : (
                     <button onClick={() => void paid(r)} disabled={busy === r.billId} className={ui.button.success}>
-                      {busy === r.billId ? <Loader2 size={16} className="animate-spin" /> : <HandCoins size={16} />} Đã hoàn tiền
+                      {busy === r.billId ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} aria-hidden />} Đã hoàn tiền
                     </button>
                   )}
                 </div>

@@ -1,5 +1,4 @@
 import { ACTIVITY_PERIOD_LABEL, type ActivityPeriod, type MemberActivity } from '@hbac/contract';
-import { CalendarCheck, CheckCircle2, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import * as ui from '../../components/ui/styles';
 import { useMemberActivity } from '../../services/queries';
@@ -47,24 +46,31 @@ function Line({ label, value, tone }: { label: string; value: string | number; t
   );
 }
 
-function Card({ icon: Icon, title, big, bigTone, sub, children }: {
-  icon: typeof CalendarCheck;
+/** One of the three, as drawn (Plan BF): a small title, the figure with what it counts beside it, a bar, then the lines. */
+function Card({ title, big, bigTone, sub, subUnder = false, bar, children }: {
   title: string;
   big: string;
   bigTone?: string;
   sub: string;
+  /** The words under the figure rather than beside it (a sum of money is too wide to share its line). */
+  subUnder?: boolean;
+  /** 0..1, green from 80% when `good`; none for money. */
+  bar?: { value: number; good?: boolean };
   children: React.ReactNode;
 }) {
   return (
-    <section className={`${ui.card} space-y-3`}>
-      <p className={`flex items-center gap-1.5 ${ui.sectionTitle}`}>
-        <Icon size={13} /> {title}
+    <section className={`${ui.card} space-y-2.5`}>
+      <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{title}</p>
+      <p className={subUnder ? '' : 'flex flex-wrap items-baseline gap-x-2'}>
+        <span className={`text-[32px] font-extrabold leading-10 tabular-nums ${bigTone ?? 'text-slate-900 dark:text-white'}`}>{big}</span>
+        <span className={`text-sm text-slate-500 dark:text-slate-400 ${subUnder ? 'block' : ''}`}>{sub}</span>
       </p>
-      <div>
-        <p className={`text-3xl font-extrabold tabular-nums ${bigTone ?? 'text-slate-800 dark:text-slate-100'}`}>{big}</p>
-        <p className="text-xs text-slate-500 dark:text-slate-400">{sub}</p>
-      </div>
-      <div className="space-y-1.5 border-t border-slate-100 pt-3 dark:border-navy-700">{children}</div>
+      {bar && (
+        <div aria-hidden className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700">
+          <div className={`h-full rounded-full ${bar.good && bar.value >= 0.8 ? 'bg-emerald-500' : 'bg-brand-600'}`} style={{ width: `${Math.round(Math.min(1, bar.value) * 100)}%` }} />
+        </div>
+      )}
+      <div className="space-y-1.5">{children}</div>
     </section>
   );
 }
@@ -75,7 +81,7 @@ function Months({ a }: { a: MemberActivity }) {
   return (
     <section className={ui.card}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className={ui.sectionTitle}>6 tháng gần nhất</p>
+        <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">6 tháng gần nhất</h3>
         <p className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-brand-500" /> Tỉ lệ có mặt</span>
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-500" /> Task xong</span>
@@ -100,24 +106,30 @@ function Months({ a }: { a: MemberActivity }) {
 }
 
 /** "Hoạt động": attendance, tasks and money for one member (Plan R part 2). */
-export function ActivityPanel({ memberId }: { memberId: string }) {
-  const [period, setPeriod] = useState<ActivityPeriod>('gen');
+export function ActivityPanel({ memberId, period: given, onPeriod }: {
+  memberId: string;
+  /** Held by the page when it shows the period beside its own tabs (a profile, Plan BF). */
+  period?: ActivityPeriod;
+  onPeriod?: (p: ActivityPeriod) => void;
+}) {
+  const [own, setOwn] = useState<ActivityPeriod>('gen');
+  const period = given ?? own;
+  const setPeriod = onPeriod ?? setOwn;
   const { data: a, isPending, isError } = useMemberActivity(memberId, period);
 
   return (
     <div className="space-y-4" data-testid="activity-panel">
-      <PeriodPicker value={period} onChange={setPeriod} />
+      {!onPeriod && <PeriodPicker value={period} onChange={setPeriod} />}
       {isPending && <Spinner />}
       {isError && <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">Không tải được số liệu</p>}
       {a && (
         <>
           <div className="grid gap-4 md:grid-cols-3">
             <Card
-              icon={CalendarCheck}
               title="Tham gia"
               big={pct(a.attendance.rate)}
-              bigTone={TONE[rateTone(a.attendance.rate)]}
               sub={`có mặt ${a.attendance.present + a.attendance.late}/${a.attendance.invited} buổi`}
+              bar={{ value: a.attendance.rate ?? 0, good: true }}
             >
               <Line label="Đúng giờ" value={a.attendance.present} />
               <Line label="Muộn" value={a.attendance.late} tone={a.attendance.late ? 'text-amber-700 dark:text-amber-400' : undefined} />
@@ -125,10 +137,10 @@ export function ActivityPanel({ memberId }: { memberId: string }) {
               <Line label={`Họp (${a.meetings.present + a.meetings.late}/${a.meetings.invited})`} value={pct(a.meetings.rate)} tone={TONE[rateTone(a.meetings.rate)]} />
             </Card>
             <Card
-              icon={CheckCircle2}
               title="Công việc"
-              big={`${a.tasks.done}/${a.tasks.assigned}`}
-              sub="task đã xong"
+              big={String(a.tasks.done)}
+              sub={`trên ${a.tasks.assigned} việc đã xong`}
+              bar={{ value: a.tasks.assigned ? a.tasks.done / a.tasks.assigned : 0 }}
             >
               <Line
                 label="Đúng hạn"
@@ -139,7 +151,7 @@ export function ActivityPanel({ memberId }: { memberId: string }) {
               <Line label="Quá hạn" value={a.tasks.overdue} tone={a.tasks.overdue ? 'text-rose-600 dark:text-rose-400' : undefined} />
               <Line label="Dự án tham gia" value={a.tasks.projects} />
             </Card>
-            <Card icon={Wallet} title="Chi tiêu" big={vnd(a.money.sharePaid)} sub="đã góp trong các bill chung">
+            <Card title="Chi tiêu" big={vnd(a.money.sharePaid)} sub="đã góp trong các bill chung" subUnder>
               <Line label="Ứng cho người khác" value={vnd(a.money.frontedForOthers)} />
               <Line label="CLB hoàn / duyệt" value={`${vnd(a.money.reimbursePaid)} / ${vnd(a.money.reimburseApproved)}`} />
               <Line label="Đang nợ" value={vnd(a.money.owesNow)} tone={a.money.owesNow ? 'text-rose-600 dark:text-rose-400' : undefined} />

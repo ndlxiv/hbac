@@ -408,7 +408,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
           onClick={() => void run(a.to)}
           disabled={busy}
           className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-60 ${
-            a.primary ? 'bg-brand-700 text-white hover:bg-brand-800' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 dark:bg-navy-700 dark:text-slate-200 dark:ring-navy-600 dark:hover:bg-navy-600'
+            a.primary ? 'bg-brand-700 text-white hover:bg-brand-800' : 'bg-slate-200/70 text-slate-700 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600'
           }`}
         >
           {moving === a.to ? <Loader2 size={16} className="animate-spin" /> : <a.icon size={16} />} {a.label}
@@ -520,7 +520,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
           rows={1}
           maxLength={2000}
           enterKeyHint="send"
-          placeholder="Viết bình luận"
+          placeholder="Viết bình luận · Enter để gửi"
           className={`${ui.field} min-h-[44px] resize-none overflow-y-auto`}
         />
       </label>

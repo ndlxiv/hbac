@@ -206,7 +206,8 @@ export function usePendingCounts() {
 
 export function useLogs(filter: LogFilter) {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.logs(filter), queryFn: () => api().getLogs(filter), enabled: can('logs.view') });
+  // "Xem thêm" asks for more rows: the rows already read stay on screen meanwhile (Plan BF).
+  return useQuery({ queryKey: qk.logs(filter), queryFn: () => api().getLogs(filter), enabled: can('logs.view'), placeholderData: (prev) => prev });
 }
 
 export function useUnpaidSummary(enabled: boolean) {

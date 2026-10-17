@@ -260,7 +260,7 @@ export function Approvals() {
   return (
     <div className={`${ui.page.manage} ${ui.stack}`} data-testid="approvals-page">
       {/* As drawn (Plan BF): what this tab asks of you and the search, above the tabs. A phone has the tabs only. */}
-      <div className="hidden min-h-11 items-center justify-between gap-4 md:flex">
+      <div className={`hidden min-h-11 items-center justify-between gap-4 ${TAB_HINT[tab] ? 'md:flex' : ''}`}>
         <p className="text-sm text-slate-600 dark:text-slate-300">{TAB_HINT[tab]}</p>
         {(tab === 'payments' || tab === 'unsettled' || tab === 'others') && (
           <div className="relative w-72 shrink-0">
@@ -269,7 +269,7 @@ export function Approvals() {
           </div>
         )}
       </div>
-      <Tabs label="Mục duyệt" items={tabs} value={tab} onChange={pick} className="max-md:!mt-0 sm:!flex sm:!w-full" />
+      <Tabs label="Mục duyệt" items={tabs} value={tab} onChange={pick} className={`max-md:!mt-0 sm:!flex sm:!w-full ${TAB_HINT[tab] ? '' : 'md:!mt-0'}`} />
 
       {tab === 'payments' && (
       <div className="space-y-4" data-testid="approvals-payments">
@@ -533,7 +533,7 @@ const TAB_HINT: Record<ApprovalTab, string> = {
   unsettled: 'Người còn nợ trên bill bạn ứng. Ai trả tiền mặt thì bấm Đã nhận tiền.',
   bills: 'Bill mới chỉ có hiệu lực sau khi được duyệt.',
   mine: 'Mọi bill bạn đã tạo, ở mọi trạng thái.',
-  refunds: 'Thành viên đã ứng tiền cho CLB, chờ quỹ hoàn lại.',
+  refunds: '',
   others: 'Chỉ để theo dõi: tiền vào tài khoản người ứng nên chỉ họ duyệt được.',
 };
 

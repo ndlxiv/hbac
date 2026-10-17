@@ -1,5 +1,5 @@
 import { ERROR_MESSAGES, errorCodeOf, friendlyError, isEmail } from '@hbac/contract';
-import { Eye, EyeOff, KeyRound, Loader2, LogIn, Lock, Mail } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Loader2, Mail } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getApi } from '../../api';
@@ -194,13 +194,13 @@ export function LoginScreen() {
           <circle cx="280" cy="280" r="205" className="fill-brand-600/35" />
           <circle cx="280" cy="280" r="130" className="fill-brand-400/35" />
         </svg>
-        <div className="relative max-w-md">
+        <div className="relative max-w-[17rem] xl:max-w-sm">
           <p className="text-4xl font-extrabold leading-tight tracking-tight">Khu thành viên của CLB HBAC</p>
           <p className="mt-4 text-base leading-relaxed text-slate-300">Bill và tiền chung, công việc, sự kiện, thông báo của CLB ở một chỗ.</p>
         </div>
         <p className="relative text-xs text-slate-400">
-          © {new Date().getFullYear()} HUST Business Analytics Club ·{' '}
-          <Link to={publicPaths.home} className="text-slate-300 underline-offset-2 hover:underline">Về trang chủ</Link>
+          © {new Date().getFullYear()} CLB HBAC ·{' '}
+          <Link to={publicPaths.home} className="text-slate-300 underline underline-offset-2">Về trang chủ</Link>
         </p>
       </section>
       <div className="flex items-center justify-center p-4 sm:p-8">
@@ -230,7 +230,6 @@ export function LoginScreen() {
             <div>
               <label htmlFor="login-email" className={ui.label}>Email</label>
               <div className="relative">
-                <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                 <input
                   id="login-email"
                   name="email"
@@ -241,14 +240,26 @@ export function LoginScreen() {
                   onChange={(e) => setEmail(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && void doLogin()}
                   placeholder="email@hbac.hust"
-                  className={`${FIELD} pl-9`}
+                  className={FIELD}
                 />
               </div>
             </div>
             <div>
-              <label htmlFor="login-password" className={ui.label}>Mật khẩu</label>
+              {/* "Quên mật khẩu?" at the right of its label, as drawn (Plan BF). */}
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="login-password" className={ui.label}>Mật khẩu</label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('forgot');
+                    setStep(1);
+                  }}
+                  className="-my-2 mb-1 py-2 text-xs font-semibold text-brand-700 hover:underline dark:text-brand-400"
+                >
+                  Quên mật khẩu?
+                </button>
+              </div>
               <div className="relative">
-                <Lock size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                 <input
                   id="login-password"
                   name="password"
@@ -258,7 +269,7 @@ export function LoginScreen() {
                   onChange={(e) => setPassword(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && void doLogin()}
                   placeholder="Mật khẩu"
-                  className={`${FIELD} pl-9 pr-10`}
+                  className={`${FIELD} pr-10`}
                 />
                 <button
                   type="button"
@@ -270,23 +281,12 @@ export function LoginScreen() {
                   {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
-              <div className="mt-1.5 text-right">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('forgot');
-                    setStep(1);
-                  }}
-                  className="-my-2 py-2 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-400"
-                >
-                  Quên mật khẩu?
-                </button>
-              </div>
             </div>
             {check}
             <button onClick={() => void doLogin()} disabled={busy || !human} className={PRIMARY_BTN}>
-              {busy ? <Loader2 size={18} className="animate-spin" /> : <LogIn size={18} />} Đăng nhập
+              {busy && <Loader2 size={18} className="animate-spin" aria-hidden />} Đăng nhập
             </button>
+            <p className="text-center text-sm text-slate-600 dark:text-slate-300">Chưa có tài khoản? CLB sẽ gửi lời mời qua email khi bạn vào gen.</p>
           </div>
         )}
 

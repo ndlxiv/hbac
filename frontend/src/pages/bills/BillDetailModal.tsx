@@ -10,6 +10,7 @@ import { BillReceipts } from './Receipts';
 import * as ui from '../../components/ui/styles';
 import { Avatar } from '../../components/ui/Avatar';
 import { useModal } from '../../hooks/use-modal';
+import { MoreMenu } from '../../components/ui/MoreMenu';
 import { dayVN } from '../../lib/format';
 
 const STATUS_CHIP: Record<string, { label: string; cls: string }> = {
@@ -27,9 +28,9 @@ const REIMBURSE_CHIP: Record<string, { label: string; cls: string }> = {
 };
 
 const PAID_CHIP: Record<PaidStatus, { label: string; cls: string }> = {
-  PAID: { label: 'Đã trả', cls: 'text-emerald-700 dark:text-emerald-400' },
-  PENDING: { label: 'Chờ duyệt', cls: 'text-amber-700 dark:text-amber-400' },
-  UNPAID: { label: 'Chưa trả', cls: 'text-slate-500 dark:text-slate-400' },
+  PAID: { label: 'Đã trả', cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
+  PENDING: { label: 'Chờ duyệt', cls: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
+  UNPAID: { label: 'Chưa trả', cls: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
 };
 
 const FIELD = ui.field;
@@ -160,30 +161,36 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
     }
   };
 
+  const unpaid = bill ? bill.splits.filter((x) => x.paidStatus === 'UNPAID').length : 0;
   const chip = bill ? ((bill.kind === 'reimburse' ? REIMBURSE_CHIP[bill.status] : undefined) ?? STATUS_CHIP[bill.status] ?? STATUS_CHIP.OPEN) : null;
 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/50 backdrop-blur-sm" onClick={onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Bill #${billId}`} className="modal-in relative flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Bill #${billId}`} className="modal-in relative flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:max-w-2xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
         <div className="flex items-start justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+          {/* As drawn (Plan BF): the number and its state, what it was, who paid and who wrote it. */}
           <div className="min-w-0">
-            <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Bill #{billId}</h3>
-            {bill && (
-              <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                <span className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase ${chip!.cls}`}>
-                  {chip!.label}
+            <h3 className="flex flex-wrap items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100">
+              Bill #{billId}
+              {bill && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${chip!.cls}`}>{chip!.label}</span>}
+              {bill?.kind === 'reimburse' && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+                  <HandCoins size={12} aria-hidden /> Hoàn ứng
                 </span>
-                {bill.kind === 'reimburse' && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold uppercase text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
-                    <HandCoins size={11} /> Hoàn ứng
-                  </span>
-                )}
-                <span>Người ứng: {bill.payerName}</span>
-                <span>· Người tạo: {bill.createdByName}</span>
-              </p>
+              )}
+            </h3>
+            {bill && (
+              <>
+                <p className="mt-0.5 text-sm text-slate-700 dark:text-slate-200">{bill.description}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Người ứng: {bill.payerName} · Người tạo: {bill.createdByName}</p>
+              </>
             )}
           </div>
+          {bill?.canCancel && !editing && (
+            // Cancelling is apart from the everyday actions, in the ⋯ menu (as drawn).
+            <MoreMenu label="Thao tác khác với bill" items={[{ label: 'Huỷ bill', icon: Ban, danger: true, disabled: cancel.isPending, onClick: () => void handleCancel() }]} />
+          )}
           <button
             onClick={onClose}
             aria-label="Đóng"
@@ -266,13 +273,8 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
             </div>
           ) : (
             <>
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{bill.description}</p>
-              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                {dayVN(bill.date)} · <span className="font-bold text-brand-700 dark:text-brand-400">{money(bill.total)}</span>
-              </p>
-
               {bill.tag && (
-                <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
+                <p className="mb-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
                   <Tag size={12} /> {bill.tag.kind === 'event' ? 'Sự kiện' : 'Dự án'}: {bill.tag.name}
                 </p>
               )}
@@ -342,12 +344,12 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                         <td className="px-3 py-2 text-slate-700 dark:text-slate-200">
                           <span className="flex items-center gap-2">
                             <Avatar name={s.memberName} url={avatarOf(s.memberId)} className="h-6 w-6 text-xs" />
-                            <span className="min-w-0">{s.memberName}</span>
+                            <span className="min-w-0">{s.memberName}{s.memberId === bill.payerId ? ' (người ứng)' : ''}</span>
                           </span>
                         </td>
                         <td className="whitespace-nowrap px-3 py-2 text-right text-slate-700 dark:text-slate-200">{money(s.amount)}</td>
-                        <td className={`whitespace-nowrap px-3 py-2 text-right text-xs font-bold ${PAID_CHIP[s.paidStatus].cls}`}>
-                          {PAID_CHIP[s.paidStatus].label}
+                        <td className="whitespace-nowrap px-3 py-2 text-right">
+                          <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${PAID_CHIP[s.paidStatus].cls}`}>{PAID_CHIP[s.paidStatus].label}</span>
                         </td>
                       </tr>
                     ))}
@@ -371,73 +373,43 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
           )}
         </div>
 
-        {/* Mail by hand, on the bill itself (Plan Y): approvers, or the payer reminding once a day. */}
-        {bill && !editing && (bill.canRemind || bill.canResend) && (
-          <div className="space-y-2 border-t border-slate-100 px-5 py-3 dark:border-navy-700" data-testid="bill-mail">
-            <div className="flex flex-wrap gap-2">
-              {bill.canRemind && (
-                <button type="button" onClick={() => void sendMail('REMIND_UNPAID')} disabled={Boolean(bill.remindBlocked) || mail.isPending} className={`${ui.button.secondarySm} flex-1`}>
-                  {mail.isPending && mail.variables?.action === 'REMIND_UNPAID' ? <Loader2 size={15} className="animate-spin" /> : <Bell size={15} />} Nhắc người chưa trả
-                </button>
-              )}
-              {bill.canResend && (
-                <button type="button" onClick={() => void sendMail('RESEND_ALL')} disabled={mail.isPending} className={`${ui.button.secondarySm} flex-1`}>
-                  {mail.isPending && mail.variables?.action === 'RESEND_ALL' ? <Loader2 size={15} className="animate-spin" /> : <Mail size={15} />} Gửi lại thông báo
-                </button>
-              )}
-            </div>
-            {bill.remindBlocked && <p className="text-xs text-slate-500 dark:text-slate-400">{bill.remindBlocked}</p>}
+        {/* The foot, as drawn (Plan BF): Sửa at the left; the mail by hand (Plan Y: approvers, or the
+            payer reminding once a day) and paying back at the right, reminding first. */}
+        {bill && editing && (
+          <div className="flex gap-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700">
+            <button onClick={() => setEditing(false)} className={`${ui.button.secondary} flex-1`}>Huỷ sửa</button>
+            <button onClick={() => void handleSave()} disabled={update.isPending} className={`${ui.button.primary} flex-1`}>
+              {update.isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu
+            </button>
           </div>
         )}
-
-        {bill && (bill.canEditBasics || bill.canCancel || bill.canMarkReimbursed) && (
-          <div className="flex gap-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700">
-            {editing ? (
-              <>
-                <button
-                  onClick={() => setEditing(false)}
-                  className="flex-1 rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200"
-                >
-                  Huỷ sửa
+        {bill && !editing && (bill.canEditBasics || bill.canMarkReimbursed || bill.canRemind || bill.canResend) && (
+          <div className="space-y-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700" data-testid="bill-mail">
+            {bill.remindBlocked && <p className="text-xs text-slate-500 dark:text-slate-400">{bill.remindBlocked}</p>}
+            <div className="flex flex-wrap items-center gap-2">
+              {bill.canEditBasics && (
+                <button onClick={() => setEditing(true)} className={ui.button.secondary}>
+                  <Pencil size={16} aria-hidden /> Sửa
                 </button>
-                <button
-                  onClick={() => void handleSave()}
-                  disabled={update.isPending}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800 disabled:opacity-60"
-                >
-                  {update.isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu
-                </button>
-              </>
-            ) : (
-              <>
-                {bill.canCancel && (
-                  <button
-                    onClick={() => void handleCancel()}
-                    disabled={cancel.isPending}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-100 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-200 disabled:opacity-60 dark:bg-rose-500/15 dark:text-rose-300"
-                  >
-                    {cancel.isPending ? <Loader2 size={16} className="animate-spin" /> : <Ban size={16} />} Huỷ bill
+              )}
+              <span className="ml-auto flex flex-wrap justify-end gap-2">
+                {bill.canResend && (
+                  <button type="button" onClick={() => void sendMail('RESEND_ALL')} disabled={mail.isPending} className={ui.button.secondary}>
+                    {mail.isPending && mail.variables?.action === 'RESEND_ALL' ? <Loader2 size={16} className="animate-spin" /> : <Mail size={16} aria-hidden />} Gửi lại thông báo
+                  </button>
+                )}
+                {bill.canRemind && (
+                  <button type="button" onClick={() => void sendMail('REMIND_UNPAID')} disabled={Boolean(bill.remindBlocked) || mail.isPending || unpaid === 0} className={ui.button.primary}>
+                    {mail.isPending && mail.variables?.action === 'REMIND_UNPAID' ? <Loader2 size={16} className="animate-spin" /> : <Bell size={16} aria-hidden />} {unpaid > 0 ? `Nhắc ${unpaid} người chưa trả` : 'Nhắc người chưa trả'}
                   </button>
                 )}
                 {bill.canMarkReimbursed && (
-                  <button
-                    onClick={() => void markReimbursed()}
-                    disabled={reimbursed.isPending}
-                    className={`${ui.button.success} flex-1`}
-                  >
-                    {reimbursed.isPending ? <Loader2 size={16} className="animate-spin" /> : <HandCoins size={16} />} Đã hoàn tiền
+                  <button onClick={() => void markReimbursed()} disabled={reimbursed.isPending} className={ui.button.success}>
+                    {reimbursed.isPending ? <Loader2 size={16} className="animate-spin" /> : <HandCoins size={16} aria-hidden />} Đã hoàn tiền
                   </button>
                 )}
-                {bill.canEditBasics && (
-                  <button
-                    onClick={() => setEditing(true)}
-                    className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800"
-                  >
-                    <Pencil size={16} /> Sửa
-                  </button>
-                )}
-              </>
-            )}
+              </span>
+            </div>
           </div>
         )}
       </div>
