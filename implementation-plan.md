@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan BJ:** Thiết kế lại màn Cài đặt của quản trị theo cùng ngôn ngữ với hộp Cài đặt tài khoản: cột mục có biểu tượng, mỗi mục một tiêu đề và một dòng mô tả, các cài đặt là dòng nhãn bên trái và ô bên phải trong thẻ, thanh lưu ở chân thẻ; bảng Thành viên và danh sách Vai trò gọn hơn (yêu cầu 18/10/2026, CHỜ DUYỆT bản xem trước)
+- **Plan BJ:** Thiết kế lại màn Cài đặt của quản trị theo cùng ngôn ngữ với hộp Cài đặt tài khoản: cột mục có biểu tượng, mỗi mục một tiêu đề và một dòng mô tả, các cài đặt là dòng nhãn bên trái và ô bên phải trong thẻ, thanh lưu ở chân thẻ; bảng Thành viên và danh sách Vai trò gọn hơn; vào Cài đặt thì thanh bên tự thu lại (yêu cầu 18/10/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/admin-settings`, lên staging)
 - **Plan BI:** Cài đặt tài khoản thành hộp bật lên kiểu Cài đặt của Claude: cột mục (Hồ sơ, Ngân hàng nhận tiền, Mật khẩu và đăng nhập, Giao diện) bên trái, mỗi dòng nhãn và mô tả bên trái, điều khiển bên phải; điện thoại là danh sách rồi từng mục (yêu cầu 18/10/2026, ĐÃ DUYỆT cả mục Giao diện có Theo máy, ĐÃ LÀM cả 3 mục, nhánh `feat/account-dialog`, lên staging)
 - **Plan BH:** Bỏ dấu chấm giữa (·) và gạch dài (—) trên toàn bộ UI, mail và nhật ký; thêm test chặn (yêu cầu 18/10/2026, luật đã ghi vào `ui-conventions.md`, ĐÃ DUYỆT tiêu đề tab "Duyệt | HBAC Hub", ĐÃ LÀM, nhánh `feat/no-middot`, lên staging)
 - **Plan BG:** Màn đăng nhập chuyên nghiệp hơn: nửa trái là cá heo 3D dựng từ hình logo CLB bơi dưới nước, một con lớn vọt lên vòng cung, dựng bằng Remotion và xuất video vòng lặp; form gọn, rõ trạng thái; điện thoại có dải đầu riêng (yêu cầu 18/10/2026, ĐÃ DUYỆT "code y hệt design", ĐÃ LÀM cả 3 mục, nhánh `feat/login-motion`, lên staging)
@@ -69,7 +69,7 @@
 ---
 
 
-# Plan BJ: Màn Cài đặt của quản trị (CHỜ DUYỆT)
+# Plan BJ: Màn Cài đặt của quản trị (ĐÃ LÀM)
 
 Anh yêu cầu 18/10/2026: "redesign lại màn hình cài đặt của quản trị", sau hộp Cài đặt tài khoản. Bản
 xem trước: artifact "Cài đặt quản trị" (5 khung: Thông tin chung, Email, Thành viên, Vai trò ở chế độ
@@ -105,9 +105,16 @@ tối, điện thoại).
 3. Thành viên và Vai trò như bản xem trước; Ban theo cùng kiểu danh sách.
 4. Điện thoại, chế độ tối, kiểm (axe, CLS, 360 → 1920), lên staging.
 
-## Cần anh chốt
+## Đã làm (18/10/2026, anh duyệt UI và thêm: vào Cài đặt thì thanh bên tự thu lại)
 
-- Bố cục trong bản xem trước.
+- `bf39dea` thanh bên thu lại trên Cài đặt ở mọi khổ (bấm mở thì chỉ giữ cho Cài đặt); `9826de5` khung
+  trang, `SettingsCard`, `SettingsRow`, `SaveBar`, Thông tin chung; `acf79d5` Email, Google Sheets, Ngân
+  hàng; commit sau đó: Thành viên, Vai trò và quyền, Ban.
+- Khác bản xem trước: Email chưa cấu hình thì thẻ tình trạng màu hổ phách và nói "Điền tài khoản gửi bên
+  dưới, lưu rồi gửi thử một mail."; Ngân hàng không xoá được khi đang có người dùng thì báo lý do khi bấm;
+  vai trò còn hiện mô tả của nó; Ban xếp lại thứ tự bằng menu ⋯ (Đưa lên, Đưa xuống).
+- Kiểm ở máy: axe sạch trên 8 mục, sáng và tối, 1440 và 390 px; CLS dưới 0,1 (cao nhất Ban trên điện
+  thoại 0,087); không tràn ngang; thanh bên 64 px ở 1440.
 
 ---
 
