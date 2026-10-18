@@ -2,14 +2,13 @@ import { friendlyError } from '@hbac/contract';
 import { ChevronLeft, ChevronRight, Loader2, Save } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { SectionHead } from './settings-actions';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
 import { TextField } from '../../components/ui/TextField';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useInvalidateAppData } from '../../services/queries';
-import { AccountSettings } from './AccountSettings';
 import { BanksPanel } from './BanksPanel';
 import { MailSettingsPanel } from './MailSettingsPanel';
 import { MembersPanel } from './MembersPanel';
@@ -47,10 +46,14 @@ export function SettingsTab() {
   const groups = visibleGroups(can);
   const single = groups.flatMap((g) => g.sections).length === 1;
   const open = openSection(params.get('tab'), groups, wide);
-  const href = (k: SettingsKey) => (k === 'account' ? paths.settings : `${paths.settings}?tab=${k}`);
+  const href = (k: SettingsKey) => `${paths.settings}?tab=${k}`;
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [about, setAbout] = useState<string | null>(null);
   const head = useMemo(() => ({ slot, setAbout }), [slot]);
+
+  // A member's own account is the dialog now (Plan BI): the old address, and Cài đặt for someone with
+  // no club section, open it over Cá nhân.
+  if (params.get('tab') === 'account' || groups.length === 0) return <Navigate to={`${paths.portal}?settings=profile`} replace />;
 
   // A phone with no section asked for: the list, nothing else.
   if (!open) {
@@ -65,7 +68,7 @@ export function SettingsTab() {
               {g.sections.map((s) => {
                 return (
                   <li key={s.key}>
-                    <Link to={href(s.key) === paths.settings ? `${paths.settings}?tab=account` : href(s.key)} className={`${itemBase} min-h-14 w-full rounded-none px-4 py-3 hover:bg-slate-50 dark:hover:bg-navy-700/50`}>
+                    <Link to={href(s.key)} className={`${itemBase} min-h-14 w-full rounded-none px-4 py-3 hover:bg-slate-50 dark:hover:bg-navy-700/50`}>
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-bold text-slate-800 dark:text-slate-100">{s.label}</span>
                         <span className="block text-xs text-slate-500 dark:text-slate-400">{s.hint}</span>
@@ -143,7 +146,6 @@ export function SettingsTab() {
         </div>
 
         <SectionHead.Provider value={head}>
-        {open.key === 'account' && <AccountSettings banks={appData?.banks ?? []} />}
         {open.key === 'system' && <SystemTab />}
         {open.key === 'email' && <MailSettingsPanel />}
         {open.key === 'google' && (

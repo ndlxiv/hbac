@@ -57,7 +57,7 @@ deploy nếu vượt:
 
 | | Giới hạn |
 |---|---|
-| JS + CSS trang đầu (gzip) | 143 KB |
+| JS + CSS trang đầu (gzip) | 144 KB |
 | Mỗi chunk tải lười (gzip) | 40 KB |
 | Chunk `charts` / `markdown` | 115 / 40 KB |
 | Mỗi file trong `public/logo` | 120 KB |
@@ -93,6 +93,11 @@ trình duyệt, link bỏ qua menu, vùng thông báo đọc được. CSS thêm
 sau, nhưng class Tailwind của bố cục mới (lưới hai cột, thanh bước, dải tóm tắt) vào chung file
 CSS mà mọi trang đều tải, cùng nút xác nhận thông báo và số đếm ở thanh bên. Còn ba đợt màn
 nữa, nên chừa 2 KB thay vì nâng từng lần; đợt nào vượt thì xem lại class trước khi nâng tiếp.
+
+18/10/2026: nâng từ 143 lên 144 KB (Plan BI, Cài đặt tài khoản thành hộp bật lên). Trang đầu từ
+142,7 lên 143,3 KB: chế độ màu "Theo máy" (nhớ lựa chọn, theo máy đổi sáng tối) và việc mở hộp từ
+menu ảnh đại diện ở mọi màn. Chính hộp là một phần tải riêng (6,3 KB), chỉ tải khi mở. Trước đó đã
+bỏ bảng mục cài đặt khỏi trang đầu (bảng đường dẫn chỉ giữ danh sách quyền).
 
 ## Quy tắc khi thêm tính năng
 
