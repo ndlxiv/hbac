@@ -18,6 +18,15 @@ describe('sidebar: automatic', () => {
     expect(autoCollapsed(1919, '/tasks')).toBe(true);
     expect(autoCollapsed(1920, '/tasks')).toBe(false);
   });
+  it('folds on Cài đặt at every width, since it has its own column of sections', () => {
+    expect(autoCollapsed(1366, '/settings')).toBe(true);
+    expect(autoCollapsed(2560, '/settings')).toBe(true);
+    expect(autoCollapsed(2560, '/portal')).toBe(false);
+    // A choice made there stays there.
+    const o = { [situationOf(1920, '/settings')]: false };
+    expect(collapsedFor(1920, '/settings', o)).toBe(false);
+    expect(collapsedFor(1920, '/portal', { [situationOf(1920, '/settings')]: true })).toBe(false);
+  });
 });
 
 describe('sidebar: a click wins where it was made, and only there', () => {

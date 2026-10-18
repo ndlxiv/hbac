@@ -7,6 +7,8 @@ import { useCallback, useEffect, useState } from 'react';
  * - the task board wants the room: icons only there below 1920px (Plan AQ 1b:
  *   1536 and 1680 are common 16:9 and 16:10 laptops, where the full menu took
  *   a seventh of the board);
+ * - Cài đặt has its own column of sections: icons only there at every width
+ *   (Plan BJ, asked 18/10/2026), so two menus never stand side by side;
  * - a click on the toggle wins, but only in the situation it was made in
  *   (same width band, board or not): move to another and it is automatic again.
  */
@@ -15,14 +17,16 @@ export type Band = 'narrow' | 'mid' | 'wide' | 'huge';
 
 export const bandOf = (width: number): Band => (width < 1280 ? 'narrow' : width < 1536 ? 'mid' : width < 1920 ? 'wide' : 'huge');
 
-const isBoard = (path: string) => path === '/tasks' || path.startsWith('/tasks/');
+const under = (path: string, root: string) => path === root || path.startsWith(`${root}/`);
+const kindOf = (path: string) => (under(path, '/tasks') ? 'board' : under(path, '/settings') ? 'settings' : 'page');
 
-/** Where a choice applies: the width band, and whether this is the board. */
-export const situationOf = (width: number, path: string) => `${bandOf(width)}:${isBoard(path) ? 'board' : 'page'}`;
+/** Where a choice applies: the width band, and the kind of page (the board, Cài đặt, any other). */
+export const situationOf = (width: number, path: string) => `${bandOf(width)}:${kindOf(path)}`;
 
 export function autoCollapsed(width: number, path: string): boolean {
   const band = bandOf(width);
-  return band === 'narrow' || (band !== 'huge' && isBoard(path));
+  const kind = kindOf(path);
+  return band === 'narrow' || kind === 'settings' || (band !== 'huge' && kind === 'board');
 }
 
 export type Overrides = Record<string, boolean>;
