@@ -236,7 +236,7 @@ export async function updateBill(
     await env.DB.prepare('UPDATE bills SET description = ?, bill_date = ?, total_amount = ?, status = ? WHERE id = ?')
       .bind(description, date, total, status, billId)
       .run();
-    await logEvent(env.DB, 'INFO', 'UPDATE_REIMBURSE', `#${billId} ${before} → "${description}" ${total} ${date}${status !== bill.status ? ' · chờ duyệt lại' : ''}`, actor.fullName);
+    await logEvent(env.DB, 'INFO', 'UPDATE_REIMBURSE', `#${billId} ${before} → "${description}" ${total} ${date}${status !== bill.status ? ', chờ duyệt lại' : ''}`, actor.fullName);
     if (status !== bill.status) await billPendingApproval(env, billId);
     return { success: true };
   }
@@ -309,7 +309,7 @@ export async function updateBill(
     env.DB,
     'INFO',
     'UPDATE_BILL',
-    `#${billId} ${before} → "${description}" ${total} ${date} (${memberIds.length} người)${status !== bill.status ? ' · chờ duyệt lại' : ''}`,
+    `#${billId} ${before} → "${description}" ${total} ${date} (${memberIds.length} người)${status !== bill.status ? ', chờ duyệt lại' : ''}`,
     actor.fullName,
   );
   await billChanged(env, billId, actor.memberId, wasLive);
@@ -344,7 +344,7 @@ export async function cancelBill(
     env.DB,
     'WARN',
     'CANCEL_BILL',
-    `#${billId} "${bill.description}" ${bill.total_amount} · ${splits.length} người · lý do: ${text}`,
+    `#${billId} "${bill.description}" ${bill.total_amount}, ${splits.length} người, lý do: ${text}`,
     actor.fullName,
   );
   await billCancelled(env, billId, text, actor.memberId, bill.status !== 'PENDING_APPROVAL');

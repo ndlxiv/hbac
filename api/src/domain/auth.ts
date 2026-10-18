@@ -90,7 +90,7 @@ export async function login(env: Env, email: string, password: string): Promise<
     if (row && !row.password_hash) throw new AppError('NO_PASSWORD_SET', 401, email);
     // The email is the point of this log line: five of these for one address
     // is someone guessing, five for five addresses is someone scanning.
-    throw unauthorized('LOGIN_FAILED', `attempt ${attempts + 1}/${AUTH.LOGIN_MAX_ATTEMPTS} · ${email}`);
+    throw unauthorized('LOGIN_FAILED', `attempt ${attempts + 1}/${AUTH.LOGIN_MAX_ATTEMPTS}, ${email}`);
   }
 
   if (row.active !== 1) throw unauthorized('ACCOUNT_INACTIVE', email);

@@ -8,9 +8,9 @@ import { AppError, badRequest, forbidden, tooManyRequests, unauthorized } from '
  */
 describe('AppError', () => {
   it('carries a code the client may see and a context it may not', () => {
-    const e = new AppError('LOGIN_FAILED', 401, 'attempt 3/5 · a@b.c');
+    const e = new AppError('LOGIN_FAILED', 401, 'attempt 3/5, a@b.c');
     expect(e.code).toBe('LOGIN_FAILED');
-    expect(e.context).toBe('attempt 3/5 · a@b.c');
+    expect(e.context).toBe('attempt 3/5, a@b.c');
     // The message the client receives is the code alone — context never joins it.
     expect(e.message).toBe('LOGIN_FAILED');
   });

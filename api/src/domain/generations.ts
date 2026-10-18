@@ -469,6 +469,6 @@ export async function saveHandoverNote(env: Env, me: Me, roleId: number, content
     )
     .bind(roleId, current.id, content, Number(me.memberId))
     .run();
-  await logEvent(env.DB, 'INFO', 'HANDOVER_NOTE', `${role.name} · ${current.name} (${content.length} ký tự)`, me.fullName);
+  await logEvent(env.DB, 'INFO', 'HANDOVER_NOTE', `${role.name}, ${current.name} (${content.length} ký tự)`, me.fullName);
   return getHandoverNotes(env, me, roleId);
 }
