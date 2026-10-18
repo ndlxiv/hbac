@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan BG:** Màn đăng nhập chuyên nghiệp hơn: nửa trái là đoạn chuyển động dựng bằng Remotion (biểu đồ tự vẽ, thẻ bill / điểm danh / công việc nổi lên, logo cá heo), xuất video vòng lặp; form gọn, rõ trạng thái; điện thoại có dải đầu riêng (yêu cầu 18/10/2026, CHỜ DUYỆT)
 - **Plan BF:** Khu thành viên y hệt canvas: soát 38 khung canvas đặt cạnh màn thật cùng khổ, sửa mọi chỗ lệch (khung, hộp xác nhận, từng màn, chữ trên màn), thêm phần dữ liệu canvas cần (yêu cầu 17/10/2026, ĐÃ LÀM, lên staging)
 - **Plan BE:** Chuẩn hoá cách dùng từ trên nút và màn hình: bảng thuật ngữ, nhãn trạng thái một nguồn, tiền và ngày một kiểu, nút gọi đúng việc, lỗi nói lý do, test chặn từ cũ; thay Plan AH (yêu cầu 17/10/2026, CHỜ DUYỆT)
 - **Plan BD:** Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế của bản tham khảo anh gửi (canvas "eDiploma: Thiết kế lại giao diện") và các phong cách quản trị chuyên nghiệp: một bộ màu, chữ, khoảng cách, thành phần dùng chung; khung app; từng màn; các trạng thái đăng nhập, đang tải, lỗi, rỗng; gộp Plan BC và BB (yêu cầu 17/10/2026, ĐÃ LÀM cả 4 đợt theo canvas đã duyệt, nhánh `feat/bd-redesign`, lên staging; chờ anh duyệt production)
@@ -64,6 +65,67 @@
 
 ---
 
+
+# Plan BG: Màn đăng nhập chuyên nghiệp hơn, có chuyển động (CHỜ DUYỆT)
+
+Anh yêu cầu 18/10/2026: "Thiết kế lại màn hình đăng nhập chuyên nghiệp hơn (thử dùng Claude Motion
+và Remotion)". Bản xem trước để duyệt: artifact "Đăng nhập HBAC Hub" (link trong tin nhắn).
+
+## Hai công cụ, làm được gì ở đây
+
+- **Remotion** (dựng video bằng React, mã nguồn mở): em dùng được ngay. Đoạn chuyển động được viết
+  bằng React trong `tools/motion/` (thư mục riêng, có `package.json` riêng, **không** nằm trong
+  workspaces nên `npm ci` của dự án không kéo thêm gì), render ra file video đặt ở
+  `frontend/public/motion/`. Trình duyệt chỉ tải một file video, không tải Remotion.
+  Giấy phép: miễn phí cho cá nhân và tổ chức phi lợi nhuận, CLB thuộc diện này.
+- **Claude Motion** (trong Claude Design trên claude.ai): từ phiên làm việc này em không điều khiển
+  được, chỉ nhận được file MP4 nó xuất ra. Nếu anh dựng một đoạn trong Claude Motion và gửi file,
+  em đặt vào đúng chỗ của đoạn Remotion (cùng khung, cùng cách tải), không phải sửa gì thêm.
+
+## Thiết kế
+
+1. **Nửa trái (từ lg):** nền navy, đoạn video 10 giây lặp liền, không tiếng:
+   - quầng sáng xanh trôi chậm, lưới chấm mờ;
+   - một đường biểu đồ tự vẽ và vài cột dâng lên (CLB phân tích kinh doanh);
+   - ba thẻ kính mờ lần lượt nổi lên rồi lặn: "Đã duyệt khoản 100.000đ", "Đã điểm danh · Họp CLB",
+     "Xong việc · Poster HBAAC" (đúng chức năng của app, số liệu mẫu, không tên người thật);
+   - logo cá heo của CLB ở góc.
+   Chữ nằm trên video bằng HTML (đọc được, sắc nét, đổi được không cần render lại): tiêu đề, một
+   câu giới thiệu, ba ý (Tiền chung và quỹ, Công việc và sự kiện, Thông báo tức thì), dòng cuối.
+2. **Form (nửa phải):** logo nhỏ, "Đăng nhập vào HBAC Hub", câu phụ; email, mật khẩu (nút hiện/ẩn,
+   "Quên mật khẩu?" cạnh nhãn); ô Turnstile; nút chính cao 48 px, trạng thái đang đăng nhập;
+   lỗi hiện ngay trong form (`role="alert"`) chứ không chỉ ở thông báo góc; dòng "Chưa có tài
+   khoản?"; chân trang (bản quyền, Về trang chủ). Form hiện lên nhẹ (mờ dần, dịch 8 px).
+   Quên mật khẩu và Đặt mật khẩu mới dùng cùng khung.
+3. **Điện thoại và máy tính bảng:** không tải video; dải navy đầu trang có logo và quầng sáng (CSS,
+   rất nhẹ), form trong thẻ trắng nổi lên trên dải.
+4. **Chế độ tối:** nửa trái luôn navy; form theo chế độ.
+
+## Ranh giới
+
+- Video chỉ tải từ lg, sau khi form đã hiện (`preload="none"` rồi phát), có ảnh poster (lấy từ chính
+  khung hình của Remotion) hiện ngay; WebM khoảng 500 KB, MP4 cho Safari cũ.
+- `prefers-reduced-motion`: chỉ hiện poster, không phát. Ẩn tab thì dừng phát.
+- Video `aria-hidden`, không có chữ quan trọng nào nằm trong video.
+- CSP đã cho `media-src` từ chính site (kiểm tra lại, thêm nếu thiếu); không gọi dịch vụ ngoài.
+- Không đổi logic đăng nhập, Turnstile, đặt lại mật khẩu; các bộ kiểm tra đăng nhập hiện có phải qua.
+- Kiểm tra: tương phản chữ trên video (có lớp phủ tối), axe, CLS, 320 → 1920 px, chế độ tối, ngân sách
+  dung lượng (trang chính không đổi vì màn đăng nhập tải riêng).
+
+## Làm gì (mỗi mục một commit)
+
+1. `tools/motion/`: dự án Remotion, đoạn `LoginLoop` (10 s, 30 fps, 1080×1350), lệnh render ra
+   WebM, MP4 và poster WebP; README cách sửa và render lại.
+2. Màn đăng nhập theo thiết kế (máy tính, điện thoại, tối), video và poster, tôn trọng giảm chuyển động.
+3. Kiểm tra (bộ đăng nhập, axe, CLS, các khổ), tài liệu, lên staging.
+
+## Cần anh chốt
+
+- Hướng thiết kế trong bản xem trước (bố cục, câu chữ, ba thẻ).
+- Có muốn dùng Claude Motion không: nếu có, anh dựng đoạn video trên claude.ai và gửi em file MP4;
+  nếu không, em dùng đoạn Remotion.
+
+---
 
 # Plan BF: Khu thành viên y hệt canvas (ĐÃ LÀM)
 
