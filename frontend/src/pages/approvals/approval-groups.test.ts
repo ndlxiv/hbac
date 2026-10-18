@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claimedWhen, groupByBill, matchShares } from './approval-groups';
+import { claimedWhen, groupByBill, matchShares, mostBillsOnAPage, pageGroups, sharesOf } from './approval-groups';
 
 const row = (billId: number, memberName: string, amount: number, description = `Bill ${billId}`) => ({
   billId, memberId: memberName, memberName, description, amount,
@@ -54,5 +54,36 @@ describe('claimedWhen', () => {
   });
   it('says nothing without a time', () => {
     expect(claimedWhen(null, now)).toBe('');
+  });
+});
+
+describe('pageGroups', () => {
+  const r = (billId: number, memberId: string) => ({ billId, memberId, memberName: memberId, description: `Bill ${billId}`, amount: 10 });
+  const groups = groupByBill([r(1, 'a'), r(1, 'b'), r(1, 'c'), r(2, 'd'), r(2, 'e')]);
+  const shares = sharesOf(groups);
+
+  it('pages by share, a bill cut in two shows on both pages, the second marked as continued', () => {
+    const one = pageGroups(shares.slice(0, 2));
+    const two = pageGroups(shares.slice(2, 4));
+    expect(one.map((g) => [g.group.billId, g.rows.map((x) => x.memberId), g.cont])).toEqual([[1, ['a', 'b'], false]]);
+    expect(two.map((g) => [g.group.billId, g.rows.map((x) => x.memberId), g.cont])).toEqual([[1, ['c'], true], [2, ['d'], false]]);
+  });
+
+  it('keeps the whole bill for what acts on all of it', () => {
+    const [g] = pageGroups(shares.slice(2, 3));
+    expect(g!.group.rows).toHaveLength(3);
+    expect(g!.group.total).toBe(30);
+  });
+});
+
+describe('mostBillsOnAPage', () => {
+  const r = (billId: number, memberId: string) => ({ billId, memberId, memberName: memberId, description: `Bill ${billId}`, amount: 10 });
+  const shares = sharesOf(groupByBill([r(1, 'a'), r(1, 'b'), r(1, 'c'), r(2, 'd'), r(3, 'e'), r(3, 'f')]));
+
+  it('counts the bills each page holds and keeps the most', () => {
+    expect(mostBillsOnAPage(shares, 2)).toBe(2); // [1,1] [1,2] [3,3]
+    expect(mostBillsOnAPage(shares, 3)).toBe(2); // [1,1,1] [2,3,3]
+    expect(mostBillsOnAPage(shares, 6)).toBe(3);
+    expect(mostBillsOnAPage([], 5)).toBe(0);
   });
 });

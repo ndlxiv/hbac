@@ -66,6 +66,32 @@ export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; row
   const per = size === 'auto' ? fit.rows : size;
   const win = pageWindow(items.length, parsePage(params.get(keys.page)), per);
 
+  // The tallest page seen at this size, kept as the list's least height: rows that differ in height
+  // (a badge that wraps, a longer note) must not pull the bar up on a shorter page. Starts again with
+  // new rows per page, new filters or a new width, where the rows wrap differently.
+  const [tallest, setTallest] = useState(0);
+  const multi = win.pages > 1;
+  useLayoutEffect(() => {
+    setTallest(0);
+    const el = listRef.current;
+    if (!multi || !el) return;
+    let width = window.innerWidth;
+    const ro = new ResizeObserver(() => {
+      if (window.innerWidth !== width) {
+        width = window.innerWidth;
+        const held = el.style.minHeight;
+        el.style.minHeight = '';
+        const natural = el.offsetHeight;
+        el.style.minHeight = held;
+        setTallest(natural);
+        return;
+      }
+      setTallest((h) => Math.max(h, el.offsetHeight));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [multi, per, fit.rowHeight, String(resetKey)]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const go = useCallback(
     (page: number, nextSize: PageSize | null, push: boolean) => {
       setParams((prev) => new URLSearchParams(writePaging(`?${prev.toString()}`, prefix, page, nextSize)), { replace: !push });
@@ -115,8 +141,8 @@ export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; row
     setPage,
     setSize,
     listRef: listRef as React.MutableRefObject<never>,
-    /** A full page's height while there is more than one page, so the bar under the list stays put. */
-    minHeight: win.pages > 1 ? per * fit.rowHeight : undefined,
+    /** A full page's height, or the tallest page seen, while there is more than one page: the bar under the list stays put. */
+    minHeight: multi ? Math.max(per * fit.rowHeight, tallest) : undefined,
   };
 }
 

@@ -3,6 +3,8 @@ import { ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Tabs } from '../../components/ui/Tabs';
+import { PageBar } from '../../components/ui/PageBar';
+import { usePaged } from '../../hooks/use-paged';
 import { dateBlock, eventWhen, filterEvents, type EventFilter } from './events-list';
 import { useEvents } from '../../services/queries';
 import { EventEditor } from './EventEditor';
@@ -24,6 +26,8 @@ export function EventsPage() {
   const all = events ?? [];
   const list = filterEvents(all, show, now);
   const count = (f: EventFilter) => (isPending ? undefined : filterEvents(all, f, now).length);
+  // Pages (Plan BK): each row carries its own gap below it, so the first row's height is a whole step.
+  const paged = usePaged(list, { id: 'events', rowEstimate: 96, resetKey: show });
 
   return (
     <div className={`${ui.page.manage} space-y-4`}>
@@ -50,12 +54,12 @@ export function EventsPage() {
         </p>
       )}
 
-      <div className="space-y-3">
-        {list.map((e) => {
+      <div ref={paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined}>
+        {paged.rows.map((e) => {
           const d = dateBlock(e.startsAt);
           return (
+            <div key={e.id} className="pb-3">
             <Link
-              key={e.id}
               to={`/events/${e.id}`}
               data-testid="event-row"
               className="flex items-center gap-4 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm transition-colors hover:border-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 sm:px-5 dark:focus-visible:ring-brand-400 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-brand-500/40"
@@ -91,9 +95,12 @@ export function EventsPage() {
               </span>
               <ChevronRight size={16} aria-hidden className="hidden shrink-0 text-slate-400 sm:block" />
             </Link>
+            </div>
           );
         })}
       </div>
+      {/* The rows are cards of their own, so the bar stands under them without a line of its own. */}
+      {!isPending && <PageBar paged={paged} noun="sự kiện" className="!mt-1 !border-t-0 !px-0" />}
 
       {creating && <EventEditor event={null} onClose={() => setCreating(false)} onSaved={(e) => navigate(`/events/${e.id}`)} />}
     </div>

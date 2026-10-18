@@ -15,6 +15,7 @@ import { Avatar } from '../../components/ui/Avatar';
 import { claimedWhen, groupByBill, matchShares } from './approval-groups';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { ReimbursementsPanel } from './ReimbursementsPanel';
+import { PagedCards, PagedShares } from './PagedCards';
 import * as ui from '../../components/ui/styles';
 import { Tabs, type TabItem } from '../../components/ui/Tabs';
 import { dayVN, formatCurrency } from '../../lib/format';
@@ -275,10 +276,12 @@ export function Approvals() {
       <div className="space-y-4" data-testid="approvals-payments">
         {paymentList.length === 0 && <Empty>Không có khoản nào chờ bạn duyệt</Empty>}
         {paymentList.length > 0 && paymentGroups.length === 0 && <Empty>Không có khoản nào khớp</Empty>}
-        {paymentGroups.map((g) => (
+        <PagedShares groups={paymentGroups} id="approvals-payments" prefix="pay" resetKey={q}>
+        {({ group: g, rows, cont }, listRef) => (
           <ShareGroup
-            key={g.billId}
             group={g}
+            cont={cont}
+            listRef={listRef}
             sub={`bạn ứng, ${dayVN(g.rows[0]?.billDate)}`}
             onOpen={() => setOpenBillId(g.billId)}
             onAll={g.rows.length > 1 && bulkBusy === null ? () => void handleGroup(g) : undefined}
@@ -288,7 +291,7 @@ export function Approvals() {
               </button>
             )}
           >
-            {g.rows.map((p) => {
+            {rows.map((p) => {
               const key = `${p.billId}:${p.memberId}`;
               const busy = payBusy === key || bulkBusy === p.billId;
               return (
@@ -326,7 +329,8 @@ export function Approvals() {
               );
             })}
           </ShareGroup>
-        ))}
+        )}
+        </PagedShares>
       </div>
       )}
 
@@ -336,9 +340,10 @@ export function Approvals() {
         <div className="space-y-4" data-testid="approvals-unsettled">
           {unsettledList.length === 0 && <Empty>Không còn ai nợ trên bill của bạn</Empty>}
           {unsettledList.length > 0 && unsettledGroups.length === 0 && <Empty>Không có khoản nào khớp</Empty>}
-          {unsettledGroups.map((g) => (
-            <ShareGroup key={g.billId} group={g} sub="bạn ứng" onOpen={() => setOpenBillId(g.billId)}>
-              {g.rows.map((u) => {
+          <PagedShares groups={unsettledGroups} id="approvals-unsettled" prefix="due" resetKey={q}>
+          {({ group: g, rows, cont }, listRef) => (
+            <ShareGroup group={g} cont={cont} listRef={listRef} sub="bạn ứng" onOpen={() => setOpenBillId(g.billId)}>
+              {rows.map((u) => {
                 const key = `${u.billId}:${u.memberId}`;
                 const busy = settleBusy === key;
                 return (
@@ -367,7 +372,8 @@ export function Approvals() {
                 );
               })}
             </ShareGroup>
-          ))}
+          )}
+          </PagedShares>
         </div>
       )}
 
@@ -375,15 +381,17 @@ export function Approvals() {
         <div className="space-y-4" data-testid="approvals-others">
           {othersPending.length === 0 && <Empty>Không có khoản nào chờ người khác duyệt</Empty>}
           {othersPending.length > 0 && otherGroups.length === 0 && <Empty>Không có khoản nào khớp</Empty>}
-          {otherGroups.map((g) => (
-            <ShareGroup key={g.billId} group={g} sub={`${g.rows[0]?.payerName ?? 'người ứng'} ứng, ${dayVN(g.rows[0]?.billDate)}`} onOpen={() => setOpenBillId(g.billId)}>
-              {g.rows.map((p) => (
+          <PagedShares groups={otherGroups} id="approvals-others" prefix="oth" resetKey={q}>
+          {({ group: g, rows, cont }, listRef) => (
+            <ShareGroup group={g} cont={cont} listRef={listRef} sub={`${g.rows[0]?.payerName ?? 'người ứng'} ứng, ${dayVN(g.rows[0]?.billDate)}`} onOpen={() => setOpenBillId(g.billId)}>
+              {rows.map((p) => (
                 <ShareRowView key={`${p.billId}:${p.memberId}`} name={p.memberName} memberId={p.memberId} amount={p.amount}>
                   <span className={CHIP_WARN}>Chờ duyệt</span>
                 </ShareRowView>
               ))}
             </ShareGroup>
-          ))}
+          )}
+          </PagedShares>
         </div>
       )}
 
@@ -392,13 +400,13 @@ export function Approvals() {
           {billList.length === 0 && (
             <Empty>Không có bill nào chờ duyệt</Empty>
           )}
-          {billList.map((b) => {
+          <PagedCards items={billList} id="approvals-bills" prefix="bills" gap="pb-3" rowEstimate={180} noun="bill" itemKey={(b) => b.billId}>
+          {(b) => {
             const busyA = billBusy === b.billId + ':a';
             const busyR = billBusy === b.billId + ':r';
             const busy = busyA || busyR;
             return (
               <div
-                key={b.billId}
                 className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800"
               >
                 {/* The decision sits beside what it is about, at the card's right, under the amount
@@ -468,7 +476,8 @@ export function Approvals() {
                 </div>
               </div>
             );
-          })}
+          }}
+          </PagedCards>
         </div>
       )}
 
@@ -479,11 +488,11 @@ export function Approvals() {
         {createdList.length === 0 && (
           <Empty>Bạn chưa tạo bill nào</Empty>
         )}
-        {createdList.map((b) => {
+        <PagedCards items={createdList} id="approvals-mine" prefix="mine" gap="pb-3" rowEstimate={80} noun="bill" itemKey={(b) => b.billId}>
+        {(b) => {
           const st = (b.kind === 'reimburse' ? REIMBURSE_BADGE[b.status] : undefined) ?? STATUS_BADGE[b.status] ?? STATUS_BADGE.OPEN;
           return (
             <div
-              key={b.billId}
               role="button"
               tabIndex={0}
               onClick={() => setOpenBillId(Number(b.billId))}
@@ -523,7 +532,8 @@ export function Approvals() {
               )}
             </div>
           );
-        })}
+        }}
+        </PagedCards>
       </div>
       )}
 
@@ -548,8 +558,12 @@ const CHIP_WARN = 'inline-flex items-center whitespace-nowrap rounded-full bg-am
  * in all, an action and a ⋯ menu (the bill itself). A phone has the title and the ⋯ on one line,
  * the count and the total under it, and approving the lot in the menu.
  */
-function ShareGroup({ group, action, sub, onOpen, onAll, children }: {
+function ShareGroup({ group, cont = false, listRef, action, sub, onOpen, onAll, children }: {
   group: { billId: number; description: string; rows: unknown[]; total: number };
+  /** Begun on the page before (Plan BK): the rows here are the rest of it; the count and total stay the bill's. */
+  cont?: boolean;
+  /** The first card's rows on a page: what "Tự động" measures a share row by. */
+  listRef?: React.Ref<HTMLUListElement>;
   action?: React.ReactNode;
   sub?: string;
   onOpen: () => void;
@@ -561,7 +575,10 @@ function ShareGroup({ group, action, sub, onOpen, onAll, children }: {
     <section aria-label={`Bill #${group.billId}: ${group.description}`} className={`${ui.card} !p-0 overflow-hidden`}>
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:items-center sm:px-5 dark:border-navy-700">
         <div className="min-w-0">
-          <h2 className="truncate text-sm font-bold text-slate-800 dark:text-slate-100">{group.description}</h2>
+          <h2 className="truncate text-sm font-bold text-slate-800 dark:text-slate-100">
+            {group.description}
+            {cont && <span className="font-semibold text-slate-500 dark:text-slate-400"> (tiếp)</span>}
+          </h2>
           <p className="flex flex-wrap gap-x-3 text-xs text-slate-500 dark:text-slate-400">
             <span>Bill #{group.billId}</span>
             {sub && <span className="hidden sm:inline">{sub}</span>}
@@ -581,7 +598,7 @@ function ShareGroup({ group, action, sub, onOpen, onAll, children }: {
           <MoreMenu items={[open]} />
         </div>
       </div>
-      <ul className="divide-y divide-slate-100 dark:divide-navy-700">{children}</ul>
+      <ul ref={listRef} className="divide-y divide-slate-100 dark:divide-navy-700">{children}</ul>
     </section>
   );
 }

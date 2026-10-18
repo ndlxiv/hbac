@@ -1,6 +1,6 @@
 import { foldText, type ActivityPeriod } from '@hbac/contract';
 import { ArrowDown, ArrowUp, Download, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type MutableRefObject } from 'react';
 import { Link } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
 import { dateStamp, downloadCsv } from '../../lib/csv';
@@ -10,6 +10,10 @@ import { dayVN } from '../../lib/format';
 import { clubSummary, compareLine, onTimeRate, pct, rateTone, sortRows, vnd, type SortKey } from './activity-format';
 import { StatCard } from '../../components/ui/StatCard';
 import { Spinner } from '../../components/ui/Spinner';
+import { PageBar } from '../../components/ui/PageBar';
+import { useMediaQuery } from '../../hooks/use-media-query';
+import { usePaged } from '../../hooks/use-paged';
+import { useTallest } from '../../hooks/use-tallest';
 
 const TONE: Record<ReturnType<typeof rateTone>, string> = {
   good: 'text-emerald-700 dark:text-emerald-400',
@@ -54,6 +58,16 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
     return sortRows(needle ? inBan.filter((r) => foldText(r.fullName).includes(needle)) : inBan, sort.key, sort.desc);
   }, [inBan, q, sort]);
   const summary = useMemo(() => clubSummary(inBan), [inBan]);
+  // The rows in pages (Plan BK), one set for the phone's cards and the table: the one shown is
+  // measured. A new search, order, Ban or period starts at the first page; the export takes them all.
+  const wide = useMediaQuery('(min-width: 640px)');
+  const paged = usePaged(rows, { id: 'club-activity', prefix: 'act', rowEstimate: wide ? 49 : 148, resetKey: `${q.trim()}|${sort.key}|${sort.desc}|${team}|${period}|${scope}` });
+  const tallest = useTallest(paged.pages > 1 && !wide, `${paged.per}|${q.trim()}|${sort.key}|${sort.desc}|${team}|${period}`);
+  const cardsRef = (el: HTMLUListElement | null) => {
+    tallest.ref.current = el;
+    if (!wide) (paged.listRef as MutableRefObject<HTMLElement | null>).current = el;
+  };
+  const cardsMin = Math.max(paged.minHeight ?? 0, tallest.minHeight ?? 0) || undefined;
   const o = overview.data;
   const versus = compareLine(summary.attendance, o?.previousRate ?? null, period);
   const since = o ? (period === 'all' ? 'từ trước đến nay' : `${o.genName ? `${o.genName}, ` : ''}từ ${dayVN(o.from)}`) : '…';
@@ -134,9 +148,11 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
               {sort.desc ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
             </button>
           </div>
-          <ul className="space-y-2">
-            {rows.map((r) => (
-              <li key={r.memberId} className="rounded-xl border border-slate-100 p-3 dark:border-navy-700">
+          {/* Each card carries its gap below it, so "Tự động" measures a whole step. */}
+          <ul ref={cardsRef} style={cardsMin ? { minHeight: cardsMin } : undefined}>
+            {paged.rows.map((r) => (
+              <li key={r.memberId} className="pb-2">
+                <div className="rounded-xl border border-slate-100 p-3 dark:border-navy-700">
                 <Link to={`/members/${r.memberId}?tab=activity`} className="-m-1 flex min-h-11 items-center gap-2 rounded-xl p-1 hover:bg-slate-50 dark:hover:bg-navy-700/40">
                   <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-8 w-8 text-xs" />
                   <span className="min-w-0 flex-1">
@@ -157,12 +173,13 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
                     </div>
                   ))}
                 </dl>
+                </div>
               </li>
             ))}
             {rows.length === 0 && <li className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">Chưa có dữ liệu</li>}
           </ul>
         </div>
-        <div className="hidden overflow-x-auto sm:block">
+        <div className="hidden overflow-x-auto sm:block" style={paged.minHeight ? { minHeight: paged.minHeight + 37 } : undefined}>
           <table className="w-full min-w-[640px] text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
               <tr>
@@ -182,8 +199,8 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
                 ))}
               </tr>
             </thead>
-            <tbody className="tabular-nums">
-              {rows.map((r) => (
+            <tbody ref={wide ? paged.listRef : undefined} className="tabular-nums">
+              {paged.rows.map((r) => (
                 <tr key={r.memberId} className="border-b border-slate-50 last:border-0 hover:bg-slate-50 dark:border-navy-700/50 dark:hover:bg-navy-700/40">
                   <td className="px-4 py-2.5">
                     <span className="flex items-center gap-2.5">
@@ -216,6 +233,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
             </tbody>
           </table>
         </div>
+        <PageBar paged={paged} noun="thành viên" />
         </>
       )}
       </section>

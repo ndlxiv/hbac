@@ -34,6 +34,44 @@ export function groupByBill<T extends ShareRow>(rows: T[]): Array<BillGroup<T>> 
   return [...groups.values()];
 }
 
+/** One share of a bill, with its whole bill and where it stands in it: what a Duyệt tab pages over. */
+export interface PagedShare<T extends ShareRow> {
+  group: BillGroup<T>;
+  row: T;
+  index: number;
+}
+
+/** Every share of the bills, in their order, so a tab pages by share (Plan BK: each page as tall). */
+export function sharesOf<T extends ShareRow>(groups: Array<BillGroup<T>>): Array<PagedShare<T>> {
+  return groups.flatMap((group) => group.rows.map((row, index) => ({ group, row, index })));
+}
+
+/**
+ * One page's shares under their bills again. `group` stays the whole bill (its count, total and
+ * "Duyệt cả" act on all of it); `rows` are the ones on this page; `cont` marks a bill begun on the
+ * page before.
+ */
+export function pageGroups<T extends ShareRow>(page: Array<PagedShare<T>>): Array<{ group: BillGroup<T>; rows: T[]; cont: boolean }> {
+  const out: Array<{ group: BillGroup<T>; rows: T[]; cont: boolean }> = [];
+  for (const s of page) {
+    const last = out[out.length - 1];
+    if (last && last.group === s.group) last.rows.push(s.row);
+    else out.push({ group: s.group, rows: [s.row], cont: s.index > 0 });
+  }
+  return out;
+}
+
+/** The most bills any page of `per` shares holds: each brings its card's head, so the tallest page has the most. */
+export function mostBillsOnAPage<T extends ShareRow>(shares: Array<PagedShare<T>>, per: number): number {
+  const step = Math.max(1, Math.floor(per));
+  let most = 0;
+  for (let start = 0; start < shares.length; start += step) {
+    const bills = new Set(shares.slice(start, start + step).map((s) => s.group.billId)).size;
+    if (bills > most) most = bills;
+  }
+  return most;
+}
+
 /**
  * Rows matching a search, without accents ("binh" finds "Bình"): the member's name, the bill's
  * description, or its number ("48" or "#48"). An empty search keeps everything.

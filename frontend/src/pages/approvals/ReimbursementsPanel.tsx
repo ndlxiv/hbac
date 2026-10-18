@@ -10,6 +10,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMarkReimbursed, useReimbursements } from '../../services/queries';
 import { useModal } from '../../hooks/use-modal';
+import { PagedCards } from './PagedCards';
 
 const money = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 
@@ -61,10 +62,11 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
       {!isPending && list.length === 0 && (
         <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-500 dark:text-slate-400 dark:border-navy-700">Không có khoản nào cần hoàn</p>
       )}
-      {list.map((r) => {
+      <PagedCards items={list} id="approvals-refunds" prefix="fund" gap="pb-3" rowEstimate={170} noun="khoản" itemKey={(r) => r.billId}>
+      {(r) => {
         const own = r.requesterId === member?.memberId && !isAdmin;
         return (
-          <div key={r.billId} className={`${ui.card} !p-5`}>
+          <div className={`${ui.card} !p-5`}>
             <div className="flex gap-5">
               {r.qrUrl ? (
                 <button type="button" onClick={() => setQr(r)} aria-label="Phóng to mã QR" className="shrink-0 overflow-hidden rounded-xl border border-slate-100 bg-white p-1 dark:border-navy-700">
@@ -116,7 +118,8 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
             </div>
           </div>
         );
-      })}
+      }}
+      </PagedCards>
       {qr && (
         <div ref={qrRef} role="dialog" aria-modal="true" aria-label="Mã QR" onClick={() => setQr(null)} className="overlay-in fixed inset-0 z-[160] grid cursor-zoom-out place-items-center bg-navy-950/85 p-4">
           <div className="rounded-2xl bg-white p-3 text-center shadow-2xl">
