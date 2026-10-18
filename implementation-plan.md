@@ -125,7 +125,8 @@ người (đã có ô tìm và khung cuộn), cột của bảng Công việc (b
 
 - Đã chốt 18/10: số dòng mặc định **Tự động** (vừa đúng chiều cao còn lại của màn, đổi theo cửa sổ; ít nhất
   5); vẫn chọn được 10, 20, 50, 100, máy nhớ cho từng danh sách.
-- Hộp thư thông báo: anh chưa trả lời, em làm trang có số như các màn khác cho thống nhất.
+- Hộp thư thông báo giữ **"Xem thêm"** (anh chốt 18/10), nên API của nó không đổi; chỉ Nhật ký và khoản đã
+  xong ở Cá nhân thêm `offset`.
 
 ---
 
