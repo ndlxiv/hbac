@@ -69,6 +69,8 @@ nothing on the 39 member screens afterwards.
   `components/ui/styles.ts`** (`ui.field`, `ui.fieldBox` for a field with its own
   width, `ui.label`, `ui.button.primary` …, `ui.iconButton`, `ui.card`, `ui.popover`).
   Do not declare a local `FIELD`/`INPUT` string: that is how 10 kinds of input crept in.
+  The sign-in screen's larger form (46px fields, 48px button, as drawn in Plan BG) is `ui.auth`,
+  for the sign-in, code and new-password forms only.
 - Sizes: fields about 42px, buttons 44px (`min-h-11`), 36px only in toolbars (44px on a
   phone: `primarySm`, `secondarySm`, `iconButton`); text 14px, labels 12px.
 - **Checkboxes and radios are drawn in `index.css`** (18px, brand colour, dark

@@ -3,7 +3,7 @@
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
 - **Plan BH:** Bỏ dấu chấm giữa (·) và gạch dài (—) trên toàn bộ UI, mail và nhật ký; thêm test chặn (yêu cầu 18/10/2026, luật đã ghi vào `ui-conventions.md`, CHỜ DUYỆT phần soát)
-- **Plan BG:** Màn đăng nhập chuyên nghiệp hơn: nửa trái là cá heo 3D dựng từ hình logo CLB bơi dưới nước, một con lớn vọt lên vòng cung, dựng bằng Remotion và xuất video vòng lặp; form gọn, rõ trạng thái; điện thoại có dải đầu riêng (yêu cầu 18/10/2026, CHỜ DUYỆT)
+- **Plan BG:** Màn đăng nhập chuyên nghiệp hơn: nửa trái là cá heo 3D dựng từ hình logo CLB bơi dưới nước, một con lớn vọt lên vòng cung, dựng bằng Remotion và xuất video vòng lặp; form gọn, rõ trạng thái; điện thoại có dải đầu riêng (yêu cầu 18/10/2026, ĐÃ DUYỆT "code y hệt design", ĐÃ LÀM cả 3 mục, nhánh `feat/login-motion`, lên staging)
 - **Plan BF:** Khu thành viên y hệt canvas: soát 38 khung canvas đặt cạnh màn thật cùng khổ, sửa mọi chỗ lệch (khung, hộp xác nhận, từng màn, chữ trên màn), thêm phần dữ liệu canvas cần (yêu cầu 17/10/2026, ĐÃ LÀM, lên staging)
 - **Plan BE:** Chuẩn hoá cách dùng từ trên nút và màn hình: bảng thuật ngữ, nhãn trạng thái một nguồn, tiền và ngày một kiểu, nút gọi đúng việc, lỗi nói lý do, test chặn từ cũ; thay Plan AH (yêu cầu 17/10/2026, CHỜ DUYỆT)
 - **Plan BD:** Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế của bản tham khảo anh gửi (canvas "eDiploma: Thiết kế lại giao diện") và các phong cách quản trị chuyên nghiệp: một bộ màu, chữ, khoảng cách, thành phần dùng chung; khung app; từng màn; các trạng thái đăng nhập, đang tải, lỗi, rỗng; gộp Plan BC và BB (yêu cầu 17/10/2026, ĐÃ LÀM cả 4 đợt theo canvas đã duyệt, nhánh `feat/bd-redesign`, lên staging; chờ anh duyệt production)
@@ -106,7 +106,7 @@ Anh yêu cầu 18/10/2026: "Không dùng các dấu chấm và emdash trên toà
 
 ---
 
-# Plan BG: Màn đăng nhập chuyên nghiệp hơn, có chuyển động (CHỜ DUYỆT)
+# Plan BG: Màn đăng nhập chuyên nghiệp hơn, có chuyển động (ĐÃ LÀM)
 
 Anh yêu cầu 18/10/2026: "Thiết kế lại màn hình đăng nhập chuyên nghiệp hơn (thử dùng Claude Motion
 và Remotion)". Bản xem trước để duyệt: artifact "Đăng nhập HBAC Hub" (link trong tin nhắn).
@@ -168,11 +168,15 @@ và Remotion)". Bản xem trước để duyệt: artifact "Đăng nhập HBAC H
 2. Màn đăng nhập theo thiết kế (máy tính, điện thoại, tối), video và poster, tôn trọng giảm chuyển động.
 3. Kiểm tra (bộ đăng nhập, axe, CLS, các khổ), tài liệu, lên staging.
 
-## Cần anh chốt
+## Đã làm (18/10/2026)
 
-- Hướng thiết kế trong bản xem trước (cá heo 3D, con vọt lên vòng cung, bố cục).
-- Có muốn dùng Claude Motion không: nếu có, anh dựng đoạn video trên claude.ai và gửi em file MP4;
-  nếu không, em dùng đoạn Remotion.
+- `5ae236e` `tools/motion/`: Remotion 4.0.532 và three.js (không cần `@remotion/three`: cảnh được vẽ
+  thẳng vào một canvas ở mỗi khung, đúng cảnh của bản xem trước). Video 1080×1350: WebM 417 KB,
+  MP4 819 KB, poster JPEG 45 KB (`remotion still` không xuất WebP).
+- `7faded6` Màn đăng nhập như bản thiết kế; câu báo sai mật khẩu theo bản thiết kế ("…chưa đúng.
+  Sai nhiều lần liền thì phải đợi 15 phút mới thử lại được.", khớp khoá 15 phút của server).
+- Kiểm ở máy: axe sạch, CLS 0 ở 390, 1280, 1440 (sáng, tối, đăng nhập, quên mật khẩu); không tràn
+  ngang; điện thoại và giảm chuyển động không tải video; đăng nhập bằng Enter về đúng trang đang mở.
 
 ---
 

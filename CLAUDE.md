@@ -614,6 +614,17 @@ sending budget over the campaign list (`getMailBudget`). Two page widths joined 
 buttons and their own line beside the title through `settings-actions.tsx`. The folded sidebar
 still opens over the page on hover or focus (kept on the user's word).
 
+### The sign-in screen (Plan BG, 18/10/2026)
+
+From lg the left half plays the club's dolphin in 3D: the logo's outline (`DOLPHIN_PATH`)
+extruded into a rounded body with three.js, a school and a leaping one under water, a
+10-second loop rendered by Remotion in `tools/motion/` (not a workspace; `npm run render`
+there writes `frontend/public/motion/login-loop.{webm,mp4,jpg}`). The video starts after the
+form's first paint, pauses with the tab, and is never fetched below lg or under reduced motion
+(the poster alone). On a phone a navy band with a faint dolphin crossing it (CSS) sits behind
+the top of the form's card. The form's sizes are `ui.auth`; an error sits under the title with
+the field it concerns outlined; Cloudflare's box is shown whole and centred, never clipped.
+
 ### Requests kept few (Plan AU, 01/10/2026)
 
 Measured with Playwright on staging (`perf@hbac.test`, staging only): signing in
