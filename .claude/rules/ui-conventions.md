@@ -49,6 +49,9 @@ nothing on the 39 member screens afterwards.
 - **Nothing moves when data arrives** (CLS under 0.1 on every screen): what needs no data
   (a title row, filter bars) stands from the first frame, a placeholder keeps the size of
   what replaces it, and parts read later go below what is already there.
+- **Cài đặt's sections are built from `settings-ui.tsx`** (Plan BJ): `SettingsCard`, `SettingsRow` (name and a
+  line at the left, the field at the right), `SaveBar` (off until something changed). A card never
+  clips: a row's ⋯ menu opens past its edge.
 - **A destructive action goes in the ⋯ menu**, never beside a routine one; a disabled button
   says why next to it, or stays enabled and says what is missing when pressed.
 
@@ -112,7 +115,7 @@ dashboard (decided 17/10/2026):** the screens in three groups under small headin
 sidebar at its foot (icon only); folded it is 64 px of icons only, and it **opens over
 the page while the pointer or keyboard focus is on it, folding again when they leave** (kept
 on the user's word, 17/10/2026: the tooltip-only version replaced it for a day and was asked
-back; the page never moves, the sidebar lies over it). Never a name under the icon. It is folded below 1280px and on the task board below 1920px, full
+back; the page never moves, the sidebar lies over it). Never a name under the icon. It is folded below 1280px, on the task board below 1920px and on Cài đặt at every width (its own column of sections, Plan BJ), full
 otherwise (`routes/sidebar-state.ts`); a click on its toggle is kept for that width band
 and kind of page only. **Who is signed in sits top right** (`components/AccountMenu`): the
 picture opens name, email, roles, Hồ sơ của tôi, Cài đặt tài khoản and Đăng xuất, on every
