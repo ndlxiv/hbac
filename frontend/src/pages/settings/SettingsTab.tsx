@@ -136,13 +136,14 @@ export function SettingsTab() {
   }
 
   return (
-    // From lg, as drawn (Plan BJ): the sections in a white column against the folded sidebar, the open
+    // From lg, as drawn (Plan BJ): the sections in a column against the folded sidebar, in its colours and
+    // with its border so the two read as one surface in either theme, the open
     // one beside it with its title, what it holds, and its own buttons at the right.
     <div className={single ? ui.page.manage : 'lg:flex lg:items-start'}>
       {!single && (
         <nav
           aria-label="Mục cài đặt"
-          className="sticky top-0 -my-6 -ml-6 mr-10 hidden h-[calc(100dvh-4rem)] w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white px-3 py-5 lg:block dark:border-navy-700 dark:bg-navy-800"
+          className="sticky top-0 -my-6 -ml-6 mr-10 hidden h-[calc(100dvh-4rem)] w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white px-3 py-5 lg:block dark:border-navy-800 dark:bg-navy-900"
           data-testid="settings-nav"
         >
           <AccountCard />
