@@ -39,7 +39,11 @@ const ICON: Record<SettingsKey, LucideIcon> = {
   banks: Landmark,
 };
 
-/** How wide a section runs (Plan BJ): forms stay readable, lists take the room they need. */
+/**
+ * How wide a section runs (Plan BJ): forms stay readable, lists take the room they need, and each one
+ * sits in the middle of the room beside the column (18/10/2026: held at the left, a form left half a
+ * wide screen empty on its right).
+ */
 const WIDTH: Record<SettingsKey, string> = {
   members: 'lg:max-w-[90rem]',
   site: 'lg:max-w-[90rem]',
@@ -179,7 +183,7 @@ export function SettingsTab() {
         </div>
       )}
 
-      <section aria-labelledby="settings-title" className={`min-w-0 flex-1 ${WIDTH[open.key]} ${ui.stack}`} data-testid={`settings-${open.key}`}>
+      <section aria-labelledby="settings-title" className={`min-w-0 flex-1 lg:mx-auto ${WIDTH[open.key]} ${ui.stack}`} data-testid={`settings-${open.key}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-2">
             {!single && (
