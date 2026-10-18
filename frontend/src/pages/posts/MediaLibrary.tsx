@@ -1,6 +1,6 @@
 import { friendlyError, type MediaItem } from '@hbac/contract';
 import { Check, Copy, ImagePlus, Images, Loader2, Trash2, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -9,6 +9,9 @@ import { copyToClipboard } from '../../lib/format';
 import { useDeleteMedia, useMedia } from '../../services/queries';
 import { useImageUploader } from './use-image-uploader';
 import { useModal } from '../../hooks/use-modal';
+import { useMediaQuery } from '../../hooks/use-media-query';
+import { PageBar } from '../../components/ui/PageBar';
+import { usePaged } from '../../hooks/use-paged';
 
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -30,6 +33,24 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
   const input = useRef<HTMLInputElement>(null);
   const [deleteBusy, setDeleteBusy] = useState<number | null>(null);
   const [copied, setCopied] = useState<number | null>(null);
+
+  // Pages of whole rows of tiles (Plan BK): "Số dòng" counts rows of the grid, two tiles a row on a
+  // phone, three from sm, so a page never ends half way along a row. The dialog keeps its own
+  // scroll for a page taller than it, and a new page starts at its top.
+  const cols = useMediaQuery('(min-width: 640px)') ? 3 : 2;
+  const all = useMemo(() => items ?? [], [items]);
+  const tileRows = useMemo(() => {
+    const out: MediaItem[][] = [];
+    for (let i = 0; i < all.length; i += cols) out.push(all.slice(i, i + cols));
+    return out;
+  }, [all, cols]);
+  const paged = usePaged(tileRows, { id: 'media', prefix: 'lib', rowEstimate: cols === 3 ? 262 : 228 });
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [paged.page]);
+  // The bar tells pictures, not rows.
+  const shownPaged = { ...paged, start: paged.start * cols, end: Math.min(all.length, paged.end * cols), total: all.length };
 
   const onFiles = async (files: FileList | null) => {
     for (const f of Array.from(files ?? [])) {
@@ -106,15 +127,17 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4">
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto p-4">
           {isPending && <Loader2 size={22} className="mx-auto my-8 animate-spin text-brand-700 dark:text-brand-300" />}
           {!isPending && (items?.length ?? 0) === 0 && (
             <p className="rounded-xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-navy-700">
               Chưa có ảnh nào. Bấm “Tải ảnh lên”.
             </p>
           )}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {items?.map((m) => (
+          <div ref={paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined}>
+            {paged.rows.map((row) => (
+            <div key={row[0]?.id} className="grid grid-cols-2 gap-3 pb-3 sm:grid-cols-3">
+            {row.map((m) => (
               <div
                 key={m.id}
                 data-testid="media-item"
@@ -164,8 +187,11 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
                 </div>
               </div>
             ))}
+            </div>
+            ))}
           </div>
         </div>
+        <PageBar paged={shownPaged} noun="ảnh" />
       </div>
     </div>
   );

@@ -11,6 +11,8 @@ import { timeAgo } from '../../lib/time-ago';
 import { useDocs } from '../../services/queries';
 import { countByCategory, filterDocs } from './doc-outline';
 import { Spinner } from '../../components/ui/Spinner';
+import { PageBar } from '../../components/ui/PageBar';
+import { usePaged } from '../../hooks/use-paged';
 
 export const CATEGORY_LOOK: Record<DocCategory, { icon: LucideIcon; tint: string }> = {
   process: { icon: BookOpen, tint: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
@@ -38,6 +40,8 @@ export function DocsPage() {
   const docs = useMemo(() => data ?? [], [data]);
   const counts = useMemo(() => countByCategory(docs), [docs]);
   const shown = useMemo(() => filterDocs(docs, category), [docs, category]);
+  // Pages (Plan BK): a new group or search starts at page 1.
+  const paged = usePaged(shown, { id: 'docs', rowEstimate: 92, resetKey: `${category}|${q}` });
 
   return (
     <div className={`${ui.page.manage} space-y-4`} data-testid="docs-page">
@@ -85,12 +89,14 @@ export function DocsPage() {
           {q ? `Không có tài liệu nào khớp "${q}"` : 'Chưa có tài liệu nào'}
         </div>
       ) : (
-        <ul className={`${ui.card} !p-0 divide-y divide-slate-100 overflow-hidden dark:divide-navy-700`} data-testid="docs-list">
-          {shown.map((d) => {
+        <div className={`${ui.card} !p-0 overflow-hidden`}>
+        {/* The first row carries an unseen top line like the others, so a page's height is rows times the first row's (Plan BK). */}
+        <ul ref={paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} className="divide-y divide-slate-100 dark:divide-navy-700" data-testid="docs-list">
+          {paged.rows.map((d) => {
             const look = CATEGORY_LOOK[d.category];
             const Icon = look.icon;
             return (
-              <li key={d.id}>
+              <li key={d.id} className="first:border-t first:border-t-transparent">
                 <Link
                   to={`/docs/${d.slug}`}
                   className="flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none dark:hover:bg-navy-700/40 dark:focus-visible:bg-navy-700/40 sm:px-5"
@@ -115,6 +121,8 @@ export function DocsPage() {
             );
           })}
         </ul>
+        <PageBar paged={paged} noun="tài liệu" />
+        </div>
       )}
     </div>
   );

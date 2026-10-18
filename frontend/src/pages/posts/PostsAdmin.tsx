@@ -1,6 +1,6 @@
 import { POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
 import { CalendarClock, CalendarDays, ExternalLink, Eye, EyeOff, FileText, Images, Loader2, Megaphone, Newspaper, Pencil, Plus, Search, Trash2, type LucideIcon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { paths } from '../../routes/paths';
 import { useConfirm } from '../../contexts/confirm';
@@ -16,6 +16,8 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Tabs } from '../../components/ui/Tabs';
 import { POST_CATEGORIES, POST_STATES, categoryParam, filterPosts, postCounts, postState, readPostFilters, shortDate, type PostState } from './posts-list';
 import { useMediaQuery } from '../../hooks/use-media-query';
+import { PageBar } from '../../components/ui/PageBar';
+import { usePaged } from '../../hooks/use-paged';
 
 export function PostsAdmin() {
   const { data: posts, isPending } = useAllPosts();
@@ -102,10 +104,10 @@ export function PostsAdmin() {
     else next.set(key, value);
     setParams(next, { replace: true });
   };
-  const [limit, setLimit] = useState(PAGE);
-  useEffect(() => setLimit(PAGE), [category, state, q]);
   const counts = postCounts(list, category, state);
   const shown = filterPosts(list, category, state, q);
+  // Pages (Plan BK) in place of "Xem thêm": a new category, state or search starts at page 1.
+  const paged = usePaged(shown, { id: 'posts', rowEstimate: wide ? 81 : 90, resetKey: `${category}|${state}|${q}` });
 
   return (
     <div className={`${ui.page.manage} ${ui.stack}`} data-testid="posts-admin">
@@ -185,13 +187,14 @@ export function PostsAdmin() {
               <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm tiêu đề, đường dẫn, tác giả" aria-label="Tìm bài viết" className={`${ui.field} pl-9`} />
             </div>
           </div>
-          <ul className="divide-y divide-slate-100 dark:divide-navy-700" data-testid="posts-list">
-            {shown.slice(0, limit).map((p) => {
+          {/* The first row carries an unseen top line like the others, so a page's height is rows times the first row's (Plan BK). */}
+          <ul ref={paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} className="divide-y divide-slate-100 dark:divide-navy-700" data-testid="posts-list">
+            {paged.rows.map((p) => {
               const st = postState(p);
               const published = st === 'published';
               const busy = busyId === p.id;
               return (
-                <li key={p.id} data-testid="post-row" className="flex items-center gap-4 px-4 py-3 sm:px-5">
+                <li key={p.id} data-testid="post-row" className="flex items-center gap-4 px-4 py-3 sm:px-5 first:border-t first:border-t-transparent">
                   {/* The cover, small (a resized copy, never the upload itself), from sm (as drawn). */}
                   <span aria-hidden className="hidden h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-brand-100 to-brand-300 sm:block dark:from-navy-700 dark:to-brand-900">
                     {p.coverUrl && (
@@ -241,13 +244,7 @@ export function PostsAdmin() {
               );
             })}
           </ul>
-          {shown.length > limit && (
-            <div className="border-t border-slate-100 p-3 text-center dark:border-navy-700">
-              <button type="button" onClick={() => setLimit((n) => n + PAGE)} className={ui.button.secondarySm}>
-                Xem thêm ({shown.length - limit} bài)
-              </button>
-            </div>
-          )}
+          <PageBar paged={paged} noun="bài" note={shown.length < list.length ? ` (lọc từ ${list.length})` : undefined} />
         </div>
       )}
 
@@ -255,8 +252,6 @@ export function PostsAdmin() {
     </div>
   );
 }
-
-const PAGE = 30;
 
 const STATE_LABEL: Record<PostState, string> = { published: 'Đã đăng', scheduled: 'Hẹn giờ', draft: 'Nháp' };
 

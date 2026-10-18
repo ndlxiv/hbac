@@ -18,6 +18,9 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCampaignAction, useCampaigns, useCreateCampaign, useMailBudget, useMailForms, useMailTemplates } from '../../services/mail-queries';
 import { Spinner } from '../../components/ui/Spinner';
 import { useModal } from '../../hooks/use-modal';
+import { useMediaQuery } from '../../hooks/use-media-query';
+import { PageBar } from '../../components/ui/PageBar';
+import { usePaged } from '../../hooks/use-paged';
 
 export const STATUS_LABEL: Record<CampaignStatus, string> = { draft: 'Nháp', sending: 'Đang gửi', paused: 'Tạm dừng', done: 'Đã gửi xong' };
 export const STATUS_CLASS: Record<CampaignStatus, string> = {
@@ -143,7 +146,7 @@ function CampaignRow({ c }: { c: CampaignSummary }) {
     : { label: 'Nhân bản', Icon: Copy, run: () => void act('duplicate') };
   const busyMain = (c.status === 'sending' && busy === 'pause') || (c.status === 'paused' && busy === 'send') || (c.status === 'done' && busy === 'duplicate');
   return (
-    <li className="flex items-center gap-3 pr-3 transition-colors hover:bg-slate-50 sm:gap-4 sm:pr-5 dark:hover:bg-navy-700/50" data-testid="campaign-row">
+    <li className="flex items-center gap-3 pr-3 first:border-t first:border-t-transparent transition-colors hover:bg-slate-50 sm:gap-4 sm:pr-5 dark:hover:bg-navy-700/50" data-testid="campaign-row">
       <Link to={`/mail/${c.id}`} className="flex min-w-0 flex-1 flex-col gap-2.5 py-4 pl-4 sm:pl-5 md:flex-row md:items-center md:gap-4">
         <span aria-hidden className="hidden h-[52px] w-[72px] shrink-0 flex-col gap-1 overflow-hidden rounded-md border border-slate-200 bg-white px-2 pt-4 [background-image:linear-gradient(theme(colors.brand.700)_0_10px,transparent_10px)] sm:flex dark:border-navy-600">
           <span className="h-1 w-[70%] rounded bg-slate-300" />
@@ -202,6 +205,9 @@ export function MailPage() {
   const all = data ?? [];
   const counts = statusCounts(all);
   const shown = filterCampaigns(all, filter, q);
+  // Pages (Plan BK): a row is one line from md, the progress under the name below it.
+  const wide = useMediaQuery('(min-width: 768px)');
+  const paged = usePaged(shown, { id: 'campaigns', prefix: 'camp', rowEstimate: wide ? 85 : 122, resetKey: `${filter}|${q}` });
 
   return (
     <div className={`${ui.page.manage} ${ui.stack}`} data-testid="mail-page">
@@ -260,9 +266,13 @@ export function MailPage() {
             ) : !shown.length ? (
               <p className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">Không có đợt gửi nào khớp.</p>
             ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-navy-700">
-                {shown.map((c) => <CampaignRow key={c.id} c={c} />)}
-              </ul>
+              <>
+                {/* The first row carries an unseen top line like the others, so a page's height is rows times the first row's (Plan BK). */}
+                <ul ref={paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} className="divide-y divide-slate-100 dark:divide-navy-700">
+                  {paged.rows.map((c) => <CampaignRow key={c.id} c={c} />)}
+                </ul>
+                <PageBar paged={paged} noun="đợt gửi" note={shown.length < all.length ? ` (lọc từ ${all.length})` : undefined} />
+              </>
             )}
           </div>
         </div>

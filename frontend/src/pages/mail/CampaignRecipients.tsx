@@ -2,6 +2,7 @@ import { RECIPIENTS_PAGE, friendlyError, type CampaignDetail, type RecipientStat
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardPaste, Eye, FileUp, Loader2, Search, Sheet, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Tabs } from '../../components/ui/Tabs';
+import { pageItems } from '../../lib/pagination';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
@@ -143,6 +144,59 @@ const STATUS: Record<RecipientStatus, { label: string; cls: string }> = {
 const FILTERS: Array<[RecipientStatus | '', string]> = [['', 'Tất cả'], ['pending', 'Chờ gửi'], ['sent', 'Đã gửi'], ['failed', 'Lỗi'], ['held', 'Chưa gửi']];
 const time = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 
+const step =
+  'grid h-11 min-w-11 place-items-center rounded-lg px-2 text-sm font-semibold tabular-nums transition-colors sm:h-9 sm:min-w-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400';
+const plain = 'text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-navy-700';
+
+/**
+ * The recipients' pages, drawn as the shared PageBar (Plan BK) but paged by the server: 50 a page
+ * (RECIPIENTS_PAGE) read with an offset, so there is no rows-per-page choice here.
+ */
+function RecipientPages({ offset, total, onOffset }: { offset: number; total: number; onOffset: (offset: number) => void }) {
+  const pages = Math.max(1, Math.ceil(total / RECIPIENTS_PAGE));
+  const page = Math.min(pages, Math.floor(offset / RECIPIENTS_PAGE) + 1);
+  const go = (p: number) => onOffset((Math.min(Math.max(1, p), pages) - 1) * RECIPIENTS_PAGE);
+  if (total === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13px] text-slate-500 dark:text-slate-400">
+      <span aria-live="polite" className="tabular-nums">
+        {pages > 1 ? `Hiện ${offset + 1}–${Math.min(offset + RECIPIENTS_PAGE, total)} trên ${total} người` : `${total} người`}
+      </span>
+      {pages > 1 && (
+        <nav aria-label="Phân trang người nhận" className="flex items-center gap-1">
+          <button type="button" onClick={() => go(page - 1)} disabled={page <= 1} aria-label="Trang trước" className={`${step} ${plain}`}>
+            <ChevronLeft size={16} aria-hidden />
+          </button>
+          <span className="px-1 text-sm font-semibold tabular-nums text-slate-700 sm:hidden dark:text-slate-200">
+            {page}/{pages}
+          </span>
+          <span className="hidden items-center gap-1 sm:flex">
+            {pageItems(page, pages, 1).map((it, i) =>
+              it === 'gap' ? (
+                <span key={`gap-${i}`} aria-hidden className="px-1 text-slate-500 dark:text-slate-400">…</span>
+              ) : (
+                <button
+                  key={it}
+                  type="button"
+                  onClick={() => go(it)}
+                  aria-current={it === page ? 'page' : undefined}
+                  aria-label={`Trang ${it}`}
+                  className={`${step} ${it === page ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-200 dark:ring-brand-500/40' : plain}`}
+                >
+                  {it}
+                </button>
+              ),
+            )}
+          </span>
+          <button type="button" onClick={() => go(page + 1)} disabled={page >= pages} aria-label="Trang sau" className={`${step} ${plain}`}>
+            <ChevronRight size={16} aria-hidden />
+          </button>
+        </nav>
+      )}
+    </div>
+  );
+}
+
 /** Everyone on the list: search, filter by what happened, open one in the preview. */
 function RecipientTable({ c, poll, previewId, onPreview }: { c: CampaignDetail; poll: number | false; previewId: number | null; onPreview: (id: number) => void }) {
   const [typed, setTyped] = useState('');
@@ -157,6 +211,12 @@ function RecipientTable({ c, poll, previewId, onPreview }: { c: CampaignDetail; 
   const { data, isFetching } = useCampaignRecipients(c.id, { q, status, offset }, poll);
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
+  // A new page starts at the list's top; a list of several pages keeps its full height, so the bar
+  // under it does not move up on a short last page.
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [offset]);
 
   return (
     <div className="space-y-2" data-testid="recipient-table">
@@ -171,7 +231,7 @@ function RecipientTable({ c, poll, previewId, onPreview }: { c: CampaignDetail; 
           </select>
         )}
       </div>
-      <ul className={`max-h-96 divide-y divide-slate-100 overflow-y-auto overscroll-contain rounded-xl border border-slate-100 dark:divide-navy-700 dark:border-navy-700 ${isFetching && !data ? 'opacity-60' : ''}`}>
+      <ul ref={listRef} className={`max-h-96 ${total > RECIPIENTS_PAGE ? 'min-h-96' : ''} divide-y divide-slate-100 overflow-y-auto overscroll-contain rounded-xl border border-slate-100 dark:divide-navy-700 dark:border-navy-700 ${isFetching && !data ? 'opacity-60' : ''}`}>
         {items.length === 0 ? (
           <li className="px-3 py-6 text-center text-sm text-slate-500 dark:text-slate-400">{data ? 'Không có ai.' : <Loader2 size={18} className="mx-auto animate-spin" />}</li>
         ) : items.map((r) => (
@@ -190,13 +250,7 @@ function RecipientTable({ c, poll, previewId, onPreview }: { c: CampaignDetail; 
           </li>
         ))}
       </ul>
-      {total > RECIPIENTS_PAGE && (
-        <div className="flex items-center justify-end gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <span className="tabular-nums">{offset + 1}–{Math.min(offset + RECIPIENTS_PAGE, total)} / {total}</span>
-          <button type="button" onClick={() => setOffset(Math.max(0, offset - RECIPIENTS_PAGE))} disabled={offset === 0} aria-label="Trang trước" className={ui.iconButton}><ChevronLeft size={16} /></button>
-          <button type="button" onClick={() => setOffset(offset + RECIPIENTS_PAGE)} disabled={offset + RECIPIENTS_PAGE >= total} aria-label="Trang sau" className={ui.iconButton}><ChevronRight size={16} /></button>
-        </div>
-      )}
+      <RecipientPages offset={offset} total={total} onOffset={setOffset} />
     </div>
   );
 }
