@@ -1,5 +1,5 @@
 import { friendlyError, type BankAdminRow, type BankInput } from '@hbac/contract';
-import { Landmark, Loader2, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { Loader2, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -8,9 +8,9 @@ import { fold } from '../members/directory-filter';
 import { useBanksAdmin, useCreateBank, useDeleteBank, useUpdateBank } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
 import { Spinner } from '../../components/ui/Spinner';
+import { MoreMenu } from '../../components/ui/MoreMenu';
 import { useModal } from '../../hooks/use-modal';
-
-const FIELD = ui.field;
+import { SettingsActions } from './settings-actions';
 
 /** null = closed, 'new' = adding, a row = editing it. */
 type Editing = null | 'new' | BankAdminRow;
@@ -49,79 +49,81 @@ export function BanksPanel() {
     }
   };
 
+  const refuseInUse = (b: BankAdminRow) => toast.error(`${b.memberCount} thành viên đang dùng ${b.code}, không xoá được.`);
+
   return (
-    <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-500 dark:text-slate-400">{banks?.length ?? 0} ngân hàng thành viên chọn được khi nhập tài khoản nhận tiền.</p>
-        <button
-          onClick={() => setEditing('new')}
-          className={ui.button.primarySm}
-        >
-          <Plus size={16} /> Thêm ngân hàng
+    <>
+      <SettingsActions>
+        <button type="button" onClick={() => setEditing('new')} className={ui.button.primarySm}>
+          <Plus size={16} aria-hidden /> Thêm ngân hàng
         </button>
-      </div>
+      </SettingsActions>
 
-      <label className="relative block">
-        <span className="sr-only">Tìm ngân hàng</span>
-        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo mã, tên hoặc BIN" className={`${FIELD} pl-9`} />
-      </label>
+      {/* A SettingsCard without overflow-hidden: a row's ⋯ menu opens below it and must not be cut off at the card's foot. */}
+      <section aria-label="Danh sách ngân hàng" className="rounded-2xl border border-slate-200 bg-white dark:border-navy-700 dark:bg-navy-800">
+        <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 dark:border-navy-700">
+          <p className="text-[13px] text-slate-500 dark:text-slate-400">
+            {banks ? `${banks.length} ngân hàng thành viên chọn được khi nhập tài khoản nhận tiền.` : 'Đang tải danh sách ngân hàng…'}
+          </p>
+          <div className="relative sm:w-72">
+            <label htmlFor="bank-search" className="sr-only">Tìm ngân hàng</label>
+            <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+            <input id="bank-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo mã, tên hoặc BIN" className={`${ui.field} pl-9`} />
+          </div>
+        </div>
 
-      {isPending && <Spinner />}
-      {!isPending && shown.length === 0 && (
-        <p className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-navy-700">
-          {banks?.length ? 'Không có ngân hàng nào khớp.' : 'Chưa có ngân hàng nào. Thành viên sẽ không chọn được ngân hàng cho tài khoản của mình.'}
-        </p>
-      )}
+        {isPending && <Spinner />}
+        {!isPending && shown.length === 0 && (
+          <p className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">
+            {banks?.length ? 'Không có ngân hàng nào khớp.' : 'Chưa có ngân hàng nào. Thành viên sẽ không chọn được ngân hàng cho tài khoản của mình.'}
+          </p>
+        )}
 
-      {shown.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-slate-100 dark:border-navy-700">
+        {shown.length > 0 && (
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-navy-900 dark:text-slate-400">
+            <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-navy-900/60 dark:text-slate-400">
               <tr>
-                <th className="px-3 py-2 font-semibold">Mã</th>
-                <th className="px-3 py-2 font-semibold">Tên</th>
-                <th className="hidden px-3 py-2 font-semibold sm:table-cell">BIN</th>
-                <th className="px-3 py-2 text-right font-semibold">Đang dùng</th>
-                <th className="px-3 py-2"><span className="sr-only">Thao tác</span></th>
+                <th scope="col" className="py-2.5 pl-4 pr-3 font-semibold sm:pl-6">Mã</th>
+                <th scope="col" className="px-3 py-2.5 font-semibold">Tên</th>
+                <th scope="col" className="hidden px-3 py-2.5 font-semibold sm:table-cell">BIN</th>
+                <th scope="col" className="px-3 py-2.5 text-right font-semibold">Đang dùng</th>
+                <th scope="col" className="w-14 py-2.5 pl-2 pr-3 sm:pr-4"><span className="sr-only">Thao tác</span></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100 dark:divide-navy-700">
               {shown.map((b) => (
-                <tr key={b.code} data-testid="bank-row" className="border-t border-slate-50 dark:border-navy-700/50">
-                  <td className="px-3 py-2 font-mono text-xs font-bold text-slate-700 dark:text-slate-200">{b.code}</td>
+                <tr key={b.code} data-testid="bank-row">
+                  <td className="py-2 pl-4 pr-3 font-mono text-xs font-bold text-slate-900 sm:pl-6 dark:text-slate-100">{b.code}</td>
                   <td className="px-3 py-2 text-slate-700 dark:text-slate-200">{b.name}</td>
-                  <td className="hidden px-3 py-2 font-mono text-xs text-slate-500 dark:text-slate-400 sm:table-cell">{b.vietqrId || '-'}</td>
-                  <td className="px-3 py-2 text-right text-xs text-slate-500 dark:text-slate-400">{b.memberCount}</td>
-                  <td className="px-2 py-1 text-right">
-                    <span className="inline-flex gap-0.5">
-                      <button
-                        onClick={() => setEditing(b)}
-                        aria-label={`Sửa ${b.code}`}
-                        className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:bg-navy-700 dark:hover:text-slate-200"
-                      >
-                        <Pencil size={15} />
-                      </button>
-                      <button
-                        onClick={() => void remove(b)}
-                        disabled={b.memberCount > 0 || deleting === b.code}
-                        aria-label={`Xoá ${b.code}`}
-                        title={b.memberCount > 0 ? `${b.memberCount} thành viên đang dùng, không xoá được` : 'Xoá'}
-                        className="rounded-lg p-2 text-rose-600 dark:text-rose-400 hover:bg-rose-50 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-30 dark:hover:bg-rose-500/10"
-                      >
-                        {deleting === b.code ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}
-                      </button>
-                    </span>
+                  <td className="hidden px-3 py-2 font-mono text-xs text-slate-500 sm:table-cell dark:text-slate-400">{b.vietqrId || '-'}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-slate-600 dark:text-slate-300">{b.memberCount}</td>
+                  <td className="py-1 pl-2 pr-3 text-right sm:pr-4">
+                    {deleting === b.code ? (
+                      <span className="inline-grid h-10 w-10 place-items-center text-slate-500 dark:text-slate-400">
+                        <Loader2 size={16} className="animate-spin" aria-label={`Đang xoá ${b.code}`} />
+                      </span>
+                    ) : (
+                      <span className="inline-flex">
+                        <MoreMenu
+                          label={`Thao tác với ${b.code}`}
+                          items={[
+                            { label: 'Sửa', icon: Pencil, onClick: () => setEditing(b) },
+                            // Kept enabled so pressing it says why: a disabled menu item cannot.
+                            { label: 'Xoá', icon: Trash2, danger: true, onClick: () => (b.memberCount > 0 ? refuseInUse(b) : void remove(b)) },
+                          ]}
+                        />
+                      </span>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-      )}
+        )}
+      </section>
 
       {editing && <BankEditor bank={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
-    </div>
+    </>
   );
 }
 
@@ -148,50 +150,49 @@ function BankEditor({ bank, onClose }: { bank: BankAdminRow | null; onClose: () 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={bank ? `Sửa ngân hàng ${bank.code}` : 'Thêm ngân hàng'} className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
-        <div className="flex items-center justify-between">
-          <p className="font-bold text-slate-800 dark:text-slate-100">{bank ? `Sửa ${bank.code}` : 'Thêm ngân hàng'}</p>
-          <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
-            <X size={18} />
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="bank-editor-title" className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl dark:bg-navy-800">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="bank-editor-title" className="text-base font-bold text-slate-900 dark:text-slate-100">{bank ? `Sửa ngân hàng ${bank.code}` : 'Thêm ngân hàng'}</h2>
+          <button type="button" onClick={onClose} aria-label="Đóng" className={`${ui.iconButton} -mr-2`}>
+            <X size={18} aria-hidden />
           </button>
         </div>
-        <label className="block">
-          <span className={ui.label}>Mã (dùng trong mã QR chuyển khoản)</span>
+        <div>
+          <label htmlFor="bank-code" className={ui.label}>Mã (dùng trong mã QR chuyển khoản)</label>
           <input
+            id="bank-code"
             value={form.code}
             onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
             disabled={Boolean(bank)}
             maxLength={20}
             placeholder="VCB"
-            className={`${FIELD} font-mono uppercase`}
+            aria-describedby={bank ? 'bank-code-hint' : undefined}
+            className={`${ui.field} font-mono uppercase`}
           />
-          {bank && <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">Mã không đổi được vì tài khoản của thành viên đang trỏ tới nó.</span>}
-        </label>
-        <label className="block">
-          <span className={ui.label}>Tên hiển thị</span>
-          <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={100} placeholder="Vietcombank" className={FIELD} />
-        </label>
-        <label className="block">
-          <span className={ui.label}>BIN VietQR (không bắt buộc)</span>
+          {bank && <p id="bank-code-hint" className="mt-1 text-xs text-slate-500 dark:text-slate-400">Mã không đổi được vì tài khoản của thành viên đang trỏ tới nó.</p>}
+        </div>
+        <div>
+          <label htmlFor="bank-name" className={ui.label}>Tên hiển thị</label>
+          <input id="bank-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={100} placeholder="Vietcombank" className={ui.field} />
+        </div>
+        <div>
+          <label htmlFor="bank-bin" className={ui.label}>BIN VietQR (không bắt buộc)</label>
           <input
+            id="bank-bin"
             value={form.vietqrId}
             onChange={(e) => setForm({ ...form, vietqrId: e.target.value.replace(/\D/g, '') })}
             inputMode="numeric"
             maxLength={6}
             placeholder="970436"
-            className={`${FIELD} font-mono`}
+            className={`${ui.field} font-mono`}
           />
-        </label>
+        </div>
         <div className="grid grid-cols-2 gap-2">
-          <button onClick={onClose} className="rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
+          <button type="button" onClick={onClose} className={ui.button.secondary}>
             Huỷ
           </button>
-          <button
-            onClick={() => void save()}
-            disabled={busy}
-            className="flex items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800 disabled:opacity-60"
-          >
-            {busy && <Loader2 size={16} className="animate-spin" />} {bank ? 'Lưu' : 'Thêm'}
+          <button type="button" onClick={() => void save()} disabled={busy} className={ui.button.primary}>
+            {busy && <Loader2 size={16} className="animate-spin" aria-hidden />} {bank ? 'Lưu' : 'Thêm'}
           </button>
         </div>
       </div>

@@ -67,8 +67,8 @@ function AccountCard({ big = false }: { big?: boolean }) {
     >
       <Avatar name={member.fullName} url={member.avatarUrl} className={big ? 'h-9 w-9 text-sm' : 'h-7 w-7 text-xs'} />
       <span className="min-w-0 flex-1">
-        <span className={`block font-semibold ${big ? 'text-[15px]' : 'text-[13px]'}`}>Tài khoản của bạn</span>
-        <span className={`block text-slate-500 dark:text-slate-400 ${big ? 'text-[13px]' : 'text-xs'}`}>Hồ sơ, ngân hàng, mật khẩu</span>
+        <span className={`block truncate font-semibold ${big ? 'text-[15px]' : 'text-[13px]'}`}>Tài khoản của bạn</span>
+        <span className={`block truncate text-slate-500 dark:text-slate-400 ${big ? 'text-[13px]' : 'text-xs'}`}>Hồ sơ, ngân hàng, mật khẩu</span>
       </span>
       <ChevronRight size={big ? 18 : 16} aria-hidden className="shrink-0 text-slate-500 dark:text-slate-400" />
     </Link>

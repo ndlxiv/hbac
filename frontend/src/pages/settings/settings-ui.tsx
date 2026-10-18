@@ -9,7 +9,8 @@ import * as ui from '../../components/ui/styles';
  */
 export function SettingsCard({ label, children, footer }: { label?: string; children: ReactNode; footer?: ReactNode }) {
   return (
-    <section aria-label={label} className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-navy-700 dark:bg-navy-800">
+    // No overflow-hidden: a row's ⋯ menu must open past the card's edge. The save bar rounds its own corners.
+    <section aria-label={label} className="rounded-2xl border border-slate-200 bg-white dark:border-navy-700 dark:bg-navy-800">
       {children}
       {footer}
     </section>
@@ -61,7 +62,7 @@ export function SaveBar({
   saveLabel?: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6 dark:border-navy-700 dark:bg-navy-900/60">
+    <div className="flex items-center justify-between gap-3 rounded-b-2xl border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6 dark:border-navy-700 dark:bg-navy-900/60">
       <span className="text-[13px] text-slate-500 dark:text-slate-400" aria-live="polite">
         {dirty ? 'Có thay đổi chưa lưu' : ''}
       </span>
