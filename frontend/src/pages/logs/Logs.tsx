@@ -11,6 +11,9 @@ import { useTallest } from '../../hooks/use-tallest';
 /** The most rows the server gives (MAX_LIMIT in api/src/db/log.ts), read once and paged here. */
 const LOG_LIMIT = 500;
 
+/** Lines written before Plan BH joined their parts with a middle dot; they read with commas now, as new ones are written. */
+const readable = (text: string) => text.replace(/\s*[·—]\s*/g, ', ');
+
 export function Logs() {
   const [search, setSearch] = useState('');
   const [level, setLevel] = useState<LevelFilter>('ALL');
@@ -91,7 +94,7 @@ export function Logs() {
                   <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700 dark:bg-navy-700 dark:text-slate-200">{log.action}</span>
                   <span className="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">{when(log.timestamp)}</span>
                 </div>
-                <p className="break-words text-sm text-slate-700 dark:text-slate-200">{log.details}</p>
+                <p className="break-words text-sm text-slate-700 dark:text-slate-200">{readable(log.details)}</p>
                 <div className="flex items-center justify-between gap-2">
                   {chip(log.level)}
                   <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{log.user}</span>
@@ -118,7 +121,7 @@ export function Logs() {
                     <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700 dark:bg-navy-700 dark:text-slate-200">{log.action}</span>
                   </td>
                   <td className="px-3 py-2.5">{chip(log.level)}</td>
-                  <td className="max-w-md px-3 py-2.5 text-slate-700 dark:text-slate-200"><span className="line-clamp-2">{log.details}</span></td>
+                  <td className="max-w-md px-3 py-2.5 text-slate-700 dark:text-slate-200"><span className="line-clamp-2">{readable(log.details)}</span></td>
                   <td className="px-3 py-2.5 font-mono text-xs text-slate-600 dark:text-slate-300">{log.user}</td>
                   <td className="whitespace-nowrap px-5 py-2.5 text-right text-sm tabular-nums text-slate-500 dark:text-slate-400">{when(log.timestamp)}</td>
                 </tr>
