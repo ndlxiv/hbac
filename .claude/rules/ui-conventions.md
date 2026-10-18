@@ -52,6 +52,10 @@ nothing on the 39 member screens afterwards.
 - **Cài đặt's sections are built from `settings-ui.tsx`** (Plan BJ): `SettingsCard`, `SettingsRow` (name and a
   line at the left, the field at the right), `SaveBar` (off until something changed). A card never
   clips: a row's ⋯ menu opens past its edge.
+- **A long list pages with `usePaged` and `PageBar`** (Plan BK): "Hiện 21–40 trên 117", rows per page
+  (Tự động fits the screen, or 10, 20, 50, 100, remembered per list), numbered pages (2/6 on a phone);
+  the page in the address, back to page 1 on new filters; the list keeps the tallest page seen as its least
+  height so the bar never rides up. Small bounded lists and the notification inbox (Xem thêm) do not page.
 - **A destructive action goes in the ⋯ menu**, never beside a routine one; a disabled button
   says why next to it, or stays enabled and says what is missing when pressed.
 

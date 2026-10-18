@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan BK:** Phân trang và chọn số dòng mỗi trang, một kiểu cho mọi danh sách dài; mỗi trang giữ nguyên chiều cao để màn hình đứng yên khi lật trang, trên mọi khổ màn (yêu cầu 18/10/2026, ĐÃ DUYỆT: số dòng mặc định Tự động, nhánh `feat/pagination`)
+- **Plan BK:** Phân trang và chọn số dòng mỗi trang, một kiểu cho mọi danh sách dài; mỗi trang giữ nguyên chiều cao để màn hình đứng yên khi lật trang, trên mọi khổ màn (yêu cầu 18/10/2026, ĐÃ DUYỆT: số dòng mặc định Tự động, hộp thư giữ Xem thêm; ĐÃ LÀM, nhánh `feat/pagination`, lên staging)
 - **Plan BJ:** Thiết kế lại màn Cài đặt của quản trị theo cùng ngôn ngữ với hộp Cài đặt tài khoản: cột mục có biểu tượng, mỗi mục một tiêu đề và một dòng mô tả, các cài đặt là dòng nhãn bên trái và ô bên phải trong thẻ, thanh lưu ở chân thẻ; bảng Thành viên và danh sách Vai trò gọn hơn; vào Cài đặt thì thanh bên tự thu lại (yêu cầu 18/10/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/admin-settings`, lên staging)
 - **Plan BI:** Cài đặt tài khoản thành hộp bật lên kiểu Cài đặt của Claude: cột mục (Hồ sơ, Ngân hàng nhận tiền, Mật khẩu và đăng nhập, Giao diện) bên trái, mỗi dòng nhãn và mô tả bên trái, điều khiển bên phải; điện thoại là danh sách rồi từng mục (yêu cầu 18/10/2026, ĐÃ DUYỆT cả mục Giao diện có Theo máy, ĐÃ LÀM cả 3 mục, nhánh `feat/account-dialog`, lên staging)
 - **Plan BH:** Bỏ dấu chấm giữa (·) và gạch dài (—) trên toàn bộ UI, mail và nhật ký; thêm test chặn (yêu cầu 18/10/2026, luật đã ghi vào `ui-conventions.md`, ĐÃ DUYỆT tiêu đề tab "Duyệt | HBAC Hub", ĐÃ LÀM, nhánh `feat/no-middot`, lên staging)
@@ -70,7 +70,7 @@
 ---
 
 
-# Plan BK: Phân trang và số dòng mỗi trang trên mọi danh sách dài (ĐANG LÀM)
+# Plan BK: Phân trang và số dòng mỗi trang trên mọi danh sách dài (ĐÃ LÀM)
 
 Anh yêu cầu 18/10/2026: "Pagination hoặc Limit/Page Size, áp dụng trên toàn bộ các màn hình phù hợp" và
 "phân trang cần giúp cố định được màn hình tổng thể trên các responsive khác nhau".
@@ -127,6 +127,22 @@ người (đã có ô tìm và khung cuộn), cột của bảng Công việc (b
   5); vẫn chọn được 10, 20, 50, 100, máy nhớ cho từng danh sách.
 - Hộp thư thông báo giữ **"Xem thêm"** (anh chốt 18/10), nên API của nó không đổi; chỉ Nhật ký và khoản đã
   xong ở Cá nhân thêm `offset`.
+
+## Đã làm (18/10/2026)
+
+- `193837e` lõi: `lib/paging.ts` (test), `usePaged`, `PageBar`; Thành viên. `ed43f20` Duyệt (6 tab; ba tab gom
+  theo bill chia trang theo khoản, bill bị cắt hiện lại tiêu đề kèm "(tiếp)", thao tác cả bill vẫn trên cả
+  bill), Thống kê từng thành viên, Sự kiện và điểm danh; danh sách giữ chiều cao trang cao nhất đã xem.
+  `7bbd5ca` Bài viết, Gửi mail (đợt gửi; người nhận vẫn 50 một trang do server, cùng kiểu thanh),
+  Tài liệu, Thư viện ảnh, Thông báo đã gửi. `024adc5` Nhật ký (đọc 500 dòng mới nhất một lần) và khoản
+  của Cá nhân (đã xong nay tới 200 thay vì 20, chỉ đổi `LIMIT`, không đổi contract).
+- Khác kế hoạch: không thêm `offset` vào API; Nhật ký và khoản đã xong đọc một lần (500, 200) rồi chia trang
+  trên máy. Hộp thư giữ "Xem thêm" theo anh.
+- Kiểm ở máy: lật hết trang 8 danh sách ở 390, 1280, 1920: phần lớn đứng yên; còn dịch xuống một hai lần khi
+  gặp trang có dòng cao hơn (điện thoại: Sự kiện 84 px, Thành viên 31, Chưa thu 29, Bài viết 16; Nhật ký
+  1280: 140), không bao giờ nhảy lên. axe sạch, không tràn ngang trên 10 màn, sáng và tối.
+- Còn lại: Thư viện ảnh ghi `libPage` lên địa chỉ của trang phía sau và để lại sau khi đóng; "Tự động"
+  trong hộp Thư viện ảnh đo theo trang chứ không theo hộp, thường ra mức tối thiểu.
 
 ---
 
