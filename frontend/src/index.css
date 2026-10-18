@@ -306,6 +306,59 @@ body {
   }
 }
 
+/* The sign-in screen (Plan BG): the form rises in once; on a phone the navy band's glows
+   drift and a faint dolphin crosses it. No dialog lives in the form, so its translate is safe. */
+.login-in {
+  animation: loginIn 0.7s 0.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes loginIn {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+.login-glow {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(40px);
+  opacity: 0.6;
+  animation: loginDrift 10s ease-in-out infinite;
+}
+.login-glow-2 {
+  animation-delay: -5s;
+}
+@keyframes loginDrift {
+  50% {
+    translate: 30px 16px;
+  }
+}
+.login-swimmer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  offset-path: path('M -60 210 C 80 170, 200 250, 300 200 S 420 170, 460 190');
+  offset-rotate: auto;
+  animation: loginSwim 12s linear infinite;
+}
+@keyframes loginSwim {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-in,
+  .login-glow,
+  .login-swimmer {
+    animation: none !important;
+  }
+  .login-swimmer {
+    offset-distance: 70%;
+  }
+}
+
 /* Respect users who ask for less motion: keep content visible, drop the animations. */
 @media (prefers-reduced-motion: reduce) {
   .fade-in,

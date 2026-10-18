@@ -7,7 +7,7 @@
  */
 
 export const ERROR_MESSAGES = {
-  LOGIN_FAILED: 'Email hoặc mật khẩu không đúng.',
+  LOGIN_FAILED: 'Email hoặc mật khẩu chưa đúng. Sai nhiều lần liền thì phải đợi 15 phút mới thử lại được.',
   LOGIN_LOCKED: 'Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút hoặc bấm "Quên mật khẩu?" để đặt lại.',
   NO_PASSWORD_SET: 'Tài khoản chưa đặt mật khẩu. Bấm "Quên mật khẩu?" để nhận mã và đặt mật khẩu.',
   OTP_COOLDOWN: 'Vui lòng đợi một chút trước khi gửi lại mã.',

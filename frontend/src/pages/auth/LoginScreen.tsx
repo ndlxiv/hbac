@@ -1,19 +1,19 @@
 import { ERROR_MESSAGES, errorCodeOf, friendlyError, isEmail } from '@hbac/contract';
-import { Eye, EyeOff, KeyRound, Loader2, Mail } from 'lucide-react';
+import { ChevronLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { getApi } from '../../api';
 import { OtpInput } from '../../components/ui/OtpInput';
 import { TurnstileBox, type TurnstileHandle } from '../../components/ui/TurnstileBox';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useKeepAppData } from '../../services/queries';
-import { paths, publicPaths } from '../../routes/paths';
+import { paths } from '../../routes/paths';
+import { LoginArt, LoginBand, LoginFooter } from './LoginArt';
 import * as ui from '../../components/ui/styles';
 
-const FIELD = ui.field;
-/** The app's own primary button, full width (Plan BD: brand, as every other main action). */
-const PRIMARY_BTN = `${ui.button.primary} w-full`;
+const FIELD = ui.auth.field;
+const LABEL = ui.auth.label;
 
 type Mode = 'login' | 'forgot' | 'reset';
 
@@ -64,23 +64,20 @@ export function LoginScreen() {
   const bot = useRef<TurnstileHandle>(null);
   const [human, setHuman] = useState(false);
   const captcha = () => bot.current?.token() ?? Promise.resolve('');
-  // What went wrong is said where the person is looking, above the button they pressed,
+  // What went wrong is said in the form, under its title (as drawn, Plan BG),
   // and stays until they try again (UX audit, 17/10/2026: a toast gone after 3.5 s).
   const [formError, setFormError] = useState('');
-  const fail = (message: string) => {
+  // The field the error is about, outlined in red (as drawn: a wrong password marks the password).
+  const [invalid, setInvalid] = useState<'email' | 'password' | null>(null);
+  const fail = (message: string, field: 'email' | 'password' | null = null) => {
     setFormError(message);
+    setInvalid(field);
   };
-  useEffect(() => setFormError(''), [mode, step]);
-  const check = (
-    <>
-      {formError && (
-        <p role="alert" className="flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2.5 text-sm font-medium text-rose-800 dark:bg-rose-500/10 dark:text-rose-200" data-testid="login-error">
-          {formError}
-        </p>
-      )}
-      <TurnstileBox ref={bot} onReady={setHuman} />
-    </>
-  );
+  useEffect(() => {
+    setFormError('');
+    setInvalid(null);
+  }, [mode, step]);
+  const check = <TurnstileBox ref={bot} onReady={setHuman} />;
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -91,10 +88,11 @@ export function LoginScreen() {
   const doLogin = async () => {
     if (!human) return;
     if (busy) return;
-    if (!isEmail(email)) return fail('Email không đúng định dạng.');
-    if (!password) return fail('Vui lòng nhập mật khẩu.');
+    if (!isEmail(email)) return fail('Email không đúng định dạng.', 'email');
+    if (!password) return fail('Vui lòng nhập mật khẩu.', 'password');
     setBusy(true);
     setFormError('');
+    setInvalid(null);
     try {
       const res = await api.login(email.trim(), password, await captcha());
       // Signing in already returned the app data: it is used, not asked for again (Plan AU 1).
@@ -106,7 +104,7 @@ export function LoginScreen() {
         setMode('forgot');
         setStep(1);
       } else {
-        fail(friendlyError(e));
+        fail(friendlyError(e), errorCodeOf(e) === 'LOGIN_FAILED' ? 'password' : null);
       }
     } finally {
       bot.current?.reset();
@@ -117,7 +115,7 @@ export function LoginScreen() {
   const doRequestCode = async () => {
     if (!human) return;
     if (busy || cooldown > 0) return;
-    if (!isEmail(email)) return fail('Email không đúng định dạng.');
+    if (!isEmail(email)) return fail('Email không đúng định dạng.', 'email');
     setBusy(true);
     setFormError('');
     try {
@@ -180,56 +178,96 @@ export function LoginScreen() {
     }
   };
 
-  return (
-    // Two halves from lg, as drawn (Plan BD): the club on navy at the left, the form at the right;
-    // narrower, the form alone in its card.
-    <main className="min-h-app grid grid-cols-1 bg-slate-50 lg:grid-cols-2 dark:bg-navy-950">
-      <section aria-label="HBAC Hub" className="relative hidden flex-col justify-between overflow-hidden bg-navy-900 px-14 py-12 text-white lg:flex">
-        <Link to={publicPaths.home} className="flex w-fit items-center gap-3 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300">
-          <img src="/logo/ava-white.webp" alt="" width={44} height={44} decoding="async" className="h-11 w-11 rounded-full" />
-          <span className="text-xl font-extrabold tracking-tight">HBAC Hub</span>
-        </Link>
-        <svg aria-hidden width="560" height="560" viewBox="0 0 560 560" className="pointer-events-none absolute -bottom-40 -right-40">
-          <circle cx="280" cy="280" r="280" className="fill-brand-700/35" />
-          <circle cx="280" cy="280" r="205" className="fill-brand-600/35" />
-          <circle cx="280" cy="280" r="130" className="fill-brand-400/35" />
-        </svg>
-        <div className="relative max-w-[17rem] xl:max-w-sm">
-          <p className="text-4xl font-extrabold leading-tight tracking-tight">Khu thành viên của CLB HBAC</p>
-          <p className="mt-4 text-base leading-relaxed text-slate-300">Bill và tiền chung, công việc, sự kiện, thông báo của CLB ở một chỗ.</p>
-        </div>
-        <p className="relative text-xs text-slate-400">
-          © {new Date().getFullYear()} CLB HBAC ·{' '}
-          <Link to={publicPaths.home} className="text-slate-300 underline underline-offset-2">Về trang chủ</Link>
-        </p>
-      </section>
-      <div className="flex items-center justify-center p-4 sm:p-8">
-      <div className="fade-in w-full max-w-sm space-y-5 rounded-3xl border border-slate-100 bg-white p-5 shadow-sm min-[400px]:p-8 lg:max-w-md lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none dark:border-navy-700 dark:bg-navy-800 lg:dark:bg-transparent">
-        <div className="flex flex-col items-center gap-2 text-center lg:items-start lg:text-left">
-          <Link to={publicPaths.home} aria-label="Về trang chủ" className="lg:hidden">
-            <img src="/logo/ava.webp" alt="HBAC" width={56} height={56} decoding="async" className="h-14 w-14 rounded-full dark:hidden" />
-          </Link>
-          <Link to={publicPaths.home} aria-label="Về trang chủ" className="hidden dark:block lg:!hidden">
-            <img src="/logo/ava-white.webp" alt="HBAC" width={56} height={56} decoding="async" className="h-14 w-14 rounded-full" />
-          </Link>
-          <div>
-            {/* The club's name on a phone (its half is hidden there); what this screen does from lg. */}
-            <h1 className="text-lg font-bold text-slate-800 lg:text-2xl lg:font-extrabold dark:text-white">
-              <span className="lg:hidden">HBAC Hub</span>
-              <span className="hidden lg:inline">{mode === 'login' ? 'Đăng nhập' : 'Đặt lại mật khẩu'}</span>
-            </h1>
-            <p className="text-xs font-medium text-slate-500 lg:mt-1 lg:text-sm lg:font-normal dark:text-brand-200/80 lg:dark:text-slate-400">
-              <span className="lg:hidden">HUST Business Analytics Club</span>
-              <span className="hidden lg:inline">{mode === 'login' ? 'Dùng email CLB đã mời bạn.' : 'Đặt mật khẩu mới cho tài khoản của bạn.'}</span>
-            </p>
-          </div>
-        </div>
+  const title = mode === 'login' ? 'Đăng nhập vào HBAC Hub' : mode === 'reset' ? 'Đặt mật khẩu mới' : 'Đặt lại mật khẩu';
+  const buttonClass = busy ? `${ui.auth.button} ${ui.auth.busy}` : ui.auth.button;
+  const spinner = <Loader2 size={18} className="animate-spin" aria-hidden />;
+  const backToLogin = (
+    <button
+      type="button"
+      onClick={() => {
+        setResetToken('');
+        setMode('login');
+        setStep(1);
+      }}
+      className={`flex w-fit items-center gap-1.5 ${ui.auth.link}`}
+    >
+      <ChevronLeft size={16} aria-hidden /> Quay lại đăng nhập
+    </button>
+  );
+  const newPasswordFields = (onEnter: () => void) => (
+    <>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="new-password" className={LABEL}>Mật khẩu mới</label>
+        <input
+          id="new-password"
+          type="password"
+          autoComplete="new-password"
+          value={newPass}
+          onChange={(e) => setNewPass(e.target.value)}
+          placeholder="Ít nhất 8 ký tự"
+          disabled={busy}
+          className={FIELD}
+        />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="confirm-password" className={LABEL}>Nhập lại mật khẩu mới</label>
+        <input
+          id="confirm-password"
+          type="password"
+          autoComplete="new-password"
+          value={confirmPass}
+          onChange={(e) => setConfirmPass(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && onEnter()}
+          disabled={busy}
+          aria-invalid={!!confirmPass && newPass !== confirmPass}
+          className={FIELD}
+        />
+        {confirmPass && newPass !== confirmPass && <p className="text-xs text-rose-700 dark:text-rose-300">Hai mật khẩu chưa khớp.</p>}
+      </div>
+    </>
+  );
 
-        {mode === 'login' && (
-          <div className="space-y-3">
-            <div>
-              <label htmlFor="login-email" className={ui.label}>Email</label>
-              <div className="relative">
+  return (
+    // As drawn (Plan BG): from lg the club's dolphins at the left and the form at the right;
+    // narrower, a navy band with the club's line and the form in a card over it.
+    <main className="relative flex min-h-app flex-col bg-slate-50 lg:grid lg:grid-cols-2 dark:bg-navy-950">
+      <LoginArt />
+      <LoginBand />
+      <div className="relative mx-4 mt-7 flex justify-center lg:m-0 lg:items-center lg:p-12">
+        <div className="login-in flex w-full max-w-[400px] flex-col gap-4 rounded-3xl bg-white px-5 py-6 shadow-[0_20px_40px_-20px_rgba(10,37,64,0.45)] lg:gap-5 lg:rounded-none lg:bg-transparent lg:p-0 lg:shadow-none dark:bg-navy-800 lg:dark:bg-transparent">
+          <div className="flex flex-col gap-1.5">
+            <img src="/logo/ava.webp" alt="HBAC" width={44} height={44} decoding="async" className="mb-2.5 hidden h-11 w-11 rounded-full lg:block dark:lg:hidden" />
+            <img src="/logo/ava-white.webp" alt="HBAC" width={44} height={44} decoding="async" className="mb-2.5 hidden h-11 w-11 rounded-full dark:lg:block" />
+            {mode !== 'login' && <div className="mb-1">{backToLogin}</div>}
+            <h1 className="text-[22px] font-extrabold leading-7 tracking-[-0.02em] text-slate-900 lg:text-[28px] lg:leading-9 dark:text-white">
+              {mode === 'login' ? (
+                <>
+                  <span className="lg:hidden">Đăng nhập</span>
+                  <span className="hidden lg:inline">{title}</span>
+                </>
+              ) : (
+                title
+              )}
+            </h1>
+          </div>
+          {/* Under the title, as drawn: the first thing read on coming back to the form. */}
+          {formError && (
+            <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-[13px] leading-5 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200" data-testid="login-error">
+              {formError}
+            </p>
+          )}
+
+          {mode === 'login' && (
+            <form
+              noValidate
+              className="flex flex-col gap-4 lg:gap-5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void doLogin();
+              }}
+            >
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="login-email" className={LABEL}>Email</label>
                 <input
                   id="login-email"
                   name="email"
@@ -238,193 +276,146 @@ export function LoginScreen() {
                   inputMode="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && void doLogin()}
-                  placeholder="email@hbac.hust"
+                  placeholder="ten@hbac.io.vn"
+                  disabled={busy}
+                  aria-invalid={invalid === 'email'}
                   className={FIELD}
                 />
               </div>
-            </div>
-            <div>
-              {/* "Quên mật khẩu?" at the right of its label, as drawn (Plan BF). */}
-              <div className="flex items-center justify-between gap-2">
-                <label htmlFor="login-password" className={ui.label}>Mật khẩu</label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode('forgot');
-                    setStep(1);
-                  }}
-                  className="-my-2 mb-1 py-2 text-xs font-semibold text-brand-700 hover:underline dark:text-brand-400"
-                >
-                  Quên mật khẩu?
-                </button>
-              </div>
-              <div className="relative">
-                <input
-                  id="login-password"
-                  name="password"
-                  autoComplete="current-password"
-                  type={showPwd ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && void doLogin()}
-                  placeholder="Mật khẩu"
-                  className={`${FIELD} pr-10`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPwd((s) => !s)}
-                  aria-label={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  title={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                  className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 dark:text-slate-400 transition-colors hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:text-slate-200"
-                >
-                  {showPwd ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-            {check}
-            <button onClick={() => void doLogin()} disabled={busy || !human} className={PRIMARY_BTN}>
-              {busy && <Loader2 size={18} className="animate-spin" aria-hidden />} Đăng nhập
-            </button>
-            <p className="text-center text-sm text-slate-600 dark:text-slate-300">Chưa có tài khoản? CLB sẽ gửi lời mời qua email khi bạn vào gen.</p>
-          </div>
-        )}
-
-        {mode === 'reset' && (
-          <div className="space-y-3" data-testid="reset-form">
-            <p className="text-center text-sm font-semibold text-slate-700 dark:text-slate-200">Đặt mật khẩu mới</p>
-            {resetDead ? (
-              <div className="space-y-3">
-                <p role="alert" className="rounded-xl bg-amber-50 px-3 py-2.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-                  {ERROR_MESSAGES.RESET_LINK_INVALID}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setResetToken('');
-                    setMode('forgot');
-                    setStep(1);
-                  }}
-                  className={PRIMARY_BTN}
-                >
-                  <Mail size={18} /> Nhận mã qua email
-                </button>
-              </div>
-            ) : (
-              <>
-                <p className="text-center text-xs text-slate-500 dark:text-slate-400">Nhập mật khẩu mới hai lần; xong là vào hệ thống luôn.</p>
-                <div>
-                  <label htmlFor="reset-new" className={ui.label}>Mật khẩu mới</label>
-                  <input
-                    id="reset-new"
-                    type="password"
-                    autoComplete="new-password"
-                    value={newPass}
-                    onChange={(e) => setNewPass(e.target.value)}
-                    placeholder="Tối thiểu 8 ký tự"
-                    className={FIELD}
-                  />
+              <div className="flex flex-col gap-1.5">
+                {/* "Quên mật khẩu?" at the right of its label, as drawn. */}
+                <div className="flex items-baseline justify-between gap-2">
+                  <label htmlFor="login-password" className={LABEL}>Mật khẩu</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('forgot');
+                      setStep(1);
+                    }}
+                    className={ui.auth.link}
+                  >
+                    Quên mật khẩu?
+                  </button>
                 </div>
-                <div>
-                  <label htmlFor="reset-confirm" className={ui.label}>Nhập lại mật khẩu</label>
-                  <input
-                    id="reset-confirm"
-                    type="password"
-                    autoComplete="new-password"
-                    value={confirmPass}
-                    onChange={(e) => setConfirmPass(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && void doResetWithLink()}
-                    placeholder="Nhập lại mật khẩu mới"
-                    className={FIELD}
-                  />
-                  {confirmPass && newPass !== confirmPass && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">Hai mật khẩu chưa khớp.</p>}
-                </div>
-                {check}
-                <button onClick={() => void doResetWithLink()} disabled={busy || !human} className={PRIMARY_BTN}>
-                  {busy ? <Loader2 size={18} className="animate-spin" /> : <KeyRound size={18} />} Đặt mật khẩu &amp; đăng nhập
-                </button>
-              </>
-            )}
-          </div>
-        )}
-
-        {mode === 'forgot' && (
-          <div className="space-y-3">
-            <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-              {step === 1
-                ? 'Nhập email để nhận mã đặt mật khẩu.'
-                : 'Nhập mã 6 số đã gửi tới email và đặt mật khẩu mới.'}
-            </p>
-            {step === 1 ? (
-              <>
                 <div className="relative">
-                  <Mail size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                   <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && void doRequestCode()}
-                    placeholder="email@hbac.hust"
-                    className={`${FIELD} pl-9`}
+                    id="login-password"
+                    name="password"
+                    autoComplete="current-password"
+                    type={showPwd ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Mật khẩu"
+                    disabled={busy}
+                    aria-invalid={invalid === 'password'}
+                    className={`${FIELD} pr-12`}
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPwd((s) => !s)}
+                    aria-label={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    title={showPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                    className="absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-[10px] text-slate-500 transition-colors hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-400 dark:hover:text-slate-200 dark:focus-visible:ring-brand-400"
+                  >
+                    {showPwd ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+                  </button>
                 </div>
-                {check}
-                <button onClick={() => void doRequestCode()} disabled={busy || cooldown > 0 || !human} className={PRIMARY_BTN}>
-                  {busy ? <Loader2 size={18} className="animate-spin" /> : <Mail size={18} />}{' '}
-                  {cooldown > 0 ? `Gửi lại sau ${cooldown}s` : 'Gửi mã'}
-                </button>
-              </>
-            ) : (
-              <>
-                <OtpInput value={code} onChange={setCode} length={6} />
-                <input
-                  type="password"
-                  value={newPass}
-                  onChange={(e) => setNewPass(e.target.value)}
-                  placeholder="Mật khẩu mới (≥ 8 ký tự)"
-                  className={FIELD}
-                />
-                <input
-                  type="password"
-                  value={confirmPass}
-                  onChange={(e) => setConfirmPass(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && void doSetPassword()}
-                  placeholder="Nhập lại mật khẩu"
-                  className={FIELD}
-                />
-                {check}
-                <button onClick={() => void doSetPassword()} disabled={busy || !human} className={PRIMARY_BTN}>
-                  {busy ? <Loader2 size={18} className="animate-spin" /> : <KeyRound size={18} />} Đặt mật khẩu & đăng
-                  nhập
-                </button>
-                <button
-                  onClick={() => void doRequestCode()}
-                  disabled={busy || cooldown > 0 || !human}
-                  className="w-full text-center text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                >
-                  {cooldown > 0 ? `Gửi lại mã sau ${cooldown}s` : 'Gửi lại mã'}
-                </button>
-              </>
-            )}
-            <button
-              onClick={() => {
-                setMode('login');
-                setStep(1);
-              }}
-              className="w-full text-center text-xs font-semibold text-brand-700 hover:underline dark:text-brand-400"
-            >
-              Quay lại đăng nhập
-            </button>
-          </div>
-        )}
-        <Link
-          to={publicPaths.home}
-          className="block text-center text-xs font-medium text-slate-500 lg:hidden dark:text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-        >
-          ← Về trang chủ HBAC
-        </Link>
+              </div>
+              {check}
+              <button type="submit" disabled={busy || !human} className={buttonClass}>
+                {busy ? (
+                  <>
+                    {spinner} Đang đăng nhập…
+                  </>
+                ) : (
+                  'Đăng nhập'
+                )}
+              </button>
+            </form>
+          )}
+
+          {mode === 'reset' && (
+            <div className="flex flex-col gap-4 lg:gap-5" data-testid="reset-form">
+              {resetDead ? (
+                <>
+                  <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-3 text-[13px] leading-5 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+                    {ERROR_MESSAGES.RESET_LINK_INVALID}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetToken('');
+                      setMode('forgot');
+                      setStep(1);
+                    }}
+                    className={ui.auth.button}
+                  >
+                    Nhận mã qua email
+                  </button>
+                </>
+              ) : (
+                <>
+                  {newPasswordFields(() => void doResetWithLink())}
+                  {check}
+                  <button onClick={() => void doResetWithLink()} disabled={busy || !human} className={buttonClass}>
+                    {busy && spinner} Đặt mật khẩu và đăng nhập
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+
+          {mode === 'forgot' && (
+            <div className="flex flex-col gap-4 lg:gap-5">
+              {step === 1 ? (
+                <>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="forgot-email" className={LABEL}>Email</label>
+                    <input
+                      id="forgot-email"
+                      type="email"
+                      autoComplete="username"
+                      inputMode="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && void doRequestCode()}
+                      placeholder="ten@hbac.io.vn"
+                      disabled={busy}
+                      aria-invalid={invalid === 'email'}
+                      className={FIELD}
+                    />
+                  </div>
+                  {check}
+                  <button onClick={() => void doRequestCode()} disabled={busy || cooldown > 0 || !human} className={buttonClass}>
+                    {busy && spinner} {cooldown > 0 ? `Gửi lại sau ${cooldown}s` : 'Gửi mã qua email'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="flex flex-col gap-1.5">
+                    <span className={LABEL}>Mã 6 số trong email</span>
+                    <OtpInput value={code} onChange={setCode} length={6} />
+                  </div>
+                  {newPasswordFields(() => void doSetPassword())}
+                  {check}
+                  <button onClick={() => void doSetPassword()} disabled={busy || !human} className={buttonClass}>
+                    {busy && spinner} Đặt mật khẩu và đăng nhập
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void doRequestCode()}
+                    disabled={busy || cooldown > 0 || !human}
+                    className={`mx-auto ${ui.auth.link} disabled:cursor-not-allowed disabled:text-slate-500 disabled:no-underline dark:disabled:text-slate-400`}
+                  >
+                    {cooldown > 0 ? `Gửi lại mã sau ${cooldown}s` : 'Gửi lại mã'}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </div>
-      </div>
+      <LoginFooter />
     </main>
   );
 }
