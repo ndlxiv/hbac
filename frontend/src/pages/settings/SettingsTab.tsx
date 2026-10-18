@@ -70,7 +70,8 @@ function AccountCard({ big = false }: { big?: boolean }) {
         <span className={`block truncate font-semibold ${big ? 'text-[15px]' : 'text-[13px]'}`}>Tài khoản của bạn</span>
         <span className={`block truncate text-slate-500 dark:text-slate-400 ${big ? 'text-[13px]' : 'text-xs'}`}>Hồ sơ, ngân hàng, mật khẩu</span>
       </span>
-      <ChevronRight size={big ? 18 : 16} aria-hidden className="shrink-0 text-slate-500 dark:text-slate-400" />
+      {/* The whole card is the link; the narrow column keeps its room for the words. */}
+      {big && <ChevronRight size={18} aria-hidden className="shrink-0 text-slate-500 dark:text-slate-400" />}
     </Link>
   );
 }

@@ -1,12 +1,13 @@
 import { friendlyError, isEmail, type ImportMembersResult, type Member } from '@hbac/contract';
 import {
-  ArrowDown, ArrowUp, CheckCircle, ChevronLeft, ChevronRight, FileText, GraduationCap, KeyRound, Loader2, MoreHorizontal, Search, ShieldCheck, Tag, Upload, User, UserPlus,
+  ArrowDown, ArrowUp, CheckCircle, ChevronLeft, ChevronRight, FileText, GraduationCap, KeyRound, Loader2, MoreHorizontal, Search, Tag, Upload, User, UserPlus,
   XCircle,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
 import { Avatar } from '../../components/ui/Avatar';
+import { FilterPills } from '../../components/ui/FilterPills';
 import { GenChip } from '../../components/ui/MemberBadges';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
@@ -17,8 +18,9 @@ import { useAppData, useGenerations, useMemberAdmin, useSetMemberStatus } from '
 import { ImportMembersDialog } from './ImportMembersDialog';
 import { LeaveSheet } from './LeaveSheet';
 import { MemberBulkBar } from './MemberBulkBar';
-import { DEFAULT_QUERY, STATE_LABEL, readQuery, stateOf, tableRows, writeQuery, type MemberState, type SortKey, type TableQuery } from './member-table';
+import { DEFAULT_QUERY, STATE_LABEL, filterMembers, readQuery, stateOf, tableRows, writeQuery, type MemberState, type SortKey, type TableQuery } from './member-table';
 import { RoleAssignSheet } from './RoleAssignSheet';
+import { SettingsCard } from './settings-ui';
 import { SettingsActions, useSettingsAbout } from './settings-actions';
 import { useModal } from '../../hooks/use-modal';
 
@@ -29,10 +31,16 @@ interface Props {
   onMembersChanged: () => void;
 }
 
-const STATE_CHIP: Record<MemberState, string> = {
-  active: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-  alumni: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
-  locked: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+/** The state as a dot and a word (Plan BJ, as drawn). */
+const STATE_DOT: Record<MemberState, string> = {
+  active: 'bg-emerald-500 dark:bg-emerald-400',
+  alumni: 'bg-slate-400 dark:bg-slate-500',
+  locked: 'bg-rose-500 dark:bg-rose-400',
+};
+const STATE_TEXT: Record<MemberState, string> = {
+  active: 'text-emerald-700 dark:text-emerald-300',
+  alumni: 'text-slate-600 dark:text-slate-300',
+  locked: 'text-rose-700 dark:text-rose-300',
 };
 
 const SORT_LABEL: Record<SortKey, string> = {
@@ -43,30 +51,37 @@ const SORT_LABEL: Record<SortKey, string> = {
   roles: 'Vai trò',
 };
 
-function StateChip({ m }: { m: Member }) {
+const STATES: MemberState[] = ['active', 'alumni', 'locked'];
+
+function StateText({ m }: { m: Member }) {
   const s = stateOf(m);
-  return <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold ${STATE_CHIP[s]}`}>{STATE_LABEL[s]}</span>;
+  return (
+    <span className={`inline-flex items-center gap-2 whitespace-nowrap text-[13px] font-semibold ${STATE_TEXT[s]}`}>
+      <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${STATE_DOT[s]}`} />
+      {STATE_LABEL[s]}
+    </span>
+  );
 }
 
-function RoleChips({ m, size }: { m: Member; size: number }) {
+const PILL = 'inline-flex h-6 items-center whitespace-nowrap rounded-full bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 dark:bg-navy-700 dark:text-slate-200';
+
+/** A current member's roles as grey pills, "Thành viên" when none; alumni hold none, so a dash. */
+function RolePills({ m }: { m: Member }) {
+  if (m.status !== 'active') return <span className="text-sm text-slate-500 dark:text-slate-400">Không còn</span>;
+  if (m.roles.length === 0) return <span className="text-sm text-slate-500 dark:text-slate-400">Thành viên</span>;
   return (
-    <span className="inline-flex flex-wrap gap-1">
-      {m.roles.length === 0 && (
-        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
-          <User size={size} /> Thành viên
-        </span>
-      )}
+    <span className="flex flex-wrap gap-1">
       {m.roles.map((r) => (
-        <span
-          key={r.id}
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${r.isSystem ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'}`}
-        >
-          {r.isSystem ? <ShieldCheck size={size} /> : <Tag size={size} />} {r.name}
-        </span>
+        <span key={r.id} className={PILL}>{r.name}</span>
       ))}
     </span>
   );
 }
+
+
+/** The head's filters (as drawn): 36px, 13px text. */
+const FILTER =
+  'h-9 min-w-0 truncate rounded-[10px] border border-slate-200 bg-white pl-2.5 pr-8 text-[13px] text-slate-700 outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100 dark:focus:border-brand-400 dark:focus:ring-brand-400';
 
 /** A checkbox that can show "some", for "select everyone shown". */
 function TriCheckbox({ checked, some, onChange, label }: { checked: boolean; some: boolean; onChange: () => void; label: string }) {
@@ -240,11 +255,11 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
   const sortHeader = (key: SortKey, label: string, className = '') => {
     const on = query.sort === key;
     return (
-      <th className={`px-3 py-2 font-semibold ${className}`} aria-sort={on ? (query.desc ? 'descending' : 'ascending') : 'none'}>
+      <th className={`px-3 py-3 font-bold ${className}`} aria-sort={on ? (query.desc ? 'descending' : 'ascending') : 'none'}>
         <button
           type="button"
           onClick={() => setQuery({ sort: key, desc: on ? !query.desc : false })}
-          className={`-mx-1 inline-flex items-center gap-1 rounded px-1 py-1 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:text-slate-200 ${on ? 'text-slate-700 dark:text-slate-100' : ''}`}
+          className={`-mx-1 inline-flex items-center gap-1 rounded px-1 py-1 uppercase tracking-wider hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:text-slate-200 ${on ? 'text-slate-700 dark:text-slate-100' : ''}`}
         >
           {label}
           {on && (query.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
@@ -253,13 +268,19 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
     );
   };
 
-  const actionButton = (m: Member, className: string) => (
-    <button onClick={() => setActionMember(m)} title="Thao tác" aria-label={`Thao tác với ${m.fullName}`} className={className}>
+  const actionButton = (m: Member) => (
+    <button onClick={() => setActionMember(m)} title="Thao tác" aria-label={`Thao tác với ${m.fullName}`} className={ui.iconButton}>
       {busyId === m.memberId ? <Loader2 size={16} className="animate-spin" /> : <MoreHorizontal size={18} />}
     </button>
   );
 
-  const select = `${ui.fieldBox} min-w-0 truncate pr-8 sm:w-36`;
+  // The pills count what the other filters leave, so each number is what pressing it shows.
+  const stateCounts = useMemo(() => {
+    const pool = filterMembers(members, { ...query, state: 'all' });
+    const by = { all: pool.length, active: 0, alumni: 0, locked: 0 };
+    pool.forEach((m) => (by[stateOf(m)] += 1));
+    return by;
+  }, [members, query.q, query.role, query.gen, query.team]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const PAGE = 25;
   const pages = Math.max(1, Math.ceil(rows.length / PAGE));
@@ -268,13 +289,13 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
   const empty = loading ? 'Đang tải danh sách thành viên…' : members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc';
 
   return (
-    <div className={`${ui.card} !p-0`}>
+    <SettingsCard label="Danh sách thành viên">
       {/* The section's own buttons beside its title (as drawn, Plan BF). */}
       <SettingsActions>
-        <button type="button" onClick={() => setImporting(true)} className={ui.button.secondary} data-testid="import-open">
+        <button type="button" onClick={() => setImporting(true)} className={ui.button.secondarySm} data-testid="import-open">
           <Upload size={16} aria-hidden /> Nhập từ CSV
         </button>
-        <button type="button" onClick={() => setAdding((v) => !v)} aria-expanded={adding} aria-controls="member-add" className={ui.button.primary}>
+        <button type="button" onClick={() => setAdding((v) => !v)} aria-expanded={adding} aria-controls="member-add" className={ui.button.primarySm}>
           <UserPlus size={16} aria-hidden /> Thêm thành viên
         </button>
       </SettingsActions>
@@ -287,7 +308,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
             e.preventDefault();
             void handleAddMember();
           }}
-          className="grid gap-3 border-b border-slate-100 bg-slate-50 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end sm:px-5 dark:border-navy-700 dark:bg-navy-900"
+          className="grid gap-3 rounded-t-2xl border-b border-slate-100 bg-slate-50 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end dark:border-navy-700 dark:bg-navy-900/60"
         >
           <label className="block">
             <span className={ui.label}>Họ tên</span>
@@ -315,111 +336,124 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
         </form>
       )}
 
-      {/* Search and filters in the card's head (as drawn). */}
-      <div className="grid grid-cols-2 gap-2 border-b border-slate-100 px-4 py-3 sm:flex sm:flex-wrap sm:items-center sm:px-5 dark:border-navy-700">
-        <label className="relative col-span-2 block sm:min-w-[11rem] sm:flex-1">
-          <span className="sr-only">Tìm thành viên</span>
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-          <input value={query.q} onChange={(e) => { setQuery({ q: e.target.value }); setPage(0); }} placeholder="Tìm tên hoặc email" className={`${ui.field} pl-9 pr-3`} />
-        </label>
-        <select value={query.state} onChange={(e) => { setQuery({ state: e.target.value as TableQuery['state'] }); setPage(0); }} aria-label="Lọc theo trạng thái" className={select}>
-          <option value="all">Mọi trạng thái</option>
-          <option value="active">{STATE_LABEL.active}</option>
-          <option value="alumni">{STATE_LABEL.alumni}</option>
-          <option value="locked">{STATE_LABEL.locked}</option>
-        </select>
-        <select value={query.role} onChange={(e) => { setQuery({ role: e.target.value }); setPage(0); }} aria-label="Lọc theo vai trò" className={select}>
-          <option value="all">Mọi vai trò</option>
-          <option value="none">Không có vai trò</option>
-          {roles.map(([id, name]) => (
-            <option key={id} value={String(id)}>{name}</option>
-          ))}
-        </select>
-        <select value={query.team} onChange={(e) => { setQuery({ team: e.target.value }); setPage(0); }} aria-label="Lọc theo ban" className={select}>
-          <option value="all">Mọi ban</option>
-          <option value="none">Chưa có ban</option>
-          {teams.map((t) => (
-            <option key={t.id} value={String(t.id)}>{t.name}{t.archivedAt ? ' (đã lưu trữ)' : ''}</option>
-          ))}
-        </select>
-        <select value={query.gen} onChange={(e) => { setQuery({ gen: e.target.value }); setPage(0); }} aria-label="Lọc theo gen" className={select}>
-          <option value="all">Mọi gen</option>
-          {gens.map((g) => (
-            <option key={g} value={g}>{g}</option>
-          ))}
-        </select>
-        {filtered && (
-          <button type="button" onClick={() => { setQuery({ q: '', state: 'all', role: 'all', gen: 'all', team: 'all' }); setPage(0); }} className="col-span-2 -my-1 justify-self-start py-1 text-xs font-bold text-brand-700 hover:underline sm:col-span-1 dark:text-brand-400">
-            Xoá bộ lọc
-          </button>
-        )}
+      {/* The card's head (as drawn, Plan BJ): the state as pills with their counts, then Ban, Vai trò,
+          Gen and the search at the right, wrapping under them when the width runs out. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 border-b border-slate-100 px-4 py-3.5 dark:border-navy-700">
+        <FilterPills
+          label="Lọc theo trạng thái"
+          value={query.state}
+          onChange={(state) => { setQuery({ state }); setPage(0); }}
+          items={[
+            { key: 'all', label: 'Tất cả', count: loading ? undefined : stateCounts.all },
+            ...STATES.map((k) => ({ key: k, label: STATE_LABEL[k], count: loading ? undefined : stateCounts[k] })),
+          ]}
+          className="min-w-0 max-w-full"
+        />
+        <div className="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end">
+          <label htmlFor="member-filter-team" className="sr-only">Lọc theo ban</label>
+          <select id="member-filter-team" value={query.team} onChange={(e) => { setQuery({ team: e.target.value }); setPage(0); }} className={`${FILTER} sm:w-32`}>
+            <option value="all">Mọi ban</option>
+            <option value="none">Chưa có ban</option>
+            {teams.map((t) => (
+              <option key={t.id} value={String(t.id)}>{t.name}{t.archivedAt ? ' (đã lưu trữ)' : ''}</option>
+            ))}
+          </select>
+          <label htmlFor="member-filter-role" className="sr-only">Lọc theo vai trò</label>
+          <select id="member-filter-role" value={query.role} onChange={(e) => { setQuery({ role: e.target.value }); setPage(0); }} className={`${FILTER} sm:w-36`}>
+            <option value="all">Mọi vai trò</option>
+            <option value="none">Không có vai trò</option>
+            {roles.map(([id, name]) => (
+              <option key={id} value={String(id)}>{name}</option>
+            ))}
+          </select>
+          <label htmlFor="member-filter-gen" className="sr-only">Lọc theo gen</label>
+          <select id="member-filter-gen" value={query.gen} onChange={(e) => { setQuery({ gen: e.target.value }); setPage(0); }} className={`${FILTER} col-span-2 sm:col-span-1 sm:w-28`}>
+            <option value="all">Mọi gen</option>
+            {gens.map((g) => (
+              <option key={g} value={g}>{g}</option>
+            ))}
+          </select>
+          <span className="relative col-span-2 block sm:col-span-1 sm:w-[220px]">
+            <label htmlFor="member-filter-q" className="sr-only">Tìm thành viên</label>
+            <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+            <input id="member-filter-q" value={query.q} onChange={(e) => { setQuery({ q: e.target.value }); setPage(0); }} placeholder="Tìm tên hoặc email" className={`${FILTER} w-full pl-9 pr-3 placeholder:text-slate-500 dark:placeholder:text-slate-400`} />
+          </span>
+          {filtered && (
+            <button type="button" onClick={() => { setQuery({ q: '', state: 'all', role: 'all', gen: 'all', team: 'all' }); setPage(0); }} className="col-span-2 -my-2 justify-self-start py-2 text-[13px] font-semibold text-brand-700 hover:underline dark:text-brand-300">
+              Xoá bộ lọc
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* What is selected, and what can be done to it: a navy bar under the filters (as drawn). */}
+      {/* What is selected, and what can be done to it: a light brand bar under the head (as drawn). */}
       {selected.size > 0 && <MemberBulkBar selected={selectedMembers} onClear={() => setSelected(new Set())} />}
 
-      {/* From xl: the table (Plan BD). Below it the cards: a tablet's 628 px could not hold the five
+      {/* From xl: the table (Plan BD). Below it a list of rows: a tablet's 628 px could not hold the
           columns with real names and roles (02/10/2026), nor a laptop beside Cài đặt's column. */}
       <div className="hidden xl:block">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
+          <thead className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
             <tr>
-              <th className="w-12 py-2.5 pl-5 pr-2">
+              <th className="w-12 py-3 pl-4 pr-2">
                 <TriCheckbox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />
               </th>
               {sortHeader('name', 'Thành viên')}
               {sortHeader('roles', 'Vai trò')}
-              <th className="px-3 py-2.5 font-semibold">Ban</th>
+              <th className="px-3 py-3 font-bold">Ban</th>
+              {sortHeader('gen', 'Gen')}
               {sortHeader('status', 'Trạng thái')}
-              <th className="w-14 py-2.5 pl-3 pr-5 text-right font-semibold"><span className="sr-only">Thao tác</span></th>
+              <th className="w-14 py-3 pl-3 pr-4 text-right font-bold"><span className="sr-only">Thao tác</span></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-navy-700">
+          <tbody>
             {shown.map((m) => (
-              <tr key={m.memberId} data-testid="member-row" className={selected.has(m.memberId) ? 'bg-brand-50 dark:bg-brand-500/10' : ''}>
-                <td className="py-2.5 pl-5 pr-2">
+              <tr
+                key={m.memberId}
+                data-testid="member-row"
+                className={`border-t border-slate-100 dark:border-navy-700 ${selected.has(m.memberId) ? 'bg-slate-50 dark:bg-navy-900/40' : ''}`}
+              >
+                <td className="py-3 pl-4 pr-2">
                   <input type="checkbox" checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} aria-label={`Chọn ${m.fullName}`} />
                 </td>
-                <td className="px-3 py-2.5">
-                  <span className="flex items-center gap-2.5">
+                <td className="px-3 py-3">
+                  <span className="flex items-center gap-3">
                     <Avatar name={m.fullName} url={m.avatarUrl} className="h-8 w-8 text-xs" />
                     <span className="min-w-0">
-                      <span className="block font-semibold text-slate-800 dark:text-slate-100">{m.fullName}</span>
-                      <span className="block text-xs text-slate-500 dark:text-slate-400">{m.email || 'Chưa có email'}</span>
+                      <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{m.fullName}</span>
+                      {m.email && <span className="block truncate text-[13px] text-slate-500 dark:text-slate-400">{m.email}</span>}
                     </span>
                   </span>
                 </td>
-                <td className={`px-3 py-2.5 ${m.roles.length ? 'text-slate-700 dark:text-slate-200' : 'text-slate-500 dark:text-slate-400'}`}>
-                  {m.status === 'active' ? (m.roles.length ? m.roles.map((r) => r.name).join(', ') : 'Thành viên') : '–'}
+                <td className="px-3 py-3"><RolePills m={m} /></td>
+                <td className="px-3 py-3" data-testid="member-team">
+                  {teamName(m.teamId) ? <span className="text-slate-700 dark:text-slate-200">{teamName(m.teamId)}</span> : <span className="text-slate-500 dark:text-slate-400">Chưa vào ban</span>}
                 </td>
-                <td className="px-3 py-2.5" data-testid="member-team">
-                  {teamName(m.teamId) ? <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-navy-700 dark:text-slate-300">{teamName(m.teamId)}</span> : <span className="text-slate-500 dark:text-slate-400">–</span>}
-                </td>
-                <td className="px-3 py-2.5"><StateChip m={m} /></td>
-                <td className="py-2.5 pl-3 pr-5 text-right">
-                  {actionButton(m, ui.iconButton)}
-                </td>
+                <td className="whitespace-nowrap px-3 py-3 text-slate-700 dark:text-slate-200">{m.genName ?? <span className="text-slate-500 dark:text-slate-400">Chưa có</span>}</td>
+                <td className="px-3 py-3"><StateText m={m} /></td>
+                <td className="py-3 pl-3 pr-4 text-right">{actionButton(m)}</td>
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-slate-500 dark:text-slate-400">{empty}</td>
+              <tr className="border-t border-slate-100 dark:border-navy-700">
+                <td colSpan={7} className="px-3 py-8 text-center text-slate-500 dark:text-slate-400">{empty}</td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
 
-      {/* Mobile: card list */}
-      <div className="space-y-2 p-3 lg:grid lg:grid-cols-2 lg:gap-2 lg:space-y-0 xl:hidden">
+      {/* Below xl: one row per member, in the same card. */}
+      <div className="xl:hidden">
         {rows.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 lg:col-span-2">
-            <label className="flex min-h-11 items-center gap-3 px-3 text-sm font-medium text-slate-600 dark:text-slate-300">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 sm:px-3">
+            <label className="flex min-h-11 items-center gap-3 px-2 text-sm font-medium text-slate-600 dark:text-slate-300">
               <TriCheckbox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />
               Chọn tất cả {rows.length} người đang hiện
             </label>
             <span className="flex items-center gap-1">
-              <select value={query.sort} onChange={(e) => setQuery({ sort: e.target.value as SortKey })} aria-label="Sắp xếp theo" className={`${ui.fieldBox} min-h-10 py-1.5 pr-8 text-sm`}>
+              <label htmlFor="member-sort" className="sr-only">Sắp xếp theo</label>
+              <select id="member-sort" value={query.sort} onChange={(e) => setQuery({ sort: e.target.value as SortKey })} className={FILTER}>
                 {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
                   <option key={k} value={k}>Xếp: {SORT_LABEL[k]}</option>
                 ))}
@@ -430,50 +464,50 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
             </span>
           </div>
         )}
-        {shown.map((m) => (
-          <div
-            key={m.memberId}
-            data-testid="member-card"
-            className={`flex gap-3 rounded-xl border p-3 ${selected.has(m.memberId) ? 'border-brand-300 bg-brand-50/60 dark:border-brand-500/40 dark:bg-brand-500/10' : 'border-slate-100 bg-slate-50 dark:border-navy-700 dark:bg-navy-900'}`}
-          >
-            {/* The box's whole corner is the target (44 px), not the 18 px box alone. */}
-            <label className="-m-2 grid h-11 w-11 shrink-0 cursor-pointer place-items-center">
-              <input type="checkbox" checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} aria-label={`Chọn ${m.fullName}`} />
-            </label>
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex items-start gap-2.5">
-                <Avatar name={m.fullName} url={m.avatarUrl} className="h-9 w-9 text-sm" />
-                <div className="min-w-0 flex-1">
-                  <p className="flex flex-wrap items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+        <ul>
+          {shown.map((m) => (
+            <li
+              key={m.memberId}
+              data-testid="member-card"
+              className={`flex items-start gap-2 border-t border-slate-100 py-3 pl-2 pr-2 sm:pl-3 dark:border-navy-700 ${selected.has(m.memberId) ? 'bg-slate-50 dark:bg-navy-900/40' : ''}`}
+            >
+              {/* The box's whole corner is the target (44 px), not the 18 px box alone. */}
+              <label className="-my-1.5 grid h-11 w-11 shrink-0 cursor-pointer place-items-center">
+                <input type="checkbox" checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} aria-label={`Chọn ${m.fullName}`} />
+              </label>
+              <Avatar name={m.fullName} url={m.avatarUrl} className="h-9 w-9 text-sm" />
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div>
+                  <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
                     {m.fullName}
                     <GenChip name={m.genName} />
                   </p>
-                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">{m.email || 'Chưa có email'}</p>
+                  {m.email && <p className="truncate text-[13px] text-slate-500 dark:text-slate-400">{m.email}</p>}
                 </div>
-                {actionButton(m, 'flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-100 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700')}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <StateText m={m} />
+                  {m.teamId && <span className="text-[13px] text-slate-600 dark:text-slate-300">Ban {teamName(m.teamId)}</span>}
+                </div>
+                {m.status === 'active' && <RolePills m={m} />}
               </div>
-              <div className="flex flex-wrap items-center gap-1">
-                <StateChip m={m} />
-                {m.teamId && <span className="inline-flex whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">Ban {teamName(m.teamId)}</span>}
-                <RoleChips m={m} size={12} />
-              </div>
-            </div>
-          </div>
-        ))}
-        {rows.length === 0 && <p className="py-4 text-center text-sm lg:col-span-2 text-slate-500 dark:text-slate-400">{empty}</p>}
+              {actionButton(m)}
+            </li>
+          ))}
+        </ul>
+        {rows.length === 0 && <p className="border-t border-slate-100 px-4 py-8 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400">{empty}</p>}
       </div>
 
-      {/* "1–7 trên 48" and the pages (as drawn). */}
+      {/* "Hiện 25 trên 48 người" and the pages (as drawn). */}
       {rows.length > 0 && (
-        <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500 sm:px-5 dark:border-navy-700 dark:text-slate-400" data-testid="member-count" aria-live="polite">
+        <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-2.5 text-[13px] text-slate-500 dark:border-navy-700 dark:text-slate-400" data-testid="member-count" aria-live="polite">
           <span>
-            {at * PAGE + 1}–{at * PAGE + shown.length} trên {rows.length}
+            Hiện {pages > 1 ? `${at * PAGE + 1}–${at * PAGE + shown.length}` : shown.length} trên {rows.length} người
             {rows.length < members.length && ` (lọc từ ${members.length})`}
             {hiddenSelected > 0 && `. ${hiddenSelected} người đã chọn đang bị bộ lọc ẩn`}
           </span>
           <span className="flex items-center gap-1">
-            <button type="button" onClick={() => setPage(at - 1)} disabled={at === 0} aria-label="Trang trước" className={ui.iconButton}><ChevronLeft size={16} /></button>
-            <button type="button" onClick={() => setPage(at + 1)} disabled={at >= pages - 1} aria-label="Trang sau" className={ui.iconButton}><ChevronRight size={16} /></button>
+            <button type="button" onClick={() => setPage(at - 1)} disabled={at === 0} aria-label="Trang trước" className={`${ui.iconButton} disabled:opacity-40`}><ChevronLeft size={16} /></button>
+            <button type="button" onClick={() => setPage(at + 1)} disabled={at >= pages - 1} aria-label="Trang sau" className={`${ui.iconButton} disabled:opacity-40`}><ChevronRight size={16} /></button>
           </span>
         </div>
       )}
@@ -495,9 +529,10 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
                   <Avatar name={m.fullName} url={m.avatarUrl} className="h-10 w-10 text-sm" />
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
-                      {m.fullName} <StateChip m={m} />
+                      {m.fullName}
                     </p>
                     <p className="truncate text-xs text-slate-500 dark:text-slate-400">{m.email || 'Chưa có email'}</p>
+                    <p className="mt-1"><StateText m={m} /></p>
                   </div>
                 </div>
                 <div className="space-y-0.5 p-1">
@@ -549,6 +584,6 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
       {importing && <ImportMembersDialog members={members} onClose={() => setImporting(false)} onAdded={onImported} />}
       {rolesFor && <RoleAssignSheet member={rolesFor} onClose={() => setRolesFor(null)} />}
       {leaving && <LeaveSheet member={leaving} onClose={() => setLeaving(null)} />}
-    </div>
+    </SettingsCard>
   );
 }

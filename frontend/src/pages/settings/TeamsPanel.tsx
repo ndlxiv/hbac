@@ -1,5 +1,5 @@
 import { friendlyError, type Member, type Team } from '@hbac/contract';
-import { Archive, ArchiveRestore, ArrowDown, ArrowUp, ChevronDown, Pencil, Plus, Search, Trash2, UserMinus, UserPlus, UsersRound, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowDown, ArrowUp, ChevronDown, Loader2, Pencil, Plus, Search, Trash2, UserPlus, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Avatar } from '../../components/ui/Avatar';
 import { useConfirm } from '../../contexts/confirm';
@@ -8,8 +8,11 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { fold } from '../members/directory-filter';
 import { useAppData, useTeamAdmin } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
-import { Spinner } from '../../components/ui/Spinner';
+import { MoreMenu } from '../../components/ui/MoreMenu';
 import { useModal } from '../../hooks/use-modal';
+import { SettingsCard } from './settings-ui';
+import { SettingsActions } from './settings-actions';
+
 
 /** null = closed, 'new' = creating, a team = editing it. */
 type Editing = null | 'new' | Team;
@@ -79,61 +82,83 @@ export function TeamsPanel() {
   const row = (t: Team, i: number, list: Team[]) => {
     const people = inTeam(t.id);
     const expanded = open === t.id;
+    const panel = `team-people-${t.id}`;
     return (
-      <li key={t.id} data-testid="team-row" className="rounded-xl border border-slate-100 dark:border-navy-700">
-        <div className="flex flex-wrap items-center gap-2 p-3">
+      <li key={t.id} data-testid="team-row" className="border-b border-slate-100 last:border-b-0 dark:border-navy-700">
+        <div className="relative grid gap-2.5 px-5 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,15rem)_44px] md:items-center md:gap-4">
+          {/* The name opens the people in the ban, as before: who is in it, take one out, add more. */}
           <button
             type="button"
             onClick={() => setOpen(expanded ? null : t.id)}
             aria-expanded={expanded}
-            className="flex min-h-11 min-w-0 flex-1 basis-48 items-center gap-2 text-left"
+            aria-controls={panel}
+            className="-mx-2 -my-1 flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 py-1 pr-12 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 md:pr-2 dark:focus-visible:ring-brand-400"
           >
-            <ChevronDown size={16} className={`shrink-0 text-slate-500 dark:text-slate-400 transition-transform ${expanded ? '' : '-rotate-90'}`} />
+            <ChevronDown size={16} aria-hidden className={`shrink-0 text-slate-500 transition-transform dark:text-slate-400 ${expanded ? '' : '-rotate-90'}`} />
             <span className="min-w-0">
-              <span className="block truncate text-sm font-bold text-slate-800 dark:text-slate-100">{t.name}</span>
-              {t.description && <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{t.description}</span>}
-            </span>
-            <span className="ml-auto shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-slate-600 dark:bg-navy-700 dark:text-slate-300">
-              {t.memberCount} người
+              <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {t.name}
+                {t.archivedAt && (
+                  <span className="inline-flex h-[22px] items-center rounded-full bg-slate-100 px-2 text-xs font-semibold text-slate-600 dark:bg-navy-700 dark:text-slate-300">Đã lưu trữ</span>
+                )}
+              </span>
+              {t.description && <span className="mt-0.5 block text-[13px] text-slate-500 dark:text-slate-400">{t.description}</span>}
             </span>
           </button>
-          <div className="flex items-center gap-1">
-            {!t.archivedAt && (
+          <div className="flex items-center gap-2.5 pl-6 md:pl-0">
+            {t.memberCount === 0 ? (
+              <span className="text-sm text-slate-500 dark:text-slate-400">Chưa có ai trong ban</span>
+            ) : (
               <>
-                <button type="button" onClick={() => move(t, -1)} disabled={i === 0 || busy !== null} aria-label={`Đưa ${t.name} lên`} className={ui.iconButton}>
-                  <ArrowUp size={16} />
-                </button>
-                <button type="button" onClick={() => move(t, 1)} disabled={i === list.length - 1 || busy !== null} aria-label={`Đưa ${t.name} xuống`} className={ui.iconButton}>
-                  <ArrowDown size={16} />
-                </button>
-                <button type="button" onClick={() => setEditing(t)} aria-label={`Sửa ${t.name}`} className={ui.iconButton}>
-                  <Pencil size={16} />
-                </button>
+                {people.length > 0 && (
+                  <span className="flex shrink-0" aria-hidden>
+                    {people.slice(0, 4).map((m, k) => (
+                      <Avatar
+                        key={m.memberId}
+                        name={m.fullName}
+                        url={m.avatarUrl}
+                        className={`h-7 w-7 text-xs ring-2 ring-white dark:ring-navy-800 ${k > 0 ? '-ml-2' : ''}`}
+                      />
+                    ))}
+                  </span>
+                )}
+                <span className="text-sm tabular-nums text-slate-700 dark:text-slate-200">{t.memberCount} người</span>
               </>
             )}
-            <button type="button" onClick={() => void archive(t, !t.archivedAt)} disabled={busy !== null} aria-label={t.archivedAt ? `Mở lại ${t.name}` : `Lưu trữ ${t.name}`} className={ui.iconButton}>
-              {t.archivedAt ? <ArchiveRestore size={16} /> : <Archive size={16} />}
-            </button>
-            {t.memberCount === 0 && (
-              <button type="button" onClick={() => void remove(t)} disabled={busy !== null} aria-label={`Xoá ${t.name}`} className={`${ui.iconButton} hover:!text-rose-600 dark:text-rose-400`}>
-                <Trash2 size={16} />
-              </button>
-            )}
+          </div>
+          <div className="absolute right-3 top-3 md:static md:justify-self-end">
+            <MoreMenu
+              label={`Thao tác với ban ${t.name}`}
+              items={[
+                ...(t.archivedAt
+                  ? []
+                  : [
+                      { label: 'Sửa', icon: Pencil, onClick: () => setEditing(t) },
+                      { label: 'Thêm người vào ban', icon: UserPlus, onClick: () => setAdding(t) },
+                      { label: 'Đưa lên', icon: ArrowUp, onClick: () => move(t, -1), disabled: i === 0 || busy !== null },
+                      { label: 'Đưa xuống', icon: ArrowDown, onClick: () => move(t, 1), disabled: i === list.length - 1 || busy !== null },
+                    ]),
+                t.archivedAt
+                  ? { label: 'Mở lại', icon: ArchiveRestore, onClick: () => void archive(t, false), disabled: busy !== null }
+                  : { label: 'Lưu trữ', icon: Archive, onClick: () => void archive(t, true), disabled: busy !== null },
+                ...(t.memberCount === 0 ? [{ label: 'Xoá ban', icon: Trash2, onClick: () => void remove(t), danger: true, disabled: busy !== null }] : []),
+              ]}
+            />
           </div>
         </div>
         {expanded && (
-          <div className="space-y-2 border-t border-slate-100 p-3 dark:border-navy-700">
+          <div id={panel} className="space-y-3 border-t border-slate-100 bg-slate-50 px-5 py-4 dark:border-navy-700 dark:bg-navy-900/40">
             {people.length === 0 ? (
-              <p className="text-sm text-slate-500 dark:text-slate-400">Chưa có ai trong ban.</p>
+              <p className="text-[13px] text-slate-500 dark:text-slate-400">Chưa có ai trong ban.</p>
             ) : (
               <ul className="flex flex-wrap gap-2" data-testid="team-members">
                 {people.map((m) => (
-                  <li key={m.memberId} className="flex items-center gap-1.5 rounded-full bg-slate-50 py-1 pl-1 pr-1.5 text-sm text-slate-700 dark:bg-navy-900/60 dark:text-slate-200">
+                  <li key={m.memberId} className="flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-white pl-1 pr-1 text-[13px] font-medium text-slate-700 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-200">
                     <Avatar name={m.fullName} url={m.avatarUrl} className="h-6 w-6 text-xs" />
-                    {m.fullName}
+                    <span className={t.archivedAt ? 'pr-2' : ''}>{m.fullName}</span>
                     {!t.archivedAt && (
-                      <button type="button" onClick={() => void takeOut(t, m)} aria-label={`Bỏ ${m.fullName} khỏi ban`} className="rounded-full p-1 text-slate-500 dark:text-slate-400 hover:bg-slate-200 hover:text-slate-600 dark:hover:bg-navy-700">
-                        <UserMinus size={14} />
+                      <button type="button" onClick={() => void takeOut(t, m)} aria-label={`Bỏ ${m.fullName} khỏi ban`} className="grid h-6 w-6 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-400 dark:hover:bg-navy-700 dark:hover:text-slate-200 dark:focus-visible:ring-brand-400">
+                        <X size={14} aria-hidden />
                       </button>
                     )}
                   </li>
@@ -142,7 +167,7 @@ export function TeamsPanel() {
             )}
             {!t.archivedAt && (
               <button type="button" onClick={() => setAdding(t)} className={ui.button.secondarySm}>
-                <UserPlus size={16} /> Thêm người vào ban
+                <UserPlus size={16} aria-hidden /> Thêm người vào ban
               </button>
             )}
           </div>
@@ -152,29 +177,44 @@ export function TeamsPanel() {
   };
 
   return (
-    <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-        Ban dùng để phân loại thành viên: gửi thông báo, mời sự kiện, thêm vào dự án và lọc danh sách theo ban. Mỗi người thuộc một ban.
-        Ban không cấp quyền nào; quyền chỉ đến từ vai trò.
-      </p>
-        <button type="button" onClick={() => setEditing('new')} className={`${ui.button.primarySm} shrink-0`}>
-          <Plus size={16} /> Tạo ban
+    <>
+      <SettingsActions>
+        <button type="button" onClick={() => setEditing('new')} className={ui.button.primarySm}>
+          <Plus size={16} aria-hidden /> Tạo ban
         </button>
-      </div>
-      {isPending && <Spinner />}
-      <ul className="space-y-2">{live.map((t, i) => row(t, i, live))}</ul>
-      {archived.length > 0 && (
-        <div>
-          <button type="button" onClick={() => setShowArchived((v) => !v)} className="-my-2 py-2 text-xs font-semibold text-slate-500 hover:underline dark:text-slate-400">
-            {showArchived ? 'Ẩn' : 'Xem'} {archived.length} ban đã lưu trữ
-          </button>
-          {showArchived && <ul className="mt-2 space-y-2">{archived.map((t, i) => row(t, i, archived))}</ul>}
-        </div>
-      )}
+      </SettingsActions>
+
+      {/* One row per ban, as drawn (Plan BJ): name and what it is for, who is in it, ⋯. */}
+      <SettingsCard label="Danh sách ban">
+        {isPending ? (
+          <p className="flex items-center gap-2 px-5 py-6 text-sm text-slate-500 dark:text-slate-400">
+            <Loader2 size={16} className="animate-spin" aria-hidden /> Đang tải danh sách ban…
+          </p>
+        ) : live.length === 0 ? (
+          <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">Chưa có ban nào.</p>
+        ) : null}
+        <ul>{live.map((t, i) => row(t, i, live))}</ul>
+        {archived.length > 0 && (
+          <div className="border-t border-slate-100 dark:border-navy-700">
+            <button
+              type="button"
+              onClick={() => setShowArchived((v) => !v)}
+              aria-expanded={showArchived}
+              className="flex min-h-11 w-full items-center gap-2 rounded-b-2xl px-5 py-2.5 text-left text-[13px] font-semibold text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:text-slate-300 dark:hover:bg-navy-700/50 dark:focus-visible:ring-brand-400"
+            >
+              <ChevronDown size={16} aria-hidden className={`shrink-0 transition-transform ${showArchived ? '' : '-rotate-90'}`} />
+              {showArchived ? 'Ẩn' : 'Xem'} {archived.length} ban đã lưu trữ
+            </button>
+            {showArchived && <ul className="border-t border-slate-100 dark:border-navy-700">{archived.map((t, i) => row(t, i, archived))}</ul>}
+          </div>
+        )}
+      </SettingsCard>
+      <p className="px-1 text-[13px] text-slate-500 dark:text-slate-400">
+        Ban dùng để phân loại thành viên: gửi thông báo, mời sự kiện, thêm vào dự án và lọc danh sách theo ban. Mỗi người thuộc một ban. Ban không cấp quyền nào; quyền chỉ đến từ vai trò.
+      </p>
       {editing && <TeamEditor team={editing === 'new' ? null : editing} nextOrder={Math.max(0, ...teams.map((t) => t.sortOrder)) + 1} onClose={() => setEditing(null)} />}
       {adding && <AddPeople team={adding} members={members} onClose={() => setAdding(null)} />}
-    </div>
+    </>
   );
 }
 

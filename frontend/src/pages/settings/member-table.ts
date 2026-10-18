@@ -28,7 +28,7 @@ export const DEFAULT_QUERY: TableQuery = { q: '', state: 'all', role: 'all', gen
 export const STATE_LABEL: Record<MemberState, string> = {
   active: 'Đang hoạt động',
   alumni: 'Cựu thành viên',
-  locked: 'Đã khoá',
+  locked: 'Bị khoá',
 };
 
 /** Locked wins: a locked alumnus cannot sign in, which is what matters here. */

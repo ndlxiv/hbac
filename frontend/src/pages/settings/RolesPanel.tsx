@@ -1,5 +1,5 @@
 import { PERMISSIONS, friendlyError, isGrantable, type Permission, type RoleSummary } from '@hbac/contract';
-import { Loader2, Pencil, Plus, ShieldCheck, Tag, Trash2, Users } from 'lucide-react';
+import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
@@ -10,9 +10,13 @@ import { grantBlockedReason, permissionGroups } from './role-grant';
 import * as ui from '../../components/ui/styles';
 import { useModal } from '../../hooks/use-modal';
 import { MoreMenu } from '../../components/ui/MoreMenu';
+import { SettingsCard } from './settings-ui';
 import { SettingsActions } from './settings-actions';
 
 const INPUT = ui.field;
+
+
+const PILL = 'inline-flex h-6 items-center whitespace-nowrap rounded-full bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 dark:bg-navy-700 dark:text-slate-200';
 
 /** null = closed, 'new' = creating, a role = editing it. */
 type Editing = null | 'new' | RoleSummary;
@@ -54,78 +58,86 @@ export function RolesPanel() {
   };
 
   return (
-    <div className="space-y-4">
+    <>
       <SettingsActions>
-        <button onClick={() => setEditing('new')} className={ui.button.primary}>
+        <button type="button" onClick={() => setEditing('new')} className={ui.button.primarySm}>
           <Plus size={16} aria-hidden /> Tạo vai trò
         </button>
       </SettingsActions>
 
-      {isPending && <Loader2 size={20} className="mx-auto animate-spin text-brand-700 dark:text-brand-300" />}
-
-      {/* One card per role, as drawn (Plan BF): its sign, name and what it is for, how many hold it,
-          its permissions, then Sửa and ⋯. */}
-      <div className="grid gap-4 md:grid-cols-2">
-        {roles?.map((r) => {
-          const blocked = grantBlockedReason(mine, r);
-          return (
-            <div
-              key={r.id}
-              data-testid={`role-${r.name}`}
-              className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-navy-700 dark:bg-navy-800"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-start gap-3">
-                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${r.isSystem ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'}`}>
-                    {r.isSystem ? <ShieldCheck size={17} aria-hidden /> : <Tag size={17} aria-hidden />}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{r.name}</p>
-                    {r.description && <p className="text-xs text-slate-500 dark:text-slate-400">{r.description}</p>}
-                  </div>
+      {/* One row per role, as drawn (Plan BJ): name and what it holds, its permissions, who holds it, ⋯. */}
+      <SettingsCard label="Danh sách vai trò">
+        {isPending && (
+          <p className="flex items-center gap-2 px-5 py-6 text-sm text-slate-500 dark:text-slate-400">
+            <Loader2 size={16} className="animate-spin" aria-hidden /> Đang tải danh sách vai trò…
+          </p>
+        )}
+        <ul>
+          {roles?.map((r) => {
+            const blocked = grantBlockedReason(mine, r);
+            const perms = r.permissions;
+            return (
+              <li
+                key={r.id}
+                data-testid={`role-${r.name}`}
+                className="relative grid gap-2.5 border-b border-slate-100 px-5 py-4 last:border-b-0 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_140px_44px] md:items-center md:gap-4 dark:border-navy-700"
+              >
+                <div className="min-w-0 pr-12 md:pr-0">
+                  <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {r.name}
+                    {r.isSystem && (
+                      <span className="inline-flex h-[22px] items-center rounded-full bg-brand-50 px-2 text-xs font-semibold text-brand-800 dark:bg-brand-500/15 dark:text-brand-200">Hệ thống</span>
+                    )}
+                  </h3>
+                  <p className="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400">
+                    {r.isSystem ? 'Luôn có mọi quyền, chỉ đổi được tên.' : `${perms.length} quyền`}
+                  </p>
+                  {r.description && <p className="mt-0.5 line-clamp-2 text-[13px] text-slate-500 dark:text-slate-400">{r.description}</p>}
+                  {blocked && <p className="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400">{blocked}</p>}
                 </div>
-                <span className="flex shrink-0 items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-navy-700 dark:text-slate-300" title="Số người đang giữ">
-                  <Users size={14} aria-hidden /> {r.memberCount}
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {r.isSystem ? (
-                  <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">Mọi quyền</span>
-                ) : r.permissions.length === 0 ? (
-                  <span className="text-xs italic text-slate-500 dark:text-slate-400">Chưa có quyền nào</span>
-                ) : (
-                  r.permissions.map((p) => (
-                    <span key={p} className="rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
-                      {PERMISSIONS[p].label}
-                    </span>
-                  ))
-                )}
-              </div>
-              <div className="mt-auto flex items-center gap-2 border-t border-slate-100 pt-3 dark:border-navy-700">
-                {r.isSystem && <span className="mr-auto text-xs text-slate-500 dark:text-slate-400">Vai trò hệ thống: luôn có mọi quyền, chỉ đổi được tên</span>}
-                {blocked && !r.isSystem && <span className="mr-auto text-xs text-slate-500 dark:text-slate-400">{blocked}</span>}
-                <button
-                  onClick={() => setEditing(r)}
-                  disabled={Boolean(blocked)}
-                  aria-label={`Sửa vai trò ${r.name}`}
-                  className={ui.button.secondarySm}
-                >
-                  <Pencil size={15} aria-hidden /> Sửa
-                </button>
-                {!r.isSystem && (
+                <div className="flex flex-wrap gap-1.5">
+                  {r.isSystem ? (
+                    <span className={PILL}>Mọi quyền</span>
+                  ) : perms.length === 0 ? (
+                    <span className="text-[13px] text-slate-500 dark:text-slate-400">Chưa có quyền nào</span>
+                  ) : (
+                    <>
+                      {perms.slice(0, 3).map((p) => (
+                        <span key={p} className={PILL}>{PERMISSIONS[p].label}</span>
+                      ))}
+                      {perms.length > 3 && (
+                        <span
+                          title={perms.slice(3).map((p) => PERMISSIONS[p].label).join(', ')}
+                          className="inline-flex h-6 items-center whitespace-nowrap rounded-full border border-slate-200 px-2.5 text-xs font-semibold text-slate-600 dark:border-navy-600 dark:text-slate-300"
+                        >
+                          và {perms.length - 3} quyền khác
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+                <p className={`text-sm ${r.memberCount > 0 ? 'text-slate-700 dark:text-slate-200' : 'text-slate-500 dark:text-slate-400'}`}>
+                  {r.memberCount > 0 ? `${r.memberCount} người` : 'Chưa ai giữ'}
+                </p>
+                <div className="absolute right-3 top-3 md:static md:justify-self-end">
                   <MoreMenu
-                    label={`Thêm thao tác: ${r.name}`}
-                    items={[{ label: 'Xoá vai trò', icon: Trash2, onClick: () => void handleDelete(r), danger: true, disabled: Boolean(blocked) || deleteBusyId === r.id }]}
+                    label={`Thao tác với vai trò ${r.name}`}
+                    items={[
+                      { label: 'Sửa', icon: Pencil, onClick: () => setEditing(r), disabled: Boolean(blocked) },
+                      ...(r.isSystem
+                        ? []
+                        : [{ label: 'Xoá vai trò', icon: Trash2, onClick: () => void handleDelete(r), danger: true, disabled: Boolean(blocked) || deleteBusyId === r.id }]),
+                    ]}
                   />
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </SettingsCard>
 
       {editing && <RoleEditor role={editing === 'new' ? null : editing} mine={mine} onClose={() => setEditing(null)} />}
-    </div>
+    </>
   );
 }
 
