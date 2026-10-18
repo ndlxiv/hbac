@@ -37,7 +37,7 @@ nothing on the 39 member screens afterwards.
   `position: fixed` dialog inside is placed in (a task opened from its link sat at the foot
   of the board, CLS 1.0). `.tab-fade` is opacity only.
 - **One h1 per screen, the shell's.** `AppLayout` names the screen (header h1 and the tab
-  title "X · HBAC Hub"); `PageHeader` drops a title equal to it. Card titles under it are h2,
+  title "X | HBAC Hub"); `PageHeader` drops a title equal to it. Card titles under it are h2,
   a dialog's title h2 and its sections h3.
 - **Tabs** (`components/ui/Tabs`) are one Tab stop, arrows and Home/End move; a bar wider
   than the screen fades where tabs hide. **The ⋯ menu** opens on its first item and moves
@@ -61,7 +61,9 @@ nothing on the 39 member screens afterwards.
   break, or facts set side by side as separate elements with a gap between them (no glyph
   in the gap).
 - Code comments and docs are not UI and may keep them.
-- Plan BH sweeps what is there today and adds the test that holds it.
+- The browser tab title is the one place a separator stands between parts: `Duyệt | HBAC Hub`.
+- `frontend/src/no-separators.test.ts` and `api/test/no-separators.test.ts` read every string and
+  JSX text (comments aside) and fail on either glyph (Plan BH).
 
 ## Shared styles (Plan Q, 28/09/2026)
 
