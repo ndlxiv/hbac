@@ -1,3 +1,4 @@
+import { Pause, Play } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMediaQuery } from '../../hooks/use-media-query';
@@ -10,7 +11,7 @@ const TILT_DEG = (DOLPHIN_TILT * 180) / Math.PI;
 function Footer({ className }: { className: string }) {
   return (
     <p className={`flex gap-5 text-xs ${className}`}>
-      <span>© {new Date().getFullYear()} CLB HBAC</span>
+      <span>© {new Date().getFullYear()} HBAC</span>
       <Link to={publicPaths.home} className="-my-2 py-2 underline-offset-2 hover:underline">
         Về trang chủ
       </Link>
@@ -18,33 +19,52 @@ function Footer({ className }: { className: string }) {
   );
 }
 
+const MOTION_KEY = 'hbac-login-motion';
+
+/** The viewer's own choice to play or stop the loop, kept on this device; null when they never chose. */
+function storedChoice(): boolean | null {
+  try {
+    const v = localStorage.getItem(MOTION_KEY);
+    return v === 'on' ? true : v === 'off' ? false : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The club's dolphins under water (Plan BG): the 3D loop rendered by tools/motion. Only from lg,
- * only once the form is on screen, never under reduced motion (the poster alone then), paused
- * while the tab is hidden. Below lg nothing of it is fetched.
+ * only once the form is on screen, paused while the tab is hidden. Below lg nothing of it is
+ * fetched. It plays unless the device asks for reduced motion; either way a button stops or
+ * starts it (WCAG 2.2.2: anything moving on its own past 5 s can be stopped), and the choice is kept.
  */
-function Loop() {
-  const still = useMediaQuery('(prefers-reduced-motion: reduce)');
+function Loop({ on }: { on: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
-  const [play, setPlay] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [started, setStarted] = useState(false);
 
   // After the first paint, so the form never waits for the video.
   useEffect(() => {
-    const t = requestAnimationFrame(() => setPlay(true));
+    const t = requestAnimationFrame(() => setReady(true));
     return () => cancelAnimationFrame(t);
   }, []);
+  useEffect(() => {
+    if (ready && on) setStarted(true);
+  }, [ready, on]);
 
   useEffect(() => {
     const v = video.current;
     if (!v) return;
-    const onVisibility = () => (document.hidden ? v.pause() : void v.play().catch(() => {}));
+    if (on && !document.hidden) void v.play().catch(() => {});
+    else v.pause();
+    const onVisibility = () => (document.hidden || !on ? v.pause() : void v.play().catch(() => {}));
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [play, still]);
+  }, [on, started]);
 
-  if (still || !play) return <img src={POSTER} alt="" decoding="async" className="absolute inset-0 h-full w-full object-cover" />;
+  // Stopped before it ever played: the poster alone, and no video fetched.
+  if (!started) return <img src={POSTER} alt="" decoding="async" className="absolute inset-0 h-full w-full object-cover" />;
   return (
-    <video ref={video} autoPlay muted loop playsInline poster={POSTER} className="absolute inset-0 h-full w-full object-cover">
+    <video ref={video} autoPlay={on} muted loop playsInline poster={POSTER} className="absolute inset-0 h-full w-full object-cover">
       <source src="/motion/login-loop.webm" type="video/webm" />
       <source src="/motion/login-loop.mp4" type="video/mp4" />
     </video>
@@ -54,10 +74,21 @@ function Loop() {
 /** The left half from lg, as drawn: the loop, the club's name, the line, the footer. */
 export function LoginArt() {
   const wide = useMediaQuery('(min-width: 1024px)');
+  const still = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const [choice, setChoice] = useState(storedChoice);
+  const on = choice ?? !still;
+  const flip = () => {
+    setChoice(!on);
+    try {
+      localStorage.setItem(MOTION_KEY, on ? 'off' : 'on');
+    } catch {
+      // Blocked storage: the choice lasts as long as the page.
+    }
+  };
   return (
-    <section aria-label="HBAC Hub" className="relative hidden overflow-hidden bg-navy-900 text-white lg:block">
+    <section aria-label="HBAC" className="relative hidden overflow-hidden bg-navy-900 text-white lg:block">
       <div aria-hidden className="absolute inset-0">
-        {wide && <Loop />}
+        {wide && <Loop on={on} />}
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,24,43,0)_52%,rgba(6,24,43,0.85)_78%,#06182b_100%)]" />
       </div>
       <div className="relative flex h-full flex-col justify-between px-16 py-12">
@@ -66,17 +97,27 @@ export function LoginArt() {
           className="flex w-fit items-center gap-3 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
         >
           <img src="/logo/ava-white.webp" alt="" width={40} height={40} decoding="async" className="h-10 w-10 rounded-full" />
-          <span className="text-lg font-extrabold tracking-tight">HBAC Hub</span>
+          <span className="text-lg font-extrabold tracking-tight">HBAC</span>
         </Link>
         <div className="flex max-w-[30rem] flex-col gap-4">
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand-300">HUST Business Analytics Club</p>
           <p className="text-[44px] font-extrabold leading-[52px] tracking-[-0.025em]">
-            Mọi việc của CLB,
-            <br />ở một chỗ.
+            Hệ thống nội bộ
+            <br />của câu lạc bộ.
           </p>
         </div>
         <Footer className="text-navy-200 [&_a]:text-navy-100" />
       </div>
+      <button
+        type="button"
+        onClick={flip}
+        aria-label={on ? 'Dừng chuyển động' : 'Phát chuyển động'}
+        title={on ? 'Dừng chuyển động' : 'Phát chuyển động'}
+        className="absolute bottom-9 right-8 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+        data-testid="login-motion-toggle"
+      >
+        {on ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden className="translate-x-px" />}
+      </button>
     </section>
   );
 }
@@ -108,10 +149,10 @@ export function LoginBand() {
           <img src="/logo/ava-white.webp" alt="HBAC" width={44} height={44} decoding="async" className="h-11 w-11 rounded-full" />
         </Link>
         <p className="text-[26px] font-extrabold leading-8 tracking-[-0.02em]">
-          Mọi việc của CLB,
-          <br />ở một chỗ.
+          Hệ thống nội bộ
+          <br />của câu lạc bộ.
         </p>
-        <p className="text-sm text-navy-100">Khu thành viên HBAC Hub</p>
+        <p className="text-sm text-navy-100">Khu thành viên HBAC</p>
       </div>
     </div>
   );
