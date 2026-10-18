@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan BJ:** Thiết kế lại màn Cài đặt của quản trị theo cùng ngôn ngữ với hộp Cài đặt tài khoản: cột mục có biểu tượng, mỗi mục một tiêu đề và một dòng mô tả, các cài đặt là dòng nhãn bên trái và ô bên phải trong thẻ, thanh lưu ở chân thẻ; bảng Thành viên và danh sách Vai trò gọn hơn (yêu cầu 18/10/2026, CHỜ DUYỆT bản xem trước)
 - **Plan BI:** Cài đặt tài khoản thành hộp bật lên kiểu Cài đặt của Claude: cột mục (Hồ sơ, Ngân hàng nhận tiền, Mật khẩu và đăng nhập, Giao diện) bên trái, mỗi dòng nhãn và mô tả bên trái, điều khiển bên phải; điện thoại là danh sách rồi từng mục (yêu cầu 18/10/2026, ĐÃ DUYỆT cả mục Giao diện có Theo máy, ĐÃ LÀM cả 3 mục, nhánh `feat/account-dialog`, lên staging)
 - **Plan BH:** Bỏ dấu chấm giữa (·) và gạch dài (—) trên toàn bộ UI, mail và nhật ký; thêm test chặn (yêu cầu 18/10/2026, luật đã ghi vào `ui-conventions.md`, CHỜ DUYỆT phần soát)
 - **Plan BG:** Màn đăng nhập chuyên nghiệp hơn: nửa trái là cá heo 3D dựng từ hình logo CLB bơi dưới nước, một con lớn vọt lên vòng cung, dựng bằng Remotion và xuất video vòng lặp; form gọn, rõ trạng thái; điện thoại có dải đầu riêng (yêu cầu 18/10/2026, ĐÃ DUYỆT "code y hệt design", ĐÃ LÀM cả 3 mục, nhánh `feat/login-motion`, lên staging)
@@ -67,6 +68,48 @@
 
 ---
 
+
+# Plan BJ: Màn Cài đặt của quản trị (CHỜ DUYỆT)
+
+Anh yêu cầu 18/10/2026: "redesign lại màn hình cài đặt của quản trị", sau hộp Cài đặt tài khoản. Bản
+xem trước: artifact "Cài đặt quản trị" (5 khung: Thông tin chung, Email, Thành viên, Vai trò ở chế độ
+tối, điện thoại).
+
+## Thiết kế
+
+- **Cùng ngôn ngữ với hộp Cài đặt tài khoản**, nhưng là một trang (các mục quản trị có bảng dài, không
+  vừa một hộp). Cột mục 256 px bên trái: trên cùng là thẻ "Tài khoản của bạn" (mở hộp tài khoản), rồi ba
+  nhóm chữ hoa nhỏ (Câu lạc bộ, Trang công khai, Hệ thống), mỗi mục một biểu tượng và tên; bỏ dòng mô tả
+  dưới từng mục trong cột (mô tả nằm dưới tiêu đề của mục đang mở).
+- **Mục dạng form** (Thông tin chung, Email, Google Sheets, Ngân hàng phần cấu hình): thẻ trắng, mỗi
+  dòng nhãn đậm và một câu mô tả bên trái, ô nhập bên phải; chân thẻ có "Có thay đổi chưa lưu", Huỷ,
+  Lưu thay đổi (tắt khi chưa đổi gì), thay nút lưu to ở cuối như hiện nay.
+- **Email**: thẻ tình trạng ở đầu (đang gửi qua kênh nào, đã gửi bao nhiêu trên ngân sách 24 giờ, thanh
+  tiến độ; số này đã có từ `getMailBudget`), nút "Gửi thử cho tôi" cạnh tiêu đề, kênh gửi là nút chọn
+  ba ô (Gmail, SMTP, Resend), App Password không bao giờ hiện lại (ô trống, "Đã lưu, nhập mã mới để thay").
+- **Thành viên**: chip trạng thái có số đếm, lọc Ban và Vai trò, ô tìm ở đầu thẻ; khi chọn người, một
+  thanh màu nhạt ngay trên bảng với các việc làm hàng loạt; cột Thành viên (ảnh, tên, email), Vai trò
+  (nhãn), Ban, Gen, Trạng thái (chấm màu và chữ), menu ⋯. "Nhập CSV" cạnh tiêu đề.
+- **Vai trò**: mỗi vai trò một dòng: tên (nhãn "Hệ thống" cho Quản trị viên), các quyền dạng nhãn
+  (tối đa 3, rồi "và N quyền khác"), số người giữ, menu ⋯; "Tạo vai trò" là nút chính cạnh tiêu đề.
+- **Điện thoại**: danh sách như hiện nay nhưng có biểu tượng và một giá trị nhanh bên phải (số thành
+  viên, kênh mail, Google đã kết nối); thẻ "Tài khoản của bạn" ở đầu.
+- Ban, Ngân hàng, Google Sheets, Nội dung trang theo đúng các mẫu trên (bảng hoặc dòng form); không đổi
+  logic, quyền hay API.
+
+## Làm gì (mỗi mục một commit)
+
+1. Khung trang: cột mục mới (biểu tượng, thẻ tài khoản), tiêu đề và mô tả, thành phần `SettingsRow` và
+   `SettingsCard` (chân thẻ có thanh lưu) dùng chung.
+2. Thông tin chung, Email, Google Sheets, Ngân hàng (phần form) theo dòng form.
+3. Thành viên và Vai trò như bản xem trước; Ban theo cùng kiểu danh sách.
+4. Điện thoại, chế độ tối, kiểm (axe, CLS, 360 → 1920), lên staging.
+
+## Cần anh chốt
+
+- Bố cục trong bản xem trước.
+
+---
 
 # Plan BI: Cài đặt tài khoản dạng hộp bật lên (ĐÃ LÀM)
 
