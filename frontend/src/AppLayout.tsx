@@ -272,10 +272,10 @@ export function AppLayout() {
       {/* ===== Main column ===== */}
       <div className="flex flex-1 flex-col overflow-hidden">
         <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between border-b border-slate-100 bg-white/80 px-4 py-3 backdrop-blur-md dark:border-navy-800 dark:bg-navy-900/95 md:h-16 md:px-8 md:py-0">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <img src="/logo/ava.webp" alt="HBAC" width={36} height={36} decoding="async" className="h-9 w-9 rounded-full md:hidden" />
-            <div>
-              <h1 className="text-lg font-bold tracking-tight text-slate-800 dark:text-slate-100 md:text-xl">
+            <div className="min-w-0">
+              <h1 className="truncate text-lg font-bold tracking-tight text-slate-800 dark:text-slate-100 md:text-xl">
                 {activeLabel}
               </h1>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 md:hidden">HBAC Hub</p>

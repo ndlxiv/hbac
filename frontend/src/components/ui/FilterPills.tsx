@@ -1,3 +1,6 @@
+import { useRef } from 'react';
+import { useScrollFade } from '../../hooks/use-scroll-fade';
+
 /**
  * A row of filters drawn as pills, each with its count (Plan BD, as on the canvas): the chosen one
  * light brand with a brand outline, the others white with a grey outline. One look for every list
@@ -11,6 +14,8 @@ export interface FilterPill<K extends string> {
   label: string;
   /** Left out while the list is loading, so a "0" never shows before the real number. */
   count?: number;
+  /** A shorter name for a phone, so the whole row fits without scrolling ("Hoạt động" for "Đang hoạt động"). */
+  short?: string;
 }
 
 export function FilterPills<K extends string>({ items, value, onChange, label, className = '' }: {
@@ -21,8 +26,10 @@ export function FilterPills<K extends string>({ items, value, onChange, label, c
   label: string;
   className?: string;
 }) {
+  const row = useRef<HTMLDivElement>(null);
+  const fade = useScrollFade(row, [items.length]);
   return (
-    <div role="group" aria-label={label} className={`no-scrollbar flex gap-2 overflow-x-auto ${className}`}>
+    <div ref={row} role="group" aria-label={label} className={`${fade} no-scrollbar flex gap-2 overflow-x-auto ${className}`}>
       {items.map((it) => {
         const on = it.key === value;
         return (
@@ -37,7 +44,14 @@ export function FilterPills<K extends string>({ items, value, onChange, label, c
                 : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700'
             }`}
           >
-            {it.label}
+            {it.short ? (
+              <>
+                <span className="sm:hidden">{it.short}</span>
+                <span className="hidden sm:inline">{it.label}</span>
+              </>
+            ) : (
+              it.label
+            )}
             {it.count !== undefined && (
               <span className={`tabular-nums ${on ? 'text-brand-700 dark:text-brand-200' : 'text-slate-500 dark:text-slate-400'}`}>{it.count}</span>
             )}

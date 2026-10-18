@@ -158,7 +158,7 @@ export function PostsAdmin() {
               label="Lọc theo trạng thái"
               value={state}
               onChange={(k) => setFilter('status', k)}
-              items={(['all', ...POST_STATES] as const).map((k) => ({ key: k, label: k === 'all' ? 'Mọi trạng thái' : STATE_LABEL[k], count: isPending ? undefined : counts.byState[k] }))}
+              items={(['all', ...POST_STATES] as const).map((k) => ({ key: k, label: k === 'all' ? 'Mọi trạng thái' : STATE_LABEL[k], short: k === 'all' ? 'Tất cả' : undefined, count: isPending ? undefined : counts.byState[k] }))}
             />
             <div className="relative lg:ml-auto lg:w-72">
               <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
@@ -178,7 +178,7 @@ export function PostsAdmin() {
               label="Lọc theo trạng thái"
               value={state}
               onChange={(k) => setFilter('status', k)}
-              items={(['all', ...POST_STATES] as const).map((k) => ({ key: k, label: k === 'all' ? 'Mọi trạng thái' : STATE_LABEL[k], count: isPending ? undefined : counts.byState[k] }))}
+              items={(['all', ...POST_STATES] as const).map((k) => ({ key: k, label: k === 'all' ? 'Mọi trạng thái' : STATE_LABEL[k], short: k === 'all' ? 'Tất cả' : undefined, count: isPending ? undefined : counts.byState[k] }))}
             />
             <div className="relative lg:ml-auto lg:w-72">
               <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />

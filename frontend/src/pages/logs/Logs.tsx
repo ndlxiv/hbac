@@ -37,7 +37,7 @@ export function Logs() {
           <label className="relative block min-w-0 flex-1 sm:max-w-[16rem]">
             <span className="sr-only">Tìm trong nhật ký</span>
             <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm thao tác, người, nội dung" className={`${ui.field} pl-9`} />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm trong nhật ký" className={`${ui.field} pl-9`} />
           </label>
           <label className="block">
             <span className="sr-only">Lọc theo mức</span>

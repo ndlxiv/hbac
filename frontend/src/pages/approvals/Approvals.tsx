@@ -1,5 +1,5 @@
 import { friendlyError, type BillStatus } from '@hbac/contract';
-import { Check, CheckCheck, CheckCircle, FileText, HandCoins, Loader2, MessageSquareWarning, Paperclip, Search, Tag, XCircle } from 'lucide-react';
+import { Check, CheckCheck, CheckCircle, FileText, HandCoins, Loader2, MessageSquareWarning, Paperclip, Search, Tag, X, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BillDetailModal } from '../bills/BillDetailModal';
@@ -307,18 +307,20 @@ export function Approvals() {
                     onClick={() => void handlePayment(p, false)}
                     disabled={busy}
                     aria-label={`Từ chối khoản của ${p.memberName}`}
-                    className={`${ui.button.dangerSoft} min-h-11 flex-1 sm:min-h-9 sm:flex-none sm:px-3`}
+                    className={`${ui.button.dangerSoft} w-11 !px-0 sm:min-h-9 sm:w-auto sm:!px-3`}
                   >
-                    Từ chối
+                    <X size={18} aria-hidden className="sm:hidden" />
+                    <span className="hidden sm:inline">Từ chối</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => void handlePayment(p, true)}
                     disabled={busy}
                     aria-label={`Duyệt khoản của ${p.memberName}`}
-                    className={`${ui.button.success} min-h-11 flex-1 sm:min-h-9 sm:flex-none sm:px-3`}
+                    className={`${ui.button.success} w-11 !px-0 sm:min-h-9 sm:w-auto sm:!px-3`}
                   >
-                    {payBusy === key ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Check size={15} aria-hidden />} Duyệt
+                    {payBusy === key ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Check size={18} aria-hidden />}
+                    <span className="hidden sm:inline">Duyệt</span>
                   </button>
                 </ShareRowView>
               );
@@ -357,9 +359,9 @@ export function Approvals() {
                       onClick={() => void handleSettle(u.billId, u.memberId, u.memberName, u.amount)}
                       disabled={busy}
                       aria-label={`Đã nhận tiền của ${u.memberName}`}
-                      className={`${ui.button.success} min-h-11 flex-1 whitespace-nowrap sm:min-h-9 sm:flex-none sm:px-3`}
+                      className={`${ui.button.success} whitespace-nowrap !px-3 sm:min-h-9`}
                     >
-                      {busy ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <CheckCircle size={15} aria-hidden />} Đã nhận tiền
+                      {busy ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <CheckCircle size={15} aria-hidden />} Đã nhận<span className="hidden sm:inline"> tiền</span>
                     </button>
                   </ShareRowView>
                 );
@@ -594,16 +596,20 @@ function ShareRowView({ name, memberId, amount, note, children }: {
 }) {
   const avatarOf = useAvatarOf();
   return (
-    <li className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+    // One line on a phone too (18/10/2026): the amount under the name, the actions as 44 px buttons at
+    // the right; two full-width buttons under every share had made a 97-row tab 13,000 px long.
+    <li className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
       <div className="flex min-w-0 items-center gap-3">
-        <Avatar name={name} url={avatarOf(memberId)} className="h-8 w-8 text-xs" />
+        <Avatar name={name} url={avatarOf(memberId)} className="h-8 w-8 shrink-0 text-xs" />
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{name}</p>
-          {note && <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">{note}</div>}
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <span className="text-[13px] font-bold tabular-nums text-slate-800 sm:hidden dark:text-slate-100">{formatCurrency(amount)}</span>
+            {note}
+          </div>
         </div>
-        <span className="ml-auto shrink-0 text-sm font-bold tabular-nums text-slate-800 sm:hidden dark:text-slate-100">{formatCurrency(amount)}</span>
       </div>
-      <div className="flex items-center gap-2 sm:gap-4">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-4">
         <span className="hidden whitespace-nowrap text-sm font-bold tabular-nums text-slate-800 sm:inline dark:text-slate-100">{formatCurrency(amount)}</span>
         {children}
       </div>

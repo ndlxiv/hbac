@@ -1,3 +1,4 @@
+import { useScrollFade } from '../../hooks/use-scroll-fade';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
@@ -43,20 +44,7 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
   }, [value]);
 
   // Which sides have tabs out of view: faded so the bar reads as one that scrolls.
-  const [more, setMore] = useState<{ left: boolean; right: boolean }>({ left: false, right: false });
-  useEffect(() => {
-    const el = bar.current;
-    if (!el) return;
-    const measure = () => setMore({ left: el.scrollLeft > 2, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 });
-    measure();
-    el.addEventListener('scroll', measure, { passive: true });
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => {
-      el.removeEventListener('scroll', measure);
-      ro.disconnect();
-    };
-  }, [items.length]);
+  const fade = useScrollFade(bar, [items.length]);
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const i = items.findIndex((t) => t.key === value);
@@ -68,13 +56,6 @@ export function Tabs<K extends string>({ items, value, onChange, label, stretch 
     onChange(next.key);
     requestAnimationFrame(() => bar.current?.querySelector<HTMLElement>(`[data-tab="${next.key}"]`)?.focus());
   };
-  const fade = more.left && more.right
-    ? '[mask-image:linear-gradient(to_right,transparent,#000_28px,#000_calc(100%-28px),transparent)]'
-    : more.right
-      ? '[mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)]'
-      : more.left
-        ? '[mask-image:linear-gradient(to_right,transparent,#000_28px)]'
-        : '';
 
   return (
     <div ref={bar} role="tablist" aria-label={label} onKeyDown={onKey} className={`${fade} no-scrollbar flex w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-800 ${stretch ? '' : 'sm:inline-flex sm:w-auto sm:max-w-full'} ${className}`}>

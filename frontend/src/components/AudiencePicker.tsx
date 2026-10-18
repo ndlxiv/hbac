@@ -73,7 +73,7 @@ export function AudiencePicker({ value, onChange, label }: { value: Audience; on
   return (
     <div className="space-y-2">
       <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">{label}</p>
-      <div role="radiogroup" aria-label={label} className="no-scrollbar flex max-w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
+      <div role="radiogroup" aria-label={label} className="grid max-w-full grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:flex dark:bg-navy-900">
         {kindButton('all', 'Cả CLB')}
         {kindButton('teams', 'Theo ban')}
         {kindButton('roles', 'Theo vai trò')}
