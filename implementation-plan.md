@@ -2,7 +2,8 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan BG:** Màn đăng nhập chuyên nghiệp hơn: nửa trái là đoạn chuyển động dựng bằng Remotion (biểu đồ tự vẽ, thẻ bill / điểm danh / công việc nổi lên, logo cá heo), xuất video vòng lặp; form gọn, rõ trạng thái; điện thoại có dải đầu riêng (yêu cầu 18/10/2026, CHỜ DUYỆT)
+- **Plan BH:** Bỏ dấu chấm giữa (·) và gạch dài (—) trên toàn bộ UI, mail và nhật ký; thêm test chặn (yêu cầu 18/10/2026, luật đã ghi vào `ui-conventions.md`, CHỜ DUYỆT phần soát)
+- **Plan BG:** Màn đăng nhập chuyên nghiệp hơn: nửa trái là đàn cá heo của logo CLB bơi dưới nước, một con lớn nhảy vòng cung, dựng bằng Remotion và xuất video vòng lặp; form gọn, rõ trạng thái; điện thoại có dải đầu riêng (yêu cầu 18/10/2026, CHỜ DUYỆT)
 - **Plan BF:** Khu thành viên y hệt canvas: soát 38 khung canvas đặt cạnh màn thật cùng khổ, sửa mọi chỗ lệch (khung, hộp xác nhận, từng màn, chữ trên màn), thêm phần dữ liệu canvas cần (yêu cầu 17/10/2026, ĐÃ LÀM, lên staging)
 - **Plan BE:** Chuẩn hoá cách dùng từ trên nút và màn hình: bảng thuật ngữ, nhãn trạng thái một nguồn, tiền và ngày một kiểu, nút gọi đúng việc, lỗi nói lý do, test chặn từ cũ; thay Plan AH (yêu cầu 17/10/2026, CHỜ DUYỆT)
 - **Plan BD:** Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế của bản tham khảo anh gửi (canvas "eDiploma: Thiết kế lại giao diện") và các phong cách quản trị chuyên nghiệp: một bộ màu, chữ, khoảng cách, thành phần dùng chung; khung app; từng màn; các trạng thái đăng nhập, đang tải, lỗi, rỗng; gộp Plan BC và BB (yêu cầu 17/10/2026, ĐÃ LÀM cả 4 đợt theo canvas đã duyệt, nhánh `feat/bd-redesign`, lên staging; chờ anh duyệt production)
@@ -66,6 +67,45 @@
 ---
 
 
+# Plan BH: Không dấu chấm giữa, không gạch dài trên UI (CHỜ DUYỆT phần soát)
+
+Anh yêu cầu 18/10/2026: "Không dùng các dấu chấm và emdash trên toàn bộ UI", "ghi vào rule"
+("dấu chấm" là dấu chấm giữa `·`, anh chốt). Luật đã ghi vào `.claude/rules/ui-conventions.md`
+(mục "No middle dots, no em dashes"); bản xem trước màn đăng nhập đã sửa theo.
+
+## Hiện trạng
+
+- Gạch dài `—`: trên UI không còn chỗ nào, chỉ có trong chú thích mã (được giữ).
+- Chấm giữa `·`: khoảng 100 dòng ở gần 50 file frontend, phần lớn là dòng thông tin phụ ghép
+  nhiều ý ("Người ứng An · 12/10/2026", "3 người · chia đều"); thêm tiêu đề tab
+  ("Duyệt · HBAC Hub"), giờ ngày (`lib/format.ts`: "14:30 · 12/10/2026"), trang công khai (Tuyển
+  thành viên, HBAAC), và 4 dòng nhật ký do API ghi (`bill-edit.ts`, `generations.ts`, `auth.ts`).
+
+## Cách thay
+
+- Ghép ý trong một câu: dấu phẩy ("3 người, chia đều"; "Người ứng An, 12/10/2026").
+- Hàng thông tin (ngày, nơi, đối tượng của sự kiện; tác giả và thời gian): mỗi ý một phần tử, cách
+  nhau một khoảng, không ký tự giữa (một thành phần `MetaLine` dùng chung, xuống dòng gọn trên
+  điện thoại).
+- Nhãn + số ("Lọc · 2"): số vào huy hiệu tròn hoặc ngoặc ("Lọc (2)").
+- Giờ ngày: "14:30, 12/10/2026".
+
+## Làm gì (mỗi mục một commit, nhánh riêng)
+
+1. Test chặn: đọc chuỗi và chữ JSX trong `frontend/src` (bỏ chú thích và file test), các mẫu mail,
+   `seo.ts` và các dòng nhật ký của API; có `·` hoặc `—` là đỏ. Sửa các test cũ đang chờ `·`.
+2. Khu thành viên: `MetaLine`, rồi thay từng chỗ theo cách trên.
+3. Tiêu đề tab, trang công khai, nhật ký API, giờ ngày.
+4. Kiểm: test, typecheck, xem lại các màn có hàng thông tin ở 360 và 1280 px, lên staging.
+
+## Cần anh chốt
+
+- Tiêu đề tab: "Duyệt | HBAC Hub" (em đề xuất), hay "Duyệt - HBAC Hub", hay chỉ "Duyệt"?
+- Gạch ngang ngắn `–` trong khoảng số ("5–330 ms") và gạch nối thường có bỏ luôn không (em để
+  nguyên nếu anh không nói).
+
+---
+
 # Plan BG: Màn đăng nhập chuyên nghiệp hơn, có chuyển động (CHỜ DUYỆT)
 
 Anh yêu cầu 18/10/2026: "Thiết kế lại màn hình đăng nhập chuyên nghiệp hơn (thử dùng Claude Motion
@@ -84,14 +124,17 @@ và Remotion)". Bản xem trước để duyệt: artifact "Đăng nhập HBAC H
 
 ## Thiết kế
 
-1. **Nửa trái (từ lg):** nền navy, đoạn video 10 giây lặp liền, không tiếng:
-   - quầng sáng xanh trôi chậm, lưới chấm mờ;
-   - một đường biểu đồ tự vẽ và vài cột dâng lên (CLB phân tích kinh doanh);
-   - ba thẻ kính mờ lần lượt nổi lên rồi lặn: "Đã duyệt khoản 100.000đ", "Đã điểm danh · Họp CLB",
-     "Xong việc · Poster HBAAC" (đúng chức năng của app, số liệu mẫu, không tên người thật);
-   - logo cá heo của CLB ở góc.
+1. **Nửa trái (từ lg):** biểu tượng của CLB là chính (anh yêu cầu 18/10: chuyển động về cá heo, là
+   biểu tượng CLB). Nền dưới nước navy đậm dần xuống đáy, đoạn video 10 giây lặp liền, không tiếng:
+   - vệt sáng từ mặt nước rọi xuống, sáng tối chậm;
+   - một đàn cá heo đúng hình logo (`DOLPHIN_PATH` trong `public/dolphins/shape.ts`, tô cùng dải
+     xanh nhạt như đàn ở trang chủ) bơi ngang theo đường sóng ở ba tầng sâu, con xa nhỏ và mờ hơn;
+   - một con lớn nhảy vòng cung lên phía trên, để lại vệt sáng mảnh rồi lặn đi;
+   - bọt nước nổi lên.
+   Remotion dựng từng khung hình theo số thứ tự khung (cùng hạt giống thì ra đúng một video), dùng
+   lại hình cá heo của trang chủ, không vẽ lại.
    Chữ nằm trên video bằng HTML (đọc được, sắc nét, đổi được không cần render lại): tiêu đề, một
-   câu giới thiệu, ba ý (Tiền chung và quỹ, Công việc và sự kiện, Thông báo tức thì), dòng cuối.
+   câu giới thiệu, ba ý (Bill và quỹ, Công việc và điểm danh, Thông báo tức thì), dòng cuối.
 2. **Form (nửa phải):** logo nhỏ, "Đăng nhập vào HBAC Hub", câu phụ; email, mật khẩu (nút hiện/ẩn,
    "Quên mật khẩu?" cạnh nhãn); ô Turnstile; nút chính cao 48 px, trạng thái đang đăng nhập;
    lỗi hiện ngay trong form (`role="alert"`) chứ không chỉ ở thông báo góc; dòng "Chưa có tài
@@ -121,7 +164,7 @@ và Remotion)". Bản xem trước để duyệt: artifact "Đăng nhập HBAC H
 
 ## Cần anh chốt
 
-- Hướng thiết kế trong bản xem trước (bố cục, câu chữ, ba thẻ).
+- Hướng thiết kế trong bản xem trước (đàn cá heo, con nhảy vòng cung, bố cục, câu chữ).
 - Có muốn dùng Claude Motion không: nếu có, anh dựng đoạn video trên claude.ai và gửi em file MP4;
   nếu không, em dùng đoạn Remotion.
 
