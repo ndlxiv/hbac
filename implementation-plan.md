@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan BK:** Phân trang và chọn số dòng mỗi trang, một kiểu cho mọi danh sách dài; mỗi trang giữ nguyên chiều cao để màn hình đứng yên khi lật trang, trên mọi khổ màn (yêu cầu 18/10/2026, CHỜ DUYỆT)
+- **Plan BK:** Phân trang và chọn số dòng mỗi trang, một kiểu cho mọi danh sách dài; mỗi trang giữ nguyên chiều cao để màn hình đứng yên khi lật trang, trên mọi khổ màn (yêu cầu 18/10/2026, ĐÃ DUYỆT: số dòng mặc định Tự động, nhánh `feat/pagination`)
 - **Plan BJ:** Thiết kế lại màn Cài đặt của quản trị theo cùng ngôn ngữ với hộp Cài đặt tài khoản: cột mục có biểu tượng, mỗi mục một tiêu đề và một dòng mô tả, các cài đặt là dòng nhãn bên trái và ô bên phải trong thẻ, thanh lưu ở chân thẻ; bảng Thành viên và danh sách Vai trò gọn hơn; vào Cài đặt thì thanh bên tự thu lại (yêu cầu 18/10/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/admin-settings`, lên staging)
 - **Plan BI:** Cài đặt tài khoản thành hộp bật lên kiểu Cài đặt của Claude: cột mục (Hồ sơ, Ngân hàng nhận tiền, Mật khẩu và đăng nhập, Giao diện) bên trái, mỗi dòng nhãn và mô tả bên trái, điều khiển bên phải; điện thoại là danh sách rồi từng mục (yêu cầu 18/10/2026, ĐÃ DUYỆT cả mục Giao diện có Theo máy, ĐÃ LÀM cả 3 mục, nhánh `feat/account-dialog`, lên staging)
 - **Plan BH:** Bỏ dấu chấm giữa (·) và gạch dài (—) trên toàn bộ UI, mail và nhật ký; thêm test chặn (yêu cầu 18/10/2026, luật đã ghi vào `ui-conventions.md`, ĐÃ DUYỆT tiêu đề tab "Duyệt | HBAC Hub", ĐÃ LÀM, nhánh `feat/no-middot`, lên staging)
@@ -70,7 +70,7 @@
 ---
 
 
-# Plan BK: Phân trang và số dòng mỗi trang trên mọi danh sách dài (CHỜ DUYỆT)
+# Plan BK: Phân trang và số dòng mỗi trang trên mọi danh sách dài (ĐANG LÀM)
 
 Anh yêu cầu 18/10/2026: "Pagination hoặc Limit/Page Size, áp dụng trên toàn bộ các màn hình phù hợp" và
 "phân trang cần giúp cố định được màn hình tổng thể trên các responsive khác nhau".
@@ -123,9 +123,9 @@ người (đã có ô tìm và khung cuộn), cột của bảng Công việc (b
 
 ## Cần anh chốt
 
-- Số dòng mặc định: theo khổ màn như trên (điện thoại 10, máy tính 20), hay để "Tự động" (tính số dòng vừa
-  đúng chiều cao còn lại của màn, đổi theo cửa sổ)?
-- Hộp thư thông báo dùng trang có số như các màn khác, hay giữ "Xem thêm" (kiểu quen của hộp thư)?
+- Đã chốt 18/10: số dòng mặc định **Tự động** (vừa đúng chiều cao còn lại của màn, đổi theo cửa sổ; ít nhất
+  5); vẫn chọn được 10, 20, 50, 100, máy nhớ cho từng danh sách.
+- Hộp thư thông báo: anh chưa trả lời, em làm trang có số như các màn khác cho thống nhất.
 
 ---
 
