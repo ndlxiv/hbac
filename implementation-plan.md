@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan BI:** Cài đặt tài khoản thành hộp bật lên kiểu Cài đặt của Claude: cột mục (Hồ sơ, Ngân hàng nhận tiền, Mật khẩu và đăng nhập, Giao diện) bên trái, mỗi dòng nhãn và mô tả bên trái, điều khiển bên phải; điện thoại là danh sách rồi từng mục (yêu cầu 18/10/2026, CHỜ DUYỆT bản xem trước)
+- **Plan BI:** Cài đặt tài khoản thành hộp bật lên kiểu Cài đặt của Claude: cột mục (Hồ sơ, Ngân hàng nhận tiền, Mật khẩu và đăng nhập, Giao diện) bên trái, mỗi dòng nhãn và mô tả bên trái, điều khiển bên phải; điện thoại là danh sách rồi từng mục (yêu cầu 18/10/2026, ĐÃ DUYỆT cả mục Giao diện có Theo máy, ĐÃ LÀM cả 3 mục, nhánh `feat/account-dialog`, lên staging)
 - **Plan BH:** Bỏ dấu chấm giữa (·) và gạch dài (—) trên toàn bộ UI, mail và nhật ký; thêm test chặn (yêu cầu 18/10/2026, luật đã ghi vào `ui-conventions.md`, CHỜ DUYỆT phần soát)
 - **Plan BG:** Màn đăng nhập chuyên nghiệp hơn: nửa trái là cá heo 3D dựng từ hình logo CLB bơi dưới nước, một con lớn vọt lên vòng cung, dựng bằng Remotion và xuất video vòng lặp; form gọn, rõ trạng thái; điện thoại có dải đầu riêng (yêu cầu 18/10/2026, ĐÃ DUYỆT "code y hệt design", ĐÃ LÀM cả 3 mục, nhánh `feat/login-motion`, lên staging)
 - **Plan BF:** Khu thành viên y hệt canvas: soát 38 khung canvas đặt cạnh màn thật cùng khổ, sửa mọi chỗ lệch (khung, hộp xác nhận, từng màn, chữ trên màn), thêm phần dữ liệu canvas cần (yêu cầu 17/10/2026, ĐÃ LÀM, lên staging)
@@ -68,7 +68,7 @@
 ---
 
 
-# Plan BI: Cài đặt tài khoản dạng hộp bật lên (CHỜ DUYỆT)
+# Plan BI: Cài đặt tài khoản dạng hộp bật lên (ĐÃ LÀM)
 
 Anh yêu cầu 18/10/2026: thiết kế lại màn Cài đặt → Tài khoản, "tham khảo kiểu bật lên modal tương
 tự khi vào setting của Claude". Bản xem trước: artifact "Cài đặt tài khoản" (6 khung).
@@ -100,10 +100,14 @@ tự khi vào setting của Claude". Bản xem trước: artifact "Cài đặt t
 3. Cài đặt (`/settings`) bỏ nhóm Cá nhân; `?tab=account` mở hộp. Kiểm axe, CLS, 360 → 1920, tối;
    lên staging.
 
-## Cần anh chốt
+## Đã làm (18/10/2026, anh duyệt "Duyệt")
 
-- Bố cục trong bản xem trước.
-- Có thêm mục **Giao diện** với lựa chọn **Theo máy** không (mới, nút sáng tối trên thanh trên vẫn giữ).
+- `16fbfa1` Theo máy trong chế độ màu; `804f2b6` hộp cài đặt, mở từ menu ảnh đại diện và từ hai lời
+  nhắc thêm ngân hàng; `96f2a83` Cài đặt chỉ còn mục của CLB, chỉ người có quyền thấy trên menu.
+- Trang đầu tăng 0,6 KB (142,7 lên 143,3), ngân sách nâng lên 144 KB; hộp tải riêng 6,3 KB.
+- Kiểm ở máy: axe sạch trên 4 mục (sáng, tối, điện thoại); mở, đổi mục, đóng bằng X, Back, Esc;
+  Tối và Theo máy (máy đổi sang tối thì app đổi theo); sai mật khẩu hiện trong form; lưu ngân hàng
+  (nút Lưu tắt khi chưa đổi gì); điện thoại: danh sách, vào mục, Back về danh sách, đóng.
 
 ---
 

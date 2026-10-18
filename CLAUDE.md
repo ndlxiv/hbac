@@ -132,7 +132,7 @@ navigates itself.
 
 Page paths are English: `/`, `/news`, `/news/pages/:n`, `/news/:slug`, `/hbaac`, `/join`, `/login`, and in
 the member area `/portal`, `/create-bill`, `/approvals`, `/notifications`, `/dashboard` (Thống kê),
-`/posts`, `/settings` (grouped sections, `?tab=` names one: a column of them beside the open one from lg, on a phone `/settings` is the list and each section opens on its own screen, Plan BA; the site copy editor is `?tab=site`, `/site-content` redirects there), `/dashboard`, `/logs`, `/events`, `/tasks`, `/docs`. Landing anchors
+`/posts`, `/settings` (grouped sections, `?tab=` names one: a column of them beside the open one from lg, on a phone `/settings` is the list and each section opens on its own screen, Plan BA; the site copy editor is `?tab=site`, `/site-content` redirects there; the club's sections only, a member's own account is the dialog `?settings=` over any screen, Plan BI), `/dashboard`, `/logs`, `/events`, `/tasks`, `/docs`. Landing anchors
 are `#about #activities #news #contact` (`#join` now redirects to `/join`); the news filter is
 `/news?category=news|announcements|events`.
 
@@ -625,6 +625,19 @@ form's first paint, pauses with the tab, and is never fetched below lg or under 
 the top of the form's card. The form's sizes are `ui.auth`; an error sits under the title with
 the field it concerns outlined; Cloudflare's box is shown whole and centred, never clipped.
 
+### Account settings, a dialog (Plan BI, 18/10/2026)
+
+After Claude's settings: the account menu's "Cài đặt tài khoản" opens a dialog over the screen the
+member is on, its section in the address (`?settings=profile|bank|password|appearance`, `menu` for
+the phone's list; `account-dialog.ts`, `use-account-dialog.ts`), so Back closes it and a link opens
+it where it should (the bank prompts on Cá nhân and Tạo bill open `bank`). From lg a column of
+sections beside the open one, each row its name and a line at the left and its value or field at
+the right; on a phone the whole screen, the list, then one section with a way back. Its own chunk
+(`AccountDialog.tsx`). Giao diện offers Sáng, Tối and Theo máy (`contexts/theme.tsx`: nothing
+stored is the device's, followed live). `/settings` holds the club's sections only and shows in the
+menu to their holders (`SETTINGS_PERMISSIONS` in `routes/paths.ts`, a test holds it to the
+sections'); `?tab=account` and a plain member's `/settings` open the dialog over Cá nhân.
+
 ### Requests kept few (Plan AU, 01/10/2026)
 
 Measured with Playwright on staging (`perf@hbac.test`, staging only): signing in
@@ -985,7 +998,7 @@ phones and Retina screens) and is shown only if the copies fail (`dropVariants`)
 
 A member's own picture, `members.avatar_key` (migration 0027), on `Member.avatarUrl`.
 **Only the member changes it** (`setMyAvatar` / `removeMyAvatar`, no member id
-argument; Cài đặt → Tài khoản and their own profile). The browser crops it in a
+argument; the account dialog's Hồ sơ and their own profile). The browser crops it in a
 circle (drag, slider, wheel, pinch; pure maths in `lib/avatar.ts`) to 256×256
 WebP; the server sniffs JPEG/PNG/WebP only, caps at 1 MB, stores
 `avatar/<sha256>.<ext>` and deletes a replaced picture from R2 once no member
