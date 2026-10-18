@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan BI:** Cài đặt tài khoản thành hộp bật lên kiểu Cài đặt của Claude: cột mục (Hồ sơ, Ngân hàng nhận tiền, Mật khẩu và đăng nhập, Giao diện) bên trái, mỗi dòng nhãn và mô tả bên trái, điều khiển bên phải; điện thoại là danh sách rồi từng mục (yêu cầu 18/10/2026, CHỜ DUYỆT bản xem trước)
 - **Plan BH:** Bỏ dấu chấm giữa (·) và gạch dài (—) trên toàn bộ UI, mail và nhật ký; thêm test chặn (yêu cầu 18/10/2026, luật đã ghi vào `ui-conventions.md`, CHỜ DUYỆT phần soát)
 - **Plan BG:** Màn đăng nhập chuyên nghiệp hơn: nửa trái là cá heo 3D dựng từ hình logo CLB bơi dưới nước, một con lớn vọt lên vòng cung, dựng bằng Remotion và xuất video vòng lặp; form gọn, rõ trạng thái; điện thoại có dải đầu riêng (yêu cầu 18/10/2026, ĐÃ DUYỆT "code y hệt design", ĐÃ LÀM cả 3 mục, nhánh `feat/login-motion`, lên staging)
 - **Plan BF:** Khu thành viên y hệt canvas: soát 38 khung canvas đặt cạnh màn thật cùng khổ, sửa mọi chỗ lệch (khung, hộp xác nhận, từng màn, chữ trên màn), thêm phần dữ liệu canvas cần (yêu cầu 17/10/2026, ĐÃ LÀM, lên staging)
@@ -66,6 +67,45 @@
 
 ---
 
+
+# Plan BI: Cài đặt tài khoản dạng hộp bật lên (CHỜ DUYỆT)
+
+Anh yêu cầu 18/10/2026: thiết kế lại màn Cài đặt → Tài khoản, "tham khảo kiểu bật lên modal tương
+tự khi vào setting của Claude". Bản xem trước: artifact "Cài đặt tài khoản" (6 khung).
+
+## Thiết kế
+
+- **Mở từ đâu:** menu ảnh đại diện → "Cài đặt tài khoản" mở hộp ngay trên màn đang xem, không rời
+  trang; `?settings=account|bank|password|appearance` trên địa chỉ để Back đóng hộp và liên kết cũ
+  `/settings?tab=account` vẫn mở đúng chỗ (hộp nằm trên Cá nhân).
+- **Máy tính:** hộp 960×680, bo 24 px, nền mờ phía sau. Cột trái 248 px: "Cài đặt", bốn mục có biểu
+  tượng, dưới cùng "Cài đặt câu lạc bộ" (chỉ người có quyền thấy, sang trang `/settings` như nay).
+  Bên phải: tên mục và nút đóng; mỗi dòng nhãn đậm và một câu mô tả bên trái, giá trị hoặc ô nhập
+  bên phải, ngăn bằng đường mảnh.
+  - Hồ sơ: ảnh đại diện (Đổi ảnh, Gỡ ảnh), họ tên, email, vai trò, Ban, gen (chỉ xem), liên kết sang
+    trang hồ sơ.
+  - Ngân hàng nhận tiền: ghi chú vì sao cần, ba ô, mã QR mẫu; thanh dưới "Có thay đổi chưa lưu", Huỷ,
+    Lưu thay đổi.
+  - Mật khẩu và đăng nhập: đổi mật khẩu (ba ô, lỗi hiện ngay trong form), Đăng xuất.
+  - Giao diện: Sáng, Tối, Theo máy (thẻ có hình thu nhỏ).
+- **Điện thoại:** hộp phủ cả màn: thẻ tên và email, danh sách bốn mục, Cài đặt câu lạc bộ, Đăng xuất;
+  bấm một mục mở mục đó với nút quay lại, nút lưu ghim ở đáy.
+- `useModal` (focus vào, Tab giữ trong, Esc đóng, trả focus); không chữ nào có `·` hay `—`.
+
+## Làm gì (mỗi mục một commit)
+
+1. `AccountSettingsDialog`: khung hộp, cột mục, đường dẫn `?settings=`, mở từ menu tài khoản; ba mục
+   dùng lại logic của `AccountSettings.tsx` (ảnh, ngân hàng, mật khẩu) theo bố cục mới.
+2. Giao diện: Sáng, Tối, Theo máy (hiện chỉ bật tắt sáng tối; "Theo máy" là phần mới).
+3. Cài đặt (`/settings`) bỏ nhóm Cá nhân; `?tab=account` mở hộp. Kiểm axe, CLS, 360 → 1920, tối;
+   lên staging.
+
+## Cần anh chốt
+
+- Bố cục trong bản xem trước.
+- Có thêm mục **Giao diện** với lựa chọn **Theo máy** không (mới, nút sáng tối trên thanh trên vẫn giữ).
+
+---
 
 # Plan BH: Không dấu chấm giữa, không gạch dài trên UI (CHỜ DUYỆT phần soát)
 
