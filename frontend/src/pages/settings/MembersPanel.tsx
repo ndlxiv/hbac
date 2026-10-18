@@ -8,12 +8,15 @@ import { useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
 import { Avatar } from '../../components/ui/Avatar';
 import { FilterPills } from '../../components/ui/FilterPills';
+import { PageBar } from '../../components/ui/PageBar';
 import { GenChip } from '../../components/ui/MemberBadges';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useMediaQuery } from '../../hooks/use-media-query';
+import { usePaged } from '../../hooks/use-paged';
 import { useAppData, useGenerations, useMemberAdmin, useSetMemberStatus } from '../../services/queries';
 import { ImportMembersDialog } from './ImportMembersDialog';
 import { LeaveSheet } from './LeaveSheet';
@@ -133,7 +136,6 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
   useSettingsAbout(loading ? null : `${current} người${currentGen ? `, ${currentGen} là gen hiện tại` : ''}`);
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [page, setPage] = useState(0);
   // A phone keeps Ban, Vai trò, Gen and the order folded behind one button (Plan BJ, 18/10/2026).
   const [moreFilters, setMoreFilters] = useState(false);
   const selectedMembers = members.filter((m) => selected.has(m.memberId));
@@ -289,10 +291,10 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
     return by;
   }, [members, query.q, query.role, query.gen, query.team]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const PAGE = 25;
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
-  const at = Math.min(page, pages - 1);
-  const shown = rows.slice(at * PAGE, at * PAGE + PAGE);
+  // Pages as every long list has them (Plan BK): Tự động fits the screen, the page in the address.
+  const wideTable = useMediaQuery('(min-width: 1280px)');
+  const paged = usePaged(rows, { id: 'members', rowEstimate: wideTable ? 65 : 92, resetKey: `${query.q}|${query.state}|${query.role}|${query.gen}|${query.team}|${query.sort}|${query.desc}` });
+  const shown = paged.rows;
   const empty = loading ? 'Đang tải danh sách thành viên…' : members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc';
 
   return (
@@ -352,7 +354,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
         <FilterPills
           label="Lọc theo trạng thái"
           value={query.state}
-          onChange={(state) => { setQuery({ state }); setPage(0); }}
+          onChange={(state) => { setQuery({ state }); }}
           items={[
             { key: 'all', label: 'Tất cả', count: loading ? undefined : stateCounts.all },
             ...STATES.map((k) => ({ key: k, label: STATE_LABEL[k], short: STATE_SHORT[k], count: loading ? undefined : stateCounts[k] })),
@@ -363,7 +365,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
           <span className="relative block min-w-0 flex-1 sm:w-[220px] sm:flex-none">
             <label htmlFor="member-filter-q" className="sr-only">Tìm thành viên</label>
             <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-            <input id="member-filter-q" type="search" value={query.q} onChange={(e) => { setQuery({ q: e.target.value }); setPage(0); }} placeholder="Tìm tên hoặc email" className={`${FILTER} w-full pl-9 pr-3 placeholder:text-slate-500 dark:placeholder:text-slate-400`} />
+            <input id="member-filter-q" type="search" value={query.q} onChange={(e) => { setQuery({ q: e.target.value }); }} placeholder="Tìm tên hoặc email" className={`${FILTER} w-full pl-9 pr-3 placeholder:text-slate-500 dark:placeholder:text-slate-400`} />
           </span>
           <button
             type="button"
@@ -381,7 +383,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
         </div>
         <div id="member-more-filters" className={`${moreFilters ? 'grid' : 'hidden'} w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end`}>
           <label htmlFor="member-filter-team" className="sr-only">Lọc theo ban</label>
-          <select id="member-filter-team" value={query.team} onChange={(e) => { setQuery({ team: e.target.value }); setPage(0); }} className={`${FILTER} sm:w-32`}>
+          <select id="member-filter-team" value={query.team} onChange={(e) => { setQuery({ team: e.target.value }); }} className={`${FILTER} sm:w-32`}>
             <option value="all">Mọi ban</option>
             <option value="none">Chưa có ban</option>
             {teams.map((t) => (
@@ -389,7 +391,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
             ))}
           </select>
           <label htmlFor="member-filter-role" className="sr-only">Lọc theo vai trò</label>
-          <select id="member-filter-role" value={query.role} onChange={(e) => { setQuery({ role: e.target.value }); setPage(0); }} className={`${FILTER} sm:w-36`}>
+          <select id="member-filter-role" value={query.role} onChange={(e) => { setQuery({ role: e.target.value }); }} className={`${FILTER} sm:w-36`}>
             <option value="all">Mọi vai trò</option>
             <option value="none">Không có vai trò</option>
             {roles.map(([id, name]) => (
@@ -397,7 +399,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
             ))}
           </select>
           <label htmlFor="member-filter-gen" className="sr-only">Lọc theo gen</label>
-          <select id="member-filter-gen" value={query.gen} onChange={(e) => { setQuery({ gen: e.target.value }); setPage(0); }} className={`${FILTER} sm:w-28`}>
+          <select id="member-filter-gen" value={query.gen} onChange={(e) => { setQuery({ gen: e.target.value }); }} className={`${FILTER} sm:w-28`}>
             <option value="all">Mọi gen</option>
             {gens.map((g) => (
               <option key={g} value={g}>{g}</option>
@@ -416,7 +418,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
             </button>
           </span>
           {filtered && (
-            <button type="button" onClick={() => { setQuery({ q: '', state: 'all', role: 'all', gen: 'all', team: 'all' }); setPage(0); }} className="col-span-2 -my-2 justify-self-start py-2 text-[13px] font-semibold text-brand-700 hover:underline dark:text-brand-300">
+            <button type="button" onClick={() => { setQuery({ q: '', state: 'all', role: 'all', gen: 'all', team: 'all' }); }} className="col-span-2 -my-2 justify-self-start py-2 text-[13px] font-semibold text-brand-700 hover:underline dark:text-brand-300">
               Xoá bộ lọc
             </button>
           )}
@@ -428,7 +430,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
 
       {/* From xl: the table (Plan BD). Below it a list of rows: a tablet's 628 px could not hold the
           columns with real names and roles (02/10/2026), nor a laptop beside Cài đặt's column. */}
-      <div className="hidden xl:block">
+      <div className="hidden xl:block" style={paged.minHeight ? { minHeight: paged.minHeight + 44 } : undefined}>
         <table className="w-full text-left text-sm">
           <thead className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
             <tr>
@@ -443,7 +445,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
               <th className="w-14 py-3 pl-3 pr-4 text-right font-bold"><span className="sr-only">Thao tác</span></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={wideTable ? paged.listRef : undefined}>
             {shown.map((m) => (
               <tr
                 key={m.memberId}
@@ -489,7 +491,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
             Chọn tất cả {rows.length} người đang hiện
           </label>
         )}
-        <ul>
+        <ul ref={wideTable ? undefined : paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined}>
           {shown.map((m) => (
             <li
               key={m.memberId}
@@ -521,20 +523,17 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
         {rows.length === 0 && <p className="border-t border-slate-100 px-4 py-8 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400">{empty}</p>}
       </div>
 
-      {/* "Hiện 25 trên 48 người" and the pages (as drawn). */}
-      {rows.length > 0 && (
-        <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-2.5 text-[13px] text-slate-500 dark:border-navy-700 dark:text-slate-400" data-testid="member-count" aria-live="polite">
-          <span>
-            Hiện {pages > 1 ? `${at * PAGE + 1}–${at * PAGE + shown.length}` : shown.length} trên {rows.length} người
+      {/* What is shown, the rows per page and the pages (Plan BK). */}
+      <div data-testid="member-count">
+        <PageBar
+          paged={paged}
+          noun="người"
+          note={<>
             {rows.length < members.length && ` (lọc từ ${members.length})`}
             {hiddenSelected > 0 && `. ${hiddenSelected} người đã chọn đang bị bộ lọc ẩn`}
-          </span>
-          <span className="flex items-center gap-1">
-            <button type="button" onClick={() => setPage(at - 1)} disabled={at === 0} aria-label="Trang trước" className={`${ui.iconButton} disabled:opacity-40`}><ChevronLeft size={16} /></button>
-            <button type="button" onClick={() => setPage(at + 1)} disabled={at >= pages - 1} aria-label="Trang sau" className={`${ui.iconButton} disabled:opacity-40`}><ChevronRight size={16} /></button>
-          </span>
-        </div>
-      )}
+          </>}
+        />
+      </div>
 
       {/* Per-member action sheet, opened by the ⋮ button. */}
       {actionMember &&
