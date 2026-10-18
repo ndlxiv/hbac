@@ -41,11 +41,11 @@ export function vnClock(s: string): string {
 export function phaseLabel(c: Pick<CompetitionContent, 'opensAt' | 'closesAt' | 'season'>, phase: HbaacPhase, now: number): string {
   switch (phase) {
     case 'before':
-      return `Sắp mở đăng ký · từ ${vnDate(c.opensAt)}`;
+      return `Sắp mở đăng ký từ ${vnDate(c.opensAt)}`;
     case 'open':
-      return `Đang mở đơn · ${timeLeft(vnTime(c.closesAt) - now)}`;
+      return `Đang mở đơn, ${timeLeft(vnTime(c.closesAt) - now)}`;
     case 'running':
-      return 'Đã đóng đơn · các vòng thi đang diễn ra';
+      return 'Đã đóng đơn, các vòng thi đang diễn ra';
     case 'over':
       return '';
   }

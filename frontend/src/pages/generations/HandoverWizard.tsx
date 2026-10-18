@@ -110,8 +110,8 @@ export function HandoverWizard() {
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
             <p className="min-w-0 flex-1 truncate text-sm text-slate-600 dark:text-slate-300" id="wizard-next-why">
               Bước {step + 1}/{STEPS.length}: {STEPS[step]}
-              {!canNext && ' · Nhập tên gen mới và ngày bắt đầu để sang bước tiếp'}
-              {unheld > 0 && ` · ${unheld} vai trò chưa có người`}
+              {!canNext && '. Nhập tên gen mới và ngày bắt đầu để sang bước tiếp'}
+              {unheld > 0 && `. ${unheld} vai trò chưa có người`}
             </p>
             <div className="flex gap-2">
               <button onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0} className={`${ui.button.secondary} flex-1 md:flex-none`}>
@@ -235,7 +235,7 @@ function StepNewMembers({ state, set, existing }: StepProps & { existing: Array<
                   <span className="block text-sm font-semibold text-slate-700 dark:text-slate-100">{n.fullName}</span>
                   <span className={`block text-xs ${clash ? 'text-rose-600' : 'text-slate-500 dark:text-slate-400'}`}>
                     {n.email}
-                    {clash ? (clash.alumni ? ' · là cựu thành viên: kích hoạt lại thay vì thêm mới' : ' · đã là thành viên') : ''}
+                    {clash ? (clash.alumni ? ' (là cựu thành viên: kích hoạt lại thay vì thêm mới)' : ' (đã là thành viên)') : ''}
                   </span>
                 </span>
                 <button onClick={() => set({ newMembers: state.newMembers.filter((_, k) => k !== i) })} aria-label={`Bỏ ${n.fullName}`} className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10">
@@ -265,7 +265,7 @@ function StepLeaving({ state, set, members }: StepProps & { members: NonNullable
         Mặc định mọi người ở lại. Đánh dấu người rời CLB: họ thành <strong>cựu thành viên</strong>, mất mọi vai trò, nhưng vẫn đăng nhập được để trả nợ và nhận tiền còn dở.
       </p>
       <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-        {members.length - leavingCount} ở lại · {leavingCount} rời đi
+        {members.length - leavingCount} ở lại, {leavingCount} rời đi
       </p>
       <ul className="space-y-2">
         {members.map((m) => {
@@ -276,10 +276,10 @@ function StepLeaving({ state, set, members }: StepProps & { members: NonNullable
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold text-slate-700 dark:text-slate-100">{m.fullName}</span>
-                  <span className="block text-xs text-slate-500 dark:text-slate-400">
-                    {m.genName ?? ''}
-                    {s.owes > 0 && <span className="text-rose-600 dark:text-rose-400"> · còn nợ {vnd(s.owes)}</span>}
-                    {s.owed > 0 && <span className="text-emerald-700 dark:text-emerald-400"> · được nợ {vnd(s.owed)}</span>}
+                  <span className="flex flex-wrap gap-x-3 text-xs text-slate-500 dark:text-slate-400">
+                    {m.genName && <span>{m.genName}</span>}
+                    {s.owes > 0 && <span className="text-rose-600 dark:text-rose-400">còn nợ {vnd(s.owes)}</span>}
+                    {s.owed > 0 && <span className="text-emerald-700 dark:text-emerald-400">được nợ {vnd(s.owed)}</span>}
                   </span>
                 </span>
                 <button
@@ -424,7 +424,7 @@ function StepReview({
   return (
     <div className="space-y-4">
       <div className={CARD}>
-        <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{state.gen.name}{state.gen.term ? ` · ${state.gen.term}` : ''}</p>
+        <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{state.gen.name}{state.gen.term ? ` (${state.gen.term})` : ''}</p>
         {report && (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="review-summary">
             {[
@@ -502,8 +502,8 @@ function Done({ result }: { result: HandoverResult }) {
       <CheckCircle2 size={40} className="mx-auto text-emerald-700 dark:text-emerald-400" />
       <p className="text-lg font-bold text-slate-800 dark:text-slate-100">Đã chuyển sang {result.generation.name}</p>
       <p className="text-sm text-slate-600 dark:text-slate-300">
-        {result.created} thành viên mới · {result.leftCount} cựu thành viên · {result.roleChanges} thay đổi vai trò
-        {result.invitesSent + result.invitesFailed > 0 && ` · đã gửi ${result.invitesSent} lời mời${result.invitesFailed ? `, ${result.invitesFailed} lỗi` : ''}`}
+        {result.created} thành viên mới, {result.leftCount} cựu thành viên, {result.roleChanges} thay đổi vai trò
+        {result.invitesSent + result.invitesFailed > 0 && `. Đã gửi ${result.invitesSent} lời mời${result.invitesFailed ? `, ${result.invitesFailed} lỗi` : ''}`}
       </p>
       <div className="flex justify-center gap-2">
         <Link to={paths.generations} className="rounded-xl bg-slate-100 px-4 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">

@@ -445,7 +445,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
                 data-testid="task-due"
                 className={`tabular-nums ${due === 'overdue' ? 'text-rose-600 dark:text-rose-400' : due === 'today' ? 'text-amber-700 dark:text-amber-400' : ''}`}
               >
-                {t.dueDate ? `${t.dueDate.split('-').reverse().join('/')}${due === 'overdue' ? ' · quá hạn' : due === 'today' ? ' · hôm nay' : ''}` : 'Không có'}
+                {t.dueDate ? `${t.dueDate.split('-').reverse().join('/')}${due === 'overdue' ? ' (quá hạn)' : due === 'today' ? ' (hôm nay)' : ''}` : 'Không có'}
               </span>
             </DueField>
           </Field>
@@ -520,7 +520,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
           rows={1}
           maxLength={2000}
           enterKeyHint="send"
-          placeholder="Viết bình luận · Enter để gửi"
+          placeholder="Viết bình luận, Enter để gửi"
           className={`${ui.field} min-h-[44px] resize-none overflow-y-auto`}
         />
       </label>

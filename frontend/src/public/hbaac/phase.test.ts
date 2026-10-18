@@ -30,11 +30,11 @@ describe('hbaacPhase', () => {
 
 describe('the banner pill', () => {
   it('counts down while the form is open', () => {
-    expect(phaseLabel(season, 'open', at('2026-05-13T23:59'))).toBe('Đang mở đơn · còn 3 ngày');
-    expect(phaseLabel(season, 'open', at('2026-05-16T20:00'))).toBe('Đang mở đơn · còn 4 giờ');
+    expect(phaseLabel(season, 'open', at('2026-05-13T23:59'))).toBe('Đang mở đơn, còn 3 ngày');
+    expect(phaseLabel(season, 'open', at('2026-05-16T20:00'))).toBe('Đang mở đơn, còn 4 giờ');
   });
   it('says when it opens, and when it is over', () => {
-    expect(phaseLabel(season, 'before', 0)).toBe('Sắp mở đăng ký · từ 01/05/2026');
+    expect(phaseLabel(season, 'before', 0)).toBe('Sắp mở đăng ký từ 01/05/2026');
     expect(phaseLabel(season, 'over', 0)).toBe('');
   });
   it('rounds time left to the nearest unit', () => {

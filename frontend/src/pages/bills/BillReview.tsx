@@ -94,7 +94,7 @@ export function BillReviewBody(p: BillReviewProps) {
     {p.kind === 'split' ? (
       <div className="overflow-hidden rounded-2xl border border-slate-100 dark:border-navy-700">
         <div className="flex justify-between bg-slate-50 px-4 py-2 text-xs font-bold text-slate-500 dark:bg-navy-900/60 dark:text-slate-400">
-          <span>Người trả · {p.people.length}</span>
+          <span>Người trả ({p.people.length})</span>
           <span>Số tiền</span>
         </div>
         <ul className="max-h-60 divide-y divide-slate-100 overflow-y-auto dark:divide-navy-700" data-testid="bill-review-people">

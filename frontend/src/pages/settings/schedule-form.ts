@@ -55,10 +55,10 @@ export function scheduleChanges(saved: ScheduleForm, form: ScheduleForm): Record
   return out;
 }
 
-/** "Lần chạy gần nhất: 28/09 09:00 · gửi 12 mail", or that it has not run yet. */
+/** "Lần chạy gần nhất: 28/09 09:00 (gửi 12 mail)", or that it has not run yet. */
 export function formatRun(run: ScheduleRun | undefined): string {
   if (!run) return 'Chưa chạy lần nào';
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(run.at);
   const when = m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}` : run.at;
-  return `Lần chạy gần nhất: ${when} · ${run.summary}${run.ok ? '' : ' (có lỗi)'}`;
+  return `Lần chạy gần nhất: ${when} (${run.summary}${run.ok ? '' : ', có lỗi'})`;
 }

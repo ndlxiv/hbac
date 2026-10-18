@@ -23,7 +23,7 @@ describe('scheduleChanges', () => {
 describe('formatRun', () => {
   it('says when a job last ran and what it did', () => {
     expect(formatRun(undefined)).toBe('Chưa chạy lần nào');
-    expect(formatRun({ job: 'reminder', at: '2026-09-28T09:00:04+07:00', ok: true, summary: '3 bill, gửi 12 mail' })).toBe('Lần chạy gần nhất: 28/09 09:00 · 3 bill, gửi 12 mail');
-    expect(formatRun({ job: 'digest', at: '2026-09-28T20:00:01+07:00', ok: false, summary: 'gửi 2 mail, lỗi 1' })).toContain('(có lỗi)');
+    expect(formatRun({ job: 'reminder', at: '2026-09-28T09:00:04+07:00', ok: true, summary: '3 bill, gửi 12 mail' })).toBe('Lần chạy gần nhất: 28/09 09:00 (3 bill, gửi 12 mail)');
+    expect(formatRun({ job: 'digest', at: '2026-09-28T20:00:01+07:00', ok: false, summary: 'gửi 2 mail, lỗi 1' })).toContain(', có lỗi)');
   });
 });

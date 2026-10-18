@@ -81,7 +81,7 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
                     <Avatar name={r.requesterName} url={avatarOf(r.requesterId)} className="h-8 w-8 shrink-0 text-xs" />
                     <span className="min-w-0">
                       <span className="block truncate font-bold text-slate-800 hover:underline dark:text-slate-100">{r.requesterName}</span>
-                      <span className="block truncate text-sm text-slate-600 dark:text-slate-300">#{r.billId} · {r.description}</span>
+                      <span className="block truncate text-sm text-slate-600 dark:text-slate-300">#{r.billId}: {r.description}</span>
                     </span>
                   </button>
                   <span className="shrink-0 text-xl font-bold tabular-nums text-amber-700 dark:text-amber-400">{money(r.amount)}</span>
@@ -121,7 +121,7 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
         <div ref={qrRef} role="dialog" aria-modal="true" aria-label="Mã QR" onClick={() => setQr(null)} className="overlay-in fixed inset-0 z-[160] grid cursor-zoom-out place-items-center bg-navy-950/85 p-4">
           <div className="rounded-2xl bg-white p-3 text-center shadow-2xl">
             <img src={qr.qrUrl} alt={`QR chuyển khoản cho ${qr.requesterName}`} className="h-[min(80vw,24rem)] w-[min(80vw,24rem)] object-contain" />
-            <p className="mt-2 text-sm font-bold text-slate-800">{qr.requesterName} · {money(qr.amount)}</p>
+            <p className="mt-2 text-sm font-bold text-slate-800">{qr.requesterName}, {money(qr.amount)}</p>
           </div>
         </div>
       )}

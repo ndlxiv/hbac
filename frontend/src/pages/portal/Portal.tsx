@@ -117,7 +117,7 @@ export function Portal() {
   const owedTotal = owed.reduce((sum, x) => sum + x.amount, 0);
   const owedPeople = new Set(owed.map((x) => x.memberId)).size;
   const overdue = (debts?.debts ?? []).filter((d) => d.daysOverdue > overdueThreshold);
-  const overdueText = overdue.length === 1 ? ` · 1 khoản quá hạn ${overdue[0]!.daysOverdue} ngày` : overdue.length > 1 ? ` · ${overdue.length} khoản quá hạn` : '';
+  const overdueText = overdue.length === 1 ? `, 1 khoản quá hạn ${overdue[0]!.daysOverdue} ngày` : overdue.length > 1 ? `, ${overdue.length} khoản quá hạn` : '';
   const rate = activity.data?.attendance.rate;
   const rateText = rate === null || rate === undefined ? '–' : `${Math.round(rate * 100)}%`;
 
@@ -187,7 +187,7 @@ export function Portal() {
       </div>
     );
   };
-  const who = (item: (typeof listItems)[number], short = false) => `Người ứng ${item.payerName} · ${short ? dayVN(item.date).slice(0, 5) : dayVN(item.date)}`;
+  const who = (item: (typeof listItems)[number], short = false) => `Người ứng ${item.payerName}, ${short ? dayVN(item.date).slice(0, 5) : dayVN(item.date)}`;
 
   const empty = (
     <div className="flex flex-col items-center gap-2 px-4 py-12 text-slate-500 dark:text-slate-400">
@@ -361,7 +361,7 @@ export function Portal() {
                     <DateBlock top={`TH ${Number(e.startsAt.slice(5, 7))}`} day={e.startsAt.slice(8, 10)} />
                     <div className="min-w-0">
                       <p className="font-semibold text-slate-800 dark:text-slate-100">{e.title}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">{e.startsAt.slice(11, 16)}{e.location ? ` · ${e.location}` : ''} · điểm danh bằng mã QR</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{e.startsAt.slice(11, 16)}{e.location ? `, ${e.location}` : ''}, điểm danh bằng mã QR</p>
                     </div>
                   </li>
                 ))}
@@ -371,7 +371,7 @@ export function Portal() {
                       <DateBlock top="HẠN" day={t.dueDate.slice(8, 10)} warn />
                       <span className="min-w-0">
                         <span className="block font-semibold text-slate-800 dark:text-slate-100">{t.title}</span>
-                        <span className="block text-xs text-slate-500 dark:text-slate-400">Công việc · {t.projectName}</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400">Công việc: {t.projectName}</span>
                       </span>
                     </Link>
                   </li>
@@ -422,7 +422,7 @@ function QrDialog({ item, onClose, onCopy }: { item: DebtItem; onClose: () => vo
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id="qr-title" className="text-lg font-bold text-slate-800 dark:text-slate-100">Chuyển {formatCurrency(item.amount)}</h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">cho {item.payerName} · {item.description}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">cho {item.payerName}, {item.description}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Đóng" className={ui.iconButton}>
             <X size={18} aria-hidden />

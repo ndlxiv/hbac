@@ -138,11 +138,11 @@ export function MemberProfilePage() {
                   <span className={`absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-navy-800 ${ACTION_DOT[h.action]}`} />
                   <p className="text-sm text-slate-700 dark:text-slate-200">
                     <span className="font-semibold">{ACTION_LABEL[h.action]}</span> {h.roleName}
-                    {h.genName && <span className="text-slate-500 dark:text-slate-400"> · {h.genName}</span>}
+                    {h.genName && <span className="text-slate-500 dark:text-slate-400"> ({h.genName})</span>}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     {new Date(h.at).toLocaleDateString('vi-VN')}
-                    {h.byName ? ` · bởi ${h.byName}` : ''}
+                    {h.byName ? `, bởi ${h.byName}` : ''}
                   </p>
                 </li>
               ))}
@@ -205,7 +205,7 @@ export function HandoverNotesCard({ roleId }: { roleId: number }) {
             <details key={n.genId} className="rounded-xl bg-slate-50 p-3 dark:bg-navy-900" open={previous[0] === n}>
               <summary className="cursor-pointer text-xs font-semibold text-slate-600 dark:text-slate-300">
                 {n.genName}
-                {n.updatedByName ? ` · ${n.updatedByName}` : ''} · {timeAgo(n.updatedAt)}
+                {n.updatedByName ? `, ${n.updatedByName}` : ''}, {timeAgo(n.updatedAt)}
               </summary>
               <p className="mt-2 whitespace-pre-line text-sm text-slate-700 dark:text-slate-200">{n.content}</p>
             </details>

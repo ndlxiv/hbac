@@ -74,7 +74,7 @@ export function JoinPage() {
       <EventHero
         badge={
           <>
-            <Users size={12} /> {phase === 'idle' ? 'Tuyển thành viên' : `Tuyển thành viên · Mùa ${r.season}`}
+            <Users size={12} /> {phase === 'idle' ? 'Tuyển thành viên' : `Tuyển thành viên mùa ${r.season}`}
           </>
         }
         title="Tham gia HBAC"

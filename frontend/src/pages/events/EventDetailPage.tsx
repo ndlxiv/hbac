@@ -140,8 +140,8 @@ export function EventDetailPage() {
             {e.title}
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">{EVENT_KIND_LABEL[e.kind]}</span>
           </h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            {[eventWhen(e.startsAt, true), e.location, e.audienceLabel, `Muộn sau ${e.lateMinutes} phút`].filter(Boolean).join(' · ')}
+          <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-slate-600 dark:text-slate-300">
+            {[eventWhen(e.startsAt, true), e.location, e.audienceLabel, `Muộn sau ${e.lateMinutes} phút`].filter(Boolean).map((t, i) => <span key={i}>{t}</span>)}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -207,7 +207,7 @@ export function EventDetailPage() {
                 {/* One line whatever the status, so rows keep the same height in every filter. Time only: the date is the event's. */}
                 <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                   {r.genName ?? ''}
-                  {r.checkedInAt && `${r.genName ? ' · ' : ''}${vnClock(r.checkedInAt).slice(0, 5)}${r.method === 'manual' ? ' · check-in hộ' : ''}`}
+                  {r.checkedInAt && `${r.genName ? ', ' : ''}${vnClock(r.checkedInAt).slice(0, 5)}${r.method === 'manual' ? ', check-in hộ' : ''}`}
                 </p>
               </div>
               {/* Fixed widths, so the badge and the button line up whichever filter is on. */}

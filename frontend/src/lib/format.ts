@@ -11,10 +11,10 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   }
 }
 
-/** A Vietnam wall-clock string 'YYYY-MM-DDTHH:mm' as "19:00 · 01/10/2026", read from the string itself. */
+/** A Vietnam wall-clock string 'YYYY-MM-DDTHH:mm' as "19:00, 01/10/2026", read from the string itself. */
 export function wallTime(s: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})$/.exec(s);
-  return m ? `${m[4]} · ${m[3]}/${m[2]}/${m[1]}` : s;
+  return m ? `${m[4]}, ${m[3]}/${m[2]}/${m[1]}` : s;
 }
 
 /** An ISO instant as Vietnam "HH:mm dd/MM". */

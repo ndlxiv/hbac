@@ -113,7 +113,7 @@ export function ProjectPicker({ view, projects, meId, openCount, myOpen, onChang
       >
         <SquareKanban size={16} aria-hidden className="shrink-0 text-brand-700 dark:text-brand-400" />
         <span className="truncate">{current}</span>
-        {view === 'mine' && !disabled && <span className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">· {myProjects} dự án</span>}
+        {view === 'mine' && !disabled && <span className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">({myProjects} dự án)</span>}
         <ChevronDown size={17} aria-hidden className={`ml-auto shrink-0 text-slate-500 dark:text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 

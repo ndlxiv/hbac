@@ -46,8 +46,8 @@ function Progress({ c }: { c: CampaignDetail }) {
       </div>
       <p className="text-sm text-slate-600 dark:text-slate-300">
         Đã gửi <strong>{c.sent}</strong>/{c.total}
-        {c.failed ? <> · <span className="text-rose-600 dark:text-rose-400">{c.failed} lỗi</span></> : null}
-        {c.status === 'sending' && c.pending ? ` · ${c.pending} người còn lại tự gửi mỗi 5 phút` : ''}
+        {c.failed ? <>, <span className="text-rose-600 dark:text-rose-400">{c.failed} lỗi</span></> : null}
+        {c.status === 'sending' && c.pending ? `. ${c.pending} người còn lại tự gửi mỗi 5 phút` : ''}
       </p>
       {c.pausedReason && <p className="text-xs text-amber-700 dark:text-amber-400">{c.pausedReason}</p>}
     </section>
@@ -275,10 +275,10 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
         <div className="min-w-0 flex-1">
           <input value={name} onChange={(e) => setName(e.target.value)} disabled={!draft} aria-label="Tên đợt gửi"
             className="-mx-1 w-full min-w-0 rounded-md bg-transparent px-1 text-base font-bold text-slate-800 outline-none focus:ring-2 focus:ring-brand-600 disabled:opacity-100 dark:text-slate-100 dark:focus:ring-brand-400" />
-          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500 dark:text-slate-400">
+          <p className="flex flex-wrap items-center gap-x-3 text-xs text-slate-500 dark:text-slate-400">
             {!draft && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>}
             <span className="tabular-nums">{c.total ? `${c.total} người nhận` : 'Chưa có người nhận'}</span>
-            {saveState && <span data-testid="save-state">· {saveState}</span>}
+            {saveState && <span data-testid="save-state">{saveState}</span>}
           </p>
         </div>
         {draft && (
@@ -386,7 +386,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
                 </span>
               ) : (
                 <span className={advice.length ? 'font-semibold text-amber-700 dark:text-amber-400' : 'font-semibold text-emerald-700 dark:text-emerald-400'}>
-                  Sẵn sàng gửi{advice.length ? ` · ${advice[0]!.label}` : ''}
+                  Sẵn sàng gửi{advice.length ? `. ${advice[0]!.label}` : ''}
                 </span>
               )
             ) : (

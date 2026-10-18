@@ -79,8 +79,8 @@ export function EventsPage() {
                   )}
                 </p>
                 {/* As drawn (Plan BF): when, where and for whom, in words. */}
-                <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
-                  {[eventWhen(e.startsAt), e.location, e.audienceLabel].filter(Boolean).join(' · ')}
+                <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-slate-600 dark:text-slate-300">
+                  {[eventWhen(e.startsAt), e.location, e.audienceLabel].filter(Boolean).map((t, i) => <span key={i}>{t}</span>)}
                 </p>
               </div>
               <span className="shrink-0 text-right">

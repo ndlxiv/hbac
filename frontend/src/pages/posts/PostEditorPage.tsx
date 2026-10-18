@@ -401,8 +401,8 @@ function Editor({ post }: { post: AdminPost | null }) {
           </span>
         )}
         <span className="text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
-          {stats.words.toLocaleString('vi-VN')} chữ · {stats.minutes} phút đọc ·{' '}
-          {dirty ? (serverAt ? `Chưa lưu bài · nháp tự lưu lúc ${clock(Date.parse(serverAt))}` : keptAt ? `Chưa lưu · đã giữ trên máy lúc ${clock(keptAt)}` : 'Chưa lưu') : 'Đã lưu'}
+          {stats.words.toLocaleString('vi-VN')} chữ, {stats.minutes} phút đọc.{' '}
+          {dirty ? (serverAt ? `Chưa lưu bài, nháp tự lưu lúc ${clock(Date.parse(serverAt))}` : keptAt ? `Chưa lưu, đã giữ trên máy lúc ${clock(keptAt)}` : 'Chưa lưu') : 'Đã lưu'}
         </span>
         <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
           <button type="button" onClick={() => void onSave()} disabled={busy || (!dirty && Boolean(post))} className={`${published ? ui.button.primary : ui.button.secondary} flex-1 sm:flex-none`}>

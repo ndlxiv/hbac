@@ -60,7 +60,7 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
             <p className="truncate font-bold text-slate-800 dark:text-slate-100">{announcement.title}</p>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
               Đã đọc {announcement.readCount}/{announcement.recipientCount}
-              {announcement.requireAck && ' · Yêu cầu xác nhận'}
+              {announcement.requireAck && ', yêu cầu xác nhận'}
             </p>
           </div>
           <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">

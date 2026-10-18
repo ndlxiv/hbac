@@ -105,7 +105,7 @@ export function groupByStatus(cards: readonly TaskCard[]): Record<TaskStatus, Ta
 
 /** One line under a project's name: which gen a team project is, or when an event runs. */
 export function projectMeta(p: Pick<Project, 'kind' | 'genName' | 'startsOn' | 'endsOn'>): string {
-  if (p.kind === 'team') return p.genName ? `Dự án ban · ${p.genName}` : 'Dự án ban';
+  if (p.kind === 'team') return p.genName ? `Dự án ban, ${p.genName}` : 'Dự án ban';
   if (p.startsOn && p.endsOn) return p.startsOn === p.endsOn ? fullDate(p.startsOn) : `${fullDate(p.startsOn)} → ${fullDate(p.endsOn)}`;
   if (p.startsOn) return `Từ ${fullDate(p.startsOn)}`;
   if (p.endsOn) return `Đến ${fullDate(p.endsOn)}`;

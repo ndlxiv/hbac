@@ -183,7 +183,10 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
             {bill && (
               <>
                 <p className="mt-0.5 text-sm text-slate-700 dark:text-slate-200">{bill.description}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Người ứng: {bill.payerName} · Người tạo: {bill.createdByName}</p>
+                <p className="flex flex-wrap gap-x-3 text-xs text-slate-500 dark:text-slate-400">
+                  <span>Người ứng: {bill.payerName}</span>
+                  <span>Người tạo: {bill.createdByName}</span>
+                </p>
               </>
             )}
           </div>
@@ -314,7 +317,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                     <div className="grid grid-cols-3 gap-2">
                       {[
                         ['Tổng', money(bill.total)],
-                        ['Đã thu', `${money(paidSum)} · ${paid.length}/${bill.splits.length}`],
+                        ['Đã thu', `${money(paidSum)} (${paid.length}/${bill.splits.length})`],
                         ['Ngày chi', dayVN(bill.date)],
                       ].map(([k, v]) => (
                         <div key={k} className="min-w-0 rounded-xl bg-slate-50 px-3 py-2 dark:bg-navy-900">

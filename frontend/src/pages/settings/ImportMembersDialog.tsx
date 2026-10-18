@@ -109,7 +109,7 @@ export function ImportMembersDialog({ members, onClose, onAdded }: {
                     {problems.map((p) => (
                       <li key={p.line} className="flex gap-2 px-3 py-1.5 text-slate-600 dark:text-slate-300">
                         <span className="shrink-0 tabular-nums text-slate-500 dark:text-slate-400">Dòng {p.line}</span>
-                        <span className="min-w-0 flex-1 truncate">{[p.fullName, p.email].filter(Boolean).join(' · ') || '(trống)'}</span>
+                        <span className="min-w-0 flex-1 truncate">{[p.fullName, p.email].filter(Boolean).join(', ') || '(trống)'}</span>
                         <span className="shrink-0 font-semibold text-amber-700 dark:text-amber-300">{p.reason}</span>
                       </li>
                     ))}

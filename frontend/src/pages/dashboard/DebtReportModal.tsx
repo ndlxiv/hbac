@@ -21,7 +21,7 @@ export function DebtReportModal({ rows, onClose, onDownloaded }: Props) {
               <FileText size={18} className="text-brand-700 dark:text-brand-400" /> Báo cáo nợ
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {rows.length} người · Tổng {total.toLocaleString()}đ
+              {rows.length} người, tổng {total.toLocaleString()}đ
             </p>
           </div>
           <button

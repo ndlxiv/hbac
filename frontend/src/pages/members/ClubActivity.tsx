@@ -56,7 +56,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
   const summary = useMemo(() => clubSummary(inBan), [inBan]);
   const o = overview.data;
   const versus = compareLine(summary.attendance, o?.previousRate ?? null, period);
-  const since = o ? (period === 'all' ? 'từ trước đến nay' : `${o.genName ? `${o.genName} · ` : ''}từ ${dayVN(o.from)}`) : '…';
+  const since = o ? (period === 'all' ? 'từ trước đến nay' : `${o.genName ? `${o.genName}, ` : ''}từ ${dayVN(o.from)}`) : '…';
 
   const exportCsv = () =>
     downloadCsv(`hoat-dong-${period}-${dateStamp()}.csv`, [
@@ -86,7 +86,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
         <StatCard
           label="Còn nợ trong CLB"
           value={isPending ? '…' : vnd(summary.owed)}
-          sub={`${summary.owedPeople} người · ${summary.owedShares} khoản`}
+          sub={`${summary.owedPeople} người, ${summary.owedShares} khoản`}
           subTone={summary.owed > 0 ? 'warning' : undefined}
         />
       </div>

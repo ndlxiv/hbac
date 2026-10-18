@@ -109,7 +109,7 @@ function useDraft<S extends SiteSection>(data: SiteContentForEdit, section: S) {
 
   // Who saved it last, under Cài đặt's title (as drawn); unsaved changes in the bar above the tabs.
   const updated = data.updated[section];
-  useSettingsAbout(updated ? `Sửa lần cuối: ${updated.by ?? 'không rõ'} · ${lastEdit(updated.at)}` : 'Đang dùng nội dung mặc định');
+  useSettingsAbout(updated ? `Sửa lần cuối: ${updated.by ?? 'không rõ'}, ${lastEdit(updated.at)}` : 'Đang dùng nội dung mặc định');
   const slot = useContext(BarSlot);
   const bar = slot
     ? createPortal(<SaveBar dirty={dirty} busy={update.isPending} onSave={() => void save()} onReset={() => setDraft(saved)} />, slot)

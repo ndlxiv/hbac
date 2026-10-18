@@ -17,7 +17,7 @@ export function campaignLine(c: Pick<CampaignSummary, 'status' | 'templateName' 
   else if (c.status === 'paused') note = c.pausedReason || 'Đã tạm dừng';
   else if (c.status === 'sending') note = sent ? `Gửi lúc ${sent.hm} ${sent.day === vnDate(nowMs) ? 'hôm nay' : sent.dm}` : 'Đang bắt đầu gửi';
   else note = `${sent?.dmy ?? 'Đã gửi'}${c.failed ? `, ${c.failed} lỗi` : ''}`;
-  return `${from} · ${note}`;
+  return `${from}. ${note}`;
 }
 
 /** The campaign list's filter (Plan AW): every status, or one. */

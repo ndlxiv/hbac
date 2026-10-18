@@ -54,7 +54,7 @@ export function TaskLinkRow({ link }: { link: TaskLink }) {
       <Icon size={18} className={`shrink-0 ${look.tint}`} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{link.title || look.label}</span>
-        <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{link.title ? `${look.label} · ${host(link.url)}` : host(link.url)}</span>
+        <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{link.title ? `${look.label}, ${host(link.url)}` : host(link.url)}</span>
       </span>
     </a>
   );

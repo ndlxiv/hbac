@@ -59,7 +59,7 @@ describe('project kinds and archiving', () => {
   });
 
   it('describes a team project by its gen and an event by its dates', () => {
-    expect(projectMeta(p({ kind: 'team', genName: 'Gen 8' }))).toBe('Dự án ban · Gen 8');
+    expect(projectMeta(p({ kind: 'team', genName: 'Gen 8' }))).toBe('Dự án ban, Gen 8');
     expect(projectMeta(p({ startsOn: '2026-10-01', endsOn: '2026-11-30' }))).toBe('01/10/2026 → 30/11/2026');
     expect(projectMeta(p({ startsOn: '2026-10-15', endsOn: '2026-10-15' }))).toBe('15/10/2026');
     expect(projectMeta(p({ endsOn: '2026-11-30' }))).toBe('Đến 30/11/2026');

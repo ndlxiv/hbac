@@ -28,10 +28,10 @@ export const countWord = (n: number) => WORDS[n] ?? String(n);
 /** The final: the season's last milestone, its place in the detail line. */
 export const finalOf = (c: C) => c.timeline[c.timeline.length - 1];
 
-/** "29/05/2026 · Hội trường B1, …": when and where the final was. */
+/** "29/05/2026, Hội trường B1, …": when and where the final was. */
 export function finalLine(c: C): string {
   const f = finalOf(c);
-  return f ? [vnDate(f.at), f.detail].filter(Boolean).join(' · ') : '';
+  return f ? [vnDate(f.at), f.detail].filter(Boolean).join(', ') : '';
 }
 
 /** The n-th piece of the banner, which rises in turn on arrival. */
@@ -123,7 +123,7 @@ export function Hero({ c, phase, label }: { c: C; phase: HbaacPhase; label: stri
           <Fact label="Đăng ký">{registrationSpan(c)}</Fact>
           {last && (
             <Fact label={last.title}>
-              {vnClock(last.at) ? `${vnClock(last.at)} · ` : ''}
+              {vnClock(last.at) ? `${vnClock(last.at)}, ` : ''}
               {vnDate(last.at)}
             </Fact>
           )}

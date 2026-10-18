@@ -218,7 +218,7 @@ export function CreateBill() {
   const tagLabel = useMemo(() => {
     const [k, id] = tag.split(':');
     const t = tags?.find((x) => x.kind === k && String(x.id) === id);
-    return t ? `${t.kind === 'event' ? 'Sự kiện' : 'Dự án'} · ${t.name}` : null;
+    return t ? `${t.kind === 'event' ? 'Sự kiện' : 'Dự án'}: ${t.name}` : null;
   }, [tag, tags]);
 
   // Kept as it is written, for the tab's life; nothing once the bill is created.
@@ -400,15 +400,15 @@ export function CreateBill() {
   const doneText = (s: BillStep): string => {
     switch (s) {
       case 1: return KINDS.find((k) => k.key === kind)!.title;
-      case 2: return [desc.trim(), `${formatVnd(amount)}đ`, dayVN(date), tagLabel].filter(Boolean).join(' · ');
+      case 2: return [desc.trim(), `${formatVnd(amount)}đ`, dayVN(date), tagLabel].filter(Boolean).join(', ');
       case 3: {
         // Your own account is in the session; nobody else's number reaches this screen (bankReady only).
         if (!payerMember) return 'Chưa chọn';
         if (payer !== me || !member?.bankNumber) return payerName;
         const bank = appData?.banks.find((b) => b.code === member.bankCode)?.name ?? member.bankCode;
-        return `${payerName} (bạn) · ${bank} ••• ${member.bankNumber.replace(/\s/g, '').slice(-4)}`;
+        return `${payerName} (bạn), ${bank} ••• ${member.bankNumber.replace(/\s/g, '').slice(-4)}`;
       }
-      case 4: return `${selected.length} người · ${mode === 1 ? 'chia đều' : 'tuỳ chỉnh'}`;
+      case 4: return `${selected.length} người, ${mode === 1 ? 'chia đều' : 'tuỳ chỉnh'}`;
       case 5: return files.length ? `${files.length} tệp` : 'Không kèm';
       default: return '';
     }
@@ -519,7 +519,7 @@ export function CreateBill() {
         const restShown = searching || showAll ? rest : rest.slice(0, Math.max(0, FIRST_SHOWN - picked.length));
         const hidden = rest.length - restShown.length;
         const subOf = (m: Member) =>
-          m.memberId === me ? (m.memberId === payer ? 'Bạn · người ứng' : 'Bạn') : m.memberId === payer ? 'Người ứng' : (m.teamId ? teamName.get(m.teamId) : '') ?? '';
+          m.memberId === me ? (m.memberId === payer ? 'Bạn, người ứng' : 'Bạn') : m.memberId === payer ? 'Người ứng' : (m.teamId ? teamName.get(m.teamId) : '') ?? '';
         return (
           <div className="flex min-w-0 flex-col gap-3">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -680,7 +680,7 @@ export function CreateBill() {
                 <div key={s} className={`${step === 6 ? 'hidden lg:flex' : 'hidden md:flex'} items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-3 shadow-sm dark:border-navy-700 dark:bg-navy-800`} data-testid={`bill-done-${s}`}>
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-700 text-white"><Check size={14} aria-hidden /></span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Bước {i + 1} · {STEP_TITLE[s]}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Bước {i + 1}: {STEP_TITLE[s]}</p>
                     <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{doneText(s)}</p>
                   </div>
                   <button type="button" onClick={() => goTo(s)} disabled={busy} aria-label={`Sửa ${STEP_TITLE[s].toLowerCase()}`} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-bold text-brand-700 hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 sm:min-h-9 dark:text-brand-300 dark:hover:bg-brand-500/10 dark:focus-visible:ring-brand-400">

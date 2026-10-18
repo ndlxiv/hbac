@@ -36,11 +36,11 @@ export function recruitmentStatus(r: Pick<RecruitmentContent, 'enabled' | 'opens
   if (!r.enabled) return { tone: 'off', text: 'Đang tắt: mục Tuyển thành viên không hiện trên trang chủ' };
   const state = registrationState(r.opensAt, r.closesAt, now);
   if (state === 'before') {
-    return { tone: 'waiting', text: `Đang bật · chưa mở đơn, mở từ ${vnDayMonth(r.opensAt)} (${remaining(vnTime(r.opensAt) - now)})` };
+    return { tone: 'waiting', text: `Đang bật: chưa mở đơn, mở từ ${vnDayMonth(r.opensAt)} (${remaining(vnTime(r.opensAt) - now)})` };
   }
   if (state === 'open') {
     const left = remaining(vnTime(r.closesAt) - now);
-    return { tone: 'open', text: `Đang nhận đơn · ${left}, hạn ${vnDayMonth(r.closesAt)} lúc ${r.closesAt.slice(11)}` };
+    return { tone: 'open', text: `Đang nhận đơn, ${left}, hạn ${vnDayMonth(r.closesAt)} lúc ${r.closesAt.slice(11)}` };
   }
-  return { tone: 'closed', text: `Đang bật · đã đóng đơn từ ${vnDayMonth(r.closesAt)}. Hết mùa thì nên tắt.` };
+  return { tone: 'closed', text: `Đang bật: đã đóng đơn từ ${vnDayMonth(r.closesAt)}. Hết mùa thì nên tắt.` };
 }

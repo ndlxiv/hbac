@@ -159,7 +159,7 @@ export function Approvals() {
     setPayBusy(key);
     try {
       await reviewPaymentMut.mutateAsync({ billId, memberId, approve });
-      toast.success(approve ? `Đã duyệt khoản của ${who}\n${money} · ${p.description}` : 'Đã từ chối.');
+      toast.success(approve ? `Đã duyệt khoản của ${who}\n${money}, ${p.description}` : 'Đã từ chối.');
     } catch (e) {
       if (!handleAuthError(e)) toast.error('Lỗi: ' + friendlyError(e));
     } finally {
@@ -279,7 +279,7 @@ export function Approvals() {
           <ShareGroup
             key={g.billId}
             group={g}
-            sub={`bạn ứng · ${dayVN(g.rows[0]?.billDate)}`}
+            sub={`bạn ứng, ${dayVN(g.rows[0]?.billDate)}`}
             onOpen={() => setOpenBillId(g.billId)}
             onAll={g.rows.length > 1 && bulkBusy === null ? () => void handleGroup(g) : undefined}
             action={g.rows.length > 1 && (
@@ -374,7 +374,7 @@ export function Approvals() {
           {othersPending.length === 0 && <Empty>Không có khoản nào chờ người khác duyệt</Empty>}
           {othersPending.length > 0 && otherGroups.length === 0 && <Empty>Không có khoản nào khớp</Empty>}
           {otherGroups.map((g) => (
-            <ShareGroup key={g.billId} group={g} sub={`${g.rows[0]?.payerName ?? 'người ứng'} ứng · ${dayVN(g.rows[0]?.billDate)}`} onOpen={() => setOpenBillId(g.billId)}>
+            <ShareGroup key={g.billId} group={g} sub={`${g.rows[0]?.payerName ?? 'người ứng'} ứng, ${dayVN(g.rows[0]?.billDate)}`} onOpen={() => setOpenBillId(g.billId)}>
               {g.rows.map((p) => (
                 <ShareRowView key={`${p.billId}:${p.memberId}`} name={p.memberName} memberId={p.memberId} amount={p.amount}>
                   <span className={CHIP_WARN}>Chờ duyệt</span>
@@ -404,12 +404,14 @@ export function Approvals() {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                   <div className="min-w-0 flex-1">
                       <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                        #{b.billId} · {b.description}
+                        #{b.billId}: {b.description}
                       </p>
-                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        {dayVN(b.date)} · Người ứng:{' '}
-                        <span className="font-semibold text-slate-600 dark:text-slate-300">{b.payerName}</span> ·
-                        Người tạo: {b.createdByName}
+                      <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        <span>{dayVN(b.date)}</span>
+                        <span>
+                          Người ứng: <span className="font-semibold text-slate-600 dark:text-slate-300">{b.payerName}</span>
+                        </span>
+                        <span>Người tạo: {b.createdByName}</span>
                       </p>
                   {(b.kind === 'reimburse' || b.tag || b.attachmentCount > 0) && (
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -489,11 +491,11 @@ export function Approvals() {
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-100">
-                    <span className="truncate">#{b.billId} · {b.description}</span>
+                    <span className="truncate">#{b.billId}: {b.description}</span>
                     {b.kind === 'reimburse' && REIMBURSE_TAG}
                   </p>
                   <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                    {dayVN(b.date)} ·{' '}
+                    {dayVN(b.date)},{' '}
                     <span className="font-semibold text-brand-700 dark:text-brand-400">
                       {formatCurrency(b.total)}
                     </span>
@@ -558,10 +560,12 @@ function ShareGroup({ group, action, sub, onOpen, onAll, children }: {
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:items-center sm:px-5 dark:border-navy-700">
         <div className="min-w-0">
           <h2 className="truncate text-sm font-bold text-slate-800 dark:text-slate-100">{group.description}</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Bill #{group.billId}
-            <span className="hidden sm:inline">{sub ? ` · ${sub}` : ''}</span>
-            <span className="sm:hidden"> · {group.rows.length} khoản · {formatCurrency(group.total)}</span>
+          <p className="flex flex-wrap gap-x-3 text-xs text-slate-500 dark:text-slate-400">
+            <span>Bill #{group.billId}</span>
+            {sub && <span className="hidden sm:inline">{sub}</span>}
+            <span className="sm:hidden">
+              {group.rows.length} khoản, {formatCurrency(group.total)}
+            </span>
           </p>
         </div>
         <div className="-my-1.5 -mr-2 sm:hidden">
@@ -569,7 +573,7 @@ function ShareGroup({ group, action, sub, onOpen, onAll, children }: {
         </div>
         <div className="hidden items-center gap-3 sm:flex">
           <span className="whitespace-nowrap text-sm text-slate-600 dark:text-slate-300">
-            {group.rows.length} khoản · <b className="tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(group.total)}</b>
+            {group.rows.length} khoản, <b className="tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(group.total)}</b>
           </span>
           {action}
           <MoreMenu items={[open]} />

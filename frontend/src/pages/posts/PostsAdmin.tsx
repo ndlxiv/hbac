@@ -212,7 +212,7 @@ export function PostsAdmin() {
                       {p.title}
                     </button>
                     <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                      {published && p.publishedAt ? `Đăng ${shortDate(p.publishedAt)} · ` : st === 'scheduled' ? 'Hẹn đăng · ' : 'Chưa đăng · '}{p.authorName ? `${p.authorName} · ` : ''}<span className="font-mono">/news/{p.slug}</span>
+                      {published && p.publishedAt ? `Đăng ${shortDate(p.publishedAt)}, ` : st === 'scheduled' ? 'Hẹn đăng, ' : 'Chưa đăng, '}{p.authorName ? `${p.authorName}, ` : ''}<span className="font-mono">/news/{p.slug}</span>
                     </p>
                   </div>
 

@@ -107,10 +107,10 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
     return [...byId].sort((a, b) => a[1].localeCompare(b[1], 'vi'));
   }, [members]);
 
-  // Under the title, as drawn (Plan BF): "48 người · Gen 7 là gen hiện tại".
+  // Under the title, as drawn (Plan BF): "48 người, Gen 7 là gen hiện tại".
   const currentGen = useGenerations().data?.find((g) => g.status === 'current')?.name;
   const current = members.filter((m) => m.status === 'active').length;
-  useSettingsAbout(loading ? null : `${current} người${currentGen ? ` · ${currentGen} là gen hiện tại` : ''}`);
+  useSettingsAbout(loading ? null : `${current} người${currentGen ? `, ${currentGen} là gen hiện tại` : ''}`);
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [page, setPage] = useState(0);
@@ -469,7 +469,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
           <span>
             {at * PAGE + 1}–{at * PAGE + shown.length} trên {rows.length}
             {rows.length < members.length && ` (lọc từ ${members.length})`}
-            {hiddenSelected > 0 && ` · ${hiddenSelected} người đã chọn đang bị bộ lọc ẩn`}
+            {hiddenSelected > 0 && `. ${hiddenSelected} người đã chọn đang bị bộ lọc ẩn`}
           </span>
           <span className="flex items-center gap-1">
             <button type="button" onClick={() => setPage(at - 1)} disabled={at === 0} aria-label="Trang trước" className={ui.iconButton}><ChevronLeft size={16} /></button>

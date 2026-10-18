@@ -94,17 +94,16 @@ export function NotificationItem({
             </span>
           )}
           {(compact || (asks && n.read)) && (
-            <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span className="mt-1 flex flex-wrap items-center gap-x-3 text-xs font-medium text-slate-500 dark:text-slate-400">
               {compact && <span>{when}</span>}
               {asks && n.read && (
                 <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
-                  {compact && <span aria-hidden>·</span>}
                   <BadgeCheck size={13} aria-hidden />
                   Đã xác nhận{n.readAt ? ` ${timeAgo(n.readAt).toLowerCase()}` : ''}
                 </span>
               )}
               {/* In the bell the text is cut to two lines: confirming happens on the page, after the whole of it. */}
-              {needsAck && compact && <span className="font-semibold text-amber-700 dark:text-amber-300">· Mở để đọc và xác nhận</span>}
+              {needsAck && compact && <span className="font-semibold text-amber-700 dark:text-amber-300">Mở để đọc và xác nhận</span>}
             </span>
           )}
         </span>

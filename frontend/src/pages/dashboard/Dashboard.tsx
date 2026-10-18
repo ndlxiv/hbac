@@ -82,7 +82,7 @@ export function Dashboard(_: { embedded?: boolean }) {
               <li key={`${d.billId}-${d.memberName}-${i}`} className="flex items-center justify-between gap-3 px-5 py-3">
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-slate-800 dark:text-slate-100">{d.memberName || 'Không rõ'}</p>
-                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">{d.description} · {formatCurrency(d.amount)}</p>
+                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">{d.description}, {formatCurrency(d.amount)}</p>
                   <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">Quá hạn {d.daysOverdue} ngày</p>
                 </div>
                 {can('bills.approve') && (
@@ -111,7 +111,7 @@ export function Dashboard(_: { embedded?: boolean }) {
             <p className="text-xs font-bold text-amber-800 dark:text-amber-300">Quỹ CLB cần hoàn</p>
             <p className="text-2xl font-extrabold tabular-nums text-amber-800 dark:text-amber-200">{formatCurrency(data.reimburse.owed)}</p>
             <p className="text-xs text-amber-800 dark:text-amber-300">
-              {data.reimburse.owedCount} khoản{data.reimburse.paidThisMonth > 0 ? ` · đã hoàn ${formatCurrency(data.reimburse.paidThisMonth)} tháng này` : ''}
+              {data.reimburse.owedCount} khoản{data.reimburse.paidThisMonth > 0 ? `, đã hoàn ${formatCurrency(data.reimburse.paidThisMonth)} tháng này` : ''}
             </p>
           </div>
           <Link to={`${paths.approvals}?tab=refunds`} className={ui.button.secondarySm}>Mở Quỹ cần hoàn</Link>
@@ -129,7 +129,7 @@ export function Dashboard(_: { embedded?: boolean }) {
                   <div className="flex items-baseline justify-between gap-3 text-sm">
                     <span className="min-w-0 truncate">
                       <b className="text-slate-800 dark:text-slate-100">{t.name}</b>{' '}
-                      <span className="text-slate-500 dark:text-slate-400">· {t.kind === 'event' ? 'sự kiện' : 'dự án'}, {t.bills} khoản</span>
+                      <span className="text-slate-500 dark:text-slate-400">({t.kind === 'event' ? 'sự kiện' : 'dự án'}, {t.bills} khoản)</span>
                     </span>
                     <span className="shrink-0 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(t.total)}</span>
                   </div>

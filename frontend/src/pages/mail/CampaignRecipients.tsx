@@ -60,7 +60,7 @@ function ListInput({ c, onLoaded, startOpen = false }: { c: CampaignDetail; onLo
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-slate-600 dark:text-slate-300" data-testid="recipient-count">
-          {c.total ? <><strong>{c.total}</strong> người nhận · cột email <strong>{c.emailColumn}</strong></> : 'Chưa có người nhận.'}
+          {c.total ? <><strong>{c.total}</strong> người nhận, cột email <strong>{c.emailColumn}</strong></> : 'Chưa có người nhận.'}
         </p>
         {c.total > 0 && !open && (
           <button type="button" onClick={() => setOpen(true)} className={ui.button.secondarySm}>Thay danh sách</button>
@@ -220,7 +220,7 @@ export function CampaignRecipients({ c, poll, previewId, onPreview, onLoaded, id
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-700 text-white"><Check size={14} aria-hidden /></span>
           <p className="min-w-0 flex-1 text-sm text-slate-800 dark:text-slate-100" data-testid="recipient-count">
-            <strong>{c.total} người nhận</strong> <span className="text-slate-500 dark:text-slate-400">· cột email "{c.emailColumn}"</span>
+            <strong>{c.total} người nhận</strong><span className="text-slate-500 dark:text-slate-400">, cột email "{c.emailColumn}"</span>
           </p>
           <button type="button" onClick={() => setShowList((v) => !v)} aria-expanded={showList} className={link}>{showList ? 'Thu gọn' : 'Xem danh sách'}</button>
           <button type="button" onClick={() => setReplacing(true)} className={link}>Thay danh sách</button>
@@ -233,7 +233,7 @@ export function CampaignRecipients({ c, poll, previewId, onPreview, onLoaded, id
     <section id={id} className={`${ui.card} scroll-mt-4 space-y-3`}>
       <p className={`flex items-center gap-1.5 ${ui.sectionTitle}`}><Users size={13} /> 1. Người nhận</p>
       {c.status === 'draft' ? <ListInput c={c} startOpen={replacing} onLoaded={() => { setShowList(false); setReplacing(false); onLoaded(); }} /> : (
-        <p className="text-sm text-slate-600 dark:text-slate-300" data-testid="recipient-count"><strong>{c.total}</strong> người nhận · cột email <strong>{c.emailColumn}</strong></p>
+        <p className="text-sm text-slate-600 dark:text-slate-300" data-testid="recipient-count"><strong>{c.total}</strong> người nhận, cột email <strong>{c.emailColumn}</strong></p>
       )}
       {c.total > 0 && c.status === 'draft' && (
         <button type="button" onClick={() => setShowList((v) => !v)} aria-expanded={showList} className="-my-1 inline-flex items-center gap-1 py-1 text-xs font-bold text-brand-700 hover:underline dark:text-brand-300">

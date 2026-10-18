@@ -133,7 +133,7 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
                     {m.originalName || m.key}
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {kb(m.size)} · {m.uploadedByName}
+                    {kb(m.size)}, {m.uploadedByName}
                   </p>
                   {m.usedBy.length > 0 && (
                     <p className="truncate text-xs text-brand-700 dark:text-brand-300" title={m.usedBy.join(', ')}>

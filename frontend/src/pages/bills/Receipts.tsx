@@ -183,7 +183,7 @@ function ReceiptTile({ billId, a, canRemove }: { billId: number; a: BillAttachme
   };
 
   return (
-    <div className={TILE} title={`${a.name} · ${a.uploadedByName}`}>
+    <div className={TILE} title={`${a.name} (${a.uploadedByName})`}>
       <button type="button" onClick={view} aria-label={`Xem ${a.name}`} className="grid h-full w-full place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400">
         {file.isPending ? (
           <Loader2 size={18} className="animate-spin text-slate-500 dark:text-slate-400" />

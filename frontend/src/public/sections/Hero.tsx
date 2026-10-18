@@ -44,7 +44,7 @@ export function Hero() {
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-400 text-navy-900">
                 <Megaphone size={13} />
               </span>
-              {round === 'open' ? `Đang tuyển thành viên ${r.season} · Hạn nộp ${vnDayMonth(r.closesAt)}` : `Sắp mở đơn tuyển thành viên ${r.season} · ${vnDayMonth(r.opensAt)}`}
+              {round === 'open' ? `Đang tuyển thành viên ${r.season}, hạn nộp ${vnDayMonth(r.closesAt)}` : `Sắp mở đơn tuyển thành viên ${r.season} từ ${vnDayMonth(r.opensAt)}`}
               <ArrowRight size={14} />
             </Link>
           )}

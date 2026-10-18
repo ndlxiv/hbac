@@ -106,7 +106,7 @@ export function DocsPage() {
                     </span>
                     {d.summary && <span className="mt-0.5 block truncate text-sm text-slate-600 dark:text-slate-300">{d.summary}</span>}
                     <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-                      {DOC_CATEGORY_LABEL[d.category]} · cập nhật {updatedAgo(d.updatedAt)}
+                      {DOC_CATEGORY_LABEL[d.category]}, cập nhật {updatedAgo(d.updatedAt)}
                     </span>
                   </span>
                   <ChevronRight size={16} aria-hidden className="mt-2.5 shrink-0 text-slate-400" />

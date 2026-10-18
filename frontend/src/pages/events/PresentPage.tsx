@@ -300,7 +300,7 @@ export function PresentPage() {
             </p>
             <h1 className="text-balance break-words text-4xl font-extrabold leading-[1.1] tracking-tight lg:text-5xl 2xl:text-6xl">{event?.title ?? ''}</h1>
             {event && (
-              <p className="text-lg text-slate-400">{[eventWhen(event.startsAt), event.location].filter(Boolean).join(' · ')}</p>
+              <p className="flex flex-wrap gap-x-4 text-lg text-slate-400">{[eventWhen(event.startsAt), event.location].filter(Boolean).map((t, i) => <span key={i}>{t}</span>)}</p>
             )}
           </div>
 

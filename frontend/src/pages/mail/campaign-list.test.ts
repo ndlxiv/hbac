@@ -35,12 +35,12 @@ describe('campaignLine', () => {
   const now = Date.parse('2026-10-17T16:00:00+07:00');
   const base = { templateName: 'Sự kiện', lastSentAt: '2026-10-17T15:02:00+07:00', updatedAt: '2026-10-13T09:00:00+07:00', failed: 0 };
   it('says where each state stands', () => {
-    expect(campaignLine({ ...base, status: 'sending' }, now)).toBe('Mẫu: Sự kiện · Gửi lúc 15:02 hôm nay');
-    expect(campaignLine({ ...base, status: 'paused', pausedReason: 'Hết hạn mức ngày' }, now)).toBe('Mẫu: Sự kiện · Hết hạn mức ngày');
-    expect(campaignLine({ ...base, status: 'done', failed: 3 }, now)).toBe('Mẫu: Sự kiện · 17/10/2026, 3 lỗi');
-    expect(campaignLine({ ...base, status: 'draft', templateName: null }, now)).toBe('Trống · Sửa lần cuối 13/10');
+    expect(campaignLine({ ...base, status: 'sending' }, now)).toBe('Mẫu: Sự kiện. Gửi lúc 15:02 hôm nay');
+    expect(campaignLine({ ...base, status: 'paused', pausedReason: 'Hết hạn mức ngày' }, now)).toBe('Mẫu: Sự kiện. Hết hạn mức ngày');
+    expect(campaignLine({ ...base, status: 'done', failed: 3 }, now)).toBe('Mẫu: Sự kiện. 17/10/2026, 3 lỗi');
+    expect(campaignLine({ ...base, status: 'draft', templateName: null }, now)).toBe('Trống. Sửa lần cuối 13/10');
   });
   it('a send from another day names the day', () => {
-    expect(campaignLine({ ...base, status: 'sending', lastSentAt: '2026-10-16T23:10:00+07:00' }, now)).toBe('Mẫu: Sự kiện · Gửi lúc 23:10 16/10');
+    expect(campaignLine({ ...base, status: 'sending', lastSentAt: '2026-10-16T23:10:00+07:00' }, now)).toBe('Mẫu: Sự kiện. Gửi lúc 23:10 16/10');
   });
 });

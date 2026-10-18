@@ -179,7 +179,7 @@ export function AnnouncementsPanel() {
                 {a.requireAck && (
                   <span className="rounded-full bg-amber-50 px-2 py-0.5 font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">Yêu cầu xác nhận</span>
                 )}
-                <span>{a.createdById === member?.memberId ? 'Bạn' : a.createdByName} · {timeAgo(a.createdAt)}</span>
+                <span>{a.createdById === member?.memberId ? 'Bạn' : a.createdByName}, {timeAgo(a.createdAt)}</span>
               </p>
             </div>
             {owns(a) && (

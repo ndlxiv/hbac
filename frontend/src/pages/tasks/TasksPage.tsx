@@ -494,7 +494,7 @@ function FilterMenu({ value, onChange, mineOption }: { value: CardFilter; onChan
   return (
     <div ref={root} className="relative shrink-0">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={`${ui.button.secondarySm} whitespace-nowrap`}>
-        <Filter size={15} aria-hidden /> Lọc{n > 0 && <span className="tabular-nums text-brand-700 dark:text-brand-300"> · {n}</span>}
+        <Filter size={15} aria-hidden /> Lọc{n > 0 && <span className="tabular-nums text-brand-700 dark:text-brand-300"> ({n})</span>}
       </button>
       {open && (
         <div role="group" aria-label="Lọc việc" className={`absolute right-0 top-full z-40 mt-2 w-64 ${ui.popover}`}>

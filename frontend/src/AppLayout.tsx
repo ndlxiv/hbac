@@ -112,7 +112,7 @@ export function AppLayout() {
   // screen naming itself more precisely (a document's title) still wins, after it.
   const screenTitle = auth.member ? titleFor(location.pathname, navFor(auth.can, auth.isAlumni)) : null;
   useLayoutEffect(() => {
-    if (screenTitle) document.title = `${screenTitle} · HBAC Hub`;
+    if (screenTitle) document.title = `${screenTitle} | HBAC Hub`;
   }, [screenTitle, location.pathname]);
 
   // Moving to another screen puts focus at the start of its content, as a page load

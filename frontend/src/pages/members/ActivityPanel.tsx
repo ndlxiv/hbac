@@ -91,7 +91,7 @@ function Months({ a }: { a: MemberActivity }) {
         {a.months.map((m) => {
           const rate = m.invited ? m.attended / m.invited : 0;
           return (
-            <div key={m.month} className="flex flex-col items-center gap-1.5" title={`${m.attended}/${m.invited} buổi · ${m.tasksDone} task`}>
+            <div key={m.month} className="flex flex-col items-center gap-1.5" title={`${m.attended}/${m.invited} buổi, ${m.tasksDone} task`}>
               <div className="flex h-24 w-full items-end justify-center gap-1">
                 <div className="w-3 rounded-t bg-brand-500/90 sm:w-4" style={{ height: `${Math.max(m.invited ? 4 : 0, rate * 100)}%` }} />
                 <div className="w-3 rounded-t bg-emerald-500/90 sm:w-4" style={{ height: `${Math.max(m.tasksDone ? 4 : 0, (m.tasksDone / maxTasks) * 100)}%` }} />

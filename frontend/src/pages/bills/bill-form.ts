@@ -34,11 +34,11 @@ export function summary(total: number, selected: string[], mode: SplitMode, cust
     const low = Math.min(...parts);
     const high = Math.max(...parts);
     const each = low === high ? `${formatVnd(low)}đ` : `${formatVnd(low)} đến ${formatVnd(high)}đ`;
-    return { text: `${n} người · mỗi người ${each}`, off: false };
+    return { text: `${n} người, mỗi người ${each}`, off: false };
   }
   const allocated = selected.reduce((s, id) => s + (custom[id] ?? 0), 0);
   const diff = total - allocated;
-  if (diff === 0) return { text: `${n} người · đã chia đủ ${formatVnd(total)}đ`, off: false };
+  if (diff === 0) return { text: `${n} người, đã chia đủ ${formatVnd(total)}đ`, off: false };
   return { text: diff > 0 ? `Còn thiếu ${formatVnd(diff)}đ` : `Chia thừa ${formatVnd(-diff)}đ`, off: true };
 }
 
