@@ -39,21 +39,6 @@ const ICON: Record<SettingsKey, LucideIcon> = {
   banks: Landmark,
 };
 
-/**
- * How wide a section runs (Plan BJ): forms stay readable, lists take the room they need, and each one
- * sits in the middle of the room beside the column (18/10/2026: held at the left, a form left half a
- * wide screen empty on its right).
- */
-const WIDTH: Record<SettingsKey, string> = {
-  members: 'lg:max-w-[90rem]',
-  site: 'lg:max-w-[90rem]',
-  roles: 'lg:max-w-[57.5rem]',
-  teams: 'lg:max-w-[57.5rem]',
-  banks: 'lg:max-w-[57.5rem]',
-  system: 'lg:max-w-[52.5rem]',
-  email: 'lg:max-w-[52.5rem]',
-  google: 'lg:max-w-[52.5rem]',
-};
 
 const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400';
 
@@ -183,7 +168,8 @@ export function SettingsTab() {
         </div>
       )}
 
-      <section aria-labelledby="settings-title" className={`min-w-0 flex-1 lg:mx-auto ${WIDTH[open.key]} ${ui.stack}`} data-testid={`settings-${open.key}`}>
+      {/* Every section runs the full width beside the column (the user's word, 18/10/2026). */}
+      <section aria-labelledby="settings-title" className={`min-w-0 flex-1 ${ui.stack}`} data-testid={`settings-${open.key}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-2">
             {!single && (

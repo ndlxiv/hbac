@@ -133,7 +133,7 @@ every screen takes one, never its own `max-w-*`:
 |---|---|---|
 | `ui.page.read` | 768 px | a profile, a document, a one-column form: lines stay readable |
 | `ui.page.manage` | 1024 px, 1152 from `xl`, 1280 from 1800 px | lists, tables, settings, statistics, approvals, mail |
-| `ui.page.work` | the whole area (the main area stops at 1536 px; only the task board and Cài đặt go edge to edge, `fullWidth` in `AppLayout`; Cài đặt so its column of sections stays against the sidebar at every width) | the task board, the article and campaign editors |
+| `ui.page.work` | the whole area (the main area stops at 1536 px; only the task board and Cài đặt go edge to edge, `fullWidth` in `AppLayout`; Cài đặt so its column of sections stays against the sidebar at every width, and each of its sections runs the full width beside that column, by the user's word) | the task board, the article and campaign editors |
 
 A screen's title row is `PageHeader` (icon, title, a line under it, its actions on
 the right, under the title on a phone). Tabs are `Tabs` (`components/ui/Tabs`): a
