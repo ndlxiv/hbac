@@ -42,7 +42,8 @@ export function AppLayout() {
   // Screens with their own action bar at the bottom: Tạo bill, and a mail campaign (Plan AW).
   const actionScreen = location.pathname === paths.create || /^\/mail\/\d+$/.test(location.pathname);
   // The task board takes every pixel of a wide screen (Plan AQ 1b); other pages keep a readable width.
-  const fullWidth = location.pathname === paths.tasks;
+  // Cài đặt too (Plan BJ): its column of sections stays against the sidebar at every width.
+  const fullWidth = location.pathname === paths.tasks || location.pathname === paths.settings;
 
   // Narrow or full by screen width and page (routes/sidebar-state.ts); a click wins where it was made.
   const { collapsed, toggle: toggleSidebar } = useSidebarState(location.pathname);

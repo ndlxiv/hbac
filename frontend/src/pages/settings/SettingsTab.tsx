@@ -41,8 +41,8 @@ const ICON: Record<SettingsKey, LucideIcon> = {
 
 /** How wide a section runs (Plan BJ): forms stay readable, lists take the room they need. */
 const WIDTH: Record<SettingsKey, string> = {
-  members: '',
-  site: '',
+  members: 'lg:max-w-[90rem]',
+  site: 'lg:max-w-[90rem]',
   roles: 'lg:max-w-[57.5rem]',
   teams: 'lg:max-w-[57.5rem]',
   banks: 'lg:max-w-[57.5rem]',
@@ -142,7 +142,7 @@ export function SettingsTab() {
       {!single && (
         <nav
           aria-label="Mục cài đặt"
-          className="sticky top-0 -my-6 -ml-8 mr-10 hidden h-[calc(100dvh-4rem)] w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white px-3 py-5 lg:block dark:border-navy-700 dark:bg-navy-800"
+          className="sticky top-0 -my-6 -ml-6 mr-10 hidden h-[calc(100dvh-4rem)] w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white px-3 py-5 lg:block dark:border-navy-700 dark:bg-navy-800"
           data-testid="settings-nav"
         >
           <AccountCard />
