@@ -3,7 +3,7 @@
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
 - **Plan BH:** Bỏ dấu chấm giữa (·) và gạch dài (—) trên toàn bộ UI, mail và nhật ký; thêm test chặn (yêu cầu 18/10/2026, luật đã ghi vào `ui-conventions.md`, CHỜ DUYỆT phần soát)
-- **Plan BG:** Màn đăng nhập chuyên nghiệp hơn: nửa trái là đàn cá heo của logo CLB bơi dưới nước, một con lớn nhảy vòng cung, dựng bằng Remotion và xuất video vòng lặp; form gọn, rõ trạng thái; điện thoại có dải đầu riêng (yêu cầu 18/10/2026, CHỜ DUYỆT)
+- **Plan BG:** Màn đăng nhập chuyên nghiệp hơn: nửa trái là cá heo 3D dựng từ hình logo CLB bơi dưới nước, một con lớn vọt lên vòng cung, dựng bằng Remotion và xuất video vòng lặp; form gọn, rõ trạng thái; điện thoại có dải đầu riêng (yêu cầu 18/10/2026, CHỜ DUYỆT)
 - **Plan BF:** Khu thành viên y hệt canvas: soát 38 khung canvas đặt cạnh màn thật cùng khổ, sửa mọi chỗ lệch (khung, hộp xác nhận, từng màn, chữ trên màn), thêm phần dữ liệu canvas cần (yêu cầu 17/10/2026, ĐÃ LÀM, lên staging)
 - **Plan BE:** Chuẩn hoá cách dùng từ trên nút và màn hình: bảng thuật ngữ, nhãn trạng thái một nguồn, tiền và ngày một kiểu, nút gọi đúng việc, lỗi nói lý do, test chặn từ cũ; thay Plan AH (yêu cầu 17/10/2026, CHỜ DUYỆT)
 - **Plan BD:** Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế của bản tham khảo anh gửi (canvas "eDiploma: Thiết kế lại giao diện") và các phong cách quản trị chuyên nghiệp: một bộ màu, chữ, khoảng cách, thành phần dùng chung; khung app; từng màn; các trạng thái đăng nhập, đang tải, lỗi, rỗng; gộp Plan BC và BB (yêu cầu 17/10/2026, ĐÃ LÀM cả 4 đợt theo canvas đã duyệt, nhánh `feat/bd-redesign`, lên staging; chờ anh duyệt production)
@@ -127,18 +127,21 @@ và Remotion)". Bản xem trước để duyệt: artifact "Đăng nhập HBAC H
 1. **Nửa trái (từ lg):** biểu tượng của CLB là chính (anh yêu cầu 18/10: chuyển động về cá heo, là
    biểu tượng CLB). Nền dưới nước navy đậm dần xuống đáy, đoạn video 10 giây lặp liền, không tiếng:
    - vệt sáng từ mặt nước rọi xuống, sáng tối chậm;
-   - một đàn cá heo đúng hình logo (`DOLPHIN_PATH` trong `public/dolphins/shape.ts`, tô cùng dải
-     xanh nhạt như đàn ở trang chủ) bơi ngang theo đường sóng ở ba tầng sâu, con xa nhỏ và mờ hơn;
-   - một con lớn nhảy vòng cung lên phía trên, để lại vệt sáng mảnh rồi lặn đi;
+   - cá heo **3D** (anh hỏi 18/10): đường viền logo (`DOLPHIN_PATH` trong
+     `public/dolphins/shape.ts`) đùn thành khối, bo tròn mép, lưng xanh nhạt bụng xanh đậm như dải
+     màu của logo, có ánh sáng và độ bóng (Three.js `ExtrudeGeometry`, vật liệu physical);
+   - một đàn bơi ngang ở nhiều tầng sâu, con xa nhỏ và chìm dần vào màu nước, mỗi con lắc mình nhẹ
+     cho thấy độ dày;
+   - một con lớn từ dưới sâu bên trái vọt lên theo vòng cung, xoay mình, rồi đi khỏi khung;
    - bọt nước nổi lên.
-   Remotion dựng từng khung hình theo số thứ tự khung (cùng hạt giống thì ra đúng một video), dùng
-   lại hình cá heo của trang chủ, không vẽ lại.
-   Chữ nằm trên video bằng HTML (đọc được, sắc nét, đổi được không cần render lại): tiêu đề, một
-   câu giới thiệu, ba ý (Bill và quỹ, Công việc và điểm danh, Thông báo tức thì), dòng cuối.
-2. **Form (nửa phải):** logo nhỏ, "Đăng nhập vào HBAC Hub", câu phụ; email, mật khẩu (nút hiện/ẩn,
+   Remotion dựng Three.js bằng `@remotion/three`, mỗi khung hình tính từ số thứ tự khung nên render
+   lần nào cũng ra đúng một video. Bản thử em đã render (720×900, 10 giây): MP4 435 KB, WebM 680 KB.
+   Chữ nằm trên video bằng HTML (đọc được, sắc nét, đổi được không cần render lại): dòng nhỏ
+   "HUST Business Analytics Club", tiêu đề, dòng cuối. Anh đã bỏ câu giới thiệu và ba ý (18/10).
+2. **Form (nửa phải):** logo nhỏ, "Đăng nhập vào HBAC Hub" (không câu phụ, anh bỏ 18/10); email, mật khẩu (nút hiện/ẩn,
    "Quên mật khẩu?" cạnh nhãn); ô Turnstile; nút chính cao 48 px, trạng thái đang đăng nhập;
-   lỗi hiện ngay trong form (`role="alert"`) chứ không chỉ ở thông báo góc; dòng "Chưa có tài
-   khoản?"; chân trang (bản quyền, Về trang chủ). Form hiện lên nhẹ (mờ dần, dịch 8 px).
+   lỗi hiện ngay trong form (`role="alert"`, không biểu tượng) chứ không chỉ ở thông báo góc; không
+   còn dòng "Chưa có tài khoản?" (anh bỏ 18/10); chân trang (bản quyền, Về trang chủ). Form hiện lên nhẹ (mờ dần, dịch 8 px).
    Quên mật khẩu và Đặt mật khẩu mới dùng cùng khung.
 3. **Điện thoại và máy tính bảng:** không tải video; dải navy đầu trang có logo và quầng sáng (CSS,
    rất nhẹ), form trong thẻ trắng nổi lên trên dải.
@@ -157,14 +160,14 @@ và Remotion)". Bản xem trước để duyệt: artifact "Đăng nhập HBAC H
 
 ## Làm gì (mỗi mục một commit)
 
-1. `tools/motion/`: dự án Remotion, đoạn `LoginLoop` (10 s, 30 fps, 1080×1350), lệnh render ra
+1. `tools/motion/`: dự án Remotion với `@remotion/three`, đoạn `LoginLoop` (10 s, 30 fps, 1080×1350), lệnh render ra
    WebM, MP4 và poster WebP; README cách sửa và render lại.
 2. Màn đăng nhập theo thiết kế (máy tính, điện thoại, tối), video và poster, tôn trọng giảm chuyển động.
 3. Kiểm tra (bộ đăng nhập, axe, CLS, các khổ), tài liệu, lên staging.
 
 ## Cần anh chốt
 
-- Hướng thiết kế trong bản xem trước (đàn cá heo, con nhảy vòng cung, bố cục, câu chữ).
+- Hướng thiết kế trong bản xem trước (cá heo 3D, con vọt lên vòng cung, bố cục).
 - Có muốn dùng Claude Motion không: nếu có, anh dựng đoạn video trên claude.ai và gửi em file MP4;
   nếu không, em dùng đoạn Remotion.
 
