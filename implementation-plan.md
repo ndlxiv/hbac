@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan BK:** Phân trang và chọn số dòng mỗi trang, một kiểu cho mọi danh sách dài; mỗi trang giữ nguyên chiều cao để màn hình đứng yên khi lật trang, trên mọi khổ màn (yêu cầu 18/10/2026, CHỜ DUYỆT)
 - **Plan BJ:** Thiết kế lại màn Cài đặt của quản trị theo cùng ngôn ngữ với hộp Cài đặt tài khoản: cột mục có biểu tượng, mỗi mục một tiêu đề và một dòng mô tả, các cài đặt là dòng nhãn bên trái và ô bên phải trong thẻ, thanh lưu ở chân thẻ; bảng Thành viên và danh sách Vai trò gọn hơn; vào Cài đặt thì thanh bên tự thu lại (yêu cầu 18/10/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/admin-settings`, lên staging)
 - **Plan BI:** Cài đặt tài khoản thành hộp bật lên kiểu Cài đặt của Claude: cột mục (Hồ sơ, Ngân hàng nhận tiền, Mật khẩu và đăng nhập, Giao diện) bên trái, mỗi dòng nhãn và mô tả bên trái, điều khiển bên phải; điện thoại là danh sách rồi từng mục (yêu cầu 18/10/2026, ĐÃ DUYỆT cả mục Giao diện có Theo máy, ĐÃ LÀM cả 3 mục, nhánh `feat/account-dialog`, lên staging)
 - **Plan BH:** Bỏ dấu chấm giữa (·) và gạch dài (—) trên toàn bộ UI, mail và nhật ký; thêm test chặn (yêu cầu 18/10/2026, luật đã ghi vào `ui-conventions.md`, ĐÃ DUYỆT tiêu đề tab "Duyệt | HBAC Hub", ĐÃ LÀM, nhánh `feat/no-middot`, lên staging)
@@ -68,6 +69,65 @@
 
 ---
 
+
+# Plan BK: Phân trang và số dòng mỗi trang trên mọi danh sách dài (CHỜ DUYỆT)
+
+Anh yêu cầu 18/10/2026: "Pagination hoặc Limit/Page Size, áp dụng trên toàn bộ các màn hình phù hợp" và
+"phân trang cần giúp cố định được màn hình tổng thể trên các responsive khác nhau".
+
+## Hiện trạng (khảo sát 18/10/2026)
+
+Mỗi danh sách tự làm một kiểu, hoặc không có gì:
+
+| Kiểu hiện nay | Danh sách |
+|---|---|
+| Mũi tên trước/sau, 25 một trang | Cài đặt → Thành viên |
+| Mũi tên trước/sau, 50 (server) | Người nhận của một đợt gửi |
+| "Xem thêm" nối dài | Bài viết (30), Nhật ký (+50 tới 500), Hộp thư thông báo (20, server), việc cũ của dự án (100) |
+| Số trang có số (link) | Tin tức công khai (6 một trang, server) |
+| Hiện hết | Duyệt (cả 6 tab; Chưa thu 97 dòng), Thống kê từng thành viên, Sự kiện, điểm danh một sự kiện (tới 300 người), Thông báo đã gửi, Đợt gửi, Tài liệu, Thư viện ảnh, Khoản đã xong ở Cá nhân (cắt cứng 20) |
+
+Danh sách nhỏ và có giới hạn, không cần phân trang: vai trò, ngân hàng, Ban, gen, mẫu mail, form, các ô chọn
+người (đã có ô tìm và khung cuộn), cột của bảng Công việc (bảng kéo thả, giữ nguyên).
+
+## Thiết kế
+
+- **Một thành phần `Pagination`** ở chân thẻ danh sách (`components/ui/Pagination.tsx`, dùng `pageItems` sẵn
+  có):
+  - trái: "Hiện 21–40 trên 117";
+  - giữa hoặc phải: ‹ 1 2 3 … 6 ›, trang đang xem tô màu; trên điện thoại gọn thành ‹ 2/6 › (vẫn 44 px);
+  - cạnh đó: ô chọn "Số dòng" (10, 20, 50, 100).
+- **Màn hình đứng yên khi lật trang** (ý "cố định màn hình tổng thể"): thân danh sách giữ đúng chiều cao của
+  một trang đầy, nên trang cuối ít dòng hơn cũng không làm chân thẻ nhảy lên; lật trang thì cuộn về đầu
+  danh sách chứ không về đầu màn.
+- **Số dòng mặc định theo khổ màn**, để một trang vừa một màn: điện thoại 10, máy tính 20 (bảng dày như
+  Thành viên, Nhật ký 25). Anh chọn số khác thì máy nhớ cho từng danh sách.
+- **Trang và số dòng nằm trên địa chỉ** (`?page=3&size=50`; màn có nhiều tab thì mỗi tab giữ trang riêng),
+  nên Back và chia sẻ link về đúng trang; đổi bộ lọc hay ô tìm thì về trang 1.
+- **Áp dụng** (thứ tự làm): Thành viên; Duyệt (mỗi tab; trang tính theo bill để một bill không bị cắt đôi);
+  Thống kê → từng thành viên; Sự kiện và điểm danh một sự kiện; Bài viết; Gửi mail (đợt gửi, người nhận);
+  Thông báo (hộp thư, đã gửi); Nhật ký; Tài liệu; Thư viện ảnh; Cá nhân → khoản đã xong (bỏ mức cắt 20).
+- **Dữ liệu**: danh sách nào server đã trả đủ (dưới vài trăm dòng) thì chia trang ngay trên máy, không thêm
+  request. Ba chỗ phải sửa API vì server chỉ trả một phần: Hộp thư thông báo (đang theo con trỏ "cũ hơn"),
+  Nhật ký (chỉ có `limit`), Khoản đã xong ở Cá nhân (cắt 20 trong SQL): thêm `offset` và tổng số, giữ ranh
+  giới quyền như cũ. Người nhận đợt gửi và Tin tức công khai đã có sẵn.
+
+## Làm gì (mỗi mục một commit)
+
+1. `Pagination` và `usePaged` (trang, số dòng trên địa chỉ, nhớ số dòng, giữ chiều cao, cuộn về đầu danh
+   sách) kèm test thuần (`lib/paging.ts`); Thành viên dùng trước.
+2. Duyệt (6 tab), Thống kê từng thành viên, Sự kiện và điểm danh.
+3. Bài viết, Gửi mail, Tài liệu, Thư viện ảnh.
+4. API có `offset` cho Hộp thư, Nhật ký, khoản đã xong; ba màn đó dùng `Pagination` (bỏ "Xem thêm").
+5. Kiểm ở 360, 390, 768, 1024, 1280, 1440, 1920 (chân thẻ không nhảy khi lật trang, CLS, axe, Back), lên staging.
+
+## Cần anh chốt
+
+- Số dòng mặc định: theo khổ màn như trên (điện thoại 10, máy tính 20), hay để "Tự động" (tính số dòng vừa
+  đúng chiều cao còn lại của màn, đổi theo cửa sổ)?
+- Hộp thư thông báo dùng trang có số như các màn khác, hay giữ "Xem thêm" (kiểu quen của hộp thư)?
+
+---
 
 # Plan BJ: Màn Cài đặt của quản trị (ĐÃ LÀM)
 
