@@ -142,7 +142,10 @@ và Remotion)". Bản xem trước để duyệt: artifact "Đăng nhập HBAC H
    "Quên mật khẩu?" cạnh nhãn); ô Turnstile; nút chính cao 48 px, trạng thái đang đăng nhập;
    lỗi hiện ngay trong form (`role="alert"`, không biểu tượng) chứ không chỉ ở thông báo góc; không
    còn dòng "Chưa có tài khoản?" (anh bỏ 18/10); chân trang (bản quyền, Về trang chủ). Form hiện lên nhẹ (mờ dần, dịch 8 px).
-   Quên mật khẩu và Đặt mật khẩu mới dùng cùng khung.
+   Quên mật khẩu và Đặt mật khẩu mới dùng cùng khung, không có câu hướng dẫn "Nhập email CLB của
+   bạn. Hệ thống gửi một mã 6 số…" (anh bỏ 18/10).
+   Ô Turnstile là khung của chính Cloudflare (300×65, `language: 'vi'`, sáng hoặc tối theo màn), em
+   không vẽ lại hay bọc thêm viền; bản xem trước vẽ đúng hình nó để anh duyệt bố cục quanh nó.
 3. **Điện thoại và máy tính bảng:** không tải video; dải navy đầu trang có logo và quầng sáng (CSS,
    rất nhẹ), form trong thẻ trắng nổi lên trên dải.
 4. **Chế độ tối:** nửa trái luôn navy; form theo chế độ.
