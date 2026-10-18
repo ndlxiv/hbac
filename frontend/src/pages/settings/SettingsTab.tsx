@@ -141,40 +141,42 @@ export function SettingsTab() {
     // one beside it with its title, what it holds, and its own buttons at the right.
     <div className={single ? ui.page.manage : 'lg:flex lg:items-start'}>
       {!single && (
-        <nav
-          aria-label="Mục cài đặt"
-          className="sticky top-0 -my-6 -ml-6 mr-10 hidden h-[calc(100dvh-4rem)] w-64 shrink-0 overflow-y-auto border-r border-slate-200 bg-white px-3 py-5 lg:block dark:border-navy-800 dark:bg-navy-900"
-          data-testid="settings-nav"
-        >
-          <AccountCard />
-          {groups.map((g) => (
-            <div key={g.label}>
-              <p className="px-3 pb-1.5 pt-4 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{g.label}</p>
-              <ul className="space-y-0.5">
-                {g.sections.map((s) => {
-                  const on = s.key === open.key;
-                  const Icon = ICON[s.key];
-                  return (
-                    <li key={s.key}>
-                      <Link
-                        to={href(s.key)}
-                        aria-current={on ? 'page' : undefined}
-                        className={`flex h-[2.375rem] items-center gap-3 rounded-[10px] px-3 text-sm transition-colors ${focusRing} ${
-                          on
-                            ? 'bg-brand-100 font-semibold text-brand-800 dark:bg-brand-500/15 dark:text-brand-200'
-                            : 'font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-navy-700/60 dark:hover:text-white'
-                        }`}
-                      >
-                        <Icon size={18} aria-hidden className="shrink-0" />
-                        <span className="truncate">{s.label}</span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </nav>
+        // Two layers, so Safari keeps the column in place while the page scrolls (18/10/2026: a sticky
+        // column with negative margins rode up under the top bar there): the outer one runs the page's
+        // height with the colour and the border (down through the page's 40 px foot, or the inner one is
+        // pushed up as the page ends), the inner one sticks with no margins of its own.
+        <div className="-mb-16 -ml-6 -mt-6 mr-10 hidden min-h-[calc(100dvh-4rem)] w-64 shrink-0 self-stretch border-r border-slate-200 bg-white lg:block dark:border-navy-800 dark:bg-navy-900">
+          <nav aria-label="Mục cài đặt" className="sticky top-0 max-h-[calc(100dvh-4rem)] overflow-y-auto px-3 py-5" data-testid="settings-nav">
+            <AccountCard />
+            {groups.map((g) => (
+              <div key={g.label}>
+                <p className="px-3 pb-1.5 pt-4 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{g.label}</p>
+                <ul className="space-y-0.5">
+                  {g.sections.map((s) => {
+                    const on = s.key === open.key;
+                    const Icon = ICON[s.key];
+                    return (
+                      <li key={s.key}>
+                        <Link
+                          to={href(s.key)}
+                          aria-current={on ? 'page' : undefined}
+                          className={`flex h-[2.375rem] items-center gap-3 rounded-[10px] px-3 text-sm transition-colors ${focusRing} ${
+                            on
+                              ? 'bg-brand-100 font-semibold text-brand-800 dark:bg-brand-500/15 dark:text-brand-200'
+                              : 'font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-navy-700/60 dark:hover:text-white'
+                          }`}
+                        >
+                          <Icon size={18} aria-hidden className="shrink-0" />
+                          <span className="truncate">{s.label}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </nav>
+        </div>
       )}
 
       <section aria-labelledby="settings-title" className={`min-w-0 flex-1 ${WIDTH[open.key]} ${ui.stack}`} data-testid={`settings-${open.key}`}>
