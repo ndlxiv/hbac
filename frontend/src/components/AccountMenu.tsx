@@ -2,6 +2,7 @@ import { ChevronDown, LogOut, Settings, UserRound, type LucideIcon } from 'lucid
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/auth';
+import { useAccountDialog } from '../hooks/use-account-dialog';
 import { Avatar } from './ui/Avatar';
 import * as ui from './ui/styles';
 
@@ -13,6 +14,7 @@ import * as ui from './ui/styles';
 export function AccountMenu() {
   const auth = useAuth();
   const navigate = useNavigate();
+  const accountDialog = useAccountDialog();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -109,7 +111,7 @@ export function AccountMenu() {
           </div>
           <div className="border-t border-slate-100 pt-1.5 dark:border-navy-700">
             {item('Hồ sơ của tôi', UserRound, () => navigate(`/members/${me.memberId}`))}
-            {item('Cài đặt tài khoản', Settings, () => navigate('/settings?tab=account'))}
+            {item('Cài đặt tài khoản', Settings, () => accountDialog.open())}
           </div>
           <div className="mt-1.5 border-t border-slate-100 pt-1.5 dark:border-navy-700">{item('Đăng xuất', LogOut, auth.logout, true)}</div>
         </div>

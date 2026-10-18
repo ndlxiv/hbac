@@ -7,6 +7,7 @@ import { paths } from '../../routes/paths';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
+import { useAccountDialog } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { dayVN, copyToClipboard, formatCurrency } from '../../lib/format';
 import { useModal } from '../../hooks/use-modal';
@@ -19,6 +20,7 @@ type View = 'unpaid' | 'history';
 
 export function Portal() {
   const { member, isAlumni } = useAuth();
+  const accountDialog = useAccountDialog();
   const handleAuthError = useAuthGuard();
   const toast = useToast();
   const confirm = useConfirm();
@@ -236,7 +238,7 @@ export function Portal() {
 
       {member?.status === 'active' && !member.bankNumber && (
         <Link
-          to={paths.settings}
+          {...accountDialog.link('bank')}
           data-testid="onboarding-bank"
           className="flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-800 transition-colors hover:bg-brand-100 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200"
         >

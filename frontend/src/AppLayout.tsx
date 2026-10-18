@@ -1,7 +1,7 @@
 import { Menu, PanelLeftClose, PanelLeftOpen, Plus, X } from 'lucide-react';
 import { AccountMenu } from './components/AccountMenu';
 import { legacyPath } from '@hbac/contract';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AppSkeleton } from './components/AppSkeleton';
 import { LiveChannel } from './contexts/live';
@@ -16,6 +16,9 @@ import { prefetchMemberArea } from './routes/lazy-pages';
 import * as ui from './components/ui/styles';
 import { useModal } from './hooks/use-modal';
 import { PageTitleContext } from './components/ui/PageHeader';
+
+/** Account settings, a dialog over any screen while the address holds ?settings= (Plan BI); its own chunk. */
+const AccountDialog = lazy(() => import('./pages/settings/AccountDialog').then((m) => ({ default: m.AccountDialog })));
 
 /** The phone bar's four slots around "+", in order of preference among what the member can see. */
 const BAR_ORDER: NavItem['key'][] = ['portal', 'tasks', 'approvals', 'dashboard', 'events'];
@@ -305,6 +308,12 @@ export function AppLayout() {
           </div>
         </main>
       </div>
+
+      {new URLSearchParams(location.search).has('settings') && (
+        <Suspense fallback={null}>
+          <AccountDialog />
+        </Suspense>
+      )}
 
       {/* ===== Mobile bottom nav ===== */}
       {/* Hidden on screens that dock their own action bar at the bottom: two stacked bars left a gap content slid through. */}

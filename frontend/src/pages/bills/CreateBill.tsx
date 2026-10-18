@@ -7,6 +7,7 @@ import { dayVN } from '../../lib/format';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
+import { useAccountDialog } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useBillAction, useBillTags, useCreateBill, useUploadBillAttachment } from '../../services/queries';
 import { Avatar } from '../../components/ui/Avatar';
@@ -794,6 +795,7 @@ export function CreateBill() {
 
 /** Creating a bill is locked until your own bank account is complete. */
 function NeedsBank() {
+  const accountDialog = useAccountDialog();
   return (
     <div className="mx-auto max-w-md pt-6" data-testid="create-bill-locked">
       <section className={`${ui.card} space-y-4 text-center`}>
@@ -804,7 +806,7 @@ function NeedsBank() {
           <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">Cần tài khoản ngân hàng để tạo bill</h2>
           <p className="text-sm text-slate-500 [text-wrap:balance] dark:text-slate-400">Mọi người chuyển tiền vào tài khoản của người ứng tiền qua mã QR.</p>
         </div>
-        <Link to={paths.settings} className={`${ui.button.primary} w-full`}>
+        <Link {...accountDialog.link('bank')} className={`${ui.button.primary} w-full`}>
           Cập nhật tài khoản
         </Link>
       </section>
