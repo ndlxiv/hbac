@@ -79,9 +79,10 @@ const DEBT_SELECT = `
 export async function getMyDebts(env: Env, member: Me): Promise<MemberDebts> {
   const id = Number(member.memberId);
 
+  // Settled shares: the 200 most recent (Plan BK: Cá nhân pages them on the screen; it was 20).
   const [unpaid, paid] = await env.DB.batch<DebtJoinRow>([
     env.DB.prepare(`${DEBT_SELECT} AND s.paid_status != 'PAID' ORDER BY s.bill_id DESC`).bind(id),
-    env.DB.prepare(`${DEBT_SELECT} AND s.paid_status = 'PAID' ORDER BY s.bill_id DESC LIMIT 20`).bind(id),
+    env.DB.prepare(`${DEBT_SELECT} AND s.paid_status = 'PAID' ORDER BY s.bill_id DESC LIMIT 200`).bind(id),
   ]);
 
   const debts = rows(unpaid).map(toDebtItem);

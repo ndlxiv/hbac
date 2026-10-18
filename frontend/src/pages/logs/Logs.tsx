@@ -1,20 +1,43 @@
 import { Inbox, RefreshCw, Search } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type MutableRefObject } from 'react';
 import { useLogs } from '../../services/queries';
 import { filterLogs, type LevelFilter } from './filter-logs';
 import * as ui from '../../components/ui/styles';
+import { PageBar } from '../../components/ui/PageBar';
+import { useMediaQuery } from '../../hooks/use-media-query';
+import { usePaged } from '../../hooks/use-paged';
+import { useTallest } from '../../hooks/use-tallest';
+
+/** The most rows the server gives (MAX_LIMIT in api/src/db/log.ts), read once and paged here. */
+const LOG_LIMIT = 500;
 
 export function Logs() {
   const [search, setSearch] = useState('');
   const [level, setLevel] = useState<LevelFilter>('ALL');
 
-  // The server already caps `limit`; the text search stays client-side so
-  // typing does not fire a request per keystroke.
-  const [limit, setLimit] = useState(50);
-  const { data, isPending: loading, isFetching, refetch } = useLogs({ limit });
+  // The newest rows the server gives at most, read once and paged on the screen (Plan BK, in place
+  // of "Xem thêm"); the text search stays client-side so typing does not fire a request per keystroke.
+  const { data, isPending: loading, isFetching, refetch } = useLogs({ limit: LOG_LIMIT });
   const logs = data?.logs ?? [];
 
   const filteredLogs = useMemo(() => filterLogs(logs, search, level), [logs, search, level]);
+  // One set of pages for the phone's rows and the table: the one shown is measured. Rows differ in
+  // height (details wrap), so the list also keeps the tallest page shown.
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const paged = usePaged(filteredLogs, { id: 'logs', rowEstimate: wide ? 45 : 100, resetKey: `${search}|${level}` });
+  const tallest = useTallest(paged.pages > 1, `${paged.per}|${search}|${level}|${wide}`);
+  const holdRef = (el: HTMLElement | null) => {
+    tallest.ref.current = el;
+  };
+  const cardsRef = (el: HTMLUListElement | null) => {
+    if (wide) return;
+    holdRef(el);
+    (paged.listRef as MutableRefObject<HTMLElement | null>).current = el;
+  };
+  const tableRef = (el: HTMLDivElement | null) => {
+    if (wide) holdRef(el);
+  };
+  const hold = (extra: number) => Math.max(paged.minHeight ? paged.minHeight + extra : 0, tallest.minHeight ?? 0) || undefined;
 
   const total = data?.statistics.totalLogs ?? logs.length;
   const chip = (lv: string) => (
@@ -61,8 +84,8 @@ export function Logs() {
       ) : (
         <>
           {/* A phone: one row a line, what happened first. */}
-          <ul className="divide-y divide-slate-100 lg:hidden dark:divide-navy-700">
-            {filteredLogs.map((log, i) => (
+          <ul ref={cardsRef} style={!wide && hold(0) ? { minHeight: hold(0) } : undefined} className="divide-y divide-slate-100 lg:hidden dark:divide-navy-700">
+            {paged.rows.map((log, i) => (
               <li key={`${log.timestamp}-${i}`} className="space-y-1 px-4 py-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700 dark:bg-navy-700 dark:text-slate-200">{log.action}</span>
@@ -77,7 +100,8 @@ export function Logs() {
             ))}
           </ul>
 
-          <table className="hidden w-full text-left text-sm lg:table">
+          <div ref={tableRef} className="hidden lg:block" style={wide && hold(37) ? { minHeight: hold(37) } : undefined}>
+          <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
               <tr>
                 <th className="px-5 py-2.5 font-bold">Thao tác</th>
@@ -87,8 +111,8 @@ export function Logs() {
                 <th className="px-5 py-2.5 text-right font-bold">Thời gian</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-navy-700">
-              {filteredLogs.map((log, i) => (
+            <tbody ref={wide ? paged.listRef : undefined} className="divide-y divide-slate-100 dark:divide-navy-700">
+              {paged.rows.map((log, i) => (
                 <tr key={`${log.timestamp}-${i}`} className="hover:bg-slate-50 dark:hover:bg-navy-700/40">
                   <td className="px-5 py-2.5">
                     <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700 dark:bg-navy-700 dark:text-slate-200">{log.action}</span>
@@ -101,17 +125,19 @@ export function Logs() {
               ))}
             </tbody>
           </table>
+          </div>
         </>
       )}
-        {!loading && logs.length > 0 && (
-          <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-xs text-slate-500 sm:px-5 dark:border-navy-700 dark:text-slate-400">
-            <span>Hiện {filteredLogs.length} trên {total.toLocaleString('vi-VN')} dòng</span>
-            {logs.length < total && limit < 500 && (
-              <button type="button" onClick={() => setLimit((n) => Math.min(500, n + 50))} disabled={isFetching} className={ui.button.secondarySm}>
-                Xem thêm
-              </button>
-            )}
-          </div>
+        {/* What is shown, the rows per page and the pages (Plan BK). */}
+        {!loading && (
+          <PageBar
+            paged={paged}
+            noun="dòng"
+            note={<>
+              {filteredLogs.length < logs.length && ` (lọc từ ${logs.length.toLocaleString('vi-VN')})`}
+              {logs.length < total && `. Nhật ký có ${total.toLocaleString('vi-VN')} dòng, đây là ${logs.length.toLocaleString('vi-VN')} dòng mới nhất`}
+            </>}
+          />
         )}
       </section>
     </div>

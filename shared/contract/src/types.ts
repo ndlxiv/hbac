@@ -108,7 +108,7 @@ export interface DebtItem {
 export interface MemberDebts {
   totalDebt: number;
   debts: DebtItem[];
-  /** Capped at the 20 most recent settled shares. */
+  /** Capped at the 200 most recent settled shares, paged on the screen (Plan BK). */
   paidHistory: DebtItem[];
 }
 

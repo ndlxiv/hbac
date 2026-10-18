@@ -3,6 +3,7 @@ import type { DebtItem } from '@hbac/contract';
 import { CheckCircle, ChevronRight, Clock, Copy, GraduationCap, Inbox, Landmark, Loader2, PartyPopper, Plus, QrCode, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
+import type { MutableRefObject } from 'react';
 import { paths } from '../../routes/paths';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
@@ -11,6 +12,11 @@ import { useAccountDialog } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { dayVN, copyToClipboard, formatCurrency } from '../../lib/format';
 import { useModal } from '../../hooks/use-modal';
+import { useMediaQuery } from '../../hooks/use-media-query';
+import { usePaged } from '../../hooks/use-paged';
+import { useTallest } from '../../hooks/use-tallest';
+import { pagingKeys, parseSize, writePaging } from '../../lib/paging';
+import { PageBar } from '../../components/ui/PageBar';
 import { Avatar } from '../../components/ui/Avatar';
 import { useAppData, useAvatarOf, useConfirmPayment, useMemberActivity, useMyDebts, useMyUpcoming, useUnsettledShares } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
@@ -60,8 +66,20 @@ export function Portal() {
    * user changes view, and resets when a new id arrives (a notification
    * clicked while already on this screen).
    */
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const dlBill = searchParams.get('bill');
+
+  // "Khoản cần trả" in pages (Plan BK), one set for the phone's cards and the table: the one shown
+  // is measured. A new view (Chưa xong, Đã xong) starts at its first page.
+  const listItems = (view === 'unpaid' ? debts?.debts : debts?.paidHistory) ?? [];
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const paged = usePaged(listItems, { id: 'portal-debts', prefix: 'debt', rowEstimate: wide ? 61 : 112, resetKey: view });
+  const tallest = useTallest(paged.pages > 1 && !wide, `${paged.per}|${view}`);
+  const cardsRef = (el: HTMLDivElement | null) => {
+    tallest.ref.current = el;
+    if (!wide) (paged.listRef as MutableRefObject<HTMLElement | null>).current = el;
+  };
+  const cardsMin = Math.max(paged.minHeight ?? 0, tallest.minHeight ?? 0) || undefined;
   const [dlHighlight, setDlHighlight] = useState<string | null>(null);
   const dlDoneRef = useRef(false);
   useEffect(() => {
@@ -81,6 +99,14 @@ export function Portal() {
       setView(targetView); // switch first; the effect re-runs against the new view
       return;
     }
+    // Then the page holding it (Plan BK), in place of the page shown, without a step in the history.
+    const at = listItems.findIndex((d) => String(d.billId) === String(dlBill));
+    const onPage = at < 0 ? paged.page : Math.floor(at / paged.per) + 1;
+    if (onPage !== paged.page) {
+      const keys = pagingKeys('debt');
+      setSearchParams((prev) => new URLSearchParams(writePaging(`?${prev.toString()}`, 'debt', onPage, parseSize(prev.get(keys.size)))), { replace: true });
+      return;
+    }
     // The table from sm, a card on a phone: the one on screen.
     const el = [document.getElementById('portal-bill-' + dlBill), document.getElementById('portal-bill-m-' + dlBill)].find((x) => x?.offsetParent) ?? null;
     if (!el) return;
@@ -88,7 +114,7 @@ export function Portal() {
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setDlHighlight(String(dlBill));
     setTimeout(() => setDlHighlight(null), 2800);
-  }, [dlBill, loading, debts, view]);
+  }, [dlBill, loading, debts, view, paged.page, paged.per]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleConfirm = async (billId: number) => {
     const ok = await confirm(
@@ -160,8 +186,6 @@ export function Portal() {
       </div>
     );
   }
-
-  const listItems = (view === 'unpaid' ? debts?.debts : debts?.paidHistory) ?? [];
 
   /** The state of one share, as a chip (canvas: Chưa trả, Quá hạn N ngày, Đã báo chuyển, Đã trả). */
   const stateChip = (item: (typeof listItems)[number]) => {
@@ -257,8 +281,13 @@ export function Portal() {
             <h2 id="portal-debts-m" className="whitespace-nowrap text-sm font-bold text-slate-800 dark:text-slate-100">Khoản cần trả</h2>
             {viewTabs(true)}
           </div>
-          {listItems.length === 0 ? <div className={ui.card}>{empty}</div> : listItems.map((item) => (
-            <article key={item.billId} id={'portal-bill-m-' + item.billId} className={`${ui.card} space-y-2.5 !px-4 !py-3.5 ${ring(item.billId)}`}>
+          {listItems.length === 0 ? <div className={ui.card}>{empty}</div> : (
+          <>
+          {/* Each card carries its gap below it, so "Tự động" measures a whole step. */}
+          <div ref={cardsRef} style={cardsMin ? { minHeight: cardsMin } : undefined}>
+          {paged.rows.map((item) => (
+            <div key={item.billId} className="pb-3">
+            <article id={'portal-bill-m-' + item.billId} className={`${ui.card} space-y-2.5 !px-4 !py-3.5 ${ring(item.billId)}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="break-words font-semibold text-slate-800 dark:text-slate-100">{item.description}</p>
@@ -271,7 +300,12 @@ export function Portal() {
                 {actions(item, true)}
               </div>
             </article>
+            </div>
           ))}
+          </div>
+          <PageBar paged={paged} noun="khoản" className="!mt-0 !border-t-0 !px-0 !pt-0" />
+          </>
+          )}
         </section>
 
         <section aria-labelledby="portal-debts" className={`${ui.card} hidden !p-0 overflow-hidden lg:block`}>
@@ -284,6 +318,7 @@ export function Portal() {
           </div>
           {listItems.length === 0 ? empty : (
             <>
+              <div style={paged.minHeight ? { minHeight: paged.minHeight + 37 } : undefined}>
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
@@ -293,8 +328,8 @@ export function Portal() {
                     <th scope="col" className="px-4 py-2.5"><span className="sr-only">Thao tác</span></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-navy-700">
-                  {listItems.map((item) => (
+                <tbody ref={wide ? paged.listRef : undefined} className="divide-y divide-slate-100 dark:divide-navy-700">
+                  {paged.rows.map((item) => (
                     <tr key={item.billId} id={'portal-bill-' + item.billId} className={ring(item.billId)}>
                       <td className="px-4 py-3">
                         <p className="font-semibold text-slate-800 dark:text-slate-100">{item.description}</p>
@@ -307,8 +342,10 @@ export function Portal() {
                   ))}
                 </tbody>
               </table>
-              <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 text-xs text-slate-500 dark:border-navy-700 dark:text-slate-400">
-                <span>{listItems.length} khoản</span>
+              </div>
+              {/* What is shown and the pages (Plan BK), then the way to every bill of mine. */}
+              <div className="flex flex-wrap items-center justify-between gap-x-4 border-t border-slate-100 pr-5 text-xs text-slate-500 dark:border-navy-700 dark:text-slate-400">
+                <PageBar paged={paged} noun="khoản" className="min-w-0 flex-1 !border-t-0 !pl-5" />
                 <Link to={`${paths.approvals}?tab=mine`} className="font-semibold text-brand-700 hover:underline dark:text-brand-300">Xem tất cả bill của tôi</Link>
               </div>
             </>
