@@ -52,6 +52,17 @@ nothing on the 39 member screens afterwards.
 - **A destructive action goes in the ⋯ menu**, never beside a routine one; a disabled button
   says why next to it, or stays enabled and says what is missing when pressed.
 
+## No middle dots, no em dashes (decided 18/10/2026)
+
+- **Neither `·` nor `—` appears in anything a person reads**: screens, the tab title,
+  toasts, dialogs, placeholders, `title` tooltips, the public pages, emails, log lines
+  shown in Nhật ký, exported files, and design previews (artifacts) made for this app.
+- Say it another way: a comma (`Người ứng An, 12/10/2026`), a colon, parentheses, a line
+  break, or facts set side by side as separate elements with a gap between them (no glyph
+  in the gap).
+- Code comments and docs are not UI and may keep them.
+- Plan BH sweeps what is there today and adds the test that holds it.
+
 ## Shared styles (Plan Q, 28/09/2026)
 
 - **Fields, labels, buttons, cards and dropdown panels come from
