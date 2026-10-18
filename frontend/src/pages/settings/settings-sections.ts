@@ -31,7 +31,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     sections: [
       { key: 'members', label: 'Thành viên', hint: 'Danh sách, trạng thái, nhập CSV', needs: ['members.manage'] },
       { key: 'teams', label: 'Ban', hint: 'Các ban và người trong ban', about: 'Các ban và người trong từng ban. Ban chỉ để nhóm người, không cấp quyền.', needs: ['teams.manage'] },
-      { key: 'roles', label: 'Vai trò', hint: 'Vai trò và quyền', about: 'Một người có thể giữ nhiều vai trò; quyền là tất cả quyền của các vai trò đó.', needs: ['roles.manage'] },
+      { key: 'roles', label: 'Vai trò và quyền', hint: 'Vai trò và quyền', about: 'Một người giữ được nhiều vai trò; quyền của họ là mọi quyền của các vai trò đó.', needs: ['roles.manage'] },
     ],
   },
   {
@@ -42,9 +42,9 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
   {
     label: 'Hệ thống',
     sections: [
-      { key: 'system', label: 'Thông tin chung', hint: 'Tên CLB, website', about: 'Tên CLB và địa chỉ website dùng trong mail', needs: ['settings.manage'] },
-      { key: 'email', label: 'Email', hint: 'Tài khoản gửi mail', about: 'Tài khoản gửi mail của hệ thống', needs: ['settings.manage'] },
-      { key: 'google', label: 'Google', hint: 'Đọc Google Sheets', about: 'Kết nối để đọc danh sách và câu trả lời từ Google Sheets', needs: ['settings.manage'] },
+      { key: 'system', label: 'Thông tin chung', hint: 'Tên CLB, website', about: 'Tên câu lạc bộ và địa chỉ website dùng trong mail.', needs: ['settings.manage'] },
+      { key: 'email', label: 'Email', hint: 'Tài khoản gửi mail', about: 'Thông báo bill, nhắc nợ, đợt gửi và lời mời đều đi từ tài khoản này.', needs: ['settings.manage'] },
+      { key: 'google', label: 'Google Sheets', hint: 'Đọc Google Sheets', about: 'Kết nối để đọc danh sách và câu trả lời từ Google Sheets', needs: ['settings.manage'] },
       { key: 'banks', label: 'Ngân hàng', hint: 'Ngân hàng cho mã QR', about: 'Danh sách ngân hàng thành viên chọn, và mã BIN để tạo mã QR', needs: ['settings.manage'] },
     ],
   },
