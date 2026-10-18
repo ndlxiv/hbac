@@ -71,24 +71,24 @@ const extras = {
   closesAt: '2026-05-16T23:59',
   highlights: [
     {
-      title: 'Vòng 1 · The Opening',
+      title: 'Vòng 1: The Opening',
       body: 'Vòng mở màn của cuộc thi, kiểm tra nền tảng về phân tích dữ liệu và kinh doanh.',
       image: '',
       when: 'Đăng ký 01/05 – 16/05/2026',
       at: '2026-05-01T00:00',
     },
     {
-      title: 'Vòng 2 · Data Modeling Hackathon',
+      title: 'Vòng 2: Data Modeling Hackathon',
       body: 'Dự báo nhu cầu 56 ngày cho 15.972 mã phụ tùng ô tô từ gần 5 năm dữ liệu giao dịch thật, chấm bằng WRMSSE.',
       image: '',
-      when: '17/05 – 21/05/2026 · Kaggle',
+      when: '17/05 – 21/05/2026, Kaggle',
       at: '2026-05-17T20:00',
     },
     {
-      title: 'Vòng 3 · Pitching & Demonstration',
+      title: 'Vòng 3: Pitching & Demonstration',
       body: 'Top 5 đội biến mô hình thành sản phẩm dữ liệu cho doanh nghiệp, demo trực tiếp, 15 phút thuyết trình và 5 phút hỏi đáp.',
       image: '',
-      when: '18:00, 29/05/2026 · Hội trường B1',
+      when: '18:00, 29/05/2026, Hội trường B1',
       at: '2026-05-29T18:00',
     },
   ],
@@ -159,7 +159,7 @@ const extras = {
     { image: img('team-lgpt.jpg'), team: 'LGPT', award: 'Quán quân', schools: 'ĐH Bách khoa Hà Nội' },
     { image: img('team-dealight.jpg'), team: 'DEALIGHT', award: 'Á quân', schools: 'ĐH Ngoại thương, ĐHBK Hà Nội' },
     { image: img('team-meomeo.jpg'), team: 'MEOMEO', award: 'Quý quân', schools: 'ĐH Bách khoa Hà Nội' },
-    { image: img('team-tncn.jpg'), team: 'Tiên Nữ Công Nghệ', award: 'Khuyến khích · Được yêu thích nhất', schools: 'UEL, FTU2, ĐH KHTN TP.HCM' },
+    { image: img('team-tncn.jpg'), team: 'Tiên Nữ Công Nghệ', award: 'Khuyến khích và Được yêu thích nhất', schools: 'UEL, FTU2, ĐH KHTN TP.HCM' },
     { image: img('team-foty.jpg'), team: 'FOTY', award: 'Khuyến khích', schools: 'ĐH Bách khoa Hà Nội' },
   ],
   moments: [
