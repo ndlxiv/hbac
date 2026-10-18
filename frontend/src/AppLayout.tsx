@@ -191,33 +191,34 @@ export function AppLayout() {
           narrow ? 'w-16' : 'w-60'
         } ${collapsed && peek ? 'shadow-2xl' : ''}`}
       >
-        <div className={`flex h-16 shrink-0 items-center gap-2.5 overflow-hidden border-b border-slate-100 dark:border-navy-800 ${narrow ? 'justify-center px-0' : 'px-4'}`}>
+        {/* One layout folded or open (18/10/2026): only the width moves and what does not fit is
+            clipped, so opening slides instead of jumping (icons kept in place, names fading in). */}
+        <div className="flex h-16 shrink-0 items-center gap-2.5 overflow-hidden border-b border-slate-100 px-4 dark:border-navy-800">
           <img src="/logo/ava.webp" alt="HBAC" width={32} height={32} decoding="async" className="h-8 w-8 max-w-none shrink-0 rounded-full dark:hidden" />
           <img src="/logo/ava-white.webp" alt="HBAC" width={32} height={32} decoding="async" className="hidden h-8 w-8 max-w-none shrink-0 rounded-full dark:block" />
-          {!narrow && <p className="truncate text-[17px] font-extrabold tracking-tight text-slate-900 dark:text-white">HBAC Hub</p>}
+          <p aria-hidden={narrow} className={`whitespace-nowrap text-[17px] font-extrabold tracking-tight text-slate-900 transition-opacity duration-200 dark:text-white ${narrow ? 'opacity-0' : 'opacity-100'}`}>HBAC Hub</p>
         </div>
 
-        <nav aria-label="Menu chính" className={`flex-1 overflow-y-auto overflow-x-hidden pb-3 ${narrow ? 'px-2 pt-3' : 'px-3'}`}>
+        <nav aria-label="Menu chính" className="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-3">
           {NAV_GROUPS.map((g, gi) => {
             const items = visibleNav.filter((it) => NAV_GROUP[it.key] === g.key);
             if (items.length === 0) return null;
             return (
-              <div key={g.key} className={narrow && gi > 0 ? 'mt-3 [@media(max-height:700px)]:mt-2' : ''}>
-                {narrow ? (
-                  gi > 0 && <div aria-hidden className="mx-2 mb-3 border-t border-slate-100 dark:border-navy-800 [@media(max-height:700px)]:mb-2" />
-                ) : (
-                  <p className="px-3 pb-1.5 pt-3.5 text-xs font-bold uppercase tracking-wider text-slate-500 [@media(max-height:800px)]:pt-2 dark:text-slate-400">{g.label}</p>
-                )}
+              <div key={g.key}>
+                {/* The group's name open, a rule folded, in the same box: nothing below moves. */}
+                <div className="relative h-9 [@media(max-height:800px)]:h-7">
+                  <p aria-hidden={narrow} className={`absolute bottom-1.5 left-3 whitespace-nowrap text-xs font-bold uppercase tracking-wider text-slate-500 transition-opacity duration-200 dark:text-slate-400 ${narrow ? 'opacity-0' : 'opacity-100'}`}>{g.label}</p>
+                  {gi > 0 && <div aria-hidden className={`absolute left-1 top-1/2 w-8 border-t border-slate-200 transition-opacity duration-200 dark:border-navy-700 ${narrow ? 'opacity-100' : 'opacity-0'}`} />}
+                </div>
                 <ul className="space-y-0.5">
                   {items.map((item) => (
                     <li key={item.key}>
                       <NavLink
                         to={item.path}
                         {...warm(item.key)}
-                        aria-label={narrow ? item.label : undefined}
                         className={({ isActive }) =>
                           `flex h-10 items-center gap-3 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 [@media(max-height:800px)]:h-9 [@media(max-height:700px)]:!h-8 ${
-                            narrow ? 'mx-auto w-11 justify-center' : 'px-3'
+                            'px-3'
                           } ${
                             isActive
                               ? 'bg-brand-50 font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-200'
@@ -229,9 +230,9 @@ export function AppLayout() {
                           <>
                             {/* Folded, a dot on the icon; open, the count at the end of the row (canvas, 17/10/2026). */}
                             <NavIcon icon={item.icon} size={18} strokeWidth={isActive ? 2.4 : 2} badge={narrow ? badgeFor(item.key) : 0} />
-                            {!narrow && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
-                            {!narrow && badgeFor(item.key) > 0 && (
-                              <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-600 px-1.5 text-xs font-bold tabular-nums leading-none text-white">
+                            <span className={`min-w-0 flex-1 whitespace-nowrap transition-opacity duration-200 ${narrow ? 'opacity-0' : 'opacity-100'}`}>{item.label}</span>
+                            {badgeFor(item.key) > 0 && (
+                              <span aria-hidden={narrow} className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-600 px-1.5 text-xs font-bold tabular-nums leading-none text-white transition-opacity duration-200 ${narrow ? 'opacity-0' : 'opacity-100'}`}>
                                 {badgeFor(item.key) > 99 ? '99+' : badgeFor(item.key)}
                                 <span className="sr-only"> cần xem</span>
                               </span>
@@ -258,7 +259,7 @@ export function AppLayout() {
             aria-expanded={!collapsed}
             title={collapsed ? undefined : 'Thu gọn thanh bên'}
             className={`flex h-9 w-10 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white dark:focus-visible:ring-brand-400 ${
-              narrow ? 'mx-auto' : 'ml-1'
+              'ml-1'
             }`}
             data-testid="sidebar-toggle"
           >
