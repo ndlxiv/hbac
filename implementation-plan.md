@@ -4,7 +4,7 @@
 
 - **Plan BJ:** Thiết kế lại màn Cài đặt của quản trị theo cùng ngôn ngữ với hộp Cài đặt tài khoản: cột mục có biểu tượng, mỗi mục một tiêu đề và một dòng mô tả, các cài đặt là dòng nhãn bên trái và ô bên phải trong thẻ, thanh lưu ở chân thẻ; bảng Thành viên và danh sách Vai trò gọn hơn (yêu cầu 18/10/2026, CHỜ DUYỆT bản xem trước)
 - **Plan BI:** Cài đặt tài khoản thành hộp bật lên kiểu Cài đặt của Claude: cột mục (Hồ sơ, Ngân hàng nhận tiền, Mật khẩu và đăng nhập, Giao diện) bên trái, mỗi dòng nhãn và mô tả bên trái, điều khiển bên phải; điện thoại là danh sách rồi từng mục (yêu cầu 18/10/2026, ĐÃ DUYỆT cả mục Giao diện có Theo máy, ĐÃ LÀM cả 3 mục, nhánh `feat/account-dialog`, lên staging)
-- **Plan BH:** Bỏ dấu chấm giữa (·) và gạch dài (—) trên toàn bộ UI, mail và nhật ký; thêm test chặn (yêu cầu 18/10/2026, luật đã ghi vào `ui-conventions.md`, CHỜ DUYỆT phần soát)
+- **Plan BH:** Bỏ dấu chấm giữa (·) và gạch dài (—) trên toàn bộ UI, mail và nhật ký; thêm test chặn (yêu cầu 18/10/2026, luật đã ghi vào `ui-conventions.md`, ĐÃ DUYỆT tiêu đề tab "Duyệt | HBAC Hub", ĐÃ LÀM, nhánh `feat/no-middot`, lên staging)
 - **Plan BG:** Màn đăng nhập chuyên nghiệp hơn: nửa trái là cá heo 3D dựng từ hình logo CLB bơi dưới nước, một con lớn vọt lên vòng cung, dựng bằng Remotion và xuất video vòng lặp; form gọn, rõ trạng thái; điện thoại có dải đầu riêng (yêu cầu 18/10/2026, ĐÃ DUYỆT "code y hệt design", ĐÃ LÀM cả 3 mục, nhánh `feat/login-motion`, lên staging)
 - **Plan BF:** Khu thành viên y hệt canvas: soát 38 khung canvas đặt cạnh màn thật cùng khổ, sửa mọi chỗ lệch (khung, hộp xác nhận, từng màn, chữ trên màn), thêm phần dữ liệu canvas cần (yêu cầu 17/10/2026, ĐÃ LÀM, lên staging)
 - **Plan BE:** Chuẩn hoá cách dùng từ trên nút và màn hình: bảng thuật ngữ, nhãn trạng thái một nguồn, tiền và ngày một kiểu, nút gọi đúng việc, lỗi nói lý do, test chặn từ cũ; thay Plan AH (yêu cầu 17/10/2026, CHỜ DUYỆT)
@@ -154,7 +154,7 @@ tự khi vào setting của Claude". Bản xem trước: artifact "Cài đặt t
 
 ---
 
-# Plan BH: Không dấu chấm giữa, không gạch dài trên UI (CHỜ DUYỆT phần soát)
+# Plan BH: Không dấu chấm giữa, không gạch dài trên UI (ĐÃ LÀM)
 
 Anh yêu cầu 18/10/2026: "Không dùng các dấu chấm và emdash trên toàn bộ UI", "ghi vào rule"
 ("dấu chấm" là dấu chấm giữa `·`, anh chốt). Luật đã ghi vào `.claude/rules/ui-conventions.md`
@@ -190,6 +190,14 @@ Anh yêu cầu 18/10/2026: "Không dùng các dấu chấm và emdash trên toà
 - Tiêu đề tab: "Duyệt | HBAC Hub" (em đề xuất), hay "Duyệt - HBAC Hub", hay chỉ "Duyệt"?
 - Gạch ngang ngắn `–` trong khoảng số ("5–330 ms") và gạch nối thường có bỏ luôn không (em để
   nguyên nếu anh không nói).
+
+## Đã làm (18/10/2026)
+
+- `e671227` 121 chỗ trên màn: dấu phẩy, hai chấm, ngoặc, chấm câu, hoặc các ý đặt cạnh nhau cách một
+  khoảng; tiêu đề tab "X | HBAC Hub"; giờ ngày "19:00, 01/10/2026". `88565af` dòng nhật ký của API.
+  `28cbe2a` hai test đọc mọi chuỗi và chữ JSX (bỏ chú thích) của app, API và contract.
+- Còn lại ngoài code: chữ của trang HBAAC lưu trong `site_content` (do `tools/seed-hbaac-2026.mjs` đưa
+  vào) còn `·`, ví dụ "Vòng 1 · The Opening"; sửa ở Cài đặt → Nội dung trang → HBAAC khi anh đồng ý.
 
 ---
 
