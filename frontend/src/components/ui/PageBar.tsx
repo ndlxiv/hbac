@@ -33,7 +33,7 @@ export function PageBar({ paged, noun, note, className = '' }: { paged: Paged; n
               const next = parseSize(e.target.value);
               if (next) setSize(next);
             }}
-            className="h-11 rounded-lg border border-slate-200 bg-white px-2 text-[13px] text-slate-700 sm:h-9 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-200"
+            className="h-11 rounded-lg border border-slate-200 bg-white pl-3 pr-9 text-[13px] text-slate-700 sm:h-9 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-200"
           >
             {PAGE_SIZES.map((n) => (
               <option key={n} value={n}>{n}</option>
