@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { fitRows, pageWindow, pagingKeys, parsePage, parseSize, writePaging, type PageSize } from '../lib/paging';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';import { useSearchParams } from 'react-router-dom';
+import { defaultPageSize, pageWindow, pagingKeys, parsePage, parseSize, writePaging, type PageSize } from '../lib/paging';
 
 const STORE = 'hbac-page-size:';
 const storedSize = (id: string): PageSize | null => {
@@ -11,13 +10,11 @@ const storedSize = (id: string): PageSize | null => {
   }
 };
 
-/** The bar under a list (PageBar) takes about this much, kept free when a page is fitted to the screen. */
-const BAR = 56;
-
 /**
  * One long list's pages (Plan BK): the page and, when picked, the rows per page live in the address
- * (`?page=3&size=50`, or `payPage` with a prefix), the member's own size is remembered per list, and
- * "Tự động" fits as many rows as the screen holds under the list's top. The list keeps a full page's
+ * (`?page=3&size=50`, or `payPage` with a prefix), and the member's own size is remembered per list.
+ * Until one is picked the rows per page are a fixed number for the window's size (`defaultPageSize`,
+ * Plan BL), followed live as the window changes; nothing is measured. The list keeps a full page's
  * height while there is more than one page, so the bar under it never jumps; a new page brings the
  * list's top back into view. Put `listRef` on the element holding the rows, and change `resetKey`
  * with the filters to go back to page 1.
@@ -28,42 +25,15 @@ export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; row
   const keys = pagingKeys(prefix);
   const listRef = useRef<HTMLElement | null>(null);
   const [remembered, setRemembered] = useState<PageSize | null>(() => storedSize(id));
-  const size: PageSize = parseSize(params.get(keys.size)) ?? remembered ?? 'auto';
-  const [fit, setFit] = useState(() => ({ rows: fitRows(window.innerHeight - 320, rowEstimate), rowHeight: rowEstimate }));
+  const [byWindow, setByWindow] = useState<PageSize>(() => defaultPageSize(window.innerWidth, window.innerHeight));
+  useEffect(() => {
+    const follow = () => setByWindow(defaultPageSize(window.innerWidth, window.innerHeight));
+    window.addEventListener('resize', follow);
+    return () => window.removeEventListener('resize', follow);
+  }, []);
+  const size: PageSize = parseSize(params.get(keys.size)) ?? remembered ?? byWindow;
 
-  // "Tự động": the rows that fit between the list's top and the foot of the scrolling area.
-  useLayoutEffect(() => {
-    if (size !== 'auto') return;
-    const measure = () => {
-      const list = listRef.current;
-      const main = document.getElementById('main');
-      if (!list || !main) return;
-      const m = main.getBoundingClientRect();
-      const top = list.getBoundingClientRect().top - m.top + main.scrollTop;
-      const pad = parseFloat(getComputedStyle(main).paddingBottom) || 0;
-      const first = list.firstElementChild as HTMLElement | null;
-      const rowHeight = first?.offsetHeight || rowEstimate;
-      const rows = fitRows(main.clientHeight - top - BAR - pad, rowHeight);
-      setFit((f) => (f.rows === rows && f.rowHeight === rowHeight ? f : { rows, rowHeight }));
-    };
-    measure();
-    let raf = 0;
-    const later = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(measure);
-    };
-    window.addEventListener('resize', later);
-    const ro = new ResizeObserver(later);
-    const main = document.getElementById('main');
-    if (main) ro.observe(main);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener('resize', later);
-      ro.disconnect();
-    };
-  }, [size, rowEstimate, items.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const per = size === 'auto' ? fit.rows : size;
+  const per = size;
   const win = pageWindow(items.length, parsePage(params.get(keys.page)), per);
 
   // The tallest page seen at this size, kept as the list's least height: rows that differ in height
@@ -90,7 +60,7 @@ export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; row
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [multi, per, fit.rowHeight, String(resetKey)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [multi, per, rowEstimate, String(resetKey)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const go = useCallback(
     (page: number, nextSize: PageSize | null, push: boolean) => {
@@ -118,7 +88,7 @@ export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; row
       // Blocked storage: the size holds for this address only.
     }
     setRemembered(next);
-    go(1, next === 'auto' ? null : next, false);
+    go(1, next, false);
   };
 
   // New filters, new list: back to its first page.
@@ -137,12 +107,11 @@ export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; row
     total: items.length,
     size,
     per,
-    auto: fit.rows,
     setPage,
     setSize,
     listRef: listRef as React.MutableRefObject<never>,
     /** A full page's height, or the tallest page seen, while there is more than one page: the bar under the list stays put. */
-    minHeight: multi ? Math.max(per * fit.rowHeight, tallest) : undefined,
+    minHeight: multi ? Math.max(per * rowEstimate, tallest) : undefined,
   };
 }
 

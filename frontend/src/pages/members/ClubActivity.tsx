@@ -58,8 +58,8 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
     return sortRows(needle ? inBan.filter((r) => foldText(r.fullName).includes(needle)) : inBan, sort.key, sort.desc);
   }, [inBan, q, sort]);
   const summary = useMemo(() => clubSummary(inBan), [inBan]);
-  // The rows in pages (Plan BK), one set for the phone's cards and the table: the one shown is
-  // measured. A new search, order, Ban or period starts at the first page; the export takes them all.
+  // The rows in pages (Plan BK), one set for the phone's cards and the table, each with its
+  // own row estimate. A new search, order, Ban or period starts at the first page; the export takes them all.
   const wide = useMediaQuery('(min-width: 640px)');
   const paged = usePaged(rows, { id: 'club-activity', prefix: 'act', rowEstimate: wide ? 49 : 148, resetKey: `${q.trim()}|${sort.key}|${sort.desc}|${team}|${period}|${scope}` });
   const tallest = useTallest(paged.pages > 1 && !wide, `${paged.per}|${q.trim()}|${sort.key}|${sort.desc}|${team}|${period}`);
@@ -148,7 +148,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
               {sort.desc ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
             </button>
           </div>
-          {/* Each card carries its gap below it, so "Tự động" measures a whole step. */}
+          {/* Each card carries its gap below it, so the row estimate is a whole step. */}
           <ul ref={cardsRef} style={cardsMin ? { minHeight: cardsMin } : undefined}>
             {paged.rows.map((r) => (
               <li key={r.memberId} className="pb-2">

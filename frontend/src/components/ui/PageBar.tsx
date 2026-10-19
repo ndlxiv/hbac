@@ -9,11 +9,11 @@ const step =
 
 /**
  * The bar under a long list (Plan BK): what is shown out of how many at the left; the rows per page
- * ("Tự động" fits the screen) and the pages at the right, numbered from a tablet up, "2/6" between
+ * (10, 20, 50 or 100; until picked, a number fixed for the window's size) and the pages at the right, numbered from a tablet up, "2/6" between
  * two arrows on a phone. Pages are buttons in a labelled nav; the current one says so.
  */
 export function PageBar({ paged, noun, note, className = '' }: { paged: Paged; noun: string; note?: React.ReactNode; className?: string }) {
-  const { page, pages, start, end, total, size, auto, setPage, setSize } = paged;
+  const { page, pages, start, end, total, size, setPage, setSize } = paged;
   const id = useId();
   if (total === 0) return null;
   return (
@@ -29,10 +29,12 @@ export function PageBar({ paged, noun, note, className = '' }: { paged: Paged; n
           <select
             id={id}
             value={String(size)}
-            onChange={(e) => setSize(parseSize(e.target.value) ?? 'auto')}
+            onChange={(e) => {
+              const next = parseSize(e.target.value);
+              if (next) setSize(next);
+            }}
             className="h-11 rounded-lg border border-slate-200 bg-white px-2 text-[13px] text-slate-700 sm:h-9 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-200"
           >
-            <option value="auto">Tự động ({auto})</option>
             {PAGE_SIZES.map((n) => (
               <option key={n} value={n}>{n}</option>
             ))}

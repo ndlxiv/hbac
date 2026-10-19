@@ -69,8 +69,8 @@ export function Portal() {
   const [searchParams, setSearchParams] = useSearchParams();
   const dlBill = searchParams.get('bill');
 
-  // "Khoản cần trả" in pages (Plan BK), one set for the phone's cards and the table: the one shown
-  // is measured. A new view (Chưa xong, Đã xong) starts at its first page.
+  // "Khoản cần trả" in pages (Plan BK), one set for the phone's cards and the table, each with its
+  // own row estimate. A new view (Chưa xong, Đã xong) starts at its first page.
   const listItems = (view === 'unpaid' ? debts?.debts : debts?.paidHistory) ?? [];
   const wide = useMediaQuery('(min-width: 1024px)');
   const paged = usePaged(listItems, { id: 'portal-debts', prefix: 'debt', rowEstimate: wide ? 61 : 112, resetKey: view });
@@ -283,7 +283,7 @@ export function Portal() {
           </div>
           {listItems.length === 0 ? <div className={ui.card}>{empty}</div> : (
           <>
-          {/* Each card carries its gap below it, so "Tự động" measures a whole step. */}
+          {/* Each card carries its gap below it, so the row estimate is a whole step. */}
           <div ref={cardsRef} style={cardsMin ? { minHeight: cardsMin } : undefined}>
           {paged.rows.map((item) => (
             <div key={item.billId} className="pb-3">

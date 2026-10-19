@@ -6,9 +6,8 @@ import { mostBillsOnAPage, pageGroups, sharesOf, type BillGroup, type ShareRow }
 
 /**
  * One Duyệt tab's cards in pages (Plan BK): bills, my bills, refunds. Each card carries its gap
- * below it, so "Tự động" measures a whole step; cards differ in height, so the list keeps the
- * tallest page shown and the bar stands still. Mounted with its tab, so the screen is measured once
- * the cards are there.
+ * below it, so `rowEstimate` is a whole step; cards differ in height, so the list keeps the
+ * tallest page shown and the bar stands still.
  */
 export function PagedCards<T>({ items, id, prefix, resetKey, rowEstimate, noun, note, gap = 'pb-4', itemKey, children }: {
   items: T[];
@@ -48,8 +47,7 @@ export function PagedCards<T>({ items, id, prefix, resetKey, rowEstimate, noun, 
  * A tab of shares under their bills (Thanh toán, Chưa thu, Chờ người khác), paged by share so each
  * page is about as tall as the next (Plan BK, 18/10/2026: paging by whole bills moved the bar by
  * 940 px). A bill cut across two pages shows its card on both, the second marked "(tiếp)"; the card
- * keeps the whole bill for its count, total and actions. "Tự động" measures a share row: the first
- * card's list of rows is the one handed to the measure.
+ * keeps the whole bill for its count, total and actions. The pages count share rows, not bills.
  */
 export function PagedShares<T extends ShareRow>({ groups, id, prefix, resetKey, children }: {
   groups: Array<BillGroup<T>>;
