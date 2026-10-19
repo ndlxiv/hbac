@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan BL:** Bỏ lựa chọn "Tự động" ở ô Số dòng của mọi danh sách có phân trang; chỉ còn 10, 20, 50, 100 (yêu cầu 19/10/2026, ĐÃ LÀM theo bảng đề xuất, nhánh `feat/drop-auto-rows`; chi tiết ở mục "Plan BL" ngay dưới)
 - **Plan BK:** Phân trang và chọn số dòng mỗi trang, một kiểu cho mọi danh sách dài; mỗi trang giữ nguyên chiều cao để màn hình đứng yên khi lật trang, trên mọi khổ màn (yêu cầu 18/10/2026, ĐÃ DUYỆT: số dòng mặc định Tự động, hộp thư giữ Xem thêm; ĐÃ LÀM, nhánh `feat/pagination`, lên staging)
 - **Plan BJ:** Thiết kế lại màn Cài đặt của quản trị theo cùng ngôn ngữ với hộp Cài đặt tài khoản: cột mục có biểu tượng, mỗi mục một tiêu đề và một dòng mô tả, các cài đặt là dòng nhãn bên trái và ô bên phải trong thẻ, thanh lưu ở chân thẻ; bảng Thành viên và danh sách Vai trò gọn hơn; vào Cài đặt thì thanh bên tự thu lại (yêu cầu 18/10/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/admin-settings`, lên staging)
 - **Plan BI:** Cài đặt tài khoản thành hộp bật lên kiểu Cài đặt của Claude: cột mục (Hồ sơ, Ngân hàng nhận tiền, Mật khẩu và đăng nhập, Giao diện) bên trái, mỗi dòng nhãn và mô tả bên trái, điều khiển bên phải; điện thoại là danh sách rồi từng mục (yêu cầu 18/10/2026, ĐÃ DUYỆT cả mục Giao diện có Theo máy, ĐÃ LÀM cả 3 mục, nhánh `feat/account-dialog`, lên staging)
@@ -69,6 +70,86 @@
 
 ---
 
+
+# Plan BL: Bỏ "Tự động" ở ô Số dòng (ĐÃ LÀM)
+
+Yêu cầu 19/10/2026: "lược bỏ tính năng số dòng tự động", rồi bổ sung: "hard code số dòng phân trang trên các
+màn hình tỉ lệ khác nhau sẵn đi". Plan BK đã cho ô Số dòng ở chân mọi danh sách dài có 5 lựa chọn: Tự động (n),
+10, 20, 50, 100, mặc định là Tự động (đo chiều cao màn hình lúc chạy để vừa một trang).
+Sau Plan BL: ô chỉ còn 10, 20, 50, 100, và **số dòng mặc định lấy từ một bảng cố định theo khổ màn hình**,
+không đo gì lúc chạy. Ai đã chọn số riêng thì số đó thắng bảng, như trước.
+
+## Cần anh duyệt: bảng số dòng mặc định
+
+Khoá theo chiều rộng và chiều cao cửa sổ (các khổ repo vẫn kiểm: 360, 390, 768, 1280, 1920 và laptop thấp
+1366x657). Mọi giá trị nằm trong 10/20/50/100 để ô chọn luôn hiện đúng số đang dùng:
+
+| Khổ | Điều kiện | Số dòng |
+|---|---|---|
+| Điện thoại | rộng dưới 640 px | 10 |
+| Máy tính bảng | 640 đến 1023 px | 10 |
+| Laptop / màn thấp | từ 1024 px, cao dưới 800 px (gồm 1366x657) | 10 |
+| Máy tính | từ 1024 px, cao 800 px trở lên (gồm 1280x800, 1920x1080) | 20 |
+| Màn lớn | rộng từ 2560 px và cao từ 1300 px | 50 |
+
+Cơ sở: một dòng bảng cao khoảng 45 đến 65 px, thẻ trên điện thoại 90 đến 150 px; vùng danh sách trên laptop thấp
+chứa chừng 8 đến 10 dòng, trên 1920x1080 chừng 14 đến 18 dòng. Anh sửa số nào trong bảng cũng chỉ là đổi một
+hằng số. Nếu muốn khoá riêng theo từng danh sách (ví dụ Nhật ký nhiều hơn Thành viên) thì nói, em thêm cột.
+
+## Hiện trạng
+
+- `frontend/src/lib/paging.ts`: `PageSize = 'auto' | 10 | 20 | 50 | 100`, `fitRows`, `AUTO_MIN`, `AUTO_MAX`,
+  `parseSize` nhận chữ `auto`.
+- `frontend/src/hooks/use-paged.ts`: mặc định `'auto'`; có cả khối `useLayoutEffect` đo chiều cao
+  (`ResizeObserver`, `fit`, `BAR`) chỉ để phục vụ Tự động; trả về `auto: fit.rows`; `minHeight` dùng `fit.rowHeight`.
+- `frontend/src/components/ui/PageBar.tsx`: `<option value="auto">Tự động ({auto})</option>`.
+- `frontend/src/lib/paging.test.ts`: khối test `rows per page, automatic` và một dòng `parseSize('auto')`.
+- 13 màn dùng `usePaged` (Thành viên, Bài viết, Cá nhân, Thư viện ảnh, Thông báo đã gửi, Thống kê thành viên,
+  Gửi mail x2, Nhật ký, Sự kiện x2, Tài liệu, Duyệt). Tham số `rowEstimate` của chúng chỉ phục vụ Tự động
+  và chiều cao tối thiểu của danh sách.
+- Chỉ dẫn trong comment: `PagedCards.tsx`, `Portal.tsx`, `ClubActivity.tsx`, `PageBar.tsx`, `use-paged.ts`, `paging.ts`.
+- Tài liệu: `CLAUDE.md` không nhắc Tự động; `STATUS.md` dòng 25 nhắc "số dòng Tự động" (lịch sử, giữ nguyên);
+  `.claude/rules/ui-conventions.md` có dòng "rows per page (Tự động fits the screen, or 10, 20, 50, 100 ...)" cần sửa.
+
+## Thiết kế
+
+1. `PageSize` thành `10 | 20 | 50 | 100`. Xoá `fitRows`, `AUTO_MIN`, `AUTO_MAX`. Thêm hàm thuần
+   `defaultPageSize(width, height): PageSize` đúng theo bảng trên (một bảng hằng số, có test từng khổ:
+   360x800, 390x844, 768x1024, 1280x720, 1366x657, 1280x800, 1920x1080, 2560x1440).
+2. `parseSize` không còn nhận `auto`. **Địa chỉ cũ `?size=auto` và giá trị `auto` đã lưu trong localStorage
+   (`hbac-page-size:<id>`) không hỏng**: chúng thành `null`, rơi về số mặc định của khổ màn. Không cần di trú.
+3. `usePaged`: bỏ khối đo danh sách (`ResizeObserver` trên `#main`, `fit`, `BAR`, `auto`). Số dòng là `size`:
+   địa chỉ, rồi số đã nhớ, rồi `defaultPageSize` của cửa sổ hiện tại. Mặc định theo khổ đọc từ `window.innerWidth`
+   và `innerHeight`, đọc lại khi đổi khổ (xoay máy, kéo cửa sổ) và chỉ khi người dùng chưa chọn số riêng,
+   nên không có vòng đo nào gây nhảy bố cục. Giữ phần giữ chiều cao tối thiểu để thanh dưới không nhảy, với
+   `rowHeight` lấy từ hàng đầu tiên (hoặc `rowEstimate` khi chưa có hàng).
+4. `setSize` ghi thẳng số đã chọn vào địa chỉ và bộ nhớ như các số khác; bỏ nhánh `'auto'`.
+5. `PageBar`: bỏ option Tự động và biến `auto`; ô chọn hiện số đang dùng (đã chọn hoặc mặc định theo khổ).
+6. `rowEstimate` ở 13 màn: **giữ nguyên** (còn dùng cho chiều cao tối thiểu trước khi có hàng đầu tiên), không đụng vào.
+7. Sửa comment nhắc Tự động ở 6 file trên và dòng trong `ui-conventions.md`.
+
+## Làm gì (mỗi mục một commit, nhánh `feat/drop-auto-rows`)
+
+1. Lõi: `paging.ts` + `paging.test.ts` (bỏ khối automatic; thêm `defaultPageSize` và test từng khổ trong bảng,
+   `parseSize('auto')` là `null`).
+2. Hook và thanh: `use-paged.ts` + `PageBar.tsx`, sửa comment ở các màn.
+3. Tài liệu: `ui-conventions.md`, ghi quyết định vào `docs/decisions.md` (giá trị mặc định và lý do bỏ Tự động).
+
+## Kiểm
+
+- `npm run typecheck`, `npm run test` (frontend). Test chặn chữ `auto` còn sót trong `paging.ts`.
+- Chạy local, mở Nhật ký và Thành viên: ô Số dòng chỉ có 4 số và hiện đúng số của bảng ở từng khổ; thử
+  `?size=auto` cũ và localStorage `hbac-page-size:logs = auto` vẫn mở được, rơi về số của khổ; chọn số riêng thì
+  số đó thắng khi đổi khổ; lật trang không làm thanh dưới nhảy.
+- Kiểm bằng Playwright ở 360, 390, 768, 1280, 1366x657 và 1920 px (luật Responsive), đối chiếu bảng. Không migration, không đổi API hay contract.
+- Theo `deploy.md`: lên staging trước, anh xem rồi mới quyết định production.
+
+## Rủi ro
+
+- Trước đây một trang vừa đúng một màn hình; sau khi bỏ, màn rất cao có thể thấy cuối danh sách còn trống,
+  màn thấp phải cuộn trong trang. Đó là hệ quả anh đã chọn khi bỏ Tự động, không phải lỗi.
+
+---
 
 # Plan BK: Phân trang và số dòng mỗi trang trên mọi danh sách dài (ĐÃ LÀM)
 

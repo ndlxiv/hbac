@@ -8,6 +8,17 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-10-19: Rows per page are a fixed number for the window's size, not measured (Plan BL)
+
+Plan BK offered "Tự động" in the rows-per-page select and made it the default: the page
+measured the screen under the list's top and fitted as many rows as it held. Decided by the
+user: drop it. The select offers 10, 20, 50 and 100 only, and until a member picks one the
+number comes from a fixed table in `defaultPageSize` (`lib/paging.ts`): 10 on a phone, a
+tablet and a short laptop screen (under 800 px tall), 20 on a computer screen (1024 px wide,
+800 px tall and up), 50 on a large display (2560 x 1300 and up). A member's own pick still
+wins and is still remembered per list. An old `?size=auto` or a saved `auto` is not an error:
+it is not a size any more, so the default of the window applies.
+
 ## 2026-10-17: Switching the recruitment round off closes /join, not only its links
 
 Before, switching the round off hid the menu, footer and home-page links, but /join
