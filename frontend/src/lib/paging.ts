@@ -2,26 +2,26 @@
  * Pages for the member area's long lists (Plan BK, 18/10/2026): which slice is shown, how many rows
  * a page holds, and where both live in the address. Pure, so the rules are unit-tested.
  *
- * Rows per page is "auto" unless the member picked a number: as many rows as fit the height left on
- * the screen under the list's top, so one page fills one screen at any size and the screen stands
- * still between pages.
+ * Rows per page is the number the member picked, or, until they pick one, a fixed number for the
+ * size of the window (`defaultPageSize`). Nothing is measured while the page runs, so a list never
+ * changes length because a row wrapped.
  */
 
 export const PAGE_SIZES = [10, 20, 50, 100] as const;
-export type PageSize = 'auto' | (typeof PAGE_SIZES)[number];
+export type PageSize = (typeof PAGE_SIZES)[number];
 
-/** Fewest and most rows an automatic page holds: a short window still shows a useful page. */
-export const AUTO_MIN = 5;
-export const AUTO_MAX = 100;
-
-/** How many rows of `rowHeight` fit in `available` pixels, within [AUTO_MIN, AUTO_MAX]. */
-export function fitRows(available: number, rowHeight: number): number {
-  if (!(rowHeight > 0) || !Number.isFinite(available)) return AUTO_MIN;
-  return Math.min(AUTO_MAX, Math.max(AUTO_MIN, Math.floor(available / rowHeight)));
+/**
+ * Rows per page when the member has not picked one (Plan BL), by window size:
+ * a phone, a tablet and a short laptop screen (under 800 px tall, 1366x657 included) hold 10;
+ * a computer screen 20; a large display (2560 px wide and 1300 px tall) 50.
+ */
+export function defaultPageSize(width: number, height: number): PageSize {
+  if (width >= 2560 && height >= 1300) return 50;
+  if (width >= 1024 && height >= 800) return 20;
+  return 10;
 }
 
 export function parseSize(raw: string | null | undefined): PageSize | null {
-  if (raw === 'auto') return 'auto';
   const n = Number(raw);
   return (PAGE_SIZES as readonly number[]).includes(n) ? (n as PageSize) : null;
 }

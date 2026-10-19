@@ -1,18 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { AUTO_MAX, AUTO_MIN, fitRows, pageWindow, parsePage, parseSize, pagingKeys, writePaging } from './paging';
+import { PAGE_SIZES, defaultPageSize, pageWindow, parsePage, parseSize, pagingKeys, writePaging } from './paging';
 
-describe('rows per page, automatic', () => {
-  it('fits as many rows as the height left holds', () => {
-    expect(fitRows(640, 64)).toBe(10);
-    expect(fitRows(650, 64)).toBe(10);
-    expect(fitRows(1300, 52)).toBe(25);
+describe('rows per page by window size', () => {
+  it.each([
+    ['a small phone', 360, 800, 10],
+    ['a phone', 390, 844, 10],
+    ['a tablet', 768, 1024, 10],
+    ['a short laptop screen', 1366, 657, 10],
+    ['a laptop at 1280x720', 1280, 720, 10],
+    ['a computer at 1280x800', 1280, 800, 20],
+    ['a full HD screen', 1920, 1080, 20],
+    ['a wide screen that is not tall', 2560, 1080, 20],
+    ['a large display', 2560, 1440, 50],
+  ])('%s (%ix%i) holds %i', (_name, w, h, rows) => {
+    expect(defaultPageSize(w, h)).toBe(rows);
   });
 
-  it('keeps a useful page on a short window and a bounded one on a tall one', () => {
-    expect(fitRows(100, 64)).toBe(AUTO_MIN);
-    expect(fitRows(-20, 64)).toBe(AUTO_MIN);
-    expect(fitRows(100_000, 40)).toBe(AUTO_MAX);
-    expect(fitRows(500, 0)).toBe(AUTO_MIN);
+  it('only ever gives a number the select offers', () => {
+    for (const w of [320, 640, 1023, 1024, 1800, 2560, 5000]) {
+      for (const h of [400, 799, 800, 1299, 1300, 3000]) {
+        expect(PAGE_SIZES).toContain(defaultPageSize(w, h));
+      }
+    }
   });
 });
 
@@ -32,9 +41,9 @@ describe('the address', () => {
   it('reads a page and a size, and refuses anything else', () => {
     expect(parsePage('3')).toBe(3);
     for (const raw of [null, '', '0', '-1', '1.5', 'x']) expect(parsePage(raw)).toBe(1);
-    expect(parseSize('auto')).toBe('auto');
     expect(parseSize('50')).toBe(50);
-    for (const raw of [null, '', '7', '1000', 'all']) expect(parseSize(raw)).toBeNull();
+    // "auto" was a choice until Plan BL: an old address or a size saved in the browser falls back to the default.
+    for (const raw of [null, '', '7', '1000', 'all', 'auto']) expect(parseSize(raw)).toBeNull();
   });
 
   it('keeps each list its own keys and a clean first page', () => {
