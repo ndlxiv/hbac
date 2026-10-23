@@ -2,6 +2,8 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan BM:** Mail báo bill mới không còn phụ thuộc vào tab của người tạo, và màn Cá nhân, Duyệt tự đọc lại khoản tiền khi điện thoại thức dậy (lỗi báo 24/10/2026 ở bill #18, ĐÃ DUYỆT 24/10 kèm: gửi đủ đúng mọi người, bấm gửi là đóng hộp và hiện tiến trình, bill hiện kết quả gửi, mọi thao tác trên bill đồng bộ tức thì không cần F5; nhánh `fix/bill-notice`)
+- **Plan BN:** Chọn nhiều kiểu Claude (quản lý đoạn chat): bấm Chọn, tick từng dòng, thanh thao tác hiện khi đã chọn (yêu cầu 24/10/2026, CHỜ DUYỆT)
 - **Plan BL:** Bỏ lựa chọn "Tự động" ở ô Số dòng của mọi danh sách có phân trang; chỉ còn 10, 20, 50, 100 (yêu cầu 19/10/2026, ĐÃ LÀM theo bảng đề xuất, nhánh `feat/drop-auto-rows`; chi tiết ở mục "Plan BL" ngay dưới)
 - **Plan BK:** Phân trang và chọn số dòng mỗi trang, một kiểu cho mọi danh sách dài; mỗi trang giữ nguyên chiều cao để màn hình đứng yên khi lật trang, trên mọi khổ màn (yêu cầu 18/10/2026, ĐÃ DUYỆT: số dòng mặc định Tự động, hộp thư giữ Xem thêm; ĐÃ LÀM, nhánh `feat/pagination`, lên staging)
 - **Plan BJ:** Thiết kế lại màn Cài đặt của quản trị theo cùng ngôn ngữ với hộp Cài đặt tài khoản: cột mục có biểu tượng, mỗi mục một tiêu đề và một dòng mô tả, các cài đặt là dòng nhãn bên trái và ô bên phải trong thẻ, thanh lưu ở chân thẻ; bảng Thành viên và danh sách Vai trò gọn hơn; vào Cài đặt thì thanh bên tự thu lại (yêu cầu 18/10/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/admin-settings`, lên staging)
@@ -70,6 +72,88 @@
 
 ---
 
+
+# Plan BN: Chọn nhiều kiểu Claude (CHỜ DUYỆT)
+
+Như danh sách đoạn chat của Claude: một nút **Chọn** ở đầu danh sách; bấm vào thì mỗi dòng hiện ô tick
+(bấm cả dòng là chọn); khi đã chọn ít nhất một dòng, một thanh nổi hiện "Đã chọn N", các thao tác
+dùng được cho cả nhóm, Chọn tất cả, Huỷ. Esc hoặc Huỷ thì thoát. Một thành phần chung
+(`components/ui/SelectionBar` và `useSelection`), áp cho mọi danh sách đang có chọn nhiều
+(Cài đặt Thành viên; các chỗ khác em liệt kê khi bắt đầu). Chờ anh duyệt.
+
+# Plan BM: Mail bill và đồng bộ tức thì (ĐÃ DUYỆT 24/10/2026)
+
+> **Trạng thái:** ĐÃ DUYỆT, đang làm. Branch: `fix/bill-notice`.
+>
+> **Bổ sung khi duyệt:** mail phải đến đủ và đúng mọi người trên bill; bấm gửi thì đóng hộp ngay
+> và hiện tiến trình; hệ thống tự đảm bảo gửi đủ; xong hay lỗi thì bill hiện trạng thái cho người
+> tạo; mọi thao tác trên bill đồng bộ tức thì trên mọi màn, không cần F5.
+>
+> **Thiết kế đã làm (thay mục 1 bên dưới):** bảng `bill_mails` (migration 0038), mỗi người một dòng
+> cho mỗi loại mail (thông báo, nhắc nợ), trạng thái chờ gửi, đã gửi, lỗi, bỏ qua (đã trả trước khi
+> mail đi). Màn hình gửi từng đợt và hiện "Đang gửi mail Bill #18: 6/15"; việc 5 phút một lần gửi
+> nốt dòng nào còn chờ quá 1 phút và thử lại dòng lỗi (tối đa 3 lần). Bill hiện kết quả từng loại
+> mail, người lỗi kèm lý do và nút Gửi lại cho người lỗi; Bill tôi tạo đánh dấu bill có mail lỗi.
+> Mọi thao tác ghi trên bill đẩy một tín hiệu qua kênh trực tiếp tới người tạo, người ứng, người
+> trên bill và người duyệt (cả máy khác của người thao tác), và màn đang mở đọc lại ngay.
+
+## Lỗi được báo (24/10/2026)
+
+Bill #18 "Ăn uống sau phỏng vấn" (Đạt Lê tạo lúc 20:20 ngày 18/10/2026, 18 người, 15 người chưa
+trả). Minh Thư báo: không nhận được mail, và không thấy khoản cần trả ở màn hình chính.
+
+## Đã kiểm tra (production chỉ đọc, staging thử thật)
+
+| | Kết quả |
+|---|---|
+| Phần chia của Minh Thư | Có: 67.000đ, CHƯA TRẢ, bill ở trạng thái OPEN |
+| Máy chủ trả gì cho Cá nhân | Câu truy vấn của `getMyDebts` trả đúng khoản này |
+| Nhật ký mail của bill #18 | **Không có dòng NOTIFY_BILL nào**. Bill #17 (16/10, cùng người tạo, trước thay đổi 17/10) có "sent=8" |
+| Staging, tab để mở | Tạo bill có hoá đơn rồi gửi mail: "Đã gửi mail thông báo cho 1 người" (đúng) |
+| Staging, đóng tab ngay sau "Đã tạo bill" | Bill #109 có, **mail không đi**, không ai được báo |
+| Staging, thành viên mất mạng 20 giây khi bill được tạo | Có mạng lại: chuông tăng số, **Khoản cần trả không có bill**; F5 mới hiện |
+
+## Nguyên nhân
+
+1. **Mail.** Từ 17/10/2026, máy chủ không gửi mail lúc tạo bill nữa: màn hình của người tạo tải
+   hoá đơn lên xong mới xin gửi (`NOTIFY_NEW`). Nếu người tạo đóng tab, khoá máy hay chuyển ứng
+   dụng trong vài giây đó, yêu cầu không đi (hoặc bị cắt giữa chừng) và mail mất hẳn, không ai biết.
+   Sau 15 phút chỉ người duyệt gửi lại được, bằng tay.
+2. **Khoản không hiện.** Khoản tiền không đọc lại khi quay về tab (`refetchOnWindowFocus: false`
+   cho cả app). Khi kênh trực tiếp nối lại, app chỉ đọc lại công việc, số đếm và thông báo
+   (`refresh` trong `contexts/live.tsx`), không đọc lại khoản tiền. Điện thoại để Cá nhân mở rồi
+   ngủ thì lỡ tin bill mới và cứ hiện danh sách cũ cho đến khi F5 hay sang màn khác.
+
+## Sửa (mỗi mục một commit)
+
+1. **Mail do máy chủ giữ, không do tab** (migration 0038: `bills.notice_pending_at`).
+   - Tạo bill có tick gửi mail và bill OPEN: ghi `notice_pending_at`. Duyệt một bill chờ duyệt vẫn
+     gửi ngay như hiện nay.
+   - `NOTIFY_NEW` nhận việc bằng một `UPDATE … WHERE notice_pending_at IS NOT NULL RETURNING`
+     (thay khoá KV): bấm hai lần hay máy chủ và màn hình cùng gửi cũng không ai nhận hai mail.
+   - Việc 5 phút một lần (`mailTick`) gửi mọi bill còn treo quá 2 phút. Tab có đóng thì mail vẫn đi,
+     chậm nhất khoảng 7 phút. Mỗi lần ghi một dòng NOTIFY_BILL như cũ.
+   - Màn hình xin gửi mail **trước** khi tải hoá đơn (mail không chứa hoá đơn), nên khoảng thời
+     gian dễ mất ngắn hẳn.
+2. **Khoản tiền đọc lại khi app thức dậy.**
+   - Kênh nối lại: đọc lại cả khoản của tôi và các danh sách Duyệt đã đọc trước lần nối đó (cùng
+     quy tắc `before`, chỉ màn đang mở mới gửi yêu cầu).
+   - Quay về tab sau hơn 30 giây: khoản của tôi và Duyệt đọc lại (chỉ hai truy vấn này, không bật
+     lại cho cả app).
+3. **Test.** Unit: nhận việc gửi mail chỉ một lần; bill không tick, bill chờ duyệt và bill hoàn ứng
+   không bao giờ treo; `mailTick` gửi bill treo quá 2 phút; `refresh` đọc lại khoản tiền. Staging:
+   chạy lại hai kịch bản trên (đóng tab thì mail đến trong 7 phút; mất mạng rồi có lại thì bill hiện,
+   không cần F5).
+
+## Việc trước mắt cho bill #18 (không cần code, anh quyết)
+
+- Một người duyệt mở bill #18, bấm **Gửi lại thông báo**: mail đi tới **15 người còn chưa trả**.
+- Minh Thư tải lại trang (hoặc mở lại ứng dụng) là thấy khoản 67.000đ.
+
+## Cần anh chốt
+
+1. Mail treo được gửi sau **2 phút** (đề xuất), hay đợi đủ 15 phút như giới hạn hiện nay?
+2. Có gửi lại mail bill #18 cho 15 người chưa trả không? (Em không tự bấm vì mail đi tới người thật.)
 
 # Plan BL: Bỏ "Tự động" ở ô Số dòng (ĐÃ LÀM)
 
