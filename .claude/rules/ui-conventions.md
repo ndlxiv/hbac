@@ -52,7 +52,7 @@ nothing on the 39 member screens afterwards.
 - **Cài đặt's sections are built from `settings-ui.tsx`** (Plan BJ): `SettingsCard`, `SettingsRow` (name and a
   line at the left, the field at the right), `SaveBar` (off until something changed). A card never
   clips: a row's ⋯ menu opens past its edge.
-- **A long list pages with `usePaged` and `PageBar`** (Plan BK): "Hiện 21–40 trên 117", rows per page
+- **A long list pages with `usePaged` and `PageBar`** (Plan BK): no count at the left (taken off 24/10/2026; screen readers still hear "Hiện 21 đến 40 trên 117", and a warning such as rows hidden by the filters stays there), rows per page
   (10, 20, 50 or 100, remembered per list; until picked, a fixed number for the window's size,
   `defaultPageSize`, Plan BL), numbered pages (2/6 on a phone);
   the page in the address, back to page 1 on new filters; the list keeps the tallest page seen as its least

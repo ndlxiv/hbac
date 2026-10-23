@@ -528,10 +528,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
         <PageBar
           paged={paged}
           noun="người"
-          note={<>
-            {rows.length < members.length && ` (lọc từ ${members.length})`}
-            {hiddenSelected > 0 && `. ${hiddenSelected} người đã chọn đang bị bộ lọc ẩn`}
-          </>}
+          note={hiddenSelected > 0 ? `${hiddenSelected} người đã chọn đang bị bộ lọc ẩn.` : undefined}
         />
       </div>
 

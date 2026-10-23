@@ -136,10 +136,7 @@ export function Logs() {
           <PageBar
             paged={paged}
             noun="dòng"
-            note={<>
-              {filteredLogs.length < logs.length && ` (lọc từ ${logs.length.toLocaleString('vi-VN')})`}
-              {logs.length < total && `. Nhật ký có ${total.toLocaleString('vi-VN')} dòng, đây là ${logs.length.toLocaleString('vi-VN')} dòng mới nhất`}
-            </>}
+            note={logs.length < total ? `Đang xem ${logs.length.toLocaleString('vi-VN')} dòng mới nhất trong ${total.toLocaleString('vi-VN')} dòng nhật ký.` : undefined}
           />
         )}
       </section>

@@ -244,7 +244,7 @@ export function PostsAdmin() {
               );
             })}
           </ul>
-          <PageBar paged={paged} noun="bài" note={shown.length < list.length ? ` (lọc từ ${list.length})` : undefined} />
+          <PageBar paged={paged} noun="bài" />
         </div>
       )}
 

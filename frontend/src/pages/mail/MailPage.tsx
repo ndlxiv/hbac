@@ -271,7 +271,7 @@ export function MailPage() {
                 <ul ref={paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} className="divide-y divide-slate-100 dark:divide-navy-700">
                   {paged.rows.map((c) => <CampaignRow key={c.id} c={c} />)}
                 </ul>
-                <PageBar paged={paged} noun="đợt gửi" note={shown.length < all.length ? ` (lọc từ ${all.length})` : undefined} />
+                <PageBar paged={paged} noun="đợt gửi" />
               </>
             )}
           </div>

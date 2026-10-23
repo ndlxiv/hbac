@@ -9,14 +9,13 @@ import { mostBillsOnAPage, pageGroups, sharesOf, type BillGroup, type ShareRow }
  * below it, so `rowEstimate` is a whole step; cards differ in height, so the list keeps the
  * tallest page shown and the bar stands still.
  */
-export function PagedCards<T>({ items, id, prefix, resetKey, rowEstimate, noun, note, gap = 'pb-4', itemKey, children }: {
+export function PagedCards<T>({ items, id, prefix, resetKey, rowEstimate, noun, gap = 'pb-4', itemKey, children }: {
   items: T[];
   id: string;
   prefix: string;
   resetKey?: unknown;
   rowEstimate: number;
   noun: string;
-  note?: ReactNode;
   /** The space under each card, as the list had it. */
   gap?: 'pb-3' | 'pb-4';
   itemKey: (item: T) => string | number;
@@ -38,7 +37,7 @@ export function PagedCards<T>({ items, id, prefix, resetKey, rowEstimate, noun, 
         ))}
       </div>
       {/* The cards are cards of their own, so the bar stands under them without a line of its own. */}
-      <PageBar paged={paged} noun={noun} note={note} className="!mt-0 !border-t-0 !px-0 !pt-0" />
+      <PageBar paged={paged} noun={noun} className="!mt-0 !border-t-0 !px-0 !pt-0" />
     </>
   );
 }
@@ -109,7 +108,7 @@ export function PagedShares<T extends ShareRow>({ groups, id, prefix, resetKey, 
           </div>
         ))}
       </div>
-      <PageBar paged={paged} noun="khoản" note={`, ${groups.length} bill`} className="!mt-0 !border-t-0 !px-0 !pt-0" />
+      <PageBar paged={paged} noun="khoản" className="!mt-0 !border-t-0 !px-0 !pt-0" />
     </>
   );
 }

@@ -8,20 +8,22 @@ const step =
   'grid h-11 min-w-11 place-items-center rounded-lg px-2 text-sm font-semibold tabular-nums transition-colors sm:h-9 sm:min-w-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400';
 
 /**
- * The bar under a long list (Plan BK): what is shown out of how many at the left; the rows per page
- * (10, 20, 50 or 100; until picked, a number fixed for the window's size) and the pages at the right, numbered from a tablet up, "2/6" between
- * two arrows on a phone. Pages are buttons in a labelled nav; the current one says so.
+ * The bar under a long list (Plan BK), at the right: the rows per page (10, 20, 50 or 100; until picked,
+ * a number fixed for the window's size) and the pages, numbered from a tablet up, "2/6" between two arrows
+ * on a phone. Pages are buttons in a labelled nav; the current one says so. What is shown out of how many
+ * is read to screen readers only (24/10/2026: the count at the left was taken off the screen); `note` is a
+ * warning that must stay in view (rows hidden by the filters), shown at the left.
  */
 export function PageBar({ paged, noun, note, className = '' }: { paged: Paged; noun: string; note?: React.ReactNode; className?: string }) {
   const { page, pages, start, end, total, size, setPage, setSize } = paged;
   const id = useId();
   if (total === 0) return null;
   return (
-    <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-slate-100 px-4 py-2 text-[13px] text-slate-500 dark:border-navy-700 dark:text-slate-400 ${className}`}>
-      <span aria-live="polite" className="tabular-nums">
-        {pages > 1 ? `Hiện ${start + 1}–${end} trên ${total} ${noun}` : `${total} ${noun}`}
-        {note}
+    <div className={`flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-slate-100 px-4 py-2 text-[13px] text-slate-500 dark:border-navy-700 dark:text-slate-400 ${className}`}>
+      <span aria-live="polite" className="sr-only">
+        {pages > 1 ? `Hiện ${start + 1} đến ${end} trên ${total} ${noun}` : `${total} ${noun}`}
       </span>
+      {note && <span className="mr-auto">{note}</span>}
       <div className="flex items-center gap-3">
         <label htmlFor={id} className="flex items-center gap-2">
           <span className="hidden sm:inline">Số dòng</span>
