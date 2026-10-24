@@ -74,3 +74,9 @@ export function mailErrorText(raw: string): string {
   if (/auth|login|password|credential|535/i.test(e)) return 'Tài khoản gửi mail bị từ chối đăng nhập (Cài đặt, Email).';
   return `Máy chủ mail từ chối (${e.slice(0, 120)}).`;
 }
+
+/** An instant the API sends ('2026-10-24T19:12:05+07:00') as "19:12, 24/10/2026", read from the string itself. */
+export function sentAtText(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(iso);
+  return m ? `${m[4]}, ${m[3]}/${m[2]}/${m[1]}` : iso;
+}

@@ -249,7 +249,7 @@ export function debtReminded(
         memberId: d.memberId,
         kind: 'DEBT_REMINDER' as const,
         title: `Nhắc nợ: ${bill.description}`,
-        body: `Bạn còn nợ ${vnd(d.amount)} cho ${bill.payer_name}, quá hạn ${d.daysOverdue} ngày.`,
+        body: d.daysOverdue > 0 ? `Bạn còn nợ ${vnd(d.amount)} cho ${bill.payer_name}, quá hạn ${d.daysOverdue} ngày.` : `Bạn còn nợ ${vnd(d.amount)} cho ${bill.payer_name}, nhờ bạn chuyển khoản sớm.`,
         link: `/portal?bill=${bill.id}`,
       })),
     );

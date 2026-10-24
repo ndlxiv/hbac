@@ -1,6 +1,6 @@
 import type { BillMailRound } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { mailErrorText, nextStep, outcomeNote, progressNote, roundOf } from './bill-mail-progress';
+import { mailErrorText, nextStep, outcomeNote, progressNote, roundOf, sentAtText } from './bill-mail-progress';
 
 const round = (over: Partial<BillMailRound> = {}): BillMailRound => ({
   kind: 'notice', total: 15, sent: 0, failed: 0, skipped: 0, pending: 15, failures: [], skips: [], ...over,
@@ -58,4 +58,8 @@ describe('a mail error, said plainly', () => {
     expect(mailErrorText('weird')).toBe('Máy chủ mail từ chối (weird).');
     expect(mailErrorText('')).toMatch(/không gửi được/);
   });
+});
+
+it('dates a mail as the app writes times', () => {
+  expect(sentAtText('2026-10-24T19:12:05+07:00')).toBe('19:12, 24/10/2026');
 });

@@ -304,7 +304,7 @@ export async function triggerBillAction(
     // A manual reminder ignores MAX_REMINDERS (someone is deciding) but still counts, so the trail stays truthful.
     const queued = await mail.queueReminder(env, billId, { respectMaxReminders: false });
     await logEvent(env.DB, 'INFO', 'MANUAL_REMIND', `#${billId} queued=${queued}`, actor.fullName);
-    if (queued === 0) return { success: true, message: 'Chưa có ai quá hạn để nhắc.', queued };
+    if (queued === 0) return { success: true, message: 'Không còn ai chưa trả để nhắc.', queued };
     return { success: true, message: `Đã nhắc ${queued} người trong app; mail nhắc đang được gửi.`, queued };
   }
 

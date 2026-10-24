@@ -157,7 +157,9 @@ export const templates = {
         DANGER,
         'NHẮC THANH TOÁN',
         `<p>Xin chào <strong>${escapeHtml(v.memberName)}</strong>,</p>
-         <p>Khoản dưới đây đã quá hạn <strong style="color:${DANGER};">${v.daysOverdue} ngày</strong>. Vui lòng thanh toán sớm.</p>
+         ${v.daysOverdue > 0
+           ? `<p>Khoản dưới đây đã quá hạn <strong style="color:${DANGER};">${v.daysOverdue} ngày</strong>. Vui lòng thanh toán sớm.</p>`
+           : '<p>Khoản dưới đây vẫn chưa được thanh toán. Vui lòng thanh toán sớm.</p>'}
          <table style="width:100%; border-collapse:collapse; margin:16px 0;">
            <tr><td style="padding:8px 0; color:#64748b;">Nội dung</td><td style="padding:8px 0; text-align:right; font-weight:600;">${escapeHtml(v.description)}</td></tr>
            <tr><td style="padding:8px 0; color:#64748b;">Số tiền</td><td style="padding:8px 0; text-align:right; font-weight:bold; color:${DANGER};">${money(v.amount)}</td></tr>

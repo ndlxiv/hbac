@@ -178,6 +178,13 @@ describe('the bill mail queue (Plan BM)', () => {
     expect(reminded?.reminder_sent_at).toBeTruthy();
   });
 
+  it('a person pressing Nhắc reminds every one still owing, overdue or not; the daily job only the overdue', async () => {
+    const { env, sql } = setup();
+    sql("UPDATE bills SET bill_date = date('now', '+7 hours') WHERE id = 18");
+    expect(await queueReminder(env, 18, { respectMaxReminders: true })).toBe(0);
+    expect(await queueReminder(env, 18, { respectMaxReminders: false })).toBe(4);
+  });
+
   it('removes a bill\'s mail with the bill', async () => {
     const { env, sql } = setup();
     await queueNotice(env, 18);

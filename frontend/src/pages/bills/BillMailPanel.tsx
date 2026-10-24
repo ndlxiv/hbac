@@ -1,8 +1,7 @@
 import type { BillMailRound } from '@hbac/contract';
 import { AlertTriangle, BellRing, CheckCircle2, Loader2, Mail, MailWarning, RotateCw } from 'lucide-react';
 import * as ui from '../../components/ui/styles';
-import { mailErrorText } from '../../lib/bill-mail-progress';
-import { vnClock } from '../../lib/format';
+import { mailErrorText, sentAtText } from '../../lib/bill-mail-progress';
 
 const TITLE: Record<BillMailRound['kind'], string> = { notice: 'Mail thông báo', remind: 'Mail nhắc nợ' };
 
@@ -55,7 +54,7 @@ function MailRound({ round: r }: { round: BillMailRound }) {
             <span className="font-semibold">{TITLE[r.kind]}</span>
             <span className={`ml-2 font-semibold ${tone}`}>{headline}</span>
           </p>
-          {r.lastAt && !sending && <p className="text-xs text-slate-500 dark:text-slate-400">Lần gửi gần nhất: {vnClock(r.lastAt)}</p>}
+          {r.lastAt && !sending && <p className="text-xs text-slate-500 dark:text-slate-400">Lần gửi gần nhất: {sentAtText(r.lastAt)}</p>}
           {sending && (
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700" role="progressbar" aria-label={`${TITLE[r.kind]}: đã gửi`} aria-valuenow={share} aria-valuemin={0} aria-valuemax={100}>
               <div className="h-full rounded-full bg-brand-600 transition-[width] duration-300 motion-reduce:transition-none dark:bg-brand-400" style={{ width: `${Math.max(4, share)}%` }} />

@@ -50,7 +50,9 @@ export function LiveChannel({ children }: { children: ReactNode }) {
     for (const k of MONEY_KEYS) void qc.invalidateQueries({ queryKey: k.key, predicate: before });
   }, [qc]);
   const stale = useCallback((keys: readonly StaleKey[]) => {
-    for (const k of keys) void qc.invalidateQueries({ queryKey: k.key, exact: k.exact });
+    // A bill's signal and its notification arrive together: the second joins the read the first
+    // started instead of cancelling it and starting another.
+    for (const k of keys) void qc.invalidateQueries({ queryKey: k.key, exact: k.exact }, { cancelRefetch: false });
   }, [qc]);
 
   // Back on the tab after a while (Plan BM): the money on screen is read again, whatever became of
@@ -80,7 +82,7 @@ export function LiveChannel({ children }: { children: ReactNode }) {
       if (popsUp(m.notificationKind)) setPopups((list) => [...list, { ...m, id: nextId.current++ }].slice(-MAX_SHOWN));
       void qc.invalidateQueries({ queryKey: qk.pendingCounts });
       void qc.invalidateQueries({ queryKey: qk.notifications });
-      for (const key of staleAfter(m.notificationKind)) void qc.invalidateQueries({ queryKey: key });
+      stale(staleAfter(m.notificationKind).map((key) => ({ key })));
     },
     down: () => {},
     up: refresh,

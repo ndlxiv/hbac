@@ -54,10 +54,11 @@ export async function queueNotice(env: Env, billId: number): Promise<number> {
 }
 
 /**
- * Queues a reminder for everyone overdue on one bill. `respectMaxReminders` is true for the daily
- * job and false for a person pressing the button. The in-app reminder goes at once to everyone due,
- * whatever later happens to their mail, and the bill is marked reminded today (the payer's
- * once-a-day rule reads it).
+ * Queues a reminder on one bill. The daily job (`respectMaxReminders`) reminds who is overdue and
+ * not yet reminded MAX_REMINDERS times; a person pressing "Nhắc N người chưa trả" decides, and
+ * reminds every one of those N (24/10/2026: the button promised N and sent none on a bill younger
+ * than the overdue threshold). The in-app reminder goes at once to everyone due, whatever later
+ * happens to their mail, and the bill is marked reminded today (the payer's once-a-day rule reads it).
  */
 export async function queueReminder(env: Env, billId: number, opts: { respectMaxReminders: boolean }): Promise<number> {
   const [threshold, maxReminders] = await Promise.all([
@@ -72,6 +73,7 @@ export async function queueReminder(env: Env, billId: number, opts: { respectMax
     .bind(billId)
     .all<{ member_id: number; amount: number; reminder_count: number; bill_date: string }>();
   const due = results.filter((r) => {
+    if (!opts.respectMaxReminders) return true;
     if (vnDaysSince(r.bill_date) <= threshold) return false;
     // 0 means unlimited.
     return !(opts.respectMaxReminders && maxReminders > 0 && r.reminder_count >= maxReminders);
