@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { ACTIONS, ACTION_NAMES } from '@hbac/contract';
 import { billMailRule } from '../src/domain/bills';
+import { MAIL_ONLY_WRITES, billOfWrite } from '../src/live/bill-push';
 
 const bill = { status: 'OPEN', kind: 'split', paid_by_member_id: 7, reminder_sent_at: null as string | null };
 const payer = { memberId: '7', approver: false };
@@ -44,5 +46,31 @@ describe('the first notice of a new bill (NOTIFY_NEW, 17/10/2026)', () => {
   });
   it('never for a reimbursement', () => {
     expect(billMailRule({ memberId: '7', approver: false }, { ...fresh, kind: 'reimburse' }, 'NOTIFY_NEW', '2026-10-17', now).forbidden).toBeTruthy();
+  });
+});
+
+describe('sending a bill\'s failed mail again (RETRY_FAILED, Plan BM)', () => {
+  const open = { status: 'OPEN', kind: 'split', paid_by_member_id: 7, reminder_sent_at: null, created_by: 5 };
+  it('is for the creator, the payer and approvers', () => {
+    expect(billMailRule({ memberId: '5', approver: false }, open, 'RETRY_FAILED', TODAY)).toEqual({});
+    expect(billMailRule({ memberId: '7', approver: false }, open, 'RETRY_FAILED', TODAY)).toEqual({});
+    expect(billMailRule({ memberId: '9', approver: true }, open, 'RETRY_FAILED', TODAY)).toEqual({});
+    expect(billMailRule({ memberId: '8', approver: false }, open, 'RETRY_FAILED', TODAY).forbidden).toBeTruthy();
+  });
+});
+
+describe('every write on a bill reaches the screens that show it (Plan BM)', () => {
+  it('names the bill a write touched', () => {
+    expect(billOfWrite('createBill', [{}], { billId: 19, status: 'OPEN' })).toBe(19);
+    expect(billOfWrite('reviewPayment', ['18', '4', true], { success: true })).toBe(18);
+    expect(billOfWrite('createBill', [{}], null)).toBeNull();
+    expect(billOfWrite('updateBill', ['x', {}], null)).toBeNull();
+  });
+  it('covers every write under /bills, and only the mail ones go to who sees the mail', () => {
+    const writes = ACTION_NAMES.filter((n) => ACTIONS[n].method !== 'GET' && ACTIONS[n].path.startsWith('/bills'));
+    expect(writes).toEqual(expect.arrayContaining(['createBill', 'updateBill', 'cancelBill', 'approveBill', 'rejectBill', 'confirmMyPayment', 'reviewPayment', 'settlePayment', 'markReimbursed', 'sendBillMail']));
+    // The bill id comes first in every one of them but createBill, whose id is in its answer.
+    for (const n of writes) if (n !== 'createBill') expect(ACTIONS[n].args[0]).toBe('billId');
+    expect([...MAIL_ONLY_WRITES].every((n) => writes.includes(n as never))).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
 import { loadConfig, getConfigValue } from './db/config';
 import { logEvent } from './db/log';
-import { remindBill } from './domain/notify';
+import { drainBillMails, queueReminder } from './domain/bill-mail';
+import { pushBillChanged } from './live/bill-push';
 import { HOURLY_CRON, MAIL_CRON, jobsDue, remindGapHours, vnHour } from './domain/schedule';
 import { CRON_ROUND, drainQueue, purgeOldRecipients } from './domain/campaigns';
 import { checkForms, formComposer } from './domain/mail-forms';
@@ -87,22 +88,21 @@ export async function sendOverdueReminders(env: Env): Promise<JobResult> {
       AND (b.reminder_sent_at IS NULL OR b.reminder_sent_at <= datetime('now', '+7 hours', ?))
     ORDER BY b.id`).bind(`-${remindGapHours(everyDays)} hours`).all<{ id: number }>();
 
-  let sent = 0;
-  let failed = 0;
-
-  for (const { id } of results) {
-    const r = await remindBill(env, id, { respectMaxReminders: true });
-    sent += r.sent;
-    failed += r.failed;
-    // A quota stop applies account-wide; carrying on would only pile up more
-    // failures against a limit that is already exhausted.
-    if (r.stoppedOnQuota) {
-      await logEvent(env.DB, 'ERROR', 'CRON_REMINDERS_HALTED', `sent=${sent} failed=${failed}`);
-      return { ok: false, summary: `dừng vì hết hạn mức gửi mail: gửi ${sent}, lỗi ${failed}` };
-    }
+  // Plan BM: each bill's reminders are queued (in-app at once), then sent from the queue; whatever
+  // a quota or a failure leaves is sent and retried by the 5-minute job.
+  let queued = 0;
+  for (const { id } of results) queued += await queueReminder(env, id, { respectMaxReminders: true });
+  const r = queued > 0 ? await drainBillMails(env, { limit: CRON_ROUND }) : { sent: 0, failed: 0, paused: false, bills: [] as number[] };
+  for (const billId of r.bills) await pushBillChanged(env, billId);
+  if (r.paused) {
+    await logEvent(env.DB, 'ERROR', 'CRON_REMINDERS_HALTED', `queued=${queued} sent=${r.sent} failed=${r.failed}`);
+    return { ok: false, summary: `dừng vì hết hạn mức gửi mail: xếp ${queued}, gửi ${r.sent}, lỗi ${r.failed}; phần còn lại gửi sau` };
   }
-
-  return { ok: failed === 0, summary: `${results.length} bill, gửi ${sent} mail${failed ? `, lỗi ${failed}` : ''}` };
+  const left = queued - r.sent - r.failed;
+  return {
+    ok: r.failed === 0,
+    summary: `${results.length} bill, xếp ${queued} mail, gửi ${r.sent}${r.failed ? `, lỗi ${r.failed}` : ''}${left > 0 ? `, còn ${left} gửi ở lượt sau` : ''}`,
+  };
 }
 
 export async function sendApprovalDigest(env: Env): Promise<JobResult> {
@@ -159,6 +159,10 @@ export async function mailTick(env: Env): Promise<void> {
     await checkForms(env);
     const r = await drainQueue(env, CRON_ROUND, undefined, formComposer(env));
     if (r.sent || r.failed) await logEvent(env.DB, r.failed ? 'WARN' : 'INFO', 'MAIL_QUEUE', `sent=${r.sent} failed=${r.failed}${r.paused ? ' paused' : ''}`);
+    // A bill's mail a screen did not send (closed tab) and failed mail to retry (Plan BM). Rows
+    // younger than a minute are left to the screen that queued them.
+    const b = await drainBillMails(env, { limit: CRON_ROUND, minAgeSeconds: 60 });
+    for (const billId of b.bills) await pushBillChanged(env, billId);
   } catch (e) {
     console.warn('mail queue failed:', e);
   }

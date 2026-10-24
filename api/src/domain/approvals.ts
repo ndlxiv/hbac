@@ -84,7 +84,7 @@ export async function reviewPayment(
   return { success: true };
 }
 
-export async function approveBill(env: Env, actor: Me, billId: number): Promise<{ success: true }> {
+export async function approveBill(env: Env, actor: Me, billId: number): Promise<{ success: true; mailToSend?: boolean }> {
   const bill = await env.DB.prepare('SELECT kind, created_by, paid_by_member_id FROM bills WHERE id = ?')
     .bind(billId)
     .first<Pick<BillRow, 'kind' | 'created_by' | 'paid_by_member_id'>>();
@@ -115,12 +115,13 @@ export async function approveBill(env: Env, actor: Me, billId: number): Promise<
   if (bill.kind === 'reimburse') {
     // Nobody owes anything among members; whoever pays the club's money back is told.
     await reimbursementToPay(env, billId, actor.memberId);
-  } else {
-    const { notifyBill } = await import('./notify');
-    await notifyBill(env, billId);
+    return { success: true };
   }
-
-  return { success: true };
+  // Everyone owing gets the notice (Plan BM): queued now, sent in rounds by the approver's screen,
+  // and by the 5-minute job if that screen goes away first.
+  const { queueNotice } = await import('./bill-mail');
+  const queued = await queueNotice(env, billId);
+  return { success: true, ...(queued > 0 ? { mailToSend: true } : {}) };
 }
 
 export async function rejectBill(

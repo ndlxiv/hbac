@@ -218,6 +218,23 @@ export function paymentSettled(env: Env, billId: number, memberId: string, settl
   });
 }
 
+/**
+ * Some of a bill's mail failed for the last time (Plan BM): its creator learns who is not told,
+ * and the bill says why and offers to send again.
+ */
+export function billMailFailed(env: Env, billId: number, count: number): Promise<void> {
+  return safely(env, `billMailFailed #${billId}`, async () => {
+    const bill = await facts(env, billId);
+    if (!bill) return;
+    await deliver(env, [bill.created_by], {
+      kind: 'BILL_MAIL_FAILED',
+      title: `Mail chưa đến ${count} người: ${bill.description}`,
+      body: `Hệ thống đã thử gửi 3 lần nhưng chưa được. Mở bill #${bill.id} để xem lý do và gửi lại.`,
+      link: `/approvals?bill=${bill.id}`,
+    });
+  });
+}
+
 export function debtReminded(
   env: Env,
   billId: number,

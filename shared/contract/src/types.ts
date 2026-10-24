@@ -258,10 +258,31 @@ export interface CreateBillResult {
   /** OPEN when the creator holds bills.approve, PENDING_APPROVAL otherwise. */
   status: BillStatus;
   /**
-   * The email notice was asked for and the bill is live: the creator's screen sends it
-   * next (triggerBillAction NOTIFY_NEW), so creating never waits for the mail (17/10/2026).
+   * The email notice was asked for and the bill is live: one mail per member owing is queued with
+   * the bill (Plan BM). The creator's screen sends them in rounds (sendBillMail) and shows the
+   * progress; the 5-minute job sends whatever the screen did not, so a closed tab loses nothing.
    */
   mailToSend?: boolean;
+}
+
+export type BillMailKind = 'notice' | 'remind';
+
+/** One kind of a bill's mail (Plan BM): who got it, who is still to, who failed and why. */
+export interface BillMailRound {
+  kind: BillMailKind;
+  total: number;
+  sent: number;
+  failed: number;
+  /** Nothing to tell any more when its turn came (paid, the bill closed, the account locked). */
+  skipped: number;
+  pending: number;
+  /** When the last mail of the round went or failed. */
+  lastAt?: string;
+  /** Failed mails; `willRetry` while the system still tries again by itself (3 tries in all). */
+  failures: Array<{ memberId: string; memberName: string; error: string; willRetry: boolean }>;
+  skips: Array<{ memberId: string; memberName: string; reason: string }>;
+  /** The account's sending limit was reached: why the rest waits. */
+  paused?: string;
 }
 
 /**
@@ -320,6 +341,8 @@ export interface MyCreatedBill {
    * through their inbox to find out what to fix.
    */
   rejectionReason?: string;
+  /** Mails of this bill that failed for good (Plan BM): Bill tôi tạo marks it, the bill says who. */
+  mailFailed?: number;
 }
 
 /** Drives the red dot on the Duyệt tab. */
@@ -420,6 +443,8 @@ export interface UnpaidDebtSummaryRow {
 export interface BillActionResult {
   success: boolean;
   message: string;
+  /** Mails put in the bill's queue by this action: the screen sends them next (sendBillMail). */
+  queued?: number;
 }
 
 export interface NewMemberInput {
@@ -482,6 +507,10 @@ export interface BillDetail {
   remindBlocked?: string;
   /** The caller may send everyone the bill's email again (approvers). */
   canResend: boolean;
+  /** The bill's mail, for its creator, its payer and approvers (Plan BM); absent for anyone else. */
+  mail?: BillMailRound[];
+  /** The caller may put failed mails back in the queue (creator, payer, approvers, while the bill is open). */
+  canRetryMail: boolean;
   description: string;
   total: number;
   date: string;
@@ -513,7 +542,11 @@ export interface UpdateBillInput {
 }
 
 /** NOTIFY_NEW: the first notice of a bill just created, sent once by its creator's screen (17/10/2026). */
-export type BillAction = 'RESEND_ALL' | 'REMIND_UNPAID' | 'NOTIFY_NEW';
+/**
+ * RESEND_ALL and REMIND_UNPAID queue a round of mail; RETRY_FAILED puts the failed ones back in the
+ * queue (Plan BM). NOTIFY_NEW is what screens before Plan BM ask after creating: it sends a round.
+ */
+export type BillAction = 'RESEND_ALL' | 'REMIND_UNPAID' | 'NOTIFY_NEW' | 'RETRY_FAILED';
 
 export type MailProviderName = 'smtp' | 'resend';
 

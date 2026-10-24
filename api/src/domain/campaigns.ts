@@ -29,7 +29,9 @@ import { readSheet } from '../lib/google';
 export const ROUND = 20;
 /** Mails per 5-minute cron run: 300 recipients go out in about 40 minutes. */
 export const CRON_ROUND = 40;
-const PAUSE_KEY = 'mail:paused-until';
+/** The account's sending limit was reached: every queue (campaigns, bill mail) waits until then. */
+export const MAIL_PAUSE_KEY = 'mail:paused-until';
+const PAUSE_KEY = MAIL_PAUSE_KEY;
 /** Ids re-checked and marked sent together: a pause is seen within this many mails. */
 const CHUNK = 5;
 /** Failures in a row (not quota) that pause a campaign: a broken account or template should not burn the list (listmonk's MaxSendErrors). */

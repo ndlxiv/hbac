@@ -20,6 +20,7 @@ import { getActivityOverview, getClubActivity, getMemberActivity, getTeamActivit
 import { createDoc, deleteDoc, getDoc, listDocs, updateDoc } from '../domain/docs';
 import { cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
 import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
+import { sendBillMailRound } from '../domain/bill-mail';
 import {
   createPost, deletePost, getPostForEdit, getPublishedPost, listAllPosts, listPublishedPosts, schedulePost,
   setPostStatus, updatePost,
@@ -211,6 +212,7 @@ export const handlers: Record<ActionName, Handler> = {
   updateBill: (env, m, [billId, data]) => updateBill(env, must(m), Number(billId), data as never),
   cancelBill: (env, m, [billId, reason]) => cancelBill(env, must(m), Number(billId), String(reason)),
   triggerBillAction: (env, m, [billId, action]) => triggerBillAction(env, must(m), Number(billId), action as never),
+  sendBillMail: (env, m, [billId]) => sendBillMailRound(env, must(m), Number(billId)),
 
   // --- Notifications ---
   listMyNotifications: (env, m, [filter]) => listMyNotifications(env, must(m), (filter ?? {}) as never),

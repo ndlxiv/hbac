@@ -19,7 +19,7 @@
  */
 
 import type {
-  AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, CreateBillInput, CreateBillResult,
+  AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, BillMailRound, CreateBillInput, CreateBillResult,
   DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult,
   ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound,
   AdminPost, PasswordChanged, PendingBill, PendingCounts, PendingPayment, PostCategory,
@@ -314,6 +314,8 @@ export const ACTIONS = {
   sendTestEmail:        { method: 'POST',  path: '/settings/mail/test',   args: [],                                 auth: 'settings.manage' },
   // Approvers, or the bill's payer reminding once a day (Plan Y): the record decides, in the handler.
   triggerBillAction:    { method: 'POST',  path: '/bills/:billId/action', args: ['billId', 'action'],               auth: 'session' },
+  // Plan BM: sends a round of the bill's queued mail and answers how it stands (creator, payer, approvers).
+  sendBillMail:         { method: 'POST',  path: '/bills/:billId/mail',   args: ['billId'],                         auth: 'session' },
 } as const satisfies Record<string, ActionSpec>;
 
 export type ActionName = keyof typeof ACTIONS;
@@ -461,7 +463,8 @@ export interface ApiSignatures {
   addMembers: [[rows: NewMemberInput[]], ImportMembersResult];
 
   getPendingBills: [[], PendingBill[]];
-  approveBill: [[billId: number], Ok];
+  // mailToSend: the notice was queued for everyone owing (Plan BM); the approver's screen sends it.
+  approveBill: [[billId: number], Ok & { mailToSend?: boolean }];
   rejectBill: [[billId: number, reason: string], Ok];
   getAllPendingPayments: [[], PendingPayment[]];
 
@@ -510,6 +513,7 @@ export interface ApiSignatures {
   updateMailSettings: [[settings: MailSettingsInput], Ok];
   sendTestEmail: [[], MailTestResult];
   triggerBillAction: [[billId: number, action: BillAction], BillActionResult];
+  sendBillMail: [[billId: number], BillMailRound[]];
 }
 
 export type ArgsOf<A extends ActionName> = ApiSignatures[A][0];

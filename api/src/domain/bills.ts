@@ -1,5 +1,6 @@
 import { bankComplete, splitEqually, vnDate, vnMs, type BillAction, type BillActionResult, type CreateBillInput, type CreateBillResult, type Me, type MyCreatedBill } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
+import { failedMailCounts, queueNoticeStatement } from './bill-mail';
 import { billOpened, billPendingApproval } from './events';
 import { ineligibleForNewBill } from './membership';
 import { can } from './rbac';
@@ -166,6 +167,10 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
     );
   });
 
+  // The notice, one mail per member owing (Plan BM), is queued in the same batch as the splits: a
+  // bill that exists has its mail owed, whatever then happens to the creator's screen.
+  const mailToSend = Boolean(data.sendEmail && status === 'OPEN' && kind === 'split');
+  if (mailToSend) statements.push(queueNoticeStatement(env.DB, billId));
   if (statements.length) await env.DB.batch(statements);
 
   await logEvent(env.DB, 'INFO', kind === 'reimburse' ? 'CREATE_REIMBURSE' : 'CREATE_BILL', `#${billId} ${description} ${total}`, actor.fullName);
@@ -175,10 +180,8 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
   if (status === 'OPEN') await billOpened(env, billId);
   else await billPendingApproval(env, billId);
 
-  // The email notice is not sent here: creating answers at once, and the creator's screen
-  // asks for the mail next (NOTIFY_NEW), showing that it is being sent and then how it went.
-  // Sending after the answer (waitUntil) is capped at 30 s, too short for a large bill.
-  const mailToSend = Boolean(data.sendEmail && status === 'OPEN');
+  // The mail is not sent here: creating answers at once, and the creator's screen sends the queue
+  // in rounds (sendBillMail), showing the progress; the 5-minute job sends what it leaves.
   return { billId, status, ...(mailToSend ? { mailToSend } : {}) };
 }
 
@@ -198,6 +201,7 @@ export async function getMyCreatedBills(env: Env, member: Me): Promise<MyCreated
       status: MyCreatedBill['status']; rejection_reason: string | null;
     }>();
 
+  const failed = await failedMailCounts(env, Number(member.memberId));
   return results.map((r) => ({
     billId: String(r.id),
     kind: r.kind,
@@ -206,6 +210,7 @@ export async function getMyCreatedBills(env: Env, member: Me): Promise<MyCreated
     date: r.bill_date,
     status: r.status,
     ...(r.rejection_reason ? { rejectionReason: r.rejection_reason } : {}),
+    ...(failed.get(r.id) ? { mailFailed: failed.get(r.id) } : {}),
   }));
 }
 
@@ -245,6 +250,11 @@ export function billMailRule(
     if (!bill.created_at || nowMs - vnMs(bill.created_at) > 15 * 60_000) return { forbidden: 'Đã quá lúc gửi thông báo đầu tiên; nhờ người duyệt bill gửi lại.' };
     return {};
   }
+  if (action === 'RETRY_FAILED') {
+    // Only the mails that failed go again: the creator, the payer or an approver.
+    const own = String(bill.created_by) === String(actor.memberId) || String(bill.paid_by_member_id) === String(actor.memberId);
+    return actor.approver || own ? {} : { forbidden: 'Chỉ người tạo bill, người ứng tiền hoặc người duyệt gửi lại mail lỗi được.' };
+  }
   if (actor.approver) return {};
   if (action !== 'REMIND_UNPAID') return { forbidden: 'Chỉ người duyệt bill gửi lại thông báo được.' };
   if (String(bill.paid_by_member_id) !== String(actor.memberId)) return { forbidden: 'Chỉ người ứng tiền hoặc người duyệt bill nhắc nợ được.' };
@@ -264,44 +274,45 @@ export async function triggerBillAction(
   if (rule.forbidden) throw forbidden(rule.forbidden);
   if (rule.wait) throw badRequest(rule.wait);
 
-  // Manual mail actions apply only to a live bill — never dun members of a
+  // Manual mail actions apply only to a live bill: never dun members of a
   // bill that is still pending approval or was rejected.
   if (bill.status !== 'OPEN') {
     return { success: false, message: `Bill #${billId} không ở trạng thái OPEN.` };
   }
 
-  const { notifyBill, remindBill } = await import('./notify');
+  // Plan BM: each action puts its mails in the bill's queue; the screen then sends them in rounds
+  // (sendBillMail) and shows the progress, and the 5-minute job sends whatever is left.
+  const mail = await import('./bill-mail');
 
   if (action === 'NOTIFY_NEW') {
-    // Once: a second press, or a retried request, never mails everyone twice.
-    const key = `billmail:new:${billId}`;
-    if (await env.CACHE.get(key)) return { success: false, message: `Thông báo của Bill #${billId} đã được gửi.` };
-    await env.CACHE.put(key, '1', { expirationTtl: 86_400 });
-    const r = await notifyBill(env, billId);
+    // A screen from before Plan BM, right after creating: the notice was queued with the bill; send a round.
+    const r = await mail.drainBillMails(env, { billId, limit: 20 });
     return {
-      success: r.failed === 0,
-      message: r.failed === 0 ? `Đã gửi mail thông báo Bill #${billId} cho ${r.sent} người.` : `Bill #${billId}: đã gửi ${r.sent} mail, ${r.failed} mail lỗi.`,
+      success: r.failed === 0 && !r.paused,
+      message: r.failed === 0 ? `Đang gửi mail thông báo Bill #${billId}: đã gửi ${r.sent} mail.` : `Bill #${billId}: đã gửi ${r.sent} mail, ${r.failed} mail lỗi.`,
     };
   }
 
   if (action === 'RESEND_ALL') {
-    const r = await notifyBill(env, billId);
-    await logEvent(env.DB, 'INFO', 'RESEND_ALL', `#${billId} sent=${r.sent} failed=${r.failed}`, actor.fullName);
-    return { success: true, message: `Đã gửi lại ${r.sent} email cho Bill #${billId}.` };
+    const queued = await mail.queueNotice(env, billId);
+    await logEvent(env.DB, 'INFO', 'RESEND_ALL', `#${billId} queued=${queued}`, actor.fullName);
+    if (queued === 0) return { success: true, message: 'Không còn ai chưa trả để gửi.', queued };
+    return { success: true, message: `Đã xếp ${queued} mail thông báo Bill #${billId} để gửi.`, queued };
   }
 
   if (action === 'REMIND_UNPAID') {
-    // A manual reminder ignores MAX_REMINDERS (an admin is deciding) but still
-    // increments the counter, so the audit trail stays truthful.
-    const r = await remindBill(env, billId, { respectMaxReminders: false });
-    await logEvent(env.DB, 'INFO', 'MANUAL_REMIND', `#${billId} sent=${r.sent} failed=${r.failed}`, actor.fullName);
-    const due = r.sent + r.failed;
-    if (due === 0) return { success: true, message: 'Chưa có ai quá hạn để nhắc.' };
-    // In-app reminders reach everyone due whatever happened to the mail (notify.ts).
-    return {
-      success: r.failed === 0,
-      message: r.failed === 0 ? `Đã nhắc ${due} người qua email và trong app.` : `Đã nhắc ${due} người trong app; email gửi được ${r.sent}, lỗi ${r.failed}.`,
-    };
+    // A manual reminder ignores MAX_REMINDERS (someone is deciding) but still counts, so the trail stays truthful.
+    const queued = await mail.queueReminder(env, billId, { respectMaxReminders: false });
+    await logEvent(env.DB, 'INFO', 'MANUAL_REMIND', `#${billId} queued=${queued}`, actor.fullName);
+    if (queued === 0) return { success: true, message: 'Chưa có ai quá hạn để nhắc.', queued };
+    return { success: true, message: `Đã nhắc ${queued} người trong app; mail nhắc đang được gửi.`, queued };
+  }
+
+  if (action === 'RETRY_FAILED') {
+    const queued = await mail.requeueFailed(env, billId);
+    await logEvent(env.DB, 'INFO', 'RETRY_BILL_MAIL', `#${billId} queued=${queued}`, actor.fullName);
+    if (queued === 0) return { success: true, message: 'Không có mail lỗi nào để gửi lại.', queued };
+    return { success: true, message: `Đã xếp lại ${queued} mail lỗi để gửi.`, queued };
   }
 
   return { success: false, message: 'Unknown Action' };

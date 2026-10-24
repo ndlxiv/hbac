@@ -13,6 +13,7 @@ export type NotificationKind =
   | 'BILL_REJECTED'
   | 'BILL_CHANGED'
   | 'BILL_CANCELLED'
+  | 'BILL_MAIL_FAILED'
   | 'PAYMENT_CLAIMED'
   | 'PAYMENT_APPROVED'
   | 'PAYMENT_REJECTED'

@@ -1,3 +1,4 @@
+import { billMailStatus } from './bill-mail';
 import type { BillDetail, BillSplitDetail, Me, UpdateBillInput } from '@hbac/contract';
 import { vnDate, vnIso } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
@@ -145,13 +146,16 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
   const mayEdit = isCreator || approver;
   const perms = permissions(bill, splits);
 
-  const [names, attachments] = await Promise.all([
+  // The bill's mail (Plan BM): its creator, its payer and approvers see who got it.
+  const seesMail = isCreator || isPayer || approver;
+  const [names, attachments, mail] = await Promise.all([
     env.DB.prepare(`
       SELECT p.full_name AS payer, c.full_name AS creator, r.full_name AS reimbursed_by_name, ${TAG_COLUMNS}
       FROM bills b JOIN members p ON p.id = b.paid_by_member_id JOIN members c ON c.id = b.created_by
       LEFT JOIN members r ON r.id = b.reimbursed_by ${TAG_JOINS}
       WHERE b.id = ?`).bind(billId).first<TagRow & { payer: string; creator: string; reimbursed_by_name: string | null }>(),
     listAttachments(env, billId),
+    seesMail && bill.kind === 'split' ? billMailStatus(env, billId) : Promise.resolve(null),
   ]);
 
   const detail: BillDetail = {
@@ -163,6 +167,8 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
     ...(bill.reimbursed_at ? { reimbursedAt: vnIso(bill.reimbursed_at), reimbursedByName: names?.reimbursed_by_name ?? '' } : {}),
     canMarkReimbursed: approver && bill.kind === 'reimburse' && bill.status === 'OPEN' && !ownReimbursementProblem(actor, bill),
     ...mailFlags(actor, bill, approver),
+    ...(mail && mail.length > 0 ? { mail } : {}),
+    canRetryMail: seesMail && bill.status === 'OPEN' && Boolean(mail?.some((r) => r.failed > 0)),
     description: bill.description,
     total: bill.total_amount,
     date: bill.bill_date,
