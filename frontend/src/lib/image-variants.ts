@@ -40,3 +40,15 @@ export function dropVariants(img: HTMLImageElement, original: string): void {
   img.removeAttribute('sizes');
   img.src = original;
 }
+
+/**
+ * srcset of exactly these copies, with no larger step and no copy at the
+ * original's width: for a small picture whose largest useful copy is known (a
+ * news card is at most ~415 px wide, so 800 px covers it at 2x). A phone at 3x
+ * otherwise took the 1280 copy, twice the bytes, for a card 358 px wide. Undefined
+ * for an outside picture.
+ */
+export function srcSetUpTo(url: string, widths: readonly number[]): string | undefined {
+  if (!own(url)) return undefined;
+  return [...new Set(widths)].sort((a, b) => a - b).map((w) => `${resized(url, w)} ${w}w`).join(', ');
+}

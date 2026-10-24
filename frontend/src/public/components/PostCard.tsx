@@ -1,7 +1,8 @@
 import { POST_CATEGORY_LABELS, type PublicPost } from '@hbac/contract';
 import { CalendarDays } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { dropVariants, srcSetFor } from '../../lib/image-variants';
+import { dropVariants, srcSetUpTo } from '../../lib/image-variants';
 
 const CATEGORY_CLS: Record<string, string> = {
   'tin-tuc': 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
@@ -25,27 +26,8 @@ export function PostCard({ post, priority = false, heading: Heading = 'h3' }: { 
       className="group flex flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-[box-shadow,transform] duration-200 hover:-translate-y-1 hover:shadow-md active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:border-navy-700 dark:bg-navy-800"
     >
       <div className="aspect-[16/9] overflow-hidden bg-slate-100 dark:bg-navy-900">
-        {post.coverUrl ? (
-          <img
-            src={post.coverUrl}
-            // Plan AE 2.2: a copy the size of the card, the original only on wide screens.
-            srcSet={srcSetFor(post.coverUrl, [480, 800])}
-            sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw"
-            onError={(e) => dropVariants(e.currentTarget, post.coverUrl!)}
-            alt=""
-            width={640}
-            height={360}
-            loading={priority ? 'eager' : 'lazy'}
-            fetchPriority={priority ? 'high' : 'auto'}
-            decoding="async"
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-          />
-        ) : (
-          // No cover: a branded placeholder rather than a broken image icon.
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-navy-800 to-brand-700">
-            <img src="/logo/ava-white.webp" alt="" width={48} height={48} loading="lazy" decoding="async" className="h-12 w-12 rounded-full opacity-70" />
-          </div>
-        )}
+        {/* Keyed on the address so a new cover (the editor's preview) starts from loading again. */}
+        {post.coverUrl ? <Cover key={post.coverUrl} url={post.coverUrl} priority={priority} /> : <NoCover />}
       </div>
 
       <div className="flex flex-1 flex-col p-5">
@@ -72,5 +54,57 @@ export function PostCard({ post, priority = false, heading: Heading = 'h3' }: { 
         )}
       </div>
     </Link>
+  );
+}
+
+/**
+ * The width a card's cover is shown at: one column, two from sm, three from lg
+ * (at most 414 px, the 1280 px grid less its gaps). Rounded up; with only 480 and
+ * 800 px copies a closer figure would pick the same one at every width.
+ */
+const CARD_COVER_SIZES = '(min-width: 1024px) 414px, (min-width: 640px) 50vw, 100vw';
+
+/** The copies a card offers: 800 px covers the widest card (414 px) at 2x. */
+const CARD_COVER_WIDTHS = [480, 800] as const;
+
+/**
+ * A card's cover. The box keeps its 16:9 size and grey from the first frame, so
+ * nothing moves when the picture arrives; it fades in (opacity only, none under
+ * reduced motion) instead of appearing line by line. If the copies fail the
+ * original is tried, and if that fails too the card shows the club's
+ * placeholder, never a broken picture.
+ */
+function Cover({ url, priority }: { url: string; priority: boolean }) {
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (failed) return <NoCover />;
+  return (
+    <img
+      src={url}
+      srcSet={srcSetUpTo(url, CARD_COVER_WIDTHS)}
+      sizes={CARD_COVER_SIZES}
+      // Already in the cache: the load event may have passed before React listened.
+      ref={(img) => void (img?.complete && img.naturalWidth && setLoaded(true))}
+      onLoad={() => setLoaded(true)}
+      // First failure: the copies (transformations off), so the original is tried; then the placeholder.
+      onError={(e) => (e.currentTarget.getAttribute('srcset') ? dropVariants(e.currentTarget, url) : setFailed(true))}
+      alt=""
+      width={640}
+      height={360}
+      loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : 'auto'}
+      decoding="async"
+      // A priority cover is the page's largest paint: shown as it arrives, no fade to wait for.
+      className={`h-full w-full object-cover transition duration-300 group-hover:scale-[1.03] motion-reduce:transition-none ${loaded || priority ? '' : 'opacity-0'}`}
+    />
+  );
+}
+
+/** No cover, or none that loads: a branded placeholder rather than a broken image icon. */
+function NoCover() {
+  return (
+    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-navy-800 to-brand-700">
+      <img src="/logo/ava-white.webp" alt="" width={48} height={48} loading="lazy" decoding="async" className="h-12 w-12 rounded-full opacity-70" />
+    </div>
   );
 }
