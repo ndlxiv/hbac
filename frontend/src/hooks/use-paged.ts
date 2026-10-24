@@ -37,26 +37,25 @@ export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; row
   const win = pageWindow(items.length, parsePage(params.get(keys.page)), per);
 
   // The tallest page seen at this size, kept as the list's least height: rows that differ in height
-  // (a badge that wraps, a longer note) must not pull the bar up on a shorter page. Starts again with
-  // new rows per page, new filters or a new width, where the rows wrap differently.
+  // (a badge that wraps, a longer note) must not pull the bar up on a shorter page. Always the rows'
+  // own height, measured without the height held (24/10/2026: measuring the list with its least height
+  // on kept a full page's estimate for good, and a gap under the last row). Measured before the first
+  // paint; starts again with new rows per page, new filters or a new width, where the rows wrap differently.
   const [tallest, setTallest] = useState(0);
   const multi = win.pages > 1;
   useLayoutEffect(() => {
     setTallest(0);
     const el = listRef.current;
     if (!multi || !el) return;
+    setTallest(naturalHeight(el));
     let width = window.innerWidth;
     const ro = new ResizeObserver(() => {
       if (window.innerWidth !== width) {
         width = window.innerWidth;
-        const held = el.style.minHeight;
-        el.style.minHeight = '';
-        const natural = el.offsetHeight;
-        el.style.minHeight = held;
-        setTallest(natural);
+        setTallest(naturalHeight(el));
         return;
       }
-      setTallest((h) => Math.max(h, el.offsetHeight));
+      setTallest((h) => Math.max(h, naturalHeight(el)));
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -110,9 +109,18 @@ export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; row
     setPage,
     setSize,
     listRef: listRef as React.MutableRefObject<never>,
-    /** A full page's height, or the tallest page seen, while there is more than one page: the bar under the list stays put. */
-    minHeight: multi ? Math.max(per * rowEstimate, tallest) : undefined,
+    /** The tallest page seen (a full page's estimate until the first is measured), while there is more than one page: the bar under the list stays put. */
+    minHeight: multi ? tallest || per * rowEstimate : undefined,
   };
+}
+
+/** A list's own height, without the least height it is being held at. */
+export function naturalHeight(el: HTMLElement): number {
+  const held = el.style.minHeight;
+  el.style.minHeight = '';
+  const h = el.offsetHeight;
+  el.style.minHeight = held;
+  return h;
 }
 
 export type Paged = Omit<ReturnType<typeof usePaged>, 'rows'>;

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { naturalHeight } from './use-paged';
 
 /**
  * The tallest a paged list has been at this size (Plan BK), kept as its least height, so the bar
@@ -15,19 +16,17 @@ export function useTallest(active: boolean, key: string) {
     setHeight(0);
     const el = ref.current;
     if (!active || !el) return;
+    // The rows' own height, never the height being held (24/10/2026: measured with it on, an estimate
+    // laid over it stayed for good and left a gap under the last row).
+    setHeight(naturalHeight(el));
     let width = window.innerWidth;
     const ro = new ResizeObserver(() => {
       if (window.innerWidth !== width) {
         width = window.innerWidth;
-        // The rows' own height at the new width, without the height held for the old one.
-        const held = el.style.minHeight;
-        el.style.minHeight = '';
-        const natural = el.offsetHeight;
-        el.style.minHeight = held;
-        setHeight(natural);
+        setHeight(naturalHeight(el));
         return;
       }
-      setHeight((h) => Math.max(h, el.offsetHeight));
+      setHeight((h) => Math.max(h, naturalHeight(el)));
     });
     ro.observe(el);
     return () => ro.disconnect();

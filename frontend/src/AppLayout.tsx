@@ -300,8 +300,11 @@ export function AppLayout() {
         </header>
 
         {/* The scrollbar's room is kept from the start: content arriving and making the page scroll
-            no longer pushes everything sideways (CLS 0.1–0.15 on several screens, 17/10/2026). */}
-        <main id="main" ref={mainRef} tabIndex={-1} className={`flex-1 overflow-y-auto [scrollbar-gutter:stable] focus:outline-none ${actionScreen ? '' : 'pb-28 md:pb-10'}`}>
+            no longer pushes everything sideways (CLS 0.1–0.15 on several screens, 17/10/2026).
+            `relative`: anything absolutely placed inside (a screen reader's hidden line) stays in this
+            scrolling box; without it, one deep in a list made the whole page taller and Safari scrolled
+            the frame up, showing bare background under it (24/10/2026). */}
+        <main id="main" ref={mainRef} tabIndex={-1} className={`relative flex-1 overflow-y-auto [scrollbar-gutter:stable] focus:outline-none ${actionScreen ? '' : 'pb-28 md:pb-10'}`}>
           {/* key on the path so the fade replays on navigation. */}
           <div key={location.pathname} className={`tab-fade mx-auto w-full px-4 py-4 md:py-6 ${fullWidth ? 'md:px-6' : 'max-w-screen-2xl md:px-8'}`}>
             <PageTitleContext.Provider value={activeLabel}>
