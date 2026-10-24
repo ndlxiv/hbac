@@ -8,7 +8,6 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
 import { useToast } from '../contexts/toast';
-import { nextStep, outcomeNote, progressNote, roundOf } from '../lib/bill-mail-progress';
 import { qk } from './keys';
 import { readCachedAppData, writeCachedAppData } from '../lib/app-data-cache';
 import { every } from '../lib/jitter';
@@ -550,7 +549,10 @@ export function useBillMailSender() {
     async (billId: number, kind: BillMailKind) => {
       if (sendingMail.has(billId)) return;
       sendingMail.add(billId);
-      const note = toast.loading(progressNote(billId, kind, undefined).message, 0);
+      const note = toast.loading(`Đang gửi mail Bill #${billId}`, 0);
+      // Loaded when mail is sent, not with the app's first screen (the entry budget).
+      const { nextStep, outcomeNote, progressNote, roundOf } = await import('../lib/bill-mail-progress');
+      toast.update(note, { type: 'loading', ...progressNote(billId, kind, undefined) });
       let before: BillMailRound | undefined;
       let idle = 0;
       try {

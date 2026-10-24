@@ -20,9 +20,10 @@ export const BUDGETS = {
   // 01/10/2026, the task board's wide-screen layout and projects.create; 141 since 17/10/2026,
   // the accessibility pass (dialog focus, contrast colours); 143 since 17/10/2026, the redesign's
   // layouts, whose Tailwind classes land in the one CSS file every page loads (docs/performance.md);
+  // 145 since 24/10/2026: the live bill signal, the toast's progress bar (Plan BM) and the landing's news cards.
   // 144 since 18/10/2026: "Theo máy" in the theme and opening the account dialog from any screen
   // (Plan BI, +0.6 KB; the dialog itself is its own chunk).
-  entryGzipKB: 144,
+  entryGzipKB: 145,
   /** gzip KB of any single lazy chunk, except the ones listed below. */
   chunkGzipKB: 40,
   /** Lazy chunks allowed to be big, with their own ceiling (gzip KB). */

@@ -99,6 +99,11 @@ nữa, nên chừa 2 KB thay vì nâng từng lần; đợt nào vượt thì xe
 menu ảnh đại diện ở mọi màn. Chính hộp là một phần tải riêng (6,3 KB), chỉ tải khi mở. Trước đó đã
 bỏ bảng mục cài đặt khỏi trang đầu (bảng đường dẫn chỉ giữ danh sách quyền).
 
+24/10/2026: nâng từ 144 lên 145 KB (Plan BM và trang chủ). Trang đầu 144,2 KB: kênh trực tiếp nhận
+tín hiệu bill và đọc lại số liệu tiền khi quay về tab, thông báo nổi có thanh tiến trình (gửi mail
+bill), thẻ bài viết mới (ảnh mờ dần, ảnh dự phòng). Phần tính tiến trình gửi mail và phần Mail trên
+bill tải riêng, chỉ khi dùng.
+
 ## Quy tắc khi thêm tính năng
 
 - Màn mới của khu thành viên: thêm loader vào `lazy-pages.ts`, không import tĩnh
