@@ -8,6 +8,19 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-10-24: The home page's news section shows one row of the newest, then "Xem thêm"
+
+Asked by the user: the covers of the home page's news loaded slowly. The section now shows
+one full row at each width, two cards on a phone and a tablet, three from lg
+(`public/sections/latest-news.ts`), never a card left alone on a last row; the server still
+sends the three newest (`LATEST_NEWS_LIMIT`, the filter seo.ts writes into the HTML), and the
+card a width does not show is hidden with CSS, so its lazy cover is never fetched. A centred
+"Xem thêm" under the cards goes to /news, always shown (the full list is more than these
+cards: every article, by category), and replaces the "Tất cả bài viết" link beside the title.
+A card's cover offers only 480 and 800 px copies (`srcSetUpTo`): a phone at 3x took the 1280
+copy for a 358 px card. Covers fade in once loaded and fall back to the club's placeholder if
+neither copy nor original loads.
+
 ## 2026-10-19: Rows per page are a fixed number for the window's size, not measured (Plan BL)
 
 Plan BK offered "Tự động" in the rows-per-page select and made it the default: the page
