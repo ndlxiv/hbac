@@ -233,12 +233,27 @@ a custom split offers "Chia nốt" for what is left (`fillRemainder`). The bill
 being written is kept for the tab's life (`bill-draft.ts`, sessionStorage per
 member, no receipts, gone once created).
 
-**Its email notice never holds the screen (17/10/2026).** Creating answers at once
-(`mailToSend` in the result); the screen then asks for the mail itself
-(`triggerBillAction` `NOTIFY_NEW`: the creator or an approver, within 15 minutes, once,
-guarded in KV) while a note in the corner says it is being sent, replaced by how it went.
-Sending after the answer (`waitUntil`) was not an option: it stops at 30 s, short for a
-large bill.
+**A bill's mail is a queue (Plan BM, 24/10/2026).** Bill #18's notice was lost when its creator's
+tab closed before asking for it. Now every mail about a bill is a row of `bill_mails` (migration
+0038), one per member and kind (`notice`, `remind`), written with the bill (`queueNoticeStatement`
+in the splits' batch), the approval, Gửi lại thông báo, a reminder or Gửi lại cho người lỗi. The
+screen that queued it sends it in rounds (`sendBillMail`, 8 a round) and shows the progress in one
+note in the corner (`useBillMailSender`, the dialog closes at once); the 5-minute job sends rows a
+screen left for over a minute and retries a failure after 5 minutes, 3 tries in all
+(`drainBillMails`, `domain/bill-mail.ts`). Each row is claimed by one `UPDATE … RETURNING`, so
+nobody gets one twice; a quota answer puts the run back and holds every queue an hour
+(`MAIL_PAUSE_KEY`); a share paid before its turn is skipped. The bill shows its mail to its
+creator, payer and approvers (sent, sending, failed with the reason in plain words, skipped), Bill
+tôi tạo marks failed mail, and a mail failing for good tells the creator in the app
+(`BILL_MAIL_FAILED`). "Nhắc N người chưa trả" reminds those N; the daily job only the overdue.
+
+**Every write on a bill reaches the open screens at once (Plan BM).** After any non-GET under
+`/bills` the router pushes `{ kind: 'bill', billId, what }` over the live channel
+(`live/bill-push.ts`) to the bill's creator, payer and members, approvers and the readers of the
+club's money (the actor's other tabs too); each screen reads again what it shows
+(`billStale`, `MONEY_KEYS` in `lib/live-notify.ts`: one's debts and bills, Duyệt, Thống kê). The
+money is also read again when the channel comes back and when the tab is looked at after 30 s, so
+two people never see two figures because one has not pressed F5.
 
 A bill's date must be a real calendar day and its description at most 500
 characters (`sanitizeBillBasics`); a member's own bank number is digits (or
