@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan BM:** Mail báo bill mới không còn phụ thuộc vào tab của người tạo, và màn Cá nhân, Duyệt tự đọc lại khoản tiền khi điện thoại thức dậy (lỗi báo 24/10/2026 ở bill #18, ĐÃ DUYỆT 24/10 kèm: gửi đủ đúng mọi người, bấm gửi là đóng hộp và hiện tiến trình, bill hiện kết quả gửi, mọi thao tác trên bill đồng bộ tức thì không cần F5; nhánh `fix/bill-notice`)
+- **Plan BM:** Mail báo bill mới không còn phụ thuộc vào tab của người tạo, và màn Cá nhân, Duyệt tự đọc lại khoản tiền khi điện thoại thức dậy (lỗi báo 24/10/2026 ở bill #18, ĐÃ DUYỆT 24/10 kèm: gửi đủ đúng mọi người, bấm gửi là đóng hộp và hiện tiến trình, bill hiện kết quả gửi, mọi thao tác trên bill đồng bộ tức thì không cần F5; nhánh `fix/bill-notice`; ĐÃ LÀM, lên production 24/10/2026)
 - **Plan BN:** Chọn nhiều kiểu Claude (quản lý đoạn chat): bấm Chọn, tick từng dòng, thanh thao tác hiện khi đã chọn (yêu cầu 24/10/2026, CHỜ DUYỆT)
 - **Plan BL:** Bỏ lựa chọn "Tự động" ở ô Số dòng của mọi danh sách có phân trang; chỉ còn 10, 20, 50, 100 (yêu cầu 19/10/2026, ĐÃ LÀM theo bảng đề xuất, nhánh `feat/drop-auto-rows`; chi tiết ở mục "Plan BL" ngay dưới)
 - **Plan BK:** Phân trang và chọn số dòng mỗi trang, một kiểu cho mọi danh sách dài; mỗi trang giữ nguyên chiều cao để màn hình đứng yên khi lật trang, trên mọi khổ màn (yêu cầu 18/10/2026, ĐÃ DUYỆT: số dòng mặc định Tự động, hộp thư giữ Xem thêm; ĐÃ LÀM, nhánh `feat/pagination`, lên staging)
@@ -83,7 +83,7 @@ dùng được cho cả nhóm, Chọn tất cả, Huỷ. Esc hoặc Huỷ thì t
 
 # Plan BM: Mail bill và đồng bộ tức thì (ĐÃ DUYỆT 24/10/2026)
 
-> **Trạng thái:** ĐÃ DUYỆT, đang làm. Branch: `fix/bill-notice`.
+> **Trạng thái:** ĐÃ LÀM, lên production 24/10/2026 (version `2b9b187c`). Branch: `fix/bill-notice`.
 >
 > **Bổ sung khi duyệt:** mail phải đến đủ và đúng mọi người trên bill; bấm gửi thì đóng hộp ngay
 > và hiện tiến trình; hệ thống tự đảm bảo gửi đủ; xong hay lỗi thì bill hiện trạng thái cho người
