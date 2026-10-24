@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom';
 import { getApi } from '../api';
 import { useLiveSocket } from '../hooks/use-live-socket';
-import { popsUp, staleAfter } from '../lib/live-notify';
+import { MONEY_KEYS, billStale, popsUp, staleAfter, type StaleKey } from '../lib/live-notify';
 import { qk } from '../services/keys';
 import { setTasksLive, useTaskLiveHandlers } from '../services/queries';
 import { useAuth } from './auth';
@@ -46,7 +46,28 @@ export function LiveChannel({ children }: { children: ReactNode }) {
     void qc.invalidateQueries({ queryKey: qk.tasks, predicate: before }, { cancelRefetch: false });
     void qc.invalidateQueries({ queryKey: qk.pendingCounts, predicate: before });
     void qc.invalidateQueries({ queryKey: qk.notifications, predicate: before });
+    // The money too (Plan BM): a phone that slept with Cá nhân open missed the bills made meanwhile.
+    for (const k of MONEY_KEYS) void qc.invalidateQueries({ queryKey: k.key, predicate: before });
   }, [qc]);
+  const stale = useCallback((keys: readonly StaleKey[]) => {
+    for (const k of keys) void qc.invalidateQueries({ queryKey: k.key, exact: k.exact });
+  }, [qc]);
+
+  // Back on the tab after a while (Plan BM): the money on screen is read again, whatever became of
+  // the socket meanwhile (a phone's can die without a word). Only queries on screen send a request.
+  useEffect(() => {
+    if (!token) return;
+    let hiddenAt = 0;
+    const onVisible = () => {
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 30_000) {
+        stale(MONEY_KEYS);
+        void qc.invalidateQueries({ queryKey: qk.pendingCounts });
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [token, qc, stale]);
 
   const live = useLiveSocket(Boolean(token), {
     ticket: async () => {
@@ -54,6 +75,7 @@ export function LiveChannel({ children }: { children: ReactNode }) {
       return (await getApi().getLiveTicket()).ticket;
     },
     message: (m) => {
+      if (m.kind === 'bill') return stale(billStale(m));
       if (m.kind !== 'notification') return tasks.message(m);
       if (popsUp(m.notificationKind)) setPopups((list) => [...list, { ...m, id: nextId.current++ }].slice(-MAX_SHOWN));
       void qc.invalidateQueries({ queryKey: qk.pendingCounts });

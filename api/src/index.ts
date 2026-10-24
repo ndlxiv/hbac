@@ -17,6 +17,7 @@ import { hostRedirect, withHsts } from './host';
 import { verifyLiveTicket, verifyTasksTicket } from './lib/crypto';
 import { liveEnabled, liveStub } from './live/push';
 import { openTaskSocket, tasksLiveOn } from './live/task-push';
+import { MAIL_ONLY_WRITES, billOfWrite, pushBillChanged } from './live/bill-push';
 
 // The Durable Object class must be exported from the Worker's entry module.
 export { EventLive } from './live/event-live';
@@ -131,6 +132,12 @@ for (const name of ACTION_NAMES) {
     }
 
     const result = await (handlers[name as ActionName])(env, member, args);
+    // Every write on a bill reaches the open screens of the people it concerns at once (Plan BM),
+    // after the answer, never delaying or failing it.
+    if (spec.method !== 'GET' && spec.path.startsWith('/bills')) {
+      const billId = billOfWrite(name, args, result);
+      if (billId) deferOn(c, pushBillChanged(env, billId, MAIL_ONLY_WRITES.has(name) ? 'mail' : 'money'));
+    }
     return c.json({ success: true, data: result ?? null });
   };
 

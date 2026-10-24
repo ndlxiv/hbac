@@ -1,4 +1,4 @@
-import type { AppLiveMessage, LiveNotification } from '@hbac/contract';
+import type { AppLiveMessage, BillLiveMessage, LiveNotification } from '@hbac/contract';
 import { parseTaskLive } from './task-changes';
 
 /**
@@ -12,11 +12,17 @@ export function parseAppLive(data: unknown): AppLiveMessage | null {
   if (task) return task;
   if (typeof data !== 'string') return null;
   try {
-    const m = JSON.parse(data) as Partial<LiveNotification>;
-    if (m?.kind !== 'notification' || typeof m.title !== 'string' || typeof m.body !== 'string' || typeof m.notificationKind !== 'string') return null;
+    const m = JSON.parse(data) as Partial<LiveNotification> | Partial<BillLiveMessage>;
+    if (m?.kind === 'bill') {
+      const b = m as Partial<BillLiveMessage>;
+      if (!Number.isInteger(b.billId) || Number(b.billId) <= 0 || (b.what !== 'money' && b.what !== 'mail')) return null;
+      return { kind: 'bill', billId: Number(b.billId), what: b.what };
+    }
+    const n = m as Partial<LiveNotification>;
+    if (n?.kind !== 'notification' || typeof n.title !== 'string' || typeof n.body !== 'string' || typeof n.notificationKind !== 'string') return null;
     // An in-app path only, as in the inbox: never somewhere else.
-    const link = typeof m.link === 'string' && /^\/(?!\/)/.test(m.link) ? m.link : null;
-    return { kind: 'notification', notificationKind: m.notificationKind, title: m.title.slice(0, 200), body: m.body.slice(0, 500), link };
+    const link = typeof n.link === 'string' && /^\/(?!\/)/.test(n.link) ? n.link : null;
+    return { kind: 'notification', notificationKind: n.notificationKind, title: n.title.slice(0, 200), body: n.body.slice(0, 500), link };
   } catch {
     return null;
   }
@@ -50,4 +56,32 @@ export function staleAfter(kind: string): ReadonlyArray<readonly string[]> {
   if (/^(ROLE_|MEMBER_|GEN_)/.test(kind)) return [['me', 'profile'], ['app-data']];
   if (kind === 'ANNOUNCEMENT') return [['announcements']];
   return [];
+}
+
+/** A query key to read again, and whether only that exact key (a bill's detail, not its receipts' bytes). */
+export interface StaleKey {
+  key: readonly unknown[];
+  exact?: boolean;
+}
+
+/**
+ * Everything on screen that shows the club's money (Plan BM): one's own shares and bills, Duyệt,
+ * the statistics (Quỹ, the members' table, the overview), a member's standing. Read again when a
+ * bill moves, when the live channel comes back and when the tab is looked at again, so two people
+ * never see two figures because one of them has not pressed F5.
+ */
+export const MONEY_KEYS: readonly StaleKey[] = [
+  { key: ['me', 'debts'] },
+  { key: ['me', 'bills'] },
+  { key: ['approvals'] },
+  { key: ['dashboard'] },
+  { key: ['reports'] },
+  { key: ['activity'] },
+  { key: ['members', 'standing'] },
+];
+
+/** What a bill signal makes stale: its detail always; the money lists unless only its mail moved. */
+export function billStale(m: BillLiveMessage): StaleKey[] {
+  const detail: StaleKey = { key: ['bills', m.billId], exact: true };
+  return m.what === 'mail' ? [detail, { key: ['me', 'bills'] }] : [detail, ...MONEY_KEYS];
 }

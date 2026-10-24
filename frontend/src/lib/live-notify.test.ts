@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseAppLive, popsUp, staleAfter } from './live-notify';
+import { parseAppLive, popsUp, staleAfter, billStale, MONEY_KEYS } from './live-notify';
+import { qk } from '../services/keys';
 
 const note = (over: Record<string, unknown> = {}) => JSON.stringify({ kind: 'notification', notificationKind: 'TASK_ASSIGNED', title: 'Việc mới: Poster', body: 'An giao cho bạn.', link: '/tasks?task=3', ...over });
 
@@ -46,5 +47,30 @@ describe('which notifications pop up', () => {
       expect(popsUp(k)).toBe(true);
     }
     expect(popsUp('TASK_COMMENT')).toBe(false);
+  });
+});
+
+describe('a bill signal (Plan BM)', () => {
+  it('is read only with a bill number and a known kind', () => {
+    expect(parseAppLive(JSON.stringify({ kind: 'bill', billId: 18, what: 'money' }))).toEqual({ kind: 'bill', billId: 18, what: 'money' });
+    expect(parseAppLive(JSON.stringify({ kind: 'bill', billId: 18, what: 'mail' }))).toEqual({ kind: 'bill', billId: 18, what: 'mail' });
+    for (const bad of [{ kind: 'bill', billId: '18', what: 'money' }, { kind: 'bill', billId: 0, what: 'money' }, { kind: 'bill', billId: 18, what: 'all' }]) {
+      expect(parseAppLive(JSON.stringify(bad))).toBeNull();
+    }
+  });
+
+  it('reads the bill again, never its receipts, and every money list unless only its mail moved', () => {
+    const money = billStale({ kind: 'bill', billId: 18, what: 'money' });
+    expect(money[0]).toEqual({ key: ['bills', 18], exact: true });
+    expect(money.map((k) => k.key[0])).toEqual(expect.arrayContaining(['me', 'approvals', 'dashboard', 'reports', 'activity']));
+    const mail = billStale({ kind: 'bill', billId: 18, what: 'mail' });
+    expect(mail).toEqual([{ key: ['bills', 18], exact: true }, { key: ['me', 'bills'] }]);
+  });
+
+  it('covers every money screen the app reads', () => {
+    const keys = MONEY_KEYS.map((k) => JSON.stringify(k.key));
+    for (const k of [qk.myDebts, qk.myCreatedBills, qk.unsettled, qk.pendingBills, qk.pendingPayments('all'), qk.reimbursements, qk.dashboard, qk.unpaidDebts, qk.clubActivity('gen'), qk.memberStanding('4')]) {
+      expect(keys.some((p) => JSON.stringify(k).startsWith(p.slice(0, -1)))).toBe(true);
+    }
   });
 });

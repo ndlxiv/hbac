@@ -304,8 +304,20 @@ export interface LiveNotification {
   link: string | null;
 }
 
-/** Everything the member's live channel carries (Plan AM): board changes (current members only) and their own notifications. */
-export type AppLiveMessage = TaskLiveMessage | LiveNotification;
+/**
+ * A bill changed (Plan BM, 24/10/2026): only its number, sent to the people who read it (its
+ * creator, payer, members, approvers, those who read the club's money). Each screen reads again
+ * what it shows of it, so nobody waits for F5 or sees a figure another member no longer sees.
+ * `what`: 'money' (shares, payments, the bill itself), 'mail' (only its mail moved).
+ */
+export interface BillLiveMessage {
+  kind: 'bill';
+  billId: number;
+  what: 'money' | 'mail';
+}
+
+/** Everything the member's live channel carries (Plan AM): board changes (current members only), their own notifications, bill changes. */
+export type AppLiveMessage = TaskLiveMessage | LiveNotification | BillLiveMessage;
 /**
  * A status change. `from` is the column the caller saw the card in: if the
  * task has moved since, the change is refused instead of applied to a state
