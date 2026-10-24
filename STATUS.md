@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật: 19/10/2026. File này nói **hiện tại đang ở đâu** và **việc gì tiếp theo**.
+Cập nhật: 24/10/2026. File này nói **hiện tại đang ở đâu** và **việc gì tiếp theo**.
 Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các quyết định nằm ở
 [docs/decisions.md](docs/decisions.md).
 
@@ -11,12 +11,23 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | Site | https://hbac.io.vn (địa chỉ workers.dev tắt từ 28/09/2026; bật lại `workers_dev` nếu tên miền gặp sự cố) |
 | Repo | github.com/ndlxiv/hbac (private), deploy từ `main` |
 | Worker | `hbac` |
-| D1 | `hbac`, id `034adf7d-3b4d-4fc7-8c27-3167fcce6a86` (APAC), migration tới `0037` |
+| D1 | `hbac`, id `034adf7d-3b4d-4fc7-8c27-3167fcce6a86` (APAC), migration tới `0038` |
 | KV | `CACHE`, id `f55b12e2bb5c4d93a40c42aa1ea41321` |
 | R2 | `hbac-media` (ảnh bài viết) |
 | Cron | `0 * * * *` mỗi giờ; mỗi tác vụ chạy theo giờ đặt ở Thông báo → Tự động (giờ VN). Nhắc hạn task bật 09:00; nhắc nợ và báo chờ duyệt đang tắt |
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
 | Staging | https://staging.hbac.io.vn, Worker `hbac-staging`, D1 `hbac-staging` (74 thành viên chép từ prod ngày 29/09/2026, cùng một mật khẩu thử do anh đặt; không có bill), R2 `hbac-media-staging`, KV riêng. Cùng code, mọi mail về `MAIL_REDIRECT_TO` (đặt 28/09/2026 là hộp thư của tài khoản #1; còn thiếu mật khẩu SMTP ở Cài đặt → Email trên staging). Secret: `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `MAIL_REDIRECT_TO` |
+
+**Lên production 24/10/2026** (anh duyệt sau khi thử trên staging): nhánh `fix/bill-notice` tới `956c3fa`,
+version `2b9b187c`, cùng bản build với staging (`index-tqUPvvdI.js`). Gồm: Plan BM (mail bill thành hàng
+đợi, mỗi người một dòng, migration 0038 `bill_mails`; bấm gửi là đóng hộp và hiện tiến trình; tab đóng thì
+việc 5 phút gửi nốt, lỗi thử lại 3 lần; bill hiện ai đã nhận, ai lỗi; nhắc N người nhắc đúng N; mọi thao
+tác trên bill đồng bộ tức thì tới Cá nhân, Duyệt, chi tiết bill, Thống kê); tin tức trang chủ một hàng bài
+mỗi cỡ màn và nút Xem thêm, ảnh bìa nhẹ hơn; thanh phân trang bỏ dòng đếm bên trái; ngân sách trang đầu 145
+KB. Mốc Time Travel trước migration: `000020ef-00000000-0000510e-df4bd915ce57ad10ac357f2d1e0a8782`. Trước đó
+(19/10/2026, version `9727004b`): Plan BL, ô Số dòng chỉ còn 10, 20, 50, 100. Việc còn lại: bấm "Gửi lại thông
+báo" trên bill #18 (15 người chưa trả chưa nhận mail); Plan BN (chọn nhiều kiểu Claude) chờ duyệt; kế hoạch
+trực quan hoá Thống kê chưa viết.
 
 **Lên production 19/10/2026** (anh duyệt sau khi test toàn bộ trên staging): `main` tới `dd66815`, version
 `c7dffcc8`, cùng code với staging. Gồm: thanh bên mở mượt; màn đăng nhập có nút dừng/phát cá heo và chữ mới
