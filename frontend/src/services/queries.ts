@@ -1,11 +1,14 @@
 import type {
   ActivityPeriod, AnnouncementInput, AppData, AppNotification, Me, NotificationPage, PendingCounts, TaskHistoryPage, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
-  SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput,
+  SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput, BillDetail, BillMailKind, BillMailRound,
 } from '@hbac/contract';
+import { friendlyError } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { getApi } from '../api';
 import { useAuth } from '../contexts/auth';
+import { useToast } from '../contexts/toast';
+import { nextStep, outcomeNote, progressNote, roundOf } from '../lib/bill-mail-progress';
 import { qk } from './keys';
 import { readCachedAppData, writeCachedAppData } from '../lib/app-data-cache';
 import { every } from '../lib/jitter';
@@ -527,8 +530,55 @@ export function useBillAction() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: { billId: number; action: BillAction }) => api().triggerBillAction(v.billId, v.action),
-    onSuccess: (_r, v) => Promise.all([qc.invalidateQueries({ queryKey: qk.billDetail(v.billId) }), qc.invalidateQueries({ queryKey: qk.dashboard })]),
+    onSuccess: (_r, v) => Promise.all([qc.invalidateQueries({ queryKey: qk.billDetail(v.billId), exact: true }), qc.invalidateQueries({ queryKey: qk.dashboard })]),
   });
+}
+
+/** Bills whose mail this tab is sending now: a second press joins the first instead of racing it. */
+const sendingMail = new Set<number>();
+
+/**
+ * Sends a bill's queued mail in rounds and shows how far it has got in one note in the corner
+ * (Plan BM). It runs on its own, whatever the screen that started it does next (a dialog closed, a
+ * form reset); if the tab goes away, the 5-minute job sends the rest. The note ends with how it
+ * went, and the bill itself shows who got it.
+ */
+export function useBillMailSender() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  return useCallback(
+    async (billId: number, kind: BillMailKind) => {
+      if (sendingMail.has(billId)) return;
+      sendingMail.add(billId);
+      const note = toast.loading(progressNote(billId, kind, undefined).message, 0);
+      let before: BillMailRound | undefined;
+      let idle = 0;
+      try {
+        for (;;) {
+          const rounds = await api().sendBillMail(billId);
+          const r = roundOf(rounds, kind);
+          qc.setQueryData<BillDetail>(qk.billDetail(billId), (d) => (d ? { ...d, mail: rounds } : d));
+          const step = nextStep(r, before, idle);
+          if (step !== 'again') {
+            toast.update(note, outcomeNote(billId, kind, r, step));
+            break;
+          }
+          idle = before && r && r.sent + r.failed + r.skipped === before.sent + before.failed + before.skipped ? idle + 1 : 0;
+          before = r;
+          toast.update(note, { type: 'loading', ...progressNote(billId, kind, r) });
+          // Rows another run holds come back to the queue after a while: no hurry for them.
+          if (idle > 0) await new Promise((done) => setTimeout(done, 3000));
+        }
+      } catch (e) {
+        toast.update(note, { type: 'error', message: `Chưa gửi xong mail Bill #${billId}: ${friendlyError(e)}\nHệ thống tự gửi phần còn lại trong vài phút.` });
+      } finally {
+        sendingMail.delete(billId);
+        void qc.invalidateQueries({ queryKey: qk.billDetail(billId), exact: true });
+        void qc.invalidateQueries({ queryKey: qk.myCreatedBills });
+      }
+    },
+    [qc, toast],
+  );
 }
 
 /** Each member's outstanding total (reports.view), fetched when the report is opened. */

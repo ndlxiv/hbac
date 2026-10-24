@@ -1,11 +1,12 @@
-import { friendlyError, type BillAction, type PaidStatus } from '@hbac/contract';
+import { friendlyError, type BillAction, type BillMailKind, type BillMailRound, type PaidStatus } from '@hbac/contract';
 import { AlertTriangle, Ban, Bell, HandCoins, Loader2, Lock, Mail, Pencil, Save, Tag, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useAppData, useAvatarOf, useBillAction, useBillDetail, useCancelBill, useMarkReimbursed, useUpdateBill } from '../../services/queries';
+import { useAppData, useAvatarOf, useBillAction, useBillDetail, useBillMailSender, useCancelBill, useMarkReimbursed, useUpdateBill } from '../../services/queries';
+import { BillMailPanel } from './BillMailPanel';
 import { BillReceipts } from './Receipts';
 import * as ui from '../../components/ui/styles';
 import { Avatar } from '../../components/ui/Avatar';
@@ -37,6 +38,9 @@ const FIELD = ui.field;
 
 const money = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 
+/** Which round a retry sends: the one with failures, the notice first. */
+const retryKind = (rounds: BillMailRound[] | undefined): BillMailKind => (rounds?.find((r) => r.kind === 'notice' && r.failed > 0) ? 'notice' : rounds?.some((r) => r.kind === 'remind' && r.failed > 0) ? 'remind' : 'notice');
+
 export function BillDetailModal({ billId, onClose }: { billId: number; onClose: () => void }) {
   const dialogRef = useModal<HTMLDivElement>(onClose);
   const { data: bill, isPending } = useBillDetail(billId);
@@ -49,14 +53,23 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   const toast = useToast();
   const confirm = useConfirm();
   const mail = useBillAction();
+  const sendRounds = useBillMailSender();
+  /**
+   * Mail by hand (Plan BM): the server queues the round, the dialog closes at once, and the note in
+   * the corner shows the progress and then how it went; the bill shows who got it.
+   */
   const sendMail = async (action: BillAction) => {
     if (!bill) return;
-    const text = action === 'REMIND_UNPAID' ? `Gửi email nhắc những người chưa trả Bill #${bill.billId}?` : `Gửi lại email thông báo Bill #${bill.billId} cho mọi người trên bill?`;
-    if (!(await confirm(text, { title: action === 'REMIND_UNPAID' ? 'Nhắc nợ' : 'Gửi lại thông báo', confirmText: 'Gửi' }))) return;
+    if (action !== 'RETRY_FAILED') {
+      const text = action === 'REMIND_UNPAID' ? `Gửi email nhắc những người chưa trả Bill #${bill.billId}?` : `Gửi lại email thông báo Bill #${bill.billId} cho mọi người còn chưa trả?`;
+      if (!(await confirm(text, { title: action === 'REMIND_UNPAID' ? 'Nhắc nợ' : 'Gửi lại thông báo', confirmText: 'Gửi' }))) return;
+    }
     try {
       const r = await mail.mutateAsync({ billId: bill.billId, action });
-      if (r.success) toast.success(r.message);
-      else toast.error(r.message);
+      if (!r.success) return void toast.error(r.message);
+      if (!r.queued) return void toast.info(r.message);
+      onClose();
+      void sendRounds(bill.billId, action === 'REMIND_UNPAID' ? 'remind' : action === 'RESEND_ALL' ? 'notice' : retryKind(bill.mail));
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
@@ -360,6 +373,15 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                 </table>
               </div>
               </>
+              )}
+
+              {bill.mail && bill.mail.length > 0 && (
+                <BillMailPanel
+                  rounds={bill.mail}
+                  canRetry={bill.canRetryMail}
+                  retrying={mail.isPending && mail.variables?.action === 'RETRY_FAILED'}
+                  onRetry={() => void sendMail('RETRY_FAILED')}
+                />
               )}
 
               <div className="mt-4">

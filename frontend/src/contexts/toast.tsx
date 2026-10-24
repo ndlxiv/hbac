@@ -9,6 +9,8 @@ interface Toast {
   id: number;
   type: ToastType;
   message: string;
+  /** How far work going on has got, 0 to 1: drawn as a bar under the message. */
+  progress?: number;
 }
 
 export interface ToastApi {
@@ -16,7 +18,12 @@ export interface ToastApi {
   error: (message: string, durationMs?: number) => number;
   info: (message: string, durationMs?: number) => number;
   /** Work going on in the background (a mail being sent): stays until dismissed. */
-  loading: (message: string) => number;
+  loading: (message: string, progress?: number) => number;
+  /**
+   * Changes a toast in place (Plan BM): a mail being sent says how far it has got, then how it went,
+   * in the same box, without one note leaving and another arriving. A finished one closes by itself.
+   */
+  update: (id: number, next: { type: ToastType; message: string; progress?: number }, durationMs?: number) => void;
   dismiss: (id: number) => void;
 }
 
@@ -45,9 +52,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const push = useCallback(
-    (type: ToastType, message: string, durationMs?: number) => {
+    (type: ToastType, message: string, durationMs?: number, progress?: number) => {
       const id = ++idRef.current;
-      setToasts((ts) => [...ts, { id, type, message }]);
+      setToasts((ts) => [...ts, { id, type, message, ...(progress === undefined ? {} : { progress }) }]);
       // An error stays long enough to be read and acted on (WCAG 2.2.1); it can be closed sooner.
       durationMs ??= type === 'error' ? 10_000 : type === 'loading' ? 0 : 4_000;
       if (durationMs) setTimeout(() => remove(id), durationMs);
@@ -61,7 +68,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       success: (m, d) => push('success', m, d),
       error: (m, d) => push('error', m, d),
       info: (m, d) => push('info', m, d),
-      loading: (m) => push('loading', m, 0),
+      loading: (m, p) => push('loading', m, 0, p),
+      update: (id, next, durationMs) => {
+        setToasts((ts) => ts.map((t) => (t.id === id ? { id, ...next } : t)));
+        durationMs ??= next.type === 'error' ? 10_000 : next.type === 'loading' ? 0 : 4_000;
+        if (durationMs) setTimeout(() => remove(id), durationMs);
+      },
       dismiss: remove,
     }),
     [push, remove],
@@ -87,6 +99,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold leading-snug text-slate-800 dark:text-slate-100">{t.message.split('\n')[0]}</p>
                 {t.message.includes('\n') && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{t.message.slice(t.message.indexOf('\n') + 1)}</p>}
+                {t.type === 'loading' && t.progress !== undefined && (
+                  <div
+                    role="progressbar"
+                    aria-label={t.message.split('\n')[0]}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(t.progress * 100)}
+                    className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700"
+                  >
+                    <div className="h-full rounded-full bg-brand-600 transition-[width] duration-300 motion-reduce:transition-none dark:bg-brand-400" style={{ width: `${Math.max(4, Math.round(t.progress * 100))}%` }} />
+                  </div>
+                )}
               </div>
               <button
                 onClick={() => remove(t.id)}

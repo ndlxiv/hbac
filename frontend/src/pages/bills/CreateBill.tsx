@@ -9,7 +9,7 @@ import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAccountDialog } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useAppData, useBillAction, useBillTags, useCreateBill, useUploadBillAttachment } from '../../services/queries';
+import { useAppData, useBillMailSender, useBillTags, useCreateBill, useUploadBillAttachment } from '../../services/queries';
 import { Avatar } from '../../components/ui/Avatar';
 import { equalNote, fillRemainder, formatVnd, pickerLists, shares, summary, teamPicks, toAmount, toggleTeam, type SplitMode } from './bill-form';
 import { clearDraft, hasContent, readDraft, sessionStore, writeDraft } from './bill-draft';
@@ -109,7 +109,7 @@ export function CreateBill() {
   const { data: appData } = useAppData();
   const { data: tags } = useBillTags();
   const createBillMut = useCreateBill();
-  const billAction = useBillAction();
+  const sendMail = useBillMailSender();
   const uploadMut = useUploadBillAttachment();
   const [params, setParams] = useSearchParams();
 
@@ -329,6 +329,10 @@ export function CreateBill() {
         eventId: tagKind === 'event' ? Number(tagId) : null,
         projectId: tagKind === 'project' ? Number(tagId) : null,
       });
+      toast.success(kind === 'reimburse' ? 'Đã gửi đề nghị hoàn ứng' : res?.status === 'PENDING_APPROVAL' ? 'Đã gửi bill, chờ duyệt' : 'Đã tạo bill');
+      // The mail was queued with the bill (Plan BM): sending starts at once, a note in the corner says
+      // how far it has got, and nothing waits for it. If the tab closes, the system sends the rest.
+      if (res.mailToSend) void sendMail(res.billId, 'notice');
       // Receipts go up once the bill exists; one that fails leaves the bill, and it can be added from the bill later.
       if (files.length) {
         setUploading(true);
@@ -340,26 +344,8 @@ export function CreateBill() {
           setUploading(false);
         }
       }
-      toast.success(kind === 'reimburse' ? 'Đã gửi đề nghị hoàn ứng' : res?.status === 'PENDING_APPROVAL' ? 'Đã gửi bill, chờ duyệt' : 'Đã tạo bill');
       reset();
       pushed.current = 0;
-      // The email notice goes after the bill is made (17/10/2026): the screen is free at once,
-      // a note in the corner says the mail is on its way, and how it went replaces it.
-      if (res.mailToSend) {
-        const billId = res.billId;
-        const note = toast.loading(`Đang gửi mail thông báo Bill #${billId}…`);
-        billAction.mutateAsync({ billId, action: 'NOTIFY_NEW' }).then(
-          (r) => {
-            toast.dismiss(note);
-            if (r.success) toast.success(r.message);
-            else toast.error(r.message);
-          },
-          (e) => {
-            toast.dismiss(note);
-            toast.error(`Chưa gửi được mail thông báo Bill #${billId}: ${friendlyError(e)}. Người duyệt có thể gửi lại từ bill.`);
-          },
-        );
-      }
       setParams({}, { replace: true });
       toTop();
     } catch (err) {

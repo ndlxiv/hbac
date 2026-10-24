@@ -1,5 +1,5 @@
 import { friendlyError, type BillStatus } from '@hbac/contract';
-import { Check, CheckCheck, CheckCircle, FileText, HandCoins, Loader2, MessageSquareWarning, Paperclip, Search, Tag, X, XCircle } from 'lucide-react';
+import { Check, CheckCheck, CheckCircle, FileText, HandCoins, Loader2, MailWarning, MessageSquareWarning, Paperclip, Search, Tag, X, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BillDetailModal } from '../bills/BillDetailModal';
@@ -8,7 +8,7 @@ import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import {
-  useAllPendingPayments, useApproveBill, useMyCreatedBills, usePendingBills, usePendingPayments,
+  useAllPendingPayments, useApproveBill, useBillMailSender, useMyCreatedBills, usePendingBills, usePendingPayments,
   useAvatarOf, useReimbursements, useRejectBill, useReviewPayment, useSettlePayment, useUnsettledShares,
 } from '../../services/queries';
 import { Avatar } from '../../components/ui/Avatar';
@@ -66,6 +66,7 @@ export function Approvals() {
   const createdBills = useMyCreatedBills();
 
   const approveBillMut = useApproveBill();
+  const sendMail = useBillMailSender();
   const rejectBillMut = useRejectBill();
   const reviewPaymentMut = useReviewPayment();
 
@@ -125,9 +126,15 @@ export function Approvals() {
     // Keyed per ACTION so the spinner lands on the button that was pressed.
     setBillBusy(billId + (approve ? ':a' : ':r'));
     try {
-      if (approve) await approveBillMut.mutateAsync(Number(billId));
-      else await rejectBillMut.mutateAsync({ billId: Number(billId), reason: reason ?? '' });
-      toast.success(approve ? 'Đã duyệt & gửi thông báo!' : 'Đã từ chối bill.');
+      if (approve) {
+        const res = await approveBillMut.mutateAsync(Number(billId));
+        toast.success(`Đã duyệt Bill #${billId}`);
+        // The notice to everyone owing was queued with the approval (Plan BM): its progress shows in the corner.
+        if (res.mailToSend) void sendMail(Number(billId), 'notice');
+      } else {
+        await rejectBillMut.mutateAsync({ billId: Number(billId), reason: reason ?? '' });
+        toast.success('Đã từ chối bill.');
+      }
     } catch (e) {
       if (!handleAuthError(e)) toast.error('Lỗi: ' + friendlyError(e));
     } finally {
@@ -519,6 +526,11 @@ export function Approvals() {
                 </span>
               </div>
 
+              {b.mailFailed ? (
+                <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                  <MailWarning size={14} aria-hidden className="shrink-0" /> Mail chưa đến {b.mailFailed} người. Mở bill để xem lý do và gửi lại.
+                </p>
+              ) : null}
               {b.rejectionReason && (
                 <div className="mt-2 flex items-start gap-2 rounded-xl border-l-4 border-rose-400 bg-rose-50 px-3 py-2 dark:border-rose-500/60 dark:bg-rose-500/10">
                   <MessageSquareWarning size={14} className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
