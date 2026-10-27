@@ -113,7 +113,7 @@ Màn Duyệt chỉ giữ việc phải xử lý và việc chờ người khác:
 **Menu "Thu/Chi" mở theo người dùng:**
 - Chưa tạo khoản nào và không có bản nháp: mở thẳng form tạo (như hôm nay, không thêm bước nào).
 - Đã có khoản: mở danh sách; góc phải có "Tạo khoản"; nếu có bản nháp thì một dòng trên cùng "Đang soạn dở, Tiếp tục".
-- Sau khi tạo xong, quay về danh sách với khoản mới ở đầu.
+- Sau khi tạo xong, hoặc lưu bản nháp (kể cả tạo nhanh từ nút "+"), luôn quay về danh sách với khoản mới (hoặc dòng nháp) ở đầu (anh chốt 27/10/2026).
 - Cựu thành viên (không tạo khoản mới được): chỉ thấy danh sách, không có nút tạo.
 
 **Khoản hoàn từ quỹ không còn là một tab.** Nó là khoản (`kind = reimburse`) hiển thị khác ở mọi nơi nó xuất hiện:
@@ -133,7 +133,7 @@ Quyền, dữ liệu, API, đường `?bill=` mở hộp chi tiết, chấm đ�
 5. Chữ: gợi ý từng tab và màn, theo `docs/wording.md`; cập nhật test của màn.
 
 ## Cần anh chốt
-1. Nút "+" giữa thanh dưới điện thoại và nút "+ Thu/Chi" ở Cá nhân: mở danh sách (thêm một chạm để tạo, nhưng thống nhất) hay vẫn mở thẳng form? Đề xuất: mở thẳng form ở hai nút "+" (tạo nhanh), còn menu "Thu/Chi" mở danh sách.
+1. ĐÃ CHỐT (anh, 27/10/2026): hai nút "+" (thanh dưới điện thoại, Cá nhân) mở thẳng form để tạo nhanh; mục "Thu/Chi" trên menu mở danh sách; tạo xong hoặc lưu nháp đều về danh sách.
 2. Danh sách chỉ có khoản tôi tạo (như hiện nay), hay người duyệt xem được lịch sử mọi khoản của CLB (thêm chip "Của mọi người")? Đề xuất: thêm chip cho người duyệt.
 3. Tên hai tab Duyệt: "Cần xử lý" và "Theo dõi thu" (đề xuất).
 
