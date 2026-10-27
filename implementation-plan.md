@@ -114,13 +114,23 @@ Màn Duyệt chỉ giữ việc phải xử lý và việc chờ người khác:
 - Chưa tạo khoản nào và không có bản nháp: mở thẳng form tạo (như hôm nay, không thêm bước nào).
 - Đã có khoản: mở danh sách; góc phải có "Tạo khoản"; nếu có bản nháp thì một dòng trên cùng "Đang soạn dở, Tiếp tục".
 - Sau khi tạo xong, hoặc lưu bản nháp (kể cả tạo nhanh từ nút "+"), luôn quay về danh sách với khoản mới (hoặc dòng nháp) ở đầu (anh chốt 27/10/2026).
-- Cựu thành viên (không tạo khoản mới được): chỉ thấy danh sách, không có nút tạo.
+- Cựu thành viên (không tạo khoản mới được): menu Thu/Chi vẫn hiện (hôm nay `membersOnly` giấu nó, và danh sách khoản đã tạo của họ nằm ở Duyệt), mở thẳng danh sách để theo dõi khoản cũ, không có nút tạo, không có form, không có nút "+".
 
 **Khoản hoàn từ quỹ không còn là một tab.** Nó là khoản (`kind = reimburse`) hiển thị khác ở mọi nơi nó xuất hiện:
 - thẻ có vạch trái màu và chip "Chi từ quỹ", khoản chia thì chip "Thu từ thành viên";
 - trong Chờ tôi, phần "Chi từ quỹ" giữ mã QR và nút "Đã hoàn tiền" như panel hiện nay;
 - trong danh sách Thu/Chi, trạng thái riêng cho nó (Chờ hoàn, Đã hoàn) thay cho Đang thu, Đã xong.
 Không nhầm lẫn: tiêu đề phần luôn nói rõ ai trả ai (bạn trả, quỹ trả, người khác trả).
+
+## Màn hình của từng loại người dùng
+
+| | Duyệt, tab Chờ tôi | Duyệt, tab Đang thu | Thu/Chi |
+|---|---|---|---|
+| **Thành viên thường** (không có `bills.approve`) | chỉ phần "Xác nhận đã nhận tiền" (khi có người báo đã chuyển cho khoản mình ứng); chấm đỏ đếm đúng phần này | "Khoản tôi ứng", không có chip | danh sách khoản mình tạo; chưa có khoản thì mở thẳng form |
+| **Người duyệt** (`bills.approve`) | thêm "Duyệt khoản mới" và "Quỹ trả người ứng"; chấm đỏ đếm cả ba | thêm chip "Khoản người khác" (chỉ để xem, như tab Chờ người khác hôm nay) | như thành viên thường |
+| **Cựu thành viên** | như thành viên thường (vẫn xác nhận tiền của khoản cũ) | như thành viên thường | chỉ danh sách, không tạo |
+
+Hôm nay: thành viên thường và cựu thành viên có 3 tab (Thanh toán chờ duyệt, Chưa thu, Khoản tôi tạo), người duyệt có 6. Sau Plan BT: 2 tab cho mọi người, khác nhau ở số phần và chip bên trong; khoản mình tạo chuyển sang Thu/Chi. Phần không có quyền thì không hiện, không hiện chữ "bạn không có quyền".
 
 ## Nhãn: để không ai nhầm (đã tra cứu 27/10/2026)
 
