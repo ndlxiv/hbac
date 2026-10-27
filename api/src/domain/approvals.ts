@@ -102,8 +102,10 @@ export async function approveBill(env: Env, actor: Me, billId: number): Promise<
   if (gone.length > 0) {
     throw badRequest(`Khoản có người đã rời CLB hoặc bị khoá: ${gone.join(', ')}. Sửa khoản trước khi duyệt.`);
   }
-  const res = await env.DB.prepare("UPDATE bills SET status = 'OPEN' WHERE id = ? AND status = 'PENDING_APPROVAL'")
-    .bind(billId)
+  const res = await env.DB.prepare(
+    "UPDATE bills SET status = 'OPEN', approved_by = ?, approved_at = datetime('now', '+7 hours') WHERE id = ? AND status = 'PENDING_APPROVAL'",
+  )
+    .bind(Number(actor.memberId), billId)
     .run();
 
   if (res.meta.changes === 0) throw badRequest(`Khoản #${billId} không ở trạng thái chờ duyệt.`);

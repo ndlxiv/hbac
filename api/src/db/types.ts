@@ -45,6 +45,9 @@ export interface BillRow {
   project_id: number | null;
   reimbursed_at: string | null;
   reimbursed_by: number | null;
+  /** Who approved it and when (Plan BV); empty for a khoản that never waited for approval. */
+  approved_by?: number | null;
+  approved_at?: string | null;
 }
 
 export interface SplitRow {
