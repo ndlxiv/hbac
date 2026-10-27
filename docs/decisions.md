@@ -8,6 +8,13 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-10-27: The sign-in screen swims the home page's school of dolphins (Plan BP)
+
+Asked by the user: the dolphins on the sign-in screen should be the ones on the landing page. The 3D video
+loop of Plan BG is replaced by `DolphinSchool` on the left half (and on the phone's navy band, in place of
+the faint CSS dolphin); same boids, pointer and click as the home page, with a stop/start button kept for
+WCAG 2.2.2. The video files stay in the repo, unused.
+
 ## 2026-10-27: Handover notes are removed, table included (Plan BO)
 
 The note a role holder wrote for their successor (profile, Gen screen, `getHandoverNotes` and

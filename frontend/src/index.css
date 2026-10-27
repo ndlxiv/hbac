@@ -307,7 +307,7 @@ body {
 }
 
 /* The sign-in screen (Plan BG): the form rises in once; on a phone the navy band's glows
-   drift and a faint dolphin crosses it. No dialog lives in the form, so its translate is safe. */
+   drift and the home page's school swims across it. No dialog lives in the form, so its translate is safe. */
 .login-in {
   animation: loginIn 0.7s 0.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
@@ -332,30 +332,10 @@ body {
     translate: 30px 16px;
   }
 }
-.login-swimmer {
-  position: absolute;
-  left: 0;
-  top: 0;
-  offset-path: path('M -60 210 C 80 170, 200 250, 300 200 S 420 170, 460 190');
-  offset-rotate: auto;
-  animation: loginSwim 12s linear infinite;
-}
-@keyframes loginSwim {
-  from {
-    offset-distance: 0%;
-  }
-  to {
-    offset-distance: 100%;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .login-in,
-  .login-glow,
-  .login-swimmer {
+  .login-glow {
     animation: none !important;
-  }
-  .login-swimmer {
-    offset-distance: 70%;
   }
 }
 

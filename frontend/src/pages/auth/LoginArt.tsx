@@ -1,12 +1,13 @@
 import { Pause, Play } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMediaQuery } from '../../hooks/use-media-query';
-import { DOLPHIN_PATH, DOLPHIN_TILT } from '../../public/dolphins/shape';
+import { lazyOptional } from '../../lib/lazy-optional';
 import { publicPaths } from '../../routes/paths';
 
-const POSTER = '/motion/login-loop.jpg';
-const TILT_DEG = (DOLPHIN_TILT * 180) / Math.PI;
+// The very school of the home page (Plan AP), in its own small chunk after the form; a file that
+// fails to load leaves the dolphins out, not the sign-in.
+const DolphinSchool = lazyOptional(() => import('../../public/dolphins/DolphinSchool'));
 
 function Footer({ className }: { className: string }) {
   return (
@@ -32,46 +33,12 @@ function storedChoice(): boolean | null {
 }
 
 /**
- * The club's dolphins under water (Plan BG): the 3D loop rendered by tools/motion. Only from lg,
- * only once the form is on screen, paused while the tab is hidden. Below lg nothing of it is
- * fetched. It plays unless the device asks for reduced motion; either way a button stops or
- * starts it (WCAG 2.2.2: anything moving on its own past 5 s can be stopped), and the choice is kept.
+ * The left half from lg: the home page's school of dolphins swimming on navy (Plan BP, it was the
+ * 3D loop of Plan BG), the club's name, the line, the footer. It parts round the pointer and
+ * scatters on a click as on the home page. A button stops or starts it (WCAG 2.2.2: anything moving
+ * on its own past 5 s can be stopped) and the choice is kept; under reduced motion the school is a
+ * still picture and the button is left out.
  */
-function Loop({ on }: { on: boolean }) {
-  const video = useRef<HTMLVideoElement>(null);
-  const [ready, setReady] = useState(false);
-  const [started, setStarted] = useState(false);
-
-  // After the first paint, so the form never waits for the video.
-  useEffect(() => {
-    const t = requestAnimationFrame(() => setReady(true));
-    return () => cancelAnimationFrame(t);
-  }, []);
-  useEffect(() => {
-    if (ready && on) setStarted(true);
-  }, [ready, on]);
-
-  useEffect(() => {
-    const v = video.current;
-    if (!v) return;
-    if (on && !document.hidden) void v.play().catch(() => {});
-    else v.pause();
-    const onVisibility = () => (document.hidden || !on ? v.pause() : void v.play().catch(() => {}));
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [on, started]);
-
-  // Stopped before it ever played: the poster alone, and no video fetched.
-  if (!started) return <img src={POSTER} alt="" decoding="async" className="absolute inset-0 h-full w-full object-cover" />;
-  return (
-    <video ref={video} autoPlay={on} muted loop playsInline poster={POSTER} className="absolute inset-0 h-full w-full object-cover">
-      <source src="/motion/login-loop.webm" type="video/webm" />
-      <source src="/motion/login-loop.mp4" type="video/mp4" />
-    </video>
-  );
-}
-
-/** The left half from lg, as drawn: the loop, the club's name, the line, the footer. */
 export function LoginArt() {
   const wide = useMediaQuery('(min-width: 1024px)');
   const still = useMediaQuery('(prefers-reduced-motion: reduce)');
@@ -88,13 +55,21 @@ export function LoginArt() {
   return (
     <section aria-label="HBAC" className="relative hidden overflow-hidden bg-navy-900 text-white lg:block">
       <div aria-hidden className="absolute inset-0">
-        {wide && <Loop on={on} />}
+        <div aria-hidden className="login-glow left-[-80px] top-[-100px] h-[340px] w-[340px] bg-brand-600" />
+        <div aria-hidden className="login-glow login-glow-2 bottom-[10%] right-[-80px] h-[280px] w-[280px] bg-navy-500" />
+        <div className="absolute inset-0 bg-[radial-gradient(rgba(186,230,253,0.14)_1px,transparent_1.2px)] bg-[length:24px_24px]" />
+        {wide && (
+          <Suspense fallback={null}>
+            <DolphinSchool paused={!on} />
+          </Suspense>
+        )}
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,24,43,0)_52%,rgba(6,24,43,0.85)_78%,#06182b_100%)]" />
       </div>
-      <div className="relative flex h-full flex-col justify-between px-16 py-12">
+      {/* The words let the pointer through to the school; only the links catch it. */}
+      <div className="pointer-events-none relative flex h-full flex-col justify-between px-16 py-12">
         <Link
           to={publicPaths.home}
-          className="flex w-fit items-center gap-3 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
+          className="pointer-events-auto flex w-fit items-center gap-3 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
         >
           <img src="/logo/ava-white.webp" alt="" width={40} height={40} decoding="async" className="h-10 w-10 rounded-full" />
           <span className="text-lg font-extrabold tracking-tight">HBAC</span>
@@ -106,8 +81,9 @@ export function LoginArt() {
             <br />của câu lạc bộ.
           </p>
         </div>
-        <Footer className="text-navy-200 [&_a]:text-navy-100" />
+        <Footer className="text-navy-200 [&_a]:pointer-events-auto [&_a]:text-navy-100" />
       </div>
+      {!still && (
       <button
         type="button"
         onClick={flip}
@@ -118,31 +94,26 @@ export function LoginArt() {
       >
         {on ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden className="translate-x-px" />}
       </button>
+      )}
     </section>
   );
 }
 
 /** Below lg, as drawn: a navy band behind the top of the card, a faint dolphin crossing it. */
 export function LoginBand() {
+  // Hidden from lg; its school is not started there (a school in a box of no size).
+  const wide = useMediaQuery('(min-width: 1024px)');
   return (
     <div className="lg:hidden">
       <div aria-hidden className="login-band absolute inset-x-0 top-0 h-[300px] overflow-hidden bg-navy-900">
         <div className="login-glow left-[-60px] top-[-80px] h-[260px] w-[260px] bg-brand-600" />
         <div className="login-glow login-glow-2 right-[-60px] top-[60px] h-[200px] w-[200px] bg-navy-500" />
         <div className="absolute inset-0 bg-[radial-gradient(rgba(186,230,253,0.16)_1px,transparent_1.2px)] bg-[length:24px_24px]" />
-        <div className="login-swimmer opacity-35">
-          <svg width="64" height="64" viewBox="-170 -170 340 340">
-            <defs>
-              <linearGradient id="login-dolphin" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#e0f2fe" />
-                <stop offset="1" stopColor="#38bdf8" />
-              </linearGradient>
-            </defs>
-            <g transform={`rotate(${TILT_DEG})`}>
-              <path d={DOLPHIN_PATH} fill="url(#login-dolphin)" />
-            </g>
-          </svg>
-        </div>
+        {!wide && (
+          <Suspense fallback={null}>
+            <DolphinSchool />
+          </Suspense>
+        )}
       </div>
       <div className="relative flex flex-col gap-3.5 px-6 pt-14 text-white">
         <Link to={publicPaths.home} aria-label="Về trang chủ" className="w-fit rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300">
