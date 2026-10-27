@@ -2,7 +2,7 @@ import { IMPORT_MAX_ROWS, isEmail, type Bank, type ImportMembersResult, type Me,
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import { getMemberById, listMembers, toMember } from '../db/members';
-import { otherActiveAdministrators } from '../db/roles';
+import { batchKeepingAnAdmin, otherActiveAdministrators } from '../db/roles';
 import { listTeams } from '../db/teams';
 import type { MemberRow } from '../db/types';
 import type { Env } from '../env';
@@ -89,9 +89,10 @@ export async function setMemberActive(
     }
   }
 
-  await env.DB.prepare('UPDATE members SET active = ?, token_version = token_version + 1 WHERE id = ?')
-    .bind(active ? 1 : 0, Number(memberId))
-    .run();
+  // Locking is checked again inside the batch (Plan BU): the pre-check above names the reason, this one cannot be raced.
+  await batchKeepingAnAdmin(env.DB, [
+    env.DB.prepare('UPDATE members SET active = ?, token_version = token_version + 1 WHERE id = ?').bind(active ? 1 : 0, Number(memberId)),
+  ]);
   // Locked out: an open task board stops hearing changes now, not when its socket next drops.
   if (!active) await kickFromTasks(env, [Number(memberId)]);
 

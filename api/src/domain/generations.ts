@@ -7,7 +7,7 @@ import { currentGeneration, listGenerations, standingOf, standings } from '../db
 import { logEvent } from '../db/log';
 import { releaseMemberStatements } from '../db/tasks';
 import { leaveTeamStatements } from '../db/teams';
-import { listRoleSummaries } from '../db/roles';
+import { batchKeepingAnAdmin, listRoleSummaries } from '../db/roles';
 import type { Env } from '../env';
 import { kickFromTasks } from '../live/task-push';
 import { badRequest, notFound } from '../lib/errors';
@@ -32,12 +32,13 @@ async function loadSnapshot(env: Env): Promise<HandoverSnapshot & { current: Gen
     listGenerations(env.DB),
     listRoleSummaries(env.DB),
     standings(env.DB),
-    env.DB.prepare('SELECT id, full_name, email, status, active FROM members ORDER BY id').all<{
+    env.DB.prepare("SELECT id, full_name, email, status, active, (password_hash IS NOT NULL AND password_hash != '') AS has_password FROM members ORDER BY id").all<{
       id: number;
       full_name: string;
       email: string;
       status: 'active' | 'alumni';
       active: number;
+      has_password: number;
     }>(),
     env.DB.prepare('SELECT member_id, role_id FROM member_roles').all<{ member_id: number; role_id: number }>(),
   ]);
@@ -53,6 +54,7 @@ async function loadSnapshot(env: Env): Promise<HandoverSnapshot & { current: Gen
     email: r.email,
     status: r.status,
     active: r.active === 1,
+    hasPassword: r.has_password === 1,
     roleIds: rolesOf.get(r.id) ?? [],
   }));
   return {
@@ -211,7 +213,8 @@ export async function startNewGeneration(env: Env, me: Me, plan: HandoverPlan): 
 
   // All or nothing: a half-applied handover would leave two current gens, or
   // leavers still holding roles.
-  await db.batch(stmts);
+  // The last statement checks an administrator who can sign in is still left (Plan BU).
+  await batchKeepingAnAdmin(db, stmts);
   // Leavers' open task boards stop hearing changes now (Plan AJ).
   await kickFromTasks(env, clean.leaving.map((l) => Number(l.memberId)));
 
@@ -324,7 +327,7 @@ export async function setMemberStatus(env: Env, me: Me, memberId: string, status
     const refusal = checkLeave(member, snap, actorOf(me));
     if (refusal) throw badRequest(refusal);
     const id = Number(member.id);
-    await env.DB.batch([
+    await batchKeepingAnAdmin(env.DB, [
       env.DB
         .prepare(
           `INSERT INTO role_history (member_id, role_id, role_name, gen_id, action, by_member_id)

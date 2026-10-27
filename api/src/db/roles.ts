@@ -1,5 +1,6 @@
 import { type Permission, type RoleRef, type RoleSummary } from '@hbac/contract';
 import { effectivePermissions } from '../domain/rbac';
+import { badRequest } from '../lib/errors';
 
 /**
  * D1 access for roles. Every decision about what a role set ALLOWS is made by
@@ -101,21 +102,56 @@ export async function roleIdsOf(db: D1Database, memberId: number): Promise<numbe
 }
 
 /**
- * Active members holding the system role, other than `excludeMemberId`.
+ * The one definition of an administrator who keeps the system alive (Plan BU): holds the system
+ * role, is not locked out, is still a current member, and has a password (someone invited who
+ * never set one cannot sign in). Every guard below and in domain/ reads this and nothing else.
+ */
+const VALID_ADMIN = `SELECT m.id FROM members m
+       JOIN member_roles mr ON mr.member_id = m.id
+       JOIN roles r ON r.id = mr.role_id
+       WHERE r.is_system = 1 AND m.active = 1 AND m.status = 'active'
+         AND m.password_hash IS NOT NULL AND m.password_hash != ''`;
+
+/**
+ * Valid administrators other than `excludeMemberId`.
  *
  * Zero means the change being checked would leave nobody able to administer
- * the system — the lockout every role change must refuse.
+ * the system: the lockout every role change must refuse. This is the friendly pre-check that
+ * names the reason; `adminGuardStatement` is the one that cannot be raced.
  */
 export async function otherActiveAdministrators(db: D1Database, excludeMemberId: number): Promise<number> {
   const row = await db
-    .prepare(
-      `SELECT COUNT(DISTINCT m.id) AS n
-       FROM members m
-       JOIN member_roles mr ON mr.member_id = m.id
-       JOIN roles r ON r.id = mr.role_id
-       WHERE r.is_system = 1 AND m.active = 1 AND m.status = 'active' AND m.id != ?`,
-    )
+    .prepare(`SELECT COUNT(DISTINCT id) AS n FROM (${VALID_ADMIN}) WHERE id != ?`)
     .bind(excludeMemberId)
     .first<{ n: number }>();
   return row?.n ?? 0;
 }
+
+/** What a refused batch says, in one place so every path answers the same. */
+export const LAST_ADMIN_MESSAGE = 'Hệ thống phải luôn còn ít nhất một quản trị viên đăng nhập được. Giao vai trò cho người khác trước.';
+
+/**
+ * The last statement of every write batch that can take an administrator away. It inserts a value
+ * that is NULL when no valid administrator remains once the batch's earlier statements have run,
+ * so the NOT NULL on `admin_guard.ok` fails and D1 rolls the WHOLE batch back. Checked inside the
+ * transaction, so two requests that each remove "the other" administrator cannot both pass.
+ */
+export function adminGuardStatement(db: D1Database): D1PreparedStatement {
+  return db.prepare(`INSERT OR REPLACE INTO admin_guard (id, ok) SELECT 1, CASE WHEN EXISTS (${VALID_ADMIN}) THEN 1 END`);
+}
+
+/** True when `e` is the guard refusing a batch. */
+export function isAdminGuardFailure(e: unknown): boolean {
+  return /admin_guard/.test(String((e as { message?: unknown })?.message ?? e));
+}
+
+/** Runs a batch with the guard as its last statement; a refusal becomes the plain message. */
+export async function batchKeepingAnAdmin(db: D1Database, statements: D1PreparedStatement[]): Promise<void> {
+  try {
+    await db.batch([...statements, adminGuardStatement(db)]);
+  } catch (e) {
+    if (isAdminGuardFailure(e)) throw badRequest(LAST_ADMIN_MESSAGE);
+    throw e;
+  }
+}
+

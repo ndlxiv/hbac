@@ -45,20 +45,27 @@ export function sqliteD1(): D1Database & { raw: Db } {
     };
     return self;
   };
+  let batchQueue: Promise<void> = Promise.resolve();
   return {
     raw: db,
     prepare: (sql: string) => statement(sql),
-    async batch(list: Array<ReturnType<typeof statement>>) {
-      db.exec('BEGIN');
-      try {
-        const out = [];
-        for (const s of list) out.push(await s.all());
-        db.exec('COMMIT');
-        return out;
-      } catch (e) {
-        db.exec('ROLLBACK');
-        throw e;
-      }
+    // D1 runs one batch at a time, each as a transaction; a queue keeps two batches started together
+    // from interleaving their BEGIN and COMMIT on the one connection.
+    batch(list: Array<ReturnType<typeof statement>>) {
+      const run = batchQueue.then(async () => {
+        db.exec('BEGIN');
+        try {
+          const out = [];
+          for (const s of list) out.push(await s.all());
+          db.exec('COMMIT');
+          return out;
+        } catch (e) {
+          db.exec('ROLLBACK');
+          throw e;
+        }
+      });
+      batchQueue = run.then(() => undefined, () => undefined);
+      return run;
     },
     async exec(sql: string) {
       db.exec(sql);
