@@ -24,7 +24,10 @@ export function EventHero({
   action,
   stats,
   next,
+  back,
 }: {
+  /** A link back, drawn in the hero's top left corner. */
+  back?: ReactNode;
   badge: ReactNode;
   title: ReactNode;
   lead?: string;
@@ -40,6 +43,8 @@ export function EventHero({
         <div className="absolute -right-36 -top-36 h-[26rem] w-[26rem] bg-[radial-gradient(circle,#38bdf8_0%,rgba(56,189,248,0)_68%)]" />
         <div className="absolute -bottom-40 -left-32 h-[24rem] w-[24rem] bg-[radial-gradient(circle,#0ea5e9_0%,rgba(14,165,233,0)_68%)]" />
       </div>
+
+      {back && <div className="absolute left-4 top-4 z-10 md:left-6 md:top-6">{back}</div>}
 
       <div className="relative mx-auto w-full max-w-5xl px-4 py-16 text-center md:px-6 md:py-20">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-brand-100 ring-1 ring-white/20">

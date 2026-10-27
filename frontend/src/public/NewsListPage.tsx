@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { NEWS_PAGE_SIZE, newsPagePath, parsePageParam } from '../lib/pagination';
 import { usePrefetchPublicPosts, usePublicPosts } from '../services/public-queries';
+import { BackHome } from './components/BackHome';
 import { Pagination } from './components/Pagination';
 import { PostCard } from './components/PostCard';
 import { SITE_TITLE, useDocumentTitle } from '../hooks/use-document-title';
@@ -62,6 +63,9 @@ export function NewsListPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1328px] px-4 py-12 md:px-6 md:py-16">
+      <div className="mb-4">
+        <BackHome />
+      </div>
       <h1 className="text-3xl font-bold tracking-tight text-slate-900 md:text-4xl dark:text-white">Tin tức</h1>
       <p className="mt-2 text-base text-slate-500 dark:text-slate-400">
         Hoạt động, thông báo và sự kiện của câu lạc bộ.

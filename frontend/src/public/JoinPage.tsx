@@ -7,6 +7,7 @@ import { SITE_TITLE, useDocumentTitle } from '../hooks/use-document-title';
 import { publicPaths } from '../routes/paths';
 import { useNow } from '../hooks/use-now';
 import { usePublicSiteContent } from '../services/public-queries';
+import { BackHome } from './components/BackHome';
 import { ClosingCta, EventHero, EventSection, FaqList, Journey } from './components/event';
 import { Skeleton } from './components/Skeleton';
 import { SocialButtons } from './components/SocialLinks';
@@ -72,6 +73,7 @@ export function JoinPage() {
   return (
     <>
       <EventHero
+        back={<BackHome tone="onDark" />}
         badge={
           <>
             <Users size={12} /> {phase === 'idle' ? 'Tuyển thành viên' : `Tuyển thành viên mùa ${r.season}`}

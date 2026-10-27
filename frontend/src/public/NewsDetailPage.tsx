@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { publicPaths } from '../routes/paths';
 import { usePublicPost } from '../services/public-queries';
 import { ArticleView } from './components/ArticleView';
+import { BackHome } from './components/BackHome';
 import { useDocumentTitle } from '../hooks/use-document-title';
 
 /**
@@ -37,18 +38,22 @@ export function NewsDetailPage() {
         >
           <ArrowLeft size={15} /> Về trang tin tức
         </Link>
+        <BackHome />
       </div>
     );
   }
 
   return (
     <article className="mx-auto w-full max-w-4xl px-4 py-12 md:px-6 md:py-16">
-      <Link
-        to={publicPaths.news}
-        className="-my-2 inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-400"
-      >
-        <ArrowLeft size={15} /> Tin tức
-      </Link>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
+        <BackHome />
+        <Link
+          to={publicPaths.news}
+          className="-my-2 inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-brand-700 hover:underline dark:text-brand-400"
+        >
+          <ArrowLeft size={15} /> Tin tức
+        </Link>
+      </div>
 
       <ArticleView post={post} />
     </article>

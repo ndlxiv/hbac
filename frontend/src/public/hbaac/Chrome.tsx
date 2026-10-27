@@ -1,9 +1,10 @@
-import { ArrowRight, ExternalLink, Menu, X } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useNow } from '../../hooks/use-now';
 import { publicPaths } from '../../routes/paths';
 import { usePublicSiteContent } from '../../services/public-queries';
+import { BackHome } from '../components/BackHome';
 import { hbaacLayout, hbaacPhase, type HbaacPart } from './phase';
 
 /**
@@ -101,6 +102,9 @@ export function HbaacHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <span className="mr-2 hidden sm:inline">
+            <BackHome tone="onDark" />
+          </span>
           {register && (
             <a
               href={register}
@@ -165,11 +169,9 @@ export function HbaacHeader() {
           <Link
             to={publicPaths.home}
             viewTransition
-            aria-label="HBAC, trang chủ câu lạc bộ"
-            className="mt-3 flex min-h-12 items-center justify-center gap-2.5 rounded-full text-white ring-1 ring-inset ring-white/25"
+            className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-full text-base font-semibold text-white ring-1 ring-inset ring-white/25"
           >
-            <img src={CLUB_BADGE} alt="" width={32} height={32} loading="lazy" decoding="async" className="h-8 w-8 rounded-full" />
-            <span className="font-display text-base font-extrabold tracking-tight">HBAC</span>
+            <ArrowLeft size={16} aria-hidden /> Về trang chủ
           </Link>
         </nav>
       )}
@@ -190,7 +192,7 @@ export function HbaacFooter() {
           <div className="flex items-center gap-6">
             <Link to={publicPaths.home}
             viewTransition className="-my-2 inline-flex shrink-0 items-center gap-1 py-2 text-sm font-semibold text-hbaac-soft hover:text-hbaac-pale">
-              Về HBAC <ArrowRight size={14} />
+              <ArrowLeft size={14} aria-hidden /> Về trang chủ
             </Link>
           </div>
         </div>
