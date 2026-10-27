@@ -9,6 +9,8 @@ import { getApi } from '../../api';
 import { Avatar } from '../../components/ui/Avatar';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { PageBar } from '../../components/ui/PageBar';
+import { SelectBox } from '../../components/ui/SelectBox';
+import { SelectToggle } from '../../components/ui/SelectToggle';
 import { GenChip } from '../../components/ui/MemberBadges';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
@@ -17,6 +19,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { usePaged } from '../../hooks/use-paged';
+import { useSelection } from '../../hooks/use-selection';
 import { useAppData, useGenerations, useMemberAdmin, useSetMemberStatus } from '../../services/queries';
 import { ImportMembersDialog } from './ImportMembersDialog';
 import { LeaveSheet } from './LeaveSheet';
@@ -89,15 +92,6 @@ function RolePills({ m }: { m: Member }) {
 const FILTER =
   'h-9 min-w-0 truncate rounded-[10px] border border-slate-200 bg-white pl-2.5 pr-8 text-[13px] text-slate-700 outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100 dark:focus:border-brand-400 dark:focus:ring-brand-400';
 
-/** A checkbox that can show "some", for "select everyone shown". */
-function TriCheckbox({ checked, some, onChange, label }: { checked: boolean; some: boolean; onChange: () => void; label: string }) {
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (ref.current) ref.current.indeterminate = some && !checked;
-  }, [some, checked]);
-  return <input ref={ref} type="checkbox" checked={checked} onChange={onChange} aria-label={label} />;
-}
-
 /** Member roster (Plan AG): filter, sort, select several, add one or a CSV list, and act on one or many. */
 export function MembersPanel({ members, loading = false, onMembersChanged }: Props) {
   const handleAuthError = useAuthGuard();
@@ -135,26 +129,17 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
   const current = members.filter((m) => m.status === 'active').length;
   useSettingsAbout(loading ? null : `${current} người${currentGen ? `, ${currentGen} là gen hiện tại` : ''}`);
 
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Chọn (Plan BN): the tick boxes and the bar of actions appear once the person presses Chọn.
+  const selection = useSelection<string>();
+  const selected = selection.selected;
   // A phone keeps Ban, Vai trò, Gen and the order folded behind one button (Plan BJ, 18/10/2026).
   const [moreFilters, setMoreFilters] = useState(false);
   const selectedMembers = members.filter((m) => selected.has(m.memberId));
   const hiddenSelected = selectedMembers.filter((m) => !rows.includes(m)).length;
   const allShown = rows.length > 0 && rows.every((m) => selected.has(m.memberId));
   const someShown = rows.some((m) => selected.has(m.memberId));
-  const toggle = (id: string) =>
-    setSelected((s) => {
-      const next = new Set(s);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const toggleShown = () =>
-    setSelected((s) => {
-      const next = new Set(s);
-      rows.forEach((m) => (allShown ? next.delete(m.memberId) : next.add(m.memberId)));
-      return next;
-    });
+  const toggle = selection.toggle;
+  const toggleShown = () => selection.toggleEvery(rows.map((m) => m.memberId));
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [addBusy, setAddBusy] = useState(false);
@@ -258,7 +243,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
   const onImported = (result: ImportMembersResult) => {
     setImporting(false);
     setQuery({ ...DEFAULT_QUERY, sort: 'newest' });
-    setSelected(new Set(result.added.map((a) => a.memberId)));
+    selection.replace(result.added.map((a) => a.memberId));
   };
 
   const sortHeader = (key: SortKey, label: string, className = '') => {
@@ -301,6 +286,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
     <SettingsCard label="Danh sách thành viên">
       {/* The section's own buttons beside its title (as drawn, Plan BF). */}
       <SettingsActions>
+        <SelectToggle active={selection.active} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều thành viên" />
         <button type="button" onClick={() => setImporting(true)} className={ui.button.secondarySm} data-testid="import-open">
           <Upload size={16} aria-hidden /> <span className="hidden sm:inline">Nhập từ CSV</span>
           <span className="sr-only sm:hidden">Nhập từ CSV</span>
@@ -426,7 +412,14 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
       </div>
 
       {/* What is selected, and what can be done to it: a light brand bar under the head (as drawn). */}
-      {selected.size > 0 && <MemberBulkBar selected={selectedMembers} onClear={() => setSelected(new Set())} />}
+      {selection.active && selected.size > 0 && (
+        <MemberBulkBar
+          selected={selectedMembers}
+          onClear={selection.clear}
+          all={{ total: rows.length, checked: allShown, some: someShown, onToggle: toggleShown }}
+          note={hiddenSelected > 0 ? `${hiddenSelected} người đã chọn đang bị bộ lọc ẩn.` : undefined}
+        />
+      )}
 
       {/* From xl: the table (Plan BD). Below it a list of rows: a tablet's 628 px could not hold the
           columns with real names and roles (02/10/2026), nor a laptop beside Cài đặt's column. */}
@@ -434,9 +427,11 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
         <table className="w-full text-left text-sm">
           <thead className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
             <tr>
-              <th className="w-12 py-3 pl-4 pr-2">
-                <TriCheckbox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />
-              </th>
+              {selection.active && (
+                <th className="w-12 py-1 pl-2 pr-1">
+                  <SelectBox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />
+                </th>
+              )}
               {sortHeader('name', 'Thành viên')}
               {sortHeader('roles', 'Vai trò')}
               <th className="px-3 py-3 font-bold">Ban</th>
@@ -450,11 +445,14 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
               <tr
                 key={m.memberId}
                 data-testid="member-row"
-                className={`border-t border-slate-100 dark:border-navy-700 ${selected.has(m.memberId) ? 'bg-slate-50 dark:bg-navy-900/40' : ''}`}
+                onClick={selection.active ? () => toggle(m.memberId) : undefined}
+                className={`border-t border-slate-100 dark:border-navy-700 ${selection.active ? 'cursor-pointer' : ''} ${selected.has(m.memberId) ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}
               >
-                <td className="py-3 pl-4 pr-2">
-                  <input type="checkbox" checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} aria-label={`Chọn ${m.fullName}`} />
-                </td>
+                {selection.active && (
+                  <td className="py-1 pl-2 pr-1">
+                    <SelectBox checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} label={`Chọn ${m.fullName}`} />
+                  </td>
+                )}
                 <td className="px-3 py-3">
                   <span className="flex items-center gap-3">
                     <Avatar name={m.fullName} url={m.avatarUrl} className="h-8 w-8 text-xs" />
@@ -470,12 +468,12 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
                 </td>
                 <td className="whitespace-nowrap px-3 py-3 text-slate-700 dark:text-slate-200">{m.genName ?? <span className="text-slate-500 dark:text-slate-400">Chưa có</span>}</td>
                 <td className="px-3 py-3"><StateText m={m} /></td>
-                <td className="py-3 pl-3 pr-4 text-right">{actionButton(m)}</td>
+                <td className="py-3 pl-3 pr-4 text-right">{!selection.active && actionButton(m)}</td>
               </tr>
             ))}
             {rows.length === 0 && (
               <tr className="border-t border-slate-100 dark:border-navy-700">
-                <td colSpan={7} className="px-3 py-8 text-center text-slate-500 dark:text-slate-400">{empty}</td>
+                <td colSpan={selection.active ? 7 : 6} className="px-3 py-8 text-center text-slate-500 dark:text-slate-400">{empty}</td>
               </tr>
             )}
           </tbody>
@@ -485,23 +483,25 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
       {/* Below xl: one row per member, in the same card. */}
       <div className="xl:hidden">
         {/* Choosing everyone shown is offered once choosing has begun; the order lives with the filters. */}
-        {rows.length > 0 && selected.size > 0 && (
-          <label className="flex min-h-11 items-center gap-3 px-4 text-sm font-medium text-slate-600 dark:text-slate-300">
-            <TriCheckbox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />
+        {rows.length > 0 && selection.active && (
+          <div className="flex min-h-11 items-center gap-1 px-2 text-sm font-medium text-slate-600 sm:px-3 dark:text-slate-300">
+            <SelectBox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />
             Chọn tất cả {rows.length} người đang hiện
-          </label>
+          </div>
         )}
         <ul ref={wideTable ? undefined : paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined}>
           {shown.map((m) => (
             <li
               key={m.memberId}
               data-testid="member-card"
-              className={`flex items-start gap-2 border-t border-slate-100 py-3 pl-2 pr-2 sm:pl-3 dark:border-navy-700 ${selected.has(m.memberId) ? 'bg-slate-50 dark:bg-navy-900/40' : ''}`}
+              onClick={selection.active ? () => toggle(m.memberId) : undefined}
+              className={`flex items-start gap-2 border-t border-slate-100 py-3 pl-3 pr-2 sm:pl-4 dark:border-navy-700 ${selection.active ? 'cursor-pointer' : ''} ${selected.has(m.memberId) ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}
             >
-              {/* The box's whole corner is the target (44 px), not the 18 px box alone. */}
-              <label className="-my-1.5 grid h-11 w-11 shrink-0 cursor-pointer place-items-center">
-                <input type="checkbox" checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} aria-label={`Chọn ${m.fullName}`} />
-              </label>
+              {selection.active && (
+                <span className="-my-1.5">
+                  <SelectBox checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} label={`Chọn ${m.fullName}`} />
+                </span>
+              )}
               <Avatar name={m.fullName} url={m.avatarUrl} className="mt-0.5 h-9 w-9 text-sm" />
               {/* Three short lines at most: name and gen, email, then state, Ban and roles together. */}
               <div className="min-w-0 flex-1">
@@ -516,7 +516,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
                   {m.status === 'active' && <RolePills m={m} />}
                 </div>
               </div>
-              {actionButton(m)}
+              {!selection.active && actionButton(m)}
             </li>
           ))}
         </ul>
@@ -525,11 +525,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
 
       {/* What is shown, the rows per page and the pages (Plan BK). */}
       <div data-testid="member-count">
-        <PageBar
-          paged={paged}
-          noun="người"
-          note={hiddenSelected > 0 ? `${hiddenSelected} người đã chọn đang bị bộ lọc ẩn.` : undefined}
-        />
+        <PageBar paged={paged} noun="người" />
       </div>
 
       {/* Per-member action sheet, opened by the ⋮ button. */}

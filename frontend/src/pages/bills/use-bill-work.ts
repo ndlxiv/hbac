@@ -6,7 +6,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { formatCurrency } from '../../lib/format';
 import { claimedWhen } from '../approvals/approval-groups';
 import { useApproveBill, useBillMailSender, useMarkReimbursed, useRejectBill, useReviewPayment, useRevokePayment, useSettlePayment } from '../../services/queries';
-import { settleWarning } from './bill-work';
+import { settleManyWarning, settleWarning } from './bill-work';
 
 /**
  * The things a khoản's dialog lets its viewer do about it (Plan BV): approve or refuse a new khoản,
@@ -101,29 +101,59 @@ export function useBillWork(bill: BillDetail | undefined) {
     });
   };
 
-  /** Every reported share at once: one question naming how many and how much; each goes through the same action as one. */
-  const confirmAll = async (shares: BillSplitDetail[]) => {
-    if (!bill || shares.length === 0) return;
-    const total = shares.reduce((t, s) => t + s.amount, 0);
-    const ok = await confirm(
-      `Xác nhận ${shares.length} người đã chuyển tổng ${formatCurrency(total)} cho khoản #${bill.billId} (${bill.description})? Các phần này được ghi là đã thanh toán.`,
-      { title: 'Xác nhận cả khoản', confirmText: `Xác nhận ${shares.length} phần` },
-    );
-    if (!ok) return;
-    await run('all', async () => {
+  /** Several shares one after the other, each through the same action as one; a refusal is listed with its reason and never stops the rest. True once it ran. */
+  const eachShare = async (key: string, shares: BillSplitDetail[], one: (s: BillSplitDetail) => Promise<unknown>, done: (n: number) => string): Promise<boolean> => {
+    let ran = false;
+    await run(key, async () => {
+      ran = true;
       const failed: string[] = [];
       for (const s of shares) {
         try {
-          await reviewMut.mutateAsync({ billId: bill.billId, memberId: s.memberId, approve: true });
+          await one(s);
         } catch (e) {
           if (handleAuthError(e)) return;
           failed.push(`${s.memberName}: ${friendlyError(e)}`);
         }
       }
-      const done = shares.length - failed.length;
-      if (failed.length === 0) toast.success(`Đã xác nhận ${done} phần của khoản #${bill.billId}`);
-      else toast.error(`Xác nhận được ${done}/${shares.length} phần. ${failed.join('; ')}`);
+      const n = shares.length - failed.length;
+      if (failed.length === 0) toast.success(done(n));
+      else toast.error(`Làm được ${n}/${shares.length} phần. ${failed.join('; ')}`);
     });
+    return ran;
+  };
+
+  /** The shares chosen with Chọn that were reported: one question naming how many and how much. */
+  const confirmMany = async (shares: BillSplitDetail[]): Promise<boolean> => {
+    if (!bill || shares.length === 0) return false;
+    const total = shares.reduce((t, s) => t + s.amount, 0);
+    const ok = await confirm(
+      `Chỉ xác nhận khi tiền đã về tài khoản của bạn. ${shares.length} người đã chuyển tổng ${formatCurrency(total)} cho khoản #${bill.billId} (${bill.description}) sẽ được ghi là đã thanh toán.`,
+      { title: `Xác nhận đã nhận tiền của ${shares.length} người?`, success: true, confirmText: `Xác nhận ${shares.length} phần` },
+    );
+    if (!ok) return false;
+    return eachShare('many:ok', shares, (s) => reviewMut.mutateAsync({ billId: bill.billId, memberId: s.memberId, approve: true }), (n) => `Đã xác nhận ${n} phần của khoản #${bill.billId}`);
+  };
+
+  const refuseMany = async (shares: BillSplitDetail[]): Promise<boolean> => {
+    if (!bill || shares.length === 0) return false;
+    const ok = await confirm(
+      `Chưa nhận được tiền của ${shares.length} người báo đã thanh toán khoản #${bill.billId}? Các phần này trở lại chưa thanh toán, mỗi người cần báo lại.`,
+      { title: 'Chưa nhận được tiền', danger: true, confirmText: `Chưa nhận được ${shares.length} phần` },
+    );
+    if (!ok) return false;
+    return eachShare('many:no', shares, (s) => reviewMut.mutateAsync({ billId: bill.billId, memberId: s.memberId, approve: false }), (n) => `Đã trả ${n} phần về chưa thanh toán`);
+  };
+
+  /** Shares nobody reported (cash), several at once: the same warning, naming everyone. */
+  const settleMany = async (shares: BillSplitDetail[]): Promise<boolean> => {
+    if (!bill || shares.length === 0) return false;
+    const ok = await confirm(settleManyWarning(shares.map((s) => s.memberName)), {
+      title: `Ghi đã nhận tiền của ${shares.length} người?`,
+      danger: true,
+      confirmText: `Ghi đã nhận ${shares.length} phần`,
+    });
+    if (!ok) return false;
+    return eachShare('many:cash', shares, (s) => settleMut.mutateAsync({ billId: bill.billId, memberId: s.memberId, settled: true }), (n) => `Đã ghi nhận ${n} phần thanh toán`);
   };
 
   /** A share nobody reported (cash): allowed, but asked with a warning that the member has not said they paid. */
@@ -175,5 +205,5 @@ export function useBillWork(bill: BillDetail | undefined) {
     });
   };
 
-  return { busy, approve, reject, confirmShare, refuseShare, confirmAll, settleShare, revokeShare, payBack };
+  return { busy, approve, reject, confirmShare, refuseShare, confirmMany, refuseMany, settleShare, settleMany, revokeShare, payBack };
 }

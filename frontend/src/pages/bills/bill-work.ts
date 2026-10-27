@@ -56,6 +56,14 @@ export function workSentence(bill: Pick<BillDetail, 'total' | 'payerName' | 'cre
 export const settleWarning = (name: string): string =>
   `${name} chưa báo đã thanh toán khoản này. Chỉ ghi nếu bạn chắc đã nhận được tiền.`;
 
+/** The same question for several people: who has not reported, and the condition for recording them anyway. */
+export const settleManyWarning = (names: string[]): string =>
+  `${names.join(', ')} chưa báo đã thanh toán khoản này. Chỉ ghi nếu bạn chắc đã nhận được tiền của từng người.`;
+
+/** The kind of action a share can take part in when several are chosen, or null when it has none: reported shares are confirmed, unreported ones recorded as cash. */
+export type ShareKind = 'report' | 'cash';
+export const shareKind = (s: Pick<BillSplitDetail, 'canReview' | 'canSettle'>): ShareKind | null => (s.canReview ? 'report' : s.canSettle ? 'cash' : null);
+
 /** One line of the khoản's history. */
 export function timelineText(e: BillTimelineEntry): string {
   const by = e.byName ?? '';

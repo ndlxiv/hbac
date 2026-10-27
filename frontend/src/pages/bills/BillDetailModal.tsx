@@ -1,5 +1,5 @@
 import { friendlyError, type BillAction, type BillMailKind, type BillMailRound, type PaidStatus } from '@hbac/contract';
-import { AlertTriangle, Ban, Bell, Check, HandCoins, Loader2, Lock, Mail, Pencil, Save, Tag, Undo2, X } from 'lucide-react';
+import { AlertTriangle, Ban, Bell, Check, HandCoins, Loader2, Lock, Mail, Pencil, Save, Tag, Undo2, X, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
@@ -8,7 +8,12 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useAvatarOf, useBillAction, useBillDetail, useBillMailSender, useCancelBill, useUpdateBill } from '../../services/queries';
 import { claimedWhen } from '../approvals/approval-groups';
 import { BillTimeline, BillWorkBox } from './BillWork';
-import { SHARE_LABEL, workOf } from './bill-work';
+import { SHARE_LABEL, shareKind, workOf } from './bill-work';
+import { SelectBox } from '../../components/ui/SelectBox';
+import { SelectionBar } from '../../components/ui/SelectionBar';
+import { SelectToggle } from '../../components/ui/SelectToggle';
+import { useSelection } from '../../hooks/use-selection';
+import { allIn, lockedKind, pickable, someIn } from '../../lib/selection';
 import { useBillWork } from './use-bill-work';
 import { BillMailPanel } from './BillMailPanel';
 import { BillReceipts } from './Receipts';
@@ -37,6 +42,8 @@ const retryKind = (rounds: BillMailRound[] | undefined): BillMailKind => (rounds
 export function BillDetailModal({ billId, onClose }: { billId: number; onClose: () => void }) {
   const dialogRef = useModal<HTMLDivElement>(onClose);
   const { data: bill, isPending } = useBillDetail(billId);
+  // Chọn (Plan BN): several people at once, all of one kind (reported shares to confirm, or unreported ones to record).
+  const selection = useSelection<string>(dialogRef);
   const { data: appData } = useAppData();
   const avatarOf = useAvatarOf();
   // Anyone already on the bill stays selectable; nobody who has left can be added.
@@ -73,6 +80,19 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   const cancel = useCancelBill();
   const doing = useBillWork(bill);
   const work = bill ? workOf(bill) : null;
+  const choosable = (bill?.splits ?? []).filter((s) => shareKind(s) !== null);
+  const lock = bill ? lockedKind(selection.selected, bill.splits, (s) => s.memberId, shareKind) : null;
+  const chosen = (bill?.splits ?? []).filter((s) => selection.has(s.memberId));
+  const sameKind = choosable.filter((s) => shareKind(s) === lock);
+  const sameKindIds = sameKind.map((s) => s.memberId);
+  // A person who is no longer on the list of what can be done (acted on elsewhere) is no longer chosen.
+  const choosableKey = choosable.map((s) => s.memberId).join(',');
+  useEffect(() => {
+    selection.keepOnly(choosableKey ? choosableKey.split(',') : []);
+  }, [choosableKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const runChosen = async (job: (shares: typeof chosen) => Promise<boolean>) => {
+    if (await job(chosen)) selection.exit();
+  };
 
   const [editing, setEditing] = useState(false);
   const [desc, setDesc] = useState('');
@@ -279,6 +299,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
               )}
             </div>
           ) : (
+            <>
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
               <div className="min-w-0 space-y-5">
                 {work && <BillWorkBox bill={bill} work={work} doing={doing} />}
@@ -340,7 +361,13 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                     })()}
 
                     <section aria-labelledby="bill-people-title" data-testid="bill-people">
-                      <h3 id="bill-people-title" className="text-sm font-bold text-slate-800 dark:text-slate-100">Người trong khoản ({bill.splits.length})</h3>
+                      <div className="flex min-h-9 items-center justify-between gap-3">
+                        <h3 id="bill-people-title" className="text-sm font-bold text-slate-800 dark:text-slate-100">Người trong khoản ({bill.splits.length})</h3>
+                        {choosable.length > 0 && <SelectToggle active={selection.active} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều người để xử lý cùng lúc" />}
+                      </div>
+                      {selection.active && selection.count === 0 && (
+                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Chọn những người cần xử lý cùng lúc. Người chưa có việc nào thì không có ô chọn.</p>
+                      )}
                       <div className="mt-3 space-y-6">
                         {PEOPLE_GROUPS.map((status) => {
                           const group = bill.splits.filter((x) => x.paidStatus === status);
@@ -353,42 +380,55 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                                 <span className="tabular-nums">{money(sum)}</span>
                               </p>
                               <ul className="mt-1 divide-y divide-slate-100 dark:divide-navy-700">
-                                {group.map((s) => (
-                                  <li key={s.memberId} className="py-3.5">
-                                    <div className="flex items-center gap-3.5">
-                                      <Avatar name={s.memberName} url={avatarOf(s.memberId)} className="h-10 w-10 text-sm" />
-                                      <div className="min-w-0 flex-1">
-                                        <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{s.memberName}</p>
-                                        {(s.memberId === bill.payerId || (s.paidStatus === 'PENDING' && s.claimedAt)) && (
-                                          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                                            {s.memberId === bill.payerId ? 'Người ứng' : `Báo ${claimedWhen(s.claimedAt!, Date.now())}`}
-                                          </p>
+                                {group.map((s) => {
+                                  const kind = shareKind(s);
+                                  const open = pickable(lock, kind);
+                                  return (
+                                    <li
+                                      key={s.memberId}
+                                      onClick={selection.active && open ? () => selection.toggle(s.memberId) : undefined}
+                                      className={`py-3.5 ${selection.active && open ? 'cursor-pointer' : ''} ${selection.has(s.memberId) ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}
+                                    >
+                                      <div className="flex items-center gap-3.5">
+                                        {selection.active && (kind ? (
+                                          <SelectBox checked={selection.has(s.memberId)} onChange={() => selection.toggle(s.memberId)} label={`Chọn ${s.memberName}`} disabled={!open} why={kind === 'cash' ? 'Đang chọn những phần đã báo thanh toán, không chọn lẫn phần chưa ai báo.' : 'Đang chọn những phần chưa ai báo, không chọn lẫn phần đã báo thanh toán.'} />
+                                        ) : (
+                                          <span className="w-11 shrink-0" aria-hidden />
+                                        ))}
+                                        <Avatar name={s.memberName} url={avatarOf(s.memberId)} className="h-10 w-10 text-sm" />
+                                        <div className="min-w-0 flex-1">
+                                          <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{s.memberName}</p>
+                                          {(s.memberId === bill.payerId || (s.paidStatus === 'PENDING' && s.claimedAt)) && (
+                                            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                              {s.memberId === bill.payerId ? 'Người ứng' : `Báo ${claimedWhen(s.claimedAt!, Date.now())}`}
+                                            </p>
+                                          )}
+                                        </div>
+                                        <span className="text-sm font-bold tabular-nums text-slate-800 dark:text-slate-100">{money(s.amount)}</span>
+                                        {/* Recording a share nobody reported (cash) is allowed but kept out of sight, and asked with a warning. */}
+                                        {!selection.active && (s.canSettle || s.canRevoke) && (
+                                          <MoreMenu
+                                            label={`Thao tác với phần của ${s.memberName}`}
+                                            items={[
+                                              ...(s.canSettle ? [{ label: 'Ghi đã nhận tiền', disabled: doing.busy !== null, onClick: () => void doing.settleShare(s) }] : []),
+                                              ...(s.canRevoke ? [{ label: 'Thu hồi xác nhận', icon: Undo2, danger: true, disabled: doing.busy !== null, onClick: () => void doing.revokeShare(s) }] : []),
+                                            ]}
+                                          />
                                         )}
                                       </div>
-                                      <span className="text-sm font-bold tabular-nums text-slate-800 dark:text-slate-100">{money(s.amount)}</span>
-                                      {/* Recording a share nobody reported (cash) is allowed but kept out of sight, and asked with a warning. */}
-                                      {(s.canSettle || s.canRevoke) && (
-                                        <MoreMenu
-                                          label={`Thao tác với phần của ${s.memberName}`}
-                                          items={[
-                                            ...(s.canSettle ? [{ label: 'Ghi đã nhận tiền', disabled: doing.busy !== null, onClick: () => void doing.settleShare(s) }] : []),
-                                            ...(s.canRevoke ? [{ label: 'Thu hồi xác nhận', icon: Undo2, danger: true, disabled: doing.busy !== null, onClick: () => void doing.revokeShare(s) }] : []),
-                                          ]}
-                                        />
+                                      {!selection.active && s.canReview && (
+                                        <div className="mt-3 flex flex-wrap gap-2 sm:pl-[3.375rem]">
+                                          <button type="button" onClick={() => void doing.confirmShare(s)} disabled={doing.busy !== null} className={`${ui.button.primarySm} flex-1 sm:flex-none`} aria-label={`Xác nhận đã nhận tiền của ${s.memberName}`}>
+                                            {doing.busy === `ok:${s.memberId}` ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Check size={16} aria-hidden />} Xác nhận đã nhận
+                                          </button>
+                                          <button type="button" onClick={() => void doing.refuseShare(s)} disabled={doing.busy !== null} className={`${ui.button.secondarySm} flex-1 sm:flex-none`} aria-label={`Chưa nhận được tiền của ${s.memberName}`}>
+                                            {doing.busy === `no:${s.memberId}` && <Loader2 size={16} className="animate-spin" aria-hidden />} Chưa nhận được
+                                          </button>
+                                        </div>
                                       )}
-                                    </div>
-                                    {s.canReview && (
-                                      <div className="mt-3 flex flex-wrap gap-2 sm:pl-[3.375rem]">
-                                        <button type="button" onClick={() => void doing.confirmShare(s)} disabled={doing.busy !== null} className={`${ui.button.primarySm} flex-1 sm:flex-none`} aria-label={`Xác nhận đã nhận tiền của ${s.memberName}`}>
-                                          {doing.busy === `ok:${s.memberId}` ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Check size={16} aria-hidden />} Xác nhận đã nhận
-                                        </button>
-                                        <button type="button" onClick={() => void doing.refuseShare(s)} disabled={doing.busy !== null} className={`${ui.button.secondarySm} flex-1 sm:flex-none`} aria-label={`Chưa nhận được tiền của ${s.memberName}`}>
-                                          {doing.busy === `no:${s.memberId}` && <Loader2 size={16} className="animate-spin" aria-hidden />} Chưa nhận được
-                                        </button>
-                                      </div>
-                                    )}
-                                  </li>
-                                ))}
+                                    </li>
+                                  );
+                                })}
                               </ul>
                             </div>
                           );
@@ -421,6 +461,25 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                 )}
               </aside>
             </div>
+            {selection.active && selection.count > 0 && lock && (
+              <SelectionBar
+                className="sticky bottom-0 -mx-5 -mb-5 mt-6 sm:-mx-6"
+                count={selection.count}
+                noun="người"
+                busy={doing.busy !== null}
+                all={{ total: sameKind.length, checked: allIn(selection.selected, sameKindIds), some: someIn(selection.selected, sameKindIds), onToggle: () => selection.toggleEvery(sameKindIds) }}
+                onClear={selection.clear}
+                actions={
+                  lock === 'report'
+                    ? [
+                        { key: 'ok', primary: true, icon: Check, label: `Xác nhận đã nhận ${selection.count}`, onClick: () => void runChosen(doing.confirmMany) },
+                        { key: 'no', icon: XCircle, label: `Chưa nhận được ${selection.count}`, onClick: () => void runChosen(doing.refuseMany) },
+                      ]
+                    : [{ key: 'cash', primary: true, label: `Ghi đã nhận tiền ${selection.count}`, onClick: () => void runChosen(doing.settleMany) }]
+                }
+              />
+            )}
+            </>
           )}
         </div>
 

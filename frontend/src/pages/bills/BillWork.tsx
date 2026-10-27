@@ -67,15 +67,12 @@ export function BillWorkBox({ bill, work, doing }: { bill: BillDetail; work: Bil
         </>
       )}
 
-      {work.toConfirm.length >= 2 && (
-        <div className="mt-3">
-          <button type="button" onClick={() => void doing.confirmAll(work.toConfirm)} disabled={!idle} className={ui.button.success}>
-            {spin('all') || <Check size={16} aria-hidden />} Xác nhận cả {work.toConfirm.length} phần
-          </button>
-        </div>
-      )}
-      {work.toConfirm.length === 1 && (
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Xác nhận ở dòng của {work.toConfirm[0]!.memberName} trong bảng bên dưới.</p>
+      {work.toConfirm.length > 0 && (
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+          {work.toConfirm.length === 1
+            ? `Xác nhận ở dòng của ${work.toConfirm[0]!.memberName} trong mục Người trong khoản.`
+            : 'Xác nhận từng người ở dòng của họ, hoặc bấm Chọn ở mục Người trong khoản để xác nhận nhiều người cùng lúc.'}
+        </p>
       )}
 
       {work.refund && bill.refund && (

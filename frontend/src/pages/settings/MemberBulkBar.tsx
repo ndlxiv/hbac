@@ -1,7 +1,7 @@
 import { friendlyError, type Member } from '@hbac/contract';
 import { CheckCircle, GraduationCap, Loader2, Lock, Mail, ShieldCheck, Tag, Tags, UserMinus, Users } from 'lucide-react';
 import { useState } from 'react';
-import { MoreMenu } from '../../components/ui/MoreMenu';
+import { BAR_ON_PAGE, SelectionBar, type BarAction } from '../../components/ui/SelectionBar';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
@@ -32,7 +32,7 @@ const RESET_ROUND = 15;
  * guard, the last administrator), one at a time; a refusal is listed with its
  * reason and never stops the others.
  */
-export function MemberBulkBar({ selected, onClear }: { selected: Member[]; onClear: () => void }) {
+export function MemberBulkBar({ selected, onClear, all, note }: { selected: Member[]; onClear: () => void; all?: { total: number; checked: boolean; some: boolean; onToggle: () => void }; note?: string }) {
   const { member: me, can } = useAuth();
   const admin = useMemberAdmin();
   const confirm = useConfirm();
@@ -161,8 +161,7 @@ export function MemberBulkBar({ selected, onClear }: { selected: Member[]; onCle
     await finish();
   };
 
-  // The same list twice: on the bar from lg, in a sheet on phones (a row there hides most of it off-screen).
-  const actions: Array<{ key: string; icon: typeof Tag; label: string; onClick: () => void; danger?: boolean }> = [
+  const actions: BarAction[] = [
     { key: 'add-role', icon: ShieldCheck, label: 'Thêm vai trò', onClick: () => setRolePick('add') },
     { key: 'remove-role', icon: Tags, label: 'Gỡ vai trò', onClick: () => setRolePick('remove') },
     ...(can('teams.manage')
@@ -176,66 +175,10 @@ export function MemberBulkBar({ selected, onClear }: { selected: Member[]; onCle
     { key: 'alumni', icon: GraduationCap, label: 'Chuyển thành cựu TV', onClick: () => void makeAlumni(), danger: true },
     { key: 'lock', icon: Lock, label: 'Khoá', onClick: () => void lock(), danger: true },
   ];
-  const [sheet, setSheet] = useState(false);
-  const sheetRef = useModal<HTMLDivElement>(() => setSheet(false), sheet);
-  // As drawn (Plan BJ): white outline buttons on the light brand bar, 32px on a computer, 44px on a phone.
-  const button = 'inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-brand-200 bg-white px-2.5 text-[13px] font-semibold text-brand-800 transition-colors hover:bg-brand-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-8 dark:border-brand-500/30 dark:bg-navy-800 dark:text-brand-200 dark:hover:bg-navy-700 dark:focus-visible:ring-brand-400';
   return (
     <>
-      {/* Under the card's head, as drawn (Plan BJ): what is selected, the routine actions, Bỏ chọn, and
-          the ones that take something away (cựu thành viên, khoá) in the ⋯ menu at the end. */}
-      <div
-        className="flex flex-wrap items-center gap-2 border-b border-brand-200 bg-brand-50 px-4 py-2 text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200"
-        data-testid="bulk-bar"
-      >
-        <span className="whitespace-nowrap pr-1 text-sm font-bold" aria-live="polite">Đã chọn {n} người</span>
-        {actions.filter((a) => !a.danger).map((a) => (
-          <button key={a.key} type="button" onClick={a.onClick} disabled={busy} className={`${button} hidden lg:inline-flex`}>
-            <a.icon size={15} aria-hidden /> {a.label}
-          </button>
-        ))}
-        <button type="button" onClick={() => setSheet(true)} disabled={busy} className={`${button} lg:hidden`}>
-          Thao tác
-        </button>
-        <span className="ml-auto flex items-center gap-1">
-          <button type="button" onClick={onClear} className="-my-1 min-h-11 rounded-lg px-2 text-[13px] font-semibold text-brand-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 lg:min-h-8 dark:text-brand-200 dark:focus-visible:ring-brand-400">
-            Bỏ chọn
-          </button>
-          <span className="hidden lg:block">
-            <MoreMenu
-              label={`Thao tác khác với ${n} người`}
-              items={actions.filter((a) => a.danger).map((a) => ({ label: a.label, icon: a.icon, onClick: a.onClick, danger: true, disabled: busy }))}
-            />
-          </span>
-        </span>
-      </div>
-      {sheet && (
-        <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-          <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={() => setSheet(false)} />
-          <div ref={sheetRef} role="dialog" aria-modal="true" aria-label={`Thao tác với ${n} người`} className="modal-in relative w-full max-w-sm rounded-t-3xl bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
-            <p className="border-b border-slate-100 px-3 py-3 font-bold text-slate-800 dark:border-navy-700 dark:text-slate-100">Thao tác với {n} người đã chọn</p>
-            <div className="space-y-0.5 p-1">
-              {actions.map((a) => (
-                <button
-                  key={a.key}
-                  type="button"
-                  onClick={() => {
-                    setSheet(false);
-                    a.onClick();
-                  }}
-                  className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${a.danger ? 'text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10' : 'text-slate-600 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700'}`}
-                >
-                  <a.icon size={16} /> {a.label}
-                </button>
-              ))}
-            </div>
-            <button type="button" onClick={() => setSheet(false)} className={`${ui.button.secondary} mt-1 w-full`}>
-              Đóng
-            </button>
-          </div>
-        </div>
-      )}
-
+      {/* The shared bar of Chọn (Plan BN): routine actions as buttons, the ones that take something away in the ⋯ menu. */}
+      <SelectionBar className={BAR_ON_PAGE} count={n} noun="người" actions={actions} onClear={onClear} all={all} busy={busy} note={note} />
       {teamPick && <TeamPickSheet count={n} onClose={() => setTeamPick(false)} onPick={(id, name) => void applyTeam(id, name)} />}
       {rolePick && <RolePickSheet mode={rolePick} onClose={() => setRolePick(null)} onPick={(id, name) => void applyRole(rolePick, id, name)} count={n} />}
       {run && <RunDialog run={run} onClose={() => { setRun(null); if (run.failures.length === 0) onClear(); }} />}
