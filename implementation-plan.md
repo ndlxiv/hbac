@@ -8,6 +8,7 @@
 - **Plan BP:** Màn đăng nhập bơi đúng đàn cá của trang chủ thay cho video 3D (yêu cầu 27/10/2026, ĐÃ LÀM, không có nút dừng, nhánh `fix/login-school`, chồng lên `feat/bill-draft`)
 - **Plan BQ:** Thử làm nước và vẽ chuyển động bằng three.js trên màn đăng nhập, kể cả mô hình cá heo Quaternius CC0 (yêu cầu 27/10/2026, ĐÃ THỬ, KHÔNG DÙNG: người dùng chốt cá canvas của Plan BP và bỏ nút dừng; nhánh `feat/login-water-3d` và `feat/login-dolphin-model` không merge)
 - **Plan BR:** Ba việc nhỏ anh giao 27/10/2026, ĐÃ LÀM, nhánh `fix/small-copy-nav`: nút "Về trang chủ" trên mọi trang công khai đi từ trang chủ (tin tức, bài viết, tuyển thành viên, HBAAC), nhãn "Tỷ lệ điểm danh" ở Cá nhân, ba tab Hộp thư, Gửi thông báo, Tự động cùng độ rộng
+- **Plan BU:** Hệ thống luôn có ít nhất 1 quản trị viên đăng nhập được: một chốt chặn chung nằm trong chính lô ghi, đóng cả lỗi hai người cùng bị bỏ một lúc (yêu cầu 27/10/2026, CHỜ DUYỆT; chi tiết ở mục "Plan BU" ngay dưới)
 - **Plan BS:** Chuẩn hoá thông báo, phụ đề và chữ hiển thị (ngắn, chính xác, theo nghiên cứu các hệ thống khác), kèm bảng thuật ngữ mới: bỏ "nợ" dùng "khoản cần thanh toán" và "khoản chưa thanh toán", "Tạo bill" đổi thành tên ngắn hơn (yêu cầu 27/10/2026, ĐÃ DUYỆT 27/10 theo đề xuất: nút "Thu/Chi", "khoản" thay "bill", "Chưa thanh toán cho bạn"; ĐÃ LÀM nhánh `feat/wording-bs`; chi tiết ở mục "Plan BS" ngay dưới)
 - **Plan BL:** Bỏ lựa chọn "Tự động" ở ô Số dòng của mọi danh sách có phân trang; chỉ còn 10, 20, 50, 100 (yêu cầu 19/10/2026, ĐÃ LÀM theo bảng đề xuất, nhánh `feat/drop-auto-rows`; chi tiết ở mục "Plan BL" ngay dưới)
 - **Plan BK:** Phân trang và chọn số dòng mỗi trang, một kiểu cho mọi danh sách dài; mỗi trang giữ nguyên chiều cao để màn hình đứng yên khi lật trang, trên mọi khổ màn (yêu cầu 18/10/2026, ĐÃ DUYỆT: số dòng mặc định Tự động, hộp thư giữ Xem thêm; ĐÃ LÀM, nhánh `feat/pagination`, lên staging)
@@ -77,6 +78,46 @@
 
 ---
 
+
+# Plan BU: Luôn có ít nhất 1 quản trị viên (CHỜ DUYỆT)
+
+Yêu cầu 27/10/2026: "Thêm điều kiện chặt là hệ thống phải luôn có 1 admin", "ít nhất 1". Chưa sửa gì.
+
+## Hôm nay đã có gì
+Bốn chỗ tự kiểm tra, mỗi chỗ viết một kiểu:
+
+| Việc | Chỗ kiểm | Cách đếm "quản trị viên còn lại" |
+|---|---|---|
+| Bỏ vai trò Quản trị viên của một người | `domain/roles.ts:159` | `otherActiveAdministrators`: đang hoạt động, là thành viên hiện tại |
+| Khoá tài khoản | `domain/members.ts:87` | như trên |
+| Cho một người thành cựu thành viên | `checkLeave` trong `domain/membership.ts:284` | thành viên hiện tại, đang hoạt động, giữ vai trò (đếm trong bộ nhớ) |
+| Đổi gen (nhiều người cùng lúc) | `membership.ts:234` | thêm điều kiện **đã có mật khẩu**; người mới chưa có mật khẩu không tính |
+| Xoá vai trò hệ thống | `domain/roles.ts:118` | bị cấm hẳn |
+
+## Lỗ hổng (đã đọc mã)
+1. **Định nghĩa không thống nhất.** Ba chỗ đầu coi một quản trị viên được mời mà chưa đặt mật khẩu là "còn một người", chỉ chỗ đổi gen đòi mật khẩu. Hệ thống có thể bị khoá thật (người duy nhất còn lại không đăng nhập được) mà mọi kiểm tra đều cho qua.
+2. **Kiểm rồi mới ghi, hai bước.** Hai quản trị viên bị bỏ vai trò cùng lúc (hai tab, hai người, hoặc thao tác chọn nhiều): mỗi lần kiểm đều thấy "còn người kia", cả hai ghi, còn không ai.
+3. **Không có chốt ở tầng dữ liệu.** Chỉ mã ứng dụng giữ luật; một lệnh SQL tay, một migration hay `staging:refresh` ghi đè được mà không ai phản đối.
+
+## Đề xuất
+1. **Một định nghĩa duy nhất** (`db/roles.ts`): quản trị viên hợp lệ là thành viên có vai trò hệ thống, đang hoạt động (`active = 1`), còn là thành viên hiện tại (`status = 'active'`) và đã có mật khẩu (đăng nhập được). Cả bốn chỗ trên dùng chung đoạn SQL này.
+2. **Một chốt chặn nằm trong chính lô ghi.** Mọi lô D1 có thể làm mất quản trị viên (đổi vai trò, khoá, cựu thành viên một người hoặc nhiều người, đổi gen, thao tác chọn nhiều) thêm một câu lệnh cuối: nó chèn vào một bảng nhỏ có ràng buộc `NOT NULL` một giá trị chỉ khác rỗng khi còn ít nhất 1 quản trị viên hợp lệ. Hết quản trị viên thì ràng buộc vỡ và **cả lô được hoàn lại** (lô của D1 là một giao dịch). Vì kiểm ngay trong giao dịch nên lỗi hai người cùng bị bỏ một lúc (lỗ hổng 2) không còn đường nào qua.
+3. Giữ các câu báo lỗi dễ hiểu hiện có ("Không thể bỏ vai trò Quản trị viên của người cuối cùng đang giữ nó."): kiểm trước để nói đúng lý do, chốt chặn ở cuối làm lưới an toàn; chốt vỡ thì báo cùng một câu.
+4. **Cuốn sổ cứu hộ** (`deploy.md`): nếu một lần ghi tay hay làm mới dữ liệu để hệ thống không còn quản trị viên, lệnh `wrangler d1 execute` nào gán lại vai trò cho ai, kèm cách kiểm lại.
+5. **Màn hình**: ở Cài đặt, Vai trò, khi chỉ còn đúng 1 quản trị viên hợp lệ thì hiện một dòng nhắc "Chỉ còn 1 quản trị viên, nên giao thêm một người" (chỉ hiện cho người có `roles.manage`).
+
+## Test
+- Định nghĩa: người được mời chưa có mật khẩu không tính; người bị khoá, cựu thành viên không tính.
+- Mỗi đường (bỏ vai trò, khoá, cựu một người, cựu nhiều người, đổi gen, xoá vai trò) bị từ chối khi người đó là quản trị viên hợp lệ cuối cùng, và qua khi còn người khác.
+- Hai yêu cầu bỏ hai quản trị viên cùng lúc: đúng một cái thành công, cái kia bị hoàn lại.
+- Chốt chặn vỡ làm cả lô hoàn lại, không còn dòng nào đổi.
+
+## Không đổi
+Quyền, vai trò, màn hình ngoài dòng nhắc ở mục 5, ai được cấp vai trò Quản trị viên (vẫn qua chốt chặn leo thang quyền). Một migration nhỏ tạo bảng chốt (không có dữ liệu thật, bỏ được).
+
+## Cần anh chốt
+1. Quản trị viên "hợp lệ" có đòi **đã có mật khẩu** không? Đề xuất có, vì không có mật khẩu thì không đăng nhập được (người mới vào qua thư mời chưa đặt mật khẩu không đỡ được hệ thống).
+2. Dòng nhắc "Chỉ còn 1 quản trị viên" ở mục 5: làm hay bỏ? Đề xuất làm.
 
 # Plan BR: Ba việc nhỏ (ĐÃ LÀM 27/10/2026, nhánh `fix/small-copy-nav`)
 
