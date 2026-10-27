@@ -549,7 +549,7 @@ export function useBillMailSender() {
     async (billId: number, kind: BillMailKind) => {
       if (sendingMail.has(billId)) return;
       sendingMail.add(billId);
-      const note = toast.loading(`Đang gửi mail Bill #${billId}`, 0);
+      const note = toast.loading(`Đang gửi mail Khoản #${billId}`, 0);
       // Loaded when mail is sent, not with the app's first screen (the entry budget).
       const { nextStep, outcomeNote, progressNote, roundOf } = await import('../lib/bill-mail-progress');
       toast.update(note, { type: 'loading', ...progressNote(billId, kind, undefined) });
@@ -572,7 +572,7 @@ export function useBillMailSender() {
           if (idle > 0) await new Promise((done) => setTimeout(done, 3000));
         }
       } catch (e) {
-        toast.update(note, { type: 'error', message: `Chưa gửi xong mail Bill #${billId}: ${friendlyError(e)}\nHệ thống tự gửi phần còn lại trong vài phút.` });
+        toast.update(note, { type: 'error', message: `Chưa gửi xong mail Khoản #${billId}: ${friendlyError(e)}\nHệ thống tự gửi phần còn lại trong vài phút.` });
       } finally {
         sendingMail.delete(billId);
         void qc.invalidateQueries({ queryKey: qk.billDetail(billId), exact: true });

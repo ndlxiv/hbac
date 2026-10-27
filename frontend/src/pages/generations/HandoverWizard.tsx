@@ -262,7 +262,7 @@ function StepLeaving({ state, set, members }: StepProps & { members: NonNullable
   return (
     <div className={CARD}>
       <p className="text-sm text-slate-600 dark:text-slate-300">
-        Mặc định mọi người ở lại. Đánh dấu người rời CLB: họ thành <strong>cựu thành viên</strong>, mất mọi vai trò, nhưng vẫn đăng nhập được để trả nợ và nhận tiền còn dở.
+        Mặc định mọi người ở lại. Đánh dấu người rời CLB: họ thành <strong>cựu thành viên</strong>, mất mọi vai trò, nhưng vẫn đăng nhập được để thanh toán và nhận tiền còn dở.
       </p>
       <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
         {members.length - leavingCount} ở lại, {leavingCount} rời đi
@@ -278,8 +278,8 @@ function StepLeaving({ state, set, members }: StepProps & { members: NonNullable
                   <span className="block text-sm font-semibold text-slate-700 dark:text-slate-100">{m.fullName}</span>
                   <span className="flex flex-wrap gap-x-3 text-xs text-slate-500 dark:text-slate-400">
                     {m.genName && <span>{m.genName}</span>}
-                    {s.owes > 0 && <span className="text-rose-600 dark:text-rose-400">còn nợ {vnd(s.owes)}</span>}
-                    {s.owed > 0 && <span className="text-emerald-700 dark:text-emerald-400">được nợ {vnd(s.owed)}</span>}
+                    {s.owes > 0 && <span className="text-rose-600 dark:text-rose-400">cần thanh toán {vnd(s.owes)}</span>}
+                    {s.owed > 0 && <span className="text-emerald-700 dark:text-emerald-400">chưa được thanh toán {vnd(s.owed)}</span>}
                   </span>
                 </span>
                 <button

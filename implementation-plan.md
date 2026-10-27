@@ -8,7 +8,7 @@
 - **Plan BP:** Màn đăng nhập bơi đúng đàn cá của trang chủ thay cho video 3D (yêu cầu 27/10/2026, ĐÃ LÀM, không có nút dừng, nhánh `fix/login-school`, chồng lên `feat/bill-draft`)
 - **Plan BQ:** Thử làm nước và vẽ chuyển động bằng three.js trên màn đăng nhập, kể cả mô hình cá heo Quaternius CC0 (yêu cầu 27/10/2026, ĐÃ THỬ, KHÔNG DÙNG: người dùng chốt cá canvas của Plan BP và bỏ nút dừng; nhánh `feat/login-water-3d` và `feat/login-dolphin-model` không merge)
 - **Plan BR:** Ba việc nhỏ anh giao 27/10/2026, ĐÃ LÀM, nhánh `fix/small-copy-nav`: nút "Về trang chủ" trên mọi trang công khai đi từ trang chủ (tin tức, bài viết, tuyển thành viên, HBAAC), nhãn "Tỷ lệ điểm danh" ở Cá nhân, ba tab Hộp thư, Gửi thông báo, Tự động cùng độ rộng
-- **Plan BS:** Chuẩn hoá thông báo, phụ đề và chữ hiển thị (ngắn, chính xác, theo nghiên cứu các hệ thống khác), kèm bảng thuật ngữ mới: bỏ "nợ" dùng "khoản cần thanh toán" và "khoản chưa thanh toán", "Tạo bill" đổi thành tên ngắn hơn (yêu cầu 27/10/2026, CHỜ DUYỆT, mở rộng Plan BE; chi tiết ở mục "Plan BS" ngay dưới)
+- **Plan BS:** Chuẩn hoá thông báo, phụ đề và chữ hiển thị (ngắn, chính xác, theo nghiên cứu các hệ thống khác), kèm bảng thuật ngữ mới: bỏ "nợ" dùng "khoản cần thanh toán" và "khoản chưa thanh toán", "Tạo bill" đổi thành tên ngắn hơn (yêu cầu 27/10/2026, ĐÃ DUYỆT 27/10 theo đề xuất: nút "Thu/Chi", "khoản" thay "bill", "Chưa thanh toán cho bạn"; ĐÃ LÀM nhánh `feat/wording-bs`; chi tiết ở mục "Plan BS" ngay dưới)
 - **Plan BL:** Bỏ lựa chọn "Tự động" ở ô Số dòng của mọi danh sách có phân trang; chỉ còn 10, 20, 50, 100 (yêu cầu 19/10/2026, ĐÃ LÀM theo bảng đề xuất, nhánh `feat/drop-auto-rows`; chi tiết ở mục "Plan BL" ngay dưới)
 - **Plan BK:** Phân trang và chọn số dòng mỗi trang, một kiểu cho mọi danh sách dài; mỗi trang giữ nguyên chiều cao để màn hình đứng yên khi lật trang, trên mọi khổ màn (yêu cầu 18/10/2026, ĐÃ DUYỆT: số dòng mặc định Tự động, hộp thư giữ Xem thêm; ĐÃ LÀM, nhánh `feat/pagination`, lên staging)
 - **Plan BJ:** Thiết kế lại màn Cài đặt của quản trị theo cùng ngôn ngữ với hộp Cài đặt tài khoản: cột mục có biểu tượng, mỗi mục một tiêu đề và một dòng mô tả, các cài đặt là dòng nhãn bên trái và ô bên phải trong thẻ, thanh lưu ở chân thẻ; bảng Thành viên và danh sách Vai trò gọn hơn; vào Cài đặt thì thanh bên tự thu lại (yêu cầu 18/10/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/admin-settings`, lên staging)
@@ -84,7 +84,9 @@
 2. Cá nhân: "Điểm danh gen này" thành "Tỷ lệ điểm danh".
 3. Thông báo: ba tab Hộp thư, Gửi thông báo, Tự động cùng một độ rộng (`ui.page.manage`), trước đây Gửi thông báo rộng hơn hai tab kia.
 
-# Plan BS: Chuẩn hoá thông báo, phụ đề, chữ hiển thị và thuật ngữ (CHỜ DUYỆT)
+# Plan BS: Chuẩn hoá thông báo, phụ đề, chữ hiển thị và thuật ngữ (ĐÃ DUYỆT 27/10/2026, ĐÃ LÀM)
+
+Đã làm: 52 chuỗi "nợ", 153 chuỗi "bill" (màn hình, mail, thông báo, lỗi server), nút "Thu/Chi", bỏ "Lỗi:" và "!" ở toast, `docs/wording.md`, test chặn chữ cũ và toast sai chuẩn. Chưa làm: rút gọn các toast dài và phụ đề (làm khi rà theo Plan BE).
 
 Yêu cầu 27/10/2026: "Chuẩn hóa toàn bộ các noti và phụ đề chuẩn trên các phần mềm (ngắn và chính xác)",
 "Các text hiển thị", và các chỉ thị chữ đến sau: bỏ "nợ" dùng "khoản cần thanh toán" và "khoản chưa thanh

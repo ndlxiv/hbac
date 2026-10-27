@@ -3,7 +3,7 @@ import { AlertTriangle, BellRing, CheckCircle2, Loader2, Mail, MailWarning, Rota
 import * as ui from '../../components/ui/styles';
 import { mailErrorText, sentAtText } from '../../lib/bill-mail-progress';
 
-const TITLE: Record<BillMailRound['kind'], string> = { notice: 'Mail thông báo', remind: 'Mail nhắc nợ' };
+const TITLE: Record<BillMailRound['kind'], string> = { notice: 'Mail thông báo', remind: 'Mail nhắc thanh toán' };
 
 /**
  * A bill's mail as its creator, payer and approvers see it (Plan BM): for the notice and the last

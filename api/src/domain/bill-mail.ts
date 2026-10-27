@@ -129,8 +129,8 @@ interface MailFacts {
 
 /** Why a row has nothing to say any more, or null when it is still owed. */
 export function skipReason(f: Pick<MailFacts, 'bill_status' | 'paid_status' | 'active' | 'email'>): string | null {
-  if (f.bill_status !== 'OPEN') return 'Bill không còn mở.';
-  if (f.paid_status === null) return 'Không còn trên bill.';
+  if (f.bill_status !== 'OPEN') return 'Khoản không còn mở.';
+  if (f.paid_status === null) return 'Không còn trên khoản.';
   if (f.paid_status !== 'UNPAID') return 'Đã trả hoặc đã báo chuyển khoản.';
   if (!f.active) return 'Tài khoản đang bị khoá.';
   if (!f.email) return 'Chưa có email.';
@@ -202,7 +202,7 @@ export async function drainBillMails(env: Env, opts: { billId?: number; limit: n
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i]!;
       const f = factsOf.get(row.id);
-      const skip = f ? skipReason(f) : 'Bill không còn.';
+      const skip = f ? skipReason(f) : 'Khoản không còn.';
       if (skip || !f) {
         await env.DB.prepare("UPDATE bill_mails SET status = 'skipped', error = ?, claimed_at = NULL WHERE id = ?").bind(skip, row.id).run();
         out.skipped += 1;
@@ -343,8 +343,8 @@ export async function sendBillMailRound(env: Env, actor: { memberId: string; per
   const bill = await env.DB.prepare('SELECT created_by, paid_by_member_id FROM bills WHERE id = ?')
     .bind(billId)
     .first<{ created_by: number; paid_by_member_id: number }>();
-  if (!bill) throw notFound(`Không tìm thấy Bill #${billId}.`);
-  if (!mayHandleBillMail(actor, bill)) throw forbidden(`mail của bill #${billId}`);
+  if (!bill) throw notFound(`Không tìm thấy Khoản #${billId}.`);
+  if (!mayHandleBillMail(actor, bill)) throw forbidden(`mail của khoản #${billId}`);
   await drainBillMails(env, { billId, limit: SCREEN_ROUND });
   return billMailStatus(env, billId);
 }

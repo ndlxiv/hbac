@@ -88,7 +88,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'notifications', path: paths.notifications, icon: Bell, label: 'Thông báo' },
   { key: 'tasks', path: paths.tasks, icon: SquareKanban, label: 'Công việc', membersOnly: true },
   { key: 'events', path: paths.events, icon: CalendarCheck, label: 'Sự kiện', permission: 'events.manage' },
-  { key: 'create', path: paths.create, icon: Plus, label: 'Tạo bill', membersOnly: true },
+  { key: 'create', path: paths.create, icon: Plus, label: 'Thu/Chi', membersOnly: true },
   { key: 'approvals', path: paths.approvals, icon: ClipboardCheck, label: 'Duyệt' },
   // Everyone: their own figures at least (Plan X2); the page shows more by permission.
   { key: 'dashboard', path: paths.dashboard, icon: PieChart, label: 'Thống kê' },

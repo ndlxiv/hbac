@@ -107,17 +107,17 @@ export function Approvals() {
     let reason: string | undefined;
     if (approve) {
       const ok = await confirm(
-        `Duyệt Bill #${billId}${what ? ` (${what})` : ''}? Bill có hiệu lực, tiền được chia và mọi người trên bill nhận thông báo.`,
-        { title: 'Duyệt bill', confirmText: 'Duyệt' },
+        `Duyệt Khoản #${billId}${what ? ` (${what})` : ''}? Khoản có hiệu lực, tiền được chia và mọi người trên khoản nhận thông báo.`,
+        { title: 'Duyệt khoản', confirmText: 'Duyệt' },
       );
       if (!ok) return;
     } else {
       const entered = await confirm(
-        `Từ chối Bill #${billId}${what ? ` (${what})` : ''}? Người tạo nhận email kèm lý do, và bill rời khỏi danh sách chờ.`,
+        `Từ chối Khoản #${billId}${what ? ` (${what})` : ''}? Người tạo nhận email kèm lý do, và khoản rời khỏi danh sách chờ.`,
         {
-          title: 'Từ chối bill', danger: true, confirmText: 'Từ chối',
+          title: 'Từ chối khoản', danger: true, confirmText: 'Từ chối',
           withInput: true, inputLabel: 'Lý do từ chối',
-          inputPlaceholder: 'VD: Trùng bill / sai số tiền...', inputRequired: true,
+          inputPlaceholder: 'VD: Trùng khoản / sai số tiền...', inputRequired: true,
         },
       );
       if (entered == null) return; // cancelled
@@ -128,15 +128,15 @@ export function Approvals() {
     try {
       if (approve) {
         const res = await approveBillMut.mutateAsync(Number(billId));
-        toast.success(`Đã duyệt Bill #${billId}`);
+        toast.success(`Đã duyệt Khoản #${billId}`);
         // The notice to everyone owing was queued with the approval (Plan BM): its progress shows in the corner.
         if (res.mailToSend) void sendMail(Number(billId), 'notice');
       } else {
         await rejectBillMut.mutateAsync({ billId: Number(billId), reason: reason ?? '' });
-        toast.success('Đã từ chối bill.');
+        toast.success('Đã từ chối khoản.');
       }
     } catch (e) {
-      if (!handleAuthError(e)) toast.error('Lỗi: ' + friendlyError(e));
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
     } finally {
       setBillBusy(null);
     }
@@ -151,11 +151,11 @@ export function Approvals() {
     const ok = await confirm(
       approve
         ? `Chỉ duyệt khi tiền đã về tài khoản của bạn. ${firstName} sẽ nhận thông báo đã trả xong.`
-        : `Từ chối khoản ${money} ${who} báo đã chuyển cho bill #${billId}? Khoản này trở lại chưa trả, ${who} cần báo chuyển lại.`,
+        : `Từ chối khoản ${money} ${who} báo đã chuyển cho khoản #${billId}? Khoản này trở lại chưa trả, ${who} cần báo chuyển lại.`,
       approve
         ? {
             title: `Duyệt khoản của ${who}?`,
-            subtitle: `${money} cho bill "${p.description}".`,
+            subtitle: `${money} cho khoản "${p.description}".`,
             details: [['Người trả', who], ['Số tiền', money], ['Báo chuyển', claimedWhen(p.claimedAt, Date.now()) || 'không ghi giờ']],
             success: true,
             confirmText: `Duyệt ${money}`,
@@ -169,7 +169,7 @@ export function Approvals() {
       await reviewPaymentMut.mutateAsync({ billId, memberId, approve });
       toast.success(approve ? `Đã duyệt khoản của ${who}\n${money}, ${p.description}` : 'Đã từ chối.');
     } catch (e) {
-      if (!handleAuthError(e)) toast.error('Lỗi: ' + friendlyError(e));
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
     } finally {
       setPayBusy(null);
     }
@@ -177,7 +177,7 @@ export function Approvals() {
 
   const handleSettle = async (billId: number, memberId: string, memberName: string, amount: number) => {
     const ok = await confirm(
-      `Xác nhận đã nhận ${amount.toLocaleString('vi-VN')}đ từ ${memberName} cho bill #${billId}?`,
+      `Xác nhận đã nhận ${amount.toLocaleString('vi-VN')}đ từ ${memberName} cho khoản #${billId}?`,
       { title: 'Đã nhận tiền', confirmText: 'Đã nhận' },
     );
     if (!ok) return;
@@ -187,7 +187,7 @@ export function Approvals() {
       await settleMut.mutateAsync({ billId, memberId, settled: true });
       toast.success('Đã ghi nhận thanh toán');
     } catch (e) {
-      if (!handleAuthError(e)) toast.error('Lỗi: ' + friendlyError(e));
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
     } finally {
       setSettleBusy(null);
     }
@@ -200,8 +200,8 @@ export function Approvals() {
    */
   const handleGroup = async (g: { billId: number; description: string; rows: Array<{ memberId: string; memberName: string; amount: number }>; total: number }) => {
     const ok = await confirm(
-      `Xác nhận ${g.rows.length} người đã chuyển tổng ${formatCurrency(g.total)} cho bill #${g.billId} (${g.description})? Các khoản này được ghi là đã trả.`,
-      { title: 'Duyệt cả bill', confirmText: `Duyệt ${g.rows.length} khoản` },
+      `Xác nhận ${g.rows.length} người đã chuyển tổng ${formatCurrency(g.total)} cho khoản #${g.billId} (${g.description})? Các khoản này được ghi là đã trả.`,
+      { title: 'Duyệt cả khoản', confirmText: `Duyệt ${g.rows.length} khoản` },
     );
     if (!ok) return;
     setBulkBusy(g.billId);
@@ -216,7 +216,7 @@ export function Approvals() {
     }
     setBulkBusy(null);
     const done = g.rows.length - failed.length;
-    if (failed.length === 0) toast.success(`Đã duyệt ${done} khoản của bill #${g.billId}`);
+    if (failed.length === 0) toast.success(`Đã duyệt ${done} phần của khoản #${g.billId}`);
     else toast.error(`Duyệt được ${done}/${g.rows.length} khoản. ${failed.join('; ')}`);
   };
 
@@ -253,8 +253,8 @@ export function Approvals() {
   const tabs: Array<TabItem<ApprovalTab>> = [
     { key: 'payments', label: 'Thanh toán chờ duyệt', short: 'Thanh toán', count: paymentList.length, alert: true },
     { key: 'unsettled', label: 'Chưa thu', count: unsettledList.length },
-    ...(approver ? [{ key: 'bills' as const, label: 'Bill chờ duyệt', short: 'Bill', count: billList.length, alert: true }] : []),
-    { key: 'mine', label: 'Bill tôi tạo', short: 'Của tôi', count: createdList.length },
+    ...(approver ? [{ key: 'bills' as const, label: 'Khoản chờ duyệt', short: 'Khoản', count: billList.length, alert: true }] : []),
+    { key: 'mine', label: 'Khoản tôi tạo', short: 'Của tôi', count: createdList.length },
     ...(approver ? [
       { key: 'refunds' as const, label: 'Quỹ cần hoàn', short: 'Hoàn quỹ', count: refundCount, alert: true },
       { key: 'others' as const, label: 'Chờ người khác', short: 'Người khác', count: othersPending.length },
@@ -277,7 +277,7 @@ export function Approvals() {
         {(tab === 'payments' || tab === 'unsettled' || tab === 'others') && (
           <div className="relative hidden w-72 shrink-0 md:block">
             <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên, bill…" aria-label="Tìm trong danh sách" className={`${ui.field} pl-9`} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên, khoản…" aria-label="Tìm trong danh sách" className={`${ui.field} pl-9`} />
           </div>
         )}
       </div>
@@ -349,7 +349,7 @@ export function Approvals() {
           has claimed yet, which had no home on this screen before. */}
       {tab === 'unsettled' && (
         <div className="space-y-4" data-testid="approvals-unsettled">
-          {unsettledList.length === 0 && <Empty>Không còn ai nợ trên bill của bạn</Empty>}
+          {unsettledList.length === 0 && <Empty>Không còn ai chưa thanh toán trên khoản của bạn</Empty>}
           {unsettledList.length > 0 && unsettledGroups.length === 0 && <Empty>Không có khoản nào khớp</Empty>}
           <PagedShares groups={unsettledGroups} id="approvals-unsettled" prefix="due" resetKey={q}>
           {({ group: g, rows, cont }, listRef) => (
@@ -409,9 +409,9 @@ export function Approvals() {
       {tab === 'bills' && (
         <div className="space-y-3" data-testid="approvals-bills">
           {billList.length === 0 && (
-            <Empty>Không có bill nào chờ duyệt</Empty>
+            <Empty>Không có khoản nào chờ duyệt</Empty>
           )}
-          <PagedCards items={billList} id="approvals-bills" prefix="bills" gap="pb-3" rowEstimate={180} noun="bill" itemKey={(b) => b.billId}>
+          <PagedCards items={billList} id="approvals-bills" prefix="bills" gap="pb-3" rowEstimate={180} noun="khoản" itemKey={(b) => b.billId}>
           {(b) => {
             const busyA = billBusy === b.billId + ':a';
             const busyR = billBusy === b.billId + ':r';
@@ -497,9 +497,9 @@ export function Approvals() {
       {tab === 'mine' && (
       <div className="space-y-3" data-testid="approvals-mine">
         {createdList.length === 0 && (
-          <Empty>Bạn chưa tạo bill nào</Empty>
+          <Empty>Bạn chưa tạo khoản nào</Empty>
         )}
-        <PagedCards items={createdList} id="approvals-mine" prefix="mine" gap="pb-3" rowEstimate={80} noun="bill" itemKey={(b) => b.billId}>
+        <PagedCards items={createdList} id="approvals-mine" prefix="mine" gap="pb-3" rowEstimate={80} noun="khoản" itemKey={(b) => b.billId}>
         {(b) => {
           const st = (b.kind === 'reimburse' ? REIMBURSE_BADGE[b.status] : undefined) ?? STATUS_BADGE[b.status] ?? STATUS_BADGE.OPEN;
           return (
@@ -532,7 +532,7 @@ export function Approvals() {
 
               {b.mailFailed ? (
                 <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300">
-                  <MailWarning size={14} aria-hidden className="shrink-0" /> Mail chưa đến {b.mailFailed} người. Mở bill để xem lý do và gửi lại.
+                  <MailWarning size={14} aria-hidden className="shrink-0" /> Mail chưa đến {b.mailFailed} người. Mở khoản để xem lý do và gửi lại.
                 </p>
               ) : null}
               {b.rejectionReason && (
@@ -560,9 +560,9 @@ export function Approvals() {
 
 const TAB_HINT: Record<ApprovalTab, string> = {
   payments: 'Xác nhận tiền đã về tài khoản của bạn trước khi duyệt.',
-  unsettled: 'Người còn nợ trên bill bạn ứng. Ai trả tiền mặt thì bấm Đã nhận tiền.',
-  bills: 'Bill mới chỉ có hiệu lực sau khi được duyệt.',
-  mine: 'Mọi bill bạn đã tạo, ở mọi trạng thái.',
+  unsettled: 'Người chưa thanh toán trên khoản bạn ứng. Ai trả tiền mặt thì bấm Đã nhận tiền.',
+  bills: 'Khoản mới chỉ có hiệu lực sau khi được duyệt.',
+  mine: 'Mọi khoản bạn đã tạo, ở mọi trạng thái.',
   refunds: '',
   others: 'Chỉ để theo dõi: tiền vào tài khoản người ứng nên chỉ họ duyệt được.',
 };
@@ -586,9 +586,9 @@ function ShareGroup({ group, cont = false, listRef, action, sub, onOpen, onAll, 
   onAll?: () => void;
   children: React.ReactNode;
 }) {
-  const open = { label: 'Xem bill', icon: FileText, onClick: onOpen };
+  const open = { label: 'Xem khoản', icon: FileText, onClick: onOpen };
   return (
-    <section aria-label={`Bill #${group.billId}: ${group.description}`} className={`${ui.card} !p-0 overflow-hidden`}>
+    <section aria-label={`Khoản #${group.billId}: ${group.description}`} className={`${ui.card} !p-0 overflow-hidden`}>
       <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:items-center sm:px-5 dark:border-navy-700">
         <div className="min-w-0">
           <h2 className="truncate text-sm font-bold text-slate-800 dark:text-slate-100">
@@ -596,7 +596,7 @@ function ShareGroup({ group, cont = false, listRef, action, sub, onOpen, onAll, 
             {cont && <span className="font-semibold text-slate-500 dark:text-slate-400"> (tiếp)</span>}
           </h2>
           <p className="flex flex-wrap gap-x-3 text-xs text-slate-500 dark:text-slate-400">
-            <span>Bill #{group.billId}</span>
+            <span>Khoản #{group.billId}</span>
             {sub && <span className="hidden sm:inline">{sub}</span>}
             <span className="sm:hidden">
               {group.rows.length} khoản, {formatCurrency(group.total)}

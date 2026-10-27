@@ -84,7 +84,7 @@ const PersonRow = memo(function PersonRow({
 const FIRST_SHOWN = 12;
 
 const KINDS: ReadonlyArray<{ key: BillKind; title: string; text: string; icon: typeof Users }> = [
-  { key: 'split', title: 'Chia cho thành viên', text: 'Mọi người trên bill chuyển khoản cho người ứng', icon: Users },
+  { key: 'split', title: 'Chia cho thành viên', text: 'Mọi người trên khoản chuyển khoản cho người ứng', icon: Users },
   { key: 'reimburse', title: 'Quỹ CLB hoàn ứng', text: 'Bạn chi cho CLB, quỹ hoàn lại sau khi duyệt', icon: HandCoins },
 ];
 
@@ -434,7 +434,7 @@ export function CreateBill() {
         eventId: tagKind === 'event' ? Number(tagId) : null,
         projectId: tagKind === 'project' ? Number(tagId) : null,
       });
-      toast.success(kind === 'reimburse' ? 'Đã gửi đề nghị hoàn ứng' : res?.status === 'PENDING_APPROVAL' ? 'Đã gửi bill, chờ duyệt' : 'Đã tạo bill');
+      toast.success(kind === 'reimburse' ? 'Đã gửi đề nghị hoàn ứng' : res?.status === 'PENDING_APPROVAL' ? 'Đã gửi khoản, chờ duyệt' : 'Đã tạo khoản');
       // The mail was queued with the bill (Plan BM): sending starts at once, a note in the corner says
       // how far it has got, and nothing waits for it. If the tab closes, the system sends the rest.
       if (res.mailToSend) void sendMail(res.billId, 'notice');
@@ -444,7 +444,7 @@ export function CreateBill() {
         try {
           for (const f of files) await uploadMut.mutateAsync({ billId: res.billId, data: await prepareReceipt(f) });
         } catch (err) {
-          toast.error(`Bill đã tạo nhưng chưa tải được minh chứng: ${friendlyError(err)}. Mở bill để thêm lại.`);
+          toast.error(`Khoản đã tạo nhưng chưa tải được minh chứng: ${friendlyError(err)}. Mở khoản để thêm lại.`);
         } finally {
           setUploading(false);
         }
@@ -483,7 +483,7 @@ export function CreateBill() {
       <input type="checkbox" checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)} /> Gửi email thông báo
     </label>
   );
-  const submitText = needsApproval ? 'Gửi duyệt' : 'Tạo bill';
+  const submitText = needsApproval ? 'Gửi duyệt' : 'Tạo khoản';
   const problem = stepProblem(step, form);
   const next = nextStep(step, kind);
 
@@ -512,7 +512,7 @@ export function CreateBill() {
     3: 'Mọi người chuyển tiền vào tài khoản của người này',
     4: 'Chọn người cùng trả; người ứng có thể ở trong danh sách',
     5: 'Ảnh hoặc PDF, không bắt buộc',
-    6: needsApproval ? 'Đọc lại trước khi gửi; bill chờ duyệt rồi mới có hiệu lực' : 'Đọc lại trước khi tạo',
+    6: needsApproval ? 'Đọc lại trước khi gửi; khoản chờ duyệt rồi mới có hiệu lực' : 'Đọc lại trước khi tạo',
   };
 
   /** The open step's own fields. */
@@ -520,7 +520,7 @@ export function CreateBill() {
     switch (s) {
       case 1:
         return (
-          <div role="radiogroup" aria-label="Loại bill" className="grid gap-2 sm:grid-cols-2 sm:gap-3">
+          <div role="radiogroup" aria-label="Loại khoản" className="grid gap-2 sm:grid-cols-2 sm:gap-3">
             {KINDS.map(({ key, title, text, icon: Icon }) => {
               const on = kind === key;
               return (
@@ -623,7 +623,7 @@ export function CreateBill() {
                       type="button"
                       aria-pressed={t.all}
                       onClick={() => setSelected((s) => toggleTeam(s, t))}
-                      title={t.all ? `Bỏ cả ban ${t.name} khỏi bill` : `Thêm cả ban ${t.name}`}
+                      title={t.all ? `Bỏ cả ban ${t.name} khỏi khoản` : `Thêm cả ban ${t.name}`}
                       className={`flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                         t.all
                           ? 'border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/15 dark:text-brand-200'
@@ -732,7 +732,7 @@ export function CreateBill() {
     <form onSubmit={submit} className={`${ui.page.manage} flex flex-col gap-4 pb-32 md:pb-0`} data-testid="create-bill">
       {restored && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-brand-50 px-3 py-2 text-sm text-brand-800 dark:bg-brand-500/10 dark:text-brand-200" data-testid="bill-restored">
-          <span className="flex-1">Đang tiếp tục bill bạn soạn dở{files.length ? '' : ' (minh chứng cần chọn lại)'}.</span>
+          <span className="flex-1">Đang tiếp tục khoản bạn soạn dở{files.length ? '' : ' (minh chứng cần chọn lại)'}.</span>
           <button type="button" onClick={() => { reset(); setParams({}, { replace: true }); }} className="-my-2 py-2 font-bold hover:underline">
             Làm lại từ đầu
           </button>
@@ -864,7 +864,7 @@ export function CreateBill() {
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_16px_-8px_rgba(15,23,42,0.12)] md:sticky md:-mx-1 md:rounded-2xl md:border md:pb-3 md:shadow-[0_12px_32px_-8px_rgba(15,23,42,0.22)] dark:border-navy-700 dark:bg-navy-800" data-testid="bill-bar">
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
           <p className={`${problem ? '' : 'max-md:hidden'} min-w-0 flex-1 truncate text-xs font-semibold md:text-sm ${problem ? 'text-slate-500 dark:text-slate-400' : line?.off ? 'text-rose-700 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200'}`} data-testid="bill-bar-status">
-            {step === 6 ? (needsApproval ? 'Bill sẽ chờ duyệt trước khi có hiệu lực.' : 'Bản nháp được giữ đến khi đóng tab.') : problem ?? 'Bản nháp được giữ đến khi đóng tab.'}
+            {step === 6 ? (needsApproval ? 'Khoản sẽ chờ duyệt trước khi có hiệu lực.' : 'Bản nháp được giữ đến khi đóng tab.') : problem ?? 'Bản nháp được giữ đến khi đóng tab.'}
           </p>
           <div className="flex gap-3">
             {at > 0 && (
@@ -899,7 +899,7 @@ function NeedsBank() {
           <Landmark size={22} />
         </span>
         <div className="space-y-1">
-          <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">Cần tài khoản ngân hàng để tạo bill</h2>
+          <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">Cần tài khoản ngân hàng để tạo khoản</h2>
           <p className="text-sm text-slate-500 [text-wrap:balance] dark:text-slate-400">Mọi người chuyển tiền vào tài khoản của người ứng tiền qua mã QR.</p>
         </div>
         <Link {...accountDialog.link('bank')} className={`${ui.button.primary} w-full`}>

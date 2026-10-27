@@ -61,8 +61,8 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   const sendMail = async (action: BillAction) => {
     if (!bill) return;
     if (action !== 'RETRY_FAILED') {
-      const text = action === 'REMIND_UNPAID' ? `Gửi email nhắc những người chưa trả Bill #${bill.billId}?` : `Gửi lại email thông báo Bill #${bill.billId} cho mọi người còn chưa trả?`;
-      if (!(await confirm(text, { title: action === 'REMIND_UNPAID' ? 'Nhắc nợ' : 'Gửi lại thông báo', confirmText: 'Gửi' }))) return;
+      const text = action === 'REMIND_UNPAID' ? `Gửi email nhắc những người chưa trả Khoản #${bill.billId}?` : `Gửi lại email thông báo Khoản #${bill.billId} cho mọi người còn chưa trả?`;
+      if (!(await confirm(text, { title: action === 'REMIND_UNPAID' ? 'Nhắc thanh toán' : 'Gửi lại thông báo', confirmText: 'Gửi' }))) return;
     }
     try {
       const r = await mail.mutateAsync({ billId: bill.billId, action });
@@ -108,7 +108,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
     const reapproval = bill.canEditFully && !sameMoney && bill.status === 'OPEN' && (reimburse || !can('bills.approve'));
     if (
       reapproval &&
-      !(await confirm('Đổi số tiền, người ứng hoặc người chia sẽ đưa bill về chờ duyệt lại. Tiếp tục?', {
+      !(await confirm('Đổi số tiền, người ứng hoặc người chia sẽ đưa khoản về chờ duyệt lại. Tiếp tục?', {
         title: 'Cần duyệt lại',
         confirmText: 'Lưu',
       }))
@@ -131,7 +131,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
       : { description: desc, date };
     try {
       await update.mutateAsync({ billId, data });
-      toast.success(reapproval ? 'Đã lưu, bill đang chờ duyệt lại' : 'Đã lưu thay đổi');
+      toast.success(reapproval ? 'Đã lưu, khoản đang chờ duyệt lại' : 'Đã lưu thay đổi');
       setEditing(false);
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
@@ -141,21 +141,21 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   const handleCancel = async () => {
     if (!bill) return;
     const reason = await confirm(
-      `Huỷ bill #${billId}: ${bill.description} (${money(bill.total)})? ${bill.splits.length} người đang trong bill này.`,
+      `Huỷ khoản #${billId}: ${bill.description} (${money(bill.total)})? ${bill.splits.length} người đang trong khoản này.`,
       {
-        title: 'Huỷ bill',
+        title: 'Huỷ khoản',
         danger: true,
-        confirmText: 'Huỷ bill',
+        confirmText: 'Huỷ khoản',
         withInput: true,
         inputLabel: 'Lý do huỷ',
-        inputPlaceholder: 'VD: tạo nhầm, trùng bill khác…',
+        inputPlaceholder: 'VD: tạo nhầm, trùng khoản khác…',
         inputRequired: true,
       },
     );
     if (reason == null) return;
     try {
       await cancel.mutateAsync({ billId, reason: String(reason) });
-      toast.success('Đã huỷ bill');
+      toast.success('Đã huỷ khoản');
       onClose();
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
@@ -180,12 +180,12 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/50 backdrop-blur-sm" onClick={onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Bill #${billId}`} className="modal-in relative flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:max-w-2xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Khoản #${billId}`} className="modal-in relative flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:max-w-2xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
         <div className="flex items-start justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           {/* As drawn (Plan BF): the number and its state, what it was, who paid and who wrote it. */}
           <div className="min-w-0">
             <h3 className="flex flex-wrap items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100">
-              Bill #{billId}
+              Khoản #{billId}
               {bill && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${chip!.cls}`}>{chip!.label}</span>}
               {bill?.kind === 'reimburse' && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
@@ -205,7 +205,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
           </div>
           {bill?.canCancel && !editing && (
             // Cancelling is apart from the everyday actions, in the ⋯ menu (as drawn).
-            <MoreMenu label="Thao tác khác với bill" items={[{ label: 'Huỷ bill', icon: Ban, danger: true, disabled: cancel.isPending, onClick: () => void handleCancel() }]} />
+            <MoreMenu label="Thao tác khác với khoản" items={[{ label: 'Huỷ khoản', icon: Ban, danger: true, disabled: cancel.isPending, onClick: () => void handleCancel() }]} />
           )}
           <button
             onClick={onClose}

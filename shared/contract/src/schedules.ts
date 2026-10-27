@@ -5,7 +5,7 @@
 export type ScheduleJob = 'reminder' | 'digest' | 'tasks';
 
 export const SCHEDULE_JOB_LABEL: Record<ScheduleJob, string> = {
-  reminder: 'Nhắc nợ qua email',
+  reminder: 'Nhắc thanh toán qua email',
   digest: 'Báo thanh toán chờ duyệt',
   tasks: 'Nhắc hạn công việc',
 };

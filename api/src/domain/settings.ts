@@ -40,7 +40,7 @@ export function sanitizeSettings(input: unknown): Array<[EditableSetting, string
         break;
       }
       case 'REMINDER_DAYS_THRESHOLD':
-        out.push([key, int(value, 'Ngưỡng nhắc nợ', 0, 60)]);
+        out.push([key, int(value, 'Ngưỡng nhắc thanh toán', 0, 60)]);
         break;
       case 'MAX_REMINDERS':
         out.push([key, int(value, 'Số lần nhắc tối đa', 0, 20)]);

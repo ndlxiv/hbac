@@ -254,7 +254,7 @@ function ProfileSection() {
 
   return (
     <>
-      <Row label="Ảnh đại diện" hint="Hiện ở bill, công việc và thông báo. Trang công khai không hiện.">
+      <Row label="Ảnh đại diện" hint="Hiện ở khoản, công việc và thông báo. Trang công khai không hiện.">
         <div className="flex flex-wrap items-center gap-3 lg:justify-end" data-testid="account-avatar">
           <Avatar name={member.fullName} url={member.avatarUrl} className="h-14 w-14 text-[22px]" />
           <button type="button" onClick={() => setEditing(true)} className={`${ui.button.secondarySm} border border-slate-200 bg-white dark:border-navy-600 dark:bg-navy-800`}>
@@ -341,7 +341,7 @@ function BankSection({ banks }: { banks: Bank[] }) {
     <>
       <div className="flex-1 overflow-y-auto px-5 pb-6 pt-5 lg:px-10">
         <p className="mb-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3 text-[13px] leading-5 text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
-          Cần đủ ba ô trước khi tạo bill. Số tài khoản dùng để tạo mã QR khi người khác trả tiền cho bạn; chỉ người duyệt bill thấy nó.
+          Cần đủ ba ô trước khi tạo khoản. Số tài khoản dùng để tạo mã QR khi người khác trả tiền cho bạn; chỉ người duyệt khoản thấy nó.
         </p>
         <Row label="Chủ tài khoản" hint="Viết như trên thẻ, không dấu." htmlFor="acc-owner">
           <input id="acc-owner" value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="VD: NGUYEN VAN AN" className={ui.field} />

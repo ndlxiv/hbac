@@ -8,6 +8,18 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-10-27: "Nợ" and "bill" are retired from what people read; the create button is "Thu/Chi" (Plan BS)
+
+Asked by the user, then approved ("Duyệt"). "Nợ" is gone: a member's side is "khoản cần thanh toán", the
+other side "khoản chưa thanh toán" ("Chưa thanh toán cho bạn" on Cá nhân), a reminder is "nhắc thanh toán".
+"Bill" is "khoản" everywhere a reader sees it (screens, mail, in-app notifications, server messages), and
+the button and menu that create one read "Thu/Chi" (the user's pick over "Tạo khoản thanh toán"; the submit
+button says "Tạo khoản"). Code, tables, addresses (`/create-bill`, `?bill=`) and test ids keep `bill`.
+Toasts no longer start with "Lỗi:" or end with "!". Tests hold all of it; the table is `docs/wording.md`.
+"Khoản" already counted a person's part of a bill ("3 khoản"); a part of a khoản is "phần của khoản".
+
+---
+
 ## 2026-10-27: A visible way back to the home page, "Tỷ lệ điểm danh", one width for Thông báo (Plan BR)
 
 Asked by the user. (1) Every public page reached from the home page shows "Về trang chủ" (arrow, text, the

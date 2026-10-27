@@ -51,7 +51,7 @@ export function draftHasContent(d: BillDraftData): boolean {
 }
 
 function mustWrite(actor: Me): void {
-  if (actor.status === 'alumni') throw badRequest('Cựu thành viên không tạo bill mới được.');
+  if (actor.status === 'alumni') throw badRequest('Cựu thành viên không tạo khoản mới được.');
 }
 
 export async function getBillDraft(env: Env, actor: Me): Promise<ServerBillDraft | null> {

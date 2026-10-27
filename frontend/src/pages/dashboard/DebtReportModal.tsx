@@ -18,7 +18,7 @@ export function DebtReportModal({ rows, onClose, onDownloaded }: Props) {
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           <div>
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100">
-              <FileText size={18} className="text-brand-700 dark:text-brand-400" /> Báo cáo nợ
+              <FileText size={18} className="text-brand-700 dark:text-brand-400" /> Báo cáo thanh toán
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {rows.length} người, tổng {total.toLocaleString()}đ
@@ -38,14 +38,14 @@ export function DebtReportModal({ rows, onClose, onDownloaded }: Props) {
           {rows.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-12 text-slate-500 dark:text-slate-400">
               <PartyPopper size={32} strokeWidth={1.5} aria-hidden />
-              <p className="text-sm">Không có khoản nợ nào</p>
+              <p className="text-sm">Không có khoản cần thanh toán nào</p>
             </div>
           ) : (
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 z-10 bg-white text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 shadow-[0_1px_0_0_rgb(241,245,249)] dark:bg-navy-800 dark:shadow-[0_1px_0_0_rgb(30,41,59)]">
                 <tr>
                   <th className="py-2.5 font-semibold">Thành viên</th>
-                  <th className="py-2.5 text-right font-semibold">Tổng nợ</th>
+                  <th className="py-2.5 text-right font-semibold">Tổng chưa thanh toán</th>
                 </tr>
               </thead>
               <tbody>

@@ -20,7 +20,7 @@ export function AgingChart({ data, isFetching }: { data: AgingBucket[]; isFetchi
 
   return (
     <ChartCard
-      title="Nợ theo độ quá hạn"
+      title="Chưa thanh toán theo độ quá hạn"
       subtitle={
         worst && worst.amount > 0
           ? `${formatVnd(worst.amount)} đã quá hạn trên 30 ngày`

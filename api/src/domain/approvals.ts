@@ -34,7 +34,7 @@ export async function confirmMyPayment(env: Env, member: Member, billId: number)
 
 /** Payments move only on a live bill: not one waiting for approval, rejected or cancelled. */
 function assertLive(bill: BillRow): void {
-  if (bill.status !== 'OPEN' && bill.status !== 'DONE') throw badRequest(`Bill #${bill.id} không còn hiệu lực nên không ghi nhận thanh toán được.`);
+  if (bill.status !== 'OPEN' && bill.status !== 'DONE') throw badRequest(`Khoản #${bill.id} không còn hiệu lực nên không ghi nhận thanh toán được.`);
 }
 
 /**
@@ -54,10 +54,10 @@ export async function reviewPayment(
   approve: boolean,
 ): Promise<{ success: true }> {
   const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(billId).first<BillRow>();
-  if (!bill) throw notFound(`Không tìm thấy Bill #${billId}.`);
+  if (!bill) throw notFound(`Không tìm thấy Khoản #${billId}.`);
 
   if (String(bill.paid_by_member_id) !== String(actor.memberId)) {
-    throw forbidden(`bill #${billId} do thành viên ${bill.paid_by_member_id} ứng tiền`);
+    throw forbidden(`khoản #${billId} do thành viên ${bill.paid_by_member_id} ứng tiền`);
   }
   assertLive(bill);
 
@@ -88,7 +88,7 @@ export async function approveBill(env: Env, actor: Me, billId: number): Promise<
   const bill = await env.DB.prepare('SELECT kind, created_by, paid_by_member_id FROM bills WHERE id = ?')
     .bind(billId)
     .first<Pick<BillRow, 'kind' | 'created_by' | 'paid_by_member_id'>>();
-  if (!bill) throw notFound(`Không tìm thấy Bill #${billId}.`);
+  if (!bill) throw notFound(`Không tìm thấy Khoản #${billId}.`);
   const own = ownReimbursementProblem(actor, bill);
   if (own) throw badRequest(own);
   // People may have left or been locked while the bill waited: approving would hand them a new debt.
@@ -100,13 +100,13 @@ export async function approveBill(env: Env, actor: Me, billId: number): Promise<
     .all<{ full_name: string; status: string; active: number }>();
   const gone = ineligibleForNewBill(people);
   if (gone.length > 0) {
-    throw badRequest(`Bill có người đã rời CLB hoặc bị khoá: ${gone.join(', ')}. Sửa bill trước khi duyệt.`);
+    throw badRequest(`Khoản có người đã rời CLB hoặc bị khoá: ${gone.join(', ')}. Sửa khoản trước khi duyệt.`);
   }
   const res = await env.DB.prepare("UPDATE bills SET status = 'OPEN' WHERE id = ? AND status = 'PENDING_APPROVAL'")
     .bind(billId)
     .run();
 
-  if (res.meta.changes === 0) throw badRequest(`Bill #${billId} không ở trạng thái chờ duyệt.`);
+  if (res.meta.changes === 0) throw badRequest(`Khoản #${billId} không ở trạng thái chờ duyệt.`);
 
   await logEvent(env.DB, 'INFO', 'APPROVE_BILL', `#${billId}`, actor.fullName);
 
@@ -134,8 +134,8 @@ export async function rejectBill(
   if (!text) throw badRequest('Cần nêu lý do từ chối.');
 
   const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(billId).first<BillRow>();
-  if (!bill) throw notFound(`Không tìm thấy Bill #${billId}.`);
-  if (bill.status !== 'PENDING_APPROVAL') throw badRequest(`Bill #${billId} không ở trạng thái chờ duyệt.`);
+  if (!bill) throw notFound(`Không tìm thấy Khoản #${billId}.`);
+  if (bill.status !== 'PENDING_APPROVAL') throw badRequest(`Khoản #${billId} không ở trạng thái chờ duyệt.`);
 
   // Status change and the reason are one batch: a rejected bill without a
   // recorded reason would leave the creator with no explanation.
@@ -177,10 +177,10 @@ export async function settlePayment(
   settled: boolean,
 ): Promise<{ success: true }> {
   const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(billId).first<BillRow>();
-  if (!bill) throw notFound(`Không tìm thấy Bill #${billId}.`);
+  if (!bill) throw notFound(`Không tìm thấy Khoản #${billId}.`);
 
   if (String(bill.paid_by_member_id) !== String(actor.memberId)) {
-    throw forbidden(`bill #${billId} do thành viên ${bill.paid_by_member_id} ứng tiền`);
+    throw forbidden(`khoản #${billId} do thành viên ${bill.paid_by_member_id} ứng tiền`);
   }
   assertLive(bill);
   // The payer's own share is paid by definition: un-settling it would make them owe themselves.

@@ -38,13 +38,13 @@ export const PERMISSIONS = {
     group: 'Thành viên',
   },
   'bills.approve': {
-    label: 'Duyệt bill',
-    description: 'Duyệt/từ chối bill chờ duyệt, xem mọi thanh toán đang chờ, sửa và huỷ bill của người khác. Bill do người có quyền này tạo được duyệt ngay.',
+    label: 'Duyệt khoản',
+    description: 'Duyệt/từ chối khoản chờ duyệt, xem mọi thanh toán đang chờ, sửa và huỷ khoản của người khác. Khoản do người có quyền này tạo được duyệt ngay.',
     group: 'Tài chính',
   },
   'reports.view': {
     label: 'Xem thống kê',
-    description: 'Xem Thống kê và báo cáo nợ của toàn CLB.',
+    description: 'Xem Thống kê và báo cáo thanh toán của toàn CLB.',
     group: 'Tài chính',
   },
   'reports.team': {

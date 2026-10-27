@@ -9,7 +9,7 @@ import { billFormProblem, type CreateBillForm } from './schema';
 export type BillStep = 1 | 2 | 3 | 4 | 5 | 6;
 
 export const STEP_TITLE: Record<BillStep, string> = {
-  1: 'Loại bill',
+  1: 'Loại khoản',
   2: 'Khoản chi',
   3: 'Người ứng tiền',
   4: 'Chia cho ai',

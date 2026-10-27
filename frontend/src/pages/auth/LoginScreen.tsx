@@ -146,7 +146,7 @@ export function LoginScreen() {
     setFormError('');
     try {
       const res = await api.setPasswordWithCode(email.trim(), code.trim(), newPass, await captcha());
-      toast.success('Đặt mật khẩu thành công!');
+      toast.success('Đã đặt mật khẩu');
       keepAppData(res);
       auth.login(res.token, res.profile);
     } catch (e) {
@@ -165,7 +165,7 @@ export function LoginScreen() {
     setFormError('');
     try {
       const res = await api.resetPasswordWithLink(resetToken, newPass, await captcha());
-      toast.success('Đã đặt mật khẩu mới!');
+      toast.success('Đã đặt mật khẩu mới');
       keepAppData(res);
       setResetToken('');
       auth.login(res.token, res.profile);

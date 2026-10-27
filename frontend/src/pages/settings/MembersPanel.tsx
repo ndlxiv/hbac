@@ -206,7 +206,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
     const makeInactive = m.active !== false;
     if (makeInactive) {
       const ok = await confirm(
-        `Khoá tài khoản "${m.fullName}"? Họ không đăng nhập được nữa, kể cả để trả nợ. Nếu họ chỉ rời CLB, dùng "Chuyển thành cựu thành viên".`,
+        `Khoá tài khoản "${m.fullName}"? Họ không đăng nhập được nữa, kể cả để thanh toán. Nếu họ chỉ rời CLB, dùng "Chuyển thành cựu thành viên".`,
         { title: 'Khoá tài khoản', danger: true, confirmText: 'Khoá' },
       );
       if (!ok) return;

@@ -36,7 +36,7 @@ interface MemberRowForBill {
 export async function checkTag(env: Env, eventRaw: unknown, projectRaw: unknown): Promise<{ eventId: number | null; projectId: number | null }> {
   const eventId = eventRaw == null || eventRaw === '' ? null : Number(eventRaw);
   const projectId = projectRaw == null || projectRaw === '' ? null : Number(projectRaw);
-  if (eventId !== null && projectId !== null) throw badRequest('Chỉ gắn bill với một sự kiện hoặc một dự án.');
+  if (eventId !== null && projectId !== null) throw badRequest('Chỉ gắn khoản với một sự kiện hoặc một dự án.');
   if (eventId !== null) {
     if (!Number.isInteger(eventId) || !(await env.DB.prepare('SELECT 1 FROM events WHERE id = ?').bind(eventId).first())) throw badRequest('Sự kiện không tồn tại.');
   }
@@ -99,7 +99,7 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
     // Validated server-side now. The old frontend merely warned and let a
     // mismatched split through, so the books could not be reconciled.
     if (sum !== total) {
-      throw badRequest(`Tổng chia (${sum.toLocaleString('vi-VN')}đ) khác tổng bill (${total.toLocaleString('vi-VN')}đ).`);
+      throw badRequest(`Tổng chia (${sum.toLocaleString('vi-VN')}đ) khác tổng khoản (${total.toLocaleString('vi-VN')}đ).`);
     }
     if ([...amounts.values()].some((v) => v < 0)) throw badRequest('Số tiền chia không được âm.');
   } else {
@@ -107,9 +107,9 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
   }
 
   // Alumni still sign in to settle old bills, but do not start new ones.
-  if (actor.status === 'alumni') throw badRequest('Cựu thành viên không tạo bill mới được.');
+  if (actor.status === 'alumni') throw badRequest('Cựu thành viên không tạo khoản mới được.');
   // Every transfer on a bill goes into a member's account: no bill until the creator's is set up.
-  if (!bankComplete(actor)) throw badRequest('Cập nhật đủ tài khoản ngân hàng ở Cài đặt trước khi tạo bill.');
+  if (!bankComplete(actor)) throw badRequest('Cập nhật đủ tài khoản ngân hàng ở Cài đặt trước khi tạo khoản.');
 
   // Someone who could approve the bill anyway skips the queue. Not so for a
   // reimbursement: money leaves the club fund, so someone else always looks first.
@@ -125,13 +125,13 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
 
   if (memberRows.length !== memberIds.length) throw badRequest('Có thành viên không tồn tại.');
   const offBill = ineligibleForNewBill(memberRows);
-  if (offBill.length > 0) throw badRequest(`Không thể thêm cựu thành viên hoặc tài khoản bị khoá vào bill mới: ${offBill.join(', ')}.`);
+  if (offBill.length > 0) throw badRequest(`Không thể thêm cựu thành viên hoặc tài khoản bị khoá vào khoản mới: ${offBill.join(', ')}.`);
 
   const payer = await env.DB.prepare('SELECT id, full_name, status, active, bank_code, bank_number, bank_owner FROM members WHERE id = ?')
     .bind(Number(data.paidByMemberId))
     .first<PayerRow & { id: number }>();
   if (!payer) throw badRequest('Người ứng tiền không tồn tại.');
-  if (ineligibleForNewBill([payer]).length > 0) throw badRequest(`${payer.full_name} không còn là thành viên nên không ứng tiền cho bill mới được.`);
+  if (ineligibleForNewBill([payer]).length > 0) throw badRequest(`${payer.full_name} không còn là thành viên nên không ứng tiền cho khoản mới được.`);
   assertPayerBank(payer);
 
   const billInsert = await env.DB.prepare(
@@ -243,22 +243,22 @@ export function billMailRule(
   today: string,
   nowMs: number = Date.now(),
 ): { forbidden?: string; wait?: string } {
-  if (bill.kind === 'reimburse') return { forbidden: 'Bill hoàn ứng không có ai phải trả.' };
+  if (bill.kind === 'reimburse') return { forbidden: 'Khoản hoàn ứng không có ai phải trả.' };
   if (action === 'NOTIFY_NEW') {
     // The first notice, right after creating: the creator (or an approver), within 15 minutes.
-    if (!actor.approver && String(bill.created_by) !== String(actor.memberId)) return { forbidden: 'Chỉ người tạo bill gửi thông báo đầu tiên được.' };
-    if (!bill.created_at || nowMs - vnMs(bill.created_at) > 15 * 60_000) return { forbidden: 'Đã quá lúc gửi thông báo đầu tiên; nhờ người duyệt bill gửi lại.' };
+    if (!actor.approver && String(bill.created_by) !== String(actor.memberId)) return { forbidden: 'Chỉ người tạo khoản gửi thông báo đầu tiên được.' };
+    if (!bill.created_at || nowMs - vnMs(bill.created_at) > 15 * 60_000) return { forbidden: 'Đã quá lúc gửi thông báo đầu tiên; nhờ người duyệt khoản gửi lại.' };
     return {};
   }
   if (action === 'RETRY_FAILED') {
     // Only the mails that failed go again: the creator, the payer or an approver.
     const own = String(bill.created_by) === String(actor.memberId) || String(bill.paid_by_member_id) === String(actor.memberId);
-    return actor.approver || own ? {} : { forbidden: 'Chỉ người tạo bill, người ứng tiền hoặc người duyệt gửi lại mail lỗi được.' };
+    return actor.approver || own ? {} : { forbidden: 'Chỉ người tạo khoản, người ứng tiền hoặc người duyệt gửi lại mail lỗi được.' };
   }
   if (actor.approver) return {};
-  if (action !== 'REMIND_UNPAID') return { forbidden: 'Chỉ người duyệt bill gửi lại thông báo được.' };
-  if (String(bill.paid_by_member_id) !== String(actor.memberId)) return { forbidden: 'Chỉ người ứng tiền hoặc người duyệt bill nhắc nợ được.' };
-  if (bill.reminder_sent_at && bill.reminder_sent_at.slice(0, 10) === today) return { wait: 'Bill này đã được nhắc hôm nay, ngày mai nhắc lại được.' };
+  if (action !== 'REMIND_UNPAID') return { forbidden: 'Chỉ người duyệt khoản gửi lại thông báo được.' };
+  if (String(bill.paid_by_member_id) !== String(actor.memberId)) return { forbidden: 'Chỉ người ứng tiền hoặc người duyệt khoản nhắc thanh toán được.' };
+  if (bill.reminder_sent_at && bill.reminder_sent_at.slice(0, 10) === today) return { wait: 'Khoản này đã được nhắc hôm nay, ngày mai nhắc lại được.' };
   return {};
 }
 
@@ -269,7 +269,7 @@ export async function triggerBillAction(
   action: BillAction,
 ): Promise<BillActionResult> {
   const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(billId).first<BillRow>();
-  if (!bill) throw notFound(`Không tìm thấy Bill #${billId}.`);
+  if (!bill) throw notFound(`Không tìm thấy Khoản #${billId}.`);
   const rule = billMailRule({ memberId: actor.memberId, approver: can(actor, 'bills.approve') }, bill, action, vnDate(Date.now()));
   if (rule.forbidden) throw forbidden(rule.forbidden);
   if (rule.wait) throw badRequest(rule.wait);
@@ -277,7 +277,7 @@ export async function triggerBillAction(
   // Manual mail actions apply only to a live bill: never dun members of a
   // bill that is still pending approval or was rejected.
   if (bill.status !== 'OPEN') {
-    return { success: false, message: `Bill #${billId} không ở trạng thái OPEN.` };
+    return { success: false, message: `Khoản #${billId} không ở trạng thái OPEN.` };
   }
 
   // Plan BM: each action puts its mails in the bill's queue; the screen then sends them in rounds
@@ -289,7 +289,7 @@ export async function triggerBillAction(
     const r = await mail.drainBillMails(env, { billId, limit: 20 });
     return {
       success: r.failed === 0 && !r.paused,
-      message: r.failed === 0 ? `Đang gửi mail thông báo Bill #${billId}: đã gửi ${r.sent} mail.` : `Bill #${billId}: đã gửi ${r.sent} mail, ${r.failed} mail lỗi.`,
+      message: r.failed === 0 ? `Đang gửi mail thông báo Khoản #${billId}: đã gửi ${r.sent} mail.` : `Khoản #${billId}: đã gửi ${r.sent} mail, ${r.failed} mail lỗi.`,
     };
   }
 
@@ -297,7 +297,7 @@ export async function triggerBillAction(
     const queued = await mail.queueNotice(env, billId);
     await logEvent(env.DB, 'INFO', 'RESEND_ALL', `#${billId} queued=${queued}`, actor.fullName);
     if (queued === 0) return { success: true, message: 'Không còn ai chưa trả để gửi.', queued };
-    return { success: true, message: `Đã xếp ${queued} mail thông báo Bill #${billId} để gửi.`, queued };
+    return { success: true, message: `Đã xếp ${queued} mail thông báo Khoản #${billId} để gửi.`, queued };
   }
 
   if (action === 'REMIND_UNPAID') {

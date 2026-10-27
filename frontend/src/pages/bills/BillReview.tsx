@@ -124,7 +124,7 @@ export function BillReviewBody(p: BillReviewProps) {
           {p.sendEmail ? `Gửi email thông báo cho ${p.people.length} người` : 'Không gửi email thông báo'}
         </p>
       )}
-      {p.needsApproval && <p className="font-semibold text-amber-700 dark:text-amber-400">Bill sẽ chờ duyệt trước khi có hiệu lực.</p>}
+      {p.needsApproval && <p className="font-semibold text-amber-700 dark:text-amber-400">Khoản sẽ chờ duyệt trước khi có hiệu lực.</p>}
     </div>
     </>
   );

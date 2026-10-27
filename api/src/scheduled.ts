@@ -84,7 +84,7 @@ export async function sendOverdueReminders(env: Env): Promise<JobResult> {
     WHERE b.status = 'OPEN' AND s.paid_status = 'UNPAID'
       -- A bill reminded less than REMINDER_REPEAT_DAYS ago waits (less 4 hours, so
       -- a run a little early still counts) instead of using up another of its
-      -- MAX_REMINDERS. The manual "nhắc nợ" button is not held back.
+      -- MAX_REMINDERS. The manual "nhắc thanh toán" button is not held back.
       AND (b.reminder_sent_at IS NULL OR b.reminder_sent_at <= datetime('now', '+7 hours', ?))
     ORDER BY b.id`).bind(`-${remindGapHours(everyDays)} hours`).all<{ id: number }>();
 
@@ -101,7 +101,7 @@ export async function sendOverdueReminders(env: Env): Promise<JobResult> {
   const left = queued - r.sent - r.failed;
   return {
     ok: r.failed === 0,
-    summary: `${results.length} bill, xếp ${queued} mail, gửi ${r.sent}${r.failed ? `, lỗi ${r.failed}` : ''}${left > 0 ? `, còn ${left} gửi ở lượt sau` : ''}`,
+    summary: `${results.length} khoản, xếp ${queued} mail, gửi ${r.sent}${r.failed ? `, lỗi ${r.failed}` : ''}${left > 0 ? `, còn ${left} gửi ở lượt sau` : ''}`,
   };
 }
 

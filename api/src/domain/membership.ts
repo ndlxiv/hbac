@@ -149,10 +149,10 @@ export function evaluateHandover(raw: HandoverPlan, snap: HandoverSnapshot, acto
 
     const s = snap.standings.get(id);
     if (s && s.owes > 0) {
-      warn('LEAVER_OWES', `${m.fullName} còn nợ ${vnd(s.owes)} trên ${s.owesBills} khoản. Vẫn đăng nhập được với tư cách cựu thành viên để trả.`, id);
+      warn('LEAVER_OWES', `${m.fullName} cần thanh toán ${vnd(s.owes)} trên ${s.owesBills} khoản. Vẫn đăng nhập được với tư cách cựu thành viên để trả.`, id);
     }
     if (s && s.owed > 0) {
-      warn('LEAVER_OWED', `${m.fullName} còn được nợ ${vnd(s.owed)} trên ${s.owedBills} khoản. Vẫn xác nhận được khi nhận tiền.`, id);
+      warn('LEAVER_OWED', `${m.fullName} chưa được thanh toán ${vnd(s.owed)} trên ${s.owedBills} khoản. Vẫn xác nhận được khi nhận tiền.`, id);
     }
     if (id === actor.memberId) {
       warn('SELF_LEAVING', 'Bạn đang tự chuyển mình thành cựu thành viên: sau bước này bạn mất mọi vai trò.', id);

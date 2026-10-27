@@ -62,7 +62,7 @@ export async function listBillTags(env: Env): Promise<BillTag[]> {
 
 async function loadBill(env: Env, billId: number): Promise<BillRow> {
   const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(billId).first<BillRow>();
-  if (!bill) throw notFound(`Không tìm thấy Bill #${billId}.`);
+  if (!bill) throw notFound(`Không tìm thấy Khoản #${billId}.`);
   return bill;
 }
 
@@ -114,7 +114,7 @@ export async function uploadBillAttachment(env: Env, me: Me, billId: number, dat
   const bill = await loadBill(env, billId);
   if (!mayAttach(me, bill)) throw forbidden(`attach to bill #${billId}`);
   const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM bill_attachments WHERE bill_id = ?').bind(billId).first<{ n: number }>())?.n ?? 0;
-  if (n >= MAX_ATTACHMENTS) throw badRequest(`Mỗi bill tối đa ${MAX_ATTACHMENTS} minh chứng.`);
+  if (n >= MAX_ATTACHMENTS) throw badRequest(`Mỗi khoản tối đa ${MAX_ATTACHMENTS} minh chứng.`);
 
   const input = (data ?? {}) as Partial<UploadAttachmentInput>;
   const bytes = decodeUpload(input.dataBase64, 'Tệp');
@@ -160,7 +160,7 @@ export async function deleteBillAttachment(env: Env, me: Me, billId: number, att
     .bind(attachmentId, billId)
     .first<{ key: string; name: string; uploaded_by: number }>();
   if (!row) throw notFound('Không tìm thấy minh chứng.');
-  if (frozen(bill)) throw badRequest('Bill đã khép lại, minh chứng được giữ nguyên.');
+  if (frozen(bill)) throw badRequest('Khoản đã khép lại, minh chứng được giữ nguyên.');
   if (row.uploaded_by !== Number(me.memberId) && !can(me, 'bills.approve')) throw forbidden(`delete receipt of bill #${billId}`);
   await env.DB.prepare('DELETE FROM bill_attachments WHERE id = ?').bind(attachmentId).run();
   // The same file may back another bill's receipt (same bytes, same key).
@@ -219,7 +219,7 @@ export async function getReimbursements(env: Env): Promise<Reimbursement[]> {
 
 export async function markReimbursed(env: Env, me: Me, billId: number): Promise<Ok> {
   const bill = await loadBill(env, billId);
-  if (bill.kind !== 'reimburse') throw badRequest(`Bill #${billId} không phải khoản hoàn ứng.`);
+  if (bill.kind !== 'reimburse') throw badRequest(`Khoản #${billId} không phải khoản hoàn ứng.`);
   const own = ownReimbursementProblem(me, bill);
   if (own) throw badRequest(own);
   const res = await env.DB.prepare(

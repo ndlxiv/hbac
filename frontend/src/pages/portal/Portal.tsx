@@ -118,7 +118,7 @@ export function Portal() {
 
   const handleConfirm = async (billId: number) => {
     const ok = await confirm(
-      `Xác nhận đã chuyển khoản Bill #${billId}? Chủ bill sẽ duyệt để hoàn tất.`,
+      `Xác nhận đã chuyển khoản Khoản #${billId}? Người ứng tiền sẽ duyệt để hoàn tất.`,
       { title: 'Xác nhận chuyển khoản', confirmText: 'Đã chuyển khoản' },
     );
     if (!ok) return;
@@ -127,7 +127,7 @@ export function Portal() {
       await confirmPayment.mutateAsync(billId);
       toast.success('Đã gửi, chờ duyệt');
     } catch (e) {
-      if (!handleAuthError(e)) toast.error('Lỗi xử lý: ' + friendlyError(e));
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
     } finally {
       setConfirmingId(null);
     }
@@ -158,7 +158,7 @@ export function Portal() {
       </div>
       <div className="flex items-center justify-between border-t border-white/15 pt-3 md:gap-8 md:border-0 md:pt-0">
         <div>
-          <p className="text-xs text-slate-300">Người khác nợ bạn</p>
+          <p className="text-xs text-slate-300">Chưa thanh toán cho bạn</p>
           <p className="font-bold tabular-nums md:text-xl">{unsettled.isPending ? '…' : formatCurrency(owedTotal)}</p>
         </div>
         <span aria-hidden className="hidden h-10 w-px bg-white/15 md:block" />
@@ -168,7 +168,7 @@ export function Portal() {
         </div>
         {!isAlumni && (
           <Link to={paths.create} className="hidden min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 md:inline-flex dark:bg-brand-700 dark:text-white dark:hover:bg-brand-800">
-            <Plus size={16} aria-hidden /> Tạo bill
+            <Plus size={16} aria-hidden /> Thu/Chi
           </Link>
         )}
       </div>
@@ -201,10 +201,10 @@ export function Portal() {
     const busy = confirmingId === item.billId;
     return (
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={() => setQrFor(item)} aria-label={`Mã QR chuyển khoản bill #${item.billId}`} className={`${ui.button.secondarySm} whitespace-nowrap`}>
+        <button type="button" onClick={() => setQrFor(item)} aria-label={`Mã QR chuyển khoản khoản #${item.billId}`} className={`${ui.button.secondarySm} whitespace-nowrap`}>
           <QrCode size={15} aria-hidden /> {phone ? 'QR' : 'Mã QR'}
         </button>
-        <button type="button" disabled={busy} onClick={() => void handleConfirm(item.billId)} aria-label={`Xác nhận đã chuyển khoản bill #${item.billId}`} className={`${ui.button.primarySm} whitespace-nowrap`}>
+        <button type="button" disabled={busy} onClick={() => void handleConfirm(item.billId)} aria-label={`Xác nhận đã chuyển khoản khoản #${item.billId}`} className={`${ui.button.primarySm} whitespace-nowrap`}>
           {busy && <Loader2 size={15} className="animate-spin" aria-hidden />}
           Đã chuyển
         </button>
@@ -217,14 +217,14 @@ export function Portal() {
     <div className="flex flex-col items-center gap-2 px-4 py-12 text-slate-500 dark:text-slate-400">
       {view === 'unpaid' ? <PartyPopper size={32} strokeWidth={1.5} aria-hidden /> : <Inbox size={32} strokeWidth={1.5} aria-hidden />}
       <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-        {view === 'unpaid' ? 'Không có khoản nợ nào' : 'Chưa có lịch sử thanh toán'}
+        {view === 'unpaid' ? 'Không có khoản cần thanh toán nào' : 'Chưa có lịch sử thanh toán'}
       </p>
       <p className="max-w-xs text-center text-sm">
-        {view === 'unpaid' ? 'Khi bạn ứng tiền cho một khoản chung, tạo bill để mọi người chuyển trả.' : 'Các khoản bạn đã trả sẽ hiện ở đây.'}
+        {view === 'unpaid' ? 'Khi bạn ứng tiền cho một khoản chung, tạo khoản để mọi người chuyển trả.' : 'Các khoản bạn đã trả sẽ hiện ở đây.'}
       </p>
       {view === 'unpaid' && !isAlumni && (
         <Link to={paths.create} className={`${ui.button.secondarySm} mt-1`}>
-          Tạo bill
+          Tạo khoản
         </Link>
       )}
     </div>
@@ -254,8 +254,8 @@ export function Portal() {
         <div data-testid="alumni-banner" className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
           <GraduationCap size={20} className="mt-0.5 shrink-0" />
           <p>
-            Bạn là cựu thành viên. Bạn vẫn trả được các khoản còn nợ và xác nhận tiền người khác trả cho bạn, nhưng không tạo hoặc tham gia bill mới.
-            {(debts?.totalDebt ?? 0) === 0 ? ' Bạn không còn nợ khoản nào.' : ''}
+            Bạn là cựu thành viên. Bạn vẫn trả được các khoản cần thanh toán và xác nhận tiền người khác trả cho bạn, nhưng không tạo hoặc tham gia khoản mới.
+            {(debts?.totalDebt ?? 0) === 0 ? ' Bạn không còn khoản cần thanh toán.' : ''}
           </p>
         </div>
       )}
@@ -346,7 +346,7 @@ export function Portal() {
               {/* What is shown and the pages (Plan BK), then the way to every bill of mine. */}
               <div className="flex flex-wrap items-center justify-between gap-x-4 border-t border-slate-100 pr-5 text-xs text-slate-500 dark:border-navy-700 dark:text-slate-400">
                 <PageBar paged={paged} noun="khoản" className="min-w-0 flex-1 !border-t-0 !pl-5" />
-                <Link to={`${paths.approvals}?tab=mine`} className="font-semibold text-brand-700 hover:underline dark:text-brand-300">Xem tất cả bill của tôi</Link>
+                <Link to={`${paths.approvals}?tab=mine`} className="font-semibold text-brand-700 hover:underline dark:text-brand-300">Xem tất cả khoản của tôi</Link>
               </div>
             </>
           )}
@@ -355,13 +355,13 @@ export function Portal() {
         <div className="flex flex-col gap-5">
           <section aria-labelledby="portal-owed" className={`${ui.card} !p-0 overflow-hidden`}>
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
-              <h2 id="portal-owed" className="text-sm font-bold text-slate-800 dark:text-slate-100">Người khác nợ bạn</h2>
+              <h2 id="portal-owed" className="text-sm font-bold text-slate-800 dark:text-slate-100">Chưa thanh toán cho bạn</h2>
               {owedPeople > 0 && <span className={chip.warn}>{owedPeople} người</span>}
             </div>
             {unsettled.isPending ? (
               <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">Đang tải…</p>
             ) : owed.length === 0 ? (
-              <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">Không ai còn nợ bạn.</p>
+              <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">Không có khoản chưa thanh toán.</p>
             ) : (
               <ul className="divide-y divide-slate-100 dark:divide-navy-700">
                 {owed.slice(0, 5).map((x) => (

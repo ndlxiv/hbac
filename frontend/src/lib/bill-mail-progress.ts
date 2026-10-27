@@ -5,7 +5,7 @@ import type { BillMailKind, BillMailRound } from '@hbac/contract';
  * tested: the server owns the queue; the screen only shows how far it has got.
  */
 
-const LABEL: Record<BillMailKind, string> = { notice: 'thông báo', remind: 'nhắc nợ' };
+const LABEL: Record<BillMailKind, string> = { notice: 'thông báo', remind: 'nhắc thanh toán' };
 
 export const mailLabel = (kind: BillMailKind) => LABEL[kind];
 
@@ -13,9 +13,9 @@ export const mailLabel = (kind: BillMailKind) => LABEL[kind];
 const handled = (r: BillMailRound) => r.sent + r.failed + r.skipped;
 
 export function progressNote(billId: number, kind: BillMailKind, r: BillMailRound | undefined): { message: string; progress: number } {
-  if (!r || r.total === 0) return { message: `Đang gửi mail ${LABEL[kind]} Bill #${billId}\nCó thể làm việc khác, hệ thống vẫn gửi tiếp.`, progress: 0 };
+  if (!r || r.total === 0) return { message: `Đang gửi mail ${LABEL[kind]} Khoản #${billId}\nCó thể làm việc khác, hệ thống vẫn gửi tiếp.`, progress: 0 };
   return {
-    message: `Đang gửi mail ${LABEL[kind]} Bill #${billId}: ${handled(r)}/${r.total}\nCó thể làm việc khác, hệ thống vẫn gửi tiếp.`,
+    message: `Đang gửi mail ${LABEL[kind]} Khoản #${billId}: ${handled(r)}/${r.total}\nCó thể làm việc khác, hệ thống vẫn gửi tiếp.`,
     progress: handled(r) / r.total,
   };
 }
@@ -40,22 +40,22 @@ export function outcomeNote(
   step: 'done' | 'held' | 'elsewhere',
 ): { type: 'success' | 'error' | 'info'; message: string } {
   const label = LABEL[kind];
-  if (!r || r.total === 0) return { type: 'info', message: `Bill #${billId} không có ai cần gửi mail ${label}.` };
+  if (!r || r.total === 0) return { type: 'info', message: `Khoản #${billId} không có ai cần gửi mail ${label}.` };
   if (step === 'held') {
-    return { type: 'info', message: `Bill #${billId}: đã gửi ${r.sent}/${r.total} mail ${label}\nĐã chạm hạn mức gửi của tài khoản, phần còn lại hệ thống tự gửi sau.` };
+    return { type: 'info', message: `Khoản #${billId}: đã gửi ${r.sent}/${r.total} mail ${label}\nĐã chạm hạn mức gửi của tài khoản, phần còn lại hệ thống tự gửi sau.` };
   }
   if (step === 'elsewhere') {
-    return { type: 'info', message: `Mail ${label} Bill #${billId} đang được hệ thống gửi nốt\nKết quả hiện trên bill.` };
+    return { type: 'info', message: `Mail ${label} Khoản #${billId} đang được hệ thống gửi nốt\nKết quả hiện trên khoản.` };
   }
   if (r.failed > 0) {
     const retry = r.failures.some((f) => f.willRetry);
     return {
       type: 'error',
-      message: `Bill #${billId}: đã gửi ${r.sent}/${r.total} mail ${label}, ${r.failed} người chưa nhận được\n${retry ? 'Hệ thống sẽ tự thử lại. Mở bill để xem lý do.' : 'Mở bill để xem lý do và gửi lại.'}`,
+      message: `Khoản #${billId}: đã gửi ${r.sent}/${r.total} mail ${label}, ${r.failed} người chưa nhận được\n${retry ? 'Hệ thống sẽ tự thử lại. Mở khoản để xem lý do.' : 'Mở khoản để xem lý do và gửi lại.'}`,
     };
   }
   const skipped = r.skipped > 0 ? `\n${r.skipped} người đã trả hoặc không cần gửi nữa.` : '';
-  return { type: 'success', message: `Đã gửi mail ${label} Bill #${billId} đến ${r.sent}/${r.total} người${skipped}` };
+  return { type: 'success', message: `Đã gửi mail ${label} Khoản #${billId} đến ${r.sent}/${r.total} người${skipped}` };
 }
 
 /** The round of one kind out of a bill's mail. */

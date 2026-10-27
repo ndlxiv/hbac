@@ -28,7 +28,7 @@ const COLUMNS: Array<{ key: SortKey | null; label: string; right?: boolean }> = 
   { key: 'attendance', label: 'Điểm danh' },
   { key: 'tasksDone', label: 'Việc xong' },
   { key: 'onTime', label: 'Đúng hạn' },
-  { key: 'owes', label: 'Còn nợ', right: true },
+  { key: 'owes', label: 'Chưa thanh toán', right: true },
 ];
 const SORTS = COLUMNS.filter((c): c is { key: SortKey; label: string } => c.key !== null);
 
@@ -74,7 +74,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
 
   const exportCsv = () =>
     downloadCsv(`hoat-dong-${period}-${dateStamp()}.csv`, [
-      ['Thành viên', 'Gen', 'Ban', 'Có mặt', 'Được mời', 'Muộn', 'Vắng', 'Tỉ lệ có mặt', 'Họp có mặt', 'Họp được mời', 'Việc được giao', 'Việc xong', 'Đúng hạn', 'Có hạn', 'Quá hạn', 'Đã góp (đ)', 'Còn nợ (đ)'],
+      ['Thành viên', 'Gen', 'Ban', 'Có mặt', 'Được mời', 'Muộn', 'Vắng', 'Tỉ lệ có mặt', 'Họp có mặt', 'Họp được mời', 'Việc được giao', 'Việc xong', 'Đúng hạn', 'Có hạn', 'Quá hạn', 'Đã góp (đ)', 'Chưa thanh toán (đ)'],
       ...rows.map((r) => [
         r.fullName, r.genName ?? '', r.teamId ? (teamName.get(r.teamId) ?? '') : '', r.attendance.present + r.attendance.late, r.attendance.invited, r.attendance.late, r.attendance.absent,
         pct(r.attendance.rate), r.meetings.present + r.meetings.late, r.meetings.invited, r.tasks.assigned, r.tasks.done,
@@ -98,7 +98,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
         <StatCard label="Buổi họp đã diễn ra" value={o ? o.meetingsHeld : '…'} sub={since} />
         <StatCard label="Việc xong đúng hạn" value={isPending ? '…' : pct(summary.onTime)} sub={`${summary.onTimeDone} trên ${summary.onTimeOf} việc có hạn`} />
         <StatCard
-          label="Còn nợ trong CLB"
+          label="Chưa thanh toán trong CLB"
           value={isPending ? '…' : vnd(summary.owed)}
           sub={`${summary.owedPeople} người, ${summary.owedShares} khoản`}
           subTone={summary.owed > 0 ? 'warning' : undefined}
@@ -165,7 +165,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
                     ['Điểm danh', pct(r.attendance.rate), TONE[rateTone(r.attendance.rate)]],
                     ['Việc xong', `${r.tasks.done}/${r.tasks.assigned}`, 'text-slate-700 dark:text-slate-200'],
                     ['Đúng hạn', pct(onTimeRate(r.tasks)), TONE[rateTone(onTimeRate(r.tasks))]],
-                    ['Còn nợ', vnd(r.owesNow), r.owesNow > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-300'],
+                    ['Chưa thanh toán', vnd(r.owesNow), r.owesNow > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-slate-600 dark:text-slate-300'],
                   ].map(([k, v, tone]) => (
                     <div key={k} className="min-w-0 rounded-lg bg-slate-50 px-1 py-1.5 dark:bg-navy-900">
                       <dt className="text-xs font-semibold text-slate-600 dark:text-slate-300">{k}</dt>

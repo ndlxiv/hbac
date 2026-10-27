@@ -35,7 +35,7 @@ async function loadBill(env: Env, billId: number) {
     cancelled_at: string | null;
     cancel_reason: string | null;
   }>();
-  if (!bill) throw notFound(`Không tìm thấy Bill #${billId}.`);
+  if (!bill) throw notFound(`Không tìm thấy Khoản #${billId}.`);
 
   const { results: splits } = await env.DB.prepare(`
     SELECT s.member_id, m.full_name, s.amount, s.paid_status, s.paid_date
@@ -74,7 +74,7 @@ export function moneyDiffers(
 function assertMayEdit(bill: BillRow, actor: Me): void {
   const isCreator = String(bill.created_by) === String(actor.memberId);
   if (!isCreator && !can(actor, 'bills.approve')) {
-    throw forbidden(`bill #${bill.id} do thành viên ${bill.created_by} tạo`);
+    throw forbidden(`khoản #${bill.id} do thành viên ${bill.created_by} tạo`);
   }
 }
 
@@ -94,7 +94,7 @@ function permissions(bill: BillRow, splits: SplitRowWithName[]) {
   const closed = bill.status === 'CANCELLED' || bill.status === 'REJECTED';
 
   if (closed) {
-    return { canEditFully: false, canEditBasics: false, canCancel: false, lockedReason: 'Bill đã đóng.' };
+    return { canEditFully: false, canEditBasics: false, canCancel: false, lockedReason: 'Khoản đã đóng.' };
   }
 
   if (paid.length > 0) {
@@ -141,7 +141,7 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
   const isPayer = String(bill.paid_by_member_id) === String(actor.memberId);
   const isCreator = String(bill.created_by) === String(actor.memberId);
   const approver = can(actor, 'bills.approve');
-  if (!isParticipant && !isPayer && !isCreator && !approver) throw forbidden(`bill #${billId}`);
+  if (!isParticipant && !isPayer && !isCreator && !approver) throw forbidden(`khoản #${billId}`);
 
   const mayEdit = isCreator || approver;
   const perms = permissions(bill, splits);
@@ -203,7 +203,7 @@ export async function updateBill(
   assertMayEdit(bill, actor);
 
   const perms = permissions(bill, splits);
-  if (!perms.canEditBasics) throw badRequest(perms.lockedReason ?? 'Bill này không sửa được.');
+  if (!perms.canEditBasics) throw badRequest(perms.lockedReason ?? 'Khoản này không sửa được.');
 
   const { description, date } = sanitizeBillBasics(data?.description, data?.date);
 
@@ -218,7 +218,7 @@ export async function updateBill(
   }
   // Alumni settle old bills; re-splitting one is starting a new debt, which createBill refuses them.
   if (wantsAmountChange && actor.status === 'alumni') {
-    throw badRequest('Cựu thành viên chỉ sửa được nội dung và ngày của bill, không đổi số tiền hay người chia.');
+    throw badRequest('Cựu thành viên chỉ sửa được nội dung và ngày của khoản, không đổi số tiền hay người chia.');
   }
 
   const before = `"${bill.description}" ${bill.total_amount} ${bill.bill_date}`;
@@ -274,7 +274,7 @@ export async function updateBill(
     amounts = new Map(memberIds.map((id) => [id, Math.round(Number(data.customAmounts?.[id]) || 0)]));
     const sum = [...amounts.values()].reduce((a, b) => a + b, 0);
     if (sum !== total) {
-      throw badRequest(`Tổng chia (${sum.toLocaleString('vi-VN')}đ) khác tổng bill (${total.toLocaleString('vi-VN')}đ).`);
+      throw badRequest(`Tổng chia (${sum.toLocaleString('vi-VN')}đ) khác tổng khoản (${total.toLocaleString('vi-VN')}đ).`);
     }
   } else {
     amounts = splitEqually(total, memberIds);
@@ -287,7 +287,7 @@ export async function updateBill(
   // Someone already on the bill may stay on it; nobody new who has left the club may be added.
   const onBill = new Set(splits.map((s) => String(s.member_id)));
   const offBill = ineligibleForNewBill(memberRows.filter((r) => !onBill.has(String(r.id))));
-  if (offBill.length > 0) throw badRequest(`Không thể thêm cựu thành viên hoặc tài khoản bị khoá vào bill: ${offBill.join(', ')}.`);
+  if (offBill.length > 0) throw badRequest(`Không thể thêm cựu thành viên hoặc tài khoản bị khoá vào khoản: ${offBill.join(', ')}.`);
 
   const club = await getConfigValue(env.DB, 'CLUB_NAME', 'HBAC');
   const nameById = new Map(memberRows.map((r) => [String(r.id), r.full_name]));
@@ -333,7 +333,7 @@ export async function cancelBill(
   assertMayEdit(bill, actor);
 
   const perms = permissions(bill, splits);
-  if (!perms.canCancel) throw badRequest(perms.lockedReason ?? 'Bill này không huỷ được.');
+  if (!perms.canCancel) throw badRequest(perms.lockedReason ?? 'Khoản này không huỷ được.');
 
   const text = String(reason ?? '').trim();
   if (!text) throw badRequest('Cần nêu lý do huỷ.');

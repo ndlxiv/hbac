@@ -175,17 +175,17 @@ export const templates = {
 
   rejection(v: { creatorName: string; billId: number; description: string; total: number; reason: string }, clubName: string) {
     return {
-      subject: `[${clubName}] Bill #${v.billId} bị từ chối`,
+      subject: `[${clubName}] Khoản #${v.billId} bị từ chối`,
       html: layout(
         DANGER,
         'BILL BỊ TỪ CHỐI',
         `<p>Xin chào <strong>${escapeHtml(v.creatorName)}</strong>,</p>
-         <p>Bill <strong>#${v.billId}: ${escapeHtml(v.description)}</strong> (${money(v.total)}) không được duyệt.</p>
+         <p>Khoản <strong>#${v.billId}: ${escapeHtml(v.description)}</strong> (${money(v.total)}) không được duyệt.</p>
          <div style="background:#fef2f2; border-left:4px solid ${DANGER}; padding:12px 16px; margin:16px 0;">
            <p style="margin:0; color:#64748b; font-size:13px;">Lý do</p>
            <p style="margin:4px 0 0; font-weight:600;">${escapeHtml(v.reason)}</p>
          </div>
-         <p style="font-size:13px; color:#64748b;">Bạn có thể điều chỉnh và tạo lại bill.</p>`,
+         <p style="font-size:13px; color:#64748b;">Bạn có thể điều chỉnh và tạo lại khoản.</p>`,
       ),
     };
   },

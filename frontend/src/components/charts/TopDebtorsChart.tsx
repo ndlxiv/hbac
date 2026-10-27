@@ -23,9 +23,9 @@ export function TopDebtorsChart({ data, isFetching }: { data: Row[]; isFetching?
 
   if (data.length === 0) {
     return (
-      <ChartCard title="Top nợ" isFetching={isFetching} table={<p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">Không có khoản nợ nào</p>}>
+      <ChartCard title="Chưa thanh toán nhiều nhất" isFetching={isFetching} table={<p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">Không có khoản cần thanh toán nào</p>}>
         <div className="flex h-[260px] items-center justify-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-          <PartyPopper size={15} aria-hidden /> Không có khoản nợ nào
+          <PartyPopper size={15} aria-hidden /> Không có khoản cần thanh toán nào
         </div>
       </ChartCard>
     );
@@ -33,11 +33,11 @@ export function TopDebtorsChart({ data, isFetching }: { data: Row[]; isFetching?
 
   return (
     <ChartCard
-      title="Top nợ"
-      subtitle={data.length > shown.length ? `${shown.length} người nợ nhiều nhất trong ${data.length}` : undefined}
+      title="Chưa thanh toán nhiều nhất"
+      subtitle={data.length > shown.length ? `${shown.length} người chưa thanh toán nhiều nhất trong ${data.length}` : undefined}
       isFetching={isFetching}
       table={
-        <ChartTable head={['Thành viên', 'Còn nợ']}>
+        <ChartTable head={['Thành viên', 'Chưa thanh toán']}>
           {data.map((d) => (
             <tr key={d.memberId} className="border-t border-slate-50 dark:border-navy-700/50">
               <td className="py-1.5 text-slate-600 dark:text-slate-300">{d.memberName}</td>
@@ -61,7 +61,7 @@ export function TopDebtorsChart({ data, isFetching }: { data: Row[]; isFetching?
             tick={{ fill: 'var(--viz-ink-muted)', fontSize: 11 }}
           />
           <Tooltip content={<VizTooltip />} cursor={{ fill: 'var(--viz-grid)', fillOpacity: 0.35 }} />
-          <Bar dataKey="totalDebt" name="Còn nợ" fill="var(--viz-series-1)" radius={[0, 4, 4, 0]} maxBarSize={18}>
+          <Bar dataKey="totalDebt" name="Chưa thanh toán" fill="var(--viz-series-1)" radius={[0, 4, 4, 0]} maxBarSize={18}>
             <LabelList
               dataKey="totalDebt"
               position="right"

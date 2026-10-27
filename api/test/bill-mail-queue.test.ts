@@ -199,7 +199,7 @@ describe('what the bill says of its mail', () => {
     expect(skipReason({ bill_status: 'OPEN', paid_status: 'UNPAID', active: 1, email: 'a@x.vn' })).toBeNull();
     expect(skipReason({ bill_status: 'CANCELLED', paid_status: 'UNPAID', active: 1, email: 'a@x.vn' })).toMatch(/không còn mở/);
     expect(skipReason({ bill_status: 'OPEN', paid_status: 'PAID', active: 1, email: 'a@x.vn' })).toMatch(/Đã trả/);
-    expect(skipReason({ bill_status: 'OPEN', paid_status: null, active: 1, email: 'a@x.vn' })).toMatch(/Không còn trên bill/);
+    expect(skipReason({ bill_status: 'OPEN', paid_status: null, active: 1, email: 'a@x.vn' })).toMatch(/Không còn trên khoản/);
     expect(skipReason({ bill_status: 'OPEN', paid_status: 'UNPAID', active: 1, email: '' })).toMatch(/email/);
   });
 

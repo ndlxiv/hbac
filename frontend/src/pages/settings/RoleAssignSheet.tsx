@@ -57,7 +57,7 @@ export function RoleAssignSheet({ member, onClose }: { member: Member; onClose: 
             <Tag size={16} className="text-brand-700 dark:text-brand-400" /> Vai trò của {member.fullName}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Không chọn vai trò nào = thành viên thường: vẫn tạo bill, trả nợ và duyệt khoản mình ứng tiền.
+            Không chọn vai trò nào = thành viên thường: vẫn tạo khoản, thanh toán và duyệt khoản mình ứng tiền.
           </p>
         </div>
 

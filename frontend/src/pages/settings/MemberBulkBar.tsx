@@ -115,7 +115,7 @@ export function MemberBulkBar({ selected, onClear }: { selected: Member[]; onCle
   const lock = async () => {
     if (lockable.length === 0) return toast.info('Không có tài khoản nào để khoá.');
     const ok = await confirm(
-      `Khoá ${lockable.length} tài khoản? Họ không đăng nhập được nữa, kể cả để trả nợ.` + (meSelected ? ' Bạn không nằm trong số này.' : ''),
+      `Khoá ${lockable.length} tài khoản? Họ không đăng nhập được nữa, kể cả để thanh toán.` + (meSelected ? ' Bạn không nằm trong số này.' : ''),
       { title: 'Khoá tài khoản', danger: true, confirmText: `Khoá ${lockable.length}` },
     );
     if (!ok) return;

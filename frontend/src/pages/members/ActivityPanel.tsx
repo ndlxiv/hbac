@@ -151,10 +151,10 @@ export function ActivityPanel({ memberId, period: given, onPeriod }: {
               <Line label="Quá hạn" value={a.tasks.overdue} tone={a.tasks.overdue ? 'text-rose-600 dark:text-rose-400' : undefined} />
               <Line label="Dự án tham gia" value={a.tasks.projects} />
             </Card>
-            <Card title="Chi tiêu" big={vnd(a.money.sharePaid)} sub="đã góp trong các bill chung" subUnder>
+            <Card title="Chi tiêu" big={vnd(a.money.sharePaid)} sub="đã góp trong các khoản chung" subUnder>
               <Line label="Ứng cho người khác" value={vnd(a.money.frontedForOthers)} />
               <Line label="CLB hoàn / duyệt" value={`${vnd(a.money.reimbursePaid)} / ${vnd(a.money.reimburseApproved)}`} />
-              <Line label="Đang nợ" value={vnd(a.money.owesNow)} tone={a.money.owesNow ? 'text-rose-600 dark:text-rose-400' : undefined} />
+              <Line label="Cần thanh toán" value={vnd(a.money.owesNow)} tone={a.money.owesNow ? 'text-rose-600 dark:text-rose-400' : undefined} />
               <Line label="Trả sau trung bình" value={a.money.avgDaysToPay === null ? '–' : `${a.money.avgDaysToPay} ngày`} />
             </Card>
           </div>

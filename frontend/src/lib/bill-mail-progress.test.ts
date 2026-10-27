@@ -9,7 +9,7 @@ const round = (over: Partial<BillMailRound> = {}): BillMailRound => ({
 describe('a bill mail being sent (Plan BM)', () => {
   it('says how far it has got', () => {
     expect(progressNote(18, 'notice', round({ sent: 5, skipped: 1, pending: 9 }))).toEqual({
-      message: 'Đang gửi mail thông báo Bill #18: 6/15\nCó thể làm việc khác, hệ thống vẫn gửi tiếp.',
+      message: 'Đang gửi mail thông báo Khoản #18: 6/15\nCó thể làm việc khác, hệ thống vẫn gửi tiếp.',
       progress: 6 / 15,
     });
     expect(progressNote(18, 'remind', undefined).progress).toBe(0);
@@ -26,7 +26,7 @@ describe('a bill mail being sent (Plan BM)', () => {
   });
 
   it('tells how it went', () => {
-    expect(outcomeNote(18, 'notice', round({ sent: 15, pending: 0 }), 'done')).toEqual({ type: 'success', message: 'Đã gửi mail thông báo Bill #18 đến 15/15 người' });
+    expect(outcomeNote(18, 'notice', round({ sent: 15, pending: 0 }), 'done')).toEqual({ type: 'success', message: 'Đã gửi mail thông báo Khoản #18 đến 15/15 người' });
     expect(outcomeNote(18, 'notice', round({ sent: 13, skipped: 2, pending: 0 }), 'done').message).toMatch(/13\/15 người\n2 người đã trả/);
     const failed = outcomeNote(18, 'remind', round({ kind: 'remind', sent: 13, failed: 2, pending: 0, failures: [{ memberId: '3', memberName: 'Bình', error: '550', willRetry: true }] }), 'done');
     expect(failed.type).toBe('error');

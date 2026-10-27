@@ -119,7 +119,7 @@ export function SchedulesPanel({ settings }: { settings: Settings }) {
       </div>
       <div className="space-y-4 p-5">
 
-      <Job job="reminder" title="Nhắc nợ qua email" about="Gửi mail cho người còn nợ quá hạn, kèm mã QR chuyển khoản." on={form.reminderOn} onToggle={(v) => set({ reminderOn: v })} run={run('reminder')} cols={4}>
+      <Job job="reminder" title="Nhắc thanh toán qua email" about="Gửi mail cho người chưa thanh toán quá hạn, kèm mã QR chuyển khoản." on={form.reminderOn} onToggle={(v) => set({ reminderOn: v })} run={run('reminder')} cols={4}>
         <div>
           <label htmlFor="reminder-hour" className={ui.label}>Giờ gửi</label>
           <HourSelect id="reminder-hour" value={form.reminderHour} onChange={(v) => set({ reminderHour: v })} />

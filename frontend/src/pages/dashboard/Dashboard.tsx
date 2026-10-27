@@ -30,7 +30,7 @@ export function Dashboard(_: { embedded?: boolean }) {
   const mail = useBillAction();
   const [reminded, setReminded] = useState<Set<number>>(new Set());
   const remind = async (billId: number) => {
-    if (!(await confirm(`Gửi email nhắc những người chưa trả Bill #${billId}?`, { title: 'Nhắc nợ', confirmText: 'Gửi' }))) return;
+    if (!(await confirm(`Gửi email nhắc những người chưa trả Khoản #${billId}?`, { title: 'Nhắc thanh toán', confirmText: 'Gửi' }))) return;
     try {
       const r = await mail.mutateAsync({ billId, action: 'REMIND_UNPAID' });
       if (r.success) {
@@ -64,10 +64,10 @@ export function Dashboard(_: { embedded?: boolean }) {
     <div className="space-y-5" data-fetching={isFetching || undefined}>
       {/* Four figures, as drawn (Plan BF): one row on a computer, 2x2 on a phone. */}
       <div className={tiles}>
-        <StatCard label="Tổng nợ" value={formatCurrency(s.totalDebt)} sub={`${s.debtCount} khoản`} />
+        <StatCard label="Tổng chưa thanh toán" value={formatCurrency(s.totalDebt)} sub={`${s.debtCount} khoản`} />
         <StatCard label="Quá hạn" value={formatCurrency(s.overdueAmount)} tone={s.overdueCount ? 'danger' : 'plain'} sub={`${s.overdueCount} khoản`} />
         <StatCard label="Đã thu tháng này" value={formatCurrency(s.paidAmount)} tone="success" sub={`${s.paidCount} khoản`} />
-        <StatCard label="Người còn nợ" value={topDebtors.length} sub={`trên ${s.members} người`} />
+        <StatCard label="Người chưa thanh toán" value={topDebtors.length} sub={`trên ${s.members} người`} />
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start [&>*]:min-w-0">
@@ -92,7 +92,7 @@ export function Dashboard(_: { embedded?: boolean }) {
                     disabled={mail.isPending || reminded.has(d.billId)}
                     className={`${ui.button.secondarySm} shrink-0 whitespace-nowrap`}
                   >
-                    {reminded.has(d.billId) ? 'Đã nhắc' : `Nhắc bill #${d.billId}`}
+                    {reminded.has(d.billId) ? 'Đã nhắc' : `Nhắc khoản #${d.billId}`}
                   </button>
                 )}
               </li>
@@ -121,7 +121,7 @@ export function Dashboard(_: { embedded?: boolean }) {
             <h2 id="fund-tags" className="text-sm font-bold text-slate-800 dark:text-slate-100">Chi theo sự kiện, dự án</h2>
           </div>
           {data.byTag.length === 0 ? (
-            <p className="px-5 py-6 text-center text-sm text-slate-500 dark:text-slate-400">Chưa có bill nào gắn với sự kiện hoặc dự án</p>
+            <p className="px-5 py-6 text-center text-sm text-slate-500 dark:text-slate-400">Chưa có khoản nào gắn với sự kiện hoặc dự án</p>
           ) : (
             <ul className="space-y-3 px-5 py-4">
               {data.byTag.map((t) => (

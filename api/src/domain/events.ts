@@ -91,11 +91,11 @@ export function billPendingApproval(env: Env, billId: number): Promise<void> {
     const approvers = except(await activeHoldersOf(env.DB, 'bills.approve'), bill.created_by);
     await deliver(env, approvers, {
       kind: 'BILL_PENDING_APPROVAL',
-      title: bill.kind === 'reimburse' ? `Hoàn ứng chờ duyệt: ${bill.description}` : `Bill chờ duyệt: ${bill.description}`,
+      title: bill.kind === 'reimburse' ? `Hoàn ứng chờ duyệt: ${bill.description}` : `Khoản chờ duyệt: ${bill.description}`,
       body:
         bill.kind === 'reimburse'
           ? `${bill.creator_name} đề nghị quỹ CLB hoàn ${vnd(bill.total_amount)} cho ${bill.payer_name}.`
-          : `${bill.creator_name} tạo bill ${vnd(bill.total_amount)}, cần duyệt trước khi chia tiền.`,
+          : `${bill.creator_name} tạo khoản ${vnd(bill.total_amount)}, cần duyệt trước khi chia tiền.`,
       link: '/approvals',
     });
   });
@@ -107,11 +107,11 @@ export function billApproved(env: Env, billId: number, actorId: string): Promise
     if (!bill) return;
     await deliver(env, except([bill.created_by], actorId), {
       kind: 'BILL_APPROVED',
-      title: bill.kind === 'reimburse' ? `Khoản hoàn ứng đã được duyệt: ${bill.description}` : `Bill đã được duyệt: ${bill.description}`,
+      title: bill.kind === 'reimburse' ? `Khoản hoàn ứng đã được duyệt: ${bill.description}` : `Khoản đã được duyệt: ${bill.description}`,
       body:
         bill.kind === 'reimburse'
           ? `${vnd(bill.total_amount)} sẽ được quỹ CLB chuyển khoản hoàn lại cho ${bill.payer_name}.`
-          : `Bill #${bill.id} (${vnd(bill.total_amount)}) đã được duyệt và chia tiền cho mọi người.`,
+          : `Khoản #${bill.id} (${vnd(bill.total_amount)}) đã được duyệt và chia tiền cho mọi người.`,
       link: '/approvals',
     });
     await billOpened(env, billId);
@@ -124,7 +124,7 @@ export function billRejected(env: Env, billId: number, reason: string, actorId: 
     if (!bill) return;
     await deliver(env, except([bill.created_by], actorId), {
       kind: 'BILL_REJECTED',
-      title: bill.kind === 'reimburse' ? `Khoản hoàn ứng bị từ chối: ${bill.description}` : `Bill bị từ chối: ${bill.description}`,
+      title: bill.kind === 'reimburse' ? `Khoản hoàn ứng bị từ chối: ${bill.description}` : `Khoản bị từ chối: ${bill.description}`,
       body: `Lý do: ${reason}`,
       link: '/approvals',
     });
@@ -140,8 +140,8 @@ export function billChanged(env: Env, billId: number, actorId: string, wasLive: 
     const who = except((await participants(env, bill)).map((p) => p.member_id), actorId);
     await deliver(env, who, {
       kind: 'BILL_CHANGED',
-      title: `Bill đã được sửa: ${bill.description}`,
-      body: `Bill #${bill.id} vừa được cập nhật. Kiểm tra lại số tiền của bạn.`,
+      title: `Khoản đã được sửa: ${bill.description}`,
+      body: `Khoản #${bill.id} vừa được cập nhật. Kiểm tra lại số tiền của bạn.`,
       link: `/portal?bill=${bill.id}`,
     });
   });
@@ -154,8 +154,8 @@ export function billCancelled(env: Env, billId: number, reason: string, actorId:
     const who = wasLive ? (await participants(env, bill)).map((p) => p.member_id) : [bill.created_by];
     await deliver(env, except(who, actorId), {
       kind: 'BILL_CANCELLED',
-      title: `Bill đã huỷ: ${bill.description}`,
-      body: `Bill #${bill.id} đã bị huỷ, bạn không còn nợ khoản này. Lý do: ${reason}`,
+      title: `Khoản đã huỷ: ${bill.description}`,
+      body: `Khoản #${bill.id} đã bị huỷ, bạn không cần thanh toán khoản này. Lý do: ${reason}`,
       link: '/portal',
     });
   });
@@ -229,7 +229,7 @@ export function billMailFailed(env: Env, billId: number, count: number): Promise
     await deliver(env, [bill.created_by], {
       kind: 'BILL_MAIL_FAILED',
       title: `Mail chưa đến ${count} người: ${bill.description}`,
-      body: `Hệ thống đã thử gửi 3 lần nhưng chưa được. Mở bill #${bill.id} để xem lý do và gửi lại.`,
+      body: `Hệ thống đã thử gửi 3 lần nhưng chưa được. Mở khoản #${bill.id} để xem lý do và gửi lại.`,
       link: `/approvals?bill=${bill.id}`,
     });
   });
@@ -248,8 +248,8 @@ export function debtReminded(
       due.map((d) => ({
         memberId: d.memberId,
         kind: 'DEBT_REMINDER' as const,
-        title: `Nhắc nợ: ${bill.description}`,
-        body: d.daysOverdue > 0 ? `Bạn còn nợ ${vnd(d.amount)} cho ${bill.payer_name}, quá hạn ${d.daysOverdue} ngày.` : `Bạn còn nợ ${vnd(d.amount)} cho ${bill.payer_name}, nhờ bạn chuyển khoản sớm.`,
+        title: `Nhắc thanh toán: ${bill.description}`,
+        body: d.daysOverdue > 0 ? `Bạn cần thanh toán ${vnd(d.amount)} cho ${bill.payer_name}, quá hạn ${d.daysOverdue} ngày.` : `Bạn cần thanh toán ${vnd(d.amount)} cho ${bill.payer_name}, nhờ bạn chuyển khoản sớm.`,
         link: `/portal?bill=${bill.id}`,
       })),
     );

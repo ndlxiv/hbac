@@ -22,7 +22,7 @@ describe('missingFor', () => {
 describe('grantBlockedReason', () => {
   it('names the missing permissions in Vietnamese, or returns null', () => {
     expect(grantBlockedReason(['members.manage'], { isSystem: false, permissions: ['bills.approve'] })).toBe(
-      'Bạn thiếu quyền: Duyệt bill',
+      'Bạn thiếu quyền: Duyệt khoản',
     );
     expect(grantBlockedReason(['bills.approve'], { isSystem: false, permissions: ['bills.approve'] })).toBeNull();
   });
