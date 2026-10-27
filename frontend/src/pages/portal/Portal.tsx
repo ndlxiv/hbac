@@ -163,7 +163,7 @@ export function Portal() {
         </div>
         <span aria-hidden className="hidden h-10 w-px bg-white/15 md:block" />
         <div className="text-right md:text-left">
-          <p className="text-xs text-slate-300"><span className="md:hidden">Điểm danh</span><span className="hidden md:inline">Điểm danh gen này</span></p>
+          <p className="text-xs text-slate-300">Tỷ lệ điểm danh</p>
           <p className="font-bold tabular-nums md:text-xl">{activity.isPending ? '…' : rateText}</p>
         </div>
         {!isAlumni && (

@@ -38,8 +38,9 @@ export function NotificationsPage() {
   const tab: Tab = tabs.some((t) => t.key === asked) ? asked! : 'inbox';
 
   return (
-    // As drawn (Plan BF): the inbox and the automatic jobs at a list's width, writing one at a table's.
-    <div className={`${tab === 'sent' ? ui.page.manage : ui.page.feed} space-y-4`}>
+    // One width for all three tabs (27/10/2026), so the tab bar and the cards do not jump when
+    // switching; it was the list's width for two and the table's for writing.
+    <div className={`${ui.page.manage} space-y-4`}>
       {tabs.length > 1 && (
         <Tabs label="Thông báo" items={tabs} value={tab} stretch={tabs.length === 3} className="sm:!inline-flex sm:!w-auto" onChange={(k) => setParams(k === 'inbox' ? {} : { tab: k }, { replace: true })} />
       )}
