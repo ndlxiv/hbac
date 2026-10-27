@@ -19,10 +19,12 @@ import { MoreMenu } from '../../components/ui/MoreMenu';
 import { dayVN } from '../../lib/format';
 import { stageBadge } from './bill-stage';
 
-const PAID_CHIP: Record<PaidStatus, { label: string; cls: string }> = {
-  PAID: { label: SHARE_LABEL.PAID, cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
-  PENDING: { label: SHARE_LABEL.PENDING, cls: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
-  UNPAID: { label: SHARE_LABEL.UNPAID, cls: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
+/** The order the people are shown in: what waits on the advancer first, then who has not paid, then who has. */
+const PEOPLE_GROUPS: PaidStatus[] = ['PENDING', 'UNPAID', 'PAID'];
+const PAID_CHIP: Record<PaidStatus, { text: string }> = {
+  PAID: { text: 'text-emerald-700 dark:text-emerald-300' },
+  PENDING: { text: 'text-brand-700 dark:text-brand-300' },
+  UNPAID: { text: 'text-amber-700 dark:text-amber-300' },
 };
 
 const FIELD = ui.field;
@@ -186,8 +188,14 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
           {/* The two controls of the dialog as one cluster, the same size, at the top right: the ⋯ menu
               (cancelling is apart from the everyday actions, as drawn) and close. */}
           <div className="-mr-2 -mt-1.5 flex shrink-0 items-center gap-1">
-            {bill?.canCancel && !editing && (
-              <MoreMenu label="Thao tác khác với khoản" items={[{ label: 'Huỷ khoản', icon: Ban, danger: true, disabled: cancel.isPending, onClick: () => void handleCancel() }]} />
+            {bill && !editing && (bill.canCancel || bill.canResend) && (
+              <MoreMenu
+                label="Thao tác khác với khoản"
+                items={[
+                  ...(bill.canResend ? [{ label: 'Gửi lại thông báo', icon: Mail, disabled: mail.isPending, onClick: () => void sendMail('RESEND_ALL') }] : []),
+                  ...(bill.canCancel ? [{ label: 'Huỷ khoản', icon: Ban, danger: true, disabled: cancel.isPending, onClick: () => void handleCancel() }] : []),
+                ]}
+              />
             )}
             <button
               onClick={onClose}
@@ -331,44 +339,58 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                       );
                     })()}
 
-                    <section aria-labelledby="bill-people-title">
-                      <h3 id="bill-people-title" className="mb-2 text-sm font-bold text-slate-800 dark:text-slate-100">Người trong khoản</h3>
-                      <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 dark:divide-navy-700 dark:border-navy-700" data-testid="bill-people">
-                        {bill.splits.map((s) => (
-                          <li key={s.memberId} className={`px-4 py-3.5 ${s.canReview ? 'bg-brand-50/50 dark:bg-brand-500/5' : ''}`}>
-                            <div className="flex items-center gap-3">
-                              <Avatar name={s.memberName} url={avatarOf(s.memberId)} className="h-10 w-10 text-sm" />
-                              <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
-                                  {s.memberName}{s.memberId === bill.payerId ? ' (người ứng)' : ''}
-                                </p>
-                                <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500 tabular-nums dark:text-slate-400">
-                                  <span className="text-sm font-bold text-slate-700 dark:text-slate-200">{money(s.amount)}</span>
-                                  {s.paidStatus === 'PENDING' && s.claimedAt && <span>Báo {claimedWhen(s.claimedAt, Date.now())}</span>}
-                                </p>
-                              </div>
-                              <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${PAID_CHIP[s.paidStatus].cls}`}>{PAID_CHIP[s.paidStatus].label}</span>
-                              {/* Recording a share nobody reported (cash) is allowed but kept out of sight, and asked with a warning. */}
-                              {s.canSettle && (
-                                <MoreMenu
-                                  label={`Thao tác với phần của ${s.memberName}`}
-                                  items={[{ label: 'Ghi đã nhận tiền', icon: HandCoins, disabled: doing.busy !== null, onClick: () => void doing.settleShare(s) }]}
-                                />
-                              )}
+                    <section aria-labelledby="bill-people-title" data-testid="bill-people">
+                      <h3 id="bill-people-title" className="text-sm font-bold text-slate-800 dark:text-slate-100">Người trong khoản ({bill.splits.length})</h3>
+                      <div className="mt-3 space-y-6">
+                        {PEOPLE_GROUPS.map((status) => {
+                          const group = bill.splits.filter((x) => x.paidStatus === status);
+                          if (group.length === 0) return null;
+                          const sum = group.reduce((t, x) => t + x.amount, 0);
+                          return (
+                            <div key={status}>
+                              <p className={`flex items-baseline justify-between gap-3 text-xs font-bold uppercase tracking-wide ${PAID_CHIP[status].text}`}>
+                                <span>{SHARE_LABEL[status]} ({group.length})</span>
+                                <span className="tabular-nums">{money(sum)}</span>
+                              </p>
+                              <ul className="mt-1 divide-y divide-slate-100 dark:divide-navy-700">
+                                {group.map((s) => (
+                                  <li key={s.memberId} className="py-3.5">
+                                    <div className="flex items-center gap-3.5">
+                                      <Avatar name={s.memberName} url={avatarOf(s.memberId)} className="h-10 w-10 text-sm" />
+                                      <div className="min-w-0 flex-1">
+                                        <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{s.memberName}</p>
+                                        {(s.memberId === bill.payerId || (s.paidStatus === 'PENDING' && s.claimedAt)) && (
+                                          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                            {s.memberId === bill.payerId ? 'Người ứng' : `Báo ${claimedWhen(s.claimedAt!, Date.now())}`}
+                                          </p>
+                                        )}
+                                      </div>
+                                      <span className="text-sm font-bold tabular-nums text-slate-800 dark:text-slate-100">{money(s.amount)}</span>
+                                      {/* Recording a share nobody reported (cash) is allowed but kept out of sight, and asked with a warning. */}
+                                      {s.canSettle && (
+                                        <MoreMenu
+                                          label={`Thao tác với phần của ${s.memberName}`}
+                                          items={[{ label: 'Ghi đã nhận tiền', icon: HandCoins, disabled: doing.busy !== null, onClick: () => void doing.settleShare(s) }]}
+                                        />
+                                      )}
+                                    </div>
+                                    {s.canReview && (
+                                      <div className="mt-3 flex flex-wrap gap-2 sm:pl-[3.375rem]">
+                                        <button type="button" onClick={() => void doing.confirmShare(s)} disabled={doing.busy !== null} className={`${ui.button.primarySm} flex-1 sm:flex-none`} aria-label={`Xác nhận đã nhận tiền của ${s.memberName}`}>
+                                          {doing.busy === `ok:${s.memberId}` ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Check size={16} aria-hidden />} Xác nhận đã nhận
+                                        </button>
+                                        <button type="button" onClick={() => void doing.refuseShare(s)} disabled={doing.busy !== null} className={`${ui.button.secondarySm} flex-1 sm:flex-none`} aria-label={`Chưa nhận được tiền của ${s.memberName}`}>
+                                          {doing.busy === `no:${s.memberId}` && <Loader2 size={16} className="animate-spin" aria-hidden />} Chưa nhận được
+                                        </button>
+                                      </div>
+                                    )}
+                                  </li>
+                                ))}
+                              </ul>
                             </div>
-                            {s.canReview && (
-                              <div className="mt-3 flex flex-wrap gap-2 sm:pl-[3.25rem]">
-                                <button type="button" onClick={() => void doing.confirmShare(s)} disabled={doing.busy !== null} className={`${ui.button.primary} flex-1 sm:flex-none`} aria-label={`Xác nhận đã nhận tiền của ${s.memberName}`}>
-                                  {doing.busy === `ok:${s.memberId}` ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Check size={16} aria-hidden />} Xác nhận đã nhận
-                                </button>
-                                <button type="button" onClick={() => void doing.refuseShare(s)} disabled={doing.busy !== null} className={`${ui.button.secondary} flex-1 sm:flex-none`} aria-label={`Chưa nhận được tiền của ${s.memberName}`}>
-                                  {doing.busy === `no:${s.memberId}` && <Loader2 size={16} className="animate-spin" aria-hidden />} Chưa nhận được
-                                </button>
-                              </div>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
+                          );
+                        })}
+                      </div>
                     </section>
                   </>
                 )}
@@ -409,7 +431,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
             </button>
           </div>
         )}
-        {bill && !editing && (bill.canEditBasics || bill.canRemind || bill.canResend) && (
+        {bill && !editing && (bill.canEditBasics || bill.canRemind) && (
           <div className="space-y-2 border-t border-slate-100 px-5 py-4 sm:px-6 dark:border-navy-700" data-testid="bill-mail">
             {bill.remindBlocked && <p className="text-xs text-slate-500 dark:text-slate-400">{bill.remindBlocked}</p>}
             <div className="flex flex-wrap items-center gap-2">
@@ -418,12 +440,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                   <Pencil size={16} aria-hidden /> Sửa
                 </button>
               )}
-              <span className="ml-auto flex flex-wrap justify-end gap-2">
-                {bill.canResend && (
-                  <button type="button" onClick={() => void sendMail('RESEND_ALL')} disabled={mail.isPending} className={ui.button.secondary}>
-                    {mail.isPending && mail.variables?.action === 'RESEND_ALL' ? <Loader2 size={16} className="animate-spin" /> : <Mail size={16} aria-hidden />} Gửi lại thông báo
-                  </button>
-                )}
+              <span className="ml-auto flex justify-end">
                 {bill.canRemind && (
                   <button type="button" onClick={() => void sendMail('REMIND_UNPAID')} disabled={Boolean(bill.remindBlocked) || mail.isPending || unpaid === 0} className={ui.button.primary}>
                     {mail.isPending && mail.variables?.action === 'REMIND_UNPAID' ? <Loader2 size={16} className="animate-spin" /> : <Bell size={16} aria-hidden />} {unpaid > 0 ? `Nhắc ${unpaid} người chưa trả` : 'Nhắc người chưa trả'}
