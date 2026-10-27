@@ -8,6 +8,15 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-10-27: A three.js water and school on the sign-in screen, as a trial behind `?scene=3d` (Plan BQ)
+
+Asked by the user ("làm nước và vẽ motion bằng threejs thử"). `/login?scene=3d` draws the left half live: the
+home page's own simulation (`school.ts`) drives extruded 3D dolphins (one instanced mesh, they roll over as
+they turn and bend their tails in the vertex shader) over a water shader (depth colour, caustics, light
+shafts). Default `/login` is unchanged (the canvas school of Plan BP). three is a frontend dependency; its
+chunk (130 KB gzip) loads only with the flag. No WebGL: it falls back to the canvas school. If the user
+keeps it, the flag goes and this becomes the default; if not, the branch is dropped.
+
 ## 2026-10-27: The sign-in screen swims the home page's school of dolphins (Plan BP)
 
 Asked by the user: the dolphins on the sign-in screen should be the ones on the landing page. The 3D video

@@ -1,6 +1,6 @@
 import { Pause, Play } from 'lucide-react';
 import { Suspense, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { lazyOptional } from '../../lib/lazy-optional';
 import { publicPaths } from '../../routes/paths';
@@ -8,6 +8,8 @@ import { publicPaths } from '../../routes/paths';
 // The very school of the home page (Plan AP), in its own small chunk after the form; a file that
 // fails to load leaves the dolphins out, not the sign-in.
 const DolphinSchool = lazyOptional(() => import('../../public/dolphins/DolphinSchool'));
+// A trial (Plan BQ): /login?scene=3d draws the water and the dolphins live with three.js instead.
+const WaterScene = lazyOptional(() => import('./WaterScene'));
 
 function Footer({ className }: { className: string }) {
   return (
@@ -43,6 +45,9 @@ export function LoginArt() {
   const wide = useMediaQuery('(min-width: 1024px)');
   const still = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [choice, setChoice] = useState(storedChoice);
+  const [params] = useSearchParams();
+  const [glFailed, setGlFailed] = useState(false);
+  const water = params.get('scene') === '3d' && !glFailed;
   const on = choice ?? !still;
   const flip = () => {
     setChoice(!on);
@@ -60,7 +65,7 @@ export function LoginArt() {
         <div className="absolute inset-0 bg-[radial-gradient(rgba(186,230,253,0.14)_1px,transparent_1.2px)] bg-[length:24px_24px]" />
         {wide && (
           <Suspense fallback={null}>
-            <DolphinSchool paused={!on} />
+            {water ? <WaterScene paused={!on} onFail={() => setGlFailed(true)} /> : <DolphinSchool paused={!on} />}
           </Suspense>
         )}
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,24,43,0)_52%,rgba(6,24,43,0.85)_78%,#06182b_100%)]" />
