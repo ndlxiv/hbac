@@ -106,7 +106,7 @@ Màn Duyệt chỉ giữ việc phải xử lý và việc chờ người khác:
 | Chỗ | Gồm | Vì sao |
 |---|---|---|
 | **Duyệt, tab Chờ tôi** (có chấm đỏ) | ba phần xếp dọc, phần trống tự ẩn: Thanh toán chờ xác nhận, Khoản chờ duyệt (người duyệt), Chi từ quỹ (người duyệt) | Một câu hỏi "việc gì đang chờ tôi"; số chấm đỏ ở menu vẫn đúng bằng tổng ba phần này. |
-| **Duyệt, tab Đang thu** | Chưa thu (khoản tôi ứng); với quản trị viên toàn hệ thống thêm chip "Khoản người khác" (tab Chờ người khác cũ; người duyệt thường không thấy) | Việc chờ người khác, tôi chỉ nhắc hoặc bấm Đã nhận tiền; 92 dòng của người khác không lấn át việc chờ tôi. |
+| **Duyệt, tab Đang thu** | Chưa thu (khoản tôi ứng); với người giữ quyền `bills.viewAll` thêm chip "Khoản người khác" (tab Chờ người khác cũ; người duyệt thường không thấy) | Việc chờ người khác, tôi chỉ nhắc hoặc bấm Đã nhận tiền; 92 dòng của người khác không lấn át việc chờ tôi. |
 | **Thu/Chi, danh sách khoản** (mới, `/bills`) | mọi khoản tôi đã tạo; chip trạng thái có số (Tất cả, Chờ duyệt, Đang thu, Đã xong, Từ chối, Đã huỷ), tìm không dấu, phân trang, nhóm theo tháng; bấm một khoản mở hộp chi tiết | Chỗ theo dõi và xem lại khoản đã tạo. |
 | **Thu/Chi, tạo khoản** (`/create-bill`, form từng bước như nay) | nút "Tạo khoản" ở góc trên bên phải của danh sách đưa vào đây | Việc tạo thành một góc, không chiếm cả màn. |
 
@@ -122,18 +122,39 @@ Màn Duyệt chỉ giữ việc phải xử lý và việc chờ người khác:
 - trong danh sách Thu/Chi, trạng thái riêng cho nó (Chờ hoàn, Đã hoàn) thay cho Đang thu, Đã xong.
 Không nhầm lẫn: tiêu đề phần luôn nói rõ ai trả ai (bạn trả, quỹ trả, người khác trả).
 
-## Màn hình của từng loại người dùng
+## Màn hình theo vai trò (chuẩn RBAC)
 
-| | Duyệt, tab Chờ tôi | Duyệt, tab Đang thu | Thu/Chi |
-|---|---|---|---|
-| **Thành viên thường** (không có `bills.approve`) | chỉ phần "Xác nhận đã nhận tiền" (khi có người báo đã chuyển cho khoản mình ứng); chấm đỏ đếm đúng phần này | "Khoản tôi ứng", không có chip | danh sách khoản mình tạo; chưa có khoản thì mở thẳng form |
-| **Người duyệt** (`bills.approve`) | thêm "Duyệt khoản mới" và "Quỹ trả người ứng" (việc của chính họ); chấm đỏ đếm cả ba | như thành viên thường, KHÔNG có "Khoản người khác" | như thành viên thường |
-| **Quản trị viên toàn hệ thống** (vai trò hệ thống) | như người duyệt | thêm chip "Khoản người khác" (92 dòng chỉ để xem, hôm nay là tab Chờ người khác) | như thành viên thường |
-| **Cựu thành viên** | như thành viên thường (vẫn xác nhận tiền của khoản cũ) | như thành viên thường | chỉ danh sách, không tạo |
+**Chuẩn áp dụng** (đúng cách hệ thống đang làm, `CLAUDE.md` mục Auth): quyền là danh mục cố định, vai trò chỉ là
+gói quyền, màn hình và máy chủ cùng hỏi một câu "người này có quyền X không", không bao giờ hỏi tên vai trò.
+- Mỗi phần của màn hình gắn với **một quyền**; không có quyền thì phần đó không hiện (không có dòng "bạn không có quyền"),
+  và máy chủ cũng từ chối (`auth` của action trong `actions.ts`, bộ định tuyến trả 403).
+- Việc phụ thuộc bản ghi (mình là người ứng, mình là người tạo) ở lại trong handler, như `billMailRule`.
+- Không dùng `isSystem` hay tên vai trò để quyết định hiện gì (chỗ duy nhất hôm nay còn dùng là cửa thoát "không tự duyệt
+  hoặc hoàn khoản của chính mình" của vai trò hệ thống, đã ghi trong `CLAUDE.md`; giữ nguyên).
 
-**Nguyên tắc (anh chốt 27/10/2026): mỗi người chỉ thấy thứ liên quan đến mình; cái nhìn toàn CLB chỉ ở tài khoản quản trị toàn hệ thống.** Hôm nay mọi người duyệt đều thấy 92 dòng thanh toán chờ của người khác; sau Plan BT chỉ vai trò hệ thống thấy. Làm cả hai phía: màn hình ẩn phần đó, và máy chủ từ chối `getAllPendingPayments` cho người không giữ vai trò hệ thống (hôm nay chỉ cần `bills.approve`), để không ai lấy được dữ liệu đó bằng cách gọi thẳng API.
+**Một quyền mới: `bills.viewAll`** ("Xem mọi khoản của CLB": các thanh toán chờ và khoản của người khác, chỉ để xem). Lý do:
+"cái nhìn toàn CLB chỉ ở tài khoản quản trị" phải là một quyền, không phải một cái tên vai trò. Vai trò Quản trị viên giữ
+mọi quyền (tính sẵn, không lưu) nên có nó tự động; **không vai trò nào khác được cấp** lúc triển khai, nên không có
+migration dữ liệu; sau này quản trị viên muốn cấp cho một vai trò thì cấp ở Cài đặt, vẫn qua chốt chặn leo thang quyền.
+`getAllPendingPayments` đổi `auth` từ `bills.approve` sang `bills.viewAll` (hôm nay mọi người duyệt đều lấy được 92 dòng của người khác).
 
-Hôm nay: thành viên thường và cựu thành viên có 3 tab (Thanh toán chờ duyệt, Chưa thu, Khoản tôi tạo), người duyệt có 6. Sau Plan BT: 2 tab cho mọi người, khác nhau ở số phần và chip bên trong; khoản mình tạo chuyển sang Thu/Chi. Phần không có quyền thì không hiện, không hiện chữ "bạn không có quyền".
+**Vai trò hiện có trên production** (đọc ngày 27/10/2026) và màn của từng vai trò. Cột quyền là thứ quyết định; vai trò chỉ
+hiện ở đây để anh hình dung:
+
+| Vai trò (số người) | Quyền liên quan đến khoản | Duyệt, Chờ tôi | Duyệt, Đang thu | Thu/Chi |
+|---|---|---|---|---|
+| Thành viên không vai trò, và mọi vai trò dưới đây khi xét riêng phần khoản | (chỉ đăng nhập) | Xác nhận đã nhận tiền (khoản mình ứng) | Khoản tôi ứng | danh sách khoản mình tạo; chưa có thì mở form |
+| Biên tập trang công khai (4), Trưởng ban (3), Phó ban (7), Phụ trách sự kiện (3), Phụ trách chuyên môn (3), Gửi mail (0) | không có `bills.*` | như dòng trên | như dòng trên | như dòng trên |
+| Thủ quỹ (1), Ban Chủ nhiệm (4) | `bills.approve` | thêm **Duyệt khoản mới** và **Quỹ trả người ứng**; chấm đỏ đếm cả ba | như dòng trên | như dòng trên |
+| Quản trị viên (2) | mọi quyền, gồm `bills.viewAll` | như Thủ quỹ | thêm chip **Khoản người khác** (92 dòng chỉ để xem) | như dòng trên |
+| Cựu thành viên (không phải vai trò, là trạng thái) | không có vai trò nào | như thành viên thường | như thành viên thường | chỉ danh sách, không tạo |
+
+Kết quả: thành viên thường, người giữ vai trò ban/biên tập, Thủ quỹ và Chủ nhiệm đều không còn thấy thanh toán của người
+khác; chỉ Quản trị viên (hoặc vai trò nào được cấp `bills.viewAll` sau này) mới thấy. "Duyệt khoản mới" và "Quỹ trả người
+ứng" ở lại cho `bills.approve` vì đó là việc của chính họ, không phải xem cho biết.
+
+Hôm nay: thành viên thường và cựu thành viên có 3 tab (Thanh toán chờ duyệt, Chưa thu, Khoản tôi tạo), người duyệt có 6.
+Sau Plan BT: 2 tab cho mọi người, khác nhau ở số phần và chip bên trong; khoản mình tạo chuyển sang Thu/Chi.
 
 ## Nhãn: để không ai nhầm (đã tra cứu 27/10/2026)
 
@@ -157,7 +178,7 @@ mới; nhận tiền là "xác nhận đã nhận"; quỹ trả người ứng l
 | Phần: Thanh toán chờ duyệt | Thanh toán chờ duyệt | **Xác nhận đã nhận tiền** | hết chữ "duyệt" cho việc nhận tiền |
 | Phần: Khoản chờ duyệt | Khoản chờ duyệt | **Duyệt khoản mới** | "duyệt" chỉ còn một nghĩa |
 | Phần: Quỹ cần hoàn | Quỹ cần hoàn | **Quỹ trả người ứng** | nói rõ ai trả ai |
-| Chip trong tab Đang thu (chỉ quản trị viên toàn hệ thống) | (không có) | **Khoản tôi ứng** / **Khoản người khác** | rõ chủ khoản; người khác chỉ có một chip nên không hiện chip |
+| Chip trong tab Đang thu (chỉ người giữ `bills.viewAll`) | (không có) | **Khoản tôi ứng** / **Khoản người khác** | rõ chủ khoản; người khác chỉ có một chip nên không hiện chip |
 | Loại khoản | Hoàn từ quỹ / Chia cho thành viên | **Chi từ quỹ** / **Thu từ thành viên** | khớp tên nút Thu/Chi và hai thẻ đầu form |
 | Trạng thái khoản chia | Đang mở, Hoàn tất... | **Chờ duyệt, Đang thu, Đã thu đủ, Bị từ chối, Đã huỷ** | đã chốt ở Plan BE |
 | Trạng thái chi từ quỹ | Chờ hoàn, Đã hoàn | **Chờ duyệt, Chờ hoàn ứng, Đã hoàn ứng** | đã chốt ở Plan BE |
@@ -167,6 +188,7 @@ mới; nhận tiền là "xác nhận đã nhận"; quỹ trả người ứng l
 Quyền, dữ liệu, API, đường `?bill=` mở hộp chi tiết, chấm đỏ ở menu (cùng ba nguồn), cách mở lần đầu vào tab có việc, quy tắc không ai duyệt hoặc hoàn khoản của chính mình, form tạo khoản và bản nháp. Địa chỉ `?tab=payments|bills|refunds` cũ (thư và thông báo đã gửi) chuyển sang `?tab=todo`, `?tab=unsettled|others` sang `?tab=track`, `?tab=mine` sang `/bills`.
 
 ## Làm gì (mỗi mục một commit, sau khi anh duyệt)
+0. Quyền `bills.viewAll` vào `permissions.ts` và `getAllPendingPayments` đòi nó (test: danh mục, action, Thủ quỹ và Chủ nhiệm bị từ chối, Quản trị viên qua).
 1. Bảng chuyển địa chỉ tab cũ sang chỗ mới (thuần, có test); `ApprovalTab` còn 2 giá trị.
 2. Duyệt, tab Chờ tôi: ba phần, tiêu đề có số, phần trống ẩn, phần Chi từ quỹ dùng lại `ReimbursementsPanel`.
 3. Duyệt, tab Đang thu: Chưa thu với chip Của tôi / Của người khác (`FilterPills`).
@@ -175,7 +197,7 @@ Quyền, dữ liệu, API, đường `?bill=` mở hộp chi tiết, chấm đ�
 
 ## Cần anh chốt
 1. ĐÃ CHỐT (anh, 27/10/2026): hai nút "+" (thanh dưới điện thoại, Cá nhân) mở thẳng form để tạo nhanh; mục "Thu/Chi" trên menu mở danh sách; tạo xong hoặc lưu nháp đều về danh sách.
-2. ĐÃ CHỐT (anh, 27/10/2026): không có chip "Của mọi người"; mỗi người chỉ thấy phần liên quan đến mình, cái nhìn toàn CLB chỉ ở quản trị viên toàn hệ thống.
+2. ĐÃ CHỐT (anh, 27/10/2026): không có chip "Của mọi người"; mỗi người chỉ thấy phần liên quan đến mình, cái nhìn toàn CLB là quyền `bills.viewAll` (chỉ Quản trị viên giữ), theo chuẩn RBAC.
 3. ĐÃ CHỐT (anh, 27/10/2026, "3 oke"): dùng hết bảng nhãn ở mục "Nhãn".
 
 # Plan BR: Ba việc nhỏ (ĐÃ LÀM 27/10/2026, nhánh `fix/small-copy-nav`)
