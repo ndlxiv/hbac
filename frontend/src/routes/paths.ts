@@ -1,6 +1,6 @@
 import type { Permission } from '@hbac/contract';
 import {
-  Bell, BookMarked, CalendarCheck, ClipboardCheck, SquareKanban, FileText, GitBranch, Home, List, Mail, PieChart, Receipt, Settings, type LucideIcon,
+  Bell, BookMarked, CalendarCheck, ClipboardCheck, SquareKanban, FileText, GitBranch, Home, List, Mail, PieChart, CirclePlus, Settings, type LucideIcon,
 } from 'lucide-react';
 
 /**
@@ -92,7 +92,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'tasks', path: paths.tasks, icon: SquareKanban, label: 'Công việc', membersOnly: true },
   { key: 'events', path: paths.events, icon: CalendarCheck, label: 'Sự kiện', permission: 'events.manage' },
   // Alumni keep it: they follow the khoản they created before, they just cannot start a new one.
-  { key: 'bills', path: paths.bills, icon: Receipt, label: 'Thu/Chi' },
+  { key: 'bills', path: paths.bills, icon: CirclePlus, label: 'Thu/Chi' },
   { key: 'approvals', path: paths.approvals, icon: ClipboardCheck, label: 'Duyệt' },
   // Everyone: their own figures at least (Plan X2); the page shows more by permission.
   { key: 'dashboard', path: paths.dashboard, icon: PieChart, label: 'Thống kê' },
