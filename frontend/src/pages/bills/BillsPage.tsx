@@ -1,14 +1,19 @@
 import type { MyCreatedBill } from '@hbac/contract';
-import { HandCoins, MailWarning, MessageSquareWarning, PencilLine, Plus, Search, Users } from 'lucide-react';
+import { Bell, HandCoins, MailWarning, MessageSquareWarning, PencilLine, Plus, Search, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { PageBar } from '../../components/ui/PageBar';
 import { PageHeader } from '../../components/ui/PageHeader';
+import { SelectBox } from '../../components/ui/SelectBox';
+import { SelectionHeader } from '../../components/ui/SelectionHeader';
+import { SelectToggle } from '../../components/ui/SelectToggle';
 import * as ui from '../../components/ui/styles';
 import { Tabs } from '../../components/ui/Tabs';
 import { useAuth } from '../../contexts/auth';
 import { usePaged } from '../../hooks/use-paged';
+import { useSelection } from '../../hooks/use-selection';
+import { allIn, someIn } from '../../lib/selection';
 import { dayVN, formatCurrency } from '../../lib/format';
 import { paths } from '../../routes/paths';
 import { useAllPendingPayments, useBillDraft, useMyCreatedBills } from '../../services/queries';
@@ -17,6 +22,8 @@ import { pickDraft, readDraft, readDraftAt, sessionStore } from './bill-draft';
 import { filterList, KIND_LABEL, STAGE_FILTERS, stageBadge, stageCounts, withMonthHeaders, type StageFilter } from './bill-stage';
 import { BillDetailModal } from './BillDetailModal';
 import { landing } from './bill-landing';
+import { remindable, remindWhy } from './bill-bulk';
+import { useBulkBills } from './use-bulk-bills';
 
 /**
  * Thu/Chi, the list (Plan BT, widened by Plan BV): every khoản the member created or fronted, to follow
@@ -68,6 +75,15 @@ export function BillsPage() {
   const counts = useMemo(() => stageCounts(list), [list]);
   const shown = useMemo(() => filterList(list, stage, q), [list, stage, q]);
   const paged = usePaged(shown, { id: 'bills', rowEstimate: 84, resetKey: `${stage}|${q}` });
+  // Chọn (Plan BW): remind the people who have not paid, on several khoản at once.
+  const selection = useSelection<string>();
+  const bulk = useBulkBills();
+  const remindIds = paged.rows.filter(remindable).map((b) => b.billId);
+  const remindKey = remindIds.join(',');
+  useEffect(() => {
+    selection.keepOnly(remindKey ? remindKey.split(',') : []);
+  }, [remindKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chosen = paged.rows.filter((b) => selection.has(b.billId));
 
   // What was left half written: the later of this tab's copy and the account's.
   const local = me ? readDraft(sessionStore(), me) : null;
@@ -137,8 +153,23 @@ export function BillsPage() {
           Bạn chưa tạo khoản nào.
         </p>
       ) : (
-        <div className={`${ui.card} !p-0 overflow-hidden`}>
-          {/* The state pills and the search in the list's head, as every list on the screens (Plan BD). */}
+        <div className={`${ui.card} !p-0 overflow-clip`}>
+          {/* The state pills and the search in the list's head, as every list on the screens (Plan BD); while choosing, the bar of Chọn takes its place. */}
+          {selection.active ? (
+            <SelectionHeader
+              className="border-b border-slate-100 px-3 py-2 sm:px-4 dark:border-navy-700"
+              count={selection.count}
+              noun="khoản"
+              total={remindIds.length}
+              checked={allIn(selection.selected, remindIds)}
+              some={someIn(selection.selected, remindIds)}
+              onToggleAll={() => selection.toggleEvery(remindIds)}
+              busy={bulk.busy}
+              hint="Chọn khoản cần nhắc"
+              onCancel={selection.exit}
+              primary={{ label: `Nhắc ${selection.count} khoản`, short: 'Nhắc', icon: Bell, onClick: () => void bulk.remindMany(chosen).then((ran) => ran && selection.exit()) }}
+            />
+          ) : (
           <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
             <FilterPills
               label="Lọc theo trạng thái"
@@ -146,11 +177,15 @@ export function BillsPage() {
               onChange={(k) => setFilter('stage', k)}
               items={STAGE_FILTERS.map((f) => ({ key: f.key, label: f.label, short: f.short, count: counts[f.key] }))}
             />
-            <div className="relative lg:ml-auto lg:w-72">
-              <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-              <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm theo tên, số khoản…" aria-label="Tìm trong các khoản của tôi" className={`${ui.field} pl-9`} />
+            <div className="flex items-center gap-2 lg:ml-auto">
+              <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">
+                <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+                <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm theo tên, số khoản…" aria-label="Tìm trong các khoản của tôi" className={`${ui.field} pl-9`} />
+              </div>
+              {remindIds.length > 0 && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều khoản để nhắc người chưa trả" />}
             </div>
           </div>
+          )}
 
           {shown.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
@@ -165,7 +200,13 @@ export function BillsPage() {
                     <h2 className="text-xs">{r.header}</h2>
                   </li>
                 ) : (
-                  <BillRow key={r.bill.billId} bill={r.bill} me={member?.fullName ?? ''} onOpen={() => setOpenId(Number(r.bill.billId))} />
+                  <BillRow
+                    key={r.bill.billId}
+                    bill={r.bill}
+                    me={member?.fullName ?? ''}
+                    onOpen={() => setOpenId(Number(r.bill.billId))}
+                    select={selection.active ? { open: remindable(r.bill), checked: selection.has(r.bill.billId), why: remindWhy(r.bill), onToggle: () => selection.toggle(r.bill.billId) } : undefined}
+                  />
                 ),
               )}
             </ul>
@@ -180,19 +221,22 @@ export function BillsPage() {
 }
 
 /** One khoản: what it was, the day and the sum, where it stands, and a fund payment drawn apart (a violet edge and its name). */
-function BillRow({ bill: b, me, onOpen }: { bill: MyCreatedBill; me: string; onOpen: () => void }) {
+function BillRow({ bill: b, me, onOpen, select }: { bill: MyCreatedBill; me: string; onOpen: () => void; select?: { open: boolean; checked: boolean; why: string; onToggle: () => void } }) {
   const st = stageBadge(b.kind, b.status);
   const fund = b.kind === 'reimburse';
+  // While choosing, a row is ticked, not opened; one that cannot be chosen has no tick and says why.
+  const act = select ? (select.open ? select.onToggle : undefined) : onOpen;
   return (
     <li className="border-t border-slate-100 first:border-t-0 dark:border-navy-700">
       <div
-        role="button"
-        tabIndex={0}
-        onClick={onOpen}
-        onKeyDown={(e) => e.key === 'Enter' && onOpen()}
-        className={`cursor-pointer px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 sm:px-5 dark:hover:bg-navy-700/40 dark:focus-visible:ring-brand-400`}
+        // While choosing the tick is the one control (a button holding a checkbox is not valid); the row still takes a click.
+        {...(select ? {} : { role: 'button', tabIndex: 0, onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && onOpen() })}
+        onClick={act}
+        className={`${select && !select.open ? 'cursor-not-allowed' : 'cursor-pointer'} ${select?.checked ? 'bg-brand-50 dark:bg-brand-500/10' : ''} flex items-start gap-3 px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 sm:px-5 dark:hover:bg-navy-700/40 dark:focus-visible:ring-brand-400`}
         data-testid="bill-row"
       >
+        {select && (select.open ? <SelectBox compact checked={select.checked} onChange={select.onToggle} label={`Chọn khoản #${b.billId}`} /> : <span className="w-10 shrink-0" aria-hidden />)}
+        <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
@@ -226,6 +270,8 @@ function BillRow({ bill: b, me, onOpen }: { bill: MyCreatedBill; me: string; onO
             </div>
           </div>
         )}
+        {select && !select.open && <p className="mt-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">{select.why}</p>}
+        </div>
       </div>
     </li>
   );

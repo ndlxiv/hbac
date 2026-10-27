@@ -11,6 +11,8 @@ const sources = import.meta.glob(
     '../../pages/notifications/NotificationItem.tsx',
     '../../pages/posts/PostsAdmin.tsx',
     '../../pages/bills/BillDetailModal.tsx',
+    '../../pages/bills/BillsPage.tsx',
+    '../../pages/mail/MailPage.tsx',
   ],
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>;
@@ -23,7 +25,7 @@ const src = (name: string): string => {
 // Checkboxes that are not a choice of rows: a filter, and the member picker of the edit form (a value for a form).
 const FORM_CHECKBOXES: Record<string, number> = { 'NotificationsPage.tsx': 1, 'BillDetailModal.tsx': 1 };
 
-const LISTS = ['Approvals.tsx', 'MemberBulkBar.tsx', 'NotificationsPage.tsx', 'PostsAdmin.tsx', 'BillDetailModal.tsx'];
+const LISTS = ['Approvals.tsx', 'MemberBulkBar.tsx', 'NotificationsPage.tsx', 'PostsAdmin.tsx', 'BillDetailModal.tsx', 'BillsPage.tsx', 'MailPage.tsx'];
 
 describe('lists that choose several rows', () => {
   it('use the bar in the list head', () => {
@@ -40,7 +42,7 @@ describe('lists that choose several rows', () => {
   });
 
   it('let the list stick the bar: the card clips, it does not hide its overflow', () => {
-    for (const f of ['Approvals.tsx', 'NotificationsPage.tsx', 'PostsAdmin.tsx']) {
+    for (const f of ['Approvals.tsx', 'NotificationsPage.tsx', 'PostsAdmin.tsx', 'BillsPage.tsx', 'MailPage.tsx']) {
       expect(src(f), f).toContain('overflow-clip');
     }
   });

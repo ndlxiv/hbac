@@ -20,7 +20,9 @@ Add to the top. Include the date and the reasoning, not just the outcome.
   at a time, one question for the whole choice, each khoản through the same server rules as one); confirming shares is not chosen
   in bulk there, it is done person by person in the khoản's own Chọn. Also done the same day, as the user asked to finish the plan: Thông báo
   ("Đánh dấu đã đọc N"; an announcement asking for confirmation is never chosen) and Bài viết (Gỡ N bài xuống nháp, which also ends a
-  schedule, Chuyển N bài sang a category, Xoá N bài, in the ⋯). Left out on purpose, as Plan BN proposed: Gửi mail and Thu/Chi (later), and
+  schedule, Chuyển N bài sang a category, Xoá N bài, in the ⋯). Then also Thu/Chi, Của tôi ("Nhắc N khoản", each through the same once-a-day rule) and the Gửi mail campaign list
+  (Tạm dừng N đợt or Gửi tiếp N đợt, one kind at a time). Left out on purpose: "Gửi lại N người lỗi" per person in the recipient table (the API
+  only retries a whole campaign, and no API was to be added), and
   the member pickers of forms (Ban, Sự kiện, Gen & bàn giao), which choose a value for a form, not rows to act on.
 
 ## 2026-10-27: Taking a confirmation back needs a reason, and the khoản's history is whole (Plan BV)

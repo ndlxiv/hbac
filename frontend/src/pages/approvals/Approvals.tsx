@@ -185,7 +185,7 @@ export function Approvals() {
                 row={r}
                 now={now}
                 onOpen={() => setOpenId(r.billId)}
-                select={selection.active ? { open: pickable(lock ?? firstKind, bulkKind(r)), checked: selection.has(r.billId), why: bulkWhy(r, lock ?? firstKind), onToggle: () => selection.toggle(r.billId) } : undefined}
+                select={selection.active ? { open: pickable(lock, bulkKind(r)), checked: selection.has(r.billId), why: bulkWhy(r, lock), onToggle: () => selection.toggle(r.billId) } : undefined}
               />
             ))}
           </ul>

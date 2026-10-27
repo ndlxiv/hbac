@@ -8,6 +8,9 @@ import { Tabs } from '../../components/ui/Tabs';
 import { useConfirm } from '../../contexts/confirm';
 import { campaignLine, filterCampaigns, statusCounts, type CampaignFilter } from './campaign-list';
 import { MoreMenu } from '../../components/ui/MoreMenu';
+import { SelectBox } from '../../components/ui/SelectBox';
+import { SelectionHeader } from '../../components/ui/SelectionHeader';
+import { SelectToggle } from '../../components/ui/SelectToggle';
 import { useAppData } from '../../services/queries';
 import { FormsPanel } from './FormsPanel';
 import { TemplatesPanel } from './TemplatesPanel';
@@ -21,6 +24,10 @@ import { useModal } from '../../hooks/use-modal';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { PageBar } from '../../components/ui/PageBar';
 import { usePaged } from '../../hooks/use-paged';
+import { useSelection } from '../../hooks/use-selection';
+import { allIn, lockedKind, pickable, someIn } from '../../lib/selection';
+import { campaignKind, campaignWhy } from './campaign-bulk';
+import { useBulkCampaigns } from './use-bulk-campaigns';
 
 export const STATUS_LABEL: Record<CampaignStatus, string> = { draft: 'Nháp', sending: 'Đang gửi', paused: 'Tạm dừng', done: 'Đã gửi xong' };
 export const STATUS_CLASS: Record<CampaignStatus, string> = {
@@ -114,7 +121,7 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
 }
 
 /** One campaign in the list: where it stands at a glance, and the quick actions (Plan AW). */
-function CampaignRow({ c }: { c: CampaignSummary }) {
+function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boolean; checked: boolean; why: string; onToggle: () => void } }) {
   const navigate = useNavigate();
   const toast = useToast();
   const confirm = useConfirm();
@@ -145,9 +152,8 @@ function CampaignRow({ c }: { c: CampaignSummary }) {
     : c.status === 'draft' ? { label: 'Soạn tiếp', Icon: Pencil, run: open }
     : { label: 'Nhân bản', Icon: Copy, run: () => void act('duplicate') };
   const busyMain = (c.status === 'sending' && busy === 'pause') || (c.status === 'paused' && busy === 'send') || (c.status === 'done' && busy === 'duplicate');
-  return (
-    <li className="flex items-center gap-3 pr-3 first:border-t first:border-t-transparent transition-colors hover:bg-slate-50 sm:gap-4 sm:pr-5 dark:hover:bg-navy-700/50" data-testid="campaign-row">
-      <Link to={`/mail/${c.id}`} className="flex min-w-0 flex-1 flex-col gap-2.5 py-4 pl-4 sm:pl-5 md:flex-row md:items-center md:gap-4">
+  const body = (
+    <>
         <span aria-hidden className="hidden h-[52px] w-[72px] shrink-0 flex-col gap-1 overflow-hidden rounded-md border border-slate-200 bg-white px-2 pt-4 [background-image:linear-gradient(theme(colors.brand.700)_0_10px,transparent_10px)] sm:flex dark:border-navy-600">
           <span className="h-1 w-[70%] rounded bg-slate-300" />
           <span className="h-1 w-[90%] rounded bg-slate-200" />
@@ -158,7 +164,7 @@ function CampaignRow({ c }: { c: CampaignSummary }) {
             <span className="truncate font-bold text-slate-800 dark:text-slate-100">{c.name}</span>
             <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>
           </span>
-          <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">{campaignLine(c, Date.now())}</span>
+          <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">{select && !select.open ? select.why : campaignLine(c, Date.now())}</span>
         </span>
         <span className="flex w-full flex-col gap-1.5 md:w-52 md:shrink-0">
           <span className="flex items-center justify-between text-xs tabular-nums">
@@ -172,7 +178,23 @@ function CampaignRow({ c }: { c: CampaignSummary }) {
             <span className="h-full bg-rose-400" style={{ width: pct(c.failed) }} />
           </span>
         </span>
-      </Link>
+    </>
+  );
+  const lead = 'flex min-w-0 flex-1 flex-col gap-2.5 py-4 pl-4 sm:pl-5 md:flex-row md:items-center md:gap-4';
+  return (
+    <li
+      onClick={select ? (select.open ? select.onToggle : undefined) : undefined}
+      className={`flex items-center gap-3 pr-3 first:border-t first:border-t-transparent transition-colors hover:bg-slate-50 sm:gap-4 sm:pr-5 dark:hover:bg-navy-700/50 ${select ? (select.open ? 'cursor-pointer' : 'cursor-not-allowed') : ''} ${select?.checked ? 'bg-brand-50 dark:bg-brand-500/10' : ''}`}
+      data-testid="campaign-row"
+    >
+      {/* While choosing the tick is the one control (a link holding a checkbox is not valid). */}
+      {select ? (
+        <div className="flex min-w-0 flex-1 items-center gap-3 pl-3 sm:pl-4">
+          {select.open ? <SelectBox compact checked={select.checked} onChange={select.onToggle} label={`Chọn đợt gửi: ${c.name}`} /> : <span className="w-10 shrink-0" aria-hidden />}
+          <div className={lead.replace('pl-4 sm:pl-5', 'pl-0')}>{body}</div>
+        </div>
+      ) : <Link to={`/mail/${c.id}`} className={lead}>{body}</Link>}
+      {!select && (
       <span className="flex shrink-0 items-center gap-1 md:w-40 md:justify-end">
         <button type="button" onClick={main.run} disabled={busy !== null} aria-label={`${main.label}: ${c.name}`} className={`${ui.button.secondarySm} whitespace-nowrap`}>
           {busyMain ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <main.Icon size={16} aria-hidden />}
@@ -186,6 +208,7 @@ function CampaignRow({ c }: { c: CampaignSummary }) {
           ]}
         />
       </span>
+      )}
     </li>
   );
 }
@@ -208,6 +231,21 @@ export function MailPage() {
   // Pages (Plan BK): a row is one line from md, the progress under the name below it.
   const wide = useMediaQuery('(min-width: 768px)');
   const paged = usePaged(shown, { id: 'campaigns', prefix: 'camp', rowEstimate: wide ? 85 : 122, resetKey: `${filter}|${q}` });
+  // Chọn (Plan BW): stop the ones sending, or send the paused ones on, several at once; one kind at a time.
+  const selection = useSelection<number>();
+  const bulk = useBulkCampaigns();
+  const choosable = paged.rows.filter((c) => campaignKind(c) !== null);
+  const choosableKey = choosable.map((c) => c.id).join(',');
+  useEffect(() => {
+    selection.keepOnly(choosableKey ? choosableKey.split(',').map(Number) : []);
+  }, [choosableKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lock = lockedKind(selection.selected, paged.rows, (c) => c.id, campaignKind);
+  const firstKind = choosable[0] ? campaignKind(choosable[0]) : null;
+  const sameKindIds = choosable.filter((c) => campaignKind(c) === (lock ?? firstKind)).map((c) => c.id);
+  const chosen = paged.rows.filter((c) => selection.has(c.id));
+  const runChosen = async (job: (rows: CampaignSummary[]) => Promise<boolean>) => {
+    if (await job(chosen)) selection.exit();
+  };
 
   return (
     <div className={`${ui.page.manage} ${ui.stack}`} data-testid="mail-page">
@@ -239,8 +277,29 @@ export function MailPage() {
               <span>Hôm nay đã gửi {budget.data.sent24h} trên {budget.data.budget} mail của hạn mức ngày. Đợt gửi vượt hạn mức tự tạm dừng và gửi tiếp khi có chỗ.</span>
             </p>
           )}
-          <div className={`${ui.card} !p-0 overflow-hidden`}>
-            {all.length > 0 && (
+          <div className={`${ui.card} !p-0 overflow-clip`}>
+            {all.length > 0 && selection.active && (
+              <SelectionHeader
+                className="border-b border-slate-100 px-3 py-2 sm:px-4 dark:border-navy-700"
+                count={selection.count}
+                noun="đợt gửi"
+                total={sameKindIds.length}
+                checked={allIn(selection.selected, sameKindIds)}
+                some={someIn(selection.selected, sameKindIds)}
+                onToggleAll={() => selection.toggleEvery(sameKindIds)}
+                busy={bulk.busy}
+                hint="Chọn đợt đang gửi hoặc tạm dừng"
+                onCancel={selection.exit}
+                primary={
+                  lock === 'pause'
+                    ? { label: `Tạm dừng ${selection.count} đợt`, short: 'Tạm dừng', icon: Pause, onClick: () => void runChosen(bulk.pauseMany) }
+                    : lock === 'resume'
+                      ? { label: `Gửi tiếp ${selection.count} đợt`, short: 'Gửi tiếp', icon: Play, onClick: () => void runChosen(bulk.resumeMany) }
+                      : undefined
+                }
+              />
+            )}
+            {all.length > 0 && !selection.active && (
               <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
                 <FilterPills
                   label="Lọc theo trạng thái"
@@ -248,9 +307,12 @@ export function MailPage() {
                   onChange={setFilter}
                   items={(['all', 'sending', 'paused', 'done', 'draft'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : STATUS_LABEL[k], count: counts[k] }))}
                 />
-                <div className="relative lg:ml-auto lg:w-72">
-                  <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-                  <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm đợt gửi" aria-label="Tìm đợt gửi" className={`${ui.field} pl-9`} />
+                <div className="flex items-center gap-2 lg:ml-auto">
+                  <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">
+                    <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+                    <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm đợt gửi" aria-label="Tìm đợt gửi" className={`${ui.field} pl-9`} />
+                  </div>
+                  {choosable.length > 0 && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều đợt gửi để tạm dừng hoặc gửi tiếp" />}
                 </div>
               </div>
             )}
@@ -269,7 +331,13 @@ export function MailPage() {
               <>
                 {/* The first row carries an unseen top line like the others, so a page's height is rows times the first row's (Plan BK). */}
                 <ul ref={paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} className="divide-y divide-slate-100 dark:divide-navy-700">
-                  {paged.rows.map((c) => <CampaignRow key={c.id} c={c} />)}
+                  {paged.rows.map((c) => (
+                    <CampaignRow
+                      key={c.id}
+                      c={c}
+                      select={selection.active ? { open: pickable(lock, campaignKind(c)), checked: selection.has(c.id), why: campaignWhy(c, lock), onToggle: () => selection.toggle(c.id) } : undefined}
+                    />
+                  ))}
                 </ul>
                 <PageBar paged={paged} noun="đợt gửi" />
               </>

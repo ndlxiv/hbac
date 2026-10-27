@@ -81,7 +81,7 @@
 ---
 
 
-# Plan BW: Thiết kế lại hộp khoản và chế độ Chọn theo kiểu Claude (ĐÃ DUYỆT 28/10/2026; XONG 28/10/2026: hộp khoản, Cài đặt Thành viên, Duyệt Cần xử lý, Thông báo (Đánh dấu đã đọc N) và Bài viết (Gỡ xuống nháp, Chuyển mục, Xoá) trên thanh Chọn mới, `SelectionBar` cũ đã xoá; KHÔNG làm theo đúng đề xuất của Plan BN: Gửi mail và Thu/Chi "để sau", chọn thành viên trong biểu mẫu (Ban, Sự kiện, Gen) không phải thao tác nhiều dòng)
+# Plan BW: Thiết kế lại hộp khoản và chế độ Chọn theo kiểu Claude (ĐÃ DUYỆT 28/10/2026; XONG 28/10/2026: hộp khoản, Cài đặt Thành viên, Duyệt Cần xử lý, Thông báo (Đánh dấu đã đọc N) và Bài viết (Gỡ xuống nháp, Chuyển mục, Xoá), Thu/Chi (Nhắc N khoản) và Gửi mail, danh sách đợt gửi (Tạm dừng N đợt, Gửi tiếp N đợt) trên thanh Chọn mới, `SelectionBar` cũ đã xoá, thử trên staging; KHÔNG làm: "Gửi lại N người lỗi" ở bảng người nhận (API chỉ có `retryCampaign` cho cả đợt, không thêm API), chọn thành viên trong biểu mẫu (Ban, Sự kiện, Gen) không phải thao tác nhiều dòng)
 
 **Anh đã chốt (28/10/2026):** (1) mỗi dòng đang chờ có một nút "Xác nhận" nhạt; (2) bố cục theo hộp BKO: tiêu đề màu nhấn bên trái, nút đóng tròn,
 cột phải có tab gạch chân (Thông tin, Lịch sử, Minh chứng), việc theo quy trình ở chân hộp; Sửa và Nhắc nằm trong menu ba chấm; (3) **chỉ làm hộp khoản trước**,
@@ -534,7 +534,7 @@ danh sách với thao tác trên nhiều dòng.
 
 ## Cần anh quyết
 
-1. Mục 4: những danh sách nào làm (đề xuất: Thông báo và Bài viết; Gửi mail và Thu/Chi để sau).
+1. Mục 4: ĐÃ CHỐT, làm cả bốn (Thông báo, Bài viết, Gửi mail, Thu/Chi) theo lệnh hoàn thiện plan; riêng "Gửi lại N người lỗi" theo từng người không làm vì thiếu API.
 2. Khoá loại trong hộp khoản (đề xuất, vì "Xác nhận" và "Ghi tiền mặt" khác nhau về cảnh báo) hay cho
    chọn lẫn rồi chỉ chạy phần hợp lệ.
 
