@@ -8,6 +8,7 @@
 - **Plan BP:** Màn đăng nhập bơi đúng đàn cá của trang chủ thay cho video 3D (yêu cầu 27/10/2026, ĐÃ LÀM, không có nút dừng, nhánh `fix/login-school`, chồng lên `feat/bill-draft`)
 - **Plan BQ:** Thử làm nước và vẽ chuyển động bằng three.js trên màn đăng nhập, kể cả mô hình cá heo Quaternius CC0 (yêu cầu 27/10/2026, ĐÃ THỬ, KHÔNG DÙNG: người dùng chốt cá canvas của Plan BP và bỏ nút dừng; nhánh `feat/login-water-3d` và `feat/login-dolphin-model` không merge)
 - **Plan BR:** Ba việc nhỏ anh giao 27/10/2026, ĐÃ LÀM, nhánh `fix/small-copy-nav`: nút "Về trang chủ" trên mọi trang công khai đi từ trang chủ (tin tức, bài viết, tuyển thành viên, HBAAC), nhãn "Tỷ lệ điểm danh" ở Cá nhân, ba tab Hộp thư, Gửi thông báo, Tự động cùng độ rộng
+- **Plan BT:** Màn Duyệt gọn từ 6 tab còn 3 (Cần xử lý, Theo dõi thu, Lịch sử khoản), Quỹ cần hoàn thành một loại khoản hiển thị khác chứ không phải một tab riêng (yêu cầu 27/10/2026, CHỜ DUYỆT; chi tiết ở mục "Plan BT" ngay dưới)
 - **Plan BS:** Chuẩn hoá thông báo, phụ đề và chữ hiển thị (ngắn, chính xác, theo nghiên cứu các hệ thống khác), kèm bảng thuật ngữ mới: bỏ "nợ" dùng "khoản cần thanh toán" và "khoản chưa thanh toán", "Tạo bill" đổi thành tên ngắn hơn (yêu cầu 27/10/2026, ĐÃ DUYỆT 27/10 theo đề xuất: nút "Thu/Chi", "khoản" thay "bill", "Chưa thanh toán cho bạn"; ĐÃ LÀM nhánh `feat/wording-bs`; chi tiết ở mục "Plan BS" ngay dưới)
 - **Plan BL:** Bỏ lựa chọn "Tự động" ở ô Số dòng của mọi danh sách có phân trang; chỉ còn 10, 20, 50, 100 (yêu cầu 19/10/2026, ĐÃ LÀM theo bảng đề xuất, nhánh `feat/drop-auto-rows`; chi tiết ở mục "Plan BL" ngay dưới)
 - **Plan BK:** Phân trang và chọn số dòng mỗi trang, một kiểu cho mọi danh sách dài; mỗi trang giữ nguyên chiều cao để màn hình đứng yên khi lật trang, trên mọi khổ màn (yêu cầu 18/10/2026, ĐÃ DUYỆT: số dòng mặc định Tự động, hộp thư giữ Xem thêm; ĐÃ LÀM, nhánh `feat/pagination`, lên staging)
@@ -77,6 +78,55 @@
 
 ---
 
+
+# Plan BT: Màn Duyệt gọn còn 3 tab (CHỜ DUYỆT)
+
+Yêu cầu 27/10/2026: "Lược bớt" 6 tab của màn Duyệt. Quỹ cần hoàn bản chất cũng chỉ là một khoản thu chi,
+hiển thị khác đi là được; gom thành các tab cần thiết cho dễ dùng, không nhầm lẫn; các khoản đã tạo cần chỗ
+xem lại phù hợp và hiển thị khác một chút. Chưa sửa gì.
+
+## Hiện trạng (`pages/approvals/Approvals.tsx`)
+Sáu tab, ba nhóm việc khác nhau trộn vào nhau:
+
+| Tab hiện nay | Là gì | Ai thấy | Số trên production hôm nay |
+|---|---|---|---|
+| Thanh toán chờ duyệt | tiền người ta báo đã chuyển cho khoản bạn ứng, bạn xác nhận đã về | mọi người | 0 |
+| Chưa thu | người chưa trả trên khoản bạn ứng (tiền mặt thì bấm Đã nhận tiền) | mọi người | 0 |
+| Khoản chờ duyệt | khoản mới phải được duyệt mới có hiệu lực | người duyệt | 29 |
+| Khoản tôi tạo | mọi khoản bạn đã tạo, mọi trạng thái | mọi người | 1 |
+| Quỹ cần hoàn | khoản hoàn ứng đã duyệt, quỹ phải trả lại cho người ứng (có mã QR) | người duyệt | 0 |
+| Chờ người khác | thanh toán chờ duyệt của khoản người khác, chỉ để xem | người duyệt | 92 |
+
+Chấm đỏ ở menu Duyệt đang cộng đúng ba tab: Thanh toán chờ duyệt, Khoản chờ duyệt, Quỹ cần hoàn.
+
+## Đề xuất: 3 tab theo việc, không theo loại dữ liệu
+
+| Tab mới | Gồm | Vì sao |
+|---|---|---|
+| **Cần xử lý** (có chấm đỏ) | ba phần xếp dọc, phần trống tự ẩn: Thanh toán chờ xác nhận, Khoản chờ duyệt (người duyệt), Hoàn từ quỹ (người duyệt) | Chỉ có một câu hỏi "việc gì đang chờ tôi", và đúng bằng số chấm đỏ ở menu. Mở vào là thấy hết, không phải dò qua 3 tab. |
+| **Theo dõi thu** | Chưa thu (khoản tôi ứng) và, với người duyệt, chip chuyển sang "Của người khác" (trước là tab Chờ người khác) | Đây là việc chờ người khác, tôi chỉ nhắc hoặc bấm Đã nhận tiền. Tách khỏi việc chờ tôi để không nhầm. |
+| **Lịch sử khoản** | mọi khoản tôi tạo, mọi trạng thái, lọc bằng chip (Tất cả, Chờ duyệt, Đang thu, Đã xong, Từ chối, Đã huỷ), tìm không dấu, phân trang, nhóm theo tháng | Chỗ xem lại cho khoản đã tạo; trước đây chỉ là một tab ngắn một danh sách. |
+
+**Khoản hoàn từ quỹ không còn là một tab.** Nó là khoản (`kind = reimburse`) hiển thị khác ở mọi nơi nó xuất hiện:
+- thẻ có vạch trái màu và chip "Hoàn từ quỹ", khoản chia thì chip "Chia cho thành viên";
+- trong Cần xử lý, phần "Hoàn từ quỹ" giữ mã QR và nút "Đã hoàn tiền" như panel hiện nay;
+- trong Lịch sử, chip trạng thái riêng cho nó (Chờ hoàn, Đã hoàn) thay cho Đang thu, Đã xong.
+Không nhầm lẫn: tiêu đề phần luôn nói rõ ai trả ai (bạn trả, quỹ trả, người khác trả).
+
+## Không đổi
+Quyền (người duyệt thấy phần của họ, thành viên thường thấy ít hơn), dữ liệu, API, đường `?bill=` mở hộp chi tiết, chấm đỏ ở menu (cùng ba nguồn), cách mở lần đầu vào tab có việc, quy tắc không ai duyệt hoặc hoàn khoản của chính mình. Địa chỉ `?tab=payments|bills|refunds` cũ (thư và thông báo đã gửi) chuyển sang `?tab=todo`, `?tab=unsettled|others` sang `?tab=track`, `?tab=mine` sang `?tab=history`.
+
+## Làm gì (mỗi mục một commit, sau khi anh duyệt)
+1. Bảng chuyển địa chỉ tab cũ sang tab mới (thuần, có test) và `ApprovalTab` còn 3 giá trị.
+2. Tab Cần xử lý: ba phần, tiêu đề có số, phần trống ẩn, phần Hoàn từ quỹ dùng lại `ReimbursementsPanel`.
+3. Tab Theo dõi thu: Chưa thu với chip Của tôi / Của người khác (`FilterPills`).
+4. Tab Lịch sử khoản: chip trạng thái có số, tìm, `usePaged` + `PageBar`, nhóm theo tháng, thẻ khoản hoàn khác khoản chia.
+5. Chữ: gợi ý của từng tab, theo bảng `docs/wording.md`; cập nhật test của màn.
+
+## Cần anh chốt
+1. 3 tab như trên, hay 2 (gộp Theo dõi thu vào Cần xử lý như một phần cuối)? Đề xuất 3: Theo dõi có 92 dòng, để chung với việc chờ tôi sẽ lấn át.
+2. Tên tab: Cần xử lý / Theo dõi thu / Lịch sử khoản (đề xuất) hay tên ngắn hơn?
+3. Lịch sử chỉ có khoản tôi tạo (như hiện nay), hay người duyệt xem được lịch sử mọi khoản của CLB? Đề xuất: người duyệt có thêm chip "Của mọi người" (đọc thêm dữ liệu, không đổi quyền xem hiện có).
 
 # Plan BR: Ba việc nhỏ (ĐÃ LÀM 27/10/2026, nhánh `fix/small-copy-nav`)
 
