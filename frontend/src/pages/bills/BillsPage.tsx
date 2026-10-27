@@ -190,7 +190,7 @@ function BillRow({ bill: b, me, onOpen }: { bill: MyCreatedBill; me: string; onO
         tabIndex={0}
         onClick={onOpen}
         onKeyDown={(e) => e.key === 'Enter' && onOpen()}
-        className={`cursor-pointer border-l-4 px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 sm:px-5 dark:hover:bg-navy-700/40 dark:focus-visible:ring-brand-400 ${fund ? 'border-l-violet-400 dark:border-l-violet-500/70' : 'border-l-transparent'}`}
+        className={`cursor-pointer px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 sm:px-5 dark:hover:bg-navy-700/40 dark:focus-visible:ring-brand-400`}
         data-testid="bill-row"
       >
         <div className="flex items-center justify-between gap-3">
@@ -218,7 +218,7 @@ function BillRow({ bill: b, me, onOpen }: { bill: MyCreatedBill; me: string; onO
           </p>
         ) : null}
         {b.rejectionReason && (
-          <div className="mt-2 flex items-start gap-2 rounded-xl border-l-4 border-rose-400 bg-rose-50 px-3 py-2 dark:border-rose-500/60 dark:bg-rose-500/10">
+          <div className="mt-2 flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2 dark:bg-rose-500/10">
             <MessageSquareWarning size={14} aria-hidden className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wide text-rose-700 dark:text-rose-400">Lý do từ chối</p>

@@ -153,7 +153,7 @@ function ApprovalRow({ row: r, now, onOpen }: { row: MyApprovalRow; now: number;
         tabIndex={0}
         onClick={onOpen}
         onKeyDown={(e) => e.key === 'Enter' && onOpen()}
-        className={`cursor-pointer border-l-4 px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 sm:px-5 dark:hover:bg-navy-700/40 dark:focus-visible:ring-brand-400 ${fund ? 'border-l-violet-400 dark:border-l-violet-500/70' : 'border-l-transparent'}`}
+        className={`cursor-pointer px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 sm:px-5 dark:hover:bg-navy-700/40 dark:focus-visible:ring-brand-400`}
         data-testid="approval-row"
       >
         <div className="flex items-center justify-between gap-3">

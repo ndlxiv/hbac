@@ -160,11 +160,11 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/50 backdrop-blur-sm" onClick={onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Khoản #${billId}`} className={`modal-in relative flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:max-w-2xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl ${bill?.canCancel && !editing ? 'min-h-[19rem]' : ''}`}>
-        <div className="flex items-start justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Khoản #${billId}`} className={`modal-in relative flex max-h-[94vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[90vh] sm:min-h-[30rem] sm:max-w-3xl sm:rounded-3xl lg:max-w-5xl dark:bg-navy-800`}>
+        <div className="flex items-start justify-between gap-2 border-b border-slate-100 px-5 py-4 sm:px-6 sm:py-5 dark:border-navy-700">
           {/* As drawn (Plan BF): the number and its state, what it was, who paid and who wrote it. */}
           <div className="min-w-0">
-            <h3 className="flex flex-wrap items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100">
+            <h3 className="flex flex-wrap items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
               Khoản #{billId}
               {bill && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${chip!.cls}`}>{chip!.label}</span>}
               {bill?.kind === 'reimburse' && (
@@ -175,8 +175,8 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
             </h3>
             {bill && (
               <>
-                <p className="mt-0.5 text-sm text-slate-700 dark:text-slate-200">{bill.description}</p>
-                <p className="flex flex-wrap gap-x-3 text-xs text-slate-500 dark:text-slate-400">
+                <p className="mt-1 text-base text-slate-700 dark:text-slate-200">{bill.description}</p>
+                <p className="mt-0.5 flex flex-wrap gap-x-4 text-sm text-slate-500 dark:text-slate-400">
                   <span>Người ứng: {bill.payerName}</span>
                   <span>Người tạo: {bill.createdByName}</span>
                 </p>
@@ -199,7 +199,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
           {isPending || !bill ? (
             <div className="space-y-2">
               {[...Array(4)].map((_, i) => (
@@ -207,7 +207,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
               ))}
             </div>
           ) : editing ? (
-            <div className="space-y-3">
+            <div className="mx-auto max-w-xl space-y-4">
               <div>
                 <label className={ui.label}>Nội dung chi</label>
                 <input value={desc} onChange={(e) => setDesc(e.target.value)} className={FIELD} />
@@ -243,7 +243,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                     <p className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                       Thành viên ({selected.length}), chia đều
                     </p>
-                    <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-navy-700">
+                    <div className="grid max-h-72 gap-1 overflow-y-auto rounded-xl border sm:grid-cols-2 border-slate-200 p-2 dark:border-navy-700">
                       {members.map((m) => (
                         <label key={m.memberId} className="flex cursor-pointer items-center gap-2 rounded-lg p-1.5 hover:bg-slate-50 dark:hover:bg-navy-700">
                           <input
@@ -271,87 +271,83 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
               )}
             </div>
           ) : (
-            <>
-              {work && <BillWorkBox bill={bill} work={work} doing={doing} />}
-              {bill.tag && (
-                <p className="mb-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
-                  <Tag size={12} /> {bill.tag.kind === 'event' ? 'Sự kiện' : 'Dự án'}: {bill.tag.name}
-                </p>
-              )}
-
-              {bill.cancelReason && (
-                <p className="mt-3 flex items-start gap-2 rounded-xl border-l-4 border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-300">
-                  <Ban size={14} className="mt-0.5 shrink-0" /> Lý do huỷ: {bill.cancelReason}
-                </p>
-              )}
-
-              {bill.kind === 'reimburse' ? (
-                <div className="mt-4 rounded-xl border border-slate-100 p-3 text-sm dark:border-navy-700" data-testid="reimburse-box">
-                  <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-slate-700 dark:text-slate-200">
-                    Quỹ CLB hoàn cho <Avatar name={bill.payerName} url={avatarOf(bill.payerId)} className="h-6 w-6 text-xs" />
-                    <strong>{bill.payerName}</strong>: <strong className="tabular-nums">{money(bill.total)}</strong>
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
+              <div className="min-w-0 space-y-5">
+                {work && <BillWorkBox bill={bill} work={work} doing={doing} />}
+                {bill.tag && (
+                  <p className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
+                    <Tag size={12} /> {bill.tag.kind === 'event' ? 'Sự kiện' : 'Dự án'}: {bill.tag.name}
                   </p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {bill.reimbursedAt
-                      ? `Đã hoàn ngày ${new Date(bill.reimbursedAt).toLocaleDateString('vi-VN')} bởi ${bill.reimbursedByName}.`
-                      : bill.status === 'OPEN'
-                        ? 'Đã duyệt, chờ Thủ quỹ chuyển khoản.'
-                        : bill.status === 'PENDING_APPROVAL'
-                          ? 'Đang chờ duyệt.'
-                          : ''}
+                )}
+
+                {bill.cancelReason && (
+                  <p className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:bg-navy-900 dark:text-slate-300">
+                    <Ban size={14} className="mt-1 shrink-0" /> Lý do huỷ: {bill.cancelReason}
                   </p>
-                </div>
-              ) : (
-              <>
-              {/* How much is in, at a glance (as drawn, Plan BD): the total, what is paid and by how
-                  many, the day; then a bar of it. */}
-              {(() => {
-                const paid = bill.splits.filter((x) => x.paidStatus === 'PAID');
-                const paidSum = paid.reduce((t, x) => t + x.amount, 0);
-                const share = bill.total ? Math.min(100, Math.round((paidSum / bill.total) * 100)) : 0;
-                return (
-                  <div className="mt-4 space-y-2" data-testid="bill-figures">
-                    <div className="grid grid-cols-3 gap-2">
-                      {[
-                        ['Tổng', money(bill.total)],
-                        ['Đã thu', `${money(paidSum)} (${paid.length}/${bill.splits.length})`],
-                        ['Ngày chi', dayVN(bill.date)],
-                      ].map(([k, v]) => (
-                        <div key={k} className="min-w-0 rounded-xl bg-slate-50 px-3 py-2 dark:bg-navy-900">
-                          <p className="text-xs text-slate-500 dark:text-slate-400">{k}</p>
-                          <p className="truncate text-sm font-bold tabular-nums text-slate-800 dark:text-slate-100">{v}</p>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700" role="progressbar" aria-label="Đã thu" aria-valuenow={share} aria-valuemin={0} aria-valuemax={100}>
-                      <div className="h-full rounded-full bg-emerald-500" style={{ width: `${share}%` }} />
-                    </div>
+                )}
+
+                {bill.kind === 'reimburse' ? (
+                  <div className="rounded-2xl border border-slate-200 p-4 text-base dark:border-navy-700" data-testid="reimburse-box">
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-slate-700 dark:text-slate-200">
+                      Quỹ CLB hoàn cho <Avatar name={bill.payerName} url={avatarOf(bill.payerId)} className="h-8 w-8 text-sm" />
+                      <strong>{bill.payerName}</strong>: <strong className="tabular-nums">{money(bill.total)}</strong>
+                    </p>
+                    <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+                      {bill.reimbursedAt
+                        ? `Đã hoàn ngày ${new Date(bill.reimbursedAt).toLocaleDateString('vi-VN')} bởi ${bill.reimbursedByName}.`
+                        : bill.status === 'OPEN'
+                          ? 'Đã duyệt, chờ Thủ quỹ chuyển khoản.'
+                          : bill.status === 'PENDING_APPROVAL'
+                            ? 'Đang chờ duyệt.'
+                            : ''}
+                    </p>
                   </div>
-                );
-              })()}
-              <div className="mt-4 overflow-hidden rounded-xl border border-slate-100 dark:border-navy-700">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 dark:bg-navy-900">
-                    <tr>
-                      <th className="px-3 py-2 font-semibold">Thành viên</th>
-                      <th className="px-3 py-2 text-right font-semibold">Phải trả</th>
-                      <th className="px-3 py-2 text-right font-semibold">Trạng thái</th>
-                    </tr>
-                  </thead>
-                  <tbody className="tabular-nums">
-                    {bill.splits.map((s) => (
-                      <tr key={s.memberId} className="border-t border-slate-50 dark:border-navy-700/50">
-                        <td className="px-3 py-2 text-slate-700 dark:text-slate-200">
-                          <span className="flex items-center gap-2">
-                            <Avatar name={s.memberName} url={avatarOf(s.memberId)} className="h-6 w-6 text-xs" />
-                            <span className="min-w-0">{s.memberName}{s.memberId === bill.payerId ? ' (người ứng)' : ''}</span>
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2 text-right text-slate-700 dark:text-slate-200">{money(s.amount)}</td>
-                        <td className="px-3 py-2 text-right">
-                          <div className="flex flex-col items-end gap-1.5">
-                            <span className="flex items-center gap-1">
-                              <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold ${PAID_CHIP[s.paidStatus].cls}`}>{PAID_CHIP[s.paidStatus].label}</span>
+                ) : (
+                  <>
+                    {/* How much is in, at a glance: the total, what is paid and by how many, the day; then a bar of it. */}
+                    {(() => {
+                      const paid = bill.splits.filter((x) => x.paidStatus === 'PAID');
+                      const paidSum = paid.reduce((t, x) => t + x.amount, 0);
+                      const share = bill.total ? Math.min(100, Math.round((paidSum / bill.total) * 100)) : 0;
+                      return (
+                        <div className="space-y-3" data-testid="bill-figures">
+                          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                            {[
+                              ['Tổng', money(bill.total), `${bill.splits.length} người`],
+                              ['Đã thu', money(paidSum), `${paid.length}/${bill.splits.length} người`],
+                              ['Ngày chi', dayVN(bill.date), ''],
+                            ].map(([k, v, sub]) => (
+                              <div key={k} className="min-w-0 rounded-2xl bg-slate-50 px-4 py-3 dark:bg-navy-900">
+                                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{k}</p>
+                                <p className="text-lg font-bold tabular-nums text-slate-800 dark:text-slate-100">{v}</p>
+                                {sub && <p className="text-xs text-slate-500 dark:text-slate-400">{sub}</p>}
+                              </div>
+                            ))}
+                          </div>
+                          <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700" role="progressbar" aria-label="Đã thu" aria-valuenow={share} aria-valuemin={0} aria-valuemax={100}>
+                            <div className="h-full rounded-full bg-emerald-500" style={{ width: `${share}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    <section aria-labelledby="bill-people-title">
+                      <h3 id="bill-people-title" className="mb-2 text-sm font-bold text-slate-800 dark:text-slate-100">Người trong khoản</h3>
+                      <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 dark:divide-navy-700 dark:border-navy-700" data-testid="bill-people">
+                        {bill.splits.map((s) => (
+                          <li key={s.memberId} className={`px-4 py-3.5 ${s.canReview ? 'bg-brand-50/50 dark:bg-brand-500/5' : ''}`}>
+                            <div className="flex items-center gap-3">
+                              <Avatar name={s.memberName} url={avatarOf(s.memberId)} className="h-10 w-10 text-sm" />
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                                  {s.memberName}{s.memberId === bill.payerId ? ' (người ứng)' : ''}
+                                </p>
+                                <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                                  <span className="text-sm font-bold text-slate-700 dark:text-slate-200">{money(s.amount)}</span>
+                                  {s.paidStatus === 'PENDING' && s.claimedAt && <span>Báo {claimedWhen(s.claimedAt, Date.now())}</span>}
+                                </p>
+                              </div>
+                              <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${PAID_CHIP[s.paidStatus].cls}`}>{PAID_CHIP[s.paidStatus].label}</span>
                               {/* Recording a share nobody reported (cash) is allowed but kept out of sight, and asked with a warning. */}
                               {s.canSettle && (
                                 <MoreMenu
@@ -359,59 +355,54 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                                   items={[{ label: 'Ghi đã nhận tiền', icon: HandCoins, disabled: doing.busy !== null, onClick: () => void doing.settleShare(s) }]}
                                 />
                               )}
-                            </span>
-                            {s.paidStatus === 'PENDING' && s.claimedAt && (
-                              <span className="text-xs text-slate-500 dark:text-slate-400">Báo {claimedWhen(s.claimedAt, Date.now())}</span>
-                            )}
+                            </div>
                             {s.canReview && (
-                              <span className="flex flex-wrap justify-end gap-1.5">
-                                <button type="button" onClick={() => void doing.confirmShare(s)} disabled={doing.busy !== null} className={ui.button.primarySm} aria-label={`Xác nhận đã nhận tiền của ${s.memberName}`}>
-                                  {doing.busy === `ok:${s.memberId}` ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Check size={15} aria-hidden />} Xác nhận đã nhận
+                              <div className="mt-3 flex flex-wrap gap-2 sm:pl-[3.25rem]">
+                                <button type="button" onClick={() => void doing.confirmShare(s)} disabled={doing.busy !== null} className={`${ui.button.primary} flex-1 sm:flex-none`} aria-label={`Xác nhận đã nhận tiền của ${s.memberName}`}>
+                                  {doing.busy === `ok:${s.memberId}` ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Check size={16} aria-hidden />} Xác nhận đã nhận
                                 </button>
-                                <button type="button" onClick={() => void doing.refuseShare(s)} disabled={doing.busy !== null} className={ui.button.secondarySm} aria-label={`Chưa nhận được tiền của ${s.memberName}`}>
-                                  {doing.busy === `no:${s.memberId}` && <Loader2 size={15} className="animate-spin" aria-hidden />} Chưa nhận được
+                                <button type="button" onClick={() => void doing.refuseShare(s)} disabled={doing.busy !== null} className={`${ui.button.secondary} flex-1 sm:flex-none`} aria-label={`Chưa nhận được tiền của ${s.memberName}`}>
+                                  {doing.busy === `no:${s.memberId}` && <Loader2 size={16} className="animate-spin" aria-hidden />} Chưa nhận được
                                 </button>
-                              </span>
+                              </div>
                             )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  </>
+                )}
               </div>
-              </>
-              )}
 
-              {bill.mail && bill.mail.length > 0 && (
-                <BillMailPanel
-                  rounds={bill.mail}
-                  canRetry={bill.canRetryMail}
-                  retrying={mail.isPending && mail.variables?.action === 'RETRY_FAILED'}
-                  onRetry={() => void sendMail('RETRY_FAILED')}
-                />
-              )}
-
-              <div className="mt-4">
+              <aside className="min-w-0 space-y-5 lg:border-l lg:border-slate-100 lg:pl-6 dark:lg:border-navy-700" aria-label="Chứng từ và lịch sử">
                 <BillReceipts billId={bill.billId} attachments={bill.attachments} canAttach={bill.canAttach} />
-              </div>
 
-              <BillTimeline entries={bill.timeline} />
+                {bill.mail && bill.mail.length > 0 && (
+                  <BillMailPanel
+                    rounds={bill.mail}
+                    canRetry={bill.canRetryMail}
+                    retrying={mail.isPending && mail.variables?.action === 'RETRY_FAILED'}
+                    onRetry={() => void sendMail('RETRY_FAILED')}
+                  />
+                )}
 
-              {bill.lockedReason && (
-                <p className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
-                  <AlertTriangle size={14} className="mt-0.5 shrink-0" />
-                  {bill.lockedReason}
-                </p>
-              )}
-            </>
+                <BillTimeline entries={bill.timeline} />
+
+                {bill.lockedReason && (
+                  <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                    <AlertTriangle size={14} className="mt-1 shrink-0" />
+                    {bill.lockedReason}
+                  </p>
+                )}
+              </aside>
+            </div>
           )}
         </div>
 
         {/* The foot, as drawn (Plan BF): Sửa at the left; the mail by hand (Plan Y: approvers, or the
             payer reminding once a day) and paying back at the right, reminding first. */}
         {bill && editing && (
-          <div className="flex gap-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700">
+          <div className="flex gap-2 border-t border-slate-100 px-5 py-4 sm:px-6 dark:border-navy-700">
             <button onClick={() => setEditing(false)} className={`${ui.button.secondary} flex-1`}>Huỷ sửa</button>
             <button onClick={() => void handleSave()} disabled={update.isPending} className={`${ui.button.primary} flex-1`}>
               {update.isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Lưu
@@ -419,7 +410,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
           </div>
         )}
         {bill && !editing && (bill.canEditBasics || bill.canRemind || bill.canResend) && (
-          <div className="space-y-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700" data-testid="bill-mail">
+          <div className="space-y-2 border-t border-slate-100 px-5 py-4 sm:px-6 dark:border-navy-700" data-testid="bill-mail">
             {bill.remindBlocked && <p className="text-xs text-slate-500 dark:text-slate-400">{bill.remindBlocked}</p>}
             <div className="flex flex-wrap items-center gap-2">
               {bill.canEditBasics && (

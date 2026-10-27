@@ -39,10 +39,10 @@ export function BillWorkBox({ bill, work, doing }: { bill: BillDetail; work: Bil
   const idle = busy === null;
   const spin = (key: string) => busy === key && <Loader2 size={16} className="animate-spin" aria-hidden />;
   return (
-    <section aria-labelledby="bill-work-title" data-testid="bill-work" className="mb-4 rounded-2xl border border-brand-200 bg-brand-50/60 p-4 dark:border-brand-500/30 dark:bg-brand-500/10">
-      <h2 id="bill-work-title" className="text-sm font-bold text-brand-700 dark:text-brand-300">Việc của bạn</h2>
+    <section aria-labelledby="bill-work-title" data-testid="bill-work" className="rounded-2xl border border-brand-200 bg-brand-50/60 p-4 sm:p-5 dark:border-brand-500/30 dark:bg-brand-500/10">
+      <h2 id="bill-work-title" className="text-base font-bold text-brand-700 dark:text-brand-300">Việc của bạn</h2>
       {workSentence(bill, work).map((t) => (
-        <p key={t} className="mt-1 text-sm text-slate-700 dark:text-slate-200">{t}</p>
+        <p key={t} className="mt-1 text-base text-slate-800 dark:text-slate-100">{t}</p>
       ))}
 
       {(work.approve || work.reject) && (
@@ -52,7 +52,7 @@ export function BillWorkBox({ bill, work, doing }: { bill: BillDetail; work: Bil
               <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden /> {work.approveBlocked}
             </p>
           )}
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             {work.approve && (
               <button type="button" onClick={() => void doing.approve()} disabled={!idle} className={ui.button.primary}>
                 {spin('approve') || <ThumbsUp size={16} aria-hidden />} Duyệt khoản
@@ -79,9 +79,9 @@ export function BillWorkBox({ bill, work, doing }: { bill: BillDetail; work: Bil
       )}
 
       {work.refund && bill.refund && (
-        <div className="mt-3 space-y-2 rounded-xl bg-white p-3 dark:bg-navy-900" data-testid="refund-box">
+        <div className="mt-4 space-y-2 rounded-xl bg-white p-4 dark:bg-navy-900" data-testid="refund-box">
           {bill.refund.bankNumber ? (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
               <div className="min-w-0 flex-1 space-y-1.5">
                 <CopyValue label="Ngân hàng" value={bill.refund.bankCode} />
                 <CopyValue label="Số tài khoản" value={bill.refund.bankNumber} />
@@ -101,7 +101,7 @@ export function BillWorkBox({ bill, work, doing }: { bill: BillDetail; work: Bil
         </div>
       )}
       {work.refund && (
-        <div className="mt-3">
+        <div className="mt-4">
           <button type="button" onClick={() => void doing.payBack()} disabled={!idle} className={ui.button.success}>
             {spin('refund') || <HandCoins size={16} aria-hidden />} Đã hoàn tiền
           </button>
@@ -115,9 +115,9 @@ export function BillWorkBox({ bill, work, doing }: { bill: BillDetail; work: Bil
 export function BillTimeline({ entries }: { entries: BillDetail['timeline'] }) {
   if (entries.length === 0) return null;
   return (
-    <section aria-labelledby="bill-timeline-title" className="mt-4" data-testid="bill-timeline">
-      <h3 id="bill-timeline-title" className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Lịch sử khoản</h3>
-      <ol className="space-y-1.5 border-l border-slate-200 pl-3 dark:border-navy-700">
+    <section aria-labelledby="bill-timeline-title" data-testid="bill-timeline">
+      <h3 id="bill-timeline-title" className="mb-2 text-sm font-bold text-slate-800 dark:text-slate-100">Lịch sử khoản</h3>
+      <ol className="space-y-2.5 border-l border-slate-200 pl-3 dark:border-navy-700">
         {entries.map((e, i) => (
           <li key={`${e.kind}-${i}`} className="text-sm text-slate-700 dark:text-slate-200">
             <span>{timelineText(e)}</span>
