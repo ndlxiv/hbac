@@ -7,13 +7,13 @@
  */
 
 export const ERROR_MESSAGES = {
-  LOGIN_FAILED: 'Email hoặc mật khẩu chưa đúng. Sai nhiều lần liền thì phải đợi 15 phút mới thử lại được.',
-  LOGIN_LOCKED: 'Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút hoặc bấm "Quên mật khẩu?" để đặt lại.',
+  LOGIN_FAILED: 'Email hoặc mật khẩu chưa đúng.',
+  LOGIN_LOCKED: 'Đăng nhập sai quá nhiều lần.',
   NO_PASSWORD_SET: 'Tài khoản chưa đặt mật khẩu. Bấm "Quên mật khẩu?" để nhận mã và đặt mật khẩu.',
   OTP_COOLDOWN: 'Vui lòng đợi một chút trước khi gửi lại mã.',
-  OTP_EXPIRED: 'Mã đã hết hạn, vui lòng yêu cầu mã mới.',
+  OTP_EXPIRED: 'Mã đã hết hạn.',
   OTP_INVALID: 'Mã không đúng.',
-  OTP_LOCKED: 'Nhập sai quá nhiều lần, vui lòng yêu cầu mã mới.',
+  OTP_LOCKED: 'Nhập sai quá nhiều lần.',
   RESET_LINK_INVALID: 'Link đặt lại mật khẩu đã hết hạn hoặc đã được dùng. Nhờ Quản trị viên gửi link mới, hoặc bấm "Quên mật khẩu?" để nhận mã.',
   WEAK_PASSWORD: 'Mật khẩu cần tối thiểu 8 ký tự.',
   WRONG_PASSWORD: 'Mật khẩu hiện tại không đúng.',

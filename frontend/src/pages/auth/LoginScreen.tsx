@@ -120,7 +120,7 @@ export function LoginScreen() {
     setFormError('');
     try {
       await api.requestPasswordCode(email.trim(), await captcha());
-      toast.success('Đã gửi mã tới email (nếu email tồn tại). Kiểm tra hộp thư.');
+      toast.success('Đã gửi mã tới email (nếu email tồn tại).');
       setStep(2);
       setCooldown(60);
     } catch (e) {

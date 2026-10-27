@@ -17,6 +17,11 @@ over a three.js trial (water shader and a CC0 3D model, Plan BQ, dropped) and as
 the school keeps swimming (still under reduced motion), as on the home page. The video files stay in the repo,
 unused.
 
+Same day, also asked: no explanatory filler in the sign-in messages. `LOGIN_FAILED` no longer says to wait 15 minutes;
+`LOGIN_LOCKED`, `OTP_EXPIRED`, `OTP_LOCKED` and the "code sent" toast lose their trailing "try again later / ask for a new
+code / check your inbox" sentences (the buttons say it). Messages that carry the only way forward (`NO_PASSWORD_SET`,
+`RESET_LINK_INVALID`, `BOT_CHECK_FAILED`) keep theirs.
+
 ## 2026-10-27: Handover notes are removed, table included (Plan BO)
 
 The note a role holder wrote for their successor (profile, Gen screen, `getHandoverNotes` and
