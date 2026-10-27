@@ -163,7 +163,7 @@ Quyền, dữ liệu, API, đường `?bill=` mở hộp chi tiết, chấm đ�
 ## Cần anh chốt
 1. ĐÃ CHỐT (anh, 27/10/2026): hai nút "+" (thanh dưới điện thoại, Cá nhân) mở thẳng form để tạo nhanh; mục "Thu/Chi" trên menu mở danh sách; tạo xong hoặc lưu nháp đều về danh sách.
 2. Danh sách chỉ có khoản tôi tạo (như hiện nay), hay người duyệt xem được lịch sử mọi khoản của CLB (thêm chip "Của mọi người")? Đề xuất: thêm chip cho người duyệt.
-3. Bảng nhãn ở mục "Nhãn" (Chờ tôi, Đang thu, Xác nhận đã nhận tiền, Duyệt khoản mới, Quỹ trả người ứng, Thu từ thành viên, Chi từ quỹ): dùng hết, hay anh sửa chỗ nào?
+3. ĐÃ CHỐT (anh, 27/10/2026, "3 oke"): dùng hết bảng nhãn ở mục "Nhãn".
 
 # Plan BR: Ba việc nhỏ (ĐÃ LÀM 27/10/2026, nhánh `fix/small-copy-nav`)
 
