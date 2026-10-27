@@ -19,7 +19,7 @@ const STATIC_PATHS = ['/', '/news', '/hbaac', '/join'];
  * sent with `X-Robots-Tag: noindex`, which covers any link Google finds anyway.
  */
 const PRIVATE_PATHS = [
-  '/login', '/portal', '/dashboard', '/create-bill', '/approvals', '/notifications', '/members', '/posts',
+  '/login', '/portal', '/dashboard', '/create-bill', '/bills', '/approvals', '/notifications', '/members', '/posts',
   '/site-content', '/mail', '/generations', '/events', '/checkin', '/tasks', '/docs', '/settings', '/logs',
 ];
 

@@ -140,17 +140,17 @@ export function AppLayout() {
   // Phones: every screen is in the ☰ menu at the top; the bottom bar keeps four
   // frequent ones, two each side of "+" (Tạo bill) so the button sits in the middle.
   const barSides = BAR_ORDER.flatMap((k) => visibleNav.filter((i) => i.key === k)).slice(0, 4);
-  const createItem = visibleNav.find((i) => i.key === 'create');
+  // The middle "+" opens the form at once (Plan BT); the menu's Thu/Chi is the list. A former member has no form.
+  const createItem: NavItem | undefined = auth.isAlumni ? undefined : { key: 'create', path: paths.create, icon: Plus, label: 'Thu/Chi' };
   const mobileBar = createItem ? [...barSides.slice(0, 2), createItem, ...barSides.slice(2)] : barSides;
 
   const activeLabel = screenTitle ?? 'HBAC Hub';
 
   /**
-   * Dot on Duyệt: the work waiting on the viewer, the same counts as the red dots
-   * on that screen's tabs (02/10/2026): payments awaiting their own approval as
-   * bill owner, and for an approver the bills awaiting approval and the club's
-   * reimbursements still to pay back. Other owners' pending payments are only to
-   * watch (Chờ người khác), so they no longer light it.
+   * Dot on Duyệt: the work waiting on the viewer, exactly the count on the Chờ tôi tab
+   * (Plan BT): payments awaiting their own approval as bill owner, and for an approver
+   * the khoản awaiting approval and the club's reimbursements still to pay back.
+   * Other owners' pending payments are only to watch (bills.viewAll), so they never light it.
    */
   const badgeFor = (key: NavItem['key']) => {
     if (!counts) return 0;
@@ -217,7 +217,7 @@ export function AppLayout() {
                       <NavLink
                         to={item.path}
                         {...warm(item.key)}
-                        className={({ isActive }) =>
+                        className={({ isActive: here }) => { const isActive = here || litFor(item, location.pathname); return (
                           `flex h-10 items-center gap-3 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 [@media(max-height:800px)]:h-9 [@media(max-height:700px)]:!h-8 ${
                             'px-3'
                           } ${
@@ -225,9 +225,9 @@ export function AppLayout() {
                               ? 'bg-brand-50 font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-200'
                               : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-white'
                           }`
-                        }
+                        ); }}
                       >
-                        {({ isActive }) => (
+                        {({ isActive: here }) => { const isActive = here || litFor(item, location.pathname); return (
                           <>
                             {/* Folded, a dot on the icon; open, the count at the end of the row (canvas, 17/10/2026). */}
                             <NavIcon icon={item.icon} size={18} strokeWidth={isActive ? 2.4 : 2} badge={narrow ? badgeFor(item.key) : 0} />
@@ -239,7 +239,7 @@ export function AppLayout() {
                               </span>
                             )}
                           </>
-                        )}
+                        ); }}
                       </NavLink>
                     </li>
                   ))}
@@ -386,13 +386,13 @@ export function AppLayout() {
                   key={item.key}
                   to={item.path}
                   {...warm(item.key)}
-                  className={({ isActive }) =>
+                  className={({ isActive: here }) => { const isActive = here || litFor(item, location.pathname); return (
                     `flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-center text-xs font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                       isActive
                         ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-white'
                         : 'text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/5'
                     }`
-                  }
+                  ); }}
                 >
                   <NavIcon icon={item.icon} size={22} badge={badgeFor(item.key)} />
                   {item.label}
@@ -414,9 +414,12 @@ const NAV_GROUPS = [
   { key: 'admin', label: 'Quản trị' },
 ] as const;
 
+/** Thu/Chi stays lit while a khoản is being written: the form is a corner of that screen (Plan BT). */
+const litFor = (item: NavItem, pathname: string) => item.key === 'bills' && pathname === paths.create;
+
 /** Which part of the menu a screen belongs to: the club's activity, its content, its administration. */
 const NAV_GROUP: Record<NavItem['key'], 'daily' | 'content' | 'admin'> = {
-  portal: 'daily', notifications: 'daily', tasks: 'daily', events: 'daily', create: 'daily', approvals: 'daily', dashboard: 'daily',
+  portal: 'daily', notifications: 'daily', tasks: 'daily', events: 'daily', bills: 'daily', create: 'daily', approvals: 'daily', dashboard: 'daily',
   docs: 'content', posts: 'content', mail: 'content',
   generations: 'admin', settings: 'admin', logs: 'admin',
 } as Record<NavItem['key'], 'daily' | 'content' | 'admin'>;
@@ -426,6 +429,7 @@ const EXTRA_TITLES: Array<[RegExp, string]> = [
   [/^\/members\/\d+/, 'Hồ sơ thành viên'],
   [/^\/generations\/new/, 'Chuyển gen'],
   [/^\/checkin/, 'Điểm danh'],
+  [/^\/create-bill/, 'Tạo khoản'],
 ];
 
 function titleFor(path: string, nav: NavItem[]): string {

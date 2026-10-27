@@ -1,7 +1,8 @@
 import { bankComplete, foldText, friendlyError, type BillDraftData, type BillKind, type Member, vnNowString } from '@hbac/contract';
-import { Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, HandCoins, Landmark, Loader2, Pencil, Search, Users } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, HandCoins, Landmark, Loader2, Pencil, Search, Users } from 'lucide-react';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { paths } from '../../routes/paths';
 import { dayVN } from '../../lib/format';
 import * as ui from '../../components/ui/styles';
@@ -9,7 +10,8 @@ import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAccountDialog } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useAppData, useBillDraft, useBillMailSender, useBillTags, useCreateBill, useDeleteBillDraft, useSaveBillDraft, useUploadBillAttachment } from '../../services/queries';
+import { useAppData, useBillDraft, useBillMailSender, useBillTags, useCreateBill, useDeleteBillDraft, useMyCreatedBills, useSaveBillDraft, useUploadBillAttachment } from '../../services/queries';
+import { qk } from '../../services/keys';
 import { Avatar } from '../../components/ui/Avatar';
 import { equalNote, fillRemainder, formatVnd, pickerLists, shares, summary, teamPicks, toAmount, toggleTeam, type SplitMode } from './bill-form';
 import { clearDraft, hasContent, pickDraft, readDraft, readDraftAt, sessionStore, writeDraft } from './bill-draft';
@@ -112,6 +114,10 @@ export function CreateBill() {
   const sendMail = useBillMailSender();
   const uploadMut = useUploadBillAttachment();
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  // The way back to the list shows once there is something in it (or a draft to find there); before, the list would only send you here again.
+  const hasBills = (useMyCreatedBills().data?.length ?? 0) > 0;
 
   const me = member?.memberId ?? '';
   // The bill left half-written in this tab, if any (read once).
@@ -297,10 +303,13 @@ export function CreateBill() {
     try {
       if (hasContent(d)) {
         const r = await saveDraft.mutateAsync(d);
+        // The list on Thu/Chi reads this copy when it opens: keep it as the account holds it.
+        queryClient.setQueryData(qk.billDraft, { data: d, savedAt: r.savedAt });
         sent.current = json;
         setDraftSaved(r.savedAt);
       } else if (sent.current !== null) {
         await deleteDraft.mutateAsync();
+        queryClient.setQueryData(qk.billDraft, null);
         sent.current = null;
         setDraftSaved(null);
       }
@@ -409,6 +418,8 @@ export function CreateBill() {
     pendingDraft.current = null;
     window.clearTimeout(retry.current);
     setDraftSaved(null);
+    // The list reads this copy at once, so it must already say there is none.
+    queryClient.setQueryData(qk.billDraft, null);
     if (sent.current !== null) {
       sent.current = null;
       deleteDraft.mutateAsync().catch(() => undefined);
@@ -451,8 +462,8 @@ export function CreateBill() {
       }
       reset();
       pushed.current = 0;
-      setParams({}, { replace: true });
-      toTop();
+      // Back to the list, the new khoản at its head (Plan BT).
+      navigate(paths.bills);
     } catch (err) {
       if (!handleAuthError(err)) toast.error(friendlyError(err));
     }
@@ -730,6 +741,11 @@ export function CreateBill() {
 
   return (
     <form onSubmit={submit} className={`${ui.page.manage} flex flex-col gap-4 pb-32 md:pb-0`} data-testid="create-bill">
+      {(hasBills || hasContent(draftNow)) && (
+        <Link to={paths.bills} className="-my-2 inline-flex w-fit items-center gap-1.5 py-2 text-sm font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-brand-400 dark:focus-visible:ring-brand-400" data-testid="bill-back-to-list">
+          <ArrowLeft size={15} aria-hidden /> Về danh sách khoản
+        </Link>
+      )}
       {restored && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-brand-50 px-3 py-2 text-sm text-brand-800 dark:bg-brand-500/10 dark:text-brand-200" data-testid="bill-restored">
           <span className="flex-1">Đang tiếp tục khoản bạn soạn dở{files.length ? '' : ' (minh chứng cần chọn lại)'}.</span>

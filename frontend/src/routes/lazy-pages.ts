@@ -17,6 +17,7 @@ export const loaders = {
   AppLayout: pick(() => import('../AppLayout'), 'AppLayout'),
   Portal: pick(() => import('../pages/portal/Portal'), 'Portal'),
   CreateBill: pick(() => import('../pages/bills/CreateBill'), 'CreateBill'),
+  BillsPage: pick(() => import('../pages/bills/BillsPage'), 'BillsPage'),
   StatsPage: pick(() => import('../pages/stats/StatsPage'), 'StatsPage'),
   MemberProfilePage: pick(() => import('../pages/members/MemberProfilePage'), 'MemberProfilePage'),
   Approvals: pick(() => import('../pages/approvals/Approvals'), 'Approvals'),
@@ -55,7 +56,7 @@ export const pages = Object.fromEntries(
 
 /** What a signed-in member is likely to open next. Heavy admin-only screens
  *  (Dashboard with its charts) are left to load when opened. */
-const MEMBER_SET: PageName[] = ['AppLayout', 'Portal', 'CreateBill', 'Approvals', 'NotificationsPage', 'SettingsTab', 'TasksPage', 'EventsPage', 'DocsPage', 'MemberProfilePage'];
+const MEMBER_SET: PageName[] = ['AppLayout', 'Portal', 'BillsPage', 'CreateBill', 'Approvals', 'NotificationsPage', 'SettingsTab', 'TasksPage', 'EventsPage', 'DocsPage', 'MemberProfilePage'];
 
 let publicPrefetched = false;
 

@@ -1,5 +1,5 @@
 import { friendlyError, type Reimbursement } from '@hbac/contract';
-import { Copy, HandCoins, Loader2, Paperclip, Tag, Check, Info } from 'lucide-react';
+import { Copy, Loader2, Paperclip, Check } from 'lucide-react';
 import { useState } from 'react';
 import * as ui from '../../components/ui/styles';
 import { Avatar } from '../../components/ui/Avatar';
@@ -15,14 +15,14 @@ import { PagedCards } from './PagedCards';
 const money = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
 
 /**
- * "Quỹ CLB cần hoàn" (Plan R): approved reimbursements, each with the QR to
+ * "Quỹ trả người ứng" (Plan R, named in Plan BT): approved reimbursements, each with the QR to
  * transfer into the requester's account and the button to record it as paid.
  * Holders of bills.approve only; nobody pays back their own.
  */
 const TAG = 'inline-flex h-7 items-center gap-1.5 rounded-md bg-slate-100 px-2 dark:bg-navy-700';
 
 export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => void }) {
-  const { data, isPending } = useReimbursements();
+  const { data } = useReimbursements();
   const { member } = useAuth();
   const mark = useMarkReimbursed();
   const confirm = useConfirm();
@@ -54,19 +54,11 @@ export function ReimbursementsPanel({ onOpen }: { onOpen: (billId: number) => vo
 
   return (
     <div className="space-y-3" data-testid="reimbursements">
-      <p className="flex items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
-        <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
-        Khoản thành viên đã ứng cho CLB, đã duyệt: chuyển khoản hoàn bằng mã QR rồi bấm Đã hoàn tiền.
-      </p>
-      {isPending && <Loader2 size={18} className="animate-spin text-brand-700 dark:text-brand-300" />}
-      {!isPending && list.length === 0 && (
-        <p className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-500 dark:text-slate-400 dark:border-navy-700">Không có khoản nào cần hoàn</p>
-      )}
       <PagedCards items={list} id="approvals-refunds" prefix="fund" gap="pb-3" rowEstimate={170} noun="khoản" itemKey={(r) => r.billId}>
       {(r) => {
         const own = r.requesterId === member?.memberId && !isAdmin;
         return (
-          <div className={`${ui.card} !p-5`}>
+          <div className={`${ui.card} !p-5 border-l-4 !border-l-violet-400 dark:!border-l-violet-500/70`}>
             <div className="flex gap-5">
               {r.qrUrl ? (
                 <button type="button" onClick={() => setQr(r)} aria-label="Phóng to mã QR" className="shrink-0 overflow-hidden rounded-xl border border-slate-100 bg-white p-1 dark:border-navy-700">

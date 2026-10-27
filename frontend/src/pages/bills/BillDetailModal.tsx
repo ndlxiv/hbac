@@ -13,20 +13,7 @@ import { Avatar } from '../../components/ui/Avatar';
 import { useModal } from '../../hooks/use-modal';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { dayVN } from '../../lib/format';
-
-const STATUS_CHIP: Record<string, { label: string; cls: string }> = {
-  PENDING_APPROVAL: { label: 'Chờ duyệt', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
-  REJECTED: { label: 'Đã từ chối', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' },
-  CANCELLED: { label: 'Đã huỷ', cls: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
-  DONE: { label: 'Hoàn tất', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
-  OPEN: { label: 'Đang mở', cls: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
-};
-
-/** A reimbursement reads in its own words: approved means the club still owes, done means paid back. */
-const REIMBURSE_CHIP: Record<string, { label: string; cls: string }> = {
-  OPEN: { label: 'Chờ hoàn', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
-  DONE: { label: 'Đã hoàn', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
-};
+import { stageBadge } from './bill-stage';
 
 const PAID_CHIP: Record<PaidStatus, { label: string; cls: string }> = {
   PAID: { label: 'Đã trả', cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
@@ -175,7 +162,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   };
 
   const unpaid = bill ? bill.splits.filter((x) => x.paidStatus === 'UNPAID').length : 0;
-  const chip = bill ? ((bill.kind === 'reimburse' ? REIMBURSE_CHIP[bill.status] : undefined) ?? STATUS_CHIP[bill.status] ?? STATUS_CHIP.OPEN) : null;
+  const chip = bill ? stageBadge(bill.kind, bill.status) : null;
 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">

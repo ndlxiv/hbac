@@ -13,7 +13,7 @@ import { RequireAuth } from './RequireAuth';
 import { UnknownPath } from './UnknownPath';
 
 const {
-  AppLayout, Portal, CreateBill, MemberProfilePage, Approvals, SettingsTab,
+  AppLayout, Portal, CreateBill, BillsPage, MemberProfilePage, Approvals, SettingsTab,
   NotificationsPage, Logs, StatsPage, PostsAdmin, PostEditorPage, MailPage, CampaignPage, GenerationsPage, HandoverWizard,
   EventsPage, EventDetailPage, PresentPage, CheckInPage, TasksPage, DocsPage, DocPage, DocEditor,
   LoginScreen, NewsDetailPage, CompetitionPage, JoinPage,
@@ -77,6 +77,7 @@ export const router = createBrowserRouter([
     ),
     children: [
       { path: paths.portal.slice(1), element: guard(<Portal />) },
+      { path: paths.bills.slice(1), element: guard(<BillsPage />) },
       { path: paths.create.slice(1), element: guard(<RequireMember><CreateBill /></RequireMember>) },
       // The directory is gone (Plan X2); its activity tab lives on as Thống kê.
       { path: paths.members.slice(1), element: <Navigate to={paths.dashboard} replace /> },

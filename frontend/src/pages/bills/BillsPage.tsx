@@ -1,0 +1,210 @@
+import type { MyCreatedBill } from '@hbac/contract';
+import { HandCoins, MailWarning, MessageSquareWarning, PencilLine, Plus, Search, Users } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { FilterPills } from '../../components/ui/FilterPills';
+import { PageBar } from '../../components/ui/PageBar';
+import { PageHeader } from '../../components/ui/PageHeader';
+import * as ui from '../../components/ui/styles';
+import { useAuth } from '../../contexts/auth';
+import { usePaged } from '../../hooks/use-paged';
+import { dayVN, formatCurrency } from '../../lib/format';
+import { paths } from '../../routes/paths';
+import { useBillDraft, useMyCreatedBills } from '../../services/queries';
+import { pickDraft, readDraft, readDraftAt, sessionStore } from './bill-draft';
+import { filterList, KIND_LABEL, STAGE_FILTERS, stageBadge, stageCounts, withMonthHeaders, type StageFilter } from './bill-stage';
+import { BillDetailModal } from './BillDetailModal';
+import { landing } from './bill-landing';
+
+/**
+ * Thu/Chi, the list (Plan BT): every khoản the member created, to follow and to look back on, and
+ * the way into writing a new one. A member who has created nothing and has nothing half written goes
+ * straight to the form instead, as the menu always did. A former member (alumnus) only follows what
+ * they created before: no button, no form.
+ */
+const isStage = (v: string | null): v is StageFilter => STAGE_FILTERS.some((f) => f.key === v);
+
+export function BillsPage() {
+  const { member, isAlumni } = useAuth();
+  const me = member?.memberId ?? '';
+  const created = useMyCreatedBills();
+  const serverDraft = useBillDraft();
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('stage');
+  const stage: StageFilter = isStage(asked) ? asked : 'all';
+  const q = params.get('q') ?? '';
+  const [openId, setOpenId] = useState<number | null>(() => Number(params.get('bill')) || null);
+
+  // A link from a notification carries ?bill=12: open that khoản (again if the address changes).
+  useEffect(() => {
+    const id = Number(params.get('bill'));
+    if (id) setOpenId(id);
+  }, [params]);
+  const closeBill = () => {
+    setOpenId(null);
+    if (params.has('bill')) {
+      const next = new URLSearchParams(params);
+      next.delete('bill');
+      setParams(next, { replace: true });
+    }
+  };
+
+  const setFilter = (key: 'stage' | 'q', value: string) => {
+    const next = new URLSearchParams(params);
+    if (!value || value === 'all') next.delete(key);
+    else next.set(key, value);
+    setParams(next, { replace: true });
+  };
+
+  const list = created.data ?? [];
+  const counts = useMemo(() => stageCounts(list), [list]);
+  const shown = useMemo(() => filterList(list, stage, q), [list, stage, q]);
+  const paged = usePaged(shown, { id: 'bills', rowEstimate: 84, resetKey: `${stage}|${q}` });
+
+  // What was left half written: the later of this tab's copy and the account's.
+  const local = me ? readDraft(sessionStore(), me) : null;
+  const pick = pickDraft({ draft: local, at: me ? readDraftAt(sessionStore(), me) : 0 }, serverDraft.data);
+  const draft = isAlumni ? null : pick === 'server' ? serverDraft.data?.data ?? null : pick === 'local' ? local : null;
+
+  // Nothing created and nothing begun: the form, as the menu used to open. Replace, so Back does not bounce.
+  const where = landing({
+    alumni: isAlumni, listPending: created.isPending, listFetching: created.isFetching, draftPending: serverDraft.isPending,
+    created: list.length, hasDraft: draft !== null, opensBill: Boolean(params.get('bill')),
+  });
+  if (where === 'form') return <Navigate to={paths.create} replace />;
+
+  if (where === 'wait') {
+    return (
+      <div className={`${ui.page.manage} animate-pulse space-y-3`} aria-busy="true">
+        <div className="h-16 rounded-2xl bg-slate-200 dark:bg-navy-800" />
+        <div className="h-24 rounded-2xl bg-slate-200 dark:bg-navy-800" />
+        <div className="h-24 rounded-2xl bg-slate-200 dark:bg-navy-800" />
+      </div>
+    );
+  }
+
+  const rows = withMonthHeaders(paged.rows);
+  const filtered = stage !== 'all' || q.trim() !== '';
+
+  return (
+    <div className={`${ui.page.manage} ${ui.stack}`} data-testid="bills-page">
+      <PageHeader
+        title="Khoản của tôi"
+        description="Mọi khoản bạn đã tạo, ở mọi trạng thái."
+        actions={
+          !isAlumni && (
+            <Link to={paths.create} className={ui.button.primary} data-testid="bills-new">
+              <Plus size={16} aria-hidden /> Tạo khoản
+            </Link>
+          )
+        }
+      />
+
+      {draft && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200" data-testid="bills-draft">
+          <PencilLine size={16} aria-hidden className="shrink-0" />
+          <span className="min-w-0 flex-1">
+            Đang soạn dở: <b>{draft.desc.trim() || 'khoản chưa đặt tên'}</b>
+            {draft.amount > 0 && `, ${formatCurrency(draft.amount)}`}
+          </span>
+          <Link to={paths.create} className="-my-2 py-2 font-bold hover:underline">
+            Tiếp tục
+          </Link>
+        </p>
+      )}
+
+      {list.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400" data-testid="bills-empty">
+          Bạn chưa tạo khoản nào.
+        </p>
+      ) : (
+        <div className={`${ui.card} !p-0 overflow-hidden`}>
+          {/* The state pills and the search in the list's head, as every list on the screens (Plan BD). */}
+          <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
+            <FilterPills
+              label="Lọc theo trạng thái"
+              value={stage}
+              onChange={(k) => setFilter('stage', k)}
+              items={STAGE_FILTERS.map((f) => ({ key: f.key, label: f.label, short: f.short, count: counts[f.key] }))}
+            />
+            <div className="relative lg:ml-auto lg:w-72">
+              <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+              <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm theo tên, số khoản…" aria-label="Tìm trong các khoản của tôi" className={`${ui.field} pl-9`} />
+            </div>
+          </div>
+
+          {shown.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 py-10 text-center">
+              <p className="text-sm text-slate-500 dark:text-slate-400">Không có khoản nào khớp.</p>
+              {filtered && <button type="button" onClick={() => setParams({}, { replace: true })} className={ui.button.secondarySm}>Bỏ lọc</button>}
+            </div>
+          ) : (
+            <ul ref={paged.listRef as React.Ref<HTMLUListElement>} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} data-testid="bills-list">
+              {rows.map((r) =>
+                'header' in r ? (
+                  <li key={`m-${r.header}-${paged.page}`} className="border-t border-slate-100 bg-slate-50 px-4 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-600 first:border-t-0 sm:px-5 dark:border-navy-700 dark:bg-navy-900/60 dark:text-slate-300">
+                    <h2 className="text-xs">{r.header}</h2>
+                  </li>
+                ) : (
+                  <BillRow key={r.bill.billId} bill={r.bill} onOpen={() => setOpenId(Number(r.bill.billId))} />
+                ),
+              )}
+            </ul>
+          )}
+          <PageBar paged={paged} noun="khoản" />
+        </div>
+      )}
+
+      {openId !== null && <BillDetailModal billId={openId} onClose={closeBill} />}
+    </div>
+  );
+}
+
+/** One khoản: what it was, the day and the sum, where it stands, and a fund payment drawn apart (a violet edge and its name). */
+function BillRow({ bill: b, onOpen }: { bill: MyCreatedBill; onOpen: () => void }) {
+  const st = stageBadge(b.kind, b.status);
+  const fund = b.kind === 'reimburse';
+  return (
+    <li className="border-t border-slate-100 first:border-t-0 dark:border-navy-700">
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={onOpen}
+        onKeyDown={(e) => e.key === 'Enter' && onOpen()}
+        className={`cursor-pointer border-l-4 px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 sm:px-5 dark:hover:bg-navy-700/40 dark:focus-visible:ring-brand-400 ${fund ? 'border-l-violet-400 dark:border-l-violet-500/70' : 'border-l-transparent'}`}
+        data-testid="bill-row"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+              #{b.billId}: {b.description}
+            </p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+              <span>{dayVN(b.date)}</span>
+              <span className="font-semibold tabular-nums text-brand-700 dark:text-brand-400">{formatCurrency(b.total)}</span>
+              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold ${fund ? 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
+                {fund ? <HandCoins size={11} aria-hidden /> : <Users size={11} aria-hidden />} {KIND_LABEL[b.kind]}
+              </span>
+            </p>
+          </div>
+          <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${st.cls}`}>{st.label}</span>
+        </div>
+
+        {b.mailFailed ? (
+          <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300">
+            <MailWarning size={14} aria-hidden className="shrink-0" /> Mail chưa đến {b.mailFailed} người. Mở khoản để xem lý do và gửi lại.
+          </p>
+        ) : null}
+        {b.rejectionReason && (
+          <div className="mt-2 flex items-start gap-2 rounded-xl border-l-4 border-rose-400 bg-rose-50 px-3 py-2 dark:border-rose-500/60 dark:bg-rose-500/10">
+            <MessageSquareWarning size={14} aria-hidden className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-wide text-rose-700 dark:text-rose-400">Lý do từ chối</p>
+              <p className="break-words text-xs text-slate-600 dark:text-slate-300">{b.rejectionReason}</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}

@@ -1,6 +1,6 @@
 import type { Permission } from '@hbac/contract';
 import {
-  Bell, BookMarked, CalendarCheck, ClipboardCheck, SquareKanban, FileText, GitBranch, Home, List, Mail, PieChart, Plus, Settings, type LucideIcon,
+  Bell, BookMarked, CalendarCheck, ClipboardCheck, SquareKanban, FileText, GitBranch, Home, List, Mail, PieChart, Receipt, Settings, type LucideIcon,
 } from 'lucide-react';
 
 /**
@@ -28,6 +28,9 @@ export const publicPaths = {
 export const paths = {
   portal: '/portal',
   dashboard: '/dashboard',
+  /** The list of the khoản the member created (Plan BT); the menu's Thu/Chi opens it. */
+  bills: '/bills',
+  /** Writing a new khoản; the "+" buttons open it directly. */
   create: '/create-bill',
   approvals: '/approvals',
   settings: '/settings',
@@ -88,7 +91,8 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'notifications', path: paths.notifications, icon: Bell, label: 'Thông báo' },
   { key: 'tasks', path: paths.tasks, icon: SquareKanban, label: 'Công việc', membersOnly: true },
   { key: 'events', path: paths.events, icon: CalendarCheck, label: 'Sự kiện', permission: 'events.manage' },
-  { key: 'create', path: paths.create, icon: Plus, label: 'Thu/Chi', membersOnly: true },
+  // Alumni keep it: they follow the khoản they created before, they just cannot start a new one.
+  { key: 'bills', path: paths.bills, icon: Receipt, label: 'Thu/Chi' },
   { key: 'approvals', path: paths.approvals, icon: ClipboardCheck, label: 'Duyệt' },
   // Everyone: their own figures at least (Plan X2); the page shows more by permission.
   { key: 'dashboard', path: paths.dashboard, icon: PieChart, label: 'Thống kê' },

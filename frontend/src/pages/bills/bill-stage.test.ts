@@ -1,0 +1,96 @@
+import type { BillKind, BillStatus, MyCreatedBill } from '@hbac/contract';
+import { describe, expect, it } from 'vitest';
+import { filterList, monthLabel, sortForList, stageBadge, stageCounts, STAGE_FILTERS, stageOf, withMonthHeaders } from './bill-stage';
+
+const bill = (id: number, over: Partial<MyCreatedBill> = {}): MyCreatedBill => ({
+  billId: String(id), kind: 'split', description: `Khoản ${id}`, total: 100000, date: '2026-10-01', status: 'OPEN', ...over,
+});
+
+describe('the words for where a khoản stands', () => {
+  const labels = (kind: BillKind) => (['PENDING_APPROVAL', 'OPEN', 'DONE', 'REJECTED', 'CANCELLED'] as BillStatus[]).map((s) => stageBadge(kind, s).label);
+
+  it('a khoản shared among members', () => {
+    expect(labels('split')).toEqual(['Chờ duyệt', 'Đang thu', 'Đã thu đủ', 'Bị từ chối', 'Đã huỷ']);
+  });
+
+  it('a payment out of the fund says who has to move', () => {
+    expect(labels('reimburse')).toEqual(['Chờ duyệt', 'Chờ hoàn ứng', 'Đã hoàn ứng', 'Bị từ chối', 'Đã huỷ']);
+  });
+
+  it('keeps "duyệt" for approving a new khoản only', () => {
+    for (const kind of ['split', 'reimburse'] as BillKind[]) {
+      for (const s of ['OPEN', 'DONE'] as BillStatus[]) expect(stageBadge(kind, s).label).not.toMatch(/duyệt/i);
+    }
+  });
+});
+
+describe('the chips of the list', () => {
+  const list = [
+    bill(1, { status: 'PENDING_APPROVAL' }), bill(2), bill(3, { kind: 'reimburse' }), bill(4, { status: 'DONE' }),
+    bill(5, { status: 'DONE', kind: 'reimburse' }), bill(6, { status: 'REJECTED' }), bill(7, { status: 'CANCELLED' }),
+  ];
+
+  it('count every khoản once, and the open fund khoản with the open ones', () => {
+    expect(stageCounts(list)).toEqual({ all: 7, pending: 1, open: 2, done: 2, rejected: 1, cancelled: 1 });
+  });
+
+  it('filters by chip', () => {
+    expect(filterList(list, 'open', '').map((b) => b.billId).sort()).toEqual(['2', '3']);
+    expect(filterList(list, 'done', '')).toHaveLength(2);
+    expect(filterList(list, 'all', '')).toHaveLength(7);
+  });
+
+  it('has a chip for every state, in the order of a khoản\'s life', () => {
+    expect(STAGE_FILTERS.map((f) => f.key)).toEqual(['all', 'pending', 'open', 'done', 'rejected', 'cancelled']);
+    expect(stageOf('PENDING_APPROVAL')).toBe('pending');
+  });
+});
+
+describe('searching the list', () => {
+  const list = [bill(12, { description: 'Mượn phòng họp' }), bill(13, { description: 'Quà sự kiện', kind: 'reimburse' })];
+
+  it('ignores accents and case', () => {
+    expect(filterList(list, 'all', 'MUON PHONG').map((b) => b.billId)).toEqual(['12']);
+    expect(filterList(list, 'all', 'sự kiện').map((b) => b.billId)).toEqual(['13']);
+  });
+
+  it('finds a khoản by its number, with or without the #', () => {
+    expect(filterList(list, 'all', '#13').map((b) => b.billId)).toEqual(['13']);
+    expect(filterList(list, 'all', '12').map((b) => b.billId)).toEqual(['12']);
+  });
+
+  it('finds by the kind and the state as they read', () => {
+    expect(filterList(list, 'all', 'chi tu quy').map((b) => b.billId)).toEqual(['13']);
+    expect(filterList(list, 'all', 'cho hoan ung').map((b) => b.billId)).toEqual(['13']);
+  });
+
+  it('applies the chip and the search together', () => {
+    expect(filterList(list, 'done', 'phong')).toEqual([]);
+  });
+});
+
+describe('the order and the months', () => {
+  it('puts the newest day first, then the later number', () => {
+    const list = [bill(1, { date: '2026-09-30' }), bill(3, { date: '2026-10-02' }), bill(2, { date: '2026-10-02' })];
+    expect(sortForList(list).map((b) => b.billId)).toEqual(['3', '2', '1']);
+  });
+
+  it('does not change the list it is given', () => {
+    const list = [bill(1, { date: '2026-09-30' }), bill(2)];
+    sortForList(list);
+    expect(list.map((b) => b.billId)).toEqual(['1', '2']);
+  });
+
+  it('names the month of a day', () => {
+    expect(monthLabel('2026-10-27')).toBe('Tháng 10/2026');
+    expect(monthLabel('2026-01-02')).toBe('Tháng 1/2026');
+    expect(monthLabel('')).toBe('Không rõ ngày');
+  });
+
+  it('puts a header before each run of a month, the first row of a page included', () => {
+    const rows = [bill(3, { date: '2026-10-02' }), bill(2, { date: '2026-10-01' }), bill(1, { date: '2026-09-30' })];
+    const out = withMonthHeaders(rows);
+    expect(out.map((x) => ('header' in x ? x.header : `#${x.bill.billId}`))).toEqual(['Tháng 10/2026', '#3', '#2', 'Tháng 9/2026', '#1']);
+    expect(withMonthHeaders([])).toEqual([]);
+  });
+});
