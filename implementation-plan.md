@@ -4,6 +4,7 @@
 
 - **Plan BM:** Mail báo bill mới không còn phụ thuộc vào tab của người tạo, và màn Cá nhân, Duyệt tự đọc lại khoản tiền khi điện thoại thức dậy (lỗi báo 24/10/2026 ở bill #18, ĐÃ DUYỆT 24/10 kèm: gửi đủ đúng mọi người, bấm gửi là đóng hộp và hiện tiến trình, bill hiện kết quả gửi, mọi thao tác trên bill đồng bộ tức thì không cần F5; nhánh `fix/bill-notice`; ĐÃ LÀM, lên production 24/10/2026)
 - **Plan BN:** Chọn nhiều kiểu Claude (quản lý đoạn chat): bấm Chọn, tick từng dòng, thanh thao tác hiện khi đã chọn (yêu cầu 24/10/2026, CHỜ DUYỆT)
+- **Plan BO:** Kế hoạch tổng thể hoàn thiện hệ thống, một plan duy nhất (yêu cầu 27/10/2026): ĐÓNG Plan P, Plan AU mục 4–5, Plan F; DUYỆT VÀ LÀM Plan AR, Plan BE, Plan U phần 1–3, lần lượt AR, BE, U (CHỜ DUYỆT; chi tiết ở mục "Plan BO" ngay dưới)
 - **Plan BL:** Bỏ lựa chọn "Tự động" ở ô Số dòng của mọi danh sách có phân trang; chỉ còn 10, 20, 50, 100 (yêu cầu 19/10/2026, ĐÃ LÀM theo bảng đề xuất, nhánh `feat/drop-auto-rows`; chi tiết ở mục "Plan BL" ngay dưới)
 - **Plan BK:** Phân trang và chọn số dòng mỗi trang, một kiểu cho mọi danh sách dài; mỗi trang giữ nguyên chiều cao để màn hình đứng yên khi lật trang, trên mọi khổ màn (yêu cầu 18/10/2026, ĐÃ DUYỆT: số dòng mặc định Tự động, hộp thư giữ Xem thêm; ĐÃ LÀM, nhánh `feat/pagination`, lên staging)
 - **Plan BJ:** Thiết kế lại màn Cài đặt của quản trị theo cùng ngôn ngữ với hộp Cài đặt tài khoản: cột mục có biểu tượng, mỗi mục một tiêu đề và một dòng mô tả, các cài đặt là dòng nhãn bên trái và ô bên phải trong thẻ, thanh lưu ở chân thẻ; bảng Thành viên và danh sách Vai trò gọn hơn; vào Cài đặt thì thanh bên tự thu lại (yêu cầu 18/10/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/admin-settings`, lên staging)
@@ -11,7 +12,7 @@
 - **Plan BH:** Bỏ dấu chấm giữa (·) và gạch dài (—) trên toàn bộ UI, mail và nhật ký; thêm test chặn (yêu cầu 18/10/2026, luật đã ghi vào `ui-conventions.md`, ĐÃ DUYỆT tiêu đề tab "Duyệt | HBAC Hub", ĐÃ LÀM, nhánh `feat/no-middot`, lên staging)
 - **Plan BG:** Màn đăng nhập chuyên nghiệp hơn: nửa trái là cá heo 3D dựng từ hình logo CLB bơi dưới nước, một con lớn vọt lên vòng cung, dựng bằng Remotion và xuất video vòng lặp; form gọn, rõ trạng thái; điện thoại có dải đầu riêng (yêu cầu 18/10/2026, ĐÃ DUYỆT "code y hệt design", ĐÃ LÀM cả 3 mục, nhánh `feat/login-motion`, lên staging)
 - **Plan BF:** Khu thành viên y hệt canvas: soát 38 khung canvas đặt cạnh màn thật cùng khổ, sửa mọi chỗ lệch (khung, hộp xác nhận, từng màn, chữ trên màn), thêm phần dữ liệu canvas cần (yêu cầu 17/10/2026, ĐÃ LÀM, lên staging)
-- **Plan BE:** Chuẩn hoá cách dùng từ trên nút và màn hình: bảng thuật ngữ, nhãn trạng thái một nguồn, tiền và ngày một kiểu, nút gọi đúng việc, lỗi nói lý do, test chặn từ cũ; thay Plan AH (yêu cầu 17/10/2026, CHỜ DUYỆT)
+- **Plan BE:** Chuẩn hoá cách dùng từ trên nút và màn hình: bảng thuật ngữ, nhãn trạng thái một nguồn, tiền và ngày một kiểu, nút gọi đúng việc, lỗi nói lý do, test chặn từ cũ; thay Plan AH (yêu cầu 17/10/2026, 27/10/2026 anh DUYỆT VÀ LÀM cả 6 đề xuất, làm theo Plan BM)
 - **Plan BD:** Thiết kế lại toàn bộ khu thành viên theo hệ thiết kế của bản tham khảo anh gửi (canvas "eDiploma: Thiết kế lại giao diện") và các phong cách quản trị chuyên nghiệp: một bộ màu, chữ, khoảng cách, thành phần dùng chung; khung app; từng màn; các trạng thái đăng nhập, đang tải, lỗi, rỗng; gộp Plan BC và BB (yêu cầu 17/10/2026, ĐÃ LÀM cả 4 đợt theo canvas đã duyệt, nhánh `feat/bd-redesign`, lên staging; chờ anh duyệt production)
 - **Plan BC:** Thiết kế lại UI/UX khu thành viên theo kiểu trang quản trị Cloudflare (yêu cầu 17/10/2026, GỘP VÀO Plan BD; phần thanh bên, menu tài khoản, font Inter đã làm)
 - **Plan BB:** Tạo bill theo từng bước ở mọi màn hình (cả máy tính): làm xong bước này mới hiện bước sau, thay vì mọi thứ trên một màn (yêu cầu 17/10/2026, GỘP VÀO Plan BC, mục 8)
@@ -22,10 +23,10 @@
 - **Plan AW 7–8** (yêu cầu 02/10/2026, làm luôn theo bố cục AW): Bài viết xem và quản lý theo loại (tab loại, chip trạng thái, tìm không dấu, đổi loại trong menu ⋯); màn Duyệt chia tab ngang, tab dùng nhiều nhất đứng đầu (đếm trên production: 422 phần chia cần duyệt so với 15 bill, chưa có khoản hoàn ứng)
 - **Plan AW:** Bố cục chung cho khu thành viên (3 cỡ chiều rộng theo loại màn, tiêu đề, tab, thẻ thống nhất, vừa với 16:9, 16:10 và điện thoại) và làm lại chức năng Gửi mail cho dễ dùng (yêu cầu 01/10/2026, anh giao làm hết theo đề xuất của em (/goal 01/10), ĐÃ LÀM cả 6 mục, mỗi mục một commit, nhánh `feat/task-roles`, đã kiểm trên staging)
 - **Plan AV:** Bảng Công việc không phình theo thời gian: chỉ tải việc đang chạy (chưa xong, hoặc xong trong 30 ngày), việc cũ xem khi cần; bớt dòng D1 đọc mỗi lần tải bảng (yêu cầu 01/10/2026, ĐÃ DUYỆT phương án A ("chỉ load 1 phần, bấm mới load tiếp"), ĐÃ LÀM; ngưỡng 30 ngày là hằng số chung trong contract thay vì system_config, để server và trang không lệch; bảng không kèm số việc cũ từng dự án vì đếm cũng phải đọc chúng)
-- **Plan AU:** Bớt request và lượt gọi D1 cho thao tác hằng ngày của thành viên: đăng nhập, chạy ngầm khi để yên, sau mỗi thao tác, trang Duyệt (yêu cầu 01/10/2026, ĐÃ DUYỆT mục 1–3, ĐÃ LÀM, mỗi mục một commit, lên staging 01/10; mục 4–5 chưa làm)
+- **Plan AU:** Bớt request và lượt gọi D1 cho thao tác hằng ngày của thành viên: đăng nhập, chạy ngầm khi để yên, sau mỗi thao tác, trang Duyệt (yêu cầu 01/10/2026, ĐÃ DUYỆT mục 1–3, ĐÃ LÀM, mỗi mục một commit, lên staging 01/10; mục 4–5 ĐÃ ĐÓNG 27/10/2026, không làm, theo Plan BM)
 - **Plan AT:** Hộp chi tiết task dễ dùng hơn: bố cục theo kiểu Jira, Linear, OpenProject (nội dung và hoạt động bên trái, thuộc tính bên phải), sửa tại chỗ thay vì mở hộp thứ hai, hoạt động gọn hơn, điện thoại có tab (yêu cầu 01/10/2026, ĐÃ DUYỆT, ĐÃ LÀM cả 4 mục, mỗi mục một commit, nhánh `feat/task-roles`, chưa lên staging; chưa thêm lọc Bình luận / Lịch sử, Plan P vẫn tạm dừng)
 - **Plan AS:** Vai trò chuẩn theo sơ đồ tổ chức 2026, ai tạo dự án, ai thêm task, quyền chi quỹ (yêu cầu 01/10/2026, ĐÃ DUYỆT: thêm task phương án A, quyền `projects.create`, vai trò Gửi mail cấp tạm; ĐÃ LÀM mục 1, 2, nhánh `feat/task-roles`, migration 0033, lên staging 01/10 và đã chạy `tools/org-setup.mjs` trên staging; `fund.pay` theo Plan AR)
-- **Plan AR:** Siết chặt hoá đơn: không tự mở, tự duyệt khoản có lợi cho mình; sổ nợ không lệch khi huỷ, hoàn tác; giới hạn ngày, số tiền; gỡ kẹt khi người ứng bị khoá (yêu cầu 01/10/2026, ĐANG BÀN: đã chốt phương án (c) và tách quyền chi quỹ; chia vai trò ở Plan AS)
+- **Plan AR:** Siết chặt hoá đơn: không tự mở, tự duyệt khoản có lợi cho mình; sổ nợ không lệch khi huỷ, hoàn tác; giới hạn ngày, số tiền; gỡ kẹt khi người ứng bị khoá (yêu cầu 01/10/2026, ĐANG BÀN: đã chốt phương án (c) và tách quyền chi quỹ; chia vai trò ở Plan AS; 27/10/2026 anh DUYỆT VÀ LÀM, làm theo Plan BM)
 - **Plan AQ:** Hoàn thiện Công việc: bảng rộng hết màn, dự án gắn Ban, lọc theo Ban, người làm, hạn, ưu tiên (yêu cầu 01/10/2026, ĐÃ DUYỆT 01/10: Dự án ban bắt buộc thuộc một Ban, chọn Ban chỉ gợi ý thành viên; nhánh `feat/tasks-complete`)
 - **Plan AP:** Đàn cá heo HBAC bơi thành đàn, tương tác với chuột ở màn đầu trang chủ CLB, theo kiểu chimai.io (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: cá heo đặc xanh nhạt, đàn né chuột; ĐÃ LÀM, lên staging)
 - **Plan AO:** Trang chủ CLB cùng khung và kích cỡ với trang HBAAC, chuyển trang mượt, thêm phần giới thiệu HBAAC có nút sang trang cuộc thi, mục HBAAC trên menu nổi bật hơn (yêu cầu 30/09/2026, ĐÃ DUYỆT 30/09: phần HBAAC giữa Hoạt động và Tin tức, header 76 px mọi trang công khai; ĐÃ LÀM cả 5 mục, mỗi mục một commit, lên staging; HBAC giữ màu xanh, chỉ phần của HBAAC mang màu HBAAC)
@@ -53,7 +54,7 @@
 - **Plan S:** Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn nội bộ; thêm, sửa, xoá, phân quyền sửa (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan R:** Hoàn ứng cho CLB kèm minh chứng, và thống kê hoạt động của thành viên (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION (cả 2 phần))
 - **Plan Q:** Đồng nhất UI (ô nhập, nút, checkbox, dropdown, cỡ chữ) và làm lại màn Tạo bill (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
-- **Plan P:** Bình luận task: tách tab Bình luận / Lịch sử, gộp tin liên tiếp, nhắc tên @ (yêu cầu 27/09/2026, TẠM DỪNG theo ý anh)
+- **Plan P:** Bình luận task: tách tab Bình luận / Lịch sử, gộp tin liên tiếp, nhắc tên @ (yêu cầu 27/09/2026, ĐÃ ĐÓNG 27/10/2026, không làm, theo Plan BM; trước đó TẠM DỪNG)
 - **Plan O:** Nhiều dự án: dự án ban theo năm, sự kiện liên ban, lưu trữ (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan N:** Hiện trên Google (index) và xác thực chống bot khi đăng nhập (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan M:** Dự án cho bảng công việc: thành viên cùng dự án thấy task của nhau, như OpenProject (yêu cầu 27/09/2026, ĐÃ LÊN PRODUCTION)
@@ -63,7 +64,7 @@
 - **Plan J:** Check-in sự kiện bằng QR (ĐÃ LÊN PRODUCTION)
 - **Plan H:** Thiết kế lại trang HBAAC và trang Tuyển thành viên riêng `/join` (ĐÃ LÊN PRODUCTION)
 - **Plan G:** Trang Tuyển thành viên riêng `/join` (GỘP VÀO PLAN H)
-- **Plan F:** Nội dung thật cho trang HBAAC mùa 2026 (ĐÃ LÊN PRODUCTION 26/09/2026; còn chờ mô tả Vòng 1 và video recap thật)
+- **Plan F:** Nội dung thật cho trang HBAAC mùa 2026 (ĐÃ LÊN PRODUCTION 26/09/2026; phần còn chờ mô tả Vòng 1 và video recap thật ĐÃ ĐÓNG 27/10/2026, bỏ, theo Plan BM)
 - **Plan E:** Tối ưu hiệu năng và độ mượt (ĐÃ LÊN PRODUCTION)
 - **Plan D:** Hoàn thiện hệ thống, vòng đời thành viên qua các gen (ĐÃ LÊN PRODUCTION)
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
@@ -154,6 +155,232 @@ trả). Minh Thư báo: không nhận được mail, và không thấy khoản c
 
 1. Mail treo được gửi sau **2 phút** (đề xuất), hay đợi đủ 15 phút như giới hạn hiện nay?
 2. Có gửi lại mail bill #18 cho 15 người chưa trả không? (Em không tự bấm vì mail đi tới người thật.)
+
+# Plan BO: Kế hoạch tổng thể hoàn thiện hệ thống (CHỜ DUYỆT)
+
+Yêu cầu 27/10/2026: "1 plan tổng thể để hoàn thiện hệ thống". Rà các plan chưa hoàn thiện, anh chốt từng plan bằng câu hỏi, và
+đây là **một plan duy nhất** gồm: đóng việc treo, làm tiếp AR, BE, U, rồi xếp phần "Chưa làm" của `STATUS.md` vào đợt sau.
+Không còn plan nào khác đang mở sau khi plan này được duyệt. Đã chốt:
+
+| Plan | Quyết định | Việc |
+|---|---|---|
+| P (bình luận task, tab Lịch sử, nhắc @) | ĐÓNG | Không làm. Plan AT đã làm lại hộp task |
+| AU mục 4–5 (bớt request) | ĐÓNG | Không làm, coi AU xong ở mục 1–3 |
+| F (mô tả Vòng 1, video recap HBAAC) | ĐÓNG | Bỏ. Nếu cần, nhập tay ở Cài đặt, Nội dung trang, HBAAC |
+| AH | đã thay bằng BE | Không làm |
+| AR (siết chặt hoá đơn) | DUYỆT VÀ LÀM | Mục "Làm AR" dưới đây |
+| BE (chuẩn hoá từ ngữ) | DUYỆT VÀ LÀM | Chấp nhận cả 6 đề xuất ở mục "Cần anh chốt" của BE |
+| U phần 1–3 (nền dữ liệu, kỳ thời gian, xuất BI) | LÀM NGAY | Viết lại cho khớp Ban đã có, mục "Làm U" dưới đây |
+
+## Nguyên tắc: không xung đột với `main`, không đụng phần đã xong (anh dặn 27/10/2026)
+
+- Mỗi plan một nhánh, **tách từ `main` mới nhất**, mỗi mục một commit. Trước khi lên staging và trước khi gộp: kéo `main` về
+  và rebase; xung đột nào thì giải ngay trên nhánh, không để sang `main`.
+- Gộp vào `main` bằng fast-forward sau khi anh duyệt, như Plan BL. Production chỉ nhận commit đã chạy trên staging.
+- **Phần đã hoàn thiện thì để nguyên**: không viết lại, không "tiện tay" sửa. Gồm Plan A đến BL đã ĐÃ LÀM hoặc ĐÃ LÊN PRODUCTION,
+  U phần 0 (giờ VN), Ban (Plan AL), phân quyền Plan AS. Chỉ sửa chỗ nào việc mới bắt buộc phải đổi, và nói rõ chỗ đó trong commit.
+- Hai nhánh không sửa chung một file khi tránh được: làm tuần tự AR, rồi BE, rồi U (BE đi qua rất nhiều file, nên đứng sau AR
+  để không xung đột với các chuỗi mới của AR, và đứng trước U).
+- Số migration lấy theo `main` lúc làm (hiện mới tới 0037), không giữ số cũ trong plan (AR ghi 0035 đã bị Plan AY dùng).
+
+## Thứ tự
+
+0. **Đóng** (chỉ tài liệu, một commit): ghi các plan trên là ĐÃ ĐÓNG (đã sửa ở phần đầu file này), cập nhật `STATUS.md` (Plan BL
+   và các plan đã đóng). Không động tới nhánh trên GitHub.
+1. **Việc nhỏ anh giao 27/10/2026** (mục "Việc nhỏ" dưới đây).
+2. **NHÁP BILL**: tự lưu bản nháp bill trên tài khoản (mục "Làm NHÁP BILL" dưới đây). Làm trước AR vì cùng màn Tạo bill.
+3. **LIVE**: hoàn thiện cập nhật liền mạch (mục "Làm LIVE" dưới đây), làm trước AR vì thông báo mới của AR đi qua kênh này.
+4. **AR**, rồi staging, anh duyệt, rồi production.
+5. **BE**, cùng cách.
+6. **U** phần 1, phần 2, phần 3, mỗi phần một nhánh, cùng cách.
+
+Mỗi bước lên staging cho anh xem, anh duyệt rồi mới production. Trước bước đầu tiên cần anh cho biết commit nào đang chạy trên
+staging và production từ lần deploy 24/10 (xem "Điều kiện trước khi deploy" ở cuối mục này).
+
+## Việc nhỏ (anh giao 27/10/2026)
+
+1. **Bỏ chữ "Đang cập nhật trực tiếp" ở Công việc**: ĐÃ LÀM trên nhánh `fix/tasks-live-text` (chấm xanh/xám và tooltip còn, chữ chỉ để
+   trình đọc màn hình; typecheck và 362 test frontend qua). Chưa commit, chưa lên staging.
+2. **Màn Duyệt, các tab có dòng hướng dẫn** ("Xác nhận tiền đã về tài khoản của bạn trước khi duyệt." và các câu tương tự): hiện trong
+   khung xanh có biểu tượng thông tin, y hệt khung ở tab Quỹ cần hoàn, ở mọi khổ màn (trước đây là chữ trơn và ẩn trên điện thoại).
+   ĐÃ LÀM trong cùng nhánh, chưa xem bằng mắt trên trình duyệt.
+3. **Gỡ "Ghi chú bàn giao" hoàn toàn, kể cả bảng dữ liệu** (anh chọn 27/10/2026), CHƯA LÀM vì có migration xoá bảng:
+   - Giao diện: khối "Ghi chú bàn giao" ở hồ sơ thành viên (`MemberProfilePage.tsx`), khối "Ghi chú bàn giao theo vai trò" ở trang Gen
+     (`GenerationsPage.tsx`).
+   - Contract và API: các action và kiểu liên quan trong `actions.ts`, `generations.ts`, handler trong `routes/handlers.ts`,
+     `domain/generations.ts`, `domain/membership.ts`, `domain/roles.ts`, hook trong `services/queries.ts` và `keys.ts`.
+   - Dữ liệu: migration mới xoá bảng `handover_notes` (số migration theo `main` lúc làm). Theo `deploy.md`: xuất sao lưu D1, ghi mốc
+     Time Travel và đếm dòng bảng trước khi áp lên production. Xoá bảng không khôi phục được ghi chú đã viết, ngoài bản sao lưu.
+   - Tài liệu: sửa đoạn về `handover_notes` trong `CLAUDE.md`, `docs/decisions.md`, `STATUS.md`.
+   - Test: sửa test contract đếm số action (`api/test/contract.test.ts`) và các test liên quan.
+
+## Làm NHÁP BILL: tự lưu bản nháp bill trên tài khoản (anh giao 27/10/2026)
+
+Yêu cầu: bản nháp bill được lưu trên tài khoản của người tạo, đến khi người đó cập nhật thông tin mới hoặc xoá hết thông tin cũ thì thôi
+(tự lưu, "auto save draft").
+
+**Hiện trạng:** bản nháp nằm trong `sessionStorage` theo thành viên (`bill-draft.ts`, Plan AX), sống đến khi đóng tab, không sang máy khác,
+không có ảnh hoá đơn. Bài viết đã có nháp trên máy chủ làm mẫu (`post_drafts`, `domain/post-drafts.ts`, Plan Z).
+
+**Làm gì (mỗi mục một commit, nhánh `feat/bill-draft`):**
+
+1. **Bảng `bill_drafts`** (migration mới, số theo `main` lúc làm): `member_id` là khoá chính (mỗi người một nháp), `data` JSON, `saved_at` giờ VN,
+   khoá ngoại tới `members` có `ON DELETE CASCADE`. Mọi câu lệnh có `member_id = ?`; một test đọc file và giữ điều đó (như `notifications.ts`).
+2. **Contract và API**: `getBillDraft`, `saveBillDraft`, `deleteBillDraft`, quyền đúng bằng quyền tạo bill (thành viên hiện tại; cựu thành viên
+   không có). Không action nào công khai. `domain/bill-drafts.ts` làm sạch dữ liệu như `sanitizeDraft` của bài viết: loại bill, mô tả tối đa
+   500 ký tự, số tiền nguyên không âm, ngày đúng dạng, người ứng, tối đa 300 người chia (id số), cách chia và số tiền từng người, nhãn, có
+   gửi mail hay không. Không lưu số tài khoản; ảnh hoá đơn lưu riêng (xem "Lưu toàn bộ trạng thái dở" ở mục 3).
+3. **Màn Tạo bill tự lưu**:
+   - Mở màn: đọc nháp từ máy chủ; trong lúc chờ dùng bản trong tab nếu có; bản nào mới hơn (theo giờ lưu) thì thắng.
+   - Gõ hoặc đổi gì (kể cả sang bước khác): 3 giây sau lần đổi cuối thì lưu (một yêu cầu, ghi đè nháp cũ). Đóng tab hoặc chuyển trang thì lưu ngay bằng `keepalive`.
+   - **Xoá hết** thông tin (không còn số tiền, mô tả, người nào, đúng `hasContent`) thì xoá nháp trên máy chủ.
+   - Tạo bill xong thì xoá nháp.
+   - Dòng nhỏ "Đã lưu nháp lúc 14:05" và "Chưa lưu được, sẽ thử lại" khi mất mạng; mất mạng thì nháp vẫn nằm trong tab và lưu lại khi có mạng.
+   - Bản nháp khôi phục vẫn qua bước kiểm tra hiện có (người đã rời CLB hoặc chưa đủ tài khoản ngân hàng bị bỏ ra khỏi nháp, có báo).
+   - Hai máy cùng sửa: bản lưu sau cùng thắng, không gộp.
+   - **Nháp dở dang là bình thường** (anh nói 27/10/2026: thường chọn danh sách thành viên trước, điền nốt thông tin sau, có thể để vài ngày):
+     nháp có mỗi danh sách người cũng được lưu (`hasContent` đã tính người đã chọn), không đòi số tiền hay mô tả. Mở lại thì form vào
+     đúng bước đầu tiên chưa xong (`reachableStep`, giữ thứ tự bước cũ theo anh chọn 27/10/2026), danh sách người còn nguyên. Trên màn
+     Tạo bill có dòng "Bạn có bản nháp (N người, lưu lúc …)" với nút Xoá nháp.
+   - **Lưu toàn bộ trạng thái dở** (anh dặn 27/10/2026): nháp giữ đủ mọi thứ form đang có, không bỏ trạng thái nào vì "chưa xong":
+     loại bill, mô tả, số tiền, ngày, người ứng, người chia **theo thứ tự đã tick**, cách chia (đều hay riêng lẻ), **số tiền riêng từng
+     người kể cả khi chưa có tổng**, nhãn sự kiện hoặc dự án, có gửi mail không, và **bước đang đứng** (`?step=`). Mở lại thì vào đúng bước đó
+     nếu bước ấy mở được, không thì vào bước đầu tiên chưa xong (`reachableStep`). Các bước đã xong vẫn gập lại thành một dòng như cũ.
+     Bỏ ý trước đó "chưa có tổng thì cách chia về chia đều".
+   - **Ảnh hoá đơn nằm trong nháp** (hiểu "toàn bộ" là gồm cả ảnh; anh không muốn thì nói): ảnh chọn xong được tải ngay lên R2 riêng của
+     nháp (`bill-draft/<member>/<sha256>`, không bao giờ khớp mẫu khoá công khai, cùng quy tắc ảnh hoá đơn là riêng tư), bảng
+     `bill_draft_files` ghi khoá, loại, kích thước, tối đa 5 tệp như bill. Tạo bill thì các tệp này được gắn vào bill mới (không tải lại);
+     gỡ ảnh khỏi nháp, xoá nháp hoặc thay nháp thì xoá tệp tương ứng khỏi R2. Có test: khoá nháp không được phục vụ qua đường công khai,
+     chỉ chủ nháp đọc được.
+4. **Kiểm thử**: unit test làm sạch (giá trị xấu, quá dài, thiếu trường), test phạm vi `member_id`, test thuần cho "bản nào thắng" và "khi nào xoá",
+   rồi thử bằng hai trình duyệt trên staging (viết nháp ở máy này, mở ở máy kia; xoá hết thì máy kia không còn nháp).
+5. **Tài liệu**: sửa câu về nháp bill trong `CLAUDE.md` ("kept for the tab's life") và ghi quyết định vào `docs/decisions.md`.
+
+Không đặt hạn xoá nháp (đúng lời anh: lưu đến khi cập nhật hoặc xoá hết). Mỗi người một dòng nên không phình. Công sức: khoảng nửa ngày.
+
+Cần anh chốt: (a) **một nháp mỗi người** cho cả hai loại bill (chia tiền và hoàn ứng), hay mỗi loại một nháp; em đề xuất một nháp, mở lại bill loại nào
+thì theo loại đó. (b) ~~Ảnh hoá đơn không nằm trong nháp~~ **Đổi 27/10/2026:** anh dặn lưu toàn bộ trạng thái dở, nên ảnh nằm trong nháp (R2 riêng + bảng
+`bill_draft_files`); tốn thêm dung lượng R2 và công sức khoảng nửa ngày nữa (cả mục khoảng 1 ngày). Anh không muốn lưu ảnh thì nói.
+
+## Làm LIVE: hoàn thiện cập nhật liền mạch (anh giao 27/10/2026: "hoàn thiện phần webhook cho các tính năng")
+
+**Anh chốt 27/10/2026: chọn cách nào hợp hệ thống nhất, không cần webhook HTTP. Em chọn WebSocket qua Durable Object**, vì kênh đã chạy
+ổn cho việc, thông báo và điểm danh, nằm trong gói Free, không mở cổng công khai nào mới (SSE hay webhook HTTP đều không đẩy được tới trình
+duyệt đang mở nếu không có thêm một lớp giữ kết nối).
+
+Hệ thống không dùng webhook HTTP. Cập nhật liền mạch đi qua **WebSocket và Durable Object**: `TaskHub` cho cả CLB (việc, thông báo,
+số đếm), `EventLive` cho điểm danh từng sự kiện. Dưới đây gọi là "đẩy trực tiếp".
+
+**Đã rà (mới đếm lệnh đẩy trong từng file `api/src/domain`, chưa đọc từng luồng):**
+
+- Đã đẩy trực tiếp: việc và dự án (`pushTasks`, 9 chỗ), thông báo trong app và tiền (bill, thanh toán, hoàn ứng, qua `inbox.deliver` và
+  `staleAfter`), điểm danh (`EventLive`), khoá hoặc cựu thành viên (đóng socket).
+- Chưa có lệnh đẩy nào trong: `teams.ts` (đổi Ban), `docs.ts` (tài liệu), `campaigns.ts` và `mail-forms.ts` (tiến độ gửi mail, tự lấy bằng
+  hỏi định kỳ), `settings.ts`, `posts.ts` (công khai, bộ nhớ đệm 60 giây theo thiết kế, không đẩy).
+- Hỏi định kỳ thay vì đẩy: số đếm chờ duyệt (`getPendingCounts`, 5 phút khi kênh mở), tiến độ đợt gửi mail, danh sách form tự động (60 giây).
+- Lấy dữ liệu của Google Form là hỏi định kỳ mỗi 5 phút (cron), không phải webhook: giữ nguyên, vì đã chốt "không mở cổng nào cho Google"
+  (`CLAUDE.md`, mục Google Sheets). Muốn có webhook thật từ Google thì đó là quyết định riêng, mở một cổng công khai mới.
+
+**Làm gì (mỗi mục một commit, nhánh `feat/live-complete`):**
+
+1. **Rà đủ trước khi sửa**: một bảng liệt kê mọi action ghi trong contract và hiệu ứng trực tiếp của nó (đẩy, thông báo, hay chỉ hỏi định kỳ,
+   kèm lý do). Một test giữ bảng này: thêm action ghi mà không khai báo thì build hỏng (cùng kiểu test đang giữ "mọi ghi vào task phải tăng
+   revision và đẩy").
+2. **Một khung đẩy chung "đọc lại"** `{ kind: 'refresh', keys }` qua kênh của từng thành viên (dùng đường `/notify` sẵn có của `TaskHub`),
+   người nhận chỉ đọc lại những truy vấn đang mở trên màn hình. Người nhận được chọn theo quyền đọc, như `pushTasks`: chỉ đẩy tới ai đã
+   được phép đọc, nội dung đẩy chỉ là khoá cần đọc lại, không chứa dữ liệu.
+3. **Gắn vào các tính năng còn thiếu** (theo kết quả mục 1, dự kiến): đổi Ban và thêm bớt người trong Ban (dữ liệu app, danh sách thành viên),
+   tài liệu (danh sách và trang tài liệu), sự kiện tạo, sửa, xoá (danh sách sự kiện, "Sắp tới" của Cá nhân), danh sách thành viên trong Cài đặt
+   (khoá, cựu, đổi vai trò), tiến độ đợt gửi mail (thay hỏi định kỳ khi kênh mở), số đếm chờ duyệt cho người duyệt khi bill đổi.
+4. **Công tắc**: dùng chung `TASKS_LIVE_ENABLED` (tắt thì quay về hỏi định kỳ như hiện tại, không deploy). Kênh rớt thì mọi màn quay về
+   hỏi định kỳ.
+5. **Chi phí gói Free**: mỗi lệnh đẩy là một yêu cầu Durable Object; gộp lệnh trong cùng một giây và đo số yêu cầu trước và sau trên staging.
+6. **Kiểm thử**: unit test cho khung và cho chọn người nhận (không ai nhận khung của thứ mình không được đọc; thành viên cựu và bị khoá
+   không nhận), test chặn như mục 1, rồi thử bằng hai trình duyệt trên staging (đổi ở máy này, thấy ở máy kia không cần F5).
+
+Công sức: khoảng 1,5 ngày. Cần anh chốt: mục 3 đủ chưa, hay anh còn tính năng nào muốn liền mạch mà em chưa kể.
+
+## Điều kiện trước khi deploy (phát hiện 27/10/2026)
+
+Production và staging đều được deploy lại ngày 24/10/2026 từ một nơi ngoài phiên này (production `2b9b187c` lúc 14:52, staging
+`e2e4aaaf` lúc 14:55), và hai bản lệch nhau (file chính khác nhau, khác cả bản `599a81b` của 19/10). `main` ở máy này vẫn là `599a81b`.
+Trước khi deploy bất cứ gì, anh cho em biết commit hoặc nhánh của hai bản đó. Nếu chúng có commit chưa nằm trên GitHub thì phải đưa lên và
+gộp vào `main` trước, để các nhánh ở đây tách từ đúng `main` và không xung đột. Production chỉ nhận commit đã chạy trên staging.
+
+## Làm AR (theo Plan AR, đã chốt phương án (c))
+
+Trạng thái code lúc viết (đã kiểm): chưa có quyền `fund.pay`, chưa có cột `opened_at`. Mặc định lấy theo đề xuất trong Plan AR: mục 7 làm,
+mục 11 không bắt buộc người hoàn khác người duyệt (chỉ cần ảnh giao dịch). **Bỏ (anh dặn 27/10/2026): ngưỡng số tiền lớn 5.000.000 đ
+(`BILL_LARGE_AMOUNT`, mục 8 của AR) và giới hạn ngày chi trong 90 ngày (mục 5 của AR).** Anh muốn khác thì nói, không thì em làm đúng như vậy.
+
+1. Quyền `fund.pay` ("Chi quỹ CLB") vào danh mục quyền; chỉ người giữ nó bấm "đã hoàn" một khoản hoàn ứng, luôn kèm ảnh giao dịch;
+   người giữ nó xem được tài khoản người được hoàn.
+2. Bill có lợi cho chính người duyệt: không chặn, mọi người duyệt khác được báo ngay trong app kèm nút xem bill (mục 1 và 2 của AR
+   đổi từ chặn sang báo). Sửa tiền, người chia, người ứng trên bill đang mở vẫn quay lại chờ duyệt.
+3. Sổ nợ không lệch: không huỷ bill khi còn khoản chờ xác nhận; hoàn tác "đã trả" cần lý do (quá 30 ngày chỉ người duyệt);
+   mốc quá hạn từ ngày bill mở (`opened_at`, migration mới, bill đang mở điền bằng ngày chi hiện tại; giữ phần này của mục 5 trong AR,
+   chỉ bỏ giới hạn 90 ngày);
+   bác "đã chuyển" kèm lý do.
+4. Gỡ kẹt và chống nhầm: người duyệt xác nhận thay khi người ứng bị khoá (lý do bắt buộc, log `SETTLE_ON_BEHALF`);
+   không phần chia 0 đồng; lý do tối đa 500 ký tự; cảnh báo bill trùng trong 5 phút; sửa và gửi lại bill bị từ chối;
+   hoàn tác "đã hoàn" trong 24 giờ có lý do.
+5. **Bill do thành viên tạo phải do core team duyệt** (anh dặn 27/10/2026: Ban Chủ nhiệm và các Trưởng ban; anh chọn giữ cả Thủ quỹ duyệt):
+   - Làm bằng **vai trò**, không đọc Ban trong code (quyết định 30/09: Ban chỉ để nhóm, `api/test/teams.test.ts` giữ điều đó). Người duyệt là ai
+     giữ `bills.approve`; bill của thành viên không có quyền này vào `PENDING_APPROVAL` như hiện nay, nên thông báo "bill chờ duyệt" tự tới đúng
+     những người này.
+   - Hiện Ban Chủ nhiệm, Thủ quỹ và Quản trị viên giữ `bills.approve`; **Trưởng ban chưa**. Thêm `bills.approve` vào vai trò "Trưởng ban"
+     trong `tools/org-setup.mjs` (kèm test của công cụ), chạy trên staging trước; production cần anh duyệt riêng và cờ `--yes-production`.
+     "Phó ban" không được thêm (anh chỉ nêu Trưởng ban).
+   - Vai trò nào khác không giữ `bills.approve` thì không duyệt được; việc cấp quyền này vẫn qua luật chặn vượt quyền hiện có (`assertCanGrant`).
+   - Luật AR (không tự duyệt khoản có lợi cho mình, chỉ báo) áp cho cả Trưởng ban như mọi người duyệt khác.
+   - Cần anh biết: Trưởng ban có quyền duyệt thì cũng thấy QR và tài khoản người được hoàn ở tab Quỹ cần hoàn (quyết định 28/09 gắn việc đó
+     với `bills.approve`). AR dự định chuyển phần này sang `fund.pay`; nếu làm vậy thì Trưởng ban chỉ duyệt, không xem tài khoản người nhận.
+6. Kiểm thử: unit test cho từng quy tắc là hàm thuần, test tích hợp cho duyệt, huỷ, hoàn tác; cập nhật `CLAUDE.md` và `decisions.md`.
+
+Công sức: khoảng 1,5 ngày.
+
+## Làm BE (theo Plan BE, chấp nhận cả 6 đề xuất)
+
+task thành "việc/công việc"; "email" là địa chỉ và "mail" là thư gửi đi; "điểm danh" thay "check-in"; tên trạng thái bill, hoàn ứng, phần
+chia như bảng của BE; tiền viết "100.000 đ"; "liên kết" thay "link". Làm theo các mục 1 đến hết của Plan BE (bảng thuật ngữ
+`docs/wording.md`, nhãn trạng thái một nguồn `labels.ts`, tiền ngày giờ một chỗ, nút và hộp xác nhận, lỗi, test chặn từ cũ). Các
+chuỗi mới của AR đi qua cùng bảng thuật ngữ. `no-separators.test.ts` vẫn phải qua.
+
+## Làm U (viết lại Plan U phần 1 đến 3 cho khớp hiện trạng)
+
+Ban đã xong ở Plan AL (không chức vụ, không cấp vai trò), nên bỏ mọi ý "chức vụ" và "phương án C" của quyết định 28/09. Còn lại:
+
+- **Phần 1, sửa nền dữ liệu** (làm trước vì dữ liệu mất hôm nay là mất vĩnh viễn): Ban chủ trì và Ban phối hợp cho sự kiện và dự án;
+  chụp danh sách mời sự kiện khi bắt đầu hoặc có lượt điểm danh đầu tiên; xoá mềm cho sự kiện, điểm danh bị huỷ, task, dự án,
+  thông báo thu hồi, sửa bill giữ phần chia cũ; thêm mốc `task_assignees.assigned_at`, `project_members.joined_at/left_at`,
+  `events.ends_at`; bảng `activity_events` (chỉ id, không nội dung). Khoảng 3 ngày (Ban phần đã làm).
+- **Phần 2, kỳ thời gian:** quyền `analytics.manage`, màn Kỳ thời gian, `dim_date`, `bridge_date_period`. Khoảng 1 ngày.
+- **Phần 3, xuất BI:** CSV vào R2 chạy theo cron giờ (ở giờ 0 giờ VN), khoá xuất dữ liệu thu hồi được, bảng sao như Plan U,
+  hướng dẫn Power BI và Looker Studio trong Tài liệu, tài liệu "Từ điển chỉ số"; không bao giờ xuất email, số điện thoại, số tài khoản. Khoảng 2,5 ngày.
+- Mỗi phần có migration riêng, sao lưu D1 và ghi mốc Time Travel trước khi áp lên production (theo `deploy.md`).
+
+Một điểm cần anh chốt: quyết định 28/09 loại Cố vấn khỏi chỉ số, còn quyết định 30/09 (Plan AL) coi Ban Cố vấn là thành viên hiện tại.
+**Đề xuất:** thành viên Ban Cố vấn vẫn nhận thông báo và điểm danh được, nhưng không tính vào tỉ lệ tham gia, task, tỉ lệ ở lại của ban và CLB.
+
+## Đợt sau: phần "Chưa làm" của `STATUS.md` (chưa làm, cần anh chốt từng mục khi tới lượt)
+
+Không làm trong plan này. Mỗi mục dưới đây khi tới lượt sẽ có plan riêng ngắn, chờ anh duyệt, theo `CLAUDE.md`.
+
+| Mục | Em đề xuất |
+|---|---|
+| Đăng ký dự thi HBAAC trên web (hiện trỏ Google Form) | Làm khi mở đợt HBAAC kế tiếp. Có ghi dữ liệu không đăng nhập, nên phải xét lại `public-surface.md` trước |
+| Web Push khi không mở app | Để sau, nhu cầu chưa rõ; kênh trực tiếp và thông báo trong app đã đủ |
+| Trả một phần khoản nợ; chuyển nợ người rời sang người khác | Làm sau AR (cùng vùng sổ nợ), cần anh chốt luật |
+| Phân trang và tìm kiếm bill | Phân trang đã có (Plan BK, `usePaged`); chỉ còn tìm kiếm, làm nhỏ |
+| Xoá cột cũ `members.role` | Làm sau U phần 1, cùng một lần dựng lại bảng cho đỡ rủi ro |
+| Bộ test Playwright lưu trong repo | Làm sau cùng, khi giao diện đã yên sau BE |
+| Hồ sơ thành viên mở rộng | Đã chốt là định hướng; cần anh nêu các trường trước khi lập plan |
+
+## Công sức
+
+AR khoảng 1,5 ngày, BE theo Plan BE, U khoảng 6,5 ngày còn lại. Mỗi plan lên staging cho anh xem trước khi nói chuyện production.
+
+---
 
 # Plan BL: Bỏ "Tự động" ở ô Số dòng (ĐÃ LÀM)
 
