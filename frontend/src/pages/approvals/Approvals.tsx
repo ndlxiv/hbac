@@ -1,5 +1,5 @@
 import { friendlyError, type BillStatus } from '@hbac/contract';
-import { Check, CheckCheck, CheckCircle, FileText, HandCoins, Loader2, MailWarning, MessageSquareWarning, Paperclip, Search, Tag, X, XCircle } from 'lucide-react';
+import { Check, CheckCheck, CheckCircle, FileText, HandCoins, Info, Loader2, MailWarning, MessageSquareWarning, Paperclip, Search, Tag, X, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BillDetailModal } from '../bills/BillDetailModal';
@@ -268,10 +268,14 @@ export function Approvals() {
   return (
     <div className={`${ui.page.manage} ${ui.stack}`} data-testid="approvals-page">
       {/* As drawn (Plan BF): what this tab asks of you and the search, above the tabs. A phone has the tabs only. */}
-      <div className={`hidden min-h-11 items-center justify-between gap-4 ${TAB_HINT[tab] ? 'md:flex' : ''}`}>
-        <p className="text-sm text-slate-600 dark:text-slate-300">{TAB_HINT[tab]}</p>
+      {/* The hint is a banner like the one over Quỹ cần hoàn (27/10/2026), on every size; the search stays from md. */}
+      <div className={`items-center justify-between gap-4 ${TAB_HINT[tab] ? 'flex' : 'hidden'}`}>
+        <p className="flex min-w-0 flex-1 items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
+          <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
+          {TAB_HINT[tab]}
+        </p>
         {(tab === 'payments' || tab === 'unsettled' || tab === 'others') && (
-          <div className="relative w-72 shrink-0">
+          <div className="relative hidden w-72 shrink-0 md:block">
             <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên, bill…" aria-label="Tìm trong danh sách" className={`${ui.field} pl-9`} />
           </div>

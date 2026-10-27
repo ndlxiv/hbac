@@ -294,14 +294,15 @@ export function TasksPage() {
             />
           </div>
           {/* Green: others' changes show the moment they are made; grey: reconnecting, the board
-              refreshes by itself meanwhile. Said in words too, not by colour alone (WCAG 1.4.1). */}
+              refreshes by itself meanwhile. The words are for screen readers and the tooltip only
+              (the user dropped the visible text, 27/10/2026), so it is not by colour alone (WCAG 1.4.1). */}
           <p
             className={`flex shrink-0 items-center gap-2 text-xs font-semibold ${live ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'} ${isPending ? 'invisible' : ''}`}
             aria-live="polite"
             title={live ? 'Thay đổi của người khác hiện ngay' : 'Đang kết nối lại; trong lúc đó bảng vẫn tự cập nhật'}
           >
             <span data-testid="tasks-live" data-live={live} aria-hidden className={`h-2 w-2 rounded-full ${live ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-navy-600'}`} />
-            <span className="sr-only sm:not-sr-only">{live ? 'Đang cập nhật trực tiếp' : 'Đang kết nối lại'}</span>
+            <span className="sr-only">{live ? 'Đang cập nhật trực tiếp' : 'Đang kết nối lại'}</span>
           </p>
         </div>
         <div className="flex w-full items-center gap-2 sm:w-auto">
