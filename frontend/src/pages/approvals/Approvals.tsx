@@ -257,6 +257,9 @@ export function Approvals() {
   const refundCount = approver ? refunds.data?.length ?? 0 : 0;
   // What waits on the viewer: the very counts the menu's red dot adds up (AppLayout's badgeFor).
   const todoCount = paymentList.length + billList.length + refundCount;
+  // A section's own number is left out when it is the only one: the tab already says it (29 and 29).
+  const sections = [paymentList.length, billList.length, refundCount].filter((n) => n > 0).length;
+  const own = (n: number) => (sections > 1 ? n : undefined);
   // One card per bill, searched without accents (Plan BD).
   const paymentGroups = groupByBill(matchShares(paymentList, qPay));
   const unsettledGroups = groupByBill(matchShares(unsettledList, q));
@@ -299,7 +302,7 @@ export function Approvals() {
             <Section
               testId="approvals-payments"
               title="Xác nhận đã nhận tiền"
-              count={paymentList.length}
+              count={own(paymentList.length)}
               hint="Thành viên báo đã chuyển cho khoản bạn ứng. Chỉ xác nhận khi tiền đã về tài khoản của bạn."
               right={
                 <div className="relative hidden w-72 shrink-0 md:block">
@@ -368,7 +371,7 @@ export function Approvals() {
           )}
 
           {approver && billList.length > 0 && (
-            <Section testId="approvals-bills" title="Duyệt khoản mới" count={billList.length} hint="Khoản mới chỉ có hiệu lực sau khi được duyệt.">
+            <Section testId="approvals-bills" title="Duyệt khoản mới" count={own(billList.length)} hint="Khoản mới chỉ có hiệu lực sau khi được duyệt.">
               <PagedCards items={billList} id="approvals-bills" prefix="bills" gap="pb-3" rowEstimate={180} noun="khoản" itemKey={(b) => b.billId}>
               {(b) => {
                 const busyA = billBusy === b.billId + ':a';
@@ -454,7 +457,7 @@ export function Approvals() {
             <Section
               testId="approvals-refunds"
               title="Quỹ trả người ứng"
-              count={refundCount}
+              count={own(refundCount)}
               hint="Quỹ trả lại tiền cho thành viên đã ứng: chuyển khoản theo mã QR rồi bấm Đã hoàn tiền."
             >
               <ReimbursementsPanel onOpen={setOpenBillId} />
@@ -552,7 +555,8 @@ const CHIP_WARN = 'inline-flex items-center whitespace-nowrap rounded-full bg-am
 /** One kind of work in "Chờ tôi": its name and how many, one line saying what to do, then its cards. */
 function Section({ title, count, hint, right, testId, children }: {
   title: string;
-  count: number;
+  /** Left out when this is the only section of the tab. */
+  count?: number;
   hint: string;
   right?: React.ReactNode;
   testId: string;
@@ -565,7 +569,9 @@ function Section({ title, count, hint, right, testId, children }: {
         <div className="min-w-0 flex-1">
           <h2 id={id} className="flex items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100">
             {title}
-            <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-bold tabular-nums text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">{count}</span>
+            {count !== undefined && (
+              <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-bold tabular-nums text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">{count}</span>
+            )}
           </h2>
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{hint}</p>
         </div>
