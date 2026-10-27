@@ -1,6 +1,6 @@
 import { POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
 import { CalendarClock, CalendarDays, ExternalLink, Eye, EyeOff, FileText, Images, Loader2, Megaphone, Newspaper, Pencil, Plus, Search, Trash2, type LucideIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { paths } from '../../routes/paths';
 import { useConfirm } from '../../contexts/confirm';
@@ -12,10 +12,16 @@ import * as ui from '../../components/ui/styles';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { dropVariants, srcSetFor } from '../../lib/image-variants';
 import { MoreMenu } from '../../components/ui/MoreMenu';
+import { SelectBox } from '../../components/ui/SelectBox';
+import { SelectionHeader } from '../../components/ui/SelectionHeader';
+import { SelectToggle } from '../../components/ui/SelectToggle';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Tabs } from '../../components/ui/Tabs';
 import { POST_CATEGORIES, POST_STATES, categoryParam, filterPosts, postCounts, postState, readPostFilters, shortDate, type PostState } from './posts-list';
 import { useMediaQuery } from '../../hooks/use-media-query';
+import { useSelection } from '../../hooks/use-selection';
+import { allIn, someIn } from '../../lib/selection';
+import { useBulkPosts } from './use-bulk-posts';
 import { PageBar } from '../../components/ui/PageBar';
 import { usePaged } from '../../hooks/use-paged';
 
@@ -32,6 +38,9 @@ export function PostsAdmin() {
   const navigate = useNavigate();
   const [busyId, setBusyId] = useState<number | null>(null);
   const [showLibrary, setShowLibrary] = useState(false);
+  // Chọn (Plan BW): several articles at once, whatever their state.
+  const selection = useSelection<number>();
+  const bulk = useBulkPosts();
 
   const list = posts ?? [];
 
@@ -108,6 +117,16 @@ export function PostsAdmin() {
   const shown = filterPosts(list, category, state, q);
   // Pages (Plan BK) in place of "Xem thêm": a new category, state or search starts at page 1.
   const paged = usePaged(shown, { id: 'posts', rowEstimate: wide ? 81 : 90, resetKey: `${category}|${state}|${q}` });
+  // What is chosen is on the page shown; a new page, filter or a deleted article lets the others go.
+  const pageIds = paged.rows.map((p) => p.id);
+  const pageKey = pageIds.join(',');
+  useEffect(() => {
+    selection.keepOnly(pageKey ? pageKey.split(',').map(Number) : []);
+  }, [pageKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chosen = paged.rows.filter((p) => selection.has(p.id));
+  const runChosen = async (job: (picked: typeof chosen) => Promise<boolean>) => {
+    if (await job(chosen)) selection.exit();
+  };
 
   return (
     <div className={`${ui.page.manage} ${ui.stack}`} data-testid="posts-admin">
@@ -173,8 +192,28 @@ export function PostsAdmin() {
           </div>
         </div>
       ) : (
-        <div className={`${ui.card} !p-0 overflow-hidden`}>
-          {/* The state pills and the search in the list's head (as drawn, Plan BD). */}
+        <div className={`${ui.card} !p-0 overflow-clip`}>
+          {/* The state pills and the search in the list's head (as drawn, Plan BD); while choosing, the bar of Chọn takes its place. */}
+          {selection.active ? (
+            <SelectionHeader
+              className="border-b border-slate-100 px-3 py-2 sm:px-4 dark:border-navy-700"
+              count={selection.count}
+              noun="bài"
+              total={pageIds.length}
+              checked={allIn(selection.selected, pageIds)}
+              some={someIn(selection.selected, pageIds)}
+              onToggleAll={() => selection.toggleEvery(pageIds)}
+              busy={bulk.busy}
+              hint="Chọn bài cần xử lý"
+              onCancel={selection.exit}
+              moreLabel="Thao tác"
+              more={[
+                { label: `Gỡ ${selection.count} bài xuống nháp`, icon: EyeOff, onClick: () => void runChosen(bulk.unpublishMany) },
+                ...POST_CATEGORIES.map((c) => ({ label: `Chuyển ${selection.count} bài sang ${POST_CATEGORY_LABELS[c]}`, icon: CATEGORY_ICON[c], onClick: () => void runChosen((rows) => bulk.moveMany(rows, c)) })),
+                { label: `Xoá ${selection.count} bài`, icon: Trash2, danger: true, onClick: () => void runChosen(bulk.deleteMany) },
+              ]}
+            />
+          ) : (
           <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
             <FilterPills
               label="Lọc theo trạng thái"
@@ -182,11 +221,15 @@ export function PostsAdmin() {
               onChange={(k) => setFilter('status', k)}
               items={(['all', ...POST_STATES] as const).map((k) => ({ key: k, label: k === 'all' ? 'Mọi trạng thái' : STATE_LABEL[k], short: k === 'all' ? 'Tất cả' : undefined, count: isPending ? undefined : counts.byState[k] }))}
             />
-            <div className="relative lg:ml-auto lg:w-72">
-              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-              <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm tiêu đề, đường dẫn, tác giả" aria-label="Tìm bài viết" className={`${ui.field} pl-9`} />
+            <div className="flex items-center gap-2 lg:ml-auto">
+              <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">
+                <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+                <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm tiêu đề, đường dẫn, tác giả" aria-label="Tìm bài viết" className={`${ui.field} pl-9`} />
+              </div>
+              <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều bài để xử lý cùng lúc" />
             </div>
           </div>
+          )}
           {/* The first row carries an unseen top line like the others, so a page's height is rows times the first row's (Plan BK). */}
           <ul ref={paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} className="divide-y divide-slate-100 dark:divide-navy-700" data-testid="posts-list">
             {paged.rows.map((p) => {
@@ -194,7 +237,14 @@ export function PostsAdmin() {
               const published = st === 'published';
               const busy = busyId === p.id;
               return (
-                <li key={p.id} data-testid="post-row" className="flex items-center gap-4 px-4 py-3 sm:px-5 first:border-t first:border-t-transparent">
+                <li
+                  key={p.id}
+                  data-testid="post-row"
+                  onClick={selection.active ? () => selection.toggle(p.id) : undefined}
+                  className={`flex items-center gap-4 px-4 py-3 sm:px-5 first:border-t first:border-t-transparent ${selection.active ? 'cursor-pointer' : ''} ${selection.has(p.id) ? 'bg-brand-50 dark:bg-brand-500/10' : ''}`}
+                >
+                  {/* While choosing the row has no picture to give its place: the tick opens a slot of its own. */}
+                  {selection.active && <SelectBox compact checked={selection.has(p.id)} onChange={() => selection.toggle(p.id)} label={`Chọn bài: ${p.title}`} />}
                   {/* The cover, small (a resized copy, never the upload itself), from sm (as drawn). */}
                   <span aria-hidden className="hidden h-14 w-24 shrink-0 overflow-hidden rounded-lg bg-gradient-to-br from-brand-100 to-brand-300 sm:block dark:from-navy-700 dark:to-brand-900">
                     {p.coverUrl && (
@@ -211,14 +261,19 @@ export function PostsAdmin() {
                         {POST_CATEGORY_LABELS[p.category]}
                       </span>
                     </div>
-                    <button type="button" onClick={() => navigate(`/posts/${p.id}/edit`)} className="mt-1 block min-h-6 max-w-full text-left text-sm font-bold text-slate-800 line-clamp-2 hover:text-brand-700 sm:truncate dark:text-slate-100 dark:hover:text-brand-300">
-                      {p.title}
-                    </button>
-                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                    {selection.active ? (
+                      <span className="mt-1 block min-h-6 max-w-full text-left text-sm font-bold text-slate-800 line-clamp-2 sm:truncate dark:text-slate-100">{p.title}</span>
+                    ) : (
+                      <button type="button" onClick={() => navigate(`/posts/${p.id}/edit`)} className="mt-1 block min-h-6 max-w-full text-left text-sm font-bold text-slate-800 line-clamp-2 hover:text-brand-700 sm:truncate dark:text-slate-100 dark:hover:text-brand-300">
+                        {p.title}
+                      </button>
+                    )}
+                    <p className={`truncate text-xs dark:text-slate-400 ${selection.has(p.id) ? 'text-slate-600' : 'text-slate-500'}`}>
                       {published && p.publishedAt ? `Đăng ${shortDate(p.publishedAt)}, ` : st === 'scheduled' ? 'Hẹn đăng, ' : 'Chưa đăng, '}{p.authorName ? `${p.authorName}, ` : ''}<span className="font-mono">/news/{p.slug}</span>
                     </p>
                   </div>
 
+                  {!selection.active && (
                   <div className="flex shrink-0 items-center gap-1.5">
                     {/* A phone keeps the title's room: publishing and editing are in the ⋯ menu there. */}
                     <button type="button" onClick={() => navigate(`/posts/${p.id}/edit`)} title="Sửa" aria-label="Sửa" className={`${ui.iconButton} hidden sm:grid`}>
@@ -240,6 +295,7 @@ export function PostsAdmin() {
                       ]}
                     />
                   </div>
+                  )}
                 </li>
               );
             })}

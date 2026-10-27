@@ -3,6 +3,7 @@ import {
   AlarmClock, BadgeCheck, Ban, Bell, CircleDollarSign, ClipboardCheck, FilePlus2, GitBranch, GraduationCap, Loader2, MailWarning, Megaphone,
   FolderPlus, HandCoins, MessageSquare, PencilLine, Send, SquareKanban, Tag, Undo2, UserCheck, XCircle, type LucideIcon,
 } from 'lucide-react';
+import { SelectBox } from '../../components/ui/SelectBox';
 import { timeAgo } from '../../lib/time-ago';
 
 /** Icon and tint per kind. Full class strings: Tailwind cannot see built ones. */
@@ -55,6 +56,7 @@ export function NotificationItem({
   compact = false,
   onMarkRead,
   marking = false,
+  select,
 }: {
   n: AppNotification;
   onOpen: (n: AppNotification) => void;
@@ -63,57 +65,79 @@ export function NotificationItem({
    *  Other notifications are read by opening them, or by "mark all as read". */
   onMarkRead?: (n: AppNotification) => void;
   marking?: boolean;
+  /** While choosing (Plan BW): the tick takes the icon's place on a row that can be chosen, and the row is
+   *  ticked, not opened. `open` is false for a row nothing can be done to this way. */
+  select?: { open: boolean; checked: boolean; onToggle: () => void };
 }) {
   const asks = n.requiresAck;
   const needsAck = asks && !n.read;
   const when = timeAgo(n.createdAt);
+  const content = (
+    <>
+      {select?.open ? (
+        <span className="grid h-9 w-9 shrink-0 place-items-center">
+          <SelectBox compact checked={select.checked} onChange={select.onToggle} label={`Chọn thông báo: ${n.title}`} />
+        </span>
+      ) : (
+        <NotificationIcon kind={n.kind} />
+      )}
+      <span className="min-w-0 flex-1">
+        <span className={`block text-sm ${n.read ? 'font-medium text-slate-700 dark:text-slate-200' : 'font-bold text-slate-800 dark:text-white'}`}>
+          {needsAck && (
+            <span className="mr-1.5 inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 align-[1px] text-xs font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+              Cần xác nhận
+            </span>
+          )}
+          {n.title}
+        </span>
+        {n.body && (
+          <span className={`mt-0.5 block whitespace-pre-line text-slate-600 dark:text-slate-300 ${compact ? 'line-clamp-2 text-xs' : 'text-sm'}`}>
+            {n.body}
+          </span>
+        )}
+        {(compact || (asks && n.read) || (select && needsAck)) && (
+          <span className="mt-1 flex flex-wrap items-center gap-x-3 text-xs font-medium text-slate-500 dark:text-slate-400">
+            {compact && <span>{when}</span>}
+            {asks && n.read && (
+              <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
+                <BadgeCheck size={13} aria-hidden />
+                Đã xác nhận{n.readAt ? ` ${timeAgo(n.readAt).toLowerCase()}` : ''}
+              </span>
+            )}
+            {/* In the bell the text is cut to two lines: confirming happens on the page, after the whole of it. */}
+            {needsAck && compact && <span className="font-semibold text-amber-700 dark:text-amber-300">Mở để đọc và xác nhận</span>}
+            {needsAck && select && <span className="font-semibold text-slate-600 dark:text-slate-300">Đọc hết rồi xác nhận riêng, không chọn cùng</span>}
+          </span>
+        )}
+      </span>
+      {/* On the page, as drawn (Plan BF): when, at the right, then the unread dot. */}
+      {!compact && <span className="shrink-0 whitespace-nowrap pt-0.5 text-xs text-slate-600 dark:text-slate-400">{when}</span>}
+      <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.read ? '' : 'bg-brand-500'}`}>{!n.read && <span className="sr-only">Chưa đọc</span>}</span>
+    </>
+  );
   return (
     <div
       data-testid="notification"
       data-read={n.read ? '1' : '0'}
       className={`group flex flex-col gap-2 transition-colors ${compact ? 'rounded-xl px-3 py-3' : 'px-3.5 py-3 sm:px-5 sm:py-3.5'} ${
-        n.read ? 'hover:bg-slate-50 dark:hover:bg-navy-700/40' : compact ? 'bg-brand-50/70 dark:bg-brand-500/10' : 'bg-brand-50 dark:bg-brand-500/10'
+        select?.checked ? 'bg-brand-100/60 dark:bg-brand-500/15' : n.read ? 'hover:bg-slate-50 dark:hover:bg-navy-700/40' : compact ? 'bg-brand-50/70 dark:bg-brand-500/10' : 'bg-brand-50 dark:bg-brand-500/10'
       }`}
     >
-      <button
-        onClick={() => onOpen(n)}
-        className="flex min-w-0 flex-1 items-start gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
-      >
-        <NotificationIcon kind={n.kind} />
-        <span className="min-w-0 flex-1">
-          <span className={`block text-sm ${n.read ? 'font-medium text-slate-700 dark:text-slate-200' : 'font-bold text-slate-800 dark:text-white'}`}>
-            {needsAck && (
-              <span className="mr-1.5 inline-block whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 align-[1px] text-xs font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
-                Cần xác nhận
-              </span>
-            )}
-            {n.title}
-          </span>
-          {n.body && (
-            <span className={`mt-0.5 block whitespace-pre-line text-slate-600 dark:text-slate-300 ${compact ? 'line-clamp-2 text-xs' : 'text-sm'}`}>
-              {n.body}
-            </span>
-          )}
-          {(compact || (asks && n.read)) && (
-            <span className="mt-1 flex flex-wrap items-center gap-x-3 text-xs font-medium text-slate-500 dark:text-slate-400">
-              {compact && <span>{when}</span>}
-              {asks && n.read && (
-                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
-                  <BadgeCheck size={13} aria-hidden />
-                  Đã xác nhận{n.readAt ? ` ${timeAgo(n.readAt).toLowerCase()}` : ''}
-                </span>
-              )}
-              {/* In the bell the text is cut to two lines: confirming happens on the page, after the whole of it. */}
-              {needsAck && compact && <span className="font-semibold text-amber-700 dark:text-amber-300">Mở để đọc và xác nhận</span>}
-            </span>
-          )}
-        </span>
-        {/* On the page, as drawn (Plan BF): when, at the right, then the unread dot. */}
-        {!compact && <span className="shrink-0 whitespace-nowrap pt-0.5 text-xs text-slate-600 dark:text-slate-400">{when}</span>}
-        <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.read ? '' : 'bg-brand-500'}`}>{!n.read && <span className="sr-only">Chưa đọc</span>}</span>
-      </button>
+      {select ? (
+        // While choosing the tick is the one control (a button holding a checkbox is not valid); the row still takes a click.
+        <div onClick={select.open ? select.onToggle : undefined} className={`flex min-w-0 flex-1 items-start gap-3 text-left ${select.open ? 'cursor-pointer' : ''}`}>
+          {content}
+        </div>
+      ) : (
+        <button
+          onClick={() => onOpen(n)}
+          className="flex min-w-0 flex-1 items-start gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
+        >
+          {content}
+        </button>
+      )}
       {/* Under the whole text, never beside the title: read first, then confirm. Past the icon, aligned with the text. */}
-      {needsAck && !compact && onMarkRead && (
+      {needsAck && !compact && onMarkRead && !select && (
         <div className="pl-12">
           <button
             type="button"

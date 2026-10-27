@@ -18,8 +18,10 @@ Add to the top. Include the date and the reasoning, not just the outcome.
   picture's place; no floating bar, none at a dialog's foot. Done for the khoản's dialog first (the user's word);
   done 28/10/2026 also for Cài đặt → Thành viên and for Duyệt "Cần xử lý" (Duyệt N khoản, Từ chối N khoản, Đã hoàn N khoản, one kind
   at a time, one question for the whole choice, each khoản through the same server rules as one); confirming shares is not chosen
-  in bulk there, it is done person by person in the khoản's own Chọn. Thông báo, Bài viết, Ban, Sự kiện, Gen & bàn giao and
-  Gửi mail wait for the user's word one by one.
+  in bulk there, it is done person by person in the khoản's own Chọn. Also done the same day, as the user asked to finish the plan: Thông báo
+  ("Đánh dấu đã đọc N"; an announcement asking for confirmation is never chosen) and Bài viết (Gỡ N bài xuống nháp, which also ends a
+  schedule, Chuyển N bài sang a category, Xoá N bài, in the ⋯). Left out on purpose, as Plan BN proposed: Gửi mail and Thu/Chi (later), and
+  the member pickers of forms (Ban, Sự kiện, Gen & bàn giao), which choose a value for a form, not rows to act on.
 
 ## 2026-10-27: Taking a confirmation back needs a reason, and the khoản's history is whole (Plan BV)
 

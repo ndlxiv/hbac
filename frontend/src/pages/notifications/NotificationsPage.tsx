@@ -1,10 +1,12 @@
 import { friendlyError } from '@hbac/contract';
 import { Check, Loader2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useSelection } from '../../hooks/use-selection';
+import { allIn, someIn } from '../../lib/selection';
 import {
   useAppData, useMarkNotificationsRead, useNotificationFeed, usePendingCounts,
 } from '../../services/queries';
@@ -12,6 +14,8 @@ import { SchedulesPanel } from '../settings/SchedulesPanel';
 import { AnnouncementsPanel } from './AnnouncementsPanel';
 import { NotificationItem } from './NotificationItem';
 import { useOpenNotification } from './use-open-notification';
+import { SelectionHeader } from '../../components/ui/SelectionHeader';
+import { SelectToggle } from '../../components/ui/SelectToggle';
 import { Spinner } from '../../components/ui/Spinner';
 import * as ui from '../../components/ui/styles';
 import { Tabs, type TabItem } from '../../components/ui/Tabs';
@@ -65,8 +69,15 @@ function InboxList() {
   const handleAuthError = useAuthGuard();
   const openNotification = useOpenNotification();
   const [markBusy, setMarkBusy] = useState<number | null>(null);
+  // Chọn (Plan BW): the unread ones that are read by marking them (an announcement asking to be confirmed is not).
+  const selection = useSelection<number>();
 
   const items = feed.data?.pages.flatMap((p) => p.items) ?? [];
+  const markable = items.filter((n) => !n.read && !n.requiresAck).map((n) => n.id);
+  const markableKey = markable.join(',');
+  useEffect(() => {
+    selection.keepOnly(markableKey ? markableKey.split(',').map(Number) : []);
+  }, [markableKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const unread = counts?.unreadNotifications ?? feed.data?.pages[0]?.unread ?? 0;
 
   const markOne = async (id: number) => {
@@ -90,8 +101,32 @@ function InboxList() {
     }
   };
 
+  const markChosen = async () => {
+    try {
+      await markRead.mutateAsync([...selection.selected]);
+      selection.exit();
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+
   return (
-    <section aria-label="Hộp thư" className={`${ui.card} !p-0 overflow-hidden`}>
+    <section aria-label="Hộp thư" className={`${ui.card} !p-0 overflow-clip`}>
+      {selection.active ? (
+        <SelectionHeader
+          className="border-b border-slate-100 px-3 py-2 sm:px-4 dark:border-navy-700"
+          count={selection.count}
+          noun="thông báo"
+          total={markable.length}
+          checked={allIn(selection.selected, markable)}
+          some={someIn(selection.selected, markable)}
+          onToggleAll={() => selection.toggleEvery(markable)}
+          busy={markRead.isPending}
+          hint="Chọn thông báo chưa đọc"
+          onCancel={selection.exit}
+          primary={{ label: `Đánh dấu đã đọc ${selection.count}`, short: 'Đã đọc', icon: Check, onClick: () => void markChosen() }}
+        />
+      ) : (
       <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3.5 py-2 sm:px-5 sm:py-2.5 dark:border-navy-700">
         <label className="flex cursor-pointer items-center gap-2 py-1.5 text-sm text-slate-600 dark:text-slate-300">
           <input
@@ -101,6 +136,8 @@ function InboxList() {
           />
           <span className="font-semibold">Chỉ chưa đọc{unread > 0 && ` (${unread})`}</span>
         </label>
+        <div className="flex items-center gap-1">
+        {markable.length > 0 && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều thông báo để đánh dấu đã đọc" />}
         <button
           onClick={() => void markAll()}
           disabled={unread === 0 || markRead.isPending}
@@ -108,7 +145,9 @@ function InboxList() {
         >
           <Check size={15} aria-hidden className="hidden sm:block" /> <span className="sm:hidden">Đọc hết</span><span className="hidden sm:inline">Đánh dấu đã đọc tất cả</span>
         </button>
+        </div>
       </div>
+      )}
 
       {feed.isPending && <Spinner />}
       {!feed.isPending && items.length === 0 && (
@@ -125,6 +164,7 @@ function InboxList() {
             onOpen={openNotification}
             onMarkRead={(x) => void markOne(x.id)}
             marking={markBusy === n.id}
+            select={selection.active ? { open: markable.includes(n.id), checked: selection.has(n.id), onToggle: () => selection.toggle(n.id) } : undefined}
           />
         ))}
       </div>

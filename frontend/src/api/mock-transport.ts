@@ -146,6 +146,12 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
     hasMore: false,
   },
   listAnnouncements: [],
+  listAllPosts: [
+    { id: 1, slug: 'bai-1', title: 'Tuyển thành viên khoá mới', excerpt: 'Tóm tắt', body: 'Nội dung', coverUrl: null, category: 'tin-tuc', publishedAt: '2026-10-21T09:00:00+07:00', authorName: 'Nguyễn Văn An', status: 'PUBLISHED' },
+    { id: 2, slug: 'bai-2', title: 'Thông báo lịch sinh hoạt', excerpt: 'Tóm tắt', body: 'Nội dung', coverUrl: null, category: 'thong-bao', publishedAt: '2026-10-22T09:00:00+07:00', authorName: 'Nguyễn Văn An', status: 'PUBLISHED' },
+    { id: 3, slug: 'bai-3', title: 'Kế hoạch sự kiện tháng 11', excerpt: 'Tóm tắt', body: 'Nội dung', coverUrl: null, category: 'su-kien', publishedAt: '2026-10-23T09:00:00+07:00', authorName: 'Nguyễn Văn An', status: 'DRAFT' },
+    { id: 4, slug: 'bai-4', title: 'Bản nháp chưa đặt tên', excerpt: 'Tóm tắt', body: 'Nội dung', coverUrl: null, category: 'tin-tuc', publishedAt: '2026-10-24T09:00:00+07:00', authorName: 'Nguyễn Văn An', status: 'DRAFT', scheduledAt: '2026-11-01T08:00:00+07:00' },
+  ],
   getAnnouncementReceipts: { announcementId: 1, read: [], unread: [] },
   emailAnnouncement: { sent: 0, failed: 0, pending: 0, stopped: null },
   listTasks: {

@@ -81,7 +81,7 @@
 ---
 
 
-# Plan BW: Thiết kế lại hộp khoản và chế độ Chọn theo kiểu Claude (ĐÃ DUYỆT 28/10/2026; XONG: hộp khoản, Cài đặt Thành viên và Duyệt Cần xử lý trên thanh Chọn mới, `SelectionBar` cũ đã xoá; CHƯA làm, chờ anh gật từng cái: Thông báo, Bài viết, Ban, Sự kiện, Gen & bàn giao, Gửi mail)
+# Plan BW: Thiết kế lại hộp khoản và chế độ Chọn theo kiểu Claude (ĐÃ DUYỆT 28/10/2026; XONG 28/10/2026: hộp khoản, Cài đặt Thành viên, Duyệt Cần xử lý, Thông báo (Đánh dấu đã đọc N) và Bài viết (Gỡ xuống nháp, Chuyển mục, Xoá) trên thanh Chọn mới, `SelectionBar` cũ đã xoá; KHÔNG làm theo đúng đề xuất của Plan BN: Gửi mail và Thu/Chi "để sau", chọn thành viên trong biểu mẫu (Ban, Sự kiện, Gen) không phải thao tác nhiều dòng)
 
 **Anh đã chốt (28/10/2026):** (1) mỗi dòng đang chờ có một nút "Xác nhận" nhạt; (2) bố cục theo hộp BKO: tiêu đề màu nhấn bên trái, nút đóng tròn,
 cột phải có tab gạch chân (Thông tin, Lịch sử, Minh chứng), việc theo quy trình ở chân hộp; Sửa và Nhắc nằm trong menu ba chấm; (3) **chỉ làm hộp khoản trước**,
