@@ -110,8 +110,16 @@ export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; row
     setSize,
     listRef: listRef as React.MutableRefObject<never>,
     /** The tallest page seen (a full page's estimate until the first is measured), while there is more than one page: the bar under the list stays put. */
-    minHeight: multi ? tallest || per * rowEstimate : undefined,
+    minHeight: multi && !isPartialLast(win, per) ? tallest || per * rowEstimate : undefined,
   };
+}
+
+/**
+ * The last page when it holds fewer rows than a page. It is left at its own height: holding it at a full
+ * page's height would leave a blank under its rows (staging, Duyệt, page 2 of 20 rows with 3 rows to show).
+ */
+export function isPartialLast(win: { page: number; pages: number; start: number; end: number }, per: number): boolean {
+  return win.page === win.pages && win.end - win.start < per;
 }
 
 /** A list's own height, without the least height it is being held at. */

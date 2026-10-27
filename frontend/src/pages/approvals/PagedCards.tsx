@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { PageBar } from '../../components/ui/PageBar';
-import { usePaged } from '../../hooks/use-paged';
+import { isPartialLast, usePaged } from '../../hooks/use-paged';
 import { useTallest } from '../../hooks/use-tallest';
 import { mostBillsOnAPage, pageGroups, sharesOf, type BillGroup, type ShareRow } from './approval-groups';
 
@@ -29,7 +29,7 @@ export function PagedCards<T>({ items, id, prefix, resetKey, rowEstimate, noun, 
   };
   return (
     <>
-      <div ref={setRef} style={tallest.minHeight ? { minHeight: tallest.minHeight } : undefined}>
+      <div ref={setRef} style={tallest.minHeight && !isPartialLast(paged, paged.per) ? { minHeight: tallest.minHeight } : undefined}>
         {paged.rows.map((item) => (
           <div key={itemKey(item)} className={gap}>
             {children(item)}
@@ -94,7 +94,8 @@ export function PagedShares<T extends ShareRow>({ groups, id, prefix, resetKey, 
     });
   }, [paged.page, unitKey, fonts, paged.rows.length]);
   const foretold = paged.pages > 1 && unit.key === unitKey && unit.row > 0 ? Math.ceil(paged.per * unit.row + mostBillsOnAPage(shares, paged.per) * unit.head) : 0;
-  const minHeight = Math.max(foretold, tallest.minHeight ?? 0) || undefined;
+  // The last page, when it is not full, keeps its own height: no blank under its rows.
+  const minHeight = isPartialLast(paged, paged.per) ? undefined : Math.max(foretold, tallest.minHeight ?? 0) || undefined;
   const setRef = (el: HTMLDivElement | null) => {
     holder.current = el;
     tallest.ref.current = el;
