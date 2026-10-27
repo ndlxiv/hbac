@@ -91,7 +91,7 @@ Yêu cầu 27/10/2026. Thay phần tab của Plan BT. Thu/Chi, quyền `bills.vi
 
 ## Thiết kế
 
-**Hai tab, mỗi dòng một khoản.** Dòng gồm số khoản, tên, chip loại, người ứng, ngày, huy hiệu trạng thái và một câu nói việc của bạn. Bấm dòng mở hộp. Có tìm không dấu và phân trang. Chấm đỏ ở menu đếm số khoản (khoảng 15), không đếm số người (422).
+**Hai tab, mỗi dòng một khoản.** Dòng gồm số khoản, tên, chip loại, người ứng, ngày, huy hiệu trạng thái và một câu nói việc của bạn. Bấm dòng mở hộp. Có tìm không dấu và phân trang. Menu Duyệt chỉ có **một chấm đỏ ở góc trên của biểu tượng**, không hiện số, ở cả thanh bên mở rộng, thu gọn và thanh dưới trên điện thoại; chấm hiện khi tab Cần xử lý còn khoản (đúng điều kiện, không đếm). Số chi tiết nằm ở màn bên trong: tab Cần xử lý kèm số khoản.
 - **Cần xử lý:** khoản chờ bạn duyệt; khoản có phần chờ bạn xác nhận (bạn là người ứng); khoản của quỹ chờ bạn hoàn tiền.
 - **Đã xử lý:** khoản bạn đã duyệt, từ chối, xác nhận hoặc hoàn tiền, mới nhất trước. Huy hiệu là trạng thái hiện tại của khoản. Có chip lọc, tìm, phân trang phía máy chủ.
 
@@ -145,7 +145,7 @@ Yêu cầu 27/10/2026. Thay phần tab của Plan BT. Thu/Chi, quyền `bills.vi
 1. "Chưa thu" sang Thu/Chi: danh sách thành "Khoản của tôi" gồm khoản bạn tạo hoặc bạn ứng, thêm chip "Còn người chưa thanh toán".
 2. "Khoản người khác" sang Thu/Chi, lựa chọn "Của tôi | Toàn CLB" chỉ hiện cho người có `bills.viewAll`, chỉ để xem.
 3. Đã xử lý của người duyệt chỉ gồm khoản họ đã duyệt (từ migration, cộng phần điền bù); khoản cũ không rõ người duyệt thì không vào.
-4. Chấm đỏ đếm khoản.
+4. Menu Duyệt chỉ có chấm đỏ ở góc trên biểu tượng, không số (chỉ Duyệt; các mục menu khác giữ như hiện nay, anh muốn đổi cả menu thì nói).
 
 # Plan BT: Màn Duyệt gọn còn 2 tab, danh sách khoản ở màn Thu/Chi (ĐÃ LÀM, CHỜ THỬ TRÊN STAGING)
 
