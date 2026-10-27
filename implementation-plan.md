@@ -81,12 +81,12 @@
 ---
 
 
-# Plan BW: Thiết kế lại hộp khoản và chế độ Chọn theo kiểu Claude (ĐÃ DUYỆT 28/10/2026; hộp khoản XONG và đã thử trên staging 28/10/2026, Chọn ở các danh sách khác CHƯA làm)
+# Plan BW: Thiết kế lại hộp khoản và chế độ Chọn theo kiểu Claude (ĐÃ DUYỆT 28/10/2026; XONG: hộp khoản, Cài đặt Thành viên và Duyệt Cần xử lý trên thanh Chọn mới, `SelectionBar` cũ đã xoá; CHƯA làm, chờ anh gật từng cái: Thông báo, Bài viết, Ban, Sự kiện, Gen & bàn giao, Gửi mail)
 
 **Anh đã chốt (28/10/2026):** (1) mỗi dòng đang chờ có một nút "Xác nhận" nhạt; (2) bố cục theo hộp BKO: tiêu đề màu nhấn bên trái, nút đóng tròn,
 cột phải có tab gạch chân (Thông tin, Lịch sử, Minh chứng), việc theo quy trình ở chân hộp; Sửa và Nhắc nằm trong menu ba chấm; (3) **chỉ làm hộp khoản trước**,
 các danh sách Chọn khác của Plan BN làm sau. Mục tiêu: xong thì đẩy staging và thử đến khi không còn lỗi. Thanh Chọn mới là `SelectionHeader`
-(thanh ở đầu danh sách), `SelectionBar` cũ còn dùng ở Cài đặt, Thành viên cho tới khi chuyển.
+(thanh ở đầu danh sách), `SelectionBar` cũ đã xoá (28/10/2026); Cài đặt, Thành viên và Duyệt (Cần xử lý: Duyệt N khoản, Từ chối N khoản, Đã hoàn N khoản, mỗi lần một loại) dùng `SelectionHeader`; xác nhận phần tiền không chọn nhiều ở Duyệt, làm từng người trong hộp khoản.
 
 Yêu cầu 27/10/2026: hộp khoản "xấu", phần chọn nhiều người "kém UI/UX"; chụp lại, phân tích có đạt chuẩn
 designer và tối ưu cho người dùng chưa, tham khảo UI/UX của Claude. Thêm: nút Sửa và Nhắc người chưa trả đưa

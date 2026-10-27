@@ -1,4 +1,4 @@
-import { MoreHorizontal, type LucideIcon } from 'lucide-react';
+import { ChevronDown, MoreHorizontal, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import * as ui from './styles';
 
@@ -20,7 +20,7 @@ export interface MoreMenuItem {
  * button, so a confirmation opened from the menu returns there too. Esc closes the
  * menu only, never the dialog it sits in.
  */
-export function MoreMenu({ items, label = 'Thêm thao tác' }: { items: MoreMenuItem[]; label?: string }) {
+export function MoreMenu({ items, label = 'Thêm thao tác', triggerLabel }: { items: MoreMenuItem[]; label?: string; /** A word on the button instead of the three dots, for a menu that is the main way to act ("Thao tác"). */ triggerLabel?: string }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -76,9 +76,9 @@ export function MoreMenu({ items, label = 'Thêm thao tác' }: { items: MoreMenu
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`${ui.iconButton} h-10 w-10`}
+        className={triggerLabel ? ui.button.secondarySm : `${ui.iconButton} h-10 w-10`}
       >
-        <MoreHorizontal size={18} />
+        {triggerLabel ? <>{triggerLabel} <ChevronDown size={16} aria-hidden /></> : <MoreHorizontal size={18} />}
       </button>
       {open && (
         <div ref={menu} role="menu" aria-label={label} onKeyDown={move} className={`${ui.popover} absolute right-0 top-full z-20 mt-1 w-64`}>

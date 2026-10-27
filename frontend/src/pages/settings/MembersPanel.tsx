@@ -9,7 +9,7 @@ import { getApi } from '../../api';
 import { Avatar } from '../../components/ui/Avatar';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { PageBar } from '../../components/ui/PageBar';
-import { SelectBox } from '../../components/ui/SelectBox';
+import { SelectAvatar } from '../../components/ui/SelectAvatar';
 import { SelectToggle } from '../../components/ui/SelectToggle';
 import { GenChip } from '../../components/ui/MemberBadges';
 import * as ui from '../../components/ui/styles';
@@ -286,7 +286,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
     <SettingsCard label="Danh sách thành viên">
       {/* The section's own buttons beside its title (as drawn, Plan BF). */}
       <SettingsActions>
-        <SelectToggle active={selection.active} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều thành viên" />
+        {!selection.active && <SelectToggle active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều thành viên" />}
         <button type="button" onClick={() => setImporting(true)} className={ui.button.secondarySm} data-testid="import-open">
           <Upload size={16} aria-hidden /> <span className="hidden sm:inline">Nhập từ CSV</span>
           <span className="sr-only sm:hidden">Nhập từ CSV</span>
@@ -411,11 +411,12 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
         </div>
       </div>
 
-      {/* What is selected, and what can be done to it: a light brand bar under the head (as drawn). */}
-      {selection.active && selected.size > 0 && (
+      {/* Choosing (Plan BW): the bar sticks to the head of the list; what can be done to the chosen is in its menu. */}
+      {selection.active && (
         <MemberBulkBar
           selected={selectedMembers}
           onClear={selection.clear}
+          onExit={selection.exit}
           all={{ total: rows.length, checked: allShown, some: someShown, onToggle: toggleShown }}
           note={hiddenSelected > 0 ? `${hiddenSelected} người đã chọn đang bị bộ lọc ẩn.` : undefined}
         />
@@ -427,11 +428,6 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
         <table className="w-full text-left text-sm">
           <thead className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
             <tr>
-              {selection.active && (
-                <th className="w-12 py-1 pl-2 pr-1">
-                  <SelectBox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />
-                </th>
-              )}
               {sortHeader('name', 'Thành viên')}
               {sortHeader('roles', 'Vai trò')}
               <th className="px-3 py-3 font-bold">Ban</th>
@@ -448,14 +444,11 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
                 onClick={selection.active ? () => toggle(m.memberId) : undefined}
                 className={`border-t border-slate-100 dark:border-navy-700 ${selection.active ? 'cursor-pointer' : ''} ${selected.has(m.memberId) ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}
               >
-                {selection.active && (
-                  <td className="py-1 pl-2 pr-1">
-                    <SelectBox checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} label={`Chọn ${m.fullName}`} />
-                  </td>
-                )}
                 <td className="px-3 py-3">
                   <span className="flex items-center gap-3">
-                    <Avatar name={m.fullName} url={m.avatarUrl} className="h-8 w-8 text-xs" />
+                    <SelectAvatar selecting={selection.active} canSelect checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} label={`Chọn ${m.fullName}`}>
+                      <Avatar name={m.fullName} url={m.avatarUrl} className="h-8 w-8 text-xs" />
+                    </SelectAvatar>
                     <span className="min-w-0">
                       <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">{m.fullName}</span>
                       {m.email && <span className="block truncate text-[13px] text-slate-500 dark:text-slate-400">{m.email}</span>}
@@ -473,7 +466,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
             ))}
             {rows.length === 0 && (
               <tr className="border-t border-slate-100 dark:border-navy-700">
-                <td colSpan={selection.active ? 7 : 6} className="px-3 py-8 text-center text-slate-500 dark:text-slate-400">{empty}</td>
+                <td colSpan={6} className="px-3 py-8 text-center text-slate-500 dark:text-slate-400">{empty}</td>
               </tr>
             )}
           </tbody>
@@ -482,13 +475,6 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
 
       {/* Below xl: one row per member, in the same card. */}
       <div className="xl:hidden">
-        {/* Choosing everyone shown is offered once choosing has begun; the order lives with the filters. */}
-        {rows.length > 0 && selection.active && (
-          <div className="flex min-h-11 items-center gap-1 px-2 text-sm font-medium text-slate-600 sm:px-3 dark:text-slate-300">
-            <SelectBox checked={allShown} some={someShown} onChange={toggleShown} label="Chọn tất cả người đang hiện" />
-            Chọn tất cả {rows.length} người đang hiện
-          </div>
-        )}
         <ul ref={wideTable ? undefined : paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined}>
           {shown.map((m) => (
             <li
@@ -497,12 +483,9 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
               onClick={selection.active ? () => toggle(m.memberId) : undefined}
               className={`flex items-start gap-2 border-t border-slate-100 py-3 pl-3 pr-2 sm:pl-4 dark:border-navy-700 ${selection.active ? 'cursor-pointer' : ''} ${selected.has(m.memberId) ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}
             >
-              {selection.active && (
-                <span className="-my-1.5">
-                  <SelectBox checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} label={`Chọn ${m.fullName}`} />
-                </span>
-              )}
-              <Avatar name={m.fullName} url={m.avatarUrl} className="mt-0.5 h-9 w-9 text-sm" />
+              <SelectAvatar selecting={selection.active} canSelect checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} label={`Chọn ${m.fullName}`}>
+                <Avatar name={m.fullName} url={m.avatarUrl} className="h-9 w-9 text-sm" />
+              </SelectAvatar>
               {/* Three short lines at most: name and gen, email, then state, Ban and roles together. */}
               <div className="min-w-0 flex-1">
                 <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">

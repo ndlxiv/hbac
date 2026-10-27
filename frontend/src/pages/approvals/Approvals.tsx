@@ -1,19 +1,26 @@
 import type { ApprovalDone, MyApprovalRow, MyApprovalsQuery } from '@hbac/contract';
-import { HandCoins, Search, Users } from 'lucide-react';
+import { Check, HandCoins, Search, ThumbsUp, Users, XCircle } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { PageBar } from '../../components/ui/PageBar';
+import { SelectBox } from '../../components/ui/SelectBox';
+import { SelectionHeader } from '../../components/ui/SelectionHeader';
+import { SelectToggle } from '../../components/ui/SelectToggle';
 import * as ui from '../../components/ui/styles';
 import { Tabs, type TabItem } from '../../components/ui/Tabs';
 import { usePaged } from '../../hooks/use-paged';
+import { useSelection } from '../../hooks/use-selection';
 import { dayVN } from '../../lib/format';
+import { allIn, lockedKind, pickable, someIn } from '../../lib/selection';
 import { paths } from '../../routes/paths';
 import { useMyApprovals } from '../../services/queries';
 import { KIND_LABEL, stageBadge } from '../bills/bill-stage';
 import { BillDetailModal } from '../bills/BillDetailModal';
+import { bulkKind, bulkWhy } from './approval-bulk';
 import { DONE_CHIPS, rowSentence } from './approval-rows';
 import { isApprovalTab, legacyTabTarget, type ApprovalTab } from './approval-tabs';
+import { useBulkApprovals } from './use-bulk-approvals';
 
 /**
  * Duyệt (Plan BV): two tabs, one row per khoản. "Cần xử lý" is what waits on the viewer (approve a new
@@ -33,6 +40,9 @@ export function Approvals() {
   const chip = tab === 'done' && isDoneChip(askedChip) ? askedChip : undefined;
   const q = params.get('q') ?? '';
   const [openId, setOpenId] = useState<number | null>(() => Number(params.get('bill')) || null);
+  // Chọn (Plan BW): several khoản of the first tab at once, all of one kind.
+  const selection = useSelection<number>();
+  const bulk = useBulkApprovals();
 
   // A link from a notification carries ?bill=12: open that khoản (again if the address changes).
   useEffect(() => {
@@ -57,6 +67,7 @@ export function Approvals() {
     const next = new URLSearchParams(params);
     next.set('tab', k);
     for (const key of ['bill', 'chip', 'q', 'page']) next.delete(key);
+    selection.exit();
     setParams(next, { replace: true });
   };
   const closeBill = () => {
@@ -75,6 +86,11 @@ export function Approvals() {
   useEffect(() => {
     if (list.data) setTotal(list.data.total);
   }, [list.data]);
+  // A khoản that left the page (acted on, or another page) is no longer chosen.
+  const choosableKey = (list.data?.rows ?? []).filter((r) => bulkKind(r) !== null).map((r) => r.billId).join(',');
+  useEffect(() => {
+    selection.keepOnly(choosableKey ? choosableKey.split(',').map(Number) : []);
+  }, [choosableKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The old links to what waits on others lead to Thu/Chi, with the filter they were about.
   if (legacy && 'bills' in legacy) {
@@ -94,13 +110,43 @@ export function Approvals() {
   const all = list.data?.all ?? 0;
   const now = Date.now();
   const filtered = Boolean(chip) || q.trim() !== '';
+  const choosable = rows.filter((r) => bulkKind(r) !== null);
+  const lock = lockedKind(selection.selected, rows, (r) => r.billId, bulkKind);
+  const firstKind = choosable[0] ? bulkKind(choosable[0]) : null;
+  const sameKindIds = choosable.filter((r) => bulkKind(r) === (lock ?? firstKind)).map((r) => r.billId);
+  const chosen = rows.filter((r) => selection.has(r.billId));
+  const runChosen = async (job: (picked: MyApprovalRow[]) => Promise<boolean>) => {
+    if (await job(chosen)) selection.exit();
+  };
 
   return (
     <div className={`${ui.page.manage} ${ui.stack}`} data-testid="approvals-page">
       <Tabs label="Mục duyệt" items={tabs} value={tab} onChange={pick} />
 
-      <div className={`${ui.card} !p-0 overflow-hidden`}>
+      <div className={`${ui.card} !p-0 overflow-clip`}>
         {/* The kinds of work done and the search in the list's head, as every list on the screens (Plan BD). */}
+        {selection.active ? (
+          <SelectionHeader
+            className="border-b border-slate-100 px-3 py-2 sm:px-4 dark:border-navy-700"
+            count={selection.count}
+            noun="khoản"
+            total={sameKindIds.length}
+            checked={allIn(selection.selected, sameKindIds)}
+            some={someIn(selection.selected, sameKindIds)}
+            onToggleAll={() => selection.toggleEvery(sameKindIds)}
+            busy={bulk.busy}
+            hint="Chọn khoản cần xử lý"
+            onCancel={selection.exit}
+            primary={
+              lock === 'approve'
+                ? { label: `Duyệt ${selection.count} khoản`, short: 'Duyệt', icon: ThumbsUp, onClick: () => void runChosen(bulk.approveMany) }
+                : lock === 'refund'
+                  ? { label: `Đã hoàn ${selection.count} khoản`, short: 'Đã hoàn', icon: Check, onClick: () => void runChosen(bulk.payBackMany) }
+                  : undefined
+            }
+            more={lock === 'approve' ? [{ label: `Từ chối ${selection.count} khoản`, icon: XCircle, danger: true, onClick: () => void runChosen(bulk.rejectMany) }] : []}
+          />
+        ) : (
         <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
           {tab === 'done' && (
             <FilterPills
@@ -113,11 +159,15 @@ export function Approvals() {
               ]}
             />
           )}
-          <div className="relative lg:ml-auto lg:w-72">
-            <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-            <input value={q} onChange={(e) => setParam('q', e.target.value)} placeholder="Tìm theo tên, số khoản…" aria-label={tab === 'todo' ? 'Tìm trong các khoản cần xử lý' : 'Tìm trong các khoản đã xử lý'} className={`${ui.field} pl-9`} />
+          <div className="flex items-center gap-2 lg:ml-auto">
+            <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">
+              <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+              <input value={q} onChange={(e) => setParam('q', e.target.value)} placeholder="Tìm theo tên, số khoản…" aria-label={tab === 'todo' ? 'Tìm trong các khoản cần xử lý' : 'Tìm trong các khoản đã xử lý'} className={`${ui.field} pl-9`} />
+            </div>
+            {tab === 'todo' && choosable.length > 0 && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều khoản để xử lý cùng lúc" />}
           </div>
         </div>
+        )}
 
         {list.isPending ? (
           <div className="space-y-2 p-4" aria-busy="true">
@@ -130,7 +180,13 @@ export function Approvals() {
         ) : (
           <ul ref={paged.listRef as React.Ref<HTMLUListElement>} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} data-testid={`approvals-${tab}`}>
             {rows.map((r) => (
-              <ApprovalRow key={`${r.what}-${r.billId}`} row={r} now={now} onOpen={() => setOpenId(r.billId)} />
+              <ApprovalRow
+                key={`${r.what}-${r.billId}`}
+                row={r}
+                now={now}
+                onOpen={() => setOpenId(r.billId)}
+                select={selection.active ? { open: pickable(lock ?? firstKind, bulkKind(r)), checked: selection.has(r.billId), why: bulkWhy(r, lock ?? firstKind), onToggle: () => selection.toggle(r.billId) } : undefined}
+              />
             ))}
           </ul>
         )}
@@ -143,19 +199,22 @@ export function Approvals() {
 }
 
 /** One khoản: what it was, where it stands, and in one sentence what the viewer has to do about it or did. */
-function ApprovalRow({ row: r, now, onOpen }: { row: MyApprovalRow; now: number; onOpen: () => void }) {
+function ApprovalRow({ row: r, now, onOpen, select }: { row: MyApprovalRow; now: number; onOpen: () => void; select?: { open: boolean; checked: boolean; why: string; onToggle: () => void } }) {
   const st = stageBadge(r.kind, r.status);
   const fund = r.kind === 'reimburse';
+  // While choosing, a row is ticked, not opened; one that cannot be chosen now has no tick and says why (never faded: its words must stay readable).
+  const act = select ? (select.open ? select.onToggle : undefined) : onOpen;
   return (
     <li className="border-t border-slate-100 first:border-t-0 dark:border-navy-700">
       <div
-        role="button"
-        tabIndex={0}
-        onClick={onOpen}
-        onKeyDown={(e) => e.key === 'Enter' && onOpen()}
-        className={`cursor-pointer px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 sm:px-5 dark:hover:bg-navy-700/40 dark:focus-visible:ring-brand-400`}
+        // While choosing the tick is the one control (a button holding a checkbox is not valid); the row still takes a click.
+        {...(select ? {} : { role: 'button', tabIndex: 0, onKeyDown: (e: React.KeyboardEvent) => e.key === 'Enter' && (e.preventDefault(), onOpen()) })}
+        onClick={act}
+        className={`${select && !select.open ? 'cursor-not-allowed' : 'cursor-pointer'} ${select?.checked ? 'bg-brand-50 dark:bg-brand-500/10' : ''} flex items-start gap-3 px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 sm:px-5 dark:hover:bg-navy-700/40 dark:focus-visible:ring-brand-400`}
         data-testid="approval-row"
       >
+        {select && (select.open ? <SelectBox compact checked={select.checked} onChange={select.onToggle} label={`Chọn khoản #${r.billId}`} /> : <span className="w-10 shrink-0" aria-hidden />)}
+        <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">#{r.billId}: {r.description}</p>
@@ -169,7 +228,8 @@ function ApprovalRow({ row: r, now, onOpen }: { row: MyApprovalRow; now: number;
           </div>
           <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${st.cls}`}>{st.label}</span>
         </div>
-        <p className="mt-1.5 text-sm font-medium text-brand-700 dark:text-brand-300">{rowSentence(r, now)}</p>
+        <p className={`mt-1.5 text-sm font-medium ${select && !select.open ? 'text-slate-500 dark:text-slate-400' : 'text-brand-700 dark:text-brand-300'}`}>{select && !select.open ? select.why : rowSentence(r, now)}</p>
+        </div>
       </div>
     </li>
   );

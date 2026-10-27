@@ -1,7 +1,8 @@
 import { friendlyError, type Member } from '@hbac/contract';
 import { CheckCircle, GraduationCap, Loader2, Lock, Mail, ShieldCheck, Tag, Tags, UserMinus, Users } from 'lucide-react';
 import { useState } from 'react';
-import { BAR_ON_PAGE, SelectionBar, type BarAction } from '../../components/ui/SelectionBar';
+import type { MoreMenuItem } from '../../components/ui/MoreMenu';
+import { SelectionHeader } from '../../components/ui/SelectionHeader';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
@@ -32,7 +33,7 @@ const RESET_ROUND = 15;
  * guard, the last administrator), one at a time; a refusal is listed with its
  * reason and never stops the others.
  */
-export function MemberBulkBar({ selected, onClear, all, note }: { selected: Member[]; onClear: () => void; all?: { total: number; checked: boolean; some: boolean; onToggle: () => void }; note?: string }) {
+export function MemberBulkBar({ selected, onClear, onExit, all, note }: { selected: Member[]; onClear: () => void; onExit: () => void; all: { total: number; checked: boolean; some: boolean; onToggle: () => void }; note?: string }) {
   const { member: me, can } = useAuth();
   const admin = useMemberAdmin();
   const confirm = useConfirm();
@@ -161,24 +162,24 @@ export function MemberBulkBar({ selected, onClear, all, note }: { selected: Memb
     await finish();
   };
 
-  const actions: BarAction[] = [
-    { key: 'add-role', icon: ShieldCheck, label: 'Thêm vai trò', onClick: () => setRolePick('add') },
-    { key: 'remove-role', icon: Tags, label: 'Gỡ vai trò', onClick: () => setRolePick('remove') },
+  const actions: MoreMenuItem[] = [
+    { icon: ShieldCheck, label: 'Thêm vai trò', onClick: () => setRolePick('add') },
+    { icon: Tags, label: 'Gỡ vai trò', onClick: () => setRolePick('remove') },
     ...(can('teams.manage')
       ? [
-          { key: 'team', icon: Users, label: 'Chuyển vào ban…', onClick: () => setTeamPick(true) },
-          { key: 'no-team', icon: UserMinus, label: 'Bỏ khỏi ban', onClick: () => void applyTeam(null, '') },
+          { icon: Users, label: 'Chuyển vào ban…', onClick: () => setTeamPick(true) },
+          { icon: UserMinus, label: 'Bỏ khỏi ban', onClick: () => void applyTeam(null, '') },
         ]
       : []),
-    ...(can('members.resetPassword') ? [{ key: 'reset', icon: Mail, label: 'Gửi link đặt lại mật khẩu', onClick: () => void sendResets() }] : []),
-    ...(unlockable.length > 0 ? [{ key: 'unlock', icon: CheckCircle, label: 'Mở khoá', onClick: () => void unlock() }] : []),
-    { key: 'alumni', icon: GraduationCap, label: 'Chuyển thành cựu TV', onClick: () => void makeAlumni(), danger: true },
-    { key: 'lock', icon: Lock, label: 'Khoá', onClick: () => void lock(), danger: true },
+    ...(can('members.resetPassword') ? [{ icon: Mail, label: 'Gửi link đặt lại mật khẩu', onClick: () => void sendResets() }] : []),
+    ...(unlockable.length > 0 ? [{ icon: CheckCircle, label: 'Mở khoá', onClick: () => void unlock() }] : []),
+    { icon: GraduationCap, label: 'Chuyển thành cựu TV', onClick: () => void makeAlumni(), danger: true },
+    { icon: Lock, label: 'Khoá', onClick: () => void lock(), danger: true },
   ];
   return (
     <>
-      {/* The shared bar of Chọn (Plan BN): routine actions as buttons, the ones that take something away in the ⋯ menu. */}
-      <SelectionBar className={BAR_ON_PAGE} count={n} noun="người" actions={actions} onClear={onClear} all={all} busy={busy} note={note} />
+      {/* The bar of Chọn (Plan BW) at the head of the list: no one action is the main one here, so every action is in the "Thao tác" menu, the ones that take something away apart at its foot. */}
+      <SelectionHeader count={n} noun="người" total={all.total} checked={all.checked} some={all.some} onToggleAll={all.onToggle} more={actions} moreLabel="Thao tác" onCancel={onExit} busy={busy} hint="Chọn thành viên" note={note} />
       {teamPick && <TeamPickSheet count={n} onClose={() => setTeamPick(false)} onPick={(id, name) => void applyTeam(id, name)} />}
       {rolePick && <RolePickSheet mode={rolePick} onClose={() => setRolePick(null)} onPick={(id, name) => void applyRole(rolePick, id, name)} count={n} />}
       {run && <RunDialog run={run} onClose={() => { setRun(null); if (run.failures.length === 0) onClear(); }} />}

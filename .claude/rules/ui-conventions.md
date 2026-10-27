@@ -63,8 +63,11 @@ nothing on the 39 member screens afterwards.
   (approve, refuse, mark paid back). A row waiting on someone has at most one light button; its other actions are the row's ⋯.
 - **Choosing several rows is a bar in the list's head** (`SelectionHeader`, Plan BW): it replaces the head in the same
   height and sticks to the top of the scrolling list; the tick takes the picture's place (`SelectAvatar`), so rows do
-  not shift; one action filled, the rest in a ⋯, Huỷ at the end; a row that cannot be ticked is dimmed and says why.
-  Never a bar floating over rows or stacked on a dialog's foot (`bill-modal.test.ts` holds it for the khoản's dialog).
+  not shift; one action filled, the rest in a ⋯, Huỷ at the end; a row that cannot be ticked has no tick and says why, its words never faded (a half-opaque row failed contrast, axe 28/10/2026).
+  Never a bar floating over rows or stacked on a dialog's foot (`bill-modal.test.ts` holds it for the khoản's dialog). A row
+  with no picture (Duyệt) opens a 40 px tick slot only while choosing. The old `SelectionBar` is gone; a list that chooses
+  several rows uses `useSelection` and `SelectionHeader`, and its card clips with `overflow-clip`, since `overflow-hidden` stops `sticky`
+  (`approval-bulk.test.ts` holds both).
 - **A destructive action goes in the ⋯ menu**, never beside a routine one; a disabled button
   says why next to it, or stays enabled and says what is missing when pressed.
 
