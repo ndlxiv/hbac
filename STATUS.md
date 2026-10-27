@@ -167,7 +167,7 @@ minh chứng (`0018`), thống kê hoạt động và loại sự kiện (`0019`
 - **Tài chính**: tạo bill (chờ duyệt nếu không có quyền duyệt), chia tiền không
   lệch, QR chuyển khoản, người ứng tiền xác nhận; bill đã duyệt mà đổi số tiền
   phải duyệt lại; nhắc nợ; thống kê.
-- **Gen và thành viên**: chuyển gen 5 bước, ghi chú bàn giao, danh bạ, hồ sơ và
+- **Gen và thành viên**: chuyển gen 5 bước (ghi chú bàn giao đã bỏ 27/10/2026), danh bạ, hồ sơ và
   lịch sử vai trò. Rời CLB là soft delete (cựu thành viên): mất mọi vai trò, rời
   mọi dự án và task chưa xong, vẫn đăng nhập để trả nợ. Quy trình rời diễn ra
   bên ngoài hệ thống.

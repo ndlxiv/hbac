@@ -761,22 +761,6 @@ export function useMemberProfile(memberId: string | undefined) {
   });
 }
 
-export function useHandoverNotes(roleId: number | null) {
-  return useQuery({
-    queryKey: qk.handoverNotes(roleId ?? 0),
-    queryFn: () => api().getHandoverNotes(roleId as number),
-    enabled: roleId !== null,
-  });
-}
-
-export function useSaveHandoverNote() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (v: { roleId: number; content: string }) => api().saveHandoverNote(v.roleId, v.content),
-    onSuccess: (data) => qc.setQueryData(qk.handoverNotes(data.roleId), data),
-  });
-}
-
 // --- Banks (admin) ---------------------------------------------------------
 
 export function useBanksAdmin() {

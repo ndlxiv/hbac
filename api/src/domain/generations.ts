@@ -1,6 +1,6 @@
 import type {
   Generation, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, Me, MemberProfile, MemberStanding,
-  Ok, RoleHandoverNotes, RoleHistoryEntry,
+  Ok, RoleHistoryEntry,
 } from '@hbac/contract';
 import { vnIso } from '@hbac/contract';
 import { currentGeneration, listGenerations, standingOf, standings } from '../db/generations';
@@ -10,10 +10,9 @@ import { leaveTeamStatements } from '../db/teams';
 import { listRoleSummaries } from '../db/roles';
 import type { Env } from '../env';
 import { kickFromTasks } from '../live/task-push';
-import { badRequest, forbidden, notFound } from '../lib/errors';
+import { badRequest, notFound } from '../lib/errors';
 import { deliver } from './inbox';
 import { checkLeave, evaluateHandover, type HandoverSnapshot, type SnapshotMember } from './membership';
-import { can } from './rbac';
 import { seesEmails } from './members';
 
 /**
@@ -29,7 +28,7 @@ const MEMBERS_PER_INSERT = 33;
 const toDay = (s: string) => vnIso(s);
 
 async function loadSnapshot(env: Env): Promise<HandoverSnapshot & { current: Generation; generations: Generation[] }> {
-  const [generations, roles, money, rows, holders, notes] = await Promise.all([
+  const [generations, roles, money, rows, holders] = await Promise.all([
     listGenerations(env.DB),
     listRoleSummaries(env.DB),
     standings(env.DB),
@@ -41,9 +40,6 @@ async function loadSnapshot(env: Env): Promise<HandoverSnapshot & { current: Gen
       active: number;
     }>(),
     env.DB.prepare('SELECT member_id, role_id FROM member_roles').all<{ member_id: number; role_id: number }>(),
-    env.DB
-      .prepare(`SELECT role_id FROM handover_notes WHERE gen_id = ${CURRENT} AND trim(content) != ''`)
-      .all<{ role_id: number }>(),
   ]);
   const current = generations.find((g) => g.status === 'current');
   if (!current) throw new Error('no current generation: migration 0010 not applied?');
@@ -64,7 +60,6 @@ async function loadSnapshot(env: Env): Promise<HandoverSnapshot & { current: Gen
     roles,
     genNames: generations.map((g) => g.name),
     standings: money,
-    rolesWithNote: new Set(notes.results.map((n) => n.role_id)),
     current,
     generations,
   };
@@ -297,7 +292,7 @@ async function notifyHandover(
       await deliver(env, [id], {
         kind: 'ROLE_GRANTED',
         title: `Bạn nhận vai trò ${granted.join(', ')}`,
-        body: `Từ ${generation.name}. Đọc ghi chú bàn giao của người tiền nhiệm trong hồ sơ của bạn.`,
+        body: `Từ ${generation.name}. Xem vai trò của bạn trong hồ sơ.`,
         link: `/members/${id}`,
       });
     }
@@ -413,62 +408,4 @@ export async function getMemberProfile(env: Env, me: Me, memberId: string): Prom
     roles: roles.results.map((r) => ({ id: r.id, name: r.name, isSystem: r.is_system === 1 })),
     roleHistory: history.results.map((h) => ({ roleName: h.role_name, genName: h.gen_name, action: h.action, at: toDay(h.at), byName: h.by_name })),
   };
-}
-
-// --- Handover notes -------------------------------------------------------
-
-const NOTE_MAX = 5000;
-
-async function holdsRole(env: Env, memberId: string, roleId: number): Promise<boolean> {
-  return Boolean(await env.DB.prepare('SELECT 1 FROM member_roles WHERE member_id = ? AND role_id = ?').bind(Number(memberId), roleId).first());
-}
-
-export async function getHandoverNotes(env: Env, me: Me, roleId: number): Promise<RoleHandoverNotes> {
-  const role = await env.DB.prepare('SELECT id, name FROM roles WHERE id = ?').bind(roleId).first<{ id: number; name: string }>();
-  if (!role) throw notFound('Không tìm thấy vai trò.');
-  const holder = await holdsRole(env, me.memberId, roleId);
-  // Successors read what their predecessors wrote; managers read everything.
-  if (!holder && !can(me, 'generations.manage')) throw forbidden(`${me.fullName} không giữ vai trò #${roleId}`);
-
-  const [current, { results }] = await Promise.all([
-    currentGeneration(env.DB),
-    env.DB
-      .prepare(
-        `SELECT n.gen_id, g.name AS gen_name, n.content, n.updated_at, m.full_name AS by_name
-         FROM handover_notes n JOIN generations g ON g.id = n.gen_id LEFT JOIN members m ON m.id = n.updated_by
-         WHERE n.role_id = ? ORDER BY n.gen_id DESC`,
-      )
-      .bind(roleId)
-      .all<{ gen_id: number; gen_name: string; content: string; updated_at: string; by_name: string | null }>(),
-  ]);
-
-  return {
-    roleId: role.id,
-    roleName: role.name,
-    canEdit: holder || can(me, 'generations.manage'),
-    currentGenId: current.id,
-    notes: results
-      .filter((r) => r.content.trim() !== '')
-      .map((r) => ({ genId: r.gen_id, genName: r.gen_name, content: r.content, updatedByName: r.by_name, updatedAt: toDay(r.updated_at) })),
-  };
-}
-
-export async function saveHandoverNote(env: Env, me: Me, roleId: number, contentRaw: unknown): Promise<RoleHandoverNotes> {
-  const content = String(contentRaw ?? '').trim();
-  if (content.length > NOTE_MAX) throw badRequest(`Ghi chú bàn giao tối đa ${NOTE_MAX} ký tự.`);
-  const role = await env.DB.prepare('SELECT id, name FROM roles WHERE id = ?').bind(roleId).first<{ id: number; name: string }>();
-  if (!role) throw notFound('Không tìm thấy vai trò.');
-  if (!(await holdsRole(env, me.memberId, roleId)) && !can(me, 'generations.manage')) {
-    throw forbidden(`${me.fullName} không giữ vai trò ${role.name}`);
-  }
-  const current = await currentGeneration(env.DB);
-  await env.DB
-    .prepare(
-      `INSERT INTO handover_notes (role_id, gen_id, content, updated_by, updated_at) VALUES (?, ?, ?, ?, datetime('now', '+7 hours'))
-       ON CONFLICT(role_id, gen_id) DO UPDATE SET content = excluded.content, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
-    )
-    .bind(roleId, current.id, content, Number(me.memberId))
-    .run();
-  await logEvent(env.DB, 'INFO', 'HANDOVER_NOTE', `${role.name}, ${current.name} (${content.length} ký tự)`, me.fullName);
-  return getHandoverNotes(env, me, roleId);
 }

@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 155 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 153 actions, domain types, error codes
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -356,9 +356,9 @@ club). `members.active = 0` stays the separate "locked out" switch.
 - Safety: at least one existing, staying, able-to-sign-in member keeps the
   system role (newcomers have no password yet, so they do not count); every
   role granted or taken goes through the escalation guard.
-- `role_history` records grant / keep / revoke per gen (profiles show it);
-  `handover_notes` holds one note per role per gen, written by the holder for
-  their successor (`/members/:id` for yourself).
+- `role_history` records grant / keep / revoke per gen (profiles show it). There are
+  no handover notes any more: the feature and its table `handover_notes` were removed
+  (decided 27/10/2026, migration 0039).
 - **Leaving is a soft delete plus revocation, nothing more** (decided
   27/09/2026: the leaving itself happens off the system). Wizard or one person:
   alumni, every role gone, out of every project and off unfinished tasks in the

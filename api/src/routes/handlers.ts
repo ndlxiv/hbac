@@ -39,8 +39,8 @@ import { createRole, deleteRole, listRoles, setMemberRoles, updateRole } from '.
 import { deleteMedia, listMedia, uploadImage } from '../domain/media';
 import { createBank, deleteBank, listBanksAdmin, updateBank } from '../domain/banks';
 import {
-  getHandoverContext, getHandoverNotes, getMemberProfile, getMemberStanding, listAllGenerations, previewHandover,
-  saveHandoverNote, setMemberStatus, startNewGeneration, updateGeneration,
+  getHandoverContext, getMemberProfile, getMemberStanding, listAllGenerations, previewHandover,
+  setMemberStatus, startNewGeneration, updateGeneration,
 } from '../domain/generations';
 import { getSiteContent } from '../domain/site-content';
 import { getSiteContentForEdit, updateSiteContent } from '../domain/site-content-admin';
@@ -261,8 +261,6 @@ export const handlers: Record<ActionName, Handler> = {
   setMemberStatus: (env, m, [memberId, status, reason]) => setMemberStatus(env, must(m), String(memberId), status, reason),
   getMemberStanding: (env, _m, [memberId]) => getMemberStanding(env, String(memberId)),
   getMemberProfile: (env, m, [memberId]) => getMemberProfile(env, must(m), String(memberId)),
-  getHandoverNotes: (env, m, [roleId]) => getHandoverNotes(env, must(m), Number(roleId)),
-  saveHandoverNote: (env, m, [roleId, content]) => saveHandoverNote(env, must(m), Number(roleId), content),
 
   // --- Roles ---
   listRoles: (env) => listRoles(env),

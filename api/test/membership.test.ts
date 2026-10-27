@@ -155,17 +155,6 @@ describe('evaluateHandover — refusals', () => {
   });
 });
 
-describe('handover notes', () => {
-  it('warns when a role changes hands without a note for the current gen', () => {
-    const r = evaluateHandover(plan({ leaving: [{ memberId: '2', reason: '' }] }), snapshot({ rolesWithNote: new Set() }), admin);
-    expect(codes(r.warnings)).toContain('NOTE_MISSING');
-  });
-  it('stays quiet once the outgoing holder has written one', () => {
-    const r = evaluateHandover(plan({ leaving: [{ memberId: '2', reason: '' }] }), snapshot({ rolesWithNote: new Set([TREASURER]) }), admin);
-    expect(codes(r.warnings)).not.toContain('NOTE_MISSING');
-  });
-});
-
 describe('checkLeave', () => {
   const snap = snapshot();
   it('lets an ordinary member leave', () => {

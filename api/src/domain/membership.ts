@@ -27,8 +27,6 @@ export interface HandoverSnapshot {
   roles: RoleSummary[];
   genNames: string[];
   standings: Map<string, MemberStanding>;
-  /** Roles with a non-empty handover note for the current gen. Optional: absent means "unknown", no warning. */
-  rolesWithNote?: Set<number>;
 }
 
 export interface Actor {
@@ -255,19 +253,6 @@ export function evaluateHandover(raw: HandoverPlan, snap: HandoverSnapshot, acto
       snap.members.filter((m) => m.status === 'active' && !leavingIds.has(m.id) && (finalById.get(m.id) ?? m.roleIds).includes(role.id))
         .length + [...finalByEmail.values()].filter((ids) => ids.includes(role.id)).length;
     if (holders === 0) warn('ROLE_EMPTY', `Vai trò "${role.name}" sẽ không còn ai giữ ở gen mới.`);
-  }
-
-  // A role changing hands should come with a handover note from the outgoing holder,
-  // written BEFORE the change: afterwards they no longer hold the role and cannot.
-  if (snap.rolesWithNote) {
-    const changing = new Set<number>();
-    for (const c of roleChanges) for (const rid of c.before.filter((r) => !c.after.includes(r))) changing.add(rid);
-    for (const rid of changing) {
-      const role = roleById.get(rid);
-      if (role && !role.isSystem && !snap.rolesWithNote.has(rid)) {
-        warn('NOTE_MISSING', `Vai trò "${role.name}" đổi người nhưng chưa có ghi chú bàn giao cho gen hiện tại. Nên nhờ người đang giữ viết trước khi chuyển.`);
-      }
-    }
   }
 
   const welcome = String(plan.welcome ?? '').trim();

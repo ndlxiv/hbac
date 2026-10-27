@@ -182,7 +182,7 @@ export async function setMemberRoles(env: Env, actor: Me, memberId: string, role
     await deliver(env, [id], {
       kind: 'ROLE_GRANTED',
       title: `Bạn nhận vai trò ${granted.map((rid) => all.get(rid)!.name).join(', ')}`,
-      body: `${actor.fullName} vừa gán. Xem ghi chú bàn giao của người tiền nhiệm trong hồ sơ của bạn.`,
+      body: `${actor.fullName} vừa gán. Xem vai trò của bạn trong hồ sơ.`,
       link: `/members/${id}`,
     });
   }

@@ -123,24 +123,6 @@ export interface MemberProfile {
   roleHistory: RoleHistoryEntry[];
 }
 
-export interface HandoverNote {
-  genId: number;
-  genName: string;
-  content: string;
-  updatedByName: string | null;
-  updatedAt: string;
-}
-
-export interface RoleHandoverNotes {
-  roleId: number;
-  roleName: string;
-  /** True when the caller may write this role's note for the current gen. */
-  canEdit: boolean;
-  currentGenId: number;
-  /** Newest gen first. */
-  notes: HandoverNote[];
-}
-
 /**
  * Parses a pasted list of new members, one per line: "Họ tên, email",
  * "Họ tên <email>" or tab-separated (a copy from a spreadsheet). Lines that

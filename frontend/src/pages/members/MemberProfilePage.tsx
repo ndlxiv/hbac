@@ -1,15 +1,12 @@
-import { friendlyError, type ActivityPeriod, type RoleHistoryEntry } from '@hbac/contract';
-import { Camera, History, Loader2, NotebookPen, Save, ShieldCheck } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import type { ActivityPeriod, RoleHistoryEntry } from '@hbac/contract';
+import { Camera, History, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { paths } from '../../routes/paths';
 import { Avatar } from '../../components/ui/Avatar';
 import { GenChip, RoleChips, StatusBadge } from '../../components/ui/MemberBadges';
 import { useAuth } from '../../contexts/auth';
-import { useToast } from '../../contexts/toast';
-import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { timeAgo } from '../../lib/time-ago';
-import { useAvatarOf, useHandoverNotes, useMemberProfile, useSaveHandoverNote, useAppData } from '../../services/queries';
+import { useAvatarOf, useMemberProfile, useAppData } from '../../services/queries';
 import { AvatarEditor } from '../settings/AvatarEditor';
 import { MyAttendanceCard } from '../events/MyAttendanceCard';
 import { ActivityPanel, PeriodPicker } from './ActivityPanel';
@@ -150,98 +147,8 @@ export function MemberProfilePage() {
           )}
         </div>
 
-        {isMe && p.roles.length > 0 && (
-          <div className="space-y-3">
-            <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-              <NotebookPen size={16} className="text-brand-700 dark:text-brand-400" /> Ghi chú bàn giao
-            </h3>
-            {p.roles.map((r) => (
-              <HandoverNotesCard key={r.id} roleId={r.id} />
-            ))}
-          </div>
-        )}
-
         {isMe && <MyAttendanceCard />}
         </>
-      )}
-    </div>
-  );
-}
-
-/**
- * One role's handover notes: what predecessors wrote (read-only) and the
- * note for the current gen, which the current holder writes for whoever
- * comes next. Also used by the generations screen.
- */
-export function HandoverNotesCard({ roleId }: { roleId: number }) {
-  const { data, isPending } = useHandoverNotes(roleId);
-  const save = useSaveHandoverNote();
-  const toast = useToast();
-  const handleAuthError = useAuthGuard();
-  const [draft, setDraft] = useState('');
-
-  const current = data?.notes.find((n) => n.genId === data.currentGenId);
-  const previous = data?.notes.filter((n) => n.genId !== data.currentGenId) ?? [];
-  useEffect(() => setDraft(current?.content ?? ''), [current?.content]);
-
-  const submit = async () => {
-    try {
-      await save.mutateAsync({ roleId, content: draft });
-      toast.success('Đã lưu ghi chú bàn giao');
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
-    }
-  };
-
-  if (isPending || !data) return <div className="h-24 animate-pulse rounded-2xl bg-slate-200 dark:bg-navy-800" />;
-
-  return (
-    <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800" data-testid={`notes-${data.roleName}`}>
-      <p className="text-sm font-bold text-slate-700 dark:text-slate-100">{data.roleName}</p>
-
-      {previous.length > 0 && (
-        <div className="space-y-2">
-          {previous.map((n) => (
-            <details key={n.genId} className="rounded-xl bg-slate-50 p-3 dark:bg-navy-900" open={previous[0] === n}>
-              <summary className="cursor-pointer text-xs font-semibold text-slate-600 dark:text-slate-300">
-                {n.genName}
-                {n.updatedByName ? `, ${n.updatedByName}` : ''}, {timeAgo(n.updatedAt)}
-              </summary>
-              <p className="mt-2 whitespace-pre-line text-sm text-slate-700 dark:text-slate-200">{n.content}</p>
-            </details>
-          ))}
-        </div>
-      )}
-
-      {data.canEdit ? (
-        <div className="space-y-2">
-          <label htmlFor={`note-${roleId}`} className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
-            Ghi chú cho người kế nhiệm (gen hiện tại)
-          </label>
-          <textarea
-            id={`note-${roleId}`}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            rows={5}
-            maxLength={5000}
-            placeholder="Việc đang dở, tài khoản và tài liệu của vai trò này để ở đâu, liên hệ quan trọng…"
-            className={ui.field}
-          />
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              {current ? `Lưu lần cuối ${timeAgo(current.updatedAt)}${current.updatedByName ? ` bởi ${current.updatedByName}` : ''}` : 'Chưa có ghi chú cho gen này'}
-            </span>
-            <button
-              onClick={() => void submit()}
-              disabled={save.isPending || draft.trim() === (current?.content ?? '')}
-              className="flex items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-2 text-xs font-bold text-white hover:bg-brand-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-40"
-            >
-              {save.isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Lưu ghi chú
-            </button>
-          </div>
-        </div>
-      ) : (
-        previous.length === 0 && <p className="text-xs text-slate-500 dark:text-slate-400">Chưa có ghi chú bàn giao nào.</p>
       )}
     </div>
   );

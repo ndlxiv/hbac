@@ -5,8 +5,7 @@ import { Link } from 'react-router-dom';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { paths } from '../../routes/paths';
-import { useGenerations, useRoles, useUpdateGeneration } from '../../services/queries';
-import { HandoverNotesCard } from '../members/MemberProfilePage';
+import { useGenerations, useUpdateGeneration } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
 import { dayVN } from '../../lib/format';
 import { Spinner } from '../../components/ui/Spinner';
@@ -16,12 +15,10 @@ const INPUT = ui.field;
 /** Gens of the club, and the entry point to moving to the next one. */
 export function GenerationsPage() {
   const { data: gens, isPending } = useGenerations();
-  const { data: roles } = useRoles();
   const update = useUpdateGeneration();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const [editing, setEditing] = useState<{ id: number; name: string; term: string } | null>(null);
-  const [notesRole, setNotesRole] = useState<number | null>(null);
 
   const current = gens?.find((g) => g.status === 'current');
 
@@ -110,23 +107,6 @@ export function GenerationsPage() {
         </div>
       </section>
 
-      <section aria-labelledby="notes-title" className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800">
-        <h2 id="notes-title" className="border-b border-slate-100 px-5 py-4 text-sm font-bold text-slate-800 dark:border-navy-700 dark:text-slate-100">Ghi chú bàn giao theo vai trò</h2>
-        <div className="space-y-3 p-5">
-        <label className="block">
-          <span className={ui.label}>Vai trò</span>
-          <select value={notesRole ?? ''} onChange={(e) => setNotesRole(e.target.value ? Number(e.target.value) : null)} className={`${INPUT} pr-9`}>
-            <option value="">Chọn vai trò…</option>
-            {roles?.filter((r) => !r.isSystem).map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {notesRole !== null && <HandoverNotesCard roleId={notesRole} />}
-        </div>
-      </section>
     </div>
   );
 }

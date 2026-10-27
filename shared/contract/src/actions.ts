@@ -41,7 +41,7 @@ import type { ScheduleRun } from './schedules.js';
 import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck, MailTemplate, MailTemplateInput, MailHtmlCheck, MailStyle, MailBudget } from './mail.js';
 import type {
   Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
-  MemberStanding, MemberStatus, RoleHandoverNotes,
+  MemberStanding, MemberStatus,
 } from './generations.js';
 
 /**
@@ -142,8 +142,6 @@ export const ACTIONS = {
   // Directory profile: any member may look up any other (no bank details).
   getMemberProfile:     { method: 'GET',   path: '/members/:memberId/profile',     args: ['memberId'],                        auth: 'session' },
   // Handover notes: role holders and generation managers, checked in-handler.
-  getHandoverNotes:     { method: 'GET',   path: '/roles/:roleId/handover-notes',  args: ['roleId'],                          auth: 'session' },
-  saveHandoverNote:     { method: 'PATCH', path: '/roles/:roleId/handover-notes',  args: ['roleId', 'content'],               auth: 'session' },
 
   // --- Roles. Listing is open to every member: role names are not secret,
   //     and the members screen needs them to render chips. ---
@@ -449,8 +447,6 @@ export interface ApiSignatures {
   setMemberStatus: [[memberId: string, status: MemberStatus, reason: string], Ok];
   getMemberStanding: [[memberId: string], MemberStanding];
   getMemberProfile: [[memberId: string], MemberProfile];
-  getHandoverNotes: [[roleId: number], RoleHandoverNotes];
-  saveHandoverNote: [[roleId: number, content: string], RoleHandoverNotes];
 
   listRoles: [[], RoleSummary[]];
   createRole: [[data: RoleInput], RoleSummary];

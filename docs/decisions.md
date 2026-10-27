@@ -8,6 +8,14 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-10-27: Handover notes are removed, table included (Plan BO)
+
+The note a role holder wrote for their successor (profile, Gen screen, `getHandoverNotes` and
+`saveHandoverNote`, the "role changes hands without a note" warning of the gen wizard) is gone, and migration
+0039 drops `handover_notes`. Decided by the user (asked which of: keep the data, drop the table, or hide only):
+drop the table. What was written cannot be restored except from a backup or D1 Time Travel, so take one before
+the migration reaches production (`deploy.md`). The gen wizard itself and `role_history` are untouched.
+
 ## 2026-10-24: The home page's news section shows one row of the newest, then "Xem thêm"
 
 Asked by the user: the covers of the home page's news loaded slowly. The section now shows
