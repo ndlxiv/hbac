@@ -131,7 +131,7 @@ navigates itself.
 ### Paths
 
 Page paths are English: `/`, `/news`, `/news/pages/:n`, `/news/:slug`, `/hbaac`, `/join`, `/login`, and in
-the member area `/portal`, `/create-bill`, `/approvals`, `/notifications`, `/dashboard` (Thống kê),
+the member area `/portal`, `/bills` (Thu/Chi, the list), `/create-bill`, `/approvals`, `/notifications`, `/dashboard` (Thống kê),
 `/posts`, `/settings` (grouped sections, `?tab=` names one: a column of them beside the open one from lg, on a phone `/settings` is the list and each section opens on its own screen, Plan BA; the site copy editor is `?tab=site`, `/site-content` redirects there; the club's sections only, a member's own account is the dialog `?settings=` over any screen, Plan BI), `/dashboard`, `/logs`, `/events`, `/tasks`, `/docs`. Landing anchors
 are `#about #activities #news #contact` (`#join` now redirects to `/join`); the news filter is
 `/news?category=news|announcements|events`.
@@ -680,17 +680,27 @@ A reimbursement has no splits, so every member-debt query, all of which join
 - It **never skips the queue**, and **nobody approves or pays back their own**
   (`ownReimbursementProblem`); the system role is the escape hatch for a club
   whose only approver spent the money.
-- **/approvals is tabbed** (Plan AW 8, 02/10/2026), the most used first (on
-  production 422 shares to confirm against 15 bills): Thanh toán chờ duyệt, Chưa
-  thu, Bill chờ duyệt, Bill tôi tạo, Quỹ cần hoàn, Chờ người khác (watch only);
-  members without `bills.approve` get three. The tab is in the address
-  (`?tab=`); without one it opens, once, on the first tab with work in it, so
-  approving the last item never moves the screen. `?bill=` still opens the bill.
-  A red dot marks the tabs holding work waiting on the viewer (payments to
-  confirm, bills to approve, refunds to pay), and the menu's Duyệt dot counts
-  exactly those (`badgeFor` in `AppLayout`): other owners' pending payments,
-  which an approver can only watch, no longer light it (02/10/2026). It opens on
-  that work first, then on money still owed to the viewer.
+- **/approvals has two tabs (Plan BT, 27/10/2026)**, shown by permission, never by a role's name.
+  **Chờ tôi** is the work waiting on the viewer, in sections that hide when empty: Xác nhận đã nhận
+  tiền (shares of a khoản they fronted), and for `bills.approve` Duyệt khoản mới and Quỹ trả người ứng
+  (the reimbursements, QR and Đã hoàn tiền). **Đang thu** is what waits on others: Chưa thu on the
+  khoản they fronted, and for `bills.viewAll` ('Xem mọi khoản của CLB', held by the system role
+  only until an administrator grants it) a second chip, Khoản người khác (the club's pending
+  payments, watch only; `getAllPendingPayments` needs that permission). The tab is in the address
+  (`?tab=todo|track`, `&who=others`); without one it opens, once, on the first tab with work in
+  it. The six old names (`payments bills refunds unsettled others mine`) still arrive in mail already
+  sent and are answered by `legacyTabTarget` (`approval-tabs.ts`); `mine` goes to `/bills`.
+  `?bill=` still opens the khoản. The red dot on the menu's Duyệt counts exactly Chờ tôi
+  (`badgeFor` in `AppLayout`).
+- **/bills is Thu/Chi, the list (Plan BT)**: Khoản của tôi, everything the member created, with
+  state chips and counts (`bill-stage.ts`: one set of words for where a khoản stands, used by the
+  list, Duyệt and the khoản's dialog), a search without accents, pages, months. A fund payment
+  (`reimburse`) is drawn apart (violet edge, 'Chi từ quỹ'), a shared one reads 'Thu từ thành viên'.
+  The menu's Thu/Chi opens it; `landing()` (`bill-landing.ts`) sends a member with nothing created and
+  no draft straight to `/create-bill` and waits while anything is unread, so a first khoản just
+  created does not bounce back to the form. A draft shows as a line 'Đang soạn dở, Tiếp tục'. The
+  "+" buttons (phone bar, Cá nhân) open the form directly; creating a khoản returns to the list.
+  A former member keeps the list (no button, no form).
 - Approvers see "Quỹ CLB cần hoàn" on /approvals with a VietQR code into the
   requester's account: the one place a member's bank details reach someone else,
   and only holders of `bills.approve` (decided 28/09/2026).
