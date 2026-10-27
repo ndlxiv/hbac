@@ -1,0 +1,4 @@
+dolphin.fbx: "Dolphin" from the "Animated Fish Pack" by Quaternius.
+Source: https://opengameart.org/content/animated-fish (also https://quaternius.itch.io/lowpoly-animated-fish)
+License: CC0 1.0 Universal (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/
+No attribution is required; it is given anyway. The file is used unmodified.

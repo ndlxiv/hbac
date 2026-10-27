@@ -1,22 +1,21 @@
 import { useEffect, useRef } from 'react';
 import {
-  ACESFilmicToneMapping, AdditiveBlending, Color, DirectionalLight, DynamicDrawUsage, Float32BufferAttribute, HemisphereLight,
-  InstancedBufferAttribute, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, Scene,
-  ShaderMaterial, SphereGeometry, BufferGeometry, WebGLRenderer,
+  ACESFilmicToneMapping, AdditiveBlending, DirectionalLight, DynamicDrawUsage, Float32BufferAttribute, HemisphereLight,
+  InstancedMesh, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Scene, ShaderMaterial, SphereGeometry, BufferGeometry,
+  WebGLRenderer,
 } from 'three';
-import { dolphinGeometry } from '../../public/dolphins/dolphin-3d';
-import { DOLPHIN_LENGTH } from '../../public/dolphins/shape';
 import { burst, createSchool, resize, schoolSize, step, TUNING, type School } from '../../public/dolphins/school';
+import { logoLayer, modelLayer, type DolphinLayer } from './dolphin-layers';
 
 /**
  * A trial (Plan BQ): the sign-in screen's water and dolphins drawn live with three.js. The very
- * school of the home page (`school.ts`: boids, pointer, click) drives real extruded dolphins that
- * roll over as they turn and beat their tails (a vertex bend), over a water shader: depth colour,
- * caustics near the surface and drifting light shafts. Shown with /login?scene=3d only; if WebGL
- * is missing it tells its parent, which falls back to the canvas school.
+ * school of the home page (`school.ts`: boids, pointer, click) drives the dolphins, which roll over
+ * as they turn, over a water shader: depth colour, caustics near the surface and drifting light
+ * shafts. The body is a finished public-domain model (`body` 'model': Quaternius's rigged Dolphin,
+ * CC0, with its own swimming animation) or the logo's outline extruded ('logo'). Shown with
+ * /login?scene=3d only; if WebGL is missing it tells its parent, which falls back to the canvas school.
  */
 
-const CAPACITY = 160;
 const BUBBLES = 64;
 const DISTANCE = 1500;
 
@@ -71,7 +70,7 @@ const WATER_FRAGMENT = /* glsl */ `
   }
 `;
 
-export default function WaterScene({ paused = false, onFail }: { paused?: boolean; onFail?: () => void }) {
+export default function WaterScene({ paused = false, body = 'model', onFail }: { paused?: boolean; body?: 'model' | 'logo'; onFail?: () => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
@@ -120,29 +119,6 @@ export default function WaterScene({ paused = false, onFail }: { paused?: boolea
     rim.position.set(500, -200, -600);
     scene.add(rim);
 
-    // The school: one instanced mesh, one draw call; the tail bends in the vertex shader.
-    const { geo, half } = dolphinGeometry();
-    const phases = new Float32Array(CAPACITY);
-    for (let i = 0; i < CAPACITY; i++) phases[i] = Math.random() * 6.28;
-    geo.setAttribute('aPhase', new InstancedBufferAttribute(phases, 1));
-    const skin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0 });
-    skin.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = clock;
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime;\nattribute float aPhase;')
-        .replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-           float tailT = clamp((${half.toFixed(1)} - transformed.x) / ${(half * 2).toFixed(1)}, 0.0, 1.0);
-           transformed.y += sin(uTime * 6.0 + aPhase - tailT * 4.0) * 16.0 * tailT * tailT;`,
-        );
-    };
-    const fish = new InstancedMesh(geo, skin, CAPACITY);
-    fish.instanceMatrix.setUsage(DynamicDrawUsage);
-    fish.frustumCulled = false;
-    fish.setColorAt(0, new Color(1, 1, 1));
-    scene.add(fish);
-
     const bubbleMesh = new InstancedMesh(
       new SphereGeometry(1, 10, 8),
       new MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.4, depthWrite: false, blending: AdditiveBlending }),
@@ -152,8 +128,26 @@ export default function WaterScene({ paused = false, onFail }: { paused?: boolea
     bubbleMesh.frustumCulled = false;
     scene.add(bubbleMesh);
 
+    // The dolphins' bodies: the model loads after the first frames (the water shows meanwhile).
+    const SIZE_CAP = body === 'model' ? 26 : 160;
+    let layer: DolphinLayer | null = null;
+    let gone = false;
+    const useLogo = () => {
+      layer = logoLayer(scene, clock);
+    };
+    if (body === 'logo') useLogo();
+    else {
+      modelLayer(scene)
+        .then((l) => {
+          if (gone) return l.dispose();
+          layer = l;
+          if (still) draw(0);
+        })
+        .catch(() => {
+          if (!gone) useLogo();
+        });
+    }
     const dummy = new Object3D();
-    const tint = new Color();
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let school: School | null = null;
     let w = 0;
@@ -172,35 +166,19 @@ export default function WaterScene({ paused = false, onFail }: { paused?: boolea
       camera.updateProjectionMatrix();
       res.value.x = w;
       res.value.y = h;
-      const n = Math.min(CAPACITY, schoolSize(w));
+      const n = Math.min(SIZE_CAP, schoolSize(w));
       if (!school) school = createSchool(n, w, h, Math.random, TUNING);
       else resize(school, w, h, n);
       if (still) {
         for (let i = 0; i < 90; i++) step(school, 1 / 30);
-        draw();
+        draw(0);
       }
     };
 
-    const draw = () => {
+    const draw = (dt: number) => {
       if (!school) return;
       clock.value = school.time;
-      const list = school.dolphins;
-      const count = Math.min(CAPACITY, list.length);
-      for (let i = 0; i < count; i++) {
-        const d = list[i]!;
-        dummy.position.set(d.x, h - d.y, 0);
-        dummy.rotation.set(0, 0, 0);
-        dummy.rotateZ(-d.angle);
-        // Heading left it rolls over (flip 1 to -1) so its back stays up: a real roll, not a mirror.
-        dummy.rotateX(((1 - d.flip) * Math.PI) / 2);
-        dummy.scale.setScalar(d.size / DOLPHIN_LENGTH);
-        dummy.updateMatrix();
-        fish.setMatrixAt(i, dummy.matrix);
-        fish.setColorAt(i, tint.setScalar(0.55 + 0.45 * d.alpha));
-      }
-      fish.count = count;
-      fish.instanceMatrix.needsUpdate = true;
-      if (fish.instanceColor) fish.instanceColor.needsUpdate = true;
+      layer?.update(school.dolphins, h, dt);
       const bubbles = school.bubbles;
       const bc = Math.min(BUBBLES, bubbles.length);
       for (let i = 0; i < bc; i++) {
@@ -226,8 +204,9 @@ export default function WaterScene({ paused = false, onFail }: { paused?: boolea
     const frame = (t: number) => {
       raf = requestAnimationFrame(frame);
       if (!school) return;
-      step(school, last ? (t - last) / 1000 : 1 / 60);
-      draw();
+      const dt = last ? (t - last) / 1000 : 1 / 60;
+      step(school, dt);
+      draw(Math.min(dt, 0.05));
       last = t;
     };
     const run = () => {
@@ -278,14 +257,14 @@ export default function WaterScene({ paused = false, onFail }: { paused?: boolea
       host.removeEventListener('pointermove', onMove);
       host.removeEventListener('pointerleave', onLeave);
       host.removeEventListener('click', onTap);
-      geo.dispose();
-      skin.dispose();
+      gone = true;
+      layer?.dispose();
       waterGeo.dispose();
       bubbleMesh.geometry.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
     };
-  }, []);
+  }, [body]);
   useEffect(() => runRef.current(), [paused]);
 
   return <canvas ref={ref} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />;

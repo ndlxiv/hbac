@@ -17,6 +17,12 @@ shafts). Default `/login` is unchanged (the canvas school of Plan BP). three is 
 chunk (130 KB gzip) loads only with the flag. No WebGL: it falls back to the canvas school. If the user
 keeps it, the flag goes and this becomes the default; if not, the branch is dropped.
 
+The body of the dolphins is a finished public-domain model, not our own extrusion (asked by the user the same
+day): `Dolphin` from Quaternius's Animated Fish Pack, CC0 1.0, rigged with its own swimming clip, kept
+unmodified as `frontend/public/models/dolphin.fbx` (source and licence in `dolphin-LICENSE.txt` beside it) and
+loaded with three's `FBXLoader`. Each swimmer is a skinned clone with its own animation clock. `?body=logo`
+keeps the logo-outline body for comparison. The file lists its two materials' triangles interleaved (1,100
+draw calls for 26 swimmers), so `groupByMaterial` puts them in two runs (53 calls).
 ## 2026-10-27: The sign-in screen swims the home page's school of dolphins (Plan BP)
 
 Asked by the user: the dolphins on the sign-in screen should be the ones on the landing page. The 3D video

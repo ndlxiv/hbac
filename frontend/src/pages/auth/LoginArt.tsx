@@ -65,7 +65,7 @@ export function LoginArt() {
         <div className="absolute inset-0 bg-[radial-gradient(rgba(186,230,253,0.14)_1px,transparent_1.2px)] bg-[length:24px_24px]" />
         {wide && (
           <Suspense fallback={null}>
-            {water ? <WaterScene paused={!on} onFail={() => setGlFailed(true)} /> : <DolphinSchool paused={!on} />}
+            {water ? <WaterScene paused={!on} body={params.get('body') === 'logo' ? 'logo' : 'model'} onFail={() => setGlFailed(true)} /> : <DolphinSchool paused={!on} />}
           </Suspense>
         )}
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,24,43,0)_52%,rgba(6,24,43,0.85)_78%,#06182b_100%)]" />
