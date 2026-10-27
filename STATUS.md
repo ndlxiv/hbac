@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật: 24/10/2026. File này nói **hiện tại đang ở đâu** và **việc gì tiếp theo**.
+Cập nhật: 27/10/2026. File này nói **hiện tại đang ở đâu** và **việc gì tiếp theo**.
 Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các quyết định nằm ở
 [docs/decisions.md](docs/decisions.md).
 
@@ -11,14 +11,26 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | Site | https://hbac.io.vn (địa chỉ workers.dev tắt từ 28/09/2026; bật lại `workers_dev` nếu tên miền gặp sự cố) |
 | Repo | github.com/ndlxiv/hbac (private), deploy từ `main` |
 | Worker | `hbac` |
-| D1 | `hbac`, id `034adf7d-3b4d-4fc7-8c27-3167fcce6a86` (APAC), migration tới `0038` |
+| D1 | `hbac`, id `034adf7d-3b4d-4fc7-8c27-3167fcce6a86` (APAC), migration tới `0040` |
 | KV | `CACHE`, id `f55b12e2bb5c4d93a40c42aa1ea41321` |
 | R2 | `hbac-media` (ảnh bài viết) |
 | Cron | `0 * * * *` mỗi giờ; mỗi tác vụ chạy theo giờ đặt ở Thông báo → Tự động (giờ VN). Nhắc hạn task bật 09:00; nhắc nợ và báo chờ duyệt đang tắt |
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
 | Staging | https://staging.hbac.io.vn, Worker `hbac-staging`, D1 `hbac-staging` (74 thành viên chép từ prod ngày 29/09/2026, cùng một mật khẩu thử do anh đặt; không có bill), R2 `hbac-media-staging`, KV riêng. Cùng code, mọi mail về `MAIL_REDIRECT_TO` (đặt 28/09/2026 là hộp thư của tài khoản #1; còn thiếu mật khẩu SMTP ở Cài đặt → Email trên staging). Secret: `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `MAIL_REDIRECT_TO` |
 
-**Lên production 24/10/2026** (anh duyệt sau khi thử trên staging): nhánh `fix/bill-notice` tới `956c3fa`,
+**Lên production 27/10/2026** (anh nói "Deploy" sau khi thử trên staging): `main` tới `4f08c39`, version
+`a5e3c974`, đúng commit đã chạy trên staging (version `2c13334f`). Gồm: Plan BO (nháp bill lưu trên tài khoản, bỏ
+ghi chú bàn giao, migration 0039 xoá bảng `handover_notes` đang trống và 0040 `bill_drafts`; tab Duyệt, Công
+việc bỏ chữ trạng thái trực tiếp), Plan BP (màn đăng nhập bơi đàn cá của trang chủ, không có nút dừng), Plan BR
+(nút Về trang chủ trên trang công khai, Tỷ lệ điểm danh, ba tab Thông báo cùng độ rộng), Plan BS (bỏ chữ "nợ" và
+"bill" ở chữ hiển thị, nút Thu/Chi, Báo cáo Thu/Chi, bỏ "Lỗi:" và "!" ở toast, `docs/wording.md`). Mốc Time
+Travel trước migration: `00002487-00000000-00005111-61a3c54cd18d26eb2c513c075aea09ca`; bản xuất D1 trước khi
+migrate; số dòng trước và sau giống nhau (74 thành viên, 19 bill, 449 phần chia). CI trên GitHub báo
+`startup_failure` ở mọi lần chạy (lỗi tệp workflow, không phải mã); typecheck và test chạy tay đều đạt. Việc còn
+lại: PR #3 (quy tắc git) chờ rebase lên `main`; nhánh thử three.js (#8, #9) chưa xoá; Plan BE phần rút gọn toast
+và phụ đề; modal cho thao tác trên bill và Cài đặt chờ anh chọn mục.
+
+**Trước đó, lên production 24/10/2026** (anh duyệt sau khi thử trên staging): nhánh `fix/bill-notice` tới `956c3fa`,
 version `2b9b187c`, cùng bản build với staging (`index-tqUPvvdI.js`). Gồm: Plan BM (mail bill thành hàng
 đợi, mỗi người một dòng, migration 0038 `bill_mails`; bấm gửi là đóng hộp và hiện tiến trình; tab đóng thì
 việc 5 phút gửi nốt, lỗi thử lại 3 lần; bill hiện ai đã nhận, ai lỗi; nhắc N người nhắc đúng N; mọi thao
