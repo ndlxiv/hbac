@@ -95,10 +95,10 @@ export function useCampaignAction() {
   const invalidate = useInvalidateCampaign();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { id: number; action: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'delete'; recipientId?: number | null }) => {
+    mutationFn: async (v: { id: number; action: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'delete'; recipientId?: number | null; recipientIds?: number[] }) => {
       if (v.action === 'test') return api().sendCampaignTest(v.id, v.recipientId ?? null);
       if (v.action === 'send') return api().sendCampaign(v.id);
-      if (v.action === 'retry') return api().retryCampaign(v.id);
+      if (v.action === 'retry') return api().retryCampaign(v.id, v.recipientIds);
       if (v.action === 'pause') return api().pauseCampaign(v.id);
       if (v.action === 'duplicate') return api().duplicateCampaign(v.id);
       return api().deleteCampaign(v.id);

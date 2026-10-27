@@ -40,7 +40,7 @@ function Progress({ c }: { c: CampaignDetail }) {
         <p className={ui.sectionTitle}>Tiến độ</p>
         {c.status === 'sending' && <Loader2 size={14} className="animate-spin text-brand-700 dark:text-brand-300" aria-label="Đang gửi" />}
       </div>
-      <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700" role="progressbar" aria-valuemin={0} aria-valuemax={c.total} aria-valuenow={c.sent}>
+      <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700" role="progressbar" aria-label="Tiến độ gửi" aria-valuemin={0} aria-valuemax={c.total} aria-valuenow={c.sent}>
         <div className="h-full bg-brand-500 transition-[width] duration-500" style={{ width: pct(c.sent) }} />
         <div className="h-full bg-rose-400 transition-[width] duration-500" style={{ width: pct(c.failed) }} />
       </div>

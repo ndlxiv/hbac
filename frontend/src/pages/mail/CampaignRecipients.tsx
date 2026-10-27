@@ -1,12 +1,18 @@
 import { RECIPIENTS_PAGE, friendlyError, type CampaignDetail, type RecipientStatus, type RecipientsResult } from '@hbac/contract';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardPaste, Eye, FileUp, Loader2, Search, Sheet, Users } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardPaste, Eye, FileUp, Loader2, RotateCcw, Search, Sheet, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { SelectBox } from '../../components/ui/SelectBox';
+import { SelectionHeader } from '../../components/ui/SelectionHeader';
+import { SelectToggle } from '../../components/ui/SelectToggle';
 import { Tabs } from '../../components/ui/Tabs';
 import { pageItems } from '../../lib/pagination';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useCampaignRecipients, useGoogleStatus, useSetCampaignRecipients, useSetCampaignRecipientsFromSheet } from '../../services/mail-queries';
+import { useSelection } from '../../hooks/use-selection';
+import { allIn, someIn } from '../../lib/selection';
+import { retryable, retryWhy } from './recipient-bulk';
+import { useCampaignAction, useCampaignRecipients, useGoogleStatus, useSetCampaignRecipients, useSetCampaignRecipientsFromSheet } from '../../services/mail-queries';
 
 type Source = 'paste' | 'csv' | 'sheet';
 
@@ -211,6 +217,26 @@ function RecipientTable({ c, poll, previewId, onPreview }: { c: CampaignDetail; 
   const { data, isFetching } = useCampaignRecipients(c.id, { q, status, offset }, poll);
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
+  // Chọn (Plan BW): send again to the failed ones on this page, exactly those named.
+  const toast = useToast();
+  const handleAuthError = useAuthGuard();
+  const action = useCampaignAction();
+  const selection = useSelection<number>();
+  const failedIds = items.filter(retryable).map((r) => r.id);
+  const failedKey = failedIds.join(',');
+  useEffect(() => {
+    selection.keepOnly(failedKey ? failedKey.split(',').map(Number) : []);
+  }, [failedKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const retryChosen = async () => {
+    const ids = [...selection.selected];
+    try {
+      await action.mutateAsync({ id: c.id, action: 'retry', recipientIds: ids });
+      toast.success(`Đã đưa ${ids.length} người vào hàng gửi lại`);
+      selection.exit();
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
   // A new page starts at the list's top; a list of several pages keeps its full height, so the bar
   // under it does not move up on a short last page.
   const listRef = useRef<HTMLUListElement>(null);
@@ -220,6 +246,21 @@ function RecipientTable({ c, poll, previewId, onPreview }: { c: CampaignDetail; 
 
   return (
     <div className="space-y-2" data-testid="recipient-table">
+      {selection.active ? (
+        <SelectionHeader
+          className="rounded-xl border border-slate-100 px-3 py-2 dark:border-navy-700"
+          count={selection.count}
+          noun="người nhận"
+          total={failedIds.length}
+          checked={allIn(selection.selected, failedIds)}
+          some={someIn(selection.selected, failedIds)}
+          onToggleAll={() => selection.toggleEvery(failedIds)}
+          busy={action.isPending}
+          hint="Chọn người gửi lỗi"
+          onCancel={selection.exit}
+          primary={{ label: `Gửi lại ${selection.count} người`, short: 'Gửi lại', icon: RotateCcw, onClick: () => void retryChosen() }}
+        />
+      ) : (
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
@@ -230,11 +271,26 @@ function RecipientTable({ c, poll, previewId, onPreview }: { c: CampaignDetail; 
             {FILTERS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
         )}
+        {failedIds.length > 0 && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn người gửi lỗi để gửi lại" />}
       </div>
+      )}
       <ul ref={listRef} className={`max-h-96 ${total > RECIPIENTS_PAGE ? 'min-h-96' : ''} divide-y divide-slate-100 overflow-y-auto overscroll-contain rounded-xl border border-slate-100 dark:divide-navy-700 dark:border-navy-700 ${isFetching && !data ? 'opacity-60' : ''}`}>
         {items.length === 0 ? (
           <li className="px-3 py-6 text-center text-sm text-slate-500 dark:text-slate-400">{data ? 'Không có ai.' : <Loader2 size={18} className="mx-auto animate-spin" />}</li>
-        ) : items.map((r) => (
+        ) : items.map((r) => selection.active ? (
+          // While choosing the tick is the one control; a row that cannot be ticked says why, readable.
+          <li key={r.id} onClick={retryable(r) ? () => selection.toggle(r.id) : undefined} data-testid="recipient-row"
+            className={`flex items-center gap-3 px-3 py-2 ${retryable(r) ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-navy-700/50' : 'cursor-not-allowed'} ${selection.has(r.id) ? 'bg-brand-50 [&_.text-slate-500]:text-slate-600 dark:bg-brand-500/10 dark:[&_.text-slate-500]:text-slate-400' : ''}`}>
+            {retryable(r) ? <SelectBox compact checked={selection.has(r.id)} onChange={() => selection.toggle(r.id)} label={`Chọn ${r.name || r.email}`} /> : <span className="w-10 shrink-0" aria-hidden />}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium text-slate-800 dark:text-slate-100">{r.name || r.email}</span>
+              {r.name && <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{r.email}</span>}
+              {r.error && <span className="block text-xs text-rose-700 dark:text-rose-300">{r.error}</span>}
+              {!retryable(r) && <span className="block text-xs font-medium text-slate-600 dark:text-slate-300">{retryWhy(r)}</span>}
+            </span>
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
+          </li>
+        ) : (
           <li key={r.id}>
             <button type="button" onClick={() => onPreview(r.id)} aria-current={previewId === r.id}
               className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-slate-50 dark:hover:bg-navy-700/50 ${previewId === r.id ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}>

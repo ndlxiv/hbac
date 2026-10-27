@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allIn, lockedKind, pickable, prune, someIn, toggleAll, toggleKey } from './selection';
+import { allIn, escLeavesChoosing, lockedKind, pickable, prune, someIn, toggleAll, toggleKey } from './selection';
 
 describe('choosing rows', () => {
   it('toggles one key in and out without touching the set it was given', () => {
@@ -54,5 +54,28 @@ describe('the kind a choice is locked to', () => {
     expect(pickable(null, 'report')).toBe(true);
     expect(pickable(null, null)).toBe(false);
     expect(pickable('report', null)).toBe(false);
+  });
+});
+
+// The Esc of Chọn (use-selection): leaves the mode only when it is meant for the list.
+describe('Esc while choosing', () => {
+  const esc = { key: 'Escape', defaultPrevented: false, inMenu: false };
+  const dialogA = { id: 'a' };
+  const dialogB = { id: 'b' };
+
+  it('leaves the mode on a page with no dialog open', () => {
+    expect(escLeavesChoosing(esc, [], null)).toBe(true);
+  });
+
+  it('leaves the mode in the list\'s own dialog when it is the top one, and not under another', () => {
+    expect(escLeavesChoosing(esc, [dialogA], dialogA)).toBe(true);
+    expect(escLeavesChoosing(esc, [dialogA, dialogB], dialogA)).toBe(false);
+    expect(escLeavesChoosing(esc, [dialogA], null)).toBe(false);
+  });
+
+  it('is left to what already took it: another key, a handled Esc, an open ⋯ menu', () => {
+    expect(escLeavesChoosing({ ...esc, key: 'Enter' }, [], null)).toBe(false);
+    expect(escLeavesChoosing({ ...esc, defaultPrevented: true }, [], null)).toBe(false);
+    expect(escLeavesChoosing({ ...esc, inMenu: true }, [], null)).toBe(false);
   });
 });

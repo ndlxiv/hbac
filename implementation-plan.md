@@ -81,7 +81,7 @@
 ---
 
 
-# Plan BW: Thiết kế lại hộp khoản và chế độ Chọn theo kiểu Claude (ĐÃ DUYỆT 28/10/2026; XONG 28/10/2026: hộp khoản, Cài đặt Thành viên, Duyệt Cần xử lý, Thông báo (Đánh dấu đã đọc N) và Bài viết (Gỡ xuống nháp, Chuyển mục, Xoá), Thu/Chi (Nhắc N khoản) và Gửi mail, danh sách đợt gửi (Tạm dừng N đợt, Gửi tiếp N đợt) trên thanh Chọn mới, `SelectionBar` cũ đã xoá, thử trên staging; KHÔNG làm: "Gửi lại N người lỗi" ở bảng người nhận (API chỉ có `retryCampaign` cho cả đợt, không thêm API), chọn thành viên trong biểu mẫu (Ban, Sự kiện, Gen) không phải thao tác nhiều dòng)
+# Plan BW: Thiết kế lại hộp khoản và chế độ Chọn theo kiểu Claude (ĐÃ DUYỆT 28/10/2026; XONG 28/10/2026: hộp khoản, Cài đặt Thành viên, Duyệt Cần xử lý, Thông báo (Đánh dấu đã đọc N) và Bài viết (Gỡ xuống nháp, Chuyển mục, Xoá), Thu/Chi (Nhắc N khoản), Gửi mail (Tạm dừng N đợt, Gửi tiếp N đợt, và ở bảng người nhận "Gửi lại N người lỗi") trên thanh Chọn mới, `SelectionBar` cũ đã xoá, đã thử trên staging, đã chạy axe sáng, tối, điện thoại; không làm: chọn thành viên trong biểu mẫu (Ban, Sự kiện, Gen) vì đó là chọn giá trị cho biểu mẫu, không phải thao tác nhiều dòng)
 
 **Anh đã chốt (28/10/2026):** (1) mỗi dòng đang chờ có một nút "Xác nhận" nhạt; (2) bố cục theo hộp BKO: tiêu đề màu nhấn bên trái, nút đóng tròn,
 cột phải có tab gạch chân (Thông tin, Lịch sử, Minh chứng), việc theo quy trình ở chân hộp; Sửa và Nhắc nằm trong menu ba chấm; (3) **chỉ làm hộp khoản trước**,
@@ -523,7 +523,7 @@ danh sách với thao tác trên nhiều dòng.
    - **Gửi mail, danh sách đợt gửi**: Tạm dừng, Gửi tiếp N đợt; **bảng người nhận**: Gửi lại N người lỗi.
    - **Thu/Chi, Của tôi**: "Nhắc người chưa trả" cho N khoản (mỗi khoản vẫn theo luật một lần mỗi ngày,
      khoản bị từ chối được liệt kê).
-5. Kiểm thử và tài liệu: test thuần của `use-selection`, test đọc mã chặn việc tự dựng ô tick chọn
+5. (XONG 28/10/2026: test thuần của `use-selection` và `lib/selection`, `selection-lists.test.ts` chặn ô tick tự dựng, test API `retry-chosen`, `CLAUDE.md` và `ui-conventions.md` đã ghi) Kiểm thử và tài liệu: test thuần của `use-selection`, test đọc mã chặn việc tự dựng ô tick chọn
    nhiều ngoài thành phần chung ở các màn trên, cập nhật `CLAUDE.md` và `ui-conventions.md`.
 
 ## Không làm
@@ -534,9 +534,8 @@ danh sách với thao tác trên nhiều dòng.
 
 ## Cần anh quyết
 
-1. Mục 4: ĐÃ CHỐT, làm cả bốn (Thông báo, Bài viết, Gửi mail, Thu/Chi) theo lệnh hoàn thiện plan; riêng "Gửi lại N người lỗi" theo từng người không làm vì thiếu API.
-2. Khoá loại trong hộp khoản (đề xuất, vì "Xác nhận" và "Ghi tiền mặt" khác nhau về cảnh báo) hay cho
-   chọn lẫn rồi chỉ chạy phần hợp lệ.
+1. Mục 4: ĐÃ CHỐT, làm cả bốn (Thông báo, Bài viết, Gửi mail, Thu/Chi) theo lệnh hoàn thiện plan. "Gửi lại N người lỗi" theo từng người cũng làm: không thêm hành động API mới, chỉ cho `retryCampaign` nhận thêm danh sách người đã chọn (tối đa 50, chỉ đưa lại đúng những người đang lỗi; bỏ qua thì vẫn gửi lại cả đợt như cũ).
+2. ĐÃ CHỐT, khoá loại ở mọi danh sách (`pickable(lock, kind)`): dòng khác loại không có ô tick và nói lý do, nên không bao giờ có nhóm lẫn lộn.
 
 # Plan BM: Mail bill và đồng bộ tức thì (ĐÃ DUYỆT 24/10/2026)
 

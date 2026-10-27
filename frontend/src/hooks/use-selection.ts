@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { prune, toggleAll, toggleKey, type Key } from '../lib/selection';
+import { escLeavesChoosing, prune, toggleAll, toggleKey, type Key } from '../lib/selection';
 
 /**
  * The state of "Chọn" on a list (Plan BN): off until the person presses Chọn; then every row can be
@@ -33,12 +33,10 @@ export function useSelection<K extends Key>(within?: RefObject<HTMLElement | nul
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
       // An Esc inside an open ⋯ menu closes the menu alone; leaving the mode is the next one.
-      if ((e.target as Element | null)?.closest?.('[role="menu"]')) return;
-      const dialogs = document.querySelectorAll('[aria-modal="true"]');
-      const top = dialogs.length > 0 ? dialogs[dialogs.length - 1] : null;
-      if ((holder.current?.current ?? null) !== top) return;
+      const inMenu = !!(e.target as Element | null)?.closest?.('[role="menu"]');
+      const dialogs = [...document.querySelectorAll('[aria-modal="true"]')];
+      if (!escLeavesChoosing({ key: e.key, defaultPrevented: e.defaultPrevented, inMenu }, dialogs, holder.current?.current ?? null)) return;
       e.preventDefault();
       exit();
     };

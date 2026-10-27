@@ -45,5 +45,16 @@ export function lockedKind<T, K extends Key, Kind extends string>(selected: Read
   return null;
 }
 
+/**
+ * Does this Esc leave the mode of choosing? Not when something else already took it (`defaultPrevented`), not
+ * when it belongs to an open ⋯ menu, and only when the list's own dialog is the top one (`own` is null for a
+ * list on a page, which answers when no dialog is open), so a confirmation over the list closes by its own Esc.
+ */
+export function escLeavesChoosing(e: { key: string; defaultPrevented: boolean; inMenu: boolean }, dialogs: readonly unknown[], own: unknown | null): boolean {
+  if (e.key !== 'Escape' || e.defaultPrevented || e.inMenu) return false;
+  const top = dialogs.length > 0 ? dialogs[dialogs.length - 1] : null;
+  return own === top;
+}
+
 /** Can this row be chosen now? With nothing locked, any row that has a kind; once locked, only its kind. */
 export const pickable = <Kind extends string>(lock: Kind | null, kind: Kind | null): boolean => kind !== null && (lock === null || lock === kind);

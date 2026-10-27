@@ -392,10 +392,31 @@ export async function pauseCampaign(env: Env, actor: Me, id: number): Promise<Ca
   return toSummary(await row(env, id));
 }
 
-/** Puts the failed ones back in the queue. */
-export async function retryCampaign(env: Env, actor: Me, id: number): Promise<CampaignSummary> {
+/** The most recipients one retry may name: a page of the table (RECIPIENTS_PAGE), well under D1's 100 parameters. */
+const RETRY_MAX = 50;
+
+/**
+ * Puts the failed ones back in the queue: all of them, or only the recipients named (Plan BW, Chọn on the
+ * table). Named ones go back without touching the rest: a paused campaign keeps them held until "Gửi tiếp".
+ */
+export async function retryCampaign(env: Env, actor: Me, id: number, recipientIds?: unknown): Promise<CampaignSummary> {
   const r = await row(env, id);
   if (r.failed === 0) throw badRequest('Không có ai gửi lỗi.');
+  if (recipientIds !== undefined && recipientIds !== null) {
+    const ids = Array.isArray(recipientIds) ? [...new Set(recipientIds.map(Number))] : [];
+    if (ids.length === 0 || ids.length > RETRY_MAX || ids.some((n) => !Number.isSafeInteger(n) || n <= 0)) throw badRequest(`Chọn từ 1 đến ${RETRY_MAX} người để gửi lại.`);
+    const marks = ids.map(() => '?').join(',');
+    const back = r.status === 'paused' ? 'held' : 'pending';
+    const [moved] = await env.DB.batch([
+      env.DB.prepare(`UPDATE mail_recipients SET status = '${back}', error = NULL, claimed_at = NULL WHERE campaign_id = ? AND status = 'failed' AND id IN (${marks})`).bind(id, ...ids),
+      env.DB.prepare(`UPDATE mail_campaigns SET status = 'sending', paused_reason = NULL WHERE id = ? AND status = 'done'`).bind(id),
+    ]);
+    const n = moved?.meta.changes ?? 0;
+    if (n === 0) throw badRequest('Không ai trong số đã chọn đang ở trạng thái lỗi.');
+    await logEvent(env.DB, 'INFO', 'RETRY_CAMPAIGN', `#${id}: ${n} người đã chọn`, actor.fullName);
+    if (back === 'pending') await inBackground(env, drainQueue(env, ROUND, id));
+    return toSummary(await row(env, id));
+  }
   await env.DB.batch([
     env.DB.prepare("UPDATE mail_recipients SET status = 'pending', error = NULL, claimed_at = NULL WHERE campaign_id = ? AND status = 'failed'").bind(id),
     env.DB.prepare("UPDATE mail_recipients SET status = 'pending', claimed_at = NULL WHERE campaign_id = ? AND status = 'held'").bind(id),

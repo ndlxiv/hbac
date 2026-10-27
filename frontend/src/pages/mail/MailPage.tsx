@@ -184,7 +184,7 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
   return (
     <li
       onClick={select ? (select.open ? select.onToggle : undefined) : undefined}
-      className={`flex items-center gap-3 pr-3 first:border-t first:border-t-transparent transition-colors hover:bg-slate-50 sm:gap-4 sm:pr-5 dark:hover:bg-navy-700/50 ${select ? (select.open ? 'cursor-pointer' : 'cursor-not-allowed') : ''} ${select?.checked ? 'bg-brand-50 dark:bg-brand-500/10' : ''}`}
+      className={`flex items-center gap-3 pr-3 first:border-t first:border-t-transparent transition-colors hover:bg-slate-50 sm:gap-4 sm:pr-5 dark:hover:bg-navy-700/50 ${select ? (select.open ? 'cursor-pointer' : 'cursor-not-allowed') : ''} ${select?.checked ? 'bg-brand-50 [&_.text-slate-500]:text-slate-600 dark:bg-brand-500/10 dark:[&_.text-slate-500]:text-slate-400' : ''}`}
       data-testid="campaign-row"
     >
       {/* While choosing the tick is the one control (a link holding a checkbox is not valid). */}

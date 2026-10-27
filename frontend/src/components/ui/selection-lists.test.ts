@@ -13,6 +13,7 @@ const sources = import.meta.glob(
     '../../pages/bills/BillDetailModal.tsx',
     '../../pages/bills/BillsPage.tsx',
     '../../pages/mail/MailPage.tsx',
+    '../../pages/mail/CampaignRecipients.tsx',
   ],
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>;
@@ -25,7 +26,7 @@ const src = (name: string): string => {
 // Checkboxes that are not a choice of rows: a filter, and the member picker of the edit form (a value for a form).
 const FORM_CHECKBOXES: Record<string, number> = { 'NotificationsPage.tsx': 1, 'BillDetailModal.tsx': 1 };
 
-const LISTS = ['Approvals.tsx', 'MemberBulkBar.tsx', 'NotificationsPage.tsx', 'PostsAdmin.tsx', 'BillDetailModal.tsx', 'BillsPage.tsx', 'MailPage.tsx'];
+const LISTS = ['Approvals.tsx', 'MemberBulkBar.tsx', 'NotificationsPage.tsx', 'PostsAdmin.tsx', 'BillDetailModal.tsx', 'BillsPage.tsx', 'MailPage.tsx', 'CampaignRecipients.tsx'];
 
 describe('lists that choose several rows', () => {
   it('use the bar in the list head', () => {

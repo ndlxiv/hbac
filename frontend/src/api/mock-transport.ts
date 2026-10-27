@@ -152,6 +152,16 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
     { id: 3, slug: 'bai-3', title: 'Kế hoạch sự kiện tháng 11', excerpt: 'Tóm tắt', body: 'Nội dung', coverUrl: null, category: 'su-kien', publishedAt: '2026-10-23T09:00:00+07:00', authorName: 'Nguyễn Văn An', status: 'DRAFT' },
     { id: 4, slug: 'bai-4', title: 'Bản nháp chưa đặt tên', excerpt: 'Tóm tắt', body: 'Nội dung', coverUrl: null, category: 'tin-tuc', publishedAt: '2026-10-24T09:00:00+07:00', authorName: 'Nguyễn Văn An', status: 'DRAFT', scheduledAt: '2026-11-01T08:00:00+07:00' },
   ],
+  // Sample campaigns so the Gửi mail list and its Chọn can be looked at without a Worker (Plan BW).
+  listCampaigns: [
+    { id: 4, name: 'Mời họp tháng 10', subject: 'Thư mời', status: 'sending', total: 40, sent: 12, failed: 0, pending: 28, createdAt: '2026-10-26T09:00:00+07:00', createdByName: 'Nguyễn Văn An', updatedAt: '2026-10-27T09:00:00+07:00', lastSentAt: '2026-10-27T09:00:00+07:00', templateName: null },
+    { id: 3, name: 'Tuyển thành viên', subject: 'Thư mời', status: 'sending', total: 120, sent: 60, failed: 2, pending: 58, createdAt: '2026-10-26T09:00:00+07:00', createdByName: 'Nguyễn Văn An', updatedAt: '2026-10-27T09:00:00+07:00', lastSentAt: '2026-10-27T09:00:00+07:00', templateName: null },
+    { id: 2, name: 'Khảo sát cuối kỳ', subject: 'Thư mời', status: 'paused', total: 80, sent: 20, failed: 0, pending: 60, createdAt: '2026-10-26T09:00:00+07:00', createdByName: 'Nguyễn Văn An', updatedAt: '2026-10-27T09:00:00+07:00', lastSentAt: '2026-10-27T09:00:00+07:00', templateName: null },
+    { id: 1, name: 'Bản nháp chưa gửi', subject: 'Thư mời', status: 'draft', total: 0, sent: 0, failed: 0, pending: 0, createdAt: '2026-10-26T09:00:00+07:00', createdByName: 'Nguyễn Văn An', updatedAt: '2026-10-27T09:00:00+07:00', lastSentAt: null, templateName: null },
+  ],
+  getMailBudget: { sent24h: 72, budget: 450, left: 378 },
+  listMailTemplates: [],
+  listMailForms: [],
   getAnnouncementReceipts: { announcementId: 1, read: [], unread: [] },
   emailAnnouncement: { sent: 0, failed: 0, pending: 0, stopped: null },
   listTasks: {

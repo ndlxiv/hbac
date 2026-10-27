@@ -629,6 +629,20 @@ sending budget over the campaign list (`getMailBudget`). Two page widths joined 
 buttons and their own line beside the title through `settings-actions.tsx`. The folded sidebar
 still opens over the page on hover or focus (kept on the user's word).
 
+### Choosing several rows (Plan BN, drawn by Plan BW, 28/10/2026)
+
+One kit for every list that acts on several rows: `hooks/use-selection.ts` and `lib/selection.ts` (pure,
+tested: choose, choose all of what is shown, drop what went away, lock to a kind), `SelectToggle` (the
+"Chọn" button), `SelectionHeader` (the bar that takes the list head's place and sticks to the top),
+`SelectBox` / `SelectAvatar` (the tick) and `hooks/use-bulk-run.ts` (each row through the same action and
+server rules as one, refusals listed in one toast). While choosing a row is a plain element, never a button
+or link holding a tick; a row that cannot be chosen has no tick and says why in readable text, never faded;
+one kind at a time (`pickable(lock, kind)`); one question for the whole choice. Where it is: the khoản's
+dialog, Cài đặt → Thành viên, Duyệt Cần xử lý, Thông báo, Bài viết, Thu/Chi Của tôi (Nhắc N khoản), Gửi mail
+campaign list (Tạm dừng / Gửi tiếp N đợt) and a campaign's recipient table (Gửi lại N người lỗi:
+`retryCampaign` takes the ids named, up to 50, and puts exactly those failed ones back; held ones stay held,
+and a paused campaign keeps them held until Gửi tiếp). `selection-lists.test.ts` holds the pattern.
+
 ### The sign-in screen (Plan BG, 18/10/2026)
 
 From lg the left half is the home page's own school of dolphins (`DolphinSchool`, Plan AP,
