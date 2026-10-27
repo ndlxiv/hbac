@@ -167,7 +167,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/50 backdrop-blur-sm" onClick={onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Khoản #${billId}`} className="modal-in relative flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:max-w-2xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Khoản #${billId}`} className={`modal-in relative flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl sm:max-w-2xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl ${bill?.canCancel && !editing ? 'min-h-[19rem]' : ''}`}>
         <div className="flex items-start justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           {/* As drawn (Plan BF): the number and its state, what it was, who paid and who wrote it. */}
           <div className="min-w-0">
@@ -190,17 +190,20 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
               </>
             )}
           </div>
-          {bill?.canCancel && !editing && (
-            // Cancelling is apart from the everyday actions, in the ⋯ menu (as drawn).
-            <MoreMenu label="Thao tác khác với khoản" items={[{ label: 'Huỷ khoản', icon: Ban, danger: true, disabled: cancel.isPending, onClick: () => void handleCancel() }]} />
-          )}
-          <button
-            onClick={onClose}
-            aria-label="Đóng"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-navy-700"
-          >
-            <X size={18} />
-          </button>
+          {/* The two controls of the dialog as one cluster, the same size, at the top right: the ⋯ menu
+              (cancelling is apart from the everyday actions, as drawn) and close. */}
+          <div className="-mr-2 -mt-1.5 flex shrink-0 items-center gap-1">
+            {bill?.canCancel && !editing && (
+              <MoreMenu label="Thao tác khác với khoản" items={[{ label: 'Huỷ khoản', icon: Ban, danger: true, disabled: cancel.isPending, onClick: () => void handleCancel() }]} />
+            )}
+            <button
+              onClick={onClose}
+              aria-label="Đóng"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-500 dark:text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-navy-700"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">

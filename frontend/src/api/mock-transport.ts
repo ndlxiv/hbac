@@ -107,6 +107,13 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
     { billId: 13, description: 'In ấn tài liệu workshop SQL', amount: 350000, date: '2026-10-18', requesterId: '3', requesterName: 'Lê Minh Cường', bankCode: 'MB', bankNumber: '5555666677', bankOwner: 'LE MINH CUONG', qrUrl: '', transferContent: 'HBAC hoan ung 13', tag: null, attachmentCount: 1 },
   ],
   getBillDraft: null,
+  getBillDetail: {
+    billId: 14, kind: 'split', tag: null, attachments: [], canAttach: true, canMarkReimbursed: false, canRemind: true, canResend: true,
+    canRetryMail: false, description: 'Tiền sân cầu lông tháng 10', total: 1200000, date: '2026-10-20', status: 'OPEN', splitType: 'EQUAL',
+    payerId: '1', payerName: 'Nguyễn Văn An', createdByName: 'Nguyễn Văn An',
+    splits: [{ memberId: '2', memberName: 'Trần Thị Bình', amount: 300000, paidStatus: 'PENDING' }, { memberId: '3', memberName: 'Lê Minh Cường', amount: 300000, paidStatus: 'UNPAID' }],
+    canEditFully: false, canEditBasics: true, canCancel: true,
+  },
   listBillTags: [],
   getPendingCounts: { ownerPending: 1, pendingBills: 0, adminPending: 0, unreadNotifications: 2, tasksForMe: 1, reimbursePending: 0, profileStamp: 'mock' },
   listMyNotifications: {
