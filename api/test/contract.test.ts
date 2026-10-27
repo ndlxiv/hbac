@@ -94,7 +94,7 @@ describe('stated business rules', () => {
   });
 
   it('keeps the club-wide payment list permission-gated and separate from the actionable one', () => {
-    expect(ACTIONS.getAllPendingPayments.auth).toBe('bills.approve');
+    expect(ACTIONS.getAllPendingPayments.auth).toBe('bills.viewAll');
     expect(ACTIONS.getPendingPaymentsForOwner.auth).toBe('session');
     expect(ACTIONS.getAllPendingPayments.path).not.toBe(ACTIONS.getPendingPaymentsForOwner.path);
   });

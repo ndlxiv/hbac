@@ -162,7 +162,7 @@ export function useAllPendingPayments() {
   return useQuery({
     queryKey: qk.pendingPayments('all'),
     queryFn: () => api().getAllPendingPayments(),
-    enabled: can('bills.approve'),
+    enabled: can('bills.viewAll'),
   });
 }
 

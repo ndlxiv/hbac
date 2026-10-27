@@ -39,7 +39,12 @@ export const PERMISSIONS = {
   },
   'bills.approve': {
     label: 'Duyệt khoản',
-    description: 'Duyệt/từ chối khoản chờ duyệt, xem mọi thanh toán đang chờ, sửa và huỷ khoản của người khác. Khoản do người có quyền này tạo được duyệt ngay.',
+    description: 'Duyệt/từ chối khoản chờ duyệt, trả lại tiền cho người ứng từ quỹ, sửa và huỷ khoản của người khác. Khoản do người có quyền này tạo được duyệt ngay.',
+    group: 'Tài chính',
+  },
+  'bills.viewAll': {
+    label: 'Xem mọi khoản của CLB',
+    description: 'Xem các thanh toán đang chờ và khoản của người khác trong Duyệt, chỉ để xem. Không duyệt được gì thêm.',
     group: 'Tài chính',
   },
   'reports.view': {

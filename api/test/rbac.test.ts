@@ -126,3 +126,20 @@ describe('logs are for administrators only', () => {
     expect(() => sanitizeRoleInput({ name: 'Kiểm soát viên', permissions: ['logs.view'] })).toThrow('Chỉ Quản trị viên');
   });
 });
+
+describe('bills.viewAll (Plan BT)', () => {
+  it('is held by the system role and by nobody who was not given it', () => {
+    expect(effectivePermissions([{ isSystem: true, permissions: [] }])).toContain('bills.viewAll');
+    // An approver (Thủ quỹ, Ban Chủ nhiệm) approves and refunds but does not see the club's pending payments.
+    const approver = effectivePermissions([{ isSystem: false, permissions: ['bills.approve'] }]);
+    expect(approver).toContain('bills.approve');
+    expect(approver).not.toContain('bills.viewAll');
+  });
+
+  it('is grantable like any other, and only by someone who holds it', () => {
+    expect(isGrantable('bills.viewAll')).toBe(true);
+    const role = { name: 'Xem khoản', isSystem: false, permissions: ['bills.viewAll'] };
+    expect(() => assertCanGrant(actor(['roles.manage', 'bills.approve']), role)).toThrow();
+    expect(() => assertCanGrant(actor(['roles.manage', 'bills.viewAll']), role)).not.toThrow();
+  });
+});

@@ -122,7 +122,7 @@ export const ACTIONS = {
   getPendingBills:      { method: 'GET',  path: '/approvals/bills',       args: [],                                 auth: 'bills.approve' },
   approveBill:          { method: 'POST', path: '/bills/:billId/approve', args: ['billId'],                         auth: 'bills.approve' },
   rejectBill:           { method: 'POST', path: '/bills/:billId/reject',  args: ['billId', 'reason'],               auth: 'bills.approve' },
-  getAllPendingPayments:{ method: 'GET',  path: '/approvals/payments',    args: [],                                 auth: 'bills.approve' },
+  getAllPendingPayments:{ method: 'GET',  path: '/approvals/payments',    args: [],                                 auth: 'bills.viewAll' },
 
   // --- Bills ---
   createBill:           { method: 'POST',  path: '/bills',                args: ['data'],                           auth: 'session' },
