@@ -131,7 +131,8 @@ Cả hai chỉ thị này vào bảng thuật ngữ `docs/wording.md` của Plan
    | A | "Tạo khoản thu" | ngắn (13 ký tự), đúng góc nhìn người ứng tiền | hoàn ứng quỹ (chi) không khớp |
    | B | "Tạo khoản chi" | khớp bước "Khoản chi" trong form | người trả thấy là "chi" của người khác |
    | C | "Tạo khoản thanh toán" | đúng ý anh, khớp "khoản cần/chưa thanh toán" | 20 ký tự, hơi dài trên điện thoại |
-   Đề xuất **C** cho nhất quán với chỉ thị trên; ở chỗ chật (thanh dưới điện thoại) dùng "Tạo khoản". Danh từ "bill" ở 257 chuỗi khác (Duyệt bill, Bill tôi tạo, Bill chờ duyệt, mail, thông báo) đổi cùng, thành "khoản thanh toán" khi đứng một mình và "khoản" khi đã rõ ngữ cảnh. Menu `Tạo bill` thành "Tạo khoản". Đường dẫn `/create-bill` và mã nội bộ giữ nguyên.
+   | D | "+ Thu/Chi" (anh gợi ý 27/10/2026) | ngắn nhất, một nút cho cả hai loại; khớp hai thẻ đầu form: "Thu" là bill chia cho thành viên, "Chi" là hoàn ứng từ quỹ | "Thu/Chi" là từ kế toán, thành viên mới có thể chưa quen; không nói được đây là khoản của mình hay của quỹ |
+   Đề xuất **D** làm nhãn nút và menu (anh vừa chọn hướng này), tiêu đề màn vẫn là "Tạo khoản thanh toán" (C) để nói rõ việc; ở chỗ chật (thanh dưới điện thoại) chỉ dấu "+" kèm "Thu/Chi". Danh từ "bill" ở 257 chuỗi khác (Duyệt bill, Bill tôi tạo, Bill chờ duyệt, mail, thông báo) đổi cùng, thành "khoản thanh toán" khi đứng một mình và "khoản" khi đã rõ ngữ cảnh. Menu `Tạo bill` thành "Tạo khoản". Đường dẫn `/create-bill` và mã nội bộ giữ nguyên.
 
 ## Làm gì (mỗi mục một commit, sau khi anh duyệt)
 1. Bảng thuật ngữ và quy tắc viết trong `docs/wording.md` (gộp vào mục 1 của Plan BE), ghi vào `docs/decisions.md`.
@@ -142,7 +143,7 @@ Cả hai chỉ thị này vào bảng thuật ngữ `docs/wording.md` của Plan
 Không đổi: mã nội bộ, đường dẫn, tên bảng, khoá cấu hình.
 
 ## Cần anh chốt
-1. Lựa chọn tên cho "Tạo bill": A, B hay C (đề xuất C).
+1. Lựa chọn tên cho "Tạo bill": A, B, C hay D "+ Thu/Chi" (anh gợi ý D; đề xuất D cho nút và menu, C cho tiêu đề màn).
 2. Có đổi luôn danh từ "bill" ở khắp nơi (257 chuỗi) hay chỉ đổi nút "Tạo bill" (đề xuất đổi khắp nơi, vì nút một tên mà màn khác một tên sẽ lệch).
 3. "Người khác nợ bạn" thành "Chưa thanh toán cho bạn" (đề xuất) hay "Khoản chưa thanh toán của người khác".
 
