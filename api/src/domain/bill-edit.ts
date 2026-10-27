@@ -7,8 +7,9 @@ import { logEvent } from '../db/log';
 import type { BillRow } from '../db/types';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
-import { transferContent } from '../lib/qr';
+import { transferContent, vietQrUrl } from '../lib/qr';
 import { assertPayerBank, billMailRule, sanitizeBillBasics, splitEqually, type PayerRow } from './bills';
+import { buildTimeline } from './bill-timeline';
 import { billCancelled, billChanged, billPendingApproval } from './events';
 import { ineligibleForNewBill } from './membership';
 import { TAG_COLUMNS, TAG_JOINS, listAttachments, mayAttach, ownReimbursementProblem, toTag, type TagRow } from './reimburse';
@@ -28,6 +29,7 @@ interface SplitRowWithName {
   amount: number;
   paid_status: 'PAID' | 'UNPAID' | 'PENDING';
   paid_date: string | null;
+  claimed_at: string | null;
 }
 
 async function loadBill(env: Env, billId: number) {
@@ -38,7 +40,7 @@ async function loadBill(env: Env, billId: number) {
   if (!bill) throw notFound(`Không tìm thấy Khoản #${billId}.`);
 
   const { results: splits } = await env.DB.prepare(`
-    SELECT s.member_id, m.full_name, s.amount, s.paid_status, s.paid_date
+    SELECT s.member_id, m.full_name, s.amount, s.paid_status, s.paid_date, s.claimed_at
     FROM splits s JOIN members m ON m.id = s.member_id
     WHERE s.bill_id = ? ORDER BY m.full_name`).bind(billId).all<SplitRowWithName>();
 
@@ -148,15 +150,35 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
 
   // The bill's mail (Plan BM): its creator, its payer and approvers see who got it.
   const seesMail = isCreator || isPayer || approver;
-  const [names, attachments, mail] = await Promise.all([
+  const [names, rejected, attachments, mail] = await Promise.all([
     env.DB.prepare(`
-      SELECT p.full_name AS payer, c.full_name AS creator, r.full_name AS reimbursed_by_name, ${TAG_COLUMNS}
+      SELECT p.full_name AS payer, p.bank_code, p.bank_number, p.bank_owner, c.full_name AS creator,
+             r.full_name AS reimbursed_by_name, ap.full_name AS approver, cx.full_name AS canceller, ${TAG_COLUMNS}
       FROM bills b JOIN members p ON p.id = b.paid_by_member_id JOIN members c ON c.id = b.created_by
-      LEFT JOIN members r ON r.id = b.reimbursed_by ${TAG_JOINS}
-      WHERE b.id = ?`).bind(billId).first<TagRow & { payer: string; creator: string; reimbursed_by_name: string | null }>(),
+      LEFT JOIN members r ON r.id = b.reimbursed_by LEFT JOIN members ap ON ap.id = b.approved_by
+      LEFT JOIN members cx ON cx.id = b.cancelled_by ${TAG_JOINS}
+      WHERE b.id = ?`).bind(billId).first<TagRow & {
+        payer: string; creator: string; reimbursed_by_name: string | null; approver: string | null; canceller: string | null;
+        bank_code: string | null; bank_number: string | null; bank_owner: string | null;
+      }>(),
+    env.DB.prepare(`
+      SELECT h.rejected_at, h.reason, m.full_name FROM rejection_history h JOIN members m ON m.id = h.rejected_by
+      WHERE h.bill_id = ? ORDER BY h.id`).bind(billId).all<{ rejected_at: string; reason: string; full_name: string }>(),
     listAttachments(env, billId),
     seesMail && bill.kind === 'split' ? billMailStatus(env, billId) : Promise.resolve(null),
   ]);
+
+  const live = bill.status === 'OPEN' || bill.status === 'DONE';
+  const pending = bill.status === 'PENDING_APPROVAL';
+  const ownProblem = approver && pending ? ownReimbursementProblem(actor, bill) : null;
+  const canMarkReimbursed = approver && bill.kind === 'reimburse' && bill.status === 'OPEN' && !ownReimbursementProblem(actor, bill);
+  let refund: BillDetail['refund'];
+  if (canMarkReimbursed && names) {
+    const club = await getConfigValue(env.DB, 'CLUB_NAME', 'HBAC');
+    const bank = { bankCode: names.bank_code ?? '', bankNumber: names.bank_number ?? '', bankOwner: names.bank_owner ?? '' };
+    const content = transferContent(club, bill.id, names.payer);
+    refund = { ...bank, qrUrl: vietQrUrl(bank, bill.total_amount, content), transferContent: content };
+  }
 
   const detail: BillDetail = {
     billId: bill.id,
@@ -165,7 +187,8 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
     attachments,
     canAttach: mayAttach(actor, bill),
     ...(bill.reimbursed_at ? { reimbursedAt: vnIso(bill.reimbursed_at), reimbursedByName: names?.reimbursed_by_name ?? '' } : {}),
-    canMarkReimbursed: approver && bill.kind === 'reimburse' && bill.status === 'OPEN' && !ownReimbursementProblem(actor, bill),
+    canMarkReimbursed,
+    ...(refund ? { refund } : {}),
     ...mailFlags(actor, bill, approver),
     ...(mail && mail.length > 0 ? { mail } : {}),
     canRetryMail: seesMail && bill.status === 'OPEN' && Boolean(mail?.some((r) => r.failed > 0)),
@@ -177,13 +200,34 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
     payerId: String(bill.paid_by_member_id),
     payerName: names?.payer ?? '',
     createdByName: names?.creator ?? '',
-    splits: splits.map<BillSplitDetail>((s) => ({
-      memberId: String(s.member_id),
-      memberName: s.full_name,
-      amount: s.amount,
-      paidStatus: s.paid_status,
-      ...(s.paid_date ? { paidDate: s.paid_date } : {}),
-    })),
+    createdAt: vnIso(bill.created_at),
+    ...(bill.approved_at ? { approvedAt: vnIso(bill.approved_at) } : {}),
+    ...(names?.approver ? { approvedByName: names.approver } : {}),
+    canApprove: approver && pending && !ownProblem,
+    canReject: approver && pending,
+    ...(ownProblem ? { approveBlocked: ownProblem } : {}),
+    timeline: buildTimeline({
+      createdAt: bill.created_at, createdByName: names?.creator ?? '',
+      approvedAt: bill.approved_at, approvedByName: names?.approver,
+      rejections: rejected.results.map((r) => ({ at: r.rejected_at, byName: r.full_name, reason: r.reason })),
+      payerId: bill.paid_by_member_id, payerName: names?.payer ?? '',
+      splits: splits.map((s) => ({ memberId: s.member_id, memberName: s.full_name, status: s.paid_status, claimedAt: s.claimed_at, paidDate: s.paid_date })),
+      reimbursedAt: bill.reimbursed_at, reimbursedByName: names?.reimbursed_by_name,
+      cancelledAt: bill.cancelled_at, cancelledByName: names?.canceller, cancelReason: bill.cancel_reason,
+    }),
+    splits: splits.map<BillSplitDetail>((s) => {
+      const others = String(s.member_id) !== String(bill.paid_by_member_id);
+      return {
+        memberId: String(s.member_id),
+        memberName: s.full_name,
+        amount: s.amount,
+        paidStatus: s.paid_status,
+        ...(s.paid_date ? { paidDate: s.paid_date } : {}),
+        ...(s.claimed_at && s.paid_status !== 'UNPAID' ? { claimedAt: vnIso(s.claimed_at) } : {}),
+        ...(isPayer && live && others && s.paid_status === 'PENDING' ? { canReview: true } : {}),
+        ...(isPayer && live && others && s.paid_status === 'UNPAID' ? { canSettle: true } : {}),
+      };
+    }),
     canEditFully: mayEdit && perms.canEditFully,
     canEditBasics: mayEdit && perms.canEditBasics,
     canCancel: mayEdit && perms.canCancel,

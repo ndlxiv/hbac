@@ -479,6 +479,35 @@ export interface BillSplitDetail {
   amount: number;
   paidStatus: PaidStatus;
   paidDate?: string;
+  /** When this person said they had paid (ISO, Vietnam time), while that is still known. Plan BV. */
+  claimedAt?: string;
+  /** The caller, the payer, may confirm or refuse this person's reported payment (status PENDING). */
+  canReview?: boolean;
+  /** The caller, the payer, may record this person as having paid although they have not said so (cash). */
+  canSettle?: boolean;
+}
+
+/** One line of a khoản's history, oldest first. `day` marks a time that is only known as a calendar day. */
+export interface BillTimelineEntry {
+  kind: 'created' | 'approved' | 'rejected' | 'claimed' | 'confirmed' | 'reimbursed' | 'cancelled';
+  at: string;
+  day?: boolean;
+  /** Who did it, when that is known. */
+  byName?: string;
+  /** The member it concerns (a share reported or confirmed). */
+  subjectName?: string;
+  /** A reason (rejected, cancelled). */
+  note?: string;
+}
+
+/** Where a club reimbursement is paid: the requester's account, for the person who pays it back. */
+export interface BillRefundTarget {
+  bankCode: string;
+  bankNumber: string;
+  bankOwner: string;
+  /** '' when the requester has not filled in their bank details. */
+  qrUrl: string;
+  transferContent: string;
 }
 
 /**
@@ -519,6 +548,20 @@ export interface BillDetail {
   payerId: string;
   payerName: string;
   createdByName: string;
+  /** Plan BV: when it was made, and who approved it and when (empty if it never waited for approval or the log could not tell). */
+  createdAt: string;
+  approvedAt?: string;
+  approvedByName?: string;
+  /** The caller may approve it (an approver, while it waits; never their own reimbursement). */
+  canApprove: boolean;
+  /** The caller may refuse it while it waits for approval. */
+  canReject: boolean;
+  /** Why the caller cannot approve it, when that is the only reason. */
+  approveBlocked?: string;
+  /** The requester's account, only for the person who may pay the reimbursement back (and only then). */
+  refund?: BillRefundTarget;
+  /** The khoản's history, oldest first. */
+  timeline: BillTimelineEntry[];
   splits: BillSplitDetail[];
   /** Amounts and membership may change: nobody has paid or claimed to. */
   canEditFully: boolean;
