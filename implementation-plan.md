@@ -106,7 +106,7 @@ Yêu cầu 27/10/2026. Thay phần tab của Plan BT. Thu/Chi, quyền `bills.vi
 - Phần chưa báo: không có nút nổi. Người ứng vẫn ghi được (`settlePayment`, server không đổi) ở menu ⋯ của đúng dòng đó, mục **Ghi đã nhận tiền**, kèm popup cảnh báo (bảng nhãn dưới), nút mặc định là Huỷ.
 - Mã QR chỉ là phần hỗ trợ người trả chuyển khoản, không là bước hay trạng thái của flow. Khoản của quỹ hiện số tài khoản, nội dung chuyển khoản và QR cho người hoàn tiền, nút **Đã hoàn tiền** vẫn tự bấm. Luật không tự duyệt hay tự hoàn khoản của mình giữ nguyên.
 
-**Ra khỏi Duyệt:** "Chưa thu" và "Khoản người khác" không phải việc đang chờ bạn, nên chuyển sang Thu/Chi (mặc định ở cuối kế hoạch).
+**Ra khỏi Duyệt:** "Chưa thu" và "Khoản người khác" không phải việc đang chờ bạn, nên chuyển sang Thu/Chi (cách xử lý ở cuối kế hoạch).
 
 ## Nhãn
 "Duyệt" chỉ dùng cho khoản mới (đúng `docs/wording.md`); việc người ứng nhận tiền dùng "xác nhận". Vì vậy trạng thái phần đổi từ "Chờ duyệt" sang "Chờ xác nhận".
@@ -141,10 +141,10 @@ Yêu cầu 27/10/2026. Thay phần tab của Plan BT. Thu/Chi, quyền `bills.vi
 4. Màn Duyệt: hai tab, dòng theo khoản, chip, tìm, trang; gỡ `ShareGroup`, `PagedShares`.
 5. Nhãn theo `docs/wording.md`, cập nhật `CLAUDE.md`, `decisions.md`, test màn hình.
 
-## Mặc định nếu anh không sửa
-1. "Chưa thu" sang Thu/Chi: danh sách thành "Khoản của tôi" gồm khoản bạn tạo hoặc bạn ứng, thêm chip "Còn người chưa thanh toán".
-2. "Khoản người khác" sang Thu/Chi, lựa chọn "Của tôi | Toàn CLB" chỉ hiện cho người có `bills.viewAll`, chỉ để xem.
-3. Đã xử lý của người duyệt chỉ gồm khoản họ đã duyệt (từ migration, cộng phần điền bù); khoản cũ không rõ người duyệt thì không vào.
+## Cách xử lý đã chọn
+1. **"Chưa thu" chuyển sang Thu/Chi.** Danh sách "Khoản của tôi" gồm khoản bạn tạo **hoặc bạn ứng**, thêm chip **Còn người chưa thanh toán** (khoản đang thu còn phần chưa thanh toán). Người ứng nhắc và ghi đã nhận tiền trong hộp chi tiết của khoản (menu ⋯ của dòng người, như đã chốt). Duyệt không còn mục này, và người chưa thanh toán không làm khoản hiện ở Cần xử lý, chỉ phần đã báo mới làm vậy.
+2. **"Khoản người khác" chuyển sang Thu/Chi.** Người có `bills.viewAll` thấy thêm lựa chọn **Của tôi | Toàn CLB** ở đầu danh sách; "Toàn CLB" liệt kê các khoản đang chờ của cả CLB (đúng dữ liệu `getAllPendingPayments` hiện có), chỉ để xem: bấm mở hộp ở chế độ xem, không có nút hành động. Người không có quyền không thấy lựa chọn này.
+3. **Đã xử lý tính từ khi có migration, cộng phần điền bù.** Mỗi người chỉ thấy khoản **chính họ** đã xử lý, không thấy việc của người khác. Khoản duyệt trước migration điền bù từ nhật ký APPROVE_BILL khi khớp được người duyệt; không khớp thì không vào Đã xử lý của ai và hộp ghi "Không rõ người duyệt". Từ chối, xác nhận phần và hoàn tiền đã có người và ngày nên tính từ trước migration. Nhật ký chỉ dùng một lần lúc điền bù, màn hình không đọc nhật ký.
 4. Menu Duyệt chỉ có chấm đỏ ở góc trên biểu tượng, không số (chỉ Duyệt; các mục menu khác giữ như hiện nay, anh muốn đổi cả menu thì nói).
 
 # Plan BT: Màn Duyệt gọn còn 2 tab, danh sách khoản ở màn Thu/Chi (ĐÃ LÀM, CHỜ THỬ TRÊN STAGING)
