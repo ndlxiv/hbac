@@ -3,7 +3,7 @@
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
 - **Plan BM:** Mail báo bill mới không còn phụ thuộc vào tab của người tạo, và màn Cá nhân, Duyệt tự đọc lại khoản tiền khi điện thoại thức dậy (lỗi báo 24/10/2026 ở bill #18, ĐÃ DUYỆT 24/10 kèm: gửi đủ đúng mọi người, bấm gửi là đóng hộp và hiện tiến trình, bill hiện kết quả gửi, mọi thao tác trên bill đồng bộ tức thì không cần F5; nhánh `fix/bill-notice`; ĐÃ LÀM, lên production 24/10/2026)
-- **Plan BN:** Chọn nhiều kiểu Claude (quản lý đoạn chat): bấm Chọn, tick từng dòng, thanh thao tác hiện khi đã chọn (yêu cầu 24/10/2026, CHỜ DUYỆT)
+- **Plan BN:** Chọn nhiều kiểu Claude (quản lý đoạn chat): bấm Chọn, tick từng dòng, thanh thao tác hiện khi đã chọn (yêu cầu 24/10/2026, mở rộng 27/10/2026: thay nút "Xác nhận cả N phần" và áp cho mọi danh sách có thao tác nhiều dòng; CHỜ DUYỆT, chi tiết ở mục "Plan BN" ngay dưới)
 - **Plan BO:** Kế hoạch tổng thể hoàn thiện hệ thống, một plan duy nhất (yêu cầu 27/10/2026): ĐÓNG Plan P, Plan AU mục 4–5, Plan F; DUYỆT VÀ LÀM Plan AR, Plan BE, Plan U phần 1–3, lần lượt AR, BE, U (CHỜ DUYỆT; chi tiết ở mục "Plan BO" ngay dưới)
 - **Plan BP:** Màn đăng nhập bơi đúng đàn cá của trang chủ thay cho video 3D (yêu cầu 27/10/2026, ĐÃ LÀM, không có nút dừng, nhánh `fix/login-school`, chồng lên `feat/bill-draft`)
 - **Plan BQ:** Thử làm nước và vẽ chuyển động bằng three.js trên màn đăng nhập, kể cả mô hình cá heo Quaternius CC0 (yêu cầu 27/10/2026, ĐÃ THỬ, KHÔNG DÙNG: người dùng chốt cá canvas của Plan BP và bỏ nút dừng; nhánh `feat/login-water-3d` và `feat/login-dolphin-model` không merge)
@@ -341,11 +341,68 @@ Không đổi: mã nội bộ, đường dẫn, tên bảng, khoá cấu hình.
 
 # Plan BN: Chọn nhiều kiểu Claude (CHỜ DUYỆT)
 
+> **Nhánh đề xuất:** `feat/select-mode`, tách từ `feat/approvals-tabs` (phần hộp khoản dựa trên Plan BV);
+> một PR riêng, xếp sau PR #12.
+
+## Yêu cầu (24/10/2026, mở rộng 27/10/2026)
+
 Như danh sách đoạn chat của Claude: một nút **Chọn** ở đầu danh sách; bấm vào thì mỗi dòng hiện ô tick
-(bấm cả dòng là chọn); khi đã chọn ít nhất một dòng, một thanh nổi hiện "Đã chọn N", các thao tác
-dùng được cho cả nhóm, Chọn tất cả, Huỷ. Esc hoặc Huỷ thì thoát. Một thành phần chung
-(`components/ui/SelectionBar` và `useSelection`), áp cho mọi danh sách đang có chọn nhiều
-(Cài đặt Thành viên; các chỗ khác em liệt kê khi bắt đầu). Chờ anh duyệt.
+(bấm cả dòng là chọn); đã chọn ít nhất một dòng thì hiện thanh thao tác cho cả nhóm. Bổ sung 27/10:
+bỏ nút "Xác nhận cả N phần" trong hộp khoản, thay bằng Chọn; và áp cùng một kiểu cho mọi màn có
+danh sách với thao tác trên nhiều dòng.
+
+## Cách hoạt động (một kiểu cho mọi nơi)
+
+- Đầu danh sách có nút **Chọn**. Bấm: nút thành **Xong**, mỗi dòng hiện ô tick ở bên trái, bấm cả dòng
+  là chọn/bỏ chọn, nút và liên kết riêng của dòng tạm tắt (bấm vào dòng không mở chi tiết nữa).
+- Thanh thao tác hiện khi có ít nhất một dòng được chọn: "Đã chọn N", **Chọn tất cả** (những dòng đang
+  hiện, theo bộ lọc và trang), các thao tác dùng được cho nhóm, **Bỏ chọn**. Esc hoặc Xong thì thoát
+  chế độ chọn (trong hộp thoại, Esc thoát chọn trước, lần sau mới đóng hộp: `preventDefault`).
+- Chỗ đặt thanh: trên trang thì dính đáy vùng nội dung (trên thanh menu dưới của điện thoại, `pb-safe`);
+  trong hộp thoại thì dính đáy phần thân, ngay trên chân hộp.
+- Mỗi dòng chọn chỉ cho thao tác nó làm được (quyền và trạng thái do máy chủ tính, như đã có). Khi các
+  dòng cần thao tác khác loại, chọn dòng đầu thì **khoá loại**: dòng khác loại mờ đi kèm lý do, nên
+  không bao giờ có nhóm lẫn lộn.
+- Thao tác chạy từng dòng qua đúng hành động và đúng luật máy chủ như làm một dòng (cách Cài đặt Thành
+  viên đã làm), có "Đang làm 3/7", dòng bị từ chối được liệt kê kèm lý do, phần còn lại vẫn làm.
+  **Không thêm hành động API nào.** Việc cần xác nhận (từ chối, ghi tiền mặt, xoá) hỏi một lần cho cả nhóm.
+- Đọc màn hình: ô tick có nhãn tên dòng, vùng "Đã chọn N" là `aria-live`, thanh thao tác là `role="toolbar"`.
+- Thành phần chung: `hooks/use-selection.ts` (thuần, có test: chọn, bỏ, chọn tất cả, tỉa dòng đã biến
+  mất, khoá loại), `components/ui/SelectToggle`, `components/ui/SelectionBar`, ô tick của dòng
+  (`SelectRow`). Ghi một luật ngắn vào `.claude/rules/ui-conventions.md`.
+
+## Các bước (mỗi bước một commit, thử ở staging trước)
+
+0. Thành phần chung và test của `use-selection`.
+1. **Hộp khoản (Plan BV)**: bỏ nút "Xác nhận cả N phần" trong "Việc của bạn". Đầu mục "Người trong
+   khoản" có nút Chọn (chỉ hiện khi người xem có thao tác nào làm được). Ở chế độ chọn, dòng làm được
+   thao tác mới có ô tick; loại là một trong hai: **phần đã báo thanh toán** (thanh: "Xác nhận đã nhận N",
+   "Chưa nhận được N", hỏi lý do một lần), hoặc **phần chưa ai báo** (thanh: "Ghi đã nhận tiền N", kèm
+   cảnh báo nêu tên những người chưa báo). Nút Xác nhận từng dòng khi không ở chế độ chọn giữ như cũ.
+2. **Cài đặt, Thành viên**: đổi ô tick luôn hiện thành Chọn + thanh chung; giữ nguyên mọi thao tác hiện có
+   (mail đặt lại mật khẩu, thêm/bỏ vai trò, Ban, alumni, khoá/mở khoá, chọn lại những người vừa nhập CSV).
+3. **Duyệt, Cần xử lý**: chọn nhiều khoản cùng loại: "Duyệt N khoản mới" và "Từ chối N khoản" (khoản mới),
+   "Xác nhận mọi phần của N khoản" (khoản mình ứng), "Đã hoàn tiền N khoản" (quỹ trả người ứng).
+4. Các danh sách khác có thao tác nhiều dòng thật sự (đề xuất, em chỉ làm khi anh đồng ý từng mục):
+   - **Thông báo**: "Đánh dấu đã đọc N" (thông báo cần xác nhận vẫn không đọc được kiểu này).
+   - **Bài viết**: đổi danh mục N bài, huỷ hẹn giờ; xoá nằm trong menu ⋯ (thao tác nguy hiểm).
+   - **Gửi mail, danh sách đợt gửi**: Tạm dừng, Gửi tiếp N đợt; **bảng người nhận**: Gửi lại N người lỗi.
+   - **Thu/Chi, Của tôi**: "Nhắc người chưa trả" cho N khoản (mỗi khoản vẫn theo luật một lần mỗi ngày,
+     khoản bị từ chối được liệt kê).
+5. Kiểm thử và tài liệu: test thuần của `use-selection`, test đọc mã chặn việc tự dựng ô tick chọn
+   nhiều ngoài thành phần chung ở các màn trên, cập nhật `CLAUDE.md` và `ui-conventions.md`.
+
+## Không làm
+
+- Không chọn xuyên trang (Chọn tất cả chỉ những dòng đang hiện); không chọn ở bảng Kanban công việc;
+  không đổi ô tick trong biểu mẫu (chọn thành viên khi tạo khoản, thêm người vào dự án, Ban): đó là chọn
+  giá trị cho một biểu mẫu, không phải thao tác trên nhiều dòng.
+
+## Cần anh quyết
+
+1. Mục 4: những danh sách nào làm (đề xuất: Thông báo và Bài viết; Gửi mail và Thu/Chi để sau).
+2. Khoá loại trong hộp khoản (đề xuất, vì "Xác nhận" và "Ghi tiền mặt" khác nhau về cảnh báo) hay cho
+   chọn lẫn rồi chỉ chạy phần hợp lệ.
 
 # Plan BM: Mail bill và đồng bộ tức thì (ĐÃ DUYỆT 24/10/2026)
 
