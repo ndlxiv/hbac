@@ -656,6 +656,32 @@ export interface ServerPostDraft {
   savedAt: string;
 }
 
+/** The bill being written, saved on the account as the member goes (Plan BM). Money is whole dong. */
+export interface BillDraftData {
+  kind: BillKind;
+  desc: string;
+  amount: number;
+  /** YYYY-MM-DD. */
+  date: string;
+  payer: string;
+  /** Member ids in the order they were ticked: the server gives any remainder to the first ones. */
+  selected: string[];
+  /** 1 = split equally, 2 = custom amounts. */
+  mode: 1 | 2;
+  custom: Record<string, number>;
+  /** '', 'event:12' or 'project:4'. */
+  tag: string;
+  sendEmail: boolean;
+  /** The step the member was on (1 to 6). */
+  step: number;
+}
+
+export interface ServerBillDraft {
+  data: BillDraftData;
+  /** Vietnam time, ISO +07:00. */
+  savedAt: string;
+}
+
 export interface PostInput {
   title: string;
   slug: string;

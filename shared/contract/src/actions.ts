@@ -23,7 +23,7 @@ import type {
   DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult,
   ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound,
   AdminPost, PasswordChanged, PendingBill, PendingCounts, PendingPayment, PostCategory,
-  Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerPostDraft, Session, Settings,
+  BillDraftData, Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerBillDraft, ServerPostDraft, Session, Settings,
   UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput,
   AttachmentFile, BillAttachment, BillTag, Reimbursement, UploadAttachmentInput,
 } from './types.js';
@@ -280,6 +280,9 @@ export const ACTIONS = {
   getPostDraft:         { method: 'GET',    path: '/post-drafts/:postKey', args: ['postKey'],                    auth: 'posts.manage' },
   savePostDraft:        { method: 'POST',   path: '/post-drafts/:postKey', args: ['postKey', 'data'],            auth: 'posts.manage' },
   deletePostDraft:      { method: 'DELETE', path: '/post-drafts/:postKey', args: ['postKey'],                    auth: 'posts.manage' },
+  getBillDraft:         { method: 'GET',    path: '/bill-draft',           args: [],                                  auth: 'session' },
+  saveBillDraft:        { method: 'POST',   path: '/bill-draft',           args: ['data'],                           auth: 'session' },
+  deleteBillDraft:      { method: 'DELETE', path: '/bill-draft',           args: [],                                  auth: 'session' },
 
   // --- Media: uploading and managing images. Serving them is NOT an action —
   //     it returns bytes, not JSON — see GET /api/public/media/* in index.ts. ---
@@ -374,6 +377,9 @@ export interface ApiSignatures {
   getPostDraft: [[postKey: string], ServerPostDraft | null];
   savePostDraft: [[postKey: string, data: PostDraftData], { savedAt: string }];
   deletePostDraft: [[postKey: string], Ok];
+  getBillDraft: [[], ServerBillDraft | null];
+  saveBillDraft: [[data: BillDraftData], { savedAt: string }];
+  deleteBillDraft: [[], Ok];
 
   login: [[email: string, password: string, captcha?: string], Session];
   requestPasswordCode: [[email: string, captcha?: string], Ok];

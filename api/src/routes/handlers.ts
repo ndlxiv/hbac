@@ -25,6 +25,7 @@ import {
   createPost, deletePost, getPostForEdit, getPublishedPost, listAllPosts, listPublishedPosts, schedulePost,
   setPostStatus, updatePost,
 } from '../domain/posts';
+import { deleteBillDraft, getBillDraft, saveBillDraft } from '../domain/bill-drafts';
 import { deletePostDraft, getPostDraft, savePostDraft } from '../domain/post-drafts';
 import {
   createCampaign, deleteCampaign, duplicateCampaign, getCampaign, listCampaignRecipients, mailBudget, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignTest, setCampaignRecipients,
@@ -131,6 +132,9 @@ export const handlers: Record<ActionName, Handler> = {
   getPostDraft: (env, m, [postKey]) => getPostDraft(env, must(m), postKey),
   savePostDraft: (env, m, [postKey, data]) => savePostDraft(env, must(m), postKey, data),
   deletePostDraft: (env, m, [postKey]) => deletePostDraft(env, must(m), postKey),
+  getBillDraft: (env, m) => getBillDraft(env, must(m)),
+  saveBillDraft: (env, m, [data]) => saveBillDraft(env, must(m), data),
+  deleteBillDraft: (env, m) => deleteBillDraft(env, must(m)),
 
   // --- Auth ---
   // appData rides along with the session so signing in costs one round-trip
