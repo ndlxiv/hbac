@@ -80,62 +80,72 @@
 ---
 
 
-# Plan BV: Duyệt thành hai tab "Cần xử lý" và "Đã xử lý", thao tác trong hộp chi tiết (CHỜ DUYỆT)
+# Plan BV: Duyệt còn hai tab "Cần xử lý" và "Đã xử lý", thao tác trong hộp chi tiết (CHỜ DUYỆT)
 
-Yêu cầu 27/10/2026: "Chỉ để 2 tab duy nhất là cần xử lý và đã xử lý (còn trạng thái và action cụ thể trên từng cái sẽ thao tác trên modal và cập nhật badge trạng thái). Modal cần hiện đủ thông tin để người dùng biết đó là việc gì, cũng như cần có flow duyệt khoản thanh toán người khác báo trong bill đó cho hợp lý." Chưa sửa gì. Thay phần tab của Plan BT (Chờ tôi, Đang thu); phần Thu/Chi, quyền `bills.viewAll`, bộ chữ trạng thái và phân trang của BT giữ nguyên.
+Yêu cầu 27/10/2026. Thay phần tab của Plan BT. Thu/Chi, quyền `bills.viewAll`, bộ chữ trạng thái khoản (`bill-stage.ts`) và phân trang giữ nguyên. Chưa sửa mã.
 
-## Hiện trạng (đã đọc mã)
-- Duyệt liệt kê **từng người** của từng khoản (422 dòng chia sẻ trên production) với nút Duyệt/Từ chối ngay trên dòng; khoản chờ duyệt và quỹ hoàn là hai kiểu thẻ khác. Người dùng khó biết "việc gì" vì dòng chỉ có tên, số tiền, tên khoản.
-- Hộp chi tiết khoản (`BillDetailModal`) chỉ **xem**: bảng người và trạng thái "Chờ duyệt/Chưa trả/Đã trả", nhắc, gửi lại, sửa, huỷ. **Không có** nút duyệt khoản, xác nhận hay từ chối thanh toán người khác báo, đã nhận tiền mặt, hoàn tiền kèm mã QR (hai nút cuối chỉ có Đã hoàn tiền).
-- Dữ liệu "ai đã xử lý": từ chối khoản có `rejection_history` (người từ chối); hoàn tiền có `reimbursed_by`; xác nhận thanh toán luôn là **người ứng** (luật cũ: chỉ họ biết tiền đã về) và ghi `paid_date`; **duyệt khoản không lưu người duyệt** (chỉ có dòng nhật ký APPROVE_BILL, chữ tự do, chỉ quản trị đọc).
+## Vấn đề
+- Duyệt liệt kê từng phần của từng người (422 dòng trên production), nút nằm ngay trên dòng, nên khó biết đó là việc gì.
+- Hộp chi tiết khoản chỉ để xem: không duyệt khoản, không xác nhận hay từ chối thanh toán được trong đó.
+- Khoản đã duyệt không lưu người duyệt, nên không có gì để dựng "Đã xử lý".
 
 ## Thiết kế
 
-**1. Một dòng là một khoản**, không còn một dòng một người. Dòng nói rõ việc của bạn bằng một câu và huy hiệu trạng thái:
+**Hai tab, mỗi dòng một khoản.** Dòng gồm số khoản, tên, chip loại, người ứng, ngày, huy hiệu trạng thái và một câu nói việc của bạn. Bấm dòng mở hộp. Có tìm không dấu và phân trang. Chấm đỏ ở menu đếm số khoản (khoảng 15), không đếm số người (422).
+- **Cần xử lý:** khoản chờ bạn duyệt; khoản có phần chờ bạn xác nhận (bạn là người ứng); khoản của quỹ chờ bạn hoàn tiền.
+- **Đã xử lý:** khoản bạn đã duyệt, từ chối, xác nhận hoặc hoàn tiền, mới nhất trước. Huy hiệu là trạng thái hiện tại của khoản. Có chip lọc, tìm, phân trang phía máy chủ.
 
-| Việc của bạn (dòng ở Cần xử lý) | Ai thấy | Câu trên dòng |
-|---|---|---|
-| Duyệt khoản mới | `bills.approve` | "Duyệt khoản mới của Lê Minh Cường, 300.000đ" |
-| Xác nhận thanh toán người khác báo | người ứng của khoản | "3 người báo đã chuyển, 900.000đ" |
-| Hoàn tiền từ quỹ | `bills.approve` (không phải người ứng) | "Quỹ trả Lê Minh Cường 350.000đ" |
+**Hộp chi tiết là nơi làm việc**, một hộp cho mọi người. Server tính người xem được làm gì (cờ trong `getBillDetail`), màn hình chỉ vẽ.
+- Đủ thông tin để biết đó là việc gì: ai tạo, ai ứng, tổng, số người, minh chứng, và một dòng thời gian (tạo, duyệt hoặc từ chối kèm lý do, từng lần báo thanh toán và xác nhận, hoàn tiền, huỷ).
+- Khung **Việc của bạn** ở đầu hộp khi có việc, tự biến mất khi xong. Làm xong thì huy hiệu của phần và của khoản đổi tại chỗ.
+- Duyệt hoặc từ chối khoản mới ngay trong hộp (lý do từ chối bắt buộc, hộp xác nhận và thư báo như cũ).
+- Các nút Sửa, Gửi lại thông báo, Nhắc, Huỷ giữ chỗ cũ.
 
-Dòng: số khoản, tên khoản, chip loại (Thu từ thành viên / Chi từ quỹ), người ứng, ngày, huy hiệu trạng thái, câu việc của bạn. Bấm dòng mở hộp chi tiết. Tìm không dấu, phân trang như các danh sách khác. Chấm đỏ ở menu đếm **số khoản** chờ bạn (trước đây đếm số người: 422 sẽ thành khoảng 15).
+**Flow một phần, chỉ một trường hợp:** người có phần báo đã thanh toán, rồi người ứng xác nhận đã nhận tiền. Tiền mặt hay chuyển khoản là việc của người trả, hệ thống không phân biệt.
+- Phần đã báo: dòng người đó có hai nút, **Xác nhận đã nhận** và **Chưa nhận được** (phần trở lại Chưa thanh toán). Từ hai phần đã báo trở lên có **Xác nhận cả N phần** ở đầu bảng.
+- Phần chưa báo: không có nút nổi. Người ứng vẫn ghi được (`settlePayment`, server không đổi) ở menu ⋯ của đúng dòng đó, mục **Ghi đã nhận tiền**, kèm popup cảnh báo (bảng nhãn dưới), nút mặc định là Huỷ.
+- Mã QR chỉ là phần hỗ trợ người trả chuyển khoản, không là bước hay trạng thái của flow. Khoản của quỹ hiện số tài khoản, nội dung chuyển khoản và QR cho người hoàn tiền, nút **Đã hoàn tiền** vẫn tự bấm. Luật không tự duyệt hay tự hoàn khoản của mình giữ nguyên.
 
-**2. Hộp chi tiết thành nơi làm việc**, cùng một hộp cho mọi người, phần hành động hiện theo bản ghi và quyền (server tính cờ, màn hình chỉ vẽ, như `billMailRule`):
-- **Khung "Việc của bạn"** ở đầu hộp, chỉ khi có việc: một câu nói rõ việc, thông tin để quyết định (ai tạo và lúc nào, ai ứng, tổng, số người, minh chứng) và nút chính.
-- **Duyệt khoản mới:** nút Duyệt và Từ chối (lý do bắt buộc), giữ nguyên hộp xác nhận hiện nay và thư báo đi theo hàng đợi như cũ.
-- **Thanh toán người khác báo (flow trong khoản, GIỮ NGUYÊN flow và nhãn hiện có, chốt 27/10/2026):** hệ thống chỉ kiểm soát hai bước: người có phần trong khoản báo đã trả cho người ứng (tiền mặt hay chuyển khoản là việc của người trả, hệ thống không phân biệt thêm), rồi **người ứng xác nhận đã nhận được tiền**. Không thêm bước, vai hay nhãn mới. **Chỉ một trường hợp, và người ứng chỉ xác nhận SAU khi người trả đã báo (chốt 27/10/2026):** người ứng không thể xác nhận trạng thái của một phần khi người kia chưa bấm báo là đã thanh toán. Thứ tự cố định: (1) người có phần báo đã trả; (2) người ứng thấy phần đó "Chờ duyệt" kèm giờ báo và bấm **Duyệt** (đã nhận tiền) hoặc **Từ chối** (chưa thấy tiền, phần trở lại Chưa trả). Phần Chưa trả (chưa ai báo) thì dòng người đó **không có nút nổi nào**; người ứng vẫn có thể ghi đã nhận (action `settlePayment` hiện có, server không đổi), nhưng việc đó **không hiện lù lù**: nằm trong menu ⋯ của đúng dòng người đó trong bảng chi tiết của khoản ("Ghi đã nhận tiền"), và khi bấm hiện popup xác nhận kèm cảnh báo: "{Tên} chưa báo đã thanh toán khoản này. Chỉ ghi đã nhận nếu bạn chắc đã nhận được tiền." (nút xác nhận đỏ nhạt, mặc định rơi vào Huỷ). Không có hai khung hay hai nút nổi khác nhau cho hai trường hợp; "Duyệt cả N" không tính các phần này. Nhãn giữ như cũ: **Duyệt**, **Từ chối**, **Duyệt cả N** ở đầu bảng (chỉ tính các phần đang Chờ duyệt, khi từ hai người trở lên). Chỉ đổi **nơi bấm**: các nút này chuyển từ dòng ở Duyệt vào đúng dòng người trong bảng của hộp. Nút "Đã nhận tiền" hiện có ở tab "Chưa thu" được giữ lại nhưng hạ xuống menu ⋯ của dòng người, kèm popup cảnh báo (chốt 27/10/2026, thay cho câu hỏi 5). Các hộp xác nhận hiện có (tiêu đề, câu hỏi, nút) dùng lại nguyên văn. **Mã QR chỉ là phần hỗ trợ** giúp người trả chuyển khoản đúng tài khoản; nó không phải một bước, một trạng thái hay điều kiện của flow, và không thêm nút nào. Xong thì huy hiệu của người đó và của cả khoản đổi tại chỗ (Chờ duyệt thành Đã trả, Đang thu thành Đã thu đủ khi hết người) và khung "Việc của bạn" tự biến mất.
-- **Hoàn tiền từ quỹ:** khung hiện số tiền, người nhận, ngân hàng, số tài khoản (sao chép được), nội dung chuyển khoản và mã QR (chỉ để người duyệt chuyển khoản cho tiện, không là bước của flow); nút Đã hoàn tiền vẫn do người duyệt tự bấm như hiện nay. Luật không tự duyệt hay tự hoàn khoản của mình giữ nguyên, kèm câu giải thích khi bị chặn.
-- **Dòng thời gian của khoản** (mới, một khối gọn dưới bảng): tạo bởi ai lúc nào; duyệt hoặc từ chối bởi ai lúc nào (kèm lý do); từng lần báo chuyển và xác nhận; hoàn tiền bởi ai lúc nào; huỷ và lý do. Đây là "đủ thông tin để biết đó là việc gì" và là bằng chứng cho tab Đã xử lý.
-- Các nút hiện có (Sửa, Gửi lại thông báo, Nhắc, Huỷ trong ⋯) giữ chỗ cũ ở chân hộp và menu.
+**Ra khỏi Duyệt:** "Chưa thu" và "Khoản người khác" không phải việc đang chờ bạn, nên chuyển sang Thu/Chi (mặc định ở cuối kế hoạch).
 
-**3. Đã xử lý** là các khoản **bạn đã xử lý**, mới nhất trước: khoản bạn duyệt hoặc từ chối, thanh toán bạn xác nhận hoặc từ chối (khoản bạn ứng), hoàn tiền bạn đã chuyển. Mỗi dòng ghi việc bạn làm và ngày ("Bạn đã duyệt 12/10"), huy hiệu là trạng thái **hiện tại** của khoản (nên có thể đổi sau đó, ví dụ Đang thu thành Đã thu đủ). Có chip lọc (Tất cả, Đã duyệt, Từ chối, Đã xác nhận thanh toán, Đã hoàn tiền), tìm, phân trang phía máy chủ vì lịch sử lớn dần. Bấm dòng mở cùng hộp, chỉ còn phần xem.
+## Nhãn
+"Duyệt" chỉ dùng cho khoản mới (đúng `docs/wording.md`); việc người ứng nhận tiền dùng "xác nhận". Vì vậy trạng thái phần đổi từ "Chờ duyệt" sang "Chờ xác nhận".
 
-**4. Cái gì ra khỏi Duyệt** (cần anh chốt, mục dưới): "Chưa thu" (người chưa trả trên khoản bạn ứng) và "Khoản người khác" (`bills.viewAll`) không phải việc đang chờ bạn nên không có chỗ trong hai tab.
+| Chỗ | Nhãn |
+|---|---|
+| Hai tab | Cần xử lý (kèm số khoản), Đã xử lý |
+| Khung đầu hộp | Việc của bạn |
+| Câu trên dòng | "Duyệt khoản mới 300.000đ" / "3 phần chờ bạn xác nhận, 900.000đ" / "Hoàn 350.000đ cho Lê Minh Cường" |
+| Trạng thái khoản | giữ như `bill-stage.ts`: Chờ duyệt, Đang thu, Đã thu đủ, Bị từ chối, Đã huỷ; Chờ hoàn ứng, Đã hoàn ứng |
+| Trạng thái phần | Chưa thanh toán, Chờ xác nhận, Đã thanh toán |
+| Khoản mới | Duyệt khoản, Từ chối khoản |
+| Phần đã báo | Xác nhận đã nhận, Chưa nhận được, Xác nhận cả N phần |
+| Phần chưa báo (menu ⋯) | Ghi đã nhận tiền |
+| Popup của mục đó | Tiêu đề "Ghi đã nhận tiền?"; nội dung "{Tên} chưa báo đã thanh toán khoản này. Chỉ ghi nếu bạn chắc đã nhận được tiền."; nút Ghi đã nhận, Huỷ |
+| Khoản của quỹ | Đã hoàn tiền |
+| Chip Đã xử lý | Tất cả, Đã duyệt, Từ chối, Đã xác nhận, Đã hoàn tiền |
+| Dòng Đã xử lý | "Bạn đã duyệt 12/10", "Bạn đã xác nhận 2 phần 12/10", "Bạn đã hoàn tiền 12/10" |
 
 ## Dữ liệu và API
-- **Migration (số sau BU, tức 0042 nếu BU vào trước):** `bills.approved_by`, `bills.approved_at` (cho phép rỗng); `approveBill` ghi chúng. Khoản đã duyệt từ trước có thể điền bù từ dòng nhật ký APPROVE_BILL (khớp tên người, tốt nhất có thể); không điền được thì hiện "Không rõ người duyệt" và **không** vào Đã xử lý của ai. Xác nhận thanh toán, hoàn tiền, từ chối đã có người và ngày sẵn.
-- **Action mới `getMyApprovals`** (auth `session`, bản ghi quyết định như `getUnsettledShares`): `view: 'todo' | 'done'`, tìm, chip, trang, số dòng; trả dòng đã tính sẵn (loại việc, câu, số người, tổng, trạng thái). `getPendingCounts` trả số khoản thay số người. Các action cũ (`getPendingBills`, `getPendingPaymentsForOwner`, `getReimbursements`, `getUnsettledShares`, `getAllPendingPayments`) giữ cho Thu/Chi và chấm đỏ, gỡ sau khi không còn dùng.
-- **`getBillDetail` thêm** cờ theo người xem (`canApprove`, `canReview` và `canSettle` theo từng người, `canMarkReimbursed` đã có), `claimedAt` mỗi người, `createdAt`, `approvedBy/At`, dòng thời gian, và với người hoàn tiền: ngân hàng, số tài khoản, nội dung chuyển khoản, URL mã QR (chỉ gửi khi `canMarkReimbursed`, vẫn là chỗ duy nhất tài khoản ngân hàng người khác đến tay người duyệt, như đã chốt 28/09/2026).
-- Các action ghi (`approveBill`, `rejectBill`, `reviewPayment`, `settlePayment`, `markReimbursed`) không đổi luật; chỉ đổi nơi gọi. Đẩy trực tiếp `bill` qua kênh sống đã có nên danh sách và hộp mở ở máy khác cũng đổi ngay.
-
-## Không đổi
-Luật ai được duyệt, xác nhận, hoàn tiền; thư và thông báo; địa chỉ `?bill=` mở hộp; Thu/Chi, form tạo khoản, bản nháp; quyền `bills.viewAll`; bộ chữ trạng thái (`bill-stage.ts`); phân trang. Địa chỉ `?tab=` cũ (6 tên của trước BT và `todo|track` của BT) chuyển về `?tab=todo` hoặc `?tab=done`.
+- **Migration 0042** (sau 0041 của BU): `bills.approved_by`, `bills.approved_at`, cho phép rỗng; `approveBill` ghi. Khoản duyệt từ trước điền bù từ nhật ký APPROVE_BILL; không khớp được thì không vào Đã xử lý của ai. Từ chối, xác nhận và hoàn tiền đã có người và ngày sẵn.
+- **Action mới `getMyApprovals`** (`session`, bản ghi quyết định): `view` todo hoặc done, tìm, chip, trang. `getPendingCounts` trả số khoản. Các action cũ giữ cho Thu/Chi và gỡ khi không còn dùng.
+- **`getBillDetail` thêm** cờ theo người xem (duyệt khoản, xác nhận từng phần, ghi đã nhận, hoàn tiền), giờ báo của mỗi phần, người và giờ tạo và duyệt, dòng thời gian, và cho người hoàn tiền: ngân hàng, số tài khoản, nội dung chuyển khoản, QR (chỉ gửi khi được phép, như quyết định 28/09/2026).
+- Các action ghi (`approveBill`, `rejectBill`, `reviewPayment`, `settlePayment`, `markReimbursed`) không đổi luật, chỉ đổi nơi gọi; kênh sống đã có làm danh sách và hộp mở ở máy khác đổi theo.
+- Địa chỉ `?bill=` giữ; `?tab=` cũ chuyển về `?tab=todo` hoặc `?tab=done`.
 
 ## Làm gì (mỗi mục một commit, sau khi anh duyệt)
-0. Migration `approved_by/at`, `approveBill` ghi, điền bù từ nhật ký (có test: ghi, điền bù, không điền được).
-1. `getBillDetail` thêm cờ, thời gian báo chuyển, dòng thời gian, thông tin hoàn tiền (test: cờ theo từng vai, không lộ tài khoản ngân hàng cho người không có quyền).
-2. `getMyApprovals` và số đếm theo khoản (test: từng loại việc, ai thấy gì, phân trang, tìm, không lộ khoản của người khác).
-3. Hộp chi tiết: khung "Việc của bạn", nút hiện có (Duyệt, Từ chối, Duyệt cả N) trên từng dòng người, hoàn tiền kèm QR hỗ trợ, dòng thời gian; dùng lại hộp xác nhận cũ.
-4. Duyệt: hai tab, dòng theo khoản, huy hiệu, chip, tìm, trang; bảng chuyển địa chỉ cũ; gỡ `ShareGroup`, `PagedShares` và nút trên dòng.
-5. Chữ theo `docs/wording.md`, cập nhật `CLAUDE.md`, `decisions.md`, test màn hình (quyền, không dùng tên vai trò).
+0. Migration, `approveBill` ghi, điền bù (test: ghi, điền bù, không khớp).
+1. `getBillDetail` thêm cờ, giờ báo, dòng thời gian, thông tin hoàn tiền (test: cờ theo từng vai, không lộ tài khoản ngân hàng khi không có quyền).
+2. `getMyApprovals` và số đếm theo khoản (test: từng loại việc, ai thấy gì, phân trang, tìm).
+3. Hộp chi tiết: khung Việc của bạn, nút trên từng dòng phần, menu ⋯ và popup, hoàn tiền, dòng thời gian.
+4. Màn Duyệt: hai tab, dòng theo khoản, chip, tìm, trang; gỡ `ShareGroup`, `PagedShares`.
+5. Nhãn theo `docs/wording.md`, cập nhật `CLAUDE.md`, `decisions.md`, test màn hình.
 
-## Cần anh chốt
-1. **"Chưa thu"** (khoản bạn ứng còn người chưa trả, kể cả tiền mặt) đi đâu? Đề xuất: sang Thu/Chi, danh sách đổi thành "Khoản của tôi" gồm khoản **bạn tạo hoặc bạn ứng**, thêm chip "Còn người chưa trả"; việc xác nhận đã nhận tiền chỉ là nút **Duyệt** trên phần người ta đã báo (không có nút riêng cho tiền mặt). Hoặc để lại Cần xử lý khi có người quá hạn.
-2. **"Khoản người khác"** (`bills.viewAll`, hiện 92 dòng): đề xuất đưa vào Thu/Chi dưới một lựa chọn "Của tôi | Toàn CLB" chỉ hiện cho người giữ quyền này, chỉ để xem.
-3. **Đã xử lý của người duyệt** chỉ tính khoản duyệt từ khi có migration, cộng phần điền bù từ nhật ký; khoản cũ không rõ người duyệt thì không vào. Anh đồng ý, hay muốn mọi người duyệt thấy mọi khoản đã duyệt của CLB?
-4. **Chấm đỏ đếm khoản** (khoảng 15 trên production) thay vì đếm người (422). Đúng ý anh?
-5. ĐÃ CHỐT 27/10/2026: giữ `settlePayment` cho người ứng, không hiện nổi; nằm trong ⋯ của dòng người trong khoản, popup xác nhận cảnh báo người kia chưa báo thanh toán. Server không đổi.
+## Mặc định nếu anh không sửa
+1. "Chưa thu" sang Thu/Chi: danh sách thành "Khoản của tôi" gồm khoản bạn tạo hoặc bạn ứng, thêm chip "Còn người chưa thanh toán".
+2. "Khoản người khác" sang Thu/Chi, lựa chọn "Của tôi | Toàn CLB" chỉ hiện cho người có `bills.viewAll`, chỉ để xem.
+3. Đã xử lý của người duyệt chỉ gồm khoản họ đã duyệt (từ migration, cộng phần điền bù); khoản cũ không rõ người duyệt thì không vào.
+4. Chấm đỏ đếm khoản.
 
 # Plan BT: Màn Duyệt gọn còn 2 tab, danh sách khoản ở màn Thu/Chi (ĐÃ LÀM, CHỜ THỬ TRÊN STAGING)
 
