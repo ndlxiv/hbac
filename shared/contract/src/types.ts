@@ -364,6 +364,50 @@ export interface UnsettledShare {
   daysOverdue: number;
 }
 
+/** Duyệt (Plan BV): what is waiting on the caller, or what the caller has dealt with. */
+export type ApprovalView = 'todo' | 'done';
+/** Waiting on the caller: approve a new khoản, confirm shares reported as paid, or pay a club reimbursement back. */
+export type ApprovalTodo = 'approve' | 'confirm' | 'refund';
+/** Dealt with by the caller: approved, refused, confirmed shares, paid a reimbursement back. */
+export type ApprovalDone = 'approved' | 'rejected' | 'confirmed' | 'reimbursed';
+
+/** One khoản in Duyệt, with the one thing the caller did or has to do about it. */
+export interface MyApprovalRow {
+  billId: number;
+  kind: BillKind;
+  status: BillStatus;
+  description: string;
+  date: string;
+  payerName: string;
+  createdByName: string;
+  what: ApprovalTodo | ApprovalDone;
+  /** Shares involved, for confirm and confirmed. */
+  shares?: number;
+  /** The money the row is about: the khoản's total, or the shares' sum. */
+  amount: number;
+  /** Done: when the caller did it (ISO, or a calendar day when only the day is known). */
+  at?: string;
+}
+
+export interface MyApprovalsQuery {
+  view: ApprovalView;
+  /** One of the `what` values, or all when empty. */
+  chip?: ApprovalTodo | ApprovalDone;
+  search?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface MyApprovals {
+  rows: MyApprovalRow[];
+  /** Rows matching the chip and search, before paging. */
+  total: number;
+  /** Rows per kind under the search only, for the chips. */
+  counts: Partial<Record<ApprovalTodo | ApprovalDone, number>>;
+  /** Every row of this view, whatever the chip and search. */
+  all: number;
+}
+
 export interface PendingCounts {
   /** Payments awaiting approval by the caller as bill owner. */
   ownerPending: number;

@@ -22,7 +22,7 @@ import type {
   AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, BillMailRound, CreateBillInput, CreateBillResult,
   DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult,
   ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound,
-  AdminPost, PasswordChanged, PendingBill, PendingCounts, PendingPayment, PostCategory,
+  AdminPost, MyApprovals, MyApprovalsQuery, PasswordChanged, PendingBill, PendingCounts, PendingPayment, PostCategory,
   BillDraftData, Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerBillDraft, ServerPostDraft, Session, Settings,
   UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput,
   AttachmentFile, BillAttachment, BillTag, Reimbursement, UploadAttachmentInput,
@@ -100,6 +100,8 @@ export const ACTIONS = {
   // --- Session: approvals the caller is entitled to (bill owner, checked in-handler) ---
   getPendingPaymentsForOwner: { method: 'GET', path: '/approvals/payments/mine', args: [],                          auth: 'session' },
   getPendingCounts:     { method: 'GET',   path: '/approvals/counts',    args: [],                                  auth: 'session' },
+  // Duyệt (Plan BV): one row per khoản. The record decides what each caller sees (their own to-do, their own done).
+  getMyApprovals:       { method: 'GET',   path: '/approvals/mine',      args: ['query'],                           auth: 'session' },
   reviewPayment:        { method: 'POST',  path: '/bills/:billId/payments/:memberId/review', args: ['billId', 'memberId', 'approve'], auth: 'session' },
   // Unsettled shares on bills the caller paid for, and the payer's own way to
   // settle one directly (cash, or a member who never opens the app).
@@ -398,6 +400,7 @@ export interface ApiSignatures {
 
   getPendingPaymentsForOwner: [[], PendingPayment[]];
   getPendingCounts: [[], PendingCounts];
+  getMyApprovals: [[query: MyApprovalsQuery], MyApprovals];
   reviewPayment: [[billId: number, memberId: string, approve: boolean], Ok];
   getUnsettledShares: [[], UnsettledShare[]];
   settlePayment: [[billId: number, memberId: string, settled: boolean], Ok];

@@ -12,6 +12,7 @@ import { archiveTeam, createTeam, deleteTeam, setMembersTeam, updateTeam } from 
 import { changePassword, login, requestPasswordCode, setPasswordWithCode } from '../domain/auth';
 import { removeMyAvatar, setMyAvatar } from '../domain/avatars';
 import { resetPasswordWithLink, sendPasswordResetLinks } from '../domain/password-reset';
+import { getMyApprovals } from '../domain/my-approvals';
 import { approveBill, confirmMyPayment, rejectBill, reviewPayment, settlePayment } from '../domain/approvals';
 import {
   deleteBillAttachment, getBillAttachment, getReimbursements, listBillTags, markReimbursed, uploadBillAttachment,
@@ -175,6 +176,7 @@ export const handlers: Record<ActionName, Handler> = {
   // --- Approvals ---
   getPendingPaymentsForOwner: (env, m) => getPendingPaymentsForOwner(env, must(m)),
   getPendingCounts: (env, m) => getPendingCounts(env, must(m)),
+  getMyApprovals: (env, m, [query]) => getMyApprovals(env, must(m), query as Parameters<typeof getMyApprovals>[2]),
   reviewPayment: (env, m, [billId, memberId, approve]) =>
     reviewPayment(env, must(m), Number(billId), String(memberId), Boolean(approve)),
   getUnsettledShares: (env, m) => getUnsettledShares(env, must(m)),

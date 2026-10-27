@@ -434,14 +434,17 @@ export async function getPendingCounts(env: Env, member: Me): Promise<PendingCou
     env.DB.prepare('SELECT COUNT(*) AS n FROM notifications WHERE member_id = ? AND read_at IS NULL').bind(me),
     ...(member.status === 'active' ? [tasksForMeStatement(env.DB, me)] : []),
   ];
+  // Their own reimbursement waits for somebody else (ownReimbursementProblem), so it is not their to-do.
+  const own = approver && !(member.roles ?? []).some((r) => r.isSystem) ? " AND NOT (kind = 'reimburse' AND (created_by = ? OR paid_by_member_id = ?))" : '';
+  const ownBinds = own ? [me, me] : [];
   const club = approver
     ? [
-        env.DB.prepare("SELECT COUNT(*) AS n FROM bills WHERE status = 'PENDING_APPROVAL'"),
+        env.DB.prepare(`SELECT COUNT(*) AS n FROM bills WHERE status = 'PENDING_APPROVAL'${own}`).bind(...ownBinds),
         env.DB.prepare(
           `SELECT COUNT(*) AS n FROM splits s JOIN bills b ON b.id = s.bill_id
            WHERE s.paid_status = 'PENDING' AND b.status IN ('OPEN','DONE')`,
         ),
-        env.DB.prepare("SELECT COUNT(*) AS n FROM bills WHERE kind = 'reimburse' AND status = 'OPEN'"),
+        env.DB.prepare(`SELECT COUNT(*) AS n FROM bills WHERE kind = 'reimburse' AND status = 'OPEN'${own}`).bind(...ownBinds),
       ]
     : [];
   const results = await env.DB.batch<{ n: number }>([...mine, ...club]);
