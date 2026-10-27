@@ -1,7 +1,7 @@
 import type { BillDraftData, ServerBillDraft } from '@hbac/contract';
 
 /**
- * The bill being written (Plan AX, then Plan BM): kept in the tab as it is typed (instant, offline) and
+ * The bill being written (Plan AX, then Plan BO): kept in the tab as it is typed (instant, offline) and
  * on the account by the server (another device, tomorrow). Per member. No bank detail is in it.
  */
 export type BillDraft = BillDraftData;

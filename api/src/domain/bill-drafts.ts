@@ -3,7 +3,7 @@ import type { Env } from '../env';
 import { badRequest } from '../lib/errors';
 
 /**
- * The bill a member is writing, kept on their account (Plan BM) so it is there on another device
+ * The bill a member is writing, kept on their account (Plan BO) so it is there on another device
  * and after the tab is gone. One per member; every statement is scoped by member_id. Never read by
  * a public handler, and it never creates a bill: that stays the create screen's button.
  */
