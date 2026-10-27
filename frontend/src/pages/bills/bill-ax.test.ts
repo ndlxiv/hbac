@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fillRemainder, teamPicks, toggleTeam } from './bill-form';
-import { clearDraft, readDraft, writeDraft, type BillDraft } from './bill-draft';
+import { clearDraft, pickDraft, readDraft, readDraftAt, writeDraft, type BillDraft } from './bill-draft';
 import { nextStep, prevStep, reachableStep, stepProblem, stepsFor } from './bill-steps';
 import type { CreateBillForm } from './schema';
 
@@ -95,7 +95,7 @@ describe('the bill being written', () => {
     const m = new Map<string, string>();
     return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), m };
   };
-  const draft: BillDraft = { kind: 'split', desc: 'Tiền sân', amount: 90_000, date: '2026-10-02', payer: '1', selected: ['1', '2'], mode: 2, custom: { 1: 40_000 }, tag: '', sendEmail: true };
+  const draft: BillDraft = { kind: 'split', desc: 'Tiền sân', amount: 90_000, date: '2026-10-02', payer: '1', selected: ['1', '2'], mode: 2, custom: { 1: 40_000 }, tag: '', sendEmail: true, step: 4 };
 
   it('comes back as it was, per member', () => {
     const s = memory();
@@ -104,6 +104,46 @@ describe('the bill being written', () => {
     expect(readDraft(s, '8')).toBeNull();
     clearDraft(s, '7');
     expect(readDraft(s, '7')).toBeNull();
+  });
+
+  it('remembers the step it was on, and an old copy without one opens on step 1', () => {
+    const s = memory();
+    writeDraft(s, '7', { ...draft, step: 5 });
+    expect(readDraft(s, '7')?.step).toBe(5);
+    s.setItem('hbac:bill-draft:7', JSON.stringify({ ...draft, step: undefined }));
+    expect(readDraft(s, '7')?.step).toBe(1);
+    s.setItem('hbac:bill-draft:7', JSON.stringify({ ...draft, step: 9 }));
+    expect(readDraft(s, '7')).toBeNull();
+  });
+
+  it('keeps a draft that has only the people picked', () => {
+    const s = memory();
+    const onlyPeople = { ...draft, desc: '', amount: 0, selected: ['3', '1'], custom: {}, step: 2 };
+    writeDraft(s, '7', onlyPeople);
+    expect(readDraft(s, '7')).toEqual(onlyPeople);
+  });
+
+  it('continues from the later of the tab\x27s copy and the account\x27s', () => {
+    const server = (savedAt: string, d: BillDraft = draft) => ({ data: d, savedAt });
+    const empty: BillDraft = { ...draft, desc: '', amount: 0, selected: [] };
+    expect(pickDraft({ draft: null, at: 0 }, null)).toBe('none');
+    expect(pickDraft({ draft: null, at: 0 }, server('2026-10-27T10:00:00+07:00'))).toBe('server');
+    expect(pickDraft({ draft: draft, at: 1 }, null)).toBe('local');
+    const at = Date.parse('2026-10-27T10:00:00+07:00');
+    expect(pickDraft({ draft, at: at + 1000 }, server('2026-10-27T10:00:00+07:00'))).toBe('local');
+    expect(pickDraft({ draft, at: at - 1000 }, server('2026-10-27T10:00:00+07:00'))).toBe('server');
+    expect(pickDraft({ draft, at }, server('2026-10-27T10:00:00+07:00'))).toBe('server');
+    // An emptied copy is nothing: the other one wins.
+    expect(pickDraft({ draft: empty, at: at + 5000 }, server('2026-10-27T10:00:00+07:00'))).toBe('server');
+    expect(pickDraft({ draft: empty, at: 1 }, server('2026-10-27T10:00:00+07:00', empty))).toBe('none');
+  });
+
+  it('reads when the tab wrote its copy', () => {
+    const s = memory();
+    expect(readDraftAt(s, '7')).toBe(0);
+    writeDraft(s, '7', draft);
+    expect(readDraftAt(s, '7')).toBeGreaterThan(0);
+    expect(readDraftAt(null, '7')).toBe(0);
   });
 
   it('keeps nothing for an empty form, and refuses what is not a draft', () => {

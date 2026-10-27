@@ -1,4 +1,4 @@
-import { bankComplete, foldText, friendlyError, type BillKind, type Member, vnNowString } from '@hbac/contract';
+import { bankComplete, foldText, friendlyError, type BillDraftData, type BillKind, type Member, vnNowString } from '@hbac/contract';
 import { Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, HandCoins, Landmark, Loader2, Pencil, Search, Users } from 'lucide-react';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -9,10 +9,10 @@ import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAccountDialog } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useAppData, useBillMailSender, useBillTags, useCreateBill, useUploadBillAttachment } from '../../services/queries';
+import { useAppData, useBillDraft, useBillMailSender, useBillTags, useCreateBill, useDeleteBillDraft, useSaveBillDraft, useUploadBillAttachment } from '../../services/queries';
 import { Avatar } from '../../components/ui/Avatar';
 import { equalNote, fillRemainder, formatVnd, pickerLists, shares, summary, teamPicks, toAmount, toggleTeam, type SplitMode } from './bill-form';
-import { clearDraft, hasContent, readDraft, sessionStore, writeDraft } from './bill-draft';
+import { clearDraft, hasContent, pickDraft, readDraft, readDraftAt, sessionStore, writeDraft } from './bill-draft';
 import { nextStep, prevStep, reachableStep, STEP_TITLE, stepProblem, stepsFor, type BillStep } from './bill-steps';
 import { BillReviewBody } from './BillReview';
 import { PayerPicker } from './PayerPicker';
@@ -221,11 +221,6 @@ export function CreateBill() {
     return t ? `${t.kind === 'event' ? 'Sự kiện' : 'Dự án'}: ${t.name}` : null;
   }, [tag, tags]);
 
-  // Kept as it is written, for the tab's life; nothing once the bill is created.
-  useEffect(() => {
-    if (me) writeDraft(sessionStore(), me, { kind, desc, amount, date, payer, selected, mode, custom, tag, sendEmail });
-  }, [me, kind, desc, amount, date, payer, selected, mode, custom, tag, sendEmail]);
-
   // --- Steps (every screen, Plan BD) --------------------------------------
   const steps = stepsFor(kind);
   const asked = Number(params.get('step')) || 1;
@@ -237,6 +232,108 @@ export function CreateBill() {
   const guess: BillStep = steps.includes(asked as BillStep) ? (asked as BillStep) : 1;
   const step: BillStep = loaded ? reachableStep(asked, form) : surelyEarly && guess > 2 ? 2 : guess;
   const at = steps.indexOf(step);
+
+  // --- The draft on the account (Plan BM) ---------------------------------
+  // Kept as it is written: in the tab at once, on the account 3 s after the last change (and when the
+  // tab is hidden or left). Emptied, or the bill created, it is deleted. The later of the two copies
+  // is where a visit starts; whatever was left half done, the step included, comes back.
+  const serverDraft = useBillDraft();
+  const saveDraft = useSaveBillDraft();
+  const deleteDraft = useDeleteBillDraft();
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftSaved, setDraftSaved] = useState<string | 'failed' | null>(null);
+  /** What the account holds, as JSON; null = nothing. */
+  const sent = useRef<string | null>(null);
+  const pendingDraft = useRef<BillDraftData | null>(null);
+  const resumeStep = useRef<number | null>(null);
+  const retry = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    if (draftReady || serverDraft.isPending) return;
+    const server = serverDraft.data ?? null;
+    if (server) sent.current = JSON.stringify(server.data);
+    const chosen = me ? pickDraft({ draft: initial, at: readDraftAt(sessionStore(), me) }, server) : 'none';
+    if (chosen === 'server' && server) {
+      const d = server.data;
+      setKind(d.kind);
+      setDesc(d.desc);
+      setAmount(d.amount);
+      if (d.date) setDate(d.date);
+      setPayer(d.payer || me);
+      setSelected(d.selected);
+      setMode(d.mode);
+      setCustom(d.custom);
+      setTag(d.tag);
+      setSendEmail(d.sendEmail);
+      setRestored(true);
+    }
+    const resumeAt = chosen === 'server' ? server?.data.step : chosen === 'local' ? initial?.step : undefined;
+    if (resumeAt && resumeAt > 1 && !params.get('step')) resumeStep.current = resumeAt;
+    setDraftReady(true);
+  }, [serverDraft.isPending]);
+
+  // Back to the step left on, or the first one not done yet when that one cannot open (no toast: nothing went wrong).
+  useEffect(() => {
+    const want = resumeStep.current;
+    if (!want || !loaded || !draftReady) return;
+    resumeStep.current = null;
+    const s = reachableStep(want, form);
+    if (s > 1) {
+      const next = new URLSearchParams(params);
+      next.set('step', String(s));
+      setParams(next, { replace: true });
+    }
+  }, [loaded, draftReady]);
+
+  const flushDraft = useCallback(async () => {
+    window.clearTimeout(retry.current);
+    const d = pendingDraft.current;
+    if (!d) return;
+    const json = JSON.stringify(d);
+    if (json === sent.current) {
+      pendingDraft.current = null;
+      return;
+    }
+    try {
+      if (hasContent(d)) {
+        const r = await saveDraft.mutateAsync(d);
+        sent.current = json;
+        setDraftSaved(r.savedAt);
+      } else if (sent.current !== null) {
+        await deleteDraft.mutateAsync();
+        sent.current = null;
+        setDraftSaved(null);
+      }
+      if (pendingDraft.current === d) pendingDraft.current = null;
+    } catch {
+      // Still in the tab; tried again shortly and with the next change.
+      setDraftSaved('failed');
+      retry.current = window.setTimeout(() => void flushDraft(), 15_000);
+    }
+  }, []);
+
+  const draftNow: BillDraftData = { kind, desc, amount, date, payer, selected, mode, custom, tag, sendEmail, step };
+  const draftJson = JSON.stringify(draftNow);
+  useEffect(() => {
+    if (!me || !draftReady) return;
+    writeDraft(sessionStore(), me, draftNow);
+    pendingDraft.current = draftNow;
+    const t = window.setTimeout(() => void flushDraft(), 3000);
+    return () => window.clearTimeout(t);
+  }, [me, draftReady, draftJson]);
+
+  useEffect(() => {
+    const hide = () => {
+      if (document.visibilityState === 'hidden') void flushDraft();
+    };
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener('pagehide', hide);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('pagehide', hide);
+      void flushDraft();
+    };
+  }, [flushDraft]);
   const pushed = useRef(0);
   // The address never shows a step that cannot open yet (a reload, a link, the kind changed).
   useEffect(() => {
@@ -308,6 +405,14 @@ export function CreateBill() {
     setPayer(me);
     setRestored(false);
     if (me) clearDraft(sessionStore(), me);
+    // Started over, or created: the draft on the account goes too.
+    pendingDraft.current = null;
+    window.clearTimeout(retry.current);
+    setDraftSaved(null);
+    if (sent.current !== null) {
+      sent.current = null;
+      deleteDraft.mutateAsync().catch(() => undefined);
+    }
   };
 
   const submit = (e: FormEvent) => {
@@ -633,6 +738,11 @@ export function CreateBill() {
           </button>
         </p>
       )}
+
+      {/* Said once the account holds a copy; the line keeps its height so nothing moves when it fills. */}
+      <p role="status" aria-live="polite" data-testid="bill-draft-state" className={`-mb-2 h-4 text-xs ${draftSaved === 'failed' ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>
+        {draftSaved === 'failed' ? 'Chưa lưu được nháp, sẽ thử lại' : draftSaved ? `Đã lưu nháp lúc ${draftSaved.slice(11, 16)}` : ''}
+      </p>
 
       {/* Where one is: a bar per step, the done ones green. */}
       <div className="flex items-center gap-2" data-testid="bill-steps">

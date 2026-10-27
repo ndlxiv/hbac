@@ -23,6 +23,7 @@ export const qk = {
   allPosts: ['posts'] as const,
   postEdit: (id: number) => ['posts', id] as const,
   postDraft: (key: string) => ['post-drafts', key] as const,
+  billDraft: ['bill-draft'] as const,
   campaigns: ['mail', 'campaigns'] as const,
   mailForms: ['mail', 'forms'] as const,
   mailTemplates: ['mail', 'templates'] as const,

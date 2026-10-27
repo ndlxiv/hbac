@@ -1,5 +1,5 @@
 import type {
-  ActivityPeriod, AnnouncementInput, AppData, AppNotification, Me, NotificationPage, PendingCounts, TaskHistoryPage, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, AppData, BillDraftData, AppNotification, Me, NotificationPage, PendingCounts, TaskHistoryPage, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput, BillDetail, BillMailKind, BillMailRound,
 } from '@hbac/contract';
 import { friendlyError } from '@hbac/contract';
@@ -902,6 +902,20 @@ export function useSavePostDraft() {
 
 export function useDeletePostDraft() {
   return useMutation({ mutationFn: (postKey: string) => api().deletePostDraft(postKey) });
+}
+
+/** The bill being written, kept on the account (Plan BM): read once when the create screen opens. */
+export function useBillDraft() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: qk.billDraft, queryFn: () => api().getBillDraft(), enabled: Boolean(token), staleTime: Infinity, gcTime: 0, retry: false });
+}
+
+export function useSaveBillDraft() {
+  return useMutation({ mutationFn: (data: BillDraftData) => api().saveBillDraft(data) });
+}
+
+export function useDeleteBillDraft() {
+  return useMutation({ mutationFn: () => api().deleteBillDraft() });
 }
 
 export function useCreatePost() {
