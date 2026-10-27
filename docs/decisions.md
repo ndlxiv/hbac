@@ -8,6 +8,16 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-10-27: Git and GitHub are a strict workflow; nothing is deployed that is not pushed
+
+Asked by the user after production and staging were found running a build (24/10/2026) whose source was on no
+GitHub branch. `.claude/rules/git-workflow.md` is the rule: one plan, one branch from the latest `origin/main`, one
+pull request (draft from the first push, `.github/pull_request_template.md`); commit at every green step and push
+at the end of every working block; deploy only a pushed commit; staging, the user's test, then production with the
+same SHA; `main` moves only by fast-forward on the user's word (no merge button, squash or rebase-merge, which
+rewrite the SHA); the only force push is `--force-with-lease` on the plan's own branch after a rebase. Branch
+protection is unavailable on this plan, so the rule is the protection.
+
 ## 2026-10-24: The home page's news section shows one row of the newest, then "Xem thêm"
 
 Asked by the user: the covers of the home page's news loaded slowly. The section now shows

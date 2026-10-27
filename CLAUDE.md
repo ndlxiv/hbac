@@ -93,6 +93,7 @@ Not auto-loaded; this table is the only pointer to them.
 | [`.claude/rules/public-surface.md`](.claude/rules/public-surface.md) | **Read first.** Anything reachable without signing in. The same database holds member bank details and the public news feed |
 | [`.claude/rules/api-contract.md`](.claude/rules/api-contract.md) | Any call between SPA and API. The contract generates both sides; tests enforce its invariants |
 | [`.claude/rules/deploy.md`](.claude/rules/deploy.md) | Shipping, secrets, and the two SMTP-on-Workers constraints |
+| [`.claude/rules/git-workflow.md`](.claude/rules/git-workflow.md) | **Every change.** Branch, commit, push, pull request, fast-forward merge, and what may be deployed from where |
 | [`.claude/rules/ui-conventions.md`](.claude/rules/ui-conventions.md) | Anything in `frontend/src` |
 
 ## Architecture
