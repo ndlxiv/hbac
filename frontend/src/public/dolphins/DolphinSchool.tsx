@@ -60,12 +60,8 @@ function draw(ctx: CanvasRenderingContext2D, s: School, sprite: HTMLCanvasElemen
  */
 const TOUCH = '(hover: none), (pointer: coarse)';
 
-export default function DolphinSchool({ paused = false }: { paused?: boolean }) {
+export default function DolphinSchool() {
   const ref = useRef<HTMLCanvasElement>(null);
-  // Read by the loop and the visibility check; a change of it re-runs the check (below).
-  const pausedRef = useRef(paused);
-  pausedRef.current = paused;
-  const runRef = useRef<() => void>(() => {});
   // A phone or tablet, followed live (a browser's device mode switches it without a reload).
   const [touch, setTouch] = useState(() => typeof window !== 'undefined' && window.matchMedia(TOUCH).matches);
   useEffect(() => {
@@ -167,7 +163,7 @@ export default function DolphinSchool({ paused = false }: { paused?: boolean }) 
       last = t;
     };
     const run = () => {
-      const go = onScreen && document.visibilityState === 'visible' && !pausedRef.current;
+      const go = onScreen && document.visibilityState === 'visible';
       if (go && !raf) {
         last = 0;
         raf = requestAnimationFrame(frame);
@@ -182,7 +178,6 @@ export default function DolphinSchool({ paused = false }: { paused?: boolean }) 
     });
     io.observe(host);
     document.addEventListener('visibilitychange', run);
-    runRef.current = run;
     run();
 
     return () => {
@@ -195,7 +190,6 @@ export default function DolphinSchool({ paused = false }: { paused?: boolean }) 
       host.removeEventListener('click', onTap);
     };
   }, [touch]);
-  useEffect(() => runRef.current(), [paused]);
 
   // Top-anchored, its height set in fit() on phones (full height elsewhere).
   return <canvas ref={ref} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-full w-full" />;

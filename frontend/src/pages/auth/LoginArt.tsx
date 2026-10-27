@@ -1,5 +1,4 @@
-import { Pause, Play } from 'lucide-react';
-import { Suspense, useState } from 'react';
+import { Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { lazyOptional } from '../../lib/lazy-optional';
@@ -20,38 +19,14 @@ function Footer({ className }: { className: string }) {
   );
 }
 
-const MOTION_KEY = 'hbac-login-motion';
-
-/** The viewer's own choice to play or stop the loop, kept on this device; null when they never chose. */
-function storedChoice(): boolean | null {
-  try {
-    const v = localStorage.getItem(MOTION_KEY);
-    return v === 'on' ? true : v === 'off' ? false : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * The left half from lg: the home page's school of dolphins swimming on navy (Plan BP, it was the
  * 3D loop of Plan BG), the club's name, the line, the footer. It parts round the pointer and
- * scatters on a click as on the home page. A button stops or starts it (WCAG 2.2.2: anything moving
- * on its own past 5 s can be stopped) and the choice is kept; under reduced motion the school is a
- * still picture and the button is left out.
+ * scatters on a click as on the home page, and is a still picture under reduced motion. No button
+ * stops it (decided 27/10/2026: the home page's school has none either).
  */
 export function LoginArt() {
   const wide = useMediaQuery('(min-width: 1024px)');
-  const still = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const [choice, setChoice] = useState(storedChoice);
-  const on = choice ?? !still;
-  const flip = () => {
-    setChoice(!on);
-    try {
-      localStorage.setItem(MOTION_KEY, on ? 'off' : 'on');
-    } catch {
-      // Blocked storage: the choice lasts as long as the page.
-    }
-  };
   return (
     <section aria-label="HBAC" className="relative hidden overflow-hidden bg-navy-900 text-white lg:block">
       <div aria-hidden className="absolute inset-0">
@@ -60,7 +35,7 @@ export function LoginArt() {
         <div className="absolute inset-0 bg-[radial-gradient(rgba(186,230,253,0.14)_1px,transparent_1.2px)] bg-[length:24px_24px]" />
         {wide && (
           <Suspense fallback={null}>
-            <DolphinSchool paused={!on} />
+            <DolphinSchool />
           </Suspense>
         )}
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,24,43,0)_52%,rgba(6,24,43,0.85)_78%,#06182b_100%)]" />
@@ -83,18 +58,6 @@ export function LoginArt() {
         </div>
         <Footer className="text-navy-200 [&_a]:pointer-events-auto [&_a]:text-navy-100" />
       </div>
-      {!still && (
-      <button
-        type="button"
-        onClick={flip}
-        aria-label={on ? 'Dừng chuyển động' : 'Phát chuyển động'}
-        title={on ? 'Dừng chuyển động' : 'Phát chuyển động'}
-        className="absolute bottom-9 right-8 grid h-10 w-10 place-items-center rounded-full bg-white/10 text-white backdrop-blur transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300"
-        data-testid="login-motion-toggle"
-      >
-        {on ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden className="translate-x-px" />}
-      </button>
-      )}
     </section>
   );
 }

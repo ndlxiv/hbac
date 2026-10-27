@@ -12,8 +12,10 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 Asked by the user: the dolphins on the sign-in screen should be the ones on the landing page. The 3D video
 loop of Plan BG is replaced by `DolphinSchool` on the left half (and on the phone's navy band, in place of
-the faint CSS dolphin); same boids, pointer and click as the home page, with a stop/start button kept for
-WCAG 2.2.2. The video files stay in the repo, unused.
+the faint CSS dolphin); same boids, pointer and click as the home page. The user then chose this canvas school
+over a three.js trial (water shader and a CC0 3D model, Plan BQ, dropped) and asked for the stop button to go:
+the school keeps swimming (still under reduced motion), as on the home page. The video files stay in the repo,
+unused.
 
 ## 2026-10-27: Handover notes are removed, table included (Plan BO)
 
