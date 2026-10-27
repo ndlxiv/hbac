@@ -1,6 +1,6 @@
 import type { Me, MemberDeletion } from '@hbac/contract';
 import { logEvent } from '../db/log';
-import { otherActiveAdministrators } from '../db/roles';
+import { batchKeepingAnAdmin, otherActiveAdministrators } from '../db/roles';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
 import { kickFromTasks } from '../live/task-push';
@@ -90,7 +90,8 @@ export async function deleteMember(env: Env, actor: Me, memberId: number, confir
   // Their open screens stop hearing the club at once.
   await kickFromTasks(env, [memberId]);
   try {
-    await env.DB.prepare('DELETE FROM members WHERE id = ?').bind(memberId).run();
+    // An administrator deleted must leave another who can sign in (Plan BU): checked inside the same batch.
+    await batchKeepingAnAdmin(env.DB, [env.DB.prepare('DELETE FROM members WHERE id = ?').bind(memberId)]);
   } catch (e) {
     if (String(e).includes('FOREIGN KEY')) throw badRequest('Còn dữ liệu gắn với thành viên này, không xoá hẳn được. Hãy chuyển thành cựu thành viên.');
     throw e;

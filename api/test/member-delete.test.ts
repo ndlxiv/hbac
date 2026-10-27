@@ -19,6 +19,8 @@ function setup() {
   sql(`INSERT INTO members (id, full_name, email, active) VALUES
     (1, 'Quản trị', 'admin@x.vn', 1), (2, 'Thêm Nhầm', 'nham@x.vn', 1), (3, 'Có Khoản', 'khoan@x.vn', 1), (4, 'Có Phần Chia', 'chia@x.vn', 1)`);
   sql('INSERT INTO member_roles (member_id, role_id) SELECT 1, id FROM roles WHERE is_system = 1');
+  // The administrator acting can sign in: the one who keeps the system alive (Plan BU).
+  sql("UPDATE members SET password_hash = 'pbkdf2$1$00$00' WHERE id = 1");
   sql(`INSERT INTO bills (id, description, total_amount, paid_by_member_id, split_type, bill_date, status, created_by, kind)
        VALUES (10, 'Ăn uống', 300, 3, 1, '2026-11-01', 'OPEN', 3, 'split')`);
   sql(`INSERT INTO splits (bill_id, member_id, amount, transfer_content, paid_status) VALUES (10, 3, 150, 'HBAC 10 A', 'PAID'), (10, 4, 150, 'HBAC 10 B', 'UNPAID')`);
@@ -107,5 +109,17 @@ describe('deleting', () => {
     sql('INSERT INTO later_thing (member_id) VALUES (2)');
     await expect(deleteMember(env, admin, 2, 'nham@x.vn')).rejects.toThrow(/Còn dữ liệu gắn với thành viên này/);
     expect(count('SELECT COUNT(*) AS n FROM members WHERE id = 2')).toBe(1);
+  });
+});
+
+describe('deleting and the last administrator (Plan BU)', () => {
+  it('the guard in the delete batch refuses to leave nobody who can sign in', async () => {
+    const { batchKeepingAnAdmin } = await import('../src/db/roles');
+    const { sqliteD1 } = await import('./support/sqlite-d1');
+    const db = sqliteD1();
+    db.raw.exec("INSERT INTO members (id, full_name, email, active, password_hash) VALUES (1, 'Quản trị', 'a@x.vn', 1, 'h')");
+    db.raw.exec('INSERT INTO member_roles (member_id, role_id) SELECT 1, id FROM roles WHERE is_system = 1');
+    await expect(batchKeepingAnAdmin(db, [db.prepare('DELETE FROM members WHERE id = 1')])).rejects.toThrow(/quản trị viên/);
+    expect((db.raw.prepare('SELECT COUNT(*) AS n FROM members').get() as { n: number }).n).toBe(1);
   });
 });

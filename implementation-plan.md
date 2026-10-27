@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan BU:** Luôn có ít nhất 1 quản trị viên đăng nhập được: một định nghĩa, chốt chặn trong chính lô ghi (yêu cầu 27/10/2026, ĐÃ LÀM, đưa vào 20/11/2026, migration 0046; chi tiết ở mục "Plan BU" ngay dưới)
 - **Plan CE:** UI/UX theo người dùng: biết mình nợ gì, Gửi mail và Tài liệu theo từng bước, lỗi phiên hết hạn, đo tốc độ staging (yêu cầu 19/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 20/11/2026; chi tiết ở mục "Plan CE" ngay dưới)
 - **Plan CD:** Nhãn Gen theo từng gen đã ở: vào Gen 5, ở lại Gen 6 thì mang cả 5 và 6 (yêu cầu 19/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 20/11/2026, migration 0045; chi tiết ở mục "Plan CD" ngay dưới)
 - **Plan CC:** Refactor các module chưa hoàn thiện theo modern-web-guidance: ESLint, Thành viên, hộp thoại `<dialog>` có sẵn, Gửi mail và Bài viết (yêu cầu 19/11/2026 qua /goal "lên plan và hoàn thiện đi", ĐÃ LÀM 19/11/2026, PR vào `staging` chờ anh duyệt; chi tiết ở mục "Plan CC" ngay dưới)
@@ -88,6 +89,50 @@
 
 ---
 
+
+# Plan BU: Luôn có ít nhất 1 quản trị viên đăng nhập được (yêu cầu 27/10/2026; làm 27/10/2026 trên nhánh `feat/always-one-admin`, PR #13; ĐƯA VÀO 20/11/2026 cùng nhánh `feat/ux-ce-cd`, migration đổi thành 0046)
+
+Yêu cầu 27/10/2026: "Thêm điều kiện chặt là hệ thống phải luôn có 1 admin", "ít nhất 1". Chưa sửa gì.
+
+## Hôm nay đã có gì
+Bốn chỗ tự kiểm tra, mỗi chỗ viết một kiểu:
+
+| Việc | Chỗ kiểm | Cách đếm "quản trị viên còn lại" |
+|---|---|---|
+| Bỏ vai trò Quản trị viên của một người | `domain/roles.ts:159` | `otherActiveAdministrators`: đang hoạt động, là thành viên hiện tại |
+| Khoá tài khoản | `domain/members.ts:87` | như trên |
+| Cho một người thành cựu thành viên | `checkLeave` trong `domain/membership.ts:284` | thành viên hiện tại, đang hoạt động, giữ vai trò (đếm trong bộ nhớ) |
+| Đổi gen (nhiều người cùng lúc) | `membership.ts:234` | thêm điều kiện **đã có mật khẩu**; người mới chưa có mật khẩu không tính |
+| Xoá vai trò hệ thống | `domain/roles.ts:118` | bị cấm hẳn |
+
+## Lỗ hổng (đã đọc mã)
+1. **Định nghĩa không thống nhất.** Ba chỗ đầu coi một quản trị viên được mời mà chưa đặt mật khẩu là "còn một người", chỉ chỗ đổi gen đòi mật khẩu. Hệ thống có thể bị khoá thật (người duy nhất còn lại không đăng nhập được) mà mọi kiểm tra đều cho qua.
+2. **Kiểm rồi mới ghi, hai bước.** Hai quản trị viên bị bỏ vai trò cùng lúc (hai tab, hai người, hoặc thao tác chọn nhiều): mỗi lần kiểm đều thấy "còn người kia", cả hai ghi, còn không ai.
+3. **Không có chốt ở tầng dữ liệu.** Chỉ mã ứng dụng giữ luật; một lệnh SQL tay, một migration hay `staging:refresh` ghi đè được mà không ai phản đối.
+
+## Đề xuất
+1. **Một định nghĩa duy nhất** (`db/roles.ts`): quản trị viên hợp lệ là thành viên có vai trò hệ thống, đang hoạt động (`active = 1`), còn là thành viên hiện tại (`status = 'active'`) và đã có mật khẩu (đăng nhập được). Cả bốn chỗ trên dùng chung đoạn SQL này.
+2. **Một chốt chặn nằm trong chính lô ghi.** Mọi lô D1 có thể làm mất quản trị viên (đổi vai trò, khoá, cựu thành viên một người hoặc nhiều người, đổi gen, thao tác chọn nhiều) thêm một câu lệnh cuối: nó chèn vào một bảng nhỏ có ràng buộc `NOT NULL` một giá trị chỉ khác rỗng khi còn ít nhất 1 quản trị viên hợp lệ. Hết quản trị viên thì ràng buộc vỡ và **cả lô được hoàn lại** (lô của D1 là một giao dịch). Vì kiểm ngay trong giao dịch nên lỗi hai người cùng bị bỏ một lúc (lỗ hổng 2) không còn đường nào qua.
+3. Giữ các câu báo lỗi dễ hiểu hiện có ("Không thể bỏ vai trò Quản trị viên của người cuối cùng đang giữ nó."): kiểm trước để nói đúng lý do, chốt chặn ở cuối làm lưới an toàn; chốt vỡ thì báo cùng một câu.
+4. **Cuốn sổ cứu hộ** (`deploy.md`): nếu một lần ghi tay hay làm mới dữ liệu để hệ thống không còn quản trị viên, lệnh `wrangler d1 execute` nào gán lại vai trò cho ai, kèm cách kiểm lại.
+5. **Màn hình**: ở Cài đặt, Vai trò, khi chỉ còn đúng 1 quản trị viên hợp lệ thì hiện một dòng nhắc "Chỉ còn 1 quản trị viên, nên giao thêm một người" (chỉ hiện cho người có `roles.manage`).
+
+## Test
+- Định nghĩa: người được mời chưa có mật khẩu không tính; người bị khoá, cựu thành viên không tính.
+- Mỗi đường (bỏ vai trò, khoá, cựu một người, cựu nhiều người, đổi gen, xoá vai trò) bị từ chối khi người đó là quản trị viên hợp lệ cuối cùng, và qua khi còn người khác.
+- Hai yêu cầu bỏ hai quản trị viên cùng lúc: đúng một cái thành công, cái kia bị hoàn lại.
+- Chốt chặn vỡ làm cả lô hoàn lại, không còn dòng nào đổi.
+
+## Không đổi
+Quyền, vai trò, màn hình ngoài dòng nhắc ở mục 5, ai được cấp vai trò Quản trị viên (vẫn qua chốt chặn leo thang quyền). Một migration nhỏ tạo bảng chốt (không có dữ liệu thật, bỏ được).
+
+## Cần anh chốt
+1. Quản trị viên "hợp lệ" có đòi **đã có mật khẩu** không? Đề xuất có, vì không có mật khẩu thì không đăng nhập được (người mới vào qua thư mời chưa đặt mật khẩu không đỡ được hệ thống).
+2. Dòng nhắc "Chỉ còn 1 quản trị viên" ở mục 5: làm hay bỏ? Đề xuất làm.
+
+## Đưa vào (20/11/2026)
+
+Nhánh cũ chưa từng merge. Đưa vào nhánh `feat/ux-ce-cd`, migration `0041_admin_guard` đổi tên thành `0046_admin_guard` (0041 đã bỏ trống trên production). Hai câu hỏi lấy theo đề xuất: quản trị viên hợp lệ phải có mật khẩu; có dòng nhắc "Chỉ còn 1 quản trị viên". Thêm chốt cho đường "xoá hẳn thành viên" (Plan CC, ra đời sau BU).
 
 # Plan CE: UI/UX theo người dùng: biết mình nợ gì, gửi mail và viết tài liệu theo từng bước (yêu cầu 19/11/2026: "cần phải là driven user", "mail cần flow rõ ràng, không đưa toàn bộ thông tin vào 1 màn hình"; ĐÃ DUYỆT 20/11/2026, nhánh `feat/ux-ce-cd` từ `staging`)
 

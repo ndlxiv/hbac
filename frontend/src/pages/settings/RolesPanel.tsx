@@ -1,5 +1,5 @@
 import { PERMISSIONS, friendlyError, isGrantable, type Permission, type RoleSummary } from '@hbac/contract';
-import { Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
@@ -37,6 +37,8 @@ export function RolesPanel() {
   const [editing, setEditing] = useState<Editing>(null);
   const [deleteBusyId, setDeleteBusyId] = useState<number | null>(null);
   const mine = me?.permissions ?? [];
+  // The system always keeps one administrator who can sign in (Plan BU); with one left, say so.
+  const soleAdmin = roles?.find((r) => r.isSystem && r.memberCount === 1);
 
   const handleDelete = async (r: RoleSummary) => {
     const ok = await confirm(
@@ -64,6 +66,13 @@ export function RolesPanel() {
           <Plus size={16} aria-hidden /> Tạo vai trò
         </button>
       </SettingsActions>
+
+      {soleAdmin && (
+        <p role="status" className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+          <AlertTriangle size={16} aria-hidden className="mt-0.5 shrink-0" />
+          Chỉ còn 1 quản trị viên, nên giao thêm một người.
+        </p>
+      )}
 
       {/* One row per role, as drawn (Plan BJ): name and what it holds, its permissions, who holds it, ⋯. */}
       <SettingsCard label="Danh sách vai trò">
