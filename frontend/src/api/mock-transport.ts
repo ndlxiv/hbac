@@ -106,12 +106,31 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
   getReimbursements: [
     { billId: 13, description: 'In ấn tài liệu workshop SQL', amount: 350000, date: '2026-10-18', requesterId: '3', requesterName: 'Lê Minh Cường', bankCode: 'MB', bankNumber: '5555666677', bankOwner: 'LE MINH CUONG', qrUrl: '', transferContent: 'HBAC hoan ung 13', tag: null, attachmentCount: 1 },
   ],
+  getMyApprovals: {
+    rows: [
+      { billId: 15, kind: 'split', status: 'PENDING_APPROVAL', description: 'Thuê phòng họp', date: '2026-10-25', payerName: 'Lê Minh Cường', createdByName: 'Lê Minh Cường', what: 'approve', amount: 300000 },
+      { billId: 14, kind: 'split', status: 'OPEN', description: 'Tiền sân cầu lông tháng 10', date: '2026-10-20', payerName: 'Nguyễn Văn An', createdByName: 'Nguyễn Văn An', what: 'confirm', shares: 2, amount: 600000, at: '2026-10-26T09:15:00+07:00' },
+      { billId: 13, kind: 'reimburse', status: 'OPEN', description: 'In ấn tài liệu workshop SQL', date: '2026-10-18', payerName: 'Lê Minh Cường', createdByName: 'Lê Minh Cường', what: 'refund', amount: 350000 },
+    ],
+    total: 3,
+    counts: { approve: 1, confirm: 1, refund: 1 },
+    all: 3,
+  },
   getBillDraft: null,
   getBillDetail: {
     billId: 14, kind: 'split', tag: null, attachments: [], canAttach: true, canMarkReimbursed: false, canRemind: true, canResend: true,
     canRetryMail: false, description: 'Tiền sân cầu lông tháng 10', total: 1200000, date: '2026-10-20', status: 'OPEN', splitType: 'EQUAL',
-    payerId: '1', payerName: 'Nguyễn Văn An', createdByName: 'Nguyễn Văn An',
-    splits: [{ memberId: '2', memberName: 'Trần Thị Bình', amount: 300000, paidStatus: 'PENDING' }, { memberId: '3', memberName: 'Lê Minh Cường', amount: 300000, paidStatus: 'UNPAID' }],
+    payerId: '1', payerName: 'Nguyễn Văn An', createdByName: 'Nguyễn Văn An', createdAt: '2026-10-20T08:00:00+07:00',
+    canApprove: false, canReject: false,
+    timeline: [
+      { kind: 'created', at: '2026-10-20T08:00:00+07:00', byName: 'Nguyễn Văn An' },
+      { kind: 'claimed', at: '2026-10-26T09:15:00+07:00', subjectName: 'Trần Thị Bình' },
+    ],
+    splits: [
+      { memberId: '2', memberName: 'Trần Thị Bình', amount: 300000, paidStatus: 'PENDING', claimedAt: '2026-10-26T09:15:00+07:00', canReview: true },
+      { memberId: '3', memberName: 'Lê Minh Cường', amount: 300000, paidStatus: 'PENDING', claimedAt: '2026-10-26T10:00:00+07:00', canReview: true },
+      { memberId: '4', memberName: 'Phạm Thu Dung', amount: 300000, paidStatus: 'UNPAID', canSettle: true },
+    ],
     canEditFully: false, canEditBasics: true, canCancel: true,
   },
   listBillTags: [],

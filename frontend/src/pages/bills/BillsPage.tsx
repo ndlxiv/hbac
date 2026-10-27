@@ -6,26 +6,30 @@ import { FilterPills } from '../../components/ui/FilterPills';
 import { PageBar } from '../../components/ui/PageBar';
 import { PageHeader } from '../../components/ui/PageHeader';
 import * as ui from '../../components/ui/styles';
+import { Tabs } from '../../components/ui/Tabs';
 import { useAuth } from '../../contexts/auth';
 import { usePaged } from '../../hooks/use-paged';
 import { dayVN, formatCurrency } from '../../lib/format';
 import { paths } from '../../routes/paths';
-import { useBillDraft, useMyCreatedBills } from '../../services/queries';
+import { useAllPendingPayments, useBillDraft, useMyCreatedBills } from '../../services/queries';
+import { groupByBill, matchShares } from '../approvals/approval-groups';
 import { pickDraft, readDraft, readDraftAt, sessionStore } from './bill-draft';
 import { filterList, KIND_LABEL, STAGE_FILTERS, stageBadge, stageCounts, withMonthHeaders, type StageFilter } from './bill-stage';
 import { BillDetailModal } from './BillDetailModal';
 import { landing } from './bill-landing';
 
 /**
- * Thu/Chi, the list (Plan BT): every khoản the member created, to follow and to look back on, and
- * the way into writing a new one. A member who has created nothing and has nothing half written goes
+ * Thu/Chi, the list (Plan BT, widened by Plan BV): every khoản the member created or fronted, to follow
+ * and to look back on, with the ones still waiting for someone to pay one chip away; and for a holder of
+ * bills.viewAll a second view, Toàn CLB, the club's khoản waiting on a payer's confirmation, to watch.
+ * It is also the way into writing a new one. A member who has created nothing and has nothing half written goes
  * straight to the form instead, as the menu always did. A former member (alumnus) only follows what
  * they created before: no button, no form.
  */
 const isStage = (v: string | null): v is StageFilter => STAGE_FILTERS.some((f) => f.key === v);
 
 export function BillsPage() {
-  const { member, isAlumni } = useAuth();
+  const { member, isAlumni, can } = useAuth();
   const me = member?.memberId ?? '';
   const created = useMyCreatedBills();
   const serverDraft = useBillDraft();
@@ -33,6 +37,9 @@ export function BillsPage() {
   const asked = params.get('stage');
   const stage: StageFilter = isStage(asked) ? asked : 'all';
   const q = params.get('q') ?? '';
+  // Shown to the holder of bills.viewAll only, by permission and never by a role's name.
+  const viewAll = can('bills.viewAll');
+  const scope: 'mine' | 'club' = viewAll && params.get('scope') === 'club' ? 'club' : 'mine';
   const [openId, setOpenId] = useState<number | null>(() => Number(params.get('bill')) || null);
 
   // A link from a notification carries ?bill=12: open that khoản (again if the address changes).
@@ -49,9 +56,10 @@ export function BillsPage() {
     }
   };
 
-  const setFilter = (key: 'stage' | 'q', value: string) => {
+  const setFilter = (key: 'stage' | 'q' | 'scope', value: string) => {
     const next = new URLSearchParams(params);
-    if (!value || value === 'all') next.delete(key);
+    if (key === 'scope') for (const k of ['stage', 'q', 'page', 'size', 'clubPage', 'clubSize']) next.delete(k);
+    if (!value || value === 'all' || value === 'mine') next.delete(key);
     else next.set(key, value);
     setParams(next, { replace: true });
   };
@@ -69,7 +77,7 @@ export function BillsPage() {
   // Nothing created and nothing begun: the form, as the menu used to open. Replace, so Back does not bounce.
   const where = landing({
     alumni: isAlumni, listPending: created.isPending, listFetching: created.isFetching, draftPending: serverDraft.isPending,
-    created: list.length, hasDraft: draft !== null, opensBill: Boolean(params.get('bill')),
+    created: list.length, hasDraft: draft !== null, opensBill: Boolean(params.get('bill')) || scope === 'club',
   });
   if (where === 'form') return <Navigate to={paths.create} replace />;
 
@@ -90,7 +98,7 @@ export function BillsPage() {
     <div className={`${ui.page.manage} ${ui.stack}`} data-testid="bills-page">
       <PageHeader
         title="Khoản của tôi"
-        description="Mọi khoản bạn đã tạo, ở mọi trạng thái."
+        description={scope === 'club' ? 'Các khoản có người báo đã thanh toán, đang chờ người ứng xác nhận. Chỉ để xem.' : 'Mọi khoản bạn đã tạo hoặc ứng tiền, ở mọi trạng thái.'}
         actions={
           !isAlumni && (
             <Link to={paths.create} className={ui.button.primary} data-testid="bills-new">
@@ -100,7 +108,18 @@ export function BillsPage() {
         }
       />
 
-      {draft && (
+      {viewAll && (
+        <Tabs
+          label="Phạm vi"
+          value={scope}
+          onChange={(k) => setFilter('scope', k)}
+          items={[{ key: 'mine' as const, label: 'Của tôi' }, { key: 'club' as const, label: 'Toàn CLB' }]}
+        />
+      )}
+
+      {scope === 'club' && <ClubKhoan q={q} onQuery={(v) => setFilter('q', v)} onOpen={setOpenId} />}
+
+      {scope === 'mine' && draft && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200" data-testid="bills-draft">
           <PencilLine size={16} aria-hidden className="shrink-0" />
           <span className="min-w-0 flex-1">
@@ -113,7 +132,7 @@ export function BillsPage() {
         </p>
       )}
 
-      {list.length === 0 ? (
+      {scope === 'club' ? null : list.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400" data-testid="bills-empty">
           Bạn chưa tạo khoản nào.
         </p>
@@ -146,7 +165,7 @@ export function BillsPage() {
                     <h2 className="text-xs">{r.header}</h2>
                   </li>
                 ) : (
-                  <BillRow key={r.bill.billId} bill={r.bill} onOpen={() => setOpenId(Number(r.bill.billId))} />
+                  <BillRow key={r.bill.billId} bill={r.bill} me={member?.fullName ?? ''} onOpen={() => setOpenId(Number(r.bill.billId))} />
                 ),
               )}
             </ul>
@@ -161,7 +180,7 @@ export function BillsPage() {
 }
 
 /** One khoản: what it was, the day and the sum, where it stands, and a fund payment drawn apart (a violet edge and its name). */
-function BillRow({ bill: b, onOpen }: { bill: MyCreatedBill; onOpen: () => void }) {
+function BillRow({ bill: b, me, onOpen }: { bill: MyCreatedBill; me: string; onOpen: () => void }) {
   const st = stageBadge(b.kind, b.status);
   const fund = b.kind === 'reimburse';
   return (
@@ -182,6 +201,9 @@ function BillRow({ bill: b, onOpen }: { bill: MyCreatedBill; onOpen: () => void 
             <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
               <span>{dayVN(b.date)}</span>
               <span className="font-semibold tabular-nums text-brand-700 dark:text-brand-400">{formatCurrency(b.total)}</span>
+              {b.payerName !== me && <span>Người ứng: {b.payerName}</span>}
+              {b.createdByName !== me && <span>Người tạo: {b.createdByName}</span>}
+              {b.unpaid > 0 && <span className="font-semibold text-amber-700 dark:text-amber-300">Còn {b.unpaid} người chưa thanh toán</span>}
               <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold ${fund ? 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
                 {fund ? <HandCoins size={11} aria-hidden /> : <Users size={11} aria-hidden />} {KIND_LABEL[b.kind]}
               </span>
@@ -206,5 +228,51 @@ function BillRow({ bill: b, onOpen }: { bill: MyCreatedBill; onOpen: () => void 
         )}
       </div>
     </li>
+  );
+}
+
+/** Toàn CLB (bills.viewAll): the khoản with shares reported as paid and waiting for their payer, one row each, to read. */
+function ClubKhoan({ q, onQuery, onOpen }: { q: string; onQuery: (v: string) => void; onOpen: (id: number) => void }) {
+  const all = useAllPendingPayments();
+  const groups = useMemo(() => groupByBill(matchShares(all.data ?? [], q)), [all.data, q]);
+  const paged = usePaged(groups, { id: 'club-bills', prefix: 'club', rowEstimate: 76, resetKey: q });
+  return (
+    <div className={`${ui.card} !p-0 overflow-hidden`} data-testid="club-bills">
+      <div className="border-b border-slate-100 px-4 py-3 sm:px-5 dark:border-navy-700">
+        <div className="relative lg:ml-auto lg:w-72">
+          <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+          <input value={q} onChange={(e) => onQuery(e.target.value)} placeholder="Tìm theo tên, số khoản…" aria-label="Tìm trong các khoản của CLB" className={`${ui.field} pl-9`} />
+        </div>
+      </div>
+      {all.isPending ? (
+        <div className="space-y-2 p-4" aria-busy="true">
+          {[...Array(3)].map((_, i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-slate-200 dark:bg-navy-700" />)}
+        </div>
+      ) : groups.length === 0 ? (
+        <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">{q.trim() ? 'Không có khoản nào khớp.' : 'Không có khoản nào đang chờ xác nhận.'}</p>
+      ) : (
+        <ul ref={paged.listRef as React.Ref<HTMLUListElement>} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined}>
+          {paged.rows.map((g) => (
+            <li key={g.billId} className="border-t border-slate-100 first:border-t-0 dark:border-navy-700">
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => onOpen(g.billId)}
+                onKeyDown={(e) => e.key === 'Enter' && onOpen(g.billId)}
+                className="cursor-pointer px-4 py-3 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 sm:px-5 dark:hover:bg-navy-700/40 dark:focus-visible:ring-brand-400"
+              >
+                <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">#{g.billId}: {g.description}</p>
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                  <span>{dayVN(g.rows[0]?.billDate)}</span>
+                  <span>Người ứng: {g.rows[0]?.payerName}</span>
+                  <span className="font-semibold text-brand-700 dark:text-brand-400">{g.rows.length} phần chờ xác nhận, {formatCurrency(g.total)}</span>
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <PageBar paged={paged} noun="khoản" />
+    </div>
   );
 }

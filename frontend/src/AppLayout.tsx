@@ -147,10 +147,10 @@ export function AppLayout() {
   const activeLabel = screenTitle ?? 'HBAC Hub';
 
   /**
-   * Dot on Duyệt: the work waiting on the viewer, exactly the count on the Chờ tôi tab
-   * (Plan BT): payments awaiting their own approval as bill owner, and for an approver
-   * the khoản awaiting approval and the club's reimbursements still to pay back.
-   * Other owners' pending payments are only to watch (bills.viewAll), so they never light it.
+   * Dot on Duyệt: the work waiting on the viewer, as the Cần xử lý tab lists it (Plan BV): shares
+   * reported as paid on a khoản they fronted, and for an approver the khoản awaiting approval and
+   * the club's reimbursements still to pay back (never their own). Only a dot at the corner of the
+   * icon, never a number: the numbers are on the screen inside.
    */
   const badgeFor = (key: NavItem['key']) => {
     if (!counts) return 0;
@@ -230,9 +230,12 @@ export function AppLayout() {
                         {({ isActive: here }) => { const isActive = here || litFor(item, location.pathname); return (
                           <>
                             {/* Folded, a dot on the icon; open, the count at the end of the row (canvas, 17/10/2026). */}
-                            <NavIcon icon={item.icon} size={18} strokeWidth={isActive ? 2.4 : 2} badge={narrow ? badgeFor(item.key) : 0} />
-                            <span className={`min-w-0 flex-1 whitespace-nowrap transition-opacity duration-200 ${narrow ? 'opacity-0' : 'opacity-100'}`}>{item.label}</span>
-                            {badgeFor(item.key) > 0 && (
+                            <NavIcon icon={item.icon} size={18} strokeWidth={isActive ? 2.4 : 2} badge={narrow || item.key === 'approvals' ? badgeFor(item.key) : 0} />
+                            <span className={`min-w-0 flex-1 whitespace-nowrap transition-opacity duration-200 ${narrow ? 'opacity-0' : 'opacity-100'}`}>
+                              {item.label}
+                              {item.key === 'approvals' && badgeFor(item.key) > 0 && <span className="sr-only"> cần xử lý</span>}
+                            </span>
+                            {item.key !== 'approvals' && badgeFor(item.key) > 0 && (
                               <span aria-hidden={narrow} className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-600 px-1.5 text-xs font-bold tabular-nums leading-none text-white transition-opacity duration-200 ${narrow ? 'opacity-0' : 'opacity-100'}`}>
                                 {badgeFor(item.key) > 99 ? '99+' : badgeFor(item.key)}
                                 <span className="sr-only"> cần xem</span>

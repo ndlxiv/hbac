@@ -1,29 +1,27 @@
 /**
- * The tabs of Duyệt after Plan BT: two. "Chờ tôi" is what waits on the viewer (confirm money that
- * arrived, approve a new khoản, pay a member back from the fund); "Đang thu" is what waits on other
- * people (those who have not paid a khoản the viewer fronted, and for holders of `bills.viewAll`
- * the club's other khoản, to watch).
+ * The tabs of Duyệt after Plan BV: two. "Cần xử lý" is what waits on the viewer (approve a new khoản,
+ * confirm shares reported as paid, pay a club reimbursement back); "Đã xử lý" is what the viewer has
+ * dealt with. What waits on other people (the unpaid, the club's other khoản) is on Thu/Chi.
  */
-export type ApprovalTab = 'todo' | 'track';
+export type ApprovalTab = 'todo' | 'done';
 
-/** Inside "Đang thu": the viewer's own khoản, or (bills.viewAll only) everyone else's. */
-export type TrackWho = 'mine' | 'others';
-
-export const APPROVAL_TABS: ApprovalTab[] = ['todo', 'track'];
+export const APPROVAL_TABS: ApprovalTab[] = ['todo', 'done'];
 
 /**
- * Where an address's `?tab=` leads now. Mail and notifications sent before Plan BT carry the six old
- * names, so each one still opens the right place (renaming a tab again means adding a row here,
- * never dropping one). `bills` means the list of the viewer's own khoản, which left this screen.
+ * Where an address's `?tab=` leads now. Mail and notifications sent before carry the six names of
+ * before Plan BT and the two of Plan BT (`track`), so each one still opens the right place (renaming
+ * a tab again means adding a row here, never dropping one). `bills` sends the viewer to Thu/Chi,
+ * where the khoản they follow now live, with the filter that matches what the link was about.
  */
-export type TabTarget = { tab: ApprovalTab; who?: TrackWho } | { bills: true };
+export type TabTarget = { tab: ApprovalTab } | { bills: true; query?: Record<string, string> };
 
 const LEGACY: Record<string, TabTarget> = {
   payments: { tab: 'todo' },
   bills: { tab: 'todo' },
   refunds: { tab: 'todo' },
-  unsettled: { tab: 'track', who: 'mine' },
-  others: { tab: 'track', who: 'others' },
+  unsettled: { bills: true, query: { stage: 'unpaid' } },
+  track: { bills: true, query: { stage: 'unpaid' } },
+  others: { bills: true, query: { scope: 'club' } },
   mine: { bills: true },
 };
 
@@ -33,4 +31,4 @@ export function legacyTabTarget(tab: string | null): TabTarget | null {
   return LEGACY[tab]!;
 }
 
-export const isApprovalTab = (v: string | null): v is ApprovalTab => v === 'todo' || v === 'track';
+export const isApprovalTab = (v: string | null): v is ApprovalTab => v === 'todo' || v === 'done';

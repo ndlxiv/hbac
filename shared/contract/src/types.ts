@@ -343,6 +343,11 @@ export interface MyCreatedBill {
   rejectionReason?: string;
   /** Mails of this bill that failed for good (Plan BM): Bill tôi tạo marks it, the bill says who. */
   mailFailed?: number;
+  /** Plan BV: the list holds the khoản the member created or fronted, so each says who did which. */
+  payerName: string;
+  createdByName: string;
+  /** Members other than the payer who have not paid their share yet (0 once it is all in). */
+  unpaid: number;
 }
 
 /** Drives the red dot on the Duyệt tab. */

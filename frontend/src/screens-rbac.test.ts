@@ -29,12 +29,16 @@ describe('the screens of Plan BT decide by permission, not by role', () => {
   });
 
   it('show the club\'s other khoản only to the holder of bills.viewAll', () => {
-    const body = code(sources['./pages/approvals/Approvals.tsx']!);
+    const body = code(sources['./pages/bills/BillsPage.tsx']!);
     expect(body).toMatch(/can\('bills\.viewAll'\)/);
-    // The approver's sections stay with bills.approve.
-    expect(body).toMatch(/can\('bills\.approve'\)/);
-    // The "others" chip is drawn only when the permission is held.
-    expect(body).toMatch(/\{viewAll && \(\s*<FilterPills/);
+    // The Toàn CLB view is drawn, and read, only when the permission is held.
+    expect(body).toMatch(/\{viewAll && \(\s*<Tabs/);
+    expect(body).toMatch(/const scope: 'mine' \| 'club' = viewAll &&/);
+  });
+
+  it('leave what Duyệt shows to the server: it asks no permission itself', () => {
+    // Which khoản a person is asked about is decided from the record and their access in getMyApprovals.
+    expect(code(sources['./pages/approvals/Approvals.tsx']!)).not.toMatch(/(?<![\w.])can\(/);
   });
 });
 

@@ -1,5 +1,5 @@
 import type {
-  ActivityPeriod, AnnouncementInput, AppData, BillDraftData, AppNotification, Me, NotificationPage, PendingCounts, TaskHistoryPage, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
+  ActivityPeriod, AnnouncementInput, AppData, BillDraftData, AppNotification, Me, NotificationPage, PendingCounts, TaskHistoryPage, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MyApprovalsQuery, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput, BillDetail, BillMailKind, BillMailRound,
 } from '@hbac/contract';
 import { friendlyError } from '@hbac/contract';
@@ -133,6 +133,18 @@ export function useUpdateSettings() {
   });
 }
 
+/** Duyệt (Plan BV): the khoản waiting on the viewer, or the ones they dealt with; the page stays up while the next loads. */
+export function useMyApprovals(query: MyApprovalsQuery) {
+  const { token } = useAuth();
+  return useQuery({
+    queryKey: qk.myApprovals(query),
+    queryFn: () => api().getMyApprovals(query),
+    enabled: Boolean(token),
+    // A new page or filter keeps the rows on screen; the other tab does not borrow them.
+    placeholderData: (prev, prevQuery) => ((prevQuery?.queryKey[2] as MyApprovalsQuery | undefined)?.view === query.view ? prev : undefined),
+  });
+}
+
 export function usePendingBills() {
   const { can } = useAuth();
   return useQuery({ queryKey: qk.pendingBills, queryFn: () => api().getPendingBills(), enabled: can('bills.approve') });
@@ -177,7 +189,7 @@ export function useSettlePayment() {
   return useMutation({
     mutationFn: (v: { billId: number; memberId: string; settled: boolean }) =>
       api().settlePayment(v.billId, v.memberId, v.settled),
-    onSuccess: invalidate,
+    onSuccess: (_r, v) => invalidate(v.billId),
   });
 }
 
@@ -222,8 +234,10 @@ export function useUnpaidSummary(enabled: boolean) {
  */
 export function useInvalidateApprovals() {
   const qc = useQueryClient();
-  return () =>
+  // With a billId the open dialog of that khoản is read again too (Plan BV: the actions are in it).
+  return (billId?: number) =>
     Promise.all([
+      ...(billId ? [qc.invalidateQueries({ queryKey: qk.billDetail(billId), exact: true })] : []),
       qc.invalidateQueries({ queryKey: ['approvals'] }),
       qc.invalidateQueries({ queryKey: qk.myDebts }),
       qc.invalidateQueries({ queryKey: qk.dashboard }),
@@ -235,7 +249,7 @@ export function useConfirmPayment() {
   const invalidate = useInvalidateApprovals();
   return useMutation({
     mutationFn: (billId: number) => api().confirmMyPayment(billId),
-    onSuccess: invalidate,
+    onSuccess: (_r, billId) => invalidate(billId),
   });
 }
 
@@ -244,7 +258,7 @@ export function useReviewPayment() {
   return useMutation({
     mutationFn: (v: { billId: number; memberId: string; approve: boolean }) =>
       api().reviewPayment(v.billId, v.memberId, v.approve),
-    onSuccess: invalidate,
+    onSuccess: (_r, v) => invalidate(v.billId),
   });
 }
 
@@ -252,7 +266,7 @@ export function useApproveBill() {
   const invalidate = useInvalidateApprovals();
   return useMutation({
     mutationFn: (billId: number) => api().approveBill(billId),
-    onSuccess: invalidate,
+    onSuccess: (_r, billId) => invalidate(billId),
   });
 }
 
@@ -260,7 +274,7 @@ export function useRejectBill() {
   const invalidate = useInvalidateApprovals();
   return useMutation({
     mutationFn: (v: { billId: number; reason: string }) => api().rejectBill(v.billId, v.reason),
-    onSuccess: invalidate,
+    onSuccess: (_r, v) => invalidate(v.billId),
   });
 }
 

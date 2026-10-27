@@ -1,0 +1,156 @@
+import { friendlyError, type BillDetail, type BillSplitDetail } from '@hbac/contract';
+import { useState } from 'react';
+import { useConfirm } from '../../contexts/confirm';
+import { useToast } from '../../contexts/toast';
+import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { formatCurrency } from '../../lib/format';
+import { claimedWhen } from '../approvals/approval-groups';
+import { useApproveBill, useBillMailSender, useMarkReimbursed, useRejectBill, useReviewPayment, useSettlePayment } from '../../services/queries';
+import { settleWarning } from './bill-work';
+
+/**
+ * The things a khoản's dialog lets its viewer do about it (Plan BV): approve or refuse a new khoản,
+ * confirm or refuse a share reported as paid, record a share nobody reported (cash), pay a
+ * reimbursement back. Each asks first, goes through the action the server already guards, and the
+ * dialog reads the khoản again, so the badges change where they stand. Only one runs at a time.
+ */
+export function useBillWork(bill: BillDetail | undefined) {
+  const confirm = useConfirm();
+  const toast = useToast();
+  const handleAuthError = useAuthGuard();
+  const sendRounds = useBillMailSender();
+  const approveMut = useApproveBill();
+  const rejectMut = useRejectBill();
+  const reviewMut = useReviewPayment();
+  const settleMut = useSettlePayment();
+  const reimbursedMut = useMarkReimbursed();
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const run = async (key: string, job: () => Promise<void>) => {
+    setBusy(key);
+    try {
+      await job();
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const approve = async () => {
+    if (!bill) return;
+    const ok = await confirm(
+      `Duyệt Khoản #${bill.billId} (${bill.description})? Khoản có hiệu lực, tiền được chia và mọi người trên khoản nhận thông báo.`,
+      { title: 'Duyệt khoản', confirmText: 'Duyệt khoản' },
+    );
+    if (!ok) return;
+    await run('approve', async () => {
+      const res = await approveMut.mutateAsync(bill.billId);
+      toast.success(`Đã duyệt Khoản #${bill.billId}`);
+      // The notice to everyone owing was queued with the approval (Plan BM): its progress shows in the corner.
+      if (res.mailToSend) void sendRounds(bill.billId, 'notice');
+    });
+  };
+
+  const reject = async () => {
+    if (!bill) return;
+    const entered = await confirm(
+      `Từ chối Khoản #${bill.billId} (${bill.description})? Người tạo nhận email kèm lý do, và khoản rời khỏi danh sách chờ.`,
+      {
+        title: 'Từ chối khoản', danger: true, confirmText: 'Từ chối khoản',
+        withInput: true, inputLabel: 'Lý do từ chối',
+        inputPlaceholder: 'VD: Trùng khoản / sai số tiền...', inputRequired: true,
+      },
+    );
+    if (entered == null) return;
+    await run('reject', async () => {
+      await rejectMut.mutateAsync({ billId: bill.billId, reason: String(entered) });
+      toast.success('Đã từ chối khoản');
+    });
+  };
+
+  const confirmShare = async (s: BillSplitDetail) => {
+    if (!bill) return;
+    const money = formatCurrency(s.amount);
+    const firstName = s.memberName.trim().split(/\s+/).pop() ?? s.memberName;
+    const ok = await confirm(`Chỉ xác nhận khi tiền đã về tài khoản của bạn. ${firstName} sẽ nhận thông báo đã thanh toán xong.`, {
+      title: `Xác nhận đã nhận tiền của ${s.memberName}?`,
+      subtitle: `${money} cho khoản "${bill.description}".`,
+      details: [['Người trả', s.memberName], ['Số tiền', money], ['Báo thanh toán', claimedWhen(s.claimedAt, Date.now()) || 'không ghi giờ']],
+      success: true,
+      confirmText: `Xác nhận ${money}`,
+    });
+    if (!ok) return;
+    await run(`ok:${s.memberId}`, async () => {
+      await reviewMut.mutateAsync({ billId: bill.billId, memberId: s.memberId, approve: true });
+      toast.success(`Đã xác nhận phần của ${s.memberName}\n${money}, ${bill.description}`);
+    });
+  };
+
+  const refuseShare = async (s: BillSplitDetail) => {
+    if (!bill) return;
+    const ok = await confirm(
+      `Chưa nhận được ${formatCurrency(s.amount)} ${s.memberName} báo đã thanh toán cho khoản #${bill.billId}? Phần này trở lại chưa thanh toán, ${s.memberName} cần báo lại.`,
+      { title: 'Chưa nhận được tiền', danger: true, confirmText: 'Chưa nhận được' },
+    );
+    if (!ok) return;
+    await run(`no:${s.memberId}`, async () => {
+      await reviewMut.mutateAsync({ billId: bill.billId, memberId: s.memberId, approve: false });
+      toast.success(`Đã trả phần của ${s.memberName} về chưa thanh toán`);
+    });
+  };
+
+  /** Every reported share at once: one question naming how many and how much; each goes through the same action as one. */
+  const confirmAll = async (shares: BillSplitDetail[]) => {
+    if (!bill || shares.length === 0) return;
+    const total = shares.reduce((t, s) => t + s.amount, 0);
+    const ok = await confirm(
+      `Xác nhận ${shares.length} người đã chuyển tổng ${formatCurrency(total)} cho khoản #${bill.billId} (${bill.description})? Các phần này được ghi là đã thanh toán.`,
+      { title: 'Xác nhận cả khoản', confirmText: `Xác nhận ${shares.length} phần` },
+    );
+    if (!ok) return;
+    await run('all', async () => {
+      const failed: string[] = [];
+      for (const s of shares) {
+        try {
+          await reviewMut.mutateAsync({ billId: bill.billId, memberId: s.memberId, approve: true });
+        } catch (e) {
+          if (handleAuthError(e)) return;
+          failed.push(`${s.memberName}: ${friendlyError(e)}`);
+        }
+      }
+      const done = shares.length - failed.length;
+      if (failed.length === 0) toast.success(`Đã xác nhận ${done} phần của khoản #${bill.billId}`);
+      else toast.error(`Xác nhận được ${done}/${shares.length} phần. ${failed.join('; ')}`);
+    });
+  };
+
+  /** A share nobody reported (cash): allowed, but asked with a warning that the member has not said they paid. */
+  const settleShare = async (s: BillSplitDetail) => {
+    if (!bill) return;
+    const money = formatCurrency(s.amount);
+    const ok = await confirm(settleWarning(s.memberName), {
+      title: 'Ghi đã nhận tiền?',
+      subtitle: `${money} của ${s.memberName} cho khoản #${bill.billId}.`,
+      danger: true,
+      confirmText: 'Ghi đã nhận',
+    });
+    if (!ok) return;
+    await run(`cash:${s.memberId}`, async () => {
+      await settleMut.mutateAsync({ billId: bill.billId, memberId: s.memberId, settled: true });
+      toast.success('Đã ghi nhận thanh toán');
+    });
+  };
+
+  const payBack = async () => {
+    if (!bill) return;
+    const ok = await confirm(`Xác nhận đã chuyển khoản hoàn ${formatCurrency(bill.total)} cho ${bill.payerName}?`, { title: 'Đã hoàn tiền', confirmText: 'Đã hoàn' });
+    if (!ok) return;
+    await run('refund', async () => {
+      await reimbursedMut.mutateAsync(bill.billId);
+      toast.success('Đã ghi nhận hoàn tiền');
+    });
+  };
+
+  return { busy, approve, reject, confirmShare, refuseShare, confirmAll, settleShare, payBack };
+}

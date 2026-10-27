@@ -143,7 +143,8 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
   const isPayer = String(bill.paid_by_member_id) === String(actor.memberId);
   const isCreator = String(bill.created_by) === String(actor.memberId);
   const approver = can(actor, 'bills.approve');
-  if (!isParticipant && !isPayer && !isCreator && !approver) throw forbidden(`khoản #${billId}`);
+  // bills.viewAll opens any khoản to read, with no action in it (Plan BV: Thu/Chi, Toàn CLB).
+  if (!isParticipant && !isPayer && !isCreator && !approver && !can(actor, 'bills.viewAll')) throw forbidden(`khoản #${billId}`);
 
   const mayEdit = isCreator || approver;
   const perms = permissions(bill, splits);

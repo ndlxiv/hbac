@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { filterList, monthLabel, sortForList, stageBadge, stageCounts, STAGE_FILTERS, stageOf, withMonthHeaders } from './bill-stage';
 
 const bill = (id: number, over: Partial<MyCreatedBill> = {}): MyCreatedBill => ({
-  billId: String(id), kind: 'split', description: `Khoản ${id}`, total: 100000, date: '2026-10-01', status: 'OPEN', ...over,
+  billId: String(id), kind: 'split', description: `Khoản ${id}`, total: 100000, date: '2026-10-01', status: 'OPEN', payerName: 'Ứng', createdByName: 'Tạo', unpaid: 0, ...over,
 });
 
 describe('the words for where a khoản stands', () => {
@@ -31,7 +31,7 @@ describe('the chips of the list', () => {
   ];
 
   it('count every khoản once, and the open fund khoản with the open ones', () => {
-    expect(stageCounts(list)).toEqual({ all: 7, pending: 1, open: 2, done: 2, rejected: 1, cancelled: 1 });
+    expect(stageCounts(list)).toEqual({ all: 7, pending: 1, open: 2, unpaid: 0, done: 2, rejected: 1, cancelled: 1 });
   });
 
   it('filters by chip', () => {
@@ -40,8 +40,14 @@ describe('the chips of the list', () => {
     expect(filterList(list, 'all', '')).toHaveLength(7);
   });
 
+  it('"Còn người chưa thanh toán" is the khoản with someone still to pay, whoever made them', () => {
+    const l = [bill(1, { unpaid: 2 }), bill(2), bill(3, { unpaid: 1, payerName: 'Người khác' })];
+    expect(stageCounts(l).unpaid).toBe(2);
+    expect(filterList(l, 'unpaid', '').map((b) => b.billId).sort()).toEqual(['1', '3']);
+  });
+
   it('has a chip for every state, in the order of a khoản\'s life', () => {
-    expect(STAGE_FILTERS.map((f) => f.key)).toEqual(['all', 'pending', 'open', 'done', 'rejected', 'cancelled']);
+    expect(STAGE_FILTERS.map((f) => f.key)).toEqual(['all', 'pending', 'open', 'unpaid', 'done', 'rejected', 'cancelled']);
     expect(stageOf('PENDING_APPROVAL')).toBe('pending');
   });
 });

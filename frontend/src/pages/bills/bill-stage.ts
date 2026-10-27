@@ -38,18 +38,22 @@ export const stageBadge = (kind: BillKind, status: BillStatus): StageBadge => (k
 export const KIND_LABEL: Record<BillKind, string> = { reimburse: 'Chi từ quỹ', split: 'Thu từ thành viên' };
 
 /** The chips of the list: a kind of state, not the five raw statuses (an open fund khoản is also "still being settled"). */
-export type StageFilter = 'all' | 'pending' | 'open' | 'done' | 'rejected' | 'cancelled';
+export type StageFilter = 'all' | 'pending' | 'open' | 'unpaid' | 'done' | 'rejected' | 'cancelled';
+
+/** The chips that are a status; "unpaid" is a question about the people on a khoản, not a state of it. */
+type StatusStage = Exclude<StageFilter, 'all' | 'unpaid'>;
 
 export const STAGE_FILTERS: Array<{ key: StageFilter; label: string; short?: string }> = [
   { key: 'all', label: 'Tất cả' },
   { key: 'pending', label: 'Chờ duyệt' },
   { key: 'open', label: 'Đang thu hoặc chờ hoàn', short: 'Đang xử lý' },
+  { key: 'unpaid', label: 'Còn người chưa thanh toán', short: 'Chưa thanh toán' },
   { key: 'done', label: 'Đã xong' },
   { key: 'rejected', label: 'Bị từ chối', short: 'Từ chối' },
   { key: 'cancelled', label: 'Đã huỷ' },
 ];
 
-const STAGE_OF: Record<BillStatus, Exclude<StageFilter, 'all'>> = {
+const STAGE_OF: Record<BillStatus, StatusStage> = {
   PENDING_APPROVAL: 'pending',
   OPEN: 'open',
   DONE: 'done',
@@ -57,12 +61,15 @@ const STAGE_OF: Record<BillStatus, Exclude<StageFilter, 'all'>> = {
   CANCELLED: 'cancelled',
 };
 
-export const stageOf = (status: BillStatus): Exclude<StageFilter, 'all'> => STAGE_OF[status] ?? 'open';
+export const stageOf = (status: BillStatus): StatusStage => STAGE_OF[status] ?? 'open';
 
 /** How many khoản fall under each chip, over the whole list (a search does not change them). */
 export function stageCounts(list: MyCreatedBill[]): Record<StageFilter, number> {
-  const out: Record<StageFilter, number> = { all: list.length, pending: 0, open: 0, done: 0, rejected: 0, cancelled: 0 };
-  for (const b of list) out[stageOf(b.status)] += 1;
+  const out: Record<StageFilter, number> = { all: list.length, pending: 0, open: 0, unpaid: 0, done: 0, rejected: 0, cancelled: 0 };
+  for (const b of list) {
+    out[stageOf(b.status)] += 1;
+    if (b.unpaid > 0) out.unpaid += 1;
+  }
   return out;
 }
 
@@ -75,7 +82,7 @@ export function sortForList(list: MyCreatedBill[]): MyCreatedBill[] {
 export function filterList(list: MyCreatedBill[], stage: StageFilter, query: string): MyCreatedBill[] {
   const q = foldText(query.trim().replace(/^#/, ''));
   return sortForList(list).filter((b) => {
-    if (stage !== 'all' && stageOf(b.status) !== stage) return false;
+    if (stage === 'unpaid' ? b.unpaid <= 0 : stage !== 'all' && stageOf(b.status) !== stage) return false;
     if (!q) return true;
     const kind = KIND_LABEL[b.kind];
     return foldText(`${b.billId} ${b.description} ${kind} ${stageBadge(b.kind, b.status).label} ${b.total}`).includes(q);

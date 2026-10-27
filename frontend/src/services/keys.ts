@@ -15,6 +15,8 @@ export const qk = {
   pendingBills: ['approvals', 'bills'] as const,
   pendingPayments: (scope: 'mine' | 'all') => ['approvals', 'payments', scope] as const,
   pendingCounts: ['approvals', 'counts'] as const,
+  /** Duyệt, one row per khoản (Plan BV); under the approvals prefix so any approval change refreshes it. */
+  myApprovals: (query: unknown) => ['approvals', 'mine', query] as const,
   logs: (filter: unknown) => ['logs', filter] as const,
   unpaidSummary: ['reports', 'unpaid'] as const,
   mailSettings: ['settings', 'mail'] as const,
