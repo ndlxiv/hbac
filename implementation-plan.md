@@ -9,6 +9,7 @@
 - **Plan BQ:** Thử làm nước và vẽ chuyển động bằng three.js trên màn đăng nhập, kể cả mô hình cá heo Quaternius CC0 (yêu cầu 27/10/2026, ĐÃ THỬ, KHÔNG DÙNG: người dùng chốt cá canvas của Plan BP và bỏ nút dừng; nhánh `feat/login-water-3d` và `feat/login-dolphin-model` không merge)
 - **Plan BR:** Ba việc nhỏ anh giao 27/10/2026, ĐÃ LÀM, nhánh `fix/small-copy-nav`: nút "Về trang chủ" trên mọi trang công khai đi từ trang chủ (tin tức, bài viết, tuyển thành viên, HBAAC), nhãn "Tỷ lệ điểm danh" ở Cá nhân, ba tab Hộp thư, Gửi thông báo, Tự động cùng độ rộng
 - **Plan BV:** Duyệt chỉ còn 2 tab "Cần xử lý" và "Đã xử lý", mỗi dòng là một khoản; mọi thao tác (duyệt khoản, xác nhận thanh toán người khác báo, hoàn tiền) làm trong hộp chi tiết và huy hiệu trạng thái cập nhật tại chỗ (yêu cầu 27/10/2026, DUYỆT 27/10/2026, ĐÃ CODE trên nhánh feat/approvals-tabs, chưa lên staging; thay phần tab của Plan BT; chi tiết ở mục "Plan BV" ngay dưới)
+- **Plan BW:** Thiết kế lại hộp khoản và chế độ Chọn kiểu Claude (yêu cầu 27/10/2026, CHỜ DUYỆT): soát hiện trạng có ảnh chụp (12 vấn đề), thanh ngữ cảnh dính đầu danh sách thay thanh nổi, ô tick thay avatar, hộp khoản bỏ chân hộp, Sửa và Nhắc vào menu ba chấm.
 - **Plan BT:** Màn Duyệt gọn từ 6 tab còn 2 (Chờ tôi, Đang thu); lịch sử khoản đã tạo nằm ở màn Thu/Chi (có khoản thì hiện danh sách, nút tạo ở góc); Quỹ cần hoàn thành một loại khoản hiển thị khác chứ không phải một tab riêng (yêu cầu 27/10/2026, ĐÃ LÀM, trên staging chờ thử; chi tiết ở mục "Plan BT" ngay dưới)
 - **Plan BS:** Chuẩn hoá thông báo, phụ đề và chữ hiển thị (ngắn, chính xác, theo nghiên cứu các hệ thống khác), kèm bảng thuật ngữ mới: bỏ "nợ" dùng "khoản cần thanh toán" và "khoản chưa thanh toán", "Tạo bill" đổi thành tên ngắn hơn (yêu cầu 27/10/2026, ĐÃ DUYỆT 27/10 theo đề xuất: nút "Thu/Chi", "khoản" thay "bill", "Chưa thanh toán cho bạn"; ĐÃ LÀM nhánh `feat/wording-bs`; chi tiết ở mục "Plan BS" ngay dưới)
 - **Plan BL:** Bỏ lựa chọn "Tự động" ở ô Số dòng của mọi danh sách có phân trang; chỉ còn 10, 20, 50, 100 (yêu cầu 19/10/2026, ĐÃ LÀM theo bảng đề xuất, nhánh `feat/drop-auto-rows`; chi tiết ở mục "Plan BL" ngay dưới)
@@ -79,6 +80,139 @@
 
 ---
 
+
+# Plan BW: Thiết kế lại hộp khoản và chế độ Chọn theo kiểu Claude (ĐÃ DUYỆT 28/10/2026; hộp khoản XONG và đã thử trên staging 28/10/2026, Chọn ở các danh sách khác CHƯA làm)
+
+**Anh đã chốt (28/10/2026):** (1) mỗi dòng đang chờ có một nút "Xác nhận" nhạt; (2) bố cục theo hộp BKO: tiêu đề màu nhấn bên trái, nút đóng tròn,
+cột phải có tab gạch chân (Thông tin, Lịch sử, Minh chứng), việc theo quy trình ở chân hộp; Sửa và Nhắc nằm trong menu ba chấm; (3) **chỉ làm hộp khoản trước**,
+các danh sách Chọn khác của Plan BN làm sau. Mục tiêu: xong thì đẩy staging và thử đến khi không còn lỗi. Thanh Chọn mới là `SelectionHeader`
+(thanh ở đầu danh sách), `SelectionBar` cũ còn dùng ở Cài đặt, Thành viên cho tới khi chuyển.
+
+Yêu cầu 27/10/2026: hộp khoản "xấu", phần chọn nhiều người "kém UI/UX"; chụp lại, phân tích có đạt chuẩn
+designer và tối ưu cho người dùng chưa, tham khảo UI/UX của Claude. Thêm: nút Sửa và Nhắc người chưa trả đưa
+vào menu ba chấm. Làm trên nhánh `feat/select-mode` (Plan BN), thay phần giao diện của Plan BN và hộp khoản
+của Plan BV; không đổi API, không đổi quy tắc nghiệp vụ.
+
+Ảnh chụp để so: `.playwright-mcp/cur-modal-1.png`, `cur-select-2.png`, `cur-select-phone.png` (localhost, khoản #1).
+
+## 1. Soát hiện trạng (kết luận: chưa đạt)
+
+| # | Vấn đề thấy trên ảnh | Nguyên tắc bị vi phạm | Mức |
+|---|---|---|---|
+| 1 | Việc chính (xác nhận người trả) nằm dưới y=520 trong màn 900 px. Phía trên là hộp xanh "Việc của bạn" (170 px), 3 ô số và thanh tiến độ | Việc chính phải ở đầu, thông tin phụ ở sau | Cao |
+| 2 | Cùng lúc có 4 nút xanh đặc: hai "Xác nhận đã nhận" ở hai dòng, "Nhắc 1 người" ở chân, "Chọn/Xong" khi bật. Không còn nút nào là nút chính | Một màn một nút chính; màu đặc để dành cho việc quan trọng nhất | Cao |
+| 3 | Mỗi dòng có 2 nút cùng hàng ("Xác nhận đã nhận" đặc, "Chưa nhận được" viền). Danh sách 10 người sẽ là 20 nút | Giảm lặp, đưa việc ít dùng vào menu | Cao |
+| 4 | Hộp "Việc của bạn" lặp lại điều dòng bên dưới đã nói, kèm câu hướng dẫn dài "Xác nhận từng người ở dòng của họ, hoặc bấm Chọn…" | Chữ hướng dẫn thay cho thiết kế rõ; không lặp | Trung bình |
+| 5 | Ba ô số nhưng "Ngày chi" ít giá trị, rơi thành ô lẻ trên điện thoại | Mật độ: một dòng số gọn đủ | Trung bình |
+| 6 | Cột phải: ô "Minh chứng (0)" to và trống chiếm ngang cả cột, ô vàng cảnh báo ở dưới cùng cột, lịch sử dài kéo cuộn riêng | Thứ phụ không được to hơn thứ chính; cảnh báo đặt gần chỗ nó áp dụng | Trung bình |
+| 7 | Chân hộp luôn có "Sửa" và "Nhắc…" (người dùng yêu cầu vào menu ba chấm) | Việc thỉnh thoảng dùng nên ở menu | Cao |
+| 8 | Chế độ Chọn: thanh thao tác nổi giữa danh sách, che dòng thứ ba, lại xếp chồng với chân hộp (hai thanh liền nhau, ~130 px chrome trên máy tính, ~250 px trên điện thoại) | Chỉ một thanh; không che nội dung; ẩn việc không liên quan khi đang chọn | Cao |
+| 9 | Khi chọn, ô tick chen vào đầu dòng làm dòng lệch sang phải 58 px; avatar bị đẩy | Không nhảy bố cục | Trung bình |
+| 10 | "Xong" là nút xanh đặc nên tranh với nút thao tác; "Bỏ chọn" là chữ nhỏ tách riêng, trên điện thoại xuống dòng một mình | Thoát chế độ là việc phụ, không phải việc chính | Trung bình |
+| 11 | "Chọn tất cả" là ô tick xa tiêu đề danh sách, không có nhãn | Nhãn đi kèm điều khiển | Thấp |
+| 12 | Nút ba chấm trên đầu hộp hiện viền focus xanh đậm ngay khi mở (focus rơi vào đó) | Focus đầu tiên nên rơi vào việc chính, viền không nên thành điểm nhấn | Thấp |
+
+Điểm đạt: tên người và số tiền rõ, nhóm theo trạng thái dễ hiểu, lịch sử đầy đủ, mục tiêu chạm 44 px, tương phản đạt AA.
+
+## 2. Tham chiếu: cách Claude làm (theo giao diện claude.ai, mô tả từ cách dùng, không chép nguyên)
+
+- Mặt phẳng trung tính, gần như một màu; một màu nhấn dùng rất tiết kiệm; ranh giới là đường kẻ mảnh, không phải hộp màu.
+- Danh sách trò chuyện: mỗi dòng yên tĩnh, thao tác ở menu "…" hiện ở cuối dòng; không có hàng nút lặp.
+- Chọn nhiều: bấm "Chọn" thì **đầu danh sách đổi thành thanh ngữ cảnh** ("N đã chọn", việc có thể làm, Huỷ). Ô tick thay vị trí avatar,
+  bố cục không nhảy. Thanh nằm cố định ở một chỗ, không phủ dòng.
+- Hộp thoại: tiêu đề, một câu mô tả, nội dung, chân hộp gồm đúng hai nút căn phải (phụ trước, chính sau); việc nguy hiểm đỏ.
+- Chữ ít, câu ngắn; hướng dẫn xuất hiện khi cần (tooltip, dòng chú nhỏ), không thành khối chữ cố định.
+
+## 3. Thiết kế mới
+
+### 3.1 Hộp khoản (máy tính, rộng 960 px, hai cột; điện thoại một cột, thứ tự y hệt)
+
+```
+ Khoản #1  [Đang thu]                                           ⋯   ×
+ Thử Chọn: tiền sân
+ Người ứng Test Ung   Người tạo Test Ung   27/10/2026
+ ────────────────────────────────────────────────────────────────────
+ Cột trái (việc)                              | Cột phải (hồ sơ)
+ 100.000đ đã thu trên 400.000đ  ▓▓░░░░░░      | Lịch sử khoản
+ 3 người chưa trả                             |  22:29  Test Ung tạo khoản
+ ────────────────────────────────────────     |  22:29  Test An báo đã thanh toán
+ Chờ bạn xác nhận (2)             Chọn        |  ...
+  (A) Test An    Báo 22:29 hôm nay  100.000đ  | Minh chứng        + Thêm
+      [Xác nhận]  ⋯                            |  (thumbnail nhỏ, hoặc dòng chữ "Chưa có")
+  (B) Test Bình  Báo 22:29 hôm nay  100.000đ  |
+      [Xác nhận]  ⋯                            |
+ Chưa thanh toán (1)                          |
+  (C) ...                              ⋯      |
+ Đã thanh toán (1)                            |
+```
+
+- **Đầu hộp:** tên và trạng thái, mô tả khoản cỡ lớn hơn, một dòng thông tin nhỏ (người ứng, người tạo, ngày chi; các mục cách nhau bằng khoảng trống, không dấu chấm giữa).
+- **Menu ba chấm của khoản** (một chỗ duy nhất cho việc phụ): Sửa khoản, Nhắc N người chưa trả (ghi rõ số, tắt có lý do khi 0), Gửi lại thông báo,
+  đường kẻ, Huỷ khoản (đỏ). Quyền như cũ (`canEdit`, `canResend`, `canRemind`, huỷ). **Hộp không còn chân hộp** ở chế độ thường.
+- **Bỏ** hộp xanh "Việc của bạn" và ba ô số. Thay bằng một dòng tóm tắt (số đã thu trên tổng, thanh tiến độ mảnh 6 px, một câu ngắn "N người chưa trả").
+  Điều "việc của bạn" từng nói được thể hiện bằng nhóm đầu "Chờ bạn xác nhận (N)" (nhóm này luôn nằm trên cùng khi người xem có việc).
+  Với thành viên thường, nhóm này không hiện.
+- **Mỗi dòng người:** avatar, tên, dòng phụ nhỏ (báo lúc nào), số tiền, **một** nút chính nhỏ cho dòng đang chờ ("Xác nhận", nền nhạt, chữ brand-700; không xanh đặc),
+  và ⋯ chứa "Chưa nhận được" (và "Ghi đã nhận tiền", "Thu hồi xác nhận" tuỳ trạng thái). Dòng đã xong chỉ còn ⋯ khi có việc (thu hồi).
+- **Nhóm:** tiêu đề nhóm là chữ thường 13 px đậm, xám đậm, kèm số lượng và tổng tiền ở cuối dòng; bỏ chữ hoa tô màu. Đường kẻ mảnh giữa các dòng, không hộp.
+- **Cột phải:** Lịch sử lên đầu (là nội dung dùng nhiều); Minh chứng thu thành một dòng "Minh chứng, Thêm" với ảnh nhỏ 56 px khi có; ô vàng cảnh báo
+  chuyển thành dòng chú nhỏ ngay dưới tóm tắt ("Đang có người báo trả, chưa đổi được số tiền") thay vì ô riêng.
+- **Màu:** một nền trắng, một màu nhấn (brand) chỉ cho nút chính và nhãn trạng thái; nhãn trạng thái nhạt (nền 50, chữ 700); đỏ chỉ cho huỷ và thu hồi.
+- **Điện thoại:** một cột: đầu hộp, tóm tắt, nhóm người, rồi Lịch sử và Minh chứng, không còn chân hộp nên có thêm 64 px để đọc.
+
+### 3.2 Chế độ Chọn (một mẫu cho mọi danh sách)
+
+```
+ Thường:     Người trong khoản (4)                                  [Chọn]
+ Đang chọn:  [☑] 2 đã chọn   Chọn tất cả          [Xác nhận 2]  [⋯]   Huỷ
+ ```
+
+- **Thanh ngữ cảnh thay đầu danh sách, dính trên cùng khi cuộn** (`sticky top-0`), không nổi giữa danh sách, không có thanh ở dưới.
+  Vì hộp khoản không còn chân hộp, tuyệt đối chỉ có một thanh.
+- Bên trái: ô tick "chọn tất cả" kèm nhãn "N đã chọn" (ba trạng thái: trống, một phần, đủ). Bên phải: **một** nút chính ("Xác nhận 2"), việc còn lại trong ⋯
+  ("Chưa nhận được 2"; việc nguy hiểm đỏ, có xác nhận), cuối cùng chữ "Huỷ" (nút chữ, thay cho "Xong" và "Bỏ chọn"; Esc cũng thoát).
+- **Dòng:** ô tick **thay avatar tại chỗ** (cùng ô 40 px, bố cục không nhảy); dòng chọn nền nhạt brand-50, bấm cả dòng để chọn. Dòng không chọn được (khác loại) mờ đi,
+  có dòng chú 12 px lý do ngắn ("Đã báo, chọn ở nhóm Chờ xác nhận") thay cho chú thích chỉ hiện khi rê chuột.
+- Khi đang chọn: ⋯ và nút của từng dòng ẩn; menu ba chấm của khoản vẫn dùng được. Khoá loại (đã báo / chưa báo) giữ như Plan BN.
+- **Điện thoại:** thanh vẫn ở đầu danh sách, dính trên cùng, một hàng 56 px: "N đã chọn", nút chính, ⋯. "Huỷ" là chữ "×" ở đầu hàng (nhãn "Huỷ chọn" cho trình đọc màn hình).
+  Không còn khối ba dòng 160 px.
+- Mẫu này thành `SelectionBar` mới (đổi từ thanh nổi sang thanh ngữ cảnh dính đầu) và dùng lại cho Cài đặt → Thành viên, Duyệt, Thông báo, Bài viết,
+  danh sách thành viên quản trị (đúng phạm vi Plan BN). Danh sách trong trang (không hộp) thì thanh dính dưới ô lọc.
+
+## 4. Các bước (nhánh `feat/select-mode`, một commit chia lớp)
+
+1. `SelectionBar` viết lại: thanh ngữ cảnh dính đầu danh sách, API `{ count, total, onToggleAll, primary, more, onCancel, noun }`; bỏ mảnh bottom-sheet và `BAR_ON_PAGE`.
+   `SelectBox` thay vị trí avatar (`SelectAvatar`: avatar thường, ô tick khi đang chọn, cùng kích thước). `SelectToggle` thành nút chữ "Chọn" ở đầu nhóm.
+2. `BillDetailModal`: bỏ chân hộp; ⋯ của khoản chứa Sửa, Nhắc N người, Gửi lại thông báo, Huỷ khoản; bỏ `BillWork` hộp xanh và ba ô số, thêm dòng tóm tắt;
+   dòng người một nút chính và ⋯; đổi kiểu tiêu đề nhóm; cột phải gọn (Lịch sử, Minh chứng một dòng); điện thoại một cột.
+3. Chuyển Cài đặt → Thành viên (`MembersPanel`, `MemberBulkBar`) sang thanh mới; rồi Duyệt, Thông báo, Bài viết, danh sách quản trị như Plan BN.
+4. Quy ước vào `.claude/rules/ui-conventions.md`: "Chọn nhiều là thanh ngữ cảnh dính đầu danh sách; một nút chính; ô tick thay avatar; không thanh nổi";
+   "Hộp có việc phụ thì dùng ⋯, không chân hộp hai nút"; cập nhật CLAUDE.md và `docs/decisions.md`.
+5. Chụp lại đúng 3 ảnh trên (máy tính thường, đang chọn, điện thoại) cộng sáng và tối, đặt cạnh ảnh cũ để so.
+
+## 5. Kiểm thử
+
+- Unit: `selection.ts` giữ nguyên; thêm test cho nhãn ba trạng thái của ô chọn tất cả và `SelectionBar` chỉ hiện đúng một nút chính (render test nhẹ).
+- Test quét nguồn: không còn `fixed`/`sticky bottom` trong `SelectionBar`; mọi danh sách chọn nhiều dùng `SelectionBar` (không ô tick tự viết); `BillDetailModal` không còn chân hộp hai nút.
+- `no-separators`, `wording` (vẫn "khoản", không "nợ"/"bill"), `screens-rbac` (quyền menu vẫn do máy chủ quyết, không theo tên vai trò).
+- Playwright trên localhost: ba cỡ (1440, 768, 390): luồng xác nhận một người, Chọn hai người rồi xác nhận, Chọn rồi Chưa nhận được, ghi tiền mặt, thu hồi, Sửa và Nhắc từ ⋯; Esc thoát chọn; bàn phím đi hết (Tab, mũi tên trong ⋯); axe không lỗi; CLS dưới 0,1 khi bật/tắt Chọn.
+- Staging: chỉ sau khi anh xem localhost và đồng ý.
+
+## 6. Không làm
+
+- Không đổi API, quyền, quy tắc bước thanh toán, thu hồi, lịch sử (Plan BV giữ nguyên).
+- Không thêm thư viện giao diện; dùng Tailwind và `components/ui` có sẵn.
+- Không làm chọn nhiều qua nhiều trang, Kanban, ô chọn trong form (như Plan BN).
+
+## 7. Cần anh chốt
+
+1. **Nút "Xác nhận" trên từng dòng** (mỗi dòng chờ có một nút nhạt) hay **không nút trên dòng, chỉ bấm Chọn rồi xác nhận**? Khuyến nghị: giữ một nút nhạt trên dòng,
+   vì xác nhận một người là việc thường gặp nhất; Chọn dành cho nhiều người.
+2. **Cột phải** (Lịch sử, Minh chứng) giữ như hiện nay từ màn rộng, hay chuyển hẳn thành một cột có Lịch sử gập được? Khuyến nghị: giữ hai cột từ 1024 px.
+3. Làm tiếp ngay nhánh `feat/select-mode` (gộp thiết kế mới vào Plan BN rồi mới làm Duyệt, Thông báo, Bài viết, quản trị), khuyến nghị; hay làm riêng hộp khoản trước, đẩy staging, rồi mới tới Chọn ở các màn khác?
+
+
+---
 
 # Plan BV: Duyệt còn hai tab "Cần xử lý" và "Đã xử lý", thao tác trong hộp chi tiết (CHỜ DUYỆT)
 

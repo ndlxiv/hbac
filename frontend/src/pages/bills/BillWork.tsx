@@ -29,54 +29,25 @@ function CopyValue({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * "Việc của bạn" (Plan BV), at the head of the khoản's dialog when something waits on the viewer: one
- * sentence saying what, the buttons for it, and for a reimbursement the account to pay into. It
- * goes away by itself once the work is done and the khoản is read again.
+ * What waits on the viewer, said calmly at the head of the khoản's people (Plan BV, drawn again in Plan BW):
+ * one or two plain sentences and, for a reimbursement, the account to pay into. No box and no buttons:
+ * the people's own rows carry the confirming, the foot carries approving and paying back.
  */
-export function BillWorkBox({ bill, work, doing }: { bill: BillDetail; work: BillWork; doing: Doing }) {
+export function BillWorkNote({ bill, work }: { bill: BillDetail; work: BillWork }) {
   if (!hasWork(work)) return null;
-  const { busy } = doing;
-  const idle = busy === null;
-  const spin = (key: string) => busy === key && <Loader2 size={16} className="animate-spin" aria-hidden />;
+  const lines = workSentence(bill, work);
   return (
-    <section aria-labelledby="bill-work-title" data-testid="bill-work" className="rounded-2xl border border-brand-200 bg-brand-50/60 p-4 sm:p-5 dark:border-brand-500/30 dark:bg-brand-500/10">
-      <h2 id="bill-work-title" className="text-base font-bold text-brand-700 dark:text-brand-300">Việc của bạn</h2>
-      {workSentence(bill, work).map((t) => (
-        <p key={t} className="mt-1 text-base text-slate-800 dark:text-slate-100">{t}</p>
+    <section aria-label="Việc của bạn" data-testid="bill-work" className="space-y-3">
+      {lines.map((t) => (
+        <p key={t} className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{t}</p>
       ))}
-
-      {(work.approve || work.reject) && (
-        <>
-          {work.approveBlocked && (
-            <p className="mt-2 flex items-start gap-2 text-xs text-amber-700 dark:text-amber-300">
-              <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden /> {work.approveBlocked}
-            </p>
-          )}
-          <div className="mt-4 flex flex-wrap gap-2">
-            {work.approve && (
-              <button type="button" onClick={() => void doing.approve()} disabled={!idle} className={ui.button.primary}>
-                {spin('approve') || <ThumbsUp size={16} aria-hidden />} Duyệt khoản
-              </button>
-            )}
-            {work.reject && (
-              <button type="button" onClick={() => void doing.reject()} disabled={!idle} className={ui.button.secondary}>
-                {spin('reject') || <ThumbsDown size={16} aria-hidden />} Từ chối khoản
-              </button>
-            )}
-          </div>
-        </>
-      )}
-
-      {work.toConfirm.length > 0 && (
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-          {work.toConfirm.length === 1
-            ? `Xác nhận ở dòng của ${work.toConfirm[0]!.memberName} trong mục Người trong khoản.`
-            : 'Xác nhận từng người ở dòng của họ, hoặc bấm Chọn ở mục Người trong khoản để xác nhận nhiều người cùng lúc.'}
+      {work.approveBlocked && (
+        <p className="flex items-start gap-2 text-xs text-amber-700 dark:text-amber-300">
+          <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden /> {work.approveBlocked}
         </p>
       )}
-
       {work.refund && bill.refund && (
-        <div className="mt-4 space-y-2 rounded-xl bg-white p-4 dark:bg-navy-900" data-testid="refund-box">
+        <div className="space-y-2 rounded-xl border border-slate-200 p-4 dark:border-navy-700" data-testid="refund-box">
           {bill.refund.bankNumber ? (
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
               <div className="min-w-0 flex-1 space-y-1.5">
@@ -97,24 +68,47 @@ export function BillWorkBox({ bill, work, doing }: { bill: BillDetail; work: Bil
           )}
         </div>
       )}
-      {work.refund && (
-        <div className="mt-4">
-          <button type="button" onClick={() => void doing.payBack()} disabled={!idle} className={ui.button.success}>
-            {spin('refund') || <HandCoins size={16} aria-hidden />} Đã hoàn tiền
-          </button>
-        </div>
-      )}
     </section>
   );
 }
 
-/** The khoản's history, complete and oldest first, with when; every member on the khoản reads the same lines. */
-export function BillTimeline({ entries }: { entries: BillDetail['timeline'] }) {
-  if (entries.length === 0) return null;
+/**
+ * The foot of the dialog, only when the viewer has a decision on the whole khoản (Plan BW, as the BKO
+ * dialog keeps its workflow buttons at the foot): refuse and approve a new khoản, or mark a
+ * reimbursement paid back. The everyday extras (Sửa, Nhắc, Gửi lại, Huỷ) are in the ⋯ menu instead.
+ */
+export function BillWorkFooter({ work, doing }: { work: BillWork; doing: Doing }) {
+  if (!(work.approve || work.reject || work.refund)) return null;
+  const idle = doing.busy === null;
+  const spin = (key: string) => doing.busy === key && <Loader2 size={16} className="animate-spin" aria-hidden />;
   return (
-    <section aria-labelledby="bill-timeline-title" data-testid="bill-timeline">
-      <h3 id="bill-timeline-title" className="mb-2 text-sm font-bold text-slate-800 dark:text-slate-100">Lịch sử khoản</h3>
-      <ol className="space-y-2.5 border-l border-slate-200 pl-3 dark:border-navy-700">
+    <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-5 py-3 sm:px-6 dark:border-navy-700" data-testid="bill-work-actions">
+      {work.reject && (
+        <button type="button" onClick={() => void doing.reject()} disabled={!idle} className={ui.button.secondary}>
+          {spin('reject') || <ThumbsDown size={16} aria-hidden />} Từ chối khoản
+        </button>
+      )}
+      {work.approve && (
+        <button type="button" onClick={() => void doing.approve()} disabled={!idle} className={ui.button.primary}>
+          {spin('approve') || <ThumbsUp size={16} aria-hidden />} Duyệt khoản
+        </button>
+      )}
+      {work.refund && (
+        <button type="button" onClick={() => void doing.payBack()} disabled={!idle} className={ui.button.success}>
+          {spin('refund') || <HandCoins size={16} aria-hidden />} Đã hoàn tiền
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** The khoản's history, complete and oldest first, with when; every member on the khoản reads the same lines. */
+export function BillTimeline({ entries, bare = false }: { entries: BillDetail['timeline']; bare?: boolean }) {
+  if (entries.length === 0) return <p className="text-sm text-slate-500 dark:text-slate-400">Chưa có gì trong lịch sử.</p>;
+  return (
+    <section aria-label="Lịch sử khoản" data-testid="bill-timeline">
+      {!bare && <h3 id="bill-timeline-title" className="mb-2 text-sm font-bold text-slate-800 dark:text-slate-100">Lịch sử khoản</h3>}
+      <ol className="space-y-3 border-l border-slate-200 pl-3.5 dark:border-navy-700">
         {entries.map((e, i) => (
           <li key={`${e.kind}-${i}`} className="text-sm text-slate-700 dark:text-slate-200">
             <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{timelineWhen(e)}</p>

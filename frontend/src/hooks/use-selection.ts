@@ -34,6 +34,8 @@ export function useSelection<K extends Key>(within?: RefObject<HTMLElement | nul
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // An Esc inside an open ⋯ menu closes the menu alone; leaving the mode is the next one.
+      if ((e.target as Element | null)?.closest?.('[role="menu"]')) return;
       const dialogs = document.querySelectorAll('[aria-modal="true"]');
       const top = dialogs.length > 0 ? dialogs[dialogs.length - 1] : null;
       if ((holder.current?.current ?? null) !== top) return;

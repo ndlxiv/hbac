@@ -58,6 +58,13 @@ nothing on the 39 member screens afterwards.
   the page in the address, back to page 1 on new filters; the list keeps the tallest page seen as its least
   height so the bar never rides up, except the last page when it is not full (`isPartialLast`: held at a full
   page it left a blank under its rows, 27/10/2026). Small bounded lists and the notification inbox (Xem thêm) do not page.
+- **A dialog has no foot of routine buttons** (Plan BW, 28/10/2026): what is done now and then (edit, remind, resend,
+  cancel) is its ⋯ menu, cancelling apart and red. A foot exists to save an edit or to decide on the whole record
+  (approve, refuse, mark paid back). A row waiting on someone has at most one light button; its other actions are the row's ⋯.
+- **Choosing several rows is a bar in the list's head** (`SelectionHeader`, Plan BW): it replaces the head in the same
+  height and sticks to the top of the scrolling list; the tick takes the picture's place (`SelectAvatar`), so rows do
+  not shift; one action filled, the rest in a ⋯, Huỷ at the end; a row that cannot be ticked is dimmed and says why.
+  Never a bar floating over rows or stacked on a dialog's foot (`bill-modal.test.ts` holds it for the khoản's dialog).
 - **A destructive action goes in the ⋯ menu**, never beside a routine one; a disabled button
   says why next to it, or stays enabled and says what is missing when pressed.
 

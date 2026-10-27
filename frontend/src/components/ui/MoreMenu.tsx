@@ -8,6 +8,8 @@ export interface MoreMenuItem {
   onClick: () => void;
   danger?: boolean;
   disabled?: boolean;
+  /** A second line under the label, for why it is off or what it will do. */
+  hint?: string;
 }
 
 /**
@@ -79,26 +81,31 @@ export function MoreMenu({ items, label = 'Thêm thao tác' }: { items: MoreMenu
         <MoreHorizontal size={18} />
       </button>
       {open && (
-        <div ref={menu} role="menu" aria-label={label} onKeyDown={move} className={`${ui.popover} absolute right-0 top-full z-20 mt-1 w-52`}>
-          {items.map((it) => (
-            <button
-              key={it.label}
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              disabled={it.disabled}
-              onClick={() => {
-                close();
-                it.onClick();
-              }}
-              className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold focus:outline-none disabled:opacity-50 ${
-                it.danger
-                  ? 'text-rose-700 hover:bg-rose-50 focus:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10 dark:focus:bg-rose-500/10'
-                  : 'text-slate-700 hover:bg-slate-100 focus:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-700 dark:focus:bg-navy-700'
-              }`}
-            >
-              {it.icon && <it.icon size={16} aria-hidden />} {it.label}
-            </button>
+        <div ref={menu} role="menu" aria-label={label} onKeyDown={move} className={`${ui.popover} absolute right-0 top-full z-20 mt-1 w-64`}>
+          {items.map((it, i) => (
+            <div key={it.label} role="none" className={it.danger && i > 0 && !items[i - 1]!.danger ? 'mt-1 border-t border-slate-100 pt-1 dark:border-navy-700' : undefined}>
+              <button
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                disabled={it.disabled}
+                onClick={() => {
+                  close();
+                  it.onClick();
+                }}
+                className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold focus:outline-none disabled:opacity-50 ${
+                  it.danger
+                    ? 'text-rose-700 hover:bg-rose-50 focus:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-500/10 dark:focus:bg-rose-500/10'
+                    : 'text-slate-700 hover:bg-slate-100 focus:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-700 dark:focus:bg-navy-700'
+                }`}
+              >
+                {it.icon && <it.icon size={16} aria-hidden className="shrink-0" />}
+                <span className="min-w-0">
+                  {it.label}
+                  {it.hint && <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">{it.hint}</span>}
+                </span>
+              </button>
+            </div>
           ))}
         </div>
       )}

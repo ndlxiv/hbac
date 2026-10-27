@@ -206,7 +206,7 @@ function ReceiptTile({ billId, a, canRemove }: { billId: number; a: BillAttachme
 }
 
 /** The receipts on a bill's own page. */
-export function BillReceipts({ billId, attachments, canAttach }: { billId: number; attachments: BillAttachment[]; canAttach: boolean }) {
+export function BillReceipts({ billId, attachments, canAttach, bare = false }: { billId: number; attachments: BillAttachment[]; canAttach: boolean; bare?: boolean }) {
   const upload = useUploadBillAttachment();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -236,7 +236,7 @@ export function BillReceipts({ billId, attachments, canAttach }: { billId: numbe
 
   return (
     <div data-testid="bill-receipts">
-      <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Minh chứng ({attachments.length})</p>
+      {!bare && <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Minh chứng ({attachments.length})</p>}
       <div className="flex flex-wrap gap-2">
         {attachments.map((a) => (
           <ReceiptTile key={a.id} billId={billId} a={a} canRemove={canAttach} />

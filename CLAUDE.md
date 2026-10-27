@@ -708,10 +708,20 @@ A reimbursement has no splits, so every member-debt query, all of which join
   from the log (`APPROVE_BILL`; the name only when exactly one member bears it). Đã xử lý counts only
   what the person did themselves. `getBillDetail` carries the `can*` flags, the approver, the refund
   account (only when the viewer may pay back) and a timeline (`domain/bill-timeline.ts`).
-- **The khoản dialog (Plan BV)** is wide (`lg:max-w-5xl`) and from lg two columns: the work, the
-  figures and the people (each a row with its status, when it was reported and its own buttons) at the
-  left; receipts, the mail status and the history at the right. No coloured side bar on rows or
-  notes (decided 27/10/2026): a fund payment is told by its "Chi từ quỹ" chip alone.
+- **The khoản dialog (Plan BV, drawn again by Plan BW, 28/10/2026 after the BKO document dialog and
+  Claude's own lists)** is wide (`lg:max-w-5xl`, a fixed height from lg so tabs never resize it). The title
+  in the accent colour at the left, a round close and a ⋯ menu at the right: the menu holds Sửa khoản,
+  Nhắc N người chưa trả, Gửi lại thông báo and, apart, Huỷ khoản, so there is **no foot of buttons**; the foot
+  exists only to save an edit or to decide on the whole khoản (Từ chối, Duyệt, Đã hoàn tiền,
+  `BillWorkFooter`). Left: one calm sentence of what waits on the viewer, one line of figures with a thin bar,
+  then the people in groups (plain small headings with their sum), each row its picture, name, amount and,
+  when the payer is to confirm, **one light "Xác nhận" button** with the rest ("Chưa nhận được", "Ghi đã nhận
+  tiền", "Thu hồi xác nhận") in the row's ⋯. Right: a panel with underlined tabs, Thông tin, Lịch sử (open
+  first), Minh chứng (`BillSidePanel`). **Chọn** replaces the list's head with a bar in the same height that
+  sticks to the top (`SelectionHeader`: tick of all and "N đã chọn", the one action, a ⋯, Huỷ); the tick takes
+  the picture's place (`SelectAvatar`), so nothing shifts, and a row that cannot be ticked is dimmed with why.
+  No coloured side bar on rows or notes (decided 27/10/2026): a fund payment is told by its "Chi từ quỹ" chip
+  alone.
 - **/bills is Thu/Chi, the list (Plan BT, widened by Plan BV)**: Khoản của tôi, every khoản the member
   created or fronted (`getMyCreatedBills`), with state chips and counts (`bill-stage.ts`: one set of
   words for where a khoản stands, used by the list, Duyệt and the khoản's dialog; the chip "Còn người

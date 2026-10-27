@@ -8,6 +8,16 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-10-28: The khoản dialog has no foot of buttons, one light "Xác nhận" per waiting row, and Chọn is a bar at the head of the list (Plan BW)
+
+- After a review of screenshots (the main work sat below the fold, four filled buttons at once, a floating bar
+  stacked on a foot) and the BKO document dialog as reference: Sửa and Nhắc N người chưa trả (the user's word,
+  28/10/2026) go in the khoản's ⋯ menu with Gửi lại thông báo and Huỷ khoản; the record sits in a tabbed panel
+  at the right; each waiting row has one light "Xác nhận" (the user chose it over Chọn only).
+- Choosing several is a bar that takes the list head's place and sticks to the top, with the tick in the
+  picture's place; no floating bar, none at a dialog's foot. Done for the khoản's dialog first (the user's word);
+  the other lists of Plan BN follow.
+
 ## 2026-10-27: Taking a confirmation back needs a reason, and the khoản's history is whole (Plan BV)
 
 - The payer may take back a confirmation, a reported one or a cash one, in every case; the reason is
