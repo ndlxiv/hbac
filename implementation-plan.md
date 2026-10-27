@@ -7,6 +7,8 @@
 - **Plan BO:** Kế hoạch tổng thể hoàn thiện hệ thống, một plan duy nhất (yêu cầu 27/10/2026): ĐÓNG Plan P, Plan AU mục 4–5, Plan F; DUYỆT VÀ LÀM Plan AR, Plan BE, Plan U phần 1–3, lần lượt AR, BE, U (CHỜ DUYỆT; chi tiết ở mục "Plan BO" ngay dưới)
 - **Plan BP:** Màn đăng nhập bơi đúng đàn cá của trang chủ thay cho video 3D (yêu cầu 27/10/2026, ĐÃ LÀM, không có nút dừng, nhánh `fix/login-school`, chồng lên `feat/bill-draft`)
 - **Plan BQ:** Thử làm nước và vẽ chuyển động bằng three.js trên màn đăng nhập, kể cả mô hình cá heo Quaternius CC0 (yêu cầu 27/10/2026, ĐÃ THỬ, KHÔNG DÙNG: người dùng chốt cá canvas của Plan BP và bỏ nút dừng; nhánh `feat/login-water-3d` và `feat/login-dolphin-model` không merge)
+- **Plan BR:** Ba việc nhỏ anh giao 27/10/2026, ĐÃ LÀM, nhánh `fix/small-copy-nav`: nút "Về trang chủ" trên mọi trang công khai đi từ trang chủ (tin tức, bài viết, tuyển thành viên, HBAAC), nhãn "Tỷ lệ điểm danh" ở Cá nhân, ba tab Hộp thư, Gửi thông báo, Tự động cùng độ rộng
+- **Plan BS:** Chuẩn hoá thông báo, phụ đề và chữ hiển thị (ngắn, chính xác, theo nghiên cứu các hệ thống khác), kèm bảng thuật ngữ mới: bỏ "nợ" dùng "khoản cần thanh toán" và "khoản chưa thanh toán", "Tạo bill" đổi thành tên ngắn hơn (yêu cầu 27/10/2026, CHỜ DUYỆT, mở rộng Plan BE; chi tiết ở mục "Plan BS" ngay dưới)
 - **Plan BL:** Bỏ lựa chọn "Tự động" ở ô Số dòng của mọi danh sách có phân trang; chỉ còn 10, 20, 50, 100 (yêu cầu 19/10/2026, ĐÃ LÀM theo bảng đề xuất, nhánh `feat/drop-auto-rows`; chi tiết ở mục "Plan BL" ngay dưới)
 - **Plan BK:** Phân trang và chọn số dòng mỗi trang, một kiểu cho mọi danh sách dài; mỗi trang giữ nguyên chiều cao để màn hình đứng yên khi lật trang, trên mọi khổ màn (yêu cầu 18/10/2026, ĐÃ DUYỆT: số dòng mặc định Tự động, hộp thư giữ Xem thêm; ĐÃ LÀM, nhánh `feat/pagination`, lên staging)
 - **Plan BJ:** Thiết kế lại màn Cài đặt của quản trị theo cùng ngôn ngữ với hộp Cài đặt tài khoản: cột mục có biểu tượng, mỗi mục một tiêu đề và một dòng mô tả, các cài đặt là dòng nhãn bên trái và ô bên phải trong thẻ, thanh lưu ở chân thẻ; bảng Thành viên và danh sách Vai trò gọn hơn; vào Cài đặt thì thanh bên tự thu lại (yêu cầu 18/10/2026, ĐÃ DUYỆT, ĐÃ LÀM, nhánh `feat/admin-settings`, lên staging)
@@ -75,6 +77,74 @@
 
 ---
 
+
+# Plan BR: Ba việc nhỏ (ĐÃ LÀM 27/10/2026, nhánh `fix/small-copy-nav`)
+
+1. Nút "Về trang chủ" (mũi tên trái, chữ như màn đăng nhập) trên mọi trang công khai đi từ trang chủ: đầu `/news`, cạnh "Tin tức" ở bài viết, góc trái phần đầu `/join`, header và menu của `/hbaac` (chân trang HBAAC đổi "Về HBAC" thành "Về trang chủ"). Một thành phần dùng chung `BackHome`. Thay quyết định 30/09/2026 "đường về là logo CLB" (logo vẫn còn).
+2. Cá nhân: "Điểm danh gen này" thành "Tỷ lệ điểm danh".
+3. Thông báo: ba tab Hộp thư, Gửi thông báo, Tự động cùng một độ rộng (`ui.page.manage`), trước đây Gửi thông báo rộng hơn hai tab kia.
+
+# Plan BS: Chuẩn hoá thông báo, phụ đề, chữ hiển thị và thuật ngữ (CHỜ DUYỆT)
+
+Yêu cầu 27/10/2026: "Chuẩn hóa toàn bộ các noti và phụ đề chuẩn trên các phần mềm (ngắn và chính xác)",
+"Các text hiển thị", và các chỉ thị chữ đến sau: bỏ "nợ" dùng "khoản cần thanh toán" và "khoản chưa thanh
+toán"; đổi "Tạo bill" thành tên ngắn hơn. Mở rộng Plan BE (bảng thuật ngữ, nhãn một nguồn): BE làm theo
+thuật ngữ và định dạng, BS thêm độ dài, giọng văn và loại thông báo. Làm cùng một đợt với BE, chưa sửa chữ nào.
+
+## Các hệ thống khác làm thế nào (đã đọc)
+Polaris (Shopify), Carbon (IBM), Material, Apple HIG, Atlassian, GOV.UK, NN/g, Primer (GitHub). Điểm chung:
+- Thông báo nhanh (toast): một câu, nói điều đã xảy ra, không chấm than, không "Vui lòng", không cảm ơn; tự tắt, nên không dùng cho lỗi cần xử lý.
+- Lỗi: nói chuyện gì sai và cách sửa, đặt cạnh chỗ sai (dòng trong ô nhập, hoặc dải báo trên form); không mã kỹ thuật, không đổ lỗi cho người dùng.
+- Phụ đề của màn: một dòng nói màn này để làm gì; không lặp lại tiêu đề, không giải thích cách dùng.
+- Hộp xác nhận: tiêu đề là câu hỏi cụ thể, nút gọi đúng việc ("Xoá bài", không phải "OK").
+- Chữ thường sau chữ đầu (sentence case), không dấu chấm cuối với cụm ngắn, có dấu chấm với câu đủ.
+
+## Hiện trạng (đếm trên mã)
+- 105 toast có chữ cố định: 59 thành công, 37 lỗi, 9 thông tin. Trung vị 5 ký tự, 90% dưới 52, dài nhất 89.
+- 86 toast không dấu câu cuối, 17 có dấu chấm, 2 có "!", 4 mở đầu "Lỗi:", 1 có hai câu.
+- 55 toast mở đầu "Đã …" (đúng chuẩn, giữ).
+- Phụ đề (`PageHeader description`): chỉ 1 màn dùng (Bài viết, 59 ký tự); phần lớn màn không có.
+- Còn các chuỗi ngoài toast: lỗi từ server (`errors.ts`), thông báo trong app (`domain/events.ts`), hộp xác nhận, màn trống, mail.
+
+## Quy tắc đề xuất
+| Loại | Quy tắc | Ví dụ |
+|---|---|---|
+| Toast thành công | "Đã" + việc, tối đa khoảng 40 ký tự, không dấu cuối | "Đã duyệt bill #12" |
+| Toast lỗi | việc không làm được + lý do ngắn; lỗi cần xử lý đi vào form, không vào toast; hiện 10 giây | "Không gửi được mail: hết hạn mức" |
+| Thông báo trong app | tiêu đề là sự việc, thân một câu, có số tiền và tên | "Bill #12 đã duyệt" / "An đã ứng 120.000 đ, phần của bạn 40.000 đ" |
+| Phụ đề màn | tối đa một dòng khoảng 60 ký tự, chỉ khi tiêu đề chưa đủ rõ | "Tin tức, thông báo và sự kiện trên trang công khai" |
+| Màn trống | nói thiếu gì + một việc làm tiếp | "Chưa có bill. Tạo khoản đầu tiên." |
+| Hộp xác nhận | tiêu đề câu hỏi, nút gọi đúng việc | "Huỷ bill #12?" / nút "Huỷ bill" |
+| Bỏ hẳn | "Vui lòng", "!", "Lỗi:" đầu câu, câu thứ hai giải thích điều hiển nhiên (như câu "Sai nhiều lần liền thì phải đợi 15 phút" đã bỏ ở đăng nhập) |  |
+Có test chặn: toast quá 60 ký tự, kết bằng "!", mở đầu "Lỗi:", chứa "Vui lòng" (cùng kiểu `no-separators.test.ts`).
+
+## Thuật ngữ mới (anh chỉ thị 27/10/2026)
+Cả hai chỉ thị này vào bảng thuật ngữ `docs/wording.md` của Plan BE.
+1. **"Nợ" bỏ, dùng "khoản cần thanh toán" (nhìn từ người phải trả) và "khoản chưa thanh toán" (nhìn từ người nhận, hoặc số liệu chung).** Có khoảng 50 chuỗi người dùng đọc thấy chữ nợ, ví dụ:
+   - "Bạn cần trả" giữ (đã đúng); "Người khác nợ bạn" thành "Khoản chưa thanh toán của người khác" (đề xuất ngắn hơn: "Chưa thanh toán cho bạn");
+   - "Tổng nợ" thành "Tổng chưa thanh toán"; "Còn nợ" thành "Chưa thanh toán"; "Top nợ" thành "Chưa thanh toán nhiều nhất"; "Báo cáo nợ" thành "Báo cáo thanh toán";
+   - "Nhắc nợ" thành "Nhắc thanh toán" (đã có sẵn ở vài chỗ); "Không có khoản nợ nào" thành "Không có khoản cần thanh toán"; "bạn không còn nợ khoản này" thành "bạn không cần thanh toán khoản này".
+   Chỗ cần cân nhắc: "Người còn nợ" thành "Người chưa thanh toán"; mã khoá nội bộ (`LEAVER_OWES`, `totalDebt`) giữ, chỉ đổi chữ hiển thị.
+2. **"Tạo bill".** Anh gợi ý "tạo khoản thanh toán" hoặc từ tương tự, cần ngắn. Ba lựa chọn:
+   | | Nút | Ưu | Nhược |
+   |---|---|---|---|
+   | A | "Tạo khoản thu" | ngắn (13 ký tự), đúng góc nhìn người ứng tiền | hoàn ứng quỹ (chi) không khớp |
+   | B | "Tạo khoản chi" | khớp bước "Khoản chi" trong form | người trả thấy là "chi" của người khác |
+   | C | "Tạo khoản thanh toán" | đúng ý anh, khớp "khoản cần/chưa thanh toán" | 20 ký tự, hơi dài trên điện thoại |
+   Đề xuất **C** cho nhất quán với chỉ thị trên; ở chỗ chật (thanh dưới điện thoại) dùng "Tạo khoản". Danh từ "bill" ở 257 chuỗi khác (Duyệt bill, Bill tôi tạo, Bill chờ duyệt, mail, thông báo) đổi cùng, thành "khoản thanh toán" khi đứng một mình và "khoản" khi đã rõ ngữ cảnh. Menu `Tạo bill` thành "Tạo khoản". Đường dẫn `/create-bill` và mã nội bộ giữ nguyên.
+
+## Làm gì (mỗi mục một commit, sau khi anh duyệt)
+1. Bảng thuật ngữ và quy tắc viết trong `docs/wording.md` (gộp vào mục 1 của Plan BE), ghi vào `docs/decisions.md`.
+2. Đổi "nợ" ở khoảng 50 chuỗi (danh sách đầy đủ ở lúc làm) và đồng bộ mail, thông báo trong app.
+3. Đổi "Tạo bill" và danh từ "bill" theo lựa chọn của anh, gồm menu, nút, hộp xác nhận, mail, thông báo.
+4. Rà 105 toast và các lỗi server theo bảng quy tắc, rút các câu dài.
+5. Test chặn chữ cũ và toast sai chuẩn.
+Không đổi: mã nội bộ, đường dẫn, tên bảng, khoá cấu hình.
+
+## Cần anh chốt
+1. Lựa chọn tên cho "Tạo bill": A, B hay C (đề xuất C).
+2. Có đổi luôn danh từ "bill" ở khắp nơi (257 chuỗi) hay chỉ đổi nút "Tạo bill" (đề xuất đổi khắp nơi, vì nút một tên mà màn khác một tên sẽ lệch).
+3. "Người khác nợ bạn" thành "Chưa thanh toán cho bạn" (đề xuất) hay "Khoản chưa thanh toán của người khác".
 
 # Plan BN: Chọn nhiều kiểu Claude (CHỜ DUYỆT)
 

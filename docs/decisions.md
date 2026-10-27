@@ -8,6 +8,17 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-10-27: A visible way back to the home page, "Tỷ lệ điểm danh", one width for Thông báo (Plan BR)
+
+Asked by the user. (1) Every public page reached from the home page shows "Về trang chủ" (arrow, text, the
+shared `BackHome`): the news list, an article, `/join`, and the HBAAC header, menu and footer. This
+supersedes the 30/09/2026 decision that the club logo alone is the way back from HBAAC; the logo stays.
+The wording is the one already used on the sign-in screen and the closed recruitment page, not "Về HBAC"
+(it reads like a trip to HBAAC). (2) Cá nhân says "Tỷ lệ điểm danh", not "Điểm danh gen này". (3) Hộp thư,
+Gửi thông báo and Tự động share `ui.page.manage`, so the tab bar and cards do not jump between tabs.
+
+---
+
 ## 2026-10-27: The sign-in screen swims the home page's school of dolphins (Plan BP)
 
 Asked by the user: the dolphins on the sign-in screen should be the ones on the landing page. The 3D video
