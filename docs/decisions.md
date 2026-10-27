@@ -8,6 +8,25 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-10-27: Duyệt is Cần xử lý and Đã xử lý, one row per khoản, work done in the khoản's dialog (Plan BV)
+
+Decided with the user, replacing the tab layout of Plan BT:
+
+- Duyệt has exactly two tabs. Every action on a khoản (approve or reject a new one, confirm a share,
+  pay a reimbursement back) happens in its dialog, and its badge changes there.
+- Paying a share is one flow: the member reports, the advancer confirms. The advancer cannot confirm
+  before the report; recording a cash payment nobody reported is kept in the person's ⋯ menu behind a
+  warning. The QR is an aid to paying, not a step or a state.
+- "Chưa thu" moves to Thu/Chi as the chip "Còn người chưa thanh toán" (khoản the member created or
+  fronted). "Khoản người khác" becomes "Toàn CLB" on Thu/Chi, view only, for holders of
+  `bills.viewAll`; other members never see another member's khoản.
+- Đã xử lý counts only what the person did themselves, from migration 0042 (`bills.approved_by`),
+  back-filled from the log where the name is unambiguous.
+- The red dot on Duyệt carries no number; the number is on the tab.
+- No coloured vertical bar on rows or notes: the "Chi từ quỹ" chip says it.
+- Why: members could not tell where to act or whether a share was theirs to confirm; the dialog now
+  shows what to do, the people and the history in one place.
+
 ## 2026-10-27: Duyệt has two tabs, the member's khoản live on Thu/Chi, a permission for the club-wide view (Plan BT)
 
 Asked by the user ("Lược bớt", then settled in parts). Duyệt is **Chờ tôi** and **Đang thu**; a fund

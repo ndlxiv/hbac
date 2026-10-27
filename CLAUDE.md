@@ -680,22 +680,36 @@ A reimbursement has no splits, so every member-debt query, all of which join
 - It **never skips the queue**, and **nobody approves or pays back their own**
   (`ownReimbursementProblem`); the system role is the escape hatch for a club
   whose only approver spent the money.
-- **/approvals has two tabs (Plan BT, 27/10/2026)**, shown by permission, never by a role's name.
-  **Chờ tôi** is the work waiting on the viewer, in sections that hide when empty: Xác nhận đã nhận
-  tiền (shares of a khoản they fronted), and for `bills.approve` Duyệt khoản mới and Quỹ trả người ứng
-  (the reimbursements, QR and Đã hoàn tiền). **Đang thu** is what waits on others: Chưa thu on the
-  khoản they fronted, and for `bills.viewAll` ('Xem mọi khoản của CLB', held by the system role
-  only until an administrator grants it) a second chip, Khoản người khác (the club's pending
-  payments, watch only; `getAllPendingPayments` needs that permission). The tab is in the address
-  (`?tab=todo|track`, `&who=others`); without one it opens, once, on the first tab with work in
-  it. The six old names (`payments bills refunds unsettled others mine`) still arrive in mail already
-  sent and are answered by `legacyTabTarget` (`approval-tabs.ts`); `mine` goes to `/bills`.
-  `?bill=` still opens the khoản. The red dot on the menu's Duyệt counts exactly Chờ tôi
-  (`badgeFor` in `AppLayout`).
-- **/bills is Thu/Chi, the list (Plan BT)**: Khoản của tôi, everything the member created, with
-  state chips and counts (`bill-stage.ts`: one set of words for where a khoản stands, used by the
-  list, Duyệt and the khoản's dialog), a search without accents, pages, months. A fund payment
-  (`reimburse`) is drawn apart (violet edge, 'Chi từ quỹ'), a shared one reads 'Thu từ thành viên'.
+- **/approvals is two tabs, one row per khoản (Plan BV, 27/10/2026)**: **Cần xử lý** (what waits on the
+  viewer: approve a new khoản, confirm the shares reported as paid, pay a club reimbursement back) and
+  **Đã xử lý** (what the viewer did: Đã duyệt, Từ chối, Đã xác nhận, Đã hoàn tiền). `getMyApprovals`
+  (`domain/my-approvals.ts`) decides the rows from the record and the viewer's permissions
+  (`bills.approve`); the screen asks no permission itself (a test holds it). A row opens the khoản's
+  dialog, where the work is done ("Việc của bạn", `BillWork.tsx`, `use-bill-work.ts`) and its badge
+  changes; `?bill=` still opens it. Tabs are in the address (`?tab=todo|done`, `&chip=`); the old six
+  names arrive in mail already sent and go through `legacyTabTarget` (`approval-tabs.ts`): Chưa thu
+  to Thu/Chi `?stage=unpaid`, Khoản người khác to Thu/Chi `?scope=club`, `mine` to `/bills`.
+  The menu's Duyệt shows only a red dot on its icon, never a number (the number is on the tab).
+- **Paying a share is one flow (Plan BV)**: the member reports having paid, then the advancer (người
+  ứng) confirms having received it. Confirming is offered only after the report (`canReview`); a
+  share nobody reported (cash) is recorded from the person's ⋯ menu, "Ghi đã nhận tiền" (`canSettle`),
+  behind a warning that they have not reported. The QR only helps to pay, it is no step or state.
+  Share words: Chưa thanh toán, Chờ xác nhận, Đã thanh toán (`SHARE_LABEL`).
+- **Who approved is recorded (migration 0042)**: `bills.approved_by` and `approved_at`, back-filled
+  from the log (`APPROVE_BILL`; the name only when exactly one member bears it). Đã xử lý counts only
+  what the person did themselves. `getBillDetail` carries the `can*` flags, the approver, the refund
+  account (only when the viewer may pay back) and a timeline (`domain/bill-timeline.ts`).
+- **The khoản dialog (Plan BV)** is wide (`lg:max-w-5xl`) and from lg two columns: the work, the
+  figures and the people (each a row with its status, when it was reported and its own buttons) at the
+  left; receipts, the mail status and the history at the right. No coloured side bar on rows or
+  notes (decided 27/10/2026): a fund payment is told by its "Chi từ quỹ" chip alone.
+- **/bills is Thu/Chi, the list (Plan BT, widened by Plan BV)**: Khoản của tôi, every khoản the member
+  created or fronted (`getMyCreatedBills`), with state chips and counts (`bill-stage.ts`: one set of
+  words for where a khoản stands, used by the list, Duyệt and the khoản's dialog; the chip "Còn người
+  chưa thanh toán" is the old Chưa thu), a search without accents, pages, months. A holder of
+  `bills.viewAll` also gets "Của tôi | Toàn CLB" (`?scope=club`, view only: the club's khoản waiting on
+  a payer); other members never see another's khoản. A fund payment (`reimburse`) reads 'Chi từ quỹ',
+  a shared one 'Thu từ thành viên'.
   The menu's Thu/Chi opens it; `landing()` (`bill-landing.ts`) sends a member with nothing created and
   no draft straight to `/create-bill` and waits while anything is unread, so a first khoản just
   created does not bounce back to the form. A draft shows as a line 'Đang soạn dở, Tiếp tục'. The
