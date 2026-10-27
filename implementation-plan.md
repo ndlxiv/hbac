@@ -8,7 +8,7 @@
 - **Plan BP:** Màn đăng nhập bơi đúng đàn cá của trang chủ thay cho video 3D (yêu cầu 27/10/2026, ĐÃ LÀM, không có nút dừng, nhánh `fix/login-school`, chồng lên `feat/bill-draft`)
 - **Plan BQ:** Thử làm nước và vẽ chuyển động bằng three.js trên màn đăng nhập, kể cả mô hình cá heo Quaternius CC0 (yêu cầu 27/10/2026, ĐÃ THỬ, KHÔNG DÙNG: người dùng chốt cá canvas của Plan BP và bỏ nút dừng; nhánh `feat/login-water-3d` và `feat/login-dolphin-model` không merge)
 - **Plan BR:** Ba việc nhỏ anh giao 27/10/2026, ĐÃ LÀM, nhánh `fix/small-copy-nav`: nút "Về trang chủ" trên mọi trang công khai đi từ trang chủ (tin tức, bài viết, tuyển thành viên, HBAAC), nhãn "Tỷ lệ điểm danh" ở Cá nhân, ba tab Hộp thư, Gửi thông báo, Tự động cùng độ rộng
-- **Plan BT:** Màn Duyệt gọn từ 6 tab còn 2 (Cần xử lý, Theo dõi thu); lịch sử khoản đã tạo nằm ở màn Thu/Chi (có khoản thì hiện danh sách, nút tạo ở góc); Quỹ cần hoàn thành một loại khoản hiển thị khác chứ không phải một tab riêng (yêu cầu 27/10/2026, CHỜ DUYỆT; chi tiết ở mục "Plan BT" ngay dưới)
+- **Plan BT:** Màn Duyệt gọn từ 6 tab còn 2 (Chờ tôi, Đang thu); lịch sử khoản đã tạo nằm ở màn Thu/Chi (có khoản thì hiện danh sách, nút tạo ở góc); Quỹ cần hoàn thành một loại khoản hiển thị khác chứ không phải một tab riêng (yêu cầu 27/10/2026, CHỜ DUYỆT; chi tiết ở mục "Plan BT" ngay dưới)
 - **Plan BS:** Chuẩn hoá thông báo, phụ đề và chữ hiển thị (ngắn, chính xác, theo nghiên cứu các hệ thống khác), kèm bảng thuật ngữ mới: bỏ "nợ" dùng "khoản cần thanh toán" và "khoản chưa thanh toán", "Tạo bill" đổi thành tên ngắn hơn (yêu cầu 27/10/2026, ĐÃ DUYỆT 27/10 theo đề xuất: nút "Thu/Chi", "khoản" thay "bill", "Chưa thanh toán cho bạn"; ĐÃ LÀM nhánh `feat/wording-bs`; chi tiết ở mục "Plan BS" ngay dưới)
 - **Plan BL:** Bỏ lựa chọn "Tự động" ở ô Số dòng của mọi danh sách có phân trang; chỉ còn 10, 20, 50, 100 (yêu cầu 19/10/2026, ĐÃ LÀM theo bảng đề xuất, nhánh `feat/drop-auto-rows`; chi tiết ở mục "Plan BL" ngay dưới)
 - **Plan BK:** Phân trang và chọn số dòng mỗi trang, một kiểu cho mọi danh sách dài; mỗi trang giữ nguyên chiều cao để màn hình đứng yên khi lật trang, trên mọi khổ màn (yêu cầu 18/10/2026, ĐÃ DUYỆT: số dòng mặc định Tự động, hộp thư giữ Xem thêm; ĐÃ LÀM, nhánh `feat/pagination`, lên staging)
@@ -105,8 +105,8 @@ Màn Duyệt chỉ giữ việc phải xử lý và việc chờ người khác:
 
 | Chỗ | Gồm | Vì sao |
 |---|---|---|
-| **Duyệt, tab Cần xử lý** (có chấm đỏ) | ba phần xếp dọc, phần trống tự ẩn: Thanh toán chờ xác nhận, Khoản chờ duyệt (người duyệt), Hoàn từ quỹ (người duyệt) | Một câu hỏi "việc gì đang chờ tôi"; số chấm đỏ ở menu vẫn đúng bằng tổng ba phần này. |
-| **Duyệt, tab Theo dõi thu** | Chưa thu (khoản tôi ứng); với người duyệt thêm chip "Của người khác" (tab Chờ người khác cũ) | Việc chờ người khác, tôi chỉ nhắc hoặc bấm Đã nhận tiền; 92 dòng của người khác không lấn át việc chờ tôi. |
+| **Duyệt, tab Chờ tôi** (có chấm đỏ) | ba phần xếp dọc, phần trống tự ẩn: Thanh toán chờ xác nhận, Khoản chờ duyệt (người duyệt), Chi từ quỹ (người duyệt) | Một câu hỏi "việc gì đang chờ tôi"; số chấm đỏ ở menu vẫn đúng bằng tổng ba phần này. |
+| **Duyệt, tab Đang thu** | Chưa thu (khoản tôi ứng); với người duyệt thêm chip "Của người khác" (tab Chờ người khác cũ) | Việc chờ người khác, tôi chỉ nhắc hoặc bấm Đã nhận tiền; 92 dòng của người khác không lấn át việc chờ tôi. |
 | **Thu/Chi, danh sách khoản** (mới, `/bills`) | mọi khoản tôi đã tạo; chip trạng thái có số (Tất cả, Chờ duyệt, Đang thu, Đã xong, Từ chối, Đã huỷ), tìm không dấu, phân trang, nhóm theo tháng; bấm một khoản mở hộp chi tiết | Chỗ theo dõi và xem lại khoản đã tạo. |
 | **Thu/Chi, tạo khoản** (`/create-bill`, form từng bước như nay) | nút "Tạo khoản" ở góc trên bên phải của danh sách đưa vào đây | Việc tạo thành một góc, không chiếm cả màn. |
 
@@ -117,25 +117,53 @@ Màn Duyệt chỉ giữ việc phải xử lý và việc chờ người khác:
 - Cựu thành viên (không tạo khoản mới được): chỉ thấy danh sách, không có nút tạo.
 
 **Khoản hoàn từ quỹ không còn là một tab.** Nó là khoản (`kind = reimburse`) hiển thị khác ở mọi nơi nó xuất hiện:
-- thẻ có vạch trái màu và chip "Hoàn từ quỹ", khoản chia thì chip "Chia cho thành viên";
-- trong Cần xử lý, phần "Hoàn từ quỹ" giữ mã QR và nút "Đã hoàn tiền" như panel hiện nay;
+- thẻ có vạch trái màu và chip "Chi từ quỹ", khoản chia thì chip "Thu từ thành viên";
+- trong Chờ tôi, phần "Chi từ quỹ" giữ mã QR và nút "Đã hoàn tiền" như panel hiện nay;
 - trong danh sách Thu/Chi, trạng thái riêng cho nó (Chờ hoàn, Đã hoàn) thay cho Đang thu, Đã xong.
 Không nhầm lẫn: tiêu đề phần luôn nói rõ ai trả ai (bạn trả, quỹ trả, người khác trả).
+
+## Nhãn: để không ai nhầm (đã tra cứu 27/10/2026)
+
+Các hệ thống khác: Xero đặt tên theo bước của khoản (Draft, Awaiting Approval, Awaiting Payment, Paid) và
+việc duyệt là một bước riêng ([Xero bill workflow](https://invoicedataextraction.com/blog/xero-bill-approval-workflow));
+Keka tách theo việc của người dùng (Pending Approvals, Pending Payments, Past Expenses,
+[Keka](https://help.keka.com/hc/en-us/articles/39946616133649-Tracking-Managing-Your-Expenses));
+Tricount phân biệt hướng tiền bằng dấu và màu (+ xanh được nhận, - đỏ phải trả,
+[Tricount](https://tricount.com/en-nl/couples)). Không có hệ thống nào dùng cùng một chữ ("chờ duyệt") cho hai việc khác nhau.
+
+**Chỗ dễ nhầm hôm nay:** "duyệt" nghĩa là duyệt một khoản mới ở tab này, lại là xác nhận đã nhận tiền ở tab kia;
+"Chưa thu" và "Chưa thanh toán" là cùng một khoản nhìn từ hai phía; "Quỹ cần hoàn" không nói ai trả ai.
+
+**Quy tắc đặt nhãn:** mỗi nhãn nói rõ việc của người đọc hoặc hướng của tiền; "duyệt" chỉ dùng cho việc duyệt một khoản
+mới; nhận tiền là "xác nhận đã nhận"; quỹ trả người ứng là "hoàn".
+
+| Chỗ | Nhãn cũ | Nhãn đề xuất | Vì sao |
+|---|---|---|---|
+| Tab 1 của Duyệt | Cần xử lý (mới) | **Chờ tôi** | nói thẳng việc đang chờ chính mình, có chấm đỏ |
+| Tab 2 của Duyệt | Theo dõi thu (mới) | **Đang thu** | cùng chữ với trạng thái "Đang thu" của khoản |
+| Phần: Thanh toán chờ duyệt | Thanh toán chờ duyệt | **Xác nhận đã nhận tiền** | hết chữ "duyệt" cho việc nhận tiền |
+| Phần: Khoản chờ duyệt | Khoản chờ duyệt | **Duyệt khoản mới** | "duyệt" chỉ còn một nghĩa |
+| Phần: Quỹ cần hoàn | Quỹ cần hoàn | **Quỹ trả người ứng** | nói rõ ai trả ai |
+| Chip trong tab Đang thu | (không có) | **Khoản tôi ứng** / **Khoản người khác** | rõ chủ khoản, dùng đúng với "Chưa thanh toán" ở phía người trả |
+| Loại khoản | Hoàn từ quỹ / Chia cho thành viên | **Chi từ quỹ** / **Thu từ thành viên** | khớp tên nút Thu/Chi và hai thẻ đầu form |
+| Trạng thái khoản chia | Đang mở, Hoàn tất... | **Chờ duyệt, Đang thu, Đã thu đủ, Bị từ chối, Đã huỷ** | đã chốt ở Plan BE |
+| Trạng thái chi từ quỹ | Chờ hoàn, Đã hoàn | **Chờ duyệt, Chờ hoàn ứng, Đã hoàn ứng** | đã chốt ở Plan BE |
+| Tiêu đề danh sách ở Thu/Chi | (không có) | **Khoản của tôi** | khác với menu "Thu/Chi" (cái nút), nên không lẫn |
 
 ## Không đổi
 Quyền, dữ liệu, API, đường `?bill=` mở hộp chi tiết, chấm đỏ ở menu (cùng ba nguồn), cách mở lần đầu vào tab có việc, quy tắc không ai duyệt hoặc hoàn khoản của chính mình, form tạo khoản và bản nháp. Địa chỉ `?tab=payments|bills|refunds` cũ (thư và thông báo đã gửi) chuyển sang `?tab=todo`, `?tab=unsettled|others` sang `?tab=track`, `?tab=mine` sang `/bills`.
 
 ## Làm gì (mỗi mục một commit, sau khi anh duyệt)
 1. Bảng chuyển địa chỉ tab cũ sang chỗ mới (thuần, có test); `ApprovalTab` còn 2 giá trị.
-2. Duyệt, tab Cần xử lý: ba phần, tiêu đề có số, phần trống ẩn, phần Hoàn từ quỹ dùng lại `ReimbursementsPanel`.
-3. Duyệt, tab Theo dõi thu: Chưa thu với chip Của tôi / Của người khác (`FilterPills`).
+2. Duyệt, tab Chờ tôi: ba phần, tiêu đề có số, phần trống ẩn, phần Chi từ quỹ dùng lại `ReimbursementsPanel`.
+3. Duyệt, tab Đang thu: Chưa thu với chip Của tôi / Của người khác (`FilterPills`).
 4. Thu/Chi: trang `/bills` (danh sách, chip, tìm, `usePaged` + `PageBar`, nhóm theo tháng, thẻ khoản hoàn khác khoản chia, dòng bản nháp), menu mở danh sách hoặc form theo bảng trên, tạo xong quay về danh sách.
 5. Chữ: gợi ý từng tab và màn, theo `docs/wording.md`; cập nhật test của màn.
 
 ## Cần anh chốt
 1. ĐÃ CHỐT (anh, 27/10/2026): hai nút "+" (thanh dưới điện thoại, Cá nhân) mở thẳng form để tạo nhanh; mục "Thu/Chi" trên menu mở danh sách; tạo xong hoặc lưu nháp đều về danh sách.
 2. Danh sách chỉ có khoản tôi tạo (như hiện nay), hay người duyệt xem được lịch sử mọi khoản của CLB (thêm chip "Của mọi người")? Đề xuất: thêm chip cho người duyệt.
-3. Tên hai tab Duyệt: "Cần xử lý" và "Theo dõi thu" (đề xuất).
+3. Bảng nhãn ở mục "Nhãn" (Chờ tôi, Đang thu, Xác nhận đã nhận tiền, Duyệt khoản mới, Quỹ trả người ứng, Thu từ thành viên, Chi từ quỹ): dùng hết, hay anh sửa chỗ nào?
 
 # Plan BR: Ba việc nhỏ (ĐÃ LÀM 27/10/2026, nhánh `fix/small-copy-nav`)
 
