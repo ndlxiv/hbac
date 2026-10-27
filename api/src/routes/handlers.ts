@@ -13,7 +13,7 @@ import { changePassword, login, requestPasswordCode, setPasswordWithCode } from 
 import { removeMyAvatar, setMyAvatar } from '../domain/avatars';
 import { resetPasswordWithLink, sendPasswordResetLinks } from '../domain/password-reset';
 import { getMyApprovals } from '../domain/my-approvals';
-import { approveBill, confirmMyPayment, rejectBill, reviewPayment, settlePayment } from '../domain/approvals';
+import { approveBill, confirmMyPayment, rejectBill, reviewPayment, revokePayment, settlePayment } from '../domain/approvals';
 import {
   deleteBillAttachment, getBillAttachment, getReimbursements, listBillTags, markReimbursed, uploadBillAttachment,
 } from '../domain/reimburse';
@@ -182,6 +182,8 @@ export const handlers: Record<ActionName, Handler> = {
   getUnsettledShares: (env, m) => getUnsettledShares(env, must(m)),
   settlePayment: (env, m, [billId, memberId, settled]) =>
     settlePayment(env, must(m), Number(billId), String(memberId), Boolean(settled)),
+  revokePayment: (env, m, [billId, memberId, reason]) =>
+    revokePayment(env, must(m), Number(billId), String(memberId), String(reason ?? '')),
   getPendingBills: (env) => getPendingBills(env),
   approveBill: (env, m, [billId]) => approveBill(env, must(m), Number(billId)),
   listBillTags: (env) => listBillTags(env),

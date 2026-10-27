@@ -695,6 +695,15 @@ A reimbursement has no splits, so every member-debt query, all of which join
   share nobody reported (cash) is recorded from the person's ⋯ menu, "Ghi đã nhận tiền" (`canSettle`),
   behind a warning that they have not reported. The QR only helps to pay, it is no step or state.
   Share words: Chưa thanh toán, Chờ xác nhận, Đã thanh toán (`SHARE_LABEL`).
+- **The khoản's history is complete, and every member on it reads it (Plan BV, migration 0043)**: each step of a
+  payment (reported, confirmed, refused, recorded by the payer, taken back) and each edit is a row of
+  `bill_events` (who, whom, when, note), written by the action itself (`recordBillEvent`, never failing it);
+  `getBillDetail` hands the same timeline to the creator, payer, every person on the khoản and approvers
+  (`buildTimeline` fills in from the state only where nothing was recorded, so older khoản still read). Cá nhân's
+  rows open the khoản's dialog. **The payer may take back a confirmation in every case, always with a reason**
+  (`revokePayment`, `canRevoke`, the person's menu "Thu hồi xác nhận"): the share returns to Chờ xác nhận
+  (it had been reported) or Chưa thanh toán, a done khoản reopens, the member is told with the reason.
+  `settlePayment` only records now. Never the payer's own share.
 - **Who approved is recorded (migration 0042)**: `bills.approved_by` and `approved_at`, back-filled
   from the log (`APPROVE_BILL`; the name only when exactly one member bears it). Đã xử lý counts only
   what the person did themselves. `getBillDetail` carries the `can*` flags, the approver, the refund

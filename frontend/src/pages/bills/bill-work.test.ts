@@ -49,6 +49,10 @@ describe('words', () => {
     expect(timelineText({ kind: 'claimed', at: 'x', subjectName: 'Bình' })).toBe('Bình báo đã thanh toán');
     expect(timelineText({ kind: 'confirmed', at: 'x', byName: 'Ứng', subjectName: 'Bình' })).toBe('Ứng xác nhận đã nhận tiền của Bình');
     expect(timelineText({ kind: 'cancelled', at: 'x', byName: 'An', note: 'Nhập sai' })).toBe('An huỷ khoản: Nhập sai');
+    expect(timelineText({ kind: 'refused', at: 'x', byName: 'Ứng', subjectName: 'Bình' })).toBe('Ứng chưa nhận được tiền của Bình, phần này trở lại chưa thanh toán');
+    expect(timelineText({ kind: 'recorded', at: 'x', byName: 'Ứng', subjectName: 'Bình' })).toBe('Ứng ghi nhận đã nhận tiền của Bình (người này chưa báo thanh toán)');
+    expect(timelineText({ kind: 'revoked', at: 'x', byName: 'Ứng', subjectName: 'Bình', note: 'Bấm nhầm' })).toBe('Ứng thu hồi xác nhận đã nhận tiền của Bình. Lý do: Bấm nhầm');
+    expect(timelineText({ kind: 'edited', at: 'x', byName: 'An', note: 'Đổi số tiền' })).toBe('An sửa khoản: Đổi số tiền');
   });
 
   it('dates an instant with its hour and a day without one', () => {

@@ -1,5 +1,5 @@
 import { friendlyError, type BillAction, type BillMailKind, type BillMailRound, type PaidStatus } from '@hbac/contract';
-import { AlertTriangle, Ban, Bell, Check, HandCoins, Loader2, Lock, Mail, Pencil, Save, Tag, X } from 'lucide-react';
+import { AlertTriangle, Ban, Bell, Check, HandCoins, Loader2, Lock, Mail, Pencil, Save, Tag, Undo2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
@@ -367,10 +367,13 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
                                       </div>
                                       <span className="text-sm font-bold tabular-nums text-slate-800 dark:text-slate-100">{money(s.amount)}</span>
                                       {/* Recording a share nobody reported (cash) is allowed but kept out of sight, and asked with a warning. */}
-                                      {s.canSettle && (
+                                      {(s.canSettle || s.canRevoke) && (
                                         <MoreMenu
                                           label={`Thao tác với phần của ${s.memberName}`}
-                                          items={[{ label: 'Ghi đã nhận tiền', icon: HandCoins, disabled: doing.busy !== null, onClick: () => void doing.settleShare(s) }]}
+                                          items={[
+                                            ...(s.canSettle ? [{ label: 'Ghi đã nhận tiền', disabled: doing.busy !== null, onClick: () => void doing.settleShare(s) }] : []),
+                                            ...(s.canRevoke ? [{ label: 'Thu hồi xác nhận', icon: Undo2, danger: true, disabled: doing.busy !== null, onClick: () => void doing.revokeShare(s) }] : []),
+                                          ]}
                                         />
                                       )}
                                     </div>

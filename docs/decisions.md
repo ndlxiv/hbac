@@ -8,6 +8,13 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-10-27: Taking a confirmation back needs a reason, and the khoản's history is whole (Plan BV)
+
+- The payer may take back a confirmation, a reported one or a cash one, in every case; the reason is
+  required (at most 300 characters), goes to the history and to the member.
+- History is recorded step by step (migration 0043, `bill_events`, back-filled from the log) and every member
+  on the khoản reads all of it, reasons included. Cá nhân opens the khoản's dialog for that.
+
 ## 2026-10-27: Duyệt is Cần xử lý and Đã xử lý, one row per khoản, work done in the khoản's dialog (Plan BV)
 
 Decided with the user, replacing the tab layout of Plan BT:

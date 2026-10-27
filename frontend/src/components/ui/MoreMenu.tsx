@@ -4,7 +4,7 @@ import * as ui from './styles';
 
 export interface MoreMenuItem {
   label: string;
-  icon: LucideIcon;
+  icon?: LucideIcon;
   onClick: () => void;
   danger?: boolean;
   disabled?: boolean;
@@ -97,7 +97,7 @@ export function MoreMenu({ items, label = 'Thêm thao tác' }: { items: MoreMenu
                   : 'text-slate-700 hover:bg-slate-100 focus:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-700 dark:focus:bg-navy-700'
               }`}
             >
-              <it.icon size={16} aria-hidden /> {it.label}
+              {it.icon && <it.icon size={16} aria-hidden />} {it.label}
             </button>
           ))}
         </div>

@@ -130,6 +130,7 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
       { memberId: '2', memberName: 'Trần Thị Bình', amount: 300000, paidStatus: 'PENDING', claimedAt: '2026-10-26T09:15:00+07:00', canReview: true },
       { memberId: '3', memberName: 'Lê Minh Cường', amount: 300000, paidStatus: 'PENDING', claimedAt: '2026-10-26T10:00:00+07:00', canReview: true },
       { memberId: '4', memberName: 'Phạm Thu Dung', amount: 300000, paidStatus: 'UNPAID', canSettle: true },
+      { memberId: '5', memberName: 'Hoàng Thị Em', amount: 300000, paidStatus: 'PAID', paidDate: '2026-10-22', canRevoke: true },
     ],
     canEditFully: false, canEditBasics: true, canCancel: true,
   },

@@ -5,7 +5,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { formatCurrency } from '../../lib/format';
 import { claimedWhen } from '../approvals/approval-groups';
-import { useApproveBill, useBillMailSender, useMarkReimbursed, useRejectBill, useReviewPayment, useSettlePayment } from '../../services/queries';
+import { useApproveBill, useBillMailSender, useMarkReimbursed, useRejectBill, useReviewPayment, useRevokePayment, useSettlePayment } from '../../services/queries';
 import { settleWarning } from './bill-work';
 
 /**
@@ -23,6 +23,7 @@ export function useBillWork(bill: BillDetail | undefined) {
   const rejectMut = useRejectBill();
   const reviewMut = useReviewPayment();
   const settleMut = useSettlePayment();
+  const revokeMut = useRevokePayment();
   const reimbursedMut = useMarkReimbursed();
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -142,6 +143,28 @@ export function useBillWork(bill: BillDetail | undefined) {
     });
   };
 
+  /**
+   * The payer takes back a confirmation they gave (a mistake, a payment that never arrived): the reason is
+   * required, goes in the khoản's history and is sent to the member. Offered on any confirmed share.
+   */
+  const revokeShare = async (s: BillSplitDetail) => {
+    if (!bill) return;
+    const money = formatCurrency(s.amount);
+    const reason = await confirm(
+      `Phần ${money} của ${s.memberName} trở lại "Chờ xác nhận" nếu họ đã báo thanh toán, hoặc "Chưa thanh toán" nếu chưa. Lý do được ghi vào lịch sử khoản và gửi cho ${s.memberName}.`,
+      {
+        title: `Thu hồi xác nhận của ${s.memberName}?`, danger: true, confirmText: 'Thu hồi xác nhận',
+        withInput: true, inputLabel: 'Lý do thu hồi',
+        inputPlaceholder: 'VD: Bấm xác nhận nhầm khi chưa nhận được tiền', inputRequired: true,
+      },
+    );
+    if (reason == null) return;
+    await run(`revoke:${s.memberId}`, async () => {
+      await revokeMut.mutateAsync({ billId: bill.billId, memberId: s.memberId, reason: String(reason) });
+      toast.success(`Đã thu hồi xác nhận của ${s.memberName}`);
+    });
+  };
+
   const payBack = async () => {
     if (!bill) return;
     const ok = await confirm(`Xác nhận đã chuyển khoản hoàn ${formatCurrency(bill.total)} cho ${bill.payerName}?`, { title: 'Đã hoàn tiền', confirmText: 'Đã hoàn' });
@@ -152,5 +175,5 @@ export function useBillWork(bill: BillDetail | undefined) {
     });
   };
 
-  return { busy, approve, reject, confirmShare, refuseShare, confirmAll, settleShare, payBack };
+  return { busy, approve, reject, confirmShare, refuseShare, confirmAll, settleShare, revokeShare, payBack };
 }

@@ -107,6 +107,8 @@ export const ACTIONS = {
   // settle one directly (cash, or a member who never opens the app).
   getUnsettledShares:   { method: 'GET',   path: '/me/bills/unsettled', args: [],                                auth: 'session' },
   settlePayment:        { method: 'POST',  path: '/bills/:billId/payments/:memberId/settle', args: ['billId', 'memberId', 'settled'], auth: 'session' },
+  // The payer takes back a confirmation they gave; the reason is required and goes in the khoản's history.
+  revokePayment:        { method: 'POST',  path: '/bills/:billId/payments/:memberId/revoke', args: ['billId', 'memberId', 'reason'], auth: 'session' },
 
   // --- Members ---
   // Assigning roles is further limited in-handler: you can only grant or
@@ -404,6 +406,7 @@ export interface ApiSignatures {
   reviewPayment: [[billId: number, memberId: string, approve: boolean], Ok];
   getUnsettledShares: [[], UnsettledShare[]];
   settlePayment: [[billId: number, memberId: string, settled: boolean], Ok];
+  revokePayment: [[billId: number, memberId: string, reason: string], Ok];
 
   setMemberRoles: [[memberId: string, roleIds: number[]], Ok];
 

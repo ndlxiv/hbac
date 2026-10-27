@@ -1,4 +1,5 @@
 import type { Me, Member } from '@hbac/contract';
+import { recordBillEvent } from '../db/bill-events';
 import { logEvent } from '../db/log';
 import type { BillRow } from '../db/types';
 import type { Env } from '../env';
@@ -6,7 +7,7 @@ import { badRequest, forbidden, notFound } from '../lib/errors';
 import { syncBillStatusIfDone } from './bills';
 import { ineligibleForNewBill } from './membership';
 import { ownReimbursementProblem, reimbursementToPay } from './reimburse';
-import { billApproved, billRejected, paymentClaimed, paymentReviewed, paymentSettled } from './events';
+import { billApproved, billRejected, paymentClaimed, paymentReviewed, paymentRevoked, paymentSettled } from './events';
 import { vnDate } from './task-rules';
 
 /** A member marks their own share as transferred; the bill owner confirms. */
@@ -28,6 +29,7 @@ export async function confirmMyPayment(env: Env, member: Member, billId: number)
   }
 
   await logEvent(env.DB, 'INFO', 'CONFIRM_PAYMENT', `#${billId}`, member.fullName);
+  await recordBillEvent(env.DB, { billId, kind: 'claimed', memberId: Number(member.memberId), actorId: Number(member.memberId) });
   await paymentClaimed(env, billId, member.memberId, member.fullName);
   return { success: true };
 }
@@ -63,10 +65,10 @@ export async function reviewPayment(
 
   const next = approve ? 'PAID' : 'UNPAID';
   const res = await env.DB.prepare(
-    `UPDATE splits SET paid_status = ?, paid_date = ?
+    `UPDATE splits SET paid_status = ?, paid_date = ?, claimed_at = CASE WHEN ? = 'PAID' THEN claimed_at ELSE NULL END
      WHERE bill_id = ? AND member_id = ? AND paid_status = 'PENDING'`,
   )
-    .bind(next, approve ? vnDate(Date.now()) : null, billId, Number(memberId))
+    .bind(next, approve ? vnDate(Date.now()) : null, next, billId, Number(memberId))
     .run();
 
   if (res.meta.changes === 0) throw badRequest('Khoản này không còn ở trạng thái chờ duyệt.');
@@ -80,6 +82,7 @@ export async function reviewPayment(
     `#${billId} member=${memberId}`,
     actor.fullName,
   );
+  await recordBillEvent(env.DB, { billId, kind: approve ? 'confirmed' : 'refused', memberId: Number(memberId), actorId: Number(actor.memberId) });
   await paymentReviewed(env, billId, memberId, approve);
   return { success: true };
 }
@@ -188,31 +191,73 @@ export async function settlePayment(
   // The payer's own share is paid by definition: un-settling it would make them owe themselves.
   if (String(memberId) === String(bill.paid_by_member_id)) throw badRequest('Phần của người ứng tiền luôn tính là đã trả.');
 
-  // Settling accepts UNPAID or PENDING; un-settling only reverses PAID. The
-  // WHERE clause carries that rule so a double-click cannot flip it twice.
-  const res = settled
-    ? await env.DB.prepare(
-        `UPDATE splits SET paid_status = 'PAID', paid_date = ?
-         WHERE bill_id = ? AND member_id = ? AND paid_status IN ('UNPAID', 'PENDING')`,
-      ).bind(vnDate(Date.now()), billId, Number(memberId)).run()
-    : await env.DB.prepare(
-        `UPDATE splits SET paid_status = 'UNPAID', paid_date = NULL
-         WHERE bill_id = ? AND member_id = ? AND paid_status = 'PAID'`,
-      ).bind(billId, Number(memberId)).run();
+  // Taking a confirmation back needs a reason and is kept in the history: revokePayment.
+  if (!settled) throw badRequest('Thu hồi xác nhận cần nêu lý do.');
 
-  if (res.meta.changes === 0) {
-    throw badRequest(settled ? 'Khoản này đã được ghi nhận rồi.' : 'Khoản này chưa được ghi nhận là đã trả.');
-  }
+  // Settling accepts UNPAID or PENDING. The WHERE clause carries that rule so a double-click cannot do it twice.
+  const res = await env.DB.prepare(
+    `UPDATE splits SET paid_status = 'PAID', paid_date = ?
+     WHERE bill_id = ? AND member_id = ? AND paid_status IN ('UNPAID', 'PENDING')`,
+  ).bind(vnDate(Date.now()), billId, Number(memberId)).run();
+
+  if (res.meta.changes === 0) throw badRequest('Khoản này đã được ghi nhận rồi.');
 
   await syncBillStatusIfDone(env.DB, billId);
 
-  await logEvent(
-    env.DB,
-    'INFO',
-    settled ? 'SETTLE_DIRECT' : 'UNSETTLE_DIRECT',
-    `#${billId} member=${memberId}`,
-    actor.fullName,
-  );
-  await paymentSettled(env, billId, memberId, settled);
+  await logEvent(env.DB, 'INFO', 'SETTLE_DIRECT', `#${billId} member=${memberId}`, actor.fullName);
+  await recordBillEvent(env.DB, { billId, kind: 'recorded', memberId: Number(memberId), actorId: Number(actor.memberId) });
+  await paymentSettled(env, billId, memberId, true);
   return { success: true };
 }
+
+/** The longest reason kept for taking a confirmation back. */
+const REVOKE_REASON_MAX = 300;
+
+/**
+ * The payer takes back a confirmation they gave (a share set to paid, whether the member reported it
+ * or the payer recorded it themselves), saying why: "pressed by mistake before the money arrived".
+ * The share goes back to waiting when the member had reported paying, to unpaid when they had not;
+ * the reason is kept in the khoản's history (`bill_events`) and sent to the member.
+ *
+ * Only the person whose account the money belongs in, like confirming; never the payer's own share.
+ * The row is written and the share changed in one batch, and the row only if the share is still paid,
+ * so a double press leaves one line.
+ */
+export async function revokePayment(
+  env: Env,
+  actor: Member,
+  billId: number,
+  memberId: string,
+  reason: string,
+): Promise<{ success: true }> {
+  const text = String(reason ?? '').trim();
+  if (!text) throw badRequest('Cần nêu lý do thu hồi xác nhận.');
+  if (text.length > REVOKE_REASON_MAX) throw badRequest(`Lý do thu hồi dài tối đa ${REVOKE_REASON_MAX} ký tự.`);
+
+  const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(billId).first<BillRow>();
+  if (!bill) throw notFound(`Không tìm thấy Khoản #${billId}.`);
+  if (String(bill.paid_by_member_id) !== String(actor.memberId)) {
+    throw forbidden(`khoản #${billId} do thành viên ${bill.paid_by_member_id} ứng tiền`);
+  }
+  assertLive(bill);
+  if (String(memberId) === String(bill.paid_by_member_id)) throw badRequest('Phần của người ứng tiền luôn tính là đã trả.');
+
+  const [, res] = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO bill_events (bill_id, kind, member_id, actor_id, note)
+       SELECT ?, 'revoked', ?, ?, ? WHERE EXISTS (SELECT 1 FROM splits WHERE bill_id = ? AND member_id = ? AND paid_status = 'PAID')`,
+    ).bind(billId, Number(memberId), Number(actor.memberId), text, billId, Number(memberId)),
+    env.DB.prepare(
+      `UPDATE splits SET paid_status = CASE WHEN claimed_at IS NOT NULL THEN 'PENDING' ELSE 'UNPAID' END, paid_date = NULL
+       WHERE bill_id = ? AND member_id = ? AND paid_status = 'PAID' RETURNING member_id`,
+    ).bind(billId, Number(memberId)),
+  ]);
+  // The batch is one transaction, so the row above exists exactly when this changed a share.
+  if (!res || res.results.length === 0) throw badRequest('Phần này chưa được xác nhận nên không thu hồi được.');
+
+  await syncBillStatusIfDone(env.DB, billId);
+  await logEvent(env.DB, 'INFO', 'REVOKE_PAYMENT', `#${billId} member=${memberId}: ${text}`, actor.fullName);
+  await paymentRevoked(env, billId, memberId, text);
+  return { success: true };
+}
+

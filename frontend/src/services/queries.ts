@@ -193,6 +193,16 @@ export function useSettlePayment() {
   });
 }
 
+/** The payer takes back a confirmation, with the reason that goes in the khoản's history (Plan BV). */
+export function useRevokePayment() {
+  const invalidate = useInvalidateApprovals();
+  return useMutation({
+    mutationFn: (v: { billId: number; memberId: string; reason: string }) =>
+      api().revokePayment(v.billId, v.memberId, v.reason),
+    onSuccess: (_r, v) => invalidate(v.billId),
+  });
+}
+
 /** The profile fingerprint last seen on the counts (Plan AU 2). */
 let seenProfileStamp: string | null = null;
 

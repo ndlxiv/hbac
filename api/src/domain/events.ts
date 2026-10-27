@@ -198,6 +198,20 @@ export function paymentReviewed(env: Env, billId: number, memberId: string, appr
   });
 }
 
+/** The payer took back a confirmation: the member is told, with the reason, and the share is waiting or unpaid again. */
+export function paymentRevoked(env: Env, billId: number, memberId: string, reason: string): Promise<void> {
+  return safely(env, `paymentRevoked #${billId}`, async () => {
+    const bill = await facts(env, billId);
+    if (!bill) return;
+    await deliver(env, [Number(memberId)], {
+      kind: 'PAYMENT_UNSETTLED',
+      title: `Người ứng thu hồi xác nhận: ${bill.description}`,
+      body: `${bill.payer_name} thu hồi xác nhận đã nhận tiền của bạn. Lý do: ${reason}`,
+      link: `/portal?bill=${bill.id}`,
+    });
+  });
+}
+
 export function paymentSettled(env: Env, billId: number, memberId: string, settled: boolean): Promise<void> {
   return safely(env, `paymentSettled #${billId}`, async () => {
     const bill = await facts(env, billId);

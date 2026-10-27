@@ -66,6 +66,10 @@ export function timelineText(e: BillTimelineEntry): string {
     case 'rejected': return `${by ? `${by} từ chối khoản` : 'Khoản bị từ chối'}${e.note ? `: ${e.note}` : ''}`;
     case 'claimed': return `${who} báo đã thanh toán`;
     case 'confirmed': return `${by ? `${by} xác nhận` : 'Đã xác nhận'} đã nhận tiền của ${who}`;
+    case 'refused': return `${by ? `${by} chưa nhận được tiền` : 'Chưa nhận được tiền'} của ${who}, phần này trở lại chưa thanh toán`;
+    case 'recorded': return `${by ? `${by} ghi nhận` : 'Ghi nhận'} đã nhận tiền của ${who} (người này chưa báo thanh toán)`;
+    case 'revoked': return `${by ? `${by} thu hồi` : 'Thu hồi'} xác nhận đã nhận tiền của ${who}${e.note ? `. Lý do: ${e.note}` : ''}`;
+    case 'edited': return `${by ? `${by} sửa khoản` : 'Khoản được sửa'}${e.note ? `: ${e.note}` : ''}`;
     case 'reimbursed': return by ? `${by} đã hoàn tiền từ quỹ` : 'Đã hoàn tiền từ quỹ';
     case 'cancelled': return `${by ? `${by} huỷ khoản` : 'Khoản bị huỷ'}${e.note ? `: ${e.note}` : ''}`;
   }

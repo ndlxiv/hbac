@@ -9,6 +9,7 @@ import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { transferContent, vietQrUrl } from '../lib/qr';
 import { assertPayerBank, billMailRule, sanitizeBillBasics, splitEqually, type PayerRow } from './bills';
+import { listBillEvents, recordBillEvent } from '../db/bill-events';
 import { buildTimeline } from './bill-timeline';
 import { billCancelled, billChanged, billPendingApproval } from './events';
 import { ineligibleForNewBill } from './membership';
@@ -151,7 +152,7 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
 
   // The bill's mail (Plan BM): its creator, its payer and approvers see who got it.
   const seesMail = isCreator || isPayer || approver;
-  const [names, rejected, attachments, mail] = await Promise.all([
+  const [names, rejected, events, attachments, mail] = await Promise.all([
     env.DB.prepare(`
       SELECT p.full_name AS payer, p.bank_code, p.bank_number, p.bank_owner, c.full_name AS creator,
              r.full_name AS reimbursed_by_name, ap.full_name AS approver, cx.full_name AS canceller, ${TAG_COLUMNS}
@@ -165,6 +166,7 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
     env.DB.prepare(`
       SELECT h.rejected_at, h.reason, m.full_name FROM rejection_history h JOIN members m ON m.id = h.rejected_by
       WHERE h.bill_id = ? ORDER BY h.id`).bind(billId).all<{ rejected_at: string; reason: string; full_name: string }>(),
+    listBillEvents(env.DB, billId),
     listAttachments(env, billId),
     seesMail && bill.kind === 'split' ? billMailStatus(env, billId) : Promise.resolve(null),
   ]);
@@ -211,6 +213,7 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
       createdAt: bill.created_at, createdByName: names?.creator ?? '',
       approvedAt: bill.approved_at, approvedByName: names?.approver,
       rejections: rejected.results.map((r) => ({ at: r.rejected_at, byName: r.full_name, reason: r.reason })),
+      events: events.map((e) => ({ kind: e.kind, at: e.at, memberId: e.member_id, memberName: e.member_name, actorName: e.actor_name, note: e.note })),
       payerId: bill.paid_by_member_id, payerName: names?.payer ?? '',
       splits: splits.map((s) => ({ memberId: s.member_id, memberName: s.full_name, status: s.paid_status, claimedAt: s.claimed_at, paidDate: s.paid_date })),
       reimbursedAt: bill.reimbursed_at, reimbursedByName: names?.reimbursed_by_name,
@@ -227,6 +230,7 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
         ...(s.claimed_at && s.paid_status !== 'UNPAID' ? { claimedAt: vnIso(s.claimed_at) } : {}),
         ...(isPayer && live && others && s.paid_status === 'PENDING' ? { canReview: true } : {}),
         ...(isPayer && live && others && s.paid_status === 'UNPAID' ? { canSettle: true } : {}),
+        ...(isPayer && live && others && s.paid_status === 'PAID' ? { canRevoke: true } : {}),
       };
     }),
     canEditFully: mayEdit && perms.canEditFully,
@@ -274,6 +278,7 @@ export async function updateBill(
       .bind(description, date, billId)
       .run();
     await logEvent(env.DB, 'INFO', 'UPDATE_BILL', `#${billId} ${before} → "${description}" ${date}`, actor.fullName);
+    if (description !== bill.description || date !== bill.bill_date) await recordBillEvent(env.DB, { billId, kind: 'edited', actorId: Number(actor.memberId), note: 'Sửa nội dung hoặc ngày' });
     await billChanged(env, billId, actor.memberId, wasLive);
     return { success: true };
   }
@@ -288,6 +293,7 @@ export async function updateBill(
       .bind(description, date, total, status, billId)
       .run();
     await logEvent(env.DB, 'INFO', 'UPDATE_REIMBURSE', `#${billId} ${before} → "${description}" ${total} ${date}${status !== bill.status ? ', chờ duyệt lại' : ''}`, actor.fullName);
+    await recordBillEvent(env.DB, { billId, kind: 'edited', actorId: Number(actor.memberId), note: `Đổi số tiền${status !== bill.status ? ', chờ duyệt lại' : ''}` });
     if (status !== bill.status) await billPendingApproval(env, billId);
     return { success: true };
   }
@@ -363,6 +369,7 @@ export async function updateBill(
     `#${billId} ${before} → "${description}" ${total} ${date} (${memberIds.length} người)${status !== bill.status ? ', chờ duyệt lại' : ''}`,
     actor.fullName,
   );
+  await recordBillEvent(env.DB, { billId, kind: 'edited', actorId: Number(actor.memberId), note: `Đổi số tiền, người ứng hoặc người chia${status !== bill.status ? ', chờ duyệt lại' : ''}` });
   await billChanged(env, billId, actor.memberId, wasLive);
   if (status !== bill.status) await billPendingApproval(env, billId);
   return { success: true };

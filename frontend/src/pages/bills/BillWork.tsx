@@ -111,7 +111,7 @@ export function BillWorkBox({ bill, work, doing }: { bill: BillDetail; work: Bil
   );
 }
 
-/** The khoản's history, oldest first, one line each with when. */
+/** The khoản's history, complete and oldest first, with when; every member on the khoản reads the same lines. */
 export function BillTimeline({ entries }: { entries: BillDetail['timeline'] }) {
   if (entries.length === 0) return null;
   return (
@@ -120,8 +120,8 @@ export function BillTimeline({ entries }: { entries: BillDetail['timeline'] }) {
       <ol className="space-y-2.5 border-l border-slate-200 pl-3 dark:border-navy-700">
         {entries.map((e, i) => (
           <li key={`${e.kind}-${i}`} className="text-sm text-slate-700 dark:text-slate-200">
-            <span>{timelineText(e)}</span>
-            <span className="ml-2 whitespace-nowrap text-xs text-slate-500 tabular-nums dark:text-slate-400">{timelineWhen(e)}</span>
+            <p className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{timelineWhen(e)}</p>
+            <p className="break-words">{timelineText(e)}</p>
           </li>
         ))}
       </ol>

@@ -18,6 +18,7 @@ import { useTallest } from '../../hooks/use-tallest';
 import { pagingKeys, parseSize, writePaging } from '../../lib/paging';
 import { PageBar } from '../../components/ui/PageBar';
 import { Avatar } from '../../components/ui/Avatar';
+import { BillDetailModal } from '../bills/BillDetailModal';
 import { useAppData, useAvatarOf, useConfirmPayment, useMemberActivity, useMyDebts, useMyUpcoming, useUnsettledShares } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
 import { Tabs } from '../../components/ui/Tabs';
@@ -39,6 +40,8 @@ export function Portal() {
   const unsettled = useUnsettledShares();
   const avatarOf = useAvatarOf();
   const [qrFor, setQrFor] = useState<DebtItem | null>(null);
+  // The khoản's page, with its whole history: every member on a khoản may open it (Plan BV).
+  const [openBill, setOpenBill] = useState<number | null>(null);
   // The band's attendance this gen (an existing read) and "Sắp tới" (the caller's own, Plan BF).
   const activity = useMemberActivity(member?.memberId, 'gen', !isAlumni);
   const upcoming = useMyUpcoming(!isAlumni);
@@ -290,7 +293,7 @@ export function Portal() {
             <article id={'portal-bill-m-' + item.billId} className={`${ui.card} space-y-2.5 !px-4 !py-3.5 ${ring(item.billId)}`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="break-words font-semibold text-slate-800 dark:text-slate-100">{item.description}</p>
+                  <button type="button" onClick={() => setOpenBill(item.billId)} aria-label={`Xem chi tiết và lịch sử khoản #${item.billId}`} className="break-words text-left font-semibold text-slate-800 hover:text-brand-700 hover:underline dark:text-slate-100 dark:hover:text-brand-300">{item.description}</button>
                   <p className="text-xs text-slate-500 dark:text-slate-400">{who(item, true)}</p>
                 </div>
                 <p className="shrink-0 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatCurrency(item.amount)}</p>
@@ -332,7 +335,7 @@ export function Portal() {
                   {paged.rows.map((item) => (
                     <tr key={item.billId} id={'portal-bill-' + item.billId} className={ring(item.billId)}>
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-800 dark:text-slate-100">{item.description}</p>
+                        <button type="button" onClick={() => setOpenBill(item.billId)} aria-label={`Xem chi tiết và lịch sử khoản #${item.billId}`} className="text-left font-semibold text-slate-800 hover:text-brand-700 hover:underline dark:text-slate-100 dark:hover:text-brand-300">{item.description}</button>
                         <p className="text-xs text-slate-500 dark:text-slate-400">{who(item)}</p>
                       </td>
                       <td className="px-4 py-3">{stateChip(item)}</td>
@@ -420,6 +423,7 @@ export function Portal() {
       </div>
 
       {qrFor && <QrDialog item={qrFor} onClose={() => setQrFor(null)} onCopy={(t) => void copyText(t)} />}
+      {openBill !== null && <BillDetailModal billId={openBill} onClose={() => setOpenBill(null)} />}
     </div>
   );
 }

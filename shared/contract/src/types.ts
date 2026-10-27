@@ -534,11 +534,13 @@ export interface BillSplitDetail {
   canReview?: boolean;
   /** The caller, the payer, may record this person as having paid although they have not said so (cash). */
   canSettle?: boolean;
+  /** The caller, the payer, may take back their confirmation of this person (status PAID), saying why. */
+  canRevoke?: boolean;
 }
 
 /** One line of a khoản's history, oldest first. `day` marks a time that is only known as a calendar day. */
 export interface BillTimelineEntry {
-  kind: 'created' | 'approved' | 'rejected' | 'claimed' | 'confirmed' | 'reimbursed' | 'cancelled';
+  kind: 'created' | 'approved' | 'rejected' | 'claimed' | 'confirmed' | 'refused' | 'recorded' | 'revoked' | 'edited' | 'reimbursed' | 'cancelled';
   at: string;
   day?: boolean;
   /** Who did it, when that is known. */
