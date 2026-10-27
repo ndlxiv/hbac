@@ -18,7 +18,7 @@ export function DebtReportModal({ rows, onClose, onDownloaded }: Props) {
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           <div>
             <h2 className="flex items-center gap-2 text-base font-bold text-slate-800 dark:text-slate-100">
-              <FileText size={18} className="text-brand-700 dark:text-brand-400" /> Báo cáo thanh toán
+              <FileText size={18} className="text-brand-700 dark:text-brand-400" /> Báo cáo Thu/Chi
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {rows.length} người, tổng {total.toLocaleString()}đ

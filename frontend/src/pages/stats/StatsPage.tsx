@@ -55,7 +55,7 @@ export function StatsPage() {
           ) : <span />}
           {tab === 'fund' ? (
             <button type="button" onClick={() => setReportOpen(true)} disabled={report.isFetching} className={`${ui.button.secondary} self-start lg:self-auto`}>
-              {report.isFetching ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Download size={15} aria-hidden />} Báo cáo thanh toán
+              {report.isFetching ? <Loader2 size={15} className="animate-spin" aria-hidden /> : <Download size={15} aria-hidden />} Báo cáo Thu/Chi
             </button>
           ) : (
             <div className="flex flex-wrap items-center gap-2">

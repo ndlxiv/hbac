@@ -44,7 +44,7 @@ export const PERMISSIONS = {
   },
   'reports.view': {
     label: 'Xem thống kê',
-    description: 'Xem Thống kê và báo cáo thanh toán của toàn CLB.',
+    description: 'Xem Thống kê và báo cáo Thu/Chi của toàn CLB.',
     group: 'Tài chính',
   },
   'reports.team': {
