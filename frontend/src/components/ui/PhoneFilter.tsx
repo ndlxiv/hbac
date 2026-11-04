@@ -28,10 +28,9 @@ export function FilterButton<K extends string>({ items, value, onChange, label, 
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        aria-label={on ? `${label}: đang lọc` : label}
         className={`${ui.button.secondarySm} shrink-0 sm:hidden ${on ? '!border-brand-200 !bg-brand-50 !text-brand-700 dark:!border-brand-500/40 dark:!bg-brand-500/15 dark:!text-brand-200' : ''}`}
       >
-        <SlidersHorizontal size={16} aria-hidden /> Lọc{on && <span className="tabular-nums"> (1)</span>}
+        <SlidersHorizontal size={16} aria-hidden /> <span>Lọc{on && <span className="tabular-nums"> (1)</span>}<span className="sr-only">: {label}</span></span>
       </button>
       {open && (
         <BottomSheet title={label} onClose={() => setOpen(false)}>

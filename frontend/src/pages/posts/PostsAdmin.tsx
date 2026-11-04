@@ -141,6 +141,7 @@ export function PostsAdmin() {
       <PageHeader
         icon={FileText}
         title="Bài viết"
+        className="hidden md:flex"
         description="Tin tức, thông báo và sự kiện trên trang công khai của CLB."
         actions={
           <>
@@ -157,7 +158,8 @@ export function PostsAdmin() {
 
       {/* The bars stand from the first frame, counts filled in when the list arrives: the list no longer drops under them (CLS 0.1). */}
       {(isPending || list.length > 0) && (
-        <div className="space-y-3">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
           <Tabs
             label="Loại bài"
             value={category}
@@ -167,6 +169,11 @@ export function PostsAdmin() {
               ...POST_CATEGORIES.map((c) => ({ key: c, label: POST_CATEGORY_LABELS[c], count: isPending ? undefined : counts.byCategory[c] })),
             ]}
           />
+          </div>
+          {/* On a phone the title row is gone, so the list stands first (Plan BY); the library is one press away here. */}
+          <div className="md:hidden">
+            <MoreMenu label="Thao tác khác với bài viết" items={[{ label: 'Thư viện ảnh', icon: Images, onClick: () => setShowLibrary(true) }]} />
+          </div>
         </div>
       )}
 
@@ -188,7 +195,7 @@ export function PostsAdmin() {
             <div className="flex items-center gap-2 lg:ml-auto">
               <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">
                 <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-                <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm tiêu đề, đường dẫn, tác giả" aria-label="Tìm bài viết" className={`${ui.field} pl-9`} />
+                <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm bài viết" aria-label="Tìm bài viết" className={`${ui.field} pl-9`} />
               </div>
               <FilterButton allKey={'all' as const} {...stateFilter} />
             </div>
@@ -227,7 +234,7 @@ export function PostsAdmin() {
             <div className="flex items-center gap-2 lg:ml-auto">
               <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">
                 <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-                <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm tiêu đề, đường dẫn, tác giả" aria-label="Tìm bài viết" className={`${ui.field} pl-9`} />
+                <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm bài viết" aria-label="Tìm bài viết" className={`${ui.field} pl-9`} />
               </div>
               <FilterButton allKey={'all' as const} {...stateFilter} />
               <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều bài để xử lý cùng lúc" />

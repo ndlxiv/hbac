@@ -40,7 +40,7 @@ const THEME_LABEL: Record<ThemePreference, string> = { light: 'Sáng', dark: 'T�
 // The club's sections and what they load, only when one opens.
 const ClubSection = lazy(() => import('./ClubSection').then((m) => ({ default: m.ClubSection })));
 
-const groupHead = 'px-3 pb-1.5 pt-4 text-xs font-bold uppercase tracking-wider text-slate-500 first:pt-0 dark:text-slate-400';
+const groupHead = 'px-3 pb-1.5 pt-5 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400';
 
 /**
  * Cài đặt, every setting in one dialog over the screen (Plan BI; Plan BY, the user's word, 05/11/2026,
@@ -111,10 +111,13 @@ export function AccountDialog() {
   const body = view && (
     clubOpen ? (
       <SectionHead.Provider value={head}>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-4 lg:px-8 lg:pt-5">
-          <Suspense fallback={<Spinner />}>
-            <ClubSection section={clubOpen.key} />
-          </Suspense>
+        {/* The top space is inside, not on the scroller: a sticky head stops at a scroller's padding, and rows showed above it. */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 lg:px-8">
+          <div className="pt-4 lg:pt-5">
+            <Suspense fallback={<Spinner />}>
+              <ClubSection section={clubOpen.key} />
+            </Suspense>
+          </div>
         </div>
       </SectionHead.Provider>
     ) : (
@@ -157,7 +160,7 @@ export function AccountDialog() {
         >
           <nav aria-label="Mục cài đặt" className="flex w-[15.5rem] shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-slate-50 px-3 py-6 dark:border-navy-700 dark:bg-navy-900">
             <h2 id="account-dialog-title" className="mx-3 mb-4 text-xl font-bold text-slate-900 dark:text-white">Cài đặt</h2>
-            {groups.length > 0 && <p className={groupHead}>Tài khoản</p>}
+            {groups.length > 0 && <p className={`${groupHead} !pt-0`}>Tài khoản</p>}
             <ul className="space-y-0.5">{ACCOUNT_SECTIONS.map(navRow)}</ul>
             {groups.map((g) => (
               <div key={g.label}>

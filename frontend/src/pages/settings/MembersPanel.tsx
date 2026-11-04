@@ -294,7 +294,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
           <span className="sr-only sm:hidden">Nhập từ CSV</span>
         </button>
         <button type="button" onClick={() => setAdding((v) => !v)} aria-expanded={adding} aria-controls="member-add" className={ui.button.primarySm}>
-          <UserPlus size={16} aria-hidden /> Thêm<span className="hidden sm:inline"> thành viên</span>
+          <UserPlus size={16} aria-hidden /> <span>Thêm<span className="hidden sm:inline"> thành viên</span></span>
         </button>
       </SettingsActions>
 
