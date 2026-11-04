@@ -1,5 +1,38 @@
 import { describe, expect, it } from 'vitest';
-import { PAGE_SIZES, defaultPageSize, pageWindow, parsePage, parseSize, pagingKeys, writePaging } from './paging';
+import { PAGE_SIZES, defaultPageSize, isPhoneWidth, offersPageSize, pageWindow, parsePage, parseSize, pagingKeys, rowsPerPage, writePaging } from './paging';
+
+describe('the bar on a phone and on a computer (Plan BX)', () => {
+  it('counts a window as a phone below Tailwind sm', () => {
+    expect(isPhoneWidth(360)).toBe(true);
+    expect(isPhoneWidth(639)).toBe(true);
+    expect(isPhoneWidth(640)).toBe(false);
+  });
+
+  it('gives a phone the window number whatever was picked, a computer what was picked', () => {
+    expect(rowsPerPage(true, 100, 10)).toBe(10);
+    expect(rowsPerPage(true, null, 10)).toBe(10);
+    expect(rowsPerPage(false, 50, 20)).toBe(50);
+    expect(rowsPerPage(false, null, 20)).toBe(20);
+  });
+
+  it('never offers rows per page on a phone', () => {
+    expect(offersPageSize({ phone: true, pages: 6, total: 60, byWindow: 10 })).toBe(false);
+    expect(offersPageSize({ phone: true, pages: 1, total: 1, byWindow: 10 })).toBe(false);
+  });
+
+  it('offers nothing on a computer when the list fits at the usual size', () => {
+    expect(offersPageSize({ phone: false, pages: 1, total: 1, byWindow: 20 })).toBe(false);
+    expect(offersPageSize({ phone: false, pages: 1, total: 20, byWindow: 20 })).toBe(false);
+  });
+
+  it('offers it on a computer with several pages', () => {
+    expect(offersPageSize({ phone: false, pages: 2, total: 15, byWindow: 20 })).toBe(true);
+  });
+
+  it('keeps it for someone who picked a larger size, so they can go back', () => {
+    expect(offersPageSize({ phone: false, pages: 1, total: 30, byWindow: 20 })).toBe(true);
+  });
+});
 
 describe('rows per page by window size', () => {
   it.each([

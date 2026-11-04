@@ -21,6 +21,26 @@ export function defaultPageSize(width: number, height: number): PageSize {
   return 10;
 }
 
+/** A phone, in the same place as Tailwind's `sm`: the bar under a list has no rows-per-page choice there. */
+export const isPhoneWidth = (width: number) => width < 640;
+
+/**
+ * Rows per page (Plan BX). A phone always has the window's number, ignoring a size remembered or in the
+ * address: it has no choice to go back with, so someone who once picked 100 would stay on 100.
+ */
+export function rowsPerPage(phone: boolean, picked: PageSize | null, byWindow: PageSize): PageSize {
+  return phone ? byWindow : picked ?? byWindow;
+}
+
+/**
+ * Whether the bar offers rows per page (Plan BX): never on a phone, and on a computer only when there is
+ * a choice to make, so a list that fits one page has no bar. More rows than the window's number with one
+ * page shown means the member picked a larger size: the choice stays, so they can go back.
+ */
+export function offersPageSize(a: { phone: boolean; pages: number; total: number; byWindow: PageSize }): boolean {
+  return !a.phone && (a.pages > 1 || a.total > a.byWindow);
+}
+
 export function parseSize(raw: string | null | undefined): PageSize | null {
   const n = Number(raw);
   return (PAGE_SIZES as readonly number[]).includes(n) ? (n as PageSize) : null;

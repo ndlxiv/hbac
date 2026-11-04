@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';import { useSearchParams } from 'react-router-dom';
-import { defaultPageSize, pageWindow, pagingKeys, parsePage, parseSize, writePaging, type PageSize } from '../lib/paging';
+import { defaultPageSize, isPhoneWidth, offersPageSize, pageWindow, pagingKeys, parsePage, parseSize, rowsPerPage, writePaging, type PageSize } from '../lib/paging';
 
 const STORE = 'hbac-page-size:';
 const storedSize = (id: string): PageSize | null => {
@@ -14,7 +14,8 @@ const storedSize = (id: string): PageSize | null => {
  * One long list's pages (Plan BK): the page and, when picked, the rows per page live in the address
  * (`?page=3&size=50`, or `payPage` with a prefix), and the member's own size is remembered per list.
  * Until one is picked the rows per page are a fixed number for the window's size (`defaultPageSize`,
- * Plan BL), followed live as the window changes; nothing is measured. The list keeps a full page's
+ * Plan BL), followed live as the window changes; nothing is measured. A phone always has that number
+ * (Plan BX: its bar offers no choice). The list keeps a full page's
  * height while there is more than one page, so the bar under it never jumps; a new page brings the
  * list's top back into view. Put `listRef` on the element holding the rows, and change `resetKey`
  * with the filters to go back to page 1.
@@ -26,12 +27,18 @@ export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; row
   const listRef = useRef<HTMLElement | null>(null);
   const [remembered, setRemembered] = useState<PageSize | null>(() => storedSize(id));
   const [byWindow, setByWindow] = useState<PageSize>(() => defaultPageSize(window.innerWidth, window.innerHeight));
+  // Two plain values, so Safari's toolbar changing the height on a scroll redraws nothing.
+  const [phone, setPhone] = useState(() => isPhoneWidth(window.innerWidth));
   useEffect(() => {
-    const follow = () => setByWindow(defaultPageSize(window.innerWidth, window.innerHeight));
+    const follow = () => {
+      setByWindow(defaultPageSize(window.innerWidth, window.innerHeight));
+      setPhone(isPhoneWidth(window.innerWidth));
+    };
     window.addEventListener('resize', follow);
     return () => window.removeEventListener('resize', follow);
   }, []);
-  const size: PageSize = parseSize(params.get(keys.size)) ?? remembered ?? byWindow;
+  const urlSize = parseSize(params.get(keys.size));
+  const size: PageSize = rowsPerPage(phone, urlSize ?? remembered, byWindow);
 
   const per = size;
   const win = pageWindow(items.length, parsePage(params.get(keys.page)), per);
@@ -68,7 +75,6 @@ export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; row
     [setParams, prefix],
   );
 
-  const urlSize = parseSize(params.get(keys.size));
   const setPage = (page: number) => {
     go(page, urlSize, true);
     // The new page starts at the list's top: bring it back into view if the reader scrolled past it.
@@ -106,6 +112,8 @@ export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; row
     total: items.length,
     size,
     per,
+    /** Whether the bar offers rows per page. */
+    picker: offersPageSize({ phone, pages: win.pages, total: items.length, byWindow }),
     setPage,
     setSize,
     listRef: listRef as React.MutableRefObject<never>,

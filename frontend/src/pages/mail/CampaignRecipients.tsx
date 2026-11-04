@@ -162,43 +162,42 @@ function RecipientPages({ offset, total, onOffset }: { offset: number; total: nu
   const pages = Math.max(1, Math.ceil(total / RECIPIENTS_PAGE));
   const page = Math.min(pages, Math.floor(offset / RECIPIENTS_PAGE) + 1);
   const go = (p: number) => onOffset((Math.min(Math.max(1, p), pages) - 1) * RECIPIENTS_PAGE);
-  if (total === 0) return null;
+  // One page has no bar (Plan BX), and what is shown is read to screen readers only, as on the shared bar.
+  if (pages <= 1) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[13px] text-slate-500 dark:text-slate-400">
-      <span aria-live="polite" className="tabular-nums">
-        {pages > 1 ? `Hiện ${offset + 1}–${Math.min(offset + RECIPIENTS_PAGE, total)} trên ${total} người` : `${total} người`}
+    <div className="relative flex items-center justify-center text-[13px] sm:justify-end">
+      <span aria-live="polite" className="sr-only">
+        {`Hiện ${offset + 1} đến ${Math.min(offset + RECIPIENTS_PAGE, total)} trên ${total} người`}
       </span>
-      {pages > 1 && (
-        <nav aria-label="Phân trang người nhận" className="flex items-center gap-1">
-          <button type="button" onClick={() => go(page - 1)} disabled={page <= 1} aria-label="Trang trước" className={`${step} ${plain}`}>
-            <ChevronLeft size={16} aria-hidden />
-          </button>
-          <span className="px-1 text-sm font-semibold tabular-nums text-slate-700 sm:hidden dark:text-slate-200">
-            {page}/{pages}
-          </span>
-          <span className="hidden items-center gap-1 sm:flex">
-            {pageItems(page, pages, 1).map((it, i) =>
-              it === 'gap' ? (
-                <span key={`gap-${i}`} aria-hidden className="px-1 text-slate-500 dark:text-slate-400">…</span>
-              ) : (
-                <button
-                  key={it}
-                  type="button"
-                  onClick={() => go(it)}
-                  aria-current={it === page ? 'page' : undefined}
-                  aria-label={`Trang ${it}`}
-                  className={`${step} ${it === page ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-200 dark:ring-brand-500/40' : plain}`}
-                >
-                  {it}
-                </button>
-              ),
-            )}
-          </span>
-          <button type="button" onClick={() => go(page + 1)} disabled={page >= pages} aria-label="Trang sau" className={`${step} ${plain}`}>
-            <ChevronRight size={16} aria-hidden />
-          </button>
-        </nav>
-      )}
+      <nav aria-label="Phân trang người nhận" className="flex items-center gap-1">
+        <button type="button" onClick={() => go(page - 1)} disabled={page <= 1} aria-label="Trang trước" className={`${step} ${plain}`}>
+          <ChevronLeft size={16} aria-hidden />
+        </button>
+        <span className="px-1 text-sm font-semibold tabular-nums text-slate-700 sm:hidden dark:text-slate-200">
+          {page}/{pages}
+        </span>
+        <span className="hidden items-center gap-1 sm:flex">
+          {pageItems(page, pages, 1).map((it, i) =>
+            it === 'gap' ? (
+              <span key={`gap-${i}`} aria-hidden className="px-1 text-slate-500 dark:text-slate-400">…</span>
+            ) : (
+              <button
+                key={it}
+                type="button"
+                onClick={() => go(it)}
+                aria-current={it === page ? 'page' : undefined}
+                aria-label={`Trang ${it}`}
+                className={`${step} ${it === page ? 'bg-brand-50 text-brand-800 ring-1 ring-brand-200 dark:bg-brand-500/15 dark:text-brand-200 dark:ring-brand-500/40' : plain}`}
+              >
+                {it}
+              </button>
+            ),
+          )}
+        </span>
+        <button type="button" onClick={() => go(page + 1)} disabled={page >= pages} aria-label="Trang sau" className={`${step} ${plain}`}>
+          <ChevronRight size={16} aria-hidden />
+        </button>
+      </nav>
     </div>
   );
 }

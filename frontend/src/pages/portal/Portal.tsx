@@ -346,10 +346,10 @@ export function Portal() {
                 </tbody>
               </table>
               </div>
-              {/* What is shown and the pages (Plan BK), then the way to every bill of mine. */}
-              <div className="flex flex-wrap items-center justify-between gap-x-4 border-t border-slate-100 pr-5 text-xs text-slate-500 dark:border-navy-700 dark:text-slate-400">
+              {/* The pages (Plan BK), then the way to every bill of mine, which stands alone when one page has no bar (Plan BX). */}
+              <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 border-t border-slate-100 pr-5 text-xs text-slate-500 dark:border-navy-700 dark:text-slate-400">
                 <PageBar paged={paged} noun="khoản" className="min-w-0 flex-1 !border-t-0 !pl-5" />
-                <Link to={`${paths.approvals}?tab=mine`} className="font-semibold text-brand-700 hover:underline dark:text-brand-300">Xem tất cả khoản của tôi</Link>
+                <Link to={`${paths.approvals}?tab=mine`} className="ml-auto font-semibold text-brand-700 hover:underline dark:text-brand-300">Xem tất cả khoản của tôi</Link>
               </div>
             </>
           )}

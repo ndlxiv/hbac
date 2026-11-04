@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan BX:** Phân trang gọn lại: thanh tự ẩn khi chỉ có một trang, điện thoại chỉ còn `‹ 2/6 ›`, bỏ phân trang ở Duyệt, Tài liệu, Điểm danh, Thông báo đã gửi (yêu cầu 04/11/2026, ĐÃ DUYỆT 05/11/2026; chi tiết ở mục "Plan BX" ngay dưới)
 - **Plan BM:** Mail báo bill mới không còn phụ thuộc vào tab của người tạo, và màn Cá nhân, Duyệt tự đọc lại khoản tiền khi điện thoại thức dậy (lỗi báo 24/10/2026 ở bill #18, ĐÃ DUYỆT 24/10 kèm: gửi đủ đúng mọi người, bấm gửi là đóng hộp và hiện tiến trình, bill hiện kết quả gửi, mọi thao tác trên bill đồng bộ tức thì không cần F5; nhánh `fix/bill-notice`; ĐÃ LÀM, lên production 24/10/2026)
 - **Plan BN:** Chọn nhiều kiểu Claude (quản lý đoạn chat): bấm Chọn, tick từng dòng, thanh thao tác hiện khi đã chọn (yêu cầu 24/10/2026, mở rộng 27/10/2026: thay nút "Xác nhận cả N phần" và áp cho mọi danh sách có thao tác nhiều dòng; CHỜ DUYỆT, chi tiết ở mục "Plan BN" ngay dưới)
 - **Plan BO:** Kế hoạch tổng thể hoàn thiện hệ thống, một plan duy nhất (yêu cầu 27/10/2026): ĐÓNG Plan P, Plan AU mục 4–5, Plan F; DUYỆT VÀ LÀM Plan AR, Plan BE, Plan U phần 1–3, lần lượt AR, BE, U (CHỜ DUYỆT; chi tiết ở mục "Plan BO" ngay dưới)
@@ -80,6 +81,96 @@
 
 ---
 
+
+# Plan BX: Phân trang gọn lại, bỏ ở các màn không cần (yêu cầu 04/11/2026, ĐÃ DUYỆT 05/11/2026: giữ phân trang ở Đợt gửi mail, điện thoại cố định 10 dòng)
+
+## Vấn đề
+
+Anh báo: trên điện thoại, danh sách chỉ có 1 dòng vẫn hiện ô chọn số dòng, thanh phân trang chiếm nhiều chỗ, và màn Duyệt không cần phân trang vì ít khi có nhiều khoản.
+
+Nguyên nhân trong code ([PageBar.tsx](frontend/src/components/ui/PageBar.tsx)):
+
+- Thanh chỉ ẩn khi danh sách trống (`total === 0`), nên 1 dòng vẫn hiện ô chọn số dòng.
+- Trên điện thoại thanh cao 61 px (nút 44 px, đệm 8 px trên và dưới, viền 1 px); tính theo class, chưa đo trên máy.
+- 13 màn dùng chung thanh này (14 danh sách, Thu/Chi có hai), kể cả các danh sách ngắn. Riêng danh sách người nhận của đợt gửi có bản riêng (`RecipientPages`), vẫn hiện số đếm bên trái.
+
+## Thay đổi
+
+### 1. Thanh phân trang, áp cho mọi màn còn giữ
+
+| Tình huống | Hiện nay | Sau khi sửa |
+|---|---|---|
+| Vừa một trang, trên điện thoại | Ô chọn số dòng | Không có thanh |
+| Vừa một trang, trên máy tính, số dòng không quá mức mặc định của cửa sổ (20 trên màn thường) | Ô chọn số dòng | Không có thanh |
+| Vừa một trang vì đã tự chọn số dòng lớn hơn (ví dụ chọn 50, có 30 dòng), trên máy tính | Ô chọn số dòng | Vẫn có ô chọn, để chọn lại được |
+| Nhiều trang, trên điện thoại | Ô chọn và `‹ 2/6 ›`, cao 61 px | Chỉ `‹ 2/6 ›` ở giữa, cao 45 px |
+| Nhiều trang, trên máy tính | Cao 53 px | Như cũ, đệm giảm còn khoảng 45 px |
+
+- Điện thoại (dưới 640 px) không còn ô chọn, nên luôn dùng 10 dòng một trang, bỏ qua số đã nhớ và `?size=` trên địa chỉ. Nếu không, ai từng chọn 100 trên điện thoại sẽ kẹt ở 100 mà không đổi lại được.
+- Nút vẫn cao 44 px trên điện thoại theo quy tắc vùng chạm, chỉ bỏ phần đệm quanh nút.
+- Dòng cảnh báo (`note`, ví dụ Nhật ký chỉ đang xem các dòng mới nhất) vẫn hiện dù chỉ có một trang.
+- Luật hiện hay ẩn là hàm thuần trong `lib/paging.ts`, có test.
+- `RecipientPages` làm giống hệt: bỏ số đếm bên trái, ẩn khi một trang, cùng chiều cao.
+- Cá nhân trên máy tính: thanh nằm cùng hàng với link "Xem tất cả khoản", nên hàng đó tự giữ đệm khi thanh biến mất.
+
+### 2. Bỏ phân trang ở các màn không cần
+
+Tiêu chí: bỏ khi số dòng có giới hạn tự nhiên hoặc tăng rất chậm. Giữ khi lịch sử tăng nhanh và mãi, hoặc mỗi dòng nặng.
+
+| Màn | Quyết định | Lý do |
+|---|---|---|
+| **Duyệt** (2 tab) | **Bỏ** | Lời anh |
+| **Tài liệu** | **Bỏ** | Vài chục tài liệu là nhiều, đã có tìm và lọc |
+| **Điểm danh của một sự kiện** | **Bỏ** | Không vượt quá số thành viên, đã có tìm và lọc |
+| Gửi mail, danh sách đợt gửi | Giữ | Lời anh, 05/11/2026 |
+| **Thông báo, danh sách đã gửi** | **Bỏ** | Tăng chậm, không có thao tác hàng loạt |
+| Thu/Chi (của tôi, toàn CLB) | Giữ | Tăng mãi theo năm |
+| Cá nhân, các khoản | Giữ | Lịch sử tăng mãi; tab chưa thanh toán thường ít nên thường không thấy thanh |
+| Sự kiện | Giữ | Tăng mãi |
+| Thống kê, bảng thành viên | Giữ | Thẻ trên điện thoại cao, cả CLB sẽ rất dài |
+| Bài viết | Giữ | Tăng mãi |
+| Cài đặt, Thành viên | Giữ | Cựu thành viên cộng dồn qua các khoá |
+| Thư viện ảnh | Giữ | Mỗi dòng tải nhiều ảnh |
+| Nhật ký | Giữ | Rất nhiều dòng |
+| Người nhận của một đợt gửi | Giữ | Danh sách có thể hàng trăm, máy chủ phân trang |
+
+Các màn giữ phân trang sẽ tự không có thanh khi dữ liệu còn ít (mục 1).
+
+Bảng trên dựa vào bản chất từng danh sách, chưa có số đếm thật: lệnh đếm trên production bị chặn. Số duy nhất em có là 20 khoản trên production, lấy lúc deploy 04/11.
+
+### 3. Riêng màn Duyệt
+
+- Máy chủ giới hạn 100 dòng một lần đọc (`PAGE_MAX`); màn sẽ đọc 100 dòng và không cần sửa API.
+- Nếu một ngày có quá 100 dòng, màn ghi rõ dưới danh sách: "Đang xem 100 khoản đầu. Tìm theo tên hoặc số khoản để thấy các khoản còn lại." Như vậy không có khoản nào bị giấu mà không báo; ô tìm chạy trên toàn bộ danh sách của máy chủ. Tab Đã xử lý xếp mới nhất trước.
+- Địa chỉ cũ có `?page=` hay `?size=` vẫn mở được, phần đó bị bỏ qua.
+- "Chọn tất cả" trong chế độ Chọn sẽ áp cho mọi dòng đang hiện.
+
+## Không làm
+
+- Không đổi API, không có migration.
+- Không làm kiểu "Xem thêm" hay cuộn vô tận thay cho phân trang.
+- Không đổi màn Thông báo (Hộp thư), vốn đã dùng Xem thêm.
+
+## Kiểm tra
+
+- Test thuần: luật hiện thanh, số dòng trên điện thoại; test đọc mã nguồn giữ 4 màn đã bỏ không còn dùng `usePaged`.
+- `npm run typecheck`, `npm run test`, `npm run budget`.
+- Trên staging bằng Playwright ở 360, 390, 768, 1280, 1920 px và 1366x657:
+  - Danh sách 1 dòng không có thanh; danh sách nhiều trang đúng chiều cao đã ghi, đo thật.
+  - Duyệt, Tài liệu, Điểm danh, Thông báo đã gửi không còn thanh.
+  - Trang không cao thừa (lỗi nền trống của đợt trước), CLS dưới 0.1, axe không có lỗi mới, không tràn ngang.
+- Khoá lại tài khoản `@hbac.test` sau khi thử.
+
+## Cách làm
+
+Nhánh `fix/page-bar` tách từ `feat/select-mode` (bản production đang chạy, vì `main` đang đi sau). Mỗi mục một commit:
+
+1. Thanh phân trang gọn và tự ẩn, kể cả `RecipientPages`.
+2. Bỏ phân trang ở Duyệt.
+3. Bỏ phân trang ở Tài liệu, Điểm danh, Thông báo đã gửi.
+4. Cập nhật `ui-conventions.md`, `CLAUDE.md` và `docs/decisions.md`.
+
+Xong lên staging để anh thử; production chờ lời anh.
 
 # Plan BW: Thiết kế lại hộp khoản và chế độ Chọn theo kiểu Claude (ĐÃ DUYỆT 28/10/2026; XONG 28/10/2026: hộp khoản, Cài đặt Thành viên, Duyệt Cần xử lý, Thông báo (Đánh dấu đã đọc N) và Bài viết (Gỡ xuống nháp, Chuyển mục, Xoá), Thu/Chi (Nhắc N khoản), Gửi mail (Tạm dừng N đợt, Gửi tiếp N đợt, và ở bảng người nhận "Gửi lại N người lỗi") trên thanh Chọn mới, `SelectionBar` cũ đã xoá, đã thử trên staging, đã chạy axe sáng, tối, điện thoại; không làm: chọn thành viên trong biểu mẫu (Ban, Sự kiện, Gen) vì đó là chọn giá trị cho biểu mẫu, không phải thao tác nhiều dòng)
 
