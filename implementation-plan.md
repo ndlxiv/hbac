@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan BX:** Phân trang gọn lại: thanh tự ẩn khi chỉ có một trang, điện thoại chỉ còn `‹ 2/6 ›`, bỏ phân trang ở Duyệt, Tài liệu, Điểm danh, Thông báo đã gửi (yêu cầu 04/11/2026, ĐÃ DUYỆT 05/11/2026; chi tiết ở mục "Plan BX" ngay dưới)
+- **Plan BX:** Phân trang gọn lại: thanh tự ẩn khi chỉ có một trang, điện thoại chỉ còn `‹ 2/6 ›`, bỏ phân trang ở Duyệt, Tài liệu, Điểm danh, Thông báo đã gửi (yêu cầu 04/11/2026, ĐÃ DUYỆT 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BX" ngay dưới)
 - **Plan BM:** Mail báo bill mới không còn phụ thuộc vào tab của người tạo, và màn Cá nhân, Duyệt tự đọc lại khoản tiền khi điện thoại thức dậy (lỗi báo 24/10/2026 ở bill #18, ĐÃ DUYỆT 24/10 kèm: gửi đủ đúng mọi người, bấm gửi là đóng hộp và hiện tiến trình, bill hiện kết quả gửi, mọi thao tác trên bill đồng bộ tức thì không cần F5; nhánh `fix/bill-notice`; ĐÃ LÀM, lên production 24/10/2026)
 - **Plan BN:** Chọn nhiều kiểu Claude (quản lý đoạn chat): bấm Chọn, tick từng dòng, thanh thao tác hiện khi đã chọn (yêu cầu 24/10/2026, mở rộng 27/10/2026: thay nút "Xác nhận cả N phần" và áp cho mọi danh sách có thao tác nhiều dòng; CHỜ DUYỆT, chi tiết ở mục "Plan BN" ngay dưới)
 - **Plan BO:** Kế hoạch tổng thể hoàn thiện hệ thống, một plan duy nhất (yêu cầu 27/10/2026): ĐÓNG Plan P, Plan AU mục 4–5, Plan F; DUYỆT VÀ LÀM Plan AR, Plan BE, Plan U phần 1–3, lần lượt AR, BE, U (CHỜ DUYỆT; chi tiết ở mục "Plan BO" ngay dưới)
@@ -82,7 +82,7 @@
 ---
 
 
-# Plan BX: Phân trang gọn lại, bỏ ở các màn không cần (yêu cầu 04/11/2026, ĐÃ DUYỆT 05/11/2026: giữ phân trang ở Đợt gửi mail, điện thoại cố định 10 dòng)
+# Plan BX: Phân trang gọn lại, bỏ ở các màn không cần (yêu cầu 04/11/2026, ĐÃ DUYỆT 05/11/2026: giữ phân trang ở Đợt gửi mail, điện thoại cố định 10 dòng; XONG, lên production 05/11/2026, nhánh `fix/page-bar`)
 
 ## Vấn đề
 
