@@ -1,5 +1,5 @@
 import { canCreateTask, canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
-import { Archive, ArchiveRestore, Eye, Filter, History, Link2, Loader2, MessageSquare, Paperclip, Plus, Search, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, Eye, Filter, History, Link2, Loader2, MessageSquare, Paperclip, Plus, Search, Users, X, SquareKanban, List } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
@@ -304,6 +304,21 @@ export function TasksPage() {
             <span data-testid="tasks-live" data-live={live} aria-hidden className={`h-2 w-2 rounded-full ${live ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-navy-600'}`} />
             <span className="sr-only">{live ? 'Đang cập nhật trực tiếp' : 'Đang kết nối lại'}</span>
           </p>
+          {/* On a phone how it is shown sits here, not on a row of its own over the list (Plan BZ). */}
+          <div role="group" aria-label="Cách xem" className="flex shrink-0 gap-0.5 rounded-xl bg-slate-100 p-0.5 sm:hidden dark:bg-navy-800">
+            {([['board', 'Bảng', SquareKanban], ['list', 'Danh sách', List]] as const).map(([k, label, Icon]) => (
+              <button
+                key={k}
+                type="button"
+                aria-label={label}
+                aria-pressed={layout === k}
+                onClick={() => setParam('layout', k === 'list' ? 'list' : null, true)}
+                className={`grid h-10 w-10 place-items-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${layout === k ? 'bg-white text-brand-700 shadow-sm dark:bg-navy-700 dark:text-brand-200' : 'text-slate-600 dark:text-slate-300'}`}
+              >
+                <Icon size={18} aria-hidden />
+              </button>
+            ))}
+          </div>
         </div>
         <div className="flex w-full items-center gap-2 sm:w-auto">
           <label className="relative block min-w-0 flex-1 sm:w-60 sm:flex-none">
@@ -312,8 +327,8 @@ export function TasksPage() {
             <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setQ('')} placeholder="Tìm việc…" className={`${ui.field} pl-9`} />
           </label>
           <FilterMenu value={filter} onChange={setFilter} mineOption={view !== 'mine'} />
-          <button type="button" onClick={() => addTask()} className={`${ui.button.primarySm} shrink-0 whitespace-nowrap`} data-testid="task-add">
-            <Plus size={15} aria-hidden /> Thêm việc
+          <button type="button" onClick={() => addTask()} aria-label="Thêm việc" className={`${ui.button.primarySm} shrink-0 whitespace-nowrap`} data-testid="task-add">
+            <Plus size={15} aria-hidden /> <span className="hidden sm:inline">Thêm việc</span>
           </button>
         </div>
       </div>
@@ -326,7 +341,7 @@ export function TasksPage() {
         ]}
         value={layout}
         onChange={(k) => setParam('layout', k === 'list' ? 'list' : null, true)}
-        className="sm:!flex sm:!w-full"
+        className="!hidden sm:!flex sm:!w-full"
       />
 
       {isPending && <Spinner />}

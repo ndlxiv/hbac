@@ -83,6 +83,16 @@
 ---
 
 
+# Plan BZ: Trả tiền trên điện thoại và các sửa UI từ phân tích (yêu cầu 05/11/2026: "fix UI và phần deeplink qr đi đã"; hệ thống nội bộ nên tạm gác trang chính sách công khai; nhánh `fix/ui-qr`, lên staging trước)
+
+**Mở app ngân hàng và lưu QR.** Điện thoại không quét được mã trên chính màn hình của nó. Hộp chuyển tiền thêm: mở app qua deeplink của [VietQR](https://www.vietqr.io/danh-sach-api/deeplink-app-ngan-hang) (`dl.vietqr.io/pay`), ưu tiên app dùng lần trước rồi đến ngân hàng của chính người đó; đánh dấu 5 app tự điền được (MB, VietinBank, BIDV, OCB, ACB), các app khác chỉ mở và có sẵn thông tin để sao chép; lưu QR thành PNG. Áp dụng cho cả hoàn tiền từ quỹ. Danh sách app viết sẵn trong code, không gọi API ngoài lúc chạy.
+
+**Sửa UI:** người ứng không có tài khoản thì báo rõ thay vì ảnh vỡ; dải trắng trên đỉnh hộp thoại (do `space-y` đẩy margin); hộp chuyển tiền đủ rộng trên điện thoại; nút ở Cá nhân ghi "Tạo khoản"; Duyệt bỏ nhãn "Thu từ thành viên" lặp ở mọi dòng; Tạo khoản mở thẳng bước Khoản chi; Công việc trên điện thoại gom cách xem vào hàng đầu, "Thêm việc" chỉ còn dấu +; Thống kê ghi rõ phạm vi của hai số công nợ.
+
+**Không làm đợt này:** trang chính sách, onboarding, gộp khoản theo người ứng, thông báo đẩy, Ctrl+K. Giữ mặc định Bảng ở Công việc: đọc code thấy trên điện thoại bảng đã là một cột một lúc, nên đề xuất đổi mặc định trong phân tích không còn cần.
+
+**Cần thử trên điện thoại thật:** deeplink mở app, app tự điền đúng, lưu ảnh.
+
 # Plan BY: Thao tác, bộ lọc và Cài đặt theo nghiên cứu UI/UX (yêu cầu 05/11/2026, anh bảo nghiên cứu, chọn phương án tối ưu, code trên nhánh `fix/page-bar`, lên staging và test; XONG, lên production 05/11/2026)
 
 ## Nguồn và điều rút ra
