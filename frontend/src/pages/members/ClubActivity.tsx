@@ -98,7 +98,8 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
         <StatCard label="Buổi họp đã diễn ra" value={o ? o.meetingsHeld : '…'} sub={since} />
         <StatCard label="Việc xong đúng hạn" value={isPending ? '…' : pct(summary.onTime)} sub={`${summary.onTimeDone} trên ${summary.onTimeOf} việc có hạn`} />
         <StatCard
-          label="Chưa thanh toán trong CLB"
+          // Current members only, as the table under it; the fund's total counts everyone, and it says so (Plan BZ).
+          label="Thành viên hiện tại chưa thanh toán"
           value={isPending ? '…' : vnd(summary.owed)}
           sub={`${summary.owedPeople} người, ${summary.owedShares} khoản`}
           subTone={summary.owed > 0 ? 'warning' : undefined}

@@ -64,7 +64,7 @@ export function Dashboard(_: { embedded?: boolean }) {
     <div className="space-y-5" data-fetching={isFetching || undefined}>
       {/* Four figures, as drawn (Plan BF): one row on a computer, 2x2 on a phone. */}
       <div className={tiles}>
-        <StatCard label="Tổng chưa thanh toán" value={formatCurrency(s.totalDebt)} sub={`${s.debtCount} khoản`} />
+        <StatCard label="Tổng chưa thanh toán" value={formatCurrency(s.totalDebt)} sub={`${s.debtCount} khoản, gồm cả người đã rời hoặc bị khoá`} />
         <StatCard label="Quá hạn" value={formatCurrency(s.overdueAmount)} tone={s.overdueCount ? 'danger' : 'plain'} sub={`${s.overdueCount} khoản`} />
         <StatCard label="Đã thu tháng này" value={formatCurrency(s.paidAmount)} tone="success" sub={`${s.paidCount} khoản`} />
         <StatCard label="Người chưa thanh toán" value={topDebtors.length} sub={`trên ${s.members} người`} />
