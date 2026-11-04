@@ -1,5 +1,5 @@
 import type { ApprovalDone, MyApprovalRow, MyApprovalsQuery } from '@hbac/contract';
-import { Check, HandCoins, Search, ThumbsUp, Users, XCircle } from 'lucide-react';
+import { Check, HandCoins, Search, ThumbsUp, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
@@ -223,9 +223,12 @@ function ApprovalRow({ row: r, now, onOpen, select }: { row: MyApprovalRow; now:
             <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
               <span>{dayVN(r.date)}</span>
               <span>Người ứng: {r.payerName}</span>
-              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold ${fund ? 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
-                {fund ? <HandCoins size={11} aria-hidden /> : <Users size={11} aria-hidden />} {KIND_LABEL[r.kind]}
-              </span>
+              {/* Only a fund payment is told apart (Plan BW): the same words on every shared khoản only made each row a line taller (Plan BZ). */}
+              {fund && (
+                <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+                  <HandCoins size={11} aria-hidden /> {KIND_LABEL[r.kind]}
+                </span>
+              )}
             </p>
           </div>
           <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${st.cls}`}>{st.label}</span>
