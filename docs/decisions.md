@@ -8,6 +8,21 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-11-05: Pages only where a list really grows; a list that fits has no bar (Plan BX)
+
+- The user's report from a phone: a list of one row still showed the rows-per-page choice, and the bar took
+  too much room. Pages had been put on every list (Plan BK), short ones included.
+- **No pages:** Duyệt (the user's word: few khoản wait on anyone), Tài liệu, Điểm danh of one event, Thông báo
+  đã gửi. **Pages stay** on Thu/Chi, Cá nhân, Sự kiện, Thống kê, Bài viết, Cài đặt Thành viên, Thư viện ảnh,
+  Nhật ký, a campaign's recipients and Gửi mail's campaign list (kept on the user's word, 05/11/2026). Those
+  were sorted by what each list is, not by counts: reading production's numbers was not available then.
+- **A list that fits one page has no bar.** On a computer the rows-per-page choice stays only when it is a
+  choice (several pages, or a larger size the member picked, so they can go back).
+- **A phone has no rows-per-page choice** and always 10 rows a page (approved 05/11/2026), ignoring a size
+  remembered or in the address: with no choice to go back with, someone who once picked 100 would stay there.
+- Duyệt reads the server's most (100 at once). Past that it says so and points at the search, which reaches
+  every khoản, so nothing is hidden in silence; the API did not change.
+
 ## 2026-10-28: The khoản dialog has no foot of buttons, one light "Xác nhận" per waiting row, and Chọn is a bar at the head of the list (Plan BW)
 
 - After a review of screenshots (the main work sat below the fold, four filled buttons at once, a floating bar
