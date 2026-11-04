@@ -1,4 +1,5 @@
 import { AlertTriangle, ArrowDown, ArrowUp, Loader2, Plus, Trash2 } from 'lucide-react';
+import { useSettingsDirty } from '../settings/settings-actions';
 import type { ReactNode } from 'react';
 import * as ui from '../../components/ui/styles';
 
@@ -134,6 +135,7 @@ export function SaveBar({
   onSave: () => void;
   onReset: () => void;
 }) {
+  useSettingsDirty(dirty);
   if (!dirty && !busy) return null;
   return (
     <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 md:sticky md:top-0 md:z-10 dark:border-amber-500/30 dark:bg-amber-950">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';import { useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';import { useLocation, useSearchParams } from 'react-router-dom';
 import { defaultPageSize, isPhoneWidth, offersPageSize, pageWindow, pagingKeys, parsePage, parseSize, rowsPerPage, writePaging, type PageSize } from '../lib/paging';
 
 const STORE = 'hbac-page-size:';
@@ -20,9 +20,10 @@ const storedSize = (id: string): PageSize | null => {
  * list's top back into view. Put `listRef` on the element holding the rows, and change `resetKey`
  * with the filters to go back to page 1.
  */
-export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; rowEstimate: number; resetKey?: unknown }) {
-  const { id, prefix = '', rowEstimate, resetKey } = opts;
+export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; rowEstimate: number; resetKey?: unknown; /** False inside a dialog: a new page is no step of Back, which closes it. */ push?: boolean }) {
+  const { id, prefix = '', rowEstimate, resetKey, push: pushPages = true } = opts;
   const [params, setParams] = useSearchParams();
+  const { state: locationState } = useLocation();
   const keys = pagingKeys(prefix);
   const listRef = useRef<HTMLElement | null>(null);
   const [remembered, setRemembered] = useState<PageSize | null>(() => storedSize(id));
@@ -70,13 +71,13 @@ export function usePaged<T>(items: T[], opts: { id: string; prefix?: string; row
 
   const go = useCallback(
     (page: number, nextSize: PageSize | null, push: boolean) => {
-      setParams((prev) => new URLSearchParams(writePaging(`?${prev.toString()}`, prefix, page, nextSize)), { replace: !push });
+      setParams((prev) => new URLSearchParams(writePaging(`?${prev.toString()}`, prefix, page, nextSize)), { replace: !push, state: locationState });
     },
-    [setParams, prefix],
+    [setParams, prefix, locationState],
   );
 
   const setPage = (page: number) => {
-    go(page, urlSize, true);
+    go(page, urlSize, pushPages);
     // The new page starts at the list's top: bring it back into view if the reader scrolled past it.
     requestAnimationFrame(() => {
       const list = listRef.current;

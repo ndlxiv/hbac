@@ -60,13 +60,13 @@ describe('tableRows', () => {
 describe('the query in the address', () => {
   it('round-trips and keeps other parameters', () => {
     const q = { q: 'an', state: 'alumni' as const, role: '2', gen: 'Gen 5', team: '3', sort: 'gen' as const, desc: true };
-    const params = writeQuery(new URLSearchParams('tab=members'), q);
-    expect(params.get('tab')).toBe('members');
+    const params = writeQuery(new URLSearchParams('settings=members'), q);
+    expect(params.get('settings')).toBe('members');
     expect(readQuery(params)).toEqual(q);
   });
 
   it('writes nothing for the defaults, and ignores values it does not know', () => {
-    expect(writeQuery(new URLSearchParams('tab=members'), DEFAULT_QUERY).toString()).toBe('tab=members');
-    expect(readQuery(new URLSearchParams('state=x&sort=y&role=drop&team=drop'))).toEqual(DEFAULT_QUERY);
+    expect(writeQuery(new URLSearchParams('settings=members'), DEFAULT_QUERY).toString()).toBe('settings=members');
+    expect(readQuery(new URLSearchParams('mstate=x&msort=y&mrole=drop&mteam=drop'))).toEqual(DEFAULT_QUERY);
   });
 });

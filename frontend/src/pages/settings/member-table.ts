@@ -83,30 +83,30 @@ export function tableRows(members: readonly Member[], query: TableQuery): Member
 const SORT_KEYS: SortKey[] = ['name', 'newest', 'gen', 'status', 'roles'];
 const STATES: StateFilter[] = ['all', 'active', 'alumni', 'locked'];
 
-/** The table's state from the address (/settings?tab=members&state=alumni&sort=gen&dir=desc). */
+/** The table's state from the address (?settings=members&mstate=alumni&msort=gen&mdir=desc): its keys have a prefix, the dialog lies over a screen with its own. */
 export function readQuery(params: URLSearchParams): TableQuery {
   const pick = <T extends string>(v: string | null, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback);
   return {
-    q: params.get('q') ?? '',
-    state: pick(params.get('state'), STATES, 'all'),
-    role: /^(all|none|\d+)$/.test(params.get('role') ?? '') ? params.get('role')! : 'all',
-    gen: params.get('gen') || 'all',
-    team: /^(all|none|\d+)$/.test(params.get('team') ?? '') ? params.get('team')! : 'all',
-    sort: pick(params.get('sort'), SORT_KEYS, 'name'),
-    desc: params.get('dir') === 'desc',
+    q: params.get('mq') ?? '',
+    state: pick(params.get('mstate'), STATES, 'all'),
+    role: /^(all|none|\d+)$/.test(params.get('mrole') ?? '') ? params.get('mrole')! : 'all',
+    gen: params.get('mgen') || 'all',
+    team: /^(all|none|\d+)$/.test(params.get('mteam') ?? '') ? params.get('mteam')! : 'all',
+    sort: pick(params.get('msort'), SORT_KEYS, 'name'),
+    desc: params.get('mdir') === 'desc',
   };
 }
 
-/** Writes only what differs from the default, onto the other parameters (tab stays). */
+/** Writes only what differs from the default, onto the other parameters (the dialog's stays). */
 export function writeQuery(params: URLSearchParams, query: TableQuery): URLSearchParams {
   const out = new URLSearchParams(params);
   const set = (k: string, v: string, def: string) => (v && v !== def ? out.set(k, v) : out.delete(k));
-  set('q', query.q, '');
-  set('state', query.state, 'all');
-  set('role', query.role, 'all');
-  set('gen', query.gen, 'all');
-  set('team', query.team, 'all');
-  set('sort', query.sort, 'name');
-  set('dir', query.desc ? 'desc' : '', '');
+  set('mq', query.q, '');
+  set('mstate', query.state, 'all');
+  set('mrole', query.role, 'all');
+  set('mgen', query.gen, 'all');
+  set('mteam', query.team, 'all');
+  set('msort', query.sort, 'name');
+  set('mdir', query.desc ? 'desc' : '', '');
   return out;
 }

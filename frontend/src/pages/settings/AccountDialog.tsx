@@ -1,9 +1,10 @@
 import { friendlyError, type Bank } from '@hbac/contract';
-import { Camera, ChevronLeft, ChevronRight, Landmark, Loader2, Lock, SunMoon, UserRound, Users, X, type LucideIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Camera, ChevronLeft, ChevronRight, Globe, Info, Landmark, LayoutGrid, Loader2, Lock, Mail, ShieldCheck, Sheet, SunMoon, UserRound, Users, X, type LucideIcon } from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
 import { Avatar } from '../../components/ui/Avatar';
+import { Spinner } from '../../components/ui/Spinner';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
@@ -13,19 +14,40 @@ import { type AccountDialogState } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { useModal } from '../../hooks/use-modal';
-import { paths } from '../../routes/paths';
 import { useAdoptProfile, useAppData, useSetMyAvatar } from '../../services/queries';
-import { ACCOUNT_SECTIONS, MENU, SETTINGS_PARAM, accountView, withAccountDialog, type AccountSection, type AccountSectionKey } from './account-dialog';
+import { ACCOUNT_SECTIONS, MENU, SETTINGS_PARAM, accountView, withAccountDialog, type AccountSection, type AccountSectionKey, type SettingsEntry } from './account-dialog';
 import { AvatarEditor } from './AvatarEditor';
-import { visibleGroups } from './settings-sections';
+import { SectionHead } from './settings-actions';
+import { visibleGroups, type SettingsKey } from './settings-sections';
 
-const ICONS: Record<AccountSectionKey, LucideIcon> = { profile: UserRound, bank: Landmark, password: Lock, appearance: SunMoon };
+const ICONS: Record<AccountSectionKey | SettingsKey, LucideIcon> = {
+  profile: UserRound,
+  bank: Landmark,
+  password: Lock,
+  appearance: SunMoon,
+  members: Users,
+  teams: LayoutGrid,
+  roles: ShieldCheck,
+  site: Globe,
+  system: Info,
+  email: Mail,
+  google: Sheet,
+  banks: Landmark,
+};
+const iconOf = (key: string) => ICONS[key as AccountSectionKey | SettingsKey];
 const THEME_LABEL: Record<ThemePreference, string> = { light: 'Sáng', dark: 'Tối', system: 'Theo máy' };
 
+// The club's sections and what they load, only when one opens.
+const ClubSection = lazy(() => import('./ClubSection').then((m) => ({ default: m.ClubSection })));
+
+const groupHead = 'px-3 pb-1.5 pt-4 text-xs font-bold uppercase tracking-wider text-slate-500 first:pt-0 dark:text-slate-400';
+
 /**
- * Account settings as a dialog over the screen (Plan BI, after Claude's settings): from lg a
- * column of sections beside the open one, each row its name and a line at the left and its
- * value or field at the right; on a phone the whole screen, the list first, then one section.
+ * Cài đặt, every setting in one dialog over the screen (Plan BI; Plan BY, the user's word, 05/11/2026,
+ * as Claude's settings): the member's own and the club's sections they may open. From lg a column of
+ * sections beside the open one; on a phone the whole screen, the list first, then one section. What a
+ * section does beyond its fields (a member's roles, a new Ban) opens a dialog over it. Unsaved changes
+ * are asked about before they are left behind, since a press beside the dialog is an easy slip.
  */
 export function AccountDialog() {
   const [params] = useSearchParams();
@@ -33,22 +55,43 @@ export function AccountDialog() {
   const navigate = useNavigate();
   const wide = useMediaQuery('(min-width: 1024px)');
   const { can, member, logout } = useAuth();
-  const view = accountView(params.get(SETTINGS_PARAM), wide);
+  const confirm = useConfirm();
+  const groups = visibleGroups(can);
+  const club = groups.flatMap((g) => g.sections);
+  const view = accountView(params.get(SETTINGS_PARAM), wide, club);
+  const clubOpen = club.find((s) => s.key === view?.key) ?? null;
   const depth = (location.state as AccountDialogState | null)?.acct ?? 0;
-  const club = visibleGroups(can).length > 0;
+
+  // What a section adds to the head (its buttons, its own line), and whether it holds unsaved changes.
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const [about, setAbout] = useState<string | null>(null);
+  const dirty = useRef(false);
+  const head = useMemo(() => ({ slot, setAbout, setDirty: (d: boolean) => { dirty.current = d; } }), [slot]);
+  const mayLeave = async () => {
+    if (!dirty.current) return true;
+    const ok = await confirm('Các thay đổi chưa lưu sẽ mất.', { title: 'Rời mục này?', danger: true, confirmText: 'Rời đi' });
+    if (ok) dirty.current = false;
+    return ok;
+  };
 
   // Back past every entry the dialog stands on; a dialog opened from a link goes away in place.
   const close = () => {
-    if (depth > 0) navigate(-depth);
-    else navigate({ search: withAccountDialog(location.search, null) }, { replace: true, state: location.state });
+    void mayLeave().then((ok) => {
+      if (!ok) return;
+      if (depth > 0) navigate(-depth);
+      else navigate({ search: withAccountDialog(location.search, null) }, { replace: true, state: location.state });
+    });
   };
   // A computer swaps sections in place; a phone steps from the list into one, so Back returns to the list.
-  const go = (key: AccountSectionKey | typeof MENU) => {
-    const step = !wide && key !== MENU && view === null;
-    navigate(
-      { search: withAccountDialog(location.search, key) },
-      { replace: !step, state: { ...((location.state as object | null) ?? {}), acct: step ? depth + 1 : depth } },
-    );
+  const go = (key: string) => {
+    void mayLeave().then((ok) => {
+      if (!ok) return;
+      const step = !wide && key !== MENU && view === null;
+      navigate(
+        { search: withAccountDialog(location.search, key) },
+        { replace: !step, state: { ...((location.state as object | null) ?? {}), acct: step ? depth + 1 : depth } },
+      );
+    });
   };
 
   const ref = useModal<HTMLDivElement>(close, view !== undefined);
@@ -65,17 +108,42 @@ export function AccountDialog() {
 
   if (view === undefined || !member) return null;
 
-  const body = view && <SectionBody section={view} />;
-  const clubLink = (cls: string) =>
-    club && (
-      <Link to={paths.settings} className={cls}>
-        <Users size={18} aria-hidden />
-        <span className="flex-1">Cài đặt câu lạc bộ</span>
-        <ChevronRight size={16} aria-hidden />
-      </Link>
-    );
+  const body = view && (
+    clubOpen ? (
+      <SectionHead.Provider value={head}>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-4 lg:px-8 lg:pt-5">
+          <Suspense fallback={<Spinner />}>
+            <ClubSection section={clubOpen.key} />
+          </Suspense>
+        </div>
+      </SectionHead.Provider>
+    ) : (
+      <SectionBody section={view as AccountSection} />
+    )
+  );
+  const line = clubOpen ? about ?? clubOpen.about ?? clubOpen.hint : null;
 
   if (wide) {
+    const navRow = (s: SettingsEntry) => {
+      const Icon = iconOf(s.key);
+      const on = s.key === view?.key;
+      return (
+        <li key={s.key}>
+          <button
+            type="button"
+            onClick={() => go(s.key)}
+            aria-current={on ? 'page' : undefined}
+            className={`flex h-10 w-full items-center gap-3 rounded-[10px] px-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
+              on
+                ? 'bg-brand-100 font-semibold text-brand-800 dark:bg-brand-500/15 dark:text-brand-200'
+                : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-700'
+            }`}
+          >
+            <Icon size={18} aria-hidden className="shrink-0" /> <span className="truncate">{s.label}</span>
+          </button>
+        </li>
+      );
+    };
     return (
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-6">
         <div className="overlay-in absolute inset-0 bg-slate-900/45 dark:bg-navy-950/70" onClick={close} />
@@ -84,44 +152,34 @@ export function AccountDialog() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="account-dialog-title"
-          className="modal-in relative flex h-[min(42.5rem,calc(100dvh-3rem))] w-full max-w-[60rem] overflow-hidden rounded-3xl bg-white shadow-[0_24px_64px_-12px_rgba(15,23,42,0.35)] dark:border dark:border-navy-700 dark:bg-navy-800"
+          className={`modal-in relative flex h-[min(52rem,calc(100dvh-3rem))] w-full overflow-hidden rounded-3xl bg-white shadow-[0_24px_64px_-12px_rgba(15,23,42,0.35)] dark:bg-navy-800 ${groups.length > 0 ? 'max-w-[80rem]' : 'max-w-[60rem]'}`}
           data-testid="account-dialog"
         >
-          <nav aria-label="Mục cài đặt" className="flex w-[15.5rem] shrink-0 flex-col gap-1 border-r border-slate-200 bg-slate-50 px-3 py-6 dark:border-navy-700 dark:bg-navy-900">
+          <nav aria-label="Mục cài đặt" className="flex w-[15.5rem] shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-slate-50 px-3 py-6 dark:border-navy-700 dark:bg-navy-900">
             <h2 id="account-dialog-title" className="mx-3 mb-4 text-xl font-bold text-slate-900 dark:text-white">Cài đặt</h2>
-            {ACCOUNT_SECTIONS.map((s) => {
-              const Icon = ICONS[s.key];
-              const on = s.key === view?.key;
-              return (
-                <button
-                  key={s.key}
-                  type="button"
-                  onClick={() => go(s.key)}
-                  aria-current={on ? 'page' : undefined}
-                  className={`flex h-10 items-center gap-3 rounded-[10px] px-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-                    on
-                      ? 'bg-brand-100 font-semibold text-brand-800 dark:bg-brand-500/15 dark:text-brand-200'
-                      : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-700'
-                  }`}
-                >
-                  <Icon size={18} aria-hidden /> {s.label}
-                </button>
-              );
-            })}
-            <span className="flex-1" />
-            {club && <span className="mx-3 my-2 h-px bg-slate-200 dark:bg-navy-700" />}
-            {clubLink(
-              'flex min-h-10 items-center gap-3 rounded-[10px] px-3 text-[13px] font-medium text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-400 dark:hover:bg-navy-700 dark:focus-visible:ring-brand-400',
-            )}
+            {groups.length > 0 && <p className={groupHead}>Tài khoản</p>}
+            <ul className="space-y-0.5">{ACCOUNT_SECTIONS.map(navRow)}</ul>
+            {groups.map((g) => (
+              <div key={g.label}>
+                <p className={groupHead}>{g.label}</p>
+                <ul className="space-y-0.5">{g.sections.map(navRow)}</ul>
+              </div>
+            ))}
           </nav>
           <section aria-labelledby="account-section-title" className="flex min-w-0 flex-1 flex-col">
-            <div className="flex h-[4.75rem] shrink-0 items-center justify-between border-b border-slate-100 pl-10 pr-5 dark:border-navy-700">
-              <h3 ref={heading} tabIndex={-1} data-autofocus id="account-section-title" className="text-lg font-bold text-slate-900 focus:outline-none dark:text-white">
-                {view?.label}
-              </h3>
-              <button type="button" onClick={close} aria-label="Đóng cài đặt" className={ui.iconButton}>
-                <X size={20} aria-hidden />
-              </button>
+            <div className="flex min-h-[4.75rem] shrink-0 items-center justify-between gap-4 border-b border-slate-100 py-3 pl-8 pr-5 dark:border-navy-700">
+              <div className="min-w-0">
+                <h3 ref={heading} tabIndex={-1} data-autofocus id="account-section-title" className="text-lg font-bold text-slate-900 focus:outline-none dark:text-white">
+                  {view?.label}
+                </h3>
+                {line && <p className="mt-0.5 text-[13px] text-slate-600 dark:text-slate-300">{line}</p>}
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <div ref={setSlot} className="flex flex-wrap items-center justify-end gap-2 empty:hidden" />
+                <button type="button" onClick={close} aria-label="Đóng cài đặt" className={ui.iconButton}>
+                  <X size={20} aria-hidden />
+                </button>
+              </div>
             </div>
             {body}
           </section>
@@ -131,6 +189,23 @@ export function AccountDialog() {
   }
 
   // A phone: the whole screen, the list first, then one section with a way back.
+  const listRow = (s: SettingsEntry) => {
+    const Icon = iconOf(s.key);
+    return (
+      <button
+        key={s.key}
+        type="button"
+        onClick={() => go(s.key)}
+        className="flex min-h-14 w-full items-center gap-3.5 px-4 text-left text-[15px] font-medium text-slate-900 transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none dark:text-slate-100 dark:hover:bg-navy-700 dark:focus-visible:bg-navy-700"
+      >
+        <Icon size={20} aria-hidden className="shrink-0 text-brand-700 dark:text-brand-300" />
+        <span className="flex-1">{s.label}</span>
+        {s.key === 'appearance' && <ThemeNow />}
+        <ChevronRight size={18} aria-hidden className="shrink-0 text-slate-500 dark:text-slate-400" />
+      </button>
+    );
+  };
+  const listBox = 'divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-navy-700 dark:border-navy-700 dark:bg-navy-800';
   return (
     <div
       ref={ref}
@@ -140,19 +215,25 @@ export function AccountDialog() {
       className={`fixed inset-0 z-[100] flex flex-col ${view ? 'bg-white dark:bg-navy-800' : 'bg-slate-50 dark:bg-navy-950'}`}
       data-testid="account-dialog"
     >
-      <div className="flex h-[3.75rem] shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2 dark:border-navy-700 dark:bg-navy-800">
+      <div className="flex h-14 shrink-0 items-center gap-1 border-b border-slate-200 bg-white px-2 dark:border-navy-700 dark:bg-navy-800">
         {view && (
           <button type="button" onClick={() => (depth > 1 ? navigate(-1) : go(MENU))} aria-label="Quay lại danh sách cài đặt" className={ui.iconButton}>
             <ChevronLeft size={22} aria-hidden />
           </button>
         )}
-        <h2 ref={heading} tabIndex={-1} data-autofocus id="account-dialog-title" className={`flex-1 truncate text-[17px] font-bold text-slate-900 focus:outline-none dark:text-white ${view ? '' : 'pl-3'}`}>
+        <h2 ref={heading} tabIndex={-1} data-autofocus id="account-dialog-title" className={`flex-1 truncate text-[17px] font-bold text-slate-900 focus:outline-none dark:text-white ${view ? '' : 'pl-2'}`}>
           {view?.label ?? 'Cài đặt'}
         </h2>
         <button type="button" onClick={close} aria-label="Đóng cài đặt" className={ui.iconButton}>
           <X size={20} aria-hidden />
         </button>
       </div>
+      {clubOpen && (
+        <div className="shrink-0 space-y-2 border-b border-slate-100 px-4 py-2 dark:border-navy-700">
+          {line && <p className="text-[13px] text-slate-600 dark:text-slate-300">{line}</p>}
+          <div ref={setSlot} className="flex flex-wrap items-center gap-2 empty:hidden" />
+        </div>
+      )}
       {view ? (
         body
       ) : (
@@ -164,27 +245,18 @@ export function AccountDialog() {
               <span className="block truncate text-[13px] text-slate-500 dark:text-slate-400">{member.email}</span>
             </span>
           </div>
-          <nav aria-label="Mục cài đặt" className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-navy-700 dark:border-navy-700 dark:bg-navy-800">
-            {ACCOUNT_SECTIONS.map((s) => {
-              const Icon = ICONS[s.key];
-              return (
-                <button
-                  key={s.key}
-                  type="button"
-                  onClick={() => go(s.key)}
-                  className="flex min-h-[60px] w-full items-center gap-3.5 px-4 text-left text-[15px] font-medium text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:text-slate-100 dark:hover:bg-navy-700/50 dark:focus-visible:ring-brand-400"
-                >
-                  <Icon size={20} aria-hidden className="text-brand-700 dark:text-brand-300" />
-                  <span className="flex-1">{s.label}</span>
-                  {s.key === 'appearance' && <ThemeNow />}
-                  <ChevronRight size={18} aria-hidden className="text-slate-500 dark:text-slate-400" />
-                </button>
-              );
-            })}
+          <nav aria-label="Mục cài đặt" className="space-y-5">
+            <section>
+              {groups.length > 0 && <h3 className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Tài khoản</h3>}
+              <div className={listBox}>{ACCOUNT_SECTIONS.map(listRow)}</div>
+            </section>
+            {groups.map((g) => (
+              <section key={g.label}>
+                <h3 className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{g.label}</h3>
+                <div className={listBox}>{g.sections.map(listRow)}</div>
+              </section>
+            ))}
           </nav>
-          {clubLink(
-            'flex min-h-14 items-center gap-3.5 rounded-2xl border border-slate-200 bg-white px-4 text-[15px] font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200 dark:hover:bg-navy-700/50 dark:focus-visible:ring-brand-400',
-          )}
           <button type="button" onClick={logout} className={`${ui.button.dangerSoft} min-h-[52px] w-full rounded-2xl text-[15px]`}>
             Đăng xuất
           </button>
@@ -203,7 +275,7 @@ function SectionBody({ section }: { section: AccountSection }) {
   const { data: appData } = useAppData();
   if (section.key === 'bank') return <BankSection banks={appData?.banks ?? []} />;
   return (
-    <div className="flex-1 overflow-y-auto px-5 pb-8 pt-1 lg:px-10 lg:pt-2">
+    <div className="flex-1 overflow-y-auto px-5 pb-8 pt-1 lg:px-10 lg:pt-2 [&>*]:max-w-3xl">
       {section.key === 'profile' && <ProfileSection />}
       {section.key === 'password' && <PasswordSection />}
       {section.key === 'appearance' && <AppearanceSection />}

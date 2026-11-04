@@ -4,7 +4,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
 import { Avatar } from '../../components/ui/Avatar';
 import { FilterPills } from '../../components/ui/FilterPills';
@@ -105,7 +105,9 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
   // The filters live in the address, so a reload or a shared link keeps them.
   const [params, setParams] = useSearchParams();
   const query = readQuery(params);
-  const setQuery = (patch: Partial<TableQuery>) => setParams((p) => writeQuery(p, { ...readQuery(p), ...patch }), { replace: true });
+  // The dialog keeps its place in the history in the location's state.
+  const { state: locationState } = useLocation();
+  const setQuery = (patch: Partial<TableQuery>) => setParams((p) => writeQuery(p, { ...readQuery(p), ...patch }), { replace: true, state: locationState });
   const rows = useMemo(() => tableRows(members, query), [members, query.q, query.state, query.role, query.gen, query.team, query.sort, query.desc]); // eslint-disable-line react-hooks/exhaustive-deps
   const filtered = query.q !== '' || query.state !== 'all' || query.role !== 'all' || query.gen !== 'all' || query.team !== 'all';
   // How many of the folded filters narrow the list, shown on a phone's Lọc button.
@@ -278,7 +280,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
 
   // Pages as every long list has them (Plan BK): Tự động fits the screen, the page in the address.
   const wideTable = useMediaQuery('(min-width: 1280px)');
-  const paged = usePaged(rows, { id: 'members', rowEstimate: wideTable ? 65 : 92, resetKey: `${query.q}|${query.state}|${query.role}|${query.gen}|${query.team}|${query.sort}|${query.desc}` });
+  const paged = usePaged(rows, { id: 'members', prefix: 'mem', push: false, rowEstimate: wideTable ? 65 : 92, resetKey: `${query.q}|${query.state}|${query.role}|${query.gen}|${query.team}|${query.sort}|${query.desc}` });
   const shown = paged.rows;
   const empty = loading ? 'Đang tải danh sách thành viên…' : members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc';
 

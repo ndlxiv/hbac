@@ -18,15 +18,15 @@ export type Band = 'narrow' | 'mid' | 'wide' | 'huge';
 export const bandOf = (width: number): Band => (width < 1280 ? 'narrow' : width < 1536 ? 'mid' : width < 1920 ? 'wide' : 'huge');
 
 const under = (path: string, root: string) => path === root || path.startsWith(`${root}/`);
-const kindOf = (path: string) => (under(path, '/tasks') ? 'board' : under(path, '/settings') ? 'settings' : 'page');
+const kindOf = (path: string) => (under(path, '/tasks') ? 'board' : 'page');
 
-/** Where a choice applies: the width band, and the kind of page (the board, Cài đặt, any other). */
+/** Where a choice applies: the width band, and the kind of page (the board, any other). */
 export const situationOf = (width: number, path: string) => `${bandOf(width)}:${kindOf(path)}`;
 
 export function autoCollapsed(width: number, path: string): boolean {
   const band = bandOf(width);
   const kind = kindOf(path);
-  return band === 'narrow' || kind === 'settings' || (band !== 'huge' && kind === 'board');
+  return band === 'narrow' || (band !== 'huge' && kind === 'board');
 }
 
 export type Overrides = Record<string, boolean>;

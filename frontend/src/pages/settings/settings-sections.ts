@@ -1,12 +1,10 @@
 import type { Permission } from '@hbac/contract';
 
 /**
- * The club's sections of Cài đặt and how they are grouped (UX audit, 17/10/2026). A member's own
- * account is not here: it is a dialog over any screen (Plan BI, `account-dialog.ts`). Nine
- * sections in one row of tabs read as a wall of words and scrolled sideways on a
- * phone; settings pages are a grouped list instead (GitHub, Polaris, Material's
- * list-detail, iOS Settings): a column of sections beside the open one on a
- * computer, the list itself on a phone, each section opening on its own screen.
+ * The club's sections of Cài đặt and how they are grouped (UX audit, 17/10/2026). They sit under the
+ * member's own in the one dialog (Plan BY, `account-dialog.ts`): a grouped list, as in GitHub, Polaris,
+ * Material's list-detail and iOS Settings; a column of sections beside the open one on a computer,
+ * the list itself on a phone, each section opening on its own screen.
  */
 export type SettingsKey = 'system' | 'email' | 'google' | 'banks' | 'site' | 'members' | 'teams' | 'roles';
 
@@ -55,17 +53,4 @@ export function visibleGroups(can: (p: Permission) => boolean): SettingsGroup[] 
   return SETTINGS_GROUPS
     .map((g) => ({ ...g, sections: g.sections.filter((s) => s.needs.some(can)) }))
     .filter((g) => g.sections.length > 0);
-}
-
-/**
- * Which section is open. A key the member may not open falls back to the first they may.
- * On a phone with more than one section, no key means the list itself (null), so
- * /settings opens on the list and Back from a section returns to it.
- */
-export function openSection(requested: string | null, groups: SettingsGroup[], wide: boolean): SettingsSection | null {
-  const all = groups.flatMap((g) => g.sections);
-  const found = all.find((s) => s.key === requested);
-  if (found) return found;
-  if (!wide && all.length > 1) return null;
-  return all[0] ?? null;
 }

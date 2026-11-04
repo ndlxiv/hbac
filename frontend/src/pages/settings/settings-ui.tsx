@@ -1,4 +1,5 @@
 import { Loader2 } from 'lucide-react';
+import { useSettingsDirty } from './settings-actions';
 import type { ReactNode } from 'react';
 import * as ui from '../../components/ui/styles';
 
@@ -61,6 +62,7 @@ export function SaveBar({
   onReset?: () => void;
   saveLabel?: string;
 }) {
+  useSettingsDirty(dirty);
   return (
     <div className="flex items-center justify-between gap-3 rounded-b-2xl border-t border-slate-200 bg-slate-50 px-4 py-3 sm:px-6 dark:border-navy-700 dark:bg-navy-900/60">
       <span className="text-[13px] text-slate-500 dark:text-slate-400" aria-live="polite">

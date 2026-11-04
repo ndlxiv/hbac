@@ -13,7 +13,7 @@ import { RequireAuth } from './RequireAuth';
 import { UnknownPath } from './UnknownPath';
 
 const {
-  AppLayout, Portal, CreateBill, BillsPage, MemberProfilePage, Approvals, SettingsTab,
+  AppLayout, Portal, CreateBill, BillsPage, MemberProfilePage, Approvals, SettingsRedirect,
   NotificationsPage, Logs, StatsPage, PostsAdmin, PostEditorPage, MailPage, CampaignPage, GenerationsPage, HandoverWizard,
   EventsPage, EventDetailPage, PresentPage, CheckInPage, TasksPage, DocsPage, DocPage, DocEditor,
   LoginScreen, NewsDetailPage, CompetitionPage, JoinPage,
@@ -83,7 +83,7 @@ export const router = createBrowserRouter([
       { path: paths.members.slice(1), element: <Navigate to={paths.dashboard} replace /> },
       { path: paths.memberProfile.slice(1), element: guard(<MemberProfilePage />) },
       { path: paths.approvals.slice(1), element: guard(<Approvals />) },
-      { path: paths.settings.slice(1), element: guard(<SettingsTab />) },
+      { path: paths.settings.slice(1), element: guard(<SettingsRedirect />) },
       { path: paths.notifications.slice(1), element: guard(<NotificationsPage />) },
       { path: paths.tasks.slice(1), element: guard(<RequireMember><TasksPage /></RequireMember>) },
       { path: paths.docs.slice(1), element: guard(<RequireMember><DocsPage /></RequireMember>) },

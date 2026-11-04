@@ -41,7 +41,7 @@ export const paths = {
   campaign: '/mail/:campaignId',
   logs: '/logs',
   notifications: '/notifications',
-  /** Now a tab of Cài đặt (Plan X4); the old address redirects there. */
+  /** Now a section of Cài đặt (Plan X4); the old address redirects there. */
   siteContent: '/site-content',
   siteContentTab: '/settings?tab=site',
   /** The directory is gone (Plan X2): this redirects to Thống kê; profiles stay under it. */
@@ -69,8 +69,6 @@ export interface NavItem {
   label: string;
   /** Routes needing a permission are hidden from the nav AND blocked by the guard. */
   permission?: Permission;
-  /** Shown to holders of any of these; the page itself says what each may open. */
-  anyPermission?: Permission[];
   /** Hidden from alumni (they settle old bills, they do not start new ones). */
   membersOnly?: boolean;
 }
@@ -80,12 +78,6 @@ export interface NavItem {
  * work (tasks, events), money (bills, approvals, figures), people, then the
  * content and administration screens. The "Thêm" sheet on phones follows it.
  */
-/**
- * Who sees Cài đặt in the menu: holders of a permission that opens one of its sections. Written out
- * here so the menu does not pull the sections' table into every page; a test holds it equal to theirs.
- */
-export const SETTINGS_PERMISSIONS: Permission[] = ['members.manage', 'teams.manage', 'roles.manage', 'site.manage', 'settings.manage'];
-
 export const NAV_ITEMS: NavItem[] = [
   { key: 'portal', path: paths.portal, icon: Home, label: 'Cá nhân' },
   { key: 'notifications', path: paths.notifications, icon: Bell, label: 'Thông báo' },
@@ -100,13 +92,13 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'posts', path: paths.posts, icon: FileText, label: 'Bài viết', permission: 'posts.manage' },
   { key: 'mail', path: paths.mail, icon: Mail, label: 'Gửi mail', permission: 'mail.campaigns' },
   { key: 'generations', path: paths.generations, icon: GitBranch, label: 'Gen & bàn giao', permission: 'generations.manage' },
-  // The club's settings only (Plan BI): a member's own account is the dialog in the account menu.
-  { key: 'settings', path: paths.settings, icon: Settings, label: 'Cài đặt', anyPermission: SETTINGS_PERMISSIONS },
+  // Everyone: one dialog holds every setting (Plan BY), the member's own and those the club lets them open. It opens over the screen, so this path only redirects.
+  { key: 'settings', path: paths.settings, icon: Settings, label: 'Cài đặt' },
   { key: 'logs', path: paths.logs, icon: List, label: 'Nhật ký', permission: 'logs.view' },
 ];
 
 export const navFor = (can: (p: Permission) => boolean, isAlumni = false): NavItem[] =>
-  NAV_ITEMS.filter((i) => (!i.permission || can(i.permission)) && (!i.anyPermission || i.anyPermission.some(can)) && !(isAlumni && i.membersOnly));
+  NAV_ITEMS.filter((i) => (!i.permission || can(i.permission)) && !(isAlumni && i.membersOnly));
 
 /**
  * Anchors on the club landing page shown in its header. Hoạt động and Liên hệ

@@ -14,7 +14,9 @@ import { useSidebarState } from './routes/sidebar-state';
 import { useMyProfile, usePendingCounts, usePrefetchTasks } from './services/queries';
 import { prefetchMemberArea } from './routes/lazy-pages';
 import * as ui from './components/ui/styles';
+import { useAccountDialog } from './hooks/use-account-dialog';
 import { useModal } from './hooks/use-modal';
+import { visibleGroups } from './pages/settings/settings-sections';
 import { PageTitleContext } from './components/ui/PageHeader';
 
 /** Account settings, a dialog over any screen while the address holds ?settings= (Plan BI); its own chunk. */
@@ -42,8 +44,7 @@ export function AppLayout() {
   // Screens with their own action bar at the bottom: Tạo bill, and a mail campaign (Plan AW).
   const actionScreen = location.pathname === paths.create || /^\/mail\/\d+$/.test(location.pathname);
   // The task board takes every pixel of a wide screen (Plan AQ 1b); other pages keep a readable width.
-  // Cài đặt too (Plan BJ): its column of sections stays against the sidebar at every width.
-  const fullWidth = location.pathname === paths.tasks || location.pathname === paths.settings;
+  const fullWidth = location.pathname === paths.tasks;
 
   // Narrow or full by screen width and page (routes/sidebar-state.ts); a click wins where it was made.
   const { collapsed, toggle: toggleSidebar } = useSidebarState(location.pathname);
@@ -63,6 +64,7 @@ export function AppLayout() {
   const narrow = collapsed && !peek;
   const [showMore, setShowMore] = useState(false);
   const moreRef = useModal<HTMLDivElement>(() => setShowMore(false), showMore);
+  const settingsDialog = useAccountDialog();
 
   const { data: counts } = usePendingCounts();
   const { data: freshProfile } = useMyProfile();
@@ -146,6 +148,12 @@ export function AppLayout() {
 
   const activeLabel = screenTitle ?? 'HBAC Hub';
 
+  // Cài đặt opens over the screen you are on (Plan BY): the club's first section on a computer, the list on a phone.
+  const settingsOpen = new URLSearchParams(location.search).has('settings');
+  const settingsLink = settingsDialog.link(window.matchMedia('(min-width: 1024px)').matches ? visibleGroups(can)[0]?.sections[0]?.key ?? 'profile' : 'menu');
+  const navTo = (item: NavItem) => (item.key === 'settings' ? settingsLink : { to: item.path });
+  const lit = (item: NavItem, here: boolean) => (item.key === 'settings' ? settingsOpen : (here && !settingsOpen) || litFor(item, location.pathname));
+
   /**
    * Dot on Duyệt: the work waiting on the viewer, as the Cần xử lý tab lists it (Plan BV): shares
    * reported as paid on a khoản they fronted, and for an approver the khoản awaiting approval and
@@ -215,9 +223,9 @@ export function AppLayout() {
                   {items.map((item) => (
                     <li key={item.key}>
                       <NavLink
-                        to={item.path}
+                        {...navTo(item)}
                         {...warm(item.key)}
-                        className={({ isActive: here }) => { const isActive = here || litFor(item, location.pathname); return (
+                        className={({ isActive: here }) => { const isActive = lit(item, here); return (
                           `flex h-10 items-center gap-3 rounded-lg text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 [@media(max-height:800px)]:h-9 [@media(max-height:700px)]:!h-8 ${
                             'px-3'
                           } ${
@@ -227,7 +235,7 @@ export function AppLayout() {
                           }`
                         ); }}
                       >
-                        {({ isActive: here }) => { const isActive = here || litFor(item, location.pathname); return (
+                        {({ isActive: here }) => { const isActive = lit(item, here); return (
                           <>
                             {/* Folded, a dot on the icon; open, the count at the end of the row (canvas, 17/10/2026). */}
                             <NavIcon icon={item.icon} size={18} strokeWidth={isActive ? 2.4 : 2} badge={narrow || item.key === 'approvals' ? badgeFor(item.key) : 0} />
@@ -387,9 +395,10 @@ export function AppLayout() {
               {visibleNav.map((item) => (
                 <NavLink
                   key={item.key}
-                  to={item.path}
+                  {...navTo(item)}
                   {...warm(item.key)}
-                  className={({ isActive: here }) => { const isActive = here || litFor(item, location.pathname); return (
+                  onClick={() => setShowMore(false)}
+                  className={({ isActive: here }) => { const isActive = lit(item, here); return (
                     `flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-center text-xs font-semibold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
                       isActive
                         ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/20 dark:text-white'
