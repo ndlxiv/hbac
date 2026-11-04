@@ -17,6 +17,18 @@ export const STEP_TITLE: Record<BillStep, string> = {
   6: 'Xem lại và tạo',
 };
 
+/**
+ * Where a visit opens (Plan BZ): the kind is already chosen, so it folds into one line with Sửa and the
+ * first thing asked is what was spent. It is the one step with no `?step=` in the address.
+ */
+export const OPENING_STEP: BillStep = 2;
+
+/** The step an address asks for. */
+export const stepInAddress = (raw: string | null): number => Number(raw) || OPENING_STEP;
+
+/** The `?step=` of a step; null for the one a visit opens on. Step 1 has to say so, or it could not be reached. */
+export const addressOfStep = (step: BillStep): string | null => (step === OPENING_STEP ? null : String(step));
+
 export function stepsFor(kind: CreateBillForm['kind']): BillStep[] {
   return kind === 'reimburse' ? [1, 2, 3, 5, 6] : [1, 2, 3, 4, 5, 6];
 }

@@ -15,7 +15,7 @@ import { qk } from '../../services/keys';
 import { Avatar } from '../../components/ui/Avatar';
 import { equalNote, fillRemainder, formatVnd, pickerLists, shares, summary, teamPicks, toAmount, toggleTeam, type SplitMode } from './bill-form';
 import { clearDraft, hasContent, pickDraft, readDraft, readDraftAt, sessionStore, writeDraft } from './bill-draft';
-import { nextStep, prevStep, reachableStep, STEP_TITLE, stepProblem, stepsFor, type BillStep } from './bill-steps';
+import { addressOfStep, nextStep, OPENING_STEP, prevStep, reachableStep, STEP_TITLE, stepInAddress, stepProblem, stepsFor, type BillStep } from './bill-steps';
 import { BillReviewBody } from './BillReview';
 import { PayerPicker } from './PayerPicker';
 import { prepareReceipt, ReceiptPicker } from './Receipts';
@@ -229,14 +229,13 @@ export function CreateBill() {
 
   // --- Steps (every screen, Plan BD) --------------------------------------
   const steps = stepsFor(kind);
-  // A visit opens on what has to be written (Plan BZ): the kind is already chosen and folds into one line with Sửa.
-  const asked = Number(params.get('step')) || 2;
+  const asked = stepInAddress(params.get('step'));
   // Until the members are read, the payer cannot be checked: hold the asked step.
   const loaded = people.length > 0;
   // Before the members arrive, a bill without an amount or a description cannot be past step 2
   // whatever the address says: open there at once rather than further on and then move (CLS).
   const surelyEarly = !form.totalAmount.trim() || !form.description.trim();
-  const guess: BillStep = steps.includes(asked as BillStep) ? (asked as BillStep) : 1;
+  const guess: BillStep = steps.includes(asked as BillStep) ? (asked as BillStep) : OPENING_STEP;
   const step: BillStep = loaded ? reachableStep(asked, form) : surelyEarly && guess > 2 ? 2 : guess;
   const at = steps.indexOf(step);
 
@@ -350,12 +349,13 @@ export function CreateBill() {
     if (!loaded || asked === step) return;
     // The address moved on since this render (a bill just created went back to step 1 while the
     // emptied form still saw the old step): this render's step is stale, leave the address alone.
-    if ((Number(new URLSearchParams(window.location.search).get('step')) || 1) !== asked) return;
+    if (stepInAddress(new URLSearchParams(window.location.search).get('step')) !== asked) return;
     // Said, not done silently: the page asked for opened on an earlier step (UX audit, 17/10/2026).
     if (asked > step) toast.info(`Bước ${at + 1} chưa xong: ${stepProblem(step, form) ?? 'kiểm tra lại thông tin'}`);
     const next = new URLSearchParams(params);
-    if (step === 1) next.delete('step');
-    else next.set('step', String(step));
+    const inAddress = addressOfStep(step);
+    if (inAddress === null) next.delete('step');
+    else next.set('step', inAddress);
     setParams(next, { replace: true });
   }, [loaded, asked, step]);
 
@@ -378,8 +378,9 @@ export function CreateBill() {
 
   const goTo = (s: BillStep) => {
     const next = new URLSearchParams(params);
-    if (s === 1) next.delete('step');
-    else next.set('step', String(s));
+    const inAddress = addressOfStep(s);
+    if (inAddress === null) next.delete('step');
+    else next.set('step', inAddress);
     if (s > step) pushed.current += 1;
     setParams(next, { replace: s < step });
     toTop();
