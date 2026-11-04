@@ -287,19 +287,19 @@ export function AppLayout() {
       </div>
       {/* ===== Main column ===== */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between border-b border-slate-100 bg-white/80 px-4 py-3 backdrop-blur-md dark:border-navy-800 dark:bg-navy-900/95 md:h-16 md:px-8 md:py-0">
+        <header className="sticky top-0 z-20 flex shrink-0 items-center justify-between border-b border-slate-100 bg-white/80 px-4 py-2 backdrop-blur-md dark:border-navy-800 dark:bg-navy-900/95 md:h-16 md:px-8 md:py-0">
           <div className="flex min-w-0 items-center gap-3">
-            <img src="/logo/ava.webp" alt="HBAC" width={36} height={36} decoding="async" className="h-9 w-9 rounded-full md:hidden" />
+            <img src="/logo/ava.webp" alt="HBAC" width={32} height={32} decoding="async" className="h-8 w-8 rounded-full md:hidden" />
             <div className="min-w-0">
               <h1 className="truncate text-lg font-bold tracking-tight text-slate-800 dark:text-slate-100 md:text-xl">
                 {activeLabel}
               </h1>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 md:hidden">HBAC Hub</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <NotificationBell className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
-            <ThemeToggle className="bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
+            {/* A phone keeps the header to what is used daily (Plan BY): the theme is in Cài đặt, Giao diện. */}
+            <ThemeToggle className="hidden bg-slate-100 text-slate-600 hover:bg-slate-200 md:flex dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700" />
             <AccountMenu />
             <button
               onClick={() => setShowMore((v) => !v)}
