@@ -8,6 +8,22 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-11-05: Every setting in one popup, and a phone kept to the list (Plan BY)
+
+- **Cài đặt is one popup over the screen, holding every setting** (the user's word, as Claude's settings,
+  "kết hợp với modal"): the member's own and the club's, Thành viên and Nội dung trang included, a modal over it
+  for what a section does beyond its fields. This replaces the full-page Cài đặt of 18/10/2026, and it is
+  against the guidance read (Nuxeo, Infor: a big table and nested modals belong on a page), said to the user
+  and decided by them; the cost is kept down by a wide popup and never a third layer.
+- Everyone has Cài đặt in the menu, since it is the one place for their own account too.
+- **☰ stays apart from the account picture.** First proposed merged; research on hidden navigation turned it
+  round: screens hidden behind a picture are harder to find.
+- **A phone's short choices are bottom sheets, its filters one button with a chip, "+" what can be created**
+  (sources in Plan BY of implementation-plan.md). NN/g also says the reach argument for sheets is largely wrong,
+  so it is not the reason here: the reasons are the context kept in view, room for a title and larger rows.
+- **Actions used constantly stay on the row** (Check-in hộ): a sheet would slow what is done dozens of times in a row.
+- Not done: Vietnamese names for the log's action codes, swipes and long presses.
+
 ## 2026-11-05: Pages only where a list really grows; a list that fits has no bar (Plan BX)
 
 - The user's report from a phone: a list of one row still showed the rows-per-page choice, and the bar took
