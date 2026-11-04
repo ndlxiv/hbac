@@ -3,6 +3,7 @@ import { BookMarked, BookOpen, ChevronRight, ClipboardList, FileText, Info, Load
 import { updatedAgo } from './doc-time';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { AppliedFilter, FilterButton } from '../../components/ui/PhoneFilter';
 import * as ui from '../../components/ui/styles';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { useAuth } from '../../contexts/auth';
@@ -39,11 +40,19 @@ export function DocsPage() {
   const counts = useMemo(() => countByCategory(docs), [docs]);
   const shown = useMemo(() => filterDocs(docs, category), [docs, category]);
 
+  const categoryFilter = {
+    label: 'Nhóm tài liệu',
+    value: category as DocCategory | 'all',
+    onChange: (k: DocCategory | 'all') => setParams(k === 'all' ? {} : { category: k }, { replace: true }),
+    items: [{ key: 'all' as const, label: 'Tất cả', count: counts.all }, ...DOC_CATEGORIES.map((c) => ({ key: c as DocCategory | 'all', label: DOC_CATEGORY_LABEL[c], count: counts[c] }))] as Array<{ key: DocCategory | 'all'; label: string; count: number }>,
+  };
+
   return (
     <div className={`${ui.page.manage} space-y-4`} data-testid="docs-page">
       {/* The search and the screen's action on one row; the kinds as pills (as drawn, Plan BD). */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1 sm:max-w-[30rem]">
+        <div className="flex flex-1 items-center gap-2 sm:max-w-[30rem]">
+        <div className="relative min-w-0 flex-1">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
           <input
             type="text"
@@ -64,19 +73,18 @@ export function DocsPage() {
             )
           )}
         </div>
+        <FilterButton allKey={'all' as const} {...categoryFilter} />
+        </div>
+        {/* On a phone the bar's "+" writes one (Plan BY). */}
         {can('docs.manage') && (
-          <Link to="/docs/new" className={`${ui.button.primary} sm:ml-auto`}>
+          <Link to="/docs/new" className={`${ui.button.primary} hidden sm:ml-auto md:inline-flex`}>
             <Plus size={16} /> Tài liệu mới
           </Link>
         )}
       </div>
 
-      <FilterPills
-        label="Nhóm tài liệu"
-        value={category}
-        onChange={(k) => setParams(k === 'all' ? {} : { category: k }, { replace: true })}
-        items={[{ key: 'all' as const, label: 'Tất cả', count: counts.all }, ...DOC_CATEGORIES.map((c) => ({ key: c, label: DOC_CATEGORY_LABEL[c], count: counts[c] }))]}
-      />
+      <FilterPills className="hidden sm:flex" {...categoryFilter} />
+      <AppliedFilter allKey={'all' as const} items={categoryFilter.items} value={categoryFilter.value} onChange={categoryFilter.onChange} />
 
       {isPending ? (
         <Spinner />

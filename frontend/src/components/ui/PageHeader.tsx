@@ -9,12 +9,13 @@ export const PageTitleContext = createContext<string | null>(null);
  * and the screen's main actions on the right (below the title on a phone, full
  * width), the same on every screen.
  */
-export function PageHeader({ icon: Icon, title, description, actions, children }: {
+export function PageHeader({ icon: Icon, title, description, actions, children, className = '' }: {
   icon?: LucideIcon;
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
+  className?: string;
 }) {
   // The shell's header already says this screen's name as the page's h1; saying it
   // again right under it cost a phone 60 px and gave the page two headings for one thing.
@@ -22,7 +23,7 @@ export function PageHeader({ icon: Icon, title, description, actions, children }
   const repeated = typeof title === 'string' && title === shell;
   if (repeated && !description && !children && !actions) return null;
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+    <header className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-3 ${className}`}>
       <div className="min-w-0 flex-1">
         {!repeated && (
           <h2 className="flex min-w-0 items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-100">
@@ -30,7 +31,8 @@ export function PageHeader({ icon: Icon, title, description, actions, children }
             <span className="min-w-0 break-words">{title}</span>
           </h2>
         )}
-        {description && <p className={`${repeated ? '' : 'mt-0.5 '}text-sm text-slate-500 dark:text-slate-400`}>{description}</p>}
+        {/* A phone's height goes to the list (Plan BY): the line is for those with room. */}
+        {description && <p className={`${repeated ? '' : 'mt-0.5 '}hidden text-sm text-slate-500 sm:block dark:text-slate-400`}>{description}</p>}
         {children}
       </div>
       {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none">{actions}</div>}

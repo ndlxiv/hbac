@@ -1,0 +1,33 @@
+import type { Permission } from '@hbac/contract';
+import { BookMarked, CalendarPlus, CircleDollarSign, FileText, Mail, Megaphone, type LucideIcon } from 'lucide-react';
+import { paths } from './paths';
+
+export interface CreateEntry {
+  key: string;
+  label: string;
+  /** Where it starts: a form's own page, or a screen that opens its form on `new` or `compose`. */
+  to: string;
+  icon: LucideIcon;
+  /** The screen it belongs to. */
+  home: string;
+  permission?: Permission;
+}
+
+const ENTRIES: CreateEntry[] = [
+  { key: 'bill', label: 'Khoản thu chi', to: paths.create, icon: CircleDollarSign, home: paths.bills },
+  { key: 'event', label: 'Sự kiện', to: `${paths.events}?new=1`, icon: CalendarPlus, home: paths.events, permission: 'events.manage' },
+  { key: 'post', label: 'Bài viết', to: paths.postNew, icon: FileText, home: paths.posts, permission: 'posts.manage' },
+  { key: 'campaign', label: 'Đợt gửi mail', to: `${paths.mail}?new=1`, icon: Mail, home: paths.mail, permission: 'mail.campaigns' },
+  { key: 'doc', label: 'Tài liệu', to: paths.docNew, icon: BookMarked, home: paths.docs, permission: 'docs.manage' },
+  { key: 'announcement', label: 'Thông báo', to: `${paths.notifications}?tab=sent&compose=1`, icon: Megaphone, home: paths.notifications, permission: 'notifications.send' },
+];
+
+/**
+ * What the phone bar's "+" offers (Plan BY): only what this member may create, with what belongs to
+ * the screen they stand on first. One entry means no choice: the button goes straight there.
+ */
+export function createEntries(can: (p: Permission) => boolean, pathname: string): CreateEntry[] {
+  const mine = ENTRIES.filter((e) => !e.permission || can(e.permission));
+  const here = mine.filter((e) => pathname === e.home || pathname.startsWith(`${e.home}/`));
+  return [...here, ...mine.filter((e) => !here.includes(e))];
+}

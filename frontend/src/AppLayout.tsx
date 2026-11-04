@@ -4,11 +4,13 @@ import { legacyPath } from '@hbac/contract';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AppSkeleton } from './components/AppSkeleton';
+import { afterSheetClosed, BottomSheet, sheetRow } from './components/ui/BottomSheet';
 import { LiveChannel } from './contexts/live';
 import { NavIcon } from './components/ui/NavIcon';
 import { ThemeToggle } from './components/ui/ThemeToggle';
 import { useAuth } from './contexts/auth';
 import { NotificationBell } from './pages/notifications/NotificationBell';
+import { createEntries } from './routes/create-menu';
 import { navFor, paths, type NavItem } from './routes/paths';
 import { useSidebarState } from './routes/sidebar-state';
 import { useMyProfile, usePendingCounts, usePrefetchTasks } from './services/queries';
@@ -65,6 +67,7 @@ export function AppLayout() {
   const [showMore, setShowMore] = useState(false);
   const moreRef = useModal<HTMLDivElement>(() => setShowMore(false), showMore);
   const settingsDialog = useAccountDialog();
+  const [showCreate, setShowCreate] = useState(false);
 
   const { data: counts } = usePendingCounts();
   const { data: freshProfile } = useMyProfile();
@@ -142,8 +145,10 @@ export function AppLayout() {
   // Phones: every screen is in the ☰ menu at the top; the bottom bar keeps four
   // frequent ones, two each side of "+" (Tạo bill) so the button sits in the middle.
   const barSides = BAR_ORDER.flatMap((k) => visibleNav.filter((i) => i.key === k)).slice(0, 4);
-  // The middle "+" opens the form at once (Plan BT); the menu's Thu/Chi is the list. A former member has no form.
-  const createItem: NavItem | undefined = auth.isAlumni ? undefined : { key: 'create', path: paths.create, icon: Plus, label: 'Thu/Chi' };
+  // The middle "+" (Plan BY): what this member may create, in a sheet, the screen's own first; with only
+  // a khoản to create it opens the form at once (Plan BT). The menu's Thu/Chi is the list. A former member has no form.
+  const creatable = createEntries(can, location.pathname);
+  const createItem: NavItem | undefined = auth.isAlumni ? undefined : { key: 'create', path: paths.create, icon: Plus, label: 'Tạo' };
   const mobileBar = createItem ? [...barSides.slice(0, 2), createItem, ...barSides.slice(2)] : barSides;
 
   const activeLabel = screenTitle ?? 'HBAC Hub';
@@ -336,7 +341,22 @@ export function AppLayout() {
       <nav className={`fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur dark:border-navy-700 dark:bg-navy-900/95 md:hidden ${actionScreen ? 'hidden' : ''}`}>
         <div className="relative flex h-16 items-stretch justify-around px-2">
           {mobileBar.map((item) =>
-            item.key === 'create' ? (
+            item.key === 'create' && creatable.length > 1 ? (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setShowCreate(true)}
+                aria-haspopup="dialog"
+                aria-label="Tạo mới"
+                data-testid="create-open"
+                className="group flex flex-1 flex-col items-center justify-end gap-1 pb-1.5 text-slate-600 focus-visible:outline-none dark:text-slate-400"
+              >
+                <span className="-mt-8 flex h-14 w-14 items-center justify-center rounded-full bg-brand-700 shadow-lg shadow-brand-300 transition-transform group-active:scale-90 group-focus-visible:ring-2 group-focus-visible:ring-brand-600 group-focus-visible:ring-offset-2 dark:shadow-brand-900">
+                  <Plus size={28} color="white" strokeWidth={3} aria-hidden />
+                </span>
+                <span className="text-xs font-semibold">{item.label}</span>
+              </button>
+            ) : item.key === 'create' ? (
               // The middle button says what it does in words too, like the four around it (UX audit, 17/10/2026).
               <NavLink
                 key={item.key}
@@ -380,6 +400,25 @@ export function AppLayout() {
           )}
         </div>
       </nav>
+
+      {showCreate && (
+        <BottomSheet title="Tạo mới" onClose={() => setShowCreate(false)}>
+          {creatable.map((e) => (
+            <button
+              key={e.key}
+              type="button"
+              onClick={() => {
+                afterSheetClosed(() => navigate(e.to));
+                setShowCreate(false);
+              }}
+              className={sheetRow()}
+            >
+              <e.icon size={20} aria-hidden className="shrink-0 text-brand-700 dark:text-brand-300" />
+              {e.label}
+            </button>
+          ))}
+        </BottomSheet>
+      )}
 
       {/* Phones: the whole menu, dropped from the ☰ button in the header. */}
       {showMore && (

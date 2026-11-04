@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { PageBar } from '../../components/ui/PageBar';
+import { AppliedFilter, FilterButton } from '../../components/ui/PhoneFilter';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
@@ -108,16 +109,24 @@ export function BillsPage() {
   }
 
   const rows = withMonthHeaders(paged.rows);
+  const stageFilter = {
+    label: 'Lọc theo trạng thái',
+    value: stage,
+    onChange: (k: typeof stage) => setFilter('stage', k),
+    items: STAGE_FILTERS.map((f) => ({ key: f.key, label: f.label, short: f.short, count: counts[f.key] })),
+  };
   const filtered = stage !== 'all' || q.trim() !== '';
 
   return (
     <div className={`${ui.page.manage} ${ui.stack}`} data-testid="bills-page">
+      {/* On a phone the tab says the same, and the bar's "+" starts a khoản: the list stands first (Plan BY). */}
       <PageHeader
+        className={scope === 'mine' ? 'hidden md:flex' : ''}
         title="Khoản của tôi"
         description={scope === 'club' ? 'Các khoản có người báo đã thanh toán, đang chờ người ứng xác nhận. Chỉ để xem.' : 'Mọi khoản bạn đã tạo hoặc ứng tiền, ở mọi trạng thái.'}
         actions={
           !isAlumni && (
-            <Link to={paths.create} className={ui.button.primary} data-testid="bills-new">
+            <Link to={paths.create} className={`${ui.button.primary} hidden md:inline-flex`} data-testid="bills-new">
               <Plus size={16} aria-hidden /> Tạo khoản
             </Link>
           )
@@ -171,19 +180,16 @@ export function BillsPage() {
             />
           ) : (
           <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
-            <FilterPills
-              label="Lọc theo trạng thái"
-              value={stage}
-              onChange={(k) => setFilter('stage', k)}
-              items={STAGE_FILTERS.map((f) => ({ key: f.key, label: f.label, short: f.short, count: counts[f.key] }))}
-            />
+            <FilterPills className="hidden sm:flex" {...stageFilter} />
             <div className="flex items-center gap-2 lg:ml-auto">
               <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">
                 <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                 <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm theo tên, số khoản…" aria-label="Tìm trong các khoản của tôi" className={`${ui.field} pl-9`} />
               </div>
+              <FilterButton allKey={'all' as const} {...stageFilter} />
               {remindIds.length > 0 && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều khoản để nhắc người chưa trả" />}
             </div>
+            <AppliedFilter allKey={'all' as const} items={stageFilter.items} value={stageFilter.value} onChange={stageFilter.onChange} />
           </div>
           )}
 

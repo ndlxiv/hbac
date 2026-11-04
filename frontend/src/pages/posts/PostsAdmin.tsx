@@ -15,6 +15,7 @@ import { MoreMenu } from '../../components/ui/MoreMenu';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
 import { SelectToggle } from '../../components/ui/SelectToggle';
+import { AppliedFilter, FilterButton } from '../../components/ui/PhoneFilter';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Tabs } from '../../components/ui/Tabs';
 import { POST_CATEGORIES, POST_STATES, categoryParam, filterPosts, postCounts, postState, readPostFilters, shortDate, type PostState } from './posts-list';
@@ -128,6 +129,13 @@ export function PostsAdmin() {
     if (await job(chosen)) selection.exit();
   };
 
+  const stateFilter = {
+    label: 'Lọc theo trạng thái',
+    value: state,
+    onChange: (k: typeof state) => setFilter('status', k),
+    items: (['all', ...POST_STATES] as const).map((k) => ({ key: k, label: k === 'all' ? 'Mọi trạng thái' : STATE_LABEL[k], short: k === 'all' ? 'Tất cả' : undefined, count: isPending ? undefined : counts.byState[k] })),
+  };
+
   return (
     <div className={`${ui.page.manage} ${ui.stack}`} data-testid="posts-admin">
       <PageHeader
@@ -139,7 +147,8 @@ export function PostsAdmin() {
             <button type="button" onClick={() => setShowLibrary(true)} className={ui.button.secondary}>
               <Images size={16} /> Thư viện ảnh
             </button>
-            <button type="button" onClick={() => navigate(paths.postNew)} className={ui.button.primary}>
+            {/* On a phone the bar's "+" writes one (Plan BY). */}
+            <button type="button" onClick={() => navigate(paths.postNew)} className={`${ui.button.primary} hidden md:inline-flex`}>
               <Pencil size={16} aria-hidden /> Viết bài mới
             </button>
           </>
@@ -169,22 +178,21 @@ export function PostsAdmin() {
         </div>
       ) : list.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-navy-700">
-          Chưa có bài viết nào. Bấm &quot;Viết bài mới&quot; để bắt đầu.
+          Chưa có bài viết nào.
         </p>
       ) : shown.length === 0 ? (
         <div className={`${ui.card} !p-0 overflow-hidden`}>
           {/* The state pills and the search in the list's head (as drawn, Plan BD). */}
           <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
-            <FilterPills
-              label="Lọc theo trạng thái"
-              value={state}
-              onChange={(k) => setFilter('status', k)}
-              items={(['all', ...POST_STATES] as const).map((k) => ({ key: k, label: k === 'all' ? 'Mọi trạng thái' : STATE_LABEL[k], short: k === 'all' ? 'Tất cả' : undefined, count: isPending ? undefined : counts.byState[k] }))}
-            />
-            <div className="relative lg:ml-auto lg:w-72">
-              <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-              <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm tiêu đề, đường dẫn, tác giả" aria-label="Tìm bài viết" className={`${ui.field} pl-9`} />
+            <FilterPills className="hidden sm:flex" {...stateFilter} />
+            <div className="flex items-center gap-2 lg:ml-auto">
+              <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">
+                <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+                <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm tiêu đề, đường dẫn, tác giả" aria-label="Tìm bài viết" className={`${ui.field} pl-9`} />
+              </div>
+              <FilterButton allKey={'all' as const} {...stateFilter} />
             </div>
+            <AppliedFilter allKey={'all' as const} items={stateFilter.items} value={stateFilter.value} onChange={stateFilter.onChange} />
           </div>
           <div className="flex flex-col items-center gap-3 py-10 text-center">
             <p className="text-sm text-slate-500 dark:text-slate-400">Không có bài nào khớp.</p>
@@ -215,19 +223,16 @@ export function PostsAdmin() {
             />
           ) : (
           <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
-            <FilterPills
-              label="Lọc theo trạng thái"
-              value={state}
-              onChange={(k) => setFilter('status', k)}
-              items={(['all', ...POST_STATES] as const).map((k) => ({ key: k, label: k === 'all' ? 'Mọi trạng thái' : STATE_LABEL[k], short: k === 'all' ? 'Tất cả' : undefined, count: isPending ? undefined : counts.byState[k] }))}
-            />
+            <FilterPills className="hidden sm:flex" {...stateFilter} />
             <div className="flex items-center gap-2 lg:ml-auto">
               <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">
                 <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                 <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm tiêu đề, đường dẫn, tác giả" aria-label="Tìm bài viết" className={`${ui.field} pl-9`} />
               </div>
+              <FilterButton allKey={'all' as const} {...stateFilter} />
               <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều bài để xử lý cùng lúc" />
             </div>
+            <AppliedFilter allKey={'all' as const} items={stateFilter.items} value={stateFilter.value} onChange={stateFilter.onChange} />
           </div>
           )}
           {/* The first row carries an unseen top line like the others, so a page's height is rows times the first row's (Plan BK). */}

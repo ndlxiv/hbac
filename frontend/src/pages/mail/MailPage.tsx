@@ -15,6 +15,7 @@ import { useAppData } from '../../services/queries';
 import { FormsPanel } from './FormsPanel';
 import { TemplatesPanel } from './TemplatesPanel';
 import { MailThumb } from './MailBodyHtml';
+import { AppliedFilter, FilterButton } from '../../components/ui/PhoneFilter';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
@@ -228,6 +229,18 @@ export function MailPage() {
   const all = data ?? [];
   const counts = statusCounts(all);
   const shown = filterCampaigns(all, filter, q);
+  const statusFilter = {
+    label: 'Lọc theo trạng thái',
+    value: filter,
+    onChange: setFilter,
+    items: (['all', 'sending', 'paused', 'done', 'draft'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : STATUS_LABEL[k], count: counts[k] })),
+  };
+  // The phone bar's "+" comes here with ?new=1 (Plan BY): the dialog opens, and the key goes, so Back does not reopen it.
+  useEffect(() => {
+    if (!params.has('new')) return;
+    setCreating(true);
+    setParams((p) => { const next = new URLSearchParams(p); next.delete('new'); return next; }, { replace: true });
+  }, [params, setParams]);
   // Pages (Plan BK): a row is one line from md, the progress under the name below it.
   const wide = useMediaQuery('(min-width: 768px)');
   const paged = usePaged(shown, { id: 'campaigns', prefix: 'camp', rowEstimate: wide ? 85 : 122, resetKey: `${filter}|${q}` });
@@ -262,7 +275,8 @@ export function MailPage() {
           ]}
         />
         {tab === 'campaigns' && (
-          <button type="button" onClick={() => setCreating(true)} className={ui.button.primary}>
+          // On a phone the bar's "+" starts one (Plan BY).
+          <button type="button" onClick={() => setCreating(true)} className={`${ui.button.primary} hidden md:inline-flex`}>
             <Plus size={16} /> Tạo đợt gửi
           </button>
         )}
@@ -271,8 +285,9 @@ export function MailPage() {
       {tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
         <div className="space-y-4">
           {/* The day's budget, shared by every mail the queue sends (as drawn, Plan BF). */}
+          {/* On a phone only once it matters (Plan BY): it pushed the list three rows down every day. */}
           {budget.data && (
-            <p className="flex items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
+            <p className={`${budget.data.sent24h >= budget.data.budget * 0.8 ? 'flex' : 'hidden sm:flex'} items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200`}>
               <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
               <span>Hôm nay đã gửi {budget.data.sent24h} trên {budget.data.budget} mail của hạn mức ngày. Đợt gửi vượt hạn mức tự tạm dừng và gửi tiếp khi có chỗ.</span>
             </p>
@@ -301,19 +316,16 @@ export function MailPage() {
             )}
             {all.length > 0 && !selection.active && (
               <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
-                <FilterPills
-                  label="Lọc theo trạng thái"
-                  value={filter}
-                  onChange={setFilter}
-                  items={(['all', 'sending', 'paused', 'done', 'draft'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : STATUS_LABEL[k], count: counts[k] }))}
-                />
+                <FilterPills className="hidden sm:flex" {...statusFilter} />
                 <div className="flex items-center gap-2 lg:ml-auto">
                   <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">
                     <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                     <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm đợt gửi" aria-label="Tìm đợt gửi" className={`${ui.field} pl-9`} />
                   </div>
+                  <FilterButton allKey={'all' as const} {...statusFilter} />
                   {choosable.length > 0 && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều đợt gửi để tạm dừng hoặc gửi tiếp" />}
                 </div>
+                <AppliedFilter allKey={'all' as const} items={statusFilter.items} value={statusFilter.value} onChange={statusFilter.onChange} />
               </div>
             )}
             {isPending ? (

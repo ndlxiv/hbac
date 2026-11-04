@@ -6,6 +6,7 @@ import { FilterPills } from '../../components/ui/FilterPills';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
 import { SelectToggle } from '../../components/ui/SelectToggle';
+import { AppliedFilter, FilterButton } from '../../components/ui/PhoneFilter';
 import * as ui from '../../components/ui/styles';
 import { Tabs, type TabItem } from '../../components/ui/Tabs';
 import { useSelection } from '../../hooks/use-selection';
@@ -111,6 +112,15 @@ export function Approvals() {
   const firstKind = choosable[0] ? bulkKind(choosable[0]) : null;
   const sameKindIds = choosable.filter((r) => bulkKind(r) === (lock ?? firstKind)).map((r) => r.billId);
   const chosen = rows.filter((r) => selection.has(r.billId));
+  const doneFilter = {
+    label: 'Lọc theo việc đã làm',
+    value: chip ?? ('all' as ApprovalDone | 'all'),
+    onChange: (k: ApprovalDone | 'all') => setParam('chip', k === 'all' ? '' : k),
+    items: [
+      { key: 'all' as ApprovalDone | 'all', label: 'Tất cả', ...(list.data ? { count: Object.values(counts).reduce((t, n) => t + (n ?? 0), 0) } : {}) },
+      ...DONE_CHIPS.map((c) => ({ key: c.key as ApprovalDone | 'all', label: c.label, ...(c.short ? { short: c.short } : {}), ...(list.data ? { count: counts[c.key] ?? 0 } : {}) })),
+    ],
+  };
   const runChosen = async (job: (picked: MyApprovalRow[]) => Promise<boolean>) => {
     if (await job(chosen)) selection.exit();
   };
@@ -144,24 +154,16 @@ export function Approvals() {
           />
         ) : (
         <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
-          {tab === 'done' && (
-            <FilterPills
-              label="Lọc theo việc đã làm"
-              value={chip ?? ('all' as ApprovalDone | 'all')}
-              onChange={(k) => setParam('chip', k === 'all' ? '' : k)}
-              items={[
-                { key: 'all' as ApprovalDone | 'all', label: 'Tất cả', ...(list.data ? { count: Object.values(counts).reduce((t, n) => t + (n ?? 0), 0) } : {}) },
-                ...DONE_CHIPS.map((c) => ({ key: c.key as ApprovalDone | 'all', label: c.label, ...(c.short ? { short: c.short } : {}), ...(list.data ? { count: counts[c.key] ?? 0 } : {}) })),
-              ]}
-            />
-          )}
+          {tab === 'done' && <FilterPills className="hidden sm:flex" {...doneFilter} />}
           <div className="flex items-center gap-2 lg:ml-auto">
             <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">
               <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
               <input value={q} onChange={(e) => setParam('q', e.target.value)} placeholder="Tìm theo tên, số khoản…" aria-label={tab === 'todo' ? 'Tìm trong các khoản cần xử lý' : 'Tìm trong các khoản đã xử lý'} className={`${ui.field} pl-9`} />
             </div>
+            {tab === 'done' && <FilterButton allKey={'all' as const} {...doneFilter} />}
             {tab === 'todo' && choosable.length > 0 && <SelectToggle quiet active={false} onEnter={selection.enter} onExit={selection.exit} label="Chọn nhiều khoản để xử lý cùng lúc" />}
           </div>
+          {tab === 'done' && <AppliedFilter allKey={'all' as const} items={doneFilter.items} value={doneFilter.value} onChange={doneFilter.onChange} />}
         </div>
         )}
 

@@ -1,6 +1,6 @@
 import { EVENT_KIND_LABEL, vnNowString } from '@hbac/contract';
 import { ChevronRight, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Tabs } from '../../components/ui/Tabs';
 import { PageBar } from '../../components/ui/PageBar';
@@ -21,6 +21,12 @@ export function EventsPage() {
   const [creating, setCreating] = useState(false);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  // The phone bar's "+" comes here with ?new=1 (Plan BY): the form opens, and the key goes, so Back does not reopen it.
+  useEffect(() => {
+    if (!params.has('new')) return;
+    setCreating(true);
+    setParams((p) => { const next = new URLSearchParams(p); next.delete('new'); return next; }, { replace: true });
+  }, [params, setParams]);
   const show = (['all', 'upcoming', 'past'] as const).find((k) => k === params.get('show')) ?? 'all';
   const now = vnNowString();
   const all = events ?? [];
@@ -42,7 +48,8 @@ export function EventsPage() {
             { key: 'past', label: 'Đã qua', count: count('past') },
           ]}
         />
-        <button type="button" onClick={() => setCreating(true)} className={ui.button.primary}>
+        {/* On a phone the bar's "+" starts one (Plan BY). */}
+        <button type="button" onClick={() => setCreating(true)} className={`${ui.button.primary} hidden md:inline-flex`}>
           <Plus size={16} aria-hidden /> Tạo sự kiện
         </button>
       </div>
@@ -89,7 +96,7 @@ export function EventsPage() {
               </div>
               <span className="shrink-0 text-right">
                 <span className="block text-xl font-extrabold tabular-nums text-slate-800 dark:text-white">
-                  {e.checkedInCount}<span className="text-sm font-medium text-slate-500 dark:text-slate-400">/{e.invitedCount}</span>
+                  {e.checkedInCount}{e.invitedCount > 0 && <span className="text-sm font-medium text-slate-500 dark:text-slate-400">/{e.invitedCount}</span>}
                 </span>
                 <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">đã check-in</span>
               </span>
