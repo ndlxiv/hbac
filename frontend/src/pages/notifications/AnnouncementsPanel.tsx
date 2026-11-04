@@ -14,8 +14,6 @@ import { AudiencePicker, audienceProblem, audienceSummary } from '../../componen
 import { EmailProgressDialog } from './EmailProgressDialog';
 import { ReceiptsDialog } from './ReceiptsDialog';
 import * as ui from '../../components/ui/styles';
-import { PageBar } from '../../components/ui/PageBar';
-import { usePaged } from '../../hooks/use-paged';
 
 const INPUT = ui.field;
 
@@ -32,8 +30,6 @@ export function AnnouncementsPanel() {
   const del = useDeleteAnnouncement();
   const { data: sent, isPending } = useAnnouncements();
   const members = useAppData().data?.members ?? [];
-  // What was sent, a page at a time (Plan BK); its own keys (sentPage) beside the screen's ?tab=.
-  const paged = usePaged(sent ?? [], { id: 'announcements', prefix: 'sent', rowEstimate: 118 });
 
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -144,13 +140,12 @@ export function AnnouncementsPanel() {
         {!isPending && (sent?.length ?? 0) === 0 && (
           <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">Chưa gửi thông báo nào</p>
         )}
-        {/* The first row carries an unseen top line like the others, so a page's height is rows times the first row's (Plan BK). */}
-        <div ref={paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} className="divide-y divide-slate-100 dark:divide-navy-700">
-        {paged.rows.map((a) => (
+        <div className="divide-y divide-slate-100 dark:divide-navy-700">
+        {(sent ?? []).map((a) => (
           <div
             key={a.id}
             data-testid="announcement"
-            className="flex items-start gap-4 px-5 py-4 first:border-t first:border-t-transparent"
+            className="flex items-start gap-4 px-5 py-4"
           >
             <div className="min-w-0 flex-1">
               <p className="font-bold text-slate-800 dark:text-slate-100">{a.title}</p>
@@ -201,7 +196,6 @@ export function AnnouncementsPanel() {
           </div>
         ))}
         </div>
-        <PageBar paged={paged} noun="thông báo" />
       </section>
       {emailing && <EmailProgressDialog announcement={emailing} onClose={() => setEmailing(null)} />}
       {receiptsOf && <ReceiptsDialog announcement={receiptsOf} onClose={() => setReceiptsOf(null)} />}

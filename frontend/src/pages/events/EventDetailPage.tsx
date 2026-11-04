@@ -19,8 +19,6 @@ import { FilterPills } from '../../components/ui/FilterPills';
 import { StatCard } from '../../components/ui/StatCard';
 import { Spinner } from '../../components/ui/Spinner';
 import { MoreMenu } from '../../components/ui/MoreMenu';
-import { PageBar } from '../../components/ui/PageBar';
-import { usePaged } from '../../hooks/use-paged';
 
 const EMPTY: Record<Filter, string> = {
   all: 'Sự kiện chưa có ai được mời',
@@ -83,9 +81,6 @@ export function EventDetailPage() {
     const needle = fold(q.trim());
     return (data?.rows ?? []).filter((r) => (filter === 'all' || r.status === filter) && (!needle || fold(r.fullName).includes(needle)));
   }, [data, filter, q]);
-  // Pages (Plan BK). The page lives in the address, so a check-in read by the poll or pushed live
-  // changes the rows, never which page the reader is on; a new filter or search starts at page 1.
-  const paged = usePaged(rows, { id: 'attendance', rowEstimate: 57, resetKey: `${filter}|${q.trim()}` });
 
   if (isPending) return <Spinner area="page" />;
   if (isError || !data) return <p className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">Không tìm thấy sự kiện.</p>;
@@ -203,10 +198,9 @@ export function EventDetailPage() {
         </div>
 
         {rows.length === 0 && <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">{q.trim() ? 'Không ai khớp tên này' : EMPTY[filter]}</p>}
-        {/* The first row carries an unseen top line like the others, so a page's height is rows times the first row's (Plan BK). */}
-        <ul ref={paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} className="divide-y divide-slate-100 dark:divide-navy-700/60">
-          {paged.rows.map((r) => (
-            <li key={r.memberId} data-testid="attendance-row" data-status={r.status} className="flex items-center gap-3 py-2.5 first:border-t first:border-t-transparent">
+        <ul className="divide-y divide-slate-100 dark:divide-navy-700/60">
+          {rows.map((r) => (
+            <li key={r.memberId} data-testid="attendance-row" data-status={r.status} className="flex items-center gap-3 py-2.5">
               <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-9 w-9 text-sm" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{r.fullName}</p>
@@ -234,7 +228,6 @@ export function EventDetailPage() {
             </li>
           ))}
         </ul>
-        <PageBar paged={paged} noun="người" className="-mx-4 -mb-4 sm:-mx-5 sm:-mb-5" />
       </div>
 
       {editing && <EventEditor event={e} onClose={() => setEditing(false)} />}
