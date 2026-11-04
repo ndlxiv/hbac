@@ -8,6 +8,15 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-11-05: Paying from a phone opens the bank's app; no public privacy page for now (Plan BZ)
+
+- A phone cannot scan its own screen, so the transfer dialog opens the bank's app through VietQR's deeplink, saves
+  the QR as a PNG and offers each detail to copy. The app list is written in the code (`lib/bank-apps.ts`), not read
+  at run time: no new address in the CSP and nothing to fail while paying; autofill support grows, so read it again now and then.
+- The user's word: the system is internal and not public, so a public privacy page and onboarding wait. What was
+  found stays known: member bank details go to `img.vietqr.io` to draw each QR, and there is no notice or consent.
+- Not changed: the board stays the default on Công việc. The analysis proposed the list, but a phone's board is already one column at a time.
+
 ## 2026-11-05: Every setting in one popup, and a phone kept to the list (Plan BY)
 
 - **Cài đặt is one popup over the screen, holding every setting** (the user's word, as Claude's settings,

@@ -52,6 +52,7 @@ nothing on the 39 member screens afterwards.
 - **A short choice on a phone is a `BottomSheet`** (Plan BY, after NN/g): a title, a visible Đóng, Back closes it, never one over another, and what a choice does goes through `afterSheetClosed`. Nothing long: that is a screen.
 - **A list's filter on a phone is `FilterButton` and `AppliedFilter`** (`PhoneFilter.tsx`, Plan BY, after Baymard: what is on stays in view and comes off with one press); `FilterPills` from `sm`. Only Cài đặt Thành viên and Điểm danh keep pills on a phone, where they carry the figures. A table longer than a screen keeps its head (`sticky`, on a scroller with no top padding: a sticky head stops at it).
 - **A screen's Tạo button starts at `md`** (Plan BY): below it the bar's "+" offers it (`routes/create-menu.ts`, add a new kind of thing there). A line under a title is hidden on a phone, so it may never be the only place something is said.
+- **A dialog that fills the screen may sit inside a `space-y-*` list**: `index.css` takes the margin off `.fixed.inset-0` (its dim started 16 px down before Plan BZ).
 - **Cài đặt's sections are built from `settings-ui.tsx`** (Plan BJ): `SettingsCard`, `SettingsRow` (name and a
   line at the left, the field at the right), `SaveBar` (off until something changed). A card never
   clips: a row's ⋯ menu opens past its edge.

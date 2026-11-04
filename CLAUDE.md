@@ -673,6 +673,15 @@ and `page`; they go with the section. `SaveBar` tells the dialog about unsaved c
 (`useSettingsDirty`), and it asks before leaving them. Giao diện offers Sáng, Tối and Theo máy
 (`contexts/theme.tsx`: nothing stored is the device's, followed live).
 
+### Paying from a phone (Plan BZ, 05/11/2026)
+
+A phone cannot scan its own screen. The transfer dialog on Cá nhân, and a reimbursement on the khoản's dialog, offer
+below `md` the bank's app through VietQR's deeplink (`dl.vietqr.io/pay`, `lib/bank-apps.ts`, the list in the code; the
+app used last, else the member's own bank's, comes first; five fill in by themselves and are marked, the others only
+open) and the QR saved as a PNG (`BankAppActions`, a canvas fed the service's `.svg`, the one form it allows to be read).
+Each detail can be copied (`CopyValue`, `DebtItem.payerBank`, what `qrUrl` already carries). A payer with no account says
+so, not a broken picture. Tạo khoản opens on step 2 (`OPENING_STEP`): the kind is already chosen, and step 1 has to say `?step=1`.
+
 ### A phone, kept to the list (Plan BY, 05/11/2026)
 
 After NN/g on bottom sheets, Baymard on applied filters, and Apple and Material on action sheets and
