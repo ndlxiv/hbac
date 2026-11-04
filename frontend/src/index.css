@@ -297,6 +297,14 @@ body {
 .overlay-in {
   animation: overlayIn 0.2s ease-out;
 }
+.sheet-in {
+  animation: sheetIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes sheetIn {
+  from {
+    transform: translateY(100%);
+  }
+}
 @keyframes overlayIn {
   from {
     opacity: 0;
@@ -346,6 +354,7 @@ body {
   .toast-in,
   .modal-in,
   .overlay-in,
+  .sheet-in,
   .animate-pulse {
     animation: none !important;
   }

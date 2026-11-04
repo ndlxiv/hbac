@@ -1,5 +1,6 @@
 import { ChevronDown, MoreHorizontal, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { afterSheetClosed, BottomSheet, sheetRow } from './BottomSheet';
 import * as ui from './styles';
 
 export interface MoreMenuItem {
@@ -18,21 +19,29 @@ export interface MoreMenuItem {
  * button (UX audit, 17/10/2026): opening puts focus on the first item, ↑/↓ move,
  * Home/End jump, Esc or Tab closes; choosing or closing gives focus back to the
  * button, so a confirmation opened from the menu returns there too. Esc closes the
- * menu only, never the dialog it sits in.
+ * menu only, never the dialog it sits in. On a phone the same items rise in a bottom sheet
+ * named by `label` (Plan BY): a small menu beside a small button is hard to press.
  */
 export function MoreMenu({ items, label = 'Thêm thao tác', triggerLabel }: { items: MoreMenuItem[]; label?: string; /** A word on the button instead of the three dots, for a menu that is the main way to act ("Thao tác"). */ triggerLabel?: string }) {
   const [open, setOpen] = useState(false);
+  // Read when it opens: a list of many rows need not listen for the window's size.
+  const [sheet, setSheet] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || sheet) return;
     const away = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
     document.addEventListener('pointerdown', away);
     menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not([disabled])')?.focus();
     return () => document.removeEventListener('pointerdown', away);
-  }, [open]);
+  }, [open, sheet]);
+
+  const show = () => {
+    setSheet(window.matchMedia('(max-width: 639px)').matches);
+    setOpen(true);
+  };
 
   const close = (refocus = true) => {
     setOpen(false);
@@ -54,6 +63,8 @@ export function MoreMenu({ items, label = 'Thêm thao tác', triggerLabel }: { i
       ref={root}
       className="relative"
       onKeyDown={(e) => {
+        // A sheet answers the keyboard itself (useModal), and React brings its keys here through the portal.
+        if (sheet) return;
         if (e.key === 'Escape' && open) {
           e.stopPropagation();
           e.preventDefault();
@@ -66,11 +77,11 @@ export function MoreMenu({ items, label = 'Thêm thao tác', triggerLabel }: { i
       <button
         ref={trigger}
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={(e) => {
           if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !open) {
             e.preventDefault();
-            setOpen(true);
+            show();
           }
         }}
         aria-label={label}
@@ -80,7 +91,30 @@ export function MoreMenu({ items, label = 'Thêm thao tác', triggerLabel }: { i
       >
         {triggerLabel ? <>{triggerLabel} <ChevronDown size={16} aria-hidden /></> : <MoreHorizontal size={18} />}
       </button>
-      {open && (
+      {open && sheet && (
+        <BottomSheet title={label} onClose={() => setOpen(false)}>
+          {items.map((it, i) => (
+            <div key={it.label} className={it.danger && i > 0 && !items[i - 1]!.danger ? 'mt-1 border-t border-slate-100 pt-1 dark:border-navy-700' : undefined}>
+              <button
+                type="button"
+                disabled={it.disabled}
+                onClick={() => {
+                  afterSheetClosed(it.onClick);
+                  setOpen(false);
+                }}
+                className={sheetRow(it.danger)}
+              >
+                {it.icon && <it.icon size={18} aria-hidden className="shrink-0" />}
+                <span className="min-w-0">
+                  {it.label}
+                  {it.hint && <span className="block text-[13px] font-normal text-slate-500 dark:text-slate-400">{it.hint}</span>}
+                </span>
+              </button>
+            </div>
+          ))}
+        </BottomSheet>
+      )}
+      {open && !sheet && (
         <div ref={menu} role="menu" aria-label={label} onKeyDown={move} className={`${ui.popover} absolute right-0 top-full z-20 mt-1 w-64`}>
           {items.map((it, i) => (
             <div key={it.label} role="none" className={it.danger && i > 0 && !items[i - 1]!.danger ? 'mt-1 border-t border-slate-100 pt-1 dark:border-navy-700' : undefined}>

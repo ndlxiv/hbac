@@ -82,6 +82,44 @@
 ---
 
 
+# Plan BY: Thao tác, bộ lọc và Cài đặt theo nghiên cứu UI/UX (yêu cầu 05/11/2026, anh bảo nghiên cứu, chọn phương án tối ưu, code trên nhánh `fix/page-bar`, lên staging và test; production chờ lời anh)
+
+## Nguồn và điều rút ra
+
+| Nguồn | Điều em dùng |
+|---|---|
+| [NN/g, Bottom Sheets](https://www.nngroup.com/articles/bottom-sheet/) | Sheet cho chi tiết và thao tác ngắn theo ngữ cảnh, không cho nội dung dài. Phải có nút Đóng nhìn thấy được, nút Back phải đóng sheet, không chồng sheet. Bác bỏ lập luận "đáy màn hình dễ với hơn", nên em không dùng lý do đó |
+| [Apple HIG, Action sheets](https://developer.apple.com/design/human-interface-guidelines/action-sheets) | Tiêu đề nói rõ đang chọn gì, danh sách ngắn, thao tác nguy hiểm màu đỏ, luôn có đường thoát. Nội dung trang không tải được, em dựa vào kiến thức sẵn có về HIG |
+| [Baymard, Applied filters](https://baymard.com/blog/how-to-design-applied-filters) | Trên điện thoại phải thấy được bộ lọc đang áp dụng và bỏ được ngay, không bắt mở lại giao diện lọc |
+| [Nuxeo](https://doc.nuxeo.com/n/jA9), [Infor](https://design.infor.com/?p=13193) | Modal không thay được trang, modal không nên mở modal khác, tránh điều hướng sâu trong dialog |
+| [Material 2 FAB](https://m2.material.io/develop/ios/components/fabs), [MUI Speed Dial](https://mui.com/material-ui/react-speed-dial.md) | Nút nổi cho thao tác chính; mở menu khi có nhiều thao tác ngang nhau, 3 đến 6 mục |
+| [SearchEngineWatch về nghiên cứu NN/g](https://searchenginewatch.com/?p=1748), [Smart Insights](https://www.smartinsights.com/digital-marketing-strategy/are-hamburger-menus-hidden-navigation-good-for-ux/) | Menu ẩn làm giảm khả năng khám phá; thanh tab cho màn chính, menu cho màn phụ. Có số liệu từ blog, chỉ coi là định hướng |
+| [saasui.design](https://saasui.design/blog/saas-data-table-ux-patterns), [lollypop](https://lollypop.design/blog/2026/march/the-ultimate-guide-to-designing-user-friendly-data-tables/?p=24042) | Tiêu đề bảng cố định cho bảng dài hơn một màn; dòng 48 đến 56 px |
+
+## Phương án đã chốt
+
+1. **Menu ⋯ trên điện thoại thành bottom sheet** (`BottomSheet`, `MoreMenu`): tiêu đề, nút Đóng, Back đóng sheet, thao tác nguy hiểm tách riêng màu đỏ. Sheet đóng rồi thao tác mới chạy, nên không bao giờ có sheet chồng hộp xác nhận. Từ `sm` vẫn là menu thả xuống.
+2. **Toàn bộ Cài đặt vào một popup** (lời anh, 05/11/2026, theo Cài đặt của Claude): tài khoản và mọi mục của câu lạc bộ, kể cả Thành viên và Nội dung trang, ở `?settings=<mục>` trên bất kỳ màn nào. Thao tác con mở modal bên trên, tối đa 2 lớp.
+   - Em nêu để anh biết: Nuxeo và Infor khuyên không để bảng lớn và modal lồng trong modal. Em làm theo lời anh và giảm rủi ro bằng popup đủ rộng, không có lớp thứ ba.
+   - `/settings?tab=` cũ (mail đã gửi, link đã chia sẻ) chuyển vào popup trên Cá nhân.
+   - Mục Cài đặt hiện trong menu của mọi thành viên, vì giờ đó là nơi duy nhất.
+3. **Bộ lọc trên điện thoại:** ô tìm cạnh nút `Lọc`, các lựa chọn mở trong sheet, bộ lọc đang áp dụng hiện thành chip bỏ được ngay (Baymard). Áp dụng cho Thu/Chi, Bài viết, Gửi mail, Duyệt, Tài liệu. Từ `sm` giữ hàng lọc như cũ.
+4. **Nút "+" mở sheet "Tạo mới"** theo quyền, việc của màn đang mở đứng đầu; ai chỉ tạo được khoản thì vào thẳng form. Bỏ nút Tạo to trên điện thoại. Nhãn đổi từ "Thu/Chi" thành "Tạo".
+5. **Thanh trên cùng điện thoại:** bỏ chữ "HBAC Hub" và nút giao diện (đã có trong Cài đặt), thấp lại. **Đổi so với phân tích hôm trước:** giữ ☰ riêng, không gộp vào ảnh đại diện, vì giấu màn trong ảnh đại diện làm khó tìm hơn.
+6. **Bảng:** tiêu đề bảng Thành viên và Nhật ký cố định khi cuộn, dòng Thành viên còn khoảng 52 px.
+7. **Gọn phần trên danh sách:** ẩn câu giới thiệu trên điện thoại; Điểm danh bỏ 4 thẻ số trùng với bộ lọc, chỉ còn một dòng tỉ lệ; hộp hạn mức mail chỉ hiện khi đã dùng từ 80%; Thông báo đưa danh sách đã gửi lên trước, form mở khi bấm.
+8. **Việc nhỏ:** "Chiếu QR" trên điện thoại, Sự kiện không hiện "/0" khi không có số người mời, Nhật ký bỏ nhãn "Thông tin" trên điện thoại.
+
+## Không làm đợt này
+
+- Đổi mã `LOGIN` trong Nhật ký sang tiếng Việt: cần bảng tên cho toàn bộ thao tác, để đợt riêng.
+- Vuốt ngang, nhấn giữ: khó phát hiện, khó dùng với bàn phím.
+- Sửa nút tài khoản (lỗi axe tên nhãn): ngoài phạm vi, vẫn còn.
+
+## Kiểm tra
+
+Test thuần cho luật mới, typecheck, budget. Trên staging ở 360, 390, 768, 1280, 1920 px và 1366x657: mở và đóng sheet, nút Back, popup Cài đặt từng mục, modal trên popup, link cũ, axe, CLS, không tràn ngang.
+
 # Plan BX: Phân trang gọn lại, bỏ ở các màn không cần (yêu cầu 04/11/2026, ĐÃ DUYỆT 05/11/2026: giữ phân trang ở Đợt gửi mail, điện thoại cố định 10 dòng; XONG, lên production 05/11/2026, nhánh `fix/page-bar`)
 
 ## Vấn đề
