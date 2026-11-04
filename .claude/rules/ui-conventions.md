@@ -41,7 +41,7 @@ nothing on the 39 member screens afterwards.
   a dialog's title h2 and its sections h3.
 - **Tabs** (`components/ui/Tabs`) are one Tab stop, arrows and Home/End move; a bar wider
   than the screen fades where tabs hide. **The ⋯ menu** opens on its first item and moves
-  with the arrows.
+  with the arrows; on a phone it is a `BottomSheet` (Plan BY).
 - **Every field has a label tied to it** (`htmlFor`/`id` or wrapping); a placeholder is an
   example, never the label. Errors that stop a form show in the form (`role="alert"`), not
   only in a toast; error toasts stay 10 s.
@@ -49,6 +49,9 @@ nothing on the 39 member screens afterwards.
 - **Nothing moves when data arrives** (CLS under 0.1 on every screen): what needs no data
   (a title row, filter bars) stands from the first frame, a placeholder keeps the size of
   what replaces it, and parts read later go below what is already there.
+- **A short choice on a phone is a `BottomSheet`** (Plan BY, after NN/g): a title, a visible Đóng, Back closes it, never one over another, and what a choice does goes through `afterSheetClosed`. Nothing long: that is a screen.
+- **A list's filter on a phone is `FilterButton` and `AppliedFilter`** (`PhoneFilter.tsx`, Plan BY, after Baymard: what is on stays in view and comes off with one press); `FilterPills` from `sm`. Only Cài đặt Thành viên and Điểm danh keep pills on a phone, where they carry the figures. A table longer than a screen keeps its head (`sticky`, on a scroller with no top padding: a sticky head stops at it).
+- **A screen's Tạo button starts at `md`** (Plan BY): below it the bar's "+" offers it (`routes/create-menu.ts`, add a new kind of thing there). A line under a title is hidden on a phone, so it may never be the only place something is said.
 - **Cài đặt's sections are built from `settings-ui.tsx`** (Plan BJ): `SettingsCard`, `SettingsRow` (name and a
   line at the left, the field at the right), `SaveBar` (off until something changed). A card never
   clips: a row's ⋯ menu opens past its edge.
@@ -132,12 +135,12 @@ dashboard (decided 17/10/2026):** the screens in three groups under small headin
 sidebar at its foot (icon only); folded it is 64 px of icons only, and it **opens over
 the page while the pointer or keyboard focus is on it, folding again when they leave** (kept
 on the user's word, 17/10/2026: the tooltip-only version replaced it for a day and was asked
-back; the page never moves, the sidebar lies over it). Never a name under the icon. It is folded below 1280px, on the task board below 1920px and on Cài đặt at every width (its own column of sections, Plan BJ), full
+back; the page never moves, the sidebar lies over it). Never a name under the icon. It is folded below 1280px and on the task board below 1920px, full
 otherwise (`routes/sidebar-state.ts`); a click on its toggle is kept for that width band
 and kind of page only. **Who is signed in sits top right** (`components/AccountMenu`): the
 picture opens name, email, roles, Hồ sơ của tôi, Cài đặt tài khoản and Đăng xuất, on every
 screen size; the sidebar holds no profile. The mobile bar holds at most 5 slots; anything
-else goes in the "Thêm" sheet.
+else goes in the ☰ menu. On a phone the header holds only the name, the bell, the picture and ☰, 56 px (Plan BY).
 
 **Three page widths (Plan AW, 01/10/2026)**, `ui.page` in `components/ui/styles.ts`;
 every screen takes one, never its own `max-w-*`:
@@ -146,7 +149,7 @@ every screen takes one, never its own `max-w-*`:
 |---|---|---|
 | `ui.page.read` | 768 px | a profile, a document, a one-column form: lines stay readable |
 | `ui.page.manage` | 1024 px, 1152 from `xl`, 1280 from 1800 px | lists, tables, settings, statistics, approvals, mail |
-| `ui.page.work` | the whole area (the main area stops at 1536 px; only the task board and Cài đặt go edge to edge, `fullWidth` in `AppLayout`; Cài đặt so its column of sections stays against the sidebar at every width, and each of its sections runs the full width beside that column, by the user's word) | the task board, the article and campaign editors |
+| `ui.page.work` | the whole area (the main area stops at 1536 px; only the task board goes edge to edge, `fullWidth` in `AppLayout`) | the task board, the article and campaign editors |
 
 A screen's title row is `PageHeader` (icon, title, a line under it, its actions on
 the right, under the title on a phone). Tabs are `Tabs` (`components/ui/Tabs`): a

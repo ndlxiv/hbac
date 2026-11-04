@@ -132,7 +132,7 @@ navigates itself.
 
 Page paths are English: `/`, `/news`, `/news/pages/:n`, `/news/:slug`, `/hbaac`, `/join`, `/login`, and in
 the member area `/portal`, `/bills` (Thu/Chi, the list), `/create-bill`, `/approvals`, `/notifications`, `/dashboard` (Thống kê),
-`/posts`, `/settings` (grouped sections, `?tab=` names one: a column of them beside the open one from lg, on a phone `/settings` is the list and each section opens on its own screen, Plan BA; the site copy editor is `?tab=site`, `/site-content` redirects there; the club's sections only, a member's own account is the dialog `?settings=` over any screen, Plan BI), `/dashboard`, `/logs`, `/events`, `/tasks`, `/docs`. Landing anchors
+`/posts`, `/settings` (only redirects: Cài đặt is the dialog `?settings=<section>` over any screen, Plan BY; `/settings?tab=` and `/site-content`, in mail and links already out, land in it over Cá nhân), `/dashboard`, `/logs`, `/events`, `/tasks`, `/docs`. Landing anchors
 are `#about #activities #news #contact` (`#join` now redirects to `/join`); the news filter is
 `/news?category=news|announcements|events`.
 
@@ -373,7 +373,7 @@ club). `members.active = 0` stays the separate "locked out" switch.
 
 ### Members in Cài đặt (Plan AG)
 
-`/settings?tab=members` (`members.manage`): filters (state, role, Ban, gen,
+`?settings=members` (`members.manage`): filters (state, role, Ban, gen,
 search) and sort live in the address; pure rules in `pages/settings/member-table.ts`.
 Columns: Thành viên | Vai trò | Ban | **Trạng thái** (active / alumni / locked) | ⋮.
 
@@ -657,18 +657,35 @@ version, swims across the navy band behind the top of the form's card. The files
 The form's sizes are `ui.auth`; an error sits under the title with
 the field it concerns outlined; Cloudflare's box is shown whole and centred, never clipped.
 
-### Account settings, a dialog (Plan BI, 18/10/2026)
+### Cài đặt, one dialog (Plan BI, 18/10/2026; every setting since Plan BY, 05/11/2026)
 
-After Claude's settings: the account menu's "Cài đặt tài khoản" opens a dialog over the screen the
-member is on, its section in the address (`?settings=profile|bank|password|appearance`, `menu` for
-the phone's list; `account-dialog.ts`, `use-account-dialog.ts`), so Back closes it and a link opens
-it where it should (the bank prompts on Cá nhân and Tạo bill open `bank`). From lg a column of
-sections beside the open one, each row its name and a line at the left and its value or field at
-the right; on a phone the whole screen, the list, then one section with a way back. Its own chunk
-(`AccountDialog.tsx`). Giao diện offers Sáng, Tối and Theo máy (`contexts/theme.tsx`: nothing
-stored is the device's, followed live). `/settings` holds the club's sections only and shows in the
-menu to their holders (`SETTINGS_PERMISSIONS` in `routes/paths.ts`, a test holds it to the
-sections'); `?tab=account` and a plain member's `/settings` open the dialog over Cá nhân.
+After Claude's settings, the user's word: Cài đặt in the menu (everyone has it) opens one popup over
+the screen the member is on, holding the member's own sections and every club section they may open
+(`visibleGroups`), Thành viên and Nội dung trang included; what a section does beyond its fields opens
+a modal over it, never a third layer. The section is in the address (`?settings=<section>`, `menu` for
+the phone's list; `account-dialog.ts`, `use-account-dialog.ts`), so Back closes it and a link opens it
+where it should. From lg a column of sections beside the open one (80 rem wide, 60 for someone with no
+club section); below it the whole screen, the list, then one section with a way back. Its own chunk
+(`AccountDialog.tsx`), the club's sections another (`ClubSection.tsx`). `/settings?tab=…` lands in it
+over Cá nhân (`SettingsRedirect`, `settingsFromOldAddress`). The members table's keys have a prefix
+(`mq`, `mstate`, `memPage`, …: `MEMBER_PARAMS`) because the dialog lies over a screen with its own `q`
+and `page`; they go with the section. `SaveBar` tells the dialog about unsaved changes
+(`useSettingsDirty`), and it asks before leaving them. Giao diện offers Sáng, Tối and Theo máy
+(`contexts/theme.tsx`: nothing stored is the device's, followed live).
+
+### A phone, kept to the list (Plan BY, 05/11/2026)
+
+After NN/g on bottom sheets, Baymard on applied filters, and Apple and Material on action sheets and
+floating buttons. `components/ui/BottomSheet`: short choices rising from the foot, title, visible Đóng,
+Back closes it (it stands on a history entry of its own), never stacked; what a choice does runs after
+it has gone (`afterSheetClosed`), since a navigation or filter written sooner would be undone by the
+step back. `MoreMenu` is one below `sm`. A list's filter below `sm` is `FilterButton` beside the search
+and `AppliedFilter`, a chip taking it off with one press (`PhoneFilter.tsx`); the pills stay from `sm`.
+The bar's "+" offers what the member may create, the screen's own first (`routes/create-menu.ts`), and
+goes straight to the form when that is only a khoản, so the screens' Tạo buttons start at `md`. The
+header is 56 px: no second line, no theme button (it is in Cài đặt). ☰ stays apart from the picture,
+since hiding the screens behind an account picture makes them harder to find. Điểm danh's figures,
+which the filters already say, are one line there, and Thông báo opens on what was sent.
 
 ### Requests kept few (Plan AU, 01/10/2026)
 
