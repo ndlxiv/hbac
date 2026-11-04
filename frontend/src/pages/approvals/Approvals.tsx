@@ -1,15 +1,13 @@
 import type { ApprovalDone, MyApprovalRow, MyApprovalsQuery } from '@hbac/contract';
 import { Check, HandCoins, Search, ThumbsUp, Users, XCircle } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
-import { PageBar } from '../../components/ui/PageBar';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
 import { SelectToggle } from '../../components/ui/SelectToggle';
 import * as ui from '../../components/ui/styles';
 import { Tabs, type TabItem } from '../../components/ui/Tabs';
-import { usePaged } from '../../hooks/use-paged';
 import { useSelection } from '../../hooks/use-selection';
 import { dayVN } from '../../lib/format';
 import { allIn, lockedKind, pickable, someIn } from '../../lib/selection';
@@ -29,6 +27,9 @@ import { useBulkApprovals } from './use-bulk-approvals';
  * Which rows a person gets is decided by the server from the record and their permissions; nothing
  * here looks at a role. What waits on other people is on Thu/Chi.
  */
+/** The most the server answers at once (PAGE_MAX in `domain/my-approvals.ts`). */
+const SHOWN = 100;
+
 const isDoneChip = (v: string | null): v is ApprovalDone => DONE_CHIPS.some((c) => c.key === v);
 
 export function Approvals() {
@@ -75,18 +76,13 @@ export function Approvals() {
     if (params.has('bill')) setParam('bill', '');
   };
 
-  // The server pages; usePaged keeps the page and the rows per page in the address and in the bar.
-  const [total, setTotal] = useState(0);
-  const slots = useMemo(() => new Array<null>(total).fill(null), [total]);
-  const paged = usePaged(slots, { id: 'approvals', rowEstimate: 76, resetKey: `${tab}|${chip ?? ''}|${q}` });
-  const query: MyApprovalsQuery = { view: tab, ...(chip ? { chip } : {}), ...(q.trim() ? { search: q.trim() } : {}), page: paged.page, pageSize: paged.per };
+  // No pages here (Plan BX): few khoản wait on anyone. The server answers at most SHOWN at once; past
+  // that the list says so under its rows, and the search still reaches every khoản.
+  const query: MyApprovalsQuery = { view: tab, ...(chip ? { chip } : {}), ...(q.trim() ? { search: q.trim() } : {}), pageSize: SHOWN };
   const list = useMyApprovals(query);
   // The first tab's number, kept whichever tab is open, to name the work waiting.
   const todo = useMyApprovals({ view: 'todo', pageSize: 1 });
-  useEffect(() => {
-    if (list.data) setTotal(list.data.total);
-  }, [list.data]);
-  // A khoản that left the page (acted on, or another page) is no longer chosen.
+  // A khoản that left the list (acted on) is no longer chosen.
   const choosableKey = (list.data?.rows ?? []).filter((r) => bulkKind(r) !== null).map((r) => r.billId).join(',');
   useEffect(() => {
     selection.keepOnly(choosableKey ? choosableKey.split(',').map(Number) : []);
@@ -178,7 +174,7 @@ export function Approvals() {
             {filtered && all > 0 ? 'Không có khoản nào khớp.' : tab === 'todo' ? 'Không có khoản nào đang chờ bạn.' : 'Bạn chưa xử lý khoản nào.'}
           </p>
         ) : (
-          <ul ref={paged.listRef as React.Ref<HTMLUListElement>} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} data-testid={`approvals-${tab}`}>
+          <ul data-testid={`approvals-${tab}`}>
             {rows.map((r) => (
               <ApprovalRow
                 key={`${r.what}-${r.billId}`}
@@ -190,7 +186,11 @@ export function Approvals() {
             ))}
           </ul>
         )}
-        <PageBar paged={paged} noun="khoản" />
+        {(list.data?.total ?? 0) > rows.length && (
+          <p className="border-t border-slate-100 px-4 py-2 text-[13px] text-slate-500 sm:px-5 dark:border-navy-700 dark:text-slate-400" data-testid="approvals-more">
+            Đang xem {rows.length} khoản đầu trong {list.data?.total} khoản. Tìm theo tên hoặc số khoản để thấy các khoản còn lại.
+          </p>
+        )}
       </div>
 
       {openId !== null && <BillDetailModal billId={openId} onClose={closeBill} />}
