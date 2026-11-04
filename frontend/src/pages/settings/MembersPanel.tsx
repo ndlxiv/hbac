@@ -428,7 +428,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
           columns with real names and roles (02/10/2026), nor a laptop beside Cài đặt's column. */}
       <div className="hidden xl:block" style={paged.minHeight ? { minHeight: paged.minHeight + 44 } : undefined}>
         <table className="w-full text-left text-sm">
-          <thead className={`text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 ${selection.active ? '' : 'sticky top-0 z-10 bg-white dark:bg-navy-800'}`}>
+          <thead className={`text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 ${selection.active ? '' : 'sticky top-0 z-10 bg-white shadow-[0_1px_0_0_theme(colors.slate.100)] dark:bg-navy-800 dark:shadow-[0_1px_0_0_theme(colors.navy.700)]'}`}>
             <tr>
               {sortHeader('name', 'Thành viên')}
               {sortHeader('roles', 'Vai trò')}
