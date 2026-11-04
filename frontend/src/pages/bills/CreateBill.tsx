@@ -229,7 +229,8 @@ export function CreateBill() {
 
   // --- Steps (every screen, Plan BD) --------------------------------------
   const steps = stepsFor(kind);
-  const asked = Number(params.get('step')) || 1;
+  // A visit opens on what has to be written (Plan BZ): the kind is already chosen and folds into one line with Sửa.
+  const asked = Number(params.get('step')) || 2;
   // Until the members are read, the payer cannot be checked: hold the asked step.
   const loaded = people.length > 0;
   // Before the members arrive, a bill without an amount or a description cannot be past step 2
