@@ -1,6 +1,7 @@
 import { friendlyError, type Announcement, type Audience } from '@hbac/contract';
 import { Loader2, Send, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -31,6 +32,15 @@ export function AnnouncementsPanel() {
   const { data: sent, isPending } = useAnnouncements();
   const members = useAppData().data?.members ?? [];
 
+  // Below xl the form waits behind a button (Plan BY): it filled the screen and pushed what was sent out of sight.
+  const [params, setParams] = useSearchParams();
+  const [composing, setComposing] = useState(false);
+  useEffect(() => {
+    if (!params.has('compose')) return;
+    setComposing(true);
+    setParams((p) => { const next = new URLSearchParams(p); next.delete('compose'); return next; }, { replace: true });
+  }, [params, setParams]);
+
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [audience, setAudience] = useState<Audience>({ kind: 'all' });
@@ -60,6 +70,7 @@ export function AnnouncementsPanel() {
       setBody('');
       setRequireAck(false);
       setSendEmail(false);
+      setComposing(false);
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
@@ -89,7 +100,12 @@ export function AnnouncementsPanel() {
   return (
     // Writing at the left, what was sent at the right, from xl (as drawn, Plans BD and BF).
     <div className="grid items-start gap-5 xl:grid-cols-2">
-      <section aria-labelledby="ann-compose" className={`${ui.card} !p-0 overflow-hidden`}>
+      {!composing && (
+        <button type="button" onClick={() => setComposing(true)} className={`${ui.button.primary} w-full xl:hidden`} data-testid="ann-compose-open">
+          <Send size={16} aria-hidden /> Soạn thông báo
+        </button>
+      )}
+      <section aria-labelledby="ann-compose" className={`${ui.card} !p-0 overflow-hidden ${composing ? '' : 'hidden xl:block'}`}>
         <h2 id="ann-compose" className={head}>Soạn thông báo</h2>
         <div className="space-y-4 p-5">
         <div>

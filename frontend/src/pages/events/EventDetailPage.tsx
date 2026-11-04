@@ -158,13 +158,17 @@ export function EventDetailPage() {
             ]}
           />
           <Link to={`/events/${e.id}/present`} className={`${ui.button.primary} ml-1 flex-1 md:flex-none`}>
-            <QrCode size={17} aria-hidden /> Trình chiếu QR check-in
+            <QrCode size={17} aria-hidden /> <span className="sm:hidden">Chiếu QR</span><span className="hidden sm:inline">Trình chiếu QR check-in</span>
           </Link>
         </div>
       </div>
 
       {/* The figures first (as drawn, Plan BD): who came on time, late, not at all, and the rate. */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* A phone has the same numbers on the filters under them, which stood one row of the list below the fold (Plan BY): only the rate is left to say. */}
+      <p className="text-sm text-slate-600 sm:hidden dark:text-slate-300">
+        Tỉ lệ có mặt <b className="font-bold text-slate-900 dark:text-white">{data.rows.length ? `${Math.round(((counts.present + counts.late) / data.rows.length) * 100)}%` : '–'}</b>, trên {data.rows.length} người
+      </p>
+      <div className="hidden grid-cols-2 gap-3 sm:grid lg:grid-cols-4">
         <StatCard label="Có mặt" value={counts.present} sub="đúng giờ" />
         <StatCard label="Muộn" value={counts.late} sub={`sau ${lateFrom(e.startsAt, e.lateMinutes)}`} tone={counts.late ? 'warning' : 'plain'} />
         <StatCard label="Vắng" value={counts.absent} sub={`trên ${data.rows.length} người`} />
