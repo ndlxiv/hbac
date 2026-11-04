@@ -25,7 +25,7 @@ export function PageBar({ paged, noun, note, className = '' }: { paged: Paged; n
       <span aria-live="polite" className="sr-only">
         {pages > 1 ? `Hiện ${start + 1} đến ${end} trên ${total} ${noun}` : `${total} ${noun}`}
       </span>
-      {note && <span className="w-full py-2 sm:mr-auto sm:w-auto sm:py-0">{note}</span>}
+      {note && <span className="w-full pt-2 text-center sm:mr-auto sm:w-auto sm:pt-0 sm:text-left">{note}</span>}
       <div className="flex items-center gap-3">
         {picker && (
           <label htmlFor={id} className="flex items-center gap-2">
