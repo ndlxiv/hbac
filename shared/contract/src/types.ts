@@ -98,6 +98,8 @@ export interface DebtItem {
   qrUrl: string;
   transferContent: string;
   payerName: string;
+  /** The payer's account, to copy or to open a bank app with (Plan BZ): what `qrUrl` already carries. Absent once settled, and when they have none. */
+  payerBank?: { bankCode: string; bankNumber: string; bankOwner: string };
   date: string;
   daysOverdue: number;
   /** Member confirmed the transfer; awaiting bill-owner approval. */

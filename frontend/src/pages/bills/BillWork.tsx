@@ -1,32 +1,14 @@
 import type { BillDetail } from '@hbac/contract';
-import { AlertTriangle, Check, Copy, HandCoins, Loader2, ThumbsDown, ThumbsUp } from 'lucide-react';
-import { useState } from 'react';
+import { AlertTriangle, HandCoins, Loader2, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { BankAppActions } from '../../components/BankAppActions';
+import { CopyValue } from '../../components/CopyValue';
 import * as ui from '../../components/ui/styles';
-import { copyToClipboard, formatCurrency } from '../../lib/format';
+import { formatCurrency } from '../../lib/format';
+import { paths } from '../../routes/paths';
 import { hasWork, timelineText, timelineWhen, workSentence, type BillWork } from './bill-work';
 import type { useBillWork } from './use-bill-work';
 
 type Doing = ReturnType<typeof useBillWork>;
-
-function CopyValue({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="flex items-center justify-between gap-2 text-sm">
-      <span className="text-slate-500 dark:text-slate-400">{label}</span>
-      <span className="flex min-w-0 items-center gap-1.5">
-        <strong className="min-w-0 break-all tabular-nums text-slate-800 dark:text-slate-100">{value}</strong>
-        <button
-          type="button"
-          aria-label={`Sao chép ${label.toLowerCase()}`}
-          onClick={() => void copyToClipboard(value).then((ok) => { if (ok) { setCopied(true); setTimeout(() => setCopied(false), 1500); } })}
-          className={ui.iconButton}
-        >
-          {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
-        </button>
-      </span>
-    </div>
-  );
-}
 
 /**
  * What waits on the viewer, said calmly at the head of the khoản's people (Plan BV, drawn again in Plan BW):
@@ -49,6 +31,7 @@ export function BillWorkNote({ bill, work }: { bill: BillDetail; work: BillWork 
       {work.refund && bill.refund && (
         <div className="space-y-2 rounded-xl border border-slate-200 p-4 dark:border-navy-700" data-testid="refund-box">
           {bill.refund.bankNumber ? (
+            <>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
               <div className="min-w-0 flex-1 space-y-1.5">
                 <CopyValue label="Ngân hàng" value={bill.refund.bankCode} />
@@ -61,6 +44,8 @@ export function BillWorkNote({ bill, work }: { bill: BillDetail; work: BillWork 
                 <img src={bill.refund.qrUrl} alt={`Mã QR chuyển ${formatCurrency(bill.total)} cho ${bill.payerName}`} className="mx-auto h-40 w-40 rounded-lg border border-slate-100 object-contain dark:border-navy-700" />
               )}
             </div>
+            {bill.refund.qrUrl && <BankAppActions transfer={{ bankCode: bill.refund.bankCode, bankNumber: bill.refund.bankNumber, bankOwner: bill.refund.bankOwner ?? '', amount: bill.total, content: bill.refund.transferContent }} qrUrl={bill.refund.qrUrl} backTo={paths.approvals} />}
+            </>
           ) : (
             <p className="flex items-start gap-2 text-xs text-amber-700 dark:text-amber-300">
               <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden /> {bill.payerName} chưa điền tài khoản ngân hàng. Nhờ họ điền ở Cài đặt tài khoản rồi chuyển khoản.

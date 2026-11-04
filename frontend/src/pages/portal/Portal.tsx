@@ -1,6 +1,6 @@
 import { friendlyError } from '@hbac/contract';
 import type { DebtItem } from '@hbac/contract';
-import { CheckCircle, ChevronRight, Clock, Copy, GraduationCap, Inbox, Landmark, Loader2, PartyPopper, Plus, QrCode, X } from 'lucide-react';
+import { CheckCircle, ChevronRight, Clock, GraduationCap, Inbox, Landmark, Loader2, PartyPopper, Plus, QrCode, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import type { MutableRefObject } from 'react';
@@ -10,7 +10,7 @@ import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAccountDialog } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { dayVN, copyToClipboard, formatCurrency } from '../../lib/format';
+import { dayVN, formatCurrency } from '../../lib/format';
 import { useModal } from '../../hooks/use-modal';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { usePaged } from '../../hooks/use-paged';
@@ -20,6 +20,8 @@ import { PageBar } from '../../components/ui/PageBar';
 import { Avatar } from '../../components/ui/Avatar';
 import { BillDetailModal } from '../bills/BillDetailModal';
 import { useAppData, useAvatarOf, useConfirmPayment, useMemberActivity, useMyDebts, useMyUpcoming, useUnsettledShares } from '../../services/queries';
+import { BankAppActions } from '../../components/BankAppActions';
+import { CopyValue } from '../../components/CopyValue';
 import * as ui from '../../components/ui/styles';
 import { Tabs } from '../../components/ui/Tabs';
 
@@ -136,10 +138,6 @@ export function Portal() {
     }
   };
 
-  const copyText = async (t: string) => {
-    if (await copyToClipboard(t)) toast.success('Đã copy nội dung');
-    else toast.error('Không copy được');
-  };
 
   const total = debts?.totalDebt ?? 0;
   const owed = unsettled.data ?? [];
@@ -171,7 +169,7 @@ export function Portal() {
         </div>
         {!isAlumni && (
           <Link to={paths.create} className="hidden min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 md:inline-flex dark:bg-brand-700 dark:text-white dark:hover:bg-brand-800">
-            <Plus size={16} aria-hidden /> Thu/Chi
+            <Plus size={16} aria-hidden /> Tạo khoản
           </Link>
         )}
       </div>
@@ -204,8 +202,8 @@ export function Portal() {
     const busy = confirmingId === item.billId;
     return (
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={() => setQrFor(item)} aria-label={`Mã QR chuyển khoản khoản #${item.billId}`} className={`${ui.button.secondarySm} whitespace-nowrap`}>
-          <QrCode size={15} aria-hidden /> {phone ? 'QR' : 'Mã QR'}
+        <button type="button" onClick={() => setQrFor(item)} aria-label={`Chuyển tiền khoản #${item.billId}`} className={`${ui.button.secondarySm} whitespace-nowrap`} data-testid="pay-open">
+          <QrCode size={15} aria-hidden /> Chuyển tiền
         </button>
         <button type="button" disabled={busy} onClick={() => void handleConfirm(item.billId)} aria-label={`Xác nhận đã chuyển khoản khoản #${item.billId}`} className={`${ui.button.primarySm} whitespace-nowrap`}>
           {busy && <Loader2 size={15} className="animate-spin" aria-hidden />}
@@ -422,7 +420,7 @@ export function Portal() {
         </div>
       </div>
 
-      {qrFor && <QrDialog item={qrFor} onClose={() => setQrFor(null)} onCopy={(t) => void copyText(t)} />}
+      {qrFor && <QrDialog item={qrFor} onClose={() => setQrFor(null)} />}
       {openBill !== null && <BillDetailModal billId={openBill} onClose={() => setOpenBill(null)} />}
     </div>
   );
@@ -447,9 +445,14 @@ const chip = {
   err: `${CHIP} bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300`,
 };
 
-/** The transfer QR of one share, with its content to copy. */
-function QrDialog({ item, onClose, onCopy }: { item: DebtItem; onClose: () => void; onCopy: (t: string) => void }) {
+/**
+ * How to pay one share: the QR to scan from another screen; on a phone also the bank's app and the QR as
+ * a picture (`BankAppActions`, Plan BZ), since it cannot scan its own screen; and every detail to copy.
+ * Someone who fronted a khoản may have taken their account away since: it says so, never a broken picture.
+ */
+function QrDialog({ item, onClose }: { item: DebtItem; onClose: () => void }) {
   const ref = useModal<HTMLDivElement>(onClose);
+  const bank = item.payerBank;
   return (
     <div className="overlay-in fixed inset-0 z-[160] flex items-end justify-center bg-navy-950/60 p-0 sm:items-center sm:p-4" onClick={onClose}>
       <div
@@ -458,7 +461,7 @@ function QrDialog({ item, onClose, onCopy }: { item: DebtItem; onClose: () => vo
         aria-modal="true"
         aria-labelledby="qr-title"
         onClick={(e) => e.stopPropagation()}
-        className="modal-in w-full max-w-sm rounded-t-3xl bg-white p-5 pb-safe shadow-2xl sm:rounded-3xl dark:bg-navy-800"
+        className="modal-in max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 pb-safe shadow-2xl sm:max-w-sm sm:rounded-3xl dark:bg-navy-800"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -469,16 +472,22 @@ function QrDialog({ item, onClose, onCopy }: { item: DebtItem; onClose: () => vo
             <X size={18} aria-hidden />
           </button>
         </div>
-        <img src={item.qrUrl} alt={`Mã VietQR chuyển cho ${item.payerName}`} className="mx-auto mt-4 aspect-square w-full max-w-[16rem] rounded-xl bg-white object-contain p-1" />
-        <p className="mt-1 text-center text-xs text-slate-500 dark:text-slate-400">Quét bằng app ngân hàng để chuyển</p>
-        <div className="mt-4 flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 dark:bg-navy-900">
-          <span className="min-w-0 truncate font-mono text-xs text-slate-500 dark:text-slate-300">
-            NDCK: <span className="select-all font-bold text-slate-700 dark:text-slate-100">{item.transferContent}</span>
-          </span>
-          <button type="button" onClick={() => onCopy(item.transferContent)} className="flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-500/15">
-            <Copy size={13} aria-hidden /> Copy
-          </button>
-        </div>
+        {bank && item.qrUrl ? (
+          <>
+            <img src={item.qrUrl} alt={`Mã VietQR chuyển cho ${item.payerName}`} className="mx-auto mt-3 aspect-[27/32] w-full max-w-[11rem] rounded-xl bg-white object-contain p-1 md:max-w-[16rem]" />
+            <p className="mt-1 hidden text-center text-xs text-slate-500 md:block dark:text-slate-400">Quét bằng app ngân hàng để chuyển</p>
+            <BankAppActions transfer={{ ...bank, amount: item.amount, content: item.transferContent }} qrUrl={item.qrUrl} backTo={paths.portal} />
+            <div className="mt-3 space-y-0.5 rounded-xl bg-slate-50 px-3 py-1 dark:bg-navy-900" data-testid="transfer-details">
+              <CopyValue label="Ngân hàng" value={bank.bankCode} />
+              <CopyValue label="Số tài khoản" value={bank.bankNumber} />
+              <CopyValue label="Nội dung chuyển khoản" value={item.transferContent} />
+            </div>
+          </>
+        ) : (
+          <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" data-testid="transfer-no-bank">
+            {item.payerName} chưa có tài khoản ngân hàng trên hệ thống. Nhờ họ thêm ở Cài đặt, Ngân hàng nhận tiền, rồi quay lại đây.
+          </p>
+        )}
       </div>
     </div>
   );

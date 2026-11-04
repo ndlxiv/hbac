@@ -294,6 +294,11 @@ body {
   }
 }
 
+/* A dialog written inside a space-y-* list took its margin, and its dim started 16 px below the top
+   of the screen, with the page showing through (Plan BZ). What fills the screen has no margin. */
+.fixed.inset-0 {
+  margin: 0 !important;
+}
 .overlay-in {
   animation: overlayIn 0.2s ease-out;
 }
