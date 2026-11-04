@@ -49,8 +49,8 @@ export function Logs() {
 
   return (
     <div className={`${ui.page.manage} space-y-4`}>
-      <div className="flex items-center justify-between gap-3">
-        <p className="min-w-0 text-sm text-slate-600 dark:text-slate-300">Việc đã diễn ra trên hệ thống, mới nhất ở trên.</p>
+      <div className="flex items-center justify-end gap-3 sm:justify-between">
+        <p className="hidden min-w-0 text-sm text-slate-600 sm:block dark:text-slate-300">Việc đã diễn ra trên hệ thống, mới nhất ở trên.</p>
         <button onClick={() => void refetch()} disabled={isFetching} className={`${ui.button.secondarySm} shrink-0`}>
           {isFetching && <RefreshCw size={14} className="animate-spin" aria-hidden />} Tải lại
         </button>
@@ -58,7 +58,7 @@ export function Logs() {
 
       {/* As drawn (Plan BF): the search and the level in the card's head, the rows under it, how
           many are shown and "Xem thêm" at its foot. */}
-      <section aria-label="Nhật ký" className={`${ui.card} !p-0 overflow-hidden`}>
+      <section aria-label="Nhật ký" className={`${ui.card} !p-0 overflow-clip`}>
         <div className="flex flex-wrap gap-2 border-b border-slate-100 px-4 py-3 sm:px-5 dark:border-navy-700">
           <label className="relative block min-w-0 flex-1 sm:max-w-[16rem]">
             <span className="sr-only">Tìm trong nhật ký</span>
@@ -96,8 +96,9 @@ export function Logs() {
                 </div>
                 <p className="break-words text-sm text-slate-700 dark:text-slate-200">{readable(log.details)}</p>
                 <div className="flex items-center justify-between gap-2">
-                  {chip(log.level)}
-                  <span className="font-mono text-xs text-slate-500 dark:text-slate-400">{log.user}</span>
+                  {/* Only what stands out earns a word (Plan BY): "Thông tin" stood on nearly every row. */}
+                  {log.level !== 'INFO' && chip(log.level)}
+                  <span className="ml-auto font-mono text-xs text-slate-500 dark:text-slate-400">{log.user}</span>
                 </div>
               </li>
             ))}
@@ -105,7 +106,7 @@ export function Logs() {
 
           <div ref={tableRef} className="hidden lg:block" style={wide && hold(37) ? { minHeight: hold(37) } : undefined}>
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
+            <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
               <tr>
                 <th className="px-5 py-2.5 font-bold">Thao tác</th>
                 <th className="px-3 py-2.5 font-bold">Mức</th>

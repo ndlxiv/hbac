@@ -280,7 +280,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
 
   // Pages as every long list has them (Plan BK): Tự động fits the screen, the page in the address.
   const wideTable = useMediaQuery('(min-width: 1280px)');
-  const paged = usePaged(rows, { id: 'members', prefix: 'mem', push: false, rowEstimate: wideTable ? 65 : 92, resetKey: `${query.q}|${query.state}|${query.role}|${query.gen}|${query.team}|${query.sort}|${query.desc}` });
+  const paged = usePaged(rows, { id: 'members', prefix: 'mem', push: false, rowEstimate: wideTable ? 53 : 92, resetKey: `${query.q}|${query.state}|${query.role}|${query.gen}|${query.team}|${query.sort}|${query.desc}` });
   const shown = paged.rows;
   const empty = loading ? 'Đang tải danh sách thành viên…' : members.length === 0 ? 'Chưa có thành viên' : 'Không ai khớp bộ lọc';
 
@@ -428,7 +428,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
           columns with real names and roles (02/10/2026), nor a laptop beside Cài đặt's column. */}
       <div className="hidden xl:block" style={paged.minHeight ? { minHeight: paged.minHeight + 44 } : undefined}>
         <table className="w-full text-left text-sm">
-          <thead className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <thead className={`text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 ${selection.active ? '' : 'sticky top-0 z-10 bg-white dark:bg-navy-800'}`}>
             <tr>
               {sortHeader('name', 'Thành viên')}
               {sortHeader('roles', 'Vai trò')}
@@ -446,7 +446,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
                 onClick={selection.active ? () => toggle(m.memberId) : undefined}
                 className={`border-t border-slate-100 dark:border-navy-700 ${selection.active ? 'cursor-pointer' : ''} ${selected.has(m.memberId) ? 'bg-brand-50/60 dark:bg-brand-500/10' : ''}`}
               >
-                <td className="px-3 py-3">
+                <td className="px-3 py-1.5">
                   <span className="flex items-center gap-3">
                     <SelectAvatar selecting={selection.active} canSelect checked={selected.has(m.memberId)} onChange={() => toggle(m.memberId)} label={`Chọn ${m.fullName}`}>
                       <Avatar name={m.fullName} url={m.avatarUrl} className="h-8 w-8 text-xs" />
@@ -457,13 +457,13 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
                     </span>
                   </span>
                 </td>
-                <td className="px-3 py-3"><RolePills m={m} /></td>
-                <td className="px-3 py-3" data-testid="member-team">
+                <td className="px-3 py-1.5"><RolePills m={m} /></td>
+                <td className="px-3 py-1.5" data-testid="member-team">
                   {teamName(m.teamId) ? <span className="text-slate-700 dark:text-slate-200">{teamName(m.teamId)}</span> : <span className="text-slate-500 dark:text-slate-400">Chưa vào ban</span>}
                 </td>
-                <td className="whitespace-nowrap px-3 py-3 text-slate-700 dark:text-slate-200">{m.genName ?? <span className="text-slate-500 dark:text-slate-400">Chưa có</span>}</td>
-                <td className="px-3 py-3"><StateText m={m} /></td>
-                <td className="py-3 pl-3 pr-4 text-right">{!selection.active && actionButton(m)}</td>
+                <td className="whitespace-nowrap px-3 py-1.5 text-slate-700 dark:text-slate-200">{m.genName ?? <span className="text-slate-500 dark:text-slate-400">Chưa có</span>}</td>
+                <td className="px-3 py-1.5"><StateText m={m} /></td>
+                <td className="py-1.5 pl-3 pr-4 text-right">{!selection.active && actionButton(m)}</td>
               </tr>
             ))}
             {rows.length === 0 && (
