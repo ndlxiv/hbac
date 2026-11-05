@@ -9,7 +9,7 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | | |
 |---|---|
 | Site | https://hbac.io.vn (địa chỉ workers.dev tắt từ 28/09/2026; bật lại `workers_dev` nếu tên miền gặp sự cố) |
-| Repo | github.com/ndlxiv/hbac (private). `main` đang ở `4f08c39`, đi sau production: production chạy từ nhánh `fix/ui-qr` (xem dưới) |
+| Repo | github.com/ndlxiv/hbac (private), `main` khớp production từ 05/11/2026 |
 | Worker | `hbac` |
 | D1 | `hbac`, id `034adf7d-3b4d-4fc7-8c27-3167fcce6a86` (APAC), migration tới `0043` |
 | KV | `CACHE`, id `f55b12e2bb5c4d93a40c42aa1ea41321` |
