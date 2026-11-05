@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan BZ:** Trả tiền trên điện thoại (mở app ngân hàng, lưu QR) và các sửa UI từ phân tích (yêu cầu 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BZ" ngay dưới)
 - **Plan BY:** Một popup cho toàn bộ Cài đặt, bottom sheet và nút Lọc trên điện thoại, nút "+" mở Tạo mới, thanh trên cùng gọn lại, tiêu đề bảng cố định (yêu cầu 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BY" ngay dưới)
 - **Plan BX:** Phân trang gọn lại: thanh tự ẩn khi chỉ có một trang, điện thoại chỉ còn `‹ 2/6 ›`, bỏ phân trang ở Duyệt, Tài liệu, Điểm danh, Thông báo đã gửi (yêu cầu 04/11/2026, ĐÃ DUYỆT 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BX" ngay dưới)
 - **Plan BM:** Mail báo bill mới không còn phụ thuộc vào tab của người tạo, và màn Cá nhân, Duyệt tự đọc lại khoản tiền khi điện thoại thức dậy (lỗi báo 24/10/2026 ở bill #18, ĐÃ DUYỆT 24/10 kèm: gửi đủ đúng mọi người, bấm gửi là đóng hộp và hiện tiến trình, bill hiện kết quả gửi, mọi thao tác trên bill đồng bộ tức thì không cần F5; nhánh `fix/bill-notice`; ĐÃ LÀM, lên production 24/10/2026)
@@ -83,7 +84,7 @@
 ---
 
 
-# Plan BZ: Trả tiền trên điện thoại và các sửa UI từ phân tích (yêu cầu 05/11/2026: "fix UI và phần deeplink qr đi đã"; hệ thống nội bộ nên tạm gác trang chính sách công khai; nhánh `fix/ui-qr`, lên staging trước)
+# Plan BZ: Trả tiền trên điện thoại và các sửa UI từ phân tích (yêu cầu 05/11/2026: "fix UI và phần deeplink qr đi đã"; hệ thống nội bộ nên tạm gác trang chính sách công khai; nhánh `fix/ui-qr`; XONG, lên production 05/11/2026)
 
 **Mở app ngân hàng và lưu QR.** Điện thoại không quét được mã trên chính màn hình của nó. Hộp chuyển tiền thêm: mở app qua deeplink của [VietQR](https://www.vietqr.io/danh-sach-api/deeplink-app-ngan-hang) (`dl.vietqr.io/pay`), ưu tiên app dùng lần trước rồi đến ngân hàng của chính người đó; đánh dấu 5 app tự điền được (MB, VietinBank, BIDV, OCB, ACB), các app khác chỉ mở và có sẵn thông tin để sao chép; lưu QR thành PNG. Áp dụng cho cả hoàn tiền từ quỹ. Danh sách app viết sẵn trong code, không gọi API ngoài lúc chạy.
 
