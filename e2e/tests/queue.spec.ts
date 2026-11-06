@@ -178,3 +178,94 @@ test('what is sent is made safe, in the mail and in what a list fills it with', 
   expect(r.data.html).toContain('&lt;img');
   await call('DELETE', `/mail/campaigns/${id}`);
 });
+
+test('a campaign set for later goes at its time, each person once', async () => {
+  const id = await makeCampaign('Hẹn giờ', people('sched', 3));
+  const tomorrow = new Date(Date.now() + 7 * 3_600_000 + 86_400_000).toISOString().slice(0, 16);
+  const yesterday = new Date(Date.now() + 7 * 3_600_000 - 86_400_000).toISOString().slice(0, 16);
+  expect((await call('POST', `/mail/campaigns/${id}/schedule`, { at: yesterday })).ok).toBe(false);
+  expect((await call('POST', `/mail/campaigns/${id}/schedule`, { at: tomorrow })).ok).toBe(true);
+
+  // Waiting: nothing goes, and it cannot be changed under what was checked.
+  await tick();
+  expect(await campaign(id)).toMatchObject({ status: 'draft', sent: 0 });
+  expect(await mailedTo('sched')).toEqual([]);
+  expect((await call('PATCH', `/mail/campaigns/${id}`, { data: { name: 'x', subject: 'y', body: BODY, format: 'html' } })).ok).toBe(false);
+
+  // Its time comes.
+  sql(`UPDATE mail_campaigns SET scheduled_at = datetime('now', '+7 hours', '-1 minute') WHERE id = ${id}`);
+  await Promise.all([tick(), tick()]);
+  const end = await drain(id);
+  expect(end).toMatchObject({ status: 'done', sent: 3 });
+  expect(end.scheduledAt).toBeNull();
+  const to = await mailedTo('sched');
+  expect(to).toHaveLength(3);
+  expect(new Set(to).size).toBe(3);
+});
+
+test('a campaign whose time comes with no sending account pauses and says why', async () => {
+  const id = await makeCampaign('Hẹn giờ không gửi được', people('schednomail', 2));
+  const tomorrow = new Date(Date.now() + 7 * 3_600_000 + 86_400_000).toISOString().slice(0, 16);
+  await call('POST', `/mail/campaigns/${id}/schedule`, { at: tomorrow });
+  sql(`UPDATE mail_campaigns SET scheduled_at = datetime('now', '+7 hours', '-1 minute') WHERE id = ${id}`);
+  try {
+    setConfig('MAIL_PROVIDER', 'smtp');
+    await tick();
+    await until('tạm dừng', async () => (await campaign(id)).status === 'paused');
+    expect((await campaign(id)).pausedReason).toContain('Đến giờ hẹn');
+  } finally {
+    setConfig('MAIL_PROVIDER', 'log');
+  }
+  await send(id);
+  expect(await drain(id)).toMatchObject({ status: 'done', sent: 2 });
+});
+
+test('moving the rest to a new draft mails nobody twice', async () => {
+  const id = await makeCampaign('Sửa giữa chừng', people('rest', 45));
+  await send(id);
+  await pause(id);
+  await new Promise((r) => setTimeout(r, 1500));
+  const stopped = await campaign(id);
+  const moved = await call<{ id: number; moved: number }>('POST', `/mail/campaigns/${id}/rest`, {});
+  expect(moved.ok).toBe(true);
+  expect(moved.data.moved).toBe(45 - stopped.sent);
+  expect((await campaign(id)).status).toBe('done');
+  await call('PATCH', `/mail/campaigns/${moved.data.id}`, { data: { name: 'Bản sửa', subject: 'Đã sửa {{Họ tên}}', body: BODY, format: 'html' } });
+  await send(moved.data.id);
+  await drain(moved.data.id);
+  const to = await mailedTo('rest');
+  expect(to).toHaveLength(45);
+  expect(new Set(to).size).toBe(45);
+});
+
+test('empty cells and likely typos are reported, and the list is kept', async () => {
+  const made = await call<{ id: number }>('POST', '/mail/campaigns', { data: { name: 'Ô trống', subject: 'Chào {{Họ tên}}', body: BODY, format: 'html' } });
+  const r = await call<{ total: number; typos: Array<{ suggest: string }> }>('POST', `/mail/campaigns/${made.data.id}/recipients`, { text: 'Họ tên,Email\nAn,a@gmail.con\n,b@e2e.test\nChi,c@gmail..com' });
+  expect(r.data.total).toBe(2);
+  expect(r.data.typos.map((t) => t.suggest)).toEqual(['a@gmail.com']);
+  expect((await call<{ blankCounts: Record<string, number> }>('GET', `/mail/campaigns/${made.data.id}`)).data.blankCounts).toEqual({ 'Họ tên': 1 });
+  await call('DELETE', `/mail/campaigns/${made.data.id}`);
+});
+
+test('a column written the macOS way still fills its variable', async () => {
+  const name = 'Họ tên'.normalize('NFD');
+  const id = await makeCampaign('Unicode', `${name},Email\nAn,nfd@e2e.test`, { subject: 'Chào {{Họ tên}}' });
+  const r = await call<{ subject: string }>('GET', `/mail/campaigns/${id}/preview`, undefined, [null]);
+  expect(r.data.subject).toBe('Chào An');
+  await call('DELETE', `/mail/campaigns/${id}`);
+});
+
+test('deleting a campaign gives no mails back to the budget, and every mail counts', async () => {
+  const budget = async () => (await call<{ sent24h: number }>('GET', '/mail/budget')).data.sent24h;
+  const id = await makeCampaign('Xoá không trả hạn mức', people('nogiveback', 2));
+  const before = await budget();
+  await send(id);
+  await until('gửi xong', async () => (await campaign(id)).status === 'done');
+  expect(await budget()).toBe(before + 2);
+  await call('DELETE', `/mail/campaigns/${id}`);
+  expect(await budget()).toBe(before + 2);
+  const other = await makeCampaign('Thử cũng tính', people('testcounts', 1));
+  await call('POST', `/mail/campaigns/${other}/test`, { recipientId: null });
+  expect(await budget()).toBe(before + 3);
+  await call('DELETE', `/mail/campaigns/${other}`);
+});

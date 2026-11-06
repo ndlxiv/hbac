@@ -370,7 +370,7 @@ export function CampaignRecipients({ c, poll, previewId, onPreview, onLoaded, id
             <strong>{c.total} người nhận</strong><span className="text-slate-500 dark:text-slate-400">, cột email "{c.emailColumn}"</span>
           </p>
           <button type="button" onClick={() => setWantList((v) => !v)} aria-expanded={showList} className={link}>{showList ? 'Thu gọn' : 'Xem danh sách'}</button>
-          <button type="button" onClick={() => setReplacing(true)} className={link}>Thay danh sách</button>
+          {!c.scheduledAt && <button type="button" onClick={() => setReplacing(true)} className={link}>Thay danh sách</button>}
         </div>
         <ListReport c={c} loader={loader} />
         {showList && <RecipientTable key="draft" c={c} poll={poll} previewId={previewId} onPreview={onPreview} />}

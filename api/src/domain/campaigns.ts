@@ -1,5 +1,5 @@
 import {
-  MAX_RECIPIENTS, RECIPIENTS_PAGE, blankCounts, cleanRecipients, detectEmailColumn, detectNameColumn, fillTemplate, parseTable, tableFromRows, vnIso, vnStamp, type ParsedTable,
+  MAX_RECIPIENTS, RECIPIENTS_PAGE, blankCounts, parseCampaignSchedule, cleanRecipients, detectEmailColumn, detectNameColumn, fillTemplate, parseTable, tableFromRows, vnIso, vnStamp, type ParsedTable,
   type CampaignDetail, type CampaignInput, type CampaignRecipientsPage, type CampaignStatus, type CampaignSummary, type MailPreview, type Me,
   type RecipientStatus, type RecipientsResult, sanitizeMailStyle, type MailStyle, type MailFormat, mailFormat } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
@@ -10,6 +10,7 @@ import { mailProblem, openMailSession } from '../mail/send';
 import { campaignLayout, compileMailBody, fillMailBody, mailText } from '../mail/render-markdown';
 import { compileHtmlBody, fillHtmlMail, htmlToText, markdownMailAsHtml, noticeLine } from '../mail/render-html';
 import { readSheet } from '../lib/google';
+import { campaignNotStarted } from './events';
 
 /**
  * Mail to a list (Plan AB, part 1; Plan AD). A campaign is a draft (subject,
@@ -57,6 +58,8 @@ interface CampaignRow {
   email_column: string;
   /** Empty cells per column, as JSON (Plan CA). */
   blank_counts?: string | null;
+  /** Vietnam time; set only on a draft waiting to go out by itself (Plan CA). */
+  scheduled_at?: string | null;
   status: CampaignStatus;
   paused_reason: string | null;
   created_at: string;
@@ -77,7 +80,7 @@ const COUNTS = `(SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = c.
   FROM mail_campaigns c JOIN members m ON m.id = c.created_by`;
 const SELECT = `SELECT c.*, m.full_name AS created_by_name, (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${COUNTS}`;
 /** The list leaves out bodies (up to 100 KB each). */
-const SELECT_LIST = `SELECT c.id, c.name, c.subject, c.status, c.created_at, c.updated_at, c.paused_reason, m.full_name AS created_by_name,
+const SELECT_LIST = `SELECT c.id, c.name, c.subject, c.status, c.created_at, c.updated_at, c.paused_reason, c.scheduled_at, m.full_name AS created_by_name,
   (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${COUNTS}`;
 
 const toSummary = (r: CampaignRow): CampaignSummary => ({
@@ -85,6 +88,7 @@ const toSummary = (r: CampaignRow): CampaignSummary => ({
   createdAt: vnIso(r.created_at), createdByName: r.created_by_name,
   updatedAt: vnIso(r.updated_at), lastSentAt: vnIso(r.last_sent), templateName: r.template_name,
   ...(r.paused_reason ? { pausedReason: r.paused_reason } : {}),
+  scheduledAt: vnIso(r.scheduled_at),
 });
 
 async function row(env: Env, id: number): Promise<CampaignRow> {
@@ -197,6 +201,7 @@ export async function createCampaign(env: Env, actor: Me, input: unknown): Promi
 
 function mustBeDraft(r: CampaignRow): void {
   if (r.status !== 'draft') throw badRequest('Đợt gửi đã bắt đầu gửi, không sửa được nữa.');
+  if (r.scheduled_at) throw badRequest('Đợt gửi đang hẹn giờ. Huỷ hẹn rồi mới sửa.');
 }
 
 export async function saveCampaign(env: Env, id: number, input: unknown): Promise<{ success: true }> {
@@ -390,7 +395,7 @@ export async function sendCampaign(env: Env, actor: Me, id: number): Promise<Cam
     env.DB.prepare("UPDATE mail_recipients SET status = 'pending', claimed_at = NULL WHERE campaign_id = ? AND status = 'held'").bind(id),
     env.DB.prepare(
       `UPDATE mail_campaigns SET status = CASE WHEN EXISTS (SELECT 1 FROM mail_recipients x WHERE x.campaign_id = mail_campaigns.id AND x.status = 'pending') THEN 'sending' ELSE 'done' END,
-         paused_reason = NULL, updated_at = datetime('now', '+7 hours') WHERE id = ?`,
+         paused_reason = NULL, scheduled_at = NULL, updated_at = datetime('now', '+7 hours') WHERE id = ?`,
     ).bind(id),
   ]);
   const after = await row(env, id);
@@ -398,6 +403,64 @@ export async function sendCampaign(env: Env, actor: Me, id: number): Promise<Cam
   await logEvent(env.DB, 'INFO', r.status === 'paused' ? 'RESUME_CAMPAIGN' : 'SEND_CAMPAIGN', `#${id} ${r.name}: ${r.total} người`, actor.fullName);
   await inBackground(env, drainQueue(env, ROUND, id));
   return toSummary(await row(env, id));
+}
+
+/**
+ * Sets a draft to go out by itself (Plan CA, part 4). It stays a draft, locked against edits, until the
+ * 5-minute job reaches its time, so what was checked is what goes. The same conditions as "Gửi".
+ */
+export async function scheduleCampaign(env: Env, actor: Me, id: number, at: unknown): Promise<CampaignSummary> {
+  const r = await row(env, id);
+  if (r.status !== 'draft') throw badRequest('Đợt gửi đã bắt đầu gửi, không hẹn giờ được nữa.');
+  if (!r.subject.trim()) throw badRequest('Thiếu tiêu đề mail.');
+  if (!r.body.trim()) throw badRequest('Thiếu nội dung mail.');
+  if (r.total === 0) throw badRequest('Chưa có người nhận.');
+  await mustBeAbleToSend(env);
+  const when = parseCampaignSchedule(at, vnStamp());
+  if ('problem' in when) throw badRequest(when.problem);
+  await env.DB.prepare("UPDATE mail_campaigns SET scheduled_at = ?, updated_at = datetime('now', '+7 hours') WHERE id = ? AND status = 'draft'").bind(when.at, id).run();
+  await logEvent(env.DB, 'INFO', 'SCHEDULE_CAMPAIGN', `#${id} ${r.name}: ${when.at}, ${r.total} người`, actor.fullName);
+  return toSummary(await row(env, id));
+}
+
+/** Takes the time off: an ordinary draft again, or a refusal if it has just started. */
+export async function unscheduleCampaign(env: Env, actor: Me, id: number): Promise<CampaignSummary> {
+  const r = await row(env, id);
+  const res = await env.DB.prepare("UPDATE mail_campaigns SET scheduled_at = NULL, updated_at = datetime('now', '+7 hours') WHERE id = ? AND status = 'draft' AND scheduled_at IS NOT NULL").bind(id).run();
+  if ((res.meta.changes ?? 0) === 0) throw badRequest('Đợt gửi không còn đang hẹn giờ.');
+  await logEvent(env.DB, 'INFO', 'UNSCHEDULE_CAMPAIGN', `#${id} ${r.name}`, actor.fullName);
+  return toSummary(await row(env, id));
+}
+
+/** Campaigns whose time has come, a few per run; the next run takes the rest. */
+const DUE_PER_RUN = 20;
+
+/**
+ * Puts the campaigns whose time has come into the queue, each recipient and its campaign in one batch, then the
+ * queue sends them as it sends any. Two runs together only repeat a change already made, and the queue's claim
+ * means nobody is mailed twice. With no way to send, they pause with why, and their creators are told.
+ */
+export async function releaseDueCampaigns(env: Env, nowMs: number = Date.now()): Promise<number> {
+  const { results: due } = await env.DB.prepare("SELECT id, name, created_by FROM mail_campaigns WHERE scheduled_at IS NOT NULL AND scheduled_at <= ? AND status = 'draft' ORDER BY scheduled_at LIMIT ?")
+    .bind(vnStamp(nowMs), DUE_PER_RUN).all<{ id: number; name: string; created_by: number }>();
+  if (due.length === 0) return 0;
+  const ids = due.map((c) => c.id);
+  const marks = ids.map(() => '?').join(',');
+  const stillWaiting = `SELECT id FROM mail_campaigns WHERE id IN (${marks}) AND status = 'draft' AND scheduled_at IS NOT NULL`;
+  const problem = await mailProblem(env);
+  if (problem) {
+    const reason = `Đến giờ hẹn nhưng chưa gửi được: ${problem} Sửa xong bấm "Gửi tiếp".`;
+    await env.DB.prepare(`UPDATE mail_campaigns SET status = 'paused', paused_reason = ?, scheduled_at = NULL, updated_at = datetime('now', '+7 hours') WHERE id IN (${stillWaiting})`).bind(reason, ...ids).run();
+    await logEvent(env.DB, 'WARN', 'CAMPAIGN_NOT_STARTED', `${ids.join(', ')}: ${problem}`);
+    for (const c of due) await campaignNotStarted(env, { id: c.id, name: c.name, createdBy: c.created_by }, problem);
+    return 0;
+  }
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE mail_recipients SET status = 'pending', claimed_at = NULL WHERE status = 'held' AND campaign_id IN (${stillWaiting})`).bind(...ids),
+    env.DB.prepare(`UPDATE mail_campaigns SET status = 'sending', paused_reason = NULL, scheduled_at = NULL, updated_at = datetime('now', '+7 hours') WHERE id IN (${stillWaiting})`).bind(...ids),
+  ]);
+  await logEvent(env.DB, 'INFO', 'SCHEDULED_CAMPAIGN_STARTED', ids.join(', '));
+  return ids.length;
 }
 
 /** Stops a send midway (Plan AD): what has not gone yet waits until "Gửi tiếp". */

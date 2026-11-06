@@ -8,7 +8,7 @@ import { FilterPills } from '../../components/ui/FilterPills';
 import { dayVN } from '../../lib/format';
 import { Tabs } from '../../components/ui/Tabs';
 import { useConfirm } from '../../contexts/confirm';
-import { campaignBadge, campaignLine, filterCampaigns, leftToSend, retriedMessage, statusCounts, type CampaignFilter, type CampaignTone } from './campaign-list';
+import { campaignBadge, campaignLine, filterCampaigns, isScheduled, leftToSend, retriedMessage, statusCounts, type CampaignFilter, type CampaignTone } from './campaign-list';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
@@ -35,6 +35,7 @@ import { useBulkCampaigns } from './use-bulk-campaigns';
 export const STATUS_LABEL: Record<CampaignStatus, string> = { draft: 'Nháp', sending: 'Đang gửi', paused: 'Tạm dừng', done: 'Đã gửi xong' };
 export const TONE_CLASS: Record<CampaignTone, string> = {
   draft: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300',
+  scheduled: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
   sending: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
   paused: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
   done: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
@@ -156,6 +157,7 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
   const main =
     c.status === 'sending' ? { label: 'Tạm dừng', Icon: Pause, run: () => void act('pause') }
     : c.status === 'paused' && left > 0 ? { label: 'Gửi tiếp', Icon: Play, run: () => void act('send') }
+    : isScheduled(c) ? { label: 'Xem', Icon: ExternalLink, run: open }
     : c.status === 'draft' ? { label: 'Soạn tiếp', Icon: Pencil, run: open }
     : c.failed > 0 ? { label: `Gửi lại ${c.failed} lỗi`, Icon: RotateCcw, run: () => void act('retry') }
     : { label: 'Nhân bản', Icon: Copy, run: () => void act('duplicate') };
@@ -242,7 +244,7 @@ export function MailPage() {
     label: 'Lọc theo trạng thái',
     value: filter,
     onChange: setFilter,
-    items: (['all', 'sending', 'paused', 'done', 'failed', 'draft'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : k === 'failed' ? 'Có lỗi' : STATUS_LABEL[k], count: counts[k] })),
+    items: (['all', 'sending', 'scheduled', 'paused', 'done', 'failed', 'draft'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : k === 'failed' ? 'Có lỗi' : k === 'scheduled' ? 'Hẹn giờ' : STATUS_LABEL[k], count: counts[k] })),
   };
   // The phone bar's "+" comes here with ?new=1 (Plan BY): the dialog opens, and the key goes, so Back does not reopen it.
   useEffect(() => {

@@ -101,5 +101,5 @@ export async function drain(id: number, timeoutMs = 60_000): Promise<CampaignNow
 /** Who the log provider "sent" to, one line per mail, among addresses starting with `tag`. */
 export async function mailedTo(tag: string): Promise<string[]> {
   const r = await call<{ logs: Array<{ action: string; details: string }> }>('GET', '/logs', undefined, [{ search: tag, limit: 500 }]);
-  return r.data.logs.filter((l) => l.action === 'MAIL_LOG').map((l) => l.details.split(':')[0]!);
+  return r.data.logs.filter((l) => l.action === 'MAIL_LOG').map((l) => l.details.split(':')[0]!).filter((to) => to.startsWith(tag));
 }

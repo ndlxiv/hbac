@@ -23,6 +23,8 @@ export interface CampaignSummary {
   lastSentAt: string | null;
   templateName: string | null;
   pausedReason?: string;
+  /** When a draft goes out by itself, ISO (Plan CA); absent or null when it does not. */
+  scheduledAt?: string | null;
 }
 
 /** The rolling day's sending budget (MAIL_DAILY_BUDGET), shared by every mail the system sends from the queue. */
@@ -81,6 +83,26 @@ export interface RecipientsQuery {
 
 /** Rows per page of the recipient table. */
 export const RECIPIENTS_PAGE = 50;
+
+/** How far ahead a campaign may be set to go out. */
+export const CAMPAIGN_SCHEDULE_DAYS = 60;
+
+/**
+ * "2026-11-07T14:05" (Vietnam wall clock, from the screen) as the stored "2026-11-07 14:05:00", or why
+ * not: a real time, after now and within CAMPAIGN_SCHEDULE_DAYS. Pure, with `nowStamp` as stored.
+ */
+export function parseCampaignSchedule(input: unknown, nowStamp: string): { at: string } | { problem: string } {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::00)?$/.exec(String(input ?? '').trim());
+  if (!m) return { problem: 'Chọn ngày và giờ gửi.' };
+  const [y, mo, d, h, mi] = m.slice(1).map(Number) as [number, number, number, number, number];
+  const real = new Date(Date.UTC(y, mo - 1, d, h, mi));
+  if (real.getUTCFullYear() !== y || real.getUTCMonth() !== mo - 1 || real.getUTCDate() !== d || real.getUTCHours() !== h || real.getUTCMinutes() !== mi) return { problem: 'Ngày giờ không hợp lệ.' };
+  const at = `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:00`;
+  if (at <= nowStamp) return { problem: 'Giờ gửi phải ở sau bây giờ.' };
+  const now = Date.parse(`${nowStamp.replace(' ', 'T')}Z`);
+  if (real.getTime() - now > CAMPAIGN_SCHEDULE_DAYS * 86_400_000) return { problem: `Chỉ hẹn trong vòng ${CAMPAIGN_SCHEDULE_DAYS} ngày.` };
+  return { at };
+}
 
 /** The column that most likely holds a person's name ("Họ tên", "Tên", "Name"), or ''. */
 export function detectNameColumn(columns: string[], emailColumn = ''): string {

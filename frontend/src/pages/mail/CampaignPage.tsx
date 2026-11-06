@@ -1,6 +1,6 @@
 import { friendlyError, templateVariables, type CampaignDetail, type CampaignSummary, type MailFormat, type MailStyle } from '@hbac/contract';
 import {
-  ArrowLeft, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Loader2, Pause, Play,
+  ArrowLeft, CalendarClock, CalendarX, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Loader2, Pause, Play,
   Pencil, RotateCcw, Send, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -19,7 +19,8 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCampaign, useCampaignAction, useCampaignPreview, useSaveCampaign, useSaveMailTemplate } from '../../services/mail-queries';
 import { TONE_CLASS } from './MailPage';
-import { campaignBadge, leftToSend, retriedMessage } from './campaign-list';
+import { campaignBadge, defaultSchedule, isScheduled, leftToSend, retriedMessage, scheduleLabel } from './campaign-list';
+import { useModal } from '../../hooks/use-modal';
 import { Spinner } from '../../components/ui/Spinner';
 
 
@@ -100,6 +101,44 @@ function Preview({ id, recipientId, onPick }: { id: number; recipientId: number 
   );
 }
 
+/** Choosing when a campaign goes out (Plan CA): a day and a time, in Vietnam time whatever the browser's zone. */
+function ScheduleDialog({ total, busy, error, onClose, onSubmit }: { total: number; busy: boolean; error: string; onClose: () => void; onSubmit: (at: string) => void }) {
+  const dialogRef = useModal<HTMLFormElement>(onClose);
+  const [{ day: startDay, time: startTime }] = useState(() => defaultSchedule(Date.now()));
+  const [day, setDay] = useState(startDay);
+  const [time, setTime] = useState(startTime);
+  return (
+    <div className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center sm:p-4">
+      <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={onClose} />
+      <form ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="schedule-title" data-testid="schedule-dialog"
+        onSubmit={(e) => { e.preventDefault(); onSubmit(`${day}T${time}`); }}
+        className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl dark:bg-navy-800">
+        <h2 id="schedule-title" className="text-base font-bold text-slate-800 dark:text-slate-100">Hẹn giờ gửi</h2>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          {total} người sẽ nhận mail vào giờ đã chọn (giờ Việt Nam), trễ nhiều nhất khoảng 5 phút. Trong lúc chờ, muốn sửa nội dung hay danh sách thì huỷ hẹn trước.
+        </p>
+        <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-3">
+          <div>
+            <label htmlFor="schedule-day" className={ui.label}>Ngày</label>
+            <input id="schedule-day" type="date" required value={day} onChange={(e) => setDay(e.target.value)} data-autofocus className={ui.field} />
+          </div>
+          <div>
+            <label htmlFor="schedule-time" className={ui.label}>Giờ</label>
+            <input id="schedule-time" type="time" required step={300} value={time} onChange={(e) => setTime(e.target.value)} className={ui.field} />
+          </div>
+        </div>
+        {error && <p role="alert" className="text-sm font-medium text-rose-700 dark:text-rose-300">{error}</p>}
+        <div className="flex gap-2">
+          <button type="button" onClick={onClose} className={`${ui.button.secondary} flex-1`}>Huỷ</button>
+          <button type="submit" disabled={busy} className={`${ui.button.primary} flex-1`}>
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <CalendarClock size={16} aria-hidden />} Hẹn giờ gửi
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const navigate = useNavigate();
   const toast = useToast();
@@ -107,7 +146,9 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const handleAuthError = useAuthGuard();
   const save = useSaveCampaign();
   const action = useCampaignAction();
-  const draft = c.status === 'draft';
+  // What can be edited: a draft not waiting for its hour. One waiting is locked, so what was checked is what goes.
+  const scheduled = isScheduled(c);
+  const draft = c.status === 'draft' && !scheduled;
   const { can } = useAuth();
   const left = leftToSend(c);
   const badge = campaignBadge(c);
@@ -198,10 +239,12 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
       { title: 'Sửa nội dung cho người chưa nhận', confirmText: 'Chuyển sang đợt mới' },
     ))) return;
     if (kind === 'send' && !(await confirm(
-      c.status === 'paused'
+      scheduled
+        ? `Bỏ giờ hẹn và gửi "${subject}" tới ${c.total} người ngay bây giờ?`
+        : c.status === 'paused'
         ? `Gửi tiếp cho ${left} người chưa nhận?`
         : `Gửi "${subject}" tới ${c.total} người? ${Math.min(20, c.total)} mail đi ngay, phần còn lại tự gửi mỗi 5 phút.`,
-      { title: c.status === 'paused' ? 'Gửi tiếp' : 'Gửi mail', confirmText: c.status === 'paused' ? 'Gửi tiếp' : 'Gửi' },
+      { title: scheduled ? 'Gửi ngay' : c.status === 'paused' ? 'Gửi tiếp' : 'Gửi mail', confirmText: scheduled ? 'Gửi ngay' : c.status === 'paused' ? 'Gửi tiếp' : 'Gửi' },
     ))) return;
     if (kind === 'delete' && !(await confirm(`Xoá đợt gửi "${c.name}"?`, { title: 'Xoá đợt gửi', danger: true, confirmText: 'Xoá' }))) return;
     setBusy(kind);
@@ -225,6 +268,36 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
       if (kind === 'retry') return toast.success(retriedMessage(r as CampaignSummary, c.failed));
       if (kind === 'pause') return toast.success('Đã tạm dừng');
       toast.success(c.status === 'paused' ? 'Đang gửi tiếp' : 'Đang gửi');
+    } catch (e) {
+      onError(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // When it goes out by itself. What was unsaved is saved first, so what was checked is what goes.
+  const [scheduling, setScheduling] = useState(false);
+  const [scheduleError, setScheduleError] = useState('');
+  const schedule = async (at: string) => {
+    setBusy('schedule');
+    setScheduleError('');
+    try {
+      if (changed && draft) await save.mutateAsync({ id: c.id, data: { name, subject, body, style, format } });
+      const r = await action.mutateAsync({ id: c.id, action: 'schedule', at });
+      setScheduling(false);
+      toast.success(`Đã hẹn gửi lúc ${scheduleLabel((r as CampaignSummary).scheduledAt)}`);
+    } catch (e) {
+      // Said in the dialog, beside the fields it concerns.
+      if (!handleAuthError(e)) setScheduleError(friendlyError(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const unschedule = async () => {
+    setBusy('unschedule');
+    try {
+      await action.mutateAsync({ id: c.id, action: 'unschedule' });
+      toast.success('Đã huỷ hẹn. Đợt gửi trở lại thành nháp');
     } catch (e) {
       onError(e);
     } finally {
@@ -298,7 +371,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
           <input value={name} onChange={(e) => setName(e.target.value)} disabled={!draft} aria-label="Tên đợt gửi"
             className="-mx-1 w-full min-w-0 rounded-md bg-transparent px-1 text-base font-bold text-slate-800 outline-none focus:ring-2 focus:ring-brand-600 disabled:opacity-100 dark:text-slate-100 dark:focus:ring-brand-400" />
           <p className="flex flex-wrap items-center gap-x-3 text-xs text-slate-500 dark:text-slate-400">
-            {!draft && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${TONE_CLASS[badge.tone]}`}>{badge.label}</span>}
+            {!draft && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${TONE_CLASS[badge.tone]}`} data-testid="campaign-badge">{badge.label}</span>}
             <span className="tabular-nums">{c.total ? `${c.total} người nhận` : 'Chưa có người nhận'}</span>
             {saveState && <span data-testid="save-state">{saveState}</span>}
           </p>
@@ -355,7 +428,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         {(wide || pane === 'edit') && (
           <div className="min-w-0 space-y-4">
-            {!draft && <Progress c={c} />}
+            {c.status !== 'draft' && <Progress c={c} />}
 
             <CampaignRecipients id="step-recipients" c={c} poll={c.status === 'sending' ? 15_000 : false} previewId={previewId} onPreview={pick} onLoaded={() => setPreviewId(null)} />
 
@@ -399,7 +472,9 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
       <div className="sticky bottom-0 z-20 -mx-4 border-t border-slate-200 bg-white/95 px-4 pb-safe backdrop-blur dark:border-navy-700 dark:bg-navy-900/95 md:-mx-8 md:px-8" data-testid="campaign-bar">
         <div className="flex flex-wrap items-center gap-2 py-3">
           <p className="min-w-0 flex-1 basis-48 text-xs" data-testid="campaign-bar-status">
-            {draft ? (
+            {scheduled ? (
+              <span className="text-sm font-semibold text-brand-700 dark:text-brand-300">Hẹn gửi lúc {scheduleLabel(c.scheduledAt)} cho {c.total} người</span>
+            ) : draft ? (
               todo[0]?.key === 'mail' ? (
                 // Nothing on this page fixes it: where to go, or whom to ask.
                 <span className="text-sm font-medium text-rose-700 dark:text-rose-300" data-testid="campaign-mail-problem">
@@ -426,9 +501,20 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
               </span>
             )}
           </p>
-          <div className="flex w-full gap-2 sm:w-auto">
-            {draft && quick('test', 'Gửi thử cho tôi', Send, false, Boolean(c.mailProblem))}
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            {(draft || scheduled) && quick('test', 'Gửi thử cho tôi', Send, false, Boolean(c.mailProblem))}
+            {draft && (
+              <button type="button" onClick={() => { setScheduleError(''); setScheduling(true); }} disabled={busy !== null || !ready} className={`${ui.button.secondary} flex-1 sm:flex-none`} data-testid="campaign-schedule">
+                <CalendarClock size={16} aria-hidden /> Hẹn giờ
+              </button>
+            )}
             {draft && quick('send', `Gửi ${c.total ? `${c.total} người` : ''}`, null, true, !ready)}
+            {scheduled && (
+              <button type="button" onClick={() => void unschedule()} disabled={busy !== null} className={`${ui.button.secondary} flex-1 sm:flex-none`} data-testid="campaign-unschedule">
+                {busy === 'unschedule' ? <Loader2 size={16} className="animate-spin" /> : <CalendarX size={16} aria-hidden />} Huỷ hẹn
+              </button>
+            )}
+            {scheduled && quick('send', 'Gửi ngay', null, true, Boolean(c.mailProblem))}
             {c.status === 'sending' && quick('pause', 'Tạm dừng', Pause)}
             {c.status === 'paused' && left > 0 && quick('send', 'Gửi tiếp', Play, true, Boolean(c.mailProblem))}
             {c.failed > 0 && c.status !== 'sending' && quick('retry', `Gửi lại ${c.failed} lỗi`, RotateCcw, c.status === 'done' || left === 0, Boolean(c.mailProblem))}
@@ -436,6 +522,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
           </div>
         </div>
       </div>
+      {scheduling && <ScheduleDialog total={c.total} busy={busy === 'schedule'} error={scheduleError} onClose={() => setScheduling(false)} onSubmit={(at) => void schedule(at)} />}
     </div>
   );
 }

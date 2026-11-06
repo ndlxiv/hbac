@@ -21,3 +21,9 @@ INSERT INTO mail_sent_hours (hour, n)
 ALTER TABLE mail_recipients ADD COLUMN released_at TEXT;
 -- Answers whose email cell could not be used, so the card can say so.
 ALTER TABLE mail_forms ADD COLUMN bad_addresses INTEGER NOT NULL DEFAULT 0;
+
+-- Sending at a chosen time (Plan CA, part 4): a campaign waiting for its hour is still a draft with this set,
+-- like a scheduled article (Plan Z), in Vietnam time. The index holds only those waiting, so the 5-minute job
+-- costs almost nothing when none is.
+ALTER TABLE mail_campaigns ADD COLUMN scheduled_at TEXT;
+CREATE INDEX idx_mail_campaigns_scheduled ON mail_campaigns (scheduled_at) WHERE scheduled_at IS NOT NULL;

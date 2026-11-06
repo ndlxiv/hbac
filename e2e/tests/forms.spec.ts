@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { SHEETS, call, mailedTo, tick, until } from '../support/harness';
+import { SHEETS, call, mailedTo, sql, tick, until } from '../support/harness';
 
 // A Google Form watched through its responses Sheet, Google being server.mjs's stand-in.
 
@@ -29,5 +29,39 @@ test('new answers get a confirmation and tell the organisers; those already ther
   await tick();
   await tick();
   expect(await mailedTo('formnew')).toHaveLength(1);
+  await call('DELETE', `/mail/forms/${made.data.id}`);
+});
+
+test('confirmations past the day\'s cap wait for a later day, none lost; failed ones can go again', async () => {
+  const id2 = 'e2eSheetForCapsAbcdefghijkl';
+  const url = `https://docs.google.com/spreadsheets/d/${id2}/edit`;
+  const put = (rows: string[][]) => fetch(`${SHEETS}/__sheet/${id2}`, { method: 'PUT', body: JSON.stringify({ rows }) });
+  await put([HEAD]);
+  const made = await call<{ id: number }>('POST', '/mail/forms', {
+    data: { name: 'Có giới hạn', sheetUrl: url, emailColumn: 'Email', nameColumn: '', confirmEnabled: true, confirmSubject: 'Đã nhận', confirmBody: '<p>Chào</p>', confirmFormat: 'html', notifyEmails: [], enabled: true, dailyCap: 1 },
+  });
+  await put([HEAD, ['1', 'A', 'capa@e2e.test'], ['2', 'B', 'capb@e2e.test'], ['3', 'C', 'fail+capc@e2e.test'], ['4', 'D', 'hong']]);
+  await tick();
+  await until('một người trong giới hạn', async () => (await mailedTo('capa')).length === 1);
+  const form = async () => (await call<Array<{ id: number; waiting: number; failed: number; badAddresses: number; sentToday: number }>>('GET', '/mail/forms')).data.find((f) => f.id === made.data.id)!;
+  await until('hai người chờ', async () => (await form()).waiting === 2);
+  expect(await form()).toMatchObject({ badAddresses: 1, sentToday: 1 });
+  expect(await mailedTo('capb')).toEqual([]);
+
+  // The next day: the one waiting goes first, within the cap.
+  sql(`UPDATE mail_recipients SET created_at = datetime('now', '+7 hours', '-1 day'), released_at = NULL WHERE form_id = ${made.data.id}`);
+  await tick();
+  await until('người chờ được gửi', async () => (await mailedTo('capb')).length === 1);
+  sql(`UPDATE mail_recipients SET created_at = datetime('now', '+7 hours', '-1 day'), released_at = NULL WHERE form_id = ${made.data.id}`);
+  await tick();
+  await until('địa chỉ lỗi đã thử', async () => (await form()).failed === 1);
+  const failures = await call<Array<{ email: string; error: string }>>('GET', `/mail/forms/${made.data.id}/failures`);
+  expect(failures.data[0]!.email).toBe('fail+capc@e2e.test');
+  expect(failures.data[0]!.error).toContain('giả lập');
+
+  sql(`UPDATE mail_recipients SET email = 'capfixed@e2e.test' WHERE form_id = ${made.data.id} AND status = 'failed'`);
+  expect((await call<{ retried: number }>('POST', `/mail/forms/${made.data.id}/retry`, {})).data.retried).toBe(1);
+  await until('gửi lại xong', async () => (await mailedTo('capfixed')).length === 1);
+  expect((await form()).failed).toBe(0);
   await call('DELETE', `/mail/forms/${made.data.id}`);
 });

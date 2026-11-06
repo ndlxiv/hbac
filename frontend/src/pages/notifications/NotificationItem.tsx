@@ -15,6 +15,7 @@ const LOOK: Record<NotificationKind, { icon: LucideIcon; tint: string }> = {
   BILL_CHANGED: { icon: PencilLine, tint: 'bg-navy-100 text-navy-600 dark:bg-navy-700 dark:text-navy-200' },
   BILL_CANCELLED: { icon: Ban, tint: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
   BILL_MAIL_FAILED: { icon: MailWarning, tint: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' },
+  CAMPAIGN_NOT_STARTED: { icon: MailWarning, tint: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' },
   PAYMENT_CLAIMED: { icon: CircleDollarSign, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
   PAYMENT_APPROVED: { icon: BadgeCheck, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
   PAYMENT_REJECTED: { icon: XCircle, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' },

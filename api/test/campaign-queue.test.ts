@@ -21,8 +21,11 @@ vi.mock('../src/mail/send', () => ({
   }),
 }));
 
-import { MAIL_PAUSE_KEY, deleteCampaign, drainQueue, getCampaign, mailBudget, moveCampaignRest, purgeOldRecipients, retryCampaign, sendCampaign, setCampaignRecipients } from '../src/domain/campaigns';
+import { MAIL_PAUSE_KEY, deleteCampaign, drainQueue, duplicateCampaign, getCampaign, mailBudget, moveCampaignRest, purgeOldRecipients, releaseDueCampaigns, retryCampaign, saveCampaign, scheduleCampaign, sendCampaign, setCampaignRecipients, unscheduleCampaign } from '../src/domain/campaigns';
 import type { Env } from '../src/env';
+
+vi.mock('../src/domain/events', () => ({ campaignNotStarted: async (_e: unknown, c: { id: number }, why: string) => void told.push([c.id, why]) }));
+const told = vi.hoisted(() => [] as Array<[number, string]>);
 
 const actor = { memberId: '1', fullName: 'An', email: 'an@x.vn' } as Me;
 
@@ -48,6 +51,7 @@ beforeEach(() => {
   mail.problem = null;
   mail.answer = () => ({ ok: true });
   mail.sentTo.length = 0;
+  told.length = 0;
 });
 
 describe('sending again to the failed ones', () => {
@@ -219,5 +223,100 @@ describe('the budget', () => {
     sql(`INSERT INTO mail_sent_hours (hour, n) VALUES ('2020-01-01 00:00:00', 9), ('${hour()}', 1)`);
     await purgeOldRecipients(env);
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM mail_sent_hours').first<{ n: number }>())!.n).toBe(1);
+  });
+});
+
+describe('sending at a chosen time', () => {
+  const NOW = Date.parse('2026-11-06T10:00:00+07:00');
+  const later = (days = 1) => new Date(Date.now() + 7 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 16);
+
+  it('waits as a draft, sends nothing, and refuses a list or a body changed meanwhile', async () => {
+    const { env, campaign, statusOf, rows } = setup();
+    campaign('draft', [['a@x.vn', 'held']]);
+    const out = await scheduleCampaign(env, actor, 7, later());
+    expect(out.scheduledAt).toMatch(/\+07:00$/);
+    expect(statusOf()).toBe('draft');
+    expect(rows()).toEqual({ 'a@x.vn': 'held' });
+    await expect(saveCampaign(env, 7, { name: 'x', subject: 'y', body: 'z', format: 'html' })).rejects.toThrow(/hẹn giờ/);
+    await expect(setCampaignRecipients(env, 7, 'Email\nb@x.vn')).rejects.toThrow(/hẹn giờ/);
+    await drainQueue(env, 40);
+    expect(mail.sentTo).toEqual([]);
+  });
+
+  it('asks what Gửi asks', async () => {
+    const { env, campaign, sql } = setup();
+    campaign('draft', [], 7);
+    await expect(scheduleCampaign(env, actor, 7, later())).rejects.toThrow(/Chưa có người nhận/);
+    campaign('draft', [['a@x.vn', 'held']], 8);
+    sql("UPDATE mail_campaigns SET subject = ' ' WHERE id = 8");
+    await expect(scheduleCampaign(env, actor, 8, later())).rejects.toThrow(/Thiếu tiêu đề/);
+    campaign('done', [['b@x.vn', 'sent']], 9);
+    await expect(scheduleCampaign(env, actor, 9, later())).rejects.toThrow(/đã bắt đầu gửi/);
+    campaign('draft', [['c@x.vn', 'held']], 10);
+    await expect(scheduleCampaign(env, actor, 10, '2020-01-01T08:00')).rejects.toThrow(/sau bây giờ/);
+    await expect(scheduleCampaign(env, actor, 10, later(61))).rejects.toThrow(/60 ngày/);
+    mail.problem = 'Chưa cấu hình';
+    await expect(scheduleCampaign(env, actor, 10, later())).rejects.toThrow(/Chưa cấu hình/);
+  });
+
+  it('goes when its time comes, not before, each person once', async () => {
+    const { env, campaign, sql, statusOf } = setup();
+    campaign('draft', [['a@x.vn', 'held'], ['b@x.vn', 'held']]);
+    sql("UPDATE mail_campaigns SET scheduled_at = '2026-11-06 10:05:00' WHERE id = 7");
+    expect(await releaseDueCampaigns(env, NOW)).toBe(0);
+    expect(statusOf()).toBe('draft');
+    expect(await releaseDueCampaigns(env, NOW + 5 * 60_000)).toBe(1);
+    expect(statusOf()).toBe('sending');
+    expect(await releaseDueCampaigns(env, NOW + 6 * 60_000)).toBe(0);
+    await Promise.all([drainQueue(env, 40), drainQueue(env, 40)]);
+    expect(mail.sentTo.sort()).toEqual(['a@x.vn', 'b@x.vn']);
+    expect((await getCampaign(env, 7)).scheduledAt).toBeNull();
+    expect(statusOf()).toBe('done');
+  });
+
+  it('with no way to send it pauses, says why and tells its creator', async () => {
+    const { env, campaign, sql, statusOf, rows } = setup();
+    campaign('draft', [['a@x.vn', 'held']]);
+    sql("UPDATE mail_campaigns SET scheduled_at = '2026-11-06 09:00:00' WHERE id = 7");
+    mail.problem = 'Chưa cấu hình email.';
+    await releaseDueCampaigns(env, NOW);
+    expect(statusOf()).toBe('paused');
+    expect(rows()).toEqual({ 'a@x.vn': 'held' });
+    expect((await getCampaign(env, 7)).pausedReason).toContain('Chưa cấu hình email.');
+    expect(told).toEqual([[7, 'Chưa cấu hình email.']]);
+    // Set up later, Gửi tiếp sends it.
+    mail.problem = null;
+    await sendCampaign(env, actor, 7);
+    expect(mail.sentTo).toEqual(['a@x.vn']);
+  });
+
+  it('huỷ hẹn makes it an ordinary draft, which the job leaves alone', async () => {
+    const { env, campaign, sql, statusOf } = setup();
+    campaign('draft', [['a@x.vn', 'held']]);
+    await scheduleCampaign(env, actor, 7, later());
+    await unscheduleCampaign(env, actor, 7);
+    await saveCampaign(env, 7, { name: 'Đổi', subject: 'y', body: '<p>z</p>', format: 'html' });
+    sql("UPDATE mail_campaigns SET updated_at = updated_at WHERE id = 7");
+    expect(await releaseDueCampaigns(env, Date.now() + 100 * 86_400_000)).toBe(0);
+    expect(statusOf()).toBe('draft');
+    await expect(unscheduleCampaign(env, actor, 7)).rejects.toThrow(/không còn/);
+  });
+
+  it('Gửi ngay takes the time off and sends', async () => {
+    const { env, campaign, statusOf } = setup();
+    campaign('draft', [['a@x.vn', 'held']]);
+    await scheduleCampaign(env, actor, 7, later());
+    await sendCampaign(env, actor, 7);
+    expect(mail.sentTo).toEqual(['a@x.vn']);
+    expect(statusOf()).toBe('done');
+    expect((await getCampaign(env, 7)).scheduledAt).toBeNull();
+  });
+
+  it('a copy does not take the time with it', async () => {
+    const { env, campaign } = setup();
+    campaign('draft', [['a@x.vn', 'held']]);
+    await scheduleCampaign(env, actor, 7, later());
+    const { id } = await duplicateCampaign(env, actor, 7);
+    expect((await getCampaign(env, id)).scheduledAt).toBeNull();
   });
 });

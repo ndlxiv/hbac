@@ -26,7 +26,8 @@ export function useMailBudget() {
 /**
  * One campaign. While it sends, every 3 s for a minute after a click (the
  * first round goes out in the background then), every 15 s after that; a
- * paused one is looked at every minute, since a quota pause lasts an hour.
+ * paused one is looked at every minute, since a quota pause lasts an hour, and
+ * so is one waiting for its hour.
  */
 export function useCampaign(id: number, fast = false) {
   const { can } = useAuth();
@@ -37,7 +38,8 @@ export function useCampaign(id: number, fast = false) {
     refetchInterval: (q) => {
       const status = q.state.data?.status;
       if (status === 'sending') return spreadFor(fast ? 3_000 : 15_000, q.state.dataUpdatedAt);
-      return status === 'paused' ? spreadFor(60_000, q.state.dataUpdatedAt) : false;
+      // One waiting for its hour goes by itself: the screen follows it.
+      return status === 'paused' || q.state.data?.scheduledAt ? spreadFor(60_000, q.state.dataUpdatedAt) : false;
     },
   });
 }
@@ -95,13 +97,15 @@ export function useCampaignAction() {
   const invalidate = useInvalidateCampaign();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { id: number; action: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'rest' | 'delete'; recipientId?: number | null; recipientIds?: number[] }) => {
+    mutationFn: async (v: { id: number; action: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'rest' | 'schedule' | 'unschedule' | 'delete'; recipientId?: number | null; recipientIds?: number[]; at?: string }) => {
       if (v.action === 'test') return api().sendCampaignTest(v.id, v.recipientId ?? null);
       if (v.action === 'send') return api().sendCampaign(v.id);
       if (v.action === 'retry') return api().retryCampaign(v.id, v.recipientIds);
       if (v.action === 'pause') return api().pauseCampaign(v.id);
       if (v.action === 'duplicate') return api().duplicateCampaign(v.id);
       if (v.action === 'rest') return api().moveCampaignRest(v.id);
+      if (v.action === 'schedule') return api().scheduleCampaign(v.id, v.at ?? '');
+      if (v.action === 'unschedule') return api().unscheduleCampaign(v.id);
       return api().deleteCampaign(v.id);
     },
     onSuccess: (_r, v) => {

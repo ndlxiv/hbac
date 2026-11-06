@@ -264,6 +264,8 @@ export const ACTIONS = {
   sendCampaign:         { method: 'POST',   path: '/mail/campaigns/:campaignId/send', args: ['campaignId'],      auth: 'mail.campaigns' },
   retryCampaign:        { method: 'POST',   path: '/mail/campaigns/:campaignId/retry', args: ['campaignId', 'recipientIds'], auth: 'mail.campaigns' },
   moveCampaignRest:     { method: 'POST',   path: '/mail/campaigns/:campaignId/rest', args: ['campaignId'],      auth: 'mail.campaigns' },
+  scheduleCampaign:     { method: 'POST',   path: '/mail/campaigns/:campaignId/schedule', args: ['campaignId', 'at'], auth: 'mail.campaigns' },
+  unscheduleCampaign:   { method: 'POST',   path: '/mail/campaigns/:campaignId/unschedule', args: ['campaignId'], auth: 'mail.campaigns' },
   // Plan AB part 2: Google Sheets and forms that mail by themselves.
   getGoogleStatus:      { method: 'GET',    path: '/mail/google',      args: [],                                 auth: 'mail.campaigns' },
   checkSheet:           { method: 'POST',   path: '/mail/sheet-check', args: ['url'],                            auth: 'mail.campaigns' },
@@ -368,6 +370,8 @@ export interface ApiSignatures {
   sendCampaign: [[campaignId: number], CampaignSummary];
   retryCampaign: [[campaignId: number, recipientIds?: number[]], CampaignSummary];
   moveCampaignRest: [[campaignId: number], { id: number; moved: number }];
+  scheduleCampaign: [[campaignId: number, at: string], CampaignSummary];
+  unscheduleCampaign: [[campaignId: number], CampaignSummary];
   getGoogleStatus: [[], GoogleStatus];
   checkSheet: [[url: string], SheetCheck];
   setCampaignRecipientsFromSheet: [[campaignId: number, url: string, emailColumn?: string], RecipientsResult];

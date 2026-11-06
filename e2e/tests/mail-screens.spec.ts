@@ -102,3 +102,60 @@ test('with no sending account the screens say so before anyone presses Gửi', a
   }
   await call('DELETE', `/mail/campaigns/${id}`);
 });
+
+test('setting a campaign for later, and changing one\'s mind', async ({ page }) => {
+  const id = await makeCampaign('Hẹn trên màn hình', 'Họ tên,Email\nA,schedui@e2e.test');
+  await page.goto(`/mail/${id}`);
+
+  // A time already past is refused where it was chosen.
+  await page.getByTestId('campaign-schedule').click();
+  const dialog = page.getByTestId('schedule-dialog');
+  await dialog.locator('#schedule-day').fill('2020-01-01');
+  await dialog.getByRole('button', { name: 'Hẹn giờ gửi' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('sau bây giờ');
+
+  const day = new Date(Date.now() + 7 * 3_600_000 + 86_400_000).toISOString().slice(0, 10);
+  await dialog.locator('#schedule-day').fill(day);
+  await dialog.locator('#schedule-time').fill('08:30');
+  await dialog.getByRole('button', { name: 'Hẹn giờ gửi' }).click();
+  await expect(page.getByTestId('campaign-bar-status')).toContainText('Hẹn gửi lúc 08:30');
+  await expect(page.getByTestId('campaign-badge')).toHaveText('Hẹn giờ');
+  await expect(page.locator('#campaign-subject')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Thay danh sách' })).toHaveCount(0);
+
+  await page.goto('/mail');
+  const row = page.getByTestId('campaign-row').filter({ hasText: 'Hẹn trên màn hình' });
+  await expect(row).toContainText('Hẹn giờ');
+  await expect(row).toContainText('Hẹn gửi lúc 08:30');
+  await row.getByRole('link').first().click();
+
+  await page.getByTestId('campaign-unschedule').click();
+  await expect(page.getByTestId('campaign-schedule')).toBeVisible();
+  await expect(page.locator('#campaign-subject')).toBeEnabled();
+  await call('DELETE', `/mail/campaigns/${id}`);
+});
+
+test('changing the mail for those who have not had it, from a paused campaign', async ({ page }) => {
+  const id = await makeCampaign('Sửa từ màn hình', Array.from({ length: 30 }, (_, i) => `n${i}@restui.test`).join('\n'));
+  await call('POST', `/mail/campaigns/${id}/send`, {});
+  await call('POST', `/mail/campaigns/${id}/pause`, {});
+  await new Promise((r) => setTimeout(r, 1200));
+  await page.goto(`/mail/${id}`);
+  await page.getByRole('button', { name: /Thêm thao tác|Thao tác|⋯/ }).first().click();
+  await page.getByRole('menuitem', { name: 'Sửa nội dung cho người chưa nhận' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Chuyển sang đợt mới' }).click();
+  await expect(page).not.toHaveURL(new RegExp(`/mail/${id}$`));
+  await expect(page.locator('#campaign-subject')).toBeEnabled();
+  expect((await campaign(id)).status).toBe('done');
+});
+
+test('a list with empty cells and a likely typo says so before anything goes', async ({ page }) => {
+  const made = await call<{ id: number }>('POST', '/mail/campaigns', { data: { name: 'Nhắc ô trống', subject: 'Chào {{Họ tên}}', body: '<p>x</p>', format: 'html' } });
+  await page.goto(`/mail/${made.data.id}`);
+  await page.getByLabel('Danh sách người nhận').fill('Họ tên\tEmail\nAn\ta@gmail.con\n\tb@e2e.test');
+  await page.getByRole('button', { name: 'Nạp danh sách' }).click();
+  await expect(page.getByTestId('typo-rows')).toContainText('a@gmail.com');
+  await expect(page.getByTestId('campaign-checks')).toContainText('1 người trống cột {{Họ tên}}');
+  await expect(page.getByTestId('campaign-send')).toBeEnabled();
+  await call('DELETE', `/mail/campaigns/${made.data.id}`);
+});

@@ -95,6 +95,11 @@ for (const [label, width, height] of [['phone', 390, 844], ['computer', 1280, 80
 
       await page.goto(`/mail/${draft}`);
       await page.locator('[data-testid="campaign-send"]').waitFor();
+      await page.getByTestId('campaign-schedule').click();
+      await expect(page.getByTestId('schedule-dialog')).toBeVisible();
+      problems.push(...(await audit(page, 'Hẹn giờ gửi')));
+      await page.getByTestId('schedule-dialog').getByRole('button', { name: 'Huỷ' }).click();
+
       if (await page.getByTestId('campaign-send').isVisible()) {
         await page.getByTestId('campaign-send').click();
         await expect(page.getByRole('alertdialog')).toBeVisible();

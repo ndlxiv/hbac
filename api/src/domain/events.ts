@@ -249,6 +249,18 @@ export function billMailFailed(env: Env, billId: number, count: number): Promise
   });
 }
 
+/** A campaign set to go out could not (Plan CA): its creator is told, it does not just sit there. */
+export function campaignNotStarted(env: Env, c: { id: number; name: string; createdBy: number }, why: string): Promise<void> {
+  return safely(env, `campaignNotStarted #${c.id}`, async () => {
+    await deliver(env, [c.createdBy], {
+      kind: 'CAMPAIGN_NOT_STARTED',
+      title: `Đợt gửi chưa chạy được: ${c.name}`,
+      body: `Đến giờ hẹn nhưng chưa gửi được: ${why} Sửa xong, mở đợt gửi và bấm Gửi tiếp.`,
+      link: `/mail/${c.id}`,
+    });
+  });
+}
+
 export function debtReminded(
   env: Env,
   billId: number,

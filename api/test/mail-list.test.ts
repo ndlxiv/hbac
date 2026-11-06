@@ -1,4 +1,4 @@
-import { blankCounts, cleanRecipients, detectEmailColumn, emailTypo, fillTemplate, isEmailAddress, parseTable, tableFromRows, templateVariables } from '@hbac/contract';
+import { blankCounts, cleanRecipients, detectEmailColumn, emailTypo, fillTemplate, isEmailAddress, parseCampaignSchedule, parseTable, tableFromRows, templateVariables } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import { sanitizeCampaign } from '../src/domain/campaigns';
 
@@ -68,6 +68,23 @@ describe('one form of Vietnamese (Plan CA)', () => {
   it('a variable written apart still matches the column', () => {
     expect(fillTemplate(`Chào {{${nfd}}}`, { 'Họ tên': 'An' })).toBe('Chào An');
     expect(templateVariables(`{{${nfd}}} {{Họ tên}}`)).toEqual(['Họ tên']);
+  });
+});
+
+describe('a campaign\'s time (Plan CA)', () => {
+  const NOW = '2026-11-06 10:00:00';
+  it('takes the screen\'s value as Vietnam wall clock', () => {
+    expect(parseCampaignSchedule('2026-11-07T14:05', NOW)).toEqual({ at: '2026-11-07 14:05:00' });
+  });
+  it.each([
+    ['', /Chọn/], ['ngày mai', /Chọn/], ['2026-02-30T08:00', /không hợp lệ/], ['2026-11-07T25:00', /không hợp lệ/],
+    ['2026-11-06T10:00', /sau bây giờ/], ['2026-11-06T09:59', /sau bây giờ/], ['2027-01-06T10:00', /60 ngày/],
+  ])('refuses %s', (input, why) => {
+    const out = parseCampaignSchedule(input, NOW);
+    expect('problem' in out && out.problem).toMatch(why);
+  });
+  it('takes the last minute of the 60 days', () => {
+    expect(parseCampaignSchedule('2027-01-05T10:00', NOW)).toEqual({ at: '2027-01-05 10:00:00' });
   });
 });
 
