@@ -38,7 +38,7 @@ import type { SiteContent, SiteContentForEdit, SiteSection } from './site-conten
 import type { ActivityOverview, ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
 import type { ScheduleRun } from './schedules.js';
-import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck, MailTemplate, MailTemplateInput, MailHtmlCheck, MailStyle, MailBudget } from './mail.js';
+import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormFailure, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck, MailTemplate, MailTemplateInput, MailHtmlCheck, MailStyle, MailBudget } from './mail.js';
 import type {
   Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
   MemberStanding, MemberStatus,
@@ -263,6 +263,7 @@ export const ACTIONS = {
   duplicateCampaign:    { method: 'POST',   path: '/mail/campaigns/:campaignId/duplicate', args: ['campaignId'], auth: 'mail.campaigns' },
   sendCampaign:         { method: 'POST',   path: '/mail/campaigns/:campaignId/send', args: ['campaignId'],      auth: 'mail.campaigns' },
   retryCampaign:        { method: 'POST',   path: '/mail/campaigns/:campaignId/retry', args: ['campaignId', 'recipientIds'], auth: 'mail.campaigns' },
+  moveCampaignRest:     { method: 'POST',   path: '/mail/campaigns/:campaignId/rest', args: ['campaignId'],      auth: 'mail.campaigns' },
   // Plan AB part 2: Google Sheets and forms that mail by themselves.
   getGoogleStatus:      { method: 'GET',    path: '/mail/google',      args: [],                                 auth: 'mail.campaigns' },
   checkSheet:           { method: 'POST',   path: '/mail/sheet-check', args: ['url'],                            auth: 'mail.campaigns' },
@@ -279,6 +280,8 @@ export const ACTIONS = {
   updateMailForm:       { method: 'PATCH',  path: '/mail/forms/:formId', args: ['formId', 'data'],             auth: 'mail.campaigns' },
   deleteMailForm:       { method: 'DELETE', path: '/mail/forms/:formId', args: ['formId'],                     auth: 'mail.campaigns' },
   checkMailFormNow:     { method: 'POST',   path: '/mail/forms/:formId/check', args: ['formId'],               auth: 'mail.campaigns' },
+  listMailFormFailures: { method: 'GET',    path: '/mail/forms/:formId/failures', args: ['formId'],            auth: 'mail.campaigns' },
+  retryMailForm:        { method: 'POST',   path: '/mail/forms/:formId/retry', args: ['formId'],               auth: 'mail.campaigns' },
   // Plan Z: publish on the hour, and the working copy kept on the server ('new' or a post id).
   schedulePost:         { method: 'PATCH',  path: '/posts/:postId/schedule', args: ['postId', 'at'],             auth: 'posts.manage' },
   getPostDraft:         { method: 'GET',    path: '/post-drafts/:postKey', args: ['postKey'],                    auth: 'posts.manage' },
@@ -364,6 +367,7 @@ export interface ApiSignatures {
   duplicateCampaign: [[campaignId: number], { id: number }];
   sendCampaign: [[campaignId: number], CampaignSummary];
   retryCampaign: [[campaignId: number, recipientIds?: number[]], CampaignSummary];
+  moveCampaignRest: [[campaignId: number], { id: number; moved: number }];
   getGoogleStatus: [[], GoogleStatus];
   checkSheet: [[url: string], SheetCheck];
   setCampaignRecipientsFromSheet: [[campaignId: number, url: string, emailColumn?: string], RecipientsResult];
@@ -378,6 +382,8 @@ export interface ApiSignatures {
   updateMailForm: [[formId: number, data: MailFormInput], Ok];
   deleteMailForm: [[formId: number], Ok];
   checkMailFormNow: [[formId: number], MailForm];
+  listMailFormFailures: [[formId: number], MailFormFailure[]];
+  retryMailForm: [[formId: number], { retried: number }];
   getPostDraft: [[postKey: string], ServerPostDraft | null];
   savePostDraft: [[postKey: string, data: PostDraftData], { savedAt: string }];
   deletePostDraft: [[postKey: string], Ok];

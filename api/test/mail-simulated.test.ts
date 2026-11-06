@@ -36,3 +36,26 @@ describe('simulated answers', () => {
     }
   });
 });
+
+describe('every mail is counted at the door (Plan CA)', () => {
+  const total = async (env: Env) => (await env.DB.prepare('SELECT COALESCE(SUM(n), 0) AS n FROM mail_sent_hours').first<{ n: number }>())!.n;
+
+  it('counts what went, not what failed, whatever is sending it', async () => {
+    const env = envAs('development');
+    const session = await openMailSession(env);
+    await session.send(message('a@x.vn'));
+    await session.send(message('fail+a@x.vn'));
+    await session.send(message('b@x.vn'));
+    await session.close();
+    expect(await total(env)).toBe(2);
+  });
+
+  it('writes down as it goes, so a run cut short loses little', async () => {
+    const env = envAs('development');
+    const session = await openMailSession(env);
+    for (let i = 0; i < 12; i++) await session.send(message(`u${i}@x.vn`));
+    expect(await total(env)).toBe(10);
+    await session.close();
+    expect(await total(env)).toBe(12);
+  });
+});

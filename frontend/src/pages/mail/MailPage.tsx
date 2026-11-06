@@ -310,7 +310,7 @@ export function MailPage() {
           {budget.data && (
             <p className={`${budget.data.sent24h >= budget.data.budget * 0.8 ? 'flex' : 'hidden sm:flex'} items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200`}>
               <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
-              <span>Hôm nay đã gửi {budget.data.sent24h} trên {budget.data.budget} mail của hạn mức ngày. Đợt gửi vượt hạn mức tự tạm dừng và gửi tiếp khi có chỗ.</span>
+              <span>Trong 24 giờ qua đã gửi {budget.data.sent24h} trên {budget.data.budget} mail, tính cả mail khoản và mã đăng nhập. Đợt gửi vượt hạn mức tự tạm dừng và gửi tiếp khi có chỗ.</span>
             </p>
           )}
           <div className={`${ui.card} !p-0 overflow-clip`}>

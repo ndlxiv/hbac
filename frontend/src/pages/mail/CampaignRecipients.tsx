@@ -69,6 +69,13 @@ function ListReport({ c, loader }: { c: CampaignDetail; loader: ReturnType<typeo
           <ul className="mt-1 max-h-32 space-y-0.5 overflow-y-auto">{result.skipped.map((x) => <li key={x.row}>Dòng {x.row}: {x.reason}</li>)}</ul>
         </details>
       )}
+      {/* Kept, since one may be real: said so it can be checked before anything goes out. */}
+      {result?.typos && result.typos.length > 0 && (
+        <details open className="text-xs text-amber-700 dark:text-amber-300" data-testid="typo-rows">
+          <summary className="cursor-pointer font-semibold">{result.typos.length} địa chỉ có thể gõ nhầm (vẫn giữ trong danh sách)</summary>
+          <ul className="mt-1 max-h-32 space-y-0.5 overflow-y-auto">{result.typos.map((x) => <li key={x.row} className="break-all">Dòng {x.row}: {x.email}, có phải {x.suggest}?</li>)}</ul>
+        </details>
+      )}
     </div>
   );
 }

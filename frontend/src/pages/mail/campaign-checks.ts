@@ -5,7 +5,7 @@ import { MAIL_CLIP_BYTES, type MailFormat } from '@hbac/contract';
  * the button, advice does not.
  */
 export interface CampaignCheck {
-  key: 'mail' | 'subject' | 'body' | 'recipients' | 'variables' | 'test' | 'budget' | 'size' | 'style' | 'images';
+  key: 'mail' | 'subject' | 'body' | 'recipients' | 'variables' | 'blanks' | 'test' | 'budget' | 'size' | 'style' | 'images';
   ok: boolean;
   /** A blocking check that fails keeps the send button off. */
   blocking: boolean;
@@ -25,6 +25,8 @@ export interface CheckInput {
   format?: MailFormat;
   /** Why no mail can go now (Plan CA); the server refuses too. */
   mailProblem?: string | null;
+  /** Empty cells per column of the list. */
+  blankCounts?: Record<string, number>;
 }
 
 /**
@@ -60,6 +62,11 @@ export function campaignChecks(i: CheckInput): CampaignCheck[] {
       blocking: true,
       label: i.missing.length ? `Danh sách không có cột ${i.missing.map((m) => `{{${m}}}`).join(', ')}` : 'Biến khớp cột danh sách',
     });
+  }
+  // Advice, not a stop: a name left out of a list is often fine, but the sender should know (Plan CA).
+  for (const v of i.used) {
+    const n = i.blankCounts?.[v];
+    if (n) checks.push({ key: 'blanks', ok: false, blocking: false, label: `${n} người trống cột {{${v}}}: chỗ đó trong mail của họ sẽ để trống, như "Xin chào ,"` });
   }
   if (i.format === 'html') checks.push(...htmlAdvice(i.body));
   checks.push({ key: 'test', ok: i.tested, blocking: false, label: i.tested ? 'Đã gửi thử bản này' : 'Nên gửi thử cho mình trước' });

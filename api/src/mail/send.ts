@@ -1,4 +1,4 @@
-import type { MailTestResult, Member } from '@hbac/contract';
+import { vnStamp, type MailTestResult, type Member } from '@hbac/contract';
 import { explainMailError } from '../domain/settings';
 import { getConfigValue } from '../db/config';
 import { resolveMailConfig } from '../db/mail-config';
@@ -60,6 +60,20 @@ export function simulatedAnswer(to: string): SendOutcome | null {
   return null;
 }
 
+/** Mails in memory before they are written down, so a run cut short loses few from the count. */
+const COUNT_EVERY = 10;
+
+/** Adds to this hour's count of mails sent (the rolling day's budget reads it). Never fails a send. */
+async function countSent(env: Env, n: number): Promise<void> {
+  if (n <= 0) return;
+  try {
+    await env.DB.prepare('INSERT INTO mail_sent_hours (hour, n) VALUES (?, ?) ON CONFLICT(hour) DO UPDATE SET n = n + excluded.n')
+      .bind(`${vnStamp().slice(0, 13)}:00:00`, n).run();
+  } catch (e) {
+    console.warn('mail count failed:', e);
+  }
+}
+
 /** Several mails over one provider: configuration read once, one SMTP connection (Plan AD). */
 export interface MailSession {
   send(message: MailMessage): Promise<SendOutcome>;
@@ -74,6 +88,14 @@ export interface MailSession {
 export async function openMailSession(env: Env): Promise<MailSession> {
   const providerName = await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp');
   let ready: Promise<{ provider: MailProvider; fromName: string } | { error: string }> | null = null;
+  let uncounted = 0;
+  const counted = async () => {
+    uncounted += 1;
+    if (uncounted >= COUNT_EVERY) {
+      await countSent(env, uncounted);
+      uncounted = 0;
+    }
+  };
   const setup = () =>
     (ready ??= (async () => {
       try {
@@ -95,6 +117,7 @@ export async function openMailSession(env: Env): Promise<MailSession> {
         const simulated = simulatedAnswer(original.to);
         if (simulated) return simulated;
         await logEvent(env.DB, 'INFO', 'MAIL_LOG', `${original.to}: ${original.subject}`);
+        await counted();
         return { ok: true, provider: 'log' };
       }
       const message = routeMail(env, original);
@@ -107,6 +130,7 @@ export async function openMailSession(env: Env): Promise<MailSession> {
       if ('error' in s) return { ok: false, provider: providerName, error: s.error, quotaExceeded: false };
       try {
         await s.provider.send({ ...message, fromName: message.fromName ?? s.fromName });
+        await counted();
         return { ok: true, provider: s.provider.name };
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e);
@@ -123,6 +147,8 @@ export async function openMailSession(env: Env): Promise<MailSession> {
       }
     },
     async close() {
+      await countSent(env, uncounted);
+      uncounted = 0;
       if (!ready) return;
       const s = await ready;
       if ('provider' in s) await s.provider.close?.().catch(() => undefined);

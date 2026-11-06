@@ -29,11 +29,11 @@ import {
 import { deleteBillDraft, getBillDraft, saveBillDraft } from '../domain/bill-drafts';
 import { deletePostDraft, getPostDraft, savePostDraft } from '../domain/post-drafts';
 import {
-  createCampaign, deleteCampaign, duplicateCampaign, getCampaign, listCampaignRecipients, mailBudget, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignTest, setCampaignRecipients,
+  createCampaign, deleteCampaign, duplicateCampaign, moveCampaignRest, getCampaign, listCampaignRecipients, mailBudget, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignTest, setCampaignRecipients,
   setCampaignRecipientsFromSheet,
 } from '../domain/campaigns';
 import { getGoogleSettings, removeGoogleKey, saveGoogleKey, testGoogleSheet } from '../domain/google-settings';
-import { checkMailFormNow, checkSheet, createMailForm, deleteMailForm, googleStatus, listMailForms, updateMailForm } from '../domain/mail-forms';
+import { checkMailFormNow, listMailFormFailures, retryMailForm, checkSheet, createMailForm, deleteMailForm, googleStatus, listMailForms, updateMailForm } from '../domain/mail-forms';
 import {
   addMember, addMembers, getAppData, setMemberActive, updateMemberInfo, updateMyBank,
 } from '../domain/members';
@@ -112,6 +112,7 @@ export const handlers: Record<ActionName, Handler> = {
   duplicateCampaign: (env, m, [id]) => duplicateCampaign(env, must(m), Number(id)),
   sendCampaign: (env, m, [id]) => sendCampaign(env, must(m), Number(id)),
   retryCampaign: (env, m, [id, ids]) => retryCampaign(env, must(m), Number(id), ids),
+  moveCampaignRest: (env, m, [id]) => moveCampaignRest(env, must(m), Number(id)),
   getGoogleStatus: (env) => googleStatus(env),
   getGoogleSettings: (env) => getGoogleSettings(env),
   saveGoogleKey: (env, m, [key]) => saveGoogleKey(env, must(m), key),
@@ -130,6 +131,8 @@ export const handlers: Record<ActionName, Handler> = {
   updateMailForm: (env, m, [id, data]) => updateMailForm(env, must(m), Number(id), data),
   deleteMailForm: (env, m, [id]) => deleteMailForm(env, must(m), Number(id)),
   checkMailFormNow: (env, _m, [id]) => checkMailFormNow(env, Number(id)),
+  listMailFormFailures: (env, _m, [id]) => listMailFormFailures(env, Number(id)),
+  retryMailForm: (env, m, [id]) => retryMailForm(env, must(m), Number(id)),
   getPostDraft: (env, m, [postKey]) => getPostDraft(env, must(m), postKey),
   savePostDraft: (env, m, [postKey, data]) => savePostDraft(env, must(m), postKey, data),
   deletePostDraft: (env, m, [postKey]) => deletePostDraft(env, must(m), postKey),

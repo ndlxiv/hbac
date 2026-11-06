@@ -1,7 +1,7 @@
 import { friendlyError, templateVariables, type CampaignDetail, type CampaignSummary, type MailFormat, type MailStyle } from '@hbac/contract';
 import {
   ArrowLeft, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Loader2, Pause, Play,
-  RotateCcw, Send, Trash2, type LucideIcon } from 'lucide-react';
+  Pencil, RotateCcw, Send, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';
@@ -52,6 +52,8 @@ function Progress({ c }: { c: CampaignDetail }) {
         {c.status === 'sending' && c.pending ? `. ${c.pending} người còn lại tự gửi mỗi 5 phút` : ''}
       </p>
       {c.pausedReason && <p className="text-xs text-amber-700 dark:text-amber-400">{c.pausedReason}</p>}
+      {/* Nothing here hears back from the reader's mail server. */}
+      {c.sent > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">"Đã gửi" nghĩa là máy chủ mail đã nhận thư. Hệ thống không biết thư có bị trả lại sau đó không.</p>}
     </section>
   );
 }
@@ -148,8 +150,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   }, []);
 
   const used = templateVariables(`${subject}\n${body}`);
-  const missing = c.total > 0 ? used.filter((v) => !c.columns.includes(v)) : [];
-  const checks = campaignChecks({ subject, body, total: c.total, used, missing, tested: testedFor === `${subject}\n${body}`, budgetLeft: c.budget.left, format, mailProblem: c.mailProblem });
+  const missing = c.total > 0 ? used.filter((v) => !c.columns.some((col) => col.normalize('NFC') === v)) : [];
+  const checks = campaignChecks({ subject, body, total: c.total, used, missing, tested: testedFor === `${subject}\n${body}`, budgetLeft: c.budget.left, format, mailProblem: c.mailProblem, blankCounts: c.blankCounts });
 
   const insertVariable = (v: string) => {
     const token = `{{${v}}}`;
@@ -185,7 +187,16 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
     if (window.matchMedia('(max-width: 1023px)').matches) previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const run = async (kind: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'delete', recipientId?: number | null) => {
+  const run = async (kind: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'rest' | 'delete', recipientId?: number | null) => {
+    // A copy of a campaign that has gone out mails everyone again: said before it is made (Plan CA).
+    if (kind === 'duplicate' && c.sent > 0 && !(await confirm(
+      `Bản sao có cả ${c.total} người trong danh sách, gồm ${c.sent} người đã nhận mail này. Gửi bản sao thì họ nhận lần nữa.${left > 0 ? ' Muốn sửa nội dung cho người chưa nhận thì tạm dừng đợt và chọn "Sửa nội dung cho người chưa nhận".' : ''}`,
+      { title: 'Nhân bản đợt gửi', confirmText: 'Nhân bản' },
+    ))) return;
+    if (kind === 'rest' && !(await confirm(
+      `Chuyển ${left} người chưa nhận sang một đợt nháp mới để sửa nội dung rồi gửi. Đợt này kết thúc ở đây; ${c.sent} người đã nhận không nhận lại.`,
+      { title: 'Sửa nội dung cho người chưa nhận', confirmText: 'Chuyển sang đợt mới' },
+    ))) return;
     if (kind === 'send' && !(await confirm(
       c.status === 'paused'
         ? `Gửi tiếp cho ${left} người chưa nhận?`
@@ -200,6 +211,10 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
       if (kind === 'delete') return navigate('/mail');
       if (kind === 'duplicate') {
         toast.success('Đã tạo bản sao');
+        return navigate(`/mail/${(r as { id: number }).id}`);
+      }
+      if (kind === 'rest') {
+        toast.success(`Đã chuyển ${(r as unknown as { moved: number }).moved} người sang đợt nháp mới`);
         return navigate(`/mail/${(r as { id: number }).id}`);
       }
       if (kind === 'test') {
@@ -309,6 +324,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
         <MoreMenu
           items={[
             { label: 'Nhân bản', icon: Copy, onClick: () => void run('duplicate'), disabled: busy !== null },
+            ...(c.status === 'paused' && left > 0 ? [{ label: 'Sửa nội dung cho người chưa nhận', icon: Pencil, onClick: () => void run('rest'), disabled: busy !== null }] : []),
             ...(c.status !== 'sending' ? [{ label: 'Xoá đợt gửi', icon: Trash2, onClick: () => void run('delete'), danger: true, disabled: busy !== null }] : []),
           ]}
         />

@@ -95,12 +95,13 @@ export function useCampaignAction() {
   const invalidate = useInvalidateCampaign();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { id: number; action: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'delete'; recipientId?: number | null; recipientIds?: number[] }) => {
+    mutationFn: async (v: { id: number; action: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'rest' | 'delete'; recipientId?: number | null; recipientIds?: number[] }) => {
       if (v.action === 'test') return api().sendCampaignTest(v.id, v.recipientId ?? null);
       if (v.action === 'send') return api().sendCampaign(v.id);
       if (v.action === 'retry') return api().retryCampaign(v.id, v.recipientIds);
       if (v.action === 'pause') return api().pauseCampaign(v.id);
       if (v.action === 'duplicate') return api().duplicateCampaign(v.id);
+      if (v.action === 'rest') return api().moveCampaignRest(v.id);
       return api().deleteCampaign(v.id);
     },
     onSuccess: (_r, v) => {
@@ -139,13 +140,19 @@ export function useMailForms() {
   return useQuery({ queryKey: qk.mailForms, queryFn: () => api().listMailForms(), enabled: can('mail.campaigns'), refetchInterval: every(60_000) });
 }
 
+/** A form's failed mails, read when their dialog opens. */
+export function useMailFormFailures(id: number) {
+  return useQuery({ queryKey: [...qk.mailForms, id, 'failures'], queryFn: () => api().listMailFormFailures(id) });
+}
+
 export function useMailFormAction() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { action: 'create'; data: MailFormInput } | { action: 'update'; id: number; data: MailFormInput } | { action: 'delete' | 'check'; id: number }) => {
+    mutationFn: async (v: { action: 'create'; data: MailFormInput } | { action: 'update'; id: number; data: MailFormInput } | { action: 'delete' | 'check' | 'retry'; id: number }) => {
       if (v.action === 'create') return api().createMailForm(v.data);
       if (v.action === 'update') return api().updateMailForm(v.id, v.data);
       if (v.action === 'check') return api().checkMailFormNow(v.id);
+      if (v.action === 'retry') return api().retryMailForm(v.id);
       return api().deleteMailForm(v.id);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.mailForms }),
