@@ -5,7 +5,8 @@
   "workspaces": [
     "shared/*",
     "frontend",
-    "api"
+    "api",
+    "e2e"
   ],
   "engines": {
     "node": ">=20"
@@ -17,6 +18,7 @@
     "budget": "node tools/perf-budget.mjs",
     "typecheck": "tsc -b --pretty",
     "test": "npm run test --workspaces --if-present",
+    "e2e": "npm run e2e -w @hbac/e2e",
     "db:migrate:local": "npm run db:migrate:local -w @hbac/api",
     "db:migrate:remote": "npm run db:migrate:remote -w @hbac/api",
     "deploy": "npm run build && npm run budget && npm run deploy -w @hbac/api",

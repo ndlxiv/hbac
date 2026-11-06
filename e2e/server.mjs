@@ -1,0 +1,85 @@
+// What the end-to-end tests run against: an empty local database, one administrator, a stand-in for
+// Google's Sheets API, and the real Worker under `wrangler dev`. Nothing here reaches the internet
+// and no mail leaves the machine (MAIL_PROVIDER = 'log', honoured only when ENVIRONMENT = development).
+import { execFileSync, spawn } from 'node:child_process';
+import { generateKeyPairSync, pbkdf2Sync, randomBytes } from 'node:crypto';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = join(HERE, '..');
+export const STATE = join(HERE, '.state');
+const WRANGLER = join(ROOT, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
+const CONFIG = join(ROOT, 'api', 'wrangler.toml');
+const PASSWORD = 'E2e-local-pass-1';
+
+rmSync(STATE, { recursive: true, force: true });
+mkdirSync(STATE, { recursive: true });
+
+const wrangler = (...args) => execFileSync(process.execPath, [WRANGLER, ...args, '--config', CONFIG, '--persist-to', STATE], { cwd: ROOT, stdio: 'inherit', env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' } });
+
+// The Worker's secrets for this run, in place of whatever a developer keeps in api/.dev.vars.
+const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
+const envFile = join(STATE, 'e2e.env');
+writeFileSync(envFile, [
+  'ENVIRONMENT=development',
+  `AUTH_SECRET=${randomBytes(32).toString('hex')}`,
+  `CONFIG_ENCRYPTION_KEY=${randomBytes(32).toString('hex')}`,
+  'PUBLIC_ORIGIN=',
+  'GOOGLE_API_BASE=http://localhost:8798',
+  'GOOGLE_SA_EMAIL=e2e@hbac-e2e.iam.gserviceaccount.com',
+  `GOOGLE_SA_KEY="${privateKey.replace(/\n/g, '\\n')}"`,
+  '',
+].join('\n'));
+
+// The administrator: the stored form of api/src/lib/crypto.ts.
+const salt = randomBytes(16);
+const hash = `pbkdf2$100000$${salt.toString('hex')}$${pbkdf2Sync(PASSWORD, salt, 100_000, 32, 'sha256').toString('hex')}`;
+const seed = join(STATE, 'seed.sql');
+writeFileSync(seed, `
+INSERT INTO members (id, full_name, email, password_hash, active) VALUES (1, 'Quản trị E2E', 'admin@e2e.test', '${hash}', 1);
+INSERT INTO member_roles (member_id, role_id) SELECT 1, id FROM roles WHERE is_system = 1;
+INSERT INTO system_config (key, value) VALUES ('MAIL_PROVIDER', 'log') ON CONFLICT(key) DO UPDATE SET value = 'log';
+INSERT INTO system_config (key, value) VALUES ('PUBLIC_APP_URL', 'http://localhost:8799') ON CONFLICT(key) DO UPDATE SET value = 'http://localhost:8799';
+`);
+wrangler('d1', 'migrations', 'apply', 'hbac', '--local');
+wrangler('d1', 'execute', 'hbac', '--local', '--file', seed);
+
+// Google's Sheets API, as much of it as the Worker calls. PUT /__sheet/<id> sets a Sheet's rows.
+const sheets = new Map();
+const send = (res, status, body) => {
+  res.writeHead(status, { 'content-type': 'application/json' });
+  res.end(JSON.stringify(body));
+};
+createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  const parts = url.pathname.split('/').filter(Boolean);
+  let raw = '';
+  req.on('data', (c) => { raw += c; });
+  req.on('end', () => {
+    if (req.method === 'POST' && url.pathname === '/token') return send(res, 200, { access_token: 'e2e' });
+    if (req.method === 'PUT' && parts[0] === '__sheet') {
+      sheets.set(parts[1], JSON.parse(raw).rows);
+      return send(res, 200, {});
+    }
+    if (parts[0] !== 'sheets') return send(res, 404, {});
+    const rows = sheets.get(parts[1]);
+    if (!rows) return send(res, 404, { error: { status: 'NOT_FOUND', message: 'not found' } });
+    if (parts.length === 2) return send(res, 200, { sheets: [{ properties: { sheetId: 0, title: 'Câu trả lời' } }] });
+    if (parts[2] === 'values:batchGet') {
+      const from = Number(/!A(\d+):ZZ$/.exec(url.searchParams.getAll('ranges')[1])?.[1] ?? 2);
+      return send(res, 200, { valueRanges: [{ values: rows.slice(0, 1) }, { values: rows.slice(from - 1) }] });
+    }
+    return send(res, 200, { values: rows });
+  });
+}).listen(8798, '127.0.0.1');
+
+const dev = spawn(process.execPath, [WRANGLER, 'dev', '--port', '8799', '--test-scheduled', '--config', CONFIG, '--persist-to', STATE, '--env-file', envFile], {
+  cwd: ROOT,
+  stdio: 'inherit',
+  env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' },
+});
+dev.on('exit', (code) => process.exit(code ?? 0));
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => dev.kill());

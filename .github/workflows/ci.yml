@@ -33,3 +33,37 @@ jobs:
       # parsing and reconciliation are exercised on every change.
       - name: Migration tool
         run: node --test tools/migrate.test.mjs
+
+  # The whole app on the runner: the real Worker, D1 and KV under wrangler dev, no mail account.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Typecheck the tests
+        run: npx tsc -p e2e
+
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+        working-directory: e2e
+
+      - name: End to end
+        run: npm run e2e
+
+      - name: Keep what failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: e2e/test-results
+          retention-days: 7

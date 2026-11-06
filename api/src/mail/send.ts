@@ -49,6 +49,17 @@ export function routeMail(env: Pick<Env, 'ENVIRONMENT' | 'MAIL_REDIRECT_TO'>, me
   return message;
 }
 
+/**
+ * What the local 'log' provider answers for the addresses the end-to-end tests use: `fail+…@` an
+ * ordinary refusal, `quota+…@` the account's limit. Only ever asked from the development branch in
+ * openMailSession, so an address written like this means nothing on staging or production.
+ */
+export function simulatedAnswer(to: string): SendOutcome | null {
+  if (/^fail\+/i.test(to)) return { ok: false, provider: 'log', error: '550 Địa chỉ không tồn tại (giả lập)', quotaExceeded: false };
+  if (/^quota\+/i.test(to)) return { ok: false, provider: 'log', error: '550 5.4.5 Daily user sending limit exceeded (giả lập)', quotaExceeded: true };
+  return null;
+}
+
 /** Several mails over one provider: configuration read once, one SMTP connection (Plan AD). */
 export interface MailSession {
   send(message: MailMessage): Promise<SendOutcome>;
@@ -81,6 +92,8 @@ export async function openMailSession(env: Env): Promise<MailSession> {
       // Local development only: MAIL_PROVIDER = 'log' writes the mail to the log instead of sending it, so
       // the queue and its screens can be tried without a mail account. Ignored everywhere else.
       if (env.ENVIRONMENT === 'development' && providerName === 'log') {
+        const simulated = simulatedAnswer(original.to);
+        if (simulated) return simulated;
         await logEvent(env.DB, 'INFO', 'MAIL_LOG', `${original.to}: ${original.subject}`);
         return { ok: true, provider: 'log' };
       }
