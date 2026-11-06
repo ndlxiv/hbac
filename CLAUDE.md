@@ -28,7 +28,8 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 153 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 172 actions, domain types, error codes
+e2e/               Playwright against the real Worker, D1 and KV, no mail account
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -58,6 +59,7 @@ npm run build            # contract, then frontend
 npm run typecheck        # tsc -b across every workspace
 npm run test             # all workspaces
 node --test tools/migrate.test.mjs   # the migration tool
+npm run build && npm run e2e         # end to end; E2E_CHANNEL=chrome uses the installed browser
 npm run deploy           # build + wrangler deploy
 npm run deploy:staging   # the same, to staging.hbac.io.vn
 npm run staging:refresh  # copy production's data into staging
@@ -921,6 +923,25 @@ keeps a campaign's content as one.
 - Locally, `MAIL_PROVIDER = 'log'` writes mail to the log instead of sending
   it; the code honours that only when `ENVIRONMENT` is `development`.
 
+**The queue tells the truth (Plan CA, 06/11/2026).** A campaign's badge is read from its counts (`campaignBadge`:
+Gửi lỗi, Xong, N lỗi), and nobody left to send to means it is done, however it got there (`settleCampaigns`, also
+on the 5-minute job). "Gửi lại" touches only the failed: on a campaign a person paused they wait with the held until
+Gửi tiếp. No sending account: the screen blocks and the server refuses (`mailProblem`). A list's rows left out, its
+likely typos (`emailTypo`, kept) and its empty cells (`blank_counts`, advice on the variables a mail uses) stay on
+screen. Vietnamese written apart (NFD) matches. A run stops taking mails after `RUN_MS` so that what went is marked and
+the rest is handed back before the platform cuts it off.
+
+- **The budget is counted where every mail passes** (`openMailSession`, table `mail_sent_hours`, written every 10
+  mails and on close): bill mail, codes and tests are in it, deleting a campaign gives nothing back. Only the queue
+  stops at it; bill mail and codes never do.
+- **Sửa nội dung cho người chưa nhận** (`moveCampaignRest`): from a paused campaign, those not yet mailed move to a new
+  draft in one batch and it ends, so nobody can get both. Nhân bản says it includes those who already had it.
+- **Hẹn giờ gửi** (`scheduleCampaign`, `unscheduleCampaign`, `mail_campaigns.scheduled_at`, as scheduled articles): a
+  draft with a time, locked against edits so what was checked is what goes (`mustBeDraft`); the first thing `mailTick`
+  does is `releaseDueCampaigns`, so it goes up to about 5 minutes late. Gửi ngay takes the time off; a copy does not
+  carry it. No sending account when its time comes: it pauses with why and tells its creator (`CAMPAIGN_NOT_STARTED`).
+- **No unsubscribe link** (decided 06/11/2026): `docs/decisions.md`.
+
 ### Google Sheets and forms that mail by themselves (Plan AB, part 2)
 
 A campaign's list can come from a Google Sheet, and **Form tự động** watches a
@@ -930,6 +951,9 @@ the email column, within `daily_cap`) and/or a note to the organisers, queued
 like any mail (`kind` confirm / notify). Answers already there when a form is
 added, or when its Sheet changes, are never mailed.
 
+- Confirmations past `daily_cap` wait as `held` and go on later days, oldest first (`released_at`, Plan CA; they used to
+  be lost). The card shows what waits, answers whose address could not be used (`bad_addresses`), and failed mail to see
+  and send again (`listMailFormFailures`, `retryMailForm`).
 - The system reads Sheets as a **service account** (`lib/google.ts`): a JWT
   signed RS256 with WebCrypto is exchanged for a token, kept in KV for 50
   minutes. The key is set on the web, **Cài đặt → Google** (`settings.manage`,
@@ -1156,6 +1180,7 @@ skip this address and continue.
 | `api` (Vitest) | PBKDF2 and token round-trips, forgery and expiry; split arithmetic; quota detection; contract invariants |
 | `frontend` (Vitest) | Pure logic: CSV export (formula-injection defusing), log filtering |
 | `tools` (node:test) | The migration tool: CSV edge cases, SQL escaping, and every refusal path |
+| `e2e` (Playwright) | The real Worker, D1 and KV from an empty database, no mail account (`MAIL_PROVIDER = 'log'`; `fail+…@` and `quota+…@` answer as a refusal and a limit, in development only): the mail queue, its screens, a form against a stand-in for Google (`server.mjs`), and every screen and main dialog at 390 and 1280 px, light and dark (axe, overflow, CSP). CI runs it |
 
 The split-arithmetic property test is the one to keep: it asserts the parts
 always sum back to the total, which is the bug the old `Math.floor` version had.

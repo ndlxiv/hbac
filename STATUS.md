@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật: 05/11/2026. File này nói **hiện tại đang ở đâu** và **việc gì tiếp theo**.
+Cập nhật: 06/11/2026. File này nói **hiện tại đang ở đâu** và **việc gì tiếp theo**.
 Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các quyết định nằm ở
 [docs/decisions.md](docs/decisions.md).
 
@@ -17,6 +17,12 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | Cron | `0 * * * *` mỗi giờ; mỗi tác vụ chạy theo giờ đặt ở Thông báo → Tự động (giờ VN). Nhắc hạn task bật 09:00; nhắc nợ và báo chờ duyệt đang tắt |
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
 | Staging | https://staging.hbac.io.vn, Worker `hbac-staging`, D1 `hbac-staging` (74 thành viên chép từ prod ngày 29/09/2026, cùng một mật khẩu thử do anh đặt; không có bill), R2 `hbac-media-staging`, KV riêng. Cùng code, mọi mail về `MAIL_REDIRECT_TO` (đặt 28/09/2026 là hộp thư của tài khoản #1; còn thiếu mật khẩu SMTP ở Cài đặt → Email trên staging). Secret: `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `MAIL_REDIRECT_TO` |
+
+**Đang làm: Plan CA, gửi mail** (nhánh `fix/mail-plan-ca`, chưa lên production, cần migration 0044 chỉ thêm bảng và cột):
+sửa lỗi hàng đợi và màn hình, form không mất câu trả lời vượt giới hạn, hẹn giờ gửi, bộ e2e trong repo (`npm run e2e`).
+Kiểm ở local: 40 kịch bản e2e, mọi màn hình ở 390 và 1280 px cả sáng và tối. **Chưa kiểm:** SMTP thật, mail hiển thị
+trên Gmail, Outlook và điện thoại, tốc độ gửi thật (phần 5 của kế hoạch, cần mật khẩu SMTP trên staging). Lỗi CRLF khi
+build trên Windows đã sửa bằng `.gitattributes`.
 
 **Lên production 05/11/2026, đợt Plan BZ** (anh duyệt): nhánh `fix/ui-qr`, code tới `714763a`, version `a3e73e0e`,
 cùng bản build với staging (`index-DjzA9kOa.js`). Không migration. Gồm: trả tiền trên điện thoại (mở app ngân hàng qua

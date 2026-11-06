@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan CA:** Hoàn thiện gửi mail: sửa lỗi hàng đợi và màn hình, thêm e2e, hẹn giờ gửi, thử thật trên staging, chỉnh UI (yêu cầu 05/11/2026, ĐANG LÀM; chi tiết ở mục "Plan CA" ngay dưới)
+- **Plan CA:** Hoàn thiện gửi mail: sửa lỗi hàng đợi và màn hình, thêm e2e, hẹn giờ gửi, thử thật trên staging, chỉnh UI (yêu cầu 05/11/2026, XONG trừ phần 5 thử SMTP thật; chi tiết ở mục "Plan CA" ngay dưới)
 - **Plan BZ:** Trả tiền trên điện thoại (mở app ngân hàng, lưu QR) và các sửa UI từ phân tích (yêu cầu 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BZ" ngay dưới)
 - **Plan BY:** Một popup cho toàn bộ Cài đặt, bottom sheet và nút Lọc trên điện thoại, nút "+" mở Tạo mới, thanh trên cùng gọn lại, tiêu đề bảng cố định (yêu cầu 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BY" ngay dưới)
 - **Plan BX:** Phân trang gọn lại: thanh tự ẩn khi chỉ có một trang, điện thoại chỉ còn `‹ 2/6 ›`, bỏ phân trang ở Duyệt, Tài liệu, Điểm danh, Thông báo đã gửi (yêu cầu 04/11/2026, ĐÃ DUYỆT 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BX" ngay dưới)
@@ -85,7 +85,7 @@
 ---
 
 
-# Plan CA: Hoàn thiện gửi mail và thêm e2e (yêu cầu 05/11/2026; anh duyệt hướng đi và làm trên nhánh mới từ `main`, nhánh `fix/mail-plan-ca`; 06/11/2026 anh bỏ link huỷ nhận vì CLB không gửi mail quảng cáo, thêm hẹn giờ gửi và duyệt để code; ĐANG LÀM)
+# Plan CA: Hoàn thiện gửi mail và thêm e2e (yêu cầu 05/11/2026; anh duyệt hướng đi và làm trên nhánh mới từ `main`, nhánh `fix/mail-plan-ca`; 06/11/2026 anh bỏ link huỷ nhận vì CLB không gửi mail quảng cáo, thêm hẹn giờ gửi và duyệt để code; XONG phần 0 đến 4 và 6, phần 5 chờ mật khẩu SMTP trên staging)
 
 ## Vì sao
 
