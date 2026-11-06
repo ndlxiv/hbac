@@ -16,7 +16,7 @@ import { usePaged } from '../../hooks/use-paged';
 
 export const CATEGORY_LOOK: Record<DocCategory, { icon: LucideIcon; tint: string }> = {
   process: { icon: BookOpen, tint: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
-  form: { icon: ClipboardList, tint: 'bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300' },
+  form: { icon: ClipboardList, tint: 'bg-teal-50 text-teal-700 dark:bg-teal-500/15 dark:text-teal-300' },
   guide: { icon: Info, tint: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
   rule: { icon: Scale, tint: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
   other: { icon: FileText, tint: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },

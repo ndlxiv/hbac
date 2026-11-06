@@ -158,7 +158,7 @@ export function DocPage() {
         {toc.length > 0 && (
           <aside className="sticky top-4 hidden lg:block">
             <div className={`${ui.card} space-y-2`}>
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Mục lục</p>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Mục lục</p>
               <Toc items={toc} at={reading} />
             </div>
           </aside>

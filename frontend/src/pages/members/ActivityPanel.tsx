@@ -60,7 +60,7 @@ function Card({ title, big, bigTone, sub, subUnder = false, bar, children }: {
 }) {
   return (
     <section className={`${ui.card} space-y-2.5`}>
-      <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{title}</p>
+      <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{title}</p>
       <p className={subUnder ? '' : 'flex flex-wrap items-baseline gap-x-2'}>
         <span className={`text-[32px] font-extrabold leading-10 tabular-nums ${bigTone ?? 'text-slate-900 dark:text-white'}`}>{big}</span>
         <span className={`text-sm text-slate-500 dark:text-slate-400 ${subUnder ? 'block' : ''}`}>{sub}</span>

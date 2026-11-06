@@ -59,8 +59,10 @@ const SORT_LABEL: Record<SortKey, string> = {
 
 const STATES: MemberState[] = ['active', 'alumni', 'locked'];
 
-function StateText({ m }: { m: Member }) {
+function StateText({ m, quiet = false }: { m: Member; quiet?: boolean }) {
   const s = stateOf(m);
+  // In the table an active member is the rule, so only the exceptions (cựu, bị khoá) are drawn.
+  if (quiet && s === 'active') return <span className="sr-only">{STATE_LABEL[s]}</span>;
   return (
     <span className={`inline-flex items-center gap-2 whitespace-nowrap text-[13px] font-semibold ${STATE_TEXT[s]}`}>
       <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${STATE_DOT[s]}`} />
@@ -75,9 +77,10 @@ const PILL = 'inline-flex h-6 items-center whitespace-nowrap rounded-full bg-sla
 /** The state's name on a phone's pill, so the four fit in one row. */
 const STATE_SHORT: Record<MemberState, string> = { active: 'Hoạt động', alumni: 'Cựu', locked: 'Khoá' };
 
-function RolePills({ m }: { m: Member }) {
+function RolePills({ m, quiet = false }: { m: Member; quiet?: boolean }) {
   if (m.status !== 'active') return <span className="text-sm text-slate-500 dark:text-slate-400">Không còn</span>;
-  if (m.roles.length === 0) return <span className="text-sm text-slate-500 dark:text-slate-400">Thành viên</span>;
+  // In the table the common case says nothing: only a member holding roles shows any.
+  if (m.roles.length === 0) return <span className={quiet ? 'sr-only' : 'text-sm text-slate-500 dark:text-slate-400'}>Thành viên</span>;
   return (
     <span className="flex flex-wrap gap-1">
       {m.roles.map((r) => (
@@ -114,6 +117,12 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
   // Ban (Plan AL): a filter and a column, never a permission.
   const teams = useAppData().data?.teams ?? [];
   const teamName = (id: number | null) => (id === null ? '' : (teams.find((t) => t.id === id)?.name ?? ''));
+  // A column whose every row says the same says nothing: each is drawn only when the rows differ in it
+  // (all ordinary members, none in a Ban, one gen, all active leave their column out).
+  const showGen = useMemo(() => new Set(rows.map((x) => x.genName ?? '')).size > 1, [rows]);
+  const showRoles = rows.some((x) => x.status !== 'active' || x.roles.length > 0);
+  const showTeam = rows.some((x) => x.teamId !== null && teamName(x.teamId));
+  const showState = rows.some((x) => stateOf(x) !== 'active');
   const gens = useMemo(
     () => [...new Set(members.map((m) => m.genName).filter((g): g is string => !!g))].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true })),
     [members],
@@ -249,11 +258,11 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
   const sortHeader = (key: SortKey, label: string, className = '') => {
     const on = query.sort === key;
     return (
-      <th className={`px-3 py-3 font-bold ${className}`} aria-sort={on ? (query.desc ? 'descending' : 'ascending') : 'none'}>
+      <th className={`px-3 py-3 font-medium ${className}`} aria-sort={on ? (query.desc ? 'descending' : 'ascending') : 'none'}>
         <button
           type="button"
           onClick={() => setQuery({ sort: key, desc: on ? !query.desc : false })}
-          className={`-mx-1 inline-flex items-center gap-1 rounded px-1 py-1 uppercase tracking-wider hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:text-slate-200 ${on ? 'text-slate-700 dark:text-slate-100' : ''}`}
+          className={`-mx-1 inline-flex items-center gap-1 rounded px-1 py-1 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:hover:text-slate-200 ${on ? 'text-slate-700 dark:text-slate-100' : ''}`}
         >
           {label}
           {on && (query.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
@@ -426,14 +435,14 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
           columns with real names and roles (02/10/2026), nor a laptop beside Cài đặt's column. */}
       <div className="hidden xl:block" style={paged.minHeight ? { minHeight: paged.minHeight + 44 } : undefined}>
         <table className="w-full text-left text-sm">
-          <thead className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          <thead className="text-xs font-medium text-slate-500 dark:text-slate-400">
             <tr>
               {sortHeader('name', 'Thành viên')}
-              {sortHeader('roles', 'Vai trò')}
-              <th className="px-3 py-3 font-bold">Ban</th>
-              {sortHeader('gen', 'Gen')}
-              {sortHeader('status', 'Trạng thái')}
-              <th className="w-14 py-3 pl-3 pr-4 text-right font-bold"><span className="sr-only">Thao tác</span></th>
+              {showRoles && sortHeader('roles', 'Vai trò')}
+              {showTeam && <th className="px-3 py-3 font-medium">Ban</th>}
+              {showGen && sortHeader('gen', 'Gen')}
+              {showState && sortHeader('status', 'Trạng thái')}
+              <th className="w-14 py-3 pl-3 pr-4 text-right font-medium"><span className="sr-only">Thao tác</span></th>
             </tr>
           </thead>
           <tbody ref={wideTable ? paged.listRef : undefined}>
@@ -455,18 +464,18 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
                     </span>
                   </span>
                 </td>
-                <td className="px-3 py-3"><RolePills m={m} /></td>
-                <td className="px-3 py-3" data-testid="member-team">
-                  {teamName(m.teamId) ? <span className="text-slate-700 dark:text-slate-200">{teamName(m.teamId)}</span> : <span className="text-slate-500 dark:text-slate-400">Chưa vào ban</span>}
-                </td>
-                <td className="whitespace-nowrap px-3 py-3 text-slate-700 dark:text-slate-200">{m.genName ?? <span className="text-slate-500 dark:text-slate-400">Chưa có</span>}</td>
-                <td className="px-3 py-3"><StateText m={m} /></td>
+                {showRoles && <td className="px-3 py-3"><RolePills m={m} quiet /></td>}
+                {showTeam && <td className="px-3 py-3" data-testid="member-team">
+                  {teamName(m.teamId) ? <span className="text-slate-700 dark:text-slate-200">{teamName(m.teamId)}</span> : <span className="text-slate-500 dark:text-slate-400"><span aria-hidden>–</span><span className="sr-only">Chưa vào ban</span></span>}
+                </td>}
+                {showGen && <td className="whitespace-nowrap px-3 py-3 text-slate-700 dark:text-slate-200">{m.genName ?? <span className="text-slate-500 dark:text-slate-400">Chưa có</span>}</td>}
+                {showState && <td className="px-3 py-3"><StateText m={m} quiet /></td>}
                 <td className="py-3 pl-3 pr-4 text-right">{!selection.active && actionButton(m)}</td>
               </tr>
             ))}
             {rows.length === 0 && (
               <tr className="border-t border-slate-100 dark:border-navy-700">
-                <td colSpan={6} className="px-3 py-8 text-center text-slate-500 dark:text-slate-400">{empty}</td>
+                <td colSpan={2 + [showGen, showRoles, showTeam, showState].filter(Boolean).length} className="px-3 py-8 text-center text-slate-500 dark:text-slate-400">{empty}</td>
               </tr>
             )}
           </tbody>
@@ -490,13 +499,13 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
               <div className="min-w-0 flex-1">
                 <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
                   <span className="truncate">{m.fullName}</span>
-                  <GenChip name={m.genName} />
+                  {showGen && <GenChip name={m.genName} />}
                 </p>
                 {m.email && <p className="truncate text-[13px] text-slate-500 dark:text-slate-400">{m.email}</p>}
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <StateText m={m} />
+                  <StateText m={m} quiet />
                   {m.teamId && <span className="text-[13px] text-slate-600 dark:text-slate-300">{teamName(m.teamId)}</span>}
-                  {m.status === 'active' && <RolePills m={m} />}
+                  {m.status === 'active' && <RolePills m={m} quiet />}
                 </div>
               </div>
               {!selection.active && actionButton(m)}

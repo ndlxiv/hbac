@@ -221,7 +221,7 @@ function ApprovalRow({ row: r, now, onOpen, select }: { row: MyApprovalRow; now:
             <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
               <span>{dayVN(r.date)}</span>
               <span>Người ứng: {r.payerName}</span>
-              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold ${fund ? 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
                 {fund ? <HandCoins size={11} aria-hidden /> : <Users size={11} aria-hidden />} {KIND_LABEL[r.kind]}
               </span>
             </p>

@@ -100,7 +100,7 @@ export function SettingsTab() {
         <AccountCard big />
         {groups.map((g, gi) => (
           <section key={g.label} aria-labelledby={`settings-g-${gi}`}>
-            <h2 id={`settings-g-${gi}`} className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <h2 id={`settings-g-${gi}`} className="mb-2 px-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
               {g.label}
             </h2>
             <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white dark:divide-navy-700 dark:border-navy-700 dark:bg-navy-800">
@@ -139,7 +139,7 @@ export function SettingsTab() {
             <AccountCard />
             {groups.map((g) => (
               <div key={g.label}>
-                <p className="px-3 pb-1.5 pt-4 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{g.label}</p>
+                <p className="px-3 pb-1.5 pt-4 text-xs font-semibold text-slate-500 dark:text-slate-400">{g.label}</p>
                 <ul className="space-y-0.5">
                   {g.sections.map((s) => {
                     const on = s.key === open.key;

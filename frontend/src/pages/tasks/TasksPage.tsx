@@ -53,7 +53,7 @@ const Card = memo(function Card({ card, projectName, today, dragging, locked, on
       onClick={() => onOpen(card.id)}
       data-testid="task-card"
       data-task-id={card.id}
-      className={`block w-full rounded-xl border border-slate-100 bg-white p-3 text-left shadow-sm transition-colors hover:border-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-brand-500/40 ${
+      className={`block w-full rounded-xl border border-slate-100 bg-white p-3 text-left transition-colors hover:border-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-brand-500/40 ${
         dragging ? 'opacity-40' : ''
       }`}
     >
@@ -430,7 +430,7 @@ export function TasksPage() {
                       } ${dragged && dragged.status !== s && !accepts(s) ? 'opacity-40' : ''}`}
                     >
                       {/* Stays in view while a long column scrolls (the page scrolls inside <main>, under the app bar). */}
-                      <h2 className="sticky top-0 z-10 -mx-1 flex items-center gap-2 rounded-xl bg-slate-100 px-2.5 pb-2.5 pt-2 text-xs font-bold uppercase tracking-wide text-slate-600 dark:bg-navy-900 dark:text-slate-300">
+                      <h2 className="sticky top-0 z-10 -mx-1 flex items-center gap-2 rounded-xl bg-slate-100 px-2.5 pb-2.5 pt-2 text-sm font-semibold text-slate-700 dark:bg-navy-900 dark:text-slate-300">
                         {TASK_STATUS_LABEL[s]}
                         <span className="ml-auto rounded-md bg-white px-2 py-0.5 tabular-nums text-slate-600 dark:bg-navy-800 dark:text-slate-300">{groups[s].length}</span>
                       </h2>
@@ -528,7 +528,7 @@ function TaskTable({ groups, names, today, onOpen, onWarm }: {
     <div className={`${ui.card} !p-0 overflow-hidden`}>
       <table className="w-full text-sm" data-testid="task-table">
         <thead className="hidden lg:table-header-group">
-          <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
+          <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
             <th scope="col" className="px-4 py-2.5">Việc</th>
             {names && <th scope="col" className="px-4 py-2.5">Dự án</th>}
             <th scope="col" className="px-4 py-2.5">Trạng thái</th>

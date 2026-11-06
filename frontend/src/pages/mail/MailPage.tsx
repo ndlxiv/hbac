@@ -1,5 +1,5 @@
 import { friendlyError, starterMailHtml, type CampaignStatus, type CampaignSummary, type MailFormat } from '@hbac/contract';
-import { Check, Copy, ExternalLink, FilePlus2, Info, LayoutTemplate, Loader2, Mail, Pause, Pencil, Play, Plus, Search, Send, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, FilePlus2, Info, LayoutTemplate, Loader2, Pause, Pencil, Play, Plus, Search, Send, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
@@ -319,10 +319,11 @@ export function MailPage() {
             {isPending ? (
               <Spinner />
             ) : !all.length ? (
-              <div className="flex flex-col items-center gap-3 px-4 py-14 text-center">
-                <Mail size={32} strokeWidth={1.5} className="text-slate-300 dark:text-slate-600" />
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Chưa có đợt gửi nào</p>
-                <p className="max-w-sm text-sm text-slate-500 dark:text-slate-400">Tạo một đợt, dán danh sách từ Excel hay Google Sheets, soạn nội dung với {'{{Tên cột}}'} rồi gửi thử cho mình trước.</p>
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Chưa có đợt gửi nào</p>
+                  <p className="max-w-xl text-sm text-slate-500 dark:text-slate-400">Tạo một đợt, dán danh sách từ Excel hay Google Sheets, soạn nội dung với {'{{Tên cột}}'} rồi gửi thử cho mình trước.</p>
+                </div>
                 <button type="button" onClick={() => setCreating(true)} className={ui.button.primary}><Plus size={16} /> Tạo đợt gửi đầu tiên</button>
               </div>
             ) : !shown.length ? (

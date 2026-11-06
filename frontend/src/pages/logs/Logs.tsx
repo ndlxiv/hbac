@@ -1,4 +1,4 @@
-import { Inbox, RefreshCw, Search } from 'lucide-react';
+import { RefreshCw, Search } from 'lucide-react';
 import { useMemo, useState, type MutableRefObject } from 'react';
 import { useLogs } from '../../services/queries';
 import { filterLogs, type LevelFilter } from './filter-logs';
@@ -80,10 +80,7 @@ export function Logs() {
           {[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-5 rounded bg-slate-100 dark:bg-navy-700" />)}
         </div>
       ) : filteredLogs.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 py-12 text-slate-500 dark:text-slate-400">
-          <Inbox size={32} strokeWidth={1.5} aria-hidden />
-          <p className="text-sm">Không tìm thấy dòng nào khớp</p>
-        </div>
+        <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">Không tìm thấy dòng nào khớp</p>
       ) : (
         <>
           {/* A phone: one row a line, what happened first. */}
@@ -105,7 +102,7 @@ export function Logs() {
 
           <div ref={tableRef} className="hidden lg:block" style={wide && hold(37) ? { minHeight: hold(37) } : undefined}>
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
+            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
               <tr>
                 <th className="px-5 py-2.5 font-bold">Thao tác</th>
                 <th className="px-3 py-2.5 font-bold">Mức</th>

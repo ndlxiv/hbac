@@ -139,7 +139,7 @@ export function EventDetailPage() {
 
       {/* One line, as drawn (Plan BF): the name and its kind, when, where, for whom and the late mark
           under it; Sửa and ⋯ beside presenting the QR, which is what this page is for. */}
-      <div className="flex flex-col gap-4 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm md:flex-row md:items-center md:justify-between dark:border-navy-700 dark:bg-navy-800">
+      <div className="flex flex-col gap-4 rounded-2xl border border-slate-100 bg-white p-5 md:flex-row md:items-center md:justify-between dark:border-navy-700 dark:bg-navy-800">
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-center gap-2 break-words text-xl font-bold text-slate-800 dark:text-slate-100">
             {e.title}
@@ -176,7 +176,7 @@ export function EventDetailPage() {
         <StatCard label="Tỉ lệ" value={data.rows.length ? `${Math.round(((counts.present + counts.late) / data.rows.length) * 100)}%` : '–'} sub="có mặt và muộn" />
       </div>
 
-      <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-5 dark:border-navy-700 dark:bg-navy-800">
+      <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4 sm:p-5 dark:border-navy-700 dark:bg-navy-800">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <FilterPills
             label="Lọc điểm danh"
