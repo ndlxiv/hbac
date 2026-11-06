@@ -6,7 +6,7 @@ import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
-import { openMailSession } from '../mail/send';
+import { mailProblem, openMailSession } from '../mail/send';
 import { campaignLayout, compileMailBody, fillMailBody, mailText } from '../mail/render-markdown';
 import { compileHtmlBody, fillHtmlMail, htmlToText, markdownMailAsHtml, noticeLine } from '../mail/render-html';
 import { readSheet } from '../lib/google';
@@ -133,6 +133,8 @@ export async function getCampaign(env: Env, id: number): Promise<CampaignDetail>
     nameColumn: detectNameColumn(columns, r.email_column),
     templateId: r.template_name ? r.template_id : null,
     budget,
+    // Only where sending is still to come: a campaign that is sending or done has nothing to ask of it.
+    mailProblem: r.status === 'draft' || r.status === 'paused' ? await mailProblem(env) : null,
   };
 }
 
@@ -363,17 +365,33 @@ function inBackground(env: Env, work: Promise<unknown>): Promise<unknown> | unde
   return quiet;
 }
 
-/** Sends a draft (or resumes a paused one): its recipients join the queue and a first round goes in the background. */
+/** Mail that cannot go (no sending account) is refused here too, not only on the screen (Plan CA). */
+async function mustBeAbleToSend(env: Env): Promise<void> {
+  const problem = await mailProblem(env);
+  if (problem) throw badRequest(problem);
+}
+
+/**
+ * Sends a draft (or resumes a paused one): its recipients join the queue and a first round goes in
+ * the background. With nobody left to send to it is finished, never "Đang gửi" with nothing queued
+ * (Plan CA: the queue would have nothing to finish it with).
+ */
 export async function sendCampaign(env: Env, actor: Me, id: number): Promise<CampaignSummary> {
   const r = await row(env, id);
   if (r.status === 'done') throw badRequest('Đợt gửi đã xong.');
   if (!r.subject.trim()) throw badRequest('Thiếu tiêu đề mail.');
   if (!r.body.trim()) throw badRequest('Thiếu nội dung mail.');
   if (r.total === 0) throw badRequest('Chưa có người nhận.');
+  await mustBeAbleToSend(env);
   await env.DB.batch([
     env.DB.prepare("UPDATE mail_recipients SET status = 'pending', claimed_at = NULL WHERE campaign_id = ? AND status = 'held'").bind(id),
-    env.DB.prepare("UPDATE mail_campaigns SET status = 'sending', paused_reason = NULL, updated_at = datetime('now', '+7 hours') WHERE id = ?").bind(id),
+    env.DB.prepare(
+      `UPDATE mail_campaigns SET status = CASE WHEN EXISTS (SELECT 1 FROM mail_recipients x WHERE x.campaign_id = mail_campaigns.id AND x.status = 'pending') THEN 'sending' ELSE 'done' END,
+         paused_reason = NULL, updated_at = datetime('now', '+7 hours') WHERE id = ?`,
+    ).bind(id),
   ]);
+  const after = await row(env, id);
+  if (after.status === 'done') return toSummary(after);
   await logEvent(env.DB, 'INFO', r.status === 'paused' ? 'RESUME_CAMPAIGN' : 'SEND_CAMPAIGN', `#${id} ${r.name}: ${r.total} người`, actor.fullName);
   await inBackground(env, drainQueue(env, ROUND, id));
   return toSummary(await row(env, id));
@@ -396,34 +414,30 @@ export async function pauseCampaign(env: Env, actor: Me, id: number): Promise<Ca
 const RETRY_MAX = 50;
 
 /**
- * Puts the failed ones back in the queue: all of them, or only the recipients named (Plan BW, Chọn on the
- * table). Named ones go back without touching the rest: a paused campaign keeps them held until "Gửi tiếp".
+ * Puts the failed ones back: all of them, or only the recipients named (Plan BW, Chọn on the table).
+ * It never touches anyone else. A campaign a person paused holds its rest ('held'), and these wait
+ * with them until "Gửi tiếp" (Plan CA: this used to release everyone held). One paused by the budget
+ * or the quota still has its rest queued, so these join them and go when it resumes by itself.
  */
 export async function retryCampaign(env: Env, actor: Me, id: number, recipientIds?: unknown): Promise<CampaignSummary> {
   const r = await row(env, id);
   if (r.failed === 0) throw badRequest('Không có ai gửi lỗi.');
+  let ids: number[] | null = null;
   if (recipientIds !== undefined && recipientIds !== null) {
-    const ids = Array.isArray(recipientIds) ? [...new Set(recipientIds.map(Number))] : [];
+    ids = Array.isArray(recipientIds) ? [...new Set(recipientIds.map(Number))] : [];
     if (ids.length === 0 || ids.length > RETRY_MAX || ids.some((n) => !Number.isSafeInteger(n) || n <= 0)) throw badRequest(`Chọn từ 1 đến ${RETRY_MAX} người để gửi lại.`);
-    const marks = ids.map(() => '?').join(',');
-    const back = r.status === 'paused' ? 'held' : 'pending';
-    const [moved] = await env.DB.batch([
-      env.DB.prepare(`UPDATE mail_recipients SET status = '${back}', error = NULL, claimed_at = NULL WHERE campaign_id = ? AND status = 'failed' AND id IN (${marks})`).bind(id, ...ids),
-      env.DB.prepare(`UPDATE mail_campaigns SET status = 'sending', paused_reason = NULL WHERE id = ? AND status = 'done'`).bind(id),
-    ]);
-    const n = moved?.meta.changes ?? 0;
-    if (n === 0) throw badRequest('Không ai trong số đã chọn đang ở trạng thái lỗi.');
-    await logEvent(env.DB, 'INFO', 'RETRY_CAMPAIGN', `#${id}: ${n} người đã chọn`, actor.fullName);
-    if (back === 'pending') await inBackground(env, drainQueue(env, ROUND, id));
-    return toSummary(await row(env, id));
   }
-  await env.DB.batch([
-    env.DB.prepare("UPDATE mail_recipients SET status = 'pending', error = NULL, claimed_at = NULL WHERE campaign_id = ? AND status = 'failed'").bind(id),
-    env.DB.prepare("UPDATE mail_recipients SET status = 'pending', claimed_at = NULL WHERE campaign_id = ? AND status = 'held'").bind(id),
-    env.DB.prepare("UPDATE mail_campaigns SET status = 'sending', paused_reason = NULL WHERE id = ?").bind(id),
+  await mustBeAbleToSend(env);
+  const back = r.status === 'paused' && r.pending === 0 ? 'held' : 'pending';
+  const named = ids ? `AND id IN (${ids.map(() => '?').join(',')})` : '';
+  const [moved] = await env.DB.batch([
+    env.DB.prepare(`UPDATE mail_recipients SET status = '${back}', error = NULL, claimed_at = NULL WHERE campaign_id = ? AND status = 'failed' ${named}`).bind(id, ...(ids ?? [])),
+    env.DB.prepare(`UPDATE mail_campaigns SET status = 'sending', paused_reason = NULL WHERE id = ? AND status = 'done'`).bind(id),
   ]);
-  await logEvent(env.DB, 'INFO', 'RETRY_CAMPAIGN', `#${id}: ${r.failed} người`, actor.fullName);
-  await inBackground(env, drainQueue(env, ROUND, id));
+  const n = moved?.meta.changes ?? 0;
+  if (n === 0) throw badRequest('Không ai trong số đã chọn đang ở trạng thái lỗi.');
+  await logEvent(env.DB, 'INFO', 'RETRY_CAMPAIGN', ids ? `#${id}: ${n} người đã chọn` : `#${id}: ${n} người`, actor.fullName);
+  if (back === 'pending') await inBackground(env, drainQueue(env, ROUND, id));
   return toSummary(await row(env, id));
 }
 
@@ -492,6 +506,12 @@ async function claim(env: Env, limit: number, campaignId?: number): Promise<Queu
   return results.sort((x, y) => x.id - y.id);
 }
 
+/** Campaigns with nobody left queued or held are done, however they got there. */
+const settleCampaigns = (env: Env) =>
+  env.DB.prepare(
+    "UPDATE mail_campaigns SET status = 'done', paused_reason = NULL WHERE status IN ('sending', 'paused') AND NOT EXISTS (SELECT 1 FROM mail_recipients r WHERE r.campaign_id = mail_campaigns.id AND r.status IN ('pending', 'held'))",
+  );
+
 const budgetReason = (budget: number) => `Đã gửi ${budget} mail trong 24 giờ qua (hạn mức của tài khoản gửi). Hệ thống tự gửi tiếp khi có hạn mức.`;
 
 const pauseAll = (env: Env, reason: string, campaignId?: number) =>
@@ -520,7 +540,11 @@ export async function drainQueue(
   // Nothing queued is the usual case every 5 minutes: one row read, nothing else.
   const any = await env.DB.prepare(`SELECT 1 FROM mail_recipients WHERE status = 'pending' ${campaignId ? 'AND campaign_id = ?' : ''} LIMIT 1`)
     .bind(...(campaignId ? [campaignId] : [])).first();
-  if (!any) return { sent: 0, failed: 0, paused: false };
+  if (!any) {
+    // A campaign can be left "Đang gửi" or "Tạm dừng" with nobody left (older data, a run that died): it is finished.
+    await settleCampaigns(env).run();
+    return { sent: 0, failed: 0, paused: false };
+  }
 
   const { left, budget } = await mailBudget(env);
   if (left === 0) {
@@ -630,9 +654,7 @@ export async function drainQueue(
   // paused by a person holds its rest as 'held', so it stays paused.
   const exhausted = results.length >= left;
   await env.DB.batch([
-    env.DB.prepare(
-      "UPDATE mail_campaigns SET status = 'done', paused_reason = NULL WHERE status IN ('sending', 'paused') AND NOT EXISTS (SELECT 1 FROM mail_recipients r WHERE r.campaign_id = mail_campaigns.id AND r.status IN ('pending', 'held'))",
-    ),
+    settleCampaigns(env),
     exhausted
       ? env.DB.prepare("UPDATE mail_campaigns SET status = 'paused', paused_reason = ? WHERE status = 'sending'").bind(budgetReason(budget))
       : env.DB.prepare(

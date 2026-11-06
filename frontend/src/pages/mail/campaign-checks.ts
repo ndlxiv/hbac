@@ -5,7 +5,7 @@ import { MAIL_CLIP_BYTES, type MailFormat } from '@hbac/contract';
  * the button, advice does not.
  */
 export interface CampaignCheck {
-  key: 'subject' | 'body' | 'recipients' | 'variables' | 'test' | 'budget' | 'size' | 'style' | 'images';
+  key: 'mail' | 'subject' | 'body' | 'recipients' | 'variables' | 'test' | 'budget' | 'size' | 'style' | 'images';
   ok: boolean;
   /** A blocking check that fails keeps the send button off. */
   blocking: boolean;
@@ -23,6 +23,8 @@ export interface CheckInput {
   budgetLeft: number;
   /** How the body is written (Plan AY); absent, Markdown. */
   format?: MailFormat;
+  /** Why no mail can go now (Plan CA); the server refuses too. */
+  mailProblem?: string | null;
 }
 
 /**
@@ -46,6 +48,7 @@ export function htmlAdvice(body: string): CampaignCheck[] {
 
 export function campaignChecks(i: CheckInput): CampaignCheck[] {
   const checks: CampaignCheck[] = [
+    ...(i.mailProblem ? [{ key: 'mail' as const, ok: false, blocking: true, label: i.mailProblem }] : []),
     { key: 'recipients', ok: i.total > 0, blocking: true, label: i.total > 0 ? `${i.total} người nhận` : 'Chưa có người nhận' },
     { key: 'subject', ok: i.subject.trim() !== '', blocking: true, label: i.subject.trim() ? 'Có tiêu đề' : 'Thiếu tiêu đề' },
     { key: 'body', ok: i.body.trim() !== '', blocking: true, label: i.body.trim() ? 'Có nội dung' : 'Thiếu nội dung' },

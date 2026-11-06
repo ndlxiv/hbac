@@ -1,9 +1,10 @@
-import { friendlyError, templateVariables, type CampaignDetail, type MailFormat, type MailStyle } from '@hbac/contract';
+import { friendlyError, templateVariables, type CampaignDetail, type CampaignSummary, type MailFormat, type MailStyle } from '@hbac/contract';
 import {
   ArrowLeft, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Loader2, Pause, Play,
   RotateCcw, Send, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../../contexts/auth';
 import { CampaignRecipients } from './CampaignRecipients';
 import { useAppData } from '../../services/queries';
 import { HtmlBodyEditor, useHtmlOnly, type BodyEditorHandle } from './MailBodyHtml';
@@ -17,7 +18,8 @@ import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCampaign, useCampaignAction, useCampaignPreview, useSaveCampaign, useSaveMailTemplate } from '../../services/mail-queries';
-import { STATUS_CLASS, STATUS_LABEL } from './MailPage';
+import { TONE_CLASS } from './MailPage';
+import { campaignBadge, leftToSend, retriedMessage } from './campaign-list';
 import { Spinner } from '../../components/ui/Spinner';
 
 
@@ -104,6 +106,9 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const save = useSaveCampaign();
   const action = useCampaignAction();
   const draft = c.status === 'draft';
+  const { can } = useAuth();
+  const left = leftToSend(c);
+  const badge = campaignBadge(c);
 
   const [name, setName] = useState(c.name);
   const [subject, setSubject] = useState(c.subject);
@@ -144,7 +149,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
 
   const used = templateVariables(`${subject}\n${body}`);
   const missing = c.total > 0 ? used.filter((v) => !c.columns.includes(v)) : [];
-  const checks = campaignChecks({ subject, body, total: c.total, used, missing, tested: testedFor === `${subject}\n${body}`, budgetLeft: c.budget.left, format });
+  const checks = campaignChecks({ subject, body, total: c.total, used, missing, tested: testedFor === `${subject}\n${body}`, budgetLeft: c.budget.left, format, mailProblem: c.mailProblem });
 
   const insertVariable = (v: string) => {
     const token = `{{${v}}}`;
@@ -183,7 +188,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const run = async (kind: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'delete', recipientId?: number | null) => {
     if (kind === 'send' && !(await confirm(
       c.status === 'paused'
-        ? `Gửi tiếp cho ${c.total - c.sent - c.failed} người chưa nhận?`
+        ? `Gửi tiếp cho ${left} người chưa nhận?`
         : `Gửi "${subject}" tới ${c.total} người? ${Math.min(20, c.total)} mail đi ngay, phần còn lại tự gửi mỗi 5 phút.`,
       { title: c.status === 'paused' ? 'Gửi tiếp' : 'Gửi mail', confirmText: c.status === 'paused' ? 'Gửi tiếp' : 'Gửi' },
     ))) return;
@@ -202,7 +207,9 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
         return toast.success(`Đã gửi thử tới ${(r as { to: string }).to}`);
       }
       if (kind !== 'pause') onActed();
-      toast.success({ send: 'Đang gửi', retry: 'Đã đưa người lỗi vào hàng gửi lại', pause: 'Đã tạm dừng' }[kind]);
+      if (kind === 'retry') return toast.success(retriedMessage(r as CampaignSummary, c.failed));
+      if (kind === 'pause') return toast.success('Đã tạm dừng');
+      toast.success(c.status === 'paused' ? 'Đang gửi tiếp' : 'Đang gửi');
     } catch (e) {
       onError(e);
     } finally {
@@ -276,7 +283,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
           <input value={name} onChange={(e) => setName(e.target.value)} disabled={!draft} aria-label="Tên đợt gửi"
             className="-mx-1 w-full min-w-0 rounded-md bg-transparent px-1 text-base font-bold text-slate-800 outline-none focus:ring-2 focus:ring-brand-600 disabled:opacity-100 dark:text-slate-100 dark:focus:ring-brand-400" />
           <p className="flex flex-wrap items-center gap-x-3 text-xs text-slate-500 dark:text-slate-400">
-            {!draft && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>}
+            {!draft && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${TONE_CLASS[badge.tone]}`}>{badge.label}</span>}
             <span className="tabular-nums">{c.total ? `${c.total} người nhận` : 'Chưa có người nhận'}</span>
             {saveState && <span data-testid="save-state">{saveState}</span>}
           </p>
@@ -377,7 +384,13 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
         <div className="flex flex-wrap items-center gap-2 py-3">
           <p className="min-w-0 flex-1 basis-48 text-xs" data-testid="campaign-bar-status">
             {draft ? (
-              todo.length ? (
+              todo[0]?.key === 'mail' ? (
+                // Nothing on this page fixes it: where to go, or whom to ask.
+                <span className="text-sm font-medium text-rose-700 dark:text-rose-300" data-testid="campaign-mail-problem">
+                  {todo[0].label}{' '}
+                  {can('settings.manage') ? <Link to="/settings?tab=email" className="-my-2 py-2 font-semibold underline">Mở Cài đặt, Email</Link> : 'Nhờ quản trị viên cấu hình.'}
+                </span>
+              ) : todo.length ? (
                 <span className="text-sm text-slate-600 dark:text-slate-300">
                   Còn {todo.length} việc:{' '}
                   <button type="button" onClick={() => go(todo[0]!.key === 'recipients' ? 'step-recipients' : ['subject', 'body', 'variables'].includes(todo[0]!.key) ? 'step-content' : 'step-checks')} className="-my-2 py-2 text-left font-semibold text-brand-700 hover:underline dark:text-brand-300">
@@ -391,16 +404,18 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
               )
             ) : (
               <span className="text-slate-600 dark:text-slate-300">
-                {c.status === 'sending' ? 'Đang gửi' : c.status === 'paused' ? 'Tạm dừng' : 'Đã gửi'} {c.sent}/{c.total}{c.failed ? `, ${c.failed} lỗi` : ''}
+                {badge.tone === 'failed'
+                  ? `Chưa gửi được mail nào, ${c.failed} lỗi`
+                  : <>{c.status === 'sending' ? 'Đang gửi' : c.status === 'paused' ? 'Tạm dừng' : 'Đã gửi'} {c.sent}/{c.total}{c.failed ? `, ${c.failed} lỗi` : ''}</>}
               </span>
             )}
           </p>
           <div className="flex w-full gap-2 sm:w-auto">
-            {draft && quick('test', 'Gửi thử cho tôi', Send)}
+            {draft && quick('test', 'Gửi thử cho tôi', Send, false, Boolean(c.mailProblem))}
             {draft && quick('send', `Gửi ${c.total ? `${c.total} người` : ''}`, null, true, !ready)}
             {c.status === 'sending' && quick('pause', 'Tạm dừng', Pause)}
-            {c.status === 'paused' && quick('send', 'Gửi tiếp', Play, true)}
-            {c.failed > 0 && c.status !== 'sending' && quick('retry', `Gửi lại ${c.failed} người lỗi`, RotateCcw)}
+            {c.status === 'paused' && left > 0 && quick('send', 'Gửi tiếp', Play, true, Boolean(c.mailProblem))}
+            {c.failed > 0 && c.status !== 'sending' && quick('retry', `Gửi lại ${c.failed} lỗi`, RotateCcw, c.status === 'done' || left === 0, Boolean(c.mailProblem))}
             {c.status === 'done' && !c.failed && quick('duplicate', 'Nhân bản để gửi đợt mới', Copy)}
           </div>
         </div>

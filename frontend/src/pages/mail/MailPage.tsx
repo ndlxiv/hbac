@@ -1,12 +1,14 @@
 import { friendlyError, starterMailHtml, type CampaignStatus, type CampaignSummary, type MailFormat } from '@hbac/contract';
-import { Check, Copy, ExternalLink, FilePlus2, Info, LayoutTemplate, Loader2, Mail, Pause, Pencil, Play, Plus, Search, Send, X } from 'lucide-react';
+import { CircleAlert } from 'lucide-react';
+import { useAuth } from '../../contexts/auth';
+import { Check, Copy, ExternalLink, FilePlus2, Info, LayoutTemplate, Loader2, Mail, Pause, Pencil, Play, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { dayVN } from '../../lib/format';
 import { Tabs } from '../../components/ui/Tabs';
 import { useConfirm } from '../../contexts/confirm';
-import { campaignLine, filterCampaigns, statusCounts, type CampaignFilter } from './campaign-list';
+import { campaignBadge, campaignLine, filterCampaigns, leftToSend, retriedMessage, statusCounts, type CampaignFilter, type CampaignTone } from './campaign-list';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
@@ -31,11 +33,13 @@ import { campaignKind, campaignWhy } from './campaign-bulk';
 import { useBulkCampaigns } from './use-bulk-campaigns';
 
 export const STATUS_LABEL: Record<CampaignStatus, string> = { draft: 'Nháp', sending: 'Đang gửi', paused: 'Tạm dừng', done: 'Đã gửi xong' };
-export const STATUS_CLASS: Record<CampaignStatus, string> = {
+export const TONE_CLASS: Record<CampaignTone, string> = {
   draft: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300',
   sending: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
   paused: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
   done: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+  partial: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+  failed: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
 };
 
 
@@ -129,12 +133,14 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
   const handleAuthError = useAuthGuard();
   const action = useCampaignAction();
   const [busy, setBusy] = useState<string | null>(null);
-  const act = async (kind: 'duplicate' | 'pause' | 'send') => {
-    if (kind === 'send' && !(await confirm(`Gửi tiếp "${c.name}" cho ${c.total - c.sent - c.failed} người chưa nhận?`, { title: 'Gửi tiếp', confirmText: 'Gửi tiếp' }))) return;
+  const left = leftToSend(c);
+  const act = async (kind: 'duplicate' | 'pause' | 'send' | 'retry') => {
+    if (kind === 'send' && !(await confirm(`Gửi tiếp "${c.name}" cho ${left} người chưa nhận?`, { title: 'Gửi tiếp', confirmText: 'Gửi tiếp' }))) return;
     setBusy(kind);
     try {
       const r = await action.mutateAsync({ id: c.id, action: kind });
       if (kind === 'duplicate') navigate(`/mail/${(r as { id: number }).id}`);
+      else if (kind === 'retry') toast.success(retriedMessage(r as CampaignSummary, c.failed));
       else toast.success(kind === 'pause' ? 'Đã tạm dừng' : 'Đang gửi tiếp');
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
@@ -149,10 +155,12 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
   // the progress with its count, the one action that fits the state in words, the rest in a ⋯ menu.
   const main =
     c.status === 'sending' ? { label: 'Tạm dừng', Icon: Pause, run: () => void act('pause') }
-    : c.status === 'paused' ? { label: 'Gửi tiếp', Icon: Play, run: () => void act('send') }
+    : c.status === 'paused' && left > 0 ? { label: 'Gửi tiếp', Icon: Play, run: () => void act('send') }
     : c.status === 'draft' ? { label: 'Soạn tiếp', Icon: Pencil, run: open }
+    : c.failed > 0 ? { label: `Gửi lại ${c.failed} lỗi`, Icon: RotateCcw, run: () => void act('retry') }
     : { label: 'Nhân bản', Icon: Copy, run: () => void act('duplicate') };
-  const busyMain = (c.status === 'sending' && busy === 'pause') || (c.status === 'paused' && busy === 'send') || (c.status === 'done' && busy === 'duplicate');
+  const busyMain = busy !== null && busy !== 'duplicate' ? true : busy === 'duplicate' && main.label === 'Nhân bản';
+  const badge = campaignBadge(c);
   const body = (
     <>
         <span aria-hidden className="hidden h-[52px] w-[72px] shrink-0 flex-col gap-1 overflow-hidden rounded-md border border-slate-200 bg-white px-2 pt-4 [background-image:linear-gradient(theme(colors.brand.700)_0_10px,transparent_10px)] sm:flex dark:border-navy-600">
@@ -163,7 +171,7 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate font-bold text-slate-800 dark:text-slate-100">{c.name}</span>
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${TONE_CLASS[badge.tone]}`}>{badge.label}</span>
           </span>
           <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">{select && !select.open ? select.why : campaignLine(c, Date.now())}</span>
         </span>
@@ -175,7 +183,7 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
             <span className="text-slate-500 dark:text-slate-400">{c.status === 'draft' ? '0' : done}%</span>
           </span>
           <span className="flex h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700" aria-hidden>
-            <span className={`h-full ${c.status === 'done' && !c.failed ? 'bg-emerald-500' : 'bg-brand-600'}`} style={{ width: pct(c.sent) }} />
+            <span className={`h-full ${badge.tone === 'done' ? 'bg-emerald-500' : 'bg-brand-600'}`} style={{ width: pct(c.sent) }} />
             <span className="h-full bg-rose-400" style={{ width: pct(c.failed) }} />
           </span>
         </span>
@@ -221,6 +229,7 @@ export function MailPage() {
   const templates = useMailTemplates();
   const forms = useMailForms();
   const budget = useMailBudget();
+  const { can } = useAuth();
   const [creating, setCreating] = useState(false);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<CampaignFilter>('all');
@@ -233,7 +242,7 @@ export function MailPage() {
     label: 'Lọc theo trạng thái',
     value: filter,
     onChange: setFilter,
-    items: (['all', 'sending', 'paused', 'done', 'draft'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : STATUS_LABEL[k], count: counts[k] })),
+    items: (['all', 'sending', 'paused', 'done', 'failed', 'draft'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : k === 'failed' ? 'Có lỗi' : STATUS_LABEL[k], count: counts[k] })),
   };
   // The phone bar's "+" comes here with ?new=1 (Plan BY): the dialog opens, and the key goes, so Back does not reopen it.
   useEffect(() => {
@@ -284,6 +293,18 @@ export function MailPage() {
 
       {tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
         <div className="space-y-4">
+          {/* No mail can go at all (Plan CA): said before anyone writes a campaign, not when it fails. */}
+          {budget.data?.problem && (
+            <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200" data-testid="mail-problem">
+              <CircleAlert size={16} aria-hidden className="mt-0.5 shrink-0" />
+              <p>
+                Chưa gửi được mail: {budget.data.problem}{' '}
+                {can('settings.manage')
+                  ? <Link to="/settings?tab=email" className="font-semibold underline">Mở Cài đặt, Email</Link>
+                  : 'Nhờ quản trị viên cấu hình.'}
+              </p>
+            </div>
+          )}
           {/* The day's budget, shared by every mail the queue sends (as drawn, Plan BF). */}
           {/* On a phone only once it matters (Plan BY): it pushed the list three rows down every day. */}
           {budget.data && (

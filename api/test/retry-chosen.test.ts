@@ -3,6 +3,8 @@ import type { Me } from '@hbac/contract';
 import { retryCampaign } from '../src/domain/campaigns';
 import type { Env } from '../src/env';
 
+vi.mock('../src/mail/send', () => ({ mailProblem: async () => null, openMailSession: async () => { throw new Error('not in this test'); } }));
+
 /** Plan BW: Chọn on the recipient table sends again to exactly the failed recipients named. */
 
 interface Call { sql: string; args: unknown[] }

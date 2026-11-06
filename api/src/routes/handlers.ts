@@ -1,7 +1,7 @@
 import type { ActionName, Me } from '@hbac/contract';
 import { getSettings, setConfigValue } from '../db/config';
 import { getMailSettings, updateMailSettings } from '../db/mail-config';
-import { sendTestEmail } from '../mail/send';
+import { mailProblem, sendTestEmail } from '../mail/send';
 import { getLogs, listScheduleRuns, logEvent } from '../db/log';
 import { sanitizeSettings } from '../domain/settings';
 import type { Env } from '../env';
@@ -101,7 +101,7 @@ export const handlers: Record<ActionName, Handler> = {
   listCampaigns: (env) => listCampaigns(env),
   createCampaign: (env, m, [data]) => createCampaign(env, must(m), data),
   getCampaign: (env, _m, [id]) => getCampaign(env, Number(id)),
-  getMailBudget: (env) => mailBudget(env),
+  getMailBudget: async (env) => ({ ...(await mailBudget(env)), problem: await mailProblem(env) }),
   saveCampaign: (env, _m, [id, data]) => saveCampaign(env, Number(id), data),
   deleteCampaign: (env, m, [id]) => deleteCampaign(env, must(m), Number(id)),
   setCampaignRecipients: (env, _m, [id, text, column]) => setCampaignRecipients(env, Number(id), text, column),

@@ -30,6 +30,8 @@ export interface MailBudget {
   sent24h: number;
   budget: number;
   left: number;
+  /** Why no mail can go now (no sending account), for the mail screen; null when it can. Absent on the queue's own reads. */
+  problem?: string | null;
 }
 
 export interface CampaignDetail extends CampaignSummary {
@@ -45,6 +47,8 @@ export interface CampaignDetail extends CampaignSummary {
   /** The template it started from (Plan AZ), to save changes back to; null when none or deleted. */
   templateId: number | null;
   budget: MailBudget;
+  /** Why this campaign cannot go now (Plan CA): blocks Gửi on the screen, and the server refuses too. Null when it can. */
+  mailProblem: string | null;
 }
 
 export type RecipientStatus = 'held' | 'pending' | 'sent' | 'failed';
