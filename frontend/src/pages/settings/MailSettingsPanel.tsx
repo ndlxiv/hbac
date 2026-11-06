@@ -148,10 +148,10 @@ export function MailSettingsPanel() {
             </div>
           </div>
           {b && (
-            <div className="w-full shrink-0 sm:w-52" title={`Hệ thống tự dừng ở ${b.budget} mail trong 24 giờ để Gmail không khoá tài khoản.`}>
+            <div className="w-full shrink-0 sm:w-72" title={`Hệ thống tự dừng ở ${b.budget} mail trong 24 giờ để Gmail không khoá tài khoản.`}>
               <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                <span className="text-slate-500 dark:text-slate-400">Đã gửi trong 24 giờ</span>
-                <span className="font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                <span className="whitespace-nowrap text-slate-500 dark:text-slate-400">Đã gửi trong 24 giờ</span>
+                <span className="whitespace-nowrap font-bold tabular-nums text-slate-900 dark:text-slate-100">
                   {b.sent24h} trên {b.budget}
                 </span>
               </div>

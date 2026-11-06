@@ -320,3 +320,21 @@ describe('sending at a chosen time', () => {
     expect((await getCampaign(env, id)).scheduledAt).toBeNull();
   });
 });
+
+describe('a run short of time', () => {
+  it('marks what went and hands the rest back at once, so nobody waits on a dead claim or gets a second mail', async () => {
+    const { env, campaign, statusOf } = setup();
+    const people = Array.from({ length: 12 }, (_, i) => [`p${i}@x.vn`, 'pending'] as [string, string]);
+    campaign('sending', people);
+    const out = await drainQueue(env, 40, undefined, undefined, 0);
+    // One chunk, then the clock stops it.
+    expect(out.sent).toBe(5);
+    const rows = (await env.DB.prepare('SELECT status, claimed_at FROM mail_recipients WHERE campaign_id = 7').all<{ status: string; claimed_at: string | null }>()).results;
+    expect(rows.filter((r) => r.status === 'sent')).toHaveLength(5);
+    expect(rows.filter((r) => r.status === 'pending' && r.claimed_at === null)).toHaveLength(7);
+    expect(statusOf()).toBe('sending');
+    await drainQueue(env, 40);
+    expect(new Set(mail.sentTo).size).toBe(12);
+    expect(mail.sentTo).toHaveLength(12);
+  });
+});

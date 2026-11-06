@@ -1,4 +1,4 @@
-import { foldText, vnDate, type CampaignStatus, type CampaignSummary, type MailFormat } from '@hbac/contract';
+import { MAIL_FIRST_ROUND, MAIL_JOB_ROUND, foldText, vnDate, type CampaignStatus, type CampaignSummary, type MailFormat } from '@hbac/contract';
 
 /**
  * A campaign's line under its name, as drawn (Plan BF): "Mẫu: Sự kiện · Gửi lúc 15:02 hôm nay",
@@ -6,7 +6,7 @@ import { foldText, vnDate, type CampaignStatus, type CampaignSummary, type MailF
  * cuối 13/10". Times are the stored Vietnam wall clock, read from the text.
  */
 export function campaignLine(c: Pick<CampaignSummary, 'status' | 'templateName' | 'lastSentAt' | 'updatedAt' | 'failed' | 'pausedReason' | 'scheduledAt'>, nowMs: number): string {
-  const from = c.templateName ? `Mẫu: ${c.templateName}` : 'Trống';
+  const from = c.templateName ? `Mẫu: ${c.templateName}` : 'Khung CLB';
   const parts = (iso: string | null) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso ?? '');
     return m ? { day: `${m[1]}-${m[2]}-${m[3]}`, dm: `${m[3]}/${m[2]}`, dmy: `${m[3]}/${m[2]}/${m[1]}`, hm: `${m[4]}:${m[5]}` } : null;
@@ -35,6 +35,13 @@ export function defaultSchedule(nowMs: number): { day: string; time: string } {
   const step = 5 * 60_000;
   const local = new Date(Math.ceil((nowMs + 3_600_000 + 7 * 3_600_000) / step) * step).toISOString();
   return { day: local.slice(0, 10), time: local.slice(11, 16) };
+}
+
+/** How long a list takes, in words: the first round goes at once, then a round every 5 minutes. */
+export function sendEstimate(total: number): string {
+  if (total <= MAIL_FIRST_ROUND) return 'Mail đi ngay sau khi bấm.';
+  const minutes = Math.ceil((total - MAIL_FIRST_ROUND) / MAIL_JOB_ROUND) * 5;
+  return `${MAIL_FIRST_ROUND} mail đi ngay, phần còn lại xong trong khoảng ${minutes} phút.`;
 }
 
 /** People a campaign has still to send to, held or queued. */

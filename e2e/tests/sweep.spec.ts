@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { call, campaign, makeCampaign, people, signIn, until } from '../support/harness';
+import { call, campaign, makeCampaign, people, signIn, sql, until, type Answer } from '../support/harness';
 
 // Every screen and the main dialogs, at a phone's and a computer's width, light and dark:
 // nothing wider than the screen, no WCAG finding, no script refused by the CSP.
@@ -10,18 +10,29 @@ const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 let sent = 0;
 let draft = 0;
 
+/** A seed that failed quietly once left two screens unchecked, so each step must have worked. */
+async function seed<T>(what: string, answer: Promise<Answer<T>>): Promise<T> {
+  const a = await answer;
+  if (!a.ok) throw new Error(`Không tạo được ${what}: ${a.error}`);
+  return a.data;
+}
+
 test.beforeAll(async () => {
   const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
-  await call('POST', '/members/import', { rows: ['Nguyễn Minh Anh', 'Trần Quốc Bảo', 'Lê Thu Cúc', 'Phạm Hải Đăng'].map((fullName, i) => ({ fullName, email: `m${i}@sweep.test` })) });
-  const members = (await call<Array<{ memberId: string }>>('GET', '/members')).data ?? [];
-  const ids = members.map((m) => m.memberId);
-  await call('POST', '/bills', { data: { kind: 'reimburse', description: 'Hoàn tiền mua quà', totalAmount: 650000, date: today, paidByMemberId: '1', selectedMembers: [], splitType: 'equal', sendEmail: false, customAmounts: {} } });
-  await call('POST', '/events', { data: { title: 'Họp toàn CLB', kind: 'meeting', location: 'D3-301', startsAt: `${today}T19:00`, lateMinutes: 10, audience: { kind: 'all' } } });
-  const project = await call<{ id: number }>('POST', '/projects', { data: { name: 'HBAAC 2027', description: 'Chuẩn bị', kind: 'event', startsOn: null, endsOn: null, members: ids.slice(0, 2).map((memberId, i) => ({ memberId, role: i === 0 ? 'manager' : 'member' })) } });
-  if (project.data?.id) await call('POST', `/projects/${project.data.id}/tasks`, { data: { title: 'Chốt key visual', description: 'Mô tả', assigneeIds: ids.slice(0, 1), dueDate: today, priority: 'high', links: [] } });
-  await call('POST', '/announcements', { data: { title: 'Lịch họp', body: 'Họp lúc 19:00.', audience: { kind: 'all' }, requireAck: false, sendEmail: false } });
-  await call('POST', '/docs', { data: { title: 'Quy trình mượn phòng', category: 'process', summary: 'Các bước', body: '## Bước 1\nGửi đơn.', links: [], pinned: true, editorRoleIds: [], readerRoleIds: [] } });
-  await call('POST', '/posts', { data: { title: 'Tin mở đầu', slug: 'tin-mo-dau', excerpt: 'Tin', body: 'Nội dung.', category: 'news' } });
+  // Only once: a failed test starts a new worker, which runs this again on the same database.
+  if (sql('SELECT 1 FROM bills LIMIT 1').length === 0) {
+    await seed('thành viên', call('POST', '/members/import', { rows: ['Nguyễn Minh Anh', 'Trần Quốc Bảo', 'Lê Thu Cúc', 'Phạm Hải Đăng'].map((fullName, i) => ({ fullName, email: `m${i}@sweep.test` })) }));
+    const ids = sql<{ id: number }>('SELECT id FROM members ORDER BY id').map((m) => String(m.id));
+    // A shared one and a fund payment, so Thu/Chi and Cá nhân have their lists and the form opens.
+    await seed('khoản chung', call('POST', '/bills', { data: { kind: 'split', description: 'Mua nước họp ban', totalAmount: 480000, date: today, paidByMemberId: '1', selectedMembers: ids.slice(0, 3), splitType: 1, sendEmail: false, customAmounts: {} } }));
+    await seed('khoản từ quỹ', call('POST', '/bills', { data: { kind: 'reimburse', description: 'Hoàn tiền mua quà', totalAmount: 650000, date: today, paidByMemberId: '1', selectedMembers: [], splitType: 1, sendEmail: false, customAmounts: {} } }));
+    await seed('sự kiện', call('POST', '/events', { data: { title: 'Họp toàn CLB', kind: 'meeting', location: 'D3-301', startsAt: `${today}T19:00`, lateMinutes: 10, audience: { kind: 'all' } } }));
+    const project = await seed('dự án', call<{ id: number }>('POST', '/projects', { data: { name: 'HBAAC 2027', description: 'Chuẩn bị', kind: 'event', startsOn: null, endsOn: null, members: ids.slice(0, 2).map((memberId, i) => ({ memberId, role: i === 0 ? 'manager' : 'member' })) } }));
+    await seed('công việc', call('POST', `/projects/${project.id}/tasks`, { data: { title: 'Chốt key visual', description: 'Mô tả', assigneeIds: ids.slice(0, 1), dueDate: today, priority: 'high', links: [] } }));
+    await seed('thông báo', call('POST', '/announcements', { data: { title: 'Lịch họp', body: 'Họp lúc 19:00.', audience: { kind: 'all' }, requireAck: false, sendEmail: false } }));
+    await seed('tài liệu', call('POST', '/docs', { data: { title: 'Quy trình mượn phòng', category: 'process', summary: 'Các bước', body: '## Bước 1\nGửi đơn.', links: [], pinned: true, editorRoleIds: [], readerRoleIds: [] } }));
+    await seed('bài viết', call('POST', '/posts', { data: { title: 'Tin mở đầu', slug: 'tin-mo-dau', excerpt: 'Tin', body: 'Nội dung.', category: 'news' } }));
+  }
 
   sent = await makeCampaign('Đợt đã gửi', people('sweep', 3));
   await call('POST', `/mail/campaigns/${sent}/send`, {});
@@ -105,6 +116,13 @@ for (const [label, width, height] of [['phone', 390, 844], ['computer', 1280, 80
         await expect(page.getByRole('alertdialog')).toBeVisible();
         problems.push(...(await audit(page, 'Xác nhận gửi')));
       }
+
+      // A khoản's dialog, from the list.
+      await page.goto('/bills');
+      await page.getByText('Mua nước họp ban').first().click();
+      await expect(page.getByRole('dialog').first()).toBeVisible();
+      await page.waitForTimeout(800);
+      problems.push(...(await audit(page, 'Chi tiết khoản')));
 
       await page.goto('/portal?settings=profile');
       await expect(page.getByRole('dialog').first()).toBeVisible();

@@ -39,9 +39,11 @@ const salt = randomBytes(16);
 const hash = `pbkdf2$100000$${salt.toString('hex')}$${pbkdf2Sync(PASSWORD, salt, 100_000, 32, 'sha256').toString('hex')}`;
 const seed = join(STATE, 'seed.sql');
 writeFileSync(seed, `
-INSERT INTO members (id, full_name, email, password_hash, active) VALUES (1, 'Quản trị E2E', 'admin@e2e.test', '${hash}', 1);
+INSERT INTO members (id, full_name, email, password_hash, active, bank_code, bank_number, bank_owner) VALUES (1, 'Quản trị E2E', 'admin@e2e.test', '${hash}', 1, 'VCB', '0123456789', 'QUAN TRI E2E');
 INSERT INTO member_roles (member_id, role_id) SELECT 1, id FROM roles WHERE is_system = 1;
 INSERT INTO system_config (key, value) VALUES ('MAIL_PROVIDER', 'log') ON CONFLICT(key) DO UPDATE SET value = 'log';
+INSERT INTO system_config (key, value) VALUES ('MAIL_FROM_ADDRESS', 'club@e2e.test') ON CONFLICT(key) DO UPDATE SET value = 'club@e2e.test';
+INSERT INTO system_config (key, value) VALUES ('MAIL_FROM_NAME', 'HBAC') ON CONFLICT(key) DO UPDATE SET value = 'HBAC';
 INSERT INTO system_config (key, value) VALUES ('PUBLIC_APP_URL', 'http://localhost:8799') ON CONFLICT(key) DO UPDATE SET value = 'http://localhost:8799';
 `);
 wrangler('d1', 'migrations', 'apply', 'hbac', '--local');

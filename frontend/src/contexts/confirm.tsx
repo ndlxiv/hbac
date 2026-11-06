@@ -133,7 +133,7 @@ function ConfirmDialog({ state, inputValue, setInputValue, confirmDisabled, onCa
               ))}
             </dl>
           )}
-          <p id="confirm-message" className="text-sm text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">{state.message}</p>
+          <p id="confirm-message" className="whitespace-pre-line text-sm text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">{state.message}</p>
           {state.withInput && (
             <div>
               {state.inputLabel && (

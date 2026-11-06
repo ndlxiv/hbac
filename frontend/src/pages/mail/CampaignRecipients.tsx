@@ -366,7 +366,7 @@ export function CampaignRecipients({ c, poll, previewId, onPreview, onLoaded, id
       <section id={id} className={`${ui.card} scroll-mt-4 space-y-3 !py-3`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-700 text-white"><Check size={14} aria-hidden /></span>
-          <p className="min-w-0 flex-1 text-sm text-slate-800 dark:text-slate-100" data-testid="recipient-count">
+          <p className="min-w-0 flex-1 basis-48 text-sm text-slate-800 dark:text-slate-100" data-testid="recipient-count">
             <strong>{c.total} người nhận</strong><span className="text-slate-500 dark:text-slate-400">, cột email "{c.emailColumn}"</span>
           </p>
           <button type="button" onClick={() => setWantList((v) => !v)} aria-expanded={showList} className={link}>{showList ? 'Thu gọn' : 'Xem danh sách'}</button>

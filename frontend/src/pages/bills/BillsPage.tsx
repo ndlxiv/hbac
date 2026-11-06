@@ -179,10 +179,11 @@ export function BillsPage() {
               primary={{ label: `Nhắc ${selection.count} khoản`, short: 'Nhắc', icon: Bell, onClick: () => void bulk.remindMany(chosen).then((ran) => ran && selection.exit()) }}
             />
           ) : (
-          <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
+          <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 2xl:flex-row 2xl:items-center dark:border-navy-700">
+            {/* One row only where the pills and the search both fit; at 1280 px the search hid the last pills. */}
             <FilterPills className="hidden sm:flex" {...stageFilter} />
-            <div className="flex items-center gap-2 lg:ml-auto">
-              <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">
+            <div className="flex items-center gap-2 2xl:ml-auto">
+              <div className="relative min-w-0 flex-1 2xl:w-72 2xl:flex-none">
                 <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                 <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm theo tên, số khoản…" aria-label="Tìm trong các khoản của tôi" className={`${ui.field} pl-9`} />
               </div>

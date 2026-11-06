@@ -239,6 +239,8 @@ export interface RecipientsResult {
 }
 
 export interface MailPreview {
+  /** Who it is from, as the reader will see it ("HBAC <club@x.vn>"); '' when no account is set. */
+  from: string;
   to: string;
   subject: string;
   html: string;
@@ -251,6 +253,10 @@ export interface MailPreview {
 }
 
 export const MAX_RECIPIENTS = 1000;
+
+/** Mails sent right after "Gửi", in the background, and per 5-minute job after that. */
+export const MAIL_FIRST_ROUND = 20;
+export const MAIL_JOB_ROUND = 40;
 
 /** A part before the @, and a domain whose last part has at least two characters. */
 const EMAIL = /^[^\s@<>"]+@[^\s@<>".][^\s@<>"]*\.[^\s@<>".]{2,}$/;

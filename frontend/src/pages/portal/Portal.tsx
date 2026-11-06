@@ -1,6 +1,6 @@
 import { friendlyError } from '@hbac/contract';
 import type { DebtItem } from '@hbac/contract';
-import { CheckCircle, ChevronRight, Clock, GraduationCap, Inbox, Landmark, Loader2, PartyPopper, Plus, QrCode, X } from 'lucide-react';
+import { CheckCircle, ChevronRight, Clock, GraduationCap, Landmark, Loader2, Plus, QrCode, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import type { MutableRefObject } from 'react';
@@ -214,20 +214,15 @@ export function Portal() {
   };
   const who = (item: (typeof listItems)[number], short = false) => `Người ứng ${item.payerName}, ${short ? dayVN(item.date).slice(0, 5) : dayVN(item.date)}`;
 
+  // One line, no picture: what stands next to it on this screen matters more than an empty list, and "Tạo khoản" is in the band above.
   const empty = (
-    <div className="flex flex-col items-center gap-2 px-4 py-12 text-slate-500 dark:text-slate-400">
-      {view === 'unpaid' ? <PartyPopper size={32} strokeWidth={1.5} aria-hidden /> : <Inbox size={32} strokeWidth={1.5} aria-hidden />}
+    <div className="px-5 py-4" data-testid="portal-empty">
       <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
         {view === 'unpaid' ? 'Không có khoản cần thanh toán nào' : 'Chưa có lịch sử thanh toán'}
       </p>
-      <p className="max-w-xs text-center text-sm">
+      <p className="text-sm text-slate-500 dark:text-slate-400">
         {view === 'unpaid' ? 'Khi bạn ứng tiền cho một khoản chung, tạo khoản để mọi người chuyển trả.' : 'Các khoản bạn đã trả sẽ hiện ở đây.'}
       </p>
-      {view === 'unpaid' && !isAlumni && (
-        <Link to={paths.create} className={`${ui.button.secondarySm} mt-1`}>
-          Tạo khoản
-        </Link>
-      )}
     </div>
   );
 
@@ -282,7 +277,7 @@ export function Portal() {
             <h2 id="portal-debts-m" className="whitespace-nowrap text-sm font-bold text-slate-800 dark:text-slate-100">Khoản cần trả</h2>
             {viewTabs(true)}
           </div>
-          {listItems.length === 0 ? <div className={ui.card}>{empty}</div> : (
+          {listItems.length === 0 ? <div className={`${ui.card} !p-0`}>{empty}</div> : (
           <>
           {/* Each card carries its gap below it, so the row estimate is a whole step. */}
           <div ref={cardsRef} style={cardsMin ? { minHeight: cardsMin } : undefined}>

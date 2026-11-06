@@ -2,7 +2,7 @@ import { EVENT_KIND_LABEL, vnNowString } from '@hbac/contract';
 import { ChevronRight, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Tabs } from '../../components/ui/Tabs';
+import { FilterPills } from '../../components/ui/FilterPills';
 import { PageBar } from '../../components/ui/PageBar';
 import { usePaged } from '../../hooks/use-paged';
 import { dateBlock, eventWhen, filterEvents, type EventFilter } from './events-list';
@@ -38,7 +38,7 @@ export function EventsPage() {
   return (
     <div className={`${ui.page.manage} space-y-4`}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Tabs
+        <FilterPills
           label="Sự kiện nào"
           value={show}
           onChange={(k) => setParams(k === 'all' ? {} : { show: k }, { replace: true })}

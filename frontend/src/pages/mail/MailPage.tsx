@@ -152,8 +152,8 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
   const pct = (n: number) => (c.total ? `${(n / c.total) * 100}%` : '0%');
   const done = c.total ? Math.round((c.sent / c.total) * 100) : 0;
   const open = () => navigate(`/mail/${c.id}`);
-  // As drawn (Plan BF): a small picture of a mail, the name with its state and where it stands,
-  // the progress with its count, the one action that fits the state in words, the rest in a ⋯ menu.
+  // The name with its state and where it stands, the progress with its count, the one action that
+  // fits the state in words, the rest in a ⋯ menu. A phone puts the action on its own line, in words.
   const main =
     c.status === 'sending' ? { label: 'Tạm dừng', Icon: Pause, run: () => void act('pause') }
     : c.status === 'paused' && left > 0 ? { label: 'Gửi tiếp', Icon: Play, run: () => void act('send') }
@@ -165,11 +165,6 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
   const badge = campaignBadge(c);
   const body = (
     <>
-        <span aria-hidden className="hidden h-[52px] w-[72px] shrink-0 flex-col gap-1 overflow-hidden rounded-md border border-slate-200 bg-white px-2 pt-4 [background-image:linear-gradient(theme(colors.brand.700)_0_10px,transparent_10px)] sm:flex dark:border-navy-600">
-          <span className="h-1 w-[70%] rounded bg-slate-300" />
-          <span className="h-1 w-[90%] rounded bg-slate-200" />
-          <span className="mt-0.5 h-1.5 w-[40%] rounded bg-brand-600" />
-        </span>
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate font-bold text-slate-800 dark:text-slate-100">{c.name}</span>
@@ -195,7 +190,7 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
   return (
     <li
       onClick={select ? (select.open ? select.onToggle : undefined) : undefined}
-      className={`flex items-center gap-3 pr-3 first:border-t first:border-t-transparent transition-colors hover:bg-slate-50 sm:gap-4 sm:pr-5 dark:hover:bg-navy-700/50 ${select ? (select.open ? 'cursor-pointer' : 'cursor-not-allowed') : ''} ${select?.checked ? 'bg-brand-50 [&_.text-slate-500]:text-slate-600 dark:bg-brand-500/10 dark:[&_.text-slate-500]:text-slate-400' : ''}`}
+      className={`flex flex-wrap items-center gap-x-3 pr-3 first:border-t first:border-t-transparent md:flex-nowrap transition-colors hover:bg-slate-50 sm:gap-4 sm:pr-5 dark:hover:bg-navy-700/50 ${select ? (select.open ? 'cursor-pointer' : 'cursor-not-allowed') : ''} ${select?.checked ? 'bg-brand-50 [&_.text-slate-500]:text-slate-600 dark:bg-brand-500/10 dark:[&_.text-slate-500]:text-slate-400' : ''}`}
       data-testid="campaign-row"
     >
       {/* While choosing the tick is the one control (a link holding a checkbox is not valid). */}
@@ -206,10 +201,10 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
         </div>
       ) : <Link to={`/mail/${c.id}`} className={lead}>{body}</Link>}
       {!select && (
-      <span className="flex shrink-0 items-center gap-1 md:w-40 md:justify-end">
+      <span className="flex w-full shrink-0 items-center justify-end gap-1 pb-3 pl-4 sm:pl-5 md:w-44 md:pb-0 md:pl-0">
         <button type="button" onClick={main.run} disabled={busy !== null} aria-label={`${main.label}: ${c.name}`} className={`${ui.button.secondarySm} whitespace-nowrap`}>
           {busyMain ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <main.Icon size={16} aria-hidden />}
-          <span className="hidden sm:inline">{main.label}</span>
+          {main.label}
         </button>
         <MoreMenu
           label={`Thêm thao tác: ${c.name}`}
@@ -254,7 +249,7 @@ export function MailPage() {
   }, [params, setParams]);
   // Pages (Plan BK): a row is one line from md, the progress under the name below it.
   const wide = useMediaQuery('(min-width: 768px)');
-  const paged = usePaged(shown, { id: 'campaigns', prefix: 'camp', rowEstimate: wide ? 85 : 122, resetKey: `${filter}|${q}` });
+  const paged = usePaged(shown, { id: 'campaigns', prefix: 'camp', rowEstimate: wide ? 85 : 168, resetKey: `${filter}|${q}` });
   // Chọn (Plan BW): stop the ones sending, or send the paused ones on, several at once; one kind at a time.
   const selection = useSelection<number>();
   const bulk = useBulkCampaigns();
@@ -338,10 +333,10 @@ export function MailPage() {
               />
             )}
             {all.length > 0 && !selection.active && (
-              <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
+              <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 2xl:flex-row 2xl:items-center dark:border-navy-700">
                 <FilterPills className="hidden sm:flex" {...statusFilter} />
-                <div className="flex items-center gap-2 lg:ml-auto">
-                  <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">
+                <div className="flex items-center gap-2 2xl:ml-auto">
+                  <div className="relative min-w-0 flex-1 2xl:w-72 2xl:flex-none">
                     <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                     <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm đợt gửi" aria-label="Tìm đợt gửi" className={`${ui.field} pl-9`} />
                   </div>

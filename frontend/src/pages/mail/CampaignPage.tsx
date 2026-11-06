@@ -19,7 +19,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCampaign, useCampaignAction, useCampaignPreview, useSaveCampaign, useSaveMailTemplate } from '../../services/mail-queries';
 import { TONE_CLASS } from './MailPage';
-import { campaignBadge, defaultSchedule, isScheduled, leftToSend, retriedMessage, scheduleLabel } from './campaign-list';
+import { campaignBadge, defaultSchedule, isScheduled, leftToSend, retriedMessage, scheduleLabel, sendEstimate } from './campaign-list';
 import { useModal } from '../../hooks/use-modal';
 import { Spinner } from '../../components/ui/Spinner';
 
@@ -87,6 +87,7 @@ function Preview({ id, recipientId, onPick }: { id: number; recipientId: number 
       {data ? (
         <div className={`overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-opacity dark:border-navy-700 dark:bg-navy-800 ${isFetching ? 'opacity-70' : ''}`}>
           <div className="border-b border-slate-100 px-4 py-3 text-sm dark:border-navy-700">
+            {data.from && <p className="min-w-0 break-all"><span className="text-slate-500 dark:text-slate-400">Từ:</span> {data.from}</p>}
             <p className="min-w-0 break-all"><span className="text-slate-500 dark:text-slate-400">Tới:</span> {data.to || '(chưa có người nhận)'}</p>
             <p className="min-w-0"><span className="text-slate-500 dark:text-slate-400">Tiêu đề:</span> <strong>{data.subject}</strong></p>
           </div>
@@ -165,6 +166,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   // The club's name, the top bar's text when the campaign names none.
   const clubName = useAppData().data?.settings.configs.find((x) => x.key === 'CLUB_NAME')?.value?.toString() || 'HBAC';
   const [previewId, setPreviewId] = useState<number | null>(null);
+  // The same read as the preview pane, for what the question before Gửi quotes.
+  const previewed = useCampaignPreview(c.id, previewId);
   // The content a test was last sent for: editing after it asks for a new test.
   const [testedFor, setTestedFor] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -242,8 +245,14 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
       scheduled
         ? `Bỏ giờ hẹn và gửi "${subject}" tới ${c.total} người ngay bây giờ?`
         : c.status === 'paused'
-        ? `Gửi tiếp cho ${left} người chưa nhận?`
-        : `Gửi "${subject}" tới ${c.total} người? ${Math.min(20, c.total)} mail đi ngay, phần còn lại tự gửi mỗi 5 phút.`,
+        ? `Gửi tiếp cho ${left} người chưa nhận?\n${sendEstimate(left)}`
+        : [
+          // As the first person will read it, not with {{Họ tên}} still in it.
+          `Tiêu đề: ${previewed.data?.subject ?? subject}`,
+          previewed.data?.from ? `Từ: ${previewed.data.from}` : '',
+          `Tới: ${c.total} người`,
+          sendEstimate(c.total),
+        ].filter(Boolean).join('\n'),
       { title: scheduled ? 'Gửi ngay' : c.status === 'paused' ? 'Gửi tiếp' : 'Gửi mail', confirmText: scheduled ? 'Gửi ngay' : c.status === 'paused' ? 'Gửi tiếp' : 'Gửi' },
     ))) return;
     if (kind === 'delete' && !(await confirm(`Xoá đợt gửi "${c.name}"?`, { title: 'Xoá đợt gửi', danger: true, confirmText: 'Xoá' }))) return;
@@ -422,7 +431,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
 
       {!wide && (
         <Tabs stretch label="Soạn hoặc xem trước" value={pane} onChange={setPane}
-          items={[{ key: 'edit', label: 'Soạn' }, { key: 'preview', label: 'Xem trước' }]} />
+          items={[{ key: 'edit', label: draft ? 'Soạn' : c.status === 'draft' ? 'Người nhận' : 'Tiến độ' }, { key: 'preview', label: 'Xem trước' }]} />
       )}
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
@@ -432,31 +441,25 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
 
             <CampaignRecipients id="step-recipients" c={c} poll={c.status === 'sending' ? 15_000 : false} previewId={previewId} onPreview={pick} onLoaded={() => setPreviewId(null)} />
 
-            <section id="step-content" aria-label="Nội dung" className={`${ui.card} scroll-mt-4 space-y-3`}>
+            {/* Once it has gone, or waits for its hour, there is nothing to write: the preview shows what it says. */}
+            {draft && <section id="step-content" aria-label="Nội dung" className={`${ui.card} scroll-mt-4 space-y-3`}>
               <div>
                 <label htmlFor="campaign-subject" className={ui.label}>Tiêu đề mail</label>
-                <input id="campaign-subject" ref={subjectRef} value={subject} onChange={(e) => setSubject(e.target.value)} onFocus={() => (lastField.current = 'subject')} disabled={!draft} className={ui.field} />
+                <input id="campaign-subject" ref={subjectRef} value={subject} onChange={(e) => setSubject(e.target.value)} onFocus={() => (lastField.current = 'subject')} className={ui.field} />
               </div>
-              {draft && (c.columns.length > 0 || missing.length > 0) && (
+              {(c.columns.length > 0 || missing.length > 0) && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-xs text-slate-500 dark:text-slate-400">Bấm để chèn:</span>
                   {c.columns.map((col) => <VarChip key={col} name={col} onClick={() => insertVariable(col)} />)}
                   {missing.map((v) => <VarChip key={v} name={v} missing onClick={() => undefined} />)}
                 </div>
               )}
-            </section>
+            </section>}
 
-            <section aria-label="Nội dung mail" className={`${ui.card} space-y-3`}>
+            {draft && <section aria-label="Nội dung mail" className={`${ui.card} space-y-3`}>
               {savingTemplate && <TemplateEditor template={null} initial={{ subject, body, style, format }} onClose={() => setSavingTemplate(false)} />}
-              {format === 'html' ? (
-                <HtmlBodyEditor ref={bodyEditor} value={body} onChange={setBody} club={clubName} disabled={!draft} preview={false} onFocus={() => (lastField.current = 'body')} actions={templateActions || undefined} />
-              ) : (
-                // Only a campaign sent before mail became HTML-only (Plan AZ) is still Markdown: it is only looked at.
-                <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-600 dark:bg-navy-900 dark:text-slate-300">
-                  Đợt này được soạn bằng Markdown trước khi chuyển sang chỉ soạn HTML. Xem nội dung ở phần xem trước; Nhân bản để gửi lại bằng HTML.
-                </p>
-              )}
-            </section>
+              <HtmlBodyEditor ref={bodyEditor} value={body} onChange={setBody} club={clubName} preview={false} onFocus={() => (lastField.current = 'body')} actions={templateActions || undefined} />
+            </section>}
             {checksCard}
           </div>
         )}

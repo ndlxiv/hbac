@@ -42,9 +42,20 @@ test('from a new campaign to everyone mailed', async ({ page }) => {
   await page.getByRole('button', { name: 'Gửi thử cho tôi' }).click();
   await expect(page.getByText('Đã gửi thử tới admin@e2e.test')).toBeVisible();
 
+  // The question quotes the mail as its first reader gets it, and how long it takes.
   await page.getByTestId('campaign-send').click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Gửi', exact: true }).click();
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toContainText('Tiêu đề: Chào An');
+  await expect(ask).toContainText('Từ: HBAC <club@e2e.test>');
+  await expect(ask).toContainText('Tới: 2 người');
+  await expect(ask).toContainText('Mail đi ngay sau khi bấm.');
+  await expect(ask).not.toContainText('phần còn lại');
+  await ask.getByRole('button', { name: 'Gửi', exact: true }).click();
   await expect(page.getByTestId('campaign-progress')).toBeVisible();
+
+  // Gone: nothing left to write, what it said is in the preview.
+  await expect(page.locator('#campaign-subject')).toHaveCount(0);
+  await expect(page.getByTestId('campaign-preview')).toContainText('Chào An');
 
   // The table is open once it sends: it is where progress is read.
   await expect(page.getByTestId('recipient-table')).toBeVisible();
@@ -120,7 +131,7 @@ test('setting a campaign for later, and changing one\'s mind', async ({ page }) 
   await dialog.getByRole('button', { name: 'Hẹn giờ gửi' }).click();
   await expect(page.getByTestId('campaign-bar-status')).toContainText('Hẹn gửi lúc 08:30');
   await expect(page.getByTestId('campaign-badge')).toHaveText('Hẹn giờ');
-  await expect(page.locator('#campaign-subject')).toBeDisabled();
+  await expect(page.locator('#campaign-subject')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Thay danh sách' })).toHaveCount(0);
 
   await page.goto('/mail');

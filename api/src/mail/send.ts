@@ -186,6 +186,17 @@ export async function mailProblem(env: Env): Promise<string | null> {
   }
 }
 
+/** Who mail comes from, as a reader sees it, for the screens; '' when no account is set. */
+export async function mailSender(env: Env): Promise<string> {
+  try {
+    const cfg = await resolveMailConfig(env);
+    if (!cfg.fromAddress) return '';
+    return cfg.fromName ? `${cfg.fromName} <${cfg.fromAddress}>` : cfg.fromAddress;
+  } catch {
+    return '';
+  }
+}
+
 export async function clubName(env: Env): Promise<string> {
   return getConfigValue(env.DB, 'CLUB_NAME', 'HBAC');
 }

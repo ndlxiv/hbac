@@ -1,12 +1,12 @@
 import {
-  MAX_RECIPIENTS, RECIPIENTS_PAGE, blankCounts, parseCampaignSchedule, cleanRecipients, detectEmailColumn, detectNameColumn, fillTemplate, parseTable, tableFromRows, vnIso, vnStamp, type ParsedTable,
+  MAIL_FIRST_ROUND, MAIL_JOB_ROUND, MAX_RECIPIENTS, RECIPIENTS_PAGE, blankCounts, parseCampaignSchedule, cleanRecipients, detectEmailColumn, detectNameColumn, fillTemplate, parseTable, tableFromRows, vnIso, vnStamp, type ParsedTable,
   type CampaignDetail, type CampaignInput, type CampaignRecipientsPage, type CampaignStatus, type CampaignSummary, type MailPreview, type Me,
   type RecipientStatus, type RecipientsResult, sanitizeMailStyle, type MailStyle, type MailFormat, mailFormat } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
-import { mailProblem, openMailSession } from '../mail/send';
+import { mailProblem, mailSender, openMailSession } from '../mail/send';
 import { campaignLayout, compileMailBody, fillMailBody, mailText } from '../mail/render-markdown';
 import { compileHtmlBody, fillHtmlMail, htmlToText, markdownMailAsHtml, noticeLine } from '../mail/render-html';
 import { readSheet } from '../lib/google';
@@ -27,9 +27,9 @@ import { campaignNotStarted } from './events';
  * connection, and the D1 queries of a round stay well inside the 50 a Free
  * plan invocation may make (about 1 per 2 mails).
  */
-export const ROUND = 20;
+export const ROUND = MAIL_FIRST_ROUND;
 /** Mails per 5-minute cron run: 300 recipients go out in about 40 minutes. */
-export const CRON_ROUND = 40;
+export const CRON_ROUND = MAIL_JOB_ROUND;
 /** The account's sending limit was reached: every queue (campaigns, bill mail) waits until then. */
 export const MAIL_PAUSE_KEY = 'mail:paused-until';
 const PAUSE_KEY = MAIL_PAUSE_KEY;
@@ -37,6 +37,12 @@ const PAUSE_KEY = MAIL_PAUSE_KEY;
 const CHUNK = 5;
 /** Failures in a row (not quota) that pause a campaign: a broken account or template should not burn the list (listmonk's MaxSendErrors). */
 export const MAX_FAILS_IN_A_ROW = 5;
+/**
+ * How long one run keeps taking new mails. A round after a click runs in waitUntil, which the platform
+ * cuts off about 30 s after the answer: stopping before that means what was sent is marked sent and the
+ * rest goes back to the queue at once, instead of being mailed again when a dead run's claim expires.
+ */
+const RUN_MS = 22_000;
 /** Gmail allows 500 recipients a rolling day; a little is kept for reminders and sign-in codes. */
 const DEFAULT_DAILY_BUDGET = 450;
 // A designed HTML mail runs longer than Markdown (inline styles on every cell): 200 KB, past Gmail's clip, which the checks warn of.
@@ -333,16 +339,16 @@ async function recipient(env: Env, campaignId: number, recipientId: unknown): Pr
 /** The mail one recipient gets, with their place in the list and the ids either side for ‹ ›. */
 export async function previewCampaign(env: Env, id: number, recipientId?: unknown): Promise<MailPreview> {
   const r = await row(env, id);
-  const [rec, ctx] = await Promise.all([recipient(env, id, recipientId), mailContext(env)]);
+  const [rec, ctx, from] = await Promise.all([recipient(env, id, recipientId), mailContext(env), mailSender(env)]);
   const mail = composeCampaignMail(r, rec ? (JSON.parse(rec.fields) as Record<string, string>) : {}, ctx);
-  if (!rec) return { to: '', subject: mail.subject, html: mail.html, recipientId: null, position: 0, total: 0, prevId: null, nextId: null };
+  if (!rec) return { from, to: '', subject: mail.subject, html: mail.html, recipientId: null, position: 0, total: 0, prevId: null, nextId: null };
   const around = await env.DB.prepare(
     `SELECT (SELECT id FROM mail_recipients WHERE campaign_id = ?1 AND id < ?2 ORDER BY id DESC LIMIT 1) AS prev,
             (SELECT id FROM mail_recipients WHERE campaign_id = ?1 AND id > ?2 ORDER BY id LIMIT 1) AS next,
             (SELECT COUNT(*) FROM mail_recipients WHERE campaign_id = ?1 AND id <= ?2) AS position`,
   ).bind(id, rec.id).first<{ prev: number | null; next: number | null; position: number }>();
   return {
-    to: rec.email, subject: mail.subject, html: mail.html,
+    from, to: rec.email, subject: mail.subject, html: mail.html,
     recipientId: rec.id, position: around?.position ?? 1, total: r.total, prevId: around?.prev ?? null, nextId: around?.next ?? null,
   };
 }
@@ -631,7 +637,9 @@ export async function drainQueue(
   limit: number,
   campaignId?: number,
   composeForm?: (row: QueueRow, ctx: MailContext) => Promise<ComposedMail | null>,
+  runMs: number = RUN_MS,
 ): Promise<{ sent: number; failed: number; paused: boolean }> {
+  const startedAt = Date.now();
   const until = Number((await env.CACHE.get(PAUSE_KEY)) ?? 0);
   if (until > Date.now()) return { sent: 0, failed: 0, paused: true };
   // Nothing queued is the usual case every 5 minutes: one row read, nothing else.
@@ -673,6 +681,8 @@ export async function drainQueue(
   try {
     for (let i = 0; i < results.length && !stopped; i += CHUNK) {
       await markSent();
+      // Out of time: the finally below marks what went and hands the rest back.
+      if (i > 0 && Date.now() - startedAt >= runMs) break;
       // Still queued? A campaign paused (or deleted) since the claim drops out here.
       const chunk = results.slice(i, i + CHUNK);
       const { results: still } = await env.DB.prepare(`SELECT id FROM mail_recipients WHERE status = 'pending' AND id IN (${chunk.map(() => '?').join(',')})`)
@@ -749,7 +759,7 @@ export async function drainQueue(
   // Campaigns with nothing left are done. When this run used the last of the day's budget the
   // rest are paused now, with why; otherwise ones paused by the quota or the budget resume. One
   // paused by a person holds its rest as 'held', so it stays paused.
-  const exhausted = results.length >= left;
+  const exhausted = sent >= left;
   await env.DB.batch([
     settleCampaigns(env),
     exhausted
