@@ -2,7 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan CB:** Dọn codebase, chuẩn hoá nhánh `main`/`staging` và CI/CD tự deploy, hướng dẫn người mới, cài skill modern-web-guidance, chỉnh UI/UX và hiệu năng (Thành viên, Tài liệu, Gửi mail) (yêu cầu 16/11/2026 qua /goal, ĐANG LÀM; chi tiết ở mục "Plan CB" ngay dưới)
+- **Plan CB:** Dọn codebase, chuẩn hoá nhánh `main`/`staging` và CI/CD tự deploy, hướng dẫn người mới, cài skill modern-web-guidance, chỉnh UI/UX và hiệu năng (Thành viên, Tài liệu, Gửi mail) (yêu cầu 16/11/2026 qua /goal, XONG phần code, lên staging; chờ anh: secret Cloudflare, billing GitHub Actions, PR `staging` → `main`; chi tiết ở mục "Plan CB" ngay dưới)
 - **Plan CA:** Hoàn thiện gửi mail: sửa lỗi hàng đợi và màn hình, thêm e2e, hẹn giờ gửi, thử thật trên staging, chỉnh UI (yêu cầu 05/11/2026, XONG trừ phần 5 thử SMTP thật; chi tiết ở mục "Plan CA" ngay dưới)
 - **Plan BZ:** Trả tiền trên điện thoại (mở app ngân hàng, lưu QR) và các sửa UI từ phân tích (yêu cầu 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BZ" ngay dưới)
 - **Plan BY:** Một popup cho toàn bộ Cài đặt, bottom sheet và nút Lọc trên điện thoại, nút "+" mở Tạo mới, thanh trên cùng gọn lại, tiêu đề bảng cố định (yêu cầu 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BY" ngay dưới)

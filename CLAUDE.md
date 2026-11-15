@@ -87,6 +87,17 @@ file is fine.
 4. The code              what is, which may be what decisions.md is overriding
 ```
 
+## Working here (Plan CB, 16/11/2026)
+
+- **Branches:** `staging` is what https://staging.hbac.io.vn runs, `main` what https://hbac.io.vn runs. Feature
+  branch → PR into `staging` → tried there → PR `staging` → `main`. `.github/workflows/deploy.yml` migrates and
+  deploys on each push to either, and refuses `main` unless it holds exactly what `staging` holds. GitHub Actions
+  has never started on this repo (an account problem, `.claude/rules/deploy.md`): until fixed, deploy by hand.
+- **New people:** `CONTRIBUTING.md`.
+- **UI work:** `.claude/skills/modern-web-guidance` (Google Chrome's guidance, Apache-2.0) is in the repo: search it
+  before building a dialog, a form, a table or a performance fix (`npx modern-web-guidance search "<2-5 words>"`).
+- **Dead code fails the typecheck** (`noUnusedLocals`, `noUnusedParameters`).
+
 ## Rules — read the relevant one before touching that area
 
 Not auto-loaded; this table is the only pointer to them.
@@ -486,6 +497,15 @@ Alumni are never in it.
 - An event has a `kind`: `meeting`, `event` or `other` (migration 0019).
   Meetings get their own attendance rate in the statistics.
 - Members see their own attendance on their profile page, not a separate page.
+
+### Documents, read and written (Plan CB)
+
+A document's Markdown is parsed once per body (`DocMarkdown` is memoised; its outline follows the reader through an
+IntersectionObserver, never a scroll handler measuring every heading). The editor (`/docs/new`, `/docs/:slug/edit`)
+shows the preview beside what is written from lg (`useDeferredValue`, so typing stays quick) and as a tab on a phone,
+grows with the text (`field-sizing: content`), keeps Lưu in a bar pinned at the bottom, asks before work not saved is
+lost (`hooks/use-leave-guard.ts`: closing the tab, and moving in the app through react-router's `useBlocker`), and has
+Xoá in its ⋯ menu.
 
 ### Projects and tasks (Kanban)
 
