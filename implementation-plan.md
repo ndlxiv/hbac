@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan CB:** Dọn codebase, chuẩn hoá nhánh `main`/`staging` và CI/CD tự deploy, hướng dẫn người mới, cài skill modern-web-guidance, chỉnh UI/UX và hiệu năng (Thành viên, Tài liệu, Gửi mail) (yêu cầu 16/11/2026 qua /goal, ĐANG LÀM; chi tiết ở mục "Plan CB" ngay dưới)
 - **Plan CA:** Hoàn thiện gửi mail: sửa lỗi hàng đợi và màn hình, thêm e2e, hẹn giờ gửi, thử thật trên staging, chỉnh UI (yêu cầu 05/11/2026, XONG trừ phần 5 thử SMTP thật; chi tiết ở mục "Plan CA" ngay dưới)
 - **Plan BZ:** Trả tiền trên điện thoại (mở app ngân hàng, lưu QR) và các sửa UI từ phân tích (yêu cầu 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BZ" ngay dưới)
 - **Plan BY:** Một popup cho toàn bộ Cài đặt, bottom sheet và nút Lọc trên điện thoại, nút "+" mở Tạo mới, thanh trên cùng gọn lại, tiêu đề bảng cố định (yêu cầu 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BY" ngay dưới)
@@ -84,6 +85,22 @@
 
 ---
 
+
+# Plan CB: Dọn codebase, nhánh và CI/CD, người mới, modern-web-guidance, UI/UX và hiệu năng (yêu cầu 16/11/2026 qua /goal; anh giao làm liền một mạch, nên kế hoạch ghi lại ở đây để soát chứ không dừng chờ duyệt; nhánh `chore/platform-refactor`, gộp sẵn `fix/mail-plan-ca` và `feat/ui-taste-pass`)
+
+## Phát hiện trước khi làm
+
+- `main` không có gì mới từ `1bc0cc6`. Hai nhánh chờ (`fix/mail-plan-ca`, `feat/ui-taste-pass`) được gộp vào nhánh làm việc; xung đột lấy quyết định sau của `main` (Duyệt, Thu/Chi), giữ cột ẩn khi giống nhau của taste pass ở dòng gọn của `main`.
+- **GitHub Actions chưa từng chạy**: cả 270 lần từ 25/09/2026 đều `startup_failure` ("BuildFailed"), kể cả `ci.yml` đơn giản nhất. Đây là lỗi tài khoản (billing hoặc Actions cho repo private), code không sửa được. Anh cần mở Settings → Billing của tài khoản `ndlxiv`. Phương án không cần Actions: Cloudflare Workers Builds nối thẳng repo.
+
+## Việc làm
+
+1. **Skill:** chép `skills/modern-web-guidance` (Apache-2.0, bản v1.0.0, 10/11/2026) vào `.claude/skills/`, kèm LICENSE; dùng nó (`legacy-scan`, `search`, `retrieve`) cho phần UI.
+2. **Code chết:** `knip` tìm file, export, dependency không dùng; xoá những gì chắc chắn chết (đọc từng chỗ trước khi xoá, giữ những gì test hoặc công cụ dùng).
+3. **Nhánh và CI/CD:** `staging` là nhánh của staging, `main` của production. `ci.yml` chạy kiểm tra và e2e cho PR và hai nhánh; `deploy.yml` tự migrate rồi deploy khi có push vào `staging` hoặc `main`, production chỉ nhận đúng code đang ở `staging` (so cây thư mục), ghi bookmark Time Travel trước migration. Cần secret `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (anh đặt).
+4. **Người mới:** `CONTRIBUTING.md` (quyền, cài đặt, luồng nhánh, quy tắc), mẫu PR, CODEOWNERS, `.nvmrc`, `.editorconfig`; luật bảo vệ nhánh thử bật qua API, nếu gói tài khoản không cho thì ghi cách bật.
+5. **UI/UX và hiệu năng:** đo trước (thời gian API, kích thước chunk), rồi sửa Thành viên, Tài liệu và trình soạn, Gửi mail theo modern-web-guidance; e2e và quét axe giữ xanh.
+6. Lên staging, push nhánh, mở PR vào `staging`. Không tự lên production.
 
 # Plan CA: Hoàn thiện gửi mail và thêm e2e (yêu cầu 05/11/2026; anh duyệt hướng đi và làm trên nhánh mới từ `main`, nhánh `fix/mail-plan-ca`; 06/11/2026 anh bỏ link huỷ nhận vì CLB không gửi mail quảng cáo, thêm hẹn giờ gửi và duyệt để code; XONG phần 0 đến 4 và 6, phần 5 chờ mật khẩu SMTP trên staging)
 
