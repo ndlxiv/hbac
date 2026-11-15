@@ -28,6 +28,10 @@ is how to deploy while Actions is unavailable.
   `CLOUDFLARE_ACCOUNT_ID`. Nothing else: the Worker's own secrets stay in Cloudflare.
 - **Environments** `staging` and `production` exist so their runs are listed apart;
   on a paid plan, required reviewers on `production` make a person approve each release.
+- **Branch protection** (no force-push or deletion on `main` and `staging`, changes through a pull request,
+  administrators may bypass) is written in `.github/rulesets/main-and-staging.json`. GitHub refuses rulesets on a
+  private repo of a Free account (checked 16/11/2026); after upgrading:
+  `gh api -X POST repos/ndlxiv/hbac/rulesets --input .github/rulesets/main-and-staging.json`.
 - **Actions has never started on this repo** (checked 16/11/2026: all 270 runs since
   25/09/2026 are `startup_failure`, even the first one-step `ci.yml`). That is the
   GitHub account (billing, or Actions on a private repo), not the workflows. Until it is

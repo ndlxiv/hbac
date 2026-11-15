@@ -55,6 +55,7 @@ nhánh của bạn ──PR──► staging ──(tự deploy)──► stagin
 5. Migration xoá hay dựng lại bảng không bao giờ được tự chạy: job dừng lại, người deploy làm tay theo `.claude/rules/deploy.md`.
 
 Không force-push lên `main` hay `staging`, không commit secret (`.dev.vars` đã bị bỏ qua).
+GitHub chưa tự chặn điều này (gói Free không có luật bảo vệ nhánh cho repo private; luật đã viết sẵn ở `.github/rulesets/`), nên đây là quy ước của nhóm.
 
 ## 5. Kiểm tra trước khi mở PR
 
