@@ -1,0 +1,72 @@
+# Làm cùng repo HBAC Hub
+
+Dành cho người mới vào repo. Đọc hết một lần là đủ để chạy được app trên máy, sửa một màn hình và đưa
+thay đổi lên staging.
+
+## 1. Nhận quyền
+
+| Cần | Ai cấp | Cách |
+|---|---|---|
+| Đọc và đẩy nhánh lên GitHub | chủ repo (`ndlxiv`) | Settings → Collaborators, hoặc `gh api -X PUT repos/ndlxiv/hbac/collaborators/<tên-github> -f permission=push` |
+| Tài khoản trên staging (https://staging.hbac.io.vn) | quản trị viên trên staging | Cài đặt → Thành viên → thêm, rồi gửi link đặt mật khẩu |
+| Cloudflare (deploy tay, xem log) | chỉ người được giao deploy | Không cần để code: CI deploy thay |
+
+Không ai cần mật khẩu SMTP, khoá Google hay `AUTH_SECRET` để code: chạy ở máy dùng thư giả (`MAIL_PROVIDER = 'log'`).
+
+## 2. Chạy trên máy
+
+Cần Node 22 (`.nvmrc`) và Git. Windows, macOS, Linux đều được; repo luôn dùng LF (`.gitattributes`).
+
+```bash
+git clone https://github.com/ndlxiv/hbac && cd hbac
+npm ci
+npm run build -w @hbac/contract       # các package khác đọc type từ đây
+
+cp api/.dev.vars.example api/.dev.vars # điền AUTH_SECRET (>= 32 ký tự), giữ ENVIRONMENT=development
+npm run db:migrate:local
+npm run build                          # Worker phục vụ frontend/dist
+npm run dev                            # http://localhost:8787, SPA và API cùng lúc
+
+VITE_USE_MOCK=1 npm run dev:frontend   # chỉ giao diện, dữ liệu giả, không cần Worker
+```
+
+Tạo tài khoản đầu tiên ở máy: xem cách `e2e/server.mjs` tạo quản trị viên (một dòng `members` và vai trò hệ thống).
+
+## 3. Trước khi sửa
+
+- [CLAUDE.md](CLAUDE.md): kiến trúc, quy ước, vì sao mọi thứ như hiện tại. Mục "Precedence when sources disagree" nói nguồn nào thắng.
+- [`.claude/rules/`](.claude/rules): đọc đúng file cho loại thay đổi. **Bất cứ gì xem được khi chưa đăng nhập: đọc `public-surface.md` trước.**
+- [docs/decisions.md](docs/decisions.md): những gì đã chốt. Muốn đổi thì hỏi chủ repo, đừng sửa thầm.
+- Việc lớn: ghi kế hoạch vào `implementation-plan.md` và chờ duyệt trước khi code.
+- Sửa giao diện: skill `.claude/skills/modern-web-guidance` (Google Chrome, Apache-2.0) chỉ cách làm hiện đại cho dialog, form, bảng, hiệu năng. Agent tự đọc nó; người thì xem `guides/`.
+
+## 4. Nhánh và cách lên
+
+```
+nhánh của bạn ──PR──► staging ──(tự deploy)──► staging.hbac.io.vn
+                         │ thử xong
+                         └──PR──► main ──(tự deploy)──► hbac.io.vn
+```
+
+1. Tạo nhánh từ `staging`: `feat/...`, `fix/...`, `chore/...`, `docs/...`.
+2. Mở PR vào `staging`. CI chạy typecheck, test, build, ngân sách bundle và e2e. Chủ repo duyệt (CODEOWNERS).
+3. Merge vào `staging` thì GitHub Actions tự chạy migration rồi deploy lên staging. Thử trên staging.
+4. Chủ repo mở PR `staging` → `main` khi quyết lên production. Job deploy **từ chối** nếu `main` khác `staging`, nên production chỉ chạy code đã chạy ở staging.
+5. Migration xoá hay dựng lại bảng không bao giờ được tự chạy: job dừng lại, người deploy làm tay theo `.claude/rules/deploy.md`.
+
+Không force-push lên `main` hay `staging`, không commit secret (`.dev.vars` đã bị bỏ qua).
+
+## 5. Kiểm tra trước khi mở PR
+
+```bash
+npx tsc -b                 # biến, import, tham số không dùng cũng là lỗi
+npm run test               # mọi workspace
+npm run build && npm run e2e   # app thật ở máy: Worker, D1, KV, không có tài khoản mail
+```
+
+`E2E_CHANNEL=chrome npm run e2e` dùng Chrome đã cài thay vì tải trình duyệt của Playwright.
+
+## 6. Viết commit
+
+Tiêu đề kiểu `fix(CB): …`, `feat(CA): …` (loại và Plan), thân nói vì sao. Chữ hiện cho người dùng là tiếng Việt;
+code, comment và commit là tiếng Anh.

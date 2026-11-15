@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -13,7 +14,8 @@ import { test } from 'node:test';
  * ways a real export differs from a tidy one.
  */
 
-const TOOL = new URL('./migrate-sheets-to-d1.mjs', import.meta.url).pathname;
+// fileURLToPath, not .pathname: on Windows the latter is /D:/..., which node cannot open.
+const TOOL = fileURLToPath(new URL('./migrate-sheets-to-d1.mjs', import.meta.url));
 
 function exportDir(files) {
   const dir = mkdtempSync(join(tmpdir(), 'hbac-export-'));
