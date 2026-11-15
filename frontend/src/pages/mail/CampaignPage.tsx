@@ -504,7 +504,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
               </span>
             )}
           </p>
-          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          {/* A phone: two buttons a row, the last of an odd count (the send) the whole row, so no label wraps. */}
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto [&>*]:whitespace-nowrap [&>*:last-child:nth-child(odd)]:col-span-2">
             {(draft || scheduled) && quick('test', 'Gửi thử cho tôi', Send, false, Boolean(c.mailProblem))}
             {draft && (
               <button type="button" onClick={() => { setScheduleError(''); setScheduling(true); }} disabled={busy !== null || !ready} className={`${ui.button.secondary} flex-1 sm:flex-none`} data-testid="campaign-schedule">

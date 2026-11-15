@@ -15,24 +15,32 @@ import { Spinner } from '../../components/ui/Spinner';
 const vnDate = (iso: string) =>
   new Date(iso).toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric' });
 
-/** The heading being read: the last one above the top of the reading area (Plan BF). */
+/**
+ * The heading being read: the last one above a line 96 px under the top of the reading area (Plan BF).
+ * Told by an IntersectionObserver as a heading crosses that line (Plan CB), where a scroll handler
+ * measured every heading at every scroll event and forced a layout each time.
+ */
 function useReading(items: OutlineItem[]): string | null {
   const [at, setAt] = useState<string | null>(items[0]?.id ?? null);
   useEffect(() => {
     const main = document.querySelector('main');
     if (!main || items.length === 0) return;
-    const pick = () => {
-      const top = main.getBoundingClientRect().top + 96;
-      let current = items[0]!.id;
-      for (const i of items) {
-        const el = document.getElementById(i.id);
-        if (el && el.getBoundingClientRect().top <= top) current = i.id;
-      }
-      setAt(current);
-    };
-    pick();
-    main.addEventListener('scroll', pick, { passive: true });
-    return () => main.removeEventListener('scroll', pick);
+    const above = new Map<string, boolean>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) above.set(e.target.id, e.boundingClientRect.top < (e.rootBounds?.top ?? 0));
+        let current = items[0]!.id;
+        for (const i of items) if (above.get(i.id)) current = i.id;
+        setAt(current);
+      },
+      // The root's top edge moved down to the line: crossing it either way is a change of heading.
+      { root: main, rootMargin: '-96px 0px 0px 0px', threshold: 0 },
+    );
+    for (const i of items) {
+      const el = document.getElementById(i.id);
+      if (el) observer.observe(el);
+    }
+    return () => observer.disconnect();
   }, [items]);
   return at;
 }

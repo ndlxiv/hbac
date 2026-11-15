@@ -1,6 +1,6 @@
 import { DOC_CATEGORIES, DOC_CATEGORY_LABEL, friendlyError, type Doc, type DocCategory, type DocInput, type DocLink, type RoleSummary } from '@hbac/contract';
-import { ArrowLeft, Eye, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowLeft, Loader2, Plus, Trash2 } from 'lucide-react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
@@ -10,6 +10,10 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useDocumentTitle } from '../../hooks/use-document-title';
 import { useDeleteDoc, useDoc, useRoles, useSaveDoc } from '../../services/queries';
 import { DocMarkdown } from './DocMarkdown';
+import { MoreMenu } from '../../components/ui/MoreMenu';
+import { Tabs } from '../../components/ui/Tabs';
+import { useLeaveGuard } from '../../hooks/use-leave-guard';
+import { useMediaQuery } from '../../hooks/use-media-query';
 import { Spinner } from '../../components/ui/Spinner';
 
 const CHIP = 'flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm text-slate-700 transition-colors dark:text-slate-200';
@@ -66,7 +70,19 @@ function Form({ doc }: { doc: Doc | null }) {
   const [editorRoleIds, setEditorRoleIds] = useState<number[]>(doc?.editorRoleIds ?? []);
   const [readerRoleIds, setReaderRoleIds] = useState<number[]>(doc?.readerRoleIds ?? []);
   const [limited, setLimited] = useState((doc?.readerRoleIds.length ?? 0) > 0);
-  const [preview, setPreview] = useState(false);
+  // A phone writes or looks, one at a time; from lg the preview stands beside what is written, live.
+  const [pane, setPane] = useState<'write' | 'preview'>('write');
+  const wide = useMediaQuery('(min-width: 1024px)');
+  // Typing stays quick in a long document: the preview catches up when the keys rest.
+  const shownBody = useDeferredValue(body);
+
+  // What was there when the screen opened, to tell whether anything would be lost.
+  const [start] = useState(() => JSON.stringify({ title, category, summary, body, links, pinned, editorRoleIds, readerRoleIds, limited }));
+  const dirty = useMemo(
+    () => JSON.stringify({ title, category, summary, body, links, pinned, editorRoleIds, readerRoleIds, limited }) !== start,
+    [title, category, summary, body, links, pinned, editorRoleIds, readerRoleIds, limited, start],
+  );
+  const leave = useLeaveGuard(dirty);
 
   // The system role reads and edits everything already; offering it would change nothing.
   const roles = (allRoles ?? []).filter((r) => !r.isSystem);
@@ -84,6 +100,7 @@ function Form({ doc }: { doc: Doc | null }) {
     try {
       const saved = await save.mutateAsync({ id: doc?.id ?? null, data });
       toast.success(doc ? 'Đã lưu tài liệu' : 'Đã tạo tài liệu');
+      leave.allow();
       navigate(`/docs/${saved.slug}`, { replace: true });
     } catch (err) {
       if (!handleAuthError(err)) toast.error(friendlyError(err));
@@ -95,6 +112,7 @@ function Form({ doc }: { doc: Doc | null }) {
     try {
       await remove.mutateAsync(doc.id);
       toast.success('Đã xoá tài liệu');
+      leave.allow();
       navigate('/docs', { replace: true });
     } catch (err) {
       if (!handleAuthError(err)) toast.error(friendlyError(err));
@@ -102,13 +120,17 @@ function Form({ doc }: { doc: Doc | null }) {
   };
 
   return (
-    <form onSubmit={submit} className={`${ui.page.read} space-y-4`} data-testid="doc-editor">
-      <Link
-        to={doc ? `/docs/${doc.slug}` : '/docs'}
-        className="-my-2 inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-slate-500 hover:text-brand-600 dark:text-slate-400"
-      >
-        <ArrowLeft size={15} /> {doc ? doc.title : 'Tài liệu'}
-      </Link>
+    <form onSubmit={submit} className={`${ui.page.manage} space-y-4`} data-testid="doc-editor">
+      <div className="flex items-center justify-between gap-2">
+        <Link
+          to={doc ? `/docs/${doc.slug}` : '/docs'}
+          className="-my-2 inline-flex min-w-0 items-center gap-1.5 py-2 text-sm font-semibold text-slate-500 hover:text-brand-600 dark:text-slate-400"
+        >
+          <ArrowLeft size={15} className="shrink-0" /> <span className="truncate">{doc ? doc.title : 'Tài liệu'}</span>
+        </Link>
+        {/* Deleting is not beside saving (ui-conventions: a destructive action goes in the ⋯ menu). */}
+        {doc?.canManage && <MoreMenu label="Thao tác với tài liệu" items={[{ label: 'Xoá tài liệu', icon: Trash2, onClick: () => void del(), danger: true, disabled: remove.isPending }]} />}
+      </div>
 
       <section className={`${ui.card} space-y-4`}>
         <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">{doc ? 'Sửa tài liệu' : 'Tài liệu mới'}</h2>
@@ -141,28 +163,33 @@ function Form({ doc }: { doc: Doc | null }) {
         </div>
       </section>
 
-      <section className={`${ui.card} space-y-2`}>
-        <div className="flex items-center justify-between gap-2">
+      <section className={`${ui.card} space-y-3`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <label htmlFor="doc-body" className={ui.label}>Nội dung (Markdown)</label>
-          <button type="button" onClick={() => setPreview((v) => !v)} aria-pressed={preview} className={ui.button.secondarySm}>
-            {preview ? <Pencil size={14} /> : <Eye size={14} />} {preview ? 'Soạn' : 'Xem trước'}
-          </button>
+          <span className="text-xs text-slate-500 dark:text-slate-400">## tiêu đề, **đậm**, - danh sách, | bảng |, - [ ] việc cần làm</span>
         </div>
-        {preview ? (
-          <div className="min-h-[16rem] rounded-xl border border-slate-100 p-4 dark:border-navy-700" data-testid="doc-preview">
-            {body.trim() ? <DocMarkdown body={body} /> : <p className="text-sm text-slate-500 dark:text-slate-400">Chưa có nội dung</p>}
-          </div>
-        ) : (
-          <textarea
-            id="doc-body"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            rows={16}
-            maxLength={50_000}
-            placeholder={'## Các bước\n1. …\n2. …\n\n## Lưu ý\n- [ ] …'}
-            className={`${ui.field} min-h-[16rem] font-mono text-[13px] leading-relaxed`}
-          />
+        {!wide && (
+          <Tabs stretch label="Soạn hoặc xem trước" value={pane} onChange={setPane} items={[{ key: 'write', label: 'Soạn' }, { key: 'preview', label: 'Xem trước' }]} />
         )}
+        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+          {(wide || pane === 'write') && (
+            <textarea
+              id="doc-body"
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              rows={16}
+              maxLength={50_000}
+              placeholder={'## Các bước\n1. …\n2. …\n\n## Lưu ý\n- [ ] …'}
+              // Grows with what is written, up to most of the screen (field-sizing; elsewhere 16 rows that scroll).
+              className={`${ui.field} min-h-[16rem] max-h-[70vh] font-mono text-[13px] leading-relaxed [field-sizing:content]`}
+            />
+          )}
+          {(wide || pane === 'preview') && (
+            <div className="min-h-[16rem] rounded-xl border border-slate-100 p-4 lg:sticky lg:top-4 lg:max-h-[70vh] lg:overflow-y-auto dark:border-navy-700" data-testid="doc-preview" aria-label="Xem trước">
+              {shownBody.trim() ? <DocMarkdown body={shownBody} /> : <p className="text-sm text-slate-500 dark:text-slate-400">Chưa có nội dung</p>}
+            </div>
+          )}
+        </div>
       </section>
 
       <section className={`${ui.card} space-y-2`}>
@@ -220,17 +247,17 @@ function Form({ doc }: { doc: Doc | null }) {
         </section>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {doc?.canManage ? (
-          <button type="button" onClick={del} disabled={remove.isPending} className={ui.button.dangerSoft}>
-            {remove.isPending ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />} Xoá
+      {/* Saving is always in reach, however long the document (as the campaign and article editors). */}
+      <div className="sticky bottom-0 z-20 -mx-4 border-t border-slate-200 bg-white/95 px-4 pb-safe backdrop-blur md:-mx-8 md:px-8 dark:border-navy-700 dark:bg-navy-900/95" data-testid="doc-editor-bar">
+        <div className="flex flex-wrap items-center gap-2 py-3">
+          <p className="min-w-0 flex-1 text-sm text-slate-600 dark:text-slate-300" role="status">
+            {dirty ? 'Có thay đổi chưa lưu' : doc ? 'Chưa thay đổi gì' : 'Tài liệu mới'}
+          </p>
+          <Link to={doc ? `/docs/${doc.slug}` : '/docs'} className={ui.button.secondary}>Huỷ</Link>
+          <button type="submit" disabled={save.isPending || !title.trim() || (doc !== null && !dirty)} className={ui.button.primary}>
+            {save.isPending && <Loader2 size={16} className="animate-spin" />} {doc ? 'Lưu' : 'Tạo tài liệu'}
           </button>
-        ) : (
-          <span />
-        )}
-        <button type="submit" disabled={save.isPending || !title.trim()} className={ui.button.primary}>
-          {save.isPending && <Loader2 size={16} className="animate-spin" />} {doc ? 'Lưu' : 'Tạo tài liệu'}
-        </button>
+        </div>
       </div>
     </form>
   );

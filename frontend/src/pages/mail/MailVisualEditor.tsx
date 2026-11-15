@@ -96,7 +96,10 @@ export const MailVisualEditor = forwardRef<VisualEditorHandle, {
       }
     });
     // Enter inside a cell or a button makes a line break, never a new copy of the element.
+    // An Enter that confirms what an input method is composing (isComposing; 229 in Safari, whose
+    // compositionend comes first) is left to it: breaking the line there would split the word.
     d.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         d.execCommand('insertLineBreak');

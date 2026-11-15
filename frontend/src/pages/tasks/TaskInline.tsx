@@ -296,7 +296,7 @@ export function DueField({ task, editable, patch, saving, children }: { task: Ta
             void commit(draft);
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') void commit(draft);
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) void commit(draft);
             if (e.key === 'Escape') {
               e.stopPropagation();
               setDraft(null);
