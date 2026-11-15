@@ -19,7 +19,7 @@ export function StatusBadge({ status, active }: { status: MemberStatus; active: 
 export function GenChip({ name }: { name: string | null }) {
   if (!name) return null;
   return (
-    <span className="rounded-full bg-navy-50 px-2 py-0.5 text-xs font-bold text-navy-600 ring-1 ring-navy-100 dark:bg-white/5 dark:text-navy-200 dark:ring-white/10">
+    <span className="shrink-0 whitespace-nowrap rounded-full bg-navy-50 px-2 py-0.5 text-xs font-bold text-navy-600 ring-1 ring-navy-100 dark:bg-white/5 dark:text-navy-200 dark:ring-white/10">
       {name}
     </span>
   );

@@ -12,6 +12,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const BUDGETS = {
   /** gzip KB of JS + CSS in the entry set, what every visitor pays. */
@@ -64,8 +65,10 @@ export function check(dist) {
   return { problems, report };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const dist = process.argv[2] ?? new URL('../frontend/dist', import.meta.url).pathname;
+// Run as a script, not imported by its test. Compared as URLs: on Windows `file://${argv[1]}` never
+// matched (D:\... against file:///D:/...), so `npm run budget` there checked nothing at all.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const dist = process.argv[2] ?? fileURLToPath(new URL('../frontend/dist', import.meta.url));
   const { problems, report } = check(dist);
   console.log(report.join('\n'));
   if (problems.length) {

@@ -1,7 +1,4 @@
-import type {
-  Generation, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, Me, MemberProfile, MemberStanding,
-  Ok, RoleHistoryEntry,
-} from '@hbac/contract';
+import type { Generation, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, Me, MemberProfile, Ok, RoleHistoryEntry } from '@hbac/contract';
 import { vnIso } from '@hbac/contract';
 import { currentGeneration, listGenerations, standingOf, standings } from '../db/generations';
 import { logEvent } from '../db/log';
@@ -308,10 +305,6 @@ async function notifyHandover(
 }
 
 // --- One member leaving or coming back ------------------------------------
-
-export async function getMemberStanding(env: Env, memberId: string): Promise<MemberStanding> {
-  return standingOf(await standings(env.DB), String(memberId));
-}
 
 export async function setMemberStatus(env: Env, me: Me, memberId: string, status: unknown, reasonRaw: unknown): Promise<Ok> {
   const snap = await loadSnapshot(env);

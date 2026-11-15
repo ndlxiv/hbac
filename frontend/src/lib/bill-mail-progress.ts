@@ -7,8 +7,6 @@ import type { BillMailKind, BillMailRound } from '@hbac/contract';
 
 const LABEL: Record<BillMailKind, string> = { notice: 'thông báo', remind: 'nhắc thanh toán' };
 
-export const mailLabel = (kind: BillMailKind) => LABEL[kind];
-
 /** Rows that have had their turn: sent, failed or skipped. */
 const handled = (r: BillMailRound) => r.sent + r.failed + r.skipped;
 

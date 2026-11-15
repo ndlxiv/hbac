@@ -57,6 +57,21 @@ app.use('*', async (c, next) => {
   c.res = withHsts(c.res, url);
 });
 
+/**
+ * How long the Worker took over an API answer, in the browser's own tools (Network, Timing: "app")
+ * (Plan CB). A slow screen can then be told apart: the Worker and D1 here, or the network around
+ * them. Workers move their clock on at each I/O, so this counts the D1 round trips, which is the point.
+ */
+app.use('/api/*', async (c, next) => {
+  const started = Date.now();
+  await next();
+  try {
+    c.res.headers.set('Server-Timing', `app;dur=${Date.now() - started}`);
+  } catch {
+    // An answer whose headers are fixed (a WebSocket upgrade) keeps them.
+  }
+});
+
 app.get('/api/health', (c) => c.json({ ok: true, environment: c.env.ENVIRONMENT }));
 
 /**

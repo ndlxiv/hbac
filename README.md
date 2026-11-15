@@ -23,7 +23,8 @@ Một Worker duy nhất:
 |---|---|
 | `frontend/` | React 18 + Vite + TS + Tailwind, React Query + react-router |
 | `api/` | Cloudflare Worker: Hono + D1 + KV + Cron |
-| `shared/contract/` | Hợp đồng API: 30 action (method, path, args, auth) |
+| `shared/contract/` | Hợp đồng API: mọi action (method, path, args, auth) |
+| `e2e/` | Playwright chạy app thật ở máy (Worker, D1, KV), không cần tài khoản mail |
 | `tools/` | Công cụ di trú Sheets → D1 |
 
 Sơ đồ đầy đủ: [`docs/architecture.md`](docs/architecture.md).
@@ -31,6 +32,8 @@ Sơ đồ đầy đủ: [`docs/architecture.md`](docs/architecture.md).
 **Vì sao Cloudflare khả thi:** điểm chặn duy nhất là gửi mail. Apps Script không
 mở được TCP socket — đó là lý do kiến trúc cũ phải có một service Node riêng chỉ
 để nói SMTP. Workers thì mở được, nên SMTP nói thẳng và service đó bị xoá.
+
+**Người mới vào repo:** đọc [CONTRIBUTING.md](CONTRIBUTING.md) (quyền, chạy ở máy, nhánh `staging` và `main`, CI/CD).
 
 ## Bắt đầu
 

@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 172 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 167 actions, domain types, error codes
 e2e/               Playwright against the real Worker, D1 and KV, no mail account
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
@@ -69,7 +69,8 @@ npm run db:migrate:remote
 npx wrangler d1 execute hbac --local --command "SELECT ..."
 ```
 
-There is no linter configured yet.
+There is no linter configured yet. TypeScript refuses unused locals, imports and parameters
+(`noUnusedLocals`, `noUnusedParameters` in `tsconfig.base.json`, Plan CB), so dead code fails the build.
 
 ## Implementation Plan Discipline
 
@@ -85,6 +86,17 @@ file is fine.
 3. This file             general orientation
 4. The code              what is, which may be what decisions.md is overriding
 ```
+
+## Working here (Plan CB, 16/11/2026)
+
+- **Branches:** `staging` is what https://staging.hbac.io.vn runs, `main` what https://hbac.io.vn runs. Feature
+  branch → PR into `staging` → tried there → PR `staging` → `main`. `.github/workflows/deploy.yml` migrates and
+  deploys on each push to either, and refuses `main` unless it holds exactly what `staging` holds. GitHub Actions
+  has never started on this repo (an account problem, `.claude/rules/deploy.md`): until fixed, deploy by hand.
+- **New people:** `CONTRIBUTING.md`.
+- **UI work:** `.claude/skills/modern-web-guidance` (Google Chrome's guidance, Apache-2.0) is in the repo: search it
+  before building a dialog, a form, a table or a performance fix (`npx modern-web-guidance search "<2-5 words>"`).
+- **Dead code fails the typecheck** (`noUnusedLocals`, `noUnusedParameters`).
 
 ## Rules — read the relevant one before touching that area
 
@@ -486,6 +498,15 @@ Alumni are never in it.
   Meetings get their own attendance rate in the statistics.
 - Members see their own attendance on their profile page, not a separate page.
 
+### Documents, read and written (Plan CB)
+
+A document's Markdown is parsed once per body (`DocMarkdown` is memoised; its outline follows the reader through an
+IntersectionObserver, never a scroll handler measuring every heading). The editor (`/docs/new`, `/docs/:slug/edit`)
+shows the preview beside what is written from lg (`useDeferredValue`, so typing stays quick) and as a tab on a phone,
+grows with the text (`field-sizing: content`), keeps Lưu in a bar pinned at the bottom, asks before work not saved is
+lost (`hooks/use-leave-guard.ts`: closing the tab, and moving in the app through react-router's `useBlocker`), and has
+Xoá in its ⋯ menu.
+
 ### Projects and tasks (Kanban)
 
 `/tasks`: projects, each with a board of four columns (Cần làm, Đang làm, Chờ
@@ -654,8 +675,8 @@ pointer through (only the logo and the footer link catch it). It loads after the
 paint in its own chunk (`lazyOptional`), is never started below lg, runs while the tab is shown,
 and is a still picture under reduced motion. It has no stop button (decided 27/10/2026, as on the
 home page). On a phone the same school, its calm
-version, swims across the navy band behind the top of the form's card. The files
-`frontend/public/motion/login-loop.*` and `tools/motion/` are no longer used by the screen.
+version, swims across the navy band behind the top of the form's card. (The 3D loop's video and
+its renderer were deleted with the other dead code in Plan CB.)
 The form's sizes are `ui.auth`; an error sits under the title with
 the field it concerns outlined; Cloudflare's box is shown whole and centred, never clipped.
 

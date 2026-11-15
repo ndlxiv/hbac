@@ -540,7 +540,7 @@ export function ClosedBand({ c }: { c: C }) {
 
 // --- B2 · Top finalists -----------------------------------------------------------
 
-export function Finalists({ c, tone, phase }: { c: C; tone: Tone; phase: HbaacPhase }) {
+export function Finalists({ c, tone }: { c: C; tone: Tone }) {
   const n = c.finalists.length;
   return (
     <Section id="finalists" tone={tone} className="md:!pb-16 md:!pt-[72px]">

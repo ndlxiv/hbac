@@ -46,7 +46,7 @@ export function Field({
 export function Card({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (
     // A title over a line, then the fields (as drawn, Plan BF).
-    <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800">
+    <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800">
       <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3.5 sm:px-5 dark:border-navy-700">
         <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">{title}</h3>
         {action}

@@ -1,5 +1,5 @@
 import { friendlyError, type ScheduleJob, type ScheduleRun, type Settings } from '@hbac/contract';
-import { Clock, Loader2, Save } from 'lucide-react';
+import { Clock, Loader2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';

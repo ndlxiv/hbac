@@ -1,5 +1,5 @@
 import { POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
-import { CalendarClock, CalendarDays, ExternalLink, Eye, EyeOff, FileText, Images, Loader2, Megaphone, Newspaper, Pencil, Plus, Search, Trash2, type LucideIcon } from 'lucide-react';
+import { CalendarDays, ExternalLink, Eye, EyeOff, FileText, Images, Megaphone, Newspaper, Pencil, Search, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { paths } from '../../routes/paths';

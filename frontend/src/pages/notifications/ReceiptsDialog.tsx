@@ -1,6 +1,6 @@
 import type { Announcement } from '@hbac/contract';
 import { CheckCircle2, Circle, Loader2, Search, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { fold } from '../members/directory-filter';
 import { useAnnouncementReceipts } from '../../services/queries';
 import * as ui from '../../components/ui/styles';

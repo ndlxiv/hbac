@@ -5,8 +5,6 @@
  */
 export type ApprovalTab = 'todo' | 'done';
 
-export const APPROVAL_TABS: ApprovalTab[] = ['todo', 'done'];
-
 /**
  * Where an address's `?tab=` leads now. Mail and notifications sent before carry the six names of
  * before Plan BT and the two of Plan BT (`track`), so each one still opens the right place (renaming

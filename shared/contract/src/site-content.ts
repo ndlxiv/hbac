@@ -271,8 +271,6 @@ export interface SiteContent {
   competition: CompetitionContent;
 }
 
-export type SiteSectionData<S extends SiteSection> = SiteContent[S];
-
 /** The editor's view: content plus who last changed each section. Never sent publicly. */
 export interface SiteContentForEdit {
   content: SiteContent;

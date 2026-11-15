@@ -145,26 +145,6 @@ export function useMyApprovals(query: MyApprovalsQuery) {
   });
 }
 
-export function usePendingBills() {
-  const { can } = useAuth();
-  return useQuery({ queryKey: qk.pendingBills, queryFn: () => api().getPendingBills(), enabled: can('bills.approve') });
-}
-
-/**
- * Payments this member can actually act on: the ones on bills they paid for.
- *
- * The same for an admin as for anyone else — approving means asserting the
- * money reached your own account, which only the payer can know.
- */
-export function usePendingPayments() {
-  const { token } = useAuth();
-  return useQuery({
-    queryKey: qk.pendingPayments('mine'),
-    queryFn: () => api().getPendingPaymentsForOwner(),
-    enabled: Boolean(token),
-  });
-}
-
 /**
  * Club-wide pending payments, for oversight only. Read-only: an approver can
  * see a payment is stuck but cannot confirm it on the payer's behalf.
@@ -232,10 +212,6 @@ export function useLogs(filter: LogFilter) {
   const { can } = useAuth();
   // "Xem thêm" asks for more rows: the rows already read stay on screen meanwhile (Plan BF).
   return useQuery({ queryKey: qk.logs(filter), queryFn: () => api().getLogs(filter), enabled: can('logs.view'), placeholderData: (prev) => prev });
-}
-
-export function useUnpaidSummary(enabled: boolean) {
-  return useQuery({ queryKey: qk.unpaidSummary, queryFn: () => api().getUnpaidDebtSummary(), enabled });
 }
 
 /**
@@ -667,11 +643,6 @@ export function useBillAttachmentFile(billId: number, attachmentId: number, enab
   });
 }
 
-export function useReimbursements() {
-  const { can } = useAuth();
-  return useQuery({ queryKey: qk.reimbursements, queryFn: () => api().getReimbursements(), enabled: can('bills.approve') });
-}
-
 export function useMarkReimbursed() {
   const invalidate = useInvalidateBill();
   return useMutation({ mutationFn: (billId: number) => api().markReimbursed(billId), onSuccess: (_r, billId) => invalidate(billId) });
@@ -765,14 +736,6 @@ export function useSetMemberStatus() {
         qc.invalidateQueries({ queryKey: ['members'] }),
         qc.invalidateQueries({ queryKey: qk.roles }),
       ]),
-  });
-}
-
-export function useMemberStanding(memberId: string | null) {
-  return useQuery({
-    queryKey: qk.memberStanding(memberId ?? ''),
-    queryFn: () => api().getMemberStanding(memberId as string),
-    enabled: Boolean(memberId),
   });
 }
 

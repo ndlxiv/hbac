@@ -255,7 +255,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
               Khoản #{billId}
               {bill && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${chip!.cls}`}>{chip!.label}</span>}
               {bill?.kind === 'reimburse' && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
                   <HandCoins size={12} aria-hidden /> Hoàn ứng
                 </span>
               )}

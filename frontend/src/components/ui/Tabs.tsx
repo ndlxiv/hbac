@@ -1,6 +1,6 @@
 import { useScrollFade } from '../../hooks/use-scroll-fade';
 import type { LucideIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 
 export interface TabItem<K extends string> {
   key: K;

@@ -85,7 +85,7 @@ function Preview({ id, recipientId, onPick }: { id: number; recipientId: number 
           items={[{ key: 'desktop', label: 'Máy tính' }, { key: 'phone', label: 'Điện thoại' }]} />
       </div>
       {data ? (
-        <div className={`overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-opacity dark:border-navy-700 dark:bg-navy-800 ${isFetching ? 'opacity-70' : ''}`}>
+        <div className={`overflow-hidden rounded-2xl border border-slate-100 bg-white transition-opacity dark:border-navy-700 dark:bg-navy-800 ${isFetching ? 'opacity-70' : ''}`}>
           <div className="border-b border-slate-100 px-4 py-3 text-sm dark:border-navy-700">
             {data.from && <p className="min-w-0 break-all"><span className="text-slate-500 dark:text-slate-400">Từ:</span> {data.from}</p>}
             <p className="min-w-0 break-all"><span className="text-slate-500 dark:text-slate-400">Tới:</span> {data.to || '(chưa có người nhận)'}</p>
@@ -504,7 +504,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
               </span>
             )}
           </p>
-          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          {/* A phone: two buttons a row, the last of an odd count (the send) the whole row, so no label wraps. */}
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto [&>*]:whitespace-nowrap [&>*:last-child:nth-child(odd)]:col-span-2">
             {(draft || scheduled) && quick('test', 'Gửi thử cho tôi', Send, false, Boolean(c.mailProblem))}
             {draft && (
               <button type="button" onClick={() => { setScheduleError(''); setScheduling(true); }} disabled={busy !== null || !ready} className={`${ui.button.secondary} flex-1 sm:flex-none`} data-testid="campaign-schedule">
