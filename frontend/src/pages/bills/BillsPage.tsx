@@ -179,10 +179,11 @@ export function BillsPage() {
               primary={{ label: `Nhắc ${selection.count} khoản`, short: 'Nhắc', icon: Bell, onClick: () => void bulk.remindMany(chosen).then((ran) => ran && selection.exit()) }}
             />
           ) : (
-          <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
+          <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 2xl:flex-row 2xl:items-center dark:border-navy-700">
+            {/* One row only where the pills and the search both fit; at 1280 px the search hid the last pills. */}
             <FilterPills className="hidden sm:flex" {...stageFilter} />
-            <div className="flex items-center gap-2 lg:ml-auto">
-              <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">
+            <div className="flex items-center gap-2 2xl:ml-auto">
+              <div className="relative min-w-0 flex-1 2xl:w-72 2xl:flex-none">
                 <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                 <input value={q} onChange={(e) => setFilter('q', e.target.value)} placeholder="Tìm theo tên, số khoản…" aria-label="Tìm trong các khoản của tôi" className={`${ui.field} pl-9`} />
               </div>
@@ -202,7 +203,7 @@ export function BillsPage() {
             <ul ref={paged.listRef as React.Ref<HTMLUListElement>} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined} data-testid="bills-list">
               {rows.map((r) =>
                 'header' in r ? (
-                  <li key={`m-${r.header}-${paged.page}`} className="border-t border-slate-100 bg-slate-50 px-4 py-1.5 text-xs font-bold uppercase tracking-wide text-slate-600 first:border-t-0 sm:px-5 dark:border-navy-700 dark:bg-navy-900/60 dark:text-slate-300">
+                  <li key={`m-${r.header}-${paged.page}`} className="border-t border-slate-100 bg-slate-50 px-4 py-1.5 text-xs font-semibold text-slate-600 first:border-t-0 sm:px-5 dark:border-navy-700 dark:bg-navy-900/60 dark:text-slate-300">
                     <h2 className="text-xs">{r.header}</h2>
                   </li>
                 ) : (
@@ -226,7 +227,7 @@ export function BillsPage() {
   );
 }
 
-/** One khoản: what it was, the day and the sum, where it stands, and a fund payment drawn apart (a violet edge and its name). */
+/** One khoản: what it was, the day and the sum, where it stands, and a fund payment told by its name. */
 function BillRow({ bill: b, me, onOpen, select }: { bill: MyCreatedBill; me: string; onOpen: () => void; select?: { open: boolean; checked: boolean; why: string; onToggle: () => void } }) {
   const st = stageBadge(b.kind, b.status);
   const fund = b.kind === 'reimburse';
@@ -254,7 +255,7 @@ function BillRow({ bill: b, me, onOpen, select }: { bill: MyCreatedBill; me: str
               {b.payerName !== me && <span>Người ứng: {b.payerName}</span>}
               {b.createdByName !== me && <span>Người tạo: {b.createdByName}</span>}
               {b.unpaid > 0 && <span className="font-semibold text-amber-700 dark:text-amber-300">Còn {b.unpaid} người chưa thanh toán</span>}
-              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold ${fund ? 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
                 {fund ? <HandCoins size={11} aria-hidden /> : <Users size={11} aria-hidden />} {KIND_LABEL[b.kind]}
               </span>
             </p>
@@ -271,7 +272,7 @@ function BillRow({ bill: b, me, onOpen, select }: { bill: MyCreatedBill; me: str
           <div className="mt-2 flex items-start gap-2 rounded-xl bg-rose-50 px-3 py-2 dark:bg-rose-500/10">
             <MessageSquareWarning size={14} aria-hidden className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wide text-rose-700 dark:text-rose-400">Lý do từ chối</p>
+              <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">Lý do từ chối</p>
               <p className="break-words text-xs text-slate-600 dark:text-slate-300">{b.rejectionReason}</p>
             </div>
           </div>

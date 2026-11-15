@@ -2,6 +2,8 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan CB:** Dọn codebase, chuẩn hoá nhánh `main`/`staging` và CI/CD tự deploy, hướng dẫn người mới, cài skill modern-web-guidance, chỉnh UI/UX và hiệu năng (Thành viên, Tài liệu, Gửi mail) (yêu cầu 16/11/2026 qua /goal, XONG phần code, lên staging; chờ anh: secret Cloudflare, billing GitHub Actions, PR `staging` → `main`; chi tiết ở mục "Plan CB" ngay dưới)
+- **Plan CA:** Hoàn thiện gửi mail: sửa lỗi hàng đợi và màn hình, thêm e2e, hẹn giờ gửi, thử thật trên staging, chỉnh UI (yêu cầu 05/11/2026, XONG trừ phần 5 thử SMTP thật; chi tiết ở mục "Plan CA" ngay dưới)
 - **Plan BZ:** Trả tiền trên điện thoại (mở app ngân hàng, lưu QR) và các sửa UI từ phân tích (yêu cầu 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BZ" ngay dưới)
 - **Plan BY:** Một popup cho toàn bộ Cài đặt, bottom sheet và nút Lọc trên điện thoại, nút "+" mở Tạo mới, thanh trên cùng gọn lại, tiêu đề bảng cố định (yêu cầu 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BY" ngay dưới)
 - **Plan BX:** Phân trang gọn lại: thanh tự ẩn khi chỉ có một trang, điện thoại chỉ còn `‹ 2/6 ›`, bỏ phân trang ở Duyệt, Tài liệu, Điểm danh, Thông báo đã gửi (yêu cầu 04/11/2026, ĐÃ DUYỆT 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BX" ngay dưới)
@@ -83,6 +85,104 @@
 
 ---
 
+
+# Plan CB: Dọn codebase, nhánh và CI/CD, người mới, modern-web-guidance, UI/UX và hiệu năng (yêu cầu 16/11/2026 qua /goal; anh giao làm liền một mạch, nên kế hoạch ghi lại ở đây để soát chứ không dừng chờ duyệt; nhánh `chore/platform-refactor`, gộp sẵn `fix/mail-plan-ca` và `feat/ui-taste-pass`)
+
+## Phát hiện trước khi làm
+
+- `main` không có gì mới từ `1bc0cc6`. Hai nhánh chờ (`fix/mail-plan-ca`, `feat/ui-taste-pass`) được gộp vào nhánh làm việc; xung đột lấy quyết định sau của `main` (Duyệt, Thu/Chi), giữ cột ẩn khi giống nhau của taste pass ở dòng gọn của `main`.
+- **GitHub Actions chưa từng chạy**: cả 270 lần từ 25/09/2026 đều `startup_failure` ("BuildFailed"), kể cả `ci.yml` đơn giản nhất. Đây là lỗi tài khoản (billing hoặc Actions cho repo private), code không sửa được. Anh cần mở Settings → Billing của tài khoản `ndlxiv`. Phương án không cần Actions: Cloudflare Workers Builds nối thẳng repo.
+
+## Việc làm
+
+1. **Skill:** chép `skills/modern-web-guidance` (Apache-2.0, bản v1.0.0, 10/11/2026) vào `.claude/skills/`, kèm LICENSE; dùng nó (`legacy-scan`, `search`, `retrieve`) cho phần UI.
+2. **Code chết:** `knip` tìm file, export, dependency không dùng; xoá những gì chắc chắn chết (đọc từng chỗ trước khi xoá, giữ những gì test hoặc công cụ dùng).
+3. **Nhánh và CI/CD:** `staging` là nhánh của staging, `main` của production. `ci.yml` chạy kiểm tra và e2e cho PR và hai nhánh; `deploy.yml` tự migrate rồi deploy khi có push vào `staging` hoặc `main`, production chỉ nhận đúng code đang ở `staging` (so cây thư mục), ghi bookmark Time Travel trước migration. Cần secret `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (anh đặt).
+4. **Người mới:** `CONTRIBUTING.md` (quyền, cài đặt, luồng nhánh, quy tắc), mẫu PR, CODEOWNERS, `.nvmrc`, `.editorconfig`; luật bảo vệ nhánh thử bật qua API, nếu gói tài khoản không cho thì ghi cách bật.
+5. **UI/UX và hiệu năng:** đo trước (thời gian API, kích thước chunk), rồi sửa Thành viên, Tài liệu và trình soạn, Gửi mail theo modern-web-guidance; e2e và quét axe giữ xanh.
+6. Lên staging, push nhánh, mở PR vào `staging`. Không tự lên production.
+
+# Plan CA: Hoàn thiện gửi mail và thêm e2e (yêu cầu 05/11/2026; anh duyệt hướng đi và làm trên nhánh mới từ `main`, nhánh `fix/mail-plan-ca`; 06/11/2026 anh bỏ link huỷ nhận vì CLB không gửi mail quảng cáo, thêm hẹn giờ gửi và duyệt để code; XONG phần 0 đến 4 và 6, phần 5 chờ mật khẩu SMTP trên staging)
+
+## Vì sao
+
+Phân tích ngày 05/11/2026 chạy app thật ở local (không có tài khoản mail, không mail nào đi ra ngoài). Hàng đợi không gửi trùng khi chạy đồng thời, tạm dừng và hạn mức đúng, HTML được làm sạch. Nhưng tái hiện được 2 lỗi logic và nhiều chỗ làm người gửi hiểu sai, và repo chưa có e2e nào.
+
+## Phần 0: Lỗi CRLF
+
+Repo không có `.gitattributes`, máy Windows dùng `autocrlf=true`. Hậu quả: `bill-modal.test.ts` đỏ trên Windows, và build từ checkout CRLF cho mã băm CSP sai (trình duyệt băm sau khi đổi về LF), nên script theme bị chặn và chế độ tối không bật khi tải trang. Production và staging hiện không dính, nhưng deploy từ `D:\Repo\hbac` sẽ dính.
+
+- Thêm `.gitattributes` (`* text=auto eol=lf`, ảnh và font là binary).
+- `frontend/scripts/patch-csp.mjs` đổi `dist/index.html` về LF trước khi băm, kèm test, để checkout CRLF cũ cũng build đúng.
+
+## Phần 1: Các lỗi có hại nhất
+
+| # | Sửa | Chỗ sửa |
+|---|---|---|
+| 1 | "Gửi lại N người lỗi" trên đợt tạm dừng chỉ đưa đúng người lỗi vào hàng, người đang giữ vẫn giữ (đúng quy tắc Plan BW). Toast nói rõ cần bấm Gửi tiếp, số trên nút Gửi tiếp cộng thêm họ | `retryCampaign`, `CampaignPage.tsx` |
+| 2 | Không còn ai để gửi thì đợt thành xong, không về "Đang gửi". Job 5 phút tự gỡ đợt đang kẹt, kể cả dữ liệu cũ. Ẩn "Gửi tiếp" khi không còn ai | `sendCampaign`, `drainQueue`, `MailPage.tsx` |
+| 3 | Nhãn lấy từ số liệu, không thêm trạng thái mới trong DB: gửi hỏng hết là "Gửi lỗi" (đỏ), có lỗi một phần là "Xong, N lỗi" (vàng). Nút chính thành "Gửi lại N lỗi", thêm lọc "Có lỗi" | `campaign-list.ts`, `MailPage.tsx`, `CampaignPage.tsx` |
+| 4 | Giữ báo cáo dòng bị loại và chỗ đổi cột email ở thẻ một dòng sau khi nạp; toast ghi "Đã nạp 3, bỏ qua 2" | `CampaignRecipients.tsx` |
+| 5 | Bảng người nhận mở ngay sau khi gửi; toast đúng theo trạng thái thật | `CampaignRecipients.tsx`, `CampaignPage.tsx` |
+| 6 | Chưa cấu hình email thì chặn gửi: `CampaignDetail` mang `mailProblem`, thêm check chặn, server cũng từ chối, `/mail` có cảnh báo (kèm link cho người có `settings.manage`, người khác được bảo nhờ quản trị viên) | `campaigns.ts`, `campaign-checks.ts`, `MailPage.tsx` |
+
+Mỗi lỗi có test tái hiện trước, đỏ rồi mới sửa.
+
+## Phần 2: Bộ e2e trong repo
+
+- Workspace `e2e/` dùng `@playwright/test` và `@axe-core/playwright`, thêm một job CI: tự migrate D1 local, seed tài khoản thử, chạy `wrangler dev --test-scheduled`, gọi cron qua `/__scheduled`.
+- `MAIL_PROVIDER = 'log'` nhận thêm địa chỉ giả lập, chỉ khi `ENVIRONMENT = development`: `fail+…@` trả lỗi thường, `quota+…@` trả lỗi quota. Có test giữ rằng production và staging bỏ qua hoàn toàn nhánh này.
+- Kịch bản: gửi trọn đợt nhiều vòng; bấm Gửi đua với cron không ai nhận trùng; tạm dừng rồi gửi tiếp; 5 lỗi liên tiếp tự dừng; gửi lại (cả bảng và theo người chọn); không còn ai để gửi; quota giữ hàng đợi rồi tự gửi tiếp; dừng đúng hạn mức; thiếu cấu hình; danh sách có dòng hỏng; ô trống; nội dung độc hại; Sửa nhanh giữ biến; form xác nhận (Sheet giả qua `GOOGLE_API_BASE`).
+- Quét axe và tràn ngang các màn hình ở 390 và 1280 px, cả sáng và tối, kể cả hộp thoại chính (lần phân tích chưa mở hộp thoại).
+
+## Phần 3: Lỗi còn lại và form
+
+- **Ô trống:** lúc nạp danh sách đếm số ô trống từng cột, lưu ở `mail_campaigns.blank_counts`. Check dạng nhắc, không chặn: "3 người trống {{Họ tên}}, mail sẽ thành 'Xin chào ,'".
+- **Sửa nội dung sau khi tạm dừng:** thêm thao tác "Sửa nội dung cho N người chưa nhận": tạo đợt nháp mới chỉ với người chưa nhận, chuyển hẳn họ khỏi đợt cũ và cho đợt cũ thành xong trong một batch, nên không ai bị gửi hai lần. Nhân bản thường thì nói rõ có cả M người đã nhận.
+- **Hạn mức tính đúng:** đếm tại `openMailSession` (cửa duy nhất mọi mail đi qua), ghi vào bảng `mail_sent_hours` theo giờ lúc đóng phiên. Xoá đợt không còn trả lại hạn mức, mail khoản, OTP, mời và mail thử đều được tính. Mail khoản và OTP vẫn không bị chặn, chỉ đợt gửi dừng sớm hơn. Đổi chữ "Hôm nay" thành "Trong 24 giờ qua".
+- **Địa chỉ:** `isEmailAddress` chặt hơn (không `..`, không dấu chấm cuối, đuôi từ 2 chữ cái; dùng chung nên chạy lại test thành viên). Cảnh báo lỗi gõ hay gặp (`gmail.con`), không chặn. Không làm xử lý thư trả về; màn hình nói rõ "Đã gửi" nghĩa là máy chủ mail đã nhận.
+- **Unicode:** đổi về NFC ở tên cột, giá trị và tên biến.
+- **Form tự động:** câu trả lời vượt giới hạn ngày được giữ lại và gửi dần những ngày sau thay vì mất hẳn; thẻ form hiện số đang chờ và số địa chỉ hỏng; thêm chỗ xem và gửi lại mail form bị lỗi (thêm action, quyền `mail.campaigns`).
+
+Migration 0044 chỉ thêm bảng và cột, không rebuild, gồm `blank_counts`, `mail_sent_hours` và `scheduled_at` (phần 4).
+
+## Phần 4: Hẹn giờ gửi (anh yêu cầu thêm 06/11/2026)
+
+Làm theo cách hẹn giờ bài viết (Plan Z): đợt hẹn giờ vẫn là `draft`, có thêm `scheduled_at`, nên không phải rebuild bảng để thêm trạng thái.
+
+- **Dữ liệu:** `mail_campaigns.scheduled_at` (giờ Việt Nam, `YYYY-MM-DD HH:MM:SS`), index riêng chỉ trên các dòng có hẹn để job 5 phút gần như không tốn gì khi không có hẹn. Nằm trong migration 0044.
+- **API:** `scheduleCampaign(id, at)` và `unscheduleCampaign(id)`, quyền `mail.campaigns`. Giờ hẹn phải ở tương lai và không quá 60 ngày, cùng các điều kiện như Gửi (có tiêu đề, nội dung, người nhận, email đã cấu hình).
+- **Đến giờ:** đầu mỗi lần `mailTick` chuyển các đợt đến hạn sang gửi trong một batch, dùng cùng một mốc giờ cho mọi câu lệnh; sau đó hàng đợi gửi như thường. Trễ nhiều nhất khoảng 5 phút. Hạn mức, quota và 5 lỗi liên tiếp xử lý như đợt gửi tay.
+- **Đến giờ mà email chưa cấu hình:** đợt thành tạm dừng kèm lý do và báo người tạo trong app, không im lặng mất.
+- **Khi đang hẹn:** khoá sửa nội dung và danh sách (server cũng từ chối), muốn sửa thì Huỷ hẹn; vẫn xem trước và gửi thử được; "Gửi ngay" bỏ hẹn và gửi luôn; nhân bản không mang theo giờ hẹn.
+- **Màn hình:** trang đợt gửi có "Hẹn giờ" cạnh Gửi, hộp chọn ngày giờ (giờ Việt Nam, bước 5 phút), đợt đã hẹn hiện giờ gửi với Huỷ hẹn và Gửi ngay; danh sách có nhãn và bộ lọc "Hẹn giờ".
+- **Test:** hàm thuần cho kiểm tra giờ; test API cho đến hạn, chưa đến hạn, huỷ hẹn, sửa khi đang hẹn, hai lần job cùng lúc không gửi trùng; thêm kịch bản e2e.
+
+## Phần 5: Thử thật trên staging, đo rồi mới quyết
+
+Cần anh nhập mật khẩu SMTP ở Cài đặt → Email trên staging và **dùng Gmail thử**, vì 100 đến 300 mail sẽ ăn vào hạn mức ngày của tài khoản gửi.
+
+- Đo vòng đầu 20 mail có xong trong giới hạn chạy nền không, và CPU của cron (`wrangler tail`).
+- Vì trạng thái "đã gửi" ghi sau mỗi 5 mail, Worker bị ngắt có thể làm tối đa 5 người nhận lại. Thêm hạn giờ cho vòng chạy nền để trả phần còn lại về hàng đợi. Giảm `ROUND`, ghi sau từng mail hay đổi gói chỉ quyết sau khi có số đo.
+- Soát hiển thị trên Gmail, Outlook và điện thoại; kiểm tra tiếng Việt trong tiêu đề và các link.
+
+## Phần 6: Chỉnh UI
+
+- **Hộp xác nhận gửi:** hiện tiêu đề đã điền của người đầu tiên, địa chỉ gửi đi và thời gian dự kiến; bỏ "phần còn lại" khi không còn ai. Xem trước có dòng "Từ:".
+- **Đợt đã gửi:** bỏ trình soạn và tab "Soạn", chỉ còn tiến độ, bảng người nhận và xem trước.
+- **Gửi mail:** bỏ hình thu nhỏ giống nhau trên mọi dòng; "Trống" đổi thành "Khung CLB"; nút trên điện thoại có chữ hoặc rõ nghĩa hơn.
+- **Thu/Chi:** hàng lọc không bị ô tìm kiếm che ở 1280 px.
+- **Cá nhân:** thu gọn thông báo trống để "Chưa thanh toán cho bạn" lên trên; bỏ nút "Tạo khoản" thứ hai.
+- **Tạo khoản:** còn một chỉ báo tiến độ; thanh dưới không che bước đang mở ở chiều cao 800 px.
+- **Sự kiện:** lọc bằng `FilterPills` theo quy ước.
+- **Nút tài khoản:** sửa tên cho trình đọc màn hình (lỗi axe duy nhất, lặp trên mọi màn hình thành viên ở máy tính).
+- **Cài đặt → Email:** dòng hạn mức không gãy chữ.
+
+## Thứ tự và cách lên
+
+Làm theo phần 0 đến 6, mỗi phần là các commit riêng. Lên staging trước, anh thử rồi mới quyết định lên production. Migration 0044 chạy trên staging trước. Cập nhật `CLAUDE.md`, `STATUS.md` và các rule khi xong; ghi vào `docs/decisions.md` rằng không có link huỷ nhận vì CLB không gửi mail quảng cáo (quyết định 06/11/2026).
+
+**Không làm:** link huỷ nhận (ranh giới công khai giữ nguyên, không thêm route hay đường ghi công khai nào). **Không làm đợt này:** thống kê mở mail, xử lý thư trả về.
 
 # Plan BZ: Trả tiền trên điện thoại và các sửa UI từ phân tích (yêu cầu 05/11/2026: "fix UI và phần deeplink qr đi đã"; hệ thống nội bộ nên tạm gác trang chính sách công khai; nhánh `fix/ui-qr`; XONG, lên production 05/11/2026)
 

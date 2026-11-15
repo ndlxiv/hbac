@@ -642,6 +642,14 @@ Emails already link to `PUBLIC_APP_URL` (Vercel), so the in-Sheet web app mode
 was effectively unused, and a hashed-asset Vite bundle cannot be served through
 `HtmlService` without a second single-file build. Kept as a redirect.
 
+## Campaigns have no unsubscribe link (06/11/2026)
+
+The club sends no promotional mail: its campaigns are requests and notices to people it is
+working with. So no unsubscribe link, no `List-Unsubscribe` header and no suppression list. It
+also keeps the public surface as it is: such a link would have been a public route that writes.
+The line at the foot of every campaign still says who sent it and how to reach them. Reconsider
+if the club ever sends marketing, or a provider starts to require the header.
+
 ## Open — needs the user's call
 
 - **Normalising `tokenArg` positions.** The token sits first, last, or inside

@@ -1,0 +1,7 @@
+# Every change is reviewed by the maintainer. The security boundary and the deploy get a second look.
+*                                   @ndlxiv
+/.github/                           @ndlxiv
+/api/wrangler.toml                  @ndlxiv
+/api/migrations/                    @ndlxiv
+/shared/contract/src/actions.ts     @ndlxiv
+/.claude/rules/public-surface.md    @ndlxiv

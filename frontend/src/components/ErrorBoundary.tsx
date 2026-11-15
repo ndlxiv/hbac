@@ -24,7 +24,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     if (!this.state.failed) return this.props.children;
     return (
       <div className="flex min-h-[60vh] w-full items-center justify-center p-4">
-        <div className="flex max-w-md flex-col items-center gap-3 rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-sm dark:border-rose-500/30 dark:bg-navy-800">
+        <div className="flex max-w-md flex-col items-center gap-3 rounded-2xl border border-rose-200 bg-white p-8 text-center dark:border-rose-500/30 dark:bg-navy-800">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600 dark:text-rose-400 dark:bg-rose-500/15">
             <AlertTriangle size={24} />
           </div>

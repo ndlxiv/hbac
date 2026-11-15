@@ -1,4 +1,4 @@
-import { cleanRecipients, detectEmailColumn, fillTemplate, parseTable, templateVariables } from '@hbac/contract';
+import { blankCounts, cleanRecipients, detectEmailColumn, emailTypo, fillTemplate, isEmailAddress, parseCampaignSchedule, parseTable, tableFromRows, templateVariables } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import { sanitizeCampaign } from '../src/domain/campaigns';
 
@@ -31,6 +31,60 @@ describe('detectEmailColumn and cleanRecipients', () => {
     expect(r.rows).toEqual([{ 'Tên': 'An', Email: 'an@x.vn' }]);
     expect(r.skipped.map((s) => s.row)).toEqual([3, 4, 5]);
     expect(r.skipped[0]!.reason).toMatch(/trùng/);
+  });
+});
+
+describe('what an address must look like (Plan CA)', () => {
+  it.each(['a@gmail..com', 'c@gmail.com.', 'a@x', 'a@x.c', '.a@x.vn', 'a.@x.vn', 'a@.x.vn', 'a b@x.vn', '@x.vn', 'a@'])('refuses %s', (bad) => {
+    expect(isEmailAddress(bad)).toBe(false);
+  });
+  it.each(['a@x.vn', 'a.b+c@sis.hust.edu.vn', 'A@GMAIL.COM', 'a@xn--bcher-kva.example'])('takes %s', (good) => {
+    expect(isEmailAddress(good)).toBe(true);
+  });
+  it('suggests a fix for a usual slip, keeping the address', () => {
+    expect(emailTypo('an@gmail.con')).toBe('an@gmail.com');
+    expect(emailTypo('an@gmail.com')).toBeNull();
+    const r = cleanRecipients(parseTable('Tên,Email\nAn,an@gmail.con'), 'Email');
+    expect(r.rows).toHaveLength(1);
+    expect(r.typos).toEqual([{ row: 2, email: 'an@gmail.con', suggest: 'an@gmail.com' }]);
+  });
+});
+
+describe('empty cells (Plan CA)', () => {
+  it('are counted per column, only where there are some', () => {
+    const t = parseTable('Họ tên,Email,Đội\nAn,a@x.vn,A\n,b@x.vn,B\n  ,c@x.vn,C');
+    expect(blankCounts(t.rows, t.columns)).toEqual({ 'Họ tên': 2 });
+  });
+});
+
+describe('one form of Vietnamese (Plan CA)', () => {
+  const nfd = 'Họ tên'.normalize('NFD');
+  it('a column written apart still matches the variable', () => {
+    const t = parseTable(`${nfd},Email\nAn,a@x.vn`);
+    expect(t.columns[0]).toBe('Họ tên');
+    expect(fillTemplate('Chào {{Họ tên}}', t.rows[0]!)).toBe('Chào An');
+    expect(tableFromRows([[nfd, 'Email'], ['An', 'a@x.vn']]).columns[0]).toBe('Họ tên');
+  });
+  it('a variable written apart still matches the column', () => {
+    expect(fillTemplate(`Chào {{${nfd}}}`, { 'Họ tên': 'An' })).toBe('Chào An');
+    expect(templateVariables(`{{${nfd}}} {{Họ tên}}`)).toEqual(['Họ tên']);
+  });
+});
+
+describe('a campaign\'s time (Plan CA)', () => {
+  const NOW = '2026-11-06 10:00:00';
+  it('takes the screen\'s value as Vietnam wall clock', () => {
+    expect(parseCampaignSchedule('2026-11-07T14:05', NOW)).toEqual({ at: '2026-11-07 14:05:00' });
+  });
+  it.each([
+    ['', /Chọn/], ['ngày mai', /Chọn/], ['2026-02-30T08:00', /không hợp lệ/], ['2026-11-07T25:00', /không hợp lệ/],
+    ['2026-11-06T10:00', /sau bây giờ/], ['2026-11-06T09:59', /sau bây giờ/], ['2027-01-06T10:00', /60 ngày/],
+  ])('refuses %s', (input, why) => {
+    const out = parseCampaignSchedule(input, NOW);
+    expect('problem' in out && out.problem).toMatch(why);
+  });
+  it('takes the last minute of the 60 days', () => {
+    expect(parseCampaignSchedule('2027-01-05T10:00', NOW)).toEqual({ at: '2027-01-05 10:00:00' });
   });
 });
 

@@ -1,12 +1,13 @@
 import {
   detectEmailColumn, isEmailAddress, mailFormat, tableFromRows, vnIso,
-  type GoogleStatus, type MailForm, type MailFormInput, type Me, type SheetCheck,
+  type GoogleStatus, type MailForm, type MailFormFailure, type MailFormInput, type Me, type SheetCheck,
 } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
 import { googleAccount, googleConfigured, parseSheetUrl, readSheet, readSheetFrom } from '../lib/google';
-import { compileCampaign, composeCampaignMail, htmlOnly, type ComposedMail, type MailContext, type QueueRow } from './campaigns';
+import { mailProblem } from '../mail/send';
+import { ROUND, compileCampaign, composeCampaignMail, drainQueue, htmlOnly, type ComposedMail, type MailContext, type QueueRow } from './campaigns';
 
 /**
  * Forms that mail by themselves (Plan AB part 2). Each watches its responses
@@ -38,12 +39,19 @@ interface FormRow {
   last_error: string | null;
   created_by_name: string;
   sent_today: number;
+  held: number;
+  queued: number;
+  failed: number;
+  bad_addresses: number;
 }
 
 const SELECT = `
   SELECT f.*, m.full_name AS created_by_name,
-         (SELECT COUNT(*) FROM mail_recipients r WHERE r.form_id = f.id AND r.kind = 'confirm'
-            AND r.created_at >= date('now', '+7 hours')) AS sent_today
+         (SELECT COUNT(*) FROM mail_recipients r WHERE r.form_id = f.id AND r.kind = 'confirm' AND r.status <> 'held'
+            AND COALESCE(r.released_at, r.created_at) >= date('now', '+7 hours')) AS sent_today,
+         (SELECT COUNT(*) FROM mail_recipients r WHERE r.form_id = f.id AND r.status = 'held') AS held,
+         (SELECT COUNT(*) FROM mail_recipients r WHERE r.form_id = f.id AND r.status = 'pending') AS queued,
+         (SELECT COUNT(*) FROM mail_recipients r WHERE r.form_id = f.id AND r.status = 'failed') AS failed
   FROM mail_forms f JOIN members m ON m.id = f.created_by`;
 
 const toForm = (r: FormRow): MailForm => ({
@@ -51,7 +59,7 @@ const toForm = (r: FormRow): MailForm => ({
   confirmEnabled: r.confirm_enabled === 1, confirmSubject: r.confirm_subject, confirmBody: r.confirm_body, confirmFormat: mailFormat(r.confirm_format),
   notifyEmails: r.notify_emails ? r.notify_emails.split(',') : [], enabled: r.enabled === 1, dailyCap: r.daily_cap,
   lastCheckedAt: r.last_checked_at ? vnIso(r.last_checked_at) : null, lastError: r.last_error, seen: r.last_row,
-  sentToday: r.sent_today, createdByName: r.created_by_name,
+  sentToday: r.sent_today, waiting: r.held + r.queued, failed: r.failed, badAddresses: r.bad_addresses, createdByName: r.created_by_name,
 });
 
 export async function googleStatus(env: Env): Promise<GoogleStatus> {
@@ -151,27 +159,47 @@ export async function deleteMailForm(env: Env, actor: Me, id: number): Promise<{
   return { success: true };
 }
 
+export interface AnswerMail {
+  kind: 'confirm' | 'notify';
+  email: string;
+  fields: Record<string, string>;
+  /** Past the day's cap: it waits and goes on a later day, in the order it came (Plan CA: it used to be lost). */
+  held?: boolean;
+}
+
 /**
  * The rows under the header past what was seen, as mails to queue: pure, so the
  * rules (cap, bad addresses, organisers) are tested without Google or D1.
+ * `waitingAhead` confirmations already wait, so a new one cannot pass them.
  */
 export function newAnswerMails(
   f: { email_column: string; confirm_enabled: number; notify_emails: string; daily_cap: number },
   rows: Array<Record<string, string>>,
   sentToday: number,
-): Array<{ kind: 'confirm' | 'notify'; email: string; fields: Record<string, string> }> {
-  const out: Array<{ kind: 'confirm' | 'notify'; email: string; fields: Record<string, string> }> = [];
+  waitingAhead = 0,
+): AnswerMail[] {
+  const out: AnswerMail[] = [];
   let confirms = sentToday;
   const organisers = f.notify_emails ? f.notify_emails.split(',') : [];
   for (const row of rows) {
     const email = String(row[f.email_column] ?? '').trim().toLowerCase();
-    if (f.confirm_enabled === 1 && isEmailAddress(email) && confirms < f.daily_cap) {
-      out.push({ kind: 'confirm', email, fields: row });
-      confirms++;
+    if (f.confirm_enabled === 1 && isEmailAddress(email)) {
+      if (waitingAhead === 0 && confirms < f.daily_cap) {
+        out.push({ kind: 'confirm', email, fields: row });
+        confirms++;
+      } else {
+        out.push({ kind: 'confirm', email, fields: row, held: true });
+      }
     }
     for (const o of organisers) out.push({ kind: 'notify', email: o, fields: row });
   }
   return out;
+}
+
+/** Answers whose email cell cannot be mailed, when a confirmation was wanted. */
+export function badAddressCount(f: { email_column: string; confirm_enabled: number }, rows: Array<Record<string, string>>): number {
+  if (f.confirm_enabled !== 1) return 0;
+  return rows.filter((row) => !isEmailAddress(String(row[f.email_column] ?? '').trim().toLowerCase())).length;
 }
 
 /** A row's fingerprint (FNV-1a over its trimmed cells): whether it is still the same row, never what it says. */
@@ -237,16 +265,25 @@ async function checkOne(env: Env, f: FormRow): Promise<number> {
       read = tailRead(tail.header, tail.rows, cursor);
     }
     read ??= fullRead((await readSheet(env, f.sheet_url)).rows, f.last_row);
-    const mails = newAnswerMails(f, read.fresh, f.sent_today);
+    // Those waiting from an earlier day go first, as far as today's cap allows.
+    const release = f.confirm_enabled === 1 ? Math.min(f.held, Math.max(0, f.daily_cap - f.sent_today)) : 0;
+    const mails = newAnswerMails(f, read.fresh, f.sent_today + release, f.held - release);
     const statements = [
-      env.DB.prepare("UPDATE mail_forms SET last_row = ?, last_pos = ?, last_hash = ?, last_checked_at = datetime('now', '+7 hours'), last_error = NULL WHERE id = ?")
-        .bind(read.cursor.lastRow, read.cursor.lastPos, read.cursor.lastHash, f.id),
+      env.DB.prepare("UPDATE mail_forms SET last_row = ?, last_pos = ?, last_hash = ?, bad_addresses = bad_addresses + ?, last_checked_at = datetime('now', '+7 hours'), last_error = NULL WHERE id = ?")
+        .bind(read.cursor.lastRow, read.cursor.lastPos, read.cursor.lastHash, badAddressCount(f, read.fresh), f.id),
     ];
+    if (release > 0) {
+      statements.push(
+        env.DB.prepare(`UPDATE mail_recipients SET status = 'pending', released_at = datetime('now', '+7 hours')
+                        WHERE id IN (SELECT id FROM mail_recipients WHERE form_id = ? AND kind = 'confirm' AND status = 'held' ORDER BY id LIMIT ?)`).bind(f.id, release),
+      );
+    }
+    // 5 values a row: D1 binds at most 100 per statement.
     for (let i = 0; i < mails.length; i += 20) {
       const chunk = mails.slice(i, i + 20);
       statements.push(
-        env.DB.prepare(`INSERT INTO mail_recipients (form_id, kind, email, fields, status) VALUES ${chunk.map(() => "(?, ?, ?, ?, 'pending')").join(', ')}`)
-          .bind(...chunk.flatMap((m) => [f.id, m.kind, m.email, JSON.stringify(m.fields)])),
+        env.DB.prepare(`INSERT INTO mail_recipients (form_id, kind, email, fields, status) VALUES ${chunk.map(() => '(?, ?, ?, ?, ?)').join(', ')}`)
+          .bind(...chunk.flatMap((m) => [f.id, m.kind, m.email, JSON.stringify(m.fields), m.held ? 'held' : 'pending'])),
       );
     }
     await env.DB.batch(statements);
@@ -271,6 +308,29 @@ export async function checkForms(env: Env, limit = 8): Promise<number> {
 export async function checkMailFormNow(env: Env, id: number): Promise<MailForm> {
   await checkOne(env, await formRow(env, id));
   return toForm(await formRow(env, id));
+}
+
+/** A form's mails that failed, newest first, to see why and send them again (Plan CA). */
+export async function listMailFormFailures(env: Env, id: number): Promise<MailFormFailure[]> {
+  await formRow(env, id);
+  const { results } = await env.DB.prepare("SELECT id, kind, email, error, created_at FROM mail_recipients WHERE form_id = ? AND status = 'failed' ORDER BY id DESC LIMIT 100")
+    .bind(id).all<{ id: number; kind: 'confirm' | 'notify'; email: string; error: string | null; created_at: string }>();
+  return results.map((r) => ({ id: r.id, kind: r.kind, email: r.email, error: r.error ?? '', createdAt: vnIso(r.created_at) }));
+}
+
+/** Puts a form's failed mails back in the queue; a first round goes in the background, the job sends the rest. */
+export async function retryMailForm(env: Env, actor: Me, id: number): Promise<{ retried: number }> {
+  const f = await formRow(env, id);
+  const problem = await mailProblem(env);
+  if (problem) throw badRequest(problem);
+  const res = await env.DB.prepare("UPDATE mail_recipients SET status = 'pending', error = NULL, claimed_at = NULL WHERE form_id = ? AND status = 'failed'").bind(id).run();
+  const retried = res.meta.changes ?? 0;
+  if (retried === 0) throw badRequest('Không có mail nào của form này đang lỗi.');
+  await logEvent(env.DB, 'INFO', 'RETRY_MAIL_FORM', `${f.name}: ${retried} mail`, actor.fullName);
+  const round = drainQueue(env, ROUND, undefined, formComposer(env)).catch((e) => console.warn('form retry round failed:', e));
+  if (env.defer) env.defer(round);
+  else await round;
+  return { retried };
 }
 
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/[{}]/g, '');

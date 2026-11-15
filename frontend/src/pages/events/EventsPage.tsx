@@ -2,7 +2,7 @@ import { EVENT_KIND_LABEL, vnNowString } from '@hbac/contract';
 import { ChevronRight, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Tabs } from '../../components/ui/Tabs';
+import { FilterPills } from '../../components/ui/FilterPills';
 import { PageBar } from '../../components/ui/PageBar';
 import { usePaged } from '../../hooks/use-paged';
 import { dateBlock, eventWhen, filterEvents, type EventFilter } from './events-list';
@@ -38,7 +38,7 @@ export function EventsPage() {
   return (
     <div className={`${ui.page.manage} space-y-4`}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Tabs
+        <FilterPills
           label="Sự kiện nào"
           value={show}
           onChange={(k) => setParams(k === 'all' ? {} : { show: k }, { replace: true })}
@@ -69,7 +69,7 @@ export function EventsPage() {
             <Link
               to={`/events/${e.id}`}
               data-testid="event-row"
-              className="flex items-center gap-4 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm transition-colors hover:border-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 sm:px-5 dark:focus-visible:ring-brand-400 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-brand-500/40"
+              className="flex items-center gap-4 rounded-2xl border border-slate-100 bg-white p-4 transition-colors hover:border-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 sm:px-5 dark:focus-visible:ring-brand-400 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-brand-500/40"
             >
               <span aria-hidden className="flex w-12 shrink-0 flex-col items-center border-r border-slate-100 pr-4 dark:border-navy-700">
                 <span className="text-xs font-bold text-brand-700 dark:text-brand-300">{d.month}</span>

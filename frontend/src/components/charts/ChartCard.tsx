@@ -20,7 +20,7 @@ export function ChartCard({ title, subtitle, children, table, isFetching = false
   const [showTable, setShowTable] = useState(false);
 
   return (
-    <div className="viz rounded-2xl border border-slate-100 bg-white p-4 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+    <div className="viz rounded-2xl border border-slate-100 bg-white p-4 dark:border-navy-700 dark:bg-navy-800">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-sm font-bold text-slate-700 dark:text-slate-200">{title}</h2>
@@ -51,7 +51,7 @@ export function ChartTable({ head, children }: { head: string[]; children: React
   return (
     <div className="max-h-[260px] overflow-y-auto">
       <table className="w-full text-left text-sm tabular-nums">
-        <thead className="sticky top-0 bg-white text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 dark:bg-navy-800">
+        <thead className="sticky top-0 bg-white text-xs font-medium text-slate-500 dark:text-slate-400 dark:bg-navy-800">
           <tr>
             {head.map((h, i) => (
               <th key={h} className={`py-2 font-semibold ${i > 0 ? 'text-right' : ''}`}>

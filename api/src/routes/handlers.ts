@@ -1,7 +1,7 @@
 import type { ActionName, Me } from '@hbac/contract';
 import { getSettings, setConfigValue } from '../db/config';
 import { getMailSettings, updateMailSettings } from '../db/mail-config';
-import { sendTestEmail } from '../mail/send';
+import { mailProblem, sendTestEmail } from '../mail/send';
 import { getLogs, listScheduleRuns, logEvent } from '../db/log';
 import { sanitizeSettings } from '../domain/settings';
 import type { Env } from '../env';
@@ -14,9 +14,7 @@ import { removeMyAvatar, setMyAvatar } from '../domain/avatars';
 import { resetPasswordWithLink, sendPasswordResetLinks } from '../domain/password-reset';
 import { getMyApprovals } from '../domain/my-approvals';
 import { approveBill, confirmMyPayment, rejectBill, reviewPayment, revokePayment, settlePayment } from '../domain/approvals';
-import {
-  deleteBillAttachment, getBillAttachment, getReimbursements, listBillTags, markReimbursed, uploadBillAttachment,
-} from '../domain/reimburse';
+import { deleteBillAttachment, getBillAttachment, listBillTags, markReimbursed, uploadBillAttachment } from '../domain/reimburse';
 import { getActivityOverview, getClubActivity, getMemberActivity, getTeamActivity } from '../domain/activity';
 import { createDoc, deleteDoc, getDoc, listDocs, updateDoc } from '../domain/docs';
 import { cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
@@ -29,21 +27,18 @@ import {
 import { deleteBillDraft, getBillDraft, saveBillDraft } from '../domain/bill-drafts';
 import { deletePostDraft, getPostDraft, savePostDraft } from '../domain/post-drafts';
 import {
-  createCampaign, deleteCampaign, duplicateCampaign, getCampaign, listCampaignRecipients, mailBudget, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignTest, setCampaignRecipients,
+  createCampaign, deleteCampaign, duplicateCampaign, moveCampaignRest, scheduleCampaign, unscheduleCampaign, getCampaign, listCampaignRecipients, mailBudget, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignTest, setCampaignRecipients,
   setCampaignRecipientsFromSheet,
 } from '../domain/campaigns';
 import { getGoogleSettings, removeGoogleKey, saveGoogleKey, testGoogleSheet } from '../domain/google-settings';
-import { checkMailFormNow, checkSheet, createMailForm, deleteMailForm, googleStatus, listMailForms, updateMailForm } from '../domain/mail-forms';
+import { checkMailFormNow, listMailFormFailures, retryMailForm, checkSheet, createMailForm, deleteMailForm, googleStatus, listMailForms, updateMailForm } from '../domain/mail-forms';
 import {
   addMember, addMembers, getAppData, setMemberActive, updateMemberInfo, updateMyBank,
 } from '../domain/members';
 import { createRole, deleteRole, listRoles, setMemberRoles, updateRole } from '../domain/roles';
 import { deleteMedia, listMedia, uploadImage } from '../domain/media';
 import { createBank, deleteBank, listBanksAdmin, updateBank } from '../domain/banks';
-import {
-  getHandoverContext, getMemberProfile, getMemberStanding, listAllGenerations, previewHandover,
-  setMemberStatus, startNewGeneration, updateGeneration,
-} from '../domain/generations';
+import { getHandoverContext, getMemberProfile, listAllGenerations, previewHandover, setMemberStatus, startNewGeneration, updateGeneration } from '../domain/generations';
 import { getSiteContent } from '../domain/site-content';
 import { getSiteContentForEdit, updateSiteContent } from '../domain/site-content-admin';
 import {
@@ -54,10 +49,7 @@ import {
   archiveProject, commentTask, createProject, createTask, deleteProject, deleteTask, getTask, listProjectHistory, listTasks, moveTask, updateProject, updateTask,
 } from '../domain/tasks';
 import { checkIn, createEvent, deleteEvent, getEvent, getMyAttendance, getMyUpcoming, listEvents, presentEvent, setAttendance, updateEvent } from '../domain/club-events';
-import {
-  getAllPendingPayments, getDashboardData, getMyDebts, getPendingBills, getPendingCounts,
-  getPendingPaymentsForOwner, getUnpaidDebtSummary, getUnsettledShares,
-} from '../domain/queries';
+import { getAllPendingPayments, getDashboardData, getMyDebts, getPendingCounts, getUnpaidDebtSummary, getUnsettledShares } from '../domain/queries';
 
 /**
  * One handler per contract action.
@@ -101,7 +93,7 @@ export const handlers: Record<ActionName, Handler> = {
   listCampaigns: (env) => listCampaigns(env),
   createCampaign: (env, m, [data]) => createCampaign(env, must(m), data),
   getCampaign: (env, _m, [id]) => getCampaign(env, Number(id)),
-  getMailBudget: (env) => mailBudget(env),
+  getMailBudget: async (env) => ({ ...(await mailBudget(env)), problem: await mailProblem(env) }),
   saveCampaign: (env, _m, [id, data]) => saveCampaign(env, Number(id), data),
   deleteCampaign: (env, m, [id]) => deleteCampaign(env, must(m), Number(id)),
   setCampaignRecipients: (env, _m, [id, text, column]) => setCampaignRecipients(env, Number(id), text, column),
@@ -112,6 +104,9 @@ export const handlers: Record<ActionName, Handler> = {
   duplicateCampaign: (env, m, [id]) => duplicateCampaign(env, must(m), Number(id)),
   sendCampaign: (env, m, [id]) => sendCampaign(env, must(m), Number(id)),
   retryCampaign: (env, m, [id, ids]) => retryCampaign(env, must(m), Number(id), ids),
+  moveCampaignRest: (env, m, [id]) => moveCampaignRest(env, must(m), Number(id)),
+  scheduleCampaign: (env, m, [id, at]) => scheduleCampaign(env, must(m), Number(id), at),
+  unscheduleCampaign: (env, m, [id]) => unscheduleCampaign(env, must(m), Number(id)),
   getGoogleStatus: (env) => googleStatus(env),
   getGoogleSettings: (env) => getGoogleSettings(env),
   saveGoogleKey: (env, m, [key]) => saveGoogleKey(env, must(m), key),
@@ -130,6 +125,8 @@ export const handlers: Record<ActionName, Handler> = {
   updateMailForm: (env, m, [id, data]) => updateMailForm(env, must(m), Number(id), data),
   deleteMailForm: (env, m, [id]) => deleteMailForm(env, must(m), Number(id)),
   checkMailFormNow: (env, _m, [id]) => checkMailFormNow(env, Number(id)),
+  listMailFormFailures: (env, _m, [id]) => listMailFormFailures(env, Number(id)),
+  retryMailForm: (env, m, [id]) => retryMailForm(env, must(m), Number(id)),
   getPostDraft: (env, m, [postKey]) => getPostDraft(env, must(m), postKey),
   savePostDraft: (env, m, [postKey, data]) => savePostDraft(env, must(m), postKey, data),
   deletePostDraft: (env, m, [postKey]) => deletePostDraft(env, must(m), postKey),
@@ -174,7 +171,6 @@ export const handlers: Record<ActionName, Handler> = {
   getMyCreatedBills: (env, m) => getMyCreatedBills(env, must(m)),
 
   // --- Approvals ---
-  getPendingPaymentsForOwner: (env, m) => getPendingPaymentsForOwner(env, must(m)),
   getPendingCounts: (env, m) => getPendingCounts(env, must(m)),
   getMyApprovals: (env, m, [query]) => getMyApprovals(env, must(m), query as Parameters<typeof getMyApprovals>[2]),
   reviewPayment: (env, m, [billId, memberId, approve]) =>
@@ -184,13 +180,11 @@ export const handlers: Record<ActionName, Handler> = {
     settlePayment(env, must(m), Number(billId), String(memberId), Boolean(settled)),
   revokePayment: (env, m, [billId, memberId, reason]) =>
     revokePayment(env, must(m), Number(billId), String(memberId), String(reason ?? '')),
-  getPendingBills: (env) => getPendingBills(env),
   approveBill: (env, m, [billId]) => approveBill(env, must(m), Number(billId)),
   listBillTags: (env) => listBillTags(env),
   uploadBillAttachment: (env, m, [billId, data]) => uploadBillAttachment(env, must(m), Number(billId), data),
   getBillAttachment: (env, m, [billId, id]) => getBillAttachment(env, must(m), Number(billId), Number(id)),
   deleteBillAttachment: (env, m, [billId, id]) => deleteBillAttachment(env, must(m), Number(billId), Number(id)),
-  getReimbursements: (env) => getReimbursements(env),
   markReimbursed: (env, m, [billId]) => markReimbursed(env, must(m), Number(billId)),
   getMemberActivity: (env, m, [memberId, period]) => getMemberActivity(env, must(m), String(memberId), period),
   getClubActivity: (env, m, [period]) => getClubActivity(env, must(m), period),
@@ -267,7 +261,6 @@ export const handlers: Record<ActionName, Handler> = {
   previewHandover: (env, m, [plan]) => previewHandover(env, must(m), plan as never),
   startNewGeneration: (env, m, [plan]) => startNewGeneration(env, must(m), plan as never),
   setMemberStatus: (env, m, [memberId, status, reason]) => setMemberStatus(env, must(m), String(memberId), status, reason),
-  getMemberStanding: (env, _m, [memberId]) => getMemberStanding(env, String(memberId)),
   getMemberProfile: (env, m, [memberId]) => getMemberProfile(env, must(m), String(memberId)),
 
   // --- Roles ---
@@ -298,10 +291,6 @@ export const handlers: Record<ActionName, Handler> = {
 
   getScheduleRuns: (env) => listScheduleRuns(env.DB),
 
-  toggleApprovalReport: async (env, _m, [enable]) => {
-    await setConfigValue(env.DB, 'ADMIN_REPORT_ENABLED', enable ? 'true' : 'false');
-    return { success: true as const };
-  },
 
   // --- Banks ---
   listBanksAdmin: (env) => listBanksAdmin(env),

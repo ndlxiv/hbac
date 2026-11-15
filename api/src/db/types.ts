@@ -49,13 +49,3 @@ export interface BillRow {
   approved_by?: number | null;
   approved_at?: string | null;
 }
-
-export interface SplitRow {
-  bill_id: number;
-  member_id: number;
-  amount: number;
-  transfer_content: string;
-  paid_status: 'PAID' | 'UNPAID' | 'PENDING';
-  paid_date: string | null;
-  reminder_count: number;
-}

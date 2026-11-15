@@ -28,8 +28,13 @@ export function sqliteD1(): D1Database & { raw: Db } {
       },
       async all<T>() {
         const st = db.prepare(sql);
-        const rows = /^\s*(select|with)|returning/i.test(sql) ? (st.all(...values()) as T[]) : (st.run(...values()), [] as T[]);
-        return { results: rows.map((r) => ({ ...r })) as T[], success: true, meta: {} };
+        if (/^\s*(select|with)|returning/i.test(sql)) {
+          const rows = st.all(...values()) as T[];
+          return { results: rows.map((r) => ({ ...r })) as T[], success: true, meta: { changes: rows.length } };
+        }
+        // As D1 answers a write, in a batch too: how many rows it changed.
+        const r = st.run(...values());
+        return { results: [] as T[], success: true, meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } };
       },
       async run() {
         if (/returning/i.test(sql)) {

@@ -742,7 +742,7 @@ export function CreateBill() {
   };
 
   return (
-    <form onSubmit={submit} className={`${ui.page.manage} flex flex-col gap-4 pb-32 md:pb-0`} data-testid="create-bill">
+    <form onSubmit={submit} className={`${ui.page.manage} flex flex-col gap-4 pb-32 md:pb-0 [&_:is(input,select,textarea,button)]:scroll-mb-28`} data-testid="create-bill">
       {(hasBills || hasContent(draftNow)) && (
         <Link to={paths.bills} className="-my-2 inline-flex w-fit items-center gap-1.5 py-2 text-sm font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-brand-400 dark:focus-visible:ring-brand-400" data-testid="bill-back-to-list">
           <ArrowLeft size={15} aria-hidden /> Về danh sách khoản
@@ -762,8 +762,8 @@ export function CreateBill() {
         {draftSaved === 'failed' ? 'Chưa lưu được nháp, sẽ thử lại' : draftSaved ? `Đã lưu nháp lúc ${draftSaved.slice(11, 16)}` : ''}
       </p>
 
-      {/* Where one is: a bar per step, the done ones green. */}
-      <div className="flex items-center gap-2" data-testid="bill-steps">
+      {/* Where one is, once: on a phone a bar per step, the done ones green, with the count. From md the numbered steps below say it. */}
+      <div className="flex items-center gap-2 md:hidden" data-testid="bill-steps">
         <ol aria-label={`Bước ${at + 1} trên ${steps.length}`} className="flex flex-1 items-center gap-1.5">
           {steps.map((s, i) => (
             <li key={s} aria-current={s === step ? 'step' : undefined} className={`h-1 flex-1 rounded-full ${i < at ? 'bg-emerald-500' : i === at ? 'bg-brand-600' : 'bg-slate-200 dark:bg-navy-700'}`}>
@@ -771,12 +771,11 @@ export function CreateBill() {
             </li>
           ))}
         </ol>
-        <span className="hidden whitespace-nowrap text-xs font-semibold text-slate-600 md:inline dark:text-slate-300" aria-hidden data-testid="bill-count">Bước {at + 1}/{steps.length}</span>
+        <span className="whitespace-nowrap text-xs font-semibold text-slate-600 dark:text-slate-300" aria-hidden data-testid="bill-count">Bước {at + 1}/{steps.length}</span>
       </div>
 
-      {/* A phone: where one is and the step's name first, then what is done, then the fields. */}
+      {/* A phone: the step's name first, then what is done, then the fields. */}
       <div className="md:hidden">
-        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Bước {at + 1}/{steps.length}</p>
         <h2 data-step-title tabIndex={-1} className="text-lg font-bold text-slate-800 focus:outline-none dark:text-slate-100">{STEP_TITLE[step]}</h2>
       </div>
 
@@ -786,12 +785,12 @@ export function CreateBill() {
             if (i < at) {
               // Done: one line, with Sửa (the read-back step lists everything, so these fold away there on a phone).
               return [
-                <div key={`${s}m`} className={`${step === 6 ? 'hidden' : 'flex'} items-center gap-2.5 rounded-2xl border border-slate-100 bg-white px-3.5 py-2.5 shadow-sm md:hidden dark:border-navy-700 dark:bg-navy-800`}>
+                <div key={`${s}m`} className={`${step === 6 ? 'hidden' : 'flex'} items-center gap-2.5 rounded-2xl border border-slate-100 bg-white px-3.5 py-2.5 md:hidden dark:border-navy-700 dark:bg-navy-800`}>
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-700 text-white"><Check size={14} aria-hidden /></span>
                   <p className="min-w-0 flex-1 truncate text-sm"><span className="text-slate-500 dark:text-slate-400">{SHORT[s]}:</span> <b className="text-slate-800 dark:text-slate-100">{doneText(s)}</b></p>
                   <button type="button" onClick={() => goTo(s)} disabled={busy} aria-label={`Sửa ${STEP_TITLE[s].toLowerCase()}`} className="-my-2 py-2 text-sm font-bold text-brand-700 hover:underline dark:text-brand-300">Sửa</button>
                 </div>,
-                <div key={s} className={`${step === 6 ? 'hidden lg:flex' : 'hidden md:flex'} items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-3 shadow-sm dark:border-navy-700 dark:bg-navy-800`} data-testid={`bill-done-${s}`}>
+                <div key={s} className={`${step === 6 ? 'hidden lg:flex' : 'hidden md:flex'} items-center gap-3 rounded-2xl border border-slate-100 bg-white px-4 py-3 dark:border-navy-700 dark:bg-navy-800`} data-testid={`bill-done-${s}`}>
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-700 text-white"><Check size={14} aria-hidden /></span>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs text-slate-500 dark:text-slate-400">Bước {i + 1}: {STEP_TITLE[s]}</p>

@@ -100,7 +100,7 @@ export interface CompiledBody {
 export function compileMailBody(markdown: string, base: string): CompiledBody {
   const names: string[] = [];
   const marked = String(markdown ?? '').replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_all, name: string) => {
-    names.push(name);
+    names.push(name.normalize('NFC'));
     return `HBACVAR${names.length - 1}X`;
   });
   const html = splitAligned(marked)
@@ -137,7 +137,10 @@ export function renderMailBody(markdown: string, fields: Record<string, string>,
  */
 export function mailText(markdown: string, fields: Record<string, string>, club: string, contact: string): string {
   const body = String(markdown ?? '')
-    .replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (all, name: string) => (name in fields ? String(fields[name]) : all))
+    .replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (all, raw: string) => {
+      const name = raw.normalize('NFC');
+      return name in fields ? String(fields[name]) : all;
+    })
     .replace(/^:::.*$/gm, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

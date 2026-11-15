@@ -1,9 +1,7 @@
 import {
   friendlyError, parseMemberList, vnNowString, type HandoverPreview, type HandoverResult, type RoleSummary,
 } from '@hbac/contract';
-import {
-  AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, GitBranch, Loader2, LogOut, Plus, ShieldCheck, Trash2, UserPlus, X, ChevronLeft, ChevronRight,
-} from 'lucide-react';
+import { AlertTriangle, CheckCircle2, GitBranch, Loader2, LogOut, Plus, ShieldCheck, Trash2, UserPlus, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useConfirm } from '../../contexts/confirm';
@@ -331,7 +329,7 @@ function StepRoles({
   return (
     // One card, as drawn (Plan BF): its title and rule over a line, then a tile per role with who
     // held it, who will, and adding someone at its right.
-    <section aria-labelledby="roles-step" className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800">
+    <section aria-labelledby="roles-step" className="overflow-hidden rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800">
       <div className="border-b border-slate-100 px-5 py-4 dark:border-navy-700">
         <h3 id="roles-step" className="text-sm font-bold text-slate-800 dark:text-slate-100">Chuyển giao vai trò</h3>
         <p className="text-xs text-slate-500 dark:text-slate-400">Người mới (chưa có mật khẩu) giữ vai trò được, nhưng phải còn ít nhất một người cũ giữ Quản trị viên.</p>
@@ -498,7 +496,7 @@ function StepReview({
 
 function Done({ result }: { result: HandoverResult }) {
   return (
-    <div className="mx-auto max-w-lg space-y-4 rounded-2xl border border-emerald-200 bg-white p-6 text-center shadow-sm dark:border-emerald-500/30 dark:bg-navy-800" data-testid="handover-done">
+    <div className="mx-auto max-w-lg space-y-4 rounded-2xl border border-emerald-200 bg-white p-6 text-center dark:border-emerald-500/30 dark:bg-navy-800" data-testid="handover-done">
       <CheckCircle2 size={40} className="mx-auto text-emerald-700 dark:text-emerald-400" />
       <p className="text-lg font-bold text-slate-800 dark:text-slate-100">Đã chuyển sang {result.generation.name}</p>
       <p className="text-sm text-slate-600 dark:text-slate-300">

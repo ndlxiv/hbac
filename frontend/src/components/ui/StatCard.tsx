@@ -21,10 +21,15 @@ export function StatCard({ label, value, sub, tone = 'plain', subTone, className
   className?: string;
 }) {
   return (
-    <div className={`flex min-w-0 flex-col gap-1 rounded-2xl border border-slate-100 bg-white px-4 py-3.5 shadow-sm sm:px-5 sm:py-4 dark:border-navy-700 dark:bg-navy-800 ${className}`}>
+    <div className={`flex min-w-0 flex-col gap-1 rounded-2xl border border-slate-100 bg-white px-4 py-3.5 sm:px-5 sm:py-4 dark:border-navy-700 dark:bg-navy-800 ${className}`}>
       <p className="truncate text-xs font-semibold text-slate-600 dark:text-slate-300">{label}</p>
       {/* A figure is never cut ("7.795.7…" on a phone, 18/10/2026): smaller there, and it may wrap. */}
-      <p className={`break-words text-xl font-bold leading-tight tabular-nums sm:text-2xl ${TONE[tone]}`}>{value}</p>
+      {/* Nothing to count is said in small grey words: a dash at the figure's size reads as still loading. */}
+      {value === '–' ? (
+        <p className="text-base font-medium leading-tight text-slate-500 sm:text-lg dark:text-slate-400">Chưa có</p>
+      ) : (
+        <p className={`break-words text-xl font-bold leading-tight tabular-nums sm:text-2xl ${TONE[tone]}`}>{value}</p>
+      )}
       {sub !== undefined && (
         <p className={`truncate text-xs ${subTone ? `font-semibold ${TONE[subTone]}` : 'text-slate-500 dark:text-slate-400'}`}>{sub}</p>
       )}

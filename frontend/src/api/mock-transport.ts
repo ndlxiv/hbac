@@ -89,22 +89,12 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
     { billId: '9', kind: 'split', description: 'Nước uống sự kiện', total: 220000, date: '2026-09-28', status: 'REJECTED', rejectionReason: 'Thiếu hoá đơn, bổ sung rồi tạo lại.', payerName: 'Nguyễn Văn An', createdByName: 'Nguyễn Văn An', unpaid: 0 },
     { billId: '7', kind: 'reimburse', description: 'Quà tặng diễn giả', total: 600000, date: '2026-09-12', status: 'DONE', payerName: 'Nguyễn Văn An', createdByName: 'Nguyễn Văn An', unpaid: 0 },
   ],
-  getPendingBills: [
-    { billId: '15', kind: 'split', tag: null, attachmentCount: 1, description: 'Thuê phòng họp', total: 300000, payerName: 'Lê Minh Cường', date: '2026-10-25', createdByName: 'Lê Minh Cường', members: [{ name: 'Nguyễn Văn An', amount: 100000 }, { name: 'Lê Minh Cường', amount: 200000 }] },
-  ],
-  getPendingPaymentsForOwner: [
-    { billId: 14, memberId: '2', memberName: 'Trần Thị Bình', description: 'Tiền sân cầu lông tháng 10', amount: 300000, payerName: 'Nguyễn Văn An', payerId: '1', billDate: '2026-10-20', claimedAt: '2026-10-26T09:15:00+07:00' },
-    { billId: 14, memberId: '3', memberName: 'Lê Minh Cường', description: 'Tiền sân cầu lông tháng 10', amount: 300000, payerName: 'Nguyễn Văn An', payerId: '1', billDate: '2026-10-20', claimedAt: null },
-  ],
   getAllPendingPayments: [
     { billId: 14, memberId: '2', memberName: 'Trần Thị Bình', description: 'Tiền sân cầu lông tháng 10', amount: 300000, payerName: 'Nguyễn Văn An', payerId: '1', billDate: '2026-10-20', claimedAt: '2026-10-26T09:15:00+07:00' },
     { billId: 11, memberId: '3', memberName: 'Lê Minh Cường', description: 'Liên hoan Gen 7', amount: 150000, payerName: 'Trần Thị Bình', payerId: '2', billDate: '2026-10-10', claimedAt: null },
   ],
   getUnsettledShares: [
     { billId: 14, memberId: '4', memberName: 'Phạm Thu Dung', description: 'Tiền sân cầu lông tháng 10', amount: 300000, paidStatus: 'UNPAID', daysOverdue: 3 },
-  ],
-  getReimbursements: [
-    { billId: 13, description: 'In ấn tài liệu workshop SQL', amount: 350000, date: '2026-10-18', requesterId: '3', requesterName: 'Lê Minh Cường', bankCode: 'MB', bankNumber: '5555666677', bankOwner: 'LE MINH CUONG', qrUrl: '', transferContent: 'HBAC hoan ung 13', tag: null, attachmentCount: 1 },
   ],
   getMyApprovals: {
     rows: [

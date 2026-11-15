@@ -1,9 +1,10 @@
-import { friendlyError, templateVariables, type CampaignDetail, type MailFormat, type MailStyle } from '@hbac/contract';
+import { friendlyError, templateVariables, type CampaignDetail, type CampaignSummary, type MailFormat, type MailStyle } from '@hbac/contract';
 import {
-  ArrowLeft, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Loader2, Pause, Play,
-  RotateCcw, Send, Trash2, type LucideIcon } from 'lucide-react';
+  ArrowLeft, CalendarClock, CalendarX, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Loader2, Pause, Play,
+  Pencil, RotateCcw, Send, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../../contexts/auth';
 import { CampaignRecipients } from './CampaignRecipients';
 import { useAppData } from '../../services/queries';
 import { HtmlBodyEditor, useHtmlOnly, type BodyEditorHandle } from './MailBodyHtml';
@@ -17,7 +18,9 @@ import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCampaign, useCampaignAction, useCampaignPreview, useSaveCampaign, useSaveMailTemplate } from '../../services/mail-queries';
-import { STATUS_CLASS, STATUS_LABEL } from './MailPage';
+import { TONE_CLASS } from './MailPage';
+import { campaignBadge, defaultSchedule, isScheduled, leftToSend, retriedMessage, scheduleLabel, sendEstimate } from './campaign-list';
+import { useModal } from '../../hooks/use-modal';
 import { Spinner } from '../../components/ui/Spinner';
 
 
@@ -50,6 +53,8 @@ function Progress({ c }: { c: CampaignDetail }) {
         {c.status === 'sending' && c.pending ? `. ${c.pending} người còn lại tự gửi mỗi 5 phút` : ''}
       </p>
       {c.pausedReason && <p className="text-xs text-amber-700 dark:text-amber-400">{c.pausedReason}</p>}
+      {/* Nothing here hears back from the reader's mail server. */}
+      {c.sent > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">"Đã gửi" nghĩa là máy chủ mail đã nhận thư. Hệ thống không biết thư có bị trả lại sau đó không.</p>}
     </section>
   );
 }
@@ -80,8 +85,9 @@ function Preview({ id, recipientId, onPick }: { id: number; recipientId: number 
           items={[{ key: 'desktop', label: 'Máy tính' }, { key: 'phone', label: 'Điện thoại' }]} />
       </div>
       {data ? (
-        <div className={`overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-opacity dark:border-navy-700 dark:bg-navy-800 ${isFetching ? 'opacity-70' : ''}`}>
+        <div className={`overflow-hidden rounded-2xl border border-slate-100 bg-white transition-opacity dark:border-navy-700 dark:bg-navy-800 ${isFetching ? 'opacity-70' : ''}`}>
           <div className="border-b border-slate-100 px-4 py-3 text-sm dark:border-navy-700">
+            {data.from && <p className="min-w-0 break-all"><span className="text-slate-500 dark:text-slate-400">Từ:</span> {data.from}</p>}
             <p className="min-w-0 break-all"><span className="text-slate-500 dark:text-slate-400">Tới:</span> {data.to || '(chưa có người nhận)'}</p>
             <p className="min-w-0"><span className="text-slate-500 dark:text-slate-400">Tiêu đề:</span> <strong>{data.subject}</strong></p>
           </div>
@@ -96,6 +102,44 @@ function Preview({ id, recipientId, onPick }: { id: number; recipientId: number 
   );
 }
 
+/** Choosing when a campaign goes out (Plan CA): a day and a time, in Vietnam time whatever the browser's zone. */
+function ScheduleDialog({ total, busy, error, onClose, onSubmit }: { total: number; busy: boolean; error: string; onClose: () => void; onSubmit: (at: string) => void }) {
+  const dialogRef = useModal<HTMLFormElement>(onClose);
+  const [{ day: startDay, time: startTime }] = useState(() => defaultSchedule(Date.now()));
+  const [day, setDay] = useState(startDay);
+  const [time, setTime] = useState(startTime);
+  return (
+    <div className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center sm:p-4">
+      <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={onClose} />
+      <form ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="schedule-title" data-testid="schedule-dialog"
+        onSubmit={(e) => { e.preventDefault(); onSubmit(`${day}T${time}`); }}
+        className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl dark:bg-navy-800">
+        <h2 id="schedule-title" className="text-base font-bold text-slate-800 dark:text-slate-100">Hẹn giờ gửi</h2>
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          {total} người sẽ nhận mail vào giờ đã chọn (giờ Việt Nam), trễ nhiều nhất khoảng 5 phút. Trong lúc chờ, muốn sửa nội dung hay danh sách thì huỷ hẹn trước.
+        </p>
+        <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-3">
+          <div>
+            <label htmlFor="schedule-day" className={ui.label}>Ngày</label>
+            <input id="schedule-day" type="date" required value={day} onChange={(e) => setDay(e.target.value)} data-autofocus className={ui.field} />
+          </div>
+          <div>
+            <label htmlFor="schedule-time" className={ui.label}>Giờ</label>
+            <input id="schedule-time" type="time" required step={300} value={time} onChange={(e) => setTime(e.target.value)} className={ui.field} />
+          </div>
+        </div>
+        {error && <p role="alert" className="text-sm font-medium text-rose-700 dark:text-rose-300">{error}</p>}
+        <div className="flex gap-2">
+          <button type="button" onClick={onClose} className={`${ui.button.secondary} flex-1`}>Huỷ</button>
+          <button type="submit" disabled={busy} className={`${ui.button.primary} flex-1`}>
+            {busy ? <Loader2 size={16} className="animate-spin" /> : <CalendarClock size={16} aria-hidden />} Hẹn giờ gửi
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const navigate = useNavigate();
   const toast = useToast();
@@ -103,7 +147,12 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const handleAuthError = useAuthGuard();
   const save = useSaveCampaign();
   const action = useCampaignAction();
-  const draft = c.status === 'draft';
+  // What can be edited: a draft not waiting for its hour. One waiting is locked, so what was checked is what goes.
+  const scheduled = isScheduled(c);
+  const draft = c.status === 'draft' && !scheduled;
+  const { can } = useAuth();
+  const left = leftToSend(c);
+  const badge = campaignBadge(c);
 
   const [name, setName] = useState(c.name);
   const [subject, setSubject] = useState(c.subject);
@@ -117,6 +166,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   // The club's name, the top bar's text when the campaign names none.
   const clubName = useAppData().data?.settings.configs.find((x) => x.key === 'CLUB_NAME')?.value?.toString() || 'HBAC';
   const [previewId, setPreviewId] = useState<number | null>(null);
+  // The same read as the preview pane, for what the question before Gửi quotes.
+  const previewed = useCampaignPreview(c.id, previewId);
   // The content a test was last sent for: editing after it asks for a new test.
   const [testedFor, setTestedFor] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -143,8 +194,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   }, []);
 
   const used = templateVariables(`${subject}\n${body}`);
-  const missing = c.total > 0 ? used.filter((v) => !c.columns.includes(v)) : [];
-  const checks = campaignChecks({ subject, body, total: c.total, used, missing, tested: testedFor === `${subject}\n${body}`, budgetLeft: c.budget.left, format });
+  const missing = c.total > 0 ? used.filter((v) => !c.columns.some((col) => col.normalize('NFC') === v)) : [];
+  const checks = campaignChecks({ subject, body, total: c.total, used, missing, tested: testedFor === `${subject}\n${body}`, budgetLeft: c.budget.left, format, mailProblem: c.mailProblem, blankCounts: c.blankCounts });
 
   const insertVariable = (v: string) => {
     const token = `{{${v}}}`;
@@ -180,12 +231,29 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
     if (window.matchMedia('(max-width: 1023px)').matches) previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const run = async (kind: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'delete', recipientId?: number | null) => {
+  const run = async (kind: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'rest' | 'delete', recipientId?: number | null) => {
+    // A copy of a campaign that has gone out mails everyone again: said before it is made (Plan CA).
+    if (kind === 'duplicate' && c.sent > 0 && !(await confirm(
+      `Bản sao có cả ${c.total} người trong danh sách, gồm ${c.sent} người đã nhận mail này. Gửi bản sao thì họ nhận lần nữa.${left > 0 ? ' Muốn sửa nội dung cho người chưa nhận thì tạm dừng đợt và chọn "Sửa nội dung cho người chưa nhận".' : ''}`,
+      { title: 'Nhân bản đợt gửi', confirmText: 'Nhân bản' },
+    ))) return;
+    if (kind === 'rest' && !(await confirm(
+      `Chuyển ${left} người chưa nhận sang một đợt nháp mới để sửa nội dung rồi gửi. Đợt này kết thúc ở đây; ${c.sent} người đã nhận không nhận lại.`,
+      { title: 'Sửa nội dung cho người chưa nhận', confirmText: 'Chuyển sang đợt mới' },
+    ))) return;
     if (kind === 'send' && !(await confirm(
-      c.status === 'paused'
-        ? `Gửi tiếp cho ${c.total - c.sent - c.failed} người chưa nhận?`
-        : `Gửi "${subject}" tới ${c.total} người? ${Math.min(20, c.total)} mail đi ngay, phần còn lại tự gửi mỗi 5 phút.`,
-      { title: c.status === 'paused' ? 'Gửi tiếp' : 'Gửi mail', confirmText: c.status === 'paused' ? 'Gửi tiếp' : 'Gửi' },
+      scheduled
+        ? `Bỏ giờ hẹn và gửi "${subject}" tới ${c.total} người ngay bây giờ?`
+        : c.status === 'paused'
+        ? `Gửi tiếp cho ${left} người chưa nhận?\n${sendEstimate(left)}`
+        : [
+          // As the first person will read it, not with {{Họ tên}} still in it.
+          `Tiêu đề: ${previewed.data?.subject ?? subject}`,
+          previewed.data?.from ? `Từ: ${previewed.data.from}` : '',
+          `Tới: ${c.total} người`,
+          sendEstimate(c.total),
+        ].filter(Boolean).join('\n'),
+      { title: scheduled ? 'Gửi ngay' : c.status === 'paused' ? 'Gửi tiếp' : 'Gửi mail', confirmText: scheduled ? 'Gửi ngay' : c.status === 'paused' ? 'Gửi tiếp' : 'Gửi' },
     ))) return;
     if (kind === 'delete' && !(await confirm(`Xoá đợt gửi "${c.name}"?`, { title: 'Xoá đợt gửi', danger: true, confirmText: 'Xoá' }))) return;
     setBusy(kind);
@@ -197,12 +265,48 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
         toast.success('Đã tạo bản sao');
         return navigate(`/mail/${(r as { id: number }).id}`);
       }
+      if (kind === 'rest') {
+        toast.success(`Đã chuyển ${(r as unknown as { moved: number }).moved} người sang đợt nháp mới`);
+        return navigate(`/mail/${(r as { id: number }).id}`);
+      }
       if (kind === 'test') {
         setTestedFor(`${subject}\n${body}`);
         return toast.success(`Đã gửi thử tới ${(r as { to: string }).to}`);
       }
       if (kind !== 'pause') onActed();
-      toast.success({ send: 'Đang gửi', retry: 'Đã đưa người lỗi vào hàng gửi lại', pause: 'Đã tạm dừng' }[kind]);
+      if (kind === 'retry') return toast.success(retriedMessage(r as CampaignSummary, c.failed));
+      if (kind === 'pause') return toast.success('Đã tạm dừng');
+      toast.success(c.status === 'paused' ? 'Đang gửi tiếp' : 'Đang gửi');
+    } catch (e) {
+      onError(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // When it goes out by itself. What was unsaved is saved first, so what was checked is what goes.
+  const [scheduling, setScheduling] = useState(false);
+  const [scheduleError, setScheduleError] = useState('');
+  const schedule = async (at: string) => {
+    setBusy('schedule');
+    setScheduleError('');
+    try {
+      if (changed && draft) await save.mutateAsync({ id: c.id, data: { name, subject, body, style, format } });
+      const r = await action.mutateAsync({ id: c.id, action: 'schedule', at });
+      setScheduling(false);
+      toast.success(`Đã hẹn gửi lúc ${scheduleLabel((r as CampaignSummary).scheduledAt)}`);
+    } catch (e) {
+      // Said in the dialog, beside the fields it concerns.
+      if (!handleAuthError(e)) setScheduleError(friendlyError(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const unschedule = async () => {
+    setBusy('unschedule');
+    try {
+      await action.mutateAsync({ id: c.id, action: 'unschedule' });
+      toast.success('Đã huỷ hẹn. Đợt gửi trở lại thành nháp');
     } catch (e) {
       onError(e);
     } finally {
@@ -276,7 +380,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
           <input value={name} onChange={(e) => setName(e.target.value)} disabled={!draft} aria-label="Tên đợt gửi"
             className="-mx-1 w-full min-w-0 rounded-md bg-transparent px-1 text-base font-bold text-slate-800 outline-none focus:ring-2 focus:ring-brand-600 disabled:opacity-100 dark:text-slate-100 dark:focus:ring-brand-400" />
           <p className="flex flex-wrap items-center gap-x-3 text-xs text-slate-500 dark:text-slate-400">
-            {!draft && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>}
+            {!draft && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${TONE_CLASS[badge.tone]}`} data-testid="campaign-badge">{badge.label}</span>}
             <span className="tabular-nums">{c.total ? `${c.total} người nhận` : 'Chưa có người nhận'}</span>
             {saveState && <span data-testid="save-state">{saveState}</span>}
           </p>
@@ -302,6 +406,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
         <MoreMenu
           items={[
             { label: 'Nhân bản', icon: Copy, onClick: () => void run('duplicate'), disabled: busy !== null },
+            ...(c.status === 'paused' && left > 0 ? [{ label: 'Sửa nội dung cho người chưa nhận', icon: Pencil, onClick: () => void run('rest'), disabled: busy !== null }] : []),
             ...(c.status !== 'sending' ? [{ label: 'Xoá đợt gửi', icon: Trash2, onClick: () => void run('delete'), danger: true, disabled: busy !== null }] : []),
           ]}
         />
@@ -326,41 +431,35 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
 
       {!wide && (
         <Tabs stretch label="Soạn hoặc xem trước" value={pane} onChange={setPane}
-          items={[{ key: 'edit', label: 'Soạn' }, { key: 'preview', label: 'Xem trước' }]} />
+          items={[{ key: 'edit', label: draft ? 'Soạn' : c.status === 'draft' ? 'Người nhận' : 'Tiến độ' }, { key: 'preview', label: 'Xem trước' }]} />
       )}
 
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         {(wide || pane === 'edit') && (
           <div className="min-w-0 space-y-4">
-            {!draft && <Progress c={c} />}
+            {c.status !== 'draft' && <Progress c={c} />}
 
             <CampaignRecipients id="step-recipients" c={c} poll={c.status === 'sending' ? 15_000 : false} previewId={previewId} onPreview={pick} onLoaded={() => setPreviewId(null)} />
 
-            <section id="step-content" aria-label="Nội dung" className={`${ui.card} scroll-mt-4 space-y-3`}>
+            {/* Once it has gone, or waits for its hour, there is nothing to write: the preview shows what it says. */}
+            {draft && <section id="step-content" aria-label="Nội dung" className={`${ui.card} scroll-mt-4 space-y-3`}>
               <div>
                 <label htmlFor="campaign-subject" className={ui.label}>Tiêu đề mail</label>
-                <input id="campaign-subject" ref={subjectRef} value={subject} onChange={(e) => setSubject(e.target.value)} onFocus={() => (lastField.current = 'subject')} disabled={!draft} className={ui.field} />
+                <input id="campaign-subject" ref={subjectRef} value={subject} onChange={(e) => setSubject(e.target.value)} onFocus={() => (lastField.current = 'subject')} className={ui.field} />
               </div>
-              {draft && (c.columns.length > 0 || missing.length > 0) && (
+              {(c.columns.length > 0 || missing.length > 0) && (
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-xs text-slate-500 dark:text-slate-400">Bấm để chèn:</span>
                   {c.columns.map((col) => <VarChip key={col} name={col} onClick={() => insertVariable(col)} />)}
                   {missing.map((v) => <VarChip key={v} name={v} missing onClick={() => undefined} />)}
                 </div>
               )}
-            </section>
+            </section>}
 
-            <section aria-label="Nội dung mail" className={`${ui.card} space-y-3`}>
+            {draft && <section aria-label="Nội dung mail" className={`${ui.card} space-y-3`}>
               {savingTemplate && <TemplateEditor template={null} initial={{ subject, body, style, format }} onClose={() => setSavingTemplate(false)} />}
-              {format === 'html' ? (
-                <HtmlBodyEditor ref={bodyEditor} value={body} onChange={setBody} club={clubName} disabled={!draft} preview={false} onFocus={() => (lastField.current = 'body')} actions={templateActions || undefined} />
-              ) : (
-                // Only a campaign sent before mail became HTML-only (Plan AZ) is still Markdown: it is only looked at.
-                <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-600 dark:bg-navy-900 dark:text-slate-300">
-                  Đợt này được soạn bằng Markdown trước khi chuyển sang chỉ soạn HTML. Xem nội dung ở phần xem trước; Nhân bản để gửi lại bằng HTML.
-                </p>
-              )}
-            </section>
+              <HtmlBodyEditor ref={bodyEditor} value={body} onChange={setBody} club={clubName} preview={false} onFocus={() => (lastField.current = 'body')} actions={templateActions || undefined} />
+            </section>}
             {checksCard}
           </div>
         )}
@@ -376,8 +475,16 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
       <div className="sticky bottom-0 z-20 -mx-4 border-t border-slate-200 bg-white/95 px-4 pb-safe backdrop-blur dark:border-navy-700 dark:bg-navy-900/95 md:-mx-8 md:px-8" data-testid="campaign-bar">
         <div className="flex flex-wrap items-center gap-2 py-3">
           <p className="min-w-0 flex-1 basis-48 text-xs" data-testid="campaign-bar-status">
-            {draft ? (
-              todo.length ? (
+            {scheduled ? (
+              <span className="text-sm font-semibold text-brand-700 dark:text-brand-300">Hẹn gửi lúc {scheduleLabel(c.scheduledAt)} cho {c.total} người</span>
+            ) : draft ? (
+              todo[0]?.key === 'mail' ? (
+                // Nothing on this page fixes it: where to go, or whom to ask.
+                <span className="text-sm font-medium text-rose-700 dark:text-rose-300" data-testid="campaign-mail-problem">
+                  {todo[0].label}{' '}
+                  {can('settings.manage') ? <Link to="/settings?tab=email" className="-my-2 py-2 font-semibold underline">Mở Cài đặt, Email</Link> : 'Nhờ quản trị viên cấu hình.'}
+                </span>
+              ) : todo.length ? (
                 <span className="text-sm text-slate-600 dark:text-slate-300">
                   Còn {todo.length} việc:{' '}
                   <button type="button" onClick={() => go(todo[0]!.key === 'recipients' ? 'step-recipients' : ['subject', 'body', 'variables'].includes(todo[0]!.key) ? 'step-content' : 'step-checks')} className="-my-2 py-2 text-left font-semibold text-brand-700 hover:underline dark:text-brand-300">
@@ -391,20 +498,35 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
               )
             ) : (
               <span className="text-slate-600 dark:text-slate-300">
-                {c.status === 'sending' ? 'Đang gửi' : c.status === 'paused' ? 'Tạm dừng' : 'Đã gửi'} {c.sent}/{c.total}{c.failed ? `, ${c.failed} lỗi` : ''}
+                {badge.tone === 'failed'
+                  ? `Chưa gửi được mail nào, ${c.failed} lỗi`
+                  : <>{c.status === 'sending' ? 'Đang gửi' : c.status === 'paused' ? 'Tạm dừng' : 'Đã gửi'} {c.sent}/{c.total}{c.failed ? `, ${c.failed} lỗi` : ''}</>}
               </span>
             )}
           </p>
-          <div className="flex w-full gap-2 sm:w-auto">
-            {draft && quick('test', 'Gửi thử cho tôi', Send)}
+          {/* A phone: two buttons a row, the last of an odd count (the send) the whole row, so no label wraps. */}
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto [&>*]:whitespace-nowrap [&>*:last-child:nth-child(odd)]:col-span-2">
+            {(draft || scheduled) && quick('test', 'Gửi thử cho tôi', Send, false, Boolean(c.mailProblem))}
+            {draft && (
+              <button type="button" onClick={() => { setScheduleError(''); setScheduling(true); }} disabled={busy !== null || !ready} className={`${ui.button.secondary} flex-1 sm:flex-none`} data-testid="campaign-schedule">
+                <CalendarClock size={16} aria-hidden /> Hẹn giờ
+              </button>
+            )}
             {draft && quick('send', `Gửi ${c.total ? `${c.total} người` : ''}`, null, true, !ready)}
+            {scheduled && (
+              <button type="button" onClick={() => void unschedule()} disabled={busy !== null} className={`${ui.button.secondary} flex-1 sm:flex-none`} data-testid="campaign-unschedule">
+                {busy === 'unschedule' ? <Loader2 size={16} className="animate-spin" /> : <CalendarX size={16} aria-hidden />} Huỷ hẹn
+              </button>
+            )}
+            {scheduled && quick('send', 'Gửi ngay', null, true, Boolean(c.mailProblem))}
             {c.status === 'sending' && quick('pause', 'Tạm dừng', Pause)}
-            {c.status === 'paused' && quick('send', 'Gửi tiếp', Play, true)}
-            {c.failed > 0 && c.status !== 'sending' && quick('retry', `Gửi lại ${c.failed} người lỗi`, RotateCcw)}
+            {c.status === 'paused' && left > 0 && quick('send', 'Gửi tiếp', Play, true, Boolean(c.mailProblem))}
+            {c.failed > 0 && c.status !== 'sending' && quick('retry', `Gửi lại ${c.failed} lỗi`, RotateCcw, c.status === 'done' || left === 0, Boolean(c.mailProblem))}
             {c.status === 'done' && !c.failed && quick('duplicate', 'Nhân bản để gửi đợt mới', Copy)}
           </div>
         </div>
       </div>
+      {scheduling && <ScheduleDialog total={c.total} busy={busy === 'schedule'} error={scheduleError} onClose={() => setScheduling(false)} onSubmit={(at) => void schedule(at)} />}
     </div>
   );
 }

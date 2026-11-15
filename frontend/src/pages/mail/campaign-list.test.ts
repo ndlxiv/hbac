@@ -1,7 +1,7 @@
 import type { CampaignSummary } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import { excerpt, filterCampaigns, statusCounts } from './campaign-list';
-import { campaignLine, mailExcerpt } from './campaign-list';
+import { campaignBadge, campaignLine, defaultSchedule, leftToSend, mailExcerpt, retriedMessage, scheduleLabel, sendEstimate } from './campaign-list';
 
 const c = (id: number, status: CampaignSummary['status'], name: string, subject = ''): CampaignSummary =>
   ({ id, name, subject, status, total: 10, sent: 0, failed: 0, pending: 0, createdAt: '2026-10-01T10:00:00+07:00', createdByName: 'An', updatedAt: '2026-10-01T10:00:00+07:00', lastSentAt: null, templateName: null });
@@ -15,7 +15,12 @@ describe('campaign list (Plan AW)', () => {
     expect(filterCampaigns(list, 'draft', 'hbaac')).toEqual([]);
   });
   it('counts each status', () => {
-    expect(statusCounts(list)).toEqual({ all: 3, draft: 1, sending: 1, paused: 0, done: 1 });
+    expect(statusCounts(list)).toEqual({ all: 3, draft: 1, scheduled: 0, sending: 1, paused: 0, done: 1, failed: 0 });
+  });
+  it('finds those with failures whatever their status', () => {
+    const mixed = [{ ...c(1, 'done', 'A'), failed: 2 }, { ...c(2, 'paused', 'B'), failed: 1 }, c(3, 'done', 'C')];
+    expect(filterCampaigns(mixed, 'failed', '').map((x) => x.id)).toEqual([1, 2]);
+    expect(statusCounts(mixed).failed).toBe(2);
   });
   it('turns a Markdown body into a short plain line', () => {
     expect(excerpt('## Chào {{Họ tên}}\n\nMời bạn **dự** [workshop](https://x.vn "nút").\n\n- Một')).toBe('Chào [Họ tên] Mời bạn dự workshop. Một');
@@ -38,9 +43,67 @@ describe('campaignLine', () => {
     expect(campaignLine({ ...base, status: 'sending' }, now)).toBe('Mẫu: Sự kiện. Gửi lúc 15:02 hôm nay');
     expect(campaignLine({ ...base, status: 'paused', pausedReason: 'Hết hạn mức ngày' }, now)).toBe('Mẫu: Sự kiện. Hết hạn mức ngày');
     expect(campaignLine({ ...base, status: 'done', failed: 3 }, now)).toBe('Mẫu: Sự kiện. 17/10/2026, 3 lỗi');
-    expect(campaignLine({ ...base, status: 'draft', templateName: null }, now)).toBe('Trống. Sửa lần cuối 13/10');
+    expect(campaignLine({ ...base, status: 'draft', templateName: null }, now)).toBe('Khung CLB. Sửa lần cuối 13/10');
   });
   it('a send from another day names the day', () => {
     expect(campaignLine({ ...base, status: 'sending', lastSentAt: '2026-10-16T23:10:00+07:00' }, now)).toBe('Mẫu: Sự kiện. Gửi lúc 23:10 16/10');
+  });
+});
+
+describe('what a campaign says about itself (Plan CA)', () => {
+  it('never calls one that failed for everyone "Đã gửi xong"', () => {
+    expect(campaignBadge({ status: 'done', sent: 0, failed: 5 })).toEqual({ label: 'Gửi lỗi', tone: 'failed' });
+    expect(campaignBadge({ status: 'done', sent: 3, failed: 2 })).toEqual({ label: 'Xong, 2 lỗi', tone: 'partial' });
+    expect(campaignBadge({ status: 'done', sent: 5, failed: 0 })).toEqual({ label: 'Đã gửi xong', tone: 'done' });
+    expect(campaignBadge({ status: 'paused', sent: 0, failed: 5 }).label).toBe('Tạm dừng');
+  });
+  it('counts who is left: not the sent, not the failed', () => {
+    expect(leftToSend({ total: 10, sent: 3, failed: 2 })).toBe(5);
+    expect(leftToSend({ total: 5, sent: 3, failed: 2 })).toBe(0);
+  });
+  it('says a retry on a paused campaign waits, and that any other goes', () => {
+    expect(retriedMessage({ status: 'paused', pending: 0 }, 3)).toContain('Bấm Gửi tiếp');
+    expect(retriedMessage({ status: 'paused', pending: 4 }, 3)).toBe('Đang gửi lại 3 người');
+    expect(retriedMessage({ status: 'sending', pending: 3 }, 3)).toBe('Đang gửi lại 3 người');
+  });
+  it('a line for one that sent nothing does not say it was sent', () => {
+    const line = campaignLine({ status: 'done', templateName: null, lastSentAt: null, updatedAt: '2026-10-13T09:00:00+07:00', failed: 5 }, Date.parse('2026-10-17T16:00:00+07:00'));
+    expect(line).toBe('Khung CLB. Chưa gửi được mail nào, 5 lỗi');
+  });
+});
+
+describe('a campaign set to go out by itself (Plan CA)', () => {
+  const at = '2026-11-07T14:05:00+07:00';
+  const waiting = { ...c(9, 'draft', 'Hẹn'), scheduledAt: at };
+  it('says when, under its own heading and filter', () => {
+    expect(campaignBadge(waiting)).toEqual({ label: 'Hẹn giờ', tone: 'scheduled' });
+    expect(campaignLine({ ...waiting, templateName: null }, Date.now())).toBe('Khung CLB. Hẹn gửi lúc 14:05, 07/11');
+    expect(filterCampaigns([waiting, c(1, 'draft', 'Nháp')], 'scheduled', '').map((x) => x.id)).toEqual([9]);
+    expect(filterCampaigns([waiting, c(1, 'draft', 'Nháp')], 'draft', '').map((x) => x.id)).toEqual([1]);
+    expect(statusCounts([waiting, c(1, 'draft', 'Nháp')])).toMatchObject({ draft: 1, scheduled: 1 });
+  });
+  it('a time left on a campaign that went is not read as waiting', () => {
+    expect(campaignBadge({ status: 'done', sent: 1, failed: 0, scheduledAt: at }).label).toBe('Đã gửi xong');
+  });
+  it('reads the time as written, whatever the browser\'s zone', () => {
+    expect(scheduleLabel(at)).toBe('14:05, 07/11');
+    expect(scheduleLabel(null)).toBe('');
+  });
+  it('starts the dialog an hour on, on a 5-minute mark, in Vietnam time', () => {
+    expect(defaultSchedule(Date.parse('2026-11-06T22:58:00+07:00'))).toEqual({ day: '2026-11-07', time: '00:00' });
+    expect(defaultSchedule(Date.parse('2026-11-06T10:00:00+07:00'))).toEqual({ day: '2026-11-06', time: '11:00' });
+  });
+});
+
+describe('how long a list takes (Plan CA)', () => {
+  it('says nothing of a rest when there is none', () => {
+    expect(sendEstimate(3)).toBe('Mail đi ngay sau khi bấm.');
+    expect(sendEstimate(20)).toBe('Mail đi ngay sau khi bấm.');
+  });
+  it('counts the 5-minute rounds of 40', () => {
+    expect(sendEstimate(21)).toContain('khoảng 5 phút');
+    expect(sendEstimate(60)).toContain('khoảng 5 phút');
+    expect(sendEstimate(61)).toContain('khoảng 10 phút');
+    expect(sendEstimate(300)).toContain('khoảng 35 phút');
   });
 });

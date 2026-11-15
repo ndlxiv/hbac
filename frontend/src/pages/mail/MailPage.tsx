@@ -1,12 +1,12 @@
 import { friendlyError, starterMailHtml, type CampaignStatus, type CampaignSummary, type MailFormat } from '@hbac/contract';
-import { Check, Copy, ExternalLink, FilePlus2, Info, LayoutTemplate, Loader2, Mail, Pause, Pencil, Play, Plus, Search, Send, X } from 'lucide-react';
+import { useAuth } from '../../contexts/auth';
+import { Check, CircleAlert, Copy, ExternalLink, FilePlus2, Info, LayoutTemplate, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
-import { dayVN } from '../../lib/format';
 import { Tabs } from '../../components/ui/Tabs';
 import { useConfirm } from '../../contexts/confirm';
-import { campaignLine, filterCampaigns, statusCounts, type CampaignFilter } from './campaign-list';
+import { campaignBadge, campaignLine, filterCampaigns, isScheduled, leftToSend, retriedMessage, statusCounts, type CampaignFilter, type CampaignTone } from './campaign-list';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
@@ -31,11 +31,14 @@ import { campaignKind, campaignWhy } from './campaign-bulk';
 import { useBulkCampaigns } from './use-bulk-campaigns';
 
 export const STATUS_LABEL: Record<CampaignStatus, string> = { draft: 'Nháp', sending: 'Đang gửi', paused: 'Tạm dừng', done: 'Đã gửi xong' };
-export const STATUS_CLASS: Record<CampaignStatus, string> = {
+export const TONE_CLASS: Record<CampaignTone, string> = {
   draft: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300',
+  scheduled: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
   sending: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
   paused: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
   done: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+  partial: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+  failed: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
 };
 
 
@@ -129,12 +132,14 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
   const handleAuthError = useAuthGuard();
   const action = useCampaignAction();
   const [busy, setBusy] = useState<string | null>(null);
-  const act = async (kind: 'duplicate' | 'pause' | 'send') => {
-    if (kind === 'send' && !(await confirm(`Gửi tiếp "${c.name}" cho ${c.total - c.sent - c.failed} người chưa nhận?`, { title: 'Gửi tiếp', confirmText: 'Gửi tiếp' }))) return;
+  const left = leftToSend(c);
+  const act = async (kind: 'duplicate' | 'pause' | 'send' | 'retry') => {
+    if (kind === 'send' && !(await confirm(`Gửi tiếp "${c.name}" cho ${left} người chưa nhận?`, { title: 'Gửi tiếp', confirmText: 'Gửi tiếp' }))) return;
     setBusy(kind);
     try {
       const r = await action.mutateAsync({ id: c.id, action: kind });
       if (kind === 'duplicate') navigate(`/mail/${(r as { id: number }).id}`);
+      else if (kind === 'retry') toast.success(retriedMessage(r as CampaignSummary, c.failed));
       else toast.success(kind === 'pause' ? 'Đã tạm dừng' : 'Đang gửi tiếp');
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
@@ -145,25 +150,23 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
   const pct = (n: number) => (c.total ? `${(n / c.total) * 100}%` : '0%');
   const done = c.total ? Math.round((c.sent / c.total) * 100) : 0;
   const open = () => navigate(`/mail/${c.id}`);
-  // As drawn (Plan BF): a small picture of a mail, the name with its state and where it stands,
-  // the progress with its count, the one action that fits the state in words, the rest in a ⋯ menu.
+  // The name with its state and where it stands, the progress with its count, the one action that
+  // fits the state in words, the rest in a ⋯ menu. A phone puts the action on its own line, in words.
   const main =
     c.status === 'sending' ? { label: 'Tạm dừng', Icon: Pause, run: () => void act('pause') }
-    : c.status === 'paused' ? { label: 'Gửi tiếp', Icon: Play, run: () => void act('send') }
+    : c.status === 'paused' && left > 0 ? { label: 'Gửi tiếp', Icon: Play, run: () => void act('send') }
+    : isScheduled(c) ? { label: 'Xem', Icon: ExternalLink, run: open }
     : c.status === 'draft' ? { label: 'Soạn tiếp', Icon: Pencil, run: open }
+    : c.failed > 0 ? { label: `Gửi lại ${c.failed} lỗi`, Icon: RotateCcw, run: () => void act('retry') }
     : { label: 'Nhân bản', Icon: Copy, run: () => void act('duplicate') };
-  const busyMain = (c.status === 'sending' && busy === 'pause') || (c.status === 'paused' && busy === 'send') || (c.status === 'done' && busy === 'duplicate');
+  const busyMain = busy !== null && busy !== 'duplicate' ? true : busy === 'duplicate' && main.label === 'Nhân bản';
+  const badge = campaignBadge(c);
   const body = (
     <>
-        <span aria-hidden className="hidden h-[52px] w-[72px] shrink-0 flex-col gap-1 overflow-hidden rounded-md border border-slate-200 bg-white px-2 pt-4 [background-image:linear-gradient(theme(colors.brand.700)_0_10px,transparent_10px)] sm:flex dark:border-navy-600">
-          <span className="h-1 w-[70%] rounded bg-slate-300" />
-          <span className="h-1 w-[90%] rounded bg-slate-200" />
-          <span className="mt-0.5 h-1.5 w-[40%] rounded bg-brand-600" />
-        </span>
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate font-bold text-slate-800 dark:text-slate-100">{c.name}</span>
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${STATUS_CLASS[c.status]}`}>{STATUS_LABEL[c.status]}</span>
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${TONE_CLASS[badge.tone]}`}>{badge.label}</span>
           </span>
           <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">{select && !select.open ? select.why : campaignLine(c, Date.now())}</span>
         </span>
@@ -175,7 +178,7 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
             <span className="text-slate-500 dark:text-slate-400">{c.status === 'draft' ? '0' : done}%</span>
           </span>
           <span className="flex h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700" aria-hidden>
-            <span className={`h-full ${c.status === 'done' && !c.failed ? 'bg-emerald-500' : 'bg-brand-600'}`} style={{ width: pct(c.sent) }} />
+            <span className={`h-full ${badge.tone === 'done' ? 'bg-emerald-500' : 'bg-brand-600'}`} style={{ width: pct(c.sent) }} />
             <span className="h-full bg-rose-400" style={{ width: pct(c.failed) }} />
           </span>
         </span>
@@ -185,7 +188,7 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
   return (
     <li
       onClick={select ? (select.open ? select.onToggle : undefined) : undefined}
-      className={`flex items-center gap-3 pr-3 first:border-t first:border-t-transparent transition-colors hover:bg-slate-50 sm:gap-4 sm:pr-5 dark:hover:bg-navy-700/50 ${select ? (select.open ? 'cursor-pointer' : 'cursor-not-allowed') : ''} ${select?.checked ? 'bg-brand-50 [&_.text-slate-500]:text-slate-600 dark:bg-brand-500/10 dark:[&_.text-slate-500]:text-slate-400' : ''}`}
+      className={`flex flex-wrap items-center gap-x-3 pr-3 first:border-t first:border-t-transparent md:flex-nowrap transition-colors hover:bg-slate-50 sm:gap-4 sm:pr-5 dark:hover:bg-navy-700/50 ${select ? (select.open ? 'cursor-pointer' : 'cursor-not-allowed') : ''} ${select?.checked ? 'bg-brand-50 [&_.text-slate-500]:text-slate-600 dark:bg-brand-500/10 dark:[&_.text-slate-500]:text-slate-400' : ''}`}
       data-testid="campaign-row"
     >
       {/* While choosing the tick is the one control (a link holding a checkbox is not valid). */}
@@ -196,10 +199,10 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
         </div>
       ) : <Link to={`/mail/${c.id}`} className={lead}>{body}</Link>}
       {!select && (
-      <span className="flex shrink-0 items-center gap-1 md:w-40 md:justify-end">
+      <span className="flex w-full shrink-0 items-center justify-end gap-1 pb-3 pl-4 sm:pl-5 md:w-44 md:pb-0 md:pl-0">
         <button type="button" onClick={main.run} disabled={busy !== null} aria-label={`${main.label}: ${c.name}`} className={`${ui.button.secondarySm} whitespace-nowrap`}>
           {busyMain ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <main.Icon size={16} aria-hidden />}
-          <span className="hidden sm:inline">{main.label}</span>
+          {main.label}
         </button>
         <MoreMenu
           label={`Thêm thao tác: ${c.name}`}
@@ -221,6 +224,7 @@ export function MailPage() {
   const templates = useMailTemplates();
   const forms = useMailForms();
   const budget = useMailBudget();
+  const { can } = useAuth();
   const [creating, setCreating] = useState(false);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<CampaignFilter>('all');
@@ -233,7 +237,7 @@ export function MailPage() {
     label: 'Lọc theo trạng thái',
     value: filter,
     onChange: setFilter,
-    items: (['all', 'sending', 'paused', 'done', 'draft'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : STATUS_LABEL[k], count: counts[k] })),
+    items: (['all', 'sending', 'scheduled', 'paused', 'done', 'failed', 'draft'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : k === 'failed' ? 'Có lỗi' : k === 'scheduled' ? 'Hẹn giờ' : STATUS_LABEL[k], count: counts[k] })),
   };
   // The phone bar's "+" comes here with ?new=1 (Plan BY): the dialog opens, and the key goes, so Back does not reopen it.
   useEffect(() => {
@@ -243,7 +247,7 @@ export function MailPage() {
   }, [params, setParams]);
   // Pages (Plan BK): a row is one line from md, the progress under the name below it.
   const wide = useMediaQuery('(min-width: 768px)');
-  const paged = usePaged(shown, { id: 'campaigns', prefix: 'camp', rowEstimate: wide ? 85 : 122, resetKey: `${filter}|${q}` });
+  const paged = usePaged(shown, { id: 'campaigns', prefix: 'camp', rowEstimate: wide ? 85 : 168, resetKey: `${filter}|${q}` });
   // Chọn (Plan BW): stop the ones sending, or send the paused ones on, several at once; one kind at a time.
   const selection = useSelection<number>();
   const bulk = useBulkCampaigns();
@@ -284,12 +288,24 @@ export function MailPage() {
 
       {tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
         <div className="space-y-4">
+          {/* No mail can go at all (Plan CA): said before anyone writes a campaign, not when it fails. */}
+          {budget.data?.problem && (
+            <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200" data-testid="mail-problem">
+              <CircleAlert size={16} aria-hidden className="mt-0.5 shrink-0" />
+              <p>
+                Chưa gửi được mail: {budget.data.problem}{' '}
+                {can('settings.manage')
+                  ? <Link to="/settings?tab=email" className="font-semibold underline">Mở Cài đặt, Email</Link>
+                  : 'Nhờ quản trị viên cấu hình.'}
+              </p>
+            </div>
+          )}
           {/* The day's budget, shared by every mail the queue sends (as drawn, Plan BF). */}
           {/* On a phone only once it matters (Plan BY): it pushed the list three rows down every day. */}
           {budget.data && (
             <p className={`${budget.data.sent24h >= budget.data.budget * 0.8 ? 'flex' : 'hidden sm:flex'} items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200`}>
               <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
-              <span>Hôm nay đã gửi {budget.data.sent24h} trên {budget.data.budget} mail của hạn mức ngày. Đợt gửi vượt hạn mức tự tạm dừng và gửi tiếp khi có chỗ.</span>
+              <span>Trong 24 giờ qua đã gửi {budget.data.sent24h} trên {budget.data.budget} mail, tính cả mail khoản và mã đăng nhập. Đợt gửi vượt hạn mức tự tạm dừng và gửi tiếp khi có chỗ.</span>
             </p>
           )}
           <div className={`${ui.card} !p-0 overflow-clip`}>
@@ -315,10 +331,10 @@ export function MailPage() {
               />
             )}
             {all.length > 0 && !selection.active && (
-              <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 lg:flex-row lg:items-center dark:border-navy-700">
+              <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 2xl:flex-row 2xl:items-center dark:border-navy-700">
                 <FilterPills className="hidden sm:flex" {...statusFilter} />
-                <div className="flex items-center gap-2 lg:ml-auto">
-                  <div className="relative min-w-0 flex-1 lg:w-72 lg:flex-none">
+                <div className="flex items-center gap-2 2xl:ml-auto">
+                  <div className="relative min-w-0 flex-1 2xl:w-72 2xl:flex-none">
                     <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
                     <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm đợt gửi" aria-label="Tìm đợt gửi" className={`${ui.field} pl-9`} />
                   </div>
@@ -331,10 +347,11 @@ export function MailPage() {
             {isPending ? (
               <Spinner />
             ) : !all.length ? (
-              <div className="flex flex-col items-center gap-3 px-4 py-14 text-center">
-                <Mail size={32} strokeWidth={1.5} className="text-slate-300 dark:text-slate-600" />
-                <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Chưa có đợt gửi nào</p>
-                <p className="max-w-sm text-sm text-slate-500 dark:text-slate-400">Tạo một đợt, dán danh sách từ Excel hay Google Sheets, soạn nội dung với {'{{Tên cột}}'} rồi gửi thử cho mình trước.</p>
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-5">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Chưa có đợt gửi nào</p>
+                  <p className="max-w-xl text-sm text-slate-500 dark:text-slate-400">Tạo một đợt, dán danh sách từ Excel hay Google Sheets, soạn nội dung với {'{{Tên cột}}'} rồi gửi thử cho mình trước.</p>
+                </div>
                 <button type="button" onClick={() => setCreating(true)} className={ui.button.primary}><Plus size={16} /> Tạo đợt gửi đầu tiên</button>
               </div>
             ) : !shown.length ? (

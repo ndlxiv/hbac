@@ -1,8 +1,5 @@
 import { VN_OFFSET_MS, vnIso } from '@hbac/contract';
-import type {
-  AgingBucket, DashboardData, DebtItem, Me, MemberDebts, MonthlyPoint, PendingBill,
-  PendingCounts, PendingPayment, UnpaidDebtSummaryRow, UnsettledShare,
-} from '@hbac/contract';
+import type { AgingBucket, DashboardData, DebtItem, Me, MemberDebts, MonthlyPoint, PendingCounts, PendingPayment, UnpaidDebtSummaryRow, UnsettledShare } from '@hbac/contract';
 import { tasksForMeStatement } from '../db/tasks';
 import { getConfigValue } from '../db/config';
 import { can } from './rbac';
@@ -309,49 +306,6 @@ export async function getUnpaidDebtSummary(env: Env): Promise<UnpaidDebtSummaryR
   }));
 }
 
-export async function getPendingBills(env: Env): Promise<PendingBill[]> {
-  const { results: bills } = await env.DB.prepare(`
-    SELECT b.id, b.kind, b.description, b.total_amount, b.bill_date,
-           p.full_name AS payer_name, c.full_name AS created_by_name, ${TAG_COLUMNS},
-           (SELECT COUNT(*) FROM bill_attachments a WHERE a.bill_id = b.id) AS attachment_count
-    FROM bills b
-    JOIN members p ON p.id = b.paid_by_member_id
-    JOIN members c ON c.id = b.created_by
-    ${TAG_JOINS}
-    WHERE b.status = 'PENDING_APPROVAL'
-    ORDER BY b.id DESC`).all<any>();
-
-  if (bills.length === 0) return [];
-
-  // One query for every split, indexed by bill — not one query per bill.
-  const ids = bills.map((b: any) => b.id);
-  const { results: splits } = await env.DB.prepare(`
-    SELECT s.bill_id, m.full_name, s.amount
-    FROM splits s
-    JOIN members m ON m.id = s.member_id
-    WHERE s.bill_id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all<any>();
-
-  const byBill = new Map<number, Array<{ name: string; amount: number }>>();
-  for (const s of splits) {
-    const list = byBill.get(s.bill_id) ?? [];
-    list.push({ name: s.full_name, amount: Number(s.amount) });
-    byBill.set(s.bill_id, list);
-  }
-
-  return bills.map((b: any) => ({
-    billId: String(b.id),
-    kind: b.kind,
-    tag: toTag(b),
-    attachmentCount: Number(b.attachment_count),
-    description: b.description,
-    total: Number(b.total_amount),
-    payerName: b.payer_name,
-    date: b.bill_date,
-    createdByName: b.created_by_name,
-    members: byBill.get(b.id) ?? [],
-  }));
-}
-
 const PENDING_PAYMENT_SELECT = `
   SELECT s.bill_id, s.member_id, m.full_name AS member_name, b.description, s.amount,
          p.full_name AS payer_name, b.paid_by_member_id AS payer_id, b.bill_date, s.claimed_at
@@ -373,16 +327,6 @@ function toPendingPayment(r: any): PendingPayment {
     billDate: r.bill_date,
     claimedAt: vnIso(r.claimed_at),
   };
-}
-
-/** Payments on bills this member owns — the only ones they may confirm. */
-export async function getPendingPaymentsForOwner(env: Env, member: Me): Promise<PendingPayment[]> {
-  const { results } = await env.DB.prepare(
-    `${PENDING_PAYMENT_SELECT} AND b.paid_by_member_id = ? ORDER BY s.bill_id DESC`,
-  )
-    .bind(Number(member.memberId))
-    .all<any>();
-  return results.map(toPendingPayment);
 }
 
 export async function getAllPendingPayments(env: Env): Promise<PendingPayment[]> {

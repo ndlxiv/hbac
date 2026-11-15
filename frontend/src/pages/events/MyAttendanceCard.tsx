@@ -16,7 +16,7 @@ export function MyAttendanceCard() {
   const attended = data.filter((r) => r.status !== 'absent').length;
 
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800" data-testid="my-attendance">
+    <div className="rounded-2xl border border-slate-100 bg-white p-5 dark:border-navy-700 dark:bg-navy-800" data-testid="my-attendance">
       <h3 className="flex items-center justify-between gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
         <span className="flex items-center gap-2">
           <CalendarCheck size={16} className="text-brand-700 dark:text-brand-400" /> Điểm danh

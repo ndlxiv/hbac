@@ -296,7 +296,7 @@ export function DueField({ task, editable, patch, saving, children }: { task: Ta
             void commit(draft);
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') void commit(draft);
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) void commit(draft);
             if (e.key === 'Escape') {
               e.stopPropagation();
               setDraft(null);
@@ -373,7 +373,7 @@ export function LinksField({ task, editable, patch, saving }: { task: Task; edit
   if (!editable && task.links.length === 0) return null;
   return (
     <section>
-      <h3 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+      <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
         Link {saving === 'links' && <Saving />}
       </h3>
       {task.links.length > 0 && (

@@ -18,31 +18,20 @@
  * Workers do, so that inconsistency is gone.
  */
 
-import type {
-  AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, BillMailRound, CreateBillInput, CreateBillResult,
-  DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult,
-  ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound,
-  AdminPost, MyApprovals, MyApprovalsQuery, PasswordChanged, PendingBill, PendingCounts, PendingPayment, PostCategory,
-  BillDraftData, Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerBillDraft, ServerPostDraft, Session, Settings,
-  UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput,
-  AttachmentFile, BillAttachment, BillTag, Reimbursement, UploadAttachmentInput,
-} from './types.js';
+import type { AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, BillMailRound, CreateBillInput, CreateBillResult, DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult, ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound, AdminPost, MyApprovals, MyApprovalsQuery, PasswordChanged, PendingCounts, PendingPayment, PostCategory, BillDraftData, Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerBillDraft, ServerPostDraft, Session, Settings, UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput, AttachmentFile, BillAttachment, BillTag, UploadAttachmentInput } from './types.js';
 import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, NotificationFilter, NotificationPage } from './notifications.js';
 import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow, MyUpcoming, PresentState } from './events.js';
 import type { MediaItem, UploadImageInput } from './media.js';
 import type { AvatarInput } from './avatar.js';
-import type { Project, ProjectInput, TaskBoard, TaskDeleted, TaskDetail, TaskDetailPoll, TaskHistoryPage, TaskInput, TaskMove, TaskSaved } from './tasks.js';
+import type { Project, ProjectInput, TaskBoard, TaskDeleted, TaskDetailPoll, TaskHistoryPage, TaskInput, TaskMove, TaskSaved } from './tasks.js';
 import type { Team, TeamInput, TeamMoveResult } from './teams.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 import type { ActivityOverview, ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
 import type { ScheduleRun } from './schedules.js';
-import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck, MailTemplate, MailTemplateInput, MailHtmlCheck, MailStyle, MailBudget } from './mail.js';
-import type {
-  Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile,
-  MemberStanding, MemberStatus,
-} from './generations.js';
+import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormFailure, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck, MailTemplate, MailTemplateInput, MailHtmlCheck, MailStyle, MailBudget } from './mail.js';
+import type { Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile, MemberStatus } from './generations.js';
 
 /**
  * public = no credential. session = any signed-in member. A Permission = a
@@ -98,7 +87,6 @@ export const ACTIONS = {
   getMyCreatedBills:    { method: 'GET',   path: '/me/bills',            args: [],                                  auth: 'session' },
 
   // --- Session: approvals the caller is entitled to (bill owner, checked in-handler) ---
-  getPendingPaymentsForOwner: { method: 'GET', path: '/approvals/payments/mine', args: [],                          auth: 'session' },
   getPendingCounts:     { method: 'GET',   path: '/approvals/counts',    args: [],                                  auth: 'session' },
   // Duyệt (Plan BV): one row per khoản. The record decides what each caller sees (their own to-do, their own done).
   getMyApprovals:       { method: 'GET',   path: '/approvals/mine',      args: ['query'],                           auth: 'session' },
@@ -123,7 +111,6 @@ export const ACTIONS = {
   addMembers:           { method: 'POST',   path: '/members/import',           args: ['rows'],                      auth: 'members.manage' },
 
   // --- Bill approvals ---
-  getPendingBills:      { method: 'GET',  path: '/approvals/bills',       args: [],                                 auth: 'bills.approve' },
   approveBill:          { method: 'POST', path: '/bills/:billId/approve', args: ['billId'],                         auth: 'bills.approve' },
   rejectBill:           { method: 'POST', path: '/bills/:billId/reject',  args: ['billId', 'reason'],               auth: 'bills.approve' },
   getAllPendingPayments:{ method: 'GET',  path: '/approvals/payments',    args: [],                                 auth: 'bills.viewAll' },
@@ -142,7 +129,6 @@ export const ACTIONS = {
   startNewGeneration:   { method: 'POST',  path: '/generations/handover',          args: ['plan'],                            auth: 'generations.manage' },
   // One member leaving (→ alumni) or coming back, outside a gen change.
   setMemberStatus:      { method: 'PATCH', path: '/members/:memberId/status',      args: ['memberId', 'status', 'reason'],    auth: 'members.manage' },
-  getMemberStanding:    { method: 'GET',   path: '/members/:memberId/standing',    args: ['memberId'],                        auth: 'members.manage' },
   // Directory profile: any member may look up any other (no bank details).
   getMemberProfile:     { method: 'GET',   path: '/members/:memberId/profile',     args: ['memberId'],                        auth: 'session' },
   // Handover notes: role holders and generation managers, checked in-handler.
@@ -213,7 +199,6 @@ export const ACTIONS = {
   uploadBillAttachment: { method: 'POST',   path: '/bills/:billId/attachments',                   args: ['billId', 'data'],              auth: 'session' },
   getBillAttachment:    { method: 'GET',    path: '/bills/:billId/attachments/:attachmentId',     args: ['billId', 'attachmentId'],      auth: 'session' },
   deleteBillAttachment: { method: 'DELETE', path: '/bills/:billId/attachments/:attachmentId',     args: ['billId', 'attachmentId'],      auth: 'session' },
-  getReimbursements:    { method: 'GET',    path: '/approvals/reimbursements',                    args: [],                              auth: 'bills.approve' },
   markReimbursed:       { method: 'POST',   path: '/bills/:billId/reimbursed',                    args: ['billId'],                      auth: 'bills.approve' },
   // --- Activity statistics (Plan R part 2). Checked in the handler: yourself, or
   //     members.manage / reports.view for anyone and for the club table. ---
@@ -236,7 +221,6 @@ export const ACTIONS = {
   updateSettings:       { method: 'PATCH', path: '/settings',             args: ['settings'],                       auth: 'settings.manage' },
   getLogs:              { method: 'GET',   path: '/logs',                 args: ['filter'],                         auth: 'logs.view' },
   toggleReminderTrigger:{ method: 'POST',  path: '/settings/auto-reminder', args: ['enable'],                       auth: 'settings.manage' },
-  toggleApprovalReport: { method: 'POST',  path: '/settings/approval-report', args: ['enable'],                     auth: 'settings.manage' },
   getScheduleRuns:      { method: 'GET',   path: '/settings/schedule-runs', args: [],                               auth: 'settings.manage' },
   getUnpaidDebtSummary: { method: 'GET',   path: '/reports/unpaid-debts', args: [],                                 auth: 'reports.view' },
 
@@ -263,6 +247,9 @@ export const ACTIONS = {
   duplicateCampaign:    { method: 'POST',   path: '/mail/campaigns/:campaignId/duplicate', args: ['campaignId'], auth: 'mail.campaigns' },
   sendCampaign:         { method: 'POST',   path: '/mail/campaigns/:campaignId/send', args: ['campaignId'],      auth: 'mail.campaigns' },
   retryCampaign:        { method: 'POST',   path: '/mail/campaigns/:campaignId/retry', args: ['campaignId', 'recipientIds'], auth: 'mail.campaigns' },
+  moveCampaignRest:     { method: 'POST',   path: '/mail/campaigns/:campaignId/rest', args: ['campaignId'],      auth: 'mail.campaigns' },
+  scheduleCampaign:     { method: 'POST',   path: '/mail/campaigns/:campaignId/schedule', args: ['campaignId', 'at'], auth: 'mail.campaigns' },
+  unscheduleCampaign:   { method: 'POST',   path: '/mail/campaigns/:campaignId/unschedule', args: ['campaignId'], auth: 'mail.campaigns' },
   // Plan AB part 2: Google Sheets and forms that mail by themselves.
   getGoogleStatus:      { method: 'GET',    path: '/mail/google',      args: [],                                 auth: 'mail.campaigns' },
   checkSheet:           { method: 'POST',   path: '/mail/sheet-check', args: ['url'],                            auth: 'mail.campaigns' },
@@ -279,6 +266,8 @@ export const ACTIONS = {
   updateMailForm:       { method: 'PATCH',  path: '/mail/forms/:formId', args: ['formId', 'data'],             auth: 'mail.campaigns' },
   deleteMailForm:       { method: 'DELETE', path: '/mail/forms/:formId', args: ['formId'],                     auth: 'mail.campaigns' },
   checkMailFormNow:     { method: 'POST',   path: '/mail/forms/:formId/check', args: ['formId'],               auth: 'mail.campaigns' },
+  listMailFormFailures: { method: 'GET',    path: '/mail/forms/:formId/failures', args: ['formId'],            auth: 'mail.campaigns' },
+  retryMailForm:        { method: 'POST',   path: '/mail/forms/:formId/retry', args: ['formId'],               auth: 'mail.campaigns' },
   // Plan Z: publish on the hour, and the working copy kept on the server ('new' or a post id).
   schedulePost:         { method: 'PATCH',  path: '/posts/:postId/schedule', args: ['postId', 'at'],             auth: 'posts.manage' },
   getPostDraft:         { method: 'GET',    path: '/post-drafts/:postKey', args: ['postKey'],                    auth: 'posts.manage' },
@@ -364,6 +353,9 @@ export interface ApiSignatures {
   duplicateCampaign: [[campaignId: number], { id: number }];
   sendCampaign: [[campaignId: number], CampaignSummary];
   retryCampaign: [[campaignId: number, recipientIds?: number[]], CampaignSummary];
+  moveCampaignRest: [[campaignId: number], { id: number; moved: number }];
+  scheduleCampaign: [[campaignId: number, at: string], CampaignSummary];
+  unscheduleCampaign: [[campaignId: number], CampaignSummary];
   getGoogleStatus: [[], GoogleStatus];
   checkSheet: [[url: string], SheetCheck];
   setCampaignRecipientsFromSheet: [[campaignId: number, url: string, emailColumn?: string], RecipientsResult];
@@ -378,6 +370,8 @@ export interface ApiSignatures {
   updateMailForm: [[formId: number, data: MailFormInput], Ok];
   deleteMailForm: [[formId: number], Ok];
   checkMailFormNow: [[formId: number], MailForm];
+  listMailFormFailures: [[formId: number], MailFormFailure[]];
+  retryMailForm: [[formId: number], { retried: number }];
   getPostDraft: [[postKey: string], ServerPostDraft | null];
   savePostDraft: [[postKey: string, data: PostDraftData], { savedAt: string }];
   deletePostDraft: [[postKey: string], Ok];
@@ -400,7 +394,6 @@ export interface ApiSignatures {
   confirmMyPayment: [[billId: number], Ok];
   getMyCreatedBills: [[], MyCreatedBill[]];
 
-  getPendingPaymentsForOwner: [[], PendingPayment[]];
   getPendingCounts: [[], PendingCounts];
   getMyApprovals: [[query: MyApprovalsQuery], MyApprovals];
   reviewPayment: [[billId: number, memberId: string, approve: boolean], Ok];
@@ -457,7 +450,6 @@ export interface ApiSignatures {
   previewHandover: [[plan: HandoverPlan], HandoverPreview];
   startNewGeneration: [[plan: HandoverPlan], HandoverResult];
   setMemberStatus: [[memberId: string, status: MemberStatus, reason: string], Ok];
-  getMemberStanding: [[memberId: string], MemberStanding];
   getMemberProfile: [[memberId: string], MemberProfile];
 
   listRoles: [[], RoleSummary[]];
@@ -470,7 +462,6 @@ export interface ApiSignatures {
   sendPasswordResetLinks: [[memberIds: string[]], PasswordResetRound];
   addMembers: [[rows: NewMemberInput[]], ImportMembersResult];
 
-  getPendingBills: [[], PendingBill[]];
   // mailToSend: the notice was queued for everyone owing (Plan BM); the approver's screen sends it.
   approveBill: [[billId: number], Ok & { mailToSend?: boolean }];
   rejectBill: [[billId: number, reason: string], Ok];
@@ -486,7 +477,6 @@ export interface ApiSignatures {
   uploadBillAttachment: [[billId: number, data: UploadAttachmentInput], BillAttachment];
   getBillAttachment: [[billId: number, attachmentId: number], AttachmentFile];
   deleteBillAttachment: [[billId: number, attachmentId: number], Ok];
-  getReimbursements: [[], Reimbursement[]];
   markReimbursed: [[billId: number], Ok];
   getMemberActivity: [[memberId: string, period: ActivityPeriod], MemberActivity];
   getClubActivity: [[period: ActivityPeriod], ClubActivityRow[]];
@@ -503,7 +493,6 @@ export interface ApiSignatures {
   updateSettings: [[settings: Record<string, unknown>], Ok];
   getLogs: [[filter: LogFilter], LogsResult];
   toggleReminderTrigger: [[enable: boolean], Ok];
-  toggleApprovalReport: [[enable: boolean], Ok];
   getUnpaidDebtSummary: [[], UnpaidDebtSummaryRow[]];
 
   // --- Email configuration ---

@@ -1,4 +1,4 @@
-import { RECIPIENTS_PAGE, friendlyError, type CampaignDetail, type RecipientStatus, type RecipientsResult } from '@hbac/contract';
+import { RECIPIENTS_PAGE, friendlyError, type CampaignDetail, type CampaignSummary, type RecipientStatus, type RecipientsResult } from '@hbac/contract';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardPaste, Eye, FileUp, Loader2, RotateCcw, Search, Sheet, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SelectBox } from '../../components/ui/SelectBox';
@@ -12,41 +12,87 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useSelection } from '../../hooks/use-selection';
 import { allIn, someIn } from '../../lib/selection';
 import { retryable, retryWhy } from './recipient-bulk';
+import { retriedMessage } from './campaign-list';
 import { useCampaignAction, useCampaignRecipients, useGoogleStatus, useSetCampaignRecipients, useSetCampaignRecipientsFromSheet } from '../../services/mail-queries';
 
 type Source = 'paste' | 'csv' | 'sheet';
 
-/** Where a draft's list comes from: pasted, a CSV file, or a Google Sheet. Folds away once a list is loaded. */
-function ListInput({ c, onLoaded, startOpen = false }: { c: CampaignDetail; onLoaded: () => void; startOpen?: boolean }) {
+type ListFrom = { kind: 'text'; text: string } | { kind: 'sheet'; url: string };
+
+/**
+ * Loading a list. It lives above the list's form, which unmounts once a list is loaded (Plan BF),
+ * so what the load said (the rows left out, the other email columns) stays on screen (Plan CA).
+ */
+function useListLoader(id: number, onLoaded: () => void) {
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const setList = useSetCampaignRecipients();
   const fromSheet = useSetCampaignRecipientsFromSheet();
+  // What the list was last loaded from, so another email column can be picked without pasting again.
+  const [last, setLast] = useState<ListFrom | null>(null);
+  const [result, setResult] = useState<RecipientsResult | null>(null);
+  const load = async (from: ListFrom, emailColumn?: string): Promise<boolean> => {
+    try {
+      const r = from.kind === 'text'
+        ? await setList.mutateAsync({ id, text: from.text, emailColumn })
+        : await fromSheet.mutateAsync({ id, url: from.url, emailColumn });
+      setResult(r);
+      setLast(from);
+      onLoaded();
+      toast.success(r.skipped.length ? `Đã nạp ${r.total}, bỏ qua ${r.skipped.length}` : `Đã nạp ${r.total} người nhận`);
+      return true;
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+      return false;
+    }
+  };
+  return { load, last, result, busy: setList.isPending || fromSheet.isPending };
+}
+
+/** What the last load said: the email column, which can still be changed, and the rows left out with why. */
+function ListReport({ c, loader }: { c: CampaignDetail; loader: ReturnType<typeof useListLoader> }) {
+  const { result, last, busy, load } = loader;
+  if (!result && !last) return null;
+  return (
+    <div className="space-y-2" data-testid="list-report">
+      {c.columns.length > 1 && last && (
+        <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          Cột email
+          <select value={c.emailColumn} onChange={(e) => void load(last, e.target.value)} disabled={busy} className={`${ui.fieldBox} w-48 pr-8 text-xs`}>
+            {c.columns.map((col) => <option key={col} value={col}>{col}</option>)}
+          </select>
+        </label>
+      )}
+      {result && result.skipped.length > 0 && (
+        <details open className="text-xs text-amber-700 dark:text-amber-300" data-testid="skipped-rows">
+          <summary className="cursor-pointer font-semibold">Bỏ qua {result.skipped.length} dòng</summary>
+          <ul className="mt-1 max-h-32 space-y-0.5 overflow-y-auto">{result.skipped.map((x) => <li key={x.row}>Dòng {x.row}: {x.reason}</li>)}</ul>
+        </details>
+      )}
+      {/* Kept, since one may be real: said so it can be checked before anything goes out. */}
+      {result?.typos && result.typos.length > 0 && (
+        <details open className="text-xs text-amber-700 dark:text-amber-300" data-testid="typo-rows">
+          <summary className="cursor-pointer font-semibold">{result.typos.length} địa chỉ có thể gõ nhầm (vẫn giữ trong danh sách)</summary>
+          <ul className="mt-1 max-h-32 space-y-0.5 overflow-y-auto">{result.typos.map((x) => <li key={x.row} className="break-all">Dòng {x.row}: {x.email}, có phải {x.suggest}?</li>)}</ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** Where a draft's list comes from: pasted, a CSV file, or a Google Sheet. Folds away once a list is loaded. */
+function ListInput({ c, loader, startOpen = false }: { c: CampaignDetail; loader: ReturnType<typeof useListLoader>; startOpen?: boolean }) {
   const { data: google } = useGoogleStatus();
   const [open, setOpen] = useState(c.total === 0 || startOpen);
   const [source, setSource] = useState<Source>('paste');
   const [listText, setListText] = useState('');
   const [emptyList, setEmptyList] = useState(false);
   const [sheetUrl, setSheetUrl] = useState('');
-  // What the list was last loaded from, so another email column can be picked without pasting again.
-  const [last, setLast] = useState<{ kind: 'text'; text: string } | { kind: 'sheet'; url: string } | null>(null);
-  const [result, setResult] = useState<RecipientsResult | null>(null);
   const csv = useRef<HTMLInputElement>(null);
-  const busy = setList.isPending || fromSheet.isPending;
+  const busy = loader.busy;
 
-  const load = async (from: { kind: 'text'; text: string } | { kind: 'sheet'; url: string }, emailColumn?: string) => {
-    try {
-      const r = from.kind === 'text'
-        ? await setList.mutateAsync({ id: c.id, text: from.text, emailColumn })
-        : await fromSheet.mutateAsync({ id: c.id, url: from.url, emailColumn });
-      setResult(r);
-      setLast(from);
-      setOpen(false);
-      onLoaded();
-      toast.success(`Đã nạp ${r.total} người nhận`);
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
-    }
+  const load = async (from: ListFrom) => {
+    if (await loader.load(from)) setOpen(false);
   };
   const readFile = async (f: File | undefined) => {
     if (!f) return;
@@ -123,20 +169,7 @@ function ListInput({ c, onLoaded, startOpen = false }: { c: CampaignDetail; onLo
         </div>
       )}
 
-      {c.columns.length > 1 && last && (
-        <label className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          Cột email
-          <select value={c.emailColumn} onChange={(e) => void load(last, e.target.value)} disabled={busy} className={`${ui.fieldBox} w-48 pr-8 text-xs`}>
-            {c.columns.map((col) => <option key={col} value={col}>{col}</option>)}
-          </select>
-        </label>
-      )}
-      {result && result.skipped.length > 0 && (
-        <details className="text-xs text-amber-700 dark:text-amber-300">
-          <summary className="cursor-pointer">Bỏ qua {result.skipped.length} dòng</summary>
-          <ul className="mt-1 max-h-32 space-y-0.5 overflow-y-auto">{result.skipped.map((s) => <li key={s.row}>Dòng {s.row}: {s.reason}</li>)}</ul>
-        </details>
-      )}
+      <ListReport c={c} loader={loader} />
     </div>
   );
 }
@@ -229,8 +262,8 @@ function RecipientTable({ c, poll, previewId, onPreview }: { c: CampaignDetail; 
   const retryChosen = async () => {
     const ids = [...selection.selected];
     try {
-      await action.mutateAsync({ id: c.id, action: 'retry', recipientIds: ids });
-      toast.success(`Đã đưa ${ids.length} người vào hàng gửi lại`);
+      const after = await action.mutateAsync({ id: c.id, action: 'retry', recipientIds: ids });
+      toast.success(retriedMessage(after as CampaignSummary, ids.length));
       selection.exit();
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
@@ -318,22 +351,28 @@ function RecipientTable({ c, poll, previewId, onPreview }: { c: CampaignDetail; 
 export function CampaignRecipients({ c, poll, previewId, onPreview, onLoaded, id }: {
   c: CampaignDetail; poll: number | false; previewId: number | null; onPreview: (id: number) => void; onLoaded: () => void; id?: string;
 }) {
-  const [showList, setShowList] = useState(c.status !== 'draft');
+  // The wish to see a draft's list. Once it sends the table is always open: it is where progress is read
+  // (Plan CA: this state only read the status when first mounted, so the table stayed shut after Gửi).
+  const [wantList, setWantList] = useState(false);
   const [replacing, setReplacing] = useState(false);
+  const draft = c.status === 'draft';
+  const showList = wantList || !draft;
+  const loader = useListLoader(c.id, () => { setWantList(false); setReplacing(false); onLoaded(); });
   // A draft with its list loaded is one line, as drawn (Plan BF): how many, which column, and the
-  // two things one may want next.
-  if (c.status === 'draft' && c.total > 0 && !replacing) {
+  // two things one may want next, with what the load left out.
+  if (draft && c.total > 0 && !replacing) {
     const link = '-my-2 py-2 text-sm font-bold text-brand-700 hover:underline dark:text-brand-300';
     return (
       <section id={id} className={`${ui.card} scroll-mt-4 space-y-3 !py-3`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-700 text-white"><Check size={14} aria-hidden /></span>
-          <p className="min-w-0 flex-1 text-sm text-slate-800 dark:text-slate-100" data-testid="recipient-count">
+          <p className="min-w-0 flex-1 basis-48 text-sm text-slate-800 dark:text-slate-100" data-testid="recipient-count">
             <strong>{c.total} người nhận</strong><span className="text-slate-500 dark:text-slate-400">, cột email "{c.emailColumn}"</span>
           </p>
-          <button type="button" onClick={() => setShowList((v) => !v)} aria-expanded={showList} className={link}>{showList ? 'Thu gọn' : 'Xem danh sách'}</button>
-          <button type="button" onClick={() => setReplacing(true)} className={link}>Thay danh sách</button>
+          <button type="button" onClick={() => setWantList((v) => !v)} aria-expanded={showList} className={link}>{showList ? 'Thu gọn' : 'Xem danh sách'}</button>
+          {!c.scheduledAt && <button type="button" onClick={() => setReplacing(true)} className={link}>Thay danh sách</button>}
         </div>
+        <ListReport c={c} loader={loader} />
         {showList && <RecipientTable key="draft" c={c} poll={poll} previewId={previewId} onPreview={onPreview} />}
       </section>
     );
@@ -341,15 +380,15 @@ export function CampaignRecipients({ c, poll, previewId, onPreview, onLoaded, id
   return (
     <section id={id} className={`${ui.card} scroll-mt-4 space-y-3`}>
       <p className={`flex items-center gap-1.5 ${ui.sectionTitle}`}><Users size={13} /> 1. Người nhận</p>
-      {c.status === 'draft' ? <ListInput c={c} startOpen={replacing} onLoaded={() => { setShowList(false); setReplacing(false); onLoaded(); }} /> : (
+      {draft ? <ListInput c={c} startOpen={replacing} loader={loader} /> : (
         <p className="text-sm text-slate-600 dark:text-slate-300" data-testid="recipient-count"><strong>{c.total}</strong> người nhận, cột email <strong>{c.emailColumn}</strong></p>
       )}
-      {c.total > 0 && c.status === 'draft' && (
-        <button type="button" onClick={() => setShowList((v) => !v)} aria-expanded={showList} className="-my-1 inline-flex items-center gap-1 py-1 text-xs font-bold text-brand-700 hover:underline dark:text-brand-300">
+      {c.total > 0 && draft && (
+        <button type="button" onClick={() => setWantList((v) => !v)} aria-expanded={showList} className="-my-1 inline-flex items-center gap-1 py-1 text-xs font-bold text-brand-700 hover:underline dark:text-brand-300">
           {showList ? <ChevronUp size={14} /> : <ChevronDown size={14} />} {showList ? 'Thu gọn danh sách' : `Xem danh sách (${c.total})`}
         </button>
       )}
-      {c.total > 0 && showList && <RecipientTable key={c.status === 'draft' ? 'draft' : 'sent'} c={c} poll={poll} previewId={previewId} onPreview={onPreview} />}
+      {c.total > 0 && showList && <RecipientTable key={draft ? 'draft' : 'sent'} c={c} poll={poll} previewId={previewId} onPreview={onPreview} />}
     </section>
   );
 }

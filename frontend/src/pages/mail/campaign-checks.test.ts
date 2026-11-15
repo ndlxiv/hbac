@@ -22,6 +22,20 @@ describe('campaignChecks', () => {
     expect(canSend(checks)).toBe(true);
     expect(checks.find((c) => c.key === 'budget')?.label).toContain('380 người');
   });
+  it('blocks, first of all, when no mail can go (Plan CA)', () => {
+    const checks = campaignChecks({ ...base, mailProblem: 'Chưa cấu hình địa chỉ gửi' });
+    expect(canSend(checks)).toBe(false);
+    expect(checks[0]).toMatchObject({ key: 'mail', label: 'Chưa cấu hình địa chỉ gửi' });
+    expect(campaignChecks({ ...base, mailProblem: null }).some((c) => c.key === 'mail')).toBe(false);
+  });
+  it('warns of empty cells only for the columns the mail uses, without blocking', () => {
+    const checks = campaignChecks({ ...base, blankCounts: { Tên: 3, Đội: 9 } });
+    expect(canSend(checks)).toBe(true);
+    const blanks = checks.filter((c) => c.key === 'blanks');
+    expect(blanks).toHaveLength(1);
+    expect(blanks[0]!.label).toContain('3 người');
+    expect(blanks[0]!.label).toContain('{{Tên}}');
+  });
   it('has no variable check when the mail uses none', () => {
     expect(campaignChecks({ ...base, used: [] }).some((c) => c.key === 'variables')).toBe(false);
   });

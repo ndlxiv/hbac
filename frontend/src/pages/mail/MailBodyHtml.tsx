@@ -233,7 +233,7 @@ export const HtmlBodyEditor = forwardRef<BodyEditorHandle, {
  */
 export function MailThumb({ body, format }: { body: string; format: MailFormat }) {
   if (format !== 'html') {
-    return <div className="h-28 overflow-hidden rounded-lg bg-white p-2 text-[9px] leading-tight text-slate-500 ring-1 ring-slate-200 dark:bg-navy-900 dark:ring-navy-600" aria-hidden>{body.slice(0, 300)}</div>;
+    return <div className="h-28 overflow-hidden rounded-lg bg-white p-2 text-[9px] leading-tight text-slate-500 ring-1 ring-slate-200 dark:bg-navy-900 dark:text-slate-400 dark:ring-navy-600" aria-hidden>{body.slice(0, 300)}</div>;
   }
   return (
     <div className="relative h-28 w-full overflow-hidden rounded-lg bg-white ring-1 ring-slate-200 dark:ring-navy-600" aria-hidden>

@@ -3,7 +3,7 @@ import { logEvent } from './db/log';
 import { drainBillMails, queueReminder } from './domain/bill-mail';
 import { pushBillChanged } from './live/bill-push';
 import { HOURLY_CRON, MAIL_CRON, jobsDue, remindGapHours, vnHour } from './domain/schedule';
-import { CRON_ROUND, drainQueue, purgeOldRecipients } from './domain/campaigns';
+import { CRON_ROUND, drainQueue, purgeOldRecipients, releaseDueCampaigns } from './domain/campaigns';
 import { checkForms, formComposer } from './domain/mail-forms';
 import { remindTasksDue } from './domain/tasks';
 import { publishDuePosts } from './domain/posts';
@@ -155,7 +155,8 @@ export async function sendApprovalDigest(env: Env): Promise<JobResult> {
 /** Every five minutes: send what is queued (Plan AB). Never throws: the next tick tries again. */
 export async function mailTick(env: Env): Promise<void> {
   try {
-    // New answers to watched forms join the queue first (Plan AB part 2).
+    // Campaigns whose time has come join the queue (Plan CA, part 4), then new answers to watched forms (Plan AB part 2).
+    await releaseDueCampaigns(env);
     await checkForms(env);
     const r = await drainQueue(env, CRON_ROUND, undefined, formComposer(env));
     if (r.sent || r.failed) await logEvent(env.DB, r.failed ? 'WARN' : 'INFO', 'MAIL_QUEUE', `sent=${r.sent} failed=${r.failed}${r.paused ? ' paused' : ''}`);

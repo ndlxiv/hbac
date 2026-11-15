@@ -1,6 +1,6 @@
 import { tableFromRows } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { newAnswerMails, sanitizeForm, fullRead, rowHash, tailRead } from '../src/domain/mail-forms';
+import { badAddressCount, newAnswerMails, sanitizeForm, fullRead, rowHash, tailRead } from '../src/domain/mail-forms';
 
 const SHEET = 'https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz_0123456789/edit#gid=0';
 
@@ -20,10 +20,19 @@ describe('newAnswerMails', () => {
     expect(m.filter((x) => x.kind === 'confirm').map((x) => x.email)).toEqual(['an@x.vn', 'c@x.vn']);
     expect(m.filter((x) => x.kind === 'notify').length).toBe(6);
   });
-  it("stops confirmations at the day's cap, organisers still told", () => {
+  it("holds confirmations past the day's cap for a later day, organisers still told", () => {
     const m = newAnswerMails({ email_column: 'Email', confirm_enabled: 1, notify_emails: 'btc@x.vn', daily_cap: 5 }, rows, 4);
-    expect(m.filter((x) => x.kind === 'confirm').length).toBe(1);
+    expect(m.filter((x) => x.kind === 'confirm' && !x.held).map((x) => x.email)).toEqual(['an@x.vn']);
+    expect(m.filter((x) => x.held).map((x) => x.email)).toEqual(['c@x.vn']);
     expect(m.filter((x) => x.kind === 'notify').length).toBe(3);
+  });
+  it('lets no new confirmation pass those already waiting', () => {
+    const m = newAnswerMails({ email_column: 'Email', confirm_enabled: 1, notify_emails: '', daily_cap: 200 }, rows, 0, 1);
+    expect(m.every((x) => x.held)).toBe(true);
+  });
+  it('counts the answers whose address cannot be used', () => {
+    expect(badAddressCount({ email_column: 'Email', confirm_enabled: 1 }, rows)).toBe(1);
+    expect(badAddressCount({ email_column: 'Email', confirm_enabled: 0 }, rows)).toBe(0);
   });
   it('sends nothing to the respondent when confirmation is off', () => {
     expect(newAnswerMails({ email_column: 'Email', confirm_enabled: 0, notify_emails: '', daily_cap: 200 }, rows, 0)).toEqual([]);

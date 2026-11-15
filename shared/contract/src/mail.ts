@@ -23,6 +23,8 @@ export interface CampaignSummary {
   lastSentAt: string | null;
   templateName: string | null;
   pausedReason?: string;
+  /** When a draft goes out by itself, ISO (Plan CA); absent or null when it does not. */
+  scheduledAt?: string | null;
 }
 
 /** The rolling day's sending budget (MAIL_DAILY_BUDGET), shared by every mail the system sends from the queue. */
@@ -30,6 +32,8 @@ export interface MailBudget {
   sent24h: number;
   budget: number;
   left: number;
+  /** Why no mail can go now (no sending account), for the mail screen; null when it can. Absent on the queue's own reads. */
+  problem?: string | null;
 }
 
 export interface CampaignDetail extends CampaignSummary {
@@ -45,6 +49,10 @@ export interface CampaignDetail extends CampaignSummary {
   /** The template it started from (Plan AZ), to save changes back to; null when none or deleted. */
   templateId: number | null;
   budget: MailBudget;
+  /** Why this campaign cannot go now (Plan CA): blocks Gửi on the screen, and the server refuses too. Null when it can. */
+  mailProblem: string | null;
+  /** Empty cells per column of the list (Plan CA): a variable filled from them leaves a hole in the mail. */
+  blankCounts: Record<string, number>;
 }
 
 export type RecipientStatus = 'held' | 'pending' | 'sent' | 'failed';
@@ -75,6 +83,26 @@ export interface RecipientsQuery {
 
 /** Rows per page of the recipient table. */
 export const RECIPIENTS_PAGE = 50;
+
+/** How far ahead a campaign may be set to go out. */
+export const CAMPAIGN_SCHEDULE_DAYS = 60;
+
+/**
+ * "2026-11-07T14:05" (Vietnam wall clock, from the screen) as the stored "2026-11-07 14:05:00", or why
+ * not: a real time, after now and within CAMPAIGN_SCHEDULE_DAYS. Pure, with `nowStamp` as stored.
+ */
+export function parseCampaignSchedule(input: unknown, nowStamp: string): { at: string } | { problem: string } {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::00)?$/.exec(String(input ?? '').trim());
+  if (!m) return { problem: 'Chọn ngày và giờ gửi.' };
+  const [y, mo, d, h, mi] = m.slice(1).map(Number) as [number, number, number, number, number];
+  const real = new Date(Date.UTC(y, mo - 1, d, h, mi));
+  if (real.getUTCFullYear() !== y || real.getUTCMonth() !== mo - 1 || real.getUTCDate() !== d || real.getUTCHours() !== h || real.getUTCMinutes() !== mi) return { problem: 'Ngày giờ không hợp lệ.' };
+  const at = `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:00`;
+  if (at <= nowStamp) return { problem: 'Giờ gửi phải ở sau bây giờ.' };
+  const now = Date.parse(`${nowStamp.replace(' ', 'T')}Z`);
+  if (real.getTime() - now > CAMPAIGN_SCHEDULE_DAYS * 86_400_000) return { problem: `Chỉ hẹn trong vòng ${CAMPAIGN_SCHEDULE_DAYS} ngày.` };
+  return { at };
+}
 
 /** The column that most likely holds a person's name ("Họ tên", "Tên", "Name"), or ''. */
 export function detectNameColumn(columns: string[], emailColumn = ''): string {
@@ -206,9 +234,13 @@ export interface RecipientsResult {
   emailColumn: string;
   /** Rows dropped: no valid email, or the same email twice. */
   skipped: Array<{ row: number; reason: string }>;
+  /** Addresses kept that look mistyped (gmail.con): said, never dropped, since one may be real. */
+  typos?: Array<{ row: number; email: string; suggest: string }>;
 }
 
 export interface MailPreview {
+  /** Who it is from, as the reader will see it ("HBAC <club@x.vn>"); '' when no account is set. */
+  from: string;
   to: string;
   subject: string;
   html: string;
@@ -222,8 +254,32 @@ export interface MailPreview {
 
 export const MAX_RECIPIENTS = 1000;
 
-const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
-export const isEmailAddress = (s: string): boolean => EMAIL.test(s.trim());
+/** Mails sent right after "Gửi", in the background, and per 5-minute job after that. */
+export const MAIL_FIRST_ROUND = 20;
+export const MAIL_JOB_ROUND = 40;
+
+/** A part before the @, and a domain whose last part has at least two characters. */
+const EMAIL = /^[^\s@<>"]+@[^\s@<>".][^\s@<>"]*\.[^\s@<>".]{2,}$/;
+/** Shared by lists, forms and members. No "..", and no dot at either end of the name (Plan CA: a@gmail..com and c@gmail.com. were accepted). */
+export const isEmailAddress = (s: string): boolean => {
+  const t = s.trim();
+  return EMAIL.test(t) && !t.includes('..') && !t.startsWith('.') && !t.includes('.@');
+};
+
+/** Mistakes people really make in the domains they really use. */
+const DOMAIN_TYPOS: Record<string, string> = {
+  'gmail.con': 'gmail.com', 'gmail.cm': 'gmail.com', 'gmail.co': 'gmail.com', 'gmail.om': 'gmail.com', 'gmail.vn': 'gmail.com',
+  'gmai.com': 'gmail.com', 'gmial.com': 'gmail.com', 'gamil.com': 'gmail.com', 'gnail.com': 'gmail.com', 'gmaill.com': 'gmail.com',
+  'yahoo.con': 'yahoo.com', 'yaho.com': 'yahoo.com', 'hotmail.con': 'hotmail.com', 'hotmai.com': 'hotmail.com', 'outlook.con': 'outlook.com', 'outlok.com': 'outlook.com',
+  'sis.hust.edu.vm': 'sis.hust.edu.vn', 'hust.edu.vm': 'hust.edu.vn',
+};
+
+/** The address it probably meant, or null. */
+export function emailTypo(email: string): string | null {
+  const at = email.lastIndexOf('@');
+  const fixed = at > 0 ? DOMAIN_TYPOS[email.slice(at + 1).toLowerCase()] : undefined;
+  return fixed ? `${email.slice(0, at)}@${fixed}` : null;
+}
 
 /** Splits one line of CSV or TSV, honouring quotes ("a, b" stays one cell). */
 function splitLine(line: string, sep: string): string[] {
@@ -255,7 +311,8 @@ export interface ParsedTable {
  * single "Email" column.
  */
 export function parseTable(text: string): ParsedTable {
-  const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n').filter((l) => l.trim() !== '');
+  // One form of Vietnamese throughout (NFC): a macOS or Excel export writes "ệ" apart, and a column so named never matched {{Họ tên}} (Plan CA).
+  const lines = String(text ?? '').normalize('NFC').replace(/\r\n?/g, '\n').split('\n').filter((l) => l.trim() !== '');
   if (lines.length === 0) return { columns: [], rows: [] };
   if (lines.every((l) => isEmailAddress(l.replace(/[,;\t]+$/, '')))) {
     return { columns: ['Email'], rows: lines.map((l) => ({ Email: l.replace(/[,;\t]+$/, '').trim() })) };
@@ -283,10 +340,11 @@ export function detectEmailColumn(table: ParsedTable): string {
 }
 
 /** Rows with a valid, not yet seen address in `emailColumn`; the others with why. */
-export function cleanRecipients(table: ParsedTable, emailColumn: string): { rows: Array<Record<string, string>>; skipped: Array<{ row: number; reason: string }> } {
+export function cleanRecipients(table: ParsedTable, emailColumn: string): { rows: Array<Record<string, string>>; skipped: Array<{ row: number; reason: string }>; typos: Array<{ row: number; email: string; suggest: string }> } {
   const seen = new Set<string>();
   const rows: Array<Record<string, string>> = [];
   const skipped: Array<{ row: number; reason: string }> = [];
+  const typos: Array<{ row: number; email: string; suggest: string }> = [];
   table.rows.forEach((r, i) => {
     const email = (r[emailColumn] ?? '').trim().toLowerCase();
     // Row numbers as in the sheet: the header is row 1.
@@ -295,19 +353,34 @@ export function cleanRecipients(table: ParsedTable, emailColumn: string): { rows
     else {
       seen.add(email);
       rows.push({ ...r, [emailColumn]: email });
+      const suggest = emailTypo(email);
+      if (suggest) typos.push({ row: i + 2, email, suggest });
     }
   });
-  return { rows, skipped };
+  return { rows, skipped, typos };
+}
+
+/** Empty cells per column, only the columns that have some. */
+export function blankCounts(rows: Array<Record<string, string>>, columns: string[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const c of columns) {
+    const n = rows.filter((r) => !String(r[c] ?? '').trim()).length;
+    if (n > 0) out[c] = n;
+  }
+  return out;
 }
 
 /** The {{Cột}} names a text uses. */
 export function templateVariables(text: string): string[] {
-  return [...new Set([...String(text ?? '').matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)].map((m) => m[1]!))];
+  return [...new Set([...String(text ?? '').matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)].map((m) => m[1]!.normalize('NFC')))];
 }
 
 /** Fills {{Cột}} with the row's values; `escape` for HTML. A variable with no column stays visible. */
 export function fillTemplate(text: string, fields: Record<string, string>, escape: (v: string) => string = (v) => v): string {
-  return String(text ?? '').replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (all, name: string) => (name in fields ? escape(fields[name] ?? '') : all));
+  return String(text ?? '').replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (all, raw: string) => {
+    const name = raw.normalize('NFC');
+    return name in fields ? escape(fields[name] ?? '') : all;
+  });
 }
 
 
@@ -316,14 +389,14 @@ export function tableFromRows(rows: string[][]): ParsedTable {
   const [head = [], ...rest] = rows;
   const seen = new Map<string, number>();
   const columns = head.map((h, i) => {
-    const base = String(h ?? '').trim() || `Cột ${i + 1}`;
+    const base = String(h ?? '').normalize('NFC').trim() || `Cột ${i + 1}`;
     const n = (seen.get(base) ?? 0) + 1;
     seen.set(base, n);
     return n === 1 ? base : `${base} ${n}`;
   });
   return {
     columns,
-    rows: rest.filter((r) => r.some((c) => String(c ?? '').trim() !== '')).map((r) => Object.fromEntries(columns.map((c, i) => [c, String(r[i] ?? '').trim()]))),
+    rows: rest.filter((r) => r.some((c) => String(c ?? '').trim() !== '')).map((r) => Object.fromEntries(columns.map((c, i) => [c, String(r[i] ?? '').normalize('NFC').trim()]))),
   };
 }
 
@@ -348,7 +421,22 @@ export interface MailForm {
   /** Answers seen so far (rows under the header). */
   seen: number;
   sentToday: number;
+  /** Confirmations waiting: past the day's cap, or queued (Plan CA). */
+  waiting: number;
+  /** Mails that failed and can be sent again. */
+  failed: number;
+  /** Answers whose email cell could not be used. */
+  badAddresses: number;
   createdByName: string;
+}
+
+/** One of a form's mails that failed (Plan CA). */
+export interface MailFormFailure {
+  id: number;
+  kind: 'confirm' | 'notify';
+  email: string;
+  error: string;
+  createdAt: string;
 }
 
 export type MailFormInput = Pick<MailForm, 'name' | 'sheetUrl' | 'emailColumn' | 'nameColumn' | 'confirmEnabled' | 'confirmSubject' | 'confirmBody' | 'confirmFormat' | 'notifyEmails' | 'enabled' | 'dailyCap'>;

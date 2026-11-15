@@ -1,5 +1,5 @@
 import { friendlyError, starterMailHtml, type MailForm, type MailFormInput, type MailTemplate, type SheetCheck } from '@hbac/contract';
-import { AlertTriangle, CheckCircle2, Copy, Loader2, Pencil, Plus, RefreshCw, Sheet, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Copy, Loader2, Pencil, Plus, RefreshCw, RotateCcw, Sheet, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MoreMenu } from '../../components/ui/MoreMenu';
@@ -9,7 +9,7 @@ import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAccountDialog } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useCheckSheet, useGoogleStatus, useMailFormAction, useMailForms, useMailTemplates } from '../../services/mail-queries';
+import { useCheckSheet, useGoogleStatus, useMailFormAction, useMailFormFailures, useMailForms, useMailTemplates } from '../../services/mail-queries';
 import { Spinner } from '../../components/ui/Spinner';
 import { useAppData } from '../../services/queries';
 import { HtmlBodyEditor, useHtmlOnly } from './MailBodyHtml';
@@ -190,6 +190,50 @@ function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => v
   );
 }
 
+/** A form's failed mails: who and why, and sending them again (Plan CA). */
+function FormFailures({ form, onClose }: { form: MailForm; onClose: () => void }) {
+  const dialogRef = useModal<HTMLDivElement>(onClose);
+  const toast = useToast();
+  const handleAuthError = useAuthGuard();
+  const { data, isPending } = useMailFormFailures(form.id);
+  const act = useMailFormAction();
+  const retry = async () => {
+    try {
+      const r = await act.mutateAsync({ action: 'retry', id: form.id });
+      toast.success(`Đang gửi lại ${(r as { retried: number }).retried} mail`);
+      onClose();
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+  return (
+    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4" ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Mail lỗi của form ${form.name}`}>
+      <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={onClose} />
+      <div className="modal-in relative flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+          <h3 className="min-w-0 truncate text-base font-bold text-slate-800 dark:text-slate-100">{form.failed} mail lỗi: {form.name}</h3>
+          <button type="button" onClick={onClose} aria-label="Đóng" className={ui.iconButton}><X size={18} /></button>
+        </div>
+        {isPending ? <Spinner /> : (
+          <ul className="min-h-0 flex-1 divide-y divide-slate-100 overflow-y-auto dark:divide-navy-700" data-testid="form-failures">
+            {(data ?? []).map((m) => (
+              <li key={m.id} className="px-5 py-3">
+                <p className="break-all text-sm font-medium text-slate-800 dark:text-slate-100">{m.email} <span className="font-normal text-slate-500 dark:text-slate-400">({m.kind === 'confirm' ? 'mail xác nhận' : 'tin cho ban tổ chức'})</span></p>
+                <p className="mt-0.5 break-words text-xs text-rose-700 dark:text-rose-300">{m.error}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex gap-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700">
+          <button type="button" onClick={() => void retry()} disabled={act.isPending || isPending} className={`${ui.button.primary} flex-1`}>
+            {act.isPending ? <Loader2 size={16} className="animate-spin" /> : <RotateCcw size={16} />} Gửi lại {form.failed} mail
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Forms that mail by themselves (Plan AB part 2). */
 export function FormsPanel() {
   const { data: forms, isPending } = useMailForms();
@@ -199,6 +243,8 @@ export function FormsPanel() {
   const confirm = useConfirm();
   const handleAuthError = useAuthGuard();
   const [editing, setEditing] = useState<MailForm | 'new' | null>(null);
+  const [failuresOf, setFailuresOf] = useState<number | null>(null);
+  const failing = forms?.find((f) => f.id === failuresOf && f.failed > 0);
 
   const run = async (f: MailForm, action: 'check' | 'delete') => {
     if (action === 'delete' && !(await confirm(`Xoá form "${f.name}"? Hệ thống ngừng theo dõi Sheet này.`, { title: 'Xoá form', danger: true, confirmText: 'Xoá' }))) return;
@@ -255,6 +301,13 @@ export function FormsPanel() {
                 ))}
               </dl>
               {f.notifyEmails.length > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">Báo {f.notifyEmails.length} người ban tổ chức khi có người điền.</p>}
+              {f.waiting > 0 && <p className="text-xs text-slate-600 dark:text-slate-300" data-testid="form-waiting">{f.waiting} mail đang chờ gửi. Mail vượt giới hạn ngày sẽ gửi dần vào những ngày sau.</p>}
+              {f.badAddresses > 0 && <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="form-bad">{f.badAddresses} câu trả lời có địa chỉ email không dùng được, không gửi xác nhận được.</p>}
+              {f.failed > 0 && (
+                <button type="button" onClick={() => setFailuresOf(f.id)} className="-my-1 self-start py-1 text-left text-xs font-semibold text-rose-700 hover:underline dark:text-rose-300" data-testid="form-failed">
+                  {f.failed} mail lỗi: xem và gửi lại
+                </button>
+              )}
               {f.lastError && <p className="flex items-center gap-1 text-xs text-rose-600 dark:text-rose-400"><AlertTriangle size={13} className="shrink-0" /> {f.lastError}</p>}
               <button type="button" onClick={() => void run(f, 'check')} disabled={act.isPending} className={`${ui.button.secondarySm} mt-auto w-full`}><RefreshCw size={14} /> Kiểm tra ngay</button>
             </section>
@@ -262,6 +315,7 @@ export function FormsPanel() {
         </div>
       )}
       {editing && <FormDialog form={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
+      {failing && <FormFailures form={failing} onClose={() => setFailuresOf(null)} />}
     </div>
   );
 }

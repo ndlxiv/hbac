@@ -29,11 +29,6 @@ export type ErrorCode = keyof typeof ERROR_MESSAGES;
 
 const CODES = Object.keys(ERROR_MESSAGES) as ErrorCode[];
 
-/** Codes that mean the session is gone — the UI logs out rather than just toasting. */
-export const SESSION_ENDED_CODES: readonly ErrorCode[] = [
-  'AUTH_EXPIRED', 'AUTH_INVALID', 'ACCOUNT_INACTIVE',
-];
-
 export function errorCodeOf(e: unknown): ErrorCode | null {
   const message = String((e as Error | undefined)?.message ?? e ?? '');
   return CODES.find((code) => message.includes(code)) ?? null;
@@ -44,11 +39,6 @@ export function friendlyError(e: unknown): string {
   const code = errorCodeOf(e);
   if (code) return ERROR_MESSAGES[code];
   return String((e as Error | undefined)?.message ?? e ?? '').replace(/^Error:\s*/, '');
-}
-
-export function isSessionEnded(e: unknown): boolean {
-  const code = errorCodeOf(e);
-  return code !== null && SESSION_ENDED_CODES.includes(code);
 }
 
 export const isEmail = (s: unknown): boolean =>

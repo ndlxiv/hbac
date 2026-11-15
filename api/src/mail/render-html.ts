@@ -109,7 +109,7 @@ const parser = () => unified().use(rehypeParse, { fragment: false });
 export function compileHtmlBody(html: string, base: string): CompiledBody & { removed: string[] } {
   const names: string[] = [];
   const marked = String(html ?? '').replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (_all, name: string) => {
-    names.push(name);
+    names.push(name.normalize('NFC'));
     return `HBACVAR${names.length - 1}X`;
   });
   const before = census(parser().parse(marked) as unknown as Node);

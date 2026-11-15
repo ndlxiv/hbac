@@ -1,10 +1,9 @@
 import type { ActivityPeriod, RoleHistoryEntry } from '@hbac/contract';
 import { Camera, History, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { paths } from '../../routes/paths';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Avatar } from '../../components/ui/Avatar';
-import { GenChip, RoleChips, StatusBadge } from '../../components/ui/MemberBadges';
+import { StatusBadge } from '../../components/ui/MemberBadges';
 import { useAuth } from '../../contexts/auth';
 import { useAvatarOf, useMemberProfile, useAppData } from '../../services/queries';
 import { AvatarEditor } from '../settings/AvatarEditor';
@@ -28,7 +27,6 @@ const ACTION_DOT: Record<RoleHistoryEntry['action'], string> = {
 
 export function MemberProfilePage() {
   const { memberId } = useParams();
-  const navigate = useNavigate();
   const { member: me, can } = useAuth();
   const { data: p, isPending, isError } = useMemberProfile(memberId);
   const isMe = me?.memberId === memberId;
@@ -52,7 +50,7 @@ export function MemberProfilePage() {
     // As drawn (Plan BF): a table's width, the person in a card with a large picture, then the two
     // tabs and the period on one row.
     <div className={`${ui.page.manage} space-y-4`}>
-      <div className="flex items-center gap-5 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+      <div className="flex items-center gap-5 rounded-2xl border border-slate-100 bg-white p-5 dark:border-navy-700 dark:bg-navy-800">
         {/* Your own picture is changed from here too; nobody else's (decided 29/09/2026). */}
         {isMe ? (
           <button
@@ -122,7 +120,7 @@ export function MemberProfilePage() {
         <>
         {/* What is already here comes first; what is read after it (notes, attendance) follows, so its
             arrival never pushes the page down (CLS 0.15, 17/10/2026). */}
-        <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm dark:border-navy-700 dark:bg-navy-800">
+        <div className="rounded-2xl border border-slate-100 bg-white p-5 dark:border-navy-700 dark:bg-navy-800">
           <h3 className="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
             <History size={16} className="text-brand-700 dark:text-brand-400" /> Vai trò qua các gen
           </h3>

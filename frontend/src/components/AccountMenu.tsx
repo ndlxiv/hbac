@@ -93,7 +93,8 @@ export function AccountMenu() {
         className="flex h-10 items-center gap-2 rounded-full p-0.5 pr-0.5 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 lg:pr-2 dark:hover:bg-navy-800 dark:focus-visible:ring-brand-400"
         data-testid="account-menu"
       >
-        <Avatar name={me.fullName} url={me.avatarUrl} className="h-9 w-9 text-sm" />
+        {/* Only a picture here, whose initial is not part of the button's name (WCAG 2.5.3). */}
+        <span aria-hidden className="contents"><Avatar name={me.fullName} url={me.avatarUrl} className="h-9 w-9 text-sm" /></span>
         <span className="hidden max-w-[10rem] truncate text-sm font-semibold text-slate-700 lg:block dark:text-slate-200">{me.fullName}</span>
         <ChevronDown size={15} className="hidden text-slate-500 lg:block dark:text-slate-400" aria-hidden />
       </button>

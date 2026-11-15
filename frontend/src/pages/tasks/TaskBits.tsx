@@ -8,13 +8,6 @@ import { dueLabel, shortDate, type DueState } from './task-board';
 
 /** Small pieces shared by the board, the card and the task dialog. Full class strings: Tailwind cannot see built ones. */
 
-export const STATUS_DOT: Record<TaskStatus, string> = {
-  todo: 'bg-slate-400',
-  doing: 'bg-brand-500',
-  review: 'bg-amber-500',
-  done: 'bg-emerald-500',
-};
-
 export const STATUS_PILL: Record<TaskStatus, string> = {
   todo: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300',
   doing: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
@@ -26,7 +19,7 @@ const LINK_LOOK: Record<TaskLinkKind, { icon: LucideIcon; label: string; tint: s
   sheet: { icon: FileSpreadsheet, label: 'Sheet', tint: 'text-emerald-700 dark:text-emerald-400' },
   doc: { icon: FileText, label: 'Doc', tint: 'text-brand-700 dark:text-brand-400' },
   slides: { icon: Presentation, label: 'Slides', tint: 'text-amber-700 dark:text-amber-400' },
-  form: { icon: ClipboardList, label: 'Form', tint: 'text-violet-600 dark:text-violet-400' },
+  form: { icon: ClipboardList, label: 'Form', tint: 'text-teal-700 dark:text-teal-400' },
   drive: { icon: FolderOpen, label: 'Drive', tint: 'text-slate-600 dark:text-slate-300' },
   link: { icon: Link2, label: 'Link', tint: 'text-slate-500 dark:text-slate-400' },
 };

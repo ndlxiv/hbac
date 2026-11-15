@@ -1,18 +1,27 @@
 name: CI
 
+# Every pull request, and every deploy (deploy.yml calls this first). Pushes to other branches
+# are checked through their pull request.
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - run: npm ci
@@ -20,6 +29,7 @@ jobs:
       - name: Build the contract
         run: npm run build -w @hbac/contract
 
+      # Unused locals, imports and parameters fail here too (tsconfig.base.json).
       - name: Typecheck
         run: npx tsc -b
 
@@ -29,7 +39,44 @@ jobs:
       - name: Build the frontend
         run: npm run build -w @hbac/frontend
 
+      - name: Bundle budget
+        run: npm run budget
+
       # The migration tool is the one irreversible step of an import, so its
       # parsing and reconciliation are exercised on every change.
       - name: Migration tool
         run: node --test tools/migrate.test.mjs
+
+  # The whole app on the runner: the real Worker, D1 and KV under wrangler dev, no mail account.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Typecheck the tests
+        run: npx tsc -p e2e
+
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+        working-directory: e2e
+
+      - name: End to end
+        run: npm run e2e
+
+      - name: Keep what failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: e2e/test-results
+          retention-days: 7

@@ -47,5 +47,3 @@ export function useSelection<K extends Key>(within?: RefObject<HTMLElement | nul
 
   return { active, selected, count: selected.size, has: (key: K) => selected.has(key), enter, exit, clear, toggle, toggleEvery, replace, keepOnly };
 }
-
-export type Selection<K extends Key> = ReturnType<typeof useSelection<K>>;

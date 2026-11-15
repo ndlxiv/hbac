@@ -1,4 +1,4 @@
-import type { MailTestResult, Member } from '@hbac/contract';
+import { vnStamp, type MailTestResult, type Member } from '@hbac/contract';
 import { explainMailError } from '../domain/settings';
 import { getConfigValue } from '../db/config';
 import { resolveMailConfig } from '../db/mail-config';
@@ -49,6 +49,31 @@ export function routeMail(env: Pick<Env, 'ENVIRONMENT' | 'MAIL_REDIRECT_TO'>, me
   return message;
 }
 
+/**
+ * What the local 'log' provider answers for the addresses the end-to-end tests use: `fail+…@` an
+ * ordinary refusal, `quota+…@` the account's limit. Only ever asked from the development branch in
+ * openMailSession, so an address written like this means nothing on staging or production.
+ */
+export function simulatedAnswer(to: string): SendOutcome | null {
+  if (/^fail\+/i.test(to)) return { ok: false, provider: 'log', error: '550 Địa chỉ không tồn tại (giả lập)', quotaExceeded: false };
+  if (/^quota\+/i.test(to)) return { ok: false, provider: 'log', error: '550 5.4.5 Daily user sending limit exceeded (giả lập)', quotaExceeded: true };
+  return null;
+}
+
+/** Mails in memory before they are written down, so a run cut short loses few from the count. */
+const COUNT_EVERY = 10;
+
+/** Adds to this hour's count of mails sent (the rolling day's budget reads it). Never fails a send. */
+async function countSent(env: Env, n: number): Promise<void> {
+  if (n <= 0) return;
+  try {
+    await env.DB.prepare('INSERT INTO mail_sent_hours (hour, n) VALUES (?, ?) ON CONFLICT(hour) DO UPDATE SET n = n + excluded.n')
+      .bind(`${vnStamp().slice(0, 13)}:00:00`, n).run();
+  } catch (e) {
+    console.warn('mail count failed:', e);
+  }
+}
+
 /** Several mails over one provider: configuration read once, one SMTP connection (Plan AD). */
 export interface MailSession {
   send(message: MailMessage): Promise<SendOutcome>;
@@ -63,6 +88,14 @@ export interface MailSession {
 export async function openMailSession(env: Env): Promise<MailSession> {
   const providerName = await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp');
   let ready: Promise<{ provider: MailProvider; fromName: string } | { error: string }> | null = null;
+  let uncounted = 0;
+  const counted = async () => {
+    uncounted += 1;
+    if (uncounted >= COUNT_EVERY) {
+      await countSent(env, uncounted);
+      uncounted = 0;
+    }
+  };
   const setup = () =>
     (ready ??= (async () => {
       try {
@@ -81,7 +114,10 @@ export async function openMailSession(env: Env): Promise<MailSession> {
       // Local development only: MAIL_PROVIDER = 'log' writes the mail to the log instead of sending it, so
       // the queue and its screens can be tried without a mail account. Ignored everywhere else.
       if (env.ENVIRONMENT === 'development' && providerName === 'log') {
+        const simulated = simulatedAnswer(original.to);
+        if (simulated) return simulated;
         await logEvent(env.DB, 'INFO', 'MAIL_LOG', `${original.to}: ${original.subject}`);
+        await counted();
         return { ok: true, provider: 'log' };
       }
       const message = routeMail(env, original);
@@ -94,6 +130,7 @@ export async function openMailSession(env: Env): Promise<MailSession> {
       if ('error' in s) return { ok: false, provider: providerName, error: s.error, quotaExceeded: false };
       try {
         await s.provider.send({ ...message, fromName: message.fromName ?? s.fromName });
+        await counted();
         return { ok: true, provider: s.provider.name };
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e);
@@ -110,6 +147,8 @@ export async function openMailSession(env: Env): Promise<MailSession> {
       }
     },
     async close() {
+      await countSent(env, uncounted);
+      uncounted = 0;
       if (!ready) return;
       const s = await ready;
       if ('provider' in s) await s.provider.close?.().catch(() => undefined);
@@ -144,6 +183,17 @@ export async function mailProblem(env: Env): Promise<string | null> {
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return msg.startsWith('Missing SMTP configuration') ? 'Chưa cấu hình đủ email gửi đi (Cài đặt → Email).' : msg;
+  }
+}
+
+/** Who mail comes from, as a reader sees it, for the screens; '' when no account is set. */
+export async function mailSender(env: Env): Promise<string> {
+  try {
+    const cfg = await resolveMailConfig(env);
+    if (!cfg.fromAddress) return '';
+    return cfg.fromName ? `${cfg.fromName} <${cfg.fromAddress}>` : cfg.fromAddress;
+  } catch {
+    return '';
   }
 }
 

@@ -28,7 +28,8 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 153 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 167 actions, domain types, error codes
+e2e/               Playwright against the real Worker, D1 and KV, no mail account
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
 .claude/rules/     rules per kind of change (not auto-loaded)
@@ -58,6 +59,7 @@ npm run build            # contract, then frontend
 npm run typecheck        # tsc -b across every workspace
 npm run test             # all workspaces
 node --test tools/migrate.test.mjs   # the migration tool
+npm run build && npm run e2e         # end to end; E2E_CHANNEL=chrome uses the installed browser
 npm run deploy           # build + wrangler deploy
 npm run deploy:staging   # the same, to staging.hbac.io.vn
 npm run staging:refresh  # copy production's data into staging
@@ -67,7 +69,8 @@ npm run db:migrate:remote
 npx wrangler d1 execute hbac --local --command "SELECT ..."
 ```
 
-There is no linter configured yet.
+There is no linter configured yet. TypeScript refuses unused locals, imports and parameters
+(`noUnusedLocals`, `noUnusedParameters` in `tsconfig.base.json`, Plan CB), so dead code fails the build.
 
 ## Implementation Plan Discipline
 
@@ -83,6 +86,17 @@ file is fine.
 3. This file             general orientation
 4. The code              what is, which may be what decisions.md is overriding
 ```
+
+## Working here (Plan CB, 16/11/2026)
+
+- **Branches:** `staging` is what https://staging.hbac.io.vn runs, `main` what https://hbac.io.vn runs. Feature
+  branch → PR into `staging` → tried there → PR `staging` → `main`. `.github/workflows/deploy.yml` migrates and
+  deploys on each push to either, and refuses `main` unless it holds exactly what `staging` holds. GitHub Actions
+  has never started on this repo (an account problem, `.claude/rules/deploy.md`): until fixed, deploy by hand.
+- **New people:** `CONTRIBUTING.md`.
+- **UI work:** `.claude/skills/modern-web-guidance` (Google Chrome's guidance, Apache-2.0) is in the repo: search it
+  before building a dialog, a form, a table or a performance fix (`npx modern-web-guidance search "<2-5 words>"`).
+- **Dead code fails the typecheck** (`noUnusedLocals`, `noUnusedParameters`).
 
 ## Rules — read the relevant one before touching that area
 
@@ -484,6 +498,15 @@ Alumni are never in it.
   Meetings get their own attendance rate in the statistics.
 - Members see their own attendance on their profile page, not a separate page.
 
+### Documents, read and written (Plan CB)
+
+A document's Markdown is parsed once per body (`DocMarkdown` is memoised; its outline follows the reader through an
+IntersectionObserver, never a scroll handler measuring every heading). The editor (`/docs/new`, `/docs/:slug/edit`)
+shows the preview beside what is written from lg (`useDeferredValue`, so typing stays quick) and as a tab on a phone,
+grows with the text (`field-sizing: content`), keeps Lưu in a bar pinned at the bottom, asks before work not saved is
+lost (`hooks/use-leave-guard.ts`: closing the tab, and moving in the app through react-router's `useBlocker`), and has
+Xoá in its ⋯ menu.
+
 ### Projects and tasks (Kanban)
 
 `/tasks`: projects, each with a board of four columns (Cần làm, Đang làm, Chờ
@@ -652,8 +675,8 @@ pointer through (only the logo and the footer link catch it). It loads after the
 paint in its own chunk (`lazyOptional`), is never started below lg, runs while the tab is shown,
 and is a still picture under reduced motion. It has no stop button (decided 27/10/2026, as on the
 home page). On a phone the same school, its calm
-version, swims across the navy band behind the top of the form's card. The files
-`frontend/public/motion/login-loop.*` and `tools/motion/` are no longer used by the screen.
+version, swims across the navy band behind the top of the form's card. (The 3D loop's video and
+its renderer were deleted with the other dead code in Plan CB.)
 The form's sizes are `ui.auth`; an error sits under the title with
 the field it concerns outlined; Cloudflare's box is shown whole and centred, never clipped.
 
@@ -921,6 +944,25 @@ keeps a campaign's content as one.
 - Locally, `MAIL_PROVIDER = 'log'` writes mail to the log instead of sending
   it; the code honours that only when `ENVIRONMENT` is `development`.
 
+**The queue tells the truth (Plan CA, 06/11/2026).** A campaign's badge is read from its counts (`campaignBadge`:
+Gửi lỗi, Xong, N lỗi), and nobody left to send to means it is done, however it got there (`settleCampaigns`, also
+on the 5-minute job). "Gửi lại" touches only the failed: on a campaign a person paused they wait with the held until
+Gửi tiếp. No sending account: the screen blocks and the server refuses (`mailProblem`). A list's rows left out, its
+likely typos (`emailTypo`, kept) and its empty cells (`blank_counts`, advice on the variables a mail uses) stay on
+screen. Vietnamese written apart (NFD) matches. A run stops taking mails after `RUN_MS` so that what went is marked and
+the rest is handed back before the platform cuts it off.
+
+- **The budget is counted where every mail passes** (`openMailSession`, table `mail_sent_hours`, written every 10
+  mails and on close): bill mail, codes and tests are in it, deleting a campaign gives nothing back. Only the queue
+  stops at it; bill mail and codes never do.
+- **Sửa nội dung cho người chưa nhận** (`moveCampaignRest`): from a paused campaign, those not yet mailed move to a new
+  draft in one batch and it ends, so nobody can get both. Nhân bản says it includes those who already had it.
+- **Hẹn giờ gửi** (`scheduleCampaign`, `unscheduleCampaign`, `mail_campaigns.scheduled_at`, as scheduled articles): a
+  draft with a time, locked against edits so what was checked is what goes (`mustBeDraft`); the first thing `mailTick`
+  does is `releaseDueCampaigns`, so it goes up to about 5 minutes late. Gửi ngay takes the time off; a copy does not
+  carry it. No sending account when its time comes: it pauses with why and tells its creator (`CAMPAIGN_NOT_STARTED`).
+- **No unsubscribe link** (decided 06/11/2026): `docs/decisions.md`.
+
 ### Google Sheets and forms that mail by themselves (Plan AB, part 2)
 
 A campaign's list can come from a Google Sheet, and **Form tự động** watches a
@@ -930,6 +972,9 @@ the email column, within `daily_cap`) and/or a note to the organisers, queued
 like any mail (`kind` confirm / notify). Answers already there when a form is
 added, or when its Sheet changes, are never mailed.
 
+- Confirmations past `daily_cap` wait as `held` and go on later days, oldest first (`released_at`, Plan CA; they used to
+  be lost). The card shows what waits, answers whose address could not be used (`bad_addresses`), and failed mail to see
+  and send again (`listMailFormFailures`, `retryMailForm`).
 - The system reads Sheets as a **service account** (`lib/google.ts`): a JWT
   signed RS256 with WebCrypto is exchanged for a token, kept in KV for 50
   minutes. The key is set on the web, **Cài đặt → Google** (`settings.manage`,
@@ -1156,6 +1201,7 @@ skip this address and continue.
 | `api` (Vitest) | PBKDF2 and token round-trips, forgery and expiry; split arithmetic; quota detection; contract invariants |
 | `frontend` (Vitest) | Pure logic: CSV export (formula-injection defusing), log filtering |
 | `tools` (node:test) | The migration tool: CSV edge cases, SQL escaping, and every refusal path |
+| `e2e` (Playwright) | The real Worker, D1 and KV from an empty database, no mail account (`MAIL_PROVIDER = 'log'`; `fail+…@` and `quota+…@` answer as a refusal and a limit, in development only): the mail queue, its screens, a form against a stand-in for Google (`server.mjs`), and every screen and main dialog at 390 and 1280 px, light and dark (axe, overflow, CSP). CI runs it |
 
 The split-arithmetic property test is the one to keep: it asserts the parts
 always sum back to the total, which is the bug the old `Math.floor` version had.
