@@ -236,7 +236,7 @@ export function BillReceipts({ billId, attachments, canAttach, bare = false }: {
 
   return (
     <div data-testid="bill-receipts">
-      {!bare && <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Minh chứng ({attachments.length})</p>}
+      {!bare && <p className="mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">Minh chứng ({attachments.length})</p>}
       <div className="flex flex-wrap gap-2">
         {attachments.map((a) => (
           <ReceiptTile key={a.id} billId={billId} a={a} canRemove={canAttach} />

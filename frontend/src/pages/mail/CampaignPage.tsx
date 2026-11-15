@@ -85,7 +85,7 @@ function Preview({ id, recipientId, onPick }: { id: number; recipientId: number 
           items={[{ key: 'desktop', label: 'Máy tính' }, { key: 'phone', label: 'Điện thoại' }]} />
       </div>
       {data ? (
-        <div className={`overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-opacity dark:border-navy-700 dark:bg-navy-800 ${isFetching ? 'opacity-70' : ''}`}>
+        <div className={`overflow-hidden rounded-2xl border border-slate-100 bg-white transition-opacity dark:border-navy-700 dark:bg-navy-800 ${isFetching ? 'opacity-70' : ''}`}>
           <div className="border-b border-slate-100 px-4 py-3 text-sm dark:border-navy-700">
             {data.from && <p className="min-w-0 break-all"><span className="text-slate-500 dark:text-slate-400">Từ:</span> {data.from}</p>}
             <p className="min-w-0 break-all"><span className="text-slate-500 dark:text-slate-400">Tới:</span> {data.to || '(chưa có người nhận)'}</p>

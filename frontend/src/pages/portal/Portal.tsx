@@ -1,6 +1,6 @@
 import { friendlyError } from '@hbac/contract';
 import type { DebtItem } from '@hbac/contract';
-import { CheckCircle, ChevronRight, Clock, GraduationCap, Landmark, Loader2, Plus, QrCode, X } from 'lucide-react';
+import { CheckCircle, ChevronRight, Clock, Copy, GraduationCap, Landmark, Loader2, Plus, QrCode, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import type { MutableRefObject } from 'react';
@@ -145,15 +145,15 @@ export function Portal() {
   const owedPeople = new Set(owed.map((x) => x.memberId)).size;
   const overdue = (debts?.debts ?? []).filter((d) => d.daysOverdue > overdueThreshold);
   const overdueText = overdue.length === 1 ? `, 1 khoản quá hạn ${overdue[0]!.daysOverdue} ngày` : overdue.length > 1 ? `, ${overdue.length} khoản quá hạn` : '';
-  const rate = activity.data?.attendance.rate;
-  const rateText = rate === null || rate === undefined ? '–' : `${Math.round(rate * 100)}%`;
+  const rate = activity.data?.attendance?.rate;
+  const rateText = rate === null || rate === undefined ? null : `${Math.round(rate * 100)}%`;
 
   // The navy band, as drawn (Plan BF): what you owe; what others owe you and your attendance this
   // gen, divided; Tạo bill. On a phone the two figures sit under a line and the button is the bar's.
   const hero = (
     <section aria-label="Tóm tắt" className="flex flex-col gap-3 rounded-2xl bg-navy-900 p-5 text-white md:flex-row md:items-center md:justify-between md:gap-6 md:px-6">
       <div className="min-w-0">
-        <p className="text-xs font-bold uppercase tracking-wider text-brand-200">Bạn cần trả</p>
+        <p className="text-xs font-semibold text-brand-200">Bạn cần trả</p>
         <p className="mt-1 text-[30px] font-extrabold leading-[38px] tabular-nums md:text-[32px] md:leading-10">{formatCurrency(total)}</p>
         <p className="mt-0.5 text-xs text-slate-300 md:text-sm">{debts?.debts.length ?? 0} khoản{overdueText}</p>
       </div>
@@ -165,7 +165,7 @@ export function Portal() {
         <span aria-hidden className="hidden h-10 w-px bg-white/15 md:block" />
         <div className="text-right md:text-left">
           <p className="text-xs text-slate-300">Tỷ lệ điểm danh</p>
-          <p className="font-bold tabular-nums md:text-xl">{activity.isPending ? '…' : rateText}</p>
+          <p className="font-bold tabular-nums md:text-xl">{activity.isPending ? '…' : rateText ?? <span className="text-sm font-normal text-slate-300">Chưa có buổi nào</span>}</p>
         </div>
         {!isAlumni && (
           <Link to={paths.create} className="hidden min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-navy-900 transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-300 md:inline-flex dark:bg-brand-700 dark:text-white dark:hover:bg-brand-800">
@@ -317,7 +317,7 @@ export function Portal() {
               <div style={paged.minHeight ? { minHeight: paged.minHeight + 37 } : undefined}>
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
+                  <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
                     <th scope="col" className="px-4 py-2.5">Khoản</th>
                     <th scope="col" className="px-4 py-2.5">Trạng thái</th>
                     <th scope="col" className="px-4 py-2.5 text-right">Số tiền</th>

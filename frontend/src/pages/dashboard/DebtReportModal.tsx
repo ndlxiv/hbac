@@ -1,5 +1,5 @@
 import type { UnpaidDebtSummaryRow } from '@hbac/contract';
-import { FileText, Inbox, PartyPopper, Save, X } from 'lucide-react';
+import { FileText, Save, X } from 'lucide-react';
 import { downloadDebtCsv } from './debt-csv';
 
 interface Props {
@@ -36,13 +36,10 @@ export function DebtReportModal({ rows, onClose, onDownloaded }: Props) {
         {/* No top padding, so the sticky header sits flush and rows cannot peek above it. */}
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-3">
           {rows.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-12 text-slate-500 dark:text-slate-400">
-              <PartyPopper size={32} strokeWidth={1.5} aria-hidden />
-              <p className="text-sm">Không có khoản cần thanh toán nào</p>
-            </div>
+            <p className="py-6 text-sm text-slate-500 dark:text-slate-400">Không có khoản cần thanh toán nào</p>
           ) : (
             <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 z-10 bg-white text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 shadow-[0_1px_0_0_rgb(241,245,249)] dark:bg-navy-800 dark:shadow-[0_1px_0_0_rgb(30,41,59)]">
+              <thead className="sticky top-0 z-10 bg-white text-xs font-medium text-slate-500 dark:text-slate-400 shadow-[0_1px_0_0_rgb(241,245,249)] dark:bg-navy-800 dark:shadow-[0_1px_0_0_rgb(30,41,59)]">
                 <tr>
                   <th className="py-2.5 font-semibold">Thành viên</th>
                   <th className="py-2.5 text-right font-semibold">Tổng chưa thanh toán</th>

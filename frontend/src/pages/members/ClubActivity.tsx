@@ -182,15 +182,15 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
         </div>
         <div className="hidden overflow-x-auto sm:block" style={paged.minHeight ? { minHeight: paged.minHeight + 37 } : undefined}>
           <table className="w-full min-w-[640px] text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
+            <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs font-medium text-slate-500 dark:border-navy-700 dark:bg-navy-900 dark:text-slate-400">
               <tr>
                 {COLUMNS.map((c) => (
-                  <th key={c.label} scope="col" aria-sort={c.key && sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined} className={`whitespace-nowrap px-4 py-2.5 font-bold ${c.right ? 'text-right' : ''}`}>
+                  <th key={c.label} scope="col" aria-sort={c.key && sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined} className={`whitespace-nowrap px-4 py-2.5 font-medium ${c.right ? 'text-right' : ''}`}>
                     {c.key === null ? c.label : (
                     <button
                       type="button"
                       onClick={() => setSort((s) => ({ key: c.key!, desc: s.key === c.key ? !s.desc : c.key !== 'name' }))}
-                      className={`inline-flex items-center gap-1 uppercase tracking-wider hover:text-slate-700 dark:hover:text-slate-200 ${sort.key === c.key ? 'text-slate-700 dark:text-slate-200' : ''}`}
+                      className={`inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200 ${sort.key === c.key ? 'text-slate-700 dark:text-slate-200' : ''}`}
                     >
                       {c.label}
                       {sort.key === c.key && (sort.desc ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
@@ -215,10 +215,11 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
                   <td className="px-4 py-2.5" title={`${r.attendance.present + r.attendance.late}/${r.attendance.invited}`}>
                     {/* The rate with its bar (as drawn): green from 80%. */}
                     <span className="flex items-center gap-2.5">
-                      <span aria-hidden className="hidden h-2 w-28 overflow-hidden rounded-full bg-slate-100 lg:block dark:bg-navy-700">
+                      {/* No track while there is nothing to fill it; the space stays so the figures keep their column. */}
+                      <span aria-hidden className={`hidden h-2 w-28 overflow-hidden rounded-full lg:block ${r.attendance.rate !== null ? 'bg-slate-100 dark:bg-navy-700' : ''}`}>
                         {r.attendance.rate !== null && <span className={`block h-full rounded-full ${r.attendance.rate >= 0.8 ? 'bg-emerald-500' : 'bg-brand-600'}`} style={{ width: `${Math.round(r.attendance.rate * 100)}%` }} />}
                       </span>
-                      <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">{pct(r.attendance.rate)}</span>
+                      <span className={r.attendance.rate !== null ? 'text-sm font-semibold text-slate-800 dark:text-slate-100' : 'text-sm text-slate-500 dark:text-slate-400'}>{pct(r.attendance.rate)}</span>
                     </span>
                   </td>
                   <td className="px-4 py-2.5 text-slate-700 dark:text-slate-200">{r.tasks.done}/{r.tasks.assigned}</td>

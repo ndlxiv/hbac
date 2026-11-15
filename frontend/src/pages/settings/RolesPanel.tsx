@@ -216,7 +216,7 @@ function RoleEditor({ role, mine, onClose }: { role: RoleSummary | null; mine: r
             )}
             {permissionGroups().map((g) => (
               <fieldset key={g.group} className="space-y-1.5">
-                <legend className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{g.group}</legend>
+                <legend className="mb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">{g.group}</legend>
                 {g.permissions.map((p) => {
                   const lacking = !mine.includes(p);
                   return (

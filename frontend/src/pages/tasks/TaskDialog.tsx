@@ -183,7 +183,7 @@ const session = (): Storage | null => {
   }
 };
 
-const SECTION = 'mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400';
+const SECTION = 'mb-2 text-xs font-semibold text-slate-500 dark:text-slate-400';
 
 /** One task: details, links, the moves this member may make, and the timeline with a comment box. */
 export function TaskDialog({ id, onClose }: { id: number; onClose: () => void }) {

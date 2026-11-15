@@ -260,7 +260,7 @@ function RunDialog({ run, onClose }: { run: Run; onClose: () => void }) {
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={run.title} aria-busy={run.running} className="modal-in relative w-full max-w-md space-y-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl" data-testid="bulk-run">
         <p className="font-bold text-slate-800 dark:text-slate-100">{run.title}</p>
         <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700">
-          <div className="h-full rounded-full bg-brand-500 transition-all" style={{ width: `${run.total ? (run.done / run.total) * 100 : 100}%` }} />
+          <div className="h-full rounded-full bg-brand-500 transition-[width]" style={{ width: `${run.total ? (run.done / run.total) * 100 : 100}%` }} />
         </div>
         <p className="text-sm text-slate-600 dark:text-slate-300" aria-live="polite">
           {run.running ? `Đang làm ${run.done}/${run.total}…` : `Xong: ${ok}/${run.total} thành công${run.failures.length ? `, ${run.failures.length} không được` : ''}.`}

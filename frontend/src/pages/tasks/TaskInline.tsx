@@ -373,7 +373,7 @@ export function LinksField({ task, editable, patch, saving }: { task: Task; edit
   if (!editable && task.links.length === 0) return null;
   return (
     <section>
-      <h3 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+      <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
         Link {saving === 'links' && <Saving />}
       </h3>
       {task.links.length > 0 && (

@@ -42,7 +42,7 @@ export function GenerationsPage() {
       {current && (
         <div className="flex flex-col gap-4 rounded-2xl bg-navy-900 p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider text-brand-200">Gen hiện tại</p>
+            <p className="text-xs font-semibold text-brand-200">Gen hiện tại</p>
             <p className="text-[28px] font-extrabold leading-9" data-testid="current-gen">{current.name}</p>
             <p className="text-sm text-slate-300">
               {current.term ? `${current.term}, ` : ''}từ {dayVN(current.startedAt)}, {current.memberCount} người gia nhập
@@ -57,7 +57,7 @@ export function GenerationsPage() {
         </div>
       )}
 
-      <section aria-labelledby="gens-title" className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm dark:border-navy-700 dark:bg-navy-800">
+      <section aria-labelledby="gens-title" className="overflow-hidden rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800">
         <h2 id="gens-title" className="border-b border-slate-100 px-5 py-4 text-sm font-bold text-slate-800 dark:border-navy-700 dark:text-slate-100">Các gen</h2>
         <div className="divide-y divide-slate-100 px-5 dark:divide-navy-700/60">
           {gens?.map((g) =>

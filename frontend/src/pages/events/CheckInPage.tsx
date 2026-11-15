@@ -32,7 +32,7 @@ export function CheckInPage() {
 
   return (
     <div className="mx-auto flex max-w-md flex-col items-center py-6 text-center sm:py-12">
-      <div className="w-full space-y-5 rounded-3xl border border-slate-100 bg-white p-6 shadow-sm sm:p-8 dark:border-navy-700 dark:bg-navy-800" data-testid="checkin-card">
+      <div className="w-full space-y-5 rounded-3xl border border-slate-100 bg-white p-6 sm:p-8 dark:border-navy-700 dark:bg-navy-800" data-testid="checkin-card">
         {result ? (
           <>
             {/* As drawn (Plan BF): a tick in a green circle, what and when, whether late, then home. */}
