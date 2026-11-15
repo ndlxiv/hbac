@@ -1,9 +1,6 @@
 import { friendlyError, isEmail, type ImportMembersResult, type Member } from '@hbac/contract';
-import {
-  ArrowDown, ArrowUp, CheckCircle, ChevronLeft, ChevronRight, FileText, GraduationCap, KeyRound, Loader2, MoreHorizontal, Search, SlidersHorizontal, Tag, Upload, User, UserPlus,
-  XCircle,
-} from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, CheckCircle, FileText, GraduationCap, KeyRound, Loader2, MoreHorizontal, Search, SlidersHorizontal, Tag, Upload, User, UserPlus, XCircle } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
 import { Avatar } from '../../components/ui/Avatar';

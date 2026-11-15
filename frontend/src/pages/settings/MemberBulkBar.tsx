@@ -1,5 +1,5 @@
 import { friendlyError, type Member } from '@hbac/contract';
-import { CheckCircle, GraduationCap, Loader2, Lock, Mail, ShieldCheck, Tag, Tags, UserMinus, Users } from 'lucide-react';
+import { CheckCircle, GraduationCap, Loader2, Lock, Mail, ShieldCheck, Tags, UserMinus, Users } from 'lucide-react';
 import { useState } from 'react';
 import type { MoreMenuItem } from '../../components/ui/MoreMenu';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';

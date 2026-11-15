@@ -1,6 +1,6 @@
 import { friendlyError, PROJECT_KIND_LABEL, PROJECT_ROLE_LABEL, type Project, type ProjectKind, type ProjectRole } from '@hbac/contract';
 import { Archive, Loader2, Search, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';

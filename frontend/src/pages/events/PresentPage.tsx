@@ -4,7 +4,7 @@ import { eventWhen } from './events-list';
 import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { vnClock, wallTime } from '../../lib/format';
+import { vnClock } from '../../lib/format';
 import { useAvatarOf, useEvent, usePresentEvent } from '../../services/queries';
 import { Avatar } from '../../components/ui/Avatar';
 import { POLL_MS, applyLive, mergeSnapshot, parseLive, reconnectDelay } from './present-live';

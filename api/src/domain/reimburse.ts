@@ -1,13 +1,11 @@
-import type { AttachmentFile, BillAttachment, BillTag, Me, Ok, Reimbursement, UploadAttachmentInput } from '@hbac/contract';
+import type { AttachmentFile, BillAttachment, BillTag, Me, Ok, UploadAttachmentInput } from '@hbac/contract';
 import { vnIso } from '@hbac/contract';
-import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import { activeHoldersOf } from '../db/notification-delivery';
 import type { BillRow } from '../db/types';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { cleanFilename, decodeUpload, sniffImage } from '../lib/image';
-import { transferContent, vietQrUrl } from '../lib/qr';
 import { deliver } from './inbox';
 import { can } from './rbac';
 
@@ -183,38 +181,6 @@ export function ownReimbursementProblem(me: Me, bill: Pick<BillRow, 'kind' | 'cr
   if (bill.created_by !== id && bill.paid_by_member_id !== id) return null;
   if (me.roles.some((r) => r.isSystem)) return null;
   return 'Khoản hoàn ứng của chính bạn cần người khác có quyền duyệt xử lý.';
-}
-
-export async function getReimbursements(env: Env): Promise<Reimbursement[]> {
-  const club = await getConfigValue(env.DB, 'CLUB_NAME', 'HBAC');
-  const { results } = await env.DB.prepare(
-    `SELECT b.id, b.description, b.total_amount, b.bill_date, b.paid_by_member_id, m.full_name,
-            m.bank_code, m.bank_number, m.bank_owner, ${TAG_COLUMNS},
-            (SELECT COUNT(*) FROM bill_attachments a WHERE a.bill_id = b.id) AS attachment_count
-     FROM bills b JOIN members m ON m.id = b.paid_by_member_id ${TAG_JOINS}
-     WHERE b.kind = 'reimburse' AND b.status = 'OPEN'
-     ORDER BY b.bill_date, b.id`,
-  ).all<TagRow & {
-    id: number; description: string; total_amount: number; bill_date: string; paid_by_member_id: number; full_name: string;
-    bank_code: string | null; bank_number: string | null; bank_owner: string | null; attachment_count: number;
-  }>();
-  return results.map((r) => {
-    const content = transferContent(club, r.id, r.full_name);
-    const bank = { bankCode: r.bank_code ?? '', bankNumber: r.bank_number ?? '', bankOwner: r.bank_owner ?? '' };
-    return {
-      billId: r.id,
-      description: r.description,
-      amount: r.total_amount,
-      date: r.bill_date,
-      requesterId: String(r.paid_by_member_id),
-      requesterName: r.full_name,
-      ...bank,
-      qrUrl: vietQrUrl(bank, r.total_amount, content),
-      transferContent: content,
-      tag: toTag(r),
-      attachmentCount: r.attachment_count,
-    };
-  });
 }
 
 export async function markReimbursed(env: Env, me: Me, billId: number): Promise<Ok> {

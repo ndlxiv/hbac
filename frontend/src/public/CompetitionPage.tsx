@@ -56,7 +56,7 @@ export function CompetitionPage() {
     prizes: (tone) => <Prizes c={c} tone={tone} />,
     partners: (tone) => <Partners c={c} tone={tone} />,
     judges: (tone) => <Judges c={c} tone={tone} />,
-    finalists: (tone) => <Finalists c={c} tone={tone} phase={phase} />,
+    finalists: (tone) => <Finalists c={c} tone={tone} />,
     faq: (tone) => <FaqContact c={c} tone={tone} />,
     recap: (tone) => (
       <Section id="recap" tone={tone} className="md:!pb-16 md:!pt-16">

@@ -4,7 +4,6 @@ import { logEvent } from '../db/log';
 import { getMemberById, listMembers, toMember } from '../db/members';
 import { otherActiveAdministrators } from '../db/roles';
 import { listTeams } from '../db/teams';
-import type { MemberRow } from '../db/types';
 import type { Env } from '../env';
 import { can } from './rbac';
 import { assertMayManageMember } from './roles';

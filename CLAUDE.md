@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 172 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 167 actions, domain types, error codes
 e2e/               Playwright against the real Worker, D1 and KV, no mail account
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
@@ -69,7 +69,8 @@ npm run db:migrate:remote
 npx wrangler d1 execute hbac --local --command "SELECT ..."
 ```
 
-There is no linter configured yet.
+There is no linter configured yet. TypeScript refuses unused locals, imports and parameters
+(`noUnusedLocals`, `noUnusedParameters` in `tsconfig.base.json`, Plan CB), so dead code fails the build.
 
 ## Implementation Plan Discipline
 
@@ -654,8 +655,8 @@ pointer through (only the logo and the footer link catch it). It loads after the
 paint in its own chunk (`lazyOptional`), is never started below lg, runs while the tab is shown,
 and is a still picture under reduced motion. It has no stop button (decided 27/10/2026, as on the
 home page). On a phone the same school, its calm
-version, swims across the navy band behind the top of the form's card. The files
-`frontend/public/motion/login-loop.*` and `tools/motion/` are no longer used by the screen.
+version, swims across the navy band behind the top of the form's card. (The 3D loop's video and
+its renderer were deleted with the other dead code in Plan CB.)
 The form's sizes are `ui.auth`; an error sits under the title with
 the field it concerns outlined; Cloudflare's box is shown whole and centred, never clipped.
 

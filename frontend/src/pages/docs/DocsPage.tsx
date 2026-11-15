@@ -1,5 +1,5 @@
 import { DOC_CATEGORIES, DOC_CATEGORY_LABEL, type DocCategory } from '@hbac/contract';
-import { BookMarked, BookOpen, ChevronRight, ClipboardList, FileText, Info, Loader2, Lock, Pin, Plus, Scale, Search, X, type LucideIcon } from 'lucide-react';
+import { BookOpen, ChevronRight, ClipboardList, FileText, Info, Loader2, Lock, Pin, Plus, Scale, Search, X, type LucideIcon } from 'lucide-react';
 import { updatedAgo } from './doc-time';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -7,8 +7,6 @@ import { AppliedFilter, FilterButton } from '../../components/ui/PhoneFilter';
 import * as ui from '../../components/ui/styles';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { useAuth } from '../../contexts/auth';
-import { useDocumentTitle } from '../../hooks/use-document-title';
-import { timeAgo } from '../../lib/time-ago';
 import { useDocs } from '../../services/queries';
 import { countByCategory, filterDocs } from './doc-outline';
 import { Spinner } from '../../components/ui/Spinner';

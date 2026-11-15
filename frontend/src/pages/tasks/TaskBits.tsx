@@ -8,13 +8,6 @@ import { dueLabel, shortDate, type DueState } from './task-board';
 
 /** Small pieces shared by the board, the card and the task dialog. Full class strings: Tailwind cannot see built ones. */
 
-export const STATUS_DOT: Record<TaskStatus, string> = {
-  todo: 'bg-slate-400',
-  doing: 'bg-brand-500',
-  review: 'bg-amber-500',
-  done: 'bg-emerald-500',
-};
-
 export const STATUS_PILL: Record<TaskStatus, string> = {
   todo: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300',
   doing: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',

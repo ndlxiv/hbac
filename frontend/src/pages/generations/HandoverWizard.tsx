@@ -1,9 +1,7 @@
 import {
   friendlyError, parseMemberList, vnNowString, type HandoverPreview, type HandoverResult, type RoleSummary,
 } from '@hbac/contract';
-import {
-  AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, GitBranch, Loader2, LogOut, Plus, ShieldCheck, Trash2, UserPlus, X, ChevronLeft, ChevronRight,
-} from 'lucide-react';
+import { AlertTriangle, CheckCircle2, GitBranch, Loader2, LogOut, Plus, ShieldCheck, Trash2, UserPlus, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useConfirm } from '../../contexts/confirm';

@@ -1,5 +1,5 @@
 import { canCreateTask, canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
-import { Archive, ArchiveRestore, Eye, Filter, History, Link2, Loader2, MessageSquare, Paperclip, Plus, Search, Users, X, SquareKanban, List } from 'lucide-react';
+import { Archive, ArchiveRestore, Eye, Filter, History, Loader2, MessageSquare, Paperclip, Plus, Search, Users, SquareKanban, List } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/auth';

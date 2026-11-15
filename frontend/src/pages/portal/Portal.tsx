@@ -1,7 +1,7 @@
 import { friendlyError } from '@hbac/contract';
 import type { DebtItem } from '@hbac/contract';
-import { CheckCircle, ChevronRight, Clock, Copy, GraduationCap, Landmark, Loader2, Plus, QrCode, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronRight, GraduationCap, Landmark, Loader2, Plus, QrCode, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import type { MutableRefObject } from 'react';
 import { paths } from '../../routes/paths';
@@ -34,7 +34,7 @@ export function Portal() {
   const toast = useToast();
   const confirm = useConfirm();
 
-  const { data: debts, isPending: loading, refetch } = useMyDebts();
+  const { data: debts, isPending: loading } = useMyDebts();
   const { data: appData } = useAppData();
   const settings = appData?.settings ?? null;
   const confirmPayment = useConfirmPayment();
@@ -59,10 +59,6 @@ export function Portal() {
   const rawThreshold = Number(settings?.configs?.find((c) => c.key === 'REMINDER_DAYS_THRESHOLD')?.value);
   const overdueThreshold = Number.isFinite(rawThreshold) ? rawThreshold : 3;
 
-  const overdueCount = useMemo(
-    () => (debts?.debts ?? []).filter((d) => d.daysOverdue > overdueThreshold).length,
-    [debts, overdueThreshold],
-  );
 
   /**
    * Deep link (?bill=<id>) from an email or a notification: once debts load,
@@ -196,7 +192,7 @@ export function Portal() {
     return <span className={chip.warn}>Chưa trả</span>;
   };
 
-  const actions = (item: (typeof listItems)[number], phone = false) => {
+  const actions = (item: (typeof listItems)[number]) => {
     if (view === 'history') return null;
     if (item.pending) return <span className="text-xs text-slate-500 dark:text-slate-400">Chờ người ứng xác nhận</span>;
     const busy = confirmingId === item.billId;
@@ -293,7 +289,7 @@ export function Portal() {
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 {stateChip(item)}
-                {actions(item, true)}
+                {actions(item)}
               </div>
             </article>
             </div>

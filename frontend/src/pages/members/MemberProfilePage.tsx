@@ -1,10 +1,9 @@
 import type { ActivityPeriod, RoleHistoryEntry } from '@hbac/contract';
 import { Camera, History, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { paths } from '../../routes/paths';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Avatar } from '../../components/ui/Avatar';
-import { GenChip, RoleChips, StatusBadge } from '../../components/ui/MemberBadges';
+import { StatusBadge } from '../../components/ui/MemberBadges';
 import { useAuth } from '../../contexts/auth';
 import { useAvatarOf, useMemberProfile, useAppData } from '../../services/queries';
 import { AvatarEditor } from '../settings/AvatarEditor';
@@ -28,7 +27,6 @@ const ACTION_DOT: Record<RoleHistoryEntry['action'], string> = {
 
 export function MemberProfilePage() {
   const { memberId } = useParams();
-  const navigate = useNavigate();
   const { member: me, can } = useAuth();
   const { data: p, isPending, isError } = useMemberProfile(memberId);
   const isMe = me?.memberId === memberId;

@@ -195,5 +195,5 @@ Just enough, never decorative. Helpers in `frontend/src/public/components/motion
 - Fade-in on scroll (`data-reveal`) is for a few static groups only
   (activities, HBAAC highlights and prizes, the About image). Never on lists
   that change with navigation, like the news pages: those must appear at once.
-- Text effects keep the real text in the DOM (`Typewriter` hides letters, it
-  does not duplicate them), so headings stay correct for SEO and screen readers.
+- A text effect keeps the real text in the DOM (hide letters, never duplicate
+  them), so headings stay correct for SEO and screen readers.

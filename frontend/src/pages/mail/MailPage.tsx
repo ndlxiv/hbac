@@ -1,10 +1,9 @@
 import { friendlyError, starterMailHtml, type CampaignStatus, type CampaignSummary, type MailFormat } from '@hbac/contract';
 import { useAuth } from '../../contexts/auth';
-import { Check, CircleAlert, Copy, ExternalLink, FilePlus2, Info, LayoutTemplate, Loader2, Mail, Pause, Pencil, Play, Plus, RotateCcw, Search, Send, X } from 'lucide-react';
+import { Check, CircleAlert, Copy, ExternalLink, FilePlus2, Info, LayoutTemplate, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
-import { dayVN } from '../../lib/format';
 import { Tabs } from '../../components/ui/Tabs';
 import { useConfirm } from '../../contexts/confirm';
 import { campaignBadge, campaignLine, filterCampaigns, isScheduled, leftToSend, retriedMessage, statusCounts, type CampaignFilter, type CampaignTone } from './campaign-list';
