@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật: 19/11/2026. File này nói **hiện tại đang ở đâu** và **việc gì tiếp theo**.
+Cập nhật: 20/11/2026. File này nói **hiện tại đang ở đâu** và **việc gì tiếp theo**.
 Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các quyết định nằm ở
 [docs/decisions.md](docs/decisions.md).
 
@@ -9,16 +9,33 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | | |
 |---|---|
 | Site | https://hbac.io.vn (địa chỉ workers.dev tắt từ 28/09/2026; bật lại `workers_dev` nếu tên miền gặp sự cố) |
-| Repo | github.com/ndlxiv/hbac (private), `main` khớp production từ 05/11/2026 |
+| Repo | github.com/ndlxiv/hbac (private), `main` khớp production và `staging` từ 20/11/2026 (`be3c236`, cùng cây với `staging` `1a3c35f`) |
 | Worker | `hbac` |
-| D1 | `hbac`, id `034adf7d-3b4d-4fc7-8c27-3167fcce6a86` (APAC), migration tới `0043` |
+| D1 | `hbac`, id `034adf7d-3b4d-4fc7-8c27-3167fcce6a86` (APAC), migration tới `0046` |
 | KV | `CACHE`, id `f55b12e2bb5c4d93a40c42aa1ea41321` |
 | R2 | `hbac-media` (ảnh bài viết) |
 | Cron | `0 * * * *` mỗi giờ; mỗi tác vụ chạy theo giờ đặt ở Thông báo → Tự động (giờ VN). Nhắc hạn task bật 09:00; nhắc nợ và báo chờ duyệt đang tắt |
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
-| Staging | https://staging.hbac.io.vn, Worker `hbac-staging`, D1 `hbac-staging` (74 thành viên chép từ prod ngày 29/09/2026, cùng một mật khẩu thử do anh đặt; không có bill), R2 `hbac-media-staging`, KV riêng. Cùng code, mọi mail về `MAIL_REDIRECT_TO` (đặt 28/09/2026 là hộp thư của tài khoản #1; còn thiếu mật khẩu SMTP ở Cài đặt → Email trên staging). Secret: `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `MAIL_REDIRECT_TO` |
+| Staging | https://staging.hbac.io.vn, Worker `hbac-staging`, D1 `hbac-staging` (bản sao production, có tài khoản thử `t-admin`, `t-member`, `t-other` @hbac.test, khoá sẵn, mở bằng SQL khi cần thử), R2 `hbac-media-staging`, KV riêng. Cùng code, mọi mail về `MAIL_REDIRECT_TO` (đặt 28/09/2026 là hộp thư của tài khoản #1); SMTP Gmail đã chạy thật trên staging 19 và 20/11/2026. Secret: `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `MAIL_REDIRECT_TO` |
 
-**Mới xong: Plan CC** (nhánh `refactor/modules-cc` từ `staging`, PR chờ anh duyệt, chưa lên staging, không
+**Lên production 20/11/2026** (anh duyệt "merge, deploy staging, test, deploy prod"): Plan CB, CC, CE, CD, BU, version
+`405e3f8f`, cùng code với staging (`a73c8e7e`, commit `1a3c35f`). Migration 0044 (hàng đợi mail), 0045 (`member_gens`, điền dữ
+liệu cũ: 107 người, 206 dòng), 0046 (`admin_guard`), chỉ thêm bảng và cột. Trước khi chạy: sao lưu
+`D:/Repo/hbac-backups/prod-backup-20261120.sql` (ngoài repo, có dữ liệu cá nhân), mốc Time Travel
+`000040fc-00000000-00005128-a65da217cf2d598f494500fb1995fb23`; sau khi chạy số dòng members 107, bills 22, splits 467 khớp bản sao,
+2 quản trị viên hợp lệ. Gồm: đăng xuất khi phiên hết hạn nơi khác; Cá nhân gom theo người ứng, một QR và một "Đã chuyển" mỗi người,
+ngày hạn rõ; Thu/Chi có "Tôi cần trả"; Gửi mail 5 bước mỗi bước một màn; Tài liệu viết trước, thông tin và quyền sau; nhãn mọi gen
+đã ở (`Gen [5] [6]`); luôn còn quản trị viên đăng nhập được; ESLint, Thành viên tách file, `<dialog>`, xoá hẳn thành viên. Kiểm:
+API 877 test, frontend 551, e2e 63 (có trình duyệt); trên staging 16/16 nhóm (mọi màn quản trị 2 cỡ, sáng và tối, axe; một khoản đi hết
+luồng giữa 3 người, màn người khác tự cập nhật sau 0,03 đến 1,7 giây; Gửi mail gửi thật qua Gmail; tốc độ F5 1,2 đến 2,2 giây trên điện
+thoại 4G); trên production không đăng nhập: trang công khai 200 ở 2 cỡ, không lỗi, `/portal` về đăng nhập. PR đã đóng hoặc merge:
+#3, #8, #9, #10, #11, #13 (BU vào qua #18), #16, #17, #18, #19. Quay lại bản trước: version cũ của Worker `hbac` trong dashboard,
+và Time Travel nếu cần dữ liệu.
+
+**Còn lại (Plan BO):** AR (siết hoá đơn), BE (chuẩn hoá từ ngữ), U phần 1 đến 3 (dữ liệu BI), LIVE (đẩy trực tiếp cho Ban, tài liệu,
+sự kiện). Chờ anh: secret Cloudflare và billing GitHub Actions (CI chưa chạy được), GitHub Pro nếu muốn luật bảo vệ nhánh.
+
+**Trước đó: Plan CC** (nhánh `refactor/modules-cc` từ `staging`, PR chờ anh duyệt, chưa lên staging, không
 migration): ESLint (`npm run lint`, trong CI), Cài đặt → Thành viên tách file và form báo lỗi đúng lúc, hộp thoại dùng
 `<dialog>` của trình duyệt (hộp xác nhận và 9 hộp thoại, còn lại chuyển dần), thanh công cụ Markdown chung cho bài viết
 và tài liệu, **xoá hẳn thành viên** (chỉ quản trị viên, chỉ người chưa có lịch sử). Kiểm ở local: mọi test và 49 e2e.
