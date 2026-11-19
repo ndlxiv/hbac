@@ -321,8 +321,18 @@ export interface BillLiveMessage {
   what: 'money' | 'mail';
 }
 
-/** Everything the member's live channel carries (Plan AM): board changes (current members only), their own notifications, bill changes. */
-export type AppLiveMessage = TaskLiveMessage | LiveNotification | BillLiveMessage;
+/** What a "read again" push names (Plan LIVE): a part of the app whose open screens read again. */
+export const LIVE_TOPICS = ['members', 'events', 'docs', 'announcements', 'mail', 'posts', 'site', 'settings', 'analytics'] as const;
+export type LiveTopic = (typeof LIVE_TOPICS)[number];
+
+/** Something others read moved (Plan LIVE): only the topics travel, never the data. */
+export interface StaleLiveMessage {
+  kind: 'stale';
+  topics: LiveTopic[];
+}
+
+/** Everything the member's live channel carries (Plan AM): board changes (current members only), their own notifications, bill changes, "read again". */
+export type AppLiveMessage = TaskLiveMessage | LiveNotification | BillLiveMessage | StaleLiveMessage;
 /**
  * A status change. `from` is the column the caller saw the card in: if the
  * task has moved since, the change is refused instead of applied to a state

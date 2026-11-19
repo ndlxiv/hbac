@@ -1,3 +1,5 @@
+import { liveEffectOf } from './live/effects';
+import { pushStale } from './live/stale-push';
 import { serveExport } from './domain/analytics';
 import { ACTIONS, ACTION_NAMES, AVATAR_PATH_PREFIX, MEDIA_PATH_PREFIX, legacyPath, pathParams, type ActionName, type HttpMethod, type Me } from '@hbac/contract';
 import { Hono, type Context } from 'hono';
@@ -154,6 +156,9 @@ for (const name of ACTION_NAMES) {
       const billId = billOfWrite(name, args, result);
       if (billId) deferOn(c, pushBillChanged(env, billId, MAIL_ONLY_WRITES.has(name) ? 'mail' : 'money'));
     }
+    // Everything else others read: the screens showing it read again (Plan LIVE, effects.ts lists every write).
+    const effect = spec.method !== 'GET' ? liveEffectOf(name) : undefined;
+    if (effect && 'topics' in effect) deferOn(c, pushStale(env, effect.topics));
     return c.json({ success: true, data: result ?? null });
   };
 

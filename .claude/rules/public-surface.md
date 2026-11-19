@@ -87,6 +87,11 @@ invariant in this codebase.
     `<` escaped. Nothing else goes in it; a draft adds nothing (it stays a 404). Which list a URL
     shows is one shared rule (`postsFilterFor` in the contract), so server and page agree.
 
+12. **The export tables are not public** (Plan U, 20/11/2026): `/api/export/<table>.csv` is hand-registered and
+    answers only an export key whose holder still holds `analytics.manage`; it is never cached at the edge, its R2 keys
+    (`export/…`) match neither `MEDIA_KEY_PATTERN` nor `AVATAR_KEY_PATTERN`, and no column carries an email, phone,
+    bank detail or password. `api/test/export.test.ts` holds all of it.
+
 ## The tests that enforce it
 
 `api/test/contract.test.ts`, suite `public endpoints`:

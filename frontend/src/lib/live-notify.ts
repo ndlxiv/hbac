@@ -1,4 +1,4 @@
-import type { AppLiveMessage, BillLiveMessage, LiveNotification } from '@hbac/contract';
+import { LIVE_TOPICS, type AppLiveMessage, type BillLiveMessage, type LiveNotification, type LiveTopic, type StaleLiveMessage } from '@hbac/contract';
 import { parseTaskLive } from './task-changes';
 
 /**
@@ -13,6 +13,12 @@ export function parseAppLive(data: unknown): AppLiveMessage | null {
   if (typeof data !== 'string') return null;
   try {
     const m = JSON.parse(data) as Partial<LiveNotification> | Partial<BillLiveMessage>;
+    if ((m as { kind?: unknown })?.kind === 'stale') {
+      const topics = (m as Partial<StaleLiveMessage>).topics;
+      if (!Array.isArray(topics)) return null;
+      const known = topics.filter((x): x is LiveTopic => (LIVE_TOPICS as readonly string[]).includes(x as string));
+      return known.length ? { kind: 'stale', topics: [...new Set(known)] } : null;
+    }
     if (m?.kind === 'bill') {
       const b = m as Partial<BillLiveMessage>;
       if (!Number.isInteger(b.billId) || Number(b.billId) <= 0 || (b.what !== 'money' && b.what !== 'mail')) return null;
@@ -79,6 +85,30 @@ export const MONEY_KEYS: readonly StaleKey[] = [
   { key: ['activity'] },
   { key: ['members', 'standing'] },
 ];
+
+/**
+ * What each "read again" topic covers on screen (Plan LIVE). Only queries being shown are fetched again; the rest
+ * are marked old and read when next opened.
+ */
+export const TOPIC_KEYS: Record<LiveTopic, readonly StaleKey[]> = {
+  members: [{ key: ['app-data'] }, { key: ['roles'] }, { key: ['generations'] }, { key: ['members'] }],
+  events: [{ key: ['events'] }, { key: ['me', 'upcoming'] }, { key: ['me', 'attendance'] }, { key: ['activity'] }],
+  docs: [{ key: ['docs'] }],
+  announcements: [{ key: ['announcements'] }],
+  mail: [{ key: ['mail'] }],
+  posts: [{ key: ['posts'] }, { key: ['media'] }],
+  site: [{ key: ['site-content'] }, { key: ['media'] }],
+  settings: [{ key: ['settings'] }, { key: ['banks'] }, { key: ['app-data'] }],
+  analytics: [{ key: ['analytics'] }],
+};
+
+export function topicStale(m: StaleLiveMessage): StaleKey[] {
+  const seen = new Set<string>();
+  return m.topics.flatMap((t) => TOPIC_KEYS[t]).filter((k) => {
+    const id = JSON.stringify(k.key);
+    return seen.has(id) ? false : (seen.add(id), true);
+  });
+}
 
 /** What a bill signal makes stale: its detail always; the money lists unless only its mail moved. */
 export function billStale(m: BillLiveMessage): StaleKey[] {

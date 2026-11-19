@@ -1,6 +1,6 @@
 # Implementation Plans
 
-> 20/11/2026: production và staging chạy cùng code (`1a3c35f`, Plan CB, CC, CE, CD, BU), migration tới 0046 ở cả hai. Mọi plan ghi "lên staging" bên dưới đều đã lên production. Còn mở: Plan BO (AR, BE, U phần 1 đến 3, LIVE).
+> 20/11/2026: production và staging chạy cùng code (`1a3c35f`, Plan CB, CC, CE, CD, BU), migration tới 0046 ở cả hai. Mọi plan ghi "lên staging" bên dưới đều đã lên production. Plan BO: AR và BE đã lên staging; U phần 1 đến 3 và LIVE ĐÃ LÀM 20/11/2026 (nhánh `feat/u-bi`, migration 0048).
 
 - **Plan BU:** Luôn có ít nhất 1 quản trị viên đăng nhập được: một định nghĩa, chốt chặn trong chính lô ghi (yêu cầu 27/10/2026, ĐÃ LÀM, đưa vào 20/11/2026, migration 0046; chi tiết ở mục "Plan BU" ngay dưới)
 - **Plan CE:** UI/UX theo người dùng: biết mình nợ gì, Gửi mail và Tài liệu theo từng bước, lỗi phiên hết hạn, đo tốc độ staging (yêu cầu 19/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 20/11/2026; chi tiết ở mục "Plan CE" ngay dưới)
@@ -13,7 +13,7 @@
 - **Plan BX:** Phân trang gọn lại: thanh tự ẩn khi chỉ có một trang, điện thoại chỉ còn `‹ 2/6 ›`, bỏ phân trang ở Duyệt, Tài liệu, Điểm danh, Thông báo đã gửi (yêu cầu 04/11/2026, ĐÃ DUYỆT 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BX" ngay dưới)
 - **Plan BM:** Mail báo bill mới không còn phụ thuộc vào tab của người tạo, và màn Cá nhân, Duyệt tự đọc lại khoản tiền khi điện thoại thức dậy (lỗi báo 24/10/2026 ở bill #18, ĐÃ DUYỆT 24/10 kèm: gửi đủ đúng mọi người, bấm gửi là đóng hộp và hiện tiến trình, bill hiện kết quả gửi, mọi thao tác trên bill đồng bộ tức thì không cần F5; nhánh `fix/bill-notice`; ĐÃ LÀM, lên production 24/10/2026)
 - **Plan BN:** Chọn nhiều kiểu Claude (quản lý đoạn chat): bấm Chọn, tick từng dòng, thanh thao tác hiện khi đã chọn (yêu cầu 24/10/2026, mở rộng 27/10/2026: thay nút "Xác nhận cả N phần" và áp cho mọi danh sách có thao tác nhiều dòng; ĐÃ LÀM theo Plan BW, lên production; chi tiết ở mục "Plan BN" ngay dưới)
-- **Plan BO:** Kế hoạch tổng thể hoàn thiện hệ thống, một plan duy nhất (yêu cầu 27/10/2026): ĐÓNG Plan P, Plan AU mục 4–5, Plan F; DUYỆT VÀ LÀM Plan AR, Plan BE, Plan U phần 1–3, lần lượt AR, BE, U (CHỜ DUYỆT; chi tiết ở mục "Plan BO" ngay dưới)
+- **Plan BO:** Kế hoạch tổng thể hoàn thiện hệ thống, một plan duy nhất (yêu cầu 27/10/2026): ĐÓNG Plan P, Plan AU mục 4–5, Plan F; DUYỆT VÀ LÀM Plan AR, Plan BE, Plan U phần 1–3, lần lượt AR, BE, U (ĐÃ LÀM CẢ BỐN, kể cả LIVE, 20/11/2026; chi tiết ở mục "Plan BO" ngay dưới)
 - **Plan BP:** Màn đăng nhập bơi đúng đàn cá của trang chủ thay cho video 3D (yêu cầu 27/10/2026, ĐÃ LÀM, không có nút dừng, nhánh `fix/login-school`, chồng lên `feat/bill-draft`)
 - **Plan BQ:** Thử làm nước và vẽ chuyển động bằng three.js trên màn đăng nhập, kể cả mô hình cá heo Quaternius CC0 (yêu cầu 27/10/2026, ĐÃ THỬ, KHÔNG DÙNG: người dùng chốt cá canvas của Plan BP và bỏ nút dừng; nhánh `feat/login-water-3d` và `feat/login-dolphin-model` không merge)
 - **Plan BR:** Ba việc nhỏ anh giao 27/10/2026, ĐÃ LÀM, nhánh `fix/small-copy-nav`: nút "Về trang chủ" trên mọi trang công khai đi từ trang chủ (tin tức, bài viết, tuyển thành viên, HBAAC), nhãn "Tỷ lệ điểm danh" ở Cá nhân, ba tab Hộp thư, Gửi thông báo, Tự động cùng độ rộng
@@ -65,7 +65,7 @@
 - **Plan X:** Cấu hình tác vụ theo giờ, Thống kê 2 tab theo quyền và ban, trang Thành viên, Nội dung trang vào Cài đặt, làm lại màn đăng bài (yêu cầu 28/09/2026, ĐÃ DUYỆT; X1 X2-theo-quyền X4 X5 và bỏ trang Thành viên đã lên staging, phần theo ban chờ Plan U phần 1)
 - **Plan W:** Minh chứng nhận mọi định dạng ảnh phổ biến, chụp thẳng từ camera (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION 28/09)
 - **Plan V:** Bản staging cho thành viên thử (mọi mail về một địa chỉ), và khoá Tạo bill khi chưa khai đủ tài khoản ngân hàng (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
-- **Plan U:** Dữ liệu cho phân tích BI (Looker Studio, Power BI): sửa nền dữ liệu, tách ban, kỳ thời gian tự khai báo, xuất dữ liệu giờ VN (yêu cầu 28/09/2026, ĐÃ DUYỆT; phần 0 đã lên production, phần 1–3 chưa làm)
+- **Plan U:** Dữ liệu cho phân tích BI (Looker Studio, Power BI): sửa nền dữ liệu, tách ban, kỳ thời gian tự khai báo, xuất dữ liệu giờ VN (yêu cầu 28/09/2026, ĐÃ DUYỆT; phần 0 đã lên production, phần 1–3 ĐÃ LÀM 20/11/2026, migration 0048, Cài đặt → Dữ liệu phân tích)
 - **Plan T:** Điểm danh QR hiện tên tức thì trên màn chiếu (WebSocket qua Durable Object) (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan S:** Trang Tài liệu: quy trình, biểu mẫu, hướng dẫn nội bộ; thêm, sửa, xoá, phân quyền sửa (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION)
 - **Plan R:** Hoàn ứng cho CLB kèm minh chứng, và thống kê hoạt động của thành viên (yêu cầu 28/09/2026, ĐÃ LÊN PRODUCTION (cả 2 phần))
@@ -1233,7 +1233,7 @@ Cần anh chốt: (a) **một nháp mỗi người** cho cả hai loại bill (c
 thì theo loại đó. (b) ~~Ảnh hoá đơn không nằm trong nháp~~ **Đổi 27/10/2026:** anh dặn lưu toàn bộ trạng thái dở, nên ảnh nằm trong nháp (R2 riêng + bảng
 `bill_draft_files`); tốn thêm dung lượng R2 và công sức khoảng nửa ngày nữa (cả mục khoảng 1 ngày). Anh không muốn lưu ảnh thì nói.
 
-## Làm LIVE: hoàn thiện cập nhật liền mạch (anh giao 27/10/2026: "hoàn thiện phần webhook cho các tính năng")
+## Làm LIVE: hoàn thiện cập nhật liền mạch (anh giao 27/10/2026: "hoàn thiện phần webhook cho các tính năng"; ĐÃ LÀM 20/11/2026: `api/src/live/effects.ts` liệt kê cả 118 action ghi, khung `stale` tới người có quyền đọc; tiến độ gửi mail do cron vẫn hỏi định kỳ)
 
 **Anh chốt 27/10/2026: chọn cách nào hợp hệ thống nhất, không cần webhook HTTP. Em chọn WebSocket qua Durable Object**, vì kênh đã chạy
 ổn cho việc, thông báo và điểm danh, nằm trong gói Free, không mở cổng công khai nào mới (SSE hay webhook HTTP đều không đẩy được tới trình
