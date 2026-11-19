@@ -1,7 +1,7 @@
 import { Check, CheckCircle2, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import * as ui from '../components/ui/styles';
-import { useModal } from '../hooks/use-modal';
+import { Modal } from '../components/ui/Modal';
 
 export interface ConfirmOptions {
   title?: string;
@@ -60,8 +60,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   return (
     <ConfirmContext.Provider value={confirm}>
       {children}
-      {/* Above every modal (z-110) and the media library (z-120): a confirm is
-          usually asked FROM a modal, and must not open underneath it. */}
+      {/* In the top layer (a native dialog), so above every other dialog it is asked from. */}
       {state && (
         <ConfirmDialog
           state={state}
@@ -81,7 +80,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
  * a close button at the right, what it is about under it, the details in a box, then the action's
  * words at the bottom right beside Huỷ. Focus starts on the field when there is one, on Huỷ when
  * the action cannot be undone (one Enter must never delete), otherwise on the action; Esc or a
- * click outside cancels; closing gives focus back.
+ * click outside cancels; closing gives focus back. All of that is the native dialog's (Modal).
  */
 function ConfirmDialog({ state, inputValue, setInputValue, confirmDisabled, onCancel, onConfirm }: {
   state: DialogState;
@@ -91,19 +90,10 @@ function ConfirmDialog({ state, inputValue, setInputValue, confirmDisabled, onCa
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  const ref = useModal<HTMLDivElement>(onCancel);
   const tone = state.danger ? ui.button.danger : state.success ? ui.button.success : ui.button.primary;
   return (
-    <div className="fixed inset-0 z-[130] flex items-center justify-center p-4">
-      <div className="overlay-in absolute inset-0 bg-slate-900/50" onClick={onCancel} />
-      <div
-        ref={ref}
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="confirm-title"
-        aria-describedby="confirm-message"
-        className="modal-in relative w-full max-w-md rounded-3xl bg-white shadow-2xl focus:outline-none dark:bg-navy-800"
-      >
+    <Modal open onClose={onCancel} role="alertdialog" labelledBy="confirm-title" describedBy="confirm-message">
+      <div>
         <div className="flex items-start justify-between gap-4 px-6 pb-2 pt-6">
           <div className="flex min-w-0 items-start gap-3">
             {state.success && (
@@ -170,6 +160,6 @@ function ConfirmDialog({ state, inputValue, setInputValue, confirmDisabled, onCa
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

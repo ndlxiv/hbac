@@ -1,4 +1,5 @@
 import type {
+  GenRef,
   ActivityPeriod, AnnouncementInput, AppData, BillDraftData, AppNotification, Me, NotificationPage, PendingCounts, TaskHistoryPage, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MyApprovalsQuery, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput, BillDetail, BillMailKind, BillMailRound,
 } from '@hbac/contract';
@@ -14,6 +15,7 @@ import { every } from '../lib/jitter';
 import { applyToBoard, applyToDetail, countsMayMove, fromCard, refreshNeeded, type HeldDetail } from '../lib/task-changes';
 import { keepBoard, keepDetail, readKeptBoard, readKeptDetail } from '../lib/task-store';
 import { mediaKeyOf } from '../lib/image-upload';
+import { genChips, type GenChip } from '../lib/gen-chips';
 
 /**
  * Data access for the screens.
@@ -72,6 +74,19 @@ export function useAvatarOf(): (memberId: string | number | null | undefined) =>
   const { data } = useAppData();
   const byId = useMemo(() => new Map((data?.members ?? []).map((m) => [m.memberId, m.avatarUrl])), [data]);
   return useCallback((memberId) => (memberId == null ? null : (byId.get(String(memberId)) ?? null)), [byId]);
+}
+
+/**
+ * Each member's gen labels (Plan CD), from the members and gens the app already holds: by their gen ids, or by
+ * member id for a screen whose rows carry only that (an event's report, an announcement's readers).
+ */
+export function useGenChipsOf(): { ofIds: (genIds: readonly string[]) => GenChip[]; ofMember: (memberId: string | number | null | undefined) => GenChip[]; gens: GenRef[] } {
+  const { data } = useAppData();
+  const gens = useMemo(() => data?.generations ?? [], [data]);
+  const byMember = useMemo(() => new Map((data?.members ?? []).map((m) => [m.memberId, m.genIds ?? []])), [data]);
+  const ofIds = useCallback((genIds: readonly string[]) => genChips(genIds, gens), [gens]);
+  const ofMember = useCallback((memberId: string | number | null | undefined) => (memberId == null ? [] : genChips(byMember.get(String(memberId)) ?? [], gens)), [byMember, gens]);
+  return { ofIds, ofMember, gens };
 }
 
 export function useAdoptProfile(): (profile: Me) => void {

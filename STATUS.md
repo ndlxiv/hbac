@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật: 06/11/2026. File này nói **hiện tại đang ở đâu** và **việc gì tiếp theo**.
+Cập nhật: 19/11/2026. File này nói **hiện tại đang ở đâu** và **việc gì tiếp theo**.
 Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các quyết định nằm ở
 [docs/decisions.md](docs/decisions.md).
 
@@ -18,7 +18,12 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
 | Staging | https://staging.hbac.io.vn, Worker `hbac-staging`, D1 `hbac-staging` (74 thành viên chép từ prod ngày 29/09/2026, cùng một mật khẩu thử do anh đặt; không có bill), R2 `hbac-media-staging`, KV riêng. Cùng code, mọi mail về `MAIL_REDIRECT_TO` (đặt 28/09/2026 là hộp thư của tài khoản #1; còn thiếu mật khẩu SMTP ở Cài đặt → Email trên staging). Secret: `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `MAIL_REDIRECT_TO` |
 
-**Đang làm: Plan CB** (nhánh `chore/platform-refactor`, gồm cả Plan CA và taste pass, không migration mới): dọn code
+**Mới xong: Plan CC** (nhánh `refactor/modules-cc` từ `staging`, PR chờ anh duyệt, chưa lên staging, không
+migration): ESLint (`npm run lint`, trong CI), Cài đặt → Thành viên tách file và form báo lỗi đúng lúc, hộp thoại dùng
+`<dialog>` của trình duyệt (hộp xác nhận và 9 hộp thoại, còn lại chuyển dần), thanh công cụ Markdown chung cho bài viết
+và tài liệu, **xoá hẳn thành viên** (chỉ quản trị viên, chỉ người chưa có lịch sử). Kiểm ở local: mọi test và 49 e2e.
+
+**Trước đó: Plan CB** (nhánh `chore/platform-refactor`, gồm cả Plan CA và taste pass, không migration mới): dọn code
 chết (5 endpoint, nhiều export, video 3D cũ), TypeScript chặn code thừa, CI/CD tự deploy `staging` và `main`, hướng dẫn
 người mới, skill modern-web-guidance, trang tài liệu nhanh hơn và trình soạn mới, mail trên điện thoại. **GitHub Actions
 chưa từng chạy** (lỗi tài khoản, xem `.claude/rules/deploy.md`); cần anh đặt 2 secret Cloudflare và sửa billing.

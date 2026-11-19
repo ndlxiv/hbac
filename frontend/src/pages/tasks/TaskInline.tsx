@@ -201,6 +201,7 @@ export function AssigneesField({ task, project, editable, patch, saving, childre
     // The people on it first, as in the project editor. The order is set when the
     // list opens, not on every tick, so a box never jumps away from the pointer.
     return [...list.filter((p) => chosen?.includes(p.memberId)), ...list.filter((p) => !chosen?.includes(p.memberId))];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the order is set when the list opens, not at each tick (said above)
   }, [people, q, chosen === null]);
 
   const close = () => {

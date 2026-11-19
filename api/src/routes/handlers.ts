@@ -1,4 +1,5 @@
 import type { ActionName, Me } from '@hbac/contract';
+import { checkMemberDeletion, deleteMember } from '../domain/member-delete';
 import { getSettings, setConfigValue } from '../db/config';
 import { getMailSettings, updateMailSettings } from '../db/mail-config';
 import { mailProblem, sendTestEmail } from '../mail/send';
@@ -203,8 +204,10 @@ export const handlers: Record<ActionName, Handler> = {
   setMemberRoles: (env, m, [memberId, roleIds]) => setMemberRoles(env, must(m), String(memberId), roleIds),
   addMember: (env, m, [info]) => addMember(env, must(m), info as never),
   setMemberActive: (env, m, [memberId, active]) => setMemberActive(env, must(m), String(memberId), Boolean(active)),
-  updateMemberInfo: (env, m, [memberId, fullName, email]) =>
-    updateMemberInfo(env, must(m), String(memberId), String(fullName), String(email)),
+  updateMemberInfo: (env, m, [memberId, fullName, email, genIds]) =>
+    updateMemberInfo(env, must(m), String(memberId), String(fullName), String(email), genIds),
+  checkMemberDeletion: (env, m, [memberId]) => checkMemberDeletion(env, must(m), Number(memberId)),
+  deleteMember: (env, m, [memberId, confirmEmail]) => deleteMember(env, must(m), Number(memberId), confirmEmail),
   addMembers: (env, m, [rows]) => addMembers(env, must(m), rows),
   sendPasswordResetLinks: (env, m, [ids]) => sendPasswordResetLinks(env, must(m), ids),
 

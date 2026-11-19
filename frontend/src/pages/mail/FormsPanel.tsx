@@ -1,4 +1,5 @@
 import { friendlyError, starterMailHtml, type MailForm, type MailFormInput, type MailTemplate, type SheetCheck } from '@hbac/contract';
+import { Modal } from '../../components/ui/Modal';
 import { AlertTriangle, CheckCircle2, Copy, Loader2, Pencil, Plus, RefreshCw, RotateCcw, Sheet, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -13,7 +14,6 @@ import { useCheckSheet, useGoogleStatus, useMailFormAction, useMailFormFailures,
 import { Spinner } from '../../components/ui/Spinner';
 import { useAppData } from '../../services/queries';
 import { HtmlBodyEditor, useHtmlOnly } from './MailBodyHtml';
-import { useModal } from '../../hooks/use-modal';
 
 const when = (iso: string | null) => {
   const m = iso && /^\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
@@ -57,7 +57,6 @@ const EMPTY: MailFormInput = {
 };
 
 function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const check = useCheckSheet();
@@ -98,10 +97,9 @@ function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => v
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4" ref={dialogRef} role="dialog" aria-modal="true" aria-label={form ? 'Sửa form' : 'Thêm form'}>
-      <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={onClose} />
+    <Modal open onClose={onClose} label={form ? 'Sửa form' : 'Thêm form'} className="max-w-2xl max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }}
-        className="modal-in relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+        className="flex max-h-[92vh] flex-col overflow-hidden">
         <h3 className="border-b border-slate-100 px-5 py-4 text-base font-bold text-slate-800 dark:border-navy-700 dark:text-slate-100">{form ? 'Sửa form tự động' : 'Thêm form tự động'}</h3>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <div>
@@ -186,13 +184,12 @@ function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => v
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }
 
 /** A form's failed mails: who and why, and sending them again (Plan CA). */
 function FormFailures({ form, onClose }: { form: MailForm; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const { data, isPending } = useMailFormFailures(form.id);
@@ -207,9 +204,8 @@ function FormFailures({ form, onClose }: { form: MailForm; onClose: () => void }
     }
   };
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4" ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Mail lỗi của form ${form.name}`}>
-      <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={onClose} />
-      <div className="modal-in relative flex max-h-[80vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+    <Modal open onClose={onClose} label={`Mail lỗi của form ${form.name}`} className="max-w-lg max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
+      <div className="flex max-h-[80vh] flex-col overflow-hidden">
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           <h3 className="min-w-0 truncate text-base font-bold text-slate-800 dark:text-slate-100">{form.failed} mail lỗi: {form.name}</h3>
           <button type="button" onClick={onClose} aria-label="Đóng" className={ui.iconButton}><X size={18} /></button>
@@ -230,7 +226,7 @@ function FormFailures({ form, onClose }: { form: MailForm; onClose: () => void }
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 

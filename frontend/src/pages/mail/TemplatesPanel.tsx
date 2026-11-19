@@ -42,7 +42,7 @@ export function TemplatesPanel() {
   const use = async (t: MailTemplate) => {
     try {
       const { id } = await create.mutateAsync({ name: t.name, subject: t.subject, body: t.body, style: t.style, format: t.format, templateId: t.id });
-      navigate(`/mail/${id}`);
+      navigate(`/mail/${id}?step=2`);
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }

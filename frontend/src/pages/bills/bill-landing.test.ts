@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { landing, type LandingInput } from './bill-landing';
 
-const base: LandingInput = { alumni: false, listPending: false, listFetching: false, draftPending: false, created: 0, hasDraft: false, opensBill: false };
+const base: LandingInput = { alumni: false, listPending: false, listFetching: false, draftPending: false, created: 0, hasDraft: false, opensBill: false, debtsPending: false, owes: false };
 const at = (over: Partial<LandingInput>) => landing({ ...base, ...over });
+
+describe('a member who owes money (Plan CE A3)', () => {
+  it('sees what they owe, never the form, even with nothing created', () => {
+    expect(at({ owes: true })).toBe('list');
+  });
+
+  it('waits to know whether they owe before choosing the form', () => {
+    expect(at({ debtsPending: true })).toBe('wait');
+    expect(at({ debtsPending: true, created: 1 })).toBe('list');
+  });
+});
 
 describe('what the menu opens', () => {
   it('opens the form for a member with nothing created and nothing begun', () => {

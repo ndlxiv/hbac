@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EDIT_STYLE, cleanEditorMarks, isImageAddress, isLinkAddress, serializeMail } from './mail-visual';
+import { EDIT_STYLE, cleanEditorMarks, isImageAddress, isLinkAddress, markdownThumb, serializeMail } from './mail-visual';
 
 describe('the quick editor leaves nothing of itself in the mail', () => {
   it('takes out marks, editability, the picked outline and its style block', () => {
@@ -32,5 +32,25 @@ describe('what a link or a picture may point to', () => {
     expect(isImageAddress('{{Ảnh}}')).toBe(true);
     expect(isImageAddress('http://cdn.test/a.png')).toBe(false);
     expect(isImageAddress('data:image/png;base64,x')).toBe(false);
+  });
+});
+
+describe('a Markdown template on its card (Plan CE C)', () => {
+  it('shows the words a reader sees, not the marks', () => {
+    const md = '## Chào {{Họ tên}}\n\nCảm ơn **bạn** đã đăng ký [HBAAC](https://hbac.io.vn "nút").\n\n- Mang theo thẻ SV\n:::center\n![](https://x/y.png)';
+    expect(markdownThumb(md)).toEqual([
+      { heading: true, text: 'Chào [Họ tên]' },
+      { heading: false, text: 'Cảm ơn bạn đã đăng ký HBAAC.' },
+      { heading: false, text: '• Mang theo thẻ SV' },
+    ]);
+  });
+});
+
+describe('a table in a Markdown template card', () => {
+  it('drops the line of dashes and reads each row', () => {
+    expect(markdownThumb('| Mục | Thông tin |\n| --- | --- |\n| Tên đội | {{Tên đội}} |')).toEqual([
+      { heading: false, text: 'Mục: Thông tin' },
+      { heading: false, text: 'Tên đội: [Tên đội]' },
+    ]);
   });
 });

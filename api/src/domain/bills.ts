@@ -193,6 +193,8 @@ export async function getMyCreatedBills(env: Env, member: Me): Promise<MyCreated
     `SELECT b.id, b.kind, b.description, b.total_amount, b.bill_date, b.status,
             p.full_name AS payer_name, c.full_name AS creator_name,
             (SELECT COUNT(*) FROM splits s WHERE s.bill_id = b.id AND s.member_id != b.paid_by_member_id AND s.paid_status != 'PAID') AS unpaid,
+            (SELECT COUNT(*) FROM splits s WHERE s.bill_id = b.id AND s.member_id != b.paid_by_member_id AND s.paid_status = 'PENDING') AS reported,
+            b.paid_by_member_id AS payer_id,
             (SELECT r.reason FROM rejection_history r
               WHERE r.bill_id = b.id ORDER BY r.id DESC LIMIT 1) AS rejection_reason
      FROM bills b JOIN members p ON p.id = b.paid_by_member_id JOIN members c ON c.id = b.created_by
@@ -202,6 +204,7 @@ export async function getMyCreatedBills(env: Env, member: Me): Promise<MyCreated
     .all<{
       id: number; kind: MyCreatedBill['kind']; description: string; total_amount: number; bill_date: string;
       status: MyCreatedBill['status']; rejection_reason: string | null; payer_name: string; creator_name: string; unpaid: number;
+      reported: number; payer_id: number;
     }>();
 
   const failed = await failedMailCounts(env, Number(member.memberId));
@@ -216,6 +219,8 @@ export async function getMyCreatedBills(env: Env, member: Me): Promise<MyCreated
     createdByName: r.creator_name,
     // Only a khoản that is still being settled has anyone to wait for.
     unpaid: r.status === 'OPEN' ? Number(r.unpaid) : 0,
+    // Shares reported as paid that wait on the viewer, the one who fronted it (Plan CE A5): their work, said first.
+    toConfirm: r.status === 'OPEN' && String(r.payer_id) === String(member.memberId) ? Number(r.reported) : 0,
     ...(r.rejection_reason ? { rejectionReason: r.rejection_reason } : {}),
     ...(failed.get(r.id) ? { mailFailed: failed.get(r.id) } : {}),
   }));

@@ -16,10 +16,10 @@ import type { Transport } from './transport';
  */
 
 const MEMBERS: Member[] = [
-  { memberId: '1', fullName: 'Nguyễn Văn An', email: 'an@example.com', bankCode: 'VCB', bankNumber: '0123456789', bankOwner: 'NGUYEN VAN AN', roles: [{ id: 1, name: 'Quản trị viên', isSystem: true }], active: true, status: 'active', genName: 'Gen 7', bankReady: true, avatarUrl: null, teamId: null },
-  { memberId: '2', fullName: 'Trần Thị Bình', email: 'binh@example.com', bankCode: 'TCB', bankNumber: '9876543210', bankOwner: 'TRAN THI BINH', roles: [{ id: 2, name: 'Thủ quỹ', isSystem: false }], active: true, status: 'active', genName: 'Gen 7', bankReady: true, avatarUrl: null, teamId: null },
-  { memberId: '3', fullName: 'Lê Minh Cường', email: 'cuong@example.com', bankCode: 'MB', bankNumber: '5555666677', bankOwner: 'LE MINH CUONG', roles: [], active: true, status: 'active', genName: 'Gen 7', bankReady: true, avatarUrl: null, teamId: null },
-  { memberId: '4', fullName: 'Phạm Thu Dung', email: 'dung@example.com', bankCode: 'ACB', bankNumber: '1112223334', bankOwner: 'PHAM THU DUNG', roles: [], active: false, status: 'active', genName: 'Gen 6', bankReady: true, avatarUrl: null, teamId: null },
+  { memberId: '1', fullName: 'Nguyễn Văn An', email: 'an@example.com', bankCode: 'VCB', bankNumber: '0123456789', bankOwner: 'NGUYEN VAN AN', roles: [{ id: 1, name: 'Quản trị viên', isSystem: true }], active: true, status: 'active', genName: 'Gen 7', genIds: ['1'], bankReady: true, avatarUrl: null, teamId: null },
+  { memberId: '2', fullName: 'Trần Thị Bình', email: 'binh@example.com', bankCode: 'TCB', bankNumber: '9876543210', bankOwner: 'TRAN THI BINH', roles: [{ id: 2, name: 'Thủ quỹ', isSystem: false }], active: true, status: 'active', genName: 'Gen 7', genIds: ['1'], bankReady: true, avatarUrl: null, teamId: null },
+  { memberId: '3', fullName: 'Lê Minh Cường', email: 'cuong@example.com', bankCode: 'MB', bankNumber: '5555666677', bankOwner: 'LE MINH CUONG', roles: [], active: true, status: 'active', genName: 'Gen 7', genIds: ['1'], bankReady: true, avatarUrl: null, teamId: null },
+  { memberId: '4', fullName: 'Phạm Thu Dung', email: 'dung@example.com', bankCode: 'ACB', bankNumber: '1112223334', bankOwner: 'PHAM THU DUNG', roles: [], active: false, status: 'active', genName: 'Gen 6', genIds: ['1'], bankReady: true, avatarUrl: null, teamId: null },
 ];
 
 /** The signed-in mock user: the administrator. */
@@ -58,11 +58,11 @@ const APP_DATA: AppData = {
 const DEBTS: MemberDebts = {
   totalDebt: 350000,
   debts: [
-    { billId: 12, description: 'Tiền sân cầu lông tháng 6', amount: 200000, qrUrl: '', transferContent: 'HBAC 12 AN', payerName: 'Nguyễn Văn An', date: '15/06/2026', daysOverdue: 5, pending: false },
-    { billId: 14, description: 'Nước uống buổi tập', amount: 150000, qrUrl: '', transferContent: 'HBAC 14 AN', payerName: 'Trần Thị Bình', date: '20/06/2026', daysOverdue: 0, pending: true },
+    { billId: 12, description: 'Tiền sân cầu lông tháng 6', amount: 200000, qrUrl: '', transferContent: 'HBAC 12 AN', payerName: 'Nguyễn Văn An', payerId: '1', date: '2026-06-15', daysOverdue: 5, dueDate: '2026-06-18', daysPastDue: 2, pending: false },
+    { billId: 14, description: 'Nước uống buổi tập', amount: 150000, qrUrl: '', transferContent: 'HBAC 14 AN', payerName: 'Trần Thị Bình', payerId: '2', date: '2026-06-20', daysOverdue: 0, dueDate: '2026-06-23', daysPastDue: 0, pending: true },
   ],
   paidHistory: [
-    { billId: 9, description: 'Phí thành viên Q2', amount: 500000, qrUrl: '', transferContent: 'HBAC 9 AN', payerName: 'Nguyễn Văn An', date: '01/04/2026', daysOverdue: 0, pending: false, paidDate: '03/04/2026' },
+    { billId: 9, description: 'Phí thành viên Q2', amount: 500000, qrUrl: '', transferContent: 'HBAC 9 AN', payerName: 'Nguyễn Văn An', payerId: '1', date: '2026-04-01', daysOverdue: 0, dueDate: '2026-04-04', daysPastDue: 0, pending: false, paidDate: '03/04/2026' },
   ],
 };
 

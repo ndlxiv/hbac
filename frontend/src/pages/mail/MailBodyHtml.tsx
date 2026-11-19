@@ -2,6 +2,7 @@ import { friendlyError, MAIL_CLIP_BYTES, starterMailHtml, type MailFormat, type 
 import { Code2, FileUp, Loader2, Monitor, MousePointerClick, RotateCcw, ShieldAlert, Smartphone } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { MailVisualEditor, type VisualEditorHandle } from './MailVisualEditor';
+import { markdownThumb } from './mail-visual';
 import * as ui from '../../components/ui/styles';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -233,7 +234,14 @@ export const HtmlBodyEditor = forwardRef<BodyEditorHandle, {
  */
 export function MailThumb({ body, format }: { body: string; format: MailFormat }) {
   if (format !== 'html') {
-    return <div className="h-28 overflow-hidden rounded-lg bg-white p-2 text-[9px] leading-tight text-slate-500 ring-1 ring-slate-200 dark:bg-navy-900 dark:text-slate-400 dark:ring-navy-600" aria-hidden>{body.slice(0, 300)}</div>;
+    // Its words as a reader sees them, not "##" and "{{Họ tên}}" (Plan CE C).
+    return (
+      <div className="h-28 w-full space-y-0.5 overflow-hidden rounded-lg bg-white p-2.5 text-[9px] leading-tight text-slate-600 ring-1 ring-slate-200 dark:ring-navy-600" aria-hidden>
+        {markdownThumb(body).map((l, i) => (
+          <p key={i} className={l.heading ? 'text-[11px] font-bold text-slate-800' : ''}>{l.text}</p>
+        ))}
+      </div>
+    );
   }
   return (
     <div className="relative h-28 w-full overflow-hidden rounded-lg bg-white ring-1 ring-slate-200 dark:ring-navy-600" aria-hidden>

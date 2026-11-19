@@ -1,6 +1,7 @@
-import { friendlyError, starterMailHtml, type CampaignStatus, type CampaignSummary, type MailFormat } from '@hbac/contract';
+import { friendlyError, type CampaignStatus, type CampaignSummary } from '@hbac/contract';
+import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../contexts/auth';
-import { Check, CircleAlert, Copy, ExternalLink, FilePlus2, Info, LayoutTemplate, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, X } from 'lucide-react';
+import { CircleAlert, Copy, ExternalLink, Info, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
@@ -11,17 +12,15 @@ import { MoreMenu } from '../../components/ui/MoreMenu';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
 import { SelectToggle } from '../../components/ui/SelectToggle';
-import { useAppData } from '../../services/queries';
 import { FormsPanel } from './FormsPanel';
 import { TemplatesPanel } from './TemplatesPanel';
-import { MailThumb } from './MailBodyHtml';
+import { TemplateCards, useTemplateChoices } from './TemplateCards';
 import { AppliedFilter, FilterButton } from '../../components/ui/PhoneFilter';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCampaignAction, useCampaigns, useCreateCampaign, useMailBudget, useMailForms, useMailTemplates } from '../../services/mail-queries';
 import { Spinner } from '../../components/ui/Spinner';
-import { useModal } from '../../hooks/use-modal';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { PageBar } from '../../components/ui/PageBar';
 import { usePaged } from '../../hooks/use-paged';
@@ -44,43 +43,35 @@ export const TONE_CLASS: Record<CampaignTone, string> = {
 
 /** A new campaign from one of the club's templates (Plan AM, kept in Mẫu mail), or blank: each a card showing what it says (Plan AW). */
 function NewCampaign({ onClose }: { onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const navigate = useNavigate();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const create = useCreateCampaign();
-  const { data: templates, isPending: loadingTemplates } = useMailTemplates();
+  const { choices, loading: loadingTemplates } = useTemplateChoices();
   const [picked, setPicked] = useState<number | 'blank' | null>(null);
-  const preset = picked ?? templates?.[0]?.id ?? 'blank';
+  const preset = picked ?? choices[0]?.key ?? 'blank';
   const [name, setName] = useState('');
-  const club = useAppData().data?.settings.configs.find((x) => x.key === 'CLUB_NAME')?.value?.toString() || 'HBAC';
-
 
   const submit = async () => {
-    const p = preset === 'blank' ? null : (templates?.find((t) => t.id === preset) ?? null);
+    const p = choices.find((t) => t.key === preset) ?? choices[choices.length - 1]!;
     try {
       // Every campaign starts from a template (Plan AZ): one of the club's, remembered so changes can
       // be saved back to it, or the club's own frame. A Markdown template is written out in HTML on save.
-      const { id } = await create.mutateAsync(p
-        ? { name: name.trim() || p.name, subject: p.subject, body: p.body, style: p.style, format: p.format, templateId: p.id }
-        : { name: name.trim() || 'Đợt gửi mới', subject: '', body: starterMailHtml(club), format: 'html' });
-      navigate(`/mail/${id}`);
+      const { id } = await create.mutateAsync(p.templateId !== null
+        ? { name: name.trim() || p.name, subject: p.subject, body: p.body, style: p.style, format: p.format, templateId: p.templateId }
+        : { name: name.trim() || 'Đợt gửi mới', subject: '', body: p.body, format: 'html' });
+      // This dialog was the Mẫu step: on to Người nhận (Plan CE C).
+      navigate(`/mail/${id}?step=2`);
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
   };
 
-  const cards: Array<{ key: number | 'blank'; name: string; subject: string; body: string; format: MailFormat }> = [
-    ...(templates ?? []).map((t) => ({ key: t.id, name: t.name, subject: t.subject, body: t.body, format: t.format })),
-    { key: 'blank' as const, name: 'Khung CLB', subject: 'Khung mail của CLB, sửa được mọi chỗ', body: starterMailHtml(club), format: 'html' as const },
-  ];
-
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Tạo đợt gửi">
-      <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={onClose} />
+    <Modal open onClose={onClose} label="Tạo đợt gửi" className="max-w-3xl max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
       <form
         onSubmit={(e) => { e.preventDefault(); void submit(); }}
-        className="modal-in relative flex max-h-[92dvh] w-full max-w-3xl flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl"
+        className="flex max-h-[92dvh] flex-col"
       >
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Tạo đợt gửi</h3>
@@ -93,24 +84,7 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
           </div>
           <div>
             <p className={ui.label}>Bắt đầu từ</p>
-            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Mẫu mail" aria-busy={loadingTemplates}>
-              {/* The club's templates are on their way: the cards wait for them, never a lone "Khung CLB". */}
-              {loadingTemplates && [0, 1].map((i) => <div key={i} className="min-h-24 animate-pulse rounded-xl bg-slate-100 dark:bg-navy-700" />)}
-              {!loadingTemplates && cards.map((t) => (
-                <button key={t.key} type="button" role="radio" aria-checked={preset === t.key} onClick={() => setPicked(t.key)}
-                  className={`flex min-h-24 min-w-0 flex-col items-start gap-1.5 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 ${
-                    preset === t.key ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500 dark:bg-brand-500/10' : 'border-slate-200 hover:border-slate-300 dark:border-navy-600 dark:hover:border-navy-500'
-                  }`}>
-                  <span className="flex w-full items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100">
-                    {t.key === 'blank' ? <FilePlus2 size={15} className="shrink-0 text-slate-500" /> : <LayoutTemplate size={15} className="shrink-0 text-brand-700 dark:text-brand-400" />}
-                    <span className="min-w-0 flex-1 truncate">{t.name}</span>
-                    {preset === t.key && <Check size={15} className="shrink-0 text-brand-700 dark:text-brand-300" />}
-                  </span>
-                  {t.subject && <span className="w-full truncate text-xs font-semibold text-slate-600 dark:text-slate-300">{t.subject}</span>}
-                  <MailThumb body={t.body} format={t.format} />
-                </button>
-              ))}
-            </div>
+            <TemplateCards choices={choices} loading={loadingTemplates} value={preset} onChange={(t) => setPicked(t.key)} />
           </div>
         </div>
         <div className="flex gap-2 border-t border-slate-100 px-5 py-4 dark:border-navy-700">
@@ -120,7 +94,7 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }
 

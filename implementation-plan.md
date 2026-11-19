@@ -2,6 +2,10 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan BU:** Luôn có ít nhất 1 quản trị viên đăng nhập được: một định nghĩa, chốt chặn trong chính lô ghi (yêu cầu 27/10/2026, ĐÃ LÀM, đưa vào 20/11/2026, migration 0046; chi tiết ở mục "Plan BU" ngay dưới)
+- **Plan CE:** UI/UX theo người dùng: biết mình nợ gì, Gửi mail và Tài liệu theo từng bước, lỗi phiên hết hạn, đo tốc độ staging (yêu cầu 19/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 20/11/2026; chi tiết ở mục "Plan CE" ngay dưới)
+- **Plan CD:** Nhãn Gen theo từng gen đã ở: vào Gen 5, ở lại Gen 6 thì mang cả 5 và 6 (yêu cầu 19/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 20/11/2026, migration 0045; chi tiết ở mục "Plan CD" ngay dưới)
+- **Plan CC:** Refactor các module chưa hoàn thiện theo modern-web-guidance: ESLint, Thành viên, hộp thoại `<dialog>` có sẵn, Gửi mail và Bài viết (yêu cầu 19/11/2026 qua /goal "lên plan và hoàn thiện đi", ĐÃ LÀM 19/11/2026, PR vào `staging` chờ anh duyệt; chi tiết ở mục "Plan CC" ngay dưới)
 - **Plan CB:** Dọn codebase, chuẩn hoá nhánh `main`/`staging` và CI/CD tự deploy, hướng dẫn người mới, cài skill modern-web-guidance, chỉnh UI/UX và hiệu năng (Thành viên, Tài liệu, Gửi mail) (yêu cầu 16/11/2026 qua /goal, XONG phần code, lên staging; chờ anh: secret Cloudflare, billing GitHub Actions, PR `staging` → `main`; chi tiết ở mục "Plan CB" ngay dưới)
 - **Plan CA:** Hoàn thiện gửi mail: sửa lỗi hàng đợi và màn hình, thêm e2e, hẹn giờ gửi, thử thật trên staging, chỉnh UI (yêu cầu 05/11/2026, XONG trừ phần 5 thử SMTP thật; chi tiết ở mục "Plan CA" ngay dưới)
 - **Plan BZ:** Trả tiền trên điện thoại (mở app ngân hàng, lưu QR) và các sửa UI từ phân tích (yêu cầu 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BZ" ngay dưới)
@@ -85,6 +89,277 @@
 
 ---
 
+
+# Plan BU: Luôn có ít nhất 1 quản trị viên đăng nhập được (yêu cầu 27/10/2026; làm 27/10/2026 trên nhánh `feat/always-one-admin`, PR #13; ĐƯA VÀO 20/11/2026 cùng nhánh `feat/ux-ce-cd`, migration đổi thành 0046)
+
+Yêu cầu 27/10/2026: "Thêm điều kiện chặt là hệ thống phải luôn có 1 admin", "ít nhất 1". Chưa sửa gì.
+
+## Hôm nay đã có gì
+Bốn chỗ tự kiểm tra, mỗi chỗ viết một kiểu:
+
+| Việc | Chỗ kiểm | Cách đếm "quản trị viên còn lại" |
+|---|---|---|
+| Bỏ vai trò Quản trị viên của một người | `domain/roles.ts:159` | `otherActiveAdministrators`: đang hoạt động, là thành viên hiện tại |
+| Khoá tài khoản | `domain/members.ts:87` | như trên |
+| Cho một người thành cựu thành viên | `checkLeave` trong `domain/membership.ts:284` | thành viên hiện tại, đang hoạt động, giữ vai trò (đếm trong bộ nhớ) |
+| Đổi gen (nhiều người cùng lúc) | `membership.ts:234` | thêm điều kiện **đã có mật khẩu**; người mới chưa có mật khẩu không tính |
+| Xoá vai trò hệ thống | `domain/roles.ts:118` | bị cấm hẳn |
+
+## Lỗ hổng (đã đọc mã)
+1. **Định nghĩa không thống nhất.** Ba chỗ đầu coi một quản trị viên được mời mà chưa đặt mật khẩu là "còn một người", chỉ chỗ đổi gen đòi mật khẩu. Hệ thống có thể bị khoá thật (người duy nhất còn lại không đăng nhập được) mà mọi kiểm tra đều cho qua.
+2. **Kiểm rồi mới ghi, hai bước.** Hai quản trị viên bị bỏ vai trò cùng lúc (hai tab, hai người, hoặc thao tác chọn nhiều): mỗi lần kiểm đều thấy "còn người kia", cả hai ghi, còn không ai.
+3. **Không có chốt ở tầng dữ liệu.** Chỉ mã ứng dụng giữ luật; một lệnh SQL tay, một migration hay `staging:refresh` ghi đè được mà không ai phản đối.
+
+## Đề xuất
+1. **Một định nghĩa duy nhất** (`db/roles.ts`): quản trị viên hợp lệ là thành viên có vai trò hệ thống, đang hoạt động (`active = 1`), còn là thành viên hiện tại (`status = 'active'`) và đã có mật khẩu (đăng nhập được). Cả bốn chỗ trên dùng chung đoạn SQL này.
+2. **Một chốt chặn nằm trong chính lô ghi.** Mọi lô D1 có thể làm mất quản trị viên (đổi vai trò, khoá, cựu thành viên một người hoặc nhiều người, đổi gen, thao tác chọn nhiều) thêm một câu lệnh cuối: nó chèn vào một bảng nhỏ có ràng buộc `NOT NULL` một giá trị chỉ khác rỗng khi còn ít nhất 1 quản trị viên hợp lệ. Hết quản trị viên thì ràng buộc vỡ và **cả lô được hoàn lại** (lô của D1 là một giao dịch). Vì kiểm ngay trong giao dịch nên lỗi hai người cùng bị bỏ một lúc (lỗ hổng 2) không còn đường nào qua.
+3. Giữ các câu báo lỗi dễ hiểu hiện có ("Không thể bỏ vai trò Quản trị viên của người cuối cùng đang giữ nó."): kiểm trước để nói đúng lý do, chốt chặn ở cuối làm lưới an toàn; chốt vỡ thì báo cùng một câu.
+4. **Cuốn sổ cứu hộ** (`deploy.md`): nếu một lần ghi tay hay làm mới dữ liệu để hệ thống không còn quản trị viên, lệnh `wrangler d1 execute` nào gán lại vai trò cho ai, kèm cách kiểm lại.
+5. **Màn hình**: ở Cài đặt, Vai trò, khi chỉ còn đúng 1 quản trị viên hợp lệ thì hiện một dòng nhắc "Chỉ còn 1 quản trị viên, nên giao thêm một người" (chỉ hiện cho người có `roles.manage`).
+
+## Test
+- Định nghĩa: người được mời chưa có mật khẩu không tính; người bị khoá, cựu thành viên không tính.
+- Mỗi đường (bỏ vai trò, khoá, cựu một người, cựu nhiều người, đổi gen, xoá vai trò) bị từ chối khi người đó là quản trị viên hợp lệ cuối cùng, và qua khi còn người khác.
+- Hai yêu cầu bỏ hai quản trị viên cùng lúc: đúng một cái thành công, cái kia bị hoàn lại.
+- Chốt chặn vỡ làm cả lô hoàn lại, không còn dòng nào đổi.
+
+## Không đổi
+Quyền, vai trò, màn hình ngoài dòng nhắc ở mục 5, ai được cấp vai trò Quản trị viên (vẫn qua chốt chặn leo thang quyền). Một migration nhỏ tạo bảng chốt (không có dữ liệu thật, bỏ được).
+
+## Cần anh chốt
+1. Quản trị viên "hợp lệ" có đòi **đã có mật khẩu** không? Đề xuất có, vì không có mật khẩu thì không đăng nhập được (người mới vào qua thư mời chưa đặt mật khẩu không đỡ được hệ thống).
+2. Dòng nhắc "Chỉ còn 1 quản trị viên" ở mục 5: làm hay bỏ? Đề xuất làm.
+
+## Đưa vào (20/11/2026)
+
+Nhánh cũ chưa từng merge. Đưa vào nhánh `feat/ux-ce-cd`, migration `0041_admin_guard` đổi tên thành `0046_admin_guard` (0041 đã bỏ trống trên production). Hai câu hỏi lấy theo đề xuất: quản trị viên hợp lệ phải có mật khẩu; có dòng nhắc "Chỉ còn 1 quản trị viên". Thêm chốt cho đường "xoá hẳn thành viên" (Plan CC, ra đời sau BU).
+
+# Plan CE: UI/UX theo người dùng: biết mình nợ gì, gửi mail và viết tài liệu theo từng bước (yêu cầu 19/11/2026: "cần phải là driven user", "mail cần flow rõ ràng, không đưa toàn bộ thông tin vào 1 màn hình"; ĐÃ DUYỆT 20/11/2026, nhánh `feat/ux-ce-cd` từ `staging`)
+
+## Cách đánh giá
+
+Anh chọn ba nhóm: thành viên thường, người ứng tiền, Ban chủ nhiệm; hai phàn nàn: "không biết mình nợ gì" và "chậm,
+phải tải lại". Em đóng vai từng người trên bản local với dữ liệu giống thật: Bảo nợ hai người ứng (Minh Anh 240.000đ,
+Quản trị 270.000đ trong 2 khoản, 150.000đ trong đó đã báo chuyển), điện thoại 390 px, laptop 1366×657, CPU chậm 4 lần,
+độ trễ mạng 100 ms. Ảnh ở `scratchpad/audit/shots` và `.playwright-mcp/`.
+
+## A. Không biết mình nợ gì (thành viên, đông người nhất)
+
+1. **Tổng nợ tính cả phần đã trả.** Cá nhân ghi "Bạn cần trả 510.000đ", trong đó 150.000đ Bảo đã báo chuyển. Người đã
+   trả vẫn thấy mình nợ. Sửa: "Cần trả 360.000đ" và một dòng riêng "Đã báo chuyển, chờ xác nhận 150.000đ".
+2. **Không gom theo người nhận tiền.** Thực tế mỗi người chuyển khoản một lần cho mỗi người ứng, còn màn hình bắt trả
+   từng khoản. Sửa: nhóm theo người ứng: "Trả cho Minh Anh 240.000đ (1 khoản)", "Trả cho Quản trị 270.000đ (2 khoản)";
+   mỗi nhóm một QR gộp (nội dung chuyển khoản ghi số các khoản) và một nút "Đã chuyển" báo cho cả nhóm. Người ứng vẫn
+   xác nhận từng phần như bây giờ.
+3. **Menu Thu/Chi không cho thấy nợ.** Bảo bấm Thu/Chi thì ra "Tạo khoản: Cần tài khoản ngân hàng để tạo khoản", vì
+   Thu/Chi chỉ liệt kê khoản mình tạo. Sửa: Thu/Chi luôn có "Tôi cần trả" (mở sẵn khi đang nợ) bên cạnh "Khoản tôi tạo".
+4. **"Quá hạn 9 ngày" không nói hạn là ngày nào.** Sửa: "Hạn 15/11, đã quá 4 ngày", tính theo đúng cấu hình nhắc nợ.
+5. **Người ứng không thấy việc của mình trong danh sách.** Dòng khoản ghi "Còn 4 người chưa thanh toán" mà không nói
+   "1 người chờ bạn xác nhận". Sửa: đưa việc chờ mình lên đầu dòng, đậm hơn số người chưa trả.
+
+Phần tốt, giữ nguyên: người ứng nhận báo ngay khi có người chuyển (0,3 giây), hộp thoại khoản gom người theo trạng
+thái, Duyệt của Ban chủ nhiệm ghi rõ việc cần làm.
+
+## B. Chậm, phải tải lại
+
+- Ở local: bấm menu chuyển màn 150 ms, F5 1 đến 2,6 giây, màn người kia tự cập nhật sau 0,3 giây. Phần code chạy đúng;
+  chậm thật phải đo trên staging (độ trễ D1, Worker khởi động nguội, mạng di động).
+- **Lỗi đã xác nhận:** phiên hết hạn (đổi mật khẩu trên máy khác, bị khoá, thành cựu thành viên) không đăng xuất; màn
+  đứng với dữ liệu cũ hoặc trống cho tới khi F5. Rất có thể là một phần của "phải tải lại". Sửa: xử lý chung một lần ở
+  React Query, đưa về đăng nhập rồi trở lại đúng trang.
+- Đo trên staging: mở app từ nền trên điện thoại (kênh live bị ngắt), lần mở đầu sau một lúc không ai dùng, từng màn
+  của ba vai. Cần một tài khoản thử trên staging (em tạo bằng SQL nếu anh cho phép).
+
+## C. Gửi mail: từng bước thật, mỗi bước một màn
+
+Hiện tại: trang đợt gửi dài 1.524 px (hơn 2 màn laptop), 19 nút cùng lúc; ba "bước" trên đầu chỉ là mốc cuộn tới
+trong cùng một trang; mail hiện hai lần cạnh nhau (bản sửa và bản xem trước); thẻ mẫu hiện mã thô có `##` và `{{ }}`.
+
+Đề xuất (theo kiểu Tạo khoản đã làm ở Plan BD): bước nằm trong địa chỉ (`?step=2`) để Back lùi một bước, nút
+Quay lại và Tiếp ở thanh dưới, bước chưa xong thì không nhảy qua được.
+
+1. **Mẫu:** chọn từ thẻ có hình mail thật thu nhỏ, đặt tên đợt.
+2. **Người nhận:** chỉ dán, CSV hoặc Google Sheet; kết quả: bao nhiêu địa chỉ hợp lệ, dòng nào bị bỏ và vì sao, các cột
+   dùng làm biến.
+3. **Nội dung:** tiêu đề và mail sửa ngay trên hình mail (một bản, không lặp), các cột là chip bấm để chèn; khung mail
+   (màu, dòng đầu, chữ ký) gập lại, mở khi cần.
+4. **Xem lại:** mail của từng người nhận ở cỡ máy tính và điện thoại, danh sách điều cần sửa, Gửi thử cho tôi.
+5. **Gửi:** Gửi ngay hoặc Hẹn giờ. Đã gửi thì đợt mở ra màn tiến độ (đã gửi, lỗi, gửi lại người lỗi), không còn bộ soạn.
+
+## D. Tài liệu: viết trước, thông tin và quyền sau
+
+Hiện tại tiêu đề, nhóm, tóm tắt, nội dung, link, ghim, quyền sửa và quyền đọc chung một form; ô soạn chỉ còn khoảng
+250 px trên laptop.
+
+- **Tạo mới hai bước:** (1) Viết: tiêu đề và nội dung chiếm cả màn, soạn bên trái, xem trước bên phải; (2) Thông tin và
+  quyền: nhóm, tóm tắt, link biểu mẫu, ai đọc, ai sửa, ghim; rồi Tạo tài liệu.
+- **Sửa sau này:** mở thẳng phần Viết; Thông tin và quyền là một ngăn riêng (nút ở thanh trên).
+- Thanh công cụ dính khi cuộn, ẩn menu dưới khi soạn trên điện thoại, nháp lưu trên máy để không mất khi lỡ đóng tab.
+
+## Thứ tự
+
+1. Lỗi phiên hết hạn (nhỏ, ảnh hưởng mọi người).
+2. A, phần tiền của thành viên (đông người nhất, đúng hai phàn nàn).
+3. C, Gửi mail từng bước.
+4. D, Tài liệu.
+5. B, đo staging, sửa theo số đo.
+
+Mỗi mục một commit, có e2e cho luồng mới (đếm số bước, không cuộn ngang, axe), ảnh trước và sau để anh so; lên staging
+cho anh và vài thành viên dùng thử trước khi lên production.
+
+## Đã làm (20/11/2026, nhánh `feat/ux-ce-cd`)
+
+1. Phiên hết hạn: mọi lỗi phiên từ bất kỳ màn nào đều đăng xuất một lần và đưa về đúng trang sau khi đăng nhập lại
+   (`lib/session-lost.ts`). e2e: đổi mật khẩu nơi khác, bị khoá khi đang dùng.
+2. A, tiền: Cá nhân tách "cần chuyển" và "đã báo chuyển"; gom theo người ứng, một QR và một "Đã chuyển" cho cả nhóm;
+   ngày hạn và "quá N ngày" tính từ hạn, mail nhắc nợ và Thống kê tính cùng cách (`dueOf`); Thu/Chi có "Tôi cần trả"
+   và không đẩy người đang nợ sang form tạo khoản; người ứng thấy "N người chờ bạn xác nhận". e2e 4 test.
+3. C, Gửi mail: 5 bước, mỗi bước một màn (`?step=`), Quay lại và Tiếp, bước chưa xong không nhảy qua; hộp tạo đợt là
+   bước Mẫu và mở ra bước Người nhận; đổi mẫu ở bước 1 (server nhớ mẫu mới); thẻ mẫu cũ hiện chữ, không hiện mã. e2e 8 test.
+4. D, Tài liệu: tạo mới hai bước (Viết, Thông tin và quyền), sửa có hai thẻ; thanh công cụ dính; điện thoại ẩn menu
+   dưới; nháp lưu trên máy và mời mở lại. e2e 9 test.
+5. B, tốc độ: đo trên staging (điện thoại, 4G, CPU chậm 4 lần): F5 1,2 đến 2,5 giây, bấm menu 0,1 giây, màn người khác
+   tự cập nhật sau 0,1 đến 1,7 giây. Nguyên nhân "phải tải lại" đã thấy là lỗi phiên (mục 1).
+
+## Đã chốt (20/11/2026, anh duyệt cả plan; lấy theo đề xuất)
+
+- Gộp trả theo người ứng: có. Mail: 5 bước. Tài khoản thử staging: dùng `t-member`, `t-other`, `t-admin` có sẵn, khoá lại sau khi đo.
+
+## Câu hỏi lúc đó
+
+1. Gộp trả theo người ứng (A2): một QR và một nút "Đã chuyển" cho nhiều khoản của cùng một người, được không?
+2. Gửi mail 5 bước như trên, hay gộp Xem lại và Gửi thành một bước?
+3. Cho em tạo một tài khoản thử trên staging để đo tốc độ thật không?
+
+# Plan CD: Nhãn Gen theo từng gen đã ở (yêu cầu 19/11/2026: "ai vào từ Gen 5 và vẫn ở lại Gen 6 thì có 2 tag 5 và 6"; ĐÃ DUYỆT 20/11/2026, cùng nhánh `feat/ux-ce-cd`)
+
+## Hiện trạng
+
+- Mỗi thành viên chỉ có **một** gen: gen lúc vào (`members.gen_id`). Ai vào Gen 5 rồi ở lại Gen 6 vẫn chỉ mang nhãn
+  "Gen 5"; lọc "Gen 6" không ra họ. Không bảng nào ghi một người đã ở những gen nào.
+- Gen đầu tiên mặc định tên "Gen hiện tại", nên mọi người mang nhãn "Gen hiện tại" và Cài đặt → Thành viên ghi
+  "7 người, Gen hiện tại là gen hiện tại" (thấy trên bản local hôm nay).
+- Nhãn gen hiện ở: Cài đặt → Thành viên (bảng, danh sách điện thoại, lọc "Mọi gen"), hồ sơ, Cài đặt tài khoản →
+  Hồ sơ, Gen & bàn giao (đổi gen), báo cáo sự kiện, người đã đọc thông báo, bảng Thống kê, các file CSV xuất ra.
+
+## Thiết kế
+
+- **Bảng `member_gens (member_id, gen_id)`** (migration 0045, chỉ thêm bảng): mỗi dòng là "người này đã ở gen này".
+  Xoá thành viên thì dòng của họ xoá theo (CASCADE), và màn Xoá hẳn liệt kê nó trước như các bảng khác.
+- **Ai được thêm dòng, lúc nào:**
+  - Vào CLB (thêm tay, CSV, người mới trong bước đổi gen): dòng của gen hiện tại.
+  - **Đổi gen:** mọi người **ở lại** được thêm dòng gen mới, trong cùng `db.batch` của bước đổi gen. Người rời
+    giữ đến gen cũ.
+  - Cựu thành viên quay lại: thêm dòng gen hiện tại (đã có thì thôi). Nếu ai đó ở Gen 4, nghỉ, rồi quay lại Gen 6
+    thì nhãn là 4 và 6, không có 5: một bảng ghi được, còn khoảng "từ gen vào tới gen rời" thì không.
+  - Rời CLB: không đổi gì, họ giữ các gen đã ở.
+- **Điền dữ liệu cũ** (trong migration): mỗi người nhận mọi gen từ gen lúc vào tới gen cuối họ còn ở. Người còn
+  hoạt động thì tới gen hiện tại. Người đã rời thì tới gen cuối cùng được tạo **trước** lúc họ rời
+  (`generations.created_at < left_at`). Người rời trong bước đổi gen có `left_at` trùng giây gen mới được tạo, nên
+  dừng ở gen cũ. Test trên SQLite thật với đủ các trường hợp.
+- **Hiển thị:** chữ "Gen" một lần, rồi mỗi gen một nhãn nhỏ theo thứ tự: `Gen [5] [6]`. Gen hiện tại màu brand,
+  gen cũ màu xám. Tên gen có số ("Gen 5", "Khoá 5", "K5") thì nhãn chỉ ghi số; tên không có số ("Gen hiện tại")
+  thì ghi nguyên tên. Trình đọc màn hình nghe "Gen 5, Gen 6". Hàm thuần `genChips` có unit test. Dùng chung một
+  component `GenChips` ở mọi chỗ kể trên. File CSV ghi `Gen 5, Gen 6` trong một ô.
+- **Lọc "Mọi gen"** đổi nghĩa thành "đã ở gen X": chọn Gen 6 thì ra cả người vào từ Gen 5 mà còn ở Gen 6.
+- **Gen & bàn giao:** mỗi gen ghi "N người, M người mới" thay vì chỉ đếm người vào gen đó.
+- **Dữ liệu gửi xuống:** `Member.genIds` (theo thứ tự) và `AppData.generations` (id, tên, có phải gen hiện tại),
+  để không lặp lại tên gen trên từng thành viên. `genId` và `genName` (gen lúc vào) giữ nguyên cho chỗ đang đọc.
+- Bỏ câu "Gen hiện tại là gen hiện tại": dòng đó ghi "7 người, đang ở {tên gen}" khi tên khác "Gen hiện tại".
+
+## Không làm
+
+- Không đổi quyền: gen vẫn chỉ để nhóm và lọc, không cấp hay giới hạn gì (như Ban).
+- Không có gì công khai: trang công khai không đọc `member_gens`.
+
+## Kiểm thử
+
+- API (SQLite thật): điền dữ liệu cũ (còn ở, rời giữa gen, rời lúc đổi gen, chỉ một gen), đổi gen thêm dòng cho
+  người ở lại và không thêm cho người rời, quay lại không lặp dòng, xoá hẳn xoá theo.
+- Frontend: `genChips` (tên có số, không có số, nhiều gen, gen hiện tại), lọc theo gen.
+- e2e: đổi gen rồi thấy `Gen [1] [2]` ở người ở lại và chỉ `[1]` ở người rời, lọc Gen 2. Quét axe và tràn ngang
+  ở 390 và 1280 px, sáng và tối.
+
+## Đã làm (20/11/2026)
+
+Đúng như thiết kế trên: bảng `member_gens` (migration 0045, điền dữ liệu cũ), `Member.genIds`, `AppData.generations`,
+`GenChips` ở Thành viên, hồ sơ, Cài đặt tài khoản, điểm danh, người đã đọc và file CSV; lọc "đã ở gen"; quản trị viên
+sửa tay trong "Sửa tên và email"; Gen & bàn giao ghi "N người, M người mới". Test API trên SQLite thật (7), e2e (3).
+
+## Đã chốt (20/11/2026, theo đề xuất)
+
+- Nhãn chỉ ghi số. Quản trị viên sửa tay được gen của một người. Cùng nhánh với Plan CE, từ `staging` sau khi PR #17 đã merge.
+
+## Câu hỏi lúc đó
+
+1. Nhãn chỉ ghi số (`Gen [5] [6]`) hay ghi đủ tên (`[Gen 5] [Gen 6]`)? Em đề xuất chỉ ghi số cho gọn.
+2. Quản trị viên có cần **sửa tay** danh sách gen của một người (ví dụ dữ liệu cũ nhập từ Sheet sai) không? Nếu có,
+   em thêm ô chọn gen vào hộp "Sửa tên và email". Em đề xuất có, vì dữ liệu cũ chỉ đoán được từ ngày rời.
+3. Làm trên nhánh mới từ `staging` sau khi PR #17 được merge, hay chồng lên PR #17 luôn?
+
+# Plan CC: Refactor các module chưa hoàn thiện theo modern-web-guidance (yêu cầu 19/11/2026 qua /goal "lên plan và hoàn thiện đi", sau khi rà Plan CB còn thiếu gì; anh giao làm liền một mạch; nhánh `refactor/modules-cc` từ `staging`; ĐÃ LÀM 19/11/2026, chờ anh duyệt PR)
+
+## Vì sao
+
+Plan CB mới xoá code chết và sửa vài màn; chưa tách các file quá lớn, chưa có thước đo chung, và chưa đem skill
+modern-web-guidance đi qua từng module (chỉ `legacy-scan`, vốn chỉ dò khoảng 20% số hướng dẫn).
+
+## Phần 1: ESLint
+
+- `eslint.config.js` (flat config): `typescript-eslint` gợi ý, `eslint-plugin-react-hooks` (rules-of-hooks là lỗi,
+  exhaustive-deps là cảnh báo). Sửa mọi lỗi; cảnh báo nào giữ lại thì có lý do ghi ngay chỗ đó.
+- `npm run lint`; thêm vào CI (`ci.yml`). `CLAUDE.md` bỏ câu "chưa có linter".
+
+## Phần 2: Thành viên (Cài đặt → Thành viên)
+
+- Tra skill cho bảng dữ liệu, form, kiểm tra lỗi khi nhập, thao tác hàng loạt; sửa theo những gì chưa đạt.
+- Tách `MembersPanel.tsx` (596 dòng): thanh lọc, bảng máy tính, danh sách điện thoại, nút thao tác mỗi hàng thành file
+  riêng; logic thuần ở `member-table.ts` như hiện có. Không đổi hành vi; e2e và quét axe giữ xanh.
+
+## Phần 3: Hộp thoại dùng `<dialog>` của trình duyệt
+
+- Theo hướng dẫn `dialog` của skill: `showModal()` cho sẵn trang phía sau trơ, focus ở trong, Esc, trả focus về nút mở,
+  nên không tự viết bẫy focus hay `role="dialog"`.
+- Component chung `Modal` (native `<dialog>`, `closedby`, nền mờ bằng `::backdrop`); hộp xác nhận (`confirm.tsx`) và
+  các hộp thoại dùng chung chuyển sang nó trước.
+- Toast lên top layer (popover) để không bị hộp thoại native che mất.
+- 32 chỗ đang dùng `useModal`: chuyển những chỗ đơn giản trong đợt này; chỗ còn lại ghi danh sách, chuyển dần, `useModal`
+  giữ cho tới khi hết người dùng.
+
+## Phần 4: Gửi mail và Bài viết
+
+- Tách thanh công cụ Markdown của trình soạn bài viết thành `MarkdownToolbar` dùng chung; trình soạn tài liệu dùng luôn
+  (in đậm, tiêu đề, danh sách, liên kết, bảng; Ctrl+Z vẫn hoạt động).
+- Tách `CampaignPage.tsx` (549 dòng): thanh dưới, hộp hẹn giờ, tiến độ, xem trước thành file riêng.
+
+## Phần 5: Xoá hẳn thành viên (anh yêu cầu thêm 19/11/2026)
+
+- Chỉ người chưa có lịch sử (thêm nhầm, trùng, tài khoản thử); người đã có khoản, bài viết, công việc… bị từ chối
+  kèm danh sách thứ đang giữ và gợi ý rời CLB. Bảng nào xoá dây chuyền theo thì liệt kê trước khi xoá.
+- Quyền `members.delete` chỉ quản trị viên; không tự xoá, không xoá quản trị viên cuối; gõ lại email; ghi nhật ký.
+- Test API trên SQLite thật (kể cả khoá ngoại chặn thứ chưa liệt kê) và e2e (xoá được, bị chặn, server từ chối).
+
+## Kiểm tra và lên
+
+Mỗi phần một commit: `tsc -b`, `npm run lint`, test, `npm run build && npm run e2e` (quét axe và tràn ngang mọi màn).
+PR vào `staging`, deploy staging bằng tay (Actions chưa chạy). Không đụng production.
+
+## Đã làm (19/11/2026)
+
+- **ESLint:** `npm run lint` 0 lỗi, 31 cảnh báo (trần `--max-warnings 31`, chỉ được giảm); có trong CI. 9 chỗ tắt
+  `exhaustive-deps` có lý do ghi ngay dòng đó.
+- **Thành viên:** `MembersPanel.tsx` 596 → 338 dòng (lọc, form, thao tác, xoá thành file riêng). Form chỉ báo lỗi sau
+  khi đã chạm vào ô, lỗi nằm dưới ô (`aria-invalid`, `aria-describedby`), gửi thì nhảy tới ô sai đầu tiên. Sửa tên
+  và email là hộp thoại riêng.
+- **`<dialog>`:** `components/ui/Modal`; hộp xác nhận và 9 hộp thoại lá đã chuyển; toast là popover nên nổi trên
+  hộp thoại. Còn 25 file dùng `useModal`, chuyển dần từ lá vào trong (danh sách ở `.claude/rules/ui-conventions.md`).
+- **Bài viết và tài liệu:** `MarkdownToolbar` dùng chung, trình soạn tài liệu có đủ công cụ, Ctrl+B, Ctrl+I, Ctrl+Z.
+  Sửa luôn lỗi cũ: bấm Tiêu đề hay Danh sách trên dòng trống thì ký hiệu bị bôi đen và chữ gõ tiếp đè mất nó.
+  `CampaignPage.tsx` 549 → 431 dòng (`CampaignParts.tsx`).
+- **Xoá hẳn thành viên:** `checkMemberDeletion`, `deleteMember` (169 action), quyền `members.delete` chỉ quản trị viên.
+- **Kiểm:** `tsc -b`, lint, frontend 523, API 850 (10 test mới cho xoá), tools, ngân sách kích thước; e2e 49 test
+  (thêm 6 cho Thành viên và xoá, 1 cho thanh công cụ tài liệu; quét axe và tràn ngang cả hộp thoại mới, 390 và 1280 px,
+  sáng và tối).
 
 # Plan CB: Dọn codebase, nhánh và CI/CD, người mới, modern-web-guidance, UI/UX và hiệu năng (yêu cầu 16/11/2026 qua /goal; anh giao làm liền một mạch, nên kế hoạch ghi lại ở đây để soát chứ không dừng chờ duyệt; nhánh `chore/platform-refactor`, gộp sẵn `fix/mail-plan-ca` và `feat/ui-taste-pass`)
 

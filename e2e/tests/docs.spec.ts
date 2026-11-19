@@ -15,6 +15,12 @@ test('a document is written with its preview beside it, and read with its outlin
   // Live, without pressing anything.
   await expect(page.getByTestId('doc-preview').getByRole('heading', { name: 'Bước hai' })).toBeVisible();
   await expect(page.getByTestId('doc-editor-bar')).toContainText('Có thay đổi chưa lưu');
+  // Step 2 of 2: what it is about and who reads it, apart from the words (Plan CE D).
+  await expect(page.locator('#doc-summary')).toHaveCount(0);
+  await page.getByTestId('doc-next').click();
+  await expect(page).toHaveURL(/part=info/);
+  await expect(page.getByRole('heading', { name: 'Thông tin và quyền' })).toBeFocused();
+  await page.locator('#doc-summary').fill('Các bước mượn phòng');
   await page.getByTestId('doc-editor-bar').getByRole('button', { name: 'Tạo tài liệu' }).click();
 
   await expect(page.getByTestId('doc-page')).toBeVisible();
@@ -27,6 +33,7 @@ test('leaving with changes not saved asks first; saving does not', async ({ page
   await page.goto('/docs/new');
   await page.locator('#doc-title').fill('Tài liệu sẽ sửa');
   await page.locator('#doc-body').fill('## Một\n\nNội dung.');
+  await page.getByTestId('doc-next').click();
   await page.getByRole('button', { name: 'Tạo tài liệu' }).click();
   await expect(page.getByTestId('doc-page')).toBeVisible();
 
@@ -52,6 +59,7 @@ test('deleting is in the ⋯ menu, never beside saving', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/docs/new');
   await page.locator('#doc-title').fill('Tài liệu sẽ xoá');
+  await page.getByTestId('doc-next').click();
   await page.getByRole('button', { name: 'Tạo tài liệu' }).click();
   await page.getByRole('link', { name: 'Sửa' }).click();
   await expect(page.getByTestId('doc-editor-bar').getByRole('button', { name: /Xoá/ })).toHaveCount(0);
@@ -71,4 +79,82 @@ test('a phone writes and looks one at a time', async ({ page }) => {
   await expect(page.getByTestId('doc-preview').getByRole('heading', { name: 'Trên điện thoại' })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBe(0);
+});
+
+test("the document editor has the article editor's tools: bold, headings, Ctrl+B, and Ctrl+Z undoes them", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/docs/new');
+  const body = page.locator('#doc-body');
+  await body.click();
+  await page.getByRole('toolbar', { name: 'Định dạng' }).getByRole('button', { name: 'Tiêu đề mục' }).click();
+  await page.keyboard.type('Bước một');
+  await expect(body).toHaveValue('## Bước một');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+b');
+  await expect(body).toHaveValue('## Bước một\n**chữ đậm**');
+  await expect(page.getByTestId('doc-preview').locator('strong')).toHaveText('chữ đậm');
+  await page.keyboard.press('Control+z');
+  await expect(body).toHaveValue('## Bước một\n');
+});
+
+test('a new document cannot go on without a title, and Back goes back a step (Plan CE D)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/docs/new');
+  await expect(page.getByTestId('doc-step')).toHaveText('Bước 1/2: Viết');
+  await expect(page.getByTestId('doc-next')).toBeDisabled();
+  await expect(page.getByTestId('doc-editor-bar')).toContainText('Đặt tiêu đề để đi tiếp');
+  // The address cannot skip it either.
+  await page.goto('/docs/new?part=info');
+  await expect(page.locator('#doc-body')).toBeVisible();
+  await page.locator('#doc-title').fill('Có tiêu đề');
+  await page.getByTestId('doc-next').click();
+  await expect(page.getByTestId('doc-step')).toHaveText('Bước 2/2: Thông tin và quyền');
+  await page.goBack();
+  await expect(page.locator('#doc-title')).toHaveValue('Có tiêu đề');
+});
+
+test('an existing document opens on its words, its information one tab away', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/docs/new');
+  await page.locator('#doc-title').fill('Tài liệu hai phần');
+  await page.getByTestId('doc-next').click();
+  await page.getByRole('button', { name: 'Tạo tài liệu' }).click();
+  await page.getByRole('link', { name: 'Sửa' }).click();
+  await expect(page.locator('#doc-body')).toBeVisible();
+  await page.getByRole('tab', { name: 'Thông tin và quyền' }).click();
+  await page.locator('#doc-summary').fill('Tóm tắt mới');
+  await page.getByRole('tab', { name: 'Nội dung' }).click();
+  await page.getByTestId('doc-editor-bar').getByRole('button', { name: 'Lưu' }).click();
+  await expect(page.getByTestId('doc-page')).toBeVisible();
+});
+
+test('what is typed is kept on the device and offered back after the tab is lost', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/docs/new');
+  await page.locator('#doc-title').fill('Viết dở');
+  await page.locator('#doc-body').fill('## Đang viết\n\nChưa xong.');
+  await page.waitForTimeout(1200);
+  // The tab goes without asking (a crash, a battery): the next visit offers it.
+  page.on('dialog', (d) => void d.accept());
+  await page.goto('/docs');
+  await page.goto('/docs/new');
+  await expect(page.getByTestId('doc-draft-offer')).toBeVisible();
+  await expect(page.locator('#doc-body')).toHaveValue('');
+  await page.getByRole('button', { name: 'Mở lại bản đó' }).click();
+  await expect(page.locator('#doc-title')).toHaveValue('Viết dở');
+  await expect(page.locator('#doc-body')).toHaveValue('## Đang viết\n\nChưa xong.');
+  // Created: the kept copy goes.
+  await page.getByTestId('doc-next').click();
+  await page.getByRole('button', { name: 'Tạo tài liệu' }).click();
+  await expect(page.getByTestId('doc-page')).toBeVisible();
+  await page.goto('/docs/new');
+  await expect(page.getByTestId('doc-draft-offer')).toHaveCount(0);
+});
+
+test('a phone writes without the bottom bar in the way', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/docs/new');
+  await expect(page.locator('#doc-body')).toBeVisible();
+  await expect(page.getByRole('navigation').filter({ hasText: 'Cá nhân' }).last()).toBeHidden();
 });

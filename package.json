@@ -17,6 +17,7 @@
     "build": "npm run build -w @hbac/contract && npm run build -w @hbac/frontend",
     "budget": "node tools/perf-budget.mjs",
     "typecheck": "tsc -b --pretty",
+    "lint": "eslint . --max-warnings 31",
     "test": "npm run test --workspaces --if-present",
     "e2e": "npm run e2e -w @hbac/e2e",
     "db:migrate:local": "npm run db:migrate:local -w @hbac/api",
@@ -27,6 +28,11 @@
     "staging:refresh": "node tools/staging-refresh.mjs"
   },
   "devDependencies": {
-    "typescript": "^5.7.2"
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^16.5.0",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.73.0"
   }
 }

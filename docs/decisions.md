@@ -8,6 +8,19 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-10-27: The system always keeps at least one administrator who can sign in (Plan BU)
+
+Asked by the user ("hệ thống phải luôn có 1 admin", "ít nhất 1"). An administrator is one definition,
+used everywhere: holds the system role, is not locked out, is a current member (not alumni) and has a
+password (someone invited who never set one cannot sign in). Taking the role, locking, making someone
+alumni and the gen wizard all refuse a change that would leave none, with one message. The check is the
+last statement of the write batch (`adminGuardStatement`, table `admin_guard`, migration 0046 (written as 0041 on 27/10/2026, merged 20/11/2026)): it
+inserts NULL when nobody valid remains, the NOT NULL fails and D1 rolls the whole batch back, so two
+requests that each remove "the other" administrator cannot both succeed (the friendly pre-check alone
+could not promise that). Cài đặt → Vai trò says "Chỉ còn 1 quản trị viên, nên giao thêm một người" to
+holders of `roles.manage` when only one is left. A hand-made SQL change is not stopped; the runbook in
+`.claude/rules/deploy.md` says how to restore one.
+
 ## 2026-11-05: Paying from a phone opens the bank's app; no public privacy page for now (Plan BZ)
 
 - A phone cannot scan its own screen, so the transfer dialog opens the bank's app through VietQR's deeplink, saves
@@ -641,6 +654,21 @@ SMTP is a sheet edit, and so is rolling back — no redeploy on the incident pat
 Emails already link to `PUBLIC_APP_URL` (Vercel), so the in-Sheet web app mode
 was effectively unused, and a hashed-asset Vite bundle cannot be served through
 `HtmlService` without a second single-file build. Kept as a redirect.
+
+## A member can be deleted for good, only with no history (19/11/2026)
+
+Asked for on 19/11/2026. Leaving the club stays what it was decided to be on 27/09/2026: a soft delete (alumni,
+roles and projects taken). Deleting for good is for someone who should never have been there: added by
+mistake, twice, a test account.
+
+- Only a member the club keeps no record of: no khoản, share, payment step, receipt, bill mail, article,
+  document, picture, page edit, announcement, event, campaign, form, project, task, comment, nor anything done
+  to someone else (a check-in, a Ban move, a role). Otherwise it is refused with what holds them, and rời CLB
+  is offered. The foreign keys refuse what the list did not foresee, whole.
+- What is theirs alone goes with them, and is listed before: their check-ins, inbox, roles and role history,
+  Ban history, places in projects and tasks, drafts.
+- `members.delete` is administrators only (`adminOnly`), never oneself, never the last administrator, the
+  escalation guard as for any act on a person, the email typed back, one `DELETE_MEMBER` line in the log.
 
 ## Campaigns have no unsubscribe link (06/11/2026)
 

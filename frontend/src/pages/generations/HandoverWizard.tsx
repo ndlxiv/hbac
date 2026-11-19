@@ -403,6 +403,7 @@ function StepReview({
   // Re-check with the server whenever the plan itself changes.
   useEffect(() => {
     preview.mutateAsync(plan).then(setReport, (e) => !handleAuthError(e) && toast.error(friendlyError(e)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- planKey stands for the plan: re-checked when it changes, not on each render
   }, [planKey]);
 
   const roleName = new Map(roles.map((r) => [r.id, r.name]));

@@ -10,6 +10,7 @@ interface GenerationRow {
   ended_at: string | null;
   status: 'current' | 'archived';
   member_count: number;
+  in_count?: number;
 }
 
 const toGeneration = (r: GenerationRow): Generation => ({
@@ -20,6 +21,7 @@ const toGeneration = (r: GenerationRow): Generation => ({
   endedAt: r.ended_at,
   status: r.status,
   memberCount: r.member_count,
+  inCount: r.in_count ?? r.member_count,
 });
 
 /** Newest first. */
@@ -27,7 +29,8 @@ export async function listGenerations(db: D1Database): Promise<Generation[]> {
   const { results } = await db
     .prepare(
       `SELECT g.id, g.name, g.term, g.started_at, g.ended_at, g.status,
-              (SELECT COUNT(*) FROM members m WHERE m.gen_id = g.id) AS member_count
+              (SELECT COUNT(*) FROM members m WHERE m.gen_id = g.id) AS member_count,
+              (SELECT COUNT(*) FROM member_gens mg WHERE mg.gen_id = g.id) AS in_count
        FROM generations g ORDER BY g.id DESC`,
     )
     .all<GenerationRow>();

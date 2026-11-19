@@ -44,3 +44,33 @@ export function isImageAddress(url: string): boolean {
   const u = url.trim();
   return /^https:\/\//i.test(u) || /^\{\{[^{}]+\}\}/.test(u);
 }
+
+/**
+ * A Markdown mail (written before Plan AZ) as a template card shows it (Plan CE C): its words, the headings bold,
+ * without the marks a reader never sees ("##", "**", link addresses) and with a variable as the column it fills,
+ * "[Họ tên]", instead of "{{Họ tên}}". The cards used to show the raw text.
+ */
+export function markdownThumb(md: string): Array<{ text: string; heading: boolean }> {
+  return md
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    // A table's line of dashes goes; its rows read as "Mục: Thông tin".
+    .filter((l) => l !== '' && !/^:::/.test(l) && !/^\|?[\s:|-]*-{3}[\s:|-]*\|?$/.test(l))
+    .slice(0, 14)
+    .map((l) => ({
+      heading: /^#{1,6}\s/.test(l),
+      text: l
+        .replace(/^#{1,6}\s+/, '')
+        .replace(/^\|(.*)\|$/, (_m, cells: string) => cells.split('|').map((x) => x.trim()).join(': '))
+        .replace(/^[-*+]\s+/, '• ')
+        .replace(/^>\s?/, '')
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/(\*\*|__)(.+?)\1/g, '$2')
+        .replace(/(\*|_)(.+?)\1/g, '$2')
+        .replace(/`([^`]+)`/g, '$1')
+        .replace(/\{\{\s*([^}]+?)\s*\}\}/g, '[$1]')
+        .trim(),
+    }))
+    .filter((x) => x.text !== '');
+}

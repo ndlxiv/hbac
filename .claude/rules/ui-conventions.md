@@ -28,11 +28,18 @@ nothing on the 39 member screens afterwards.
   On a grey bar (`bg-slate-100`) unselected words are `slate-600`.
 - **Focus.** Rings are solid: `focus-visible:ring-2 ring-brand-600 dark:ring-brand-400`
   (fields: border and `ring-1` in `brand-600`). A ring at 60 % opacity was 1.9:1.
-- **Dialogs use `useModal`** (`hooks/use-modal.ts`): `const ref = useModal<HTMLDivElement>(onClose, open?)`
-  on the element with `role="dialog" aria-modal="true"`. Focus moves in (`data-autofocus`
-  picks where), Tab stays inside, Esc closes the top one only, focus returns to the opener.
-  A confirmation of something that cannot be undone starts on Huỷ. An Esc that something
-  inside handles (an inline edit, a menu) calls `preventDefault` or `stopPropagation`.
+- **A new dialog is `Modal`** (`components/ui/Modal.tsx`, Plan CC): the browser's own `<dialog>` opened with
+  `showModal()`, which makes the page behind inert, keeps focus inside, closes on Esc and the back gesture and
+  gives focus back to the opener (modern-web-guidance "dialog"). Write none of that by hand: no `role="dialog"`,
+  no `aria-modal`, no focus trap, no Esc handler. `data-autofocus` picks where focus starts; a confirmation of
+  something that cannot be undone starts on Huỷ. `closedBy`: `any` (Esc and a click outside, the default),
+  `closerequest` (Esc only: a form with typed work), `none` (only the page closes it, e.g. while sending).
+  Toasts are a manual popover, so they show above it.
+- **Older dialogs still use `useModal`** (`hooks/use-modal.ts`, the same promises built by hand) until they move
+  over. They move from the leaves inward: a native dialog sits in the top layer, so a `useModal` dialog opened
+  from inside one would be covered and inert. Moved: the confirmation, Thành viên's actions, edit, rời CLB, vai
+  trò and CSV import, Gửi mail's new campaign, schedule, form and form failures. `useModal` gives Esc and Tab to
+  a native dialog open above it.
 - **Never put a `transform` animation on a wrapper of the page**: it becomes the box every
   `position: fixed` dialog inside is placed in (a task opened from its link sat at the foot
   of the board, CLS 1.0). `.tab-fade` is opacity only.
