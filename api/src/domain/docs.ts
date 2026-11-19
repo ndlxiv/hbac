@@ -1,3 +1,4 @@
+import { noteActivity } from '../db/archive';
 import {
   DOC_CATEGORIES, docAccess, foldText, type Doc, type DocCategory, type DocInput, type DocSummary, type DocViewer, type Me, type Ok,
   type RoleSummary, vnIso } from '@hbac/contract';
@@ -135,6 +136,7 @@ export async function getDoc(env: Env, me: Me, slug: unknown): Promise<Doc> {
   const viewer = mustBeCurrent(me);
   const row = await loadDoc(env, 'slug', String(slug ?? ''));
   if (!row || !readable(row, viewer)) throw notFound('Không tìm thấy tài liệu.');
+  await noteActivity(env, Number(me.memberId), 'open_doc', row.id);
   return toDoc(row, viewer);
 }
 

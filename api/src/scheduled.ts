@@ -1,3 +1,4 @@
+import { buildExport } from './domain/export';
 import { loadConfig, getConfigValue } from './db/config';
 import { logEvent } from './db/log';
 import { drainBillMails, queueReminder } from './domain/bill-mail';
@@ -7,6 +8,7 @@ import { CRON_ROUND, drainQueue, purgeOldRecipients, releaseDueCampaigns } from 
 import { checkForms, formComposer } from './domain/mail-forms';
 import { remindTasksDue } from './domain/tasks';
 import { publishDuePosts } from './domain/posts';
+import { snapshotStartedEvents } from './domain/club-events';
 import type { Env } from './env';
 import type { ScheduleJob } from '@hbac/contract';
 import { vnDate } from '@hbac/contract';
@@ -28,7 +30,20 @@ export interface JobResult {
  * what Cài đặt shows as the last run.
  */
 export async function runScheduled(cron: string, env: Env, nowMs = Date.now()): Promise<void> {
-  if (cron === MAIL_CRON) return mailTick(env);
+  if (cron === MAIL_CRON) {
+    // The analysis tables are built once a night, in the first tick after midnight, on a tick of their own (Plan U).
+    if (vnHour(nowMs) === 0 && (await env.CACHE.get('job:export')) !== vnDate(nowMs)) {
+      await env.CACHE.put('job:export', vnDate(nowMs), { expirationTtl: 36 * 60 * 60 });
+      try {
+        const s = await buildExport(env, nowMs);
+        await logEvent(env.DB, 'INFO', 'CRON_RUN', `export: ${s.tables.reduce((n, t) => n + t.rows, 0)} dòng`);
+      } catch (e) {
+        await logEvent(env.DB, 'WARN', 'CRON_RUN', `export: lỗi: ${String(e).slice(0, 200)}`).catch(() => undefined);
+      }
+      return;
+    }
+    return mailTick(env);
+  }
   if (cron !== HOURLY_CRON) {
     console.warn('unrecognised cron schedule:', cron);
     return;
@@ -44,6 +59,12 @@ export async function runScheduled(cron: string, env: Env, nowMs = Date.now()): 
     await publishDuePosts(env);
   } catch (e) {
     console.warn('scheduled posts failed:', e);
+  }
+  // Events that started this hour keep who was invited (Plan U), whatever happens to the audience later.
+  try {
+    await snapshotStartedEvents(env, nowMs);
+  } catch (e) {
+    console.warn('event invitees failed:', e);
   }
   const cfg = await loadConfig(env.DB);
   const today = vnDate(nowMs);

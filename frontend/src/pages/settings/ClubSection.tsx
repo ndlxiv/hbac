@@ -17,6 +17,8 @@ import { TeamsPanel } from './TeamsPanel';
 // The public-site editor is big and only for site.manage: its own chunk, fetched when the section opens.
 const SiteContentPage = lazy(() => import('../site-content/SiteContentPage').then((m) => ({ default: m.SiteContentPage })));
 // Plan AF: the Google connection, with its mail-queries hooks, only when its section opens.
+// Plan U: periods, export keys and the tables, only when its section opens.
+const AnalyticsPanel = lazy(() => import('./AnalyticsPanel').then((m) => ({ default: m.AnalyticsPanel })));
 const GooglePanel = lazy(() => import('./GooglePanel').then((m) => ({ default: m.GooglePanel })));
 
 /** One of the club's sections inside the Cài đặt dialog (Plan BY); each only loads its own data. */
@@ -33,6 +35,11 @@ export function ClubSection({ section }: { section: SettingsKey }) {
         </Suspense>
       )}
       {section === 'banks' && <BanksPanel />}
+      {section === 'analytics' && (
+        <Suspense fallback={<Spinner />}>
+          <AnalyticsPanel />
+        </Suspense>
+      )}
       {section === 'site' && (
         <Suspense fallback={<Spinner />}>
           <SiteContentPage embedded />

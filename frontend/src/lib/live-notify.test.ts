@@ -1,5 +1,6 @@
+import { LIVE_TOPICS } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { parseAppLive, popsUp, staleAfter, billStale, MONEY_KEYS } from './live-notify';
+import { parseAppLive, popsUp, staleAfter, billStale, MONEY_KEYS, TOPIC_KEYS, topicStale } from './live-notify';
 import { qk } from '../services/keys';
 
 const note = (over: Record<string, unknown> = {}) => JSON.stringify({ kind: 'notification', notificationKind: 'TASK_ASSIGNED', title: 'Việc mới: Poster', body: 'An giao cho bạn.', link: '/tasks?task=3', ...over });
@@ -72,5 +73,23 @@ describe('a bill signal (Plan BM)', () => {
     for (const k of [qk.myDebts, qk.myCreatedBills, qk.unsettled, qk.pendingBills, qk.pendingPayments('all'), qk.reimbursements, qk.dashboard, qk.unpaidDebts, qk.clubActivity('gen'), qk.memberStanding('4')]) {
       expect(keys.some((p) => JSON.stringify(k).startsWith(p.slice(0, -1)))).toBe(true);
     }
+  });
+});
+
+describe('read again (Plan LIVE)', () => {
+  it('takes a stale frame with known topics only, each once', () => {
+    expect(parseAppLive('{"kind":"stale","topics":["docs","docs","nope"]}')).toEqual({ kind: 'stale', topics: ['docs'] });
+    expect(parseAppLive('{"kind":"stale","topics":["nope"]}')).toBeNull();
+    expect(parseAppLive('{"kind":"stale","topics":"docs"}')).toBeNull();
+  });
+
+  it('reads again what each topic shows, each key once', () => {
+    const keys = topicStale({ kind: 'stale', topics: ['posts', 'site'] }).map((k) => k.key);
+    expect(keys).toEqual([['posts'], ['media'], ['site-content']]);
+    expect(topicStale({ kind: 'stale', topics: ['members'] }).map((k) => k.key)).toContainEqual(['app-data']);
+  });
+
+  it('covers every topic the contract names', () => {
+    for (const t of LIVE_TOPICS) expect(TOPIC_KEYS[t].length).toBeGreaterThan(0);
   });
 });

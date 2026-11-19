@@ -41,6 +41,9 @@ const REMOVED: Array<[string, string]> = [
   ['gen đã ở', 'SELECT COUNT(*) FROM member_gens WHERE member_id = ?1'],
   ['chỗ trong dự án và công việc được giao', 'SELECT (SELECT COUNT(*) FROM project_members WHERE member_id = ?1) + (SELECT COUNT(*) FROM task_assignees WHERE member_id = ?1)'],
   ['bản nháp', 'SELECT (SELECT COUNT(*) FROM bill_drafts WHERE member_id = ?1) + (SELECT COUNT(*) FROM post_drafts WHERE member_id = ?1)'],
+  // Plan U: what the analysis kept about them.
+  ['dữ liệu phân tích (được mời sự kiện, lượt đăng nhập, khoá xuất dữ liệu)', `SELECT (SELECT COUNT(*) FROM event_invitees WHERE member_id = ?1)
+    + (SELECT COUNT(*) FROM activity_events WHERE member_id = ?1) + (SELECT COUNT(*) FROM export_keys WHERE member_id = ?1)`],
 ];
 
 async function counts(env: Env, memberId: number, list: Array<[string, string]>): Promise<Array<{ what: string; count: number }>> {

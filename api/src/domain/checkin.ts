@@ -1,3 +1,4 @@
+import { sanitizeTeamLead } from './team-lead';
 import { vnTime, type AttendanceStatus, type Audience, type EventInput } from '@hbac/contract';
 import { badRequest } from '../lib/errors';
 import { sanitizeAudience } from './inbox';
@@ -64,5 +65,11 @@ export function sanitizeEvent(raw: unknown): EventInput {
   }
   const kind = (d.kind ?? 'event') as EventInput['kind'];
   if (kind !== 'meeting' && kind !== 'event' && kind !== 'other') throw badRequest('Loại sự kiện không hợp lệ.');
-  return { title, kind, location, startsAt, lateMinutes, audience: sanitizeAudience(d.audience) };
+  const endsAt = d.endsAt == null || String(d.endsAt).trim() === '' ? null : String(d.endsAt).trim();
+  if (endsAt !== null) {
+    if (Number.isNaN(vnTime(endsAt))) throw badRequest('Giờ kết thúc không hợp lệ.');
+    if (vnTime(endsAt) <= vnTime(startsAt)) throw badRequest('Giờ kết thúc phải sau giờ bắt đầu.');
+  }
+  const lead = sanitizeTeamLead(d.teamId, d.partnerTeamIds);
+  return { title, kind, location, startsAt, lateMinutes, audience: sanitizeAudience(d.audience), endsAt, ...lead };
 }

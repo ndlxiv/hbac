@@ -54,6 +54,11 @@ export const PERMISSIONS = {
     description: 'Hoàn tiền từ quỹ cho khoản thành viên ứng giúp CLB, luôn kèm ảnh giao dịch; xem tài khoản người được hoàn; hoàn tác trong 24 giờ.',
     group: 'Tài chính',
   },
+  'analytics.manage': {
+    label: 'Dữ liệu phân tích',
+    description: 'Khai báo kỳ thời gian (năm học, học kỳ, đợt tuyển) và tạo khoá đọc dữ liệu xuất cho Looker Studio, Power BI.',
+    group: 'Hệ thống',
+  },
   'bills.viewAll': {
     label: 'Xem mọi khoản của CLB',
     description: 'Xem các thanh toán đang chờ và khoản của người khác trong Duyệt, chỉ để xem. Không duyệt được gì thêm.',
