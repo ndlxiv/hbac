@@ -1,3 +1,4 @@
+import { archiveStatement, batchKeepingCopy } from './archive';
 import type { Audience } from '@hbac/contract';
 
 /** Events and their check-ins: the only place their SQL lives. */
@@ -14,12 +15,22 @@ export interface EventRow {
   present_seen_ms: number | null;
   created_by_name: string;
   checked_in_count: number;
+  ends_at: string | null;
+  team_id: number | null;
+  /** "3,5" (GROUP_CONCAT), or null. */
+  partner_team_ids: string | null;
+  /** Set once the list of who was invited has been taken (Plan U). */
+  invitees_taken_at: string | null;
+  invitee_count: number;
 }
 
 const SELECT_EVENT = `
   SELECT e.id, e.title, e.kind, e.location, e.starts_at, e.late_minutes, e.audience, e.present_code, e.present_seen_ms,
          m.full_name AS created_by_name,
-         (SELECT COUNT(*) FROM event_checkins c WHERE c.event_id = e.id) AS checked_in_count
+         (SELECT COUNT(*) FROM event_checkins c WHERE c.event_id = e.id) AS checked_in_count,
+         e.ends_at, e.team_id, e.invitees_taken_at,
+         (SELECT group_concat(pt.team_id) FROM event_partner_teams pt WHERE pt.event_id = e.id) AS partner_team_ids,
+         (SELECT COUNT(*) FROM event_invitees i WHERE i.event_id = e.id) AS invitee_count
   FROM events e JOIN members m ON m.id = e.created_by`;
 
 /** Latest start first. */
@@ -32,34 +43,85 @@ export async function getEventRow(db: D1Database, id: number): Promise<EventRow 
   return db.prepare(`${SELECT_EVENT} WHERE e.id = ?`).bind(id).first<EventRow>();
 }
 
-export async function insertEvent(
-  db: D1Database,
-  e: { title: string; kind: string; location: string; startsAt: string; lateMinutes: number; audience: Audience; createdBy: number },
-): Promise<number> {
-  const res = await db
-    .prepare('INSERT INTO events (title, kind, location, starts_at, late_minutes, audience, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .bind(e.title, e.kind, e.location, e.startsAt, e.lateMinutes, JSON.stringify(e.audience), e.createdBy)
-    .run();
-  return Number(res.meta.last_row_id);
+export interface EventWrite {
+  title: string; kind: string; location: string; startsAt: string; lateMinutes: number; audience: Audience;
+  endsAt: string | null; teamId: number | null; partnerTeamIds: number[];
 }
 
-export async function updateEventRow(
-  db: D1Database,
-  id: number,
-  e: { title: string; kind: string; location: string; startsAt: string; lateMinutes: number; audience: Audience },
-): Promise<boolean> {
-  const res = await db
-    .prepare('UPDATE events SET title = ?, kind = ?, location = ?, starts_at = ?, late_minutes = ?, audience = ? WHERE id = ?')
-    .bind(e.title, e.kind, e.location, e.startsAt, e.lateMinutes, JSON.stringify(e.audience), id)
-    .run();
-  return res.meta.changes > 0;
+const partnerInserts = (db: D1Database, eventId: number | string, ids: number[]) =>
+  ids.length === 0 ? [] : [db.prepare(`INSERT INTO event_partner_teams (event_id, team_id) VALUES ${ids.map(() => `(${eventId}, ?)`).join(', ')}`).bind(...ids)];
+
+export async function insertEvent(db: D1Database, e: EventWrite & { createdBy: number }): Promise<number> {
+  const NEW_ID = "(SELECT seq FROM sqlite_sequence WHERE name = 'events')";
+  const res = await db.batch([
+    db
+      .prepare('INSERT INTO events (title, kind, location, starts_at, late_minutes, audience, created_by, ends_at, team_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(e.title, e.kind, e.location, e.startsAt, e.lateMinutes, JSON.stringify(e.audience), e.createdBy, e.endsAt, e.teamId),
+    ...partnerInserts(db, NEW_ID, e.partnerTeamIds),
+  ]);
+  return Number(res[0]?.meta.last_row_id);
 }
 
-/** Removes the event and, by cascade, its check-ins. */
-export async function deleteEventRow(db: D1Database, id: number): Promise<{ title: string } | null> {
+/**
+ * Writes an edit. A new audience lets go of the list of who was invited, so the next read takes it again from the
+ * audience as it now is (an organiser fixing the audience after the start fixes the rates too).
+ */
+export async function updateEventRow(db: D1Database, id: number, e: EventWrite, audienceChanged = false): Promise<boolean> {
+  const res = await db.batch([
+    db
+      .prepare('UPDATE events SET title = ?, kind = ?, location = ?, starts_at = ?, late_minutes = ?, audience = ?, ends_at = ?, team_id = ? WHERE id = ?')
+      .bind(e.title, e.kind, e.location, e.startsAt, e.lateMinutes, JSON.stringify(e.audience), e.endsAt, e.teamId, id),
+    db.prepare('DELETE FROM event_partner_teams WHERE event_id = ?').bind(id),
+    ...partnerInserts(db, id, e.partnerTeamIds),
+    ...(audienceChanged
+      ? [db.prepare('DELETE FROM event_invitees WHERE event_id = ?').bind(id), db.prepare('UPDATE events SET invitees_taken_at = NULL WHERE id = ?').bind(id)]
+      : []),
+  ]);
+  return (res[0]?.meta.changes ?? 0) > 0;
+}
+
+/** The events a member was on the taken list of (Plan U). */
+export async function listInvitedEventsOf(db: D1Database, memberId: number): Promise<Set<number>> {
+  const { results } = await db.prepare('SELECT event_id FROM event_invitees WHERE member_id = ?').bind(memberId).all<{ event_id: number }>();
+  return new Set(results.map((r) => r.event_id));
+}
+
+/** Who was invited, as taken (Plan U). */
+export async function listInvitees(db: D1Database, eventId: number): Promise<number[]> {
+  const { results } = await db.prepare('SELECT member_id FROM event_invitees WHERE event_id = ?').bind(eventId).all<{ member_id: number }>();
+  return results.map((r) => r.member_id);
+}
+
+/**
+ * Keeps who was invited (Plan U): `memberIds` are added (never removed), and the time it was first taken is set once.
+ * Multi-row inserts, 90 ids a statement (D1 binds at most 100).
+ */
+export async function addInvitees(db: D1Database, eventId: number, memberIds: number[]): Promise<void> {
+  const chunks: number[][] = [];
+  for (let i = 0; i < memberIds.length; i += 90) chunks.push(memberIds.slice(i, i + 90));
+  await db.batch([
+    ...chunks.map((c) => db.prepare(`INSERT OR IGNORE INTO event_invitees (event_id, member_id) VALUES ${c.map(() => '(?, ?)').join(', ')}`).bind(...c.flatMap((m) => [eventId, m]))),
+    db.prepare("UPDATE events SET invitees_taken_at = datetime('now', '+7 hours') WHERE id = ? AND invitees_taken_at IS NULL").bind(eventId),
+  ]);
+}
+
+/** Events that have started and whose list of who was invited is not taken yet (the hourly job takes them). */
+export async function eventsToSnapshot(db: D1Database, nowWall: string, limit = 20): Promise<EventRow[]> {
+  const { results } = await db.prepare(`${SELECT_EVENT} WHERE e.invitees_taken_at IS NULL AND e.starts_at <= ? ORDER BY e.starts_at LIMIT ?`).bind(nowWall, limit).all<EventRow>();
+  return results;
+}
+
+/** Removes the event and, by cascade, its check-ins; a copy of both stays for the reports (Plan U). */
+export async function deleteEventRow(db: D1Database, id: number, actorId: number | null = null): Promise<{ title: string } | null> {
   const row = await db.prepare('SELECT title FROM events WHERE id = ?').bind(id).first<{ title: string }>();
   if (!row) return null;
-  await db.prepare('DELETE FROM events WHERE id = ?').bind(id).run();
+  const copy = await archiveStatement(db, 'event', id, {
+    event: { sql: 'SELECT * FROM events WHERE id = ?', bind: [id] },
+    checkins: { sql: 'SELECT * FROM event_checkins WHERE event_id = ?', bind: [id] },
+    invitees: { sql: 'SELECT member_id FROM event_invitees WHERE event_id = ?', bind: [id] },
+    partners: { sql: 'SELECT team_id FROM event_partner_teams WHERE event_id = ?', bind: [id] },
+  }, actorId);
+  await batchKeepingCopy(db, copy, [db.prepare('DELETE FROM events WHERE id = ?').bind(id)]);
   return row;
 }
 
@@ -83,8 +145,12 @@ export async function insertCheckin(
   return res.meta.changes > 0;
 }
 
-export async function deleteCheckin(db: D1Database, eventId: number, memberId: number): Promise<void> {
-  await db.prepare('DELETE FROM event_checkins WHERE event_id = ? AND member_id = ?').bind(eventId, memberId).run();
+/** Undoes a check-in; the one undone stays in the copies for the reports (Plan U). */
+export async function deleteCheckin(db: D1Database, eventId: number, memberId: number, actorId: number | null = null): Promise<void> {
+  const copy = await archiveStatement(db, 'checkin', eventId, {
+    checkin: { sql: 'SELECT * FROM event_checkins WHERE event_id = ? AND member_id = ?', bind: [eventId, memberId] },
+  }, actorId);
+  await batchKeepingCopy(db, copy, [db.prepare('DELETE FROM event_checkins WHERE event_id = ? AND member_id = ?').bind(eventId, memberId)]);
 }
 
 export interface CheckinRow {

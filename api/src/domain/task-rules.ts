@@ -1,3 +1,4 @@
+import { sanitizeTeamLead } from './team-lead';
 import {
   TASK_STATUSES, type ProjectInput, type ProjectKind, type ProjectRole, type TaskInput, type TaskLink, type TaskMove, type TaskPriority, type TaskStatus,
 } from '@hbac/contract';
@@ -111,7 +112,7 @@ export function sanitizeProject(raw: unknown): ProjectInput {
   if (byId.size > PROJECT_MEMBERS_MAX) throw badRequest(`Tối đa ${PROJECT_MEMBERS_MAX} thành viên mỗi dự án.`);
   const members = [...byId].map(([memberId, role]) => ({ memberId, role }));
   if (!members.some((m) => m.role === 'manager')) throw badRequest('Dự án cần ít nhất một người quản lý.');
-  return { name, description, kind, startsOn, endsOn, members };
+  return { name, description, kind, startsOn, endsOn, members, ...sanitizeTeamLead(d.teamId, d.partnerTeamIds) };
 }
 
 export function sanitizeComment(raw: unknown): string {

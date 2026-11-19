@@ -1,3 +1,4 @@
+import { buildExportNow, createExportKey, createPeriod, deletePeriod, getExportStatus, listExportKeys, listPeriods, revokeExportKey, updatePeriod } from '../domain/analytics';
 import type { ActionName, Me } from '@hbac/contract';
 import { checkMemberDeletion, deleteMember } from '../domain/member-delete';
 import { getSettings, setConfigValue } from '../db/config';
@@ -249,6 +250,15 @@ export const handlers: Record<ActionName, Handler> = {
   archiveTeam: (env, m, [id, archived]) => archiveTeam(env, must(m), Number(id), archived),
   deleteTeam: (env, m, [id]) => deleteTeam(env, must(m), Number(id)),
   setMembersTeam: (env, m, [memberIds, teamId]) => setMembersTeam(env, must(m), memberIds, teamId),
+  listPeriods: (env) => listPeriods(env),
+  createPeriod: (env, m, [data]) => createPeriod(env, must(m), data),
+  updatePeriod: (env, m, [id, data]) => updatePeriod(env, must(m), Number(id), data),
+  deletePeriod: (env, m, [id]) => deletePeriod(env, must(m), Number(id)),
+  listExportKeys: (env) => listExportKeys(env),
+  createExportKey: (env, m, [name]) => createExportKey(env, must(m), name),
+  revokeExportKey: (env, m, [id]) => revokeExportKey(env, must(m), Number(id)),
+  getExportStatus: (env) => getExportStatus(env),
+  buildExportNow: (env, m) => buildExportNow(env, must(m)),
   createProject: (env, m, [data]) => createProject(env, must(m), data),
   updateProject: (env, m, [id, data]) => updateProject(env, must(m), Number(id), data),
   deleteProject: (env, m, [id]) => deleteProject(env, must(m), Number(id)),

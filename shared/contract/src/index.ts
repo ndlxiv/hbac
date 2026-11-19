@@ -22,3 +22,4 @@ export * from './mail.js';
 export * from './markdown-blocks.js';
 export * from './public-boot.js';
 export * from './labels.js';
+export * from './analytics.js';

@@ -1,3 +1,4 @@
+import { serveExport } from './domain/analytics';
 import { ACTIONS, ACTION_NAMES, AVATAR_PATH_PREFIX, MEDIA_PATH_PREFIX, legacyPath, pathParams, type ActionName, type HttpMethod, type Me } from '@hbac/contract';
 import { Hono, type Context } from 'hono';
 import { logEvent } from './db/log';
@@ -269,6 +270,12 @@ const openLive = async (c: Context<{ Bindings: Env; Variables: { member: Me | nu
 };
 app.get('/api/live/tasks', openLive);
 app.get('/api/live', openLive);
+
+/**
+ * The tables for Looker Studio and Power BI (Plan U, part 3): CSV, so registered by hand. NOT public: each read needs
+ * an export key (serveExport checks it, its holder and analytics.manage, and logs the use). Never cached at the edge.
+ */
+app.get('/api/export/:table', (c) => serveExport(c.env, c.req.raw, c.req.param('table')));
 
 app.all('/api/*', (c) => c.json({ success: false, error: 'Không tìm thấy chức năng này. Tải lại trang rồi thử lại.' }, 404));
 

@@ -1,3 +1,4 @@
+import { checkTeamLead, idList } from './team-lead';
 import {
   TASK_HISTORY_PAGE, canCreateTask, canEditTask, canManageProject, taskAccess, taskMoveProblem,
   type Me, type Ok, type Project, type ProjectInput, type ProjectRole, type Task, type TaskActivity,
@@ -86,6 +87,8 @@ function toProject(p: ProjectRow, members: ProjectMemberRow[]): Project {
     archivedAt: p.archived_at ? iso(p.archived_at) : null,
     members: members.map((m) => ({ memberId: String(m.member_id), fullName: m.full_name, role: m.role })),
     createdBy: person(p.created_by, p.created_by_name),
+    teamId: p.team_id,
+    partnerTeamIds: idList(p.partner_team_ids),
   };
 }
 
@@ -224,6 +227,7 @@ export async function createProject(env: Env, me: Me, raw: unknown): Promise<Pro
   mustBeCurrent(me);
   const draft = sanitizeProject({ ...(raw as object), members: [...(((raw as ProjectInput | null)?.members) ?? []), { memberId: me.memberId, role: 'manager' }] });
   await checkProjectMembers(env, draft);
+  await checkTeamLead(env.DB, { teamId: draft.teamId ?? null, partnerTeamIds: draft.partnerTeamIds ?? [] });
   if (await nameTaken(env.DB, 'projects', draft.name, null)) throw badRequest('Đã có dự án cùng tên.');
   let id: number;
   try {
@@ -248,6 +252,7 @@ export async function updateProject(env: Env, me: Me, id: number, raw: unknown):
   const input = sanitizeProject(raw);
   const before = members.map((m) => m.member_id);
   await checkProjectMembers(env, input, before);
+  await checkTeamLead(env.DB, { teamId: input.teamId ?? null, partnerTeamIds: input.partnerTeamIds ?? [] }, { teamId: project.team_id, partnerTeamIds: idList(project.partner_team_ids) });
   const after = new Set(input.members.map((m) => Number(m.memberId)));
   const removed = before.filter((m) => !after.has(m));
   const stuck = await openAssignments(env.DB, id, removed);
@@ -398,7 +403,7 @@ export async function deleteTask(env: Env, me: Me, id: number): Promise<TaskDele
   const { row, assignees, access } = await context(env, me, id);
   if (access.archived) throw badRequest(ARCHIVED);
   if (!canEditTask(access, row.created_by === Number(me.memberId), row.status)) throw forbidden(`deleteTask #${id}`);
-  const gone: TaskDeleted = { kind: 'deleted', rev: await deleteTaskRow(env.DB, id), taskId: id, projectId: row.project_id };
+  const gone: TaskDeleted = { kind: 'deleted', rev: await deleteTaskRow(env.DB, id, Number(me.memberId)), taskId: id, projectId: row.project_id };
   pushTasks(env, gone);
   after(env, async () => {
     await logEvent(env.DB, 'INFO', 'DELETE_TASK', `#${id} "${row.title}"`, me.fullName);

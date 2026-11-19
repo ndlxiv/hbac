@@ -26,6 +26,7 @@ import type { MediaItem, UploadImageInput } from './media.js';
 import type { AvatarInput } from './avatar.js';
 import type { Project, ProjectInput, TaskBoard, TaskDeleted, TaskDetailPoll, TaskHistoryPage, TaskInput, TaskMove, TaskSaved } from './tasks.js';
 import type { Team, TeamInput, TeamMoveResult } from './teams.js';
+import type { ExportKey, ExportStatus, NewExportKey, Period, PeriodInput } from './analytics.js';
 import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 import type { ActivityOverview, ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
@@ -178,6 +179,18 @@ export const ACTIONS = {
   deleteTeam:           { method: 'DELETE', path: '/teams/:teamId',                     args: ['teamId'],                   auth: 'teams.manage' },
   /** Moves members into one team, or out of any (teamId null). */
   setMembersTeam:       { method: 'POST',   path: '/teams/members',                     args: ['memberIds', 'teamId'],      auth: 'teams.manage' },
+  // --- Data for the club's analysis (Plan U, parts 2 and 3): periods, export keys, the nightly CSV build. The CSVs
+  //     themselves are read at /api/export/<table>.csv?key=… (hand-registered, a key not a session). ---
+  listPeriods:          { method: 'GET',    path: '/analytics/periods',                 args: [],                           auth: 'analytics.manage' },
+  createPeriod:         { method: 'POST',   path: '/analytics/periods',                 args: ['data'],                     auth: 'analytics.manage' },
+  updatePeriod:         { method: 'PATCH',  path: '/analytics/periods/:periodId',       args: ['periodId', 'data'],         auth: 'analytics.manage' },
+  deletePeriod:         { method: 'DELETE', path: '/analytics/periods/:periodId',       args: ['periodId'],                 auth: 'analytics.manage' },
+  listExportKeys:       { method: 'GET',    path: '/analytics/keys',                    args: [],                           auth: 'analytics.manage' },
+  createExportKey:      { method: 'POST',   path: '/analytics/keys',                    args: ['name'],                     auth: 'analytics.manage' },
+  revokeExportKey:      { method: 'DELETE', path: '/analytics/keys/:keyId',             args: ['keyId'],                    auth: 'analytics.manage' },
+  getExportStatus:      { method: 'GET',    path: '/analytics/export',                  args: [],                           auth: 'analytics.manage' },
+  buildExportNow:       { method: 'POST',   path: '/analytics/export',                  args: [],                           auth: 'analytics.manage' },
+
   // --- Projects and tasks: the Kanban board (Plans L, M). Current members read every
   //     project; what they may change depends on their role in it, checked per project. ---
   createProject:        { method: 'POST',   path: '/projects',                          args: ['data'],                     auth: 'projects.create' },
@@ -439,6 +452,15 @@ export interface ApiSignatures {
   archiveTeam: [[teamId: number, archived: boolean], Team];
   deleteTeam: [[teamId: number], Ok];
   setMembersTeam: [[memberIds: string[], teamId: number | null], TeamMoveResult];
+  listPeriods: [[], Period[]];
+  createPeriod: [[data: PeriodInput], Period];
+  updatePeriod: [[periodId: number, data: PeriodInput], Period];
+  deletePeriod: [[periodId: number], Ok];
+  listExportKeys: [[], ExportKey[]];
+  createExportKey: [[name: string], NewExportKey];
+  revokeExportKey: [[keyId: number], Ok];
+  getExportStatus: [[], ExportStatus];
+  buildExportNow: [[], ExportStatus];
   createProject: [[data: ProjectInput], Project];
   updateProject: [[projectId: number, data: ProjectInput], Project];
   deleteProject: [[projectId: number], Ok];

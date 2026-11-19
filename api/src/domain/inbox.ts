@@ -1,3 +1,4 @@
+import { noteActivity } from '../db/archive';
 import {
   safeInternalLink, type Announcement, type AnnouncementInput, type AnnouncementReceipts, type Audience, type EmailRound, type Me, type NotificationFilter,
   type NotificationPage, type Ok, type RoleSummary, type LiveNotification } from '@hbac/contract';
@@ -51,7 +52,10 @@ export function sanitizeIds(raw: unknown): number[] | 'all' {
 
 export async function markNotificationsRead(env: Env, me: Me, raw: unknown): Promise<{ unread: number }> {
   const memberId = Number(me.memberId);
-  await markRead(env.DB, memberId, sanitizeIds(raw));
+  const ids = sanitizeIds(raw);
+  await markRead(env.DB, memberId, ids);
+  // One notification read is one opened (a press on it); "mark all" and a choice of several are not (Plan U).
+  if (ids !== 'all' && ids.length === 1) await noteActivity(env, memberId, 'open_notification', ids[0]!);
   return { unread: await countUnread(env.DB, memberId) };
 }
 
@@ -207,7 +211,7 @@ async function mustOwnAnnouncement(env: Env, me: Me, id: number): Promise<void> 
 
 export async function deleteAnnouncement(env: Env, me: Me, id: number): Promise<Ok> {
   await mustOwnAnnouncement(env, me, id);
-  const row = await deleteAnnouncementRow(env.DB, id);
+  const row = await deleteAnnouncementRow(env.DB, id, Number(me.memberId));
   if (!row) throw notFound('Không tìm thấy thông báo.');
   await logEvent(env.DB, 'INFO', 'DELETE_ANNOUNCEMENT', `"${row.title}"`, me.fullName);
   return { success: true };

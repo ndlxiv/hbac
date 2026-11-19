@@ -4,6 +4,12 @@
  * project, filters). It grants no permission and narrows none: permissions come
  * from roles alone. A member is in one team at most.
  */
+/** Which Ban leads an event or a project, and which others take part (Plan U). A label for the reports only. */
+export interface TeamLead {
+  teamId: number | null;
+  partnerTeamIds: number[];
+}
+
 export interface Team {
   id: number;
   name: string;

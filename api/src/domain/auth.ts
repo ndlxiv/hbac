@@ -1,3 +1,4 @@
+import { noteActivity } from '../db/archive';
 import { isEmail, type Me, type Session } from '@hbac/contract';
 import { sessionRowStatement, getAuthRowByEmail, getAuthRowById, toMember } from '../db/members';
 import { accessFromRows, accessOf, accessStatement, type AccessRow } from '../db/roles';
@@ -66,6 +67,8 @@ export async function requireSession(env: Env, token: string | null): Promise<Me
  */
 export async function issueSession(env: Env, memberId: number): Promise<string> {
   const row = await getAuthRowById(env.DB, memberId);
+  // Every way in (password, code, reset link) passes here: one sign-in for the analysis (Plan U).
+  await noteActivity(env, memberId, 'login');
   return signToken(env.AUTH_SECRET, { memberId, v: row?.token_version ?? 1 });
 }
 

@@ -181,6 +181,9 @@ export interface Project {
   /** Managers first, then by name. */
   members: ProjectMember[];
   createdBy: TaskPerson;
+  /** The Ban leading it and those taking part (Plan U): labels for the reports, they add no one. */
+  teamId: number | null;
+  partnerTeamIds: number[];
 }
 
 export interface ProjectInput {
@@ -191,6 +194,8 @@ export interface ProjectInput {
   startsOn: string | null;
   endsOn: string | null;
   members: Array<{ memberId: string; role: ProjectRole }>;
+  teamId?: number | null;
+  partnerTeamIds?: number[];
 }
 
 /** A card on the board: what the board needs, without the description or timeline. */

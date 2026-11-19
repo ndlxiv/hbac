@@ -65,8 +65,19 @@ describe('sanitizeEvent', () => {
   const ok = { title: ' Họp toàn CLB ', location: 'D9-201', startsAt: '2026-10-01T19:00', lateMinutes: 15, audience: { kind: 'all' } };
 
   it('trims and keeps a valid event, an ordinary event unless told otherwise', () => {
-    expect(sanitizeEvent(ok)).toEqual({ ...ok, title: 'Họp toàn CLB', kind: 'event' });
+    expect(sanitizeEvent(ok)).toEqual({ ...ok, title: 'Họp toàn CLB', kind: 'event', endsAt: null, teamId: null, partnerTeamIds: [] });
     expect(sanitizeEvent({ ...ok, kind: 'meeting' }).kind).toBe('meeting');
+  });
+
+  it('keeps an end after the start, the leading Ban and the partners apart from it (Plan U)', () => {
+    const e = sanitizeEvent({ ...ok, endsAt: '2026-10-01T21:00', teamId: 2, partnerTeamIds: [5, 2, 3, 5] });
+    expect(e.endsAt).toBe('2026-10-01T21:00');
+    expect(e.teamId).toBe(2);
+    expect(e.partnerTeamIds).toEqual([3, 5]);
+    expect(() => sanitizeEvent({ ...ok, endsAt: ok.startsAt })).toThrow('sau giờ bắt đầu');
+    expect(() => sanitizeEvent({ ...ok, endsAt: 'mai' })).toThrow('Giờ kết thúc');
+    expect(() => sanitizeEvent({ ...ok, teamId: 'x' })).toThrow('Ban chủ trì');
+    expect(() => sanitizeEvent({ ...ok, partnerTeamIds: Array.from({ length: 11 }, (_, i) => i + 10) })).toThrow('Tối đa 10');
   });
 
   it.each([

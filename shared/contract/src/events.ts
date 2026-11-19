@@ -23,10 +23,18 @@ export interface EventInput {
   /** Checked in more than this many minutes after the start counts as late. */
   lateMinutes: number;
   audience: Audience;
+  /** 'YYYY-MM-DDTHH:mm', Vietnam time, after the start; optional (Plan U). */
+  endsAt?: string | null;
+  /** The Ban leading it and the Ban taking part (Plan U): labels for the reports, the audience is still `audience`. */
+  teamId?: number | null;
+  partnerTeamIds?: number[];
 }
 
 export interface ClubEvent extends EventInput {
   id: number;
+  endsAt: string | null;
+  teamId: number | null;
+  partnerTeamIds: number[];
   /** e.g. "Cả CLB", "Vai trò: Thủ quỹ". */
   audienceLabel: string;
   checkedInCount: number;

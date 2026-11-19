@@ -1,3 +1,4 @@
+import { archiveStatement } from '../db/archive';
 import { billMailStatus } from './bill-mail';
 import type { BillDetail, BillSplitDetail, Me, UpdateBillInput } from '@hbac/contract';
 import { vnDate, vnIso, formatMoney } from '@hbac/contract';
@@ -368,9 +369,15 @@ export async function updateBill(
   const club = await getConfigValue(env.DB, 'CLUB_NAME', 'HBAC');
   const nameById = new Map(memberRows.map((r) => [String(r.id), r.full_name]));
 
+  // The shares it had stay for the reports (Plan U), kept first in the same batch.
+  const oldShares = await archiveStatement(env.DB, 'bill_splits', billId, {
+    splits: { sql: 'SELECT member_id, amount, paid_status, paid_date, claimed_at FROM splits WHERE bill_id = ?', bind: [billId] },
+    bill: { sql: 'SELECT total_amount, paid_by_member_id, split_type, status FROM bills WHERE id = ?', bind: [billId] },
+  }, Number(actor.memberId));
   // Bill row, split removal and split recreation in one batch: a half-applied
   // edit would leave a bill whose parts no longer sum to its total.
   await env.DB.batch([
+    ...(oldShares ? [oldShares] : []),
     env.DB.prepare('UPDATE bills SET description = ?, total_amount = ?, bill_date = ?, paid_by_member_id = ?, split_type = ?, status = ? WHERE id = ?')
       .bind(description, total, date, Number(payerId), splitType, status, billId),
     env.DB.prepare('DELETE FROM splits WHERE bill_id = ?').bind(billId),
