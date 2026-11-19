@@ -242,8 +242,13 @@ function Lightbox({
           const stops = [...e.currentTarget.querySelectorAll<HTMLElement>('button')].filter((b) => b.offsetParent !== null);
           const first = stops[0];
           const last = stops[stops.length - 1];
-          if (e.shiftKey && document.activeElement === first) (e.preventDefault(), last?.focus());
-          else if (!e.shiftKey && document.activeElement === last) (e.preventDefault(), first?.focus());
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last?.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first?.focus();
+          }
         }
       }}
     >

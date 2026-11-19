@@ -17,6 +17,7 @@ export type Tone = 'ink' | 'deep';
  * (as in the mock), Saira at its widest for anything with a Vietnamese letter,
  * "đ" included, which Michroma lacks.
  */
+// eslint-disable-next-line no-control-regex -- control characters are what this matches, on purpose
 export const techFont = (text: string) => (/[^\x00-\x7F]/.test(text) ? 'font-techvi' : 'font-tech');
 
 /**

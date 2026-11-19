@@ -45,8 +45,8 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
   const own = useTeamActivity(period, scope === 'team');
   const overview = useActivityOverview(period, scope === 'club' ? team : 'all');
   const { data, isPending } = scope === 'club' ? club : own;
-  const teams = useAppData().data?.teams ?? [];
-  const teamName = useMemo(() => new Map(teams.map((t) => [t.id, t.name])), [teams]);
+  const teamList = useAppData().data?.teams;
+  const teamName = useMemo(() => new Map((teamList ?? []).map((t) => [t.id, t.name])), [teamList]);
   const avatarOf = useAvatarOf();
   // The figures count the Ban chosen; the search only narrows the table under them.
   const inBan = useMemo(

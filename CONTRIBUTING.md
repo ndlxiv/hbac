@@ -61,6 +61,7 @@ GitHub chưa tự chặn điều này (gói Free không có luật bảo vệ nh
 
 ```bash
 npx tsc -b                 # biến, import, tham số không dùng cũng là lỗi
+npm run lint               # luật của hook React và typescript-eslint
 npm run test               # mọi workspace
 npm run build && npm run e2e   # app thật ở máy: Worker, D1, KV, không có tài khoản mail
 ```

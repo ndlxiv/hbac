@@ -61,5 +61,6 @@ export async function mediaKeyFor(bytes: Uint8Array, ext: ImageType['ext'], fold
 /** A display-safe original filename: no path, bounded length. */
 export function cleanFilename(raw: unknown): string {
   const base = String(raw ?? '').split(/[\\/]/).pop() ?? '';
+  // eslint-disable-next-line no-control-regex -- control characters are what this matches, on purpose
   return base.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 120);
 }

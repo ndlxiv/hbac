@@ -69,8 +69,10 @@ npm run db:migrate:remote
 npx wrangler d1 execute hbac --local --command "SELECT ..."
 ```
 
-There is no linter configured yet. TypeScript refuses unused locals, imports and parameters
-(`noUnusedLocals`, `noUnusedParameters` in `tsconfig.base.json`, Plan CB), so dead code fails the build.
+`npm run lint` is ESLint (`eslint.config.js`, Plan CC): the rules of hooks (an error), exhaustive-deps (a warning:
+a dependency left out on purpose says why on the line above), typescript-eslint's recommended set. Its warnings may only
+go down (`--max-warnings`). TypeScript refuses unused locals, imports and parameters (`noUnusedLocals`,
+`noUnusedParameters` in `tsconfig.base.json`, Plan CB), so dead code fails the build.
 
 ## Implementation Plan Discipline
 

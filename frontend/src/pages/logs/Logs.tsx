@@ -21,7 +21,7 @@ export function Logs() {
   // The newest rows the server gives at most, read once and paged on the screen (Plan BK, in place
   // of "Xem thêm"); the text search stays client-side so typing does not fire a request per keystroke.
   const { data, isPending: loading, isFetching, refetch } = useLogs({ limit: LOG_LIMIT });
-  const logs = data?.logs ?? [];
+  const logs = useMemo(() => data?.logs ?? [], [data?.logs]);
 
   const filteredLogs = useMemo(() => filterLogs(logs, search, level), [logs, search, level]);
   // One set of pages for the phone's rows and the table, each with its own row estimate. Rows differ in
