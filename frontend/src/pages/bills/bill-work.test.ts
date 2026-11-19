@@ -17,14 +17,14 @@ describe('what a khoản asks of the viewer', () => {
   it('gathers only the shares the server lets the viewer confirm', () => {
     const w = workOf(bill({ splits: [split({ memberId: '2', paidStatus: 'PENDING', canReview: true }), split({ memberId: '3', paidStatus: 'UNPAID', canSettle: true }), split({ memberId: '4', paidStatus: 'PENDING', canReview: true, amount: 50 })] }));
     expect(w.toConfirm.map((s) => s.memberId)).toEqual(['2', '4']);
-    expect(workSentence(bill(), w)).toEqual(['2 phần chờ bạn xác nhận, tổng 150đ. Chỉ xác nhận khi tiền đã về tài khoản của bạn.']);
+    expect(workSentence(bill(), w)).toEqual(['2 phần chờ bạn xác nhận, tổng 150 đ. Chỉ xác nhận khi tiền đã về tài khoản của bạn.']);
     // A share only the payer may record by hand is not "work waiting": it hides in the row's menu.
     expect(hasWork(workOf(bill({ splits: [split({ canSettle: true })] })))).toBe(false);
   });
 
   it('words the approval and the reimbursement', () => {
     expect(workSentence(bill(), workOf(bill({ canApprove: true, canReject: true }))).join(' ')).toMatch(/Bình tạo khoản này và đang chờ bạn duyệt/);
-    expect(workSentence(bill(), workOf(bill({ canMarkReimbursed: true })))[0]).toBe('Quỹ CLB cần hoàn 300đ cho Ứng. Chuyển khoản xong thì bấm Đã hoàn tiền.');
+    expect(workSentence(bill(), workOf(bill({ canMarkReimbursed: true })))[0]).toBe('Quỹ CLB cần hoàn 300 đ cho Ứng. Chuyển khoản xong thì bấm Đã hoàn tiền.');
   });
 
   it('keeps the reason an approval is blocked', () => {

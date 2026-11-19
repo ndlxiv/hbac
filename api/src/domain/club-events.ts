@@ -173,12 +173,12 @@ async function pushCheckin(env: Env, eventId: number, memberId: number, row: { s
 export async function checkIn(env: Env, me: Me, id: number, code: unknown): Promise<CheckInResult> {
   const row = await mustGet(env, id);
   if (!codeIsLive(String(code ?? ''), row.present_code)) {
-    throw badRequest('Mã check-in đã hết hiệu lực. Quét lại mã đang chiếu trên màn hình.');
+    throw badRequest('Mã điểm danh đã hết hiệu lực. Quét lại mã đang chiếu trên màn hình.');
   }
   const memberId = Number(me.memberId);
   // Rules of this event, not permissions: a 400 keeps the exact reason on the member's screen
   // (the UI turns any 403 into a generic 'not allowed').
-  if (me.status !== 'active') throw badRequest('Cựu thành viên không check-in được.');
+  if (me.status !== 'active') throw badRequest('Cựu thành viên không điểm danh được.');
   const audience = JSON.parse(row.audience) as Audience;
   if (!inAudience(audience, { id: memberId, status: me.status, active: me.active, roleIds: me.roles.map((r) => r.id), teamId: me.teamId })) {
     throw badRequest('Bạn không thuộc danh sách tham dự sự kiện này.');

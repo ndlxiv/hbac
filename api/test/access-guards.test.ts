@@ -43,8 +43,8 @@ describe('an announcement is its sender\'s and the administrators\'', () => {
 
 describe('bills', () => {
   const edit = body(src('domain/bill-edit.ts'), 'updateBill');
-  it('sends a re-split approved bill back to approval unless the editor could approve it', () => {
-    expect(edit).toMatch(/bill\.status === 'OPEN' && !can\(actor, 'bills\.approve'\) \? 'PENDING_APPROVAL'/);
+  it('sends a re-split approved bill back to approval whoever edits it, and a rejected one again (Plan AR)', () => {
+    expect(edit).toContain("const status = bill.status === 'OPEN' || resubmit ? 'PENDING_APPROVAL' : bill.status;");
     expect(edit).toContain('billPendingApproval(env, billId)');
   });
   it('checks a new payer and keeps alumni to the description and date', () => {

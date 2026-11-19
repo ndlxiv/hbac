@@ -100,7 +100,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
 
   const handleReset = async (m: Member) => {
     const ok = await confirm(
-      `Gửi mail đặt lại mật khẩu cho "${m.fullName}" (${m.email})? Họ nhận một link để đặt mật khẩu mới, dùng được một lần trong 15 phút.`,
+      `Gửi mail đặt lại mật khẩu cho "${m.fullName}" (${m.email})? Họ nhận một liên kết để đặt mật khẩu mới, dùng được một lần trong 15 phút.`,
       { title: 'Gửi mail đặt lại mật khẩu', confirmText: 'Gửi mail' },
     );
     if (!ok) return;

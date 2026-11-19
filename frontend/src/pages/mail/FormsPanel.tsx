@@ -107,7 +107,7 @@ function FormDialog({ form, onClose }: { form: MailForm | null; onClose: () => v
             <input id="form-name" value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder="Ví dụ: Đăng ký HBAAC 2026" className={ui.field} />
           </div>
           <div>
-            <label htmlFor="form-sheet" className={ui.label}>Link Google Sheet chứa câu trả lời</label>
+            <label htmlFor="form-sheet" className={ui.label}>Liên kết Google Sheet chứa câu trả lời</label>
             <div className="flex gap-2">
               <input id="form-sheet" value={f.sheetUrl} onChange={(e) => { set({ sheetUrl: e.target.value }); setSheet(null); }} placeholder="https://docs.google.com/spreadsheets/d/…" className={ui.field} />
               <button type="button" onClick={() => void runCheck()} disabled={!f.sheetUrl || check.isPending} className={`${ui.button.secondary} shrink-0`}>

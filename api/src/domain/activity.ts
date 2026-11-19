@@ -167,7 +167,7 @@ export async function getMemberActivity(env: Env, me: Me, memberIdRaw: string, p
            WHERE kind = 'reimburse' AND paid_by_member_id = ?1 AND status IN ('OPEN','DONE') AND bill_date >= ?2) AS reimburse_approved,
          (SELECT COALESCE(SUM(total_amount), 0) FROM bills
            WHERE kind = 'reimburse' AND paid_by_member_id = ?1 AND status = 'DONE' AND bill_date >= ?2) AS reimburse_paid,
-         (SELECT AVG(julianday(s.paid_date) - julianday(b.bill_date)) FROM splits s JOIN bills b ON b.id = s.bill_id
+         (SELECT AVG(julianday(s.paid_date) - julianday(COALESCE(substr(b.opened_at, 1, 10), b.bill_date))) FROM splits s JOIN bills b ON b.id = s.bill_id
            WHERE s.member_id = ?1 AND b.paid_by_member_id != ?1 AND s.paid_status = 'PAID' AND s.paid_date IS NOT NULL AND b.bill_date >= ?2) AS avg_days`,
     ).bind(memberId, from),
   ]);

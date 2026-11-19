@@ -22,14 +22,14 @@ describe('shares and the summary line', () => {
       ['1', 33_333],
       ['2', 33_333],
     ]);
-    expect(summary(90_000, ['1', '2', '3'], 1, {})).toEqual({ text: '3 người, mỗi người 30.000đ', off: false });
-    expect(summary(100_000, ['1', '2', '3'], 1, {}).text).toBe('3 người, mỗi người 33.333 đến 33.334đ');
+    expect(summary(90_000, ['1', '2', '3'], 1, {})).toEqual({ text: '3 người, mỗi người 30.000 đ', off: false });
+    expect(summary(100_000, ['1', '2', '3'], 1, {}).text).toBe('3 người, mỗi người 33.333 đến 33.334 đ');
   });
 
   it('says how far a custom split is from the total', () => {
-    expect(summary(100_000, ['1', '2'], 2, { 1: 30_000, 2: 50_000 })).toEqual({ text: 'Còn thiếu 20.000đ', off: true });
-    expect(summary(100_000, ['1', '2'], 2, { 1: 60_000, 2: 50_000 })).toEqual({ text: 'Chia thừa 10.000đ', off: true });
-    expect(summary(100_000, ['1', '2'], 2, { 1: 50_000, 2: 50_000 })).toEqual({ text: '2 người, đã chia đủ 100.000đ', off: false });
+    expect(summary(100_000, ['1', '2'], 2, { 1: 30_000, 2: 50_000 })).toEqual({ text: 'Còn thiếu 20.000 đ', off: true });
+    expect(summary(100_000, ['1', '2'], 2, { 1: 60_000, 2: 50_000 })).toEqual({ text: 'Chia thừa 10.000 đ', off: true });
+    expect(summary(100_000, ['1', '2'], 2, { 1: 50_000, 2: 50_000 })).toEqual({ text: '2 người, đã chia đủ 100.000 đ', off: false });
   });
 });
 
@@ -66,10 +66,10 @@ describe('the picker lists', () => {
 
 describe('equalNote', () => {
   it('says an even split is even', () => {
-    expect(equalNote(600_000, 6)).toEqual({ each: '100.000đ', text: 'Chia đều, không lệch đồng nào.' });
+    expect(equalNote(600_000, 6)).toEqual({ each: '100.000 đ', text: 'Chia đều, không lệch đồng nào.' });
   });
   it('says who pays the odd đồng', () => {
-    expect(equalNote(100_000, 3)).toEqual({ each: '33.333 đến 33.334đ', text: 'Chia đều, 1 người đầu danh sách trả thêm 1đ.' });
+    expect(equalNote(100_000, 3)).toEqual({ each: '33.333 đến 33.334 đ', text: 'Chia đều, 1 người đầu danh sách trả thêm 1 đ.' });
   });
   it('says nothing without an amount or people', () => {
     expect(equalNote(0, 3)).toBeNull();

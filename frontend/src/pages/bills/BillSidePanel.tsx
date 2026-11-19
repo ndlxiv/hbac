@@ -1,3 +1,4 @@
+import { formatMoney } from '@hbac/contract';
 import type { BillDetail } from '@hbac/contract';
 import { AlertTriangle } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
@@ -8,7 +9,7 @@ import { BillReceipts } from './Receipts';
 
 type Tab = 'info' | 'history' | 'receipts';
 
-const money = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
+const money = formatMoney;
 
 /**
  * The right-hand panel of the khoản's dialog (Plan BW), as the BKO document dialog keeps its record beside

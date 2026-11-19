@@ -40,7 +40,7 @@ describe('taskMoveProblem: who may move a task where', () => {
     for (const [f, t] of [['todo', 'doing'], ['doing', 'review'], ['review', 'done']] as const) {
       expect(ok(f, t, stranger)).toBe(false);
     }
-    expect(taskMoveProblem('doing', 'doing', both)).toBe('Task đã ở cột này.');
+    expect(taskMoveProblem('doing', 'doing', both)).toBe('Việc đã ở cột này.');
   });
 });
 

@@ -96,7 +96,7 @@ export function DocPage() {
 
   const roleNames = (ids: number[]) => ids.map((id) => roles?.find((r) => r.id === id)?.name).filter(Boolean).join(', ');
   const copyLink = async () =>
-    (await copyToClipboard(`${window.location.origin}/docs/${doc.slug}`)) ? toast.success('Đã sao chép link') : toast.error('Không sao chép được');
+    (await copyToClipboard(`${window.location.origin}/docs/${doc.slug}`)) ? toast.success('Đã sao chép liên kết') : toast.error('Không sao chép được');
 
   return (
     <div className={`${ui.page.article} space-y-4`} data-testid="doc-page">
@@ -121,7 +121,7 @@ export function DocPage() {
               </p>
               <div className="flex gap-2">
                 <button type="button" onClick={copyLink} className={ui.button.secondarySm}>
-                  <Link2 size={15} /> Sao chép link
+                  <Link2 size={15} /> Sao chép liên kết
                 </button>
                 {doc.canEdit && (
                   <Link to={`/docs/${doc.slug}/edit`} className={ui.button.secondarySm}>
@@ -147,7 +147,7 @@ export function DocPage() {
 
           {doc.links.length > 0 && (
             <section className={`${ui.card} space-y-2`} data-testid="doc-links">
-              <p className={ui.sectionTitle}>Biểu mẫu và link</p>
+              <p className={ui.sectionTitle}>Biểu mẫu và liên kết</p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {doc.links.map((l, i) => (
                   <TaskLinkRow key={i} link={l} />

@@ -143,7 +143,7 @@ function Form({ doc }: { doc: Doc | null }) {
     e?.preventDefault();
     const cleanLinks = links.map((l) => ({ url: l.url.trim(), title: l.title.trim() })).filter((l) => l.url);
     // What stops saving is on the information part: say it there.
-    if (cleanLinks.some((l) => !l.url.startsWith('https://'))) { goPart('info'); return toast.error('Link phải bắt đầu bằng https://'); }
+    if (cleanLinks.some((l) => !l.url.startsWith('https://'))) { goPart('info'); return toast.error('Liên kết phải bắt đầu bằng https://'); }
     if (limited && readerRoleIds.length === 0) { goPart('info'); return toast.error('Chọn ít nhất một vai trò được đọc'); }
     const data: DocInput = {
       title, category, summary, body, links: cleanLinks, pinned, editorRoleIds, readerRoleIds: limited ? readerRoleIds : [],
@@ -221,7 +221,7 @@ function Form({ doc }: { doc: Doc | null }) {
     <section className="mx-auto w-full max-w-3xl space-y-4" aria-labelledby="doc-info-title">
       <div>
         <h2 id="doc-info-title" ref={part === 'info' ? partTitle : undefined} tabIndex={-1} className="text-lg font-bold text-slate-800 outline-none dark:text-slate-100">Thông tin và quyền</h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400">Nhóm và tóm tắt giúp tìm tài liệu trong danh sách. Link biểu mẫu hiện thành nút ở đầu tài liệu.</p>
+        <p className="text-sm text-slate-500 dark:text-slate-400">Nhóm và tóm tắt giúp tìm tài liệu trong danh sách. Liên kết biểu mẫu hiện thành nút ở đầu tài liệu.</p>
       </div>
       <section className={`${ui.card} space-y-4`}>
         <div>
@@ -250,7 +250,7 @@ function Form({ doc }: { doc: Doc | null }) {
       </section>
 
       <section className={`${ui.card} space-y-2`}>
-        <p className={ui.label}>Biểu mẫu và link (Form, Doc, Sheet, Drive)</p>
+        <p className={ui.label}>Biểu mẫu và liên kết (Form, Doc, Sheet, Drive)</p>
         {links.map((l, i) => (
           <div key={i} className="grid grid-cols-[1fr_auto] gap-2 rounded-xl border border-slate-100 p-2 dark:border-navy-700 sm:grid-cols-[1fr_12rem_auto]">
             <input
@@ -261,8 +261,8 @@ function Form({ doc }: { doc: Doc | null }) {
               inputMode="url"
               className={`${ui.field} col-span-2 sm:col-span-1`}
             />
-            <input value={l.title} onChange={(e) => setLink(i, { title: e.target.value })} placeholder="Tên (tuỳ chọn)" aria-label={`Tên link ${i + 1}`} maxLength={120} className={ui.field} />
-            <button type="button" onClick={() => setLinks((ls) => ls.filter((_, j) => j !== i))} aria-label={`Xoá link ${i + 1}`} className={ui.iconButton}>
+            <input value={l.title} onChange={(e) => setLink(i, { title: e.target.value })} placeholder="Tên (tuỳ chọn)" aria-label={`Tên liên kết ${i + 1}`} maxLength={120} className={ui.field} />
+            <button type="button" onClick={() => setLinks((ls) => ls.filter((_, j) => j !== i))} aria-label={`Xoá liên kết ${i + 1}`} className={ui.iconButton}>
               <Trash2 size={16} />
             </button>
           </div>
@@ -273,7 +273,7 @@ function Form({ doc }: { doc: Doc | null }) {
             onClick={() => setLinks((ls) => [...ls, { url: '', title: '' }])}
             className="-my-1 inline-flex items-center gap-1 py-1 text-sm font-bold text-brand-700 hover:text-brand-700 dark:text-brand-400"
           >
-            <Plus size={15} /> Thêm link
+            <Plus size={15} /> Thêm liên kết
           </button>
         )}
       </section>

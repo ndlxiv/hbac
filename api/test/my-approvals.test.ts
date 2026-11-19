@@ -31,7 +31,7 @@ describe('getMyApprovals, to do', () => {
     bill(10, { status: 'PENDING_APPROVAL' });
     bill(11, { status: 'OPEN', kind: 'reimburse', payer: 2, creator: 2 });
     bill(12, { status: 'OPEN' }); // nothing to do
-    const r = await todo(env, who('5', ['bills.approve']));
+    const r = await todo(env, who('5', ['bills.approve', 'fund.pay']));
     expect(brief(r)).toEqual(['approve:10', 'refund:11']);
     expect(r.rows[1]).toMatchObject({ amount: 300, payerName: 'An', kind: 'reimburse' });
   });
@@ -66,8 +66,8 @@ describe('getMyApprovals, to do', () => {
     const { env, bill } = setup();
     bill(10, { status: 'PENDING_APPROVAL', kind: 'reimburse', payer: 5, creator: 5 });
     bill(11, { status: 'OPEN', kind: 'reimburse', payer: 5, creator: 5 });
-    expect((await todo(env, who('5', ['bills.approve']))).rows).toEqual([]);
-    expect(brief(await todo(env, who('5', ['bills.approve'], true)))).toEqual(['approve:10', 'refund:11']);
+    expect((await todo(env, who('5', ['bills.approve', 'fund.pay']))).rows).toEqual([]);
+    expect(brief(await todo(env, who('5', ['bills.approve', 'fund.pay'], true)))).toEqual(['approve:10', 'refund:11']);
   });
 
   it('one person can have the approval and the confirmation of the same khoản', async () => {
@@ -140,5 +140,15 @@ describe('shapeApprovals', () => {
     expect(p2.total).toBe(45);
     expect(shapeApprovals('todo', many, { pageSize: 9999 }).rows).toHaveLength(45);
     expect(shapeApprovals('todo', many, { page: 99 }).rows).toEqual([]);
+  });
+});
+
+describe('paying the fund back is its own permission (Plan AR)', () => {
+  it('an approver without fund.pay approves but does not see reimbursements to pay; fund.pay alone sees only those', async () => {
+    const { env } = setup();
+    const approverOnly = brief(await todo(env, who('5', ['bills.approve'])));
+    expect(approverOnly.some((r) => r.startsWith('refund:'))).toBe(false);
+    const funderOnly = brief(await todo(env, who('5', ['fund.pay'])));
+    expect(funderOnly.every((r) => r.startsWith('refund:') || r.startsWith('confirm:'))).toBe(true);
   });
 });

@@ -1,12 +1,13 @@
+import { ATTENDANCE_LABEL } from '@hbac/contract';
 import type { AttendanceStatus } from '@hbac/contract';
 import { CalendarCheck } from 'lucide-react';
 import { wallTime } from '../../lib/format';
 import { useMyAttendance } from '../../services/queries';
 
 const CHIP: Record<AttendanceStatus, { label: string; cls: string }> = {
-  present: { label: 'Có mặt', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
-  late: { label: 'Muộn', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
-  absent: { label: 'Vắng', cls: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
+  present: { label: ATTENDANCE_LABEL.present, cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
+  late: { label: ATTENDANCE_LABEL.late, cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
+  absent: { label: ATTENDANCE_LABEL.absent, cls: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
 };
 
 /** The member's own attendance, on their profile (no separate page). Hidden until there is any. */

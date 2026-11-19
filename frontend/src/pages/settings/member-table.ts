@@ -1,3 +1,4 @@
+import { MEMBER_STATE_LABEL } from '@hbac/contract';
 import type { Member } from '@hbac/contract';
 import { fold } from '../members/directory-filter';
 import { wasInGen } from '../../lib/gen-chips';
@@ -26,11 +27,7 @@ export interface TableQuery {
 
 export const DEFAULT_QUERY: TableQuery = { q: '', state: 'all', role: 'all', gen: 'all', team: 'all', sort: 'name', desc: false };
 
-export const STATE_LABEL: Record<MemberState, string> = {
-  active: 'Đang hoạt động',
-  alumni: 'Cựu thành viên',
-  locked: 'Bị khoá',
-};
+export const STATE_LABEL: Record<MemberState, string> = MEMBER_STATE_LABEL;
 
 /** Locked wins: a locked alumnus cannot sign in, which is what matters here. */
 export function stateOf(m: Pick<Member, 'active' | 'status'>): MemberState {

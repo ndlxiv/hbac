@@ -305,7 +305,7 @@ export async function sendTestEmail(env: Env, admin: Member): Promise<MailTestRe
     env.DB,
     outcome.ok ? 'INFO' : 'ERROR',
     'MAIL_TEST',
-    outcome.ok ? `OK qua ${outcome.provider} → ${admin.email}` : `Lỗi: ${outcome.error}`,
+    outcome.ok ? `Đã gửi qua ${outcome.provider} tới ${admin.email}` : `Không gửi được mail thử: ${outcome.error}`,
     admin.fullName,
   );
 

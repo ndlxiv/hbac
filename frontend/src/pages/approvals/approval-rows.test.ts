@@ -9,15 +9,15 @@ const now = Date.parse('2026-10-27T10:00:00+07:00');
 
 describe('the sentence on a row', () => {
   it('says what waits on the viewer', () => {
-    expect(rowSentence(row({ what: 'approve' }), now)).toBe('Duyệt khoản mới 300.000đ của An');
-    expect(rowSentence(row({ what: 'confirm', shares: 3, amount: 900000 }), now)).toBe('3 phần chờ bạn xác nhận, 900.000đ');
-    expect(rowSentence(row({ what: 'refund', amount: 350000 }), now)).toBe('Hoàn 350.000đ cho Lê Minh Cường');
+    expect(rowSentence(row({ what: 'approve' }), now)).toBe('Duyệt khoản mới 300.000 đ của An');
+    expect(rowSentence(row({ what: 'confirm', shares: 3, amount: 900000 }), now)).toBe('3 phần chờ bạn xác nhận, 900.000 đ');
+    expect(rowSentence(row({ what: 'refund', amount: 350000 }), now)).toBe('Hoàn 350.000 đ cho Lê Minh Cường');
   });
 
   it('says what the viewer did, and when', () => {
     expect(rowSentence(row({ what: 'approved', at: '2026-10-12T09:15:00+07:00' }), now)).toBe('Bạn đã duyệt 12/10, 09:15');
     expect(rowSentence(row({ what: 'rejected', at: '2026-10-27T08:00:00+07:00' }), now)).toBe('Bạn đã từ chối 08:00 hôm nay');
-    expect(rowSentence(row({ what: 'confirmed', shares: 2, amount: 200000, at: '2026-10-12' }), now)).toBe('Bạn đã xác nhận 2 phần, 200.000đ, 12/10');
+    expect(rowSentence(row({ what: 'confirmed', shares: 2, amount: 200000, at: '2026-10-12' }), now)).toBe('Bạn đã xác nhận 2 phần, 200.000 đ, 12/10');
     expect(rowSentence(row({ what: 'reimbursed' }), now)).toBe('Bạn đã hoàn tiền');
   });
 

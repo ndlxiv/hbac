@@ -208,7 +208,7 @@ function RecruitmentTab({ data }: { data: SiteContentForEdit }) {
   // never publishes half-finished edits sitting in the form.
   const toggle = async () => {
     const next = !saved.enabled;
-    if (await save({ ...saved, enabled: next }, next ? 'Đã bật đợt tuyển: trang /join và mục trên menu đã hiện' : 'Đã tắt đợt tuyển: mục trên menu đã ẩn, link /join chỉ còn báo đợt tuyển đã đóng')) {
+    if (await save({ ...saved, enabled: next }, next ? 'Đã bật đợt tuyển: trang /join và mục trên menu đã hiện' : 'Đã tắt đợt tuyển: mục trên menu đã ẩn, liên kết /join chỉ còn báo đợt tuyển đã đóng')) {
       setDraft((d) => ({ ...d, enabled: next }));
     }
   };
@@ -244,7 +244,7 @@ function RecruitmentTab({ data }: { data: SiteContentForEdit }) {
       <Card title="Thông tin đợt tuyển">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Mùa (năm)" value={draft.season} max={20} onChange={(season) => set({ season })} />
-          <Field label="Link form đăng ký" type="url" value={draft.applyUrl} max={500} placeholder="https://forms.gle/…" onChange={(applyUrl) => set({ applyUrl })} />
+          <Field label="Liên kết form đăng ký" type="url" value={draft.applyUrl} max={500} placeholder="https://forms.gle/…" onChange={(applyUrl) => set({ applyUrl })} />
           <Field label="Mở nhận đơn (giờ VN)" type="datetime-local" value={draft.opensAt} onChange={(opensAt) => set({ opensAt })} />
           <Field label="Đóng nhận đơn (giờ VN)" type="datetime-local" value={draft.closesAt} onChange={(closesAt) => set({ closesAt })} />
         </div>
@@ -345,7 +345,7 @@ function CompetitionTab({ data }: { data: SiteContentForEdit }) {
       <Card title="Thông tin chung">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Mùa (năm)" value={draft.season} max={20} onChange={(season) => set({ season })} />
-          <Field label="Link đăng ký dự thi" type="url" value={draft.registerUrl} max={500} placeholder="https://forms.gle/…" onChange={(registerUrl) => set({ registerUrl })} />
+          <Field label="Liên kết đăng ký dự thi" type="url" value={draft.registerUrl} max={500} placeholder="https://forms.gle/…" onChange={(registerUrl) => set({ registerUrl })} />
           <Field label="Mở đăng ký (giờ VN)" type="datetime-local" value={draft.opensAt} onChange={(opensAt) => set({ opensAt })} />
           <Field label="Đóng đăng ký (giờ VN)" type="datetime-local" value={draft.closesAt} onChange={(closesAt) => set({ closesAt })} />
         </div>
@@ -414,7 +414,7 @@ function CompetitionTab({ data }: { data: SiteContentForEdit }) {
       <Card title="Video recap">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field
-            label="Link YouTube hoặc video Facebook"
+            label="Liên kết YouTube hoặc video Facebook"
             type="url"
             value={draft.recapVideoUrl}
             max={500}
@@ -430,7 +430,7 @@ function CompetitionTab({ data }: { data: SiteContentForEdit }) {
             </div>
           ) : (
             <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:bg-rose-500/10 dark:text-rose-300" data-testid="recap-invalid">
-              Chưa nhận ra link này. Dùng link YouTube (youtube.com, youtu.be) hoặc link video Facebook.
+              Chưa nhận ra liên kết này. Dùng liên kết YouTube (youtube.com, youtu.be) hoặc liên kết video Facebook.
             </p>
           ))}
       </Card>

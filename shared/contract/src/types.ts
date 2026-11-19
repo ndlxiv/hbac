@@ -271,6 +271,8 @@ export interface CreateBillInput {
   sendEmail: boolean;
   /** memberId -> amount. Ignored for an equal split. */
   customAmounts: Record<string, number>;
+  /** Plan AR: the person was told an identical khoản was made in the last five minutes and means it. */
+  allowDuplicate?: boolean;
 }
 
 export interface CreateBillResult {
@@ -570,8 +572,10 @@ export interface BillSplitDetail {
   canReview?: boolean;
   /** The caller, the payer, may record this person as having paid although they have not said so (cash). */
   canSettle?: boolean;
-  /** The caller, the payer, may take back their confirmation of this person (status PAID), saying why. */
+  /** The caller may take back the confirmation of this person (status PAID), saying why: the payer for 30 days, then an approver (Plan AR). */
   canRevoke?: boolean;
+  /** The caller, an approver, may record this person as paid for a payer whose account is locked, saying why (Plan AR). */
+  canSettleOnBehalf?: boolean;
 }
 
 /** One line of a khoản's history, oldest first. `day` marks a time that is only known as a calendar day. */
@@ -615,8 +619,12 @@ export interface BillDetail {
   /** Reimbursement paid back: when and by whom. */
   reimbursedAt?: string;
   reimbursedByName?: string;
-  /** The caller may mark this reimbursement as paid back. */
+  /** The caller (fund.pay, Plan AR) may mark this reimbursement as paid back. */
   canMarkReimbursed: boolean;
+  /** Paying it back needs the transfer attached by the caller first (Plan AR). */
+  reimburseNeedsProof?: boolean;
+  /** The caller may take a payment back within 24 hours, saying why (Plan AR). */
+  canUndoReimburse?: boolean;
   /** The caller may email the unpaid a reminder now: an approver, or the payer once a day (Plan Y). */
   canRemind: boolean;
   /** Why the payer cannot remind right now (already reminded today), when that is the only reason. */

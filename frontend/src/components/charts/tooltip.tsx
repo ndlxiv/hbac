@@ -1,6 +1,7 @@
+import { formatMoney } from '@hbac/contract';
 import type { TooltipProps } from 'recharts';
 
-const fmt = (n: number) => `${Number(n || 0).toLocaleString('vi-VN')}đ`;
+const fmt = formatMoney;
 
 /**
  * Shared tooltip.

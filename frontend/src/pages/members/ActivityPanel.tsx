@@ -84,7 +84,7 @@ function Months({ a }: { a: MemberActivity }) {
         <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">6 tháng gần nhất</h2>
         <p className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
           <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-brand-500" /> Tỉ lệ có mặt</span>
-          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-500" /> Task xong</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-emerald-500" /> Việc xong</span>
         </p>
       </div>
       <div className="grid grid-cols-6 gap-2">

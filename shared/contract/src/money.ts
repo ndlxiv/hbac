@@ -19,3 +19,9 @@ export function splitEqually(total: number, memberIds: string[]): Map<string, nu
   memberIds.forEach((id, i) => out.set(id, base + (i < remainder ? 1 : 0)));
   return out;
 }
+
+/**
+ * Money as every screen, mail and notification writes it (Plan BE, decided 27/10/2026): dots between thousands,
+ * then a space that never breaks and "đ": "100.000 đ". Rounded to the đồng; nothing given is 0.
+ */
+export const formatMoney = (n: number | null | undefined): string => `${Math.round(Number(n) || 0).toLocaleString('vi-VN')}\u00a0đ`;

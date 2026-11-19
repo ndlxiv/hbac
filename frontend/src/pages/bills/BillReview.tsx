@@ -1,6 +1,6 @@
+import { formatMoney } from '@hbac/contract';
 import { FileText, Mail } from 'lucide-react';
 import { Avatar } from '../../components/ui/Avatar';
-import { formatVnd } from './bill-form';
 import { LocalImage } from './Receipts';
 
 export interface ReviewPerson {
@@ -41,7 +41,7 @@ export function BillReviewBody(p: BillReviewProps) {
   return (
     <>
     <div className="rounded-2xl bg-brand-50 px-4 py-3 dark:bg-brand-500/10">
-      <p className="text-2xl font-extrabold tabular-nums text-brand-700 dark:text-brand-300">{formatVnd(p.amount)}đ</p>
+      <p className="text-2xl font-extrabold tabular-nums text-brand-700 dark:text-brand-300">{formatMoney(p.amount)}</p>
       <p className="break-words text-sm font-semibold text-slate-800 dark:text-slate-100">{p.description}</p>
     </div>
 
@@ -102,18 +102,18 @@ export function BillReviewBody(p: BillReviewProps) {
             <li key={x.memberId} className="flex items-center gap-2.5 px-4 py-2 text-sm">
               <Avatar name={x.fullName} url={x.avatarUrl} className="h-6 w-6 text-xs" />
               <span className="min-w-0 flex-1 truncate text-slate-700 dark:text-slate-200">{x.fullName}</span>
-              <span className="shrink-0 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatVnd(x.share)}đ</span>
+              <span className="shrink-0 font-bold tabular-nums text-slate-800 dark:text-slate-100">{formatMoney(x.share)}</span>
             </li>
           ))}
         </ul>
         <div className="flex justify-between border-t border-slate-200 px-4 py-2.5 text-sm font-extrabold text-brand-700 dark:border-navy-600 dark:text-brand-300">
           <span>Tổng</span>
-          <span className="tabular-nums">{formatVnd(allocated)}đ</span>
+          <span className="tabular-nums">{formatMoney(allocated)}</span>
         </div>
       </div>
     ) : (
       <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
-        Quỹ CLB hoàn {formatVnd(p.amount)}đ cho {p.payer?.fullName} sau khi được duyệt.
+        Quỹ CLB hoàn {formatMoney(p.amount)} cho {p.payer?.fullName} sau khi được duyệt.
       </p>
     )}
 

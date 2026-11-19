@@ -239,7 +239,7 @@ app.on(['GET', 'HEAD'], `${AVATAR_PATH_PREFIX}*`, (c) =>
  */
 app.get('/api/live/events/:eventId', async (c) => {
   const eventId = Number(c.req.param('eventId'));
-  if (c.req.header('Upgrade') !== 'websocket') return c.json({ success: false, error: 'Cần kết nối WebSocket.' }, 426);
+  if (c.req.header('Upgrade') !== 'websocket') return c.json({ success: false, error: 'Kênh cập nhật trực tiếp chỉ mở được từ ứng dụng.' }, 426);
   const ok = Number.isInteger(eventId) && eventId > 0 && (await verifyLiveTicket(c.env.AUTH_SECRET, c.req.query('ticket') ?? '', eventId));
   if (!ok) return c.json({ success: false, error: 'AUTH_INVALID' }, 401);
   if (!(await liveEnabled(c.env))) return c.json({ success: false, error: 'Kênh trực tiếp đang tắt.' }, 503);
@@ -254,7 +254,7 @@ app.get('/api/live/events/:eventId', async (c) => {
  * own notifications. Upgraded requests go to the club's one TaskHub.
  */
 const openLive = async (c: Context<{ Bindings: Env; Variables: { member: Me | null } }>) => {
-  if (c.req.header('Upgrade') !== 'websocket') return c.json({ success: false, error: 'Cần kết nối WebSocket.' }, 426);
+  if (c.req.header('Upgrade') !== 'websocket') return c.json({ success: false, error: 'Kênh cập nhật trực tiếp chỉ mở được từ ứng dụng.' }, 426);
   const memberId = await verifyTasksTicket(c.env.AUTH_SECRET, c.req.query('ticket') ?? '');
   if (!memberId) return c.json({ success: false, error: 'AUTH_INVALID' }, 401);
   const row = await c.env.DB.prepare(
@@ -270,7 +270,7 @@ const openLive = async (c: Context<{ Bindings: Env; Variables: { member: Me | nu
 app.get('/api/live/tasks', openLive);
 app.get('/api/live', openLive);
 
-app.all('/api/*', (c) => c.json({ success: false, error: 'Không tìm thấy endpoint.' }, 404));
+app.all('/api/*', (c) => c.json({ success: false, error: 'Không tìm thấy chức năng này. Tải lại trang rồi thử lại.' }, 404));
 
 // For search engines: text, not JSON, so registered by hand (see sitemap.ts).
 app.get('/robots.txt', (c) => robotsTxt(c.env, new URL(c.req.url)));

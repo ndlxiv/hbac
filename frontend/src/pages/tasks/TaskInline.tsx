@@ -108,7 +108,7 @@ export function TitleField({ task, editable, patch, saving }: { task: Task; edit
         autoFocus
         value={draft}
         maxLength={120}
-        aria-label="Tiêu đề task"
+        aria-label="Tiêu đề việc"
         disabled={saving === 'title'}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => void commit()}
@@ -367,7 +367,7 @@ export function LinksField({ task, editable, patch, saving }: { task: Task; edit
     if (!adding) return;
     const link = { url: adding.url.trim(), title: adding.title.trim() };
     if (!link.url) return setAdding(null);
-    if (!link.url.startsWith('https://')) return toast.error('Link phải bắt đầu bằng https://');
+    if (!link.url.startsWith('https://')) return toast.error('Liên kết phải bắt đầu bằng https://');
     if (await patch('links', { links: [...task.links, link] })) setAdding(null);
   };
   const remove = (i: number) => void patch('links', { links: task.links.filter((_, j) => j !== i) });
@@ -375,7 +375,7 @@ export function LinksField({ task, editable, patch, saving }: { task: Task; edit
   return (
     <section>
       <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-        Link {saving === 'links' && <Saving />}
+        Liên kết {saving === 'links' && <Saving />}
       </h3>
       {task.links.length > 0 && (
         <div className="grid gap-2 sm:grid-cols-2">
@@ -387,7 +387,7 @@ export function LinksField({ task, editable, patch, saving }: { task: Task; edit
                   type="button"
                   onClick={() => remove(i)}
                   disabled={saving !== null}
-                  aria-label={`Xoá link ${l.title || l.url}`}
+                  aria-label={`Xoá liên kết ${l.title || l.url}`}
                   className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg bg-white/90 p-1.5 text-slate-500 dark:text-slate-400 opacity-0 transition-opacity hover:text-rose-600 focus-visible:opacity-100 group-hover/link:opacity-100 dark:bg-navy-800/90 [@media(hover:none)]:opacity-100"
                 >
                   <Trash2 size={14} />
@@ -409,12 +409,12 @@ export function LinksField({ task, editable, patch, saving }: { task: Task; edit
           }}
         >
           <input autoFocus value={adding.url} onChange={(e) => setAdding({ ...adding, url: e.target.value })} placeholder="https://docs.google.com/…" aria-label="Link" inputMode="url" className={ui.field} />
-          <input value={adding.title} onChange={(e) => setAdding({ ...adding, title: e.target.value })} placeholder="Tên (tuỳ chọn)" aria-label="Tên link" maxLength={120} className={ui.field} />
+          <input value={adding.title} onChange={(e) => setAdding({ ...adding, title: e.target.value })} placeholder="Tên (tuỳ chọn)" aria-label="Tên liên kết" maxLength={120} className={ui.field} />
           <div className="flex items-center gap-1.5">
             <button type="button" onClick={() => void add()} disabled={saving !== null} className={ui.button.primarySm}>
               {saving === 'links' ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} Thêm
             </button>
-            <button type="button" onClick={() => setAdding(null)} aria-label="Huỷ thêm link" className={ui.button.secondarySm}>
+            <button type="button" onClick={() => setAdding(null)} aria-label="Huỷ thêm liên kết" className={ui.button.secondarySm}>
               <X size={15} />
             </button>
           </div>
@@ -426,7 +426,7 @@ export function LinksField({ task, editable, patch, saving }: { task: Task; edit
           disabled={saving !== null}
           className="-my-1 mt-1 inline-flex items-center gap-1 py-1 text-sm font-bold text-brand-700 hover:text-brand-700 disabled:opacity-50 dark:text-brand-400"
         >
-          <Plus size={15} /> Thêm link
+          <Plus size={15} /> Thêm liên kết
         </button>
       ))}
     </section>

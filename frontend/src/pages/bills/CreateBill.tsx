@@ -1,4 +1,4 @@
-import { bankComplete, foldText, friendlyError, type BillDraftData, type BillKind, type Member, vnNowString } from '@hbac/contract';
+import { bankComplete, errorCodeOf, foldText, friendlyError, type BillDraftData, type BillKind, type Member, vnNowString, formatMoney } from '@hbac/contract';
 import { ArrowLeft, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, HandCoins, Landmark, Loader2, Pencil, Search, Users } from 'lucide-react';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -8,6 +8,7 @@ import { dayVN } from '../../lib/format';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
+import { useConfirm } from '../../contexts/confirm';
 import { useAccountDialog } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useBillDraft, useBillMailSender, useBillTags, useCreateBill, useDeleteBillDraft, useMyCreatedBills, useSaveBillDraft, useUploadBillAttachment } from '../../services/queries';
@@ -74,7 +75,7 @@ const PersonRow = memo(function PersonRow({
           </span>
         ) : (
           <span className={`shrink-0 text-sm font-bold tabular-nums ${on ? 'text-slate-800 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'}`}>
-            {on && share > 0 ? `${formatVnd(share)}đ` : '–'}
+            {on && share > 0 ? `${formatMoney(share)}` : '–'}
           </span>
         )}
       </label>
@@ -106,6 +107,7 @@ export function CreateBill() {
   // Bills from an approver open immediately; everyone else's queue for approval.
   const approver = can('bills.approve');
   const toast = useToast();
+  const confirm = useConfirm();
   const handleAuthError = useAuthGuard();
 
   const { data: appData } = useAppData();
@@ -212,7 +214,7 @@ export function CreateBill() {
   const line =
     kind === 'reimburse'
       ? amount > 0 && payerName
-        ? { text: `Quỹ CLB hoàn ${formatVnd(amount)}đ cho ${payerName}`, off: false }
+        ? { text: `Quỹ CLB hoàn ${formatMoney(amount)} cho ${payerName}`, off: false }
         : null
       : amount > 0 && selected.length > 0
         ? summary(amount, selected, mode, custom)
@@ -440,12 +442,13 @@ export function CreateBill() {
     else goNext();
   };
 
-  const create = async () => {
+  const create = async (allowDuplicate = false) => {
     if (missing) return toast.error(missing);
     try {
       const [tagKind, tagId] = tag.split(':');
       const res = await createBillMut.mutateAsync({
         ...form,
+        ...(allowDuplicate ? { allowDuplicate: true } : {}),
         // What the schema's coercion and trim used to hand over.
         totalAmount: Number(form.totalAmount),
         description: form.description.trim(),
@@ -473,6 +476,12 @@ export function CreateBill() {
       // Back to the list, the new khoản at its head (Plan BT).
       navigate(paths.bills);
     } catch (err) {
+      // The same khoản a moment ago (Plan AR): asked once, created if the person means it.
+      if (errorCodeOf(err) === 'DUPLICATE_BILL') {
+        const again = await confirm(`${friendlyError(err)} Có thể bạn vừa bấm tạo hai lần. Vẫn tạo thêm khoản này?`, { title: 'Khoản giống hệt vừa tạo', confirmText: 'Vẫn tạo' });
+        if (again) await create(true);
+        return;
+      }
       if (!handleAuthError(err)) toast.error(friendlyError(err));
     }
   };
@@ -510,7 +519,7 @@ export function CreateBill() {
   const doneText = (s: BillStep): string => {
     switch (s) {
       case 1: return KINDS.find((k) => k.key === kind)!.title;
-      case 2: return [desc.trim(), `${formatVnd(amount)}đ`, dayVN(date), tagLabel].filter(Boolean).join(', ');
+      case 2: return [desc.trim(), `${formatMoney(amount)}`, dayVN(date), tagLabel].filter(Boolean).join(', ');
       case 3: {
         // Your own account is in the session; nobody else's number reaches this screen (bankReady only).
         if (!payerMember) return 'Chưa chọn';
@@ -850,7 +859,7 @@ export function CreateBill() {
             </div>
             <div>
               <p className="text-xs text-slate-500 dark:text-slate-400">Tổng</p>
-              <p className="text-3xl font-extrabold tabular-nums text-slate-900 dark:text-white">{amount > 0 ? `${formatVnd(amount)}đ` : '0đ'}</p>
+              <p className="text-3xl font-extrabold tabular-nums text-slate-900 dark:text-white">{amount > 0 ? `${formatMoney(amount)}` : formatMoney(0)}</p>
             </div>
             <dl className="space-y-2 text-sm">
               {[

@@ -195,7 +195,7 @@ export function GooglePanel() {
 
         <SettingsRow
           label="Thử đọc một Sheet"
-          hint={connected ? 'Dán link một Sheet đã chia sẻ cho tài khoản trên để xem hệ thống đọc được gì.' : 'Có khoá rồi mới đọc thử được.'}
+          hint={connected ? 'Dán liên kết một Sheet đã chia sẻ cho tài khoản trên để xem hệ thống đọc được gì.' : 'Có khoá rồi mới đọc thử được.'}
           htmlFor="google-sheet-url"
           align="start"
         >

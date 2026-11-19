@@ -12,7 +12,7 @@ test.beforeAll(async () => {
   anh = await person('anh-ce@e2e.test', 'Nguyễn Minh Anh', { bank: true });
   const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
   const bill = async (who: Person | null, description: string, totalAmount: number, payer: string, people: string[]) => {
-    const body = { data: { kind: 'split', description, totalAmount, date: today, paidByMemberId: payer, selectedMembers: people, splitType: 1, sendEmail: false, customAmounts: {} } };
+    const body = { data: { kind: 'split', description, totalAmount, date: today, paidByMemberId: payer, selectedMembers: people, splitType: 1, sendEmail: false, customAmounts: {}, allowDuplicate: true } };
     const r = who ? await callAs<{ billId: number }>(who, 'POST', '/bills', body) : await call<{ billId: number }>('POST', '/bills', body);
     if (!r.ok) throw new Error(`Không tạo được ${description}: ${r.error}`);
     return Number(r.data.billId);
@@ -23,7 +23,8 @@ test.beforeAll(async () => {
   // Minh Anh's needs the administrator's approval; and it is old: due long ago.
   const ok = await call('POST', `/bills/${ids.ao}/approve`, {});
   if (!ok.ok) throw new Error(`Không duyệt được: ${ok.error}`);
-  sql(`UPDATE bills SET bill_date = date('now', '+7 hours', '-12 days') WHERE id = ${ids.ao}`);
+  // Overdue counts from the day it opened (Plan AR): both go back 12 days.
+  sql(`UPDATE bills SET bill_date = date('now', '+7 hours', '-12 days'), opened_at = datetime('now', '+7 hours', '-12 days') WHERE id = ${ids.ao}`);
 });
 
 test('Cá nhân says what is still to pay, by person, apart from what was reported', async ({ page }) => {

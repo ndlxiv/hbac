@@ -1,5 +1,5 @@
 import type { Generation, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, Me, MemberProfile, Ok, RoleHistoryEntry } from '@hbac/contract';
-import { vnIso } from '@hbac/contract';
+import { vnIso, formatMoney } from '@hbac/contract';
 import { currentGeneration, listGenerations, standingOf, standings } from '../db/generations';
 import { logEvent } from '../db/log';
 import { currentGenForMembersStatement, currentGenForStatement } from '../db/member-gens';
@@ -274,7 +274,7 @@ async function notifyHandover(
 
   for (const l of clean.leaving) {
     const s = snap.standings.get(l.memberId);
-    const debt = s && s.owes > 0 ? ` Bạn còn ${s.owes.toLocaleString('vi-VN')}đ chưa trả, vẫn đăng nhập được để thanh toán.` : '';
+    const debt = s && s.owes > 0 ? ` Bạn còn ${formatMoney(s.owes)} chưa trả, vẫn đăng nhập được để thanh toán.` : '';
     await deliver(env, [Number(l.memberId)], {
       kind: 'MEMBER_LEFT',
       title: 'Bạn đã trở thành cựu thành viên',
@@ -346,7 +346,7 @@ export async function setMemberStatus(env: Env, me: Me, memberId: string, status
     await deliver(env, [id], {
       kind: 'MEMBER_LEFT',
       title: 'Bạn đã trở thành cựu thành viên',
-      body: `Cảm ơn bạn đã đồng hành cùng CLB.${s.owes > 0 ? ` Bạn còn ${s.owes.toLocaleString('vi-VN')}đ chưa trả, vẫn đăng nhập được để thanh toán.` : ''}`,
+      body: `Cảm ơn bạn đã đồng hành cùng CLB.${s.owes > 0 ? ` Bạn còn ${formatMoney(s.owes)} chưa trả, vẫn đăng nhập được để thanh toán.` : ''}`,
       link: '/portal',
     });
     return { success: true };

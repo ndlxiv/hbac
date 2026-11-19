@@ -14,14 +14,15 @@ export const ERROR_MESSAGES = {
   OTP_EXPIRED: 'Mã đã hết hạn.',
   OTP_INVALID: 'Mã không đúng.',
   OTP_LOCKED: 'Nhập sai quá nhiều lần.',
-  RESET_LINK_INVALID: 'Link đặt lại mật khẩu đã hết hạn hoặc đã được dùng. Nhờ Quản trị viên gửi link mới, hoặc bấm "Quên mật khẩu?" để nhận mã.',
+  RESET_LINK_INVALID: 'Liên kết đặt lại mật khẩu đã hết hạn hoặc đã được dùng. Nhờ Quản trị viên gửi liên kết mới, hoặc bấm "Quên mật khẩu?" để nhận mã.',
   WEAK_PASSWORD: 'Mật khẩu cần tối thiểu 8 ký tự.',
   WRONG_PASSWORD: 'Mật khẩu hiện tại không đúng.',
   AUTH_EXPIRED: 'Phiên đã hết hạn, vui lòng đăng nhập lại.',
   AUTH_INVALID: 'Phiên không hợp lệ, vui lòng đăng nhập lại.',
   AUTH_FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
-  ACCOUNT_INACTIVE: 'Tài khoản đã ngừng hoạt động, vui lòng liên hệ admin.',
-  MAIL_SEND_FAILED: 'Không gửi được email. Vui lòng thử lại hoặc báo admin.',
+  ACCOUNT_INACTIVE: 'Tài khoản đã ngừng hoạt động, vui lòng liên hệ quản trị viên.',
+  MAIL_SEND_FAILED: 'Không gửi được email. Vui lòng thử lại hoặc báo quản trị viên.',
+  DUPLICATE_BILL: 'Bạn vừa tạo một khoản giống hệt (cùng số tiền và nội dung) trong 5 phút qua.',
   BOT_CHECK_FAILED: 'Xác minh chống bot không thành công. Tải lại trang rồi thử lại.',
 } as const;
 

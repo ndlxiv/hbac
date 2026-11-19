@@ -1,4 +1,4 @@
-import { RECIPIENTS_PAGE, friendlyError, type CampaignDetail, type CampaignSummary, type RecipientStatus, type RecipientsResult } from '@hbac/contract';
+import { RECIPIENTS_PAGE, friendlyError, type CampaignDetail, type CampaignSummary, type RecipientStatus, type RecipientsResult, RECIPIENT_STATUS_LABEL } from '@hbac/contract';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardPaste, Eye, FileUp, Loader2, RotateCcw, Search, Sheet, Users } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SelectBox } from '../../components/ui/SelectBox';
@@ -157,7 +157,7 @@ function ListInput({ c, loader, startOpen = false }: { c: CampaignDetail; loader
           <input ref={csv} type="file" accept=".csv,text/csv,text/plain" hidden onChange={(e) => void readFile(e.target.files?.[0])} />
           {source === 'sheet' && (
             <div className="flex flex-col gap-2 sm:flex-row">
-              <input value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} placeholder="Link Google Sheet (đã chia sẻ cho hệ thống)" aria-label="Link Google Sheet" className={`${ui.field} text-xs`} />
+              <input value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} placeholder="Liên kết Google Sheet (đã chia sẻ cho hệ thống)" aria-label="Link Google Sheet" className={`${ui.field} text-xs`} />
               <button type="button" onClick={() => void load({ kind: 'sheet', url: sheetUrl.trim() })} disabled={!sheetUrl.trim() || busy} className={`${ui.button.secondary} shrink-0`}>
                 {busy ? <Loader2 size={16} className="animate-spin" /> : <Sheet size={16} />} Lấy từ Sheet
               </button>
@@ -175,10 +175,10 @@ function ListInput({ c, loader, startOpen = false }: { c: CampaignDetail; loader
 }
 
 const STATUS: Record<RecipientStatus, { label: string; cls: string }> = {
-  held: { label: 'Chưa gửi', cls: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
-  pending: { label: 'Chờ gửi', cls: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
-  sent: { label: 'Đã gửi', cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
-  failed: { label: 'Lỗi', cls: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' },
+  held: { label: RECIPIENT_STATUS_LABEL.held, cls: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
+  pending: { label: RECIPIENT_STATUS_LABEL.pending, cls: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' },
+  sent: { label: RECIPIENT_STATUS_LABEL.sent, cls: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
+  failed: { label: RECIPIENT_STATUS_LABEL.failed, cls: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300' },
 };
 const FILTERS: Array<[RecipientStatus | '', string]> = [['', 'Tất cả'], ['pending', 'Chờ gửi'], ['sent', 'Đã gửi'], ['failed', 'Lỗi'], ['held', 'Chưa gửi']];
 const time = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
