@@ -1,5 +1,5 @@
 import type { AttachmentFile, BillAttachment, BillTag, Me, Ok, UploadAttachmentInput } from '@hbac/contract';
-import { vnIso, vnMs } from '@hbac/contract';
+import { vnIso, vnMs, formatMoney } from '@hbac/contract';
 import { recordBillEvent } from '../db/bill-events';
 import { logEvent } from '../db/log';
 import { activeHoldersOf } from '../db/notification-delivery';
@@ -23,7 +23,7 @@ import { can } from './rbac';
  */
 
 const MAX_ATTACHMENTS = 5;
-const vnd = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
+const vnd = formatMoney;
 
 /** Columns and joins that give a bill its event or project, for any SELECT over `bills b`. */
 export const TAG_COLUMNS = 'b.event_id, b.project_id, tev.title AS tag_event, tpj.name AS tag_project';

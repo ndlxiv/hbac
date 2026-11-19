@@ -69,7 +69,7 @@ function toActivity(a: ActivityRow): TaskActivity {
 
 /** A write's answer (Plan AJ 1.2), built from what its own batch read back. */
 function saved(w: WrittenTask): TaskSaved {
-  if (!w.task) throw notFound('Không tìm thấy task.');
+  if (!w.task) throw notFound('Không tìm thấy việc.');
   return { kind: 'task', rev: w.rev, task: toTask(w.task, w.assignees), activity: w.activity ? toActivity(w.activity) : null };
 }
 
@@ -123,7 +123,7 @@ function mustBeCurrent(me: Me): void {
 
 async function load(env: Env, id: number): Promise<{ row: TaskRow; assignees: AssigneeRow[] }> {
   const { task, assignees } = await getTaskRow(env.DB, id);
-  if (!task) throw notFound('Không tìm thấy task.');
+  if (!task) throw notFound('Không tìm thấy việc.');
   return { row: task, assignees };
 }
 
@@ -251,7 +251,7 @@ export async function updateProject(env: Env, me: Me, id: number, raw: unknown):
   const after = new Set(input.members.map((m) => Number(m.memberId)));
   const removed = before.filter((m) => !after.has(m));
   const stuck = await openAssignments(env.DB, id, removed);
-  if (stuck.length) throw badRequest(`Giao lại các task sau trước khi bỏ người khỏi dự án: ${stuck.join(', ')}.`);
+  if (stuck.length) throw badRequest(`Giao lại các việc sau trước khi bỏ người khỏi dự án: ${stuck.join(', ')}.`);
   if (await nameTaken(env.DB, 'projects', input.name, id)) throw badRequest('Đã có dự án cùng tên.');
   try {
     await updateProjectRow(env.DB, id, input);
@@ -272,7 +272,7 @@ export async function deleteProject(env: Env, me: Me, id: number): Promise<Ok> {
   const role = members.find((m) => m.member_id === Number(me.memberId))?.role ?? null;
   if (!canManageProject(role, can(me, 'tasks.manage'))) throw forbidden(`deleteProject #${id}`);
   const left = await deleteProjectRow(env.DB, id);
-  if (left > 0) throw badRequest(`Dự án còn ${left} task. Xoá hết task trước khi xoá dự án.`);
+  if (left > 0) throw badRequest(`Dự án còn ${left} việc. Xoá hết việc trước khi xoá dự án.`);
   await logEvent(env.DB, 'INFO', 'DELETE_PROJECT', `#${id} "${project.name}"`, me.fullName);
   refreshBoards(env);
   return { success: true };
@@ -310,7 +310,7 @@ function assigneeProblem(ids: number[], members: ProjectMemberRow[], current: nu
 /** A task and the caller's access to it, read in one round trip (Plan AJ 1.1). */
 async function context(env: Env, me: Me, id: number, opts: { members?: boolean; check?: number[] } = {}) {
   const ctx = await taskContext(env.DB, id, Number(me.memberId), opts);
-  if (!ctx.task) throw notFound('Không tìm thấy task.');
+  if (!ctx.task) throw notFound('Không tìm thấy việc.');
   const assigned = ctx.assignees.some((a) => a.member_id === Number(me.memberId));
   const access = taskAccess(ctx.role, can(me, 'tasks.manage'), assigned, ctx.archived);
   return { ...ctx, row: ctx.task, access: { ...access, archived: ctx.archived } };
@@ -377,7 +377,7 @@ export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Pr
     const removed = before.assigneeIds.filter((m) => !input.assigneeIds.includes(m)).map(Number).filter((m) => m !== meId);
     if (removed.length) {
       await tell(env, removed, {
-        kind: 'TASK_UPDATED', title: `Không còn được giao: ${input.title}`, body: `${me.fullName} đã bỏ bạn khỏi task.`, link: linkTo(id),
+        kind: 'TASK_UPDATED', title: `Không còn được giao: ${input.title}`, body: `${me.fullName} đã bỏ bạn khỏi việc.`, link: linkTo(id),
       });
     }
     const fields = changedFields(before, input);
@@ -386,7 +386,7 @@ export async function updateTask(env: Env, me: Me, id: number, raw: unknown): Pr
     );
     if (fields.length && staying.length) {
       await tell(env, staying, {
-        kind: 'TASK_UPDATED', title: `Task được sửa: ${input.title}`, body: `${me.fullName} sửa ${fields.join(', ')}.`, link: linkTo(id),
+        kind: 'TASK_UPDATED', title: `Việc được sửa: ${input.title}`, body: `${me.fullName} sửa ${fields.join(', ')}.`, link: linkTo(id),
       });
     }
   });
@@ -404,7 +404,7 @@ export async function deleteTask(env: Env, me: Me, id: number): Promise<TaskDele
     await logEvent(env.DB, 'INFO', 'DELETE_TASK', `#${id} "${row.title}"`, me.fullName);
     const concerned = [...new Set([row.created_by, ...assignees.map((a) => a.member_id)])].filter((m) => m !== Number(me.memberId));
     // No link: the task is gone.
-    if (concerned.length) await tell(env, concerned, { kind: 'TASK_UPDATED', title: `Đã xoá task: ${row.title}`, body: `${me.fullName} đã xoá task.`, link: null });
+    if (concerned.length) await tell(env, concerned, { kind: 'TASK_UPDATED', title: `Đã xoá việc: ${row.title}`, body: `${me.fullName} đã xoá việc.`, link: null });
   });
   return gone;
 }
@@ -414,7 +414,7 @@ export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Prom
   const move = sanitizeMove(raw);
   const { row, assignees, access } = await context(env, me, id);
   const meId = Number(me.memberId);
-  if (row.status !== move.from) throw badRequest('Task vừa được người khác chuyển cột. Bảng đã được tải lại.');
+  if (row.status !== move.from) throw badRequest('Việc vừa được người khác chuyển cột. Bảng đã được tải lại.');
   // Rules of this task, not permissions: a 400 keeps the exact reason on screen.
   const problem = access.archived
     ? ARCHIVED
@@ -423,7 +423,7 @@ export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Prom
       : 'Bạn không thuộc dự án này nên chỉ xem được.';
   if (problem) throw badRequest(problem);
   const { moved, written: w } = await moveTaskRow(env.DB, id, move.from, move.to, meId, move.note ?? '');
-  if (!moved) throw badRequest('Task vừa được người khác chuyển cột. Bảng đã được tải lại.');
+  if (!moved) throw badRequest('Việc vừa được người khác chuyển cột. Bảng đã được tải lại.');
   const out = saved(w);
   pushTasks(env, out);
 
@@ -442,14 +442,14 @@ export async function moveTask(env: Env, me: Me, id: number, raw: unknown): Prom
         break;
       }
       case 'approved':
-        if (workers.length) await tell(env, workers, { kind: 'TASK_APPROVED', title: `Đã duyệt: ${row.title}`, body: `${me.fullName} đã duyệt task.`, link: linkTo(id) });
+        if (workers.length) await tell(env, workers, { kind: 'TASK_APPROVED', title: `Đã duyệt: ${row.title}`, body: `${me.fullName} đã duyệt việc.`, link: linkTo(id) });
         break;
       case 'reopened':
-        if (workers.length) await tell(env, workers, { kind: 'TASK_UPDATED', title: `Mở lại: ${row.title}`, body: `${me.fullName} mở lại task.${note}`, link: linkTo(id) });
+        if (workers.length) await tell(env, workers, { kind: 'TASK_UPDATED', title: `Mở lại: ${row.title}`, body: `${me.fullName} mở lại việc.${note}`, link: linkTo(id) });
         break;
       case 'returned':
         if (workers.length) await tell(env, workers, {
-          kind: 'TASK_RETURNED', title: `Cần sửa: ${row.title}`, body: `${me.fullName} trả lại task.${note}`, link: linkTo(id),
+          kind: 'TASK_RETURNED', title: `Cần sửa: ${row.title}`, body: `${me.fullName} trả lại việc.${note}`, link: linkTo(id),
         });
         break;
     }
@@ -488,9 +488,9 @@ export async function remindTasksDue(env: Env, nowMs = Date.now()): Promise<{ ok
       memberId: r.member_id,
       kind: 'TASK_DUE' as const,
       title: taskDueTitle(r.title, ahead),
-      body: 'Task chưa được nộp.',
+      body: 'Việc chưa được nộp.',
       link: linkTo(r.id),
     })),
   );
-  return { ok: true, summary: rows.length ? `nhắc ${rows.length} người` : 'không có task đến hạn' };
+  return { ok: true, summary: rows.length ? `nhắc ${rows.length} người` : 'không có việc đến hạn' };
 }

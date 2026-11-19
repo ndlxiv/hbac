@@ -22,7 +22,7 @@ describe('billFormProblem (the messages the zod schema gave)', () => {
   });
   it('blocks custom shares that do not add up to the total', () => {
     const custom = { ...ok, splitType: 2 as const, customAmounts: { '1': '100000', '2': '100000', '3': '50000' } };
-    expect(billFormProblem(custom)).toBe('Tổng chia (250.000đ) khác tổng khoản (300.000đ)');
+    expect(billFormProblem(custom)).toBe('Tổng chia (250.000 đ) khác tổng khoản (300.000 đ)');
     expect(billFormProblem({ ...custom, customAmounts: { ...custom.customAmounts, '3': '100000' } })).toBeNull();
   });
 });

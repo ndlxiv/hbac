@@ -72,7 +72,7 @@ export function sanitizeForm(input: unknown): MailFormInput {
   const name = String(d.name ?? '').trim().replace(/\s+/g, ' ');
   if (!name || name.length > 120) throw badRequest('Tên form từ 1 đến 120 ký tự.');
   const sheetUrl = String(d.sheetUrl ?? '').trim();
-  if (!parseSheetUrl(sheetUrl)) throw badRequest('Link Google Sheet không hợp lệ.');
+  if (!parseSheetUrl(sheetUrl)) throw badRequest('Liên kết Google Sheet không hợp lệ.');
   const confirmEnabled = d.confirmEnabled === true;
   const confirmSubject = String(d.confirmSubject ?? '').replace(/[\r\n]+/g, ' ').trim();
   const confirmBody = String(d.confirmBody ?? '');

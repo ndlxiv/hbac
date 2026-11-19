@@ -9,6 +9,14 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 ---
 
 
+
+## 2026-11-20: One set of words (Plan BE)
+
+The six choices of Plan BE, accepted on 27/10/2026 in Plan BO, done on 20/11/2026 on top of what Plan BS began:
+"việc" for task, "email" for an address and "mail" for what the system sends, "điểm danh" for check-in, the status
+words of `labels.ts` (one source for every screen), money as "100.000 đ" (`formatMoney`), "liên kết" for link. Only
+words changed: logic, addresses, error codes, permission keys and stored content stay. The public pages keep their own
+voice. Two tests refuse the retired words.
 ## 2026-11-20: Bills tightened (Plan AR)
 
 Approved on 27/10/2026 in Plan BO, done on 20/11/2026. Option (c) of 01/10/2026: an approver's own khoản is not stopped,

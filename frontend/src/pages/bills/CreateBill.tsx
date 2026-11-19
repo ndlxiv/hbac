@@ -1,4 +1,4 @@
-import { bankComplete, errorCodeOf, foldText, friendlyError, type BillDraftData, type BillKind, type Member, vnNowString } from '@hbac/contract';
+import { bankComplete, errorCodeOf, foldText, friendlyError, type BillDraftData, type BillKind, type Member, vnNowString, formatMoney } from '@hbac/contract';
 import { ArrowLeft, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, HandCoins, Landmark, Loader2, Pencil, Search, Users } from 'lucide-react';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -75,7 +75,7 @@ const PersonRow = memo(function PersonRow({
           </span>
         ) : (
           <span className={`shrink-0 text-sm font-bold tabular-nums ${on ? 'text-slate-800 dark:text-slate-100' : 'text-slate-500 dark:text-slate-400'}`}>
-            {on && share > 0 ? `${formatVnd(share)}đ` : '–'}
+            {on && share > 0 ? `${formatMoney(share)}` : '–'}
           </span>
         )}
       </label>
@@ -214,7 +214,7 @@ export function CreateBill() {
   const line =
     kind === 'reimburse'
       ? amount > 0 && payerName
-        ? { text: `Quỹ CLB hoàn ${formatVnd(amount)}đ cho ${payerName}`, off: false }
+        ? { text: `Quỹ CLB hoàn ${formatMoney(amount)} cho ${payerName}`, off: false }
         : null
       : amount > 0 && selected.length > 0
         ? summary(amount, selected, mode, custom)
@@ -519,7 +519,7 @@ export function CreateBill() {
   const doneText = (s: BillStep): string => {
     switch (s) {
       case 1: return KINDS.find((k) => k.key === kind)!.title;
-      case 2: return [desc.trim(), `${formatVnd(amount)}đ`, dayVN(date), tagLabel].filter(Boolean).join(', ');
+      case 2: return [desc.trim(), `${formatMoney(amount)}`, dayVN(date), tagLabel].filter(Boolean).join(', ');
       case 3: {
         // Your own account is in the session; nobody else's number reaches this screen (bankReady only).
         if (!payerMember) return 'Chưa chọn';
@@ -859,7 +859,7 @@ export function CreateBill() {
             </div>
             <div>
               <p className="text-xs text-slate-500 dark:text-slate-400">Tổng</p>
-              <p className="text-3xl font-extrabold tabular-nums text-slate-900 dark:text-white">{amount > 0 ? `${formatVnd(amount)}đ` : '0đ'}</p>
+              <p className="text-3xl font-extrabold tabular-nums text-slate-900 dark:text-white">{amount > 0 ? `${formatMoney(amount)}` : formatMoney(0)}</p>
             </div>
             <dl className="space-y-2 text-sm">
               {[

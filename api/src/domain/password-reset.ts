@@ -67,7 +67,7 @@ export async function sendPasswordResetLinks(env: Env, actor: Me, memberIds: unk
   const { clubName, openMailSession } = await import('../mail/send');
   const { templates } = await import('../mail/templates');
   const [club, appUrl] = await Promise.all([clubName(env), getConfigValue(env.DB, 'PUBLIC_APP_URL', '')]);
-  if (!appUrl) throw badRequest('Chưa đặt địa chỉ website (Cài đặt → Hệ thống), nên không tạo được link.');
+  if (!appUrl) throw badRequest('Chưa đặt địa chỉ website (Cài đặt → Hệ thống), nên không tạo được liên kết.');
 
   const results: PasswordResetRound['results'] = [];
   let quotaHit = false;

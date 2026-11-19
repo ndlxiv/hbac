@@ -156,7 +156,7 @@ export function normaliseCoverUrl(raw: string): string | null {
 
   // An image uploaded to our own storage: a same-origin path, not a URL.
   if (url.startsWith(MEDIA_PATH_PREFIX)) {
-    if (!MEDIA_KEY_PATTERN.test(url.slice(MEDIA_PATH_PREFIX.length))) throw badRequest('Link ảnh đã tải lên không hợp lệ.');
+    if (!MEDIA_KEY_PATTERN.test(url.slice(MEDIA_PATH_PREFIX.length))) throw badRequest('Liên kết ảnh đã tải lên không hợp lệ.');
     return url;
   }
 
@@ -164,11 +164,11 @@ export function normaliseCoverUrl(raw: string): string | null {
   try {
     parsed = new URL(url);
   } catch {
-    throw badRequest('Link ảnh không hợp lệ. Dán URL đầy đủ, bắt đầu bằng https://');
+    throw badRequest('Liên kết ảnh không hợp lệ. Dán URL đầy đủ, bắt đầu bằng https://');
   }
 
   if (parsed.protocol !== 'https:') {
-    throw badRequest('Link ảnh phải bắt đầu bằng https://. Ảnh http:// sẽ bị trình duyệt chặn.');
+    throw badRequest('Liên kết ảnh phải bắt đầu bằng https://. Ảnh http:// sẽ bị trình duyệt chặn.');
   }
 
   if (parsed.hostname === 'drive.google.com') {

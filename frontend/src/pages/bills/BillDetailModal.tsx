@@ -1,4 +1,4 @@
-import { friendlyError, type BillAction, type BillMailKind, type BillMailRound, type PaidStatus } from '@hbac/contract';
+import { friendlyError, type BillAction, type BillMailKind, type BillMailRound, type PaidStatus, formatMoney } from '@hbac/contract';
 import { Ban, Bell, Check, HandCoins, Loader2, Lock, Mail, Pencil, Save, Undo2, X, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
@@ -31,7 +31,7 @@ const ROW_BUTTON =
 
 const FIELD = ui.field;
 
-const money = (n: number) => `${n.toLocaleString('vi-VN')}đ`;
+const money = formatMoney;
 
 /** Which round a retry sends: the one with failures, the notice first. */
 const retryKind = (rounds: BillMailRound[] | undefined): BillMailKind => (rounds?.find((r) => r.kind === 'notice' && r.failed > 0) ? 'notice' : rounds?.some((r) => r.kind === 'remind' && r.failed > 0) ? 'remind' : 'notice');

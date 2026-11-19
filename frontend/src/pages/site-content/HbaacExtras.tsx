@@ -30,11 +30,11 @@ export function HbaacExtraCards({ draft, set }: { draft: CompetitionContent; set
       <Card title="Khối đơn đăng ký (khi đang mở đơn)">
         <Field label="Ghi chú cạnh đơn" value={draft.registerNote} max={300} multiline placeholder="Đăng ký theo đội, tối đa 4 thành viên…" onChange={(registerNote) => set({ registerNote })} />
         <Field label="Chưa có đội? (để trống thì ẩn)" value={draft.soloNote} max={200} placeholder="Đăng ký cá nhân, Ban tổ chức sẽ ghép đội cho bạn." onChange={(soloNote) => set({ soloNote })} />
-        <Field label="Link thể lệ đầy đủ" type="url" value={draft.rulesUrl} max={500} placeholder="https://…" onChange={(rulesUrl) => set({ rulesUrl })} />
+        <Field label="Liên kết thể lệ đầy đủ" type="url" value={draft.rulesUrl} max={500} placeholder="https://…" onChange={(rulesUrl) => set({ rulesUrl })} />
       </Card>
 
       <Card title="Khi mùa thi đã khép lại">
-        <Field label="Link bài tổng kết (nút Đọc bài tổng kết)" type="url" value={draft.summaryUrl} max={500} placeholder="https://hbac.io.vn/news/… hoặc bài trên Fanpage" onChange={(summaryUrl) => set({ summaryUrl })} />
+        <Field label="Liên kết bài tổng kết (nút Đọc bài tổng kết)" type="url" value={draft.summaryUrl} max={500} placeholder="https://hbac.io.vn/news/… hoặc bài trên Fanpage" onChange={(summaryUrl) => set({ summaryUrl })} />
       </Card>
 
       <Card title="Nhãn ngắn dưới đoạn giới thiệu">
@@ -137,7 +137,7 @@ export function HbaacExtraCards({ draft, set }: { draft: CompetitionContent; set
       </Card>
 
       <CaptionedList title="Khoảnh khắc chung kết (ảnh đầu là ảnh lớn, có thêm dòng phụ)" items={draft.moments} max={L.moments} withNote onChange={(moments) => set({ moments })} />
-      <Card title="Link toàn bộ album (không bắt buộc)">
+      <Card title="Liên kết toàn bộ album (không bắt buộc)">
         <Field label="Link album" type="url" value={draft.albumUrl} max={500} placeholder="https://facebook.com/…" onChange={(albumUrl) => set({ albumUrl })} />
       </Card>
 

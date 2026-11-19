@@ -133,13 +133,13 @@ export function sheetsProblem(status: number, body: GoogleErrorBody, account: st
     return `Google Sheets API chưa được bật trong project Google của ${account}. Mở ${url}, bấm Enable (Bật), đợi 1–2 phút rồi thử lại.`;
   }
   if (err.status === 'FAILED_PRECONDITION' || /not supported for this document/i.test(message)) {
-    return 'File này là Excel (.xlsx) để trên Drive, không phải Google Sheet. Mở file → Tệp → Lưu dưới dạng Google Trang tính, rồi dùng link của bản mới.';
+    return 'File này là Excel (.xlsx) để trên Drive, không phải Google Sheet. Mở file → Tệp → Lưu dưới dạng Google Trang tính, rồi dùng liên kết của bản mới.';
   }
   if (status === 429 || err.status === 'RESOURCE_EXHAUSTED') return 'Google đang giới hạn số lần đọc Sheet. Đợi một phút rồi thử lại.';
   if (status === 403) {
-    return `Sheet chưa được chia sẻ cho ${account} (quyền Xem). Nếu đã chia sẻ: kiểm tra đúng file của link, và Sheet của tài khoản trường/công ty có thể bị chặn chia sẻ ra ngoài tổ chức.`;
+    return `Sheet chưa được chia sẻ cho ${account} (quyền Xem). Nếu đã chia sẻ: kiểm tra đúng file của liên kết, và Sheet của tài khoản trường/công ty có thể bị chặn chia sẻ ra ngoài tổ chức.`;
   }
-  if (status === 404) return 'Không tìm thấy Sheet: kiểm tra lại link.';
+  if (status === 404) return 'Không tìm thấy Sheet: kiểm tra lại liên kết.';
   return `Google trả lỗi ${status} khi đọc Sheet${message ? `: ${message.slice(0, 200)}` : ''}.`;
 }
 
@@ -172,7 +172,7 @@ export async function sheetsApiProblem(env: Env, token: string, account: string)
 /** The spreadsheet and the tab a link points at (its gid), or its first tab. */
 async function tabOf(env: Env, url: string): Promise<{ id: string; title: string; quoted: string }> {
   const ref = parseSheetUrl(url);
-  if (!ref) throw badRequest('Link Google Sheet không hợp lệ (dạng docs.google.com/spreadsheets/d/…).');
+  if (!ref) throw badRequest('Liên kết Google Sheet không hợp lệ (dạng docs.google.com/spreadsheets/d/…).');
   const meta = await sheetsGet<{ sheets?: Array<{ properties: { sheetId: number; title: string } }> }>(env, `${ref.id}?fields=sheets.properties(sheetId,title)`);
   const tabs = meta.sheets?.map((s) => s.properties) ?? [];
   const tab = (ref.gid !== null ? tabs.find((t) => String(t.sheetId) === ref.gid) : undefined) ?? tabs[0];

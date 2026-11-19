@@ -1,4 +1,4 @@
-import { EVENT_KIND_LABEL, friendlyError, type AttendanceRow, type AttendanceStatus } from '@hbac/contract';
+import { EVENT_KIND_LABEL, friendlyError, type AttendanceRow, type AttendanceStatus, ATTENDANCE_LABEL } from '@hbac/contract';
 import { ChevronLeft, Download, Loader2, Pencil, QrCode, Search, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -23,15 +23,15 @@ import { MoreMenu } from '../../components/ui/MoreMenu';
 
 const EMPTY: Record<Filter, string> = {
   all: 'Sự kiện chưa có ai được mời',
-  present: 'Chưa có ai check-in',
+  present: 'Chưa có ai điểm danh',
   late: 'Không ai đến muộn',
   absent: 'Không ai vắng',
 };
 
 const STATUS: Record<AttendanceStatus, { label: string; cls: string }> = {
-  present: { label: 'Có mặt', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
-  late: { label: 'Muộn', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
-  absent: { label: 'Vắng', cls: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
+  present: { label: ATTENDANCE_LABEL.present, cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' },
+  late: { label: ATTENDANCE_LABEL.late, cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' },
+  absent: { label: ATTENDANCE_LABEL.absent, cls: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
 };
 
 type Filter = 'all' | AttendanceStatus;
@@ -90,11 +90,11 @@ export function EventDetailPage() {
 
   const toggle = async (r: AttendanceRow) => {
     const present = r.status === 'absent';
-    if (!present && !(await confirm(`Huỷ check-in của ${r.fullName}?`, { title: 'Huỷ check-in', danger: true, confirmText: 'Huỷ check-in' }))) return;
+    if (!present && !(await confirm(`Huỷ điểm danh của ${r.fullName}?`, { title: 'Huỷ điểm danh', danger: true, confirmText: 'Huỷ điểm danh' }))) return;
     setBusy(r.memberId);
     try {
       await setAttendance.mutateAsync({ memberId: r.memberId, present });
-      toast.success(present ? `Đã check-in hộ ${r.fullName}` : `Đã huỷ check-in của ${r.fullName}`);
+      toast.success(present ? `Đã điểm danh hộ ${r.fullName}` : `Đã huỷ điểm danh của ${r.fullName}`);
     } catch (err) {
       if (!handleAuthError(err)) toast.error(friendlyError(err));
     } finally {
@@ -121,7 +121,7 @@ export function EventDetailPage() {
         gensText(genLabels.ofMember(r.memberId)) || (r.genName ?? ''),
         STATUS[r.status].label,
         r.checkedInAt ? vnClock(r.checkedInAt) : '',
-        r.method === 'qr' ? 'QR' : r.method === 'manual' ? 'Check-in hộ' : '',
+        r.method === 'qr' ? 'QR' : r.method === 'manual' ? 'Điểm danh hộ' : '',
       ]),
     ]);
 
@@ -160,7 +160,7 @@ export function EventDetailPage() {
             ]}
           />
           <Link to={`/events/${e.id}/present`} className={`${ui.button.primary} ml-1 flex-1 md:flex-none`}>
-            <QrCode size={17} aria-hidden /> <span className="sm:hidden">Chiếu QR</span><span className="hidden sm:inline">Trình chiếu QR check-in</span>
+            <QrCode size={17} aria-hidden /> <span className="sm:hidden">Chiếu QR</span><span className="hidden sm:inline">Trình chiếu QR điểm danh</span>
           </Link>
         </div>
       </div>
@@ -213,7 +213,7 @@ export function EventDetailPage() {
                 {/* One line whatever the status, so rows keep the same height in every filter. Time only: the date is the event's. */}
                 <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                   {gensText(genLabels.ofMember(r.memberId)) || (r.genName ?? '')}
-                  {r.checkedInAt && `${gensText(genLabels.ofMember(r.memberId)) || r.genName ? ', ' : ''}${vnClock(r.checkedInAt).slice(0, 5)}${r.method === 'manual' ? ', check-in hộ' : ''}`}
+                  {r.checkedInAt && `${gensText(genLabels.ofMember(r.memberId)) || r.genName ? ', ' : ''}${vnClock(r.checkedInAt).slice(0, 5)}${r.method === 'manual' ? ', điểm danh hộ' : ''}`}
                 </p>
               </div>
               {/* Fixed widths, so the badge and the button line up whichever filter is on. */}
@@ -221,14 +221,14 @@ export function EventDetailPage() {
               <button
                 onClick={() => void toggle(r)}
                 disabled={busy === r.memberId}
-                aria-label={`${r.status === 'absent' ? 'Check-in hộ' : 'Huỷ check-in của'} ${r.fullName}`}
+                aria-label={`${r.status === 'absent' ? 'Điểm danh hộ' : 'Huỷ điểm danh của'} ${r.fullName}`}
                 className={`${ui.button.secondarySm} shrink-0 !px-2.5 !text-xs sm:w-28 ${r.status === 'absent' ? '' : 'hover:text-rose-700 dark:hover:text-rose-300'}`}
               >
                 {/* A phone keeps the name's room: the short word there. */}
                 {busy === r.memberId ? <Loader2 size={13} className="mx-auto animate-spin" /> : r.status === 'absent' ? (
-                  <><span className="sm:hidden">Điểm danh</span><span className="hidden sm:inline">Check-in hộ</span></>
+                  <><span className="sm:hidden">Điểm danh</span><span className="hidden sm:inline">Điểm danh hộ</span></>
                 ) : (
-                  <><span className="sm:hidden">Huỷ</span><span className="hidden sm:inline">Huỷ check-in</span></>
+                  <><span className="sm:hidden">Huỷ</span><span className="hidden sm:inline">Huỷ điểm danh</span></>
                 )}
               </button>
             </li>

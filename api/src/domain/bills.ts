@@ -1,4 +1,4 @@
-import { bankComplete, splitEqually, vnDate, vnMs, type BillAction, type BillActionResult, type CreateBillInput, type CreateBillResult, type Me, type MyCreatedBill } from '@hbac/contract';
+import { bankComplete, splitEqually, vnDate, vnMs, type BillAction, type BillActionResult, type CreateBillInput, type CreateBillResult, type Me, type MyCreatedBill, formatMoney } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { failedMailCounts, queueNoticeStatement } from './bill-mail';
 import { billOpened, billPendingApproval, billSelfApproved } from './events';
@@ -67,7 +67,7 @@ export function sanitizeBillBasics(descriptionRaw: unknown, dateRaw: unknown): {
 export function zeroShareProblem(amounts: ReadonlyMap<string, number>): string | null {
   const values = [...amounts.values()];
   if (values.some((v) => v < 0)) return 'Số tiền chia không được âm.';
-  if (values.some((v) => v === 0)) return 'Mỗi người trong khoản phải chia một số tiền lớn hơn 0đ.';
+  if (values.some((v) => v === 0)) return 'Mỗi người trong khoản phải chia một số tiền lớn hơn 0 đ.';
   return null;
 }
 
@@ -107,7 +107,7 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
     // Validated server-side now. The old frontend merely warned and let a
     // mismatched split through, so the books could not be reconciled.
     if (sum !== total) {
-      throw badRequest(`Tổng chia (${sum.toLocaleString('vi-VN')}đ) khác tổng khoản (${total.toLocaleString('vi-VN')}đ).`);
+      throw badRequest(`Tổng chia (${formatMoney(sum)}) khác tổng khoản (${formatMoney(total)}).`);
     }
   } else {
     amounts = splitEqually(total, memberIds);

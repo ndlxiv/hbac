@@ -1,6 +1,6 @@
 import { billMailStatus } from './bill-mail';
 import type { BillDetail, BillSplitDetail, Me, UpdateBillInput } from '@hbac/contract';
-import { vnDate, vnIso } from '@hbac/contract';
+import { vnDate, vnIso, formatMoney } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { can } from './rbac';
 import { logEvent } from '../db/log';
@@ -348,7 +348,7 @@ export async function updateBill(
     amounts = new Map(memberIds.map((id) => [id, Math.round(Number(data.customAmounts?.[id]) || 0)]));
     const sum = [...amounts.values()].reduce((a, b) => a + b, 0);
     if (sum !== total) {
-      throw badRequest(`Tổng chia (${sum.toLocaleString('vi-VN')}đ) khác tổng khoản (${total.toLocaleString('vi-VN')}đ).`);
+      throw badRequest(`Tổng chia (${formatMoney(sum)}) khác tổng khoản (${formatMoney(total)}).`);
     }
   } else {
     amounts = splitEqually(total, memberIds);

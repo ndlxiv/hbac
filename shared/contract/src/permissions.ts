@@ -17,7 +17,7 @@ export const PERMISSIONS = {
   },
   'members.resetPassword': {
     label: 'Gửi mail đặt lại mật khẩu',
-    description: 'Gửi cho thành viên link đặt mật khẩu mới (sống 15 phút).',
+    description: 'Gửi cho thành viên liên kết đặt mật khẩu mới (sống 15 phút).',
     group: 'Thành viên',
     // A link that sets someone's password is a way into their account: administrators only (decided 29/09/2026).
     adminOnly: true,
@@ -81,7 +81,7 @@ export const PERMISSIONS = {
   },
   'events.manage': {
     label: 'Quản lý sự kiện & điểm danh',
-    description: 'Tạo sự kiện, cuộc họp; trình chiếu QR check-in; check-in hộ, huỷ và xem báo cáo điểm danh.',
+    description: 'Tạo sự kiện, cuộc họp; trình chiếu QR điểm danh; điểm danh hộ, huỷ và xem báo cáo điểm danh.',
     group: 'Thành viên',
   },
   'projects.create': {
@@ -91,7 +91,7 @@ export const PERMISSIONS = {
   },
   'tasks.manage': {
     label: 'Quản lý mọi dự án & công việc',
-    description: 'Làm quản lý ở mọi dự án của CLB: thành viên dự án, sửa, xoá, duyệt task, lưu trữ. Dành cho Ban Chủ nhiệm.',
+    description: 'Làm quản lý ở mọi dự án của CLB: thành viên dự án, sửa, xoá, duyệt việc, lưu trữ. Dành cho Ban Chủ nhiệm.',
     group: 'Thành viên',
   },
   'docs.manage': {

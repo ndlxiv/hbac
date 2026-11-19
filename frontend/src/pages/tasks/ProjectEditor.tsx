@@ -29,7 +29,7 @@ export function useProjectArchiver() {
   const run = async (project: Project, archived: boolean): Promise<boolean> => {
     if (
       archived &&
-      !(await confirm(`Lưu trữ "${project.name}"? Dự án chỉ còn xem được, task và bình luận vẫn giữ nguyên. Mở lại được khi cần.`, {
+      !(await confirm(`Lưu trữ "${project.name}"? Dự án chỉ còn xem được, việc và bình luận vẫn giữ nguyên. Mở lại được khi cần.`, {
         title: 'Lưu trữ dự án',
         confirmText: 'Lưu trữ',
       }))

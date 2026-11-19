@@ -1,3 +1,4 @@
+import { formatMoney } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import { activeHoldersOf } from '../db/notification-delivery';
 import type { Env } from '../env';
@@ -12,7 +13,7 @@ import { deliver, deliverEach } from './inbox';
  * payment or a bill.
  */
 
-const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
+const vnd = formatMoney;
 
 interface BillFacts {
   id: number;

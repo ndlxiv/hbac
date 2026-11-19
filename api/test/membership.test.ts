@@ -82,7 +82,7 @@ describe('evaluateHandover — a normal gen change', () => {
 
   it('warns about a leaver who still owes money, without blocking', () => {
     expect(codes(r.warnings)).toContain('LEAVER_OWES');
-    expect(r.warnings.find((w) => w.code === 'LEAVER_OWES')!.message).toContain('150.000đ');
+    expect(r.warnings.find((w) => w.code === 'LEAVER_OWES')!.message).toContain('150.000 đ');
   });
 });
 

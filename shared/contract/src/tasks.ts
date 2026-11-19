@@ -131,14 +131,14 @@ export function canEditTask(access: TaskAccess, createdByMe: boolean, status: Ta
  * - Out of Chờ duyệt back to work (sending back): a reviewer only, with a note.
  */
 export function taskMoveProblem(from: TaskStatus, to: TaskStatus, actor: TaskActor, note = ''): string | null {
-  if (from === to) return 'Task đã ở cột này.';
-  if (!actor.isAssignee && !actor.isReviewer) return 'Chỉ người được giao hoặc người giao việc được chuyển task này.';
+  if (from === to) return 'Việc đã ở cột này.';
+  if (!actor.isAssignee && !actor.isReviewer) return 'Chỉ người được giao hoặc người giao việc được chuyển việc này.';
   if (to === 'done' || from === 'done') {
-    return actor.isReviewer ? null : 'Chỉ người giao việc được duyệt hoặc mở lại task.';
+    return actor.isReviewer ? null : 'Chỉ người giao việc được duyệt hoặc mở lại việc.';
   }
   if (from === 'review') {
-    if (!actor.isReviewer) return 'Task đang chờ duyệt: chỉ người giao việc được trả lại.';
-    return note.trim() ? null : 'Ghi rõ cần sửa gì khi trả lại task.';
+    if (!actor.isReviewer) return 'Việc đang chờ duyệt: chỉ người giao việc được trả lại.';
+    return note.trim() ? null : 'Ghi rõ cần sửa gì khi trả lại việc.';
   }
   return null;
 }

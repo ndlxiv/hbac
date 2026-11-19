@@ -166,7 +166,7 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
                   <div className="flex justify-end gap-1 pt-1">
                     <button
                       onClick={() => void copy(m)}
-                      aria-label="Copy link ảnh"
+                      aria-label="Sao chép liên kết ảnh"
                       title="Copy link"
                       className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:text-slate-300 dark:hover:bg-navy-700"
                     >

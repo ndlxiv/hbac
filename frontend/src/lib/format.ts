@@ -1,5 +1,7 @@
+import { formatMoney } from '@hbac/contract';
 /** Vietnamese đồng, e.g. 1250000 -> "1.250.000đ". */
-export const formatCurrency = (n: number): string => `${(n || 0).toLocaleString('vi-VN')}đ`;
+/** Money as everywhere else writes it (Plan BE): "100.000 đ". */
+export const formatCurrency = (n: number): string => formatMoney(n);
 
 /** Copies text, reporting success so the caller can toast appropriately. */
 export async function copyToClipboard(text: string): Promise<boolean> {

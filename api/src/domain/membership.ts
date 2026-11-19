@@ -1,7 +1,6 @@
 import {
   isEmail, type HandoverIssue, type HandoverPlan, type HandoverPreview, type MemberStanding, type MemberStatus,
-  type Permission, type RoleSummary,
-} from '@hbac/contract';
+  type Permission, type RoleSummary, formatMoney } from '@hbac/contract';
 import { changedRoleIds, missingToGrant } from './rbac';
 
 /**
@@ -58,7 +57,7 @@ export interface EvaluatedHandover extends HandoverPreview {
   };
 }
 
-const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
+const vnd = formatMoney;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function validDate(s: string): boolean {

@@ -79,7 +79,7 @@ export function MemberBulkBar({ selected, onClear, onExit, all, note }: { select
     const skipped = selected.filter((m) => !m.active || !m.email).map((m) => `${m.fullName} (${m.active ? 'chưa có mail' : 'đang bị khoá'})`);
     if (targets.length === 0) return toast.error('Không ai trong số đã chọn nhận được mail (bị khoá hoặc chưa có mail).');
     const ok = await confirm(
-      `Gửi mail đặt lại mật khẩu cho ${targets.length} người? Mỗi người nhận một link để đặt mật khẩu mới, dùng được một lần trong 15 phút.` +
+      `Gửi mail đặt lại mật khẩu cho ${targets.length} người? Mỗi người nhận một liên kết để đặt mật khẩu mới, dùng được một lần trong 15 phút.` +
         (skipped.length ? ` Bỏ qua ${skipped.length} người bị khoá hoặc chưa có mail.` : ''),
       { title: 'Gửi mail đặt lại mật khẩu', confirmText: `Gửi ${targets.length} mail` },
     );
@@ -105,7 +105,7 @@ export function MemberBulkBar({ selected, onClear, onExit, all, note }: { select
   const makeAlumni = async () => {
     if (leavers.length === 0) return toast.info('Những người đã chọn đều đã là cựu thành viên.');
     const ok = await confirm(
-      `Chuyển ${leavers.length} người thành cựu thành viên? Họ mất mọi vai trò, rời mọi dự án và task chưa xong; vẫn đăng nhập được để thanh toán khoản còn dở.` +
+      `Chuyển ${leavers.length} người thành cựu thành viên? Họ mất mọi vai trò, rời mọi dự án và việc chưa xong; vẫn đăng nhập được để thanh toán khoản còn dở.` +
         (meSelected ? ' Bạn không nằm trong số này.' : ''),
       { title: 'Chuyển thành cựu thành viên', danger: true, confirmText: `Chuyển ${leavers.length} người` },
     );
@@ -171,7 +171,7 @@ export function MemberBulkBar({ selected, onClear, onExit, all, note }: { select
           { icon: UserMinus, label: 'Bỏ khỏi ban', onClick: () => void applyTeam(null, '') },
         ]
       : []),
-    ...(can('members.resetPassword') ? [{ icon: Mail, label: 'Gửi link đặt lại mật khẩu', onClick: () => void sendResets() }] : []),
+    ...(can('members.resetPassword') ? [{ icon: Mail, label: 'Gửi liên kết đặt lại mật khẩu', onClick: () => void sendResets() }] : []),
     ...(unlockable.length > 0 ? [{ icon: CheckCircle, label: 'Mở khoá', onClick: () => void unlock() }] : []),
     { icon: GraduationCap, label: 'Chuyển thành cựu TV', onClick: () => void makeAlumni(), danger: true },
     { icon: Lock, label: 'Khoá', onClick: () => void lock(), danger: true },

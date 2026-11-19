@@ -1,3 +1,4 @@
+import { SHARE_STATUS_LABEL } from '@hbac/contract';
 import type { BillDetail, BillSplitDetail, BillTimelineEntry, PaidStatus } from '@hbac/contract';
 import { formatCurrency } from '../../lib/format';
 
@@ -8,11 +9,7 @@ import { formatCurrency } from '../../lib/format';
  */
 
 /** A share's state in words (the payer reads "Chờ xác nhận" as: they said they paid, I have not confirmed). */
-export const SHARE_LABEL: Record<PaidStatus, string> = {
-  PAID: 'Đã thanh toán',
-  PENDING: 'Chờ xác nhận',
-  UNPAID: 'Chưa thanh toán',
-};
+export const SHARE_LABEL: Record<PaidStatus, string> = SHARE_STATUS_LABEL;
 
 export interface BillWork {
   /** A new khoản the caller may approve or refuse. */
