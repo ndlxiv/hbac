@@ -1,4 +1,4 @@
-import { VN_OFFSET_MS, vnIso } from '@hbac/contract';
+import { VN_OFFSET_MS, dueOf, vnIso } from '@hbac/contract';
 import type { AgingBucket, DashboardData, DebtItem, Me, MemberDebts, MonthlyPoint, PendingCounts, PendingPayment, UnpaidDebtSummaryRow, UnsettledShare } from '@hbac/contract';
 import { tasksForMeStatement } from '../db/tasks';
 import { getConfigValue } from '../db/config';
@@ -33,13 +33,14 @@ interface DebtJoinRow {
   paid_status: 'PAID' | 'UNPAID' | 'PENDING';
   paid_date: string | null;
   bill_date: string;
+  payer_id: number;
   payer_name: string;
   payer_bank_code: string;
   payer_bank_number: string;
   payer_bank_owner: string;
 }
 
-function toDebtItem(r: DebtJoinRow): DebtItem {
+function toDebtItem(r: DebtJoinRow, threshold: number): DebtItem {
   const item: DebtItem = {
     billId: r.bill_id,
     description: r.description,
@@ -52,8 +53,10 @@ function toDebtItem(r: DebtJoinRow): DebtItem {
     ),
     transferContent: r.transfer_content,
     payerName: r.payer_name,
+    payerId: String(r.payer_id),
     date: r.bill_date,
     daysOverdue: daysSince(r.bill_date),
+    ...dueOf(r.bill_date, threshold),
     pending: r.paid_status === 'PENDING',
   };
   if (r.paid_date) item.paidDate = r.paid_date;
@@ -64,6 +67,7 @@ function toDebtItem(r: DebtJoinRow): DebtItem {
 const DEBT_SELECT = `
   SELECT s.bill_id, b.description, s.amount, s.transfer_content, s.paid_status, s.paid_date,
          b.bill_date,
+         b.paid_by_member_id AS payer_id,
          p.full_name  AS payer_name,
          p.bank_code  AS payer_bank_code,
          p.bank_number AS payer_bank_number,
@@ -78,16 +82,20 @@ export async function getMyDebts(env: Env, member: Me): Promise<MemberDebts> {
   const id = Number(member.memberId);
 
   // Settled shares: the 200 most recent (Plan BK: Cá nhân pages them on the screen; it was 20).
-  const [unpaid, paid] = await env.DB.batch<DebtJoinRow>([
+  // The reminder threshold rides the same round trip: it decides each share's due date (Plan CE A4).
+  const [unpaid, paid, config] = await env.DB.batch<DebtJoinRow>([
     env.DB.prepare(`${DEBT_SELECT} AND s.paid_status != 'PAID' ORDER BY s.bill_id DESC`).bind(id),
     env.DB.prepare(`${DEBT_SELECT} AND s.paid_status = 'PAID' ORDER BY s.bill_id DESC LIMIT 200`).bind(id),
+    env.DB.prepare("SELECT value FROM system_config WHERE key = 'REMINDER_DAYS_THRESHOLD'"),
   ]);
+  const stored = Number(rows(config as unknown as D1Result<{ value: string }>)[0]?.value);
+  const threshold = Number.isFinite(stored) ? stored : 2;
 
-  const debts = rows(unpaid).map(toDebtItem);
+  const debts = rows(unpaid).map((r) => toDebtItem(r, threshold));
   return {
     totalDebt: debts.reduce((sum, d) => sum + d.amount, 0),
     debts,
-    paidHistory: rows(paid).map(toDebtItem),
+    paidHistory: rows(paid).map((r) => toDebtItem(r, threshold)),
   };
 }
 
@@ -164,9 +172,10 @@ export async function getDashboardData(env: Env): Promise<DashboardData> {
       memberName: r.full_name as string,
       amount: Number(r.amount),
       description: r.description as string,
-      daysOverdue: daysSince(r.bill_date),
+      // Days past the due date, as the reminder and Cá nhân say it (Plan CE A4), not days since the khoản.
+      daysOverdue: dueOf(r.bill_date, threshold).daysPastDue,
     }))
-    .filter((d) => d.daysOverdue > threshold)
+    .filter((d) => d.daysOverdue > 0)
     .slice(0, 20);
 
   const [monthly, aging, [owedR, paidR, tagRows]] = await Promise.all([
