@@ -124,6 +124,16 @@ for (const [label, width, height] of [['phone', 390, 844], ['computer', 1280, 80
       await page.waitForTimeout(800);
       problems.push(...(await audit(page, 'Chi tiết khoản')));
 
+      // A member's actions and the edit dialog, on the native <dialog> (Plan CC).
+      await page.goto('/settings?tab=members');
+      await page.getByRole('button', { name: /^Thao tác với / }).first().click();
+      await expect(page.getByTestId('member-actions')).toBeVisible();
+      problems.push(...(await audit(page, 'Thao tác thành viên')));
+      await page.getByRole('button', { name: 'Sửa tên và email' }).click();
+      await expect(page.getByTestId('member-edit')).toBeVisible();
+      problems.push(...(await audit(page, 'Sửa thành viên')));
+      await page.keyboard.press('Escape');
+
       await page.goto('/portal?settings=profile');
       await expect(page.getByRole('dialog').first()).toBeVisible();
       await page.waitForTimeout(1200);

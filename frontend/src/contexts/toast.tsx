@@ -1,6 +1,6 @@
 import { CheckCircle2, Info, Loader2, X, XCircle } from 'lucide-react';
 import {
-  createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode,
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react';
 
 export type ToastType = 'success' | 'error' | 'info' | 'loading';
@@ -79,13 +79,31 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [push, remove],
   );
 
+  // The region is a manual popover (Plan CC, modern-web-guidance "persistent-toast-notifications"): in the top
+  // layer it shows over a native dialog. The top layer stacks by what was shown last, so a toast raised while
+  // a dialog is open shows the region again above it. Where popovers are unknown it is the fixed box it was.
+  const layer = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = layer.current;
+    if (!el || typeof el.showPopover !== 'function') return;
+    try {
+      if (!el.matches(':popover-open')) el.showPopover();
+      else if (toasts.length > 0 && document.querySelector('dialog:modal')) {
+        el.hidePopover();
+        el.showPopover();
+      }
+    } catch {
+      /* not in the document yet */
+    }
+  }, [toasts.length]);
+
   return (
     <ToastContext.Provider value={toast}>
       {children}
       {/* Topmost layer: feedback raised inside a modal must be visible over it. */}
       {/* A live region present from the start (UX audit, 17/10/2026): one added together with
           its text is often not read. Each error is an alert, said at once. */}
-      <section aria-label="Thông báo nhanh" aria-live="polite" className="fixed left-1/2 top-4 z-[140] flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 flex-col gap-2 md:left-auto md:right-6 md:top-20 md:w-[22.5rem] md:translate-x-0">
+      <section ref={layer} {...({ popover: 'manual' } as object)} aria-label="Thông báo nhanh" aria-live="polite" className="inset-auto m-0 overflow-visible border-0 bg-transparent p-0 fixed left-1/2 top-4 z-[140] flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 flex-col gap-2 md:left-auto md:right-6 md:top-20 md:w-[22.5rem] md:translate-x-0">
         {toasts.map((t) => {
           const s = TOAST_STYLES[t.type] ?? TOAST_STYLES.info;
           return (

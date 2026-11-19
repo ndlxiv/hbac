@@ -551,3 +551,12 @@ details[open] > .faq-body {
     display: none;
   }
 }
+
+/* A native modal dialog (Plan CC): scrolling inside it, or over its backdrop, never chains to the page behind. */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
