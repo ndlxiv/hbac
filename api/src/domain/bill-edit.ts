@@ -8,12 +8,13 @@ import type { BillRow } from '../db/types';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
 import { transferContent, vietQrUrl } from '../lib/qr';
-import { assertPayerBank, billMailRule, sanitizeBillBasics, splitEqually, type PayerRow } from './bills';
+import { assertPayerBank, billMailRule, sanitizeBillBasics, splitEqually, zeroShareProblem, type PayerRow } from './bills';
+import { REASON_MAX, revokeRule } from './approvals';
 import { listBillEvents, recordBillEvent } from '../db/bill-events';
 import { buildTimeline } from './bill-timeline';
 import { billCancelled, billChanged, billPendingApproval } from './events';
 import { ineligibleForNewBill } from './membership';
-import { TAG_COLUMNS, TAG_JOINS, listAttachments, mayAttach, ownReimbursementProblem, toTag, type TagRow } from './reimburse';
+import { TAG_COLUMNS, TAG_JOINS, hasTransferProof, listAttachments, mayAttach, ownReimbursementProblem, toTag, undoReimburseOpen, type TagRow } from './reimburse';
 
 /**
  * Editing and cancelling bills.
@@ -94,10 +95,12 @@ function permissions(bill: BillRow, splits: SplitRowWithName[]) {
   const fromOthers = splits.filter((s) => String(s.member_id) !== String(bill.paid_by_member_id));
   const paid = fromOthers.filter((s) => s.paid_status === 'PAID');
   const pending = fromOthers.filter((s) => s.paid_status === 'PENDING');
-  const closed = bill.status === 'CANCELLED' || bill.status === 'REJECTED';
-
-  if (closed) {
+  // A rejected khoản is edited and sent for approval again (Plan AR); only a cancelled one is closed for good.
+  if (bill.status === 'CANCELLED') {
     return { canEditFully: false, canEditBasics: false, canCancel: false, lockedReason: 'Khoản đã đóng.' };
+  }
+  if (bill.status === 'REJECTED') {
+    return { canEditFully: true, canEditBasics: true, canCancel: false, lockedReason: 'Khoản bị từ chối: sửa rồi lưu để gửi duyệt lại.' };
   }
 
   if (paid.length > 0) {
@@ -114,11 +117,12 @@ function permissions(bill: BillRow, splits: SplitRowWithName[]) {
   }
 
   if (pending.length > 0) {
+    // Cancelling would drop money someone says they sent (Plan AR): the payer answers each report first.
     return {
       canEditFully: false,
       canEditBasics: true,
-      canCancel: true,
-      lockedReason: `${pending.length} người đã báo chuyển khoản, đang chờ duyệt. Không đổi được số tiền.`,
+      canCancel: false,
+      lockedReason: `${pending.length} người đã báo chuyển khoản, đang chờ xác nhận. Không đổi được số tiền; muốn huỷ thì xác nhận hoặc báo chưa nhận được trước.`,
     };
   }
 
@@ -145,7 +149,8 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
   const isCreator = String(bill.created_by) === String(actor.memberId);
   const approver = can(actor, 'bills.approve');
   // bills.viewAll opens any khoản to read, with no action in it (Plan BV: Thu/Chi, Toàn CLB).
-  if (!isParticipant && !isPayer && !isCreator && !approver && !can(actor, 'bills.viewAll')) throw forbidden(`khoản #${billId}`);
+  // Whoever pays the fund back (fund.pay, Plan AR) opens the reimbursements they pay.
+  if (!isParticipant && !isPayer && !isCreator && !approver && !can(actor, 'bills.viewAll') && !(bill.kind === 'reimburse' && can(actor, 'fund.pay'))) throw forbidden(`khoản #${billId}`);
 
   const mayEdit = isCreator || approver;
   const perms = permissions(bill, splits);
@@ -154,13 +159,13 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
   const seesMail = isCreator || isPayer || approver;
   const [names, rejected, events, attachments, mail] = await Promise.all([
     env.DB.prepare(`
-      SELECT p.full_name AS payer, p.bank_code, p.bank_number, p.bank_owner, c.full_name AS creator,
+      SELECT p.full_name AS payer, p.active AS payer_active, p.bank_code, p.bank_number, p.bank_owner, c.full_name AS creator,
              r.full_name AS reimbursed_by_name, ap.full_name AS approver, cx.full_name AS canceller, ${TAG_COLUMNS}
       FROM bills b JOIN members p ON p.id = b.paid_by_member_id JOIN members c ON c.id = b.created_by
       LEFT JOIN members r ON r.id = b.reimbursed_by LEFT JOIN members ap ON ap.id = b.approved_by
       LEFT JOIN members cx ON cx.id = b.cancelled_by ${TAG_JOINS}
       WHERE b.id = ?`).bind(billId).first<TagRow & {
-        payer: string; creator: string; reimbursed_by_name: string | null; approver: string | null; canceller: string | null;
+        payer: string; payer_active: number; creator: string; reimbursed_by_name: string | null; approver: string | null; canceller: string | null;
         bank_code: string | null; bank_number: string | null; bank_owner: string | null;
       }>(),
     env.DB.prepare(`
@@ -174,7 +179,13 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
   const live = bill.status === 'OPEN' || bill.status === 'DONE';
   const pending = bill.status === 'PENDING_APPROVAL';
   const ownProblem = approver && pending ? ownReimbursementProblem(actor, bill) : null;
-  const canMarkReimbursed = approver && bill.kind === 'reimburse' && bill.status === 'OPEN' && !ownReimbursementProblem(actor, bill);
+  // Paying the club's money back is fund.pay ("Chi quỹ CLB", Plan AR), with the transfer attached first.
+  const funder = can(actor, 'fund.pay');
+  const canMarkReimbursed = funder && bill.kind === 'reimburse' && bill.status === 'OPEN' && !ownReimbursementProblem(actor, bill);
+  const needsProof = canMarkReimbursed && !(await hasTransferProof(env, actor, bill.id));
+  const canUndoReimburse = funder && bill.kind === 'reimburse' && bill.status === 'DONE' && undoReimburseOpen(bill.reimbursed_at, Date.now());
+  // An approver records shares for a payer whose account is locked (Plan AR).
+  const onBehalf = approver && live && names?.payer_active === 0;
   let refund: BillDetail['refund'];
   if (canMarkReimbursed && names) {
     const club = await getConfigValue(env.DB, 'CLUB_NAME', 'HBAC');
@@ -191,6 +202,8 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
     canAttach: mayAttach(actor, bill),
     ...(bill.reimbursed_at ? { reimbursedAt: vnIso(bill.reimbursed_at), reimbursedByName: names?.reimbursed_by_name ?? '' } : {}),
     canMarkReimbursed,
+    ...(needsProof ? { reimburseNeedsProof: true } : {}),
+    ...(canUndoReimburse ? { canUndoReimburse: true } : {}),
     ...(refund ? { refund } : {}),
     ...mailFlags(actor, bill, approver),
     ...(mail && mail.length > 0 ? { mail } : {}),
@@ -230,7 +243,8 @@ export async function getBillDetail(env: Env, actor: Me, billId: number): Promis
         ...(s.claimed_at && s.paid_status !== 'UNPAID' ? { claimedAt: vnIso(s.claimed_at) } : {}),
         ...(isPayer && live && others && s.paid_status === 'PENDING' ? { canReview: true } : {}),
         ...(isPayer && live && others && s.paid_status === 'UNPAID' ? { canSettle: true } : {}),
-        ...(isPayer && live && others && s.paid_status === 'PAID' ? { canRevoke: true } : {}),
+        ...(live && others && s.paid_status === 'PAID' && !revokeRule({ isPayer, approver }, s.paid_date) ? { canRevoke: true } : {}),
+        ...(onBehalf && others && s.paid_status !== 'PAID' ? { canSettleOnBehalf: true } : {}),
       };
     }),
     canEditFully: mayEdit && perms.canEditFully,
@@ -272,11 +286,19 @@ export async function updateBill(
 
   const before = `"${bill.description}" ${bill.total_amount} ${bill.bill_date}`;
   const wasLive = bill.status === 'OPEN' || bill.status === 'DONE';
+  // A rejected khoản, once edited, is sent for approval again (Plan AR); its earlier rejections stay in the history.
+  const resubmit = bill.status === 'REJECTED';
 
   if (!wantsAmountChange) {
-    await env.DB.prepare('UPDATE bills SET description = ?, bill_date = ? WHERE id = ?')
+    await env.DB.prepare(`UPDATE bills SET description = ?, bill_date = ?${resubmit ? ", status = 'PENDING_APPROVAL'" : ''} WHERE id = ?`)
       .bind(description, date, billId)
       .run();
+    if (resubmit) {
+      await logEvent(env.DB, 'INFO', 'RESUBMIT_BILL', `#${billId} ${before} → "${description}" ${date}`, actor.fullName);
+      await recordBillEvent(env.DB, { billId, kind: 'edited', actorId: Number(actor.memberId), note: 'Sửa sau khi bị từ chối, gửi duyệt lại' });
+      await billPendingApproval(env, billId);
+      return { success: true };
+    }
     await logEvent(env.DB, 'INFO', 'UPDATE_BILL', `#${billId} ${before} → "${description}" ${date}`, actor.fullName);
     if (description !== bill.description || date !== bill.bill_date) await recordBillEvent(env.DB, { billId, kind: 'edited', actorId: Number(actor.memberId), note: 'Sửa nội dung hoặc ngày' });
     await billChanged(env, billId, actor.memberId, wasLive);
@@ -288,7 +310,8 @@ export async function updateBill(
   if (bill.kind === 'reimburse') {
     const total = Math.round(Number(data.totalAmount ?? bill.total_amount));
     if (!Number.isFinite(total) || total <= 0) throw badRequest('Số tiền phải lớn hơn 0.');
-    const status = bill.status === 'OPEN' && (!can(actor, 'bills.approve') || ownReimbursementProblem(actor, bill)) ? 'PENDING_APPROVAL' : bill.status;
+    // A new total always goes back to approval (Plan AR), whoever edits it, and a rejected one is sent again.
+    const status = bill.status === 'OPEN' || resubmit ? 'PENDING_APPROVAL' : bill.status;
     await env.DB.prepare('UPDATE bills SET description = ?, bill_date = ?, total_amount = ?, status = ? WHERE id = ?')
       .bind(description, date, total, status, billId)
       .run();
@@ -312,10 +335,10 @@ export async function updateBill(
     if (ineligibleForNewBill([payer]).length > 0) throw badRequest(`${payer.full_name} không còn là thành viên nên không ứng tiền được.`);
     assertPayerBank(payer);
   }
-  // New amounts or people on an approved bill go back through approval, unless
-  // the editor could approve it anyway (the same rule as createBill). Otherwise
-  // a 50k bill, once approved, could be turned into any debt at all.
-  const status = bill.status === 'OPEN' && !can(actor, 'bills.approve') ? 'PENDING_APPROVAL' : bill.status;
+  // New amounts or people on an approved bill go back through approval, whoever edits it (Plan AR: an approver no
+  // longer re-opens their own change), and a rejected one is sent again. Otherwise a 50k bill, once approved, could
+  // be turned into any debt at all.
+  const status = bill.status === 'OPEN' || resubmit ? 'PENDING_APPROVAL' : bill.status;
 
   if (!Number.isFinite(total) || total <= 0) throw badRequest('Số tiền phải lớn hơn 0.');
   if (memberIds.length === 0) throw badRequest('Chưa chọn thành viên nào.');
@@ -330,6 +353,8 @@ export async function updateBill(
   } else {
     amounts = splitEqually(total, memberIds);
   }
+  const zero = zeroShareProblem(amounts);
+  if (zero) throw badRequest(zero);
 
   const { results: memberRows } = await env.DB.prepare(
     `SELECT id, full_name, status, active FROM members WHERE id IN (${memberIds.map(() => '?').join(',')})`,
@@ -389,6 +414,7 @@ export async function cancelBill(
 
   const text = String(reason ?? '').trim();
   if (!text) throw badRequest('Cần nêu lý do huỷ.');
+  if (text.length > REASON_MAX) throw badRequest(`Lý do dài tối đa ${REASON_MAX} ký tự.`);
 
   // Soft cancel. The splits stay so the history remains readable; every debt
   // query whitelists OPEN/DONE, so a cancelled bill drops out of the ledger

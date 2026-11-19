@@ -8,6 +8,17 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+
+## 2026-11-20: Bills tightened (Plan AR)
+
+Approved on 27/10/2026 in Plan BO, done on 20/11/2026. Option (c) of 01/10/2026: an approver's own khoản is not stopped,
+the other approvers are told at once. Paying the club's money back is its own permission, "Chi quỹ CLB" (`fund.pay`),
+always with the transfer attached; every role that could pay back keeps doing so (migration 0047). A re-split of an
+open khoản goes back to approval whoever edits it. Overdue counts from the day a khoản opened. A confirmation is the
+payer's to take back for 30 days, an approver's after. An approver records shares for a payer whose account is locked,
+always with a reason (an exception to "only the payer confirms", 28/09/2026). Dropped on the user's word: the large
+amount threshold (5.000.000 đ) and the 90-day limit on a khoản's date. Trưởng ban approves bills; Phó ban does not;
+paying the fund back stays with Ban Chủ nhiệm and Thủ quỹ.
 ## 2026-10-27: The system always keeps at least one administrator who can sign in (Plan BU)
 
 Asked by the user ("hệ thống phải luôn có 1 admin", "ít nhất 1"). An administrator is one definition,

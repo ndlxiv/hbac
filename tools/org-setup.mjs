@@ -30,7 +30,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 /** Every grantable permission but the system's own configuration: what the club's leadership runs. */
 const LEADERSHIP = [
   'members.manage', 'generations.manage', 'teams.manage', 'roles.manage',
-  'bills.approve', 'reports.view', 'reports.team',
+  'bills.approve', 'fund.pay', 'reports.view', 'reports.team',
   'posts.manage', 'site.manage', 'events.manage', 'projects.create', 'tasks.manage', 'docs.manage',
   'mail.campaigns', 'notifications.send',
 ];
@@ -59,15 +59,17 @@ export const ROLES = [
   },
   {
     name: 'Thủ quỹ',
-    description: 'Người cầm quỹ CLB: duyệt bill, xem thống kê quỹ. Chi hoàn ứng khi có quyền chi quỹ (Plan AR).',
-    permissions: ['bills.approve', 'reports.view'],
+    description: 'Người cầm quỹ CLB: duyệt bill, chi hoàn ứng từ quỹ (kèm ảnh giao dịch), xem thống kê quỹ.',
+    permissions: ['bills.approve', 'fund.pay', 'reports.view'],
     holds: (r, cfg) => cfg.treasurers.includes(r.name),
   },
   {
     name: 'Trưởng ban',
-    description: 'Lãnh đạo một Ban: thống kê của Ban mình, tạo dự án (quản lý dự án mình tạo), gửi thông báo.',
+    description: 'Lãnh đạo một Ban: duyệt bill, thống kê của Ban mình, tạo dự án (quản lý dự án mình tạo), gửi thông báo.',
     // Creating projects, not managing everyone's (tasks.manage stays with Ban Chủ nhiệm, Plan AS).
-    permissions: ['reports.team', 'projects.create', 'notifications.send'],
+    // Plan AR (27/10/2026): bills made by members are approved by the core team, Trưởng ban included; not Phó ban.
+    // Approving only: paying the fund back (fund.pay) stays with Ban Chủ nhiệm and Thủ quỹ.
+    permissions: ['bills.approve', 'reports.team', 'projects.create', 'notifications.send'],
     holds: (r) => r.position === 'Trưởng ban',
   },
   {

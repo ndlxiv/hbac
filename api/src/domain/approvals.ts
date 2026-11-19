@@ -1,4 +1,4 @@
-import type { Me, Member } from '@hbac/contract';
+import { vnDaysSince, type Me, type Member } from '@hbac/contract';
 import { recordBillEvent } from '../db/bill-events';
 import { logEvent } from '../db/log';
 import type { BillRow } from '../db/types';
@@ -7,7 +7,8 @@ import { badRequest, forbidden, notFound } from '../lib/errors';
 import { syncBillStatusIfDone } from './bills';
 import { ineligibleForNewBill } from './membership';
 import { ownReimbursementProblem, reimbursementToPay } from './reimburse';
-import { billApproved, billRejected, paymentClaimed, paymentReviewed, paymentRevoked, paymentSettled } from './events';
+import { billApproved, billRejected, billSelfApproved, paymentClaimed, paymentReviewed, paymentRevoked, paymentSettled, settledOnBehalf } from './events';
+import { can } from './rbac';
 import { vnDate } from './task-rules';
 
 /** A member marks their own share as transferred; the bill owner confirms. */
@@ -54,7 +55,11 @@ export async function reviewPayment(
   billId: number,
   memberId: string,
   approve: boolean,
+  reason?: unknown,
 ): Promise<{ success: true }> {
+  // Saying "not received" may say why (Plan AR); it reaches the member and the khoản's history.
+  const why = approve ? '' : String(reason ?? '').trim();
+  if (why.length > REASON_MAX) throw badRequest(`Lý do dài tối đa ${REASON_MAX} ký tự.`);
   const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(billId).first<BillRow>();
   if (!bill) throw notFound(`Không tìm thấy Khoản #${billId}.`);
 
@@ -82,8 +87,8 @@ export async function reviewPayment(
     `#${billId} member=${memberId}`,
     actor.fullName,
   );
-  await recordBillEvent(env.DB, { billId, kind: approve ? 'confirmed' : 'refused', memberId: Number(memberId), actorId: Number(actor.memberId) });
-  await paymentReviewed(env, billId, memberId, approve);
+  await recordBillEvent(env.DB, { billId, kind: approve ? 'confirmed' : 'refused', memberId: Number(memberId), actorId: Number(actor.memberId), ...(why ? { note: why } : {}) });
+  await paymentReviewed(env, billId, memberId, approve, why || undefined);
   return { success: true };
 }
 
@@ -106,7 +111,8 @@ export async function approveBill(env: Env, actor: Me, billId: number): Promise<
     throw badRequest(`Khoản có người đã rời CLB hoặc bị khoá: ${gone.join(', ')}. Sửa khoản trước khi duyệt.`);
   }
   const res = await env.DB.prepare(
-    "UPDATE bills SET status = 'OPEN', approved_by = ?, approved_at = datetime('now', '+7 hours') WHERE id = ? AND status = 'PENDING_APPROVAL'",
+    // Owed from now (Plan AR): reminders and "quá hạn" count from the day it opened, not the day the money was spent.
+    "UPDATE bills SET status = 'OPEN', approved_by = ?, approved_at = datetime('now', '+7 hours'), opened_at = datetime('now', '+7 hours') WHERE id = ? AND status = 'PENDING_APPROVAL'",
   )
     .bind(Number(actor.memberId), billId)
     .run();
@@ -116,6 +122,10 @@ export async function approveBill(env: Env, actor: Me, billId: number): Promise<
   await logEvent(env.DB, 'INFO', 'APPROVE_BILL', `#${billId}`, actor.fullName);
 
   await billApproved(env, billId, actor.memberId);
+  // A khoản that benefits the one approving it is not stopped (Plan AR, option c): the other approvers are told.
+  if (bill.kind === 'split' && (String(bill.created_by) === String(actor.memberId) || String(bill.paid_by_member_id) === String(actor.memberId))) {
+    await billSelfApproved(env, billId, actor.memberId, actor.fullName, 'approved');
+  }
 
   if (bill.kind === 'reimburse') {
     // Nobody owes anything among members; whoever pays the club's money back is told.
@@ -137,6 +147,7 @@ export async function rejectBill(
 ): Promise<{ success: true }> {
   const text = String(reason ?? '').trim();
   if (!text) throw badRequest('Cần nêu lý do từ chối.');
+  if (text.length > REASON_MAX) throw badRequest(`Lý do dài tối đa ${REASON_MAX} ký tự.`);
 
   const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(billId).first<BillRow>();
   if (!bill) throw notFound(`Không tìm thấy Khoản #${billId}.`);
@@ -210,8 +221,20 @@ export async function settlePayment(
   return { success: true };
 }
 
-/** The longest reason kept for taking a confirmation back. */
-const REVOKE_REASON_MAX = 300;
+/** The longest reason kept for refusing, rejecting, cancelling or taking back (Plan AR). */
+export const REASON_MAX = 500;
+/** After this many days a confirmation is history: only an approver takes it back (Plan AR). */
+export const REVOKE_PAYER_DAYS = 30;
+
+/**
+ * Who may take back a confirmation (Plan AR): the payer, while it is at most 30 days old; after that an approver only,
+ * since a share settled a month ago is part of the club's books. Null when allowed, else why not.
+ */
+export function revokeRule(who: { isPayer: boolean; approver: boolean }, paidDate: string | null, nowMs = Date.now()): string | null {
+  const old = paidDate ? vnDaysSince(paidDate, nowMs) > REVOKE_PAYER_DAYS : false;
+  if (old) return who.approver ? null : `Đã xác nhận hơn ${REVOKE_PAYER_DAYS} ngày: chỉ người có quyền duyệt khoản thu hồi được.`;
+  return who.isPayer ? null : 'Chỉ người ứng tiền thu hồi được xác nhận của mình.';
+}
 
 /**
  * The payer takes back a confirmation they gave (a share set to paid, whether the member reported it
@@ -232,15 +255,16 @@ export async function revokePayment(
 ): Promise<{ success: true }> {
   const text = String(reason ?? '').trim();
   if (!text) throw badRequest('Cần nêu lý do thu hồi xác nhận.');
-  if (text.length > REVOKE_REASON_MAX) throw badRequest(`Lý do thu hồi dài tối đa ${REVOKE_REASON_MAX} ký tự.`);
+  if (text.length > REASON_MAX) throw badRequest(`Lý do thu hồi dài tối đa ${REASON_MAX} ký tự.`);
 
   const bill = await env.DB.prepare('SELECT * FROM bills WHERE id = ?').bind(billId).first<BillRow>();
   if (!bill) throw notFound(`Không tìm thấy Khoản #${billId}.`);
-  if (String(bill.paid_by_member_id) !== String(actor.memberId)) {
-    throw forbidden(`khoản #${billId} do thành viên ${bill.paid_by_member_id} ứng tiền`);
-  }
   assertLive(bill);
   if (String(memberId) === String(bill.paid_by_member_id)) throw badRequest('Phần của người ứng tiền luôn tính là đã trả.');
+  const share = await env.DB.prepare('SELECT paid_date FROM splits WHERE bill_id = ? AND member_id = ?').bind(billId, Number(memberId)).first<{ paid_date: string | null }>();
+  const approver = Array.isArray((actor as Partial<Me>).permissions) && can(actor as Me, 'bills.approve');
+  const refusal = revokeRule({ isPayer: String(bill.paid_by_member_id) === String(actor.memberId), approver }, share?.paid_date ?? null);
+  if (refusal) throw badRequest(refusal);
 
   const [, res] = await env.DB.batch([
     env.DB.prepare(
@@ -261,3 +285,36 @@ export async function revokePayment(
   return { success: true };
 }
 
+
+/**
+ * An approver records a share as paid for a payer whose account is locked (Plan AR, an exception to "only the payer
+ * confirms", decided 28/09/2026): otherwise those shares could never be settled. Only while the payer is locked, always
+ * with a reason; logged apart (SETTLE_ON_BEHALF) and told to both the member and the payer.
+ */
+export async function settleOnBehalf(env: Env, actor: Me, billId: number, memberId: string, reason: unknown): Promise<{ success: true }> {
+  const text = String(reason ?? '').trim();
+  if (!text) throw badRequest('Cần nêu lý do ghi nhận thay.');
+  if (text.length > REASON_MAX) throw badRequest(`Lý do dài tối đa ${REASON_MAX} ký tự.`);
+  if (!can(actor, 'bills.approve')) throw forbidden('bills.approve');
+  const bill = await env.DB.prepare('SELECT b.*, p.active AS payer_active FROM bills b JOIN members p ON p.id = b.paid_by_member_id WHERE b.id = ?')
+    .bind(billId)
+    .first<BillRow & { payer_active: number }>();
+  if (!bill) throw notFound(`Không tìm thấy Khoản #${billId}.`);
+  assertLive(bill);
+  if (bill.payer_active === 1) throw badRequest('Người ứng tiền vẫn đăng nhập được: họ tự xác nhận.');
+  if (String(memberId) === String(bill.paid_by_member_id)) throw badRequest('Phần của người ứng tiền luôn tính là đã trả.');
+  const [, res] = await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO bill_events (bill_id, kind, member_id, actor_id, note)
+       SELECT ?, 'recorded', ?, ?, ? WHERE EXISTS (SELECT 1 FROM splits WHERE bill_id = ? AND member_id = ? AND paid_status IN ('UNPAID', 'PENDING'))`,
+    ).bind(billId, Number(memberId), Number(actor.memberId), `Ghi nhận thay người ứng (tài khoản bị khoá): ${text}`, billId, Number(memberId)),
+    env.DB.prepare(
+      `UPDATE splits SET paid_status = 'PAID', paid_date = ? WHERE bill_id = ? AND member_id = ? AND paid_status IN ('UNPAID', 'PENDING') RETURNING member_id`,
+    ).bind(vnDate(Date.now()), billId, Number(memberId)),
+  ]);
+  if (!res || res.results.length === 0) throw badRequest('Phần này đã được ghi nhận rồi.');
+  await syncBillStatusIfDone(env.DB, billId);
+  await logEvent(env.DB, 'WARN', 'SETTLE_ON_BEHALF', `#${billId} member=${memberId}: ${text}`, actor.fullName);
+  await settledOnBehalf(env, billId, memberId, actor.fullName, text);
+  return { success: true };
+}

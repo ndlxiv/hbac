@@ -31,13 +31,16 @@ function line(b: BillLine, what: ApprovalTodo | ApprovalDone, amount: number, ex
 async function todoRows(env: Env, me: Me): Promise<MyApprovalRow[]> {
   const id = Number(me.memberId);
   const approver = can(me, 'bills.approve');
+  // Paying a reimbursement back is fund.pay (Plan AR), apart from approving: each sees their own part of the queue.
+  const funder = can(me, 'fund.pay');
   const rows: MyApprovalRow[] = [];
 
-  if (approver) {
+  if (approver || funder) {
+    const where = [approver ? "b.status = 'PENDING_APPROVAL'" : '', funder ? "(b.kind = 'reimburse' AND b.status = 'OPEN')" : ''].filter(Boolean).join(' OR ');
     const { results } = await env.DB.prepare(
       `SELECT ${BILL}, CASE b.status WHEN 'PENDING_APPROVAL' THEN 'approve' ELSE 'refund' END AS what
        ${FROM}
-       WHERE b.status = 'PENDING_APPROVAL' OR (b.kind = 'reimburse' AND b.status = 'OPEN')
+       WHERE ${where}
        ORDER BY b.bill_date, b.id LIMIT ${SOURCE_LIMIT}`,
     ).all<BillLine & { what: ApprovalTodo }>();
     for (const b of results) {

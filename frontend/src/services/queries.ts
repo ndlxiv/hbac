@@ -189,6 +189,15 @@ export function useSettlePayment() {
 }
 
 /** The payer takes back a confirmation, with the reason that goes in the khoản's history (Plan BV). */
+/** An approver records a share for a payer whose account is locked, with a reason (Plan AR). */
+export function useSettleOnBehalf() {
+  const invalidate = useInvalidateApprovals();
+  return useMutation({
+    mutationFn: (v: { billId: number; memberId: string; reason: string }) => api().settleOnBehalf(v.billId, v.memberId, v.reason),
+    onSuccess: (_r, v) => invalidate(v.billId),
+  });
+}
+
 export function useRevokePayment() {
   const invalidate = useInvalidateApprovals();
   return useMutation({
@@ -257,8 +266,8 @@ export function useConfirmPayment() {
 export function useReviewPayment() {
   const invalidate = useInvalidateApprovals();
   return useMutation({
-    mutationFn: (v: { billId: number; memberId: string; approve: boolean }) =>
-      api().reviewPayment(v.billId, v.memberId, v.approve),
+    mutationFn: (v: { billId: number; memberId: string; approve: boolean; reason?: string }) =>
+      api().reviewPayment(v.billId, v.memberId, v.approve, v.reason),
     onSuccess: (_r, v) => invalidate(v.billId),
   });
 }
@@ -661,6 +670,12 @@ export function useBillAttachmentFile(billId: number, attachmentId: number, enab
 export function useMarkReimbursed() {
   const invalidate = useInvalidateBill();
   return useMutation({ mutationFn: (billId: number) => api().markReimbursed(billId), onSuccess: (_r, billId) => invalidate(billId) });
+}
+
+/** A payment back taken back within 24 hours, with a reason (Plan AR). */
+export function useUndoReimbursed() {
+  const invalidate = useInvalidateBill();
+  return useMutation({ mutationFn: (v: { billId: number; reason: string }) => api().undoReimbursed(v.billId, v.reason), onSuccess: (_r, v) => invalidate(v.billId) });
 }
 
 /** A member's activity (yourself, or anyone for managers). Cheap to compute, fine to refetch on focus. */

@@ -24,15 +24,18 @@ export interface BillWork {
   toConfirm: BillSplitDetail[];
   /** Money to pay back from the club's fund. */
   refund: boolean;
+  /** Paying it back needs the transfer attached first (Plan AR). */
+  needsProof?: boolean;
 }
 
-export function workOf(bill: Pick<BillDetail, 'canApprove' | 'canReject' | 'approveBlocked' | 'canMarkReimbursed' | 'splits'>): BillWork {
+export function workOf(bill: Pick<BillDetail, 'canApprove' | 'canReject' | 'approveBlocked' | 'canMarkReimbursed' | 'reimburseNeedsProof' | 'splits'>): BillWork {
   return {
     approve: bill.canApprove,
     ...(bill.approveBlocked ? { approveBlocked: bill.approveBlocked } : {}),
     reject: bill.canReject,
     toConfirm: bill.splits.filter((s) => s.canReview),
     refund: bill.canMarkReimbursed,
+    ...(bill.canMarkReimbursed && bill.reimburseNeedsProof ? { needsProof: true } : {}),
   };
 }
 

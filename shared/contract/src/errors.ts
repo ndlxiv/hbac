@@ -22,6 +22,7 @@ export const ERROR_MESSAGES = {
   AUTH_FORBIDDEN: 'Bạn không có quyền thực hiện thao tác này.',
   ACCOUNT_INACTIVE: 'Tài khoản đã ngừng hoạt động, vui lòng liên hệ admin.',
   MAIL_SEND_FAILED: 'Không gửi được email. Vui lòng thử lại hoặc báo admin.',
+  DUPLICATE_BILL: 'Bạn vừa tạo một khoản giống hệt (cùng số tiền và nội dung) trong 5 phút qua.',
   BOT_CHECK_FAILED: 'Xác minh chống bot không thành công. Tải lại trang rồi thử lại.',
 } as const;
 

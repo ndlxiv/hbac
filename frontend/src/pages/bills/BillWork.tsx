@@ -78,6 +78,10 @@ export function BillWorkFooter({ work, doing }: { work: BillWork; doing: Doing }
           {spin('approve') || <ThumbsUp size={16} aria-hidden />} Duyệt khoản
         </button>
       )}
+      {work.refund && work.needsProof && (
+        // What is missing, said beside the button (Plan AR): the transfer goes in the record first.
+        <p className="mr-auto self-center text-sm text-amber-700 dark:text-amber-300" data-testid="refund-needs-proof">Đính kèm ảnh giao dịch ở Minh chứng trước khi bấm Đã hoàn tiền.</p>
+      )}
       {work.refund && (
         <button type="button" onClick={() => void doing.payBack()} disabled={!idle} className={ui.button.success}>
           {spin('refund') || <HandCoins size={16} aria-hidden />} Đã hoàn tiền

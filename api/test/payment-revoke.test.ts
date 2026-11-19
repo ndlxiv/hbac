@@ -16,9 +16,9 @@ function setup() {
        VALUES (10, 'Ăn uống', 300, 1, 1, '2026-10-01', 'OPEN', 2, 'split', '2026-10-01 08:00:00')`);
   // An reported and was confirmed; Bình was recorded in cash without a report.
   sql(`INSERT INTO splits (bill_id, member_id, amount, transfer_content, paid_status, claimed_at, paid_date) VALUES
-    (10, 1, 100, 'x', 'PAID', NULL, '2026-10-01'),
-    (10, 2, 100, 'x', 'PAID', '2026-10-02 10:00:00', '2026-10-02'),
-    (10, 3, 100, 'x', 'PAID', NULL, '2026-10-03')`);
+    (10, 1, 100, 'x', 'PAID', NULL, date('now', '+7 hours')),
+    (10, 2, 100, 'x', 'PAID', '2026-10-02 10:00:00', date('now', '+7 hours')),
+    (10, 3, 100, 'x', 'PAID', NULL, date('now', '+7 hours'))`);
   sql("UPDATE bills SET status = 'DONE' WHERE id = 10");
   return { env, sql, rows };
 }
@@ -62,7 +62,7 @@ describe('revokePayment', () => {
   it('needs a reason, and the payer, and a share that is confirmed', async () => {
     const { env, sql } = setup();
     await expect(revokePayment(env, member('1'), 10, '2', '   ')).rejects.toThrow('lý do');
-    await expect(revokePayment(env, member('1'), 10, '2', 'x'.repeat(301))).rejects.toThrow('300');
+    await expect(revokePayment(env, member('1'), 10, '2', 'x'.repeat(501))).rejects.toThrow('500');
     await expect(revokePayment(env, member('2'), 10, '3', 'Muốn thu hồi')).rejects.toThrow();
     await expect(revokePayment(env, member('1'), 10, '1', 'Phần của mình')).rejects.toThrow('người ứng');
     sql("UPDATE splits SET paid_status = 'UNPAID', paid_date = NULL WHERE bill_id = 10 AND member_id = 3");

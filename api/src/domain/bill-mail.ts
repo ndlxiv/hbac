@@ -1,5 +1,6 @@
 import { dueOf, vnDaysSince, vnIso, type BillMailKind, type BillMailRound } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
+import { OWED_FROM } from '../db/owed';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import { vietQrUrl } from '../lib/qr';
@@ -66,7 +67,7 @@ export async function queueReminder(env: Env, billId: number, opts: { respectMax
     getConfigValue(env.DB, 'MAX_REMINDERS', '3').then(Number),
   ]);
   const { results } = await env.DB.prepare(
-    `SELECT s.member_id, s.amount, s.reminder_count, b.bill_date
+    `SELECT s.member_id, s.amount, s.reminder_count, ${OWED_FROM} AS bill_date
      FROM splits s JOIN bills b ON b.id = s.bill_id JOIN members m ON m.id = s.member_id
      WHERE s.bill_id = ? AND s.paid_status = 'UNPAID' AND b.status = 'OPEN' AND m.active = 1 AND m.email != ''`,
   )
@@ -183,7 +184,7 @@ export async function drainBillMails(env: Env, opts: { billId?: number; limit: n
 
   const { results: factRows } = await env.DB.prepare(
     `SELECT q.id, m.email, m.full_name, m.active, s.amount, s.transfer_content, s.paid_status,
-            b.status AS bill_status, b.description, b.bill_date,
+            b.status AS bill_status, b.description, ${OWED_FROM} AS bill_date,
             p.full_name AS payer_name, p.bank_code AS payer_bank_code, p.bank_number AS payer_bank_number, p.bank_owner AS payer_bank_owner
      FROM bill_mails q
      JOIN bills b ON b.id = q.bill_id

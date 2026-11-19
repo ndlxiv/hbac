@@ -213,9 +213,21 @@ Money-touching writes use `db.batch()` so a bill and its splits commit together
 — a partial write used to leave an "orphan bill".
 
 A bill re-split (amount, people or payer) after approval goes back to
-`PENDING_APPROVAL` unless the editor holds `bills.approve`; a new payer must be
-a current member; alumni edit only the description and date; approving
-re-checks that nobody on the bill has left or been locked.
+`PENDING_APPROVAL` whoever edits it (Plan AR, 20/11/2026; an approver's own re-split used to stay open); a new
+payer must be a current member; alumni edit only the description and date; approving re-checks that nobody on
+the bill has left or been locked.
+
+**Bills tightened (Plan AR, 20/11/2026, migration 0047).** An approver's own khoản (created or fronted by them) is not
+stopped, option (c) decided 01/10/2026: it opens, and every other approver gets `BILL_SELF_APPROVED`. A khoản is owed
+from the day it opened (`bills.opened_at`, `db/owed.ts` `OWED_FROM`): due dates, "quá hạn", reminders and the overdue
+figures count from it. No share of 0 đ (`zeroShareProblem`); the same creator, total and description within five
+minutes is asked once (`DUPLICATE_BILL`, `allowDuplicate`); reasons are at most 500 characters. A khoản is not
+cancelled while a share is reported and unanswered. Saying "not received" may carry a reason. A confirmation is the
+payer's to take back for 30 days, an approver's after (`revokeRule`). A rejected khoản is edited and sent for approval
+again. An approver records shares for a payer whose account is locked, always with a reason (`settleOnBehalf`,
+`SETTLE_ON_BEHALF`). Paying a reimbursement back is its own permission, `fund.pay` ("Chi quỹ CLB"; the migration gave
+it to every role holding `bills.approve`), always with the transfer attached by the one paying, and taken back within
+24 hours with a reason (`undoReimbursed`). Trưởng ban approves bills (`tools/org-setup.mjs`), Phó ban does not.
 
 **Time is Vietnam time, everywhere** (decided 28/09/2026, migration 0021). Every
 instant is stored as `YYYY-MM-DD HH:MM:SS` in Vietnam time (defaults
@@ -835,9 +847,9 @@ A reimbursement has no splits, so every member-debt query, all of which join
   created does not bounce back to the form. A draft shows as a line 'Đang soạn dở, Tiếp tục'. The
   "+" buttons (phone bar, Cá nhân) open the form directly; creating a khoản returns to the list.
   A former member keeps the list (no button, no form).
-- Approvers see "Quỹ CLB cần hoàn" on /approvals with a VietQR code into the
+- Whoever pays the fund back sees "Quỹ CLB cần hoàn" on /approvals with a VietQR code into the
   requester's account: the one place a member's bank details reach someone else,
-  and only holders of `bills.approve` (decided 28/09/2026).
+  and only holders of `fund.pay` (decided 28/09/2026 for `bills.approve`, moved to `fund.pay` by Plan AR).
 - Any bill can carry up to 5 **receipts** (images shrunk in the browser, or
   PDF; sniffed by bytes). Any picture the browser can read is accepted (JPEG,
   PNG, WebP, GIF, AVIF, BMP, TIFF via a lazy decoder, HEIC in Safari) and

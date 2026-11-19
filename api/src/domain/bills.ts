@@ -1,7 +1,7 @@
 import { bankComplete, splitEqually, vnDate, vnMs, type BillAction, type BillActionResult, type CreateBillInput, type CreateBillResult, type Me, type MyCreatedBill } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { failedMailCounts, queueNoticeStatement } from './bill-mail';
-import { billOpened, billPendingApproval } from './events';
+import { billOpened, billPendingApproval, billSelfApproved } from './events';
 import { ineligibleForNewBill } from './membership';
 import { can } from './rbac';
 import { logEvent } from '../db/log';
@@ -63,6 +63,14 @@ export function sanitizeBillBasics(descriptionRaw: unknown, dateRaw: unknown): {
   return { description, date };
 }
 
+/** Why a split cannot stand (Plan AR): someone with nothing to pay, or a negative share. Null when every share is above 0. */
+export function zeroShareProblem(amounts: ReadonlyMap<string, number>): string | null {
+  const values = [...amounts.values()];
+  if (values.some((v) => v < 0)) return 'Số tiền chia không được âm.';
+  if (values.some((v) => v === 0)) return 'Mỗi người trong khoản phải chia một số tiền lớn hơn 0đ.';
+  return null;
+}
+
 export interface PayerRow {
   full_name: string;
   status: string;
@@ -101,10 +109,12 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
     if (sum !== total) {
       throw badRequest(`Tổng chia (${sum.toLocaleString('vi-VN')}đ) khác tổng khoản (${total.toLocaleString('vi-VN')}đ).`);
     }
-    if ([...amounts.values()].some((v) => v < 0)) throw badRequest('Số tiền chia không được âm.');
   } else {
     amounts = splitEqually(total, memberIds);
   }
+  // Nobody is on a khoản for nothing (Plan AR): a share of 0 đ is a slip, and so is splitting less than 1 đ each.
+  const zero = zeroShareProblem(amounts);
+  if (zero) throw badRequest(zero);
 
   // Alumni still sign in to settle old bills, but do not start new ones.
   if (actor.status === 'alumni') throw badRequest('Cựu thành viên không tạo khoản mới được.');
@@ -131,14 +141,28 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
     .bind(Number(data.paidByMemberId))
     .first<PayerRow & { id: number }>();
   if (!payer) throw badRequest('Người ứng tiền không tồn tại.');
+
+  // The same khoản twice by a double press or a second tab (Plan AR): the same creator, total and description within
+  // five minutes is asked about once; the screen sends it again with allowDuplicate when the person means it.
+  if (!data.allowDuplicate) {
+    // Compared here, not in SQL: SQLite's lower() folds ASCII only, so "HỌP" and "họp" would differ.
+    const same = (x: string) => x.trim().normalize('NFC').toLocaleLowerCase('vi');
+    const { results: recent } = await env.DB.prepare(
+      `SELECT id, description FROM bills WHERE created_by = ? AND total_amount = ?
+         AND status NOT IN ('CANCELLED', 'REJECTED') AND created_at >= datetime('now', '+7 hours', '-5 minutes')`,
+    ).bind(Number(actor.memberId), total).all<{ id: number; description: string }>();
+    const twin = recent.find((r) => same(r.description) === same(description));
+    if (twin) throw badRequest(`DUPLICATE_BILL #${twin.id}`);
+  }
   if (ineligibleForNewBill([payer]).length > 0) throw badRequest(`${payer.full_name} không còn là thành viên nên không ứng tiền cho khoản mới được.`);
   assertPayerBank(payer);
 
   const billInsert = await env.DB.prepare(
-    `INSERT INTO bills (description, total_amount, paid_by_member_id, split_type, bill_date, status, created_by, kind, event_id, project_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    // Owed from the moment it opens (Plan AR): now for one that opens at once, at approval for one that waits.
+    `INSERT INTO bills (description, total_amount, paid_by_member_id, split_type, bill_date, status, created_by, kind, event_id, project_id, opened_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 'OPEN' THEN datetime('now', '+7 hours') END)`,
   )
-    .bind(description, total, Number(data.paidByMemberId), splitType, date, status, Number(actor.memberId), kind, tag.eventId, tag.projectId)
+    .bind(description, total, Number(data.paidByMemberId), splitType, date, status, Number(actor.memberId), kind, tag.eventId, tag.projectId, status)
     .run();
 
   const billId = Number(billInsert.meta.last_row_id);
@@ -179,6 +203,8 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
   // a pending one goes to the approvers instead.
   if (status === 'OPEN') await billOpened(env, billId);
   else await billPendingApproval(env, billId);
+  // An approver's own khoản opens at once (it benefits the one who opened it): the other approvers are told (Plan AR, option c).
+  if (status === 'OPEN') await billSelfApproved(env, billId, actor.memberId, actor.fullName, 'created');
 
   // The mail is not sent here: creating answers at once, and the creator's screen sends the queue
   // in rounds (sendBillMail), showing the progress; the 5-minute job sends what it leaves.

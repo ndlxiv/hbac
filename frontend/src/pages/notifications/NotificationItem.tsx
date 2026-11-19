@@ -1,6 +1,6 @@
 import type { AppNotification, NotificationKind } from '@hbac/contract';
 import {
-  AlarmClock, BadgeCheck, Ban, Bell, CircleDollarSign, ClipboardCheck, FilePlus2, GitBranch, GraduationCap, Loader2, MailWarning, Megaphone,
+  AlarmClock, BadgeCheck, Ban, Bell, Eye, CircleDollarSign, ClipboardCheck, FilePlus2, GitBranch, GraduationCap, Loader2, MailWarning, Megaphone,
   FolderPlus, HandCoins, MessageSquare, PencilLine, Send, SquareKanban, Tag, Undo2, UserCheck, XCircle, type LucideIcon,
 } from 'lucide-react';
 import { SelectBox } from '../../components/ui/SelectBox';
@@ -36,6 +36,9 @@ const LOOK: Record<NotificationKind, { icon: LucideIcon; tint: string }> = {
   PROJECT_ADDED: { icon: FolderPlus, tint: 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300' },
   REIMBURSE_TO_PAY: { icon: HandCoins, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
   REIMBURSED: { icon: HandCoins, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
+  BILL_SELF_APPROVED: { icon: Eye, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+  SETTLED_ON_BEHALF: { icon: BadgeCheck, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
+  UNREIMBURSED: { icon: Undo2, tint: 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300' },
   TASK_UPDATED: { icon: PencilLine, tint: 'bg-navy-100 text-navy-600 dark:bg-navy-700 dark:text-navy-200' },
   TASK_DUE: { icon: AlarmClock, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },
 };

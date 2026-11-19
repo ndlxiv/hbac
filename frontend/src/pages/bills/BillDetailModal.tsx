@@ -1,7 +1,6 @@
 import { friendlyError, type BillAction, type BillMailKind, type BillMailRound, type PaidStatus } from '@hbac/contract';
 import { Ban, Bell, Check, HandCoins, Loader2, Lock, Mail, Pencil, Save, Undo2, X, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
@@ -73,7 +72,6 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
     }
   };
   const handleAuthError = useAuthGuard();
-  const { can } = useAuth();
   const update = useUpdateBill();
   const cancel = useCancelBill();
   const doing = useBillWork(bill);
@@ -117,9 +115,8 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
     const sameMoney = reimburse
       ? Number(amount) === bill.total
       : Number(amount) === bill.total && payer === bill.payerId && selected.length === before.length && selected.every((id) => before.includes(id));
-    // Changed figures on an approved bill send it back to approval (unless you can approve it): say so first.
-    // A reimbursement always goes back: its owner never approves it.
-    const reapproval = bill.canEditFully && !sameMoney && bill.status === 'OPEN' && (reimburse || !can('bills.approve'));
+    // Changed figures on an approved bill send it back to approval, whoever edits it (Plan AR): say so first.
+    const reapproval = bill.canEditFully && !sameMoney && bill.status === 'OPEN';
     if (
       reapproval &&
       !(await confirm('Đổi số tiền, người ứng hoặc người chia sẽ đưa khoản về chờ duyệt lại. Tiếp tục?', {
@@ -182,7 +179,9 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   /** The khoản's own ⋯ menu: everything done now and then, so the dialog keeps no row of buttons at its foot. */
   const menuItems: MoreMenuItem[] = bill
     ? [
-        ...(bill.canEditBasics ? [{ label: 'Sửa khoản', icon: Pencil, onClick: () => setEditing(true) }] : []),
+        // A rejected khoản is edited and sent for approval again (Plan AR).
+        ...(bill.canEditBasics ? [{ label: bill.status === 'REJECTED' ? 'Sửa và gửi duyệt lại' : 'Sửa khoản', icon: Pencil, onClick: () => setEditing(true) }] : []),
+        ...(bill.canUndoReimburse ? [{ label: 'Hoàn tác đã hoàn tiền', icon: Undo2, danger: true, disabled: doing.busy !== null, onClick: () => void doing.undoPayBack() }] : []),
         ...(bill.canRemind
           ? [{
               label: unpaid > 0 ? `Nhắc ${unpaid} người chưa trả` : 'Nhắc người chưa trả',
@@ -212,6 +211,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
       ...(s.canSettle ? [{ label: 'Ghi đã nhận tiền', icon: HandCoins, disabled: doing.busy !== null, onClick: () => void doing.settleShare(s) }] : []),
       ...(s.canReview ? [{ label: 'Chưa nhận được', icon: XCircle, danger: true, disabled: doing.busy !== null, onClick: () => void doing.refuseShare(s) }] : []),
       ...(s.canRevoke ? [{ label: 'Thu hồi xác nhận', icon: Undo2, danger: true, disabled: doing.busy !== null, onClick: () => void doing.revokeShare(s) }] : []),
+      ...(s.canSettleOnBehalf ? [{ label: 'Ghi nhận thay người ứng', icon: HandCoins, disabled: doing.busy !== null, onClick: () => void doing.settleOnBehalf(s) }] : []),
     ];
     const sub = s.memberId === bill.payerId ? 'Người ứng' : s.paidStatus === 'PENDING' && s.claimedAt ? `Báo ${claimedWhen(s.claimedAt, Date.now())}` : '';
     return (

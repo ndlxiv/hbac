@@ -90,7 +90,9 @@ export const ACTIONS = {
   getPendingCounts:     { method: 'GET',   path: '/approvals/counts',    args: [],                                  auth: 'session' },
   // Duyệt (Plan BV): one row per khoản. The record decides what each caller sees (their own to-do, their own done).
   getMyApprovals:       { method: 'GET',   path: '/approvals/mine',      args: ['query'],                           auth: 'session' },
-  reviewPayment:        { method: 'POST',  path: '/bills/:billId/payments/:memberId/review', args: ['billId', 'memberId', 'approve'], auth: 'session' },
+  reviewPayment:        { method: 'POST',  path: '/bills/:billId/payments/:memberId/review', args: ['billId', 'memberId', 'approve', 'reason'], auth: 'session' },
+  // Plan AR: an approver records a share for a payer whose account is locked, always with a reason.
+  settleOnBehalf:       { method: 'POST',  path: '/bills/:billId/payments/:memberId/on-behalf', args: ['billId', 'memberId', 'reason'], auth: 'bills.approve' },
   // Unsettled shares on bills the caller paid for, and the payer's own way to
   // settle one directly (cash, or a member who never opens the app).
   getUnsettledShares:   { method: 'GET',   path: '/me/bills/unsettled', args: [],                                auth: 'session' },
@@ -201,7 +203,9 @@ export const ACTIONS = {
   uploadBillAttachment: { method: 'POST',   path: '/bills/:billId/attachments',                   args: ['billId', 'data'],              auth: 'session' },
   getBillAttachment:    { method: 'GET',    path: '/bills/:billId/attachments/:attachmentId',     args: ['billId', 'attachmentId'],      auth: 'session' },
   deleteBillAttachment: { method: 'DELETE', path: '/bills/:billId/attachments/:attachmentId',     args: ['billId', 'attachmentId'],      auth: 'session' },
-  markReimbursed:       { method: 'POST',   path: '/bills/:billId/reimbursed',                    args: ['billId'],                      auth: 'bills.approve' },
+  markReimbursed:       { method: 'POST',   path: '/bills/:billId/reimbursed',                    args: ['billId'],                      auth: 'fund.pay' },
+  // Plan AR: a payment back taken back within 24 hours, with a reason.
+  undoReimbursed:       { method: 'POST',   path: '/bills/:billId/unreimbursed',                  args: ['billId', 'reason'],            auth: 'fund.pay' },
   // --- Activity statistics (Plan R part 2). Checked in the handler: yourself, or
   //     members.manage / reports.view for anyone and for the club table. ---
   getMemberActivity:    { method: 'GET',    path: '/members/:memberId/activity',                  args: ['memberId', 'period'],          auth: 'session' },
@@ -398,7 +402,9 @@ export interface ApiSignatures {
 
   getPendingCounts: [[], PendingCounts];
   getMyApprovals: [[query: MyApprovalsQuery], MyApprovals];
-  reviewPayment: [[billId: number, memberId: string, approve: boolean], Ok];
+  /** reason (Plan AR): optional, when saying the money has not arrived. */
+  reviewPayment: [[billId: number, memberId: string, approve: boolean, reason?: string], Ok];
+  settleOnBehalf: [[billId: number, memberId: string, reason: string], Ok];
   getUnsettledShares: [[], UnsettledShare[]];
   settlePayment: [[billId: number, memberId: string, settled: boolean], Ok];
   revokePayment: [[billId: number, memberId: string, reason: string], Ok];
@@ -483,6 +489,7 @@ export interface ApiSignatures {
   getBillAttachment: [[billId: number, attachmentId: number], AttachmentFile];
   deleteBillAttachment: [[billId: number, attachmentId: number], Ok];
   markReimbursed: [[billId: number], Ok];
+  undoReimbursed: [[billId: number, reason: string], Ok];
   getMemberActivity: [[memberId: string, period: ActivityPeriod], MemberActivity];
   getClubActivity: [[period: ActivityPeriod], ClubActivityRow[]];
   getTeamActivity: [[period: ActivityPeriod], ClubActivityRow[]];

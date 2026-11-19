@@ -115,13 +115,16 @@ describe('getBillDetail, what the caller may do (Plan BV)', () => {
   it('a reimbursement: the requester\'s account goes only to the person who may pay it back', async () => {
     const { env, sql } = setup();
     sql("UPDATE bills SET kind = 'reimburse', status = 'OPEN' WHERE id = 10");
-    const approver = await getBillDetail(env, who('5', ['bills.approve']), 10);
-    expect(approver.refund).toMatchObject({ bankCode: 'VCB', bankNumber: '111', bankOwner: 'NGUOI UNG' });
-    expect(approver.refund!.qrUrl).toContain('img.vietqr.io');
+    // Plan AR: paying the fund back is fund.pay, apart from approving.
+    const funder = await getBillDetail(env, who('5', ['fund.pay']), 10);
+    expect(funder.refund).toMatchObject({ bankCode: 'VCB', bankNumber: '111', bankOwner: 'NGUOI UNG' });
+    expect(funder.refund!.qrUrl).toContain('img.vietqr.io');
+    expect(funder).toMatchObject({ canMarkReimbursed: true, reimburseNeedsProof: true });
+    expect((await getBillDetail(env, who('5', ['bills.approve']), 10)).refund).toBeUndefined();
     const requester = await getBillDetail(env, who('1'), 10);
     expect(requester.refund).toBeUndefined();
     // The requester holding the approval permission still cannot pay their own back.
-    const own = await getBillDetail(env, who('1', ['bills.approve']), 10);
+    const own = await getBillDetail(env, who('1', ['fund.pay']), 10);
     expect(own.refund).toBeUndefined();
     expect(JSON.stringify(await getBillDetail(env, who('2'), 10))).not.toContain('111');
   });
