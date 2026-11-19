@@ -2,8 +2,8 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
-- **Plan CE:** UI/UX theo người dùng: biết mình nợ gì, Gửi mail và Tài liệu theo từng bước, lỗi phiên hết hạn, đo tốc độ staging (yêu cầu 19/11/2026, ĐÃ DUYỆT 20/11/2026: làm lần lượt, merge, staging, test, production; chi tiết ở mục "Plan CE" ngay dưới)
-- **Plan CD:** Nhãn Gen theo từng gen đã ở: vào Gen 5, ở lại Gen 6 thì mang cả 5 và 6 (yêu cầu 19/11/2026, ĐÃ DUYỆT 20/11/2026; chi tiết ở mục "Plan CD" ngay dưới)
+- **Plan CE:** UI/UX theo người dùng: biết mình nợ gì, Gửi mail và Tài liệu theo từng bước, lỗi phiên hết hạn, đo tốc độ staging (yêu cầu 19/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 20/11/2026; chi tiết ở mục "Plan CE" ngay dưới)
+- **Plan CD:** Nhãn Gen theo từng gen đã ở: vào Gen 5, ở lại Gen 6 thì mang cả 5 và 6 (yêu cầu 19/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 20/11/2026, migration 0045; chi tiết ở mục "Plan CD" ngay dưới)
 - **Plan CC:** Refactor các module chưa hoàn thiện theo modern-web-guidance: ESLint, Thành viên, hộp thoại `<dialog>` có sẵn, Gửi mail và Bài viết (yêu cầu 19/11/2026 qua /goal "lên plan và hoàn thiện đi", ĐÃ LÀM 19/11/2026, PR vào `staging` chờ anh duyệt; chi tiết ở mục "Plan CC" ngay dưới)
 - **Plan CB:** Dọn codebase, chuẩn hoá nhánh `main`/`staging` và CI/CD tự deploy, hướng dẫn người mới, cài skill modern-web-guidance, chỉnh UI/UX và hiệu năng (Thành viên, Tài liệu, Gửi mail) (yêu cầu 16/11/2026 qua /goal, XONG phần code, lên staging; chờ anh: secret Cloudflare, billing GitHub Actions, PR `staging` → `main`; chi tiết ở mục "Plan CB" ngay dưới)
 - **Plan CA:** Hoàn thiện gửi mail: sửa lỗi hàng đợi và màn hình, thêm e2e, hẹn giờ gửi, thử thật trên staging, chỉnh UI (yêu cầu 05/11/2026, XONG trừ phần 5 thử SMTP thật; chi tiết ở mục "Plan CA" ngay dưới)
@@ -162,6 +162,20 @@ Hiện tại tiêu đề, nhóm, tóm tắt, nội dung, link, ghim, quyền s�
 Mỗi mục một commit, có e2e cho luồng mới (đếm số bước, không cuộn ngang, axe), ảnh trước và sau để anh so; lên staging
 cho anh và vài thành viên dùng thử trước khi lên production.
 
+## Đã làm (20/11/2026, nhánh `feat/ux-ce-cd`)
+
+1. Phiên hết hạn: mọi lỗi phiên từ bất kỳ màn nào đều đăng xuất một lần và đưa về đúng trang sau khi đăng nhập lại
+   (`lib/session-lost.ts`). e2e: đổi mật khẩu nơi khác, bị khoá khi đang dùng.
+2. A, tiền: Cá nhân tách "cần chuyển" và "đã báo chuyển"; gom theo người ứng, một QR và một "Đã chuyển" cho cả nhóm;
+   ngày hạn và "quá N ngày" tính từ hạn, mail nhắc nợ và Thống kê tính cùng cách (`dueOf`); Thu/Chi có "Tôi cần trả"
+   và không đẩy người đang nợ sang form tạo khoản; người ứng thấy "N người chờ bạn xác nhận". e2e 4 test.
+3. C, Gửi mail: 5 bước, mỗi bước một màn (`?step=`), Quay lại và Tiếp, bước chưa xong không nhảy qua; hộp tạo đợt là
+   bước Mẫu và mở ra bước Người nhận; đổi mẫu ở bước 1 (server nhớ mẫu mới); thẻ mẫu cũ hiện chữ, không hiện mã. e2e 8 test.
+4. D, Tài liệu: tạo mới hai bước (Viết, Thông tin và quyền), sửa có hai thẻ; thanh công cụ dính; điện thoại ẩn menu
+   dưới; nháp lưu trên máy và mời mở lại. e2e 9 test.
+5. B, tốc độ: đo trên staging (điện thoại, 4G, CPU chậm 4 lần): F5 1,2 đến 2,5 giây, bấm menu 0,1 giây, màn người khác
+   tự cập nhật sau 0,1 đến 1,7 giây. Nguyên nhân "phải tải lại" đã thấy là lỗi phiên (mục 1).
+
 ## Đã chốt (20/11/2026, anh duyệt cả plan; lấy theo đề xuất)
 
 - Gộp trả theo người ứng: có. Mail: 5 bước. Tài khoản thử staging: dùng `t-member`, `t-other`, `t-admin` có sẵn, khoá lại sau khi đo.
@@ -220,6 +234,12 @@ cho anh và vài thành viên dùng thử trước khi lên production.
 - Frontend: `genChips` (tên có số, không có số, nhiều gen, gen hiện tại), lọc theo gen.
 - e2e: đổi gen rồi thấy `Gen [1] [2]` ở người ở lại và chỉ `[1]` ở người rời, lọc Gen 2. Quét axe và tràn ngang
   ở 390 và 1280 px, sáng và tối.
+
+## Đã làm (20/11/2026)
+
+Đúng như thiết kế trên: bảng `member_gens` (migration 0045, điền dữ liệu cũ), `Member.genIds`, `AppData.generations`,
+`GenChips` ở Thành viên, hồ sơ, Cài đặt tài khoản, điểm danh, người đã đọc và file CSV; lọc "đã ở gen"; quản trị viên
+sửa tay trong "Sửa tên và email"; Gen & bàn giao ghi "N người, M người mới". Test API trên SQLite thật (7), e2e (3).
 
 ## Đã chốt (20/11/2026, theo đề xuất)
 
