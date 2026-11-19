@@ -114,7 +114,7 @@ describe('sanitizeRoleIds', () => {
 
 describe('logs are for administrators only', () => {
   it('is admin-only in the catalogue, with password-reset links, and nothing else is', () => {
-    expect(PERMISSION_NAMES.filter((p) => !isGrantable(p))).toEqual(['members.resetPassword', 'logs.view']);
+    expect(PERMISSION_NAMES.filter((p) => !isGrantable(p))).toEqual(['members.resetPassword', 'members.delete', 'logs.view']);
   });
 
   it('comes only with the system role, never through a custom role that carries it', () => {

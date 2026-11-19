@@ -122,6 +122,13 @@ modern-web-guidance đi qua từng module (chỉ `legacy-scan`, vốn chỉ dò 
   (in đậm, tiêu đề, danh sách, liên kết, bảng; Ctrl+Z vẫn hoạt động).
 - Tách `CampaignPage.tsx` (549 dòng): thanh dưới, hộp hẹn giờ, tiến độ, xem trước thành file riêng.
 
+## Phần 5: Xoá hẳn thành viên (anh yêu cầu thêm 19/11/2026)
+
+- Chỉ người chưa có lịch sử (thêm nhầm, trùng, tài khoản thử); người đã có khoản, bài viết, công việc… bị từ chối
+  kèm danh sách thứ đang giữ và gợi ý rời CLB. Bảng nào xoá dây chuyền theo thì liệt kê trước khi xoá.
+- Quyền `members.delete` chỉ quản trị viên; không tự xoá, không xoá quản trị viên cuối; gõ lại email; ghi nhật ký.
+- Test API trên SQLite thật (kể cả khoá ngoại chặn thứ chưa liệt kê) và e2e (xoá được, bị chặn, server từ chối).
+
 ## Kiểm tra và lên
 
 Mỗi phần một commit: `tsc -b`, `npm run lint`, test, `npm run build && npm run e2e` (quét axe và tràn ngang mọi màn).

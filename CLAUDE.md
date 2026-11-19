@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 167 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 169 actions, domain types, error codes
 e2e/               Playwright against the real Worker, D1 and KV, no mail account
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
@@ -386,6 +386,13 @@ club). `members.active = 0` stays the separate "locked out" switch.
   never an OTP: codes expire in 10 minutes and one address gets one a minute.
 - D1 limits: 100 bound parameters per statement and a per-request query cap,
   so bulk inserts (notifications, new members) are multi-row statements.
+
+### Deleting a member for good (19/11/2026)
+
+`deleteMember` / `checkMemberDeletion` (`domain/member-delete.ts`, permission `members.delete`, administrators only):
+only a member with no history, never oneself or the last administrator, their email typed back. What keeps their
+name is listed and stops it (rời CLB is offered instead); what goes with them by CASCADE is listed before. One
+`DELETE FROM members`, so a reference nobody listed makes D1 refuse it whole. `docs/decisions.md` has why.
 
 ### Members in Cài đặt (Plan AG)
 

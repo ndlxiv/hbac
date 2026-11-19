@@ -1,5 +1,5 @@
 import type { Member } from '@hbac/contract';
-import { CheckCircle, FileText, GraduationCap, KeyRound, Tag, XCircle } from 'lucide-react';
+import { CheckCircle, FileText, GraduationCap, KeyRound, Tag, Trash2, XCircle } from 'lucide-react';
 import { Avatar } from '../../components/ui/Avatar';
 import { Modal } from '../../components/ui/Modal';
 import { StateText } from './member-bits';
@@ -8,7 +8,7 @@ import { StateText } from './member-bits';
  * What can be done to one member, opened by the ⋯ of their row: a sheet at the foot of a phone, a small
  * dialog on a computer, on the native `<dialog>` (Plan CC). Each choice closes it, then acts.
  */
-export function MemberActions({ member: m, isMe, canReset, onClose, onEdit, onReset, onRoles, onLeave, onReturn, onToggleActive }: {
+export function MemberActions({ member: m, isMe, canReset, onClose, onEdit, onReset, onRoles, onLeave, onReturn, onToggleActive, onDelete }: {
   member: Member;
   isMe: boolean;
   canReset: boolean;
@@ -19,6 +19,8 @@ export function MemberActions({ member: m, isMe, canReset, onClose, onEdit, onRe
   onLeave: () => void;
   onReturn: () => void;
   onToggleActive: () => void;
+  /** Administrators only: deleting for good, apart from the rest (ui-conventions). */
+  onDelete?: () => void;
 }) {
   const item = 'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors';
   const pick = (then: () => void) => () => {
@@ -85,6 +87,19 @@ export function MemberActions({ member: m, isMe, canReset, onClose, onEdit, onRe
             {isMe && m.active && <span className="block text-xs font-normal text-slate-600 dark:text-slate-300">Không tự khoá tài khoản của mình</span>}
           </span>
         </button>
+        {onDelete && !isMe && (
+          <button
+            type="button"
+            onClick={pick(onDelete)}
+            className={`${item} mt-1 border-t border-slate-100 pt-3 text-rose-700 hover:bg-rose-50 dark:border-navy-700 dark:text-rose-300 dark:hover:bg-rose-500/10`}
+          >
+            <Trash2 size={16} aria-hidden />
+            <span>
+              Xoá hẳn thành viên
+              <span className="block text-xs font-normal text-slate-600 dark:text-slate-300">Chỉ người chưa có lịch sử, như thêm nhầm hay trùng</span>
+            </span>
+          </button>
+        )}
       </div>
       <button
         type="button"

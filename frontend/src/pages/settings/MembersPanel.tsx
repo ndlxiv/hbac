@@ -26,6 +26,7 @@ import { RolePills, StateText } from './member-bits';
 import { MemberActions } from './MemberActions';
 import { MemberFilters } from './MemberFilters';
 import { AddMemberForm, EditMemberDialog } from './MemberForms';
+import { DeleteMemberDialog } from './MemberDelete';
 import { SettingsCard } from './settings-ui';
 import { SettingsActions, useSettingsAbout } from './settings-actions';
 
@@ -92,6 +93,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
   const [adding, setAdding] = useState(false);
   const [actionMember, setActionMember] = useState<Member | null>(null);
   const [editing, setEditing] = useState<Member | null>(null);
+  const [deleting, setDeleting] = useState<Member | null>(null);
   const [rolesFor, setRolesFor] = useState<Member | null>(null);
   const [leaving, setLeaving] = useState<Member | null>(null);
   const [importing, setImporting] = useState(false);
@@ -322,9 +324,11 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
           onLeave={() => setLeaving(actionMember)}
           onReturn={() => void handleReturn(actionMember)}
           onToggleActive={() => void handleToggleActive(actionMember)}
+          onDelete={can('members.delete') ? () => setDeleting(actionMember) : undefined}
         />
       )}
       {editing && <EditMemberDialog member={editing} onClose={() => setEditing(null)} onSaved={onMembersChanged} />}
+      {deleting && <DeleteMemberDialog member={deleting} onClose={() => setDeleting(null)} onDeleted={onMembersChanged} onLeave={() => setLeaving(deleting)} />}
 
       {importing && <ImportMembersDialog members={members} onClose={() => setImporting(false)} onAdded={onImported} />}
       {rolesFor && <RoleAssignSheet member={rolesFor} onClose={() => setRolesFor(null)} />}

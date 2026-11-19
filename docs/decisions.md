@@ -642,6 +642,21 @@ Emails already link to `PUBLIC_APP_URL` (Vercel), so the in-Sheet web app mode
 was effectively unused, and a hashed-asset Vite bundle cannot be served through
 `HtmlService` without a second single-file build. Kept as a redirect.
 
+## A member can be deleted for good, only with no history (19/11/2026)
+
+Asked for on 19/11/2026. Leaving the club stays what it was decided to be on 27/09/2026: a soft delete (alumni,
+roles and projects taken). Deleting for good is for someone who should never have been there: added by
+mistake, twice, a test account.
+
+- Only a member the club keeps no record of: no khoản, share, payment step, receipt, bill mail, article,
+  document, picture, page edit, announcement, event, campaign, form, project, task, comment, nor anything done
+  to someone else (a check-in, a Ban move, a role). Otherwise it is refused with what holds them, and rời CLB
+  is offered. The foreign keys refuse what the list did not foresee, whole.
+- What is theirs alone goes with them, and is listed before: their check-ins, inbox, roles and role history,
+  Ban history, places in projects and tasks, drafts.
+- `members.delete` is administrators only (`adminOnly`), never oneself, never the last administrator, the
+  escalation guard as for any act on a person, the email typed back, one `DELETE_MEMBER` line in the log.
+
 ## Campaigns have no unsubscribe link (06/11/2026)
 
 The club sends no promotional mail: its campaigns are requests and notices to people it is

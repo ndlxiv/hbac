@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { call, signIn } from '../support/harness';
+import { call, signIn, sql } from '../support/harness';
+
+const sqlMembers = () => sql<{ id: number; email: string }>('SELECT id, email FROM members');
 
 // Cài đặt → Thành viên (Plan CC): what stops a form is said in it, one dialog to edit, dialogs on the native <dialog>.
 
@@ -80,4 +82,50 @@ test('a confirmation is the native dialog: the page behind cannot be reached, Es
   expect(await page.evaluate(() => document.querySelector('dialog:modal')?.getAttribute('role'))).toBe('alertdialog');
   await page.keyboard.press('Escape');
   await expect(ask).toHaveCount(0);
+});
+
+test('a member added by mistake is deleted for good, after their email is typed back', async ({ page }) => {
+  await call('POST', '/members/import', { rows: [{ fullName: 'Thêm Nhầm Người', email: 'themnham@cc.test' }] });
+  await page.goto('/settings?tab=members');
+  await page.getByPlaceholder('Tìm tên hoặc email').fill('themnham');
+  await page.getByRole('button', { name: 'Thao tác với Thêm Nhầm Người' }).first().click();
+  await page.getByRole('button', { name: /Xoá hẳn thành viên/ }).click();
+
+  const dialog = page.getByTestId('member-delete');
+  await expect(dialog).toContainText('sẽ bị xoá vĩnh viễn');
+  const confirmButton = dialog.getByRole('button', { name: 'Xoá hẳn' });
+  await expect(confirmButton).toBeDisabled();
+  await dialog.getByLabel('Gõ lại email để xác nhận').fill('sai@cc.test');
+  await expect(confirmButton).toBeDisabled();
+  await dialog.getByLabel('Gõ lại email để xác nhận').fill('themnham@cc.test');
+  await confirmButton.click();
+
+  await expect(page.getByText('Đã xoá hẳn Thêm Nhầm Người')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Thao tác với Thêm Nhầm Người' })).toHaveCount(0);
+  const logs = await call<{ logs: Array<{ action: string; details: string }> }>('GET', '/logs', undefined, [{ search: 'themnham', limit: 20 }]);
+  expect(logs.data.logs.some((l) => l.action === 'DELETE_MEMBER')).toBe(true);
+});
+
+test('a member with a share in a khoản is not deleted: what holds them is named, and rời CLB offered', async ({ page }) => {
+  await call('POST', '/members/import', { rows: [{ fullName: 'Có Phần Chia', email: 'cophanchia@cc.test' }] });
+  const members = sqlMembers();
+  const target = members.find((m) => m.email === 'cophanchia@cc.test')!;
+  const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
+  const bill = await call('POST', '/bills', { data: { kind: 'split', description: 'Nước họp', totalAmount: 200000, date: today, paidByMemberId: '1', selectedMembers: ['1', String(target.id)], splitType: 1, sendEmail: false, customAmounts: {} } });
+  expect(bill.ok).toBe(true);
+
+  await page.goto('/settings?tab=members');
+  await page.getByPlaceholder('Tìm tên hoặc email').fill('cophanchia');
+  await page.getByRole('button', { name: 'Thao tác với Có Phần Chia' }).first().click();
+  await page.getByRole('button', { name: /Xoá hẳn thành viên/ }).click();
+  const blocked = page.getByTestId('member-delete-blocked');
+  await expect(blocked).toContainText('1 phần chia trong khoản');
+  await expect(page.getByTestId('member-delete').getByRole('button', { name: 'Xoá hẳn' })).toHaveCount(0);
+  await blocked.getByRole('button', { name: 'Chuyển thành cựu thành viên' }).click();
+  await expect(page.getByRole('dialog', { name: 'Có Phần Chia rời CLB' })).toBeVisible();
+
+  // The server refuses too, whatever the screen.
+  const refused = await call('DELETE', '/members/' + target.id, { confirmEmail: 'cophanchia@cc.test' });
+  expect(refused.ok).toBe(false);
+  expect(refused.error).toContain('phần chia');
 });
