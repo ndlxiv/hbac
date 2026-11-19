@@ -71,7 +71,7 @@ export function MemberActions({ member: m, isMe, canReset, onClose, onEdit, onRe
         <button
           type="button"
           onClick={pick(m.status === 'alumni' ? onReturn : onLeave)}
-          className={`${item} ${m.status === 'alumni' ? 'text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10' : 'text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-500/10'}`}
+          className={`${item} ${m.status === 'alumni' ? 'text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10' : 'text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-500/10'}`}
         >
           <GraduationCap size={16} aria-hidden /> {m.status === 'alumni' ? 'Kích hoạt lại thành viên' : 'Chuyển thành cựu thành viên'}
         </button>

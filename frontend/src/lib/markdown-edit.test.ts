@@ -32,6 +32,12 @@ describe('prefixLines', () => {
     expect(prefixLines('## Mục', 0, 0, '### ').text).toBe('### Mục');
     expect(prefixLines('trích', 2, 2, '> ').text).toBe('> trích');
   });
+
+  it('leaves a bare caret after the marker, so typing on an empty line keeps it', () => {
+    const r = prefixLines('', 0, 0, '## ');
+    expect(r).toEqual({ text: '## ', start: 3, end: 3 });
+    expect(prefixLines('a\nb', 3, 3, '- ')).toEqual({ text: 'a\n- b', start: 5, end: 5 });
+  });
 });
 
 describe('link', () => {
