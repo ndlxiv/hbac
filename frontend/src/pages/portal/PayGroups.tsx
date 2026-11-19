@@ -70,7 +70,10 @@ export function PayGroups({
                       )}
                     </span>
                   </span>
-                  <span className={`shrink-0 text-sm tabular-nums ${d.pending ? 'text-slate-500 dark:text-slate-400' : 'font-semibold text-slate-800 dark:text-slate-100'}`}>{formatCurrency(d.amount)}</span>
+                  {/* One khoản alone says its amount once, in the head. */}
+                  {g.items.length > 1 && (
+                    <span className={`shrink-0 text-sm tabular-nums ${d.pending ? 'text-slate-500 dark:text-slate-400' : 'font-semibold text-slate-800 dark:text-slate-100'}`}>{formatCurrency(d.amount)}</span>
+                  )}
                 </li>
               ))}
             </ul>

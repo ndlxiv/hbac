@@ -214,8 +214,18 @@ export async function saveCampaign(env: Env, id: number, input: unknown): Promis
   const r = await row(env, id);
   mustBeDraft(r);
   const c = await htmlOnly(env, sanitizeCampaign(input));
-  await env.DB.prepare("UPDATE mail_campaigns SET name = ?, subject = ?, body = ?, style = ?, format = ?, updated_at = datetime('now', '+7 hours') WHERE id = ?")
-    .bind(c.name, c.subject, c.body, JSON.stringify(c.style), c.format, id).run();
+  // Started again from another template on the Mẫu step (Plan CE C): it becomes the one "Lưu vào mẫu" writes to.
+  // A save that does not name one keeps the template as it was.
+  const retemplate = typeof input === 'object' && input !== null && 'templateId' in input;
+  if (retemplate && c.templateId !== null) {
+    const t = await env.DB.prepare('SELECT 1 FROM mail_templates WHERE id = ?').bind(c.templateId).first();
+    if (!t) throw badRequest('Không tìm thấy mẫu mail.');
+  }
+  await env.DB.prepare(
+    `UPDATE mail_campaigns SET name = ?, subject = ?, body = ?, style = ?, format = ?,${retemplate ? ' template_id = ?,' : ''} updated_at = datetime('now', '+7 hours') WHERE id = ?`,
+  )
+    .bind(...[c.name, c.subject, c.body, JSON.stringify(c.style), c.format, ...(retemplate ? [c.templateId] : []), id])
+    .run();
   return { success: true };
 }
 

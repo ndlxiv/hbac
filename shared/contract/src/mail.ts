@@ -127,7 +127,7 @@ export interface CampaignInput {
   format?: MailFormat;
   /** The mail's frame (Plan AM); absent or empty fields keep the defaults. */
   style?: MailStyle;
-  /** On creation only: the template it starts from (Plan AZ). */
+  /** The template it starts from (Plan AZ): on creation, and on a save from the Mẫu step that starts it again from another (Plan CE C); a save without it keeps the one it had. */
   templateId?: number | null;
 }
 
