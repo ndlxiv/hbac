@@ -2,6 +2,7 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan CC:** Refactor các module chưa hoàn thiện theo modern-web-guidance: ESLint, Thành viên, hộp thoại `<dialog>` có sẵn, Gửi mail và Bài viết (yêu cầu 19/11/2026 qua /goal "lên plan và hoàn thiện đi", ĐANG LÀM; chi tiết ở mục "Plan CC" ngay dưới)
 - **Plan CB:** Dọn codebase, chuẩn hoá nhánh `main`/`staging` và CI/CD tự deploy, hướng dẫn người mới, cài skill modern-web-guidance, chỉnh UI/UX và hiệu năng (Thành viên, Tài liệu, Gửi mail) (yêu cầu 16/11/2026 qua /goal, XONG phần code, lên staging; chờ anh: secret Cloudflare, billing GitHub Actions, PR `staging` → `main`; chi tiết ở mục "Plan CB" ngay dưới)
 - **Plan CA:** Hoàn thiện gửi mail: sửa lỗi hàng đợi và màn hình, thêm e2e, hẹn giờ gửi, thử thật trên staging, chỉnh UI (yêu cầu 05/11/2026, XONG trừ phần 5 thử SMTP thật; chi tiết ở mục "Plan CA" ngay dưới)
 - **Plan BZ:** Trả tiền trên điện thoại (mở app ngân hàng, lưu QR) và các sửa UI từ phân tích (yêu cầu 05/11/2026, XONG, lên production 05/11/2026; chi tiết ở mục "Plan BZ" ngay dưới)
@@ -85,6 +86,46 @@
 
 ---
 
+
+# Plan CC: Refactor các module chưa hoàn thiện theo modern-web-guidance (yêu cầu 19/11/2026 qua /goal "lên plan và hoàn thiện đi", sau khi rà Plan CB còn thiếu gì; anh giao làm liền một mạch; nhánh `refactor/modules-cc` từ `staging`)
+
+## Vì sao
+
+Plan CB mới xoá code chết và sửa vài màn; chưa tách các file quá lớn, chưa có thước đo chung, và chưa đem skill
+modern-web-guidance đi qua từng module (chỉ `legacy-scan`, vốn chỉ dò khoảng 20% số hướng dẫn).
+
+## Phần 1: ESLint
+
+- `eslint.config.js` (flat config): `typescript-eslint` gợi ý, `eslint-plugin-react-hooks` (rules-of-hooks là lỗi,
+  exhaustive-deps là cảnh báo). Sửa mọi lỗi; cảnh báo nào giữ lại thì có lý do ghi ngay chỗ đó.
+- `npm run lint`; thêm vào CI (`ci.yml`). `CLAUDE.md` bỏ câu "chưa có linter".
+
+## Phần 2: Thành viên (Cài đặt → Thành viên)
+
+- Tra skill cho bảng dữ liệu, form, kiểm tra lỗi khi nhập, thao tác hàng loạt; sửa theo những gì chưa đạt.
+- Tách `MembersPanel.tsx` (596 dòng): thanh lọc, bảng máy tính, danh sách điện thoại, nút thao tác mỗi hàng thành file
+  riêng; logic thuần ở `member-table.ts` như hiện có. Không đổi hành vi; e2e và quét axe giữ xanh.
+
+## Phần 3: Hộp thoại dùng `<dialog>` của trình duyệt
+
+- Theo hướng dẫn `dialog` của skill: `showModal()` cho sẵn trang phía sau trơ, focus ở trong, Esc, trả focus về nút mở,
+  nên không tự viết bẫy focus hay `role="dialog"`.
+- Component chung `Modal` (native `<dialog>`, `closedby`, nền mờ bằng `::backdrop`); hộp xác nhận (`confirm.tsx`) và
+  các hộp thoại dùng chung chuyển sang nó trước.
+- Toast lên top layer (popover) để không bị hộp thoại native che mất.
+- 32 chỗ đang dùng `useModal`: chuyển những chỗ đơn giản trong đợt này; chỗ còn lại ghi danh sách, chuyển dần, `useModal`
+  giữ cho tới khi hết người dùng.
+
+## Phần 4: Gửi mail và Bài viết
+
+- Tách thanh công cụ Markdown của trình soạn bài viết thành `MarkdownToolbar` dùng chung; trình soạn tài liệu dùng luôn
+  (in đậm, tiêu đề, danh sách, liên kết, bảng; Ctrl+Z vẫn hoạt động).
+- Tách `CampaignPage.tsx` (549 dòng): thanh dưới, hộp hẹn giờ, tiến độ, xem trước thành file riêng.
+
+## Kiểm tra và lên
+
+Mỗi phần một commit: `tsc -b`, `npm run lint`, test, `npm run build && npm run e2e` (quét axe và tràn ngang mọi màn).
+PR vào `staging`, deploy staging bằng tay (Actions chưa chạy). Không đụng production.
 
 # Plan CB: Dọn codebase, nhánh và CI/CD, người mới, modern-web-guidance, UI/UX và hiệu năng (yêu cầu 16/11/2026 qua /goal; anh giao làm liền một mạch, nên kế hoạch ghi lại ở đây để soát chứ không dừng chờ duyệt; nhánh `chore/platform-refactor`, gộp sẵn `fix/mail-plan-ca` và `feat/ui-taste-pass`)
 
