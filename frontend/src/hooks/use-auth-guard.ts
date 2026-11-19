@@ -1,7 +1,7 @@
 import { ERROR_MESSAGES, errorCodeOf } from '@hbac/contract';
 import { useCallback } from 'react';
-import { useAuth } from '../contexts/auth';
 import { useToast } from '../contexts/toast';
+import { reportSessionLost } from '../lib/session-lost';
 
 /**
  * Shared failure handler for authenticated calls.
@@ -13,23 +13,19 @@ import { useToast } from '../contexts/toast';
  * before falling back to their own message.
  */
 export function useAuthGuard(): (e: unknown) => boolean {
-  const auth = useAuth();
   const toast = useToast();
 
   return useCallback(
     (e: unknown) => {
-      const code = errorCodeOf(e);
-      if (code === 'AUTH_EXPIRED' || code === 'AUTH_INVALID' || code === 'ACCOUNT_INACTIVE') {
-        toast.error(ERROR_MESSAGES[code]);
-        auth.logout();
-        return true;
-      }
-      if (code === 'AUTH_FORBIDDEN') {
-        toast.error(ERROR_MESSAGES[code]);
+      // The session's end goes through the one signal the auth provider hears (Plan CE 1): one toast, one sign-out,
+      // however many requests failed with it.
+      if (reportSessionLost(e)) return true;
+      if (errorCodeOf(e) === 'AUTH_FORBIDDEN') {
+        toast.error(ERROR_MESSAGES.AUTH_FORBIDDEN);
         return true;
       }
       return false;
     },
-    [auth, toast],
+    [toast],
   );
 }

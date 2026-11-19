@@ -2,6 +2,8 @@
 
 > 30/09/2026: production và staging chạy cùng code (nhánh `feat/landing-redesign` `8d8ff47`), migration tới 0032 ở cả hai.
 
+- **Plan CE:** UI/UX theo người dùng: biết mình nợ gì, Gửi mail và Tài liệu theo từng bước, lỗi phiên hết hạn, đo tốc độ staging (yêu cầu 19/11/2026, ĐÃ DUYỆT 20/11/2026: làm lần lượt, merge, staging, test, production; chi tiết ở mục "Plan CE" ngay dưới)
+- **Plan CD:** Nhãn Gen theo từng gen đã ở: vào Gen 5, ở lại Gen 6 thì mang cả 5 và 6 (yêu cầu 19/11/2026, ĐÃ DUYỆT 20/11/2026; chi tiết ở mục "Plan CD" ngay dưới)
 - **Plan CC:** Refactor các module chưa hoàn thiện theo modern-web-guidance: ESLint, Thành viên, hộp thoại `<dialog>` có sẵn, Gửi mail và Bài viết (yêu cầu 19/11/2026 qua /goal "lên plan và hoàn thiện đi", ĐÃ LÀM 19/11/2026, PR vào `staging` chờ anh duyệt; chi tiết ở mục "Plan CC" ngay dưới)
 - **Plan CB:** Dọn codebase, chuẩn hoá nhánh `main`/`staging` và CI/CD tự deploy, hướng dẫn người mới, cài skill modern-web-guidance, chỉnh UI/UX và hiệu năng (Thành viên, Tài liệu, Gửi mail) (yêu cầu 16/11/2026 qua /goal, XONG phần code, lên staging; chờ anh: secret Cloudflare, billing GitHub Actions, PR `staging` → `main`; chi tiết ở mục "Plan CB" ngay dưới)
 - **Plan CA:** Hoàn thiện gửi mail: sửa lỗi hàng đợi và màn hình, thêm e2e, hẹn giờ gửi, thử thật trên staging, chỉnh UI (yêu cầu 05/11/2026, XONG trừ phần 5 thử SMTP thật; chi tiết ở mục "Plan CA" ngay dưới)
@@ -86,6 +88,149 @@
 
 ---
 
+
+# Plan CE: UI/UX theo người dùng: biết mình nợ gì, gửi mail và viết tài liệu theo từng bước (yêu cầu 19/11/2026: "cần phải là driven user", "mail cần flow rõ ràng, không đưa toàn bộ thông tin vào 1 màn hình"; ĐÃ DUYỆT 20/11/2026, nhánh `feat/ux-ce-cd` từ `staging`)
+
+## Cách đánh giá
+
+Anh chọn ba nhóm: thành viên thường, người ứng tiền, Ban chủ nhiệm; hai phàn nàn: "không biết mình nợ gì" và "chậm,
+phải tải lại". Em đóng vai từng người trên bản local với dữ liệu giống thật: Bảo nợ hai người ứng (Minh Anh 240.000đ,
+Quản trị 270.000đ trong 2 khoản, 150.000đ trong đó đã báo chuyển), điện thoại 390 px, laptop 1366×657, CPU chậm 4 lần,
+độ trễ mạng 100 ms. Ảnh ở `scratchpad/audit/shots` và `.playwright-mcp/`.
+
+## A. Không biết mình nợ gì (thành viên, đông người nhất)
+
+1. **Tổng nợ tính cả phần đã trả.** Cá nhân ghi "Bạn cần trả 510.000đ", trong đó 150.000đ Bảo đã báo chuyển. Người đã
+   trả vẫn thấy mình nợ. Sửa: "Cần trả 360.000đ" và một dòng riêng "Đã báo chuyển, chờ xác nhận 150.000đ".
+2. **Không gom theo người nhận tiền.** Thực tế mỗi người chuyển khoản một lần cho mỗi người ứng, còn màn hình bắt trả
+   từng khoản. Sửa: nhóm theo người ứng: "Trả cho Minh Anh 240.000đ (1 khoản)", "Trả cho Quản trị 270.000đ (2 khoản)";
+   mỗi nhóm một QR gộp (nội dung chuyển khoản ghi số các khoản) và một nút "Đã chuyển" báo cho cả nhóm. Người ứng vẫn
+   xác nhận từng phần như bây giờ.
+3. **Menu Thu/Chi không cho thấy nợ.** Bảo bấm Thu/Chi thì ra "Tạo khoản: Cần tài khoản ngân hàng để tạo khoản", vì
+   Thu/Chi chỉ liệt kê khoản mình tạo. Sửa: Thu/Chi luôn có "Tôi cần trả" (mở sẵn khi đang nợ) bên cạnh "Khoản tôi tạo".
+4. **"Quá hạn 9 ngày" không nói hạn là ngày nào.** Sửa: "Hạn 15/11, đã quá 4 ngày", tính theo đúng cấu hình nhắc nợ.
+5. **Người ứng không thấy việc của mình trong danh sách.** Dòng khoản ghi "Còn 4 người chưa thanh toán" mà không nói
+   "1 người chờ bạn xác nhận". Sửa: đưa việc chờ mình lên đầu dòng, đậm hơn số người chưa trả.
+
+Phần tốt, giữ nguyên: người ứng nhận báo ngay khi có người chuyển (0,3 giây), hộp thoại khoản gom người theo trạng
+thái, Duyệt của Ban chủ nhiệm ghi rõ việc cần làm.
+
+## B. Chậm, phải tải lại
+
+- Ở local: bấm menu chuyển màn 150 ms, F5 1 đến 2,6 giây, màn người kia tự cập nhật sau 0,3 giây. Phần code chạy đúng;
+  chậm thật phải đo trên staging (độ trễ D1, Worker khởi động nguội, mạng di động).
+- **Lỗi đã xác nhận:** phiên hết hạn (đổi mật khẩu trên máy khác, bị khoá, thành cựu thành viên) không đăng xuất; màn
+  đứng với dữ liệu cũ hoặc trống cho tới khi F5. Rất có thể là một phần của "phải tải lại". Sửa: xử lý chung một lần ở
+  React Query, đưa về đăng nhập rồi trở lại đúng trang.
+- Đo trên staging: mở app từ nền trên điện thoại (kênh live bị ngắt), lần mở đầu sau một lúc không ai dùng, từng màn
+  của ba vai. Cần một tài khoản thử trên staging (em tạo bằng SQL nếu anh cho phép).
+
+## C. Gửi mail: từng bước thật, mỗi bước một màn
+
+Hiện tại: trang đợt gửi dài 1.524 px (hơn 2 màn laptop), 19 nút cùng lúc; ba "bước" trên đầu chỉ là mốc cuộn tới
+trong cùng một trang; mail hiện hai lần cạnh nhau (bản sửa và bản xem trước); thẻ mẫu hiện mã thô có `##` và `{{ }}`.
+
+Đề xuất (theo kiểu Tạo khoản đã làm ở Plan BD): bước nằm trong địa chỉ (`?step=2`) để Back lùi một bước, nút
+Quay lại và Tiếp ở thanh dưới, bước chưa xong thì không nhảy qua được.
+
+1. **Mẫu:** chọn từ thẻ có hình mail thật thu nhỏ, đặt tên đợt.
+2. **Người nhận:** chỉ dán, CSV hoặc Google Sheet; kết quả: bao nhiêu địa chỉ hợp lệ, dòng nào bị bỏ và vì sao, các cột
+   dùng làm biến.
+3. **Nội dung:** tiêu đề và mail sửa ngay trên hình mail (một bản, không lặp), các cột là chip bấm để chèn; khung mail
+   (màu, dòng đầu, chữ ký) gập lại, mở khi cần.
+4. **Xem lại:** mail của từng người nhận ở cỡ máy tính và điện thoại, danh sách điều cần sửa, Gửi thử cho tôi.
+5. **Gửi:** Gửi ngay hoặc Hẹn giờ. Đã gửi thì đợt mở ra màn tiến độ (đã gửi, lỗi, gửi lại người lỗi), không còn bộ soạn.
+
+## D. Tài liệu: viết trước, thông tin và quyền sau
+
+Hiện tại tiêu đề, nhóm, tóm tắt, nội dung, link, ghim, quyền sửa và quyền đọc chung một form; ô soạn chỉ còn khoảng
+250 px trên laptop.
+
+- **Tạo mới hai bước:** (1) Viết: tiêu đề và nội dung chiếm cả màn, soạn bên trái, xem trước bên phải; (2) Thông tin và
+  quyền: nhóm, tóm tắt, link biểu mẫu, ai đọc, ai sửa, ghim; rồi Tạo tài liệu.
+- **Sửa sau này:** mở thẳng phần Viết; Thông tin và quyền là một ngăn riêng (nút ở thanh trên).
+- Thanh công cụ dính khi cuộn, ẩn menu dưới khi soạn trên điện thoại, nháp lưu trên máy để không mất khi lỡ đóng tab.
+
+## Thứ tự
+
+1. Lỗi phiên hết hạn (nhỏ, ảnh hưởng mọi người).
+2. A, phần tiền của thành viên (đông người nhất, đúng hai phàn nàn).
+3. C, Gửi mail từng bước.
+4. D, Tài liệu.
+5. B, đo staging, sửa theo số đo.
+
+Mỗi mục một commit, có e2e cho luồng mới (đếm số bước, không cuộn ngang, axe), ảnh trước và sau để anh so; lên staging
+cho anh và vài thành viên dùng thử trước khi lên production.
+
+## Đã chốt (20/11/2026, anh duyệt cả plan; lấy theo đề xuất)
+
+- Gộp trả theo người ứng: có. Mail: 5 bước. Tài khoản thử staging: dùng `t-member`, `t-other`, `t-admin` có sẵn, khoá lại sau khi đo.
+
+## Câu hỏi lúc đó
+
+1. Gộp trả theo người ứng (A2): một QR và một nút "Đã chuyển" cho nhiều khoản của cùng một người, được không?
+2. Gửi mail 5 bước như trên, hay gộp Xem lại và Gửi thành một bước?
+3. Cho em tạo một tài khoản thử trên staging để đo tốc độ thật không?
+
+# Plan CD: Nhãn Gen theo từng gen đã ở (yêu cầu 19/11/2026: "ai vào từ Gen 5 và vẫn ở lại Gen 6 thì có 2 tag 5 và 6"; ĐÃ DUYỆT 20/11/2026, cùng nhánh `feat/ux-ce-cd`)
+
+## Hiện trạng
+
+- Mỗi thành viên chỉ có **một** gen: gen lúc vào (`members.gen_id`). Ai vào Gen 5 rồi ở lại Gen 6 vẫn chỉ mang nhãn
+  "Gen 5"; lọc "Gen 6" không ra họ. Không bảng nào ghi một người đã ở những gen nào.
+- Gen đầu tiên mặc định tên "Gen hiện tại", nên mọi người mang nhãn "Gen hiện tại" và Cài đặt → Thành viên ghi
+  "7 người, Gen hiện tại là gen hiện tại" (thấy trên bản local hôm nay).
+- Nhãn gen hiện ở: Cài đặt → Thành viên (bảng, danh sách điện thoại, lọc "Mọi gen"), hồ sơ, Cài đặt tài khoản →
+  Hồ sơ, Gen & bàn giao (đổi gen), báo cáo sự kiện, người đã đọc thông báo, bảng Thống kê, các file CSV xuất ra.
+
+## Thiết kế
+
+- **Bảng `member_gens (member_id, gen_id)`** (migration 0045, chỉ thêm bảng): mỗi dòng là "người này đã ở gen này".
+  Xoá thành viên thì dòng của họ xoá theo (CASCADE), và màn Xoá hẳn liệt kê nó trước như các bảng khác.
+- **Ai được thêm dòng, lúc nào:**
+  - Vào CLB (thêm tay, CSV, người mới trong bước đổi gen): dòng của gen hiện tại.
+  - **Đổi gen:** mọi người **ở lại** được thêm dòng gen mới, trong cùng `db.batch` của bước đổi gen. Người rời
+    giữ đến gen cũ.
+  - Cựu thành viên quay lại: thêm dòng gen hiện tại (đã có thì thôi). Nếu ai đó ở Gen 4, nghỉ, rồi quay lại Gen 6
+    thì nhãn là 4 và 6, không có 5: một bảng ghi được, còn khoảng "từ gen vào tới gen rời" thì không.
+  - Rời CLB: không đổi gì, họ giữ các gen đã ở.
+- **Điền dữ liệu cũ** (trong migration): mỗi người nhận mọi gen từ gen lúc vào tới gen cuối họ còn ở. Người còn
+  hoạt động thì tới gen hiện tại. Người đã rời thì tới gen cuối cùng được tạo **trước** lúc họ rời
+  (`generations.created_at < left_at`). Người rời trong bước đổi gen có `left_at` trùng giây gen mới được tạo, nên
+  dừng ở gen cũ. Test trên SQLite thật với đủ các trường hợp.
+- **Hiển thị:** chữ "Gen" một lần, rồi mỗi gen một nhãn nhỏ theo thứ tự: `Gen [5] [6]`. Gen hiện tại màu brand,
+  gen cũ màu xám. Tên gen có số ("Gen 5", "Khoá 5", "K5") thì nhãn chỉ ghi số; tên không có số ("Gen hiện tại")
+  thì ghi nguyên tên. Trình đọc màn hình nghe "Gen 5, Gen 6". Hàm thuần `genChips` có unit test. Dùng chung một
+  component `GenChips` ở mọi chỗ kể trên. File CSV ghi `Gen 5, Gen 6` trong một ô.
+- **Lọc "Mọi gen"** đổi nghĩa thành "đã ở gen X": chọn Gen 6 thì ra cả người vào từ Gen 5 mà còn ở Gen 6.
+- **Gen & bàn giao:** mỗi gen ghi "N người, M người mới" thay vì chỉ đếm người vào gen đó.
+- **Dữ liệu gửi xuống:** `Member.genIds` (theo thứ tự) và `AppData.generations` (id, tên, có phải gen hiện tại),
+  để không lặp lại tên gen trên từng thành viên. `genId` và `genName` (gen lúc vào) giữ nguyên cho chỗ đang đọc.
+- Bỏ câu "Gen hiện tại là gen hiện tại": dòng đó ghi "7 người, đang ở {tên gen}" khi tên khác "Gen hiện tại".
+
+## Không làm
+
+- Không đổi quyền: gen vẫn chỉ để nhóm và lọc, không cấp hay giới hạn gì (như Ban).
+- Không có gì công khai: trang công khai không đọc `member_gens`.
+
+## Kiểm thử
+
+- API (SQLite thật): điền dữ liệu cũ (còn ở, rời giữa gen, rời lúc đổi gen, chỉ một gen), đổi gen thêm dòng cho
+  người ở lại và không thêm cho người rời, quay lại không lặp dòng, xoá hẳn xoá theo.
+- Frontend: `genChips` (tên có số, không có số, nhiều gen, gen hiện tại), lọc theo gen.
+- e2e: đổi gen rồi thấy `Gen [1] [2]` ở người ở lại và chỉ `[1]` ở người rời, lọc Gen 2. Quét axe và tràn ngang
+  ở 390 và 1280 px, sáng và tối.
+
+## Đã chốt (20/11/2026, theo đề xuất)
+
+- Nhãn chỉ ghi số. Quản trị viên sửa tay được gen của một người. Cùng nhánh với Plan CE, từ `staging` sau khi PR #17 đã merge.
+
+## Câu hỏi lúc đó
+
+1. Nhãn chỉ ghi số (`Gen [5] [6]`) hay ghi đủ tên (`[Gen 5] [Gen 6]`)? Em đề xuất chỉ ghi số cho gọn.
+2. Quản trị viên có cần **sửa tay** danh sách gen của một người (ví dụ dữ liệu cũ nhập từ Sheet sai) không? Nếu có,
+   em thêm ô chọn gen vào hộp "Sửa tên và email". Em đề xuất có, vì dữ liệu cũ chỉ đoán được từ ngày rời.
+3. Làm trên nhánh mới từ `staging` sau khi PR #17 được merge, hay chồng lên PR #17 luôn?
 
 # Plan CC: Refactor các module chưa hoàn thiện theo modern-web-guidance (yêu cầu 19/11/2026 qua /goal "lên plan và hoàn thiện đi", sau khi rà Plan CB còn thiếu gì; anh giao làm liền một mạch; nhánh `refactor/modules-cc` từ `staging`; ĐÃ LÀM 19/11/2026, chờ anh duyệt PR)
 

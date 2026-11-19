@@ -1,9 +1,11 @@
-import type { Me, Permission } from '@hbac/contract';
+import { ERROR_MESSAGES, type Me, type Permission } from '@hbac/contract';
 import {
-  createContext, useCallback, useContext, useMemo, useState, type ReactNode,
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react';
 import { clearCachedAppData } from '../lib/app-data-cache';
+import { onSessionLost } from '../lib/session-lost';
 import { forgetTasks } from '../lib/task-store';
+import { useToast } from './toast';
 
 const STORAGE_KEY = 'hbac-auth';
 
@@ -92,6 +94,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     forgetTasks();
     persist(null);
   }, []);
+
+  // A request found the session gone (expired, password changed elsewhere, locked): say why once and sign out;
+  // RequireAuth then sends the member to /login carrying the page they were on (Plan CE 1).
+  const toast = useToast();
+  const signedIn = useRef(Boolean(auth));
+  signedIn.current = Boolean(auth);
+  useEffect(
+    () =>
+      onSessionLost((code) => {
+        if (!signedIn.current) return;
+        toast.error(ERROR_MESSAGES[code]);
+        logout();
+      }),
+    [logout, toast],
+  );
 
   const setMember = useCallback((member: Me) => {
     setAuth((prev) => {

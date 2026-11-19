@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router-dom';
 import { HttpTransport, installApi, type Transport } from './api';
@@ -9,6 +9,7 @@ import { ToastProvider } from './contexts/toast';
 // Plan AE 2.3: the font ships with the site (one variable file per script) instead of from Google.
 import './fonts.css';
 import './index.css';
+import { reportSessionLost } from './lib/session-lost';
 import { router } from './routes/router';
 import { seedPublicBoot } from './services/public-queries';
 
@@ -39,6 +40,10 @@ window.addEventListener('load', () => {
 });
 
 const queryClient = new QueryClient({
+  // Any read or write that finds the session gone signs the member out once (Plan CE 1), instead of leaving
+  // the screen on old data until F5. Only screens using useAuthGuard used to.
+  queryCache: new QueryCache({ onError: (e) => void reportSessionLost(e) }),
+  mutationCache: new MutationCache({ onError: (e) => void reportSessionLost(e) }),
   defaultOptions: {
     queries: {
       // The app is a dashboard people leave open; refetching on every window
