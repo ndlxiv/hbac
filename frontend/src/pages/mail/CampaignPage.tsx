@@ -1,4 +1,5 @@
 import { friendlyError, templateVariables, type CampaignDetail, type CampaignSummary, type MailFormat, type MailStyle } from '@hbac/contract';
+import { Modal } from '../../components/ui/Modal';
 import {
   ArrowLeft, CalendarClock, CalendarX, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Loader2, Pause, Play,
   Pencil, RotateCcw, Send, Trash2, type LucideIcon } from 'lucide-react';
@@ -20,7 +21,6 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCampaign, useCampaignAction, useCampaignPreview, useSaveCampaign, useSaveMailTemplate } from '../../services/mail-queries';
 import { TONE_CLASS } from './MailPage';
 import { campaignBadge, defaultSchedule, isScheduled, leftToSend, retriedMessage, scheduleLabel, sendEstimate } from './campaign-list';
-import { useModal } from '../../hooks/use-modal';
 import { Spinner } from '../../components/ui/Spinner';
 
 
@@ -104,16 +104,14 @@ function Preview({ id, recipientId, onPick }: { id: number; recipientId: number 
 
 /** Choosing when a campaign goes out (Plan CA): a day and a time, in Vietnam time whatever the browser's zone. */
 function ScheduleDialog({ total, busy, error, onClose, onSubmit }: { total: number; busy: boolean; error: string; onClose: () => void; onSubmit: (at: string) => void }) {
-  const dialogRef = useModal<HTMLFormElement>(onClose);
   const [{ day: startDay, time: startTime }] = useState(() => defaultSchedule(Date.now()));
   const [day, setDay] = useState(startDay);
   const [time, setTime] = useState(startTime);
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={onClose} />
-      <form ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="schedule-title" data-testid="schedule-dialog"
+    <Modal open onClose={onClose} labelledBy="schedule-title" className="max-w-md max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
+      <form data-testid="schedule-dialog"
         onSubmit={(e) => { e.preventDefault(); onSubmit(`${day}T${time}`); }}
-        className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl dark:bg-navy-800">
+        className="space-y-4 p-5">
         <h2 id="schedule-title" className="text-base font-bold text-slate-800 dark:text-slate-100">Hẹn giờ gửi</h2>
         <p className="text-sm text-slate-600 dark:text-slate-300">
           {total} người sẽ nhận mail vào giờ đã chọn (giờ Việt Nam), trễ nhiều nhất khoảng 5 phút. Trong lúc chờ, muốn sửa nội dung hay danh sách thì huỷ hẹn trước.
@@ -136,7 +134,7 @@ function ScheduleDialog({ total, busy, error, onClose, onSubmit }: { total: numb
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }
 

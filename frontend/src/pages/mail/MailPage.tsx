@@ -1,4 +1,5 @@
 import { friendlyError, starterMailHtml, type CampaignStatus, type CampaignSummary, type MailFormat } from '@hbac/contract';
+import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../contexts/auth';
 import { Check, CircleAlert, Copy, ExternalLink, FilePlus2, Info, LayoutTemplate, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -21,7 +22,6 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCampaignAction, useCampaigns, useCreateCampaign, useMailBudget, useMailForms, useMailTemplates } from '../../services/mail-queries';
 import { Spinner } from '../../components/ui/Spinner';
-import { useModal } from '../../hooks/use-modal';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { PageBar } from '../../components/ui/PageBar';
 import { usePaged } from '../../hooks/use-paged';
@@ -44,7 +44,6 @@ export const TONE_CLASS: Record<CampaignTone, string> = {
 
 /** A new campaign from one of the club's templates (Plan AM, kept in Mẫu mail), or blank: each a card showing what it says (Plan AW). */
 function NewCampaign({ onClose }: { onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const navigate = useNavigate();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -76,11 +75,10 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
   ];
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4" ref={dialogRef} role="dialog" aria-modal="true" aria-label="Tạo đợt gửi">
-      <div className="overlay-in absolute inset-0 bg-navy-950/50" onClick={onClose} />
+    <Modal open onClose={onClose} label="Tạo đợt gửi" className="max-w-3xl max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
       <form
         onSubmit={(e) => { e.preventDefault(); void submit(); }}
-        className="modal-in relative flex max-h-[92dvh] w-full max-w-3xl flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl"
+        className="flex max-h-[92dvh] flex-col"
       >
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">Tạo đợt gửi</h3>
@@ -120,7 +118,7 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
           </button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }
 

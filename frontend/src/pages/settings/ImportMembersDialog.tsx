@@ -1,4 +1,5 @@
 import { friendlyError, type ImportMembersResult, type Member } from '@hbac/contract';
+import { Modal } from '../../components/ui/Modal';
 import { Download, FileUp, Loader2, UserPlus } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import * as ui from '../../components/ui/styles';
@@ -7,7 +8,6 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { downloadCsv } from '../../lib/csv';
 import { useMemberAdmin } from '../../services/queries';
 import { CSV_HEADERS, CSV_TEMPLATE_ROWS, parseMemberCsv, type CsvResult } from './member-csv';
-import { useModal } from '../../hooks/use-modal';
 
 /**
  * Adding a list of new members from a CSV file (Plan AG): two columns, "Họ và
@@ -21,7 +21,6 @@ export function ImportMembersDialog({ members, onClose, onAdded }: {
   onClose: () => void;
   onAdded: (result: ImportMembersResult) => void;
 }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const admin = useMemberAdmin();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -62,12 +61,9 @@ export function ImportMembersDialog({ members, onClose, onAdded }: {
   const problems = parsed?.ok ? parsed.problems : [];
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={busy ? undefined : onClose} />
+    <Modal open onClose={onClose} label="Nhập thành viên từ file CSV" closedBy={busy ? 'none' : 'any'} className="max-w-lg max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
       <div
-        ref={dialogRef} role="dialog" aria-modal="true"
-        aria-label="Nhập thành viên từ file CSV"
-        className="modal-in relative flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl"
+        className="flex max-h-[90dvh] flex-col"
         data-testid="import-dialog"
       >
         <div className="space-y-2 border-b border-slate-100 p-5 dark:border-navy-700">
@@ -151,6 +147,6 @@ export function ImportMembersDialog({ members, onClose, onAdded }: {
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

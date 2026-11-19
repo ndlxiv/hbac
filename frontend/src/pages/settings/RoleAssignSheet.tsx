@@ -1,4 +1,5 @@
 import { friendlyError, type Member } from '@hbac/contract';
+import { Modal } from '../../components/ui/Modal';
 import { Loader2, ShieldCheck, Tag } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../../contexts/auth';
@@ -6,7 +7,6 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useRoles, useSetMemberRoles } from '../../services/queries';
 import { grantBlockedReason } from './role-grant';
-import { useModal } from '../../hooks/use-modal';
 
 /**
  * Pick the roles one member holds.
@@ -16,7 +16,6 @@ import { useModal } from '../../hooks/use-modal';
  * as firmly as granting it.
  */
 export function RoleAssignSheet({ member, onClose }: { member: Member; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const { member: me } = useAuth();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -45,12 +44,9 @@ export function RoleAssignSheet({ member, onClose }: { member: Member; onClose: 
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
+    <Modal open onClose={onClose} label={`Vai trò của ${member.fullName}`} className="max-w-md max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
       <div
-        ref={dialogRef} role="dialog" aria-modal="true"
-        aria-label={`Vai trò của ${member.fullName}`}
-        className="modal-in relative flex max-h-[85vh] w-full max-w-md flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl"
+        className="flex max-h-[85vh] flex-col"
       >
         <div className="border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           <p className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
@@ -111,6 +107,6 @@ export function RoleAssignSheet({ member, onClose }: { member: Member; onClose: 
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
