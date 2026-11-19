@@ -1,7 +1,8 @@
-import { IMPORT_MAX_ROWS, isEmail, type Bank, type ImportMembersResult, type Me, type Member, type NewMemberInput } from '@hbac/contract';
+import { IMPORT_MAX_ROWS, isEmail, type Bank, type GenRef, type ImportMembersResult, type Me, type Member, type NewMemberInput } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import { getMemberById, listMembers, toMember } from '../db/members';
+import { joinGensStatement, setMemberGensStatements } from '../db/member-gens';
 import { otherActiveAdministrators } from '../db/roles';
 import { listTeams } from '../db/teams';
 import type { Env } from '../env';
@@ -48,11 +49,12 @@ export async function addMember(env: Env, actor: Member, info: NewMemberInput): 
     // No roles on creation: granting one is a separate, escalation-checked
     // step (setMemberRoles), so adding a person can never also empower them.
     // Joins the current gen, the same as someone added through a gen change.
-    result = await env.DB.prepare(
-      "INSERT INTO members (full_name, email, gen_id) VALUES (?, ?, (SELECT id FROM generations WHERE status = 'current'))",
-    )
-      .bind(fullName, email)
-      .run();
+    const [inserted] = await env.DB.batch([
+      env.DB.prepare("INSERT INTO members (full_name, email, gen_id) VALUES (?, ?, (SELECT id FROM generations WHERE status = 'current'))").bind(fullName, email),
+      // And the gen they join (Plan CD).
+      joinGensStatement(env.DB),
+    ]);
+    result = inserted!;
   } catch (e) {
     // The UNIQUE index is the real guard, so a duplicate surfaces here rather
     // than in a pre-check that could race another insert.
@@ -104,23 +106,29 @@ export async function updateMemberInfo(
   memberId: string,
   fullName: string,
   email: string,
+  genIds?: unknown,
 ): Promise<{ success: true }> {
   await assertMayManageMember(env, actor, Number(memberId));
   const name = String(fullName ?? '').trim();
   const mail = String(email ?? '').trim();
   if (!name) throw badRequest('Thiếu họ tên.');
   if (!isEmail(mail)) throw badRequest('Email không hợp lệ.');
+  // The gens they were in, corrected by hand (Plan CD): what was there before the table could only be guessed.
+  // Absent: left as it is. Only gens that exist are kept.
+  const gens = genIds === undefined || genIds === null ? null : Array.isArray(genIds) ? [...new Set(genIds.map(Number).filter((n) => Number.isInteger(n) && n > 0))] : null;
+  if (genIds !== undefined && genIds !== null && gens === null) throw badRequest('Danh sách gen không hợp lệ.');
 
   try {
-    await env.DB.prepare('UPDATE members SET full_name = ?, email = ? WHERE id = ?')
-      .bind(name, mail, Number(memberId))
-      .run();
+    await env.DB.batch([
+      env.DB.prepare('UPDATE members SET full_name = ?, email = ? WHERE id = ?').bind(name, mail, Number(memberId)),
+      ...(gens ? setMemberGensStatements(env.DB, Number(memberId), gens) : []),
+    ]);
   } catch (e) {
     if (String(e).includes('UNIQUE')) throw badRequest('Email đã được dùng bởi thành viên khác.');
     throw e;
   }
 
-  await logEvent(env.DB, 'INFO', 'UPDATE_MEMBER', `${memberId}: ${name} <${mail}>`, actor.fullName);
+  await logEvent(env.DB, 'INFO', 'UPDATE_MEMBER', `${memberId}: ${name} <${mail}>${gens ? `, gen ${gens.join(', ') || 'không có'}` : ''}`, actor.fullName);
   return { success: true };
 }
 
@@ -180,6 +188,8 @@ export async function addMembers(env: Env, actor: Member, rows: unknown): Promis
         ).bind(...part.flatMap((m) => [m.fullName, m.email])),
       );
     }
+    // And the gen they join (Plan CD), in the same batch.
+    statements.push(joinGensStatement(env.DB));
     try {
       await env.DB.batch(statements);
     } catch (e) {
@@ -212,14 +222,17 @@ export async function addMembers(env: Env, actor: Member, rows: unknown): Promis
  */
 export async function getAppData(env: Env, caller: Pick<Me, 'memberId' | 'permissions'>) {
   const { getSettings } = await import('../db/config');
-  const [members, banks, settings, teams] = await Promise.all([
+  const [members, banks, settings, teams, gens] = await Promise.all([
     listMembers(env.DB),
     listBanks(env.DB),
     getSettings(env.DB),
     listTeams(env.DB),
+    // What members' gen labels name (Plan CD): every gen, oldest first.
+    env.DB.prepare('SELECT id, name, status FROM generations ORDER BY id').all<{ id: number; name: string; status: string }>(),
   ]);
   const emails = seesEmails(caller);
-  return { members: members.map((m) => forCaller(m, caller.memberId, emails)), banks, settings, teams };
+  const generations: GenRef[] = gens.results.map((g) => ({ id: String(g.id), name: g.name, current: g.status === 'current' }));
+  return { members: members.map((m) => forCaller(m, caller.memberId, emails)), banks, settings, teams, generations };
 }
 
 /** Who sees other members' emails: those who add, edit and invite members, and run the gen change. */

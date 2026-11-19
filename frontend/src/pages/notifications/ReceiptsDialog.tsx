@@ -2,7 +2,8 @@ import type { Announcement } from '@hbac/contract';
 import { CheckCircle2, Circle, Loader2, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { fold } from '../members/directory-filter';
-import { useAnnouncementReceipts } from '../../services/queries';
+import { useAnnouncementReceipts, useGenChipsOf } from '../../services/queries';
+import { GenChips } from '../../components/ui/MemberBadges';
 import * as ui from '../../components/ui/styles';
 import { useModal } from '../../hooks/use-modal';
 
@@ -23,6 +24,7 @@ function vnStamp(iso: string): string {
 export function ReceiptsDialog({ announcement, onClose }: { announcement: Announcement; onClose: () => void }) {
   const dialogRef = useModal<HTMLDivElement>(onClose);
   const { data, isPending } = useAnnouncementReceipts(announcement.id);
+  const genLabels = useGenChipsOf();
   const [tab, setTab] = useState<Tab>('read');
   const [q, setQ] = useState('');
 
@@ -101,11 +103,7 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
                   <Circle size={18} className="shrink-0 text-slate-300 dark:text-navy-600" />
                 )}
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{r.fullName}</span>
-                {r.genName && (
-                  <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
-                    {r.genName}
-                  </span>
-                )}
+                <GenChips chips={genLabels.ofMember(r.memberId)} />
                 {r.readAt && <span className="shrink-0 text-xs tabular-nums text-slate-500 dark:text-slate-400">{vnStamp(r.readAt)}</span>}
               </li>
             ))}

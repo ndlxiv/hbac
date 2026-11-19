@@ -1,5 +1,6 @@
 import type { Member } from '@hbac/contract';
 import { fold } from '../members/directory-filter';
+import { wasInGen } from '../../lib/gen-chips';
 
 /**
  * The members table in Cài đặt (Plan AG): what is shown and in what order.
@@ -43,12 +44,15 @@ function byName(a: Member, b: Member): number {
   return given(a.fullName).localeCompare(given(b.fullName), 'vi') || a.fullName.localeCompare(b.fullName, 'vi');
 }
 
+const firstGen = (m: Member) => Number(m.genIds?.[0] ?? Number.MAX_SAFE_INTEGER);
+
 const STATE_ORDER: Record<MemberState, number> = { active: 0, alumni: 1, locked: 2 };
 
 const COMPARE: Record<SortKey, (a: Member, b: Member) => number> = {
   name: byName,
   newest: (a, b) => Number(b.memberId) - Number(a.memberId),
-  gen: (a, b) => (a.genName ?? '').localeCompare(b.genName ?? '', 'vi', { numeric: true }),
+  // By the gen they joined in, then how many gens they have been in (Plan CD).
+  gen: (a, b) => firstGen(a) - firstGen(b) || (a.genIds?.length ?? 0) - (b.genIds?.length ?? 0),
   status: (a, b) => STATE_ORDER[stateOf(a)] - STATE_ORDER[stateOf(b)],
   // Administrators first, then by the first role's name; no role last.
   roles: (a, b) => {
@@ -63,7 +67,8 @@ export function filterMembers(members: readonly Member[], query: TableQuery): Me
     if (query.state !== 'all' && stateOf(m) !== query.state) return false;
     if (query.role === 'none' && m.roles.length > 0) return false;
     if (query.role !== 'all' && query.role !== 'none' && !m.roles.some((r) => String(r.id) === query.role)) return false;
-    if (query.gen !== 'all' && (m.genName ?? '') !== query.gen) return false;
+    // Was in that gen, not only joined in it (Plan CD): joined in 5 and stayed counts for 6.
+    if (query.gen !== 'all' && !wasInGen(m.genIds ?? [], query.gen)) return false;
     if (query.team === 'none' && m.teamId !== null) return false;
     if (query.team !== 'all' && query.team !== 'none' && String(m.teamId) !== query.team) return false;
     return !needle || fold(m.fullName).includes(needle) || m.email.toLowerCase().includes(needle);

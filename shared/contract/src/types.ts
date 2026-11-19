@@ -41,6 +41,8 @@ export interface Member {
   status: MemberStatus;
   /** The gen this member joined in. */
   genName: string | null;
+  /** Every gen they have been in, oldest first (Plan CD): ids of `AppData.generations`. Joined in 5 and stayed: [5, 6]. */
+  genIds: string[];
   /**
    * Bank details complete enough to be paid by QR (bankComplete). Sent for
    * everyone, unlike the details themselves, so the create-bill screen offers
@@ -192,6 +194,15 @@ export interface AppData {
   teams: Team[];
   settings: Settings;
   banks: Bank[];
+  /** Every gen, oldest first (Plan CD): what `Member.genIds` point at, so a gen's name is not repeated per member. */
+  generations?: GenRef[];
+}
+
+/** A gen as a label needs it (Plan CD). */
+export interface GenRef {
+  id: string;
+  name: string;
+  current: boolean;
 }
 
 export interface Session {

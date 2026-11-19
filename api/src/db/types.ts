@@ -15,6 +15,8 @@ export interface MemberRow {
   gen_id: number | null;
   /** Joined from generations where the query selects it. */
   gen_name?: string | null;
+  /** Every gen they have been in, oldest first, comma-separated (Plan CD), where the query selects it. */
+  gen_ids?: string | null;
   left_at?: string | null;
   left_reason?: string;
   password_hash: string | null;

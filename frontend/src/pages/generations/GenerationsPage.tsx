@@ -45,7 +45,7 @@ export function GenerationsPage() {
             <p className="text-xs font-semibold text-brand-200">Gen hiện tại</p>
             <p className="text-[28px] font-extrabold leading-9" data-testid="current-gen">{current.name}</p>
             <p className="text-sm text-slate-300">
-              {current.term ? `${current.term}, ` : ''}từ {dayVN(current.startedAt)}, {current.memberCount} người gia nhập
+              {current.term ? `${current.term}, ` : ''}từ {dayVN(current.startedAt)}, {current.inCount} người, {current.memberCount} người mới
             </p>
           </div>
           <Link
@@ -91,7 +91,7 @@ export function GenerationsPage() {
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     {g.term ? `${g.term}, ` : ''}từ {dayVN(g.startedAt)}
-                    {g.endedAt ? ` đến ${dayVN(g.endedAt)}` : ' đến nay'}, {g.memberCount} người gia nhập
+                    {g.endedAt ? ` đến ${dayVN(g.endedAt)}` : ' đến nay'}, {g.inCount} người, {g.memberCount} người mới
                   </p>
                 </div>
                 <button

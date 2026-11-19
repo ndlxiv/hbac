@@ -38,6 +38,7 @@ const REMOVED: Array<[string, string]> = [
   ['vai trò', 'SELECT COUNT(*) FROM member_roles WHERE member_id = ?1'],
   ['lịch sử vai trò', 'SELECT COUNT(*) FROM role_history WHERE member_id = ?1'],
   ['lịch sử ban', 'SELECT COUNT(*) FROM team_members WHERE member_id = ?1'],
+  ['gen đã ở', 'SELECT COUNT(*) FROM member_gens WHERE member_id = ?1'],
   ['chỗ trong dự án và công việc được giao', 'SELECT (SELECT COUNT(*) FROM project_members WHERE member_id = ?1) + (SELECT COUNT(*) FROM task_assignees WHERE member_id = ?1)'],
   ['bản nháp', 'SELECT (SELECT COUNT(*) FROM bill_drafts WHERE member_id = ?1) + (SELECT COUNT(*) FROM post_drafts WHERE member_id = ?1)'],
 ];

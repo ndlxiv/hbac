@@ -5,7 +5,8 @@ import { Link } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
 import { dateStamp, downloadCsv } from '../../lib/csv';
 import { Avatar } from '../../components/ui/Avatar';
-import { useActivityOverview, useAppData, useAvatarOf, useClubActivity, useTeamActivity } from '../../services/queries';
+import { useActivityOverview, useAppData, useAvatarOf, useClubActivity, useGenChipsOf, useTeamActivity } from '../../services/queries';
+import { gensText } from '../../lib/gen-chips';
 import { dayVN } from '../../lib/format';
 import { clubSummary, compareLine, onTimeRate, pct, rateTone, sortRows, vnd, type SortKey } from './activity-format';
 import { StatCard } from '../../components/ui/StatCard';
@@ -48,6 +49,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
   const teamList = useAppData().data?.teams;
   const teamName = useMemo(() => new Map((teamList ?? []).map((t) => [t.id, t.name])), [teamList]);
   const avatarOf = useAvatarOf();
+  const genLabels = useGenChipsOf();
   // The figures count the Ban chosen; the search only narrows the table under them.
   const inBan = useMemo(
     () => (data ?? []).filter((r) => team === 'all' || (team === 'none' ? r.teamId === null : String(r.teamId) === team)),
@@ -76,7 +78,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
     downloadCsv(`hoat-dong-${period}-${dateStamp()}.csv`, [
       ['Thành viên', 'Gen', 'Ban', 'Có mặt', 'Được mời', 'Muộn', 'Vắng', 'Tỉ lệ có mặt', 'Họp có mặt', 'Họp được mời', 'Việc được giao', 'Việc xong', 'Đúng hạn', 'Có hạn', 'Quá hạn', 'Đã góp (đ)', 'Chưa thanh toán (đ)'],
       ...rows.map((r) => [
-        r.fullName, r.genName ?? '', r.teamId ? (teamName.get(r.teamId) ?? '') : '', r.attendance.present + r.attendance.late, r.attendance.invited, r.attendance.late, r.attendance.absent,
+        r.fullName, gensText(genLabels.ofMember(r.memberId)) || (r.genName ?? ''), r.teamId ? (teamName.get(r.teamId) ?? '') : '', r.attendance.present + r.attendance.late, r.attendance.invited, r.attendance.late, r.attendance.absent,
         pct(r.attendance.rate), r.meetings.present + r.meetings.late, r.meetings.invited, r.tasks.assigned, r.tasks.done,
         r.tasks.doneOnTime, r.tasks.doneWithDue, r.tasks.overdue, r.sharePaid, r.owesNow,
       ]),

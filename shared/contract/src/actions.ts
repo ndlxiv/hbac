@@ -104,7 +104,7 @@ export const ACTIONS = {
   setMemberRoles:       { method: 'PATCH',  path: '/members/:memberId/roles',  args: ['memberId', 'roleIds'],       auth: 'members.manage' },
   addMember:            { method: 'POST',   path: '/members',                  args: ['info'],                      auth: 'members.manage' },
   setMemberActive:      { method: 'PATCH',  path: '/members/:memberId/active', args: ['memberId', 'active'],        auth: 'members.manage' },
-  updateMemberInfo:     { method: 'PATCH',  path: '/members/:memberId',        args: ['memberId', 'fullName', 'email'], auth: 'members.manage' },
+  updateMemberInfo:     { method: 'PATCH',  path: '/members/:memberId',        args: ['memberId', 'fullName', 'email', 'genIds'], auth: 'members.manage' },
   checkMemberDeletion:  { method: 'GET',    path: '/members/:memberId/deletion', args: ['memberId'],               auth: 'members.delete' },
   deleteMember:         { method: 'DELETE', path: '/members/:memberId',        args: ['memberId', 'confirmEmail'],    auth: 'members.delete' },
   // A link that sets a new password, 15 minutes, at most 15 people a call (the Worker's subrequest limit).
@@ -460,7 +460,8 @@ export interface ApiSignatures {
   deleteRole: [[roleId: number], Ok];
   addMember: [[info: NewMemberInput], Member];
   setMemberActive: [[memberId: string, active: boolean], Ok];
-  updateMemberInfo: [[memberId: string, fullName: string, email: string], Ok];
+  /** genIds (Plan CD): every gen they were in, corrected by hand; absent leaves them as they are. */
+  updateMemberInfo: [[memberId: string, fullName: string, email: string, genIds?: string[]], Ok];
   checkMemberDeletion: [[memberId: string], MemberDeletion];
   deleteMember: [[memberId: string, confirmEmail: string], Ok];
   sendPasswordResetLinks: [[memberIds: string[]], PasswordResetRound];

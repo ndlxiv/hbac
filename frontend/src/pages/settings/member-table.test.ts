@@ -6,13 +6,13 @@ const admin = { id: 1, name: 'Quản trị viên', isSystem: true };
 const treasurer = { id: 2, name: 'Thủ quỹ', isSystem: false };
 const m = (memberId: string, fullName: string, extra: Partial<Member> = {}): Member => ({
   memberId, fullName, email: `${memberId}@x.vn`, bankCode: '', bankNumber: '', bankOwner: '', roles: [],
-  active: true, status: 'active', genName: 'Gen 5', bankReady: false, avatarUrl: null, teamId: null, ...extra,
+  active: true, status: 'active', genName: 'Gen 5', genIds: ['5'], bankReady: false, avatarUrl: null, teamId: null, ...extra,
 });
 
 const all = [
   m('1', 'Nguyễn Văn An', { roles: [admin], teamId: 1 }),
-  m('2', 'Lê Minh Cường', { roles: [treasurer], genName: 'Gen 4', teamId: 2 }),
-  m('3', 'Trần Thị Bình', { status: 'alumni', genName: 'Gen 10' }),
+  m('2', 'Lê Minh Cường', { roles: [treasurer], genName: 'Gen 4', genIds: ['4', '5'], teamId: 2 }),
+  m('3', 'Trần Thị Bình', { status: 'alumni', genName: 'Gen 10', genIds: ['10'] }),
   m('4', 'Phạm Thu Dung', { active: false }),
 ];
 const names = (list: Member[]) => list.map((x) => x.fullName.split(' ').pop());
@@ -36,7 +36,9 @@ describe('tableRows', () => {
     expect(names(tableRows(all, { ...DEFAULT_QUERY, state: 'alumni' }))).toEqual(['Bình']);
     expect(names(tableRows(all, { ...DEFAULT_QUERY, role: '2' }))).toEqual(['Cường']);
     expect(names(tableRows(all, { ...DEFAULT_QUERY, role: 'none' }))).toEqual(['Bình', 'Dung']);
-    expect(names(tableRows(all, { ...DEFAULT_QUERY, gen: 'Gen 4' }))).toEqual(['Cường']);
+    expect(names(tableRows(all, { ...DEFAULT_QUERY, gen: '4' }))).toEqual(['Cường']);
+    // Plan CD: Gen 5 is everyone who was in it, Cường joined in 4 and stayed.
+    expect(names(tableRows(all, { ...DEFAULT_QUERY, gen: '5' }))).toEqual(['An', 'Cường', 'Dung']);
   });
 
   it('filters by Ban, and by no Ban', () => {

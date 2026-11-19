@@ -6,6 +6,7 @@ import { Modal } from '../../components/ui/Modal';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useGenChipsOf } from '../../services/queries';
 
 /**
  * A field that says what is wrong only once the person is done with it (Plan CC, modern-web-guidance
@@ -145,11 +146,15 @@ export function EditMemberDialog({ member, onClose, onSaved }: { member: Member;
   const handleAuthError = useAuthGuard();
   const [fullName, setFullName] = useState(member.fullName);
   const [email, setEmail] = useState(member.email ?? '');
+  // The gens they were in (Plan CD), corrected by hand: what was there before could only be guessed.
+  const gens = useGenChipsOf().gens;
+  const [genIds, setGenIds] = useState<string[]>(member.genIds ?? []);
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState('');
   const fields = useTouched<'name' | 'email'>();
   const form = useRef<HTMLFormElement>(null);
-  const changed = fullName.trim() !== member.fullName || email.trim() !== (member.email ?? '');
+  const gensChanged = [...genIds].sort().join(',') !== [...(member.genIds ?? [])].sort().join(',');
+  const changed = fullName.trim() !== member.fullName || email.trim() !== (member.email ?? '') || gensChanged;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -162,7 +167,7 @@ export function EditMemberDialog({ member, onClose, onSaved }: { member: Member;
     }
     setBusy(true);
     try {
-      await getApi().updateMemberInfo(member.memberId, fullName.trim(), email.trim());
+      await getApi().updateMemberInfo(member.memberId, fullName.trim(), email.trim(), gensChanged ? genIds : undefined);
       toast.success('Đã cập nhật');
       onSaved();
       onClose();
@@ -185,6 +190,19 @@ export function EditMemberDialog({ member, onClose, onSaved }: { member: Member;
         </div>
         <Field label="Họ tên" value={fullName} onChange={setFullName} message={NAME_MESSAGE} autoFocus touched={fields.touched('name')} onTouch={() => fields.touch('name')} />
         <Field label="Email" type="email" value={email} onChange={setEmail} message={EMAIL_MESSAGE} touched={fields.touched('email')} onTouch={() => fields.touch('email')} />
+        {gens.length > 0 && (
+          <fieldset data-testid="member-edit-gens">
+            <legend className={ui.label}>Đã ở các gen</legend>
+            <div className="flex flex-wrap gap-2">
+              {gens.map((g) => (
+                <label key={g.id} className={`flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm ${genIds.includes(g.id) ? 'border-brand-300 bg-brand-50 text-brand-800 dark:border-brand-500/40 dark:bg-brand-500/10 dark:text-brand-200' : 'border-slate-200 text-slate-700 dark:border-navy-700 dark:text-slate-200'}`}>
+                  <input type="checkbox" checked={genIds.includes(g.id)} onChange={() => setGenIds((ids) => (ids.includes(g.id) ? ids.filter((x) => x !== g.id) : [...ids, g.id]))} />
+                  {g.name}{g.current ? ' (hiện tại)' : ''}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
         {refused && <p role="alert" className="text-sm font-medium text-rose-700 dark:text-rose-300">{refused}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className={ui.button.secondary}>Huỷ</button>
