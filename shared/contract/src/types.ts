@@ -510,6 +510,20 @@ export interface PasswordResetRound {
   quotaHit: boolean;
 }
 
+/**
+ * Whether a member can be deleted for good (19/11/2026): what keeps their name (each stops it), what goes with them,
+ * and a refusal that is not about records (oneself, the last administrator).
+ */
+export interface MemberDeletion {
+  memberId: string;
+  fullName: string;
+  email: string;
+  blockers: Array<{ what: string; count: number }>;
+  removes: Array<{ what: string; count: number }>;
+  refused?: string;
+  canDelete: boolean;
+}
+
 /** A CSV list added in one batch: who was added, and every row left out with why. */
 export interface ImportMembersResult {
   added: Array<{ memberId: string; fullName: string; email: string }>;

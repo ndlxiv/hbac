@@ -72,7 +72,7 @@ export function BillsPage() {
     setParams(next, { replace: true });
   };
 
-  const list = created.data ?? [];
+  const list = useMemo(() => created.data ?? [], [created.data]);
   const counts = useMemo(() => stageCounts(list), [list]);
   const shown = useMemo(() => filterList(list, stage, q), [list, stage, q]);
   const paged = usePaged(shown, { id: 'bills', rowEstimate: 84, resetKey: `${stage}|${q}` });

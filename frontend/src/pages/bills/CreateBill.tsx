@@ -161,6 +161,7 @@ export function CreateBill() {
     const ids = new Set(people.map((m) => m.memberId));
     setSelected((s) => (s.every((id) => ids.has(id)) ? s : s.filter((id) => ids.has(id))));
     if (payer && !people.some((m) => m.memberId === payer && canPay(m))) setPayer(canPay(people.find((m) => m.memberId === me) ?? ({} as Member)) ? me : '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the members list arrives or changes: re-checking on each pick would undo it
   }, [people]);
 
   const amountInputs = useRef(new Map<string, HTMLInputElement>());
@@ -276,6 +277,7 @@ export function CreateBill() {
     const resumeAt = chosen === 'server' ? server?.data.step : chosen === 'local' ? initial?.step : undefined;
     if (resumeAt && resumeAt > 1 && !params.get('step')) resumeStep.current = resumeAt;
     setDraftReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the server copy has been read: later renders must not restore it again
   }, [serverDraft.isPending]);
 
   // Back to the step left on, or the first one not done yet when that one cannot open (no toast: nothing went wrong).
@@ -289,6 +291,7 @@ export function CreateBill() {
       next.set('step', String(s));
       setParams(next, { replace: true });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once both are ready: the step resumed is a one-time move
   }, [loaded, draftReady]);
 
   const flushDraft = useCallback(async () => {
@@ -319,6 +322,7 @@ export function CreateBill() {
       setDraftSaved('failed');
       retry.current = window.setTimeout(() => void flushDraft(), 15_000);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one function for the tab's life: it reads the latest draft from a ref
   }, []);
 
   const draftNow: BillDraftData = { kind, desc, amount, date, payer, selected, mode, custom, tag, sendEmail, step };
@@ -329,6 +333,7 @@ export function CreateBill() {
     pendingDraft.current = draftNow;
     const t = window.setTimeout(() => void flushDraft(), 3000);
     return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- draftJson stands for the draft itself; flushDraft is stable
   }, [me, draftReady, draftJson]);
 
   useEffect(() => {
@@ -357,6 +362,7 @@ export function CreateBill() {
     if (inAddress === null) next.delete('step');
     else next.set('step', inAddress);
     setParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the address follows the step, not every render of the params it writes
   }, [loaded, asked, step]);
 
   // A step that opens takes the focus: its first field with a mouse, else its title (a phone's

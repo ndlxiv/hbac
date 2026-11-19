@@ -72,3 +72,20 @@ test('a phone writes and looks one at a time', async ({ page }) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBe(0);
 });
+
+test("the document editor has the article editor's tools: bold, headings, Ctrl+B, and Ctrl+Z undoes them", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/docs/new');
+  const body = page.locator('#doc-body');
+  await body.click();
+  await page.getByRole('toolbar', { name: 'Định dạng' }).getByRole('button', { name: 'Tiêu đề mục' }).click();
+  await page.keyboard.type('Bước một');
+  await expect(body).toHaveValue('## Bước một');
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+b');
+  await expect(body).toHaveValue('## Bước một\n**chữ đậm**');
+  await expect(page.getByTestId('doc-preview').locator('strong')).toHaveText('chữ đậm');
+  await page.keyboard.press('Control+z');
+  await expect(body).toHaveValue('## Bước một\n');
+});

@@ -22,6 +22,13 @@ export const PERMISSIONS = {
     // A link that sets someone's password is a way into their account: administrators only (decided 29/09/2026).
     adminOnly: true,
   },
+  'members.delete': {
+    label: 'Xoá hẳn thành viên',
+    description: 'Xoá vĩnh viễn một thành viên chưa có lịch sử (thêm nhầm, trùng, tài khoản thử).',
+    group: 'Thành viên',
+    // Cannot be undone: administrators only (decided 19/11/2026).
+    adminOnly: true,
+  },
   'generations.manage': {
     label: 'Quản lý gen & bàn giao',
     description: 'Chuyển sang gen mới: thêm thành viên mới, chuyển người rời đi thành cựu thành viên, chuyển giao vai trò.',

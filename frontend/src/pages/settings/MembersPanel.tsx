@@ -1,10 +1,9 @@
-import { friendlyError, isEmail, type ImportMembersResult, type Member } from '@hbac/contract';
-import { ArrowDown, ArrowUp, CheckCircle, FileText, GraduationCap, KeyRound, Loader2, MoreHorizontal, Search, SlidersHorizontal, Tag, Upload, User, UserPlus, XCircle } from 'lucide-react';
+import { friendlyError, type ImportMembersResult, type Member } from '@hbac/contract';
+import { ArrowDown, ArrowUp, Loader2, MoreHorizontal, Upload, UserPlus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
 import { Avatar } from '../../components/ui/Avatar';
-import { FilterPills } from '../../components/ui/FilterPills';
 import { PageBar } from '../../components/ui/PageBar';
 import { SelectAvatar } from '../../components/ui/SelectAvatar';
 import { SelectToggle } from '../../components/ui/SelectToggle';
@@ -21,11 +20,15 @@ import { useAppData, useGenerations, useMemberAdmin, useSetMemberStatus } from '
 import { ImportMembersDialog } from './ImportMembersDialog';
 import { LeaveSheet } from './LeaveSheet';
 import { MemberBulkBar } from './MemberBulkBar';
-import { DEFAULT_QUERY, STATE_LABEL, filterMembers, readQuery, stateOf, tableRows, writeQuery, type MemberState, type SortKey, type TableQuery } from './member-table';
+import { DEFAULT_QUERY, filterMembers, readQuery, stateOf, tableRows, writeQuery, type SortKey, type TableQuery } from './member-table';
 import { RoleAssignSheet } from './RoleAssignSheet';
+import { RolePills, StateText } from './member-bits';
+import { MemberActions } from './MemberActions';
+import { MemberFilters } from './MemberFilters';
+import { AddMemberForm, EditMemberDialog } from './MemberForms';
+import { DeleteMemberDialog } from './MemberDelete';
 import { SettingsCard } from './settings-ui';
 import { SettingsActions, useSettingsAbout } from './settings-actions';
-import { useModal } from '../../hooks/use-modal';
 
 interface Props {
   members: Member[];
@@ -33,64 +36,6 @@ interface Props {
   loading?: boolean;
   onMembersChanged: () => void;
 }
-
-/** The state as a dot and a word (Plan BJ, as drawn). */
-const STATE_DOT: Record<MemberState, string> = {
-  active: 'bg-emerald-500 dark:bg-emerald-400',
-  alumni: 'bg-slate-400 dark:bg-slate-500',
-  locked: 'bg-rose-500 dark:bg-rose-400',
-};
-const STATE_TEXT: Record<MemberState, string> = {
-  active: 'text-emerald-700 dark:text-emerald-300',
-  alumni: 'text-slate-600 dark:text-slate-300',
-  locked: 'text-rose-700 dark:text-rose-300',
-};
-
-const SORT_LABEL: Record<SortKey, string> = {
-  name: 'Tên',
-  newest: 'Mới thêm nhất',
-  gen: 'Gen',
-  status: 'Trạng thái',
-  roles: 'Vai trò',
-};
-
-const STATES: MemberState[] = ['active', 'alumni', 'locked'];
-
-function StateText({ m, quiet = false }: { m: Member; quiet?: boolean }) {
-  const s = stateOf(m);
-  // In the table an active member is the rule, so only the exceptions (cựu, bị khoá) are drawn.
-  if (quiet && s === 'active') return <span className="sr-only">{STATE_LABEL[s]}</span>;
-  return (
-    <span className={`inline-flex items-center gap-2 whitespace-nowrap text-[13px] font-semibold ${STATE_TEXT[s]}`}>
-      <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${STATE_DOT[s]}`} />
-      {STATE_LABEL[s]}
-    </span>
-  );
-}
-
-const PILL = 'inline-flex h-6 items-center whitespace-nowrap rounded-full bg-slate-100 px-2.5 text-xs font-semibold text-slate-700 dark:bg-navy-700 dark:text-slate-200';
-
-/** A current member's roles as grey pills, "Thành viên" when none; alumni hold none, so a dash. */
-/** The state's name on a phone's pill, so the four fit in one row. */
-const STATE_SHORT: Record<MemberState, string> = { active: 'Hoạt động', alumni: 'Cựu', locked: 'Khoá' };
-
-function RolePills({ m, quiet = false }: { m: Member; quiet?: boolean }) {
-  if (m.status !== 'active') return <span className="text-sm text-slate-500 dark:text-slate-400">Không còn</span>;
-  // In the table the common case says nothing: only a member holding roles shows any.
-  if (m.roles.length === 0) return <span className={quiet ? 'sr-only' : 'text-sm text-slate-500 dark:text-slate-400'}>Thành viên</span>;
-  return (
-    <span className="flex flex-wrap gap-1">
-      {m.roles.map((r) => (
-        <span key={r.id} className={PILL}>{r.name}</span>
-      ))}
-    </span>
-  );
-}
-
-
-/** The head's filters (as drawn): 36px, 13px text. */
-const FILTER =
-  'h-9 min-w-0 truncate rounded-[10px] border border-slate-200 bg-white pl-2.5 pr-8 text-[13px] text-slate-700 outline-none focus:border-brand-600 focus:ring-1 focus:ring-brand-600 dark:border-navy-600 dark:bg-navy-900 dark:text-slate-100 dark:focus:border-brand-400 dark:focus:ring-brand-400';
 
 /** Member roster (Plan AG): filter, sort, select several, add one or a CSV list, and act on one or many. */
 export function MembersPanel({ members, loading = false, onMembersChanged }: Props) {
@@ -109,9 +54,6 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
   const { state: locationState } = useLocation();
   const setQuery = (patch: Partial<TableQuery>) => setParams((p) => writeQuery(p, { ...readQuery(p), ...patch }), { replace: true, state: locationState });
   const rows = useMemo(() => tableRows(members, query), [members, query.q, query.state, query.role, query.gen, query.team, query.sort, query.desc]); // eslint-disable-line react-hooks/exhaustive-deps
-  const filtered = query.q !== '' || query.state !== 'all' || query.role !== 'all' || query.gen !== 'all' || query.team !== 'all';
-  // How many of the folded filters narrow the list, shown on a phone's Lọc button.
-  const narrowed = [query.role, query.gen, query.team].filter((v) => v !== 'all').length;
 
   // Ban (Plan AL): a filter and a column, never a permission.
   const teams = useAppData().data?.teams ?? [];
@@ -140,8 +82,6 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
   // Chọn (Plan BN): the tick boxes and the bar of actions appear once the person presses Chọn.
   const selection = useSelection<string>();
   const selected = selection.selected;
-  // A phone keeps Ban, Vai trò, Gen and the order folded behind one button (Plan BJ, 18/10/2026).
-  const [moreFilters, setMoreFilters] = useState(false);
   const selectedMembers = members.filter((m) => selected.has(m.memberId));
   const hiddenSelected = selectedMembers.filter((m) => !rows.includes(m)).length;
   const allShown = rows.length > 0 && rows.every((m) => selected.has(m.memberId));
@@ -150,11 +90,10 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
   const toggleShown = () => selection.toggleEvery(rows.map((m) => m.memberId));
 
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [addBusy, setAddBusy] = useState(false);
-  const [newMember, setNewMember] = useState({ fullName: '', email: '' });
   const [adding, setAdding] = useState(false);
   const [actionMember, setActionMember] = useState<Member | null>(null);
-  const actionRef = useModal<HTMLDivElement>(() => setActionMember(null), actionMember !== null);
+  const [editing, setEditing] = useState<Member | null>(null);
+  const [deleting, setDeleting] = useState<Member | null>(null);
   const [rolesFor, setRolesFor] = useState<Member | null>(null);
   const [leaving, setLeaving] = useState<Member | null>(null);
   const [importing, setImporting] = useState(false);
@@ -178,23 +117,6 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
     }
   };
 
-  const handleAddMember = async () => {
-    if (!newMember.fullName.trim() || !isEmail(newMember.email)) {
-      return toast.error('Nhập họ tên và email hợp lệ');
-    }
-    setAddBusy(true);
-    try {
-      await api.addMember(newMember);
-      toast.success('Đã thêm thành viên');
-      setNewMember({ fullName: '', email: '' });
-      onMembersChanged();
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
-    } finally {
-      setAddBusy(false);
-    }
-  };
-
   const handleToggleActive = async (m: Member) => {
     const makeInactive = m.active !== false;
     if (makeInactive) {
@@ -213,26 +135,6 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     } finally {
       setBusyId(null);
-    }
-  };
-
-  const handleEditMember = async (m: Member) => {
-    const fullName = await confirm(`Sửa họ tên cho "${m.fullName}"`, {
-      title: 'Sửa tên', withInput: true, inputLabel: 'Họ tên',
-      inputPlaceholder: m.fullName, inputRequired: true,
-    });
-    if (fullName == null) return; // null = cancelled (see ConfirmFn)
-    const email = await confirm(`Sửa email cho "${m.fullName}"`, {
-      title: 'Sửa email', withInput: true, inputLabel: 'Email',
-      inputPlaceholder: m.email, inputRequired: true,
-    });
-    if (email == null) return;
-    try {
-      await api.updateMemberInfo(m.memberId, String(fullName), String(email));
-      toast.success('Đã cập nhật');
-      onMembersChanged();
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
   };
 
@@ -305,119 +207,9 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
       </SettingsActions>
 
       {/* Add member: name + email only. Bank details are the member's own to fill in. */}
-      {adding && (
-        <form
-          id="member-add"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void handleAddMember();
-          }}
-          className="grid gap-3 rounded-t-2xl border-b border-slate-100 bg-slate-50 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end dark:border-navy-700 dark:bg-navy-900/60"
-        >
-          <label className="block">
-            <span className={ui.label}>Họ tên</span>
-            <input
-              value={newMember.fullName}
-              onChange={(e) => setNewMember({ ...newMember, fullName: e.target.value })}
-              autoComplete="off"
-              autoFocus
-              className={ui.field}
-            />
-          </label>
-          <label className="block">
-            <span className={ui.label}>Email</span>
-            <input
-              type="email"
-              value={newMember.email}
-              onChange={(e) => setNewMember({ ...newMember, email: e.target.value })}
-              autoComplete="off"
-              className={ui.field}
-            />
-          </label>
-          <button type="submit" disabled={addBusy} className={ui.button.primary}>
-            {addBusy ? <Loader2 size={16} className="animate-spin" /> : <User size={16} />} Thêm
-          </button>
-        </form>
-      )}
+      {adding && <AddMemberForm onAdded={onMembersChanged} />}
 
-      {/* The card's head (as drawn, Plan BJ): the state as pills with their counts, then Ban, Vai trò,
-          Gen and the search at the right, wrapping under them when the width runs out. On a phone the
-          pills take short names so the row fits, the search stands alone with a Lọc button, and the
-          rest (with the order) folds behind it: a first screen of filters had held one and a half members. */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 border-b border-slate-100 px-3 py-3 sm:px-4 sm:py-3.5 dark:border-navy-700">
-        <FilterPills
-          label="Lọc theo trạng thái"
-          value={query.state}
-          onChange={(state) => { setQuery({ state }); }}
-          items={[
-            { key: 'all', label: 'Tất cả', count: loading ? undefined : stateCounts.all },
-            ...STATES.map((k) => ({ key: k, label: STATE_LABEL[k], short: STATE_SHORT[k], count: loading ? undefined : stateCounts[k] })),
-          ]}
-          className="min-w-0 max-w-full"
-        />
-        <div className="flex w-full items-center gap-2 sm:order-last sm:w-auto">
-          <span className="relative block min-w-0 flex-1 sm:w-[220px] sm:flex-none">
-            <label htmlFor="member-filter-q" className="sr-only">Tìm thành viên</label>
-            <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-            <input id="member-filter-q" type="search" value={query.q} onChange={(e) => { setQuery({ q: e.target.value }); }} placeholder="Tìm tên hoặc email" className={`${FILTER} w-full pl-9 pr-3 placeholder:text-slate-500 dark:placeholder:text-slate-400`} />
-          </span>
-          <button
-            type="button"
-            onClick={() => setMoreFilters((v) => !v)}
-            aria-expanded={moreFilters}
-            aria-controls="member-more-filters"
-            className={`relative flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold sm:hidden ${
-              moreFilters || narrowed > 0
-                ? 'border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/15 dark:text-brand-200'
-                : 'border-slate-200 bg-white text-slate-700 dark:border-navy-600 dark:bg-navy-800 dark:text-slate-200'
-            }`}
-          >
-            <SlidersHorizontal size={16} aria-hidden /> Lọc{narrowed > 0 && <span className="tabular-nums"> ({narrowed})</span>}
-          </button>
-        </div>
-        <div id="member-more-filters" className={`${moreFilters ? 'grid' : 'hidden'} w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:justify-end`}>
-          <label htmlFor="member-filter-team" className="sr-only">Lọc theo ban</label>
-          <select id="member-filter-team" value={query.team} onChange={(e) => { setQuery({ team: e.target.value }); }} className={`${FILTER} sm:w-32`}>
-            <option value="all">Mọi ban</option>
-            <option value="none">Chưa có ban</option>
-            {teams.map((t) => (
-              <option key={t.id} value={String(t.id)}>{t.name}{t.archivedAt ? ' (đã lưu trữ)' : ''}</option>
-            ))}
-          </select>
-          <label htmlFor="member-filter-role" className="sr-only">Lọc theo vai trò</label>
-          <select id="member-filter-role" value={query.role} onChange={(e) => { setQuery({ role: e.target.value }); }} className={`${FILTER} sm:w-36`}>
-            <option value="all">Mọi vai trò</option>
-            <option value="none">Không có vai trò</option>
-            {roles.map(([id, name]) => (
-              <option key={id} value={String(id)}>{name}</option>
-            ))}
-          </select>
-          <label htmlFor="member-filter-gen" className="sr-only">Lọc theo gen</label>
-          <select id="member-filter-gen" value={query.gen} onChange={(e) => { setQuery({ gen: e.target.value }); }} className={`${FILTER} sm:w-28`}>
-            <option value="all">Mọi gen</option>
-            {gens.map((g) => (
-              <option key={g} value={g}>{g}</option>
-            ))}
-          </select>
-          {/* The order, on a phone only: from xl the table's headings sort. */}
-          <span className="flex items-center gap-1 xl:hidden">
-            <label htmlFor="member-sort" className="sr-only">Sắp xếp theo</label>
-            <select id="member-sort" value={query.sort} onChange={(e) => setQuery({ sort: e.target.value as SortKey })} className={`${FILTER} min-w-0 flex-1`}>
-              {(Object.keys(SORT_LABEL) as SortKey[]).map((k) => (
-                <option key={k} value={k}>Xếp: {SORT_LABEL[k]}</option>
-              ))}
-            </select>
-            <button type="button" onClick={() => setQuery({ desc: !query.desc })} aria-label={query.desc ? 'Xếp xuôi' : 'Xếp ngược'} className={`${ui.iconButton} shrink-0`}>
-              {query.desc ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
-            </button>
-          </span>
-          {filtered && (
-            <button type="button" onClick={() => { setQuery({ q: '', state: 'all', role: 'all', gen: 'all', team: 'all' }); }} className="col-span-2 -my-2 justify-self-start py-2 text-[13px] font-semibold text-brand-700 hover:underline dark:text-brand-300">
-              Xoá bộ lọc
-            </button>
-          )}
-        </div>
-      </div>
+      <MemberFilters query={query} setQuery={setQuery} stateCounts={stateCounts} loading={loading} teams={teams} roles={roles} gens={gens} />
 
       {/* Choosing (Plan BW): the bar sticks to the head of the list; what can be done to the chosen is in its menu. */}
       {selection.active && (
@@ -519,74 +311,24 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
         <PageBar paged={paged} noun="người" />
       </div>
 
-      {/* Per-member action sheet, opened by the ⋮ button. */}
-      {actionMember &&
-        (() => {
-          const m = actionMember;
-          const item = 'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors';
-          const close = (then: () => void) => () => {
-            setActionMember(null);
-            then();
-          };
-          return (
-            <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-              <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={() => setActionMember(null)} />
-              <div ref={actionRef} role="dialog" aria-modal="true" aria-label={`Thao tác với ${m.fullName}`} className="modal-in relative w-full max-w-sm rounded-t-3xl bg-white p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
-                <div className="flex items-center gap-3 border-b border-slate-100 px-3 py-3 dark:border-navy-700">
-                  <Avatar name={m.fullName} url={m.avatarUrl} className="h-10 w-10 text-sm" />
-                  <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
-                      {m.fullName}
-                    </p>
-                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">{m.email || 'Chưa có email'}</p>
-                    <p className="mt-1"><StateText m={m} /></p>
-                  </div>
-                </div>
-                <div className="space-y-0.5 p-1">
-                  <button onClick={close(() => void handleEditMember(m))} className={`${item} text-slate-600 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700`}>
-                    <FileText size={16} /> Sửa tên / email
-                  </button>
-                  {/* Administrators only (decided 29/09/2026): a link that sets someone's password is a way into their account. */}
-                  {can('members.resetPassword') && (
-                    <button
-                      onClick={close(() => void handleReset(m))}
-                      disabled={!m.email || !m.active}
-                      title={!m.email ? 'Thành viên chưa có email' : !m.active ? 'Tài khoản đang bị khoá' : ''}
-                      className={`${item} text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:text-slate-200 dark:hover:bg-navy-700`}
-                    >
-                      <KeyRound size={16} /> Gửi mail đặt lại mật khẩu
-                    </button>
-                  )}
-                  {m.status === 'active' && (
-                    <button onClick={close(() => setRolesFor(m))} className={`${item} text-slate-600 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-navy-700`}>
-                      <Tag size={16} /> Phân vai trò
-                    </button>
-                  )}
-                  <button
-                    onClick={close(() => (m.status === 'alumni' ? void handleReturn(m) : setLeaving(m)))}
-                    className={`${item} ${m.status === 'alumni' ? 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10' : 'text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-500/10'}`}
-                  >
-                    <GraduationCap size={16} /> {m.status === 'alumni' ? 'Kích hoạt lại thành viên' : 'Chuyển thành cựu thành viên'}
-                  </button>
-                  <button
-                    onClick={close(() => void handleToggleActive(m))}
-                    disabled={m.memberId === me?.memberId && m.active}
-                    title={m.memberId === me?.memberId && m.active ? 'Không tự khoá tài khoản của mình' : ''}
-                    className={`${item} disabled:opacity-40 ${m.active === false ? 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10' : 'text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10'}`}
-                  >
-                    {m.active === false ? <CheckCircle size={16} /> : <XCircle size={16} />} {m.active === false ? 'Mở khoá tài khoản' : 'Khoá tài khoản'}
-                  </button>
-                </div>
-                <button
-                  onClick={() => setActionMember(null)}
-                  className="mt-1 w-full rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200 dark:hover:bg-navy-600"
-                >
-                  Đóng
-                </button>
-              </div>
-            </div>
-          );
-        })()}
+      {/* Per-member actions, opened by the ⋯ button. */}
+      {actionMember && (
+        <MemberActions
+          member={actionMember}
+          isMe={actionMember.memberId === me?.memberId}
+          canReset={can('members.resetPassword')}
+          onClose={() => setActionMember(null)}
+          onEdit={() => setEditing(actionMember)}
+          onReset={() => void handleReset(actionMember)}
+          onRoles={() => setRolesFor(actionMember)}
+          onLeave={() => setLeaving(actionMember)}
+          onReturn={() => void handleReturn(actionMember)}
+          onToggleActive={() => void handleToggleActive(actionMember)}
+          onDelete={can('members.delete') ? () => setDeleting(actionMember) : undefined}
+        />
+      )}
+      {editing && <EditMemberDialog member={editing} onClose={() => setEditing(null)} onSaved={onMembersChanged} />}
+      {deleting && <DeleteMemberDialog member={deleting} onClose={() => setDeleting(null)} onDeleted={onMembersChanged} onLeave={() => setLeaving(deleting)} />}
 
       {importing && <ImportMembersDialog members={members} onClose={() => setImporting(false)} onAdded={onImported} />}
       {rolesFor && <RoleAssignSheet member={rolesFor} onClose={() => setRolesFor(null)} />}

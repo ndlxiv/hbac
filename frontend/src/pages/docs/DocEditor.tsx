@@ -1,6 +1,6 @@
 import { DOC_CATEGORIES, DOC_CATEGORY_LABEL, friendlyError, type Doc, type DocCategory, type DocInput, type DocLink, type RoleSummary } from '@hbac/contract';
 import { ArrowLeft, Loader2, Plus, Trash2 } from 'lucide-react';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
@@ -11,6 +11,7 @@ import { useDocumentTitle } from '../../hooks/use-document-title';
 import { useDeleteDoc, useDoc, useRoles, useSaveDoc } from '../../services/queries';
 import { DocMarkdown } from './DocMarkdown';
 import { MoreMenu } from '../../components/ui/MoreMenu';
+import { MarkdownToolbar, markdownShortcut, useMarkdownApply } from '../../components/MarkdownToolbar';
 import { Tabs } from '../../components/ui/Tabs';
 import { useLeaveGuard } from '../../hooks/use-leave-guard';
 import { useMediaQuery } from '../../hooks/use-media-query';
@@ -75,6 +76,8 @@ function Form({ doc }: { doc: Doc | null }) {
   const wide = useMediaQuery('(min-width: 1024px)');
   // Typing stays quick in a long document: the preview catches up when the keys rest.
   const shownBody = useDeferredValue(body);
+  const bodyArea = useRef<HTMLTextAreaElement>(null);
+  const { apply } = useMarkdownApply(bodyArea, body, setBody);
 
   // What was there when the screen opened, to tell whether anything would be lost.
   const [start] = useState(() => JSON.stringify({ title, category, summary, body, links, pinned, editorRoleIds, readerRoleIds, limited }));
@@ -166,17 +169,19 @@ function Form({ doc }: { doc: Doc | null }) {
       <section className={`${ui.card} space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label htmlFor="doc-body" className={ui.label}>Nội dung (Markdown)</label>
-          <span className="text-xs text-slate-500 dark:text-slate-400">## tiêu đề, **đậm**, - danh sách, | bảng |, - [ ] việc cần làm</span>
         </div>
+        {(wide || pane === 'write') && <MarkdownToolbar apply={apply} />}
         {!wide && (
           <Tabs stretch label="Soạn hoặc xem trước" value={pane} onChange={setPane} items={[{ key: 'write', label: 'Soạn' }, { key: 'preview', label: 'Xem trước' }]} />
         )}
         <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
           {(wide || pane === 'write') && (
             <textarea
+              ref={bodyArea}
               id="doc-body"
               value={body}
               onChange={(e) => setBody(e.target.value)}
+              onKeyDown={(e) => markdownShortcut(e, apply)}
               rows={16}
               maxLength={50_000}
               placeholder={'## Các bước\n1. …\n2. …\n\n## Lưu ý\n- [ ] …'}

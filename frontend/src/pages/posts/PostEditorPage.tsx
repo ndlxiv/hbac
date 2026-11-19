@@ -1,8 +1,6 @@
 import { POST_CATEGORY_LABELS, friendlyError, type AdminPost, type PostCategory, type PostInput } from '@hbac/contract';
-import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, Bold, CalendarClock, Eye, Heading2, Heading3, ImagePlus, Images, Italic, Link2, List, ListChecks,
-  CheckCircle2, Copy, ExternalLink, ListOrdered, Loader2, MessageSquareText, Pencil, Quote, Scaling, Send, Strikethrough, Table, Trash2, X, type LucideIcon,
-} from 'lucide-react';
+import { MarkdownToolbar, ToolButton, ToolDivider, markdownShortcut, useMarkdownApply } from '../../components/MarkdownToolbar';
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowLeft, CalendarClock, Eye, ImagePlus, Images, Link2, CheckCircle2, Copy, ExternalLink, Loader2, MessageSquareText, Pencil, Scaling, Send, Trash2, X } from 'lucide-react';
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
@@ -11,9 +9,7 @@ import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { insertAtCursor, markdownImage } from '../../lib/image-upload';
-import {
-  alignLines, diffRange, insertBlock, insertLink, isLinkTarget, prefixLines, readingStats, setImageCaption, wrap, type Align, type Edit, type ImageSize,
-} from '../../lib/markdown-edit';
+import { alignLines, insertLink, isLinkTarget, readingStats, setImageCaption, type Align, type ImageSize } from '../../lib/markdown-edit';
 import { hasFormatting, htmlToMarkdown } from '../../lib/paste-markdown';
 import { paths, publicPaths } from '../../routes/paths';
 import {
@@ -89,21 +85,6 @@ function imagesFrom(list: DataTransferItemList | FileList | null | undefined): F
   return files.filter((f): f is File => Boolean(f && f.type.startsWith('image/')));
 }
 
-function ToolButton({ icon: Icon, label, onClick, disabled }: { icon: LucideIcon; label: string; onClick: () => void; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      onMouseDown={(e) => e.preventDefault()} // keep the textarea's selection
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      title={label}
-      className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:opacity-40 dark:text-slate-300 dark:hover:bg-navy-700 dark:hover:text-white"
-    >
-      <Icon size={17} />
-    </button>
-  );
-}
 
 /** The editor with the post loaded (or empty for a new one). */
 function Editor({ post }: { post: AdminPost | null }) {
@@ -196,28 +177,8 @@ function Editor({ post }: { post: AdminPost | null }) {
 
   const onTitle = (v: string) => set(slugTouched ? { title: v } : { title: v, slug: slugify(v) });
 
-  /**
-   * Applies a toolbar edit to the body through the browser's own insert
-   * command, so Ctrl+Z / Ctrl+Shift+Z undo and redo it like typing, then puts
-   * the selection back. Only the changed stretch is replaced (diffRange).
-   */
-  const replaceBody = (r: Edit) => {
-    const el = bodyArea.current;
-    if (!el) return set({ body: r.text });
-    const before = el.value;
-    const d = diffRange(before, r.text);
-    el.focus();
-    el.setSelectionRange(d.start, d.end);
-    const done = d.start === d.end && d.text === '' ? true : document.execCommand('insertText', false, d.text);
-    // A browser without the command (or refusing it) still gets the text, only without undo.
-    if (!done || el.value !== r.text) set({ body: r.text });
-    requestAnimationFrame(() => el.setSelectionRange(r.start, r.end));
-  };
-  const apply = (fn: (text: string, start: number, end: number) => Edit) => {
-    const el = bodyArea.current;
-    const text = el?.value ?? draft.body;
-    replaceBody(fn(text, el?.selectionStart ?? text.length, el?.selectionEnd ?? text.length));
-  };
+  // Toolbar edits go through the browser's insert command, so Ctrl+Z undoes them (shared with the document editor).
+  const { apply, replace: replaceBody } = useMarkdownApply(bodyArea, draft.body, (body) => set({ body }));
   const align = (a: Align, size?: ImageSize) => apply((t, st, en) => alignLines(t, st, en, a, size));
   const openLink = () => {
     const el = bodyArea.current;
@@ -516,25 +477,12 @@ function Editor({ post }: { post: AdminPost | null }) {
           <section className={`${ui.card} space-y-2`}>
             <label htmlFor="post-body" className={ui.label}>Nội dung</label>
             {/* Toolbar: the Markdown without remembering it. */}
-            <div className="flex flex-wrap items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-navy-600 dark:bg-navy-900" role="toolbar" aria-label="Định dạng">
-              <ToolButton icon={Bold} label="In đậm (Ctrl+B)" onClick={() => apply((t, s, e) => wrap(t, s, e, '**', 'chữ đậm'))} />
-              <ToolButton icon={Italic} label="In nghiêng (Ctrl+I)" onClick={() => apply((t, s, e) => wrap(t, s, e, '_', 'chữ nghiêng'))} />
-              <ToolButton icon={Strikethrough} label="Gạch ngang" onClick={() => apply((t, s, e) => wrap(t, s, e, '~~', 'chữ gạch'))} />
-              <span className="mx-1 h-5 w-px bg-slate-200 dark:bg-navy-600" />
-              <ToolButton icon={Heading2} label="Tiêu đề mục" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '## '))} />
-              <ToolButton icon={Heading3} label="Tiêu đề nhỏ" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '### '))} />
-              <ToolButton icon={List} label="Danh sách" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '- '))} />
-              <ToolButton icon={ListOrdered} label="Danh sách đánh số" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '', true))} />
-              <ToolButton icon={ListChecks} label="Danh sách việc" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '- [ ] '))} />
-              <ToolButton icon={Quote} label="Trích dẫn" onClick={() => apply((t, s, e) => prefixLines(t, s, e, '> '))} />
-              <ToolButton icon={Table} label="Bảng" onClick={() => apply((t, s, e) => insertBlock(t, s, e, '| Cột 1 | Cột 2 |\n| --- | --- |\n|  |  |', 'Cột 1'))} />
-              <ToolButton icon={Link2} label="Liên kết" onClick={openLink} />
-              <span className="mx-1 h-5 w-px bg-slate-200 dark:bg-navy-600" />
+            <MarkdownToolbar apply={apply} onLink={openLink}>
               <ToolButton icon={AlignLeft} label="Căn trái (bỏ căn)" onClick={() => align('left')} />
               <ToolButton icon={AlignCenter} label="Căn giữa" onClick={() => align('center')} />
               <ToolButton icon={AlignRight} label="Căn phải" onClick={() => align('right')} />
               <ToolButton icon={AlignJustify} label="Căn đều" onClick={() => align('justify')} />
-              <span className="mx-1 h-5 w-px bg-slate-200 dark:bg-navy-600" />
+              <ToolDivider />
               <ToolButton icon={uploading ? Loader2 : ImagePlus} label="Chèn ảnh từ máy" onClick={() => bodyFile.current?.click()} disabled={uploading} />
               <ToolButton icon={Images} label="Chèn ảnh từ thư viện" onClick={() => setLibrary('body')} />
               <div className="relative">
@@ -556,17 +504,14 @@ function Editor({ post }: { post: AdminPost | null }) {
               </div>
               <ToolButton icon={MessageSquareText} label="Chú thích ảnh" onClick={() => void caption()} />
               <input ref={bodyFile} type="file" accept="image/*" multiple className="hidden" data-testid="body-file-input" onChange={(e) => void uploadIntoBody(Array.from(e.target.files ?? []))} />
-            </div>
+            </MarkdownToolbar>
             <textarea
               id="post-body"
               ref={bodyArea}
               value={draft.body}
               onChange={(e) => set({ body: e.target.value })}
               onKeyDown={(e) => {
-                if (!(e.ctrlKey || e.metaKey)) return;
-                const k = e.key.toLowerCase();
-                if (k === 'b') { e.preventDefault(); apply((t, s, en) => wrap(t, s, en, '**', 'chữ đậm')); }
-                if (k === 'i') { e.preventDefault(); apply((t, s, en) => wrap(t, s, en, '_', 'chữ nghiêng')); }
+                markdownShortcut(e, apply);
               }}
               onPaste={(e) => {
                 const files = imagesFrom(e.clipboardData?.items);

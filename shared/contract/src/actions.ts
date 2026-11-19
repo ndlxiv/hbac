@@ -18,7 +18,7 @@
  * Workers do, so that inconsistency is gone.
  */
 
-import type { AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, BillMailRound, CreateBillInput, CreateBillResult, DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult, ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound, AdminPost, MyApprovals, MyApprovalsQuery, PasswordChanged, PendingCounts, PendingPayment, PostCategory, BillDraftData, Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerBillDraft, ServerPostDraft, Session, Settings, UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput, AttachmentFile, BillAttachment, BillTag, UploadAttachmentInput } from './types.js';
+import type { MemberDeletion, AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, BillMailRound, CreateBillInput, CreateBillResult, DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult, ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound, AdminPost, MyApprovals, MyApprovalsQuery, PasswordChanged, PendingCounts, PendingPayment, PostCategory, BillDraftData, Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerBillDraft, ServerPostDraft, Session, Settings, UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput, AttachmentFile, BillAttachment, BillTag, UploadAttachmentInput } from './types.js';
 import type { Permission, RoleInput, RoleSummary } from './permissions.js';
 import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, NotificationFilter, NotificationPage } from './notifications.js';
 import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow, MyUpcoming, PresentState } from './events.js';
@@ -105,6 +105,8 @@ export const ACTIONS = {
   addMember:            { method: 'POST',   path: '/members',                  args: ['info'],                      auth: 'members.manage' },
   setMemberActive:      { method: 'PATCH',  path: '/members/:memberId/active', args: ['memberId', 'active'],        auth: 'members.manage' },
   updateMemberInfo:     { method: 'PATCH',  path: '/members/:memberId',        args: ['memberId', 'fullName', 'email'], auth: 'members.manage' },
+  checkMemberDeletion:  { method: 'GET',    path: '/members/:memberId/deletion', args: ['memberId'],               auth: 'members.delete' },
+  deleteMember:         { method: 'DELETE', path: '/members/:memberId',        args: ['memberId', 'confirmEmail'],    auth: 'members.delete' },
   // A link that sets a new password, 15 minutes, at most 15 people a call (the Worker's subrequest limit).
   sendPasswordResetLinks: { method: 'POST', path: '/members/password-resets', args: ['memberIds'],          auth: 'members.resetPassword' },
   // A list from a CSV file, checked again row by row, added in one batch.
@@ -459,6 +461,8 @@ export interface ApiSignatures {
   addMember: [[info: NewMemberInput], Member];
   setMemberActive: [[memberId: string, active: boolean], Ok];
   updateMemberInfo: [[memberId: string, fullName: string, email: string], Ok];
+  checkMemberDeletion: [[memberId: string], MemberDeletion];
+  deleteMember: [[memberId: string, confirmEmail: string], Ok];
   sendPasswordResetLinks: [[memberIds: string[]], PasswordResetRound];
   addMembers: [[rows: NewMemberInput[]], ImportMembersResult];
 

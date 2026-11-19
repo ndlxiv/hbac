@@ -278,6 +278,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
   const waiting = unconfirmed(detail.activity, pending, me);
   useEffect(() => {
     if (waiting.length !== pending.length) setPending(waiting);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the lengths say when a comment was confirmed; the arrays are new each render
   }, [waiting.length, pending.length]);
   const [tab, setTab] = useState<'details' | 'activity'>('details');
   const comments = detail.activity.filter((a) => a.kind === 'comment').length + waiting.length;

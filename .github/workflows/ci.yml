@@ -33,6 +33,10 @@ jobs:
       - name: Typecheck
         run: npx tsc -b
 
+      # Hooks rules and typescript-eslint. The warnings (31 `any`, mostly SQL rows in queries.ts) may only go down.
+      - name: Lint
+        run: npm run lint
+
       - name: Test
         run: npm run test --workspaces --if-present
 

@@ -28,6 +28,6 @@ export function messengerLink(fanpageUrl: string): string | null {
   // facebook.com/people/Name/123… and facebook.com/pages/Name/123…
   if ((parts[0] === 'people' || parts[0] === 'pages') && parts[2] && /^\d+$/.test(parts[2])) return `https://m.me/${parts[2]}`;
   const name = parts[0];
-  if (!name || NOT_A_PAGE.has(name.toLowerCase()) || !/^[A-Za-z0-9.\-]+$/.test(name)) return null;
+  if (!name || NOT_A_PAGE.has(name.toLowerCase()) || !/^[A-Za-z0-9.-]+$/.test(name)) return null;
   return `https://m.me/${name}`;
 }

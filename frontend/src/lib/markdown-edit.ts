@@ -54,7 +54,10 @@ export function prefixLines(text: string, start: number, end: number, prefix: st
     return all ? bare : (numbered ? `${i + 1}. ` : prefix) + bare;
   });
   const block = next.join('\n');
-  return { text: text.slice(0, from) + block + text.slice(to), start: from, end: from + block.length };
+  // A range stays selected, so pressing again takes the marker off; a bare caret goes to the line's end, so what
+  // is typed next follows the marker instead of replacing it.
+  const caret = start === end ? from + block.length : null;
+  return { text: text.slice(0, from) + block + text.slice(to), start: caret ?? from, end: caret ?? from + block.length };
 }
 
 /** A link on the selection (or on `label`); the URL placeholder is selected to type over. */

@@ -1,9 +1,9 @@
 import { friendlyError, type Member } from '@hbac/contract';
+import { Modal } from '../../components/ui/Modal';
 import { GraduationCap, Loader2 } from 'lucide-react';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useSetMemberStatus } from '../../services/queries';
-import { useModal } from '../../hooks/use-modal';
 
 /**
  * One member leaving the club outside a gen change. The leaving itself happens
@@ -11,7 +11,6 @@ import { useModal } from '../../hooks/use-modal';
  * roles, out of projects. Debts stay and can still be settled.
  */
 export function LeaveSheet({ member, onClose }: { member: Member; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const setStatus = useSetMemberStatus();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -27,9 +26,8 @@ export function LeaveSheet({ member, onClose }: { member: Member; onClose: () =>
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`${member.fullName} rời CLB`} className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-5 shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+    <Modal open onClose={onClose} label={`${member.fullName} rời CLB`} className="max-w-md max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
+      <div className="space-y-4 p-5">
         <p className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
           <GraduationCap size={18} className="text-amber-500" /> Chuyển {member.fullName} thành cựu thành viên?
         </p>
@@ -50,6 +48,6 @@ export function LeaveSheet({ member, onClose }: { member: Member; onClose: () =>
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -123,6 +123,7 @@ export interface Announcement {
 export function safeInternalLink(raw: unknown): string | null {
   const s = String(raw ?? '').trim();
   if (!s.startsWith('/') || s.startsWith('//') || s.startsWith('/\\')) return null;
+  // eslint-disable-next-line no-control-regex -- control characters are what this matches, on purpose
   if (/[\s\u0000-\u001f]/.test(s)) return null;
   return s;
 }

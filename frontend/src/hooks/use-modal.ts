@@ -40,6 +40,9 @@ export function useModal<T extends HTMLElement>(onClose?: () => void, open = tru
 
     const onKey = (e: KeyboardEvent) => {
       if (stack[stack.length - 1] !== el) return;
+      // A native dialog (Modal) open above this one owns Esc and Tab: this one is inert behind it.
+      const native = document.querySelector('dialog:modal');
+      if (native && !native.contains(el)) return;
       if (e.key === 'Escape') {
         if (e.defaultPrevented || !close.current) return;
         e.preventDefault();

@@ -66,7 +66,7 @@ export function splitCsv(text: string, sep: string): Array<{ line: number; cells
 }
 
 export function parseMemberCsv(raw: string, existingEmails: ReadonlySet<string> = new Set()): CsvResult {
-  const text = raw.replace(/^﻿/, '');
+  const text = raw.replace(/^\uFEFF/, '');
   const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
   // Excel in a Vietnamese locale may save with semicolons.
   const sep = firstLine.includes(';') && !firstLine.includes(',') ? ';' : ',';
