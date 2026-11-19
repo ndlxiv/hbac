@@ -7,7 +7,7 @@ import { Avatar } from '../../components/ui/Avatar';
 import { PageBar } from '../../components/ui/PageBar';
 import { SelectAvatar } from '../../components/ui/SelectAvatar';
 import { SelectToggle } from '../../components/ui/SelectToggle';
-import { GenChip } from '../../components/ui/MemberBadges';
+import { GenChips } from '../../components/ui/MemberBadges';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
@@ -16,7 +16,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { usePaged } from '../../hooks/use-paged';
 import { useSelection } from '../../hooks/use-selection';
-import { useAppData, useGenerations, useMemberAdmin, useSetMemberStatus } from '../../services/queries';
+import { useAppData, useGenChipsOf, useMemberAdmin, useSetMemberStatus } from '../../services/queries';
 import { ImportMembersDialog } from './ImportMembersDialog';
 import { LeaveSheet } from './LeaveSheet';
 import { MemberBulkBar } from './MemberBulkBar';
@@ -60,24 +60,24 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
   const teamName = (id: number | null) => (id === null ? '' : (teams.find((t) => t.id === id)?.name ?? ''));
   // A column whose every row says the same says nothing: each is drawn only when the rows differ in it
   // (all ordinary members, none in a Ban, one gen, all active leave their column out).
-  const showGen = useMemo(() => new Set(rows.map((x) => x.genName ?? '')).size > 1, [rows]);
+  const showGen = useMemo(() => new Set(rows.map((x) => (x.genIds ?? []).join(','))).size > 1, [rows]);
   const showRoles = rows.some((x) => x.status !== 'active' || x.roles.length > 0);
   const showTeam = rows.some((x) => x.teamId !== null && teamName(x.teamId));
   const showState = rows.some((x) => stateOf(x) !== 'active');
-  const gens = useMemo(
-    () => [...new Set(members.map((m) => m.genName).filter((g): g is string => !!g))].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true })),
-    [members],
-  );
+  // Every gen a member has been in, as labels (Plan CD).
+  const genLabels = useGenChipsOf();
+  const gens = genLabels.gens;
   const roles = useMemo(() => {
     const byId = new Map<number, string>();
     members.forEach((m) => m.roles.forEach((r) => byId.set(r.id, r.name)));
     return [...byId].sort((a, b) => a[1].localeCompare(b[1], 'vi'));
   }, [members]);
 
-  // Under the title, as drawn (Plan BF): "48 người, Gen 7 là gen hiện tại".
-  const currentGen = useGenerations().data?.find((g) => g.status === 'current')?.name;
+  // Under the title: "48 người, đang ở Gen 7". A gen still called by its default name ("Gen hiện tại") is not
+  // repeated: it read "Gen hiện tại là gen hiện tại" (Plan CD).
+  const currentGen = gens.find((g) => g.current)?.name;
   const current = members.filter((m) => m.status === 'active').length;
-  useSettingsAbout(loading ? null : `${current} người${currentGen ? `, ${currentGen} là gen hiện tại` : ''}`);
+  useSettingsAbout(loading ? null : `${current} người${currentGen && currentGen.toLowerCase() !== 'gen hiện tại' ? `, đang ở ${currentGen}` : ''}`);
 
   // Chọn (Plan BN): the tick boxes and the bar of actions appear once the person presses Chọn.
   const selection = useSelection<string>();
@@ -259,7 +259,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
                 {showTeam && <td className="px-3 py-1.5" data-testid="member-team">
                   {teamName(m.teamId) ? <span className="text-slate-700 dark:text-slate-200">{teamName(m.teamId)}</span> : <span className="text-slate-500 dark:text-slate-400"><span aria-hidden>–</span><span className="sr-only">Chưa vào ban</span></span>}
                 </td>}
-                {showGen && <td className="whitespace-nowrap px-3 py-1.5 text-slate-700 dark:text-slate-200">{m.genName ?? <span className="text-slate-500 dark:text-slate-400">Chưa có</span>}</td>}
+                {showGen && <td className="px-3 py-1.5">{(m.genIds ?? []).length ? <GenChips chips={genLabels.ofIds(m.genIds)} /> : <span className="text-slate-500 dark:text-slate-400">Chưa có</span>}</td>}
                 {showState && <td className="px-3 py-1.5"><StateText m={m} quiet /></td>}
                 <td className="py-1.5 pl-3 pr-4 text-right">{!selection.active && actionButton(m)}</td>
               </tr>
@@ -290,7 +290,7 @@ export function MembersPanel({ members, loading = false, onMembersChanged }: Pro
               <div className="min-w-0 flex-1">
                 <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
                   <span className="truncate">{m.fullName}</span>
-                  {showGen && <GenChip name={m.genName} />}
+                  {showGen && <GenChips chips={genLabels.ofIds(m.genIds ?? [])} />}
                 </p>
                 {m.email && <p className="truncate text-[13px] text-slate-500 dark:text-slate-400">{m.email}</p>}
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">

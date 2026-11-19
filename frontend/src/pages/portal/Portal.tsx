@@ -1,6 +1,8 @@
-import { friendlyError } from '@hbac/contract';
+import { friendlyError, vnDate } from '@hbac/contract';
 import type { DebtItem } from '@hbac/contract';
-import { ChevronRight, GraduationCap, Landmark, Loader2, Plus, QrCode, X } from 'lucide-react';
+import { PayGroups } from './PayGroups';
+import { debtSummary, groupQrUrl, groupTransferContent, payGroups, type PayGroup } from './pay-groups';
+import { ChevronRight, GraduationCap, Landmark, Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import type { MutableRefObject } from 'react';
@@ -19,7 +21,7 @@ import { pagingKeys, parseSize, writePaging } from '../../lib/paging';
 import { PageBar } from '../../components/ui/PageBar';
 import { Avatar } from '../../components/ui/Avatar';
 import { BillDetailModal } from '../bills/BillDetailModal';
-import { useAppData, useAvatarOf, useConfirmPayment, useMemberActivity, useMyDebts, useMyUpcoming, useUnsettledShares } from '../../services/queries';
+import { useAvatarOf, useConfirmPayment, useMemberActivity, useMyDebts, useMyUpcoming, useUnsettledShares } from '../../services/queries';
 import { BankAppActions } from '../../components/BankAppActions';
 import { CopyValue } from '../../components/CopyValue';
 import * as ui from '../../components/ui/styles';
@@ -35,13 +37,11 @@ export function Portal() {
   const confirm = useConfirm();
 
   const { data: debts, isPending: loading } = useMyDebts();
-  const { data: appData } = useAppData();
-  const settings = appData?.settings ?? null;
   const confirmPayment = useConfirmPayment();
   // Money others owe the member, on bills they fronted (the Approvals "Chưa thu" list).
   const unsettled = useUnsettledShares();
   const avatarOf = useAvatarOf();
-  const [qrFor, setQrFor] = useState<DebtItem | null>(null);
+  const [qrFor, setQrFor] = useState<Transfer | null>(null);
   // The khoản's page, with its whole history: every member on a khoản may open it (Plan BV).
   const [openBill, setOpenBill] = useState<number | null>(null);
   // The band's attendance this gen (an existing read) and "Sắp tới" (the caller's own, Plan BF).
@@ -49,15 +49,8 @@ export function Portal() {
   const upcoming = useMyUpcoming(!isAlumni);
 
   const [view, setView] = useState<View>('unpaid');
-  const [confirmingId, setConfirmingId] = useState<number | null>(null);
-
-  /**
-   * Same overdue threshold the backend uses, so the "Quá hạn" badge agrees with
-   * the reminder emails. Number.isFinite rather than `||` so a configured 0 is
-   * honoured instead of falling back to 3.
-   */
-  const rawThreshold = Number(settings?.configs?.find((c) => c.key === 'REMINDER_DAYS_THRESHOLD')?.value);
-  const overdueThreshold = Number.isFinite(rawThreshold) ? rawThreshold : 3;
+  // The payer whose shares are being reported as transferred (one "Đã chuyển" may cover several khoản).
+  const [busyPayer, setBusyPayer] = useState<string | null>(null);
 
 
   /**
@@ -72,7 +65,12 @@ export function Portal() {
 
   // "Khoản cần trả" in pages (Plan BK), one set for the phone's cards and the table, each with its
   // own row estimate. A new view (Chưa xong, Đã xong) starts at its first page.
-  const listItems = (view === 'unpaid' ? debts?.debts : debts?.paidHistory) ?? [];
+  // What is still owed is shown by payer, all of it (a handful of people); only the history pages.
+  const listItems = (view === 'history' ? debts?.paidHistory : undefined) ?? [];
+  const unpaidItems = debts?.debts ?? [];
+  const groups = payGroups(unpaidItems);
+  const summary = debtSummary(unpaidItems);
+  const today = vnDate();
   const wide = useMediaQuery('(min-width: 1024px)');
   const paged = usePaged(listItems, { id: 'portal-debts', prefix: 'debt', rowEstimate: wide ? 61 : 112, resetKey: view });
   const tallest = useTallest(paged.pages > 1 && !wide, `${paged.per}|${view}`);
@@ -117,30 +115,56 @@ export function Portal() {
     setTimeout(() => setDlHighlight(null), 2800);
   }, [dlBill, loading, debts, view, paged.page, paged.per]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleConfirm = async (billId: number) => {
+  /**
+   * One "Đã chuyển" for everything still owed to one person (Plan CE A2): each share is reported through the same
+   * action as before, one at a time, and the payer still confirms each. What failed is said by name.
+   */
+  const handleReport = async (g: PayGroup) => {
+    const one = g.open.length === 1 ? g.open[0]! : null;
     const ok = await confirm(
-      `Xác nhận đã chuyển khoản Khoản #${billId}? Người ứng tiền sẽ duyệt để hoàn tất.`,
+      one
+        ? `Xác nhận đã chuyển ${formatCurrency(one.amount)} cho ${g.payerName} (Khoản #${one.billId})? ${g.payerName} sẽ xác nhận để hoàn tất.`
+        : `Xác nhận đã chuyển ${formatCurrency(g.toPay)} cho ${g.payerName}, gồm ${g.open.length} khoản? ${g.payerName} sẽ xác nhận từng khoản.`,
       { title: 'Xác nhận chuyển khoản', confirmText: 'Đã chuyển khoản' },
     );
     if (!ok) return;
-    setConfirmingId(billId);
+    setBusyPayer(g.payerId);
+    const failed: string[] = [];
     try {
-      await confirmPayment.mutateAsync(billId);
-      toast.success('Đã gửi, chờ duyệt');
-    } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
+      for (const d of g.open) {
+        try {
+          await confirmPayment.mutateAsync(d.billId);
+        } catch (e) {
+          if (handleAuthError(e)) return;
+          failed.push(`${d.description}: ${friendlyError(e)}`);
+        }
+      }
+      const done = g.open.length - failed.length;
+      if (failed.length === 0) toast.success(done === 1 ? `Đã báo, chờ ${g.payerName} xác nhận` : `Đã báo ${done} khoản, chờ ${g.payerName} xác nhận`);
+      else toast.error(`${done > 0 ? `Đã báo ${done} khoản. ` : ''}Chưa báo được: ${failed.join('; ')}`);
     } finally {
-      setConfirmingId(null);
+      setBusyPayer(null);
     }
   };
 
+  /** The QR for everything still owed to one person: the server's own for one share, one built for several. */
+  const transferFor = (g: PayGroup): Transfer => {
+    const one = g.open.length === 1 ? g.open[0]! : null;
+    const content = groupTransferContent(g.open);
+    return {
+      amount: g.toPay,
+      payerName: g.payerName,
+      what: one ? one.description : `${g.open.length} khoản: ${g.open.map((d) => d.description).join(', ')}`,
+      bank: g.payerBank,
+      qrUrl: one ? one.qrUrl : groupQrUrl(g.payerBank, g.toPay, content),
+      content,
+    };
+  };
 
-  const total = debts?.totalDebt ?? 0;
   const owed = unsettled.data ?? [];
   const owedTotal = owed.reduce((sum, x) => sum + x.amount, 0);
   const owedPeople = new Set(owed.map((x) => x.memberId)).size;
-  const overdue = (debts?.debts ?? []).filter((d) => d.daysOverdue > overdueThreshold);
-  const overdueText = overdue.length === 1 ? `, 1 khoản quá hạn ${overdue[0]!.daysOverdue} ngày` : overdue.length > 1 ? `, ${overdue.length} khoản quá hạn` : '';
+  const lateText = summary.late === 1 ? `, quá hạn ${summary.mostDaysLate} ngày` : summary.late > 1 ? `, ${summary.late} khoản quá hạn` : '';
   const rate = activity.data?.attendance?.rate;
   const rateText = rate === null || rate === undefined ? null : `${Math.round(rate * 100)}%`;
 
@@ -150,8 +174,15 @@ export function Portal() {
     <section aria-label="Tóm tắt" className="flex flex-col gap-3 rounded-2xl bg-navy-900 p-5 text-white md:flex-row md:items-center md:justify-between md:gap-6 md:px-6">
       <div className="min-w-0">
         <p className="text-xs font-semibold text-brand-200">Bạn cần trả</p>
-        <p className="mt-1 text-[30px] font-extrabold leading-[38px] tabular-nums md:text-[32px] md:leading-10">{formatCurrency(total)}</p>
-        <p className="mt-0.5 text-xs text-slate-300 md:text-sm">{debts?.debts.length ?? 0} khoản{overdueText}</p>
+        <p className="mt-1 text-[30px] font-extrabold leading-[38px] tabular-nums md:text-[32px] md:leading-10" data-testid="portal-to-pay">{formatCurrency(summary.toPay)}</p>
+        <p className="mt-0.5 text-xs text-slate-300 md:text-sm">
+          {summary.toPayCount === 0 ? 'Không còn khoản nào cần chuyển' : `${summary.toPayCount} khoản, cho ${summary.people} người${lateText}`}
+        </p>
+        {summary.reported > 0 && (
+          <p className="mt-0.5 text-xs text-brand-200 md:text-sm" data-testid="portal-reported">
+            Đã báo chuyển {formatCurrency(summary.reported)}, chờ xác nhận
+          </p>
+        )}
       </div>
       <div className="flex items-center justify-between border-t border-white/15 pt-3 md:gap-8 md:border-0 md:pt-0">
         <div>
@@ -184,30 +215,9 @@ export function Portal() {
     );
   }
 
-  /** The state of one share, as a chip (canvas: Chưa trả, Quá hạn N ngày, Đã báo chuyển, Đã trả). */
-  const stateChip = (item: (typeof listItems)[number]) => {
-    if (view === 'history') return <span className={chip.ok}>Đã trả{item.paidDate ? ` ${item.paidDate}` : ''}</span>;
-    if (item.pending) return <span className={chip.info}>Đã báo chuyển</span>;
-    if (item.daysOverdue > overdueThreshold) return <span className={chip.err}>Quá hạn {item.daysOverdue} ngày</span>;
-    return <span className={chip.warn}>Chưa trả</span>;
-  };
-
-  const actions = (item: (typeof listItems)[number]) => {
-    if (view === 'history') return null;
-    if (item.pending) return <span className="text-xs text-slate-500 dark:text-slate-400">Chờ người ứng xác nhận</span>;
-    const busy = confirmingId === item.billId;
-    return (
-      <div className="flex justify-end gap-2">
-        <button type="button" onClick={() => setQrFor(item)} aria-label={`Chuyển tiền khoản #${item.billId}`} className={`${ui.button.secondarySm} whitespace-nowrap`} data-testid="pay-open">
-          <QrCode size={15} aria-hidden /> Chuyển tiền
-        </button>
-        <button type="button" disabled={busy} onClick={() => void handleConfirm(item.billId)} aria-label={`Xác nhận đã chuyển khoản khoản #${item.billId}`} className={`${ui.button.primarySm} whitespace-nowrap`}>
-          {busy && <Loader2 size={15} className="animate-spin" aria-hidden />}
-          Đã chuyển
-        </button>
-      </div>
-    );
-  };
+  /** A settled share's chip (the history; what is still owed reads by payer, `PayGroups`). */
+  const stateChip = (item: (typeof listItems)[number]) => <span className={chip.ok}>Đã trả{item.paidDate ? ` ${item.paidDate}` : ''}</span>;
+  const actions = (_item: (typeof listItems)[number]) => null;
   const who = (item: (typeof listItems)[number], short = false) => `Người ứng ${item.payerName}, ${short ? dayVN(item.date).slice(0, 5) : dayVN(item.date)}`;
 
   // One line, no picture: what stands next to it on this screen matters more than an empty list, and "Tạo khoản" is in the band above.
@@ -223,6 +233,21 @@ export function Portal() {
   );
 
   const ring = (id: number) => (dlHighlight === String(id) ? 'ring-2 ring-inset ring-brand-500' : '');
+  const groupList = (flat: boolean) => (
+    <PayGroups
+      groups={groups}
+      today={today}
+      flat={flat}
+      idPrefix={flat ? 'portal-bill-' : 'portal-bill-m-'}
+      ring={ring}
+      busyPayer={busyPayer}
+      avatarOf={avatarOf}
+      onOpenBill={setOpenBill}
+      onPay={(g) => setQrFor(transferFor(g))}
+      onReport={(g) => void handleReport(g)}
+    />
+  );
+  const shown = view === 'unpaid' ? unpaidItems : listItems;
   const viewTabs = (phone = false) => (
     <Tabs
       className={phone ? '!inline-flex !w-auto' : ''}
@@ -273,7 +298,7 @@ export function Portal() {
             <h2 id="portal-debts-m" className="whitespace-nowrap text-sm font-bold text-slate-800 dark:text-slate-100">Khoản cần trả</h2>
             {viewTabs(true)}
           </div>
-          {listItems.length === 0 ? <div className={`${ui.card} !p-0`}>{empty}</div> : (
+          {shown.length === 0 ? <div className={`${ui.card} !p-0`}>{empty}</div> : view === 'unpaid' ? groupList(false) : (
           <>
           {/* Each card carries its gap below it, so the row estimate is a whole step. */}
           <div ref={cardsRef} style={cardsMin ? { minHeight: cardsMin } : undefined}>
@@ -304,11 +329,18 @@ export function Portal() {
           <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
             <div>
               <h2 id="portal-debts" className="text-sm font-bold text-slate-800 dark:text-slate-100">Khoản cần trả</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Chuyển xong thì bấm Đã chuyển, người ứng sẽ xác nhận</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Mỗi người ứng một lần chuyển: chuyển xong thì bấm Đã chuyển, họ sẽ xác nhận</p>
             </div>
             {viewTabs()}
           </div>
-          {listItems.length === 0 ? empty : (
+          {shown.length === 0 ? empty : view === 'unpaid' ? (
+            <>
+              {groupList(true)}
+              <div className="flex min-h-11 items-center justify-end border-t border-slate-100 px-5 text-xs dark:border-navy-700">
+                <Link to={paths.bills} className="font-semibold text-brand-700 hover:underline dark:text-brand-300">Xem tất cả khoản của tôi</Link>
+              </div>
+            </>
+          ) : (
             <>
               <div style={paged.minHeight ? { minHeight: paged.minHeight + 37 } : undefined}>
               <table className="w-full text-sm">
@@ -441,9 +473,19 @@ const chip = {
  * a picture (`BankAppActions`, Plan BZ), since it cannot scan its own screen; and every detail to copy.
  * Someone who fronted a khoản may have taken their account away since: it says so, never a broken picture.
  */
-function QrDialog({ item, onClose }: { item: DebtItem; onClose: () => void }) {
+interface Transfer {
+  amount: number;
+  payerName: string;
+  /** The khoản's name, or "2 khoản: A, B" for one transfer covering several (Plan CE A2). */
+  what: string;
+  bank: DebtItem['payerBank'];
+  qrUrl: string;
+  content: string;
+}
+
+function QrDialog({ item, onClose }: { item: Transfer; onClose: () => void }) {
   const ref = useModal<HTMLDivElement>(onClose);
-  const bank = item.payerBank;
+  const bank = item.bank;
   return (
     <div className="overlay-in fixed inset-0 z-[160] flex items-end justify-center bg-navy-950/60 p-0 sm:items-center sm:p-4" onClick={onClose}>
       <div
@@ -457,7 +499,7 @@ function QrDialog({ item, onClose }: { item: DebtItem; onClose: () => void }) {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id="qr-title" className="text-lg font-bold text-slate-800 dark:text-slate-100">Chuyển {formatCurrency(item.amount)}</h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">cho {item.payerName}, {item.description}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">cho {item.payerName}, {item.what}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Đóng" className={ui.iconButton}>
             <X size={18} aria-hidden />
@@ -467,11 +509,12 @@ function QrDialog({ item, onClose }: { item: DebtItem; onClose: () => void }) {
           <>
             <img src={item.qrUrl} alt={`Mã VietQR chuyển cho ${item.payerName}`} className="mx-auto mt-3 aspect-[27/32] w-full max-w-[11rem] rounded-xl bg-white object-contain p-1 md:max-w-[16rem]" />
             <p className="mt-1 hidden text-center text-xs text-slate-500 md:block dark:text-slate-400">Quét bằng app ngân hàng để chuyển</p>
-            <BankAppActions transfer={{ ...bank, amount: item.amount, content: item.transferContent }} qrUrl={item.qrUrl} backTo={paths.portal} />
+            <BankAppActions transfer={{ ...bank, amount: item.amount, content: item.content }} qrUrl={item.qrUrl} backTo={paths.portal} />
             <div className="mt-3 space-y-0.5 rounded-xl bg-slate-50 px-3 py-1 dark:bg-navy-900" data-testid="transfer-details">
               <CopyValue label="Ngân hàng" value={bank.bankCode} />
               <CopyValue label="Số tài khoản" value={bank.bankNumber} />
-              <CopyValue label="Nội dung chuyển khoản" value={item.transferContent} />
+              <CopyValue label="Số tiền" value={String(item.amount)} />
+              <CopyValue label="Nội dung chuyển khoản" value={item.content} />
             </div>
           </>
         ) : (

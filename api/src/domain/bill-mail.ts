@@ -1,4 +1,4 @@
-import { vnDaysSince, vnIso, type BillMailKind, type BillMailRound } from '@hbac/contract';
+import { dueOf, vnDaysSince, vnIso, type BillMailKind, type BillMailRound } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
@@ -88,7 +88,8 @@ export async function queueReminder(env: Env, billId: number, opts: { respectMax
     ).bind(...due.flatMap((r) => [billId, r.member_id])),
     env.DB.prepare(`UPDATE bills SET reminder_sent_at = ${NOW} WHERE id = ?`).bind(billId),
   ]);
-  await debtReminded(env, billId, due.map((r) => ({ memberId: r.member_id, amount: r.amount, daysOverdue: vnDaysSince(r.bill_date) })));
+  // "Quá hạn N ngày" counts from the due date, as Cá nhân says it (Plan CE A4).
+  await debtReminded(env, billId, due.map((r) => ({ memberId: r.member_id, amount: r.amount, daysOverdue: dueOf(r.bill_date, threshold).daysPastDue })));
   return due.length;
 }
 
@@ -195,7 +196,11 @@ export async function drainBillMails(env: Env, opts: { billId?: number; limit: n
     .all<MailFacts>();
   const factsOf = new Map(factRows.map((f) => [f.id, f]));
 
-  const [club, appUrl] = await Promise.all([getConfigValue(env.DB, 'CLUB_NAME', 'HBAC'), getConfigValue(env.DB, 'PUBLIC_APP_URL', '')]);
+  const [club, appUrl, threshold] = await Promise.all([
+    getConfigValue(env.DB, 'CLUB_NAME', 'HBAC'),
+    getConfigValue(env.DB, 'PUBLIC_APP_URL', ''),
+    getConfigValue(env.DB, 'REMINDER_DAYS_THRESHOLD', '2').then(Number),
+  ]);
   const finalFailures = new Map<number, number>();
   const session = await openMailSession(env);
   try {
@@ -219,7 +224,7 @@ export async function drainBillMails(env: Env, opts: { billId?: number; limit: n
         appUrl,
       };
       const { subject, html } =
-        row.kind === 'remind' ? templates.reminder({ ...vars, daysOverdue: vnDaysSince(f.bill_date) }, club) : templates.billNotice(vars, club);
+        row.kind === 'remind' ? templates.reminder({ ...vars, daysOverdue: dueOf(f.bill_date, threshold).daysPastDue }, club) : templates.billNotice(vars, club);
       const outcome = await session.send({ to: f.email!, subject, html });
 
       if (outcome.ok) {

@@ -3,9 +3,9 @@ import { Camera, History, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Avatar } from '../../components/ui/Avatar';
-import { StatusBadge } from '../../components/ui/MemberBadges';
+import { GenChips, StatusBadge } from '../../components/ui/MemberBadges';
 import { useAuth } from '../../contexts/auth';
-import { useAvatarOf, useMemberProfile, useAppData } from '../../services/queries';
+import { useAvatarOf, useMemberProfile, useAppData, useGenChipsOf } from '../../services/queries';
 import { AvatarEditor } from '../settings/AvatarEditor';
 import { MyAttendanceCard } from '../events/MyAttendanceCard';
 import { ActivityPanel, PeriodPicker } from './ActivityPanel';
@@ -40,6 +40,7 @@ export function MemberProfilePage() {
   const [params, setParams] = useSearchParams();
   const tab = seesActivity && params.get('tab') === 'activity' ? 'activity' : 'profile';
   const avatarOf = useAvatarOf();
+  const genLabels = useGenChipsOf();
   const [editingAvatar, setEditingAvatar] = useState(false);
   const [period, setPeriod] = useState<ActivityPeriod>('gen');
 
@@ -72,7 +73,8 @@ export function MemberProfilePage() {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-2xl font-extrabold text-slate-900 dark:text-white">{p.fullName}</h2>
-            {p.genName && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">{p.genName}</span>}
+            {/* Every gen they have been in (Plan CD), or the one they joined in when the app data has not come yet. */}
+            {genLabels.ofMember(p.memberId).length ? <GenChips chips={genLabels.ofMember(p.memberId)} /> : p.genName && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">{p.genName}</span>}
             {teamName && (
               <span data-testid="profile-team" className="inline-flex whitespace-nowrap rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-bold text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
                 Ban {teamName}

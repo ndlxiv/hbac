@@ -1,6 +1,6 @@
 import type { Me, MemberDeletion } from '@hbac/contract';
 import { logEvent } from '../db/log';
-import { otherActiveAdministrators } from '../db/roles';
+import { batchKeepingAnAdmin, otherActiveAdministrators } from '../db/roles';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
 import { kickFromTasks } from '../live/task-push';
@@ -38,6 +38,7 @@ const REMOVED: Array<[string, string]> = [
   ['vai trò', 'SELECT COUNT(*) FROM member_roles WHERE member_id = ?1'],
   ['lịch sử vai trò', 'SELECT COUNT(*) FROM role_history WHERE member_id = ?1'],
   ['lịch sử ban', 'SELECT COUNT(*) FROM team_members WHERE member_id = ?1'],
+  ['gen đã ở', 'SELECT COUNT(*) FROM member_gens WHERE member_id = ?1'],
   ['chỗ trong dự án và công việc được giao', 'SELECT (SELECT COUNT(*) FROM project_members WHERE member_id = ?1) + (SELECT COUNT(*) FROM task_assignees WHERE member_id = ?1)'],
   ['bản nháp', 'SELECT (SELECT COUNT(*) FROM bill_drafts WHERE member_id = ?1) + (SELECT COUNT(*) FROM post_drafts WHERE member_id = ?1)'],
 ];
@@ -89,7 +90,8 @@ export async function deleteMember(env: Env, actor: Me, memberId: number, confir
   // Their open screens stop hearing the club at once.
   await kickFromTasks(env, [memberId]);
   try {
-    await env.DB.prepare('DELETE FROM members WHERE id = ?').bind(memberId).run();
+    // An administrator deleted must leave another who can sign in (Plan BU): checked inside the same batch.
+    await batchKeepingAnAdmin(env.DB, [env.DB.prepare('DELETE FROM members WHERE id = ?').bind(memberId)]);
   } catch (e) {
     if (String(e).includes('FOREIGN KEY')) throw badRequest('Còn dữ liệu gắn với thành viên này, không xoá hẳn được. Hãy chuyển thành cựu thành viên.');
     throw e;

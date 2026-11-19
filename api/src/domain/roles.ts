@@ -1,7 +1,7 @@
 import type { Me, Ok, RoleSummary } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import { nameTaken } from '../db/names';
-import { getRoleSummary, listRoleSummaries, otherActiveAdministrators, roleIdsOf } from '../db/roles';
+import { batchKeepingAnAdmin, getRoleSummary, listRoleSummaries, otherActiveAdministrators, roleIdsOf } from '../db/roles';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
 import { deliver } from './inbox';
@@ -168,7 +168,9 @@ export async function setMemberRoles(env: Env, actor: Me, memberId: string, role
        SELECT ?, r.id, r.name, (SELECT id FROM generations WHERE status = 'current'), ?, ? FROM roles r WHERE r.id = ?`,
     ).bind(id, action, Number(actor.memberId), rid);
 
-  await env.DB.batch([
+  // The last statement checks an administrator is still left once this batch has run (Plan BU),
+  // so two requests removing "the other" administrator at once cannot both pass the check above.
+  await batchKeepingAnAdmin(env.DB, [
     env.DB.prepare('DELETE FROM member_roles WHERE member_id = ?').bind(id),
     ...next.map((rid) => env.DB.prepare('INSERT INTO member_roles (member_id, role_id) VALUES (?, ?)').bind(id, rid)),
     ...granted.map((rid) => history(rid, 'grant')),

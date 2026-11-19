@@ -2,9 +2,10 @@ import type { Generation, HandoverContext, HandoverPlan, HandoverPreview, Handov
 import { vnIso } from '@hbac/contract';
 import { currentGeneration, listGenerations, standingOf, standings } from '../db/generations';
 import { logEvent } from '../db/log';
+import { currentGenForMembersStatement, currentGenForStatement } from '../db/member-gens';
 import { releaseMemberStatements } from '../db/tasks';
 import { leaveTeamStatements } from '../db/teams';
-import { listRoleSummaries } from '../db/roles';
+import { batchKeepingAnAdmin, listRoleSummaries } from '../db/roles';
 import type { Env } from '../env';
 import { kickFromTasks } from '../live/task-push';
 import { badRequest, notFound } from '../lib/errors';
@@ -29,12 +30,13 @@ async function loadSnapshot(env: Env): Promise<HandoverSnapshot & { current: Gen
     listGenerations(env.DB),
     listRoleSummaries(env.DB),
     standings(env.DB),
-    env.DB.prepare('SELECT id, full_name, email, status, active FROM members ORDER BY id').all<{
+    env.DB.prepare("SELECT id, full_name, email, status, active, (password_hash IS NOT NULL AND password_hash != '') AS has_password FROM members ORDER BY id").all<{
       id: number;
       full_name: string;
       email: string;
       status: 'active' | 'alumni';
       active: number;
+      has_password: number;
     }>(),
     env.DB.prepare('SELECT member_id, role_id FROM member_roles').all<{ member_id: number; role_id: number }>(),
   ]);
@@ -50,6 +52,7 @@ async function loadSnapshot(env: Env): Promise<HandoverSnapshot & { current: Gen
     email: r.email,
     status: r.status,
     active: r.active === 1,
+    hasPassword: r.has_password === 1,
     roleIds: rolesOf.get(r.id) ?? [],
   }));
   return {
@@ -206,9 +209,14 @@ export async function startNewGeneration(env: Env, me: Me, plan: HandoverPlan): 
   // And their Ban (Plan AL): the row is closed, the history stays. Advisors (Ban Cố vấn) do not leave.
   stmts.push(...leaveTeamStatements(db, clean.leaving.map((l) => Number(l.memberId)), actorId));
 
+  // Everyone still a member, newcomers and those staying, is in the new gen (Plan CD); leavers keep the gens they
+  // were in. Last, once leavers are alumni and newcomers exist.
+  stmts.push(currentGenForMembersStatement(db));
+
   // All or nothing: a half-applied handover would leave two current gens, or
   // leavers still holding roles.
-  await db.batch(stmts);
+  // The last statement checks an administrator who can sign in is still left (Plan BU).
+  await batchKeepingAnAdmin(db, stmts);
   // Leavers' open task boards stop hearing changes now (Plan AJ).
   await kickFromTasks(env, clean.leaving.map((l) => Number(l.memberId)));
 
@@ -317,7 +325,7 @@ export async function setMemberStatus(env: Env, me: Me, memberId: string, status
     const refusal = checkLeave(member, snap, actorOf(me));
     if (refusal) throw badRequest(refusal);
     const id = Number(member.id);
-    await env.DB.batch([
+    await batchKeepingAnAdmin(env.DB, [
       env.DB
         .prepare(
           `INSERT INTO role_history (member_id, role_id, role_name, gen_id, action, by_member_id)
@@ -346,7 +354,11 @@ export async function setMemberStatus(env: Env, me: Me, memberId: string, status
 
   if (status === 'active') {
     if (member.status === 'active') throw badRequest(`${member.fullName} đang là thành viên.`);
-    await env.DB.prepare("UPDATE members SET status = 'active', left_at = NULL, left_reason = '' WHERE id = ?").bind(Number(member.id)).run();
+    // Back in the club, and in the gen running now (Plan CD): someone in Gen 4 who returns in Gen 6 reads 4 and 6.
+    await env.DB.batch([
+      env.DB.prepare("UPDATE members SET status = 'active', left_at = NULL, left_reason = '' WHERE id = ?").bind(Number(member.id)),
+      currentGenForStatement(env.DB, Number(member.id)),
+    ]);
     await logEvent(env.DB, 'INFO', 'MEMBER_RETURNED', member.fullName, me.fullName);
     await deliver(env, [Number(member.id)], {
       kind: 'MEMBER_RETURNED',

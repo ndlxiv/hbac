@@ -288,6 +288,11 @@ Stateless HMAC tokens carrying member id and a version — nothing about access.
 Bumping a member's `token_version` revokes every token they hold, which is
 what a password change and a deactivation do.
 
+**A session ended elsewhere signs out at the next request (Plan CE, 20/11/2026).** The query and mutation
+caches report every error to `lib/session-lost.ts`; on `AUTH_EXPIRED`, `AUTH_INVALID` or `ACCOUNT_INACTIVE`
+the auth provider says why once (one signal per burst) and signs out, and `RequireAuth` carries the page back
+after signing in. Before, only screens calling `useAuthGuard` did, and the rest sat on old data until F5.
+
 **Access is role-based (RBAC).** Permissions are a fixed catalogue in
 `shared/contract/src/permissions.ts`; admins compose them into roles and assign
 roles to members (several per member, union of permissions). Every action's
@@ -357,6 +362,14 @@ unset; localhost uses Cloudflare's test keys (`.dev.vars`).
 The club runs in **gens** (khoá), one `generations` row is `current`. A member
 carries the gen they joined and a `status`: `active` or `alumni` (left the
 club). `members.active = 0` stays the separate "locked out" switch.
+
+**Every gen a member has been in (Plan CD, 20/11/2026, migration 0045):** `member_gens`, one row per member and
+gen, written in the batch of what changes membership (`db/member-gens.ts`): joining (by hand, by list, as a
+newcomer of a gen change), staying through a gen change, returning; leaving changes nothing. `Member.genIds` and
+`AppData.generations` feed one widget, `GenChips` (`Gen [5] [6]`, the number when the name has one, the current
+gen in brand; `lib/gen-chips.ts`, `useGenChipsOf`). The gen filter means "was in". An administrator corrects
+someone's gens in "Sửa tên và email" (`updateMemberInfo`'s `genIds`). Gen & bàn giao counts everyone in a gen and
+the newcomers apart. Grants nothing, like a Ban; no public read.
 
 | | Sign in | New bills | Roles | Club-wide news | Settle old bills |
 |---|---|---|---|---|---|
@@ -508,6 +521,12 @@ Alumni are never in it.
 - Members see their own attendance on their profile page, not a separate page.
 
 ### Documents, read and written (Plan CB)
+
+**Written first, its information after (Plan CE, 20/11/2026).** A new document is two steps (`?part=info`): Viết, the
+title and the body over the screen with the preview beside it and the toolbar sticking while scrolling, then Thông tin
+và quyền (group, summary, links, readers, editors, pinned), where it is created. An existing one has the two as tabs.
+A phone writes without its bottom bar (`actionScreen`), and what is typed is kept on the device per member and
+document for a week and offered back (`doc-draft.ts`), forgotten once saved or deleted.
 
 A document's Markdown is parsed once per body (`DocMarkdown` is memoised; its outline follows the reader through an
 IntersectionObserver, never a scroll handler measuring every heading). The editor (`/docs/new`, `/docs/:slug/edit`)
@@ -741,6 +760,16 @@ receipts. A reload shows the tab's copy of the app data (sessionStorage, per
 member, `app-data-cache.ts`) at once and reads it again behind it, so F5 still
 brings changes. Every interaction answers in 5–330 ms on a 4x slower CPU.
 
+### What a member owes (Plan CE, 20/11/2026)
+
+Cá nhân says what is still to transfer, and apart what was reported and waits for the payer. What is owed is grouped
+by who fronted it (`pages/portal/pay-groups.ts`, `PayGroups.tsx`): one QR for the sum (its transfer content names
+every khoản, `groupTransferContent`) and one "Đã chuyển" reporting them all through the same action. Each share says
+its due date, the khoản's date plus `REMINDER_DAYS_THRESHOLD` (`dueOf` in the contract, `DebtItem.dueDate` and
+`daysPastDue`), and the reminders and Thống kê count "quá hạn" from it. Thu/Chi heads with "Tôi cần trả"
+(`OwedCard`), and a member who owes is not sent to the form; the one who fronted a khoản sees "N người chờ bạn xác
+nhận" on its row (`MyCreatedBill.toConfirm`).
+
 ### Reimbursements and receipts (Plan R)
 
 A bill has a `kind`: `split` (shared among members, as always) or
@@ -940,6 +969,12 @@ keeps a campaign's content as one.
   without accents (`campaign-list.ts`). "Tạo đợt gửi" starts from a template card
   (or Trống); templates are read ahead so the dialog never opens on a blank list.
   Templates and forms are cards (a template's "Dùng mẫu này" makes a campaign).
+- **A draft is five screens, one step each (Plan CE, 20/11/2026; `campaign-steps.ts`):** Mẫu (name, start again
+  from another template, which `saveCampaign`'s `templateId` then remembers), Người nhận, Nội dung (the mail once,
+  edited where it stands), Xem lại (each recipient at both widths, the checks, Gửi thử), Gửi (what goes, now or at an
+  hour). The step is in the address (`?step=`), Quay lại and Tiếp in the bar say why one cannot go on, a step whose
+  earlier ones are not done is never shown, and creating a campaign lands on Người nhận. Sent or scheduled, the page
+  is its progress. What follows describes the parts each step uses.
 - The campaign page (`pages/mail/`) walks three steps, Người nhận, Nội dung,
   Kiểm tra (`campaign-checks.ts`: blocking problems disable Gửi, advice does
   not), with a bar pinned at the bottom holding what comes next (Gửi thử cho

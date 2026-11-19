@@ -21,6 +21,8 @@ export interface Generation {
   status: 'current' | 'archived';
   /** Members who joined in this gen (any status). */
   memberCount: number;
+  /** Everyone who was in this gen, joined in it or carried over from before (Plan CD). */
+  inCount: number;
 }
 
 export interface GenerationInput {

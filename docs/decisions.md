@@ -8,6 +8,19 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+## 2026-10-27: The system always keeps at least one administrator who can sign in (Plan BU)
+
+Asked by the user ("hệ thống phải luôn có 1 admin", "ít nhất 1"). An administrator is one definition,
+used everywhere: holds the system role, is not locked out, is a current member (not alumni) and has a
+password (someone invited who never set one cannot sign in). Taking the role, locking, making someone
+alumni and the gen wizard all refuse a change that would leave none, with one message. The check is the
+last statement of the write batch (`adminGuardStatement`, table `admin_guard`, migration 0046 (written as 0041 on 27/10/2026, merged 20/11/2026)): it
+inserts NULL when nobody valid remains, the NOT NULL fails and D1 rolls the whole batch back, so two
+requests that each remove "the other" administrator cannot both succeed (the friendly pre-check alone
+could not promise that). Cài đặt → Vai trò says "Chỉ còn 1 quản trị viên, nên giao thêm một người" to
+holders of `roles.manage` when only one is left. A hand-made SQL change is not stopped; the runbook in
+`.claude/rules/deploy.md` says how to restore one.
+
 ## 2026-11-05: Paying from a phone opens the bank's app; no public privacy page for now (Plan BZ)
 
 - A phone cannot scan its own screen, so the transfer dialog opens the bank's app through VietQR's deeplink, saves

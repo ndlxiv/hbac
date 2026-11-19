@@ -46,7 +46,7 @@ test.beforeAll(async () => {
 const SCREENS = (): Array<[string, string]> => [
   ['Cá nhân', '/portal'], ['Thông báo', '/notifications'], ['Công việc', '/tasks'], ['Sự kiện', '/events'], ['Thu/Chi', '/bills'], ['Tạo khoản', '/create-bill'],
   ['Duyệt', '/approvals'], ['Thống kê', '/dashboard'], ['Tài liệu', '/docs'], ['Bài viết', '/posts'], ['Viết bài', '/posts/new'],
-  ['Gửi mail', '/mail'], ['Mẫu mail', '/mail?tab=templates'], ['Form tự động', '/mail?tab=forms'], ['Đợt nháp', `/mail/${draft}`], ['Đợt đã gửi', `/mail/${sent}`],
+  ['Gửi mail', '/mail'], ['Mẫu mail', '/mail?tab=templates'], ['Form tự động', '/mail?tab=forms'], ['Đợt nháp, mẫu', `/mail/${draft}?step=1`], ['Đợt nháp, người nhận', `/mail/${draft}?step=2`], ['Đợt nháp, nội dung', `/mail/${draft}?step=3`], ['Đợt nháp, xem lại', `/mail/${draft}?step=4`], ['Đợt nháp, gửi', `/mail/${draft}?step=5`], ['Đợt đã gửi', `/mail/${sent}`],
   ['Gen', '/generations'], ['Thành viên', '/settings?tab=members'], ['Email', '/settings?tab=email'], ['Nhật ký', '/logs'],
 ];
 
@@ -107,7 +107,7 @@ for (const [label, width, height] of [['phone', 390, 844], ['computer', 1280, 80
       await page.waitForTimeout(1200);
       problems.push(...(await audit(page, 'Thêm form')));
 
-      await page.goto(`/mail/${draft}`);
+      await page.goto(`/mail/${draft}?step=5`);
       await page.locator('[data-testid="campaign-send"]').waitFor();
       await page.getByTestId('campaign-schedule').click();
       await expect(page.getByTestId('schedule-dialog')).toBeVisible();

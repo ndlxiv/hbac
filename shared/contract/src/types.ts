@@ -41,6 +41,8 @@ export interface Member {
   status: MemberStatus;
   /** The gen this member joined in. */
   genName: string | null;
+  /** Every gen they have been in, oldest first (Plan CD): ids of `AppData.generations`. Joined in 5 and stayed: [5, 6]. */
+  genIds: string[];
   /**
    * Bank details complete enough to be paid by QR (bankComplete). Sent for
    * everyone, unlike the details themselves, so the create-bill screen offers
@@ -98,10 +100,17 @@ export interface DebtItem {
   qrUrl: string;
   transferContent: string;
   payerName: string;
+  /** Who fronted it: shares to the same person are paid in one transfer (Plan CE A2). */
+  payerId: string;
   /** The payer's account, to copy or to open a bank app with (Plan BZ): what `qrUrl` already carries. Absent once settled, and when they have none. */
   payerBank?: { bankCode: string; bankNumber: string; bankOwner: string };
   date: string;
+  /** Days since the khoản's date (what decides a reminder). The screen says `dueDate` and `daysPastDue` instead. */
   daysOverdue: number;
+  /** The khoản's date plus REMINDER_DAYS_THRESHOLD, 'YYYY-MM-DD' (Plan CE A4): the day it is due. */
+  dueDate: string;
+  /** Whole days after `dueDate`, 0 while not yet due: the "quá hạn N ngày" every screen and reminder says. */
+  daysPastDue: number;
   /** Member confirmed the transfer; awaiting bill-owner approval. */
   pending: boolean;
   paidDate?: string;
@@ -185,6 +194,15 @@ export interface AppData {
   teams: Team[];
   settings: Settings;
   banks: Bank[];
+  /** Every gen, oldest first (Plan CD): what `Member.genIds` point at, so a gen's name is not repeated per member. */
+  generations?: GenRef[];
+}
+
+/** A gen as a label needs it (Plan CD). */
+export interface GenRef {
+  id: string;
+  name: string;
+  current: boolean;
 }
 
 export interface Session {
@@ -350,6 +368,8 @@ export interface MyCreatedBill {
   createdByName: string;
   /** Members other than the payer who have not paid their share yet (0 once it is all in). */
   unpaid: number;
+  /** Of those, the ones who reported paying and wait on the viewer to confirm; 0 unless the viewer fronted it (Plan CE A5). */
+  toConfirm?: number;
 }
 
 /** Drives the red dot on the Duyệt tab. */

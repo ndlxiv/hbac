@@ -18,7 +18,8 @@ export function MemberFilters({ query, setQuery, stateCounts, loading, teams, ro
   loading: boolean;
   teams: Team[];
   roles: Array<[number, string]>;
-  gens: string[];
+  /** Every gen, oldest first: "Gen 6" lists everyone who was in it, joined in 5 and stayed included (Plan CD). */
+  gens: Array<{ id: string; name: string }>;
 }) {
   // A phone keeps Ban, Vai trò, Gen and the order folded behind one button (Plan BJ, 18/10/2026).
   const [moreFilters, setMoreFilters] = useState(false);
@@ -83,7 +84,7 @@ export function MemberFilters({ query, setQuery, stateCounts, loading, teams, ro
           <select id="member-filter-gen" value={query.gen} onChange={(e) => { setQuery({ gen: e.target.value }); }} className={`${FILTER} sm:w-28`}>
             <option value="all">Mọi gen</option>
             {gens.map((g) => (
-              <option key={g} value={g}>{g}</option>
+              <option key={g.id} value={g.id}>{g.name}</option>
             ))}
           </select>
           {/* The order, on a phone only: from xl the table's headings sort. */}

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { pbkdf2Sync, randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +13,7 @@ const CONFIG = join(ROOT, 'api', 'wrangler.toml');
 
 export const BASE = 'http://localhost:8799';
 export const SHEETS = 'http://localhost:8798';
+const PASSWORD = 'E2e-local-pass-1';
 
 let session: { token: string } | null = null;
 
@@ -46,6 +48,38 @@ export function sql<T = Record<string, unknown>>(query: string): T[] {
   writeFileSync(file, query);
   const out = execFileSync(process.execPath, [WRANGLER, 'd1', 'execute', 'hbac', '--local', '--json', '--config', CONFIG, '--persist-to', STATE, '--file', file], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   return (JSON.parse(out)[0]?.results ?? []) as T[];
+}
+
+export interface Person { id: string; email: string; token: string; auth: unknown }
+
+/**
+ * A current member who can sign in, made once per run (Plan CE): for what one person does and another sees.
+ * The password is the administrator's; `bank` gives them a complete account, so they may front a khoản.
+ */
+export async function person(email: string, fullName: string, opts: { bank?: boolean } = {}): Promise<Person> {
+  if (sql(`SELECT 1 FROM members WHERE email = '${email}'`).length === 0) {
+    const made = await call('POST', '/members/import', { rows: [{ fullName, email }] });
+    if (!made.ok) throw new Error(`Không tạo được ${email}: ${made.error}`);
+  }
+  const salt = randomBytes(16);
+  const hash = `pbkdf2$100000$${salt.toString('hex')}$${pbkdf2Sync(PASSWORD, salt, 100_000, 32, 'sha256').toString('hex')}`;
+  sql(`UPDATE members SET password_hash = '${hash}', active = 1, status = 'active'${opts.bank ? ", bank_code = 'TCB', bank_number = '1903' || id, bank_owner = 'NGUOI THU'" : ''} WHERE email = '${email}'`);
+  const r = await fetch(`${BASE}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: PASSWORD }) });
+  const j = (await r.json()) as { success: boolean; data: { token: string; profile: { memberId: string } }; error?: unknown };
+  if (!j.success) throw new Error(`Không đăng nhập được ${email}: ${JSON.stringify(j.error)}`);
+  return { id: String(j.data.profile.memberId), email, token: j.data.token, auth: j.data };
+}
+
+/** A page signed in as that person. */
+export async function signInAs(page: Page, who: Person): Promise<void> {
+  await page.addInitScript((a) => { if (window === window.top) localStorage.setItem('hbac-auth', JSON.stringify(a)); }, who.auth);
+}
+
+/** A call as that person. */
+export async function callAs<T = any>(who: Person, method: string, path: string, body?: unknown): Promise<Answer<T>> {
+  const r = await fetch(`${BASE}/api${path}`, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${who.token}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const j = (await r.json().catch(() => ({}))) as { success?: boolean; data: T; error?: unknown };
+  return { http: r.status, ok: Boolean(j.success), data: j.data, error: typeof j.error === 'string' ? j.error : JSON.stringify(j.error) };
 }
 
 /** Ends the hour's hold after a quota answer, as an hour passing would. */

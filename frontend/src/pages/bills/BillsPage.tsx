@@ -17,7 +17,8 @@ import { useSelection } from '../../hooks/use-selection';
 import { allIn, someIn } from '../../lib/selection';
 import { dayVN, formatCurrency } from '../../lib/format';
 import { paths } from '../../routes/paths';
-import { useAllPendingPayments, useBillDraft, useMyCreatedBills } from '../../services/queries';
+import { useAllPendingPayments, useBillDraft, useMyCreatedBills, useMyDebts } from '../../services/queries';
+import { OwedCard } from './OwedCard';
 import { groupByBill, matchShares } from '../approvals/approval-groups';
 import { pickDraft, readDraft, readDraftAt, sessionStore } from './bill-draft';
 import { filterList, KIND_LABEL, STAGE_FILTERS, stageBadge, stageCounts, withMonthHeaders, type StageFilter } from './bill-stage';
@@ -41,6 +42,7 @@ export function BillsPage() {
   const me = member?.memberId ?? '';
   const created = useMyCreatedBills();
   const serverDraft = useBillDraft();
+  const debts = useMyDebts();
   const [params, setParams] = useSearchParams();
   const asked = params.get('stage');
   const stage: StageFilter = isStage(asked) ? asked : 'all';
@@ -95,6 +97,7 @@ export function BillsPage() {
   const where = landing({
     alumni: isAlumni, listPending: created.isPending, listFetching: created.isFetching, draftPending: serverDraft.isPending,
     created: list.length, hasDraft: draft !== null, opensBill: Boolean(params.get('bill')) || scope === 'club',
+    debtsPending: debts.isPending, owes: (debts.data?.debts.length ?? 0) > 0,
   });
   if (where === 'form') return <Navigate to={paths.create} replace />;
 
@@ -144,6 +147,8 @@ export function BillsPage() {
 
       {scope === 'club' && <ClubKhoan q={q} onQuery={(v) => setFilter('q', v)} onOpen={setOpenId} />}
 
+      {scope === 'mine' && <OwedCard />}
+
       {scope === 'mine' && draft && (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200" data-testid="bills-draft">
           <PencilLine size={16} aria-hidden className="shrink-0" />
@@ -159,7 +164,7 @@ export function BillsPage() {
 
       {scope === 'club' ? null : list.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500 dark:border-navy-700 dark:text-slate-400" data-testid="bills-empty">
-          Bạn chưa tạo khoản nào.
+          Bạn chưa tạo hay ứng tiền cho khoản nào.
         </p>
       ) : (
         <div className={`${ui.card} !p-0 overflow-clip`}>
@@ -249,12 +254,18 @@ function BillRow({ bill: b, me, onOpen, select }: { bill: MyCreatedBill; me: str
             <p className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
               #{b.billId}: {b.description}
             </p>
+            {/* What waits on the viewer comes first (Plan CE A5): the one who fronted it confirms what was reported. */}
+            {(b.toConfirm ?? 0) > 0 && (
+              <p className="mt-0.5 text-xs font-bold text-brand-700 dark:text-brand-300" data-testid="bill-row-confirm">
+                {b.toConfirm} người chờ bạn xác nhận đã nhận tiền
+              </p>
+            )}
             <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
               <span>{dayVN(b.date)}</span>
               <span className="font-semibold tabular-nums text-brand-700 dark:text-brand-400">{formatCurrency(b.total)}</span>
               {b.payerName !== me && <span>Người ứng: {b.payerName}</span>}
               {b.createdByName !== me && <span>Người tạo: {b.createdByName}</span>}
-              {b.unpaid > 0 && <span className="font-semibold text-amber-700 dark:text-amber-300">Còn {b.unpaid} người chưa thanh toán</span>}
+              {b.unpaid - (b.toConfirm ?? 0) > 0 && <span className="font-semibold text-amber-700 dark:text-amber-300">Còn {b.unpaid - (b.toConfirm ?? 0)} người chưa thanh toán</span>}
               <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
                 {fund ? <HandCoins size={11} aria-hidden /> : <Users size={11} aria-hidden />} {KIND_LABEL[b.kind]}
               </span>

@@ -205,6 +205,26 @@ file left tables missing). Before applying one to production:
    puts the whole database back to that instant.
 3. Apply, then check row counts per table against the backup.
 
+## Restoring an administrator (Plan BU)
+
+The app refuses any change that would leave no administrator who can sign in (`admin_guard`, migration
+0046). Only a hand-made SQL change or a data import can get past it. If it happened, check, then give the
+system role back to a member who is active, current and has a password:
+
+```bash
+# Who counts today (empty means the system is locked out)
+npx wrangler d1 execute hbac --remote --command \
+  "SELECT m.id, m.full_name FROM members m JOIN member_roles mr ON mr.member_id = m.id JOIN roles r ON r.id = mr.role_id WHERE r.is_system = 1 AND m.active = 1 AND m.status = 'active' AND m.password_hash IS NOT NULL AND m.password_hash != ''"
+
+# Give the system role to member <ID> (check the member first)
+npx wrangler d1 execute hbac --remote --command \
+  "INSERT OR IGNORE INTO member_roles (member_id, role_id) SELECT <ID>, id FROM roles WHERE is_system = 1"
+```
+
+Roles are read on every request, so it takes effect at once. Run the first query read-only before
+migrating production to 0046: the migration only creates a table and never refuses, but the next role
+change would.
+
 ## The live channel (Durable Object, Plans AJ and AM)
 
 `TASK_HUB` → class `TaskHub`, `[[migrations]]` tag `v2` (production and

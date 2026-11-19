@@ -8,13 +8,21 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 
-test('from a new campaign to everyone mailed', async ({ page }) => {
+test('from a new campaign to everyone mailed, one step at a time', async ({ page }) => {
   await page.goto('/mail');
   await page.getByRole('button', { name: 'Tạo đợt gửi', exact: true }).first().click();
   await page.locator('#campaign-name').fill('Thử giao diện');
   await page.getByRole('radio', { name: /Khung CLB/ }).click();
   await page.getByRole('button', { name: 'Tạo và soạn' }).click();
   await expect(page.getByTestId('campaign-page')).toBeVisible();
+
+  // The dialog was the Mẫu step: Người nhận is on screen, and nothing else of the campaign (Plan CE C).
+  await expect(page).toHaveURL(/step=2/);
+  await expect(page.getByTestId('campaign-step-title')).toHaveText('Người nhận');
+  await expect(page.locator('#campaign-subject')).toHaveCount(0);
+  await expect(page.getByTestId('campaign-preview')).toHaveCount(0);
+  await expect(page.getByTestId('campaign-next')).toBeDisabled();
+  await expect(page.getByTestId('campaign-step-problem')).toHaveText('Nạp danh sách người nhận để đi tiếp');
 
   // A list with rows that cannot be used: what was left out stays on screen once it is loaded.
   await page.getByLabel('Danh sách người nhận').fill('Họ tên\tEmail\tĐội\nAn\tuian@e2e.test\tA\nBình\tkhong-hop-le\tB\nChi\tuian@e2e.test\tC\nCúc\tuicuc@e2e.test\tD');
@@ -25,6 +33,11 @@ test('from a new campaign to everyone mailed', async ({ page }) => {
   await expect(page.getByTestId('skipped-rows')).toContainText('khong-hop-le');
   await expect(page.getByTestId('list-report').getByRole('combobox')).toHaveValue('Email');
 
+  await page.getByTestId('campaign-next').click();
+  await expect(page).toHaveURL(/step=3/);
+  await expect(page.getByTestId('campaign-step-title')).toBeFocused();
+  // The mail once, edited where it stands: no second copy beside it.
+  await expect(page.getByTestId('campaign-preview')).toHaveCount(0);
   await page.locator('#campaign-subject').fill('Chào {{Họ tên}}');
   await expect(page.getByTestId('save-state')).toHaveText('Đã lưu');
 
@@ -39,8 +52,22 @@ test('from a new campaign to everyone mailed', async ({ page }) => {
   expect(saved).toContain('{{Họ tên}}');
   expect(saved).not.toMatch(/contenteditable|data-hbac/);
 
-  await page.getByRole('button', { name: 'Gửi thử cho tôi' }).click();
+  // Back goes back a step, and forward again.
+  await page.goBack();
+  await expect(page.getByTestId('campaign-step-title')).toHaveText('Người nhận');
+  await page.goForward();
+  await expect(page.getByTestId('campaign-step-title')).toHaveText('Nội dung');
+
+  await page.getByTestId('campaign-next').click();
+  await expect(page.getByTestId('campaign-step-title')).toHaveText('Xem lại');
+  await expect(page.getByTestId('campaign-preview')).toContainText('Chào An');
+  await page.getByTestId('campaign-test').click();
   await expect(page.getByText('Đã gửi thử tới admin@e2e.test')).toBeVisible();
+  await expect(page.getByTestId('campaign-checks')).toContainText('Đã gửi thử bản này');
+
+  await page.getByTestId('campaign-next').click();
+  await expect(page.getByTestId('campaign-step-title')).toHaveText('Gửi');
+  await expect(page.getByTestId('campaign-send-summary')).toContainText('2 người');
 
   // The question quotes the mail as its first reader gets it, and how long it takes.
   await page.getByTestId('campaign-send').click();
@@ -105,7 +132,7 @@ test('with no sending account the screens say so before anyone presses Gửi', a
     await page.goto('/mail');
     await expect(page.getByTestId('mail-problem')).toContainText('Chưa gửi được mail');
     await expect(page.getByTestId('mail-problem').getByRole('link', { name: 'Mở Cài đặt, Email' })).toBeVisible();
-    await page.goto(`/mail/${id}`);
+    await page.goto(`/mail/${id}?step=5`);
     await expect(page.getByTestId('campaign-mail-problem')).toBeVisible();
     await expect(page.getByTestId('campaign-send')).toBeDisabled();
   } finally {
@@ -116,7 +143,7 @@ test('with no sending account the screens say so before anyone presses Gửi', a
 
 test('setting a campaign for later, and changing one\'s mind', async ({ page }) => {
   const id = await makeCampaign('Hẹn trên màn hình', 'Họ tên,Email\nA,schedui@e2e.test');
-  await page.goto(`/mail/${id}`);
+  await page.goto(`/mail/${id}?step=5`);
 
   // A time already past is refused where it was chosen.
   await page.getByTestId('campaign-schedule').click();
@@ -141,7 +168,9 @@ test('setting a campaign for later, and changing one\'s mind', async ({ page }) 
   await row.getByRole('link').first().click();
 
   await page.getByTestId('campaign-unschedule').click();
-  await expect(page.getByTestId('campaign-schedule')).toBeVisible();
+  // A draft again, opened where one checks it, and written again a step back.
+  await expect(page.getByTestId('campaign-step-title')).toHaveText('Xem lại');
+  await page.getByTestId('campaign-back').click();
   await expect(page.locator('#campaign-subject')).toBeEnabled();
   await call('DELETE', `/mail/campaigns/${id}`);
 });
@@ -156,6 +185,7 @@ test('changing the mail for those who have not had it, from a paused campaign', 
   await page.getByRole('menuitem', { name: 'Sửa nội dung cho người chưa nhận' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Chuyển sang đợt mới' }).click();
   await expect(page).not.toHaveURL(new RegExp(`/mail/${id}$`));
+  await page.goto(page.url().replace(/\?.*$/, '') + '?step=3');
   await expect(page.locator('#campaign-subject')).toBeEnabled();
   expect((await campaign(id)).status).toBe('done');
 });
@@ -166,7 +196,29 @@ test('a list with empty cells and a likely typo says so before anything goes', a
   await page.getByLabel('Danh sách người nhận').fill('Họ tên\tEmail\nAn\ta@gmail.con\n\tb@e2e.test');
   await page.getByRole('button', { name: 'Nạp danh sách' }).click();
   await expect(page.getByTestId('typo-rows')).toContainText('a@gmail.com');
+  await page.getByTestId('campaign-next').click();
+  await page.getByTestId('campaign-next').click();
   await expect(page.getByTestId('campaign-checks')).toContainText('1 người trống cột {{Họ tên}}');
+  await page.getByTestId('campaign-next').click();
   await expect(page.getByTestId('campaign-send')).toBeEnabled();
+  await call('DELETE', `/mail/campaigns/${made.data.id}`);
+});
+
+test('the Mẫu step names the campaign and starts it again from another template, after asking (Plan CE C)', async ({ page }) => {
+  const made = await call<{ id: number }>('POST', '/mail/campaigns', { data: { name: 'Đổi mẫu', subject: 'Cũ', body: '<p>Đã viết</p>', format: 'html' } });
+  await page.goto(`/mail/${made.data.id}?step=1`);
+  await expect(page.getByTestId('campaign-step-title')).toHaveText('Mẫu và tên đợt gửi');
+  await page.getByLabel('Tên đợt gửi').fill('Đổi mẫu, tên mới');
+  await expect(page.getByTestId('save-state')).toHaveText('Đã lưu');
+
+  const card = page.getByRole('radiogroup', { name: 'Mẫu mail' }).getByRole('radio').first();
+  const templateName = (await card.locator('span.truncate').first().innerText()).trim();
+  await card.click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Đổi mẫu' }).click();
+  await expect(page.getByText(`Đã chuyển sang mẫu "${templateName}"`)).toBeVisible();
+  const now = (await call<{ subject: string; templateName: string | null; name: string }>('GET', `/mail/campaigns/${made.data.id}`)).data;
+  expect(now.subject).not.toBe('Cũ');
+  expect(now.templateName).toBe(templateName);
+  expect(now.name).toBe('Đổi mẫu, tên mới');
   await call('DELETE', `/mail/campaigns/${made.data.id}`);
 });

@@ -19,6 +19,8 @@ export interface SnapshotMember {
   status: MemberStatus;
   /** Can sign in (members.active = 1). */
   active: boolean;
+  /** Has set a password: someone invited who never did cannot sign in, so cannot keep the system alive. */
+  hasPassword: boolean;
   roleIds: number[];
 }
 
@@ -233,7 +235,7 @@ export function evaluateHandover(raw: HandoverPlan, snap: HandoverSnapshot, acto
   // Lockout guard: someone who can already sign in must still hold the system role.
   if (systemRole) {
     const admins = snap.members.filter((m) => {
-      if (m.status === 'alumni' || !m.active || leavingIds.has(m.id)) return false;
+      if (m.status === 'alumni' || !m.active || !m.hasPassword || leavingIds.has(m.id)) return false;
       return (finalById.get(m.id) ?? m.roleIds).includes(systemRole.id);
     });
     if (admins.length === 0) {
@@ -293,7 +295,7 @@ export function checkLeave(member: SnapshotMember, snap: Pick<HandoverSnapshot, 
   const system = snap.roles.find((r) => r.isSystem);
   if (system && member.roleIds.includes(system.id)) {
     const others = snap.members.filter(
-      (m) => m.id !== member.id && m.status === 'active' && m.active && m.roleIds.includes(system.id),
+      (m) => m.id !== member.id && m.status === 'active' && m.active && m.hasPassword && m.roleIds.includes(system.id),
     );
     if (others.length === 0) return `${member.fullName} là "${system.name}" cuối cùng. Gán vai trò này cho người khác trước.`;
   }

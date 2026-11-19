@@ -23,12 +23,18 @@ export interface LandingInput {
   hasDraft: boolean;
   /** The address names a khoản to open. */
   opensBill: boolean;
+  /** What the member owes has never been read yet. */
+  debtsPending: boolean;
+  /** They owe something, or reported a transfer not confirmed yet: "Tôi cần trả" heads the list (Plan CE A3). */
+  owes: boolean;
 }
 
 export function landing(i: LandingInput): Landing {
   if (i.listPending) return 'wait';
   if (i.alumni || i.opensBill || i.created > 0) return 'list';
-  // Nothing created: whether there is a draft decides, so wait for every answer first.
-  if (i.listFetching || i.draftPending) return 'wait';
+  // Nothing created: what they owe and whether there is a draft decide, so wait for every answer first.
+  if (i.listFetching || i.draftPending || i.debtsPending) return 'wait';
+  // Someone who owes money and pressed Thu/Chi came to see it, not to create a khoản (Plan CE A3).
+  if (i.owes) return 'list';
   return i.hasDraft ? 'list' : 'form';
 }

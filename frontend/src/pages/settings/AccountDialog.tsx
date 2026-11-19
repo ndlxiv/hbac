@@ -14,7 +14,8 @@ import { type AccountDialogState } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { useModal } from '../../hooks/use-modal';
-import { useAdoptProfile, useAppData, useSetMyAvatar } from '../../services/queries';
+import { useAdoptProfile, useAppData, useGenChipsOf, useSetMyAvatar } from '../../services/queries';
+import { GenChips } from '../../components/ui/MemberBadges';
 import { ACCOUNT_SECTIONS, MENU, SETTINGS_PARAM, accountView, withAccountDialog, type AccountSection, type AccountSectionKey, type SettingsEntry } from './account-dialog';
 import { AvatarEditor } from './AvatarEditor';
 import { SectionHead } from './settings-actions';
@@ -308,6 +309,7 @@ const value = 'text-sm text-slate-900 lg:text-right dark:text-slate-100';
 function ProfileSection() {
   const { member } = useAuth();
   const { data: appData } = useAppData();
+  const genLabels = useGenChipsOf();
   const confirm = useConfirm();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -362,7 +364,7 @@ function ProfileSection() {
         <p className={value}>{team ?? 'Chưa vào ban nào'}</p>
       </Row>
       <Row label="Gen">
-        <p className={value}>{member.genName ?? 'Chưa có'}</p>
+        {genLabels.ofIds(member.genIds ?? []).length ? <GenChips chips={genLabels.ofIds(member.genIds ?? [])} /> : <p className={value}>Chưa có</p>}
       </Row>
       <Link to={`/members/${member.memberId}`} className="mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline dark:text-brand-300">
         Xem trang hồ sơ của bạn <ChevronRight size={16} aria-hidden />

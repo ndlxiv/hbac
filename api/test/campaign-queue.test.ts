@@ -302,6 +302,19 @@ describe('sending at a chosen time', () => {
     await expect(unscheduleCampaign(env, actor, 7)).rejects.toThrow(/không còn/);
   });
 
+  it('a draft started again from another template remembers it; a plain save keeps the one it had (Plan CE C)', async () => {
+    const { env, campaign, sql } = setup();
+    campaign('draft', []);
+    sql("INSERT INTO mail_templates (id, name, subject, body, format, created_by) VALUES (41, 'Mẫu thử CE', 's', '<p>b</p>', 'html', 1)");
+    await saveCampaign(env, 7, { name: 'Đổi', subject: 's', body: '<p>b</p>', format: 'html', templateId: 41 });
+    expect(await env.DB.prepare('SELECT template_id FROM mail_campaigns WHERE id = 7').first()).toEqual({ template_id: 41 });
+    await saveCampaign(env, 7, { name: 'Đổi lần nữa', subject: 's', body: '<p>b</p>', format: 'html' });
+    expect(await env.DB.prepare('SELECT template_id FROM mail_campaigns WHERE id = 7').first()).toEqual({ template_id: 41 });
+    await expect(saveCampaign(env, 7, { name: 'x', subject: 's', body: '<p>b</p>', format: 'html', templateId: 999 })).rejects.toThrow(/mẫu mail/);
+    await saveCampaign(env, 7, { name: 'Khung', subject: 's', body: '<p>b</p>', format: 'html', templateId: null });
+    expect(await env.DB.prepare('SELECT template_id FROM mail_campaigns WHERE id = 7').first()).toEqual({ template_id: null });
+  });
+
   it('Gửi ngay takes the time off and sends', async () => {
     const { env, campaign, statusOf } = setup();
     campaign('draft', [['a@x.vn', 'held']]);

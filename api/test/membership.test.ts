@@ -13,7 +13,7 @@ const roles: RoleSummary[] = [
 ];
 
 const m = (id: number, fullName: string, roleIds: number[] = [], extra: Partial<SnapshotMember> = {}): SnapshotMember => ({
-  id: String(id), fullName, email: `${fullName.toLowerCase().replace(/\s/g, '')}@hbac.test`, status: 'active', active: true, roleIds, ...extra,
+  id: String(id), fullName, email: `${fullName.toLowerCase().replace(/\s/g, '')}@hbac.test`, status: 'active', active: true, hasPassword: true, roleIds, ...extra,
 });
 
 function snapshot(over: Partial<HandoverSnapshot> = {}): HandoverSnapshot {
@@ -140,6 +140,13 @@ describe('evaluateHandover — refusals', () => {
     expect(codes(r.errors)).toContain('NO_ADMIN_LEFT');
   });
 
+  it('refuses an admin who never set a password as the remaining admin (Plan BU)', () => {
+    const snap = snapshot();
+    snap.members[2] = { ...snap.members[2]!, hasPassword: false };
+    const r = evaluateHandover(plan({ leaving: [{ memberId: '1', reason: '' }], roles: [{ memberId: '3', roleIds: [ADMIN] }] }), snap, admin);
+    expect(codes(r.errors)).toContain('NO_ADMIN_LEFT');
+  });
+
   it('applies the escalation guard to every role granted or taken', () => {
     const hr = { memberId: '2', permissions: ['generations.manage', 'members.manage'] as const };
     const r = evaluateHandover(plan({ roles: [{ memberId: '3', roleIds: [TREASURER] }] }), snapshot(), { ...hr, permissions: [...hr.permissions] });
@@ -159,6 +166,14 @@ describe('checkLeave', () => {
   const snap = snapshot();
   it('lets an ordinary member leave', () => {
     expect(checkLeave(snap.members[3]!, snap, admin)).toBeNull();
+  });
+  it('refuses the last admin even when the other holder never set a password (Plan BU)', () => {
+    const s = snapshot();
+    const other = { ...s.members[1]!, roleIds: [...s.members[1]!.roleIds, ADMIN], hasPassword: false };
+    s.members[1] = other;
+    expect(checkLeave(s.members[0]!, s, admin)).toContain('cuối cùng');
+    s.members[1] = { ...other, hasPassword: true };
+    expect(checkLeave(s.members[0]!, s, admin)).toBeNull();
   });
   it('refuses the last admin, an alumnus, and a role the actor cannot revoke', () => {
     expect(checkLeave(snap.members[0]!, snap, admin)).toContain('cuối cùng');

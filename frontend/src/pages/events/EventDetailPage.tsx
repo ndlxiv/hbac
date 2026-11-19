@@ -9,7 +9,8 @@ import { dateStamp, downloadCsv } from '../../lib/csv';
 import { vnClock } from '../../lib/format';
 import { eventWhen, lateFrom } from './events-list';
 import { fold } from '../members/directory-filter';
-import { useAvatarOf, useDeleteEvent, useEvent, useEventPush, useSetAttendance } from '../../services/queries';
+import { useAvatarOf, useDeleteEvent, useEvent, useEventPush, useGenChipsOf, useSetAttendance } from '../../services/queries';
+import { gensText } from '../../lib/gen-chips';
 import { Avatar } from '../../components/ui/Avatar';
 import { EventEditor } from './EventEditor';
 import { applyToReport } from './present-live';
@@ -66,6 +67,7 @@ export function EventDetailPage() {
   const handleAuthError = useAuthGuard();
   const navigate = useNavigate();
   const avatarOf = useAvatarOf();
+  const genLabels = useGenChipsOf();
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState(false);
@@ -116,7 +118,7 @@ export function EventDetailPage() {
       ['Ho ten', 'Gen', 'Trang thai', 'Gio check-in', 'Cach'],
       ...data.rows.map((r) => [
         r.fullName,
-        r.genName ?? '',
+        gensText(genLabels.ofMember(r.memberId)) || (r.genName ?? ''),
         STATUS[r.status].label,
         r.checkedInAt ? vnClock(r.checkedInAt) : '',
         r.method === 'qr' ? 'QR' : r.method === 'manual' ? 'Check-in hộ' : '',
@@ -210,8 +212,8 @@ export function EventDetailPage() {
                 <p className="truncate text-sm font-semibold text-slate-700 dark:text-slate-200">{r.fullName}</p>
                 {/* One line whatever the status, so rows keep the same height in every filter. Time only: the date is the event's. */}
                 <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                  {r.genName ?? ''}
-                  {r.checkedInAt && `${r.genName ? ', ' : ''}${vnClock(r.checkedInAt).slice(0, 5)}${r.method === 'manual' ? ', check-in hộ' : ''}`}
+                  {gensText(genLabels.ofMember(r.memberId)) || (r.genName ?? '')}
+                  {r.checkedInAt && `${gensText(genLabels.ofMember(r.memberId)) || r.genName ? ', ' : ''}${vnClock(r.checkedInAt).slice(0, 5)}${r.method === 'manual' ? ', check-in hộ' : ''}`}
                 </p>
               </div>
               {/* Fixed widths, so the badge and the button line up whichever filter is on. */}
