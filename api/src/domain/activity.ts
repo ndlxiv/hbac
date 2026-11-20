@@ -122,7 +122,7 @@ async function eventsSince(env: Env, from: string, nowMs: number) {
   const checkinChunks = chunked(events.map((e) => e.id));
   const takenChunks = chunked(events.filter((e) => e.invitees_taken_at).map((e) => e.id));
   const answers = checkinChunks.length + takenChunks.length
-    ? await env.DB.batch<any>([
+    ? await env.DB.batch<unknown>([
         ...checkinChunks.map((c) => env.DB.prepare(`SELECT event_id, member_id, checked_in_at FROM event_checkins WHERE event_id IN (${inList(c)})`).bind(...c)),
         ...takenChunks.map((c) => env.DB.prepare(`SELECT event_id, member_id FROM event_invitees WHERE event_id IN (${inList(c)})`).bind(...c)),
       ])

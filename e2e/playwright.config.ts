@@ -13,6 +13,9 @@ export default defineConfig({
   outputDir: './test-results',
   workers: 1,
   fullyParallel: false,
+  // On GitHub's runners wrangler dev now and then drops a connection ("other side closed"): one more
+  // try there, reported as flaky, never on this machine where a failure must be looked at.
+  retries: process.env.CI ? 1 : 0,
   timeout: 90_000,
   expect: { timeout: 15_000 },
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
