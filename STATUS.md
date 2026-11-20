@@ -43,7 +43,14 @@ thoại 4G); trên production không đăng nhập: trang công khai 200 ở 2 c
 #3, #8, #9, #10, #11, #13 (BU vào qua #18), #16, #17, #18, #19. Quay lại bản trước: version cũ của Worker `hbac` trong dashboard,
 và Time Travel nếu cần dữ liệu.
 
-**Plan BO đã xong hết** (AR, BE, U phần 1 đến 3, LIVE đều trên production 20/11/2026). Chờ anh: secret Cloudflare và billing GitHub Actions (CI chưa chạy được), GitHub Pro nếu muốn luật bảo vệ nhánh.
+**Plan BO đã xong hết** (AR, BE, U phần 1 đến 3, LIVE đều trên production 20/11/2026). Chờ anh: GitHub Pro nếu muốn luật bảo vệ nhánh.
+
+**CI/CD chạy thật từ 20/11/2026** (anh bật billing và đặt 2 secret `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`): mỗi PR chạy
+`check` (tsc, lint, test, build, ngân sách bundle, công cụ migrate) và `e2e` (cả app dưới `wrangler dev`, khoảng 8 phút); mỗi push vào
+`staging` hay `main` chạy CI rồi migrate và deploy môi trường đó (`deploy.yml`). **Merge vào `main` là lên production ngay**: environment
+`production` chưa có Required reviewers. Lần chạy đầu sửa: BOM viết thẳng trong `export.ts` (lint), một `any` của Plan U (vượt trần 31
+cảnh báo), test trình soạn tài liệu gõ trước khi con trỏ đặt xong; e2e được chạy lại một lần trong CI vì `wrangler dev` trên máy của
+GitHub thỉnh thoảng rớt kết nối. Staging đã deploy qua Actions (version `7305e58a`, commit `08e82f1`).
 
 **Trước đó: Plan CC** (nhánh `refactor/modules-cc` từ `staging`, PR chờ anh duyệt, chưa lên staging, không
 migration): ESLint (`npm run lint`, trong CI), Cài đặt → Thành viên tách file và form báo lỗi đúng lúc, hộp thoại dùng
@@ -52,8 +59,8 @@ và tài liệu, **xoá hẳn thành viên** (chỉ quản trị viên, chỉ ng
 
 **Trước đó: Plan CB** (nhánh `chore/platform-refactor`, gồm cả Plan CA và taste pass, không migration mới): dọn code
 chết (5 endpoint, nhiều export, video 3D cũ), TypeScript chặn code thừa, CI/CD tự deploy `staging` và `main`, hướng dẫn
-người mới, skill modern-web-guidance, trang tài liệu nhanh hơn và trình soạn mới, mail trên điện thoại. **GitHub Actions
-chưa từng chạy** (lỗi tài khoản, xem `.claude/rules/deploy.md`); cần anh đặt 2 secret Cloudflare và sửa billing.
+người mới, skill modern-web-guidance, trang tài liệu nhanh hơn và trình soạn mới, mail trên điện thoại. GitHub Actions chạy
+được từ 20/11/2026.
 
 **Trước đó: Plan CA, gửi mail** (nhánh `fix/mail-plan-ca`, đã lên staging 06/11/2026, version `a4557c26`, chưa lên production, cần migration 0044 chỉ thêm bảng và cột):
 sửa lỗi hàng đợi và màn hình, form không mất câu trả lời vượt giới hạn, hẹn giờ gửi, bộ e2e trong repo (`npm run e2e`).
@@ -205,8 +212,7 @@ minh chứng (`0018`), thống kê hoạt động và loại sự kiện (`0019`
    JavaScript detections. Script của nó bị CSP chặn nên không có tác dụng, chỉ
    làm console báo lỗi; đăng nhập đã có Turnstile.
 5. ~~Nhập dữ liệu từ Google Sheet cũ~~: xong 28/09/2026 (Gen 5, xem mục Đang chạy).
-6. **CI GitHub Actions** báo `startup_failure`, gần như chắc chắn do hết phút
-   Actions của repo private (github.com/settings/billing). Không ảnh hưởng site.
+6. ~~CI GitHub Actions báo `startup_failure`~~: xong 20/11/2026, anh bật billing và đặt secret.
 
 ## Đã có (kiểm chứng bằng Playwright ở local, phần lớn cả trên production)
 
