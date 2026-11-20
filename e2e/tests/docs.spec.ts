@@ -87,6 +87,8 @@ test("the document editor has the article editor's tools: bold, headings, Ctrl+B
   const body = page.locator('#doc-body');
   await body.click();
   await page.getByRole('toolbar', { name: 'Định dạng' }).getByRole('button', { name: 'Tiêu đề mục' }).click();
+  // The toolbar puts the caret after "## " on the next frame; a key sent before that lands elsewhere.
+  await expect.poll(() => body.evaluate((el: HTMLTextAreaElement) => el.selectionStart)).toBe(3);
   await page.keyboard.type('Bước một');
   await expect(body).toHaveValue('## Bước một');
   await page.keyboard.press('End');

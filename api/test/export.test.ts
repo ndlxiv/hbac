@@ -81,7 +81,7 @@ describe('the exported tables (part 3)', () => {
     await createPeriod(env, me, { name: 'Đợt tuyển', kind: 'recruitment', startsOn: '2026-10-01', endsOn: '2026-10-03' });
     const status = await buildExportNow(env, me);
     expect(status.tables.map((t) => t.table)).toEqual([...EXPORT_TABLES]);
-    const text = (t: string) => new TextDecoder().decode(r2.store.get(exportObjectKey(t as never))!).replace(/^﻿/, '');
+    const text = (t: string) => new TextDecoder().decode(r2.store.get(exportObjectKey(t as never))!).replace(/^\uFEFF/, '');
     expect(text('fact_engagement').split('\r\n')[0]).toBe('member_id,action,object_id,at');
     expect(text('dim_event')).toMatch(new RegExp(`^${e.id},Họp,meeting,.*,1,\\d{4}-`, 'm'));
     const att = text('fact_attendance').trim().split('\r\n').slice(1);
