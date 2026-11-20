@@ -9,14 +9,25 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | | |
 |---|---|
 | Site | https://hbac.io.vn (địa chỉ workers.dev tắt từ 28/09/2026; bật lại `workers_dev` nếu tên miền gặp sự cố) |
-| Repo | github.com/ndlxiv/hbac (private), `main` khớp production và `staging` từ 20/11/2026 (`be3c236`, cùng cây với `staging` `1a3c35f`) |
+| Repo | github.com/ndlxiv/hbac (private), `main` khớp production và `staging` từ 20/11/2026 (`0ce43ca`, cùng cây với `staging` `43a00b6`) |
 | Worker | `hbac` |
-| D1 | `hbac`, id `034adf7d-3b4d-4fc7-8c27-3167fcce6a86` (APAC), migration tới `0046` |
+| D1 | `hbac`, id `034adf7d-3b4d-4fc7-8c27-3167fcce6a86` (APAC), migration tới `0048` |
 | KV | `CACHE`, id `f55b12e2bb5c4d93a40c42aa1ea41321` |
 | R2 | `hbac-media` (ảnh bài viết) |
 | Cron | `0 * * * *` mỗi giờ; mỗi tác vụ chạy theo giờ đặt ở Thông báo → Tự động (giờ VN). Nhắc hạn task bật 09:00; nhắc nợ và báo chờ duyệt đang tắt |
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
 | Staging | https://staging.hbac.io.vn, Worker `hbac-staging`, D1 `hbac-staging` (bản sao production, có tài khoản thử `t-admin`, `t-member`, `t-other` @hbac.test, khoá sẵn, mở bằng SQL khi cần thử), R2 `hbac-media-staging`, KV riêng. Cùng code, mọi mail về `MAIL_REDIRECT_TO` (đặt 28/09/2026 là hộp thư của tài khoản #1); SMTP Gmail đã chạy thật trên staging 19 và 20/11/2026. Secret: `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `MAIL_REDIRECT_TO` |
+
+**Lên production 20/11/2026, lần 2** (anh duyệt "Deploy prod ngay" và quyền Trưởng ban): Plan AR, BE, U phần 1 đến 3, LIVE,
+version `159ecd22`, cùng code với staging (`2b72a292`, commit `43a00b6`), PR #24 merge vào `main` (`0ce43ca`). Migration 0047
+(siết khoản) và 0048 (nền dữ liệu phân tích), chỉ thêm bảng và cột. Trước khi chạy: sao lưu
+`D:/Repo/hbac-backups/prod-backup-20261120-before-0047.sql` (ngoài repo, có dữ liệu cá nhân), mốc Time Travel
+`0000417d-00000000-00005129-d71bc82a8fbf93b8bc7134136c06b21a`; trước và sau số dòng như nhau: members 107, bills 22, splits 467,
+events 2, tasks 11, check-in 49, thông báo 343, bài viết 4. Vai trò Trưởng ban (id 6, 3 người giữ) được thêm `bills.approve`, chỉ
+quyền đó, không đổi người giữ hay Ban (sơ đồ tổ chức CSV không có trên máy nên không chạy cả `org-setup.mjs`; một dòng `ORG_SETUP`
+trong nhật ký). Kiểm: API 932 test, frontend 557, e2e 69; trên staging 16/16 nhóm cũ và 7/7 nhóm U, LIVE; trên production không
+đăng nhập: trang công khai, robots, sitemap 200, `/api/export` trả 401 khi không có khoá hoặc khoá sai. Quay lại bản trước: version
+`405e3f8f` của Worker `hbac` trong dashboard, và Time Travel nếu cần dữ liệu.
 
 **Lên production 20/11/2026** (anh duyệt "merge, deploy staging, test, deploy prod"): Plan CB, CC, CE, CD, BU, version
 `405e3f8f`, cùng code với staging (`a73c8e7e`, commit `1a3c35f`). Migration 0044 (hàng đợi mail), 0045 (`member_gens`, điền dữ
@@ -32,8 +43,7 @@ thoại 4G); trên production không đăng nhập: trang công khai 200 ở 2 c
 #3, #8, #9, #10, #11, #13 (BU vào qua #18), #16, #17, #18, #19. Quay lại bản trước: version cũ của Worker `hbac` trong dashboard,
 và Time Travel nếu cần dữ liệu.
 
-**Còn lại (Plan BO):** AR (siết hoá đơn), BE (chuẩn hoá từ ngữ), U phần 1 đến 3 (dữ liệu BI), LIVE (đẩy trực tiếp cho Ban, tài liệu,
-sự kiện). Chờ anh: secret Cloudflare và billing GitHub Actions (CI chưa chạy được), GitHub Pro nếu muốn luật bảo vệ nhánh.
+**Plan BO đã xong hết** (AR, BE, U phần 1 đến 3, LIVE đều trên production 20/11/2026). Chờ anh: secret Cloudflare và billing GitHub Actions (CI chưa chạy được), GitHub Pro nếu muốn luật bảo vệ nhánh.
 
 **Trước đó: Plan CC** (nhánh `refactor/modules-cc` từ `staging`, PR chờ anh duyệt, chưa lên staging, không
 migration): ESLint (`npm run lint`, trong CI), Cài đặt → Thành viên tách file và form báo lỗi đúng lúc, hộp thoại dùng
