@@ -1,6 +1,6 @@
 # Implementation Plans
 
-> 20/11/2026: production và staging chạy cùng code (`1a3c35f`, Plan CB, CC, CE, CD, BU), migration tới 0046 ở cả hai. Mọi plan ghi "lên staging" bên dưới đều đã lên production. Plan BO: AR và BE đã lên staging; U phần 1 đến 3 và LIVE ĐÃ LÀM 20/11/2026 (nhánh `feat/u-bi`, migration 0048).
+> 20/11/2026 (chiều): production và staging chạy cùng code (`43a00b6`, Plan AR, BE, U phần 1 đến 3, LIVE), migration tới 0048 ở cả hai. Mọi plan ghi "lên staging" bên dưới đều đã lên production. Plan BO đã xong hết, kể cả quyền `bills.approve` của Trưởng ban trên production.
 
 - **Plan BU:** Luôn có ít nhất 1 quản trị viên đăng nhập được: một định nghĩa, chốt chặn trong chính lô ghi (yêu cầu 27/10/2026, ĐÃ LÀM, đưa vào 20/11/2026, migration 0046; chi tiết ở mục "Plan BU" ngay dưới)
 - **Plan CE:** UI/UX theo người dùng: biết mình nợ gì, Gửi mail và Tài liệu theo từng bước, lỗi phiên hết hạn, đo tốc độ staging (yêu cầu 19/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 20/11/2026; chi tiết ở mục "Plan CE" ngay dưới)
