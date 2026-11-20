@@ -150,7 +150,7 @@ export async function buildExport(env: Env, nowMs = Date.now()): Promise<ExportS
   const tables: ExportStatus['tables'] = [];
   for (const table of EXPORT_TABLES) {
     const csv = toCsv(rows[table], COLUMNS[table]);
-    const bytes = new TextEncoder().encode(`﻿${csv}`);
+    const bytes = new TextEncoder().encode(`\uFEFF${csv}`);
     await env.MEDIA.put(exportObjectKey(table), bytes, { httpMetadata: { contentType: 'text/csv; charset=utf-8' } });
     tables.push({ table, rows: rows[table].length, bytes: bytes.byteLength });
   }
