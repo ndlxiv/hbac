@@ -1,6 +1,7 @@
 {
   "name": "hbac-finance",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "workspaces": [
     "shared/*",

@@ -4,6 +4,7 @@
 [![Deploy](https://github.com/ndlxiv/hbac/actions/workflows/deploy.yml/badge.svg)](https://github.com/ndlxiv/hbac/actions/workflows/deploy.yml)
 ![Node](https://img.shields.io/badge/node-22-339933?logo=node.js&logoColor=white)
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)
+![License](https://img.shields.io/badge/license-proprietary-lightgrey)
 
 Website và hệ thống nội bộ của CLB HBAC (HUST Business Analytics Club): trang giới thiệu, tin tức, trang cuộc thi
 HBAAC và khu thành viên (thu chi, sự kiện, công việc, tài liệu, gửi mail). Toàn bộ chạy trên **Cloudflare** trong
@@ -241,5 +242,7 @@ Người mới đọc [CONTRIBUTING.md](CONTRIBUTING.md) trước: quyền, nhá
 
 ## Giấy phép
 
-Repo riêng tư và chưa có file `LICENSE`. Không được dùng lại hay phân phối mã nguồn khi chưa có sự đồng ý của người
-giữ repo.
+Mã nguồn đóng, giữ mọi quyền: xem [LICENSE](LICENSE). Bản quyền thuộc người viết code (`ndlxiv`); CLB HBAC được dùng
+để vận hành hệ thống của mình. Không ai khác được sao chép, sửa, công bố hay phân phối khi chưa có sự đồng ý bằng
+văn bản. Tên, logo, ảnh và nội dung của HBAC và HBAAC không thuộc phạm vi này; thư viện và font bên thứ ba giữ giấy
+phép riêng của chúng.

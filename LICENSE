@@ -1,0 +1,21 @@
+Copyright (c) 2026 ndlxiv. All rights reserved.
+
+This repository and its source code are proprietary. No licence is granted to
+copy, modify, publish, distribute, sublicense or sell any part of it, in whole
+or in part, without the prior written permission of the copyright holder.
+
+The HBAC club (HUST Business Analytics Club) is permitted to deploy, run and
+maintain this software for its own operations, at https://hbac.io.vn and its
+staging environment. This permission does not extend to third parties.
+
+The HBAC and HBAAC names, logos, photographs and published content belong to
+their respective owners and are not covered by this notice.
+
+Third-party components keep their own licences: npm dependencies (fonts from
+@fontsource included) as declared in each package, and the static copy of the
+Saira font in frontend/src/public/hbaac/fonts/ under the SIL Open Font
+License 1.1 (OFL.txt beside it).
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.
