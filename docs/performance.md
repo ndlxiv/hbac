@@ -111,3 +111,6 @@ bill tải riêng, chỉ khi dùng.
 - Ảnh mới trong `public/`: xuất đúng kích thước hiển thị (gấp 2 cho màn retina),
   WebP, kèm `width`/`height`.
 - Nội dung tải bất đồng bộ: skeleton cao gần bằng nội dung thật, để trang không nhảy.
+
+20/11/2026: nâng từ 145 lên 146 KB (Plan CE, AR, BE). Trang đầu 145,0 KB: đăng xuất khi phiên hết hạn ở nơi khác
+(`lib/session-lost.ts` trong bộ đệm truy vấn), cách viết tiền chung `formatMoney` và nhãn trạng thái một nguồn trong contract.

@@ -98,7 +98,7 @@ export function EventsPage() {
                 <span className="block text-xl font-extrabold tabular-nums text-slate-800 dark:text-white">
                   {e.checkedInCount}{e.invitedCount > 0 && <span className="text-sm font-medium text-slate-500 dark:text-slate-400">/{e.invitedCount}</span>}
                 </span>
-                <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">đã check-in</span>
+                <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">đã điểm danh</span>
               </span>
               <ChevronRight size={16} aria-hidden className="hidden shrink-0 text-slate-400 sm:block" />
             </Link>

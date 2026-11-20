@@ -97,31 +97,41 @@ async function periodStart(env: Env, period: ActivityPeriod, nowMs: number): Pro
 /** Past events since `from`, who was expected at each, and every check-in. */
 async function eventsSince(env: Env, from: string, nowMs: number) {
   const { results } = await env.DB.prepare(
-    'SELECT id, kind, starts_at, late_minutes, audience FROM events WHERE starts_at >= ? ORDER BY starts_at',
+    'SELECT id, kind, starts_at, late_minutes, audience, invitees_taken_at FROM events WHERE starts_at >= ? ORDER BY starts_at',
   )
     .bind(`${from}T00:00`)
-    .all<EventFacts & { audience: string }>();
+    .all<EventFacts & { audience: string; invitees_taken_at: string | null }>();
   const events = results.filter((e) => vnTime(e.starts_at) <= nowMs);
 
-  // Events with the same audience resolve once, all at the same time (Plan AE 3.4: they were awaited one by one).
-  const audiences = [...new Set(events.map((e) => e.audience))];
+  // Who was expected (Plan U): the list taken at the start where there is one; today's audience for an event the
+  // hourly job has not reached yet. Events with the same audience resolve once, all at the same time (Plan AE 3.4).
+  const untaken = events.filter((e) => !e.invitees_taken_at);
+  const audiences = [...new Set(untaken.map((e) => e.audience))];
   const resolved = await Promise.all(audiences.map(async (a) => [a, new Set(await resolveAudience(env.DB, JSON.parse(a) as Audience))] as const));
   const byAudience = new Map(resolved);
   const expected = new Map<number, Set<number>>();
-  for (const e of events) expected.set(e.id, byAudience.get(e.audience)!);
+  for (const e of untaken) expected.set(e.id, byAudience.get(e.audience)!);
 
-  // Check-ins in chunks of 90 ids (D1's 100 bound parameters), one round trip for all of them.
-  const ids = events.map((e) => e.id);
-  const chunks: number[][] = [];
-  for (let i = 0; i < ids.length; i += 90) chunks.push(ids.slice(i, i + 90));
-  const answers = chunks.length
-    ? await env.DB.batch<CheckinFacts>(
-        chunks.map((chunk) =>
-          env.DB.prepare(`SELECT event_id, member_id, checked_in_at FROM event_checkins WHERE event_id IN (${chunk.map(() => '?').join(', ')})`).bind(...chunk),
-        ),
-      )
+  // Check-ins and taken lists in chunks of 90 ids (D1's 100 bound parameters), one round trip for all of them.
+  const chunked = (ids: number[]) => {
+    const out: number[][] = [];
+    for (let i = 0; i < ids.length; i += 90) out.push(ids.slice(i, i + 90));
+    return out;
+  };
+  const inList = (chunk: number[]) => chunk.map(() => '?').join(', ');
+  const checkinChunks = chunked(events.map((e) => e.id));
+  const takenChunks = chunked(events.filter((e) => e.invitees_taken_at).map((e) => e.id));
+  const answers = checkinChunks.length + takenChunks.length
+    ? await env.DB.batch<any>([
+        ...checkinChunks.map((c) => env.DB.prepare(`SELECT event_id, member_id, checked_in_at FROM event_checkins WHERE event_id IN (${inList(c)})`).bind(...c)),
+        ...takenChunks.map((c) => env.DB.prepare(`SELECT event_id, member_id FROM event_invitees WHERE event_id IN (${inList(c)})`).bind(...c)),
+      ])
     : [];
-  const checkins: CheckinFacts[] = answers.flatMap((a) => a.results);
+  const checkins: CheckinFacts[] = answers.slice(0, checkinChunks.length).flatMap((a) => a.results as CheckinFacts[]);
+  for (const e of events) if (e.invitees_taken_at) expected.set(e.id, new Set());
+  for (const r of answers.slice(checkinChunks.length).flatMap((a) => a.results as Array<{ event_id: number; member_id: number }>)) {
+    expected.get(r.event_id)?.add(r.member_id);
+  }
   return { events, expected, checkins };
 }
 
@@ -167,7 +177,7 @@ export async function getMemberActivity(env: Env, me: Me, memberIdRaw: string, p
            WHERE kind = 'reimburse' AND paid_by_member_id = ?1 AND status IN ('OPEN','DONE') AND bill_date >= ?2) AS reimburse_approved,
          (SELECT COALESCE(SUM(total_amount), 0) FROM bills
            WHERE kind = 'reimburse' AND paid_by_member_id = ?1 AND status = 'DONE' AND bill_date >= ?2) AS reimburse_paid,
-         (SELECT AVG(julianday(s.paid_date) - julianday(b.bill_date)) FROM splits s JOIN bills b ON b.id = s.bill_id
+         (SELECT AVG(julianday(s.paid_date) - julianday(COALESCE(substr(b.opened_at, 1, 10), b.bill_date))) FROM splits s JOIN bills b ON b.id = s.bill_id
            WHERE s.member_id = ?1 AND b.paid_by_member_id != ?1 AND s.paid_status = 'PAID' AND s.paid_date IS NOT NULL AND b.bill_date >= ?2) AS avg_days`,
     ).bind(memberId, from),
   ]);

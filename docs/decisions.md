@@ -8,6 +8,54 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 ---
 
+
+
+## 2026-11-20: Every write says what it does to other people's screens (Plan LIVE)
+
+Asked on 27/10/2026 ("hoàn thiện phần webhook cho các tính năng"); the user left the way to us, and it stays the
+WebSocket the app already holds (Durable Object `TaskHub`), no HTTP webhook, no new public door. `api/src/live/effects.ts`
+lists every write of the contract once: it pushes "read again" topics (`{ kind: 'stale', topics }`, names only, never
+data), or goes through an existing push (bill, board, inbox, an event's own channel), or tells nobody, with the reason.
+A test fails on a write missing from it. Topics reach only those who may read them (`TOPIC_READERS`): the members list
+everyone who can sign in, events and documents current members, the rest the holders of a permission; locked members
+never. `TASKS_LIVE_ENABLED = 'false'` turns it off with the rest of the channel. Mail progress during a cron send is
+still polled (no write by a person moves it).
+
+## 2026-11-20: Data for the club's analysis (Plan U, parts 1 to 3)
+
+Approved on 28/09/2026, rewritten on 27/10/2026 in Plan BO (the Ban of Plan AL replaces "chức vụ"), done on 20/11/2026,
+migration 0048. An event and a project carry the Ban leading them and those taking part: a label for the reports, it
+adds nobody. An event keeps who was invited from its start or its first check-in (the hourly job takes the lists of
+started events), and attendance counts against that list, so a member who changes Ban or leaves does not move old
+rates; an edit of the audience lets the list go and it is taken again. What screens delete leaves a copy in
+`archived_records` (events with their check-ins, a check-in undone, tasks, projects, withdrawn announcements, the shares
+a khoản had before an edit); screens still delete as before. Sign-ins, documents opened and notifications opened are
+counted in `activity_events`, ids only. Periods (school year, term, recruitment, exams, a big event, other; they may
+overlap) and export keys are `analytics.manage` ("Dữ liệu phân tích", given to no role by default: administrators hold
+it). Thirteen CSV tables are built each night after midnight (and on "Dựng lại ngay") into R2 under `export/`, never a
+key the public routes serve, and read at `/api/export/<table>.csv?key=…`: a key is shown once and kept as its SHA-256,
+lives a year, can be revoked, and stops when its holder can no longer sign in or loses the permission; every read is
+logged. No table carries an email, a phone number, a bank detail or a password. Times stay Vietnam time as stored.
+Cố vấn are exported like any member, with their Ban, so a report leaves them out by filtering on it (the open point
+of 27/10/2026 is left to the report, not fixed in the data).
+
+## 2026-11-20: One set of words (Plan BE)
+
+The six choices of Plan BE, accepted on 27/10/2026 in Plan BO, done on 20/11/2026 on top of what Plan BS began:
+"việc" for task, "email" for an address and "mail" for what the system sends, "điểm danh" for check-in, the status
+words of `labels.ts` (one source for every screen), money as "100.000 đ" (`formatMoney`), "liên kết" for link. Only
+words changed: logic, addresses, error codes, permission keys and stored content stay. The public pages keep their own
+voice. Two tests refuse the retired words.
+## 2026-11-20: Bills tightened (Plan AR)
+
+Approved on 27/10/2026 in Plan BO, done on 20/11/2026. Option (c) of 01/10/2026: an approver's own khoản is not stopped,
+the other approvers are told at once. Paying the club's money back is its own permission, "Chi quỹ CLB" (`fund.pay`),
+always with the transfer attached; every role that could pay back keeps doing so (migration 0047). A re-split of an
+open khoản goes back to approval whoever edits it. Overdue counts from the day a khoản opened. A confirmation is the
+payer's to take back for 30 days, an approver's after. An approver records shares for a payer whose account is locked,
+always with a reason (an exception to "only the payer confirms", 28/09/2026). Dropped on the user's word: the large
+amount threshold (5.000.000 đ) and the 90-day limit on a khoản's date. Trưởng ban approves bills; Phó ban does not;
+paying the fund back stays with Ban Chủ nhiệm and Thủ quỹ.
 ## 2026-10-27: The system always keeps at least one administrator who can sign in (Plan BU)
 
 Asked by the user ("hệ thống phải luôn có 1 admin", "ít nhất 1"). An administrator is one definition,

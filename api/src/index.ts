@@ -1,3 +1,6 @@
+import { liveEffectOf } from './live/effects';
+import { pushStale } from './live/stale-push';
+import { serveExport } from './domain/analytics';
 import { ACTIONS, ACTION_NAMES, AVATAR_PATH_PREFIX, MEDIA_PATH_PREFIX, legacyPath, pathParams, type ActionName, type HttpMethod, type Me } from '@hbac/contract';
 import { Hono, type Context } from 'hono';
 import { logEvent } from './db/log';
@@ -153,6 +156,9 @@ for (const name of ACTION_NAMES) {
       const billId = billOfWrite(name, args, result);
       if (billId) deferOn(c, pushBillChanged(env, billId, MAIL_ONLY_WRITES.has(name) ? 'mail' : 'money'));
     }
+    // Everything else others read: the screens showing it read again (Plan LIVE, effects.ts lists every write).
+    const effect = spec.method !== 'GET' ? liveEffectOf(name) : undefined;
+    if (effect && 'topics' in effect) deferOn(c, pushStale(env, effect.topics));
     return c.json({ success: true, data: result ?? null });
   };
 
@@ -239,7 +245,7 @@ app.on(['GET', 'HEAD'], `${AVATAR_PATH_PREFIX}*`, (c) =>
  */
 app.get('/api/live/events/:eventId', async (c) => {
   const eventId = Number(c.req.param('eventId'));
-  if (c.req.header('Upgrade') !== 'websocket') return c.json({ success: false, error: 'Cần kết nối WebSocket.' }, 426);
+  if (c.req.header('Upgrade') !== 'websocket') return c.json({ success: false, error: 'Kênh cập nhật trực tiếp chỉ mở được từ ứng dụng.' }, 426);
   const ok = Number.isInteger(eventId) && eventId > 0 && (await verifyLiveTicket(c.env.AUTH_SECRET, c.req.query('ticket') ?? '', eventId));
   if (!ok) return c.json({ success: false, error: 'AUTH_INVALID' }, 401);
   if (!(await liveEnabled(c.env))) return c.json({ success: false, error: 'Kênh trực tiếp đang tắt.' }, 503);
@@ -254,7 +260,7 @@ app.get('/api/live/events/:eventId', async (c) => {
  * own notifications. Upgraded requests go to the club's one TaskHub.
  */
 const openLive = async (c: Context<{ Bindings: Env; Variables: { member: Me | null } }>) => {
-  if (c.req.header('Upgrade') !== 'websocket') return c.json({ success: false, error: 'Cần kết nối WebSocket.' }, 426);
+  if (c.req.header('Upgrade') !== 'websocket') return c.json({ success: false, error: 'Kênh cập nhật trực tiếp chỉ mở được từ ứng dụng.' }, 426);
   const memberId = await verifyTasksTicket(c.env.AUTH_SECRET, c.req.query('ticket') ?? '');
   if (!memberId) return c.json({ success: false, error: 'AUTH_INVALID' }, 401);
   const row = await c.env.DB.prepare(
@@ -270,7 +276,13 @@ const openLive = async (c: Context<{ Bindings: Env; Variables: { member: Me | nu
 app.get('/api/live/tasks', openLive);
 app.get('/api/live', openLive);
 
-app.all('/api/*', (c) => c.json({ success: false, error: 'Không tìm thấy endpoint.' }, 404));
+/**
+ * The tables for Looker Studio and Power BI (Plan U, part 3): CSV, so registered by hand. NOT public: each read needs
+ * an export key (serveExport checks it, its holder and analytics.manage, and logs the use). Never cached at the edge.
+ */
+app.get('/api/export/:table', (c) => serveExport(c.env, c.req.raw, c.req.param('table')));
+
+app.all('/api/*', (c) => c.json({ success: false, error: 'Không tìm thấy chức năng này. Tải lại trang rồi thử lại.' }, 404));
 
 // For search engines: text, not JSON, so registered by hand (see sitemap.ts).
 app.get('/robots.txt', (c) => robotsTxt(c.env, new URL(c.req.url)));

@@ -60,7 +60,7 @@ function LiveList({ list, live }: { list: PresentState['recent'] | null; live: b
             title={live ? 'Cập nhật tức thì' : 'Đang kết nối lại, danh sách vẫn cập nhật mỗi 5 giây'}
             className={`h-2 w-2 rounded-full ${live ? 'bg-emerald-400' : 'bg-white/30'}`}
           />
-          Đã check-in
+          Đã điểm danh
         </span>
         <span className="tabular-nums text-slate-400">{people.length}</span>
       </p>
@@ -101,7 +101,7 @@ function Qr({ text }: { text: string }) {
     return { path: d, size: n + 8 };
   }, [text]);
   return (
-    <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Mã QR check-in" className="h-full w-full" shapeRendering="crispEdges">
+    <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Mã QR điểm danh" className="h-full w-full" shapeRendering="crispEdges">
       <rect width={size} height={size} fill="#fff" />
       <path d={path} fill="#0a2540" />
     </svg>
@@ -296,7 +296,7 @@ export function PresentPage() {
         <div className="flex min-w-0 flex-col items-center gap-8 text-center lg:items-start lg:text-left">
           <div className="space-y-4">
             <p className="inline-flex h-8 items-center gap-2 whitespace-nowrap rounded-full bg-brand-400/15 px-3.5 text-sm font-semibold text-brand-300">
-              <ScanLine size={15} aria-hidden /> Quét mã để check-in
+              <ScanLine size={15} aria-hidden /> Quét mã để điểm danh
             </p>
             <h1 className="text-balance break-words text-4xl font-extrabold leading-[1.1] tracking-tight lg:text-5xl 2xl:text-6xl">{event?.title ?? ''}</h1>
             {event && (

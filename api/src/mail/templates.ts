@@ -1,3 +1,4 @@
+import { formatMoney } from '@hbac/contract';
 /**
  * Email templates.
  *
@@ -24,7 +25,7 @@ export function escapeHtml(v: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
-const money = (n: number) => `${Number(n || 0).toLocaleString('vi-VN')} đ`;
+const money = formatMoney;
 
 function layout(accent: string, heading: string, body: string): string {
   return `

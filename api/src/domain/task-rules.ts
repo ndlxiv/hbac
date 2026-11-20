@@ -1,3 +1,4 @@
+import { sanitizeTeamLead } from './team-lead';
 import {
   TASK_STATUSES, type ProjectInput, type ProjectKind, type ProjectRole, type TaskInput, type TaskLink, type TaskMove, type TaskPriority, type TaskStatus,
 } from '@hbac/contract';
@@ -37,7 +38,7 @@ export function vnDate(nowMs: number, days = 0): string {
 
 export function sanitizeLinks(raw: unknown): TaskLink[] {
   if (raw == null) return [];
-  if (!Array.isArray(raw)) throw badRequest('Danh sách link không hợp lệ.');
+  if (!Array.isArray(raw)) throw badRequest('Danh sách liên kết không hợp lệ.');
   const links = raw.map((l) => {
     const d = (l ?? {}) as Partial<Record<keyof TaskLink, unknown>>;
     const url = String(d.url ?? '').trim();
@@ -48,8 +49,8 @@ export function sanitizeLinks(raw: unknown): TaskLink[] {
     } catch {
       ok = false;
     }
-    if (!ok) throw badRequest('Link phải bắt đầu bằng https://');
-    if (title.length > LINK_TITLE_MAX) throw badRequest(`Tên link tối đa ${LINK_TITLE_MAX} ký tự.`);
+    if (!ok) throw badRequest('Liên kết phải bắt đầu bằng https://');
+    if (title.length > LINK_TITLE_MAX) throw badRequest(`Tên liên kết tối đa ${LINK_TITLE_MAX} ký tự.`);
     return { url, title };
   });
   if (links.length > LINKS_MAX) throw badRequest(`Tối đa ${LINKS_MAX} link.`);
@@ -62,7 +63,7 @@ export function sanitizeTask(raw: unknown): TaskInput {
   const description = String(d.description ?? '').trim();
   const dueRaw = d.dueDate == null ? '' : String(d.dueDate).trim();
   const priority = (d.priority ?? 'normal') as TaskPriority;
-  if (!title) throw badRequest('Task cần có tiêu đề.');
+  if (!title) throw badRequest('Việc cần có tiêu đề.');
   if (title.length > TITLE_MAX) throw badRequest(`Tiêu đề tối đa ${TITLE_MAX} ký tự.`);
   if (description.length > DESCRIPTION_MAX) throw badRequest(`Mô tả tối đa ${DESCRIPTION_MAX} ký tự.`);
   if (dueRaw && !isCalendarDate(dueRaw)) throw badRequest('Hạn chót không hợp lệ.');
@@ -111,7 +112,7 @@ export function sanitizeProject(raw: unknown): ProjectInput {
   if (byId.size > PROJECT_MEMBERS_MAX) throw badRequest(`Tối đa ${PROJECT_MEMBERS_MAX} thành viên mỗi dự án.`);
   const members = [...byId].map(([memberId, role]) => ({ memberId, role }));
   if (!members.some((m) => m.role === 'manager')) throw badRequest('Dự án cần ít nhất một người quản lý.');
-  return { name, description, kind, startsOn, endsOn, members };
+  return { name, description, kind, startsOn, endsOn, members, ...sanitizeTeamLead(d.teamId, d.partnerTeamIds) };
 }
 
 export function sanitizeComment(raw: unknown): string {

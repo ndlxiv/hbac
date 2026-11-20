@@ -109,5 +109,5 @@ export async function deleteBank(env: Env, me: Me, codeParam: string): Promise<O
 export async function assertKnownBank(env: Env, code: string): Promise<void> {
   if (!code) return;
   const hit = await env.DB.prepare('SELECT 1 FROM banks WHERE code = ?').bind(code).first();
-  if (!hit) throw badRequest('Ngân hàng không có trong danh sách. Chọn lại từ danh sách, hoặc nhờ admin thêm ngân hàng.');
+  if (!hit) throw badRequest('Ngân hàng không có trong danh sách. Chọn lại từ danh sách, hoặc nhờ quản trị viên thêm ngân hàng.');
 }

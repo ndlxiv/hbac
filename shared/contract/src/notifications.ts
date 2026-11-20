@@ -36,7 +36,13 @@ export type NotificationKind =
   | 'TASK_UPDATED'
   | 'PROJECT_ADDED'
   | 'REIMBURSE_TO_PAY'
-  | 'REIMBURSED';
+  | 'REIMBURSED'
+  /** Plan AR: an approver opened a khoản that benefits them; the other approvers are told. */
+  | 'BILL_SELF_APPROVED'
+  /** Plan AR: an approver recorded a share for a payer whose account is locked. */
+  | 'SETTLED_ON_BEHALF'
+  /** Plan AR: a paid-back reimbursement was taken back within 24 hours. */
+  | 'UNREIMBURSED';
 
 export interface AppNotification {
   id: number;

@@ -1,4 +1,4 @@
-import { foldText, type BillKind, type BillStatus, type MyCreatedBill } from '@hbac/contract';
+import { foldText, type BillKind, type BillStatus, type MyCreatedBill, BILL_STATUS_LABEL, REIMBURSE_STATUS_LABEL } from '@hbac/contract';
 
 /**
  * Where a khoản stands, in words that say whose move it is (Plan BT, table "Nhãn"). One place, so the
@@ -19,17 +19,18 @@ const RED = 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300';
 const GREY = 'bg-slate-200 text-slate-600 dark:bg-navy-700 dark:text-slate-300';
 
 const SPLIT: Record<BillStatus, StageBadge> = {
-  PENDING_APPROVAL: { label: 'Chờ duyệt', cls: AMBER },
-  OPEN: { label: 'Đang thu', cls: BLUE },
-  DONE: { label: 'Đã thu đủ', cls: GREEN },
-  REJECTED: { label: 'Bị từ chối', cls: RED },
-  CANCELLED: { label: 'Đã huỷ', cls: GREY },
+  // The words are the contract's (labels.ts, Plan BE); the colours are this screen's.
+  PENDING_APPROVAL: { label: BILL_STATUS_LABEL.PENDING_APPROVAL, cls: AMBER },
+  OPEN: { label: BILL_STATUS_LABEL.OPEN, cls: BLUE },
+  DONE: { label: BILL_STATUS_LABEL.DONE, cls: GREEN },
+  REJECTED: { label: BILL_STATUS_LABEL.REJECTED, cls: RED },
+  CANCELLED: { label: BILL_STATUS_LABEL.CANCELLED, cls: GREY },
 };
 
 const FUND: Record<BillStatus, StageBadge> = {
   ...SPLIT,
-  OPEN: { label: 'Chờ hoàn ứng', cls: AMBER },
-  DONE: { label: 'Đã hoàn ứng', cls: GREEN },
+  OPEN: { label: REIMBURSE_STATUS_LABEL.OPEN, cls: AMBER },
+  DONE: { label: REIMBURSE_STATUS_LABEL.DONE, cls: GREEN },
 };
 
 export const stageBadge = (kind: BillKind, status: BillStatus): StageBadge => (kind === 'reimburse' ? FUND : SPLIT)[status] ?? SPLIT.OPEN;

@@ -5,7 +5,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { formatCurrency } from '../../lib/format';
 import { claimedWhen } from '../approvals/approval-groups';
-import { useApproveBill, useBillMailSender, useMarkReimbursed, useRejectBill, useReviewPayment, useRevokePayment, useSettlePayment } from '../../services/queries';
+import { useApproveBill, useBillMailSender, useMarkReimbursed, useRejectBill, useReviewPayment, useRevokePayment, useSettleOnBehalf, useSettlePayment, useUndoReimbursed } from '../../services/queries';
 import { settleManyWarning, settleWarning } from './bill-work';
 
 /**
@@ -25,6 +25,8 @@ export function useBillWork(bill: BillDetail | undefined) {
   const settleMut = useSettlePayment();
   const revokeMut = useRevokePayment();
   const reimbursedMut = useMarkReimbursed();
+  const undoReimbursedMut = useUndoReimbursed();
+  const onBehalfMut = useSettleOnBehalf();
   const [busy, setBusy] = useState<string | null>(null);
 
   const run = async (key: string, job: () => Promise<void>) => {
@@ -90,13 +92,17 @@ export function useBillWork(bill: BillDetail | undefined) {
 
   const refuseShare = async (s: BillSplitDetail) => {
     if (!bill) return;
-    const ok = await confirm(
+    // A reason may go with it (Plan AR): the member reads it in their notification.
+    const reason = await confirm(
       `Chưa nhận được ${formatCurrency(s.amount)} ${s.memberName} báo đã thanh toán cho khoản #${bill.billId}? Phần này trở lại chưa thanh toán, ${s.memberName} cần báo lại.`,
-      { title: 'Chưa nhận được tiền', danger: true, confirmText: 'Chưa nhận được' },
+      {
+        title: 'Chưa nhận được tiền', danger: true, confirmText: 'Chưa nhận được',
+        withInput: true, inputLabel: 'Lý do (không bắt buộc)', inputPlaceholder: 'VD: Chưa thấy giao dịch trong tài khoản',
+      },
     );
-    if (!ok) return;
+    if (reason == null) return;
     await run(`no:${s.memberId}`, async () => {
-      await reviewMut.mutateAsync({ billId: bill.billId, memberId: s.memberId, approve: false });
+      await reviewMut.mutateAsync({ billId: bill.billId, memberId: s.memberId, approve: false, reason: String(reason).trim() || undefined });
       toast.success(`Đã trả phần của ${s.memberName} về chưa thanh toán`);
     });
   };
@@ -195,8 +201,48 @@ export function useBillWork(bill: BillDetail | undefined) {
     });
   };
 
+  /** For a payer whose account is locked (Plan AR): an approver records the share, saying why. */
+  const settleOnBehalf = async (s: BillSplitDetail) => {
+    if (!bill) return;
+    const money = formatCurrency(s.amount);
+    const reason = await confirm(
+      `Tài khoản của ${bill.payerName} đang bị khoá nên họ không tự xác nhận được. Phần ${money} của ${s.memberName} sẽ được ghi là đã thanh toán; lý do vào lịch sử khoản và gửi cho cả hai người.`,
+      {
+        title: `Ghi nhận thay ${bill.payerName}?`, danger: true, confirmText: 'Ghi nhận thay',
+        withInput: true, inputLabel: 'Lý do', inputPlaceholder: 'VD: Đã đối chiếu sao kê, người ứng xác nhận qua điện thoại', inputRequired: true,
+      },
+    );
+    if (reason == null) return;
+    await run(`behalf:${s.memberId}`, async () => {
+      await onBehalfMut.mutateAsync({ billId: bill.billId, memberId: s.memberId, reason: String(reason) });
+      toast.success(`Đã ghi nhận thay phần của ${s.memberName}`);
+    });
+  };
+
+  /** A payment back taken back within 24 hours (Plan AR), always saying why. */
+  const undoPayBack = async () => {
+    if (!bill) return;
+    const reason = await confirm(
+      `Khoản hoàn ứng quay lại "chờ hoàn". Lý do được ghi vào lịch sử và gửi cho ${bill.payerName}.`,
+      {
+        title: 'Hoàn tác đã hoàn tiền?', danger: true, confirmText: 'Hoàn tác',
+        withInput: true, inputLabel: 'Lý do', inputPlaceholder: 'VD: Bấm nhầm, chưa chuyển tiền', inputRequired: true,
+      },
+    );
+    if (reason == null) return;
+    await run('unrefund', async () => {
+      await undoReimbursedMut.mutateAsync({ billId: bill.billId, reason: String(reason) });
+      toast.success('Đã hoàn tác, khoản trở lại chờ hoàn');
+    });
+  };
+
   const payBack = async () => {
     if (!bill) return;
+    // The transfer goes in the record first (Plan AR): said here, the server refuses too.
+    if (bill.reimburseNeedsProof) {
+      toast.info('Đính kèm ảnh giao dịch chuyển tiền ở mục Minh chứng trước, rồi bấm Đã hoàn tiền.');
+      return;
+    }
     const ok = await confirm(`Xác nhận đã chuyển khoản hoàn ${formatCurrency(bill.total)} cho ${bill.payerName}?`, { title: 'Đã hoàn tiền', confirmText: 'Đã hoàn' });
     if (!ok) return;
     await run('refund', async () => {
@@ -205,5 +251,5 @@ export function useBillWork(bill: BillDetail | undefined) {
     });
   };
 
-  return { busy, approve, reject, confirmShare, refuseShare, confirmMany, refuseMany, settleShare, settleMany, revokeShare, payBack };
+  return { busy, approve, reject, confirmShare, refuseShare, confirmMany, refuseMany, settleShare, settleMany, revokeShare, settleOnBehalf, payBack, undoPayBack };
 }

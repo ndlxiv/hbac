@@ -46,7 +46,7 @@ describe('sanitizeForm', () => {
   });
   it('needs something to send, a Sheet link, valid organiser addresses and a sane cap', () => {
     expect(() => sanitizeForm({ ...base, confirmEnabled: false })).toThrow(/Chọn gửi/);
-    expect(() => sanitizeForm({ ...base, sheetUrl: 'https://forms.gle/x' })).toThrow(/Link/);
+    expect(() => sanitizeForm({ ...base, sheetUrl: 'https://forms.gle/x' })).toThrow(/Liên kết/);
     expect(() => sanitizeForm({ ...base, notifyEmails: 'btc@x.vn, sai' })).toThrow(/sai/);
     expect(() => sanitizeForm({ ...base, dailyCap: 1000 })).toThrow();
     expect(sanitizeForm({ ...base, confirmEnabled: false, notifyEmails: 'BTC@x.vn; btc@x.vn' }).notifyEmails).toEqual(['btc@x.vn']);

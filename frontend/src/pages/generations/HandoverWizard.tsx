@@ -1,6 +1,5 @@
 import {
-  friendlyError, parseMemberList, vnNowString, type HandoverPreview, type HandoverResult, type RoleSummary,
-} from '@hbac/contract';
+  friendlyError, parseMemberList, vnNowString, type HandoverPreview, type HandoverResult, type RoleSummary, formatMoney } from '@hbac/contract';
 import { AlertTriangle, CheckCircle2, GitBranch, Loader2, LogOut, Plus, ShieldCheck, Trash2, UserPlus, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -17,7 +16,7 @@ const STEPS = ['Gen mới', 'Thành viên mới', 'Ở lại / rời đi', 'Chuy
 
 const INPUT = ui.field;
 const CARD = ui.card;
-const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
+const vnd = formatMoney;
 
 /**
  * Moving the club to its next gen, in five steps. Nothing is written until

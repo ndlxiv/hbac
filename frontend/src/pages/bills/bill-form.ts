@@ -1,4 +1,4 @@
-import { splitEqually } from '@hbac/contract';
+import { splitEqually, formatMoney } from '@hbac/contract';
 import { fold } from '../members/directory-filter';
 
 /** The create-bill screen's arithmetic, kept pure so it is tested without rendering. */
@@ -33,13 +33,13 @@ export function summary(total: number, selected: string[], mode: SplitMode, cust
     const parts = [...splitEqually(total, selected).values()];
     const low = Math.min(...parts);
     const high = Math.max(...parts);
-    const each = low === high ? `${formatVnd(low)}đ` : `${formatVnd(low)} đến ${formatVnd(high)}đ`;
+    const each = low === high ? `${formatMoney(low)}` : `${formatVnd(low)} đến ${formatMoney(high)}`;
     return { text: `${n} người, mỗi người ${each}`, off: false };
   }
   const allocated = selected.reduce((s, id) => s + (custom[id] ?? 0), 0);
   const diff = total - allocated;
-  if (diff === 0) return { text: `${n} người, đã chia đủ ${formatVnd(total)}đ`, off: false };
-  return { text: diff > 0 ? `Còn thiếu ${formatVnd(diff)}đ` : `Chia thừa ${formatVnd(-diff)}đ`, off: true };
+  if (diff === 0) return { text: `${n} người, đã chia đủ ${formatMoney(total)}`, off: false };
+  return { text: diff > 0 ? `Còn thiếu ${formatMoney(diff)}` : `Chia thừa ${formatMoney(-diff)}`, off: true };
 }
 
 /**
@@ -52,8 +52,8 @@ export function equalNote(total: number, n: number): { each: string; text: strin
   const low = Math.floor(total / n);
   const extra = total - low * n;
   return extra === 0
-    ? { each: `${formatVnd(low)}đ`, text: 'Chia đều, không lệch đồng nào.' }
-    : { each: `${formatVnd(low)} đến ${formatVnd(low + 1)}đ`, text: `Chia đều, ${extra} người đầu danh sách trả thêm 1đ.` };
+    ? { each: `${formatMoney(low)}`, text: 'Chia đều, không lệch đồng nào.' }
+    : { each: `${formatVnd(low)} đến ${formatMoney(low + 1)}`, text: `Chia đều, ${extra} người đầu danh sách trả thêm 1\u00a0đ.` };
 }
 
 const byGivenName = (a: string, b: string) => {

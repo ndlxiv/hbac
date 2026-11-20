@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom';
 import { getApi } from '../api';
 import { useLiveSocket } from '../hooks/use-live-socket';
-import { MONEY_KEYS, billStale, popsUp, staleAfter, type StaleKey } from '../lib/live-notify';
+import { MONEY_KEYS, billStale, popsUp, staleAfter, topicStale, type StaleKey } from '../lib/live-notify';
 import { qk } from '../services/keys';
 import { setTasksLive, useTaskLiveHandlers } from '../services/queries';
 import { useAuth } from './auth';
@@ -78,6 +78,7 @@ export function LiveChannel({ children }: { children: ReactNode }) {
     },
     message: (m) => {
       if (m.kind === 'bill') return stale(billStale(m));
+      if (m.kind === 'stale') return stale(topicStale(m));
       if (m.kind !== 'notification') return tasks.message(m);
       if (popsUp(m.notificationKind)) setPopups((list) => [...list, { ...m, id: nextId.current++ }].slice(-MAX_SHOWN));
       void qc.invalidateQueries({ queryKey: qk.pendingCounts });

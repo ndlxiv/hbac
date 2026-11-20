@@ -40,7 +40,7 @@ export function CheckInPage() {
               <Check size={36} aria-hidden />
             </span>
             <div>
-              <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">{result.already ? 'Bạn đã check-in rồi' : 'Check-in thành công'}</h2>
+              <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100">{result.already ? 'Bạn đã điểm danh rồi' : 'Điểm danh thành công'}</h2>
               <p className="mt-1 text-slate-600 dark:text-slate-300">{result.eventTitle}</p>
             </div>
             <p className="flex items-center justify-center gap-2">
@@ -61,7 +61,7 @@ export function CheckInPage() {
         ) : !code ? (
           <>
             <QrCode size={48} className="mx-auto text-slate-300 dark:text-navy-600" />
-            <p className="text-sm text-slate-500 dark:text-slate-400">Quét mã QR đang chiếu tại sự kiện để check-in.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">Quét mã QR đang chiếu tại sự kiện để điểm danh.</p>
           </>
         ) : (
           <>
@@ -77,7 +77,7 @@ export function CheckInPage() {
               disabled={checkIn.isPending}
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand-700 py-4 text-lg font-bold text-white shadow-lg shadow-brand-600/20 transition-transform hover:bg-brand-800 active:scale-[0.98] disabled:opacity-60"
             >
-              {checkIn.isPending ? <Loader2 size={20} className="animate-spin" /> : <CheckCircle2 size={20} />} Check-in
+              {checkIn.isPending ? <Loader2 size={20} className="animate-spin" /> : <CheckCircle2 size={20} />} Điểm danh
             </button>
           </>
         )}

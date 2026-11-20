@@ -1,3 +1,4 @@
+import { archiveStatement, batchKeepingCopy } from './archive';
 import type { Announcement, AnnouncementEmail, AnnouncementReceipts, Audience, NotificationKind, Permission, ReceiptRow } from '@hbac/contract';
 import { teamMemberIds } from './teams';
 import { vnIso } from '@hbac/contract';
@@ -170,10 +171,15 @@ export async function announcementSender(db: D1Database, id: number): Promise<nu
 }
 
 /** Removes the announcement and, by cascade, every inbox copy of it. */
-export async function deleteAnnouncementRow(db: D1Database, id: number): Promise<{ title: string } | null> {
+export async function deleteAnnouncementRow(db: D1Database, id: number, actorId: number | null = null): Promise<{ title: string } | null> {
   const row = await db.prepare('SELECT title FROM announcements WHERE id = ?').bind(id).first<{ title: string }>();
   if (!row) return null;
-  await db.prepare('DELETE FROM announcements WHERE id = ?').bind(id).run();
+  // Withdrawn, its inbox copies go; who it reached and who read it stay for the reports (Plan U).
+  const copy = await archiveStatement(db, 'announcement', id, {
+    announcement: { sql: 'SELECT * FROM announcements WHERE id = ?', bind: [id] },
+    reached: { sql: 'SELECT member_id, read_at FROM notifications WHERE announcement_id = ?', bind: [id] },
+  }, actorId);
+  await batchKeepingCopy(db, copy, [db.prepare('DELETE FROM announcements WHERE id = ?').bind(id)]);
   return row;
 }
 

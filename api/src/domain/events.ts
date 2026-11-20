@@ -1,3 +1,4 @@
+import { formatMoney } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import { activeHoldersOf } from '../db/notification-delivery';
 import type { Env } from '../env';
@@ -12,7 +13,7 @@ import { deliver, deliverEach } from './inbox';
  * payment or a bill.
  */
 
-const vnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')}đ`;
+const vnd = formatMoney;
 
 interface BillFacts {
   id: number;
@@ -178,7 +179,7 @@ export function paymentClaimed(env: Env, billId: number, memberId: string, membe
   });
 }
 
-export function paymentReviewed(env: Env, billId: number, memberId: string, approved: boolean): Promise<void> {
+export function paymentReviewed(env: Env, billId: number, memberId: string, approved: boolean, reason?: string): Promise<void> {
   return safely(env, `paymentReviewed #${billId}`, async () => {
     const bill = await facts(env, billId);
     if (!bill) return;
@@ -192,7 +193,9 @@ export function paymentReviewed(env: Env, billId: number, memberId: string, appr
       : {
           kind: 'PAYMENT_REJECTED',
           title: `Chưa nhận được tiền: ${bill.description}`,
-          body: `${bill.payer_name} chưa thấy khoản chuyển của bạn. Kiểm tra lại giao dịch hoặc liên hệ họ.`,
+          body: reason
+            ? `${bill.payer_name} chưa thấy khoản chuyển của bạn. Lý do: ${reason}`
+            : `${bill.payer_name} chưa thấy khoản chuyển của bạn. Kiểm tra lại giao dịch hoặc liên hệ họ.`,
           link: `/portal?bill=${bill.id}`,
         });
   });
@@ -229,6 +232,38 @@ export function paymentSettled(env: Env, billId: number, memberId: string, settl
           body: `${bill.payer_name} bỏ ghi nhận khoản này; nó lại hiện là chưa trả.`,
           link: `/portal?bill=${bill.id}`,
         });
+  });
+}
+
+/**
+ * An approver opened a khoản that benefits them (Plan AR, option c, decided 01/10/2026): it is not stopped, every other
+ * approver is told at once with a way to look at it. Who created or fronted it is "them".
+ */
+export function billSelfApproved(env: Env, billId: number, actorId: string, actorName: string, how: 'created' | 'approved'): Promise<void> {
+  return safely(env, `billSelfApproved #${billId}`, async () => {
+    const bill = await facts(env, billId);
+    if (!bill) return;
+    const others = except(await activeHoldersOf(env.DB, 'bills.approve'), actorId);
+    await deliver(env, others, {
+      kind: 'BILL_SELF_APPROVED',
+      title: `Khoản có lợi cho người duyệt: ${bill.description}`,
+      body: `${actorName} ${how === 'created' ? 'tạo và mở ngay' : 'tự duyệt'} khoản ${vnd(bill.total_amount)} do ${bill.payer_name} ứng. Mở để xem lại.`,
+      link: `/approvals?bill=${bill.id}`,
+    });
+  });
+}
+
+/** An approver recorded a share for a payer whose account is locked (Plan AR): the member and the payer are told why. */
+export function settledOnBehalf(env: Env, billId: number, memberId: string, actorName: string, reason: string): Promise<void> {
+  return safely(env, `settledOnBehalf #${billId}`, async () => {
+    const bill = await facts(env, billId);
+    if (!bill) return;
+    await deliver(env, [Number(memberId), bill.paid_by_member_id], {
+      kind: 'SETTLED_ON_BEHALF',
+      title: `Đã ghi nhận thay người ứng: ${bill.description}`,
+      body: `${actorName} ghi nhận phần chia đã trả thay ${bill.payer_name} (tài khoản đang khoá). Lý do: ${reason}`,
+      link: `/portal?bill=${bill.id}`,
+    });
   });
 }
 

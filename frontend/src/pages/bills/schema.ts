@@ -1,3 +1,4 @@
+import { formatMoney } from '@hbac/contract';
 /**
  * Create-bill validation.
  *
@@ -35,6 +36,6 @@ export function billFormProblem(v: CreateBillForm): string | null {
   // The server rejects a mismatch outright, so warning here and submitting
   // anyway — which the old form did — could only ever produce a failed
   // request. Block it in the form instead.
-  if (sum !== total) return `Tổng chia (${sum.toLocaleString('vi-VN')}đ) khác tổng khoản (${total.toLocaleString('vi-VN')}đ)`;
+  if (sum !== total) return `Tổng chia (${formatMoney(sum)}) khác tổng khoản (${formatMoney(total)})`;
   return null;
 }

@@ -1,5 +1,6 @@
 import type { AttachmentFile, BillAttachment, BillTag, Me, Ok, UploadAttachmentInput } from '@hbac/contract';
-import { vnIso } from '@hbac/contract';
+import { vnIso, vnMs, formatMoney } from '@hbac/contract';
+import { recordBillEvent } from '../db/bill-events';
 import { logEvent } from '../db/log';
 import { activeHoldersOf } from '../db/notification-delivery';
 import type { BillRow } from '../db/types';
@@ -13,8 +14,8 @@ import { can } from './rbac';
  * Reimbursements from the club fund, and receipts on bills (Plan R).
  *
  * A reimbursement is a bill of kind 'reimburse' with no splits: approved like
- * any bill, then paid back by a holder of bills.approve, who is shown the
- * requester's bank details for that one purpose.
+ * any bill, then paid back by a holder of fund.pay ("Chi quỹ CLB", Plan AR), who is shown the
+ * requester's bank details for that one purpose and always attaches the transfer.
  *
  * Receipts are private. Their bytes sit in R2 under receipt/…, a prefix the
  * public media route never serves (MEDIA_KEY_PATTERN is img/ only); they are
@@ -22,7 +23,7 @@ import { can } from './rbac';
  */
 
 const MAX_ATTACHMENTS = 5;
-const vnd = (n: number) => `${n.toLocaleString('vi-VN')} đ`;
+const vnd = formatMoney;
 
 /** Columns and joins that give a bill its event or project, for any SELECT over `bills b`. */
 export const TAG_COLUMNS = 'b.event_id, b.project_id, tev.title AS tag_event, tpj.name AS tag_project';
@@ -67,17 +68,17 @@ async function loadBill(env: Env, billId: number): Promise<BillRow> {
 /** Who may see a bill, and so its receipts: its creator, its payer, anyone on it, and approvers. */
 async function maySee(env: Env, me: Me, bill: BillRow): Promise<boolean> {
   const id = Number(me.memberId);
-  if (bill.created_by === id || bill.paid_by_member_id === id || can(me, 'bills.approve')) return true;
+  if (bill.created_by === id || bill.paid_by_member_id === id || can(me, 'bills.approve') || can(me, 'fund.pay')) return true;
   return Boolean(await env.DB.prepare('SELECT 1 FROM splits WHERE bill_id = ? AND member_id = ?').bind(bill.id, id).first());
 }
 
 /** Receipts stay once a reimbursement is paid back: they are the record of why the money left. */
 const frozen = (bill: BillRow) => bill.status === 'REJECTED' || bill.status === 'CANCELLED' || (bill.kind === 'reimburse' && bill.status === 'DONE');
 
-/** May add receipts: the creator or the payer (or an approver), while the bill is still in play. */
+/** May add receipts: the creator or the payer (or an approver, or whoever pays the fund back), while the bill is still in play. */
 export function mayAttach(me: Me, bill: BillRow): boolean {
   const id = Number(me.memberId);
-  return !frozen(bill) && (bill.created_by === id || bill.paid_by_member_id === id || can(me, 'bills.approve'));
+  return !frozen(bill) && (bill.created_by === id || bill.paid_by_member_id === id || can(me, 'bills.approve') || (bill.kind === 'reimburse' && can(me, 'fund.pay')));
 }
 
 export async function listAttachments(env: Env, billId: number): Promise<BillAttachment[]> {
@@ -183,11 +184,24 @@ export function ownReimbursementProblem(me: Me, bill: Pick<BillRow, 'kind' | 'cr
   return 'Khoản hoàn ứng của chính bạn cần người khác có quyền duyệt xử lý.';
 }
 
+/** Whether this person has attached the transfer to this reimbursement: what paying it back needs (Plan AR). */
+export async function hasTransferProof(env: Env, me: Pick<Me, 'memberId'>, billId: number): Promise<boolean> {
+  return Boolean(await env.DB.prepare('SELECT 1 FROM bill_attachments WHERE bill_id = ? AND uploaded_by = ? LIMIT 1').bind(billId, Number(me.memberId)).first());
+}
+
+export const PROOF_NEEDED = 'Đính kèm ảnh giao dịch chuyển tiền ở mục Minh chứng trước khi bấm Đã hoàn tiền.';
+
+/**
+ * The club's money paid back (Plan AR): only a holder of fund.pay ("Chi quỹ CLB"), never for their own, and always with
+ * the transfer attached by them, so the record says how the money left as well as who sent it.
+ */
 export async function markReimbursed(env: Env, me: Me, billId: number): Promise<Ok> {
   const bill = await loadBill(env, billId);
   if (bill.kind !== 'reimburse') throw badRequest(`Khoản #${billId} không phải khoản hoàn ứng.`);
+  if (!can(me, 'fund.pay')) throw forbidden('fund.pay');
   const own = ownReimbursementProblem(me, bill);
   if (own) throw badRequest(own);
+  if (!(await hasTransferProof(env, me, billId))) throw badRequest(PROOF_NEEDED);
   const res = await env.DB.prepare(
     "UPDATE bills SET status = 'DONE', reimbursed_at = datetime('now', '+7 hours'), reimbursed_by = ? WHERE id = ? AND status = 'OPEN'",
   )
@@ -207,6 +221,37 @@ export async function markReimbursed(env: Env, me: Me, billId: number): Promise<
   return { success: true };
 }
 
+/** How long a payment back may be taken back (Plan AR): a mistake is seen the same day. */
+export const UNDO_REIMBURSE_HOURS = 24;
+export const REASON_MAX = 500;
+
+/**
+ * A reimbursement marked paid back by mistake is taken back (Plan AR): within 24 hours, by a holder of fund.pay, always
+ * saying why. It returns to "chờ hoàn"; the history keeps the line and the people it concerns are told.
+ */
+export async function undoReimbursed(env: Env, me: Me, billId: number, reason: unknown): Promise<Ok> {
+  const text = String(reason ?? '').trim();
+  if (!text) throw badRequest('Cần nêu lý do hoàn tác.');
+  if (text.length > REASON_MAX) throw badRequest(`Lý do dài tối đa ${REASON_MAX} ký tự.`);
+  if (!can(me, 'fund.pay')) throw forbidden('fund.pay');
+  const bill = await loadBill(env, billId);
+  if (bill.kind !== 'reimburse' || bill.status !== 'DONE' || !bill.reimbursed_at) throw badRequest('Khoản này chưa được hoàn nên không hoàn tác được.');
+  if (!undoReimburseOpen(bill.reimbursed_at, Date.now())) throw badRequest(`Chỉ hoàn tác được trong ${UNDO_REIMBURSE_HOURS} giờ sau khi bấm Đã hoàn tiền.`);
+  const res = await env.DB.prepare("UPDATE bills SET status = 'OPEN', reimbursed_at = NULL, reimbursed_by = NULL WHERE id = ? AND status = 'DONE'").bind(billId).run();
+  if (res.meta.changes === 0) throw badRequest('Khoản này chưa được hoàn nên không hoàn tác được.');
+  await recordBillEvent(env.DB, { billId, kind: 'edited', actorId: Number(me.memberId), note: `Hoàn tác "đã hoàn": ${text}` });
+  await logEvent(env.DB, 'WARN', 'UNDO_REIMBURSED', `#${billId}: ${text}`, me.fullName);
+  const to = [...new Set([bill.paid_by_member_id, bill.created_by])].filter((m) => m !== Number(me.memberId));
+  if (to.length) {
+    await deliver(env, to, { kind: 'UNREIMBURSED', title: `Khoản hoàn ứng quay lại chờ hoàn: ${bill.description}`, body: `${me.fullName}: ${text}`, link: `/approvals?bill=${billId}` });
+  }
+  return { success: true };
+}
+
+/** Still within the 24 hours to take a payment back. */
+export const undoReimburseOpen = (reimbursedAt: string | null | undefined, nowMs: number): boolean =>
+  Boolean(reimbursedAt) && nowMs - vnMs(reimbursedAt) <= UNDO_REIMBURSE_HOURS * 3_600_000;
+
 /** After a reimbursement is approved: the people who pay the club's money back are told. Never throws. */
 export async function reimbursementToPay(env: Env, billId: number, approverId: string): Promise<void> {
   try {
@@ -216,7 +261,7 @@ export async function reimbursementToPay(env: Env, billId: number, approverId: s
       .bind(billId)
       .first<{ description: string; total_amount: number; paid_by_member_id: number; full_name: string }>();
     if (!bill) return;
-    const to = (await activeHoldersOf(env.DB, 'bills.approve')).filter((m) => m !== Number(approverId) && m !== bill.paid_by_member_id);
+    const to = (await activeHoldersOf(env.DB, 'fund.pay')).filter((m) => m !== Number(approverId) && m !== bill.paid_by_member_id);
     if (to.length) {
       await deliver(env, to, {
         kind: 'REIMBURSE_TO_PAY',

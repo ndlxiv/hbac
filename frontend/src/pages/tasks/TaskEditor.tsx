@@ -57,14 +57,14 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
 
   const submit = async () => {
     if (!project) return toast.error('Chọn dự án');
-    if (!title.trim()) return toast.error('Nhập tiêu đề task');
+    if (!title.trim()) return toast.error('Nhập tiêu đề việc');
     if (assigneeIds.length === 0) return toast.error('Chọn ít nhất một người được giao');
     const cleanLinks = links.map((l) => ({ url: l.url.trim(), title: l.title.trim() })).filter((l) => l.url);
-    if (cleanLinks.some((l) => !l.url.startsWith('https://'))) return toast.error('Link phải bắt đầu bằng https://');
+    if (cleanLinks.some((l) => !l.url.startsWith('https://'))) return toast.error('Liên kết phải bắt đầu bằng https://');
     const data: TaskInput = { title, description, assigneeIds, dueDate: dueDate || null, priority, links: cleanLinks };
     try {
       const saved = await save.mutateAsync({ id: task?.id ?? null, projectId: project.id, data });
-      toast.success(task ? 'Đã lưu task' : 'Đã tạo task');
+      toast.success(task ? 'Đã lưu việc' : 'Đã tạo việc');
       onSaved?.(saved.task);
       onClose();
     } catch (e) {
@@ -78,13 +78,13 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
       <div
         ref={dialogRef} role="dialog"
         aria-modal="true"
-        aria-label={task ? `Sửa ${task.title}` : 'Tạo task'}
+        aria-label={task ? `Sửa ${task.title}` : 'Tạo việc'}
         data-testid="task-editor"
         className="modal-in relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800 lg:max-w-4xl xl:max-w-5xl"
       >
         <div className="flex items-center justify-between border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
           <div className="min-w-0">
-            <p className="font-bold text-slate-800 dark:text-slate-100">{task ? 'Sửa task' : 'Tạo task'}</p>
+            <p className="font-bold text-slate-800 dark:text-slate-100">{task ? 'Sửa việc' : 'Tạo việc'}</p>
             {!choices && <p className="truncate text-xs text-slate-500 dark:text-slate-400">{project?.name}</p>}
           </div>
           <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-1.5 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
@@ -188,7 +188,7 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
           </div>
 
           <div className="space-y-2 lg:col-start-1 lg:row-start-3">
-            <p className={LABEL}>Link Sheet, Drive, Doc, Slides, Form</p>
+            <p className={LABEL}>Liên kết Sheet, Drive, Doc, Slides, Form</p>
             {links.map((l, i) => (
               <div key={i} className="grid grid-cols-[1fr_auto] gap-2 rounded-xl border border-slate-100 p-2 dark:border-navy-700 sm:grid-cols-[1fr_10rem_auto]">
                 <input
@@ -199,11 +199,11 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
                   inputMode="url"
                   className={`${FIELD} col-span-2 sm:col-span-1`}
                 />
-                <input value={l.title} onChange={(e) => setLink(i, { title: e.target.value })} placeholder="Tên (tuỳ chọn)" aria-label={`Tên link ${i + 1}`} maxLength={120} className={FIELD} />
+                <input value={l.title} onChange={(e) => setLink(i, { title: e.target.value })} placeholder="Tên (tuỳ chọn)" aria-label={`Tên liên kết ${i + 1}`} maxLength={120} className={FIELD} />
                 <button
                   type="button"
                   onClick={() => setLinks((ls) => ls.filter((_, j) => j !== i))}
-                  aria-label={`Xoá link ${i + 1}`}
+                  aria-label={`Xoá liên kết ${i + 1}`}
                   className="rounded-lg px-2.5 text-slate-500 dark:text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
                 >
                   <Trash2 size={16} />
@@ -216,7 +216,7 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
                 onClick={() => setLinks((ls) => [...ls, { url: '', title: '' }])}
                 className="-my-1 inline-flex items-center gap-1 py-1 text-sm font-bold text-brand-700 hover:text-brand-700 dark:text-brand-400"
               >
-                <Plus size={15} /> Thêm link
+                <Plus size={15} /> Thêm liên kết
               </button>
             )}
           </div>
@@ -231,7 +231,7 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
             disabled={save.isPending}
             className="flex items-center justify-center gap-2 rounded-xl bg-brand-700 min-h-11 py-2 text-sm font-bold text-white hover:bg-brand-800 disabled:opacity-60"
           >
-            {save.isPending && <Loader2 size={16} className="animate-spin" />} {task ? 'Lưu' : 'Tạo task'}
+            {save.isPending && <Loader2 size={16} className="animate-spin" />} {task ? 'Lưu' : 'Tạo việc'}
           </button>
         </div>
       </div>

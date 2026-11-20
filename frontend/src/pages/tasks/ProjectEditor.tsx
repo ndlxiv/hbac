@@ -1,4 +1,4 @@
-import { friendlyError, PROJECT_KIND_LABEL, PROJECT_ROLE_LABEL, type Project, type ProjectKind, type ProjectRole } from '@hbac/contract';
+import { friendlyError, PROJECT_KIND_LABEL, PROJECT_ROLE_LABEL, type Project, type ProjectKind, type ProjectRole, type TeamLead } from '@hbac/contract';
 import { Archive, Loader2, Search, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useAuth } from '../../contexts/auth';
@@ -8,6 +8,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useArchiveProject, useAvatarOf, useDeleteProject, useSaveProject } from '../../services/queries';
 import { fold } from '../members/directory-filter';
 import { Avatar } from '../../components/ui/Avatar';
+import { TeamLeadPicker } from '../../components/TeamLeadPicker';
 import { projectMeta } from './task-board';
 import * as ui from '../../components/ui/styles';
 import { useModal } from '../../hooks/use-modal';
@@ -29,7 +30,7 @@ export function useProjectArchiver() {
   const run = async (project: Project, archived: boolean): Promise<boolean> => {
     if (
       archived &&
-      !(await confirm(`Lưu trữ "${project.name}"? Dự án chỉ còn xem được, task và bình luận vẫn giữ nguyên. Mở lại được khi cần.`, {
+      !(await confirm(`Lưu trữ "${project.name}"? Dự án chỉ còn xem được, việc và bình luận vẫn giữ nguyên. Mở lại được khi cần.`, {
         title: 'Lưu trữ dự án',
         confirmText: 'Lưu trữ',
       }))
@@ -79,6 +80,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
   const [kind, setKind] = useState<ProjectKind>(project?.kind ?? 'team');
   const [startsOn, setStartsOn] = useState(project?.startsOn ?? '');
   const [endsOn, setEndsOn] = useState(project?.endsOn ?? '');
+  const [lead, setLead] = useState<TeamLead>({ teamId: project?.teamId ?? null, partnerTeamIds: project?.partnerTeamIds ?? [] });
   const [roles, setRoles] = useState<Map<string, ProjectRole>>(
     () => new Map(project ? project.members.map((m) => [m.memberId, m.role]) : member ? [[member.memberId, 'manager' as const]] : []),
   );
@@ -140,6 +142,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
       startsOn: kind === 'event' ? startsOn || null : null,
       endsOn: kind === 'event' ? endsOn || null : null,
       members: [...roles].map(([memberId, role]) => ({ memberId, role })),
+      ...lead,
     };
     try {
       const saved = await save.mutateAsync({ id: project?.id ?? null, data });
@@ -260,6 +263,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
                   <label htmlFor="project-desc" className={LABEL}>Mô tả</label>
                   <textarea id="project-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} rows={2} className={`${FIELD} resize-none lg:min-h-[9rem]`} />
                 </div>
+                <TeamLeadPicker idPrefix="project" value={lead} onChange={setLead} />
               </div>
               <div className="space-y-2">
                 <p className={LABEL}>

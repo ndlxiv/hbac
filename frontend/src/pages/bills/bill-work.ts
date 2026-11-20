@@ -1,3 +1,4 @@
+import { SHARE_STATUS_LABEL } from '@hbac/contract';
 import type { BillDetail, BillSplitDetail, BillTimelineEntry, PaidStatus } from '@hbac/contract';
 import { formatCurrency } from '../../lib/format';
 
@@ -8,11 +9,7 @@ import { formatCurrency } from '../../lib/format';
  */
 
 /** A share's state in words (the payer reads "Chờ xác nhận" as: they said they paid, I have not confirmed). */
-export const SHARE_LABEL: Record<PaidStatus, string> = {
-  PAID: 'Đã thanh toán',
-  PENDING: 'Chờ xác nhận',
-  UNPAID: 'Chưa thanh toán',
-};
+export const SHARE_LABEL: Record<PaidStatus, string> = SHARE_STATUS_LABEL;
 
 export interface BillWork {
   /** A new khoản the caller may approve or refuse. */
@@ -24,15 +21,18 @@ export interface BillWork {
   toConfirm: BillSplitDetail[];
   /** Money to pay back from the club's fund. */
   refund: boolean;
+  /** Paying it back needs the transfer attached first (Plan AR). */
+  needsProof?: boolean;
 }
 
-export function workOf(bill: Pick<BillDetail, 'canApprove' | 'canReject' | 'approveBlocked' | 'canMarkReimbursed' | 'splits'>): BillWork {
+export function workOf(bill: Pick<BillDetail, 'canApprove' | 'canReject' | 'approveBlocked' | 'canMarkReimbursed' | 'reimburseNeedsProof' | 'splits'>): BillWork {
   return {
     approve: bill.canApprove,
     ...(bill.approveBlocked ? { approveBlocked: bill.approveBlocked } : {}),
     reject: bill.canReject,
     toConfirm: bill.splits.filter((s) => s.canReview),
     refund: bill.canMarkReimbursed,
+    ...(bill.canMarkReimbursed && bill.reimburseNeedsProof ? { needsProof: true } : {}),
   };
 }
 

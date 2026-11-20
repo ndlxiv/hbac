@@ -171,7 +171,8 @@ export function AppLayout() {
     if (key === 'notifications') return counts.unreadNotifications;
     if (key === 'tasks') return counts.tasksForMe;
     if (key !== 'approvals') return 0;
-    return counts.ownerPending + (approver ? counts.pendingBills + (counts.reimbursePending ?? 0) : 0);
+    // The reimbursements to pay back come counted for holders of fund.pay only (Plan AR).
+    return counts.ownerPending + (approver ? counts.pendingBills : 0) + (counts.reimbursePending ?? 0);
   };
 
 

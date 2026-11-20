@@ -62,9 +62,9 @@ function httpsUrl(v: unknown, where: string): string {
   try {
     u = new URL(s);
   } catch {
-    throw badRequest(`${where}: link không hợp lệ, dán URL đầy đủ bắt đầu bằng https://`);
+    throw badRequest(`${where}: liên kết không hợp lệ, dán URL đầy đủ bắt đầu bằng https://`);
   }
-  if (u.protocol !== 'https:') throw badRequest(`${where}: link phải bắt đầu bằng https://`);
+  if (u.protocol !== 'https:') throw badRequest(`${where}: liên kết phải bắt đầu bằng https://`);
   return s;
 }
 
@@ -133,7 +133,7 @@ export function sanitizeRecruitment(v: unknown): RecruitmentContent {
     enabled: o.enabled,
     season: text(o.season, 'Mùa tuyển', 20),
     intro: text(o.intro, 'Đoạn giới thiệu', 500),
-    applyUrl: httpsUrl(o.applyUrl, 'Link form đăng ký'),
+    applyUrl: httpsUrl(o.applyUrl, 'Liên kết form đăng ký'),
     ...window_(o.opensAt, o.closesAt, 'Nhận đơn'),
     steps: steps(o.steps, 'Mốc tuyển', false),
     // Added 27/09/2026 for the /join page: absent in content saved before, which reads as empty.
@@ -158,7 +158,7 @@ export function sanitizeCompetition(v: unknown): CompetitionContent {
   return {
     season: text(o.season, 'Mùa thi', 20),
     tagline: text(o.tagline, 'Khẩu hiệu', 200),
-    registerUrl: httpsUrl(o.registerUrl, 'Link đăng ký'),
+    registerUrl: httpsUrl(o.registerUrl, 'Liên kết đăng ký'),
     ...window_(o.opensAt, o.closesAt, 'Đăng ký'),
     highlights: list(o.highlights, 'Điểm nổi bật', 3, 3).map((raw, i) => {
       const h = obj(raw, `Điểm nổi bật #${i + 1}`);
@@ -273,10 +273,10 @@ function hbaacExtras(o: Obj): typeof EMPTY_HBAAC_EXTRAS {
     albumUrl: optionalHttps(o.albumUrl, 'Link album'),
     registerNote: text(o.registerNote, 'Ghi chú đăng ký', 300, false),
     soloNote: text(o.soloNote, 'Chưa có đội', 200, false),
-    rulesUrl: optionalHttps(o.rulesUrl, 'Link thể lệ'),
+    rulesUrl: optionalHttps(o.rulesUrl, 'Liên kết thể lệ'),
     recapLength: text(o.recapLength, 'Thời lượng video', 12, false),
     closingNote: text(o.closingNote, 'Lời cảm ơn cuối mùa', 300, false),
-    summaryUrl: optionalHttps(o.summaryUrl, 'Link bài tổng kết'),
+    summaryUrl: optionalHttps(o.summaryUrl, 'Liên kết bài tổng kết'),
     prizeImage: picture(o.prizeImage, 'Ảnh cúp'),
     contact: {
       mailbox,
@@ -292,7 +292,7 @@ function recap(o: Obj): { recapVideoUrl: string; recapTitle: string } {
   const title = text(o.recapTitle, 'Tiêu đề video recap', 120, false);
   if (!url) return { recapVideoUrl: '', recapTitle: title };
   if (url.length > 500 || !parseVideoUrl(url)) {
-    throw badRequest('Video recap: chỉ nhận link YouTube (youtube.com, youtu.be) hoặc video Facebook, bắt đầu bằng https://');
+    throw badRequest('Video recap: chỉ nhận liên kết YouTube (youtube.com, youtu.be) hoặc video Facebook, bắt đầu bằng https://');
   }
   return { recapVideoUrl: url, recapTitle: title };
 }

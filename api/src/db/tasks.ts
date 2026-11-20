@@ -1,3 +1,4 @@
+import { archiveStatement, batchKeepingCopy } from './archive';
 import { TASK_BOARD_DONE_DAYS, type ProjectInput, type ProjectKind, type ProjectRole, type TaskActivityKind, type TaskInput, type TaskPriority, type TaskStatus } from '@hbac/contract';
 
 /** Projects, their members, tasks, assignees and timelines: the only place their SQL lives. */
@@ -15,6 +16,9 @@ export interface ProjectRow {
   archived_at: string | null;
   created_by: number;
   created_by_name: string;
+  team_id: number | null;
+  /** "3,5" (GROUP_CONCAT), or null. */
+  partner_team_ids: string | null;
 }
 
 export interface ProjectMemberRow {
@@ -81,8 +85,13 @@ const SELECT_CARD = `
 const SELECT_PROJECT = `
   SELECT p.id, p.name, p.description, p.kind, g.name AS gen_name,
          CASE WHEN p.gen_id IS NULL OR g.status = 'current' THEN 1 ELSE 0 END AS gen_current,
-         p.starts_on, p.ends_on, p.archived_at, p.created_by, m.full_name AS created_by_name
+         p.starts_on, p.ends_on, p.archived_at, p.created_by, m.full_name AS created_by_name, p.team_id,
+         (SELECT group_concat(pt.team_id) FROM project_partner_teams pt WHERE pt.project_id = p.id) AS partner_team_ids
   FROM projects p JOIN members m ON m.id = p.created_by LEFT JOIN generations g ON g.id = p.gen_id`;
+
+/** The Ban taking part in a project (Plan U). */
+const projectPartners = (db: D1Database, projectId: number | string, ids: number[]) =>
+  ids.length === 0 ? [] : [db.prepare(`INSERT INTO project_partner_teams (project_id, team_id) VALUES ${ids.map(() => `(${projectId}, ?)`).join(', ')}`).bind(...ids)];
 
 /** A team project belongs to the gen it was made in; an event to none. */
 const GEN_OF = (kind: ProjectKind) => (kind === 'team' ? "(SELECT id FROM generations WHERE status = 'current')" : 'NULL');
@@ -320,7 +329,7 @@ function memberUpserts(db: D1Database, projectId: number | string, members: Proj
     out.push(
       db
         .prepare(
-          `INSERT INTO project_members (project_id, member_id, role) VALUES ${chunk.map(() => `(${projectId}, ?, ?)`).join(', ')}
+          `INSERT INTO project_members (project_id, member_id, role, joined_at) VALUES ${chunk.map(() => `(${projectId}, ?, ?, datetime('now', '+7 hours'))`).join(', ')}
            ON CONFLICT (project_id, member_id) DO UPDATE SET role = excluded.role`,
         )
         .bind(...chunk.flatMap((m) => [Number(m.memberId), m.role])),
@@ -334,9 +343,10 @@ export async function insertProject(db: D1Database, p: ProjectInput, createdBy: 
   const NEW_ID = "(SELECT seq FROM sqlite_sequence WHERE name = 'projects')";
   const res = await db.batch([
     db
-      .prepare(`INSERT INTO projects (name, description, kind, gen_id, starts_on, ends_on, created_by) VALUES (?, ?, ?, ${GEN_OF(p.kind)}, ?, ?, ?)`)
-      .bind(p.name, p.description, p.kind, p.startsOn, p.endsOn, createdBy),
+      .prepare(`INSERT INTO projects (name, description, kind, gen_id, starts_on, ends_on, created_by, team_id) VALUES (?, ?, ?, ${GEN_OF(p.kind)}, ?, ?, ?, ?)`)
+      .bind(p.name, p.description, p.kind, p.startsOn, p.endsOn, createdBy, p.teamId ?? null),
     ...memberUpserts(db, NEW_ID, p.members),
+    ...projectPartners(db, NEW_ID, p.partnerTeamIds ?? []),
     bump(db),
   ]);
   return Number(res[0]?.meta.last_row_id);
@@ -348,11 +358,14 @@ export async function updateProjectRow(db: D1Database, id: number, p: ProjectInp
     // A project turned into a team's joins the current gen; one that stays a team's keeps its gen.
     db
       .prepare(
-        `UPDATE projects SET name = ?, description = ?, kind = ?, starts_on = ?, ends_on = ?,
+        `UPDATE projects SET name = ?, description = ?, kind = ?, starts_on = ?, ends_on = ?, team_id = ?,
                 gen_id = CASE WHEN kind = ? AND gen_id IS NOT NULL THEN gen_id ELSE ${GEN_OF(p.kind)} END
          WHERE id = ?`,
       )
-      .bind(p.name, p.description, p.kind, p.startsOn, p.endsOn, p.kind, id),
+      .bind(p.name, p.description, p.kind, p.startsOn, p.endsOn, p.teamId ?? null, p.kind, id),
+    db.prepare('DELETE FROM project_partner_teams WHERE project_id = ?').bind(id),
+    ...projectPartners(db, id, p.partnerTeamIds ?? []),
+    db.prepare(`INSERT INTO project_member_history (project_id, member_id, role, joined_at) SELECT project_id, member_id, role, joined_at FROM project_members WHERE project_id = ? AND member_id NOT ${IN_IDS}`).bind(id, idsParam(keep)),
     db.prepare(`DELETE FROM project_members WHERE project_id = ? AND member_id NOT ${IN_IDS}`).bind(id, idsParam(keep)),
     ...memberUpserts(db, id, p.members),
     bump(db),
@@ -362,7 +375,13 @@ export async function updateProjectRow(db: D1Database, id: number, p: ProjectInp
 /** Deletes a project that has no tasks; returns how many tasks stopped it (0 = deleted). */
 export async function deleteProjectRow(db: D1Database, id: number): Promise<number> {
   const n = (await db.prepare('SELECT COUNT(*) AS n FROM tasks WHERE project_id = ?').bind(id).first<{ n: number }>())?.n ?? 0;
-  if (n === 0) await db.batch([db.prepare('DELETE FROM projects WHERE id = ?').bind(id), bump(db)]);
+  if (n === 0) {
+    const copy = await archiveStatement(db, 'project', id, {
+      project: { sql: 'SELECT * FROM projects WHERE id = ?', bind: [id] },
+      members: { sql: 'SELECT member_id, role, joined_at FROM project_members WHERE project_id = ?', bind: [id] },
+    }, null);
+    await batchKeepingCopy(db, copy, [db.prepare('DELETE FROM projects WHERE id = ?').bind(id), bump(db)]);
+  }
   return n;
 }
 
@@ -423,7 +442,7 @@ export async function insertTask(db: D1Database, projectId: number, t: TaskInput
     db
       .prepare('INSERT INTO tasks (project_id, title, description, priority, due_date, links, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
       .bind(projectId, t.title, t.description, t.priority, t.dueDate, JSON.stringify(t.links), createdBy),
-    db.prepare(`INSERT INTO task_assignees (task_id, member_id) VALUES ${ids.map(() => `(${NEW_ID}, ?)`).join(', ')}`).bind(...ids),
+    db.prepare(`INSERT INTO task_assignees (task_id, member_id, assigned_at) VALUES ${ids.map(() => `(${NEW_ID}, ?, datetime('now', '+7 hours'))`).join(', ')}`).bind(...ids),
     db.prepare(`INSERT INTO task_activity (task_id, member_id, kind) VALUES (${NEW_ID}, ?, 'created')`).bind(createdBy),
     bump(db),
     ...readBack(db, NEW_ID, null, true),
@@ -445,7 +464,7 @@ export async function updateTaskRow(db: D1Database, id: number, t: TaskInput, by
       .prepare(`DELETE FROM task_assignees WHERE task_id = ? AND member_id NOT IN (${ids.map(() => '?').join(', ')})`)
       .bind(id, ...ids),
     db
-      .prepare(`INSERT OR IGNORE INTO task_assignees (task_id, member_id) VALUES ${ids.map(() => '(?, ?)').join(', ')}`)
+      .prepare(`INSERT OR IGNORE INTO task_assignees (task_id, member_id, assigned_at) VALUES ${ids.map(() => "(?, ?, datetime('now', '+7 hours'))").join(', ')}`)
       .bind(...ids.flatMap((m) => [id, m])),
     bump(db),
   ];
@@ -510,9 +529,14 @@ export async function insertComment(db: D1Database, taskId: number, by: number, 
 }
 
 /** Removes the task and, by cascade, its assignees and timeline; answers the board's new number. */
-export async function deleteTaskRow(db: D1Database, id: number): Promise<number> {
-  const res = await db.batch([db.prepare('DELETE FROM tasks WHERE id = ?').bind(id), bump(db), db.prepare('SELECT rev FROM task_board WHERE id = 1')]);
-  return ((res[2]?.results ?? [])[0] as { rev: number } | undefined)?.rev ?? 0;
+export async function deleteTaskRow(db: D1Database, id: number, actorId: number | null = null): Promise<number> {
+  const copy = await archiveStatement(db, 'task', id, {
+    task: { sql: 'SELECT * FROM tasks WHERE id = ?', bind: [id] },
+    assignees: { sql: 'SELECT member_id, assigned_at FROM task_assignees WHERE task_id = ?', bind: [id] },
+    activity: { sql: "SELECT member_id, kind, from_status, to_status, created_at FROM task_activity WHERE task_id = ? AND kind != 'comment'", bind: [id] },
+  }, actorId);
+  const res = await batchKeepingCopy(db, copy, [db.prepare('DELETE FROM tasks WHERE id = ?').bind(id), bump(db), db.prepare('SELECT rev FROM task_board WHERE id = 1')]);
+  return ((res[copy ? 3 : 2]?.results ?? [])[0] as { rev: number } | undefined)?.rev ?? 0;
 }
 
 /** Tasks due on `date` that nobody has submitted yet, with who is on them. Archived projects are left alone. */
@@ -560,6 +584,7 @@ export function releaseMemberStatements(db: D1Database, memberIds: number[]): D1
     const list = ids.map(() => '?').join(', ');
     out.push(
       db.prepare(`DELETE FROM task_assignees WHERE member_id IN (${list}) AND task_id IN (SELECT id FROM tasks WHERE status != 'done')`).bind(...ids),
+      db.prepare(`INSERT INTO project_member_history (project_id, member_id, role, joined_at) SELECT project_id, member_id, role, joined_at FROM project_members WHERE member_id IN (${list})`).bind(...ids),
       db.prepare(`DELETE FROM project_members WHERE member_id IN (${list})`).bind(...ids),
     );
   }

@@ -119,7 +119,7 @@ export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: P
           {([
             ['article', 'Bài viết'],
             ['card', 'Thẻ tin'],
-            ['share', 'Chia sẻ link'],
+            ['share', 'Chia sẻ liên kết'],
           ] as const).map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => onMode(k)} className={segment(mode === k)}>
               {label}
@@ -199,7 +199,7 @@ export function PostPreview({ post, mode, onMode }: { post: PreviewPost; mode: P
               <p className="line-clamp-1 text-xs text-slate-500 dark:text-slate-400">{post.excerpt.trim() || SHARE_FALLBACK.description}</p>
             </div>
           </div>
-          <p className="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">Khung hiện ra khi dán link bài lên Facebook, Zalo. Không có tóm tắt thì dùng mô tả chung của CLB.</p>
+          <p className="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">Khung hiện ra khi dán liên kết bài lên Facebook, Zalo. Không có tóm tắt thì dùng mô tả chung của CLB.</p>
         </div>
       )}
     </div>

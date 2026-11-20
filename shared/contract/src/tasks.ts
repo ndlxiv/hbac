@@ -131,14 +131,14 @@ export function canEditTask(access: TaskAccess, createdByMe: boolean, status: Ta
  * - Out of Chờ duyệt back to work (sending back): a reviewer only, with a note.
  */
 export function taskMoveProblem(from: TaskStatus, to: TaskStatus, actor: TaskActor, note = ''): string | null {
-  if (from === to) return 'Task đã ở cột này.';
-  if (!actor.isAssignee && !actor.isReviewer) return 'Chỉ người được giao hoặc người giao việc được chuyển task này.';
+  if (from === to) return 'Việc đã ở cột này.';
+  if (!actor.isAssignee && !actor.isReviewer) return 'Chỉ người được giao hoặc người giao việc được chuyển việc này.';
   if (to === 'done' || from === 'done') {
-    return actor.isReviewer ? null : 'Chỉ người giao việc được duyệt hoặc mở lại task.';
+    return actor.isReviewer ? null : 'Chỉ người giao việc được duyệt hoặc mở lại việc.';
   }
   if (from === 'review') {
-    if (!actor.isReviewer) return 'Task đang chờ duyệt: chỉ người giao việc được trả lại.';
-    return note.trim() ? null : 'Ghi rõ cần sửa gì khi trả lại task.';
+    if (!actor.isReviewer) return 'Việc đang chờ duyệt: chỉ người giao việc được trả lại.';
+    return note.trim() ? null : 'Ghi rõ cần sửa gì khi trả lại việc.';
   }
   return null;
 }
@@ -181,6 +181,9 @@ export interface Project {
   /** Managers first, then by name. */
   members: ProjectMember[];
   createdBy: TaskPerson;
+  /** The Ban leading it and those taking part (Plan U): labels for the reports, they add no one. */
+  teamId: number | null;
+  partnerTeamIds: number[];
 }
 
 export interface ProjectInput {
@@ -191,6 +194,8 @@ export interface ProjectInput {
   startsOn: string | null;
   endsOn: string | null;
   members: Array<{ memberId: string; role: ProjectRole }>;
+  teamId?: number | null;
+  partnerTeamIds?: number[];
 }
 
 /** A card on the board: what the board needs, without the description or timeline. */
@@ -316,8 +321,18 @@ export interface BillLiveMessage {
   what: 'money' | 'mail';
 }
 
-/** Everything the member's live channel carries (Plan AM): board changes (current members only), their own notifications, bill changes. */
-export type AppLiveMessage = TaskLiveMessage | LiveNotification | BillLiveMessage;
+/** What a "read again" push names (Plan LIVE): a part of the app whose open screens read again. */
+export const LIVE_TOPICS = ['members', 'events', 'docs', 'announcements', 'mail', 'posts', 'site', 'settings', 'analytics'] as const;
+export type LiveTopic = (typeof LIVE_TOPICS)[number];
+
+/** Something others read moved (Plan LIVE): only the topics travel, never the data. */
+export interface StaleLiveMessage {
+  kind: 'stale';
+  topics: LiveTopic[];
+}
+
+/** Everything the member's live channel carries (Plan AM): board changes (current members only), their own notifications, bill changes, "read again". */
+export type AppLiveMessage = TaskLiveMessage | LiveNotification | BillLiveMessage | StaleLiveMessage;
 /**
  * A status change. `from` is the column the caller saw the card in: if the
  * task has moved since, the change is refused instead of applied to a state

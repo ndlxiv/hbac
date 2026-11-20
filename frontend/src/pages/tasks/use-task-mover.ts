@@ -60,7 +60,7 @@ export function useTaskMover() {
     let note: string | undefined;
     if (to === 'review') {
       const r = await confirm(`Nộp "${t.title}" để quản lý dự án duyệt?`, {
-        title: 'Nộp task',
+        title: 'Nộp việc',
         confirmText: 'Nộp',
         withInput: true,
         inputLabel: 'Ghi chú (không bắt buộc)',
@@ -82,7 +82,7 @@ export function useTaskMover() {
     try {
       await move.mutateAsync({ id: t.id, move: { from: t.status, to, note } });
       toast.success(
-        to === 'review' ? 'Đã nộp, chờ duyệt' : to === 'done' ? 'Đã duyệt task' : t.status === 'review' ? 'Đã trả lại task' : `Đã chuyển sang ${TASK_STATUS_LABEL[to]}`,
+        to === 'review' ? 'Đã nộp, chờ duyệt' : to === 'done' ? 'Đã duyệt việc' : t.status === 'review' ? 'Đã trả lại việc' : `Đã chuyển sang ${TASK_STATUS_LABEL[to]}`,
       );
       return true;
     } catch (e) {

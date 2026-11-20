@@ -44,12 +44,12 @@ const ACTIONS: Record<TaskStatus, Array<{ to: TaskStatus; label: string; icon: L
 /** The icon and tint of a timeline event, in the same 28px column as a commenter's avatar. */
 function eventLook(a: TaskActivity): { icon: LucideIcon; tint: string; what: string } {
   const slate = 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300';
-  if (a.kind === 'created') return { icon: Plus, tint: slate, what: 'tạo task' };
+  if (a.kind === 'created') return { icon: Plus, tint: slate, what: 'tạo việc' };
   if (a.kind === 'edit') return { icon: PencilLine, tint: slate, what: a.body.charAt(0).toLowerCase() + a.body.slice(1) };
-  if (a.toStatus === 'review') return { icon: Send, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300', what: 'nộp task' };
-  if (a.toStatus === 'done') return { icon: Check, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300', what: 'duyệt task' };
+  if (a.toStatus === 'review') return { icon: Send, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300', what: 'nộp việc' };
+  if (a.toStatus === 'done') return { icon: Check, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300', what: 'duyệt việc' };
   if (a.fromStatus === 'review') return { icon: Undo2, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300', what: 'yêu cầu sửa' };
-  if (a.fromStatus === 'done') return { icon: RotateCcw, tint: slate, what: 'mở lại task' };
+  if (a.fromStatus === 'done') return { icon: RotateCcw, tint: slate, what: 'mở lại việc' };
   return {
     icon: ArrowRight,
     tint: 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
@@ -210,7 +210,7 @@ export function TaskDialog({ id, onClose }: { id: number; onClose: () => void })
         {isPending && <Loader2 size={22} className="mx-auto my-16 animate-spin text-brand-700 dark:text-brand-300" />}
         {(isError || data?.deleted) && (
           <div className="p-8 text-center">
-            <p className="text-sm text-slate-500 dark:text-slate-400">{data?.deleted ? 'Task đã bị xoá.' : 'Không tìm thấy task. Có thể task đã bị xoá.'}</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{data?.deleted ? 'Việc đã bị xoá.' : 'Không tìm thấy việc. Có thể việc đã bị xoá.'}</p>
             <button onClick={onClose} className="mt-4 rounded-xl bg-slate-100 px-4 py-2 text-sm font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-200">
               Đóng
             </button>
@@ -242,7 +242,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
   const toast = useToast();
   const handleAuthError = useAuthGuard();
   const del = useDeleteTask({
-    done: () => toast.success('Đã xoá task'),
+    done: () => toast.success('Đã xoá việc'),
     failed: (e) => {
       if (!handleAuthError(e)) toast.error(`Chưa xoá được: ${friendlyError(e)}`);
     },
@@ -330,7 +330,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
 
   // Gone from the board at once (Plan AJ 2.2); a refusal brings the card back and says why.
   const remove = async () => {
-    if (!(await confirm(`Xoá "${t.title}" cùng bình luận và lịch sử của nó?`, { title: 'Xoá task', danger: true, confirmText: 'Xoá' }))) return;
+    if (!(await confirm(`Xoá "${t.title}" cùng bình luận và lịch sử của nó?`, { title: 'Xoá việc', danger: true, confirmText: 'Xoá' }))) return;
     onClose();
     del.mutate(t.id);
   };
@@ -391,7 +391,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
         <TitleField {...inline} />
       </div>
       {mayEdit && (
-        <MoreMenu items={[{ label: 'Xoá task', icon: Trash2, onClick: () => void remove(), danger: true }]} />
+        <MoreMenu items={[{ label: 'Xoá việc', icon: Trash2, onClick: () => void remove(), danger: true }]} />
       )}
       <button onClick={onClose} aria-label="Đóng" className="rounded-lg p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-700">
         <X size={18} />
@@ -557,7 +557,7 @@ function Body({ detail, project, onClose }: { detail: HeldDetail; project: Proje
       ) : (
         // A phone: the details or the conversation, one at a time (Plan AT 4).
         <>
-          <div role="tablist" aria-label="Phần của task" className="flex shrink-0 gap-1 border-b border-slate-100 px-3 dark:border-navy-700">
+          <div role="tablist" aria-label="Phần của việc" className="flex shrink-0 gap-1 border-b border-slate-100 px-3 dark:border-navy-700">
             {(['details', 'activity'] as const).map((k) => (
               <button
                 key={k}

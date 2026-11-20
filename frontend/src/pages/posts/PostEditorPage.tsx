@@ -457,7 +457,7 @@ function Editor({ post }: { post: AdminPost | null }) {
               </div>
             )}
             <div>
-              <label htmlFor="post-cover" className={ui.label}>Hoặc dán link ảnh (link Google Drive được tự chuyển)</label>
+              <label htmlFor="post-cover" className={ui.label}>Hoặc dán liên kết ảnh (liên kết Google Drive được tự chuyển)</label>
               <input id="post-cover" type="url" inputMode="url" value={draft.coverUrl} onChange={(e) => set({ coverUrl: e.target.value })} placeholder="https://…" className={ui.field} />
             </div>
           </section>
@@ -470,7 +470,7 @@ function Editor({ post }: { post: AdminPost | null }) {
               </span>
             </div>
             <textarea id="post-excerpt" value={draft.excerpt} maxLength={EXCERPT_MAX} onChange={(e) => set({ excerpt: e.target.value })} rows={2}
-              placeholder="Một hai câu, hiện ở thẻ tin và khi chia sẻ link" className={ui.field} />
+              placeholder="Một hai câu, hiện ở thẻ tin và khi chia sẻ liên kết" className={ui.field} />
             {draft.excerpt.length > EXCERPT_SHOWN && <p className="text-xs text-amber-700 dark:text-amber-400">Facebook và Zalo chỉ hiện khoảng {EXCERPT_SHOWN} ký tự đầu.</p>}
           </section>
 
@@ -655,9 +655,9 @@ function PublishedDialog({ slug, title, onView, onList, onClose }: { slug: strin
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
-      toast.success('Đã sao chép link bài viết');
+      toast.success('Đã sao chép liên kết bài viết');
     } catch {
-      toast.error('Không sao chép được, hãy chọn link và sao chép thủ công.');
+      toast.error('Không sao chép được, hãy chọn liên kết và sao chép thủ công.');
     }
   };
   return (
@@ -672,7 +672,7 @@ function PublishedDialog({ slug, title, onView, onList, onClose }: { slug: strin
           <p id="published-title" className="text-lg font-bold text-slate-800 dark:text-slate-100">Đã đăng bài</p>
           <p className="mt-1 break-words text-sm text-slate-600 [overflow-wrap:anywhere] dark:text-slate-300">{title}</p>
         </div>
-        <button type="button" onClick={() => void copy()} className="flex w-full items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-left text-xs text-slate-500 hover:bg-slate-100 dark:bg-navy-900/60 dark:text-slate-400 dark:hover:bg-navy-700" title="Sao chép link">
+        <button type="button" onClick={() => void copy()} className="flex w-full items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-left text-xs text-slate-500 hover:bg-slate-100 dark:bg-navy-900/60 dark:text-slate-400 dark:hover:bg-navy-700" title="Sao chép liên kết">
           <Link2 size={14} className="shrink-0" /> <span className="min-w-0 flex-1 truncate">{url}</span> <Copy size={14} className="shrink-0" />
         </button>
         <div className="grid gap-2">

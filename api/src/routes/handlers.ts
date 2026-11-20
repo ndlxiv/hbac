@@ -1,3 +1,4 @@
+import { buildExportNow, createExportKey, createPeriod, deletePeriod, getExportStatus, listExportKeys, listPeriods, revokeExportKey, updatePeriod } from '../domain/analytics';
 import type { ActionName, Me } from '@hbac/contract';
 import { checkMemberDeletion, deleteMember } from '../domain/member-delete';
 import { getSettings, setConfigValue } from '../db/config';
@@ -14,8 +15,8 @@ import { changePassword, login, requestPasswordCode, setPasswordWithCode } from 
 import { removeMyAvatar, setMyAvatar } from '../domain/avatars';
 import { resetPasswordWithLink, sendPasswordResetLinks } from '../domain/password-reset';
 import { getMyApprovals } from '../domain/my-approvals';
-import { approveBill, confirmMyPayment, rejectBill, reviewPayment, revokePayment, settlePayment } from '../domain/approvals';
-import { deleteBillAttachment, getBillAttachment, listBillTags, markReimbursed, uploadBillAttachment } from '../domain/reimburse';
+import { approveBill, confirmMyPayment, rejectBill, reviewPayment, revokePayment, settleOnBehalf, settlePayment } from '../domain/approvals';
+import { deleteBillAttachment, getBillAttachment, listBillTags, markReimbursed, undoReimbursed, uploadBillAttachment } from '../domain/reimburse';
 import { getActivityOverview, getClubActivity, getMemberActivity, getTeamActivity } from '../domain/activity';
 import { createDoc, deleteDoc, getDoc, listDocs, updateDoc } from '../domain/docs';
 import { cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
@@ -174,8 +175,9 @@ export const handlers: Record<ActionName, Handler> = {
   // --- Approvals ---
   getPendingCounts: (env, m) => getPendingCounts(env, must(m)),
   getMyApprovals: (env, m, [query]) => getMyApprovals(env, must(m), query as Parameters<typeof getMyApprovals>[2]),
-  reviewPayment: (env, m, [billId, memberId, approve]) =>
-    reviewPayment(env, must(m), Number(billId), String(memberId), Boolean(approve)),
+  reviewPayment: (env, m, [billId, memberId, approve, reason]) =>
+    reviewPayment(env, must(m), Number(billId), String(memberId), Boolean(approve), reason),
+  settleOnBehalf: (env, m, [billId, memberId, reason]) => settleOnBehalf(env, must(m), Number(billId), String(memberId), reason),
   getUnsettledShares: (env, m) => getUnsettledShares(env, must(m)),
   settlePayment: (env, m, [billId, memberId, settled]) =>
     settlePayment(env, must(m), Number(billId), String(memberId), Boolean(settled)),
@@ -187,6 +189,7 @@ export const handlers: Record<ActionName, Handler> = {
   getBillAttachment: (env, m, [billId, id]) => getBillAttachment(env, must(m), Number(billId), Number(id)),
   deleteBillAttachment: (env, m, [billId, id]) => deleteBillAttachment(env, must(m), Number(billId), Number(id)),
   markReimbursed: (env, m, [billId]) => markReimbursed(env, must(m), Number(billId)),
+  undoReimbursed: (env, m, [billId, reason]) => undoReimbursed(env, must(m), Number(billId), reason),
   getMemberActivity: (env, m, [memberId, period]) => getMemberActivity(env, must(m), String(memberId), period),
   getClubActivity: (env, m, [period]) => getClubActivity(env, must(m), period),
   getActivityOverview: (env, m, [period, team]) => getActivityOverview(env, must(m), period, team),
@@ -247,6 +250,15 @@ export const handlers: Record<ActionName, Handler> = {
   archiveTeam: (env, m, [id, archived]) => archiveTeam(env, must(m), Number(id), archived),
   deleteTeam: (env, m, [id]) => deleteTeam(env, must(m), Number(id)),
   setMembersTeam: (env, m, [memberIds, teamId]) => setMembersTeam(env, must(m), memberIds, teamId),
+  listPeriods: (env) => listPeriods(env),
+  createPeriod: (env, m, [data]) => createPeriod(env, must(m), data),
+  updatePeriod: (env, m, [id, data]) => updatePeriod(env, must(m), Number(id), data),
+  deletePeriod: (env, m, [id]) => deletePeriod(env, must(m), Number(id)),
+  listExportKeys: (env) => listExportKeys(env),
+  createExportKey: (env, m, [name]) => createExportKey(env, must(m), name),
+  revokeExportKey: (env, m, [id]) => revokeExportKey(env, must(m), Number(id)),
+  getExportStatus: (env) => getExportStatus(env),
+  buildExportNow: (env, m) => buildExportNow(env, must(m)),
   createProject: (env, m, [data]) => createProject(env, must(m), data),
   updateProject: (env, m, [id, data]) => updateProject(env, must(m), Number(id), data),
   deleteProject: (env, m, [id]) => deleteProject(env, must(m), Number(id)),

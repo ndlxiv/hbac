@@ -40,7 +40,7 @@ describe('taskMoveProblem: who may move a task where', () => {
     for (const [f, t] of [['todo', 'doing'], ['doing', 'review'], ['review', 'done']] as const) {
       expect(ok(f, t, stranger)).toBe(false);
     }
-    expect(taskMoveProblem('doing', 'doing', both)).toBe('Task đã ở cột này.');
+    expect(taskMoveProblem('doing', 'doing', both)).toBe('Việc đã ở cột này.');
   });
 });
 
@@ -238,6 +238,8 @@ describe('sanitizeProject', () => {
       startsOn: null,
       endsOn: null,
       members: [{ memberId: '3', role: 'manager' }, { memberId: '4', role: 'member' }],
+      teamId: null,
+      partnerTeamIds: [],
     });
   });
 
@@ -274,13 +276,14 @@ describe('sanitizeProject', () => {
 describe("D1's 100-parameter limit (01/10/2026)", () => {
   // A project holds up to 200 people; one placeholder each failed past 99 with
   // "too many SQL variables". Only a task's assignees (30 at most) may still
-  // take one placeholder each; member lists go as one JSON parameter.
+  // take one placeholder each; member lists go as one JSON parameter. A project's partner Ban are 10 at most
+  // (PARTNER_TEAMS_MAX, Plan U).
   const src = readFileSync(new URL('../src/db/tasks.ts', import.meta.url), 'utf8');
 
   it('binds project member lists as one parameter', () => {
     const perPerson = src.split('\n').filter((l) => l.includes("map(() => '?')") || l.includes('map(() => `('));
     expect(perPerson.length).toBeGreaterThan(0);
-    for (const line of perPerson) expect(line).toMatch(/task_assignees|releaseMember|const list|MEMBERS_PER_INSERT|chunk/);
+    for (const line of perPerson) expect(line).toMatch(/task_assignees|releaseMember|const list|MEMBERS_PER_INSERT|chunk|project_partner_teams/);
   });
 
   it('keeps a task under the limit with every assignee', () => {

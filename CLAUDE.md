@@ -28,7 +28,7 @@ frontend/          React 18 + Vite + TS + Tailwind v3 → served by the Worker
   src/public/      the PUBLIC half: landing, news, HBAAC. No auth anywhere here
   src/pages/       the MEMBER half: portal, bills, approvals, settings, posts CMS
 api/               Cloudflare Worker: Hono API + D1 + KV + Cron Triggers
-shared/contract/   THE API CONTRACT: 169 actions, domain types, error codes
+shared/contract/   THE API CONTRACT: 180 actions, domain types, error codes
 e2e/               Playwright against the real Worker, D1 and KV, no mail account
 tools/             migrate-sheets-to-d1.mjs (one-time import from the old app)
 docs/              decisions.md (highest-priority source), architecture, migration
@@ -213,9 +213,21 @@ Money-touching writes use `db.batch()` so a bill and its splits commit together
 — a partial write used to leave an "orphan bill".
 
 A bill re-split (amount, people or payer) after approval goes back to
-`PENDING_APPROVAL` unless the editor holds `bills.approve`; a new payer must be
-a current member; alumni edit only the description and date; approving
-re-checks that nobody on the bill has left or been locked.
+`PENDING_APPROVAL` whoever edits it (Plan AR, 20/11/2026; an approver's own re-split used to stay open); a new
+payer must be a current member; alumni edit only the description and date; approving re-checks that nobody on
+the bill has left or been locked.
+
+**Bills tightened (Plan AR, 20/11/2026, migration 0047).** An approver's own khoản (created or fronted by them) is not
+stopped, option (c) decided 01/10/2026: it opens, and every other approver gets `BILL_SELF_APPROVED`. A khoản is owed
+from the day it opened (`bills.opened_at`, `db/owed.ts` `OWED_FROM`): due dates, "quá hạn", reminders and the overdue
+figures count from it. No share of 0 đ (`zeroShareProblem`); the same creator, total and description within five
+minutes is asked once (`DUPLICATE_BILL`, `allowDuplicate`); reasons are at most 500 characters. A khoản is not
+cancelled while a share is reported and unanswered. Saying "not received" may carry a reason. A confirmation is the
+payer's to take back for 30 days, an approver's after (`revokeRule`). A rejected khoản is edited and sent for approval
+again. An approver records shares for a payer whose account is locked, always with a reason (`settleOnBehalf`,
+`SETTLE_ON_BEHALF`). Paying a reimbursement back is its own permission, `fund.pay` ("Chi quỹ CLB"; the migration gave
+it to every role holding `bills.approve`), always with the transfer attached by the one paying, and taken back within
+24 hours with a reason (`undoReimbursed`). Trưởng ban approves bills (`tools/org-setup.mjs`), Phó ban does not.
 
 **Time is Vietnam time, everywhere** (decided 28/09/2026, migration 0021). Every
 instant is stored as `YYYY-MM-DD HH:MM:SS` in Vietnam time (defaults
@@ -835,9 +847,9 @@ A reimbursement has no splits, so every member-debt query, all of which join
   created does not bounce back to the form. A draft shows as a line 'Đang soạn dở, Tiếp tục'. The
   "+" buttons (phone bar, Cá nhân) open the form directly; creating a khoản returns to the list.
   A former member keeps the list (no button, no form).
-- Approvers see "Quỹ CLB cần hoàn" on /approvals with a VietQR code into the
+- Whoever pays the fund back sees "Quỹ CLB cần hoàn" on /approvals with a VietQR code into the
   requester's account: the one place a member's bank details reach someone else,
-  and only holders of `bills.approve` (decided 28/09/2026).
+  and only holders of `fund.pay` (decided 28/09/2026 for `bills.approve`, moved to `fund.pay` by Plan AR).
 - Any bill can carry up to 5 **receipts** (images shrunk in the browser, or
   PDF; sniffed by bytes). Any picture the browser can read is accepted (JPEG,
   PNG, WebP, GIF, AVIF, BMP, TIFF via a lazy decoder, HEIC in Safari) and
@@ -850,6 +862,39 @@ A reimbursement has no splits, so every member-debt query, all of which join
   media route (`img/…` only) never serves; read through `getBillAttachment`
   (JSON, signed in, creator / payer / people on the bill / approvers). They are
   kept once a reimbursement is paid back.
+
+### Data for analysis (Plan U, 20/11/2026, migration 0048)
+
+Kept so what happens today is never lost, read by Power BI and Looker Studio, never shown on a screen as such.
+
+- **Ban on events and projects**: `team_id` (leads) and `event_partner_teams` / `project_partner_teams` (take part),
+  picked in both editors (`TeamLeadPicker`, `domain/team-lead.ts`). A label only: the audience and the members decide who
+  is in. An archived Ban is refused unless the record already had it.
+- **Who was invited** (`event_invitees`, `events.invitees_taken_at`): taken at the start, at the first check-in, or by the
+  hourly job (`snapshotStartedEvents`); from then on the report, the projector, the statistics and a member's own
+  attendance count against it (`expectedAt` in `club-events.ts`). Someone in the audience but not on the list is added
+  when checked in; a changed audience lets the list go (it is taken again). `events.ends_at` is optional.
+- **Copies of what is deleted** (`archived_records`, `db/archive.ts`): `archiveStatement` reads what is about to go and
+  the copy goes first in the deleting batch (events with check-ins and list, a check-in undone, tasks with assignees and
+  status history, projects, withdrawn announcements with who read them, a khoản's shares before an edit replaced them).
+- `task_assignees.assigned_at`, `project_members.joined_at`, `project_member_history` (who left a project, when).
+- `activity_events` (ids only): every sign-in (`issueSession`), a document opened (`getDoc`), one notification read.
+- **Periods and export** (`analytics.manage`, Cài đặt → **Dữ liệu phân tích**, `AnalyticsPanel.tsx`): periods may
+  overlap (`periodProblem` in `contract/analytics.ts`); 13 tables (`EXPORT_TABLES`, columns fixed in `COLUMNS`,
+  `domain/export.ts`, SQL in `db/export.ts`, one batch) are built in the first 5-minute tick after midnight and on
+  "Dựng lại ngay", into R2 `export/<table>.csv` (UTF-8 with BOM). `GET /api/export/<table>.csv?key=…` (or Bearer) is
+  hand-registered in `index.ts` and **not public**: an export key (`hbx_` + 64 hex, shown once, SHA-256 stored, a year,
+  revocable), its holder still able to sign in and still holding `analytics.manage`; every read logs `EXPORT_READ`.
+  No column is an email, phone, bank detail, password or token (`export.test.ts` reads the SQL and the columns).
+
+### Live effects of every write (Plan LIVE, 20/11/2026)
+
+`api/src/live/effects.ts` names, for each write action, what it does to other people's open screens: "read again"
+topics (`members`, `events`, `docs`, `announcements`, `mail`, `posts`, `site`, `settings`, `analytics`), pushed by the
+router after the answer (`pushStale`, `{ kind: 'stale', topics }` through `TaskHub` /notify to the topic's readers,
+`TOPIC_READERS`); or an existing push (`bill`, `tasks`, `inbox`, `event`); or nobody, with the reason. A new write
+missing from it fails `live-effects.test.ts`. The browser reads again the keys of `TOPIC_KEYS` (`lib/live-notify.ts`),
+only those on screen. Off with `TASKS_LIVE_ENABLED = 'false'`.
 
 ### Statistics (Plan R part 2, Plan X2)
 

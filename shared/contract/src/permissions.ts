@@ -17,7 +17,7 @@ export const PERMISSIONS = {
   },
   'members.resetPassword': {
     label: 'Gửi mail đặt lại mật khẩu',
-    description: 'Gửi cho thành viên link đặt mật khẩu mới (sống 15 phút).',
+    description: 'Gửi cho thành viên liên kết đặt mật khẩu mới (sống 15 phút).',
     group: 'Thành viên',
     // A link that sets someone's password is a way into their account: administrators only (decided 29/09/2026).
     adminOnly: true,
@@ -46,8 +46,18 @@ export const PERMISSIONS = {
   },
   'bills.approve': {
     label: 'Duyệt khoản',
-    description: 'Duyệt/từ chối khoản chờ duyệt, trả lại tiền cho người ứng từ quỹ, sửa và huỷ khoản của người khác. Khoản do người có quyền này tạo được duyệt ngay.',
+    description: 'Duyệt/từ chối khoản chờ duyệt, sửa và huỷ khoản của người khác, ghi nhận thay khi người ứng bị khoá. Khoản do người có quyền này tạo được duyệt ngay, và người duyệt khác được báo.',
     group: 'Tài chính',
+  },
+  'fund.pay': {
+    label: 'Chi quỹ CLB',
+    description: 'Hoàn tiền từ quỹ cho khoản thành viên ứng giúp CLB, luôn kèm ảnh giao dịch; xem tài khoản người được hoàn; hoàn tác trong 24 giờ.',
+    group: 'Tài chính',
+  },
+  'analytics.manage': {
+    label: 'Dữ liệu phân tích',
+    description: 'Khai báo kỳ thời gian (năm học, học kỳ, đợt tuyển) và tạo khoá đọc dữ liệu xuất cho Looker Studio, Power BI.',
+    group: 'Hệ thống',
   },
   'bills.viewAll': {
     label: 'Xem mọi khoản của CLB',
@@ -76,7 +86,7 @@ export const PERMISSIONS = {
   },
   'events.manage': {
     label: 'Quản lý sự kiện & điểm danh',
-    description: 'Tạo sự kiện, cuộc họp; trình chiếu QR check-in; check-in hộ, huỷ và xem báo cáo điểm danh.',
+    description: 'Tạo sự kiện, cuộc họp; trình chiếu QR điểm danh; điểm danh hộ, huỷ và xem báo cáo điểm danh.',
     group: 'Thành viên',
   },
   'projects.create': {
@@ -86,7 +96,7 @@ export const PERMISSIONS = {
   },
   'tasks.manage': {
     label: 'Quản lý mọi dự án & công việc',
-    description: 'Làm quản lý ở mọi dự án của CLB: thành viên dự án, sửa, xoá, duyệt task, lưu trữ. Dành cho Ban Chủ nhiệm.',
+    description: 'Làm quản lý ở mọi dự án của CLB: thành viên dự án, sửa, xoá, duyệt việc, lưu trữ. Dành cho Ban Chủ nhiệm.',
     group: 'Thành viên',
   },
   'docs.manage': {

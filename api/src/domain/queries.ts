@@ -8,6 +8,7 @@ import { TAG_COLUMNS, TAG_JOINS, toTag } from './reimburse';
 import { count, firstRow, rows } from '../db/rows';
 import { vietQrUrl } from '../lib/qr';
 import { vnDate } from './task-rules';
+import { OWED_FROM } from '../db/owed';
 
 /**
  * Read models.
@@ -33,6 +34,8 @@ interface DebtJoinRow {
   paid_status: 'PAID' | 'UNPAID' | 'PENDING';
   paid_date: string | null;
   bill_date: string;
+  /** The day it began to be owed (Plan AR, OWED_FROM). */
+  owed_from: string;
   payer_id: number;
   payer_name: string;
   payer_bank_code: string;
@@ -55,8 +58,8 @@ function toDebtItem(r: DebtJoinRow, threshold: number): DebtItem {
     payerName: r.payer_name,
     payerId: String(r.payer_id),
     date: r.bill_date,
-    daysOverdue: daysSince(r.bill_date),
-    ...dueOf(r.bill_date, threshold),
+    daysOverdue: daysSince(r.owed_from),
+    ...dueOf(r.owed_from, threshold),
     pending: r.paid_status === 'PENDING',
   };
   if (r.paid_date) item.paidDate = r.paid_date;
@@ -66,7 +69,7 @@ function toDebtItem(r: DebtJoinRow, threshold: number): DebtItem {
 
 const DEBT_SELECT = `
   SELECT s.bill_id, b.description, s.amount, s.transfer_content, s.paid_status, s.paid_date,
-         b.bill_date,
+         b.bill_date, ${OWED_FROM} AS owed_from,
          b.paid_by_member_id AS payer_id,
          p.full_name  AS payer_name,
          p.bank_code  AS payer_bank_code,
@@ -144,18 +147,18 @@ export async function getDashboardData(env: Env): Promise<DashboardData> {
       WHERE paid_status = 'PAID' AND paid_date >= ?`).bind(monthStartStr),
     // Overdue lines for the "needs chasing" panel.
     env.DB.prepare(`
-      SELECT s.bill_id, m.full_name, s.amount, b.description, b.bill_date
+      SELECT s.bill_id, m.full_name, s.amount, b.description, ${OWED_FROM} AS bill_date
       FROM splits s
       JOIN bills   b ON b.id = s.bill_id
       JOIN members m ON m.id = s.member_id
       WHERE s.paid_status != 'PAID' AND b.status IN ('OPEN', 'DONE')
-      ORDER BY b.bill_date ASC
+      ORDER BY ${OWED_FROM} ASC
       LIMIT 100`),
     // Every overdue share, counted and summed (the list above stops at 20).
     env.DB.prepare(`
       SELECT COUNT(*) AS n, COALESCE(SUM(s.amount), 0) AS total
       FROM splits s JOIN bills b ON b.id = s.bill_id
-      WHERE s.paid_status != 'PAID' AND b.status IN ('OPEN', 'DONE') AND b.bill_date < ?`).bind(overdueBefore),
+      WHERE s.paid_status != 'PAID' AND b.status IN ('OPEN', 'DONE') AND ${OWED_FROM} < ?`).bind(overdueBefore),
     env.DB.prepare("SELECT COUNT(*) AS n FROM members WHERE active = 1 AND status = 'active'"),
   ]);
 
@@ -274,9 +277,9 @@ async function getAging(env: Env, threshold: number): Promise<AgingBucket[]> {
   const { results } = await env.DB.prepare(`
     SELECT
       CASE
-        WHEN julianday('now', '+7 hours') - julianday(b.bill_date) <= ?      THEN 'current'
-        WHEN julianday('now', '+7 hours') - julianday(b.bill_date) <= ? + 7  THEN 'd1_7'
-        WHEN julianday('now', '+7 hours') - julianday(b.bill_date) <= ? + 30 THEN 'd8_30'
+        WHEN julianday('now', '+7 hours') - julianday(${OWED_FROM}) <= ?      THEN 'current'
+        WHEN julianday('now', '+7 hours') - julianday(${OWED_FROM}) <= ? + 7  THEN 'd1_7'
+        WHEN julianday('now', '+7 hours') - julianday(${OWED_FROM}) <= ? + 30 THEN 'd8_30'
         ELSE 'd30_plus'
       END AS bucket,
       SUM(s.amount) AS amount,
@@ -376,6 +379,8 @@ export function profileStamp(member: Me): string {
 
 export async function getPendingCounts(env: Env, member: Me): Promise<PendingCounts> {
   const approver = can(member, 'bills.approve');
+  // Reimbursements to pay back are fund.pay's to-do (Plan AR), apart from approving.
+  const funder = can(member, 'fund.pay');
   const me = Number(member.memberId);
 
   // Every member's 60 s poll (Plan AE 3.2): the three club-wide counts only for approvers, who see
@@ -389,7 +394,7 @@ export async function getPendingCounts(env: Env, member: Me): Promise<PendingCou
     ...(member.status === 'active' ? [tasksForMeStatement(env.DB, me)] : []),
   ];
   // Their own reimbursement waits for somebody else (ownReimbursementProblem), so it is not their to-do.
-  const own = approver && !(member.roles ?? []).some((r) => r.isSystem) ? " AND NOT (kind = 'reimburse' AND (created_by = ? OR paid_by_member_id = ?))" : '';
+  const own = (approver || funder) && !(member.roles ?? []).some((r) => r.isSystem) ? " AND NOT (kind = 'reimburse' AND (created_by = ? OR paid_by_member_id = ?))" : '';
   const ownBinds = own ? [me, me] : [];
   const club = approver
     ? [
@@ -398,13 +403,14 @@ export async function getPendingCounts(env: Env, member: Me): Promise<PendingCou
           `SELECT COUNT(*) AS n FROM splits s JOIN bills b ON b.id = s.bill_id
            WHERE s.paid_status = 'PENDING' AND b.status IN ('OPEN','DONE')`,
         ),
-        env.DB.prepare(`SELECT COUNT(*) AS n FROM bills WHERE kind = 'reimburse' AND status = 'OPEN'${own}`).bind(...ownBinds),
       ]
     : [];
-  const results = await env.DB.batch<{ n: number }>([...mine, ...club]);
+  const fund = funder ? [env.DB.prepare(`SELECT COUNT(*) AS n FROM bills WHERE kind = 'reimburse' AND status = 'OPEN'${own}`).bind(...ownBinds)] : [];
+  const results = await env.DB.batch<{ n: number }>([...mine, ...club, ...fund]);
   const [owner, unread] = results;
   const tasks = member.status === 'active' ? results[2] : undefined;
-  const [bills, all, reimburse] = approver ? results.slice(mine.length) : [];
+  const [bills, all] = approver ? results.slice(mine.length, mine.length + club.length) : [];
+  const reimburse = funder ? results[mine.length + club.length] : undefined;
 
   return {
     ownerPending: count(owner),
@@ -413,7 +419,7 @@ export async function getPendingCounts(env: Env, member: Me): Promise<PendingCou
     adminPending: approver ? count(all) : 0,
     unreadNotifications: count(unread),
     tasksForMe: tasks ? count(tasks) : 0,
-    reimbursePending: approver ? count(reimburse) : 0,
+    reimbursePending: funder ? count(reimburse) : 0,
     profileStamp: profileStamp(member),
   };
 }

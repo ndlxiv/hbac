@@ -1,4 +1,4 @@
-import { friendlyError, type CampaignStatus, type CampaignSummary } from '@hbac/contract';
+import { friendlyError, type CampaignStatus, type CampaignSummary, CAMPAIGN_STATUS_LABEL } from '@hbac/contract';
 import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../contexts/auth';
 import { CircleAlert, Copy, ExternalLink, Info, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, X } from 'lucide-react';
@@ -29,7 +29,7 @@ import { allIn, lockedKind, pickable, someIn } from '../../lib/selection';
 import { campaignKind, campaignWhy } from './campaign-bulk';
 import { useBulkCampaigns } from './use-bulk-campaigns';
 
-export const STATUS_LABEL: Record<CampaignStatus, string> = { draft: 'Nháp', sending: 'Đang gửi', paused: 'Tạm dừng', done: 'Đã gửi xong' };
+export const STATUS_LABEL: Record<CampaignStatus, string> = CAMPAIGN_STATUS_LABEL;
 export const TONE_CLASS: Record<CampaignTone, string> = {
   draft: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300',
   scheduled: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',

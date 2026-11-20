@@ -1,10 +1,10 @@
 import type {
   AttendanceRow, Audience, CheckInResult, ClubEvent, EventDetail, EventKind, Me, MyAttendanceRow, MyUpcoming, Ok, PresentState,
 } from '@hbac/contract';
-import { vnDate, vnIso, vnStamp } from '@hbac/contract';
+import { vnDate, vnIso, vnStamp, vnTime } from '@hbac/contract';
 import {
-  deleteCheckin, deleteEventRow, getEventRow, insertCheckin, insertEvent, listCheckins, listCheckinsOf, listEventRows,
-  memberDirectory, setPresentation, updateEventRow, type EventRow,
+  addInvitees, deleteCheckin, deleteEventRow, eventsToSnapshot, getEventRow, insertCheckin, insertEvent, listCheckins, listCheckinsOf,
+  listEventRows, listInvitedEventsOf, listInvitees, memberDirectory, setPresentation, updateEventRow, type EventRow, type EventWrite,
 } from '../db/events';
 import { logEvent } from '../db/log';
 import { listMyDueTasks } from '../db/tasks';
@@ -17,6 +17,7 @@ import { signLiveTicket } from '../lib/crypto';
 import { liveEnabled, pushLive } from '../live/push';
 import { attendanceStatus, codeIsLive, inAudience, newPresentCode, sanitizeEvent } from './checkin';
 import { audienceLabel } from './inbox';
+import { checkTeamLead, idList } from './team-lead';
 
 /**
  * Events and QR check-in (Plan J). The rules are in checkin.ts; this file
@@ -33,8 +34,11 @@ function toEvent(r: EventRow, roles: Array<{ id: number; name: string }>, teams:
     kind: r.kind,
     location: r.location,
     startsAt: r.starts_at,
+    endsAt: r.ends_at,
     lateMinutes: r.late_minutes,
     audience,
+    teamId: r.team_id,
+    partnerTeamIds: idList(r.partner_team_ids),
     audienceLabel: audienceLabel(audience, roles, teams),
     checkedInCount: r.checked_in_count,
     invitedCount: invited,
@@ -51,39 +55,75 @@ async function mustGet(env: Env, id: number): Promise<EventRow> {
 
 /** How many each audience reaches, each different audience resolved once (most events share "Cả CLB"). */
 async function reach(env: Env, rows: EventRow[]): Promise<Map<string, number>> {
-  const audiences = [...new Set(rows.map((r) => r.audience))];
+  const audiences = [...new Set(rows.filter((r) => !r.invitees_taken_at).map((r) => r.audience))];
   const counts = await Promise.all(audiences.map(async (a) => [a, (await resolveAudience(env.DB, JSON.parse(a) as Audience)).length] as const));
   return new Map(counts);
+}
+
+/** Invited: the list taken at the start once it is taken (Plan U), today's audience before. */
+const invitedOf = (r: EventRow, byAudience: Map<string, number>) => (r.invitees_taken_at ? r.invitee_count : byAudience.get(r.audience) ?? 0);
+
+/** Has the event started (Vietnam wall clock against now)? */
+const started = (r: EventRow, nowMs = Date.now()) => vnTime(r.starts_at) <= nowMs;
+
+/**
+ * Who is expected at an event (Plan U, part 1). Until it starts, its audience as it is now; from its start (or its
+ * first check-in), the list taken then, so a member who changes Ban or leaves later does not move its rates. Taking
+ * it is idempotent: a second read, the hourly job and a check-in all find it already there.
+ */
+export async function expectedAt(env: Env, row: EventRow, nowMs = Date.now(), takeNow = false): Promise<number[]> {
+  if (row.invitees_taken_at) return listInvitees(env.DB, row.id);
+  const expected = await resolveAudience(env.DB, JSON.parse(row.audience) as Audience);
+  if (takeNow || started(row, nowMs)) await addInvitees(env.DB, row.id, expected);
+  return expected;
+}
+
+/** The hourly job (Plan U): takes the list of every event that has started without one. Returns how many. */
+export async function snapshotStartedEvents(env: Env, nowMs = Date.now()): Promise<number> {
+  const rows = await eventsToSnapshot(env.DB, vnStamp(nowMs).slice(0, 16).replace(' ', 'T'));
+  for (const r of rows) await expectedAt(env, r, nowMs, true);
+  return rows.length;
 }
 
 export async function listEvents(env: Env): Promise<ClubEvent[]> {
   const [rows, roles, teams] = await Promise.all([listEventRows(env.DB), listRoleSummaries(env.DB), listTeams(env.DB)]);
   const invited = await reach(env, rows);
-  return rows.map((r) => toEvent(r, roles, teams, invited.get(r.audience) ?? 0));
+  return rows.map((r) => toEvent(r, roles, teams, invitedOf(r, invited)));
 }
 
 async function one(env: Env, id: number): Promise<ClubEvent> {
   const [row, roles, teams] = await Promise.all([mustGet(env, id), listRoleSummaries(env.DB), listTeams(env.DB)]);
   const invited = await reach(env, [row]);
-  return toEvent(row, roles, teams, invited.get(row.audience) ?? 0);
+  return toEvent(row, roles, teams, invitedOf(row, invited));
 }
 
+const toWrite = (input: ReturnType<typeof sanitizeEvent>): EventWrite => ({
+  ...input,
+  endsAt: input.endsAt ?? null,
+  teamId: input.teamId ?? null,
+  partnerTeamIds: input.partnerTeamIds ?? [],
+});
+
 export async function createEvent(env: Env, me: Me, raw: unknown): Promise<ClubEvent> {
-  const input = sanitizeEvent(raw);
+  const input = toWrite(sanitizeEvent(raw));
+  await checkTeamLead(env.DB, input);
   const id = await insertEvent(env.DB, { ...input, createdBy: Number(me.memberId) });
   await logEvent(env.DB, 'INFO', 'CREATE_EVENT', `"${input.title}" ${input.startsAt}`, me.fullName);
   return one(env, id);
 }
 
 export async function updateEvent(env: Env, me: Me, id: number, raw: unknown): Promise<ClubEvent> {
-  const input = sanitizeEvent(raw);
-  if (!(await updateEventRow(env.DB, id, input))) throw notFound('Không tìm thấy sự kiện.');
+  const input = toWrite(sanitizeEvent(raw));
+  const before = await mustGet(env, id);
+  await checkTeamLead(env.DB, input, { teamId: before.team_id, partnerTeamIds: idList(before.partner_team_ids) });
+  const audienceChanged = before.audience !== JSON.stringify(input.audience);
+  if (!(await updateEventRow(env.DB, id, input, audienceChanged))) throw notFound('Không tìm thấy sự kiện.');
   await logEvent(env.DB, 'INFO', 'UPDATE_EVENT', `#${id} "${input.title}"`, me.fullName);
   return one(env, id);
 }
 
 export async function deleteEvent(env: Env, me: Me, id: number): Promise<Ok> {
-  const row = await deleteEventRow(env.DB, id);
+  const row = await deleteEventRow(env.DB, id, Number(me.memberId));
   if (!row) throw notFound('Không tìm thấy sự kiện.');
   await logEvent(env.DB, 'INFO', 'DELETE_EVENT', `"${row.title}"`, me.fullName);
   return { success: true };
@@ -92,9 +132,8 @@ export async function deleteEvent(env: Env, me: Me, id: number): Promise<Ok> {
 /** The report: everyone expected, plus anyone checked in who has since left the audience. */
 export async function getEvent(env: Env, id: number): Promise<EventDetail> {
   const [row, roles, teams] = await Promise.all([mustGet(env, id), listRoleSummaries(env.DB), listTeams(env.DB)]);
-  const audience = JSON.parse(row.audience) as Audience;
   const [expected, checkins, people, liveOn] = await Promise.all([
-    resolveAudience(env.DB, audience),
+    expectedAt(env, row),
     listCheckins(env.DB, id),
     memberDirectory(env.DB),
     liveEnabled(env),
@@ -139,7 +178,7 @@ export async function presentEvent(env: Env, id: number, live: boolean): Promise
   const code = row.present_code ?? newPresentCode();
   await setPresentation(env.DB, id, code, now);
   const [expected, recent, liveOn] = await Promise.all([
-    resolveAudience(env.DB, JSON.parse(row.audience) as Audience),
+    expectedAt(env, row, now),
     // The whole list for the screen's right-hand column; 200 covers any club event.
     listCheckins(env.DB, id, 200),
     liveEnabled(env),
@@ -173,15 +212,20 @@ async function pushCheckin(env: Env, eventId: number, memberId: number, row: { s
 export async function checkIn(env: Env, me: Me, id: number, code: unknown): Promise<CheckInResult> {
   const row = await mustGet(env, id);
   if (!codeIsLive(String(code ?? ''), row.present_code)) {
-    throw badRequest('Mã check-in đã hết hiệu lực. Quét lại mã đang chiếu trên màn hình.');
+    throw badRequest('Mã điểm danh đã hết hiệu lực. Quét lại mã đang chiếu trên màn hình.');
   }
   const memberId = Number(me.memberId);
   // Rules of this event, not permissions: a 400 keeps the exact reason on the member's screen
   // (the UI turns any 403 into a generic 'not allowed').
-  if (me.status !== 'active') throw badRequest('Cựu thành viên không check-in được.');
+  if (me.status !== 'active') throw badRequest('Cựu thành viên không điểm danh được.');
   const audience = JSON.parse(row.audience) as Audience;
-  if (!inAudience(audience, { id: memberId, status: me.status, active: me.active, roleIds: me.roles.map((r) => r.id), teamId: me.teamId })) {
-    throw badRequest('Bạn không thuộc danh sách tham dự sự kiện này.');
+  const invited = await expectedAt(env, row, Date.now(), true);
+  if (!invited.includes(memberId)) {
+    if (!inAudience(audience, { id: memberId, status: me.status, active: me.active, roleIds: me.roles.map((r) => r.id), teamId: me.teamId })) {
+      throw badRequest('Bạn không thuộc danh sách tham dự sự kiện này.');
+    }
+    // In the audience now but not when the list was taken (joined a Ban since): invited after all.
+    await addInvitees(env.DB, id, [memberId]);
   }
   const fresh = await insertCheckin(env.DB, id, memberId, 'qr', null);
   const mine = (await listCheckinsOf(env.DB, memberId)).find((c) => c.event_id === id);
@@ -204,13 +248,17 @@ export async function setAttendance(env: Env, me: Me, id: number, memberIdRaw: u
   const memberId = Number(memberIdRaw);
   if (!Number.isInteger(memberId) || memberId <= 0) throw badRequest('Thành viên không hợp lệ.');
   if (present === true) {
-    const expected = await resolveAudience(env.DB, JSON.parse(row.audience) as Audience);
-    if (!expected.includes(memberId)) throw badRequest('Người này không thuộc danh sách tham dự.');
+    const expected = await expectedAt(env, row, Date.now(), true);
+    if (!expected.includes(memberId)) {
+      const now = await resolveAudience(env.DB, JSON.parse(row.audience) as Audience);
+      if (!now.includes(memberId)) throw badRequest('Người này không thuộc danh sách tham dự.');
+      await addInvitees(env.DB, id, [memberId]);
+    }
     const fresh = await insertCheckin(env.DB, id, memberId, 'manual', Number(me.memberId));
     await logEvent(env.DB, 'INFO', 'CHECKIN_MANUAL', `#${id} member ${memberId}`, me.fullName);
     if (fresh) await pushCheckin(env, id, memberId, row);
   } else {
-    await deleteCheckin(env.DB, id, memberId);
+    await deleteCheckin(env.DB, id, memberId, Number(me.memberId));
     await logEvent(env.DB, 'INFO', 'CHECKIN_UNDO', `#${id} member ${memberId}`, me.fullName);
     pushLive(env, id, { type: 'undo', memberId: String(memberId) });
   }
@@ -220,11 +268,12 @@ export async function setAttendance(env: Env, me: Me, id: number, memberIdRaw: u
 /** A member's own history: events they are expected at, and any they checked in to. */
 export async function getMyAttendance(env: Env, me: Me): Promise<MyAttendanceRow[]> {
   const memberId = Number(me.memberId);
-  const [events, mine] = await Promise.all([listEventRows(env.DB), listCheckinsOf(env.DB, memberId)]);
+  const [events, mine, invited] = await Promise.all([listEventRows(env.DB), listCheckinsOf(env.DB, memberId), listInvitedEventsOf(env.DB, memberId)]);
   const checkedAt = new Map(mine.map((c) => [c.event_id, Date.parse(iso(c.checked_in_at))]));
   const self = { id: memberId, status: me.status, active: me.active, roleIds: me.roles.map((r) => r.id), teamId: me.teamId };
   return events
-    .filter((e) => checkedAt.has(e.id) || inAudience(JSON.parse(e.audience) as Audience, self))
+    // Once an event's list is taken, it says who was expected (Plan U); before, its audience as it is now.
+    .filter((e) => checkedAt.has(e.id) || (e.invitees_taken_at ? invited.has(e.id) : inAudience(JSON.parse(e.audience) as Audience, self)))
     .map((e) => ({
       eventId: e.id,
       title: e.title,
