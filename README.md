@@ -1,108 +1,245 @@
 # HBAC Hub
 
-Website và hệ thống nội bộ của CLB HBAC, chạy hoàn toàn trên **Cloudflare** trong một Worker duy nhất.
+[![CI](https://github.com/ndlxiv/hbac/actions/workflows/ci.yml/badge.svg)](https://github.com/ndlxiv/hbac/actions/workflows/ci.yml)
+[![Deploy](https://github.com/ndlxiv/hbac/actions/workflows/deploy.yml/badge.svg)](https://github.com/ndlxiv/hbac/actions/workflows/deploy.yml)
+![Node](https://img.shields.io/badge/node-22-339933?logo=node.js&logoColor=white)
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)
 
-| | Ai dùng | Địa chỉ |
+Website và hệ thống nội bộ của CLB HBAC (HUST Business Analytics Club): trang giới thiệu, tin tức, trang cuộc thi
+HBAAC và khu thành viên (thu chi, sự kiện, công việc, tài liệu, gửi mail). Toàn bộ chạy trên **Cloudflare** trong
+**một Worker**: một lần deploy, không có CORS.
+
+| Môi trường | Địa chỉ | Nhánh |
 |---|---|---|
-| Trang giới thiệu CLB, tin tức, đăng ký tham gia | Công khai | `/`, `/news`, `/join` |
-| Trang cuộc thi HBAAC | Công khai | `/hbaac` |
-| Khu thành viên | Đăng nhập | `/portal` và các màn bên dưới |
+| Production | https://hbac.io.vn | `main` |
+| Staging | https://staging.hbac.io.vn (cùng code, dữ liệu riêng, mọi mail về một hộp thư) | `staging` |
 
-**Production:** https://hbac.io.vn · **Staging:** https://staging.hbac.io.vn (cùng code, dữ liệu riêng, mọi mail về một hộp thư) · **Trạng thái và việc tiếp theo:** [STATUS.md](STATUS.md)
+Đang ở đâu và việc tiếp theo: [STATUS.md](STATUS.md).
 
-## Khu thành viên làm được gì
+## Mục lục
 
-| Nhóm | Màn hình |
+- [Tính năng](#tính-năng)
+- [Công nghệ](#công-nghệ)
+- [Kiến trúc](#kiến-trúc)
+- [Cấu trúc thư mục](#cấu-trúc-thư-mục)
+- [Bắt đầu](#bắt-đầu)
+- [Lệnh](#lệnh)
+- [Kiểm thử](#kiểm-thử)
+- [CI/CD và triển khai](#cicd-và-triển-khai)
+- [Bảo mật](#bảo-mật)
+- [Đóng góp](#đóng-góp)
+- [Tài liệu](#tài-liệu)
+- [Giấy phép](#giấy-phép)
+
+## Tính năng
+
+**Công khai** (không cần đăng nhập)
+
+- Trang chủ CLB, tin tức theo chuyên mục, đăng ký tham gia (`/`, `/news`, `/join`)
+- Trang cuộc thi HBAAC (`/hbaac`), nội dung sửa trên web
+- SEO cho trang một trang: thẻ meta và JSON-LD viết từ server, `robots.txt`, `sitemap.xml`, xem trước khi chia sẻ link
+
+**Khu thành viên** (đăng nhập, phân quyền theo vai trò)
+
+| Nhóm | Chức năng |
 |---|---|
-| Cá nhân | Cá nhân (khoản cần trả, việc sắp tới), Thông báo, hồ sơ và Cài đặt tài khoản |
-| Thu chi | Thu/Chi, Tạo khoản (chia cho thành viên hoặc quỹ CLB hoàn), Duyệt, mã QR VietQR, nhắc thanh toán, Thống kê |
-| Hoạt động | Sự kiện và điểm danh bằng QR trực tiếp, Công việc (bảng Kanban theo dự án) |
-| Nội dung | Tài liệu (quy trình, biểu mẫu), Bài viết cho trang tin, Gửi mail (đợt gửi, hẹn giờ, mẫu mail, form Google tự động) |
-| Quản trị | Thành viên, Ban, vai trò và quyền, Gen và bàn giao, nội dung trang công khai, Nhật ký |
+| Cá nhân | Khoản cần trả, việc sắp tới, thông báo trong app (đẩy trực tiếp), hồ sơ, cài đặt tài khoản |
+| Thu chi | Tạo khoản (chia cho thành viên hoặc quỹ CLB hoàn), duyệt, mã VietQR, nhắc thanh toán, minh chứng, thống kê |
+| Hoạt động | Sự kiện và điểm danh bằng QR trực tiếp, công việc theo dự án (Kanban, cập nhật thời gian thực) |
+| Nội dung | Tài liệu nội bộ, bài viết cho trang tin, gửi mail hàng loạt (mẫu, hẹn giờ, Google Sheets, form tự động) |
+| Quản trị | Thành viên, Ban, vai trò và quyền, chuyển gen, nội dung trang công khai, dữ liệu phân tích, nhật ký |
 
-Quyền theo vai trò (RBAC): quản trị viên ghép quyền thành vai trò rồi gán cho thành viên, có hiệu lực ngay.
+Quyền theo vai trò (RBAC): quản trị viên ghép quyền thành vai trò rồi gán cho thành viên; thay đổi có hiệu lực ngay,
+không cần đăng nhập lại.
+
+## Công nghệ
+
+| Lớp | Công nghệ |
+|---|---|
+| Giao diện | React 18, TypeScript, Vite, Tailwind CSS 3, TanStack React Query, React Router |
+| API | Cloudflare Workers, Hono |
+| Dữ liệu | D1 (SQLite), KV, R2, Durable Objects |
+| Mail | SMTP qua `cloudflare:sockets` (cổng 465) hoặc Resend |
+| Chống bot | Cloudflare Turnstile |
+| Kiểm thử | Vitest, Playwright, axe |
+| CI/CD | GitHub Actions, Wrangler |
 
 ## Kiến trúc
 
-```
-Một Worker:
-  [assets]     → frontend/dist      SPA (React)
-  /api/*       → Hono               API, khai báo một lần trong shared/contract
-  scheduled()  → Cron Triggers      hàng đợi mail mỗi 5 phút, việc theo giờ
-       ├── D1               dữ liệu
-       ├── KV               mã OTP, chống dò mật khẩu, khoá tạm hàng đợi
-       ├── R2               ảnh bài viết, ảnh đại diện, minh chứng khoản
-       ├── Durable Objects  kênh trực tiếp (công việc, thông báo, điểm danh)
-       └── SMTP qua cloudflare:sockets, cổng 465
+```mermaid
+flowchart LR
+  Browser["Trình duyệt"] --> Worker
+  subgraph Worker["Cloudflare Worker (hbac)"]
+    Assets["[assets]: SPA React"]
+    API["/api/*: Hono, route sinh từ hợp đồng"]
+    Cron["scheduled(): mỗi giờ và mỗi 5 phút"]
+  end
+  API --> D1[("D1")]
+  API --> KV[("KV")]
+  API --> R2[("R2")]
+  API --> DO["Durable Objects: kênh trực tiếp"]
+  API --> SMTP["SMTP 465"]
+  Cron --> D1
 ```
 
-| Workspace | Vai trò |
-|---|---|
-| `frontend/` | React 18, Vite, TypeScript, Tailwind, React Query, react-router |
-| `api/` | Cloudflare Worker: Hono, D1, KV, R2, Durable Objects, Cron |
-| `shared/contract/` | Hợp đồng API: mọi action (method, path, args, quyền), sinh ra cả client lẫn route |
-| `e2e/` | Playwright chạy app thật ở máy (Worker, D1, KV), không cần tài khoản mail |
-| `tools/` | Ngân sách bundle, làm mới staging, công cụ di trú Sheets → D1 |
+- **Hợp đồng API là trung tâm.** `shared/contract/src/actions.ts` khai báo mỗi action một lần (method, path, tham số,
+  quyền). Client của frontend và route của Worker đều sinh từ đó; test chặn mọi chỗ lệch.
+- **Công khai và thành viên tách hẳn.** Phía công khai chỉ đọc `posts` và `site_content`, không bao giờ chạm dữ liệu
+  thành viên hay tiền (xem [`.claude/rules/public-surface.md`](.claude/rules/public-surface.md)).
+- **Giờ Việt Nam ở mọi nơi.** Thời điểm lưu theo giờ VN; mọi chuyển đổi nằm trong `shared/contract/src/time.ts`.
 
-Chi tiết: [CLAUDE.md](CLAUDE.md) (quy ước và lý do của từng phần), [`docs/architecture.md`](docs/architecture.md) (sơ đồ).
+Chi tiết: [`docs/architecture.md`](docs/architecture.md) và [CLAUDE.md](CLAUDE.md).
+
+## Cấu trúc thư mục
+
+```
+.
+├── frontend/            React SPA, Worker phục vụ bản build
+│   └── src/
+│       ├── public/      trang công khai (không có đăng nhập)
+│       ├── pages/       màn hình khu thành viên
+│       ├── services/    React Query hooks, nơi duy nhất gọi API
+│       └── components/  thành phần dùng chung
+├── api/                 Cloudflare Worker
+│   ├── src/
+│   │   ├── routes/      handler cho từng action
+│   │   ├── domain/      luật nghiệp vụ
+│   │   ├── db/          truy cập D1, nơi duy nhất có SQL
+│   │   └── mail/        gửi mail, mẫu, hạn mức
+│   ├── migrations/      migration D1
+│   └── wrangler.toml
+├── shared/contract/     hợp đồng API, kiểu dữ liệu, mã lỗi
+├── e2e/                 Playwright chạy app thật ở máy
+├── tools/               ngân sách bundle, làm mới staging, công cụ một lần
+└── docs/                quyết định, kiến trúc, hướng dẫn
+```
 
 ## Bắt đầu
 
-**Người mới vào repo:** đọc [CONTRIBUTING.md](CONTRIBUTING.md) trước (quyền, nhánh, quy tắc).
+### Yêu cầu
 
-Cần Node 22 (`.nvmrc`).
+- Node.js 22 (`.nvmrc`; tối thiểu 20) và npm
+- Git
+- Không cần tài khoản Cloudflare hay mail để chạy ở máy
+
+### Cài đặt và chạy
 
 ```bash
+git clone https://github.com/ndlxiv/hbac.git
+cd hbac
 npm ci
-npm run build -w @hbac/contract
+npm run build -w @hbac/contract          # các package khác đọc kiểu từ đây
 
-cp api/.dev.vars.example api/.dev.vars   # điền AUTH_SECRET (>= 32 ký tự)
+cp api/.dev.vars.example api/.dev.vars   # rồi điền AUTH_SECRET
 npm run db:migrate:local
-npm run build
+npm run build                            # Worker phục vụ frontend/dist
 npm run dev                              # http://localhost:8787, SPA và API cùng lúc
-
-VITE_USE_MOCK=1 npm run dev:frontend     # chỉ giao diện, dữ liệu giả, không cần Worker
 ```
 
-## Lệnh hay dùng
+Chỉ làm giao diện, không cần Worker hay cơ sở dữ liệu:
 
 ```bash
-npm run typecheck        # tsc -b toàn repo; biến, import, tham số không dùng cũng là lỗi
-npm run test             # test mọi workspace
-npm run build && npm run e2e   # app thật ở máy; E2E_CHANNEL=chrome dùng Chrome đã cài
-npm run budget           # ngân sách bundle (chạy sau build)
-
-npm run db:migrate:local
-npm run db:migrate:staging
-npm run db:migrate:remote
+VITE_USE_MOCK=1 npm run dev:frontend
 ```
 
-## Nhánh và deploy
+### Biến môi trường
+
+Ở máy, các biến nằm trong `api/.dev.vars` (bị Git bỏ qua). Trên Cloudflare, chúng là secret đặt bằng
+`npx wrangler secret put <TÊN> --config api/wrangler.toml` (thêm `--env staging` cho staging).
+
+| Biến | Bắt buộc | Ý nghĩa |
+|---|---|---|
+| `AUTH_SECRET` | Có | Khoá ký phiên đăng nhập, tối thiểu 32 ký tự (`openssl rand -hex 32`) |
+| `CONFIG_ENCRYPTION_KEY` | Có | Mã hoá mật khẩu mail và khoá Google lưu trong cơ sở dữ liệu |
+| `ENVIRONMENT` | Ở máy | `development`: tắt chuyển hướng tên miền, cho phép gửi mail vào nhật ký |
+| `TURNSTILE_SECRET` | Không | Bật kiểm tra chống bot; để trống là tắt |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Không | Gửi mail thật; ở máy để trống và dùng `MAIL_PROVIDER = 'log'` |
+| `MAIL_REDIRECT_TO` | Staging | Mọi mail của staging về một địa chỉ này |
+
+Hành vi lúc chạy (nhà cung cấp mail, lịch nhắc, công tắc kênh trực tiếp) đọc từ bảng `system_config`, đổi là có hiệu
+lực ngay, không cần deploy.
+
+## Lệnh
+
+| Lệnh | Việc |
+|---|---|
+| `npm run dev` | Chạy Worker ở máy (`wrangler dev`, cổng 8787) |
+| `npm run build` | Build hợp đồng rồi frontend |
+| `npm run typecheck` | `tsc -b` toàn repo |
+| `npm run lint` | ESLint, tối đa 31 cảnh báo |
+| `npm run test` | Test của mọi workspace |
+| `npm run e2e` | Playwright trên app thật ở máy (chạy `npm run build` trước) |
+| `npm run budget` | Kiểm tra ngân sách kích thước bundle |
+| `npm run db:migrate:local` | Áp migration vào D1 ở máy |
+| `npm run db:migrate:staging` | Áp migration lên staging |
+| `npm run deploy:staging` | Deploy tay lên staging |
+| `npm run staging:refresh` | Chép dữ liệu production sang staging (chỉ khi được yêu cầu) |
+
+## Kiểm thử
+
+| Bộ | Công cụ | Phạm vi |
+|---|---|---|
+| `api/test` | Vitest | Luật nghiệp vụ, phân quyền, hợp đồng API, ranh giới công khai, chia tiền, hàng đợi mail |
+| `frontend/src` | Vitest | Logic thuần của màn hình, chữ trên giao diện |
+| `e2e/tests` | Playwright, axe | Luồng thật trên Worker, D1 và KV ở máy; quét giao diện điện thoại và máy tính, sáng và tối |
+| `tools/*.test.mjs` | `node:test` | Công cụ di trú dữ liệu |
+
+```bash
+npm run test
+npm run build && E2E_CHANNEL=chrome npm run e2e   # dùng Chrome đã cài thay vì tải trình duyệt
+```
+
+## CI/CD và triển khai
 
 ```
-nhánh của bạn ──PR──► staging ──deploy──► staging.hbac.io.vn
-                         └──PR──► main ──deploy──► hbac.io.vn
+nhánh tính năng ──PR──► staging ──Actions──► staging.hbac.io.vn
+                           └──PR──► main ──Actions──► hbac.io.vn
 ```
 
-- `.github/workflows/deploy.yml` migrate rồi deploy khi có push vào `staging` hoặc `main`. `main` bị từ chối nếu khác `staging`, nên production chỉ chạy code đã chạy ở staging.
-- Cần hai secret của repo: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
-- **GitHub Actions hiện chưa chạy được trên repo này** (lỗi tài khoản), nên đang deploy bằng tay: `npm run deploy:staging`, rồi `npm run deploy` khi quyết lên production.
-- Chi tiết, secret, migration nguy hiểm, tên miền: [`.claude/rules/deploy.md`](.claude/rules/deploy.md).
+- **Mỗi PR** chạy `ci.yml`: typecheck, lint, test, build, ngân sách bundle và e2e.
+- **Mỗi push vào `staging` hoặc `main`** chạy `deploy.yml`: CI, rồi migrate D1, rồi deploy môi trường đó.
+- **Production chỉ nhận code đã chạy ở staging**: `deploy.yml` từ chối `main` nếu khác `staging`.
+- **Merge vào `main` là lên production ngay.** Muốn duyệt tay từng lần, đặt Required reviewers cho environment
+  `production` trong Settings → Environments.
+- Repo cần hai secret: `CLOUDFLARE_API_TOKEN` (mẫu "Edit Cloudflare Workers" thêm D1 Edit) và `CLOUDFLARE_ACCOUNT_ID`.
+- Migration dựng lại bảng, tên miền, TLS, Turnstile và cách quay lại bản trước:
+  [`.claude/rules/deploy.md`](.claude/rules/deploy.md).
 
-## Email
+## Bảo mật
 
-Nhà cung cấp chọn bằng `MAIL_PROVIDER` trong bảng `system_config` (`smtp` hoặc `resend`), đổi là có hiệu lực ngay. SMTP trên Workers: **cổng 25 bị chặn**, và **dùng 465 (implicit TLS)** chứ không phải 587 vì `startTls` trên workerd có lỗi. Ở máy, `MAIL_PROVIDER = 'log'` ghi mail vào nhật ký thay vì gửi.
+- Cùng một cơ sở dữ liệu chứa tin tức công khai và tài khoản ngân hàng của thành viên. Mọi thay đổi chạm phần xem
+  được khi chưa đăng nhập phải đọc [`.claude/rules/public-surface.md`](.claude/rules/public-surface.md); test chặn
+  việc thêm action công khai mà không có quyết định rõ ràng.
+- Mật khẩu băm PBKDF2-SHA256; phiên là token HMAC, thu hồi được theo từng người; đăng nhập có Turnstile và giới hạn
+  số lần thử.
+- Không commit secret. Dữ liệu cá nhân của production không bao giờ nằm trong repo.
+- Phát hiện lỗ hổng: báo riêng cho người giữ repo (`@ndlxiv`), không mở issue công khai.
+
+## Đóng góp
+
+Người mới đọc [CONTRIBUTING.md](CONTRIBUTING.md) trước: quyền, nhánh, cách thử trên staging.
+
+- Tạo nhánh từ `staging`, mở PR vào `staging` theo [mẫu PR](.github/pull_request_template.md).
+- Commit theo [Conventional Commits](https://www.conventionalcommits.org/): `feat(scope): ...`, `fix: ...`,
+  `docs: ...`, `refactor: ...`, `test: ...`, `chore: ...`.
+- Trước khi làm việc lớn, viết kế hoạch vào [`implementation-plan.md`](implementation-plan.md) và chờ duyệt.
+- Chữ trên giao diện không dùng dấu chấm giữa và gạch dài
+  (xem [`.claude/rules/ui-conventions.md`](.claude/rules/ui-conventions.md)).
 
 ## Tài liệu
 
-| File | Nội dung |
+| Tài liệu | Nội dung |
 |---|---|
-| [`docs/decisions.md`](docs/decisions.md) | Quyết định đã chốt, **ưu tiên cao nhất** |
-| [CLAUDE.md](CLAUDE.md) | Kiến trúc, quy ước, lý do của từng phần (cho cả người và Claude Code) |
+| [`docs/decisions.md`](docs/decisions.md) | Các quyết định đã chốt; **ưu tiên cao nhất** khi các nguồn khác nhau |
 | [`.claude/rules/`](.claude/rules) | Quy tắc theo loại thay đổi: phần công khai, hợp đồng API, deploy, giao diện |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Cách làm cùng repo |
-| [STATUS.md](STATUS.md) | Đang ở đâu, việc tiếp theo |
-| [`implementation-plan.md`](implementation-plan.md) | Kế hoạch từng đợt (Plan A … CB) |
-| [`docs/architecture.md`](docs/architecture.md) | Sơ đồ, các seam, mô hình dữ liệu, xác thực |
+| [CLAUDE.md](CLAUDE.md) | Kiến trúc, quy ước và lý do của từng phần |
+| [`docs/architecture.md`](docs/architecture.md) | Sơ đồ, các điểm nối, mô hình dữ liệu, xác thực |
+| [STATUS.md](STATUS.md) | Trạng thái hiện tại và việc tiếp theo |
+| [`implementation-plan.md`](implementation-plan.md) | Kế hoạch từng đợt |
+| [`docs/google-sheets.md`](docs/google-sheets.md) | Kết nối Google Sheets cho gửi mail |
 | [`docs/migration.md`](docs/migration.md) | Chuyển dữ liệu từ Google Sheets (đã xong, giữ để tham khảo) |
-| [`docs/google-sheets.md`](docs/google-sheets.md) | Kết nối Google Sheets cho Gửi mail |
+
+## Giấy phép
+
+Repo riêng tư và chưa có file `LICENSE`. Không được dùng lại hay phân phối mã nguồn khi chưa có sự đồng ý của người
+giữ repo.
