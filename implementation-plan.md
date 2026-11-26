@@ -153,7 +153,9 @@ Làm hết chữ trong `pages/mail/` và `MailSettingsPanel.tsx`. Ví dụ:
 
 Bảng đầy đủ để trên PR, anh xem trước khi gộp.
 
-## 3. Tài khoản gửi thứ hai, tự chuyển khi hết hạn mức (CG3)
+## 3. Tài khoản gửi thứ hai, tự chuyển khi hết hạn mức (CG3, ĐÃ LÀM 26/11/2026, nhánh feat/mail-accounts)
+
+Khác kế hoạch một chỗ: tài khoản dự phòng nằm trong `system_config` với khoá thêm đuôi `_2`, không dựng bảng `mail_accounts`, nên không phải chuyển mật khẩu đã mã hoá của tài khoản chính. Cách chạy giữ nguyên như dưới. Thêm: đợt gửi chọn riêng một tài khoản mà tài khoản đó hết lượt thì chỉ đợt đó tạm dừng, các đợt khác vẫn gửi.
 
 Hôm nay có một tài khoản SMTP trong `system_config`. Mọi mail đếm chung một hạn mức 450 mail trong 24 giờ (`mail_sent_hours`). Hết hạn mức thì cả hàng đợi dừng một giờ.
 
@@ -180,13 +182,13 @@ Cách gửi (`openMailSession`):
 - Cả hai tài khoản cùng hết mới dừng cả hàng đợi, như hôm nay.
 - Mã đăng nhập, mail khoản và lời mời vẫn không bao giờ bị hạn mức chặn. Tài khoản chính hết thì chúng đi bằng tài khoản dự phòng.
 
-## 4. Hạn mức gửi, nhìn là thấy (CG3)
+## 4. Hạn mức gửi, nhìn là thấy (CG3, ĐÃ LÀM 26/11/2026)
 
 - Đầu danh sách đợt gửi: mỗi tài khoản một thanh "Hôm nay 120/450" ghi địa chỉ của tài khoản, kèm giờ có lại lượt.
 - Bước Kiểm tra của đợt gửi nói rõ đợt có gửi xong trong hôm nay không. Ví dụ: "Đợt này 300 người, hôm nay còn 330 lượt: gửi xong trong hôm nay". Nếu không đủ: "phần còn lại gửi tiếp từ khoảng 14:00 ngày mai".
 - Danh sách người nhận ghi tài khoản đã gửi cho từng người.
 
-## 5. Chọn người gửi, chữ ký, dòng lý do (CG3)
+## 5. Chọn người gửi, chữ ký, dòng lý do (CG3, ĐÃ LÀM 26/11/2026; chữ ký là chữ thường nhiều dòng, không phải khối HTML, để luôn an toàn và dễ sửa)
 
 **Gửi từ.** Đợt gửi và mẫu có thêm ô Gửi từ:
 

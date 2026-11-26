@@ -41,7 +41,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     label: 'Hệ thống',
     sections: [
       { key: 'system', label: 'Thông tin chung', hint: 'Tên CLB, website', about: 'Tên câu lạc bộ và địa chỉ website dùng trong mail.', needs: ['settings.manage'] },
-      { key: 'email', label: 'Email', hint: 'Tài khoản gửi mail', about: 'Thông báo khoản, nhắc thanh toán, đợt gửi và lời mời đều đi từ tài khoản này.', needs: ['settings.manage'] },
+      { key: 'email', label: 'Email', hint: 'Tài khoản gửi mail', about: 'Mọi mail đi từ tài khoản chính; hết hạn mức thì tự sang tài khoản dự phòng.', needs: ['settings.manage'] },
       { key: 'google', label: 'Google Sheets', hint: 'Đọc Google Sheets', about: 'Kết nối để đọc danh sách và câu trả lời từ Google Sheets', needs: ['settings.manage'] },
       { key: 'analytics', label: 'Dữ liệu phân tích', hint: 'Kỳ thời gian, Power BI, Looker Studio', about: 'Các kỳ CLB khai báo, khoá đọc dữ liệu và các bảng cho Power BI, Looker Studio.', needs: ['analytics.manage'] },
       { key: 'banks', label: 'Ngân hàng', hint: 'Ngân hàng cho mã QR', about: 'Danh sách ngân hàng thành viên chọn, và mã BIN để tạo mã QR', needs: ['settings.manage'] },

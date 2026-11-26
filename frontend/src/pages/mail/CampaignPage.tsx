@@ -1,4 +1,4 @@
-import { friendlyError, templateVariables, type CampaignDetail, type CampaignSummary, type MailFormat, type MailStyle } from '@hbac/contract';
+import { friendlyError, templateVariables, type CampaignDetail, type CampaignSummary, type MailFormat, type MailStyle, type MailSender } from '@hbac/contract';
 import { Preview, Progress, ScheduleDialog, VarChip } from './CampaignParts';
 import { ArrowLeft, CalendarClock, CalendarX, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Loader2, Pause, Play, Pencil, RotateCcw, Send, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -18,6 +18,7 @@ import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCampaign, useCampaignAction, useCampaignPreview, useSaveCampaign, useSaveMailTemplate } from '../../services/mail-queries';
+import { SenderCard } from './SenderCard';
 import { TONE_CLASS } from './MailPage';
 import { campaignBadge, isScheduled, leftToSend, retriedMessage, scheduleLabel, sendEstimate } from './campaign-list';
 import { Spinner } from '../../components/ui/Spinner';
@@ -47,6 +48,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [body, setBody] = useState(c.body);
   const [style, setStyle] = useState<MailStyle>(c.style);
+  // Who it is from and how it ends (Plan CG 5).
+  const [sender, setSender] = useState<MailSender>(c.sender);
   // How the body is written (Plan AY): HTML for anything new, Markdown for what was written before.
   const [format, setFormat] = useState<MailFormat>(c.format);
   // A draft still in Markdown (written before Plan AZ) opens written out in HTML; a sent one is only looked at.
@@ -64,17 +67,17 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const lastField = useRef<'subject' | 'body'>('body');
 
   // Saved a moment after each change while it is a draft.
-  const changed = name !== c.name || subject !== c.subject || body !== c.body || format !== c.format || JSON.stringify(style) !== JSON.stringify(c.style);
+  const changed = name !== c.name || subject !== c.subject || body !== c.body || format !== c.format || JSON.stringify(style) !== JSON.stringify(c.style) || JSON.stringify(sender) !== JSON.stringify(c.sender);
   const onError = (e: unknown) => { if (!handleAuthError(e)) toast.error(friendlyError(e)); };
   useEffect(() => {
     if (!draft || !changed) return;
-    const t = window.setTimeout(() => save.mutate({ id: c.id, data: { name, subject, body, style, format } }, { onError }), 1000);
+    const t = window.setTimeout(() => save.mutate({ id: c.id, data: { name, subject, body, style, format, sender } }, { onError }), 1000);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name, subject, body, style, format]);
+  }, [name, subject, body, style, format, sender]);
   // Leaving within that second still saves.
-  const pending = useRef({ changed, data: { name, subject, body, style, format } });
-  pending.current = { changed, data: { name, subject, body, style, format } };
+  const pending = useRef({ changed, data: { name, subject, body, style, format, sender } });
+  pending.current = { changed, data: { name, subject, body, style, format, sender } };
   useEffect(() => () => {
     if (draft && pending.current.changed) save.mutate({ id: c.id, data: pending.current.data });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -82,7 +85,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
 
   const used = templateVariables(`${subject}\n${body}`);
   const missing = c.total > 0 ? used.filter((v) => !c.columns.some((col) => col.normalize('NFC') === v)) : [];
-  const checks = campaignChecks({ subject, body, total: c.total, used, missing, tested: testedFor === `${subject}\n${body}`, budgetLeft: c.budget.left, format, mailProblem: c.mailProblem, blankCounts: c.blankCounts });
+  const checks = campaignChecks({ subject, body, total: c.total, used, missing, tested: testedFor === `${subject}\n${body}`, budgetLeft: sender.account ? (c.budget.accounts?.find((a) => a.account === sender.account)?.left ?? c.budget.left) : c.budget.left, format, mailProblem: c.mailProblem, blankCounts: c.blankCounts,
+    freeAt: (c.budget.accounts ?? []).filter((a) => a.freeAt && (!sender.account || a.account === sender.account)).map((a) => a.freeAt!).sort()[0] ?? null, reasonOff: !sender.reasonEnabled });
   const ready = canSend(checks);
   const todo = checks.filter((k) => !k.ok && k.blocking);
   const advice = checks.filter((k) => !k.ok && !k.blocking);
@@ -130,8 +134,9 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
     if (edited && !(await confirm(`Thay tiêu đề và nội dung bằng mẫu "${t.name}"? Những gì đã viết trong đợt này sẽ mất.`, { title: 'Đổi mẫu', confirmText: 'Đổi mẫu' }))) return;
     setBusy('template');
     try {
-      const data = { name, subject: t.subject, body: t.body, style: t.style ?? style, format: t.format, templateId: t.templateId };
+      const data = { name, subject: t.subject, body: t.body, style: t.style ?? style, format: t.format, templateId: t.templateId, sender: t.sender ?? sender };
       await save.mutateAsync({ id: c.id, data });
+      if (t.sender) setSender(t.sender);
       setSubject(t.subject);
       setBody(t.body);
       setFormat(t.format);
@@ -152,7 +157,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
     if (!(await confirm(`Ghi tiêu đề và nội dung của đợt này vào mẫu "${c.templateName}"? Nội dung cũ của mẫu sẽ được thay; các đợt đã tạo từ mẫu không đổi.`, { title: 'Lưu vào mẫu', confirmText: 'Lưu vào mẫu' }))) return;
     setSavingBack(true);
     try {
-      await saveTemplate.mutateAsync({ id: c.templateId, data: { name: c.templateName, subject, body, format: 'html' } });
+      await saveTemplate.mutateAsync({ id: c.templateId, data: { name: c.templateName, subject, body, format: 'html', sender } });
       toast.success(`Đã lưu vào mẫu "${c.templateName}"`);
     } catch (e) {
       onError(e);
@@ -378,6 +383,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
             {savingTemplate && <TemplateEditor template={null} initial={{ subject, body, style, format }} onClose={() => setSavingTemplate(false)} />}
             <HtmlBodyEditor ref={bodyEditor} value={body} onChange={setBody} club={templates.club} preview={false} onFocus={() => (lastField.current = 'body')} actions={templateActions || undefined} />
           </section>
+          <SenderCard value={sender} onChange={setSender} accounts={c.budget.accounts ?? []} club={templates.club} />
         </section>
       )}
 

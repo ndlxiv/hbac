@@ -120,6 +120,7 @@ export const LIVE_EFFECTS = {
   removeGoogleKey: t('settings'),
   testGoogleSheet: CHECK,
   updateMailSettings: t('settings'),
+  removeMailAccount: t('settings'),
   sendTestEmail: none('one mail to the caller'),
 
   createPost: t('posts'),

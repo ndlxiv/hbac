@@ -4,7 +4,7 @@ import { logEvent } from '../db/log';
 import { nameTaken } from '../db/names';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
-import { htmlOnly, mailContext, sanitizeCampaign, styleOf } from './campaigns';
+import { SENDER_COLUMNS, htmlOnly, mailContext, sanitizeCampaign, senderBinds, senderOf, styleOf } from './campaigns';
 import { checkMailHtml as checkHtml, markdownMailAsHtml, noticeLine } from '../mail/render-html';
 
 /**
@@ -21,10 +21,18 @@ interface TemplateRow {
   style: string;
   format: string;
   updated_at: string;
+  account: number | null;
+  from_name: string;
+  reply_to: string;
+  signature: string;
+  reason_enabled: number;
+  reason_line: string;
 }
 
-const toTemplate = (r: TemplateRow): MailTemplate => ({ id: r.id, name: r.name, subject: r.subject, body: r.body, format: mailFormat(r.format), style: styleOf(r.style), updatedAt: vnIso(r.updated_at) });
-const SELECT = 'SELECT id, name, subject, body, style, format, updated_at FROM mail_templates';
+const toTemplate = (r: TemplateRow): MailTemplate => ({
+  id: r.id, name: r.name, subject: r.subject, body: r.body, format: mailFormat(r.format), style: styleOf(r.style), sender: senderOf(r), updatedAt: vnIso(r.updated_at),
+});
+const SELECT = 'SELECT id, name, subject, body, style, format, updated_at, account, from_name, reply_to, signature, reason_enabled, reason_line FROM mail_templates';
 
 export async function listMailTemplates(env: Env): Promise<MailTemplate[]> {
   const { results } = await env.DB.prepare(`${SELECT} ORDER BY sort_order, name`).all<TemplateRow>();
@@ -41,10 +49,10 @@ export async function createMailTemplate(env: Env, me: Me, raw: unknown): Promis
   const t = await htmlOnly(env, sanitizeCampaign(raw));
   if (await nameTaken(env.DB, 'mail_templates', t.name, null)) throw badRequest('Đã có mẫu cùng tên.');
   const res = await env.DB.prepare(
-    `INSERT INTO mail_templates (name, subject, body, style, format, sort_order, created_by)
-     VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM mail_templates), ?) RETURNING id`,
+    `INSERT INTO mail_templates (name, subject, body, style, format, sort_order, created_by, account, from_name, reply_to, signature, reason_enabled, reason_line)
+     VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM mail_templates), ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
   )
-    .bind(t.name, t.subject, t.body, JSON.stringify(t.style), t.format, Number(me.memberId))
+    .bind(t.name, t.subject, t.body, JSON.stringify(t.style), t.format, Number(me.memberId), ...senderBinds(t.sender ?? senderOf({})))
     .first<{ id: number }>();
   await logEvent(env.DB, 'INFO', 'CREATE_MAIL_TEMPLATE', `#${res?.id} "${t.name}"`, me.fullName);
   return one(env, Number(res?.id));
@@ -54,8 +62,8 @@ export async function updateMailTemplate(env: Env, me: Me, id: number, raw: unkn
   const t = await htmlOnly(env, sanitizeCampaign(raw));
   await one(env, id);
   if (await nameTaken(env.DB, 'mail_templates', t.name, id)) throw badRequest('Đã có mẫu cùng tên.');
-  await env.DB.prepare("UPDATE mail_templates SET name = ?, subject = ?, body = ?, style = ?, format = ?, updated_at = datetime('now', '+7 hours') WHERE id = ?")
-    .bind(t.name, t.subject, t.body, JSON.stringify(t.style), t.format, id)
+  await env.DB.prepare(`UPDATE mail_templates SET name = ?, subject = ?, body = ?, style = ?, format = ?,${t.sender ? ` ${SENDER_COLUMNS},` : ''} updated_at = datetime('now', '+7 hours') WHERE id = ?`)
+    .bind(t.name, t.subject, t.body, JSON.stringify(t.style), t.format, ...(t.sender ? senderBinds(t.sender) : []), id)
     .run();
   await logEvent(env.DB, 'INFO', 'UPDATE_MAIL_TEMPLATE', `#${id} "${t.name}"`, me.fullName);
   return one(env, id);

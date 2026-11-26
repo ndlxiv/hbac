@@ -38,7 +38,7 @@ describe('simulated answers', () => {
 });
 
 describe('every mail is counted at the door (Plan CA)', () => {
-  const total = async (env: Env) => (await env.DB.prepare('SELECT COALESCE(SUM(n), 0) AS n FROM mail_sent_hours').first<{ n: number }>())!.n;
+  const total = async (env: Env) => (await env.DB.prepare('SELECT COALESCE(SUM(n), 0) AS n FROM mail_account_hours').first<{ n: number }>())!.n;
 
   it('counts what went, not what failed, whatever is sending it', async () => {
     const env = envAs('development');

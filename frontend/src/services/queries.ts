@@ -516,22 +516,31 @@ export function useInvalidateAppData() {
 
 // --- Email configuration -------------------------------------------------
 
-export function useMailSettings() {
+/** One sending account's settings (Plan CG 3): 1 the main one, 2 the backup. */
+export function useMailSettings(account: 1 | 2 = 1) {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.mailSettings, queryFn: () => api().getMailSettings(), enabled: can('settings.manage') });
+  return useQuery({ queryKey: [...qk.mailSettings, account], queryFn: () => api().getMailSettings(account), enabled: can('settings.manage') });
+}
+
+export function useRemoveMailAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api().removeMailAccount(2),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: qk.mailSettings }), qc.invalidateQueries({ queryKey: [...qk.campaigns, 'budget'] })]),
+  });
 }
 
 export function useUpdateMailSettings() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (settings: MailSettingsInput) => api().updateMailSettings(settings),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.mailSettings }),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: qk.mailSettings }), qc.invalidateQueries({ queryKey: [...qk.campaigns, 'budget'] })]),
   });
 }
 
 /** Deliberately not a query: a test must only fire when someone asks for it. */
-export function useSendTestEmail() {
-  return useMutation({ mutationFn: () => api().sendTestEmail() });
+export function useSendTestEmail(account: 1 | 2 = 1) {
+  return useMutation({ mutationFn: () => api().sendTestEmail(account) });
 }
 
 // --- Bill detail, edit, cancel ---------------------------------------------

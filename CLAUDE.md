@@ -1013,6 +1013,14 @@ keeps a campaign's content as one.
   anyone twice; a claim older than 10 minutes is taken again. Sent rows are
   marked 5 at a time together with a check that they are still queued, so a
   pause is seen within 5 mails.
+- **Two sending accounts (Plan CG 3 to 5, 26/11/2026).** Cài đặt → Email has a main and a backup account, the
+  backup's keys in `system_config` ending in `_2` (`accountKey` in `db/mail-config.ts`); each counts its own
+  rolling day in `mail_account_hours` (migration 0049) against `MAIL_DAILY_BUDGET` / `MAIL_DAILY_BUDGET_2`.
+  `openMailSession` sends from the first with room; an account answering with its limit is held an hour
+  (`mail:account-paused:<n>`) and the same mail goes from the other, so the queue stops only once both are out.
+  Codes and a khoản's mail are never stopped by a budget. A campaign or template carries a `MailSender`: an
+  account (null: either), a display name, a Reply-To, a plain-text signature and the closing line, on by default,
+  reworded or off (changing the decision of 16/10/2026). Each recipient row says which account sent it.
 - **Limits it keeps by itself** (after listmonk and useSend): never more than
   `MAIL_DAILY_BUDGET` (default 450, Gmail allows 500) mails from the queue in a
   rolling 24 hours, paused with a reason until there is room; 5 failures in a

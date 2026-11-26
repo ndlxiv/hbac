@@ -318,14 +318,15 @@ export const ACTIONS = {
   deleteBank:           { method: 'DELETE', path: '/banks/:code',      args: ['code'],                           auth: 'settings.manage' },
 
   // --- Email configuration ---
-  getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: [],                                 auth: 'settings.manage' },
+  getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: ['account'],                        auth: 'settings.manage' },
+  removeMailAccount:    { method: 'DELETE', path: '/settings/mail/accounts/:account', args: ['account'],              auth: 'settings.manage' },
   // Plan AF: the Google service account, set from the web.
   getGoogleSettings:    { method: 'GET',    path: '/settings/google',     args: [],                                 auth: 'settings.manage' },
   saveGoogleKey:        { method: 'POST',   path: '/settings/google',     args: ['key'],                            auth: 'settings.manage' },
   removeGoogleKey:      { method: 'DELETE', path: '/settings/google',     args: [],                                 auth: 'settings.manage' },
   testGoogleSheet:      { method: 'POST',   path: '/settings/google/test', args: ['url'],                           auth: 'settings.manage' },
   updateMailSettings:   { method: 'PATCH', path: '/settings/mail',        args: ['settings'],                       auth: 'settings.manage' },
-  sendTestEmail:        { method: 'POST',  path: '/settings/mail/test',   args: [],                                 auth: 'settings.manage' },
+  sendTestEmail:        { method: 'POST',  path: '/settings/mail/test',   args: ['account'],                        auth: 'settings.manage' },
   // Approvers, or the bill's payer reminding once a day (Plan Y): the record decides, in the handler.
   triggerBillAction:    { method: 'POST',  path: '/bills/:billId/action', args: ['billId', 'action'],               auth: 'session' },
   // Plan BM: sends a round of the bill's queued mail and answers how it stands (creator, payer, approvers).
@@ -538,13 +539,14 @@ export interface ApiSignatures {
   updateBank: [[code: string, data: BankInput], BankAdminRow];
   deleteBank: [[code: string], Ok];
 
-  getMailSettings: [[], MailSettings];
+  getMailSettings: [[account?: 1 | 2], MailSettings];
+  removeMailAccount: [[account: 2], Ok];
   getGoogleSettings: [[], GoogleSettings];
   saveGoogleKey: [[key: string], GoogleSettings];
   removeGoogleKey: [[], GoogleSettings];
   testGoogleSheet: [[url: string], SheetCheck];
   updateMailSettings: [[settings: MailSettingsInput], Ok];
-  sendTestEmail: [[], MailTestResult];
+  sendTestEmail: [[account?: 1 | 2], MailTestResult];
   triggerBillAction: [[billId: number, action: BillAction], BillActionResult];
   sendBillMail: [[billId: number], BillMailRound[]];
 }

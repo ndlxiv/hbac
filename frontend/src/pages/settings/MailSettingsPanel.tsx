@@ -4,7 +4,9 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useMailSettings, useSendTestEmail, useUpdateMailSettings } from '../../services/queries';
+import { useMailSettings, useRemoveMailAccount, useSendTestEmail, useUpdateMailSettings } from '../../services/queries';
+import { Tabs } from '../../components/ui/Tabs';
+import { useConfirm } from '../../contexts/confirm';
 import * as ui from '../../components/ui/styles';
 import { Spinner } from '../../components/ui/Spinner';
 import { useMailBudget } from '../../services/mail-queries';
@@ -23,12 +25,12 @@ const CHANNELS: { value: Channel; label: string }[] = [
   { value: 'resend', label: 'Resend' },
 ];
 
-type Form = { channel: Channel; fromAddress: string; fromName: string; smtpHost: string; smtpPort: string; smtpUser: string };
+type Form = { channel: Channel; fromAddress: string; fromName: string; smtpHost: string; smtpPort: string; smtpUser: string; dailyBudget: string };
 
 /** What the screen shows for the stored settings: any SMTP server other than Gmail's is "SMTP". */
 function formOf(s: MailSettings): Form {
   const channel: Channel = s.provider === 'resend' ? 'resend' : s.smtpHost !== '' && s.smtpHost !== GMAIL_HOST ? 'smtp' : 'gmail';
-  return { channel, fromAddress: s.fromAddress, fromName: s.fromName, smtpHost: s.smtpHost, smtpPort: String(s.smtpPort || 465), smtpUser: s.smtpUser };
+  return { channel, fromAddress: s.fromAddress, fromName: s.fromName, smtpHost: s.smtpHost, smtpPort: String(s.smtpPort || 465), smtpUser: s.smtpUser, dailyBudget: String(s.dailyBudget) };
 }
 
 const sameForm = (a: Form, b: Form) => (Object.keys(a) as (keyof Form)[]).every((k) => a[k] === b[k]);
@@ -40,14 +42,28 @@ const sameForm = (a: Form, b: Form) => (Object.keys(a) as (keyof Form)[]).every(
  * the other two channels.
  */
 export function MailSettingsPanel() {
+  // Two accounts (Plan CG 3): the backup sends on when the main one has used its day.
+  const [account, setAccount] = useState<1 | 2>(1);
+  return (
+    <>
+      <Tabs label="Tài khoản gửi" value={String(account)} onChange={(k) => setAccount(k === '2' ? 2 : 1)}
+        items={[{ key: '1', label: 'Tài khoản chính' }, { key: '2', label: 'Tài khoản dự phòng' }]} />
+      <MailAccountForm key={account} account={account} />
+    </>
+  );
+}
+
+function MailAccountForm({ account }: { account: 1 | 2 }) {
   const { member } = useAuth();
+  const confirm = useConfirm();
+  const remove = useRemoveMailAccount();
   // The day's sending, in the status card (Plan BF); read only by those who send campaigns.
   const budget = useMailBudget();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
-  const { data: settings } = useMailSettings();
+  const { data: settings } = useMailSettings(account);
   const save = useUpdateMailSettings();
-  const test = useSendTestEmail();
+  const test = useSendTestEmail(account);
 
   const [form, setForm] = useState<Form | null>(null);
   const [password, setPassword] = useState('');
@@ -62,13 +78,14 @@ export function MailSettingsPanel() {
 
   const handleSave = async () => {
     if (!form) return;
-    const { channel, fromAddress, fromName, smtpHost, smtpPort, smtpUser } = form;
+    const { channel, fromAddress, fromName, smtpHost, smtpPort, smtpUser, dailyBudget } = form;
+    const common = { account, dailyBudget: Number(dailyBudget) };
     const payload: MailSettingsInput =
       channel === 'gmail'
-        ? { provider: 'smtp', fromAddress, fromName, smtpHost: GMAIL_HOST, smtpPort: 465, smtpUser: fromAddress.trim() }
+        ? { ...common, provider: 'smtp', fromAddress, fromName, smtpHost: GMAIL_HOST, smtpPort: 465, smtpUser: fromAddress.trim() }
         : channel === 'smtp'
-          ? { provider: 'smtp', fromAddress, fromName, smtpHost, smtpPort: Number(smtpPort), smtpUser }
-          : { provider: 'resend', fromAddress, fromName };
+          ? { ...common, provider: 'smtp', fromAddress, fromName, smtpHost, smtpPort: Number(smtpPort), smtpUser }
+          : { ...common, provider: 'resend', fromAddress, fromName };
     // Only send a secret that was typed: omitted means "keep the stored one".
     if (payload.provider === 'smtp' && password) payload.smtpPassword = password;
     if (payload.provider === 'resend' && resendApiKey) payload.resendApiKey = resendApiKey;
@@ -99,8 +116,22 @@ export function MailSettingsPanel() {
     }
   };
 
+  const handleRemove = async () => {
+    if (!(await confirm('Bỏ tài khoản dự phòng? Mail chỉ còn gửi từ tài khoản chính.', { title: 'Bỏ tài khoản dự phòng', danger: true, confirmText: 'Bỏ' }))) return;
+    try {
+      await remove.mutateAsync();
+      setForm(null);
+      toast.success('Đã bỏ tài khoản dự phòng');
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+
   const testButton = (
     <SettingsActions>
+      {account === 2 && settings?.configured && (
+        <button type="button" onClick={() => void handleRemove()} disabled={remove.isPending} className={ui.button.dangerSoft}>Bỏ tài khoản này</button>
+      )}
       <button type="button" onClick={() => void handleTest()} disabled={test.isPending} title={member?.email ? `Gửi tới ${member.email}` : undefined} className={ui.button.secondarySm}>
         {test.isPending ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Send size={16} aria-hidden />} Gửi thử cho tôi
       </button>
@@ -121,7 +152,8 @@ export function MailSettingsPanel() {
   // What is stored, not what is being typed: the status says how mail goes out right now.
   const configured = Boolean(settings.fromAddress) && (settings.provider === 'resend' ? settings.hasApiKey : settings.smtpHost !== '' && settings.hasPassword);
   const savedName = CHANNELS.find((c) => c.value === saved.channel)?.label ?? 'SMTP';
-  const b = budget.data;
+  // This account's day (Plan CG 4); the totals only when the server is older than the accounts.
+  const b = budget.data ? (budget.data.accounts ? budget.data.accounts.find((a) => a.account === account) : account === 1 ? budget.data : undefined) : undefined;
 
   return (
     <>
@@ -141,9 +173,13 @@ export function MailSettingsPanel() {
               {configured ? <CheckCircle2 size={20} /> : <AlertTriangle size={20} />}
             </span>
             <div className="min-w-0">
-              <p className="text-[15px] font-bold text-slate-900 dark:text-slate-100">{configured ? `Đang gửi qua ${savedName}` : 'Chưa cấu hình gửi mail'}</p>
+              <p className="text-[15px] font-bold text-slate-900 dark:text-slate-100">
+                {configured ? `Đang gửi qua ${savedName}` : account === 2 ? 'Chưa có tài khoản dự phòng' : 'Chưa cấu hình gửi mail'}
+              </p>
               <p className="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400">
-                {configured ? 'Đổi tài khoản thì gửi thử một mail.' : 'Điền tài khoản, lưu, rồi gửi thử.'}
+                {account === 2 && !configured
+                  ? 'Tài khoản chính hết hạn mức thì mail tự gửi tiếp từ tài khoản này.'
+                  : configured ? 'Đổi tài khoản thì gửi thử một mail.' : 'Điền tài khoản, lưu, rồi gửi thử.'}
               </p>
             </div>
           </div>
@@ -191,6 +227,9 @@ export function MailSettingsPanel() {
         </SettingsRow>
         <SettingsRow label="Tên người gửi" htmlFor="mail-from-name">
           <input id="mail-from-name" value={form.fromName} onChange={(e) => set({ fromName: e.target.value })} placeholder="HBAC" className={ui.field} />
+        </SettingsRow>
+        <SettingsRow label="Hạn mức mỗi ngày" hint="Số mail tối đa trong 24 giờ. Gmail cho 500." htmlFor="mail-budget">
+          <input id="mail-budget" type="number" min={1} value={form.dailyBudget} onChange={(e) => set({ dailyBudget: e.target.value })} className={`${ui.fieldBox} w-32`} />
         </SettingsRow>
 
         {form.channel === 'gmail' && (

@@ -10,6 +10,19 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 
 
+## 2026-11-26: Two sending accounts; a campaign chooses its sender and how it ends (Plan CG 3 to 5)
+
+Asked for on 26/11/2026 ("Hạn mức gửi mail, thêm mail để tự động chuyển được mail gửi đi", "tuỳ chỉnh nội dung, chữ ký
+thay vì mặc định"; the user then said: a second account, choose the sender's name and address, the closing line shown or
+hidden and its words edited). Cài đặt → Email holds a main and a backup account, each with its own daily budget; the
+queue sends from the first with room and, when one answers with its limit, holds that one an hour and sends the same
+mail from the other, so nobody is mailed twice; it stops only once both are out. A campaign or template may name an
+account (then it waits for that one), a display name, a Reply-To, a plain-text signature and the closing line.
+
+**This changes the decision of 16/10/2026** that the line saying why the reader gets it is always added: it is on by
+default and may now be reworded or turned off per campaign or template; turning it off is flagged on the Kiểm tra step
+(advice, not a block), since the line helps a mail past spam filters.
+
 ## 2026-11-26: An administrator can delete a khoản for good (Plan CG 1)
 
 Asked for on 26/11/2026 ("Admin có quyền xoá hoàn toàn khoản thu chi"). Huỷ khoản stays the everyday way out: the

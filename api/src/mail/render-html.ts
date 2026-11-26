@@ -142,7 +142,7 @@ function absolutise(node: Node, base: string): void {
  * reader gets it added at the end of the body (decided 16/10/2026: kept, as it helps
  * the mail past spam filters).
  */
-export function fillHtmlMail(body: CompiledBody, fields: Record<string, string>, notice: string, base = ''): string {
+export function fillHtmlMail(body: CompiledBody, fields: Record<string, string>, notice: string, base = '', signature = ''): string {
   const filled = body.html.replace(/HBACVAR(\d+)X/g, (_all, i: string) => {
     const name = body.names[Number(i)]!;
     return name in fields ? escapeHtml(fields[name]) : escapeHtml(`{{${name}}}`);
@@ -154,13 +154,25 @@ export function fillHtmlMail(body: CompiledBody, fields: Record<string, string>,
     // Pictures: https, or the club's own address (http on a local run).
     return /^https:\/\//i.test(url) || (root && url.startsWith(root)) ? all : ` ${attr}=""`;
   });
-  const line = `<div style="font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#94a3b8;text-align:center;padding:12px 16px;">${notice}</div>`;
-  return /<\/body>/i.test(checked) ? checked.replace(/<\/body>/i, `${line}</body>`) : `${checked}${line}`;
+  // Plan CG 5: the sender's signature (text, escaped, its lines kept), then the line saying why, unless turned off.
+  const sign = signature
+    ? `<div style="font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#334155;padding:16px 16px 0;">${escapeHtml(signature).replace(/\n/g, '<br>')}</div>`
+    : '';
+  const line = notice ? `<div style="font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#94a3b8;text-align:center;padding:12px 16px;">${notice}</div>` : '';
+  const tail = sign + line;
+  if (!tail) return checked;
+  return /<\/body>/i.test(checked) ? checked.replace(/<\/body>/i, `${tail}</body>`) : `${checked}${tail}`;
 }
 
 /** The line at the end of an HTML mail: why the reader gets it. */
 export function noticeLine(club: string, contact: string): string {
   return `Bạn nhận mail này từ ${escapeHtml(club)}${contact ? `. Liên hệ: ${escapeHtml(contact)}` : ''}.`;
+}
+
+/** The line a sender ends with (Plan CG 5): theirs when written, the default otherwise, none when turned off. */
+export function senderNotice(sender: { reasonEnabled: boolean; reasonLine: string } | undefined, club: string, contact: string): string {
+  if (sender && !sender.reasonEnabled) return '';
+  return sender?.reasonLine ? escapeHtml(sender.reasonLine) : noticeLine(club, contact);
 }
 
 /**

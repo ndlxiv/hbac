@@ -2,7 +2,7 @@ import { buildExportNow, createExportKey, createPeriod, deletePeriod, getExportS
 import type { ActionName, Me } from '@hbac/contract';
 import { checkMemberDeletion, deleteMember } from '../domain/member-delete';
 import { getSettings, setConfigValue } from '../db/config';
-import { getMailSettings, updateMailSettings } from '../db/mail-config';
+import { getMailSettings, removeMailAccount, updateMailSettings } from '../db/mail-config';
 import { mailProblem, sendTestEmail } from '../mail/send';
 import { getLogs, listScheduleRuns, logEvent } from '../db/log';
 import { sanitizeSettings } from '../domain/settings';
@@ -316,11 +316,12 @@ export const handlers: Record<ActionName, Handler> = {
   deleteBank: (env, m, [code]) => deleteBank(env, must(m), String(code)),
 
   // --- Email configuration ---
-  getMailSettings: (env) => getMailSettings(env),
+  getMailSettings: (env, _m, [account]) => getMailSettings(env, account),
+  removeMailAccount: (env, _m, [account]) => removeMailAccount(env, account),
   updateMailSettings: (env, _m, [settings]) => updateMailSettings(env, settings as never),
   // Always to the caller's own address: a test must never be a way to mail
   // someone else from the club's account.
-  sendTestEmail: (env, m) => sendTestEmail(env, must(m)),
+  sendTestEmail: (env, m, [account]) => sendTestEmail(env, must(m), account),
 };
 
 export { getSettings };
