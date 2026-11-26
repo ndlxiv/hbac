@@ -154,7 +154,7 @@ export function PublicHeader() {
             onClick={() => setOpen((v) => !v)}
             aria-label={open ? 'Đóng menu' : 'Mở menu'}
             aria-expanded={open}
-            className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 md:hidden dark:text-slate-300 dark:hover:bg-navy-800"
+            className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 md:hidden dark:text-slate-300 dark:hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
           >
             {open ? <X size={20} /> : <Menu size={20} />}
           </button>
@@ -169,7 +169,7 @@ export function PublicHeader() {
                 key={a.id}
                 id={a.id}
                 onClick={() => setOpen(false)}
-                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-navy-800"
+                className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
               >
                 {a.label}
               </NavTarget>
@@ -177,7 +177,7 @@ export function PublicHeader() {
             <Link
               {...toHbaac}
               aria-label="HBAAC, cuộc thi của CLB"
-              className="flex items-center rounded-xl px-3 py-2 hover:bg-slate-50 dark:hover:bg-navy-800"
+              className="flex items-center rounded-xl px-3 py-2 hover:bg-slate-50 dark:hover:bg-navy-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400"
             >
               <img src="/logo/hbaac-lockup.png" alt="" width={139} height={44} loading="lazy" decoding="async" className="h-8 w-auto dark:hidden" />
               <img src="/logo/hbaac-lockup-white.png" alt="" width={139} height={44} loading="lazy" decoding="async" className="hidden h-8 w-auto dark:block" />
@@ -186,7 +186,7 @@ export function PublicHeader() {
               to={token ? paths.portal : publicPaths.login}
             onPointerEnter={warmLogin}
             onFocus={warmLogin}
-              className="mt-1 flex items-center justify-center gap-1.5 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-bold text-white dark:bg-brand-700"
+              className="mt-1 flex items-center justify-center gap-1.5 rounded-xl bg-navy-900 px-4 py-2.5 text-sm font-bold text-white dark:bg-brand-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 focus-visible:ring-offset-2"
             >
               <LogIn size={15} /> Đăng nhập
             </Link>

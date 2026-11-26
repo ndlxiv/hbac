@@ -2,6 +2,8 @@
 
 > 20/11/2026 (chiều): production và staging chạy cùng code (`43a00b6`, Plan AR, BE, U phần 1 đến 3, LIVE), migration tới 0048 ở cả hai. Mọi plan ghi "lên staging" bên dưới đều đã lên production. Plan BO đã xong hết, kể cả quyền `bills.approve` của Trưởng ban trên production.
 
+- **Plan CG:** Quản trị viên xoá hẳn một khoản; Gửi mail: chữ gọn lại, hạn mức rõ, tài khoản gửi thứ hai tự chuyển khi hết hạn mức, chọn người gửi, chữ ký và dòng lý do tuỳ chỉnh, căn lề trong trình sửa, xem trước đúng khổ máy tính (yêu cầu 26/11/2026, ĐÃ DUYỆT 26/11/2026, làm sau Plan CF theo thứ tự CG1, CG2, CG3, CG4; chi tiết ở mục "Plan CG" ngay dưới)
+- **Plan CF:** Hover và menu nổi đúng chuẩn: thanh bên thu gọn không tự bung khi chạm trên iPad, hover không dính trên điện thoại, popup và menu đóng, mở đúng cách với bàn phím (yêu cầu 21/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 26/11/2026, nhánh `fix/hover-float-nav`; chi tiết ở mục "Plan CF" ngay dưới)
 - **Plan BU:** Luôn có ít nhất 1 quản trị viên đăng nhập được: một định nghĩa, chốt chặn trong chính lô ghi (yêu cầu 27/10/2026, ĐÃ LÀM, đưa vào 20/11/2026, migration 0046; chi tiết ở mục "Plan BU" ngay dưới)
 - **Plan CE:** UI/UX theo người dùng: biết mình nợ gì, Gửi mail và Tài liệu theo từng bước, lỗi phiên hết hạn, đo tốc độ staging (yêu cầu 19/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 20/11/2026; chi tiết ở mục "Plan CE" ngay dưới)
 - **Plan CD:** Nhãn Gen theo từng gen đã ở: vào Gen 5, ở lại Gen 6 thì mang cả 5 và 6 (yêu cầu 19/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 20/11/2026, migration 0045; chi tiết ở mục "Plan CD" ngay dưới)
@@ -86,6 +88,230 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan CG: Xoá hẳn khoản, và Gửi mail trực quan hơn (yêu cầu 26/11/2026, ĐÃ DUYỆT 26/11/2026)
+
+Yêu cầu 26/11/2026, anh trả lời thêm cùng ngày:
+
+- Thêm mail là **tài khoản gửi thứ hai**.
+- "Hiển thị mail được gửi đi từ" là **chọn tên và địa chỉ người gửi**.
+- Dòng "vì sao nhận mail" **cho ẩn hiện và sửa chữ**.
+- Chữ "AI quá" là ở **màn Gửi mail**.
+
+Đã đọc mã trên `staging` (`8813692`), chưa sửa gì.
+
+Chia 3 PR vào `staging`, làm lần lượt. Mỗi PR thử trên staging xong mới sang PR sau:
+
+| PR | Nội dung | Migration |
+|---|---|---|
+| CG1 | Xoá hẳn khoản (mục 1) | không |
+| CG2 | Chữ màn Gửi mail, căn lề, xem trước (mục 2, 6) | không |
+| CG3 | Tài khoản gửi thứ hai, hạn mức, người gửi, chữ ký (mục 3, 4, 5) | 0049 |
+| CG4 | Phản hồi xem và trả lời trên web (mục 7) | 0050 |
+
+## 1. Quản trị viên xoá hẳn một khoản (CG1)
+
+Hôm nay chỉ có Huỷ khoản: khoản vẫn nằm trong danh sách với trạng thái Đã huỷ. Thêm **Xoá vĩnh viễn**:
+
+- **Quyền:** quyền mới `bills.delete`, **chỉ Quản trị viên**. Đánh dấu `adminOnly` như `logs.view` và `members.resetPassword`, nên không đưa vào vai trò khác được.
+- **Action:** action mới `deleteBill` (`DELETE /bills/:billId`, args `billId`, `reason`), thêm vào `ACTIONS`, `ApiSignatures` và `handlers.ts`.
+- **Ghi:** một `db.batch` xoá dòng `bills`. `splits`, minh chứng, `bill_mails` và `bill_events` đi theo nhờ `ON DELETE CASCADE` (đã kiểm các migration 0001, 0018, 0021, 0038, 0043).
+- **File minh chứng:** sau khi ghi xong, file trong R2 (`receipt/<sha256>`) bị xoá nếu không khoản nào khác còn dùng. Cùng một ảnh có thể nằm ở hai khoản.
+- **Nhật ký:** dữ liệu mất hẳn, nên Nhật ký giữ một dòng `DELETE_BILL` làm dấu vết duy nhất. Dòng này ghi:
+  - số khoản, nội dung, tổng tiền
+  - người ứng, số người
+  - trạng thái lúc xoá, lý do
+- **Màn hình:** mục đỏ "Xoá vĩnh viễn" ở cuối menu ⋯ của hộp khoản, tách khỏi Huỷ khoản, chỉ hiện cho quản trị viên.
+  - Hộp xác nhận bắt đầu ở nút Huỷ.
+  - Bắt buộc ghi lý do và gõ lại số khoản (`#18`).
+  - Khoản đã có người trả hoặc đã hoàn tiền thì cảnh báo thêm: các con số nợ và quỹ sẽ đổi theo.
+- **Màn đang mở:** màn đang mở khoản đó nhận đẩy `{ kind: 'bill', what: 'deleted' }`, đóng hộp và đọc lại danh sách.
+- **Link cũ:** link `?bill=18` trong mail hay thông báo mở ra câu "Khoản này không còn".
+- **Quyết định:** ghi vào `docs/decisions.md` rằng khoản xoá được, chỉ quản trị viên xoá, và mỗi lần xoá có một dòng nhật ký.
+
+## 2. Chữ trên màn Gửi mail (CG2)
+
+Luật viết:
+
+- Nhãn ngắn.
+- Dưới nhãn tối đa một câu ngắn, và chỉ khi câu đó cho biết điều không tự thấy được.
+- Không giải thích điều nút đã nói.
+- Ví dụ đặt trong ô nhập (placeholder), không viết thành đoạn.
+
+Làm hết chữ trong `pages/mail/` và `MailSettingsPanel.tsx`. Ví dụ:
+
+| Hiện tại | Đổi thành |
+|---|---|
+| Mail của từng người nhận, ở cỡ máy tính và điện thoại. Gửi thử cho mình để xem trong hộp thư thật. | (bỏ; tiêu đề "Xem trước" và nút "Gửi thử cho tôi" đã đủ) |
+| Bấm vào chữ trên mail để sửa ngay tại chỗ. Bấm một cột để chèn tên người nhận vào chỗ đang gõ. | Bấm vào chữ để sửa. |
+| Dán danh sách, mở file CSV hoặc lấy từ Google Sheet. Các cột thành biến để chèn vào mail. | Dán danh sách, mở CSV hoặc lấy từ Google Sheet. |
+| "Đã gửi" nghĩa là máy chủ mail đã nhận thư. Hệ thống không biết thư có bị trả lại sau đó không. | (chuyển vào dấu ⓘ cạnh chữ Đã gửi) |
+| Tên chỉ ban quản lý thấy. Đổi mẫu thì tiêu đề và nội dung được thay bằng của mẫu mới. | Tên nội bộ, người nhận không thấy. |
+| Dán mã 16 ký tự vào ô trên (có dấu cách cũng được), bấm Lưu thay đổi rồi Gửi thử. | Mật khẩu ứng dụng 16 ký tự. |
+
+Bảng đầy đủ để trên PR, anh xem trước khi gộp.
+
+## 3. Tài khoản gửi thứ hai, tự chuyển khi hết hạn mức (CG3)
+
+Hôm nay có một tài khoản SMTP trong `system_config`. Mọi mail đếm chung một hạn mức 450 mail trong 24 giờ (`mail_sent_hours`). Hết hạn mức thì cả hàng đợi dừng một giờ.
+
+**Cài đặt → Email** thành danh sách tài khoản gửi, tối đa 2. Mỗi tài khoản có:
+
+- máy chủ, cổng, tài khoản
+- mật khẩu, mã hoá như hôm nay và không bao giờ gửi về trình duyệt
+- địa chỉ gửi, tên hiển thị
+- hạn mức mỗi ngày, mặc định 450
+- thứ tự: chính hoặc dự phòng
+- nút Gửi thử riêng
+
+Migration 0049:
+
+- Thêm bảng `mail_accounts`. Tài khoản hiện tại chuyển thành dòng số 1. Secret của Worker vẫn là lối dự phòng như hôm nay.
+- `mail_sent_hours` thêm `account_id` để đếm riêng từng tài khoản.
+- `mail_recipients` ghi tài khoản đã gửi cho từng người.
+
+Cách gửi (`openMailSession`):
+
+- Lấy tài khoản đầu tiên còn hạn mức.
+- Tài khoản nào báo hết hạn mức (`quota.ts`) thì chỉ tài khoản đó nghỉ một giờ, bằng một khoá KV riêng.
+- Cùng lượt đó chuyển sang tài khoản kia. Không ai nhận trùng mail, vì vẫn claim từng dòng như hôm nay.
+- Cả hai tài khoản cùng hết mới dừng cả hàng đợi, như hôm nay.
+- Mã đăng nhập, mail khoản và lời mời vẫn không bao giờ bị hạn mức chặn. Tài khoản chính hết thì chúng đi bằng tài khoản dự phòng.
+
+## 4. Hạn mức gửi, nhìn là thấy (CG3)
+
+- Đầu danh sách đợt gửi: mỗi tài khoản một thanh "Hôm nay 120/450" ghi địa chỉ của tài khoản, kèm giờ có lại lượt.
+- Bước Kiểm tra của đợt gửi nói rõ đợt có gửi xong trong hôm nay không. Ví dụ: "Đợt này 300 người, hôm nay còn 330 lượt: gửi xong trong hôm nay". Nếu không đủ: "phần còn lại gửi tiếp từ khoảng 14:00 ngày mai".
+- Danh sách người nhận ghi tài khoản đã gửi cho từng người.
+
+## 5. Chọn người gửi, chữ ký, dòng lý do (CG3)
+
+**Gửi từ.** Đợt gửi và mẫu có thêm ô Gửi từ:
+
+- Chọn tài khoản (địa chỉ) trong danh sách, không gõ tự do. Lý do: Gmail chỉ cho gửi từ chính tài khoản hoặc từ bí danh đã xác minh trong Gmail.
+- Sửa được tên hiển thị, mặc định là tên của tài khoản.
+- Thêm địa chỉ trả lời (Reply-To) nếu cần.
+- Chọn "Tự động" thì gửi theo thứ tự ở mục 3.
+
+**Chữ ký.** Một khối ở cuối mail:
+
+- Sửa trong trình sửa như phần thân.
+- Lưu theo mẫu và theo đợt.
+- Thay cho dòng người gửi mặc định của khung CLB hôm nay.
+
+**Dòng lý do** ("Bạn nhận mail này vì…"):
+
+- Bật sẵn, sửa được chữ, tắt được theo từng đợt hoặc từng mẫu.
+- Tắt thì bước Kiểm tra nhắc, chỉ là gợi ý, không chặn gửi.
+- Việc này đổi quyết định ngày 16/10/2026 ("luôn có dòng lý do"), nên ghi lại vào `docs/decisions.md`.
+
+**Migration 0049** thêm vào `mail_campaigns` và `mail_templates` các cột: `account_id`, `from_name`, `reply_to`, `signature_html`, `reason_line`, `reason_enabled`. Dữ liệu cũ giữ y như hôm nay: dòng lý do bật, chữ mặc định.
+
+## 6. Căn lề và xem trước (CG2)
+
+**Căn lề.** Chế độ Sửa nhanh có thêm nút căn lề:
+
+- Cho khối đang chọn: trái, giữa, phải, đều.
+- Cho ảnh và nút: trái, giữa, phải. Ảnh có thêm cỡ nhỏ, vừa, đầy.
+- Ghi ra HTML an toàn cho mail (`text-align`, `align` trên bảng), không để lại dấu của trình sửa (`mail-visual.ts`, có test).
+
+**Xem trước khổ máy tính.** Hôm nay khung xem trước kéo theo bề rộng thẻ và bị cắt ở chiều cao 640 px, nên trên màn lớn hay nhỏ đều không giống hộp thư thật. Đổi thành:
+
+- Khung dựng ở bề rộng 1024 px, bằng khung đọc mail của Gmail hay Outlook trên máy tính, thân mail 600 px nằm giữa.
+- Thẻ hẹp hơn 1024 px thì khung thu nhỏ cho vừa.
+- Khung cao theo nội dung, không cuộn bên trong.
+- Khổ điện thoại là 390 px (iPhone 14 đến 16).
+- Đầu khung có Từ, Tới, Tiêu đề như hôm nay, thêm Trả lời tới khi có.
+
+**Một khung chung.** Ba chỗ đang tự dựng iframe (`CampaignParts`, `MailBodyHtml`, `MailVisualEditor`) chuyển sang dùng chung một khung `MailFrame`, để xem trước, sửa và gửi thử hiện giống nhau.
+
+
+## 7. Phản hồi xem và trả lời trên web (CG4, thêm 26/11/2026)
+
+Anh chọn cách 1 ngày 26/11/2026: Cloudflare Email Routing đưa thư phản hồi thẳng vào Worker. Các cách khác (IMAP, Gmail API) để sau nếu thiếu.
+
+- Mail gửi đi (đợt gửi, xác nhận form) mang `Reply-To: phanhoi+<mã>@hbac.io.vn`; mã chỉ ra đợt và người nhận, ký HMAC để không đoán được. Địa chỉ trả lời người dùng đặt riêng (mục 5) thì giữ địa chỉ đó, không bắt phản hồi.
+- Worker có thêm `email()` handler: đọc thư (`postal-mime`), bỏ thư không qua SPF/DKIM hoặc mã sai, lưu vào D1 (migration 0050: `mail_threads`, `mail_messages`), đính kèm vào R2 riêng tư (`inbox/<sha256>`, không khớp `MEDIA_KEY_PATTERN`), rồi chuyển tiếp bản gốc về hộp Gmail đã khai (`message.forward`).
+- Tab **Phản hồi** trong Gửi mail (`mail.campaigns`): hội thoại theo đợt và người nhận, số chưa đọc, mở ra thấy mail đã gửi và các thư phản hồi, ô trả lời. Thư đến hiện trong khung chặn script, ảnh ngoài tắt sẵn (bấm để hiện).
+- Trả lời gửi bằng tài khoản của đợt, có `In-Reply-To` và `References` để nằm cùng luồng; mỗi mail đi có `Message-ID` riêng, ghi vào `mail_recipients`.
+- Có phản hồi mới thì người tạo đợt nhận thông báo trong app. Thư và đính kèm xoá sau 90 ngày như người nhận.
+- Anh làm một lần trên Cloudflare: bật Email Routing cho `hbac.io.vn`, tạo route `phanhoi@hbac.io.vn` (bật subaddressing) trỏ vào Worker `hbac`; staging dùng `phanhoi-staging@`. Em viết hướng dẫn ở `docs/mail-replies.md`.
+- Test: mã HMAC đúng sai, thư giả SPF hỏng bị bỏ, HTML thư đến được làm sạch, trả lời có đủ header luồng, quyền xem.
+
+## Test
+
+- **api:**
+  - `deleteBill` chỉ quản trị viên dùng được; vai trò tự tạo có mang `bills.delete` cũng bị bỏ qua.
+  - Xoá khoản thì sạch các bảng con, file R2 dùng chung không bị xoá, và có dòng nhật ký.
+  - Gửi chọn tài khoản còn hạn mức; hết hạn mức giữa lượt thì chuyển tài khoản mà không gửi trùng; hạn mức đếm riêng từng tài khoản.
+  - Dòng lý do: mặc định, sửa chữ, tắt.
+  - From và Reply-To đúng tài khoản đã chọn.
+- **frontend:**
+  - Căn lề ra HTML sạch.
+  - Khung xem trước tính đúng tỉ lệ thu nhỏ.
+  - Chữ mới vẫn không có `·` hay `—`.
+- **e2e:**
+  - Quản trị viên xoá được một khoản; thành viên thường không thấy mục Xoá vĩnh viễn.
+  - Tạo đợt gửi, chọn tài khoản, tắt dòng lý do; xem trước có chữ ký.
+- **Thử tay trên staging:**
+  - Dùng tài khoản t-admin, t-member, mở rồi khoá lại như mọi lần.
+  - Tài khoản gửi thứ hai trên staging cần anh có một hộp Gmail và mật khẩu ứng dụng. Anh tự nhập trong Cài đặt → Email, em không cần biết mật khẩu.
+
+---
+
+# Plan CF: Hover và menu nổi đúng chuẩn (yêu cầu 21/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 26/11/2026)
+
+Đã làm 26/11/2026 đúng như dưới đây. Thử lại lỗi trên mã cũ: chạm vào mục của màn đang mở làm thanh bên bung 240 px và nằm đè lên trang; mã mới giữ 64 px. Thêm: `e2e/support/harness.ts` gửi lại một lần khi kết nối cũ đã bị wrangler dev đóng (ECONNRESET), đúng lỗi "other side closed" hay gặp trên CI.
+
+Yêu cầu 21/11/2026: "quét repo và tối ưu các trang UI/UX hover chưa đúng chuẩn sử dụng (các phần float nav)". Đã đọc mã trên `staging` (`8813692`), chưa sửa gì. Chuẩn đối chiếu: WCAG 2.2 mục 1.4.13 (nội dung hiện khi hover hoặc focus phải tắt được, rê vào được, không tự mất) và 2.2.1 (thời gian), mẫu Disclosure và Menu của WAI-ARIA APG, cách Tailwind v4 xử lý `hover:` (chỉ trên thiết bị có chuột).
+
+## 1. Thanh bên thu gọn (lỗi thật, `AppLayout.tsx`)
+
+Thanh bên luôn gập ở bề rộng 768 đến 1279 px, tức mọi iPad và laptop màn cảm ứng.
+
+| # | Hiện tại | Hậu quả | Sửa |
+|---|---|---|---|
+| 1a | Mở bằng `onMouseEnter` | Trên cảm ứng, một lần chạm vào biểu tượng giả lập `mouseenter`: 200 ms sau thanh bên bung 240 px đè lên trang vừa mở, và chỉ gập khi chạm chỗ khác | `onPointerEnter` / `onPointerLeave`, chỉ mở khi `pointerType === 'mouse'` (hoặc `pen`) |
+| 1b | Mở mỗi khi có focus bên trong (`onFocus`) | Bấm chuột vào một mục thì focus nằm lại trong thanh bên; quay lại tab hoặc cửa sổ là focus trở về và thanh bên tự bung, không có chuột nào | Chỉ mở khi focus là của bàn phím (`:focus-visible`) |
+| 1c | Rời chuột là gập ngay | Lỡ tay ra khỏi mép 1 px khi rê tới một mục là đóng | Trễ đóng 300 ms, quay lại trong lúc đó thì huỷ (hover intent, như Cloudflare và Material) |
+| 1d | Không có Esc | Mở bằng bàn phím thì không có cách gập (WCAG 1.4.13) | Esc gập lại, focus giữ nguyên |
+| 1e | Hiệu ứng rộng ra luôn chạy | Trái luật chuyển động | `motion-reduce:transition-none` |
+
+Giữ nguyên: thanh bên vẫn bung khi rê chuột (theo lời anh 17/10/2026), trễ mở 200 ms, bấm nút ở chân thì mở hẳn.
+
+## 2. Hover dính trên điện thoại (toàn web)
+
+Tailwind v3 vẫn sinh `hover:` cho màn cảm ứng: chạm một nút rồi nhấc tay, nút giữ màu hover (hoặc giữ phóng to ở HBAAC, trang chủ) cho tới khi chạm chỗ khác. Gặp ở thanh dưới, menu Thêm, menu điện thoại trang công khai, nút trên HBAAC.
+
+- Bật `future: { hoverOnlyWhenSupported: true }` trong `frontend/tailwind.config.ts`: `hover:` chỉ áp trong `@media (hover: hover) and (pointer: fine)`, đúng mặc định của Tailwind v4. Máy tính có chuột không đổi gì; khi bấm, `active:` vẫn chạy trên cảm ứng.
+- Đã soát chỗ chỉ hiện khi hover: chỉ có hai, ở `TaskInline.tsx`. Nút xoá liên kết đã có lối dự phòng `[@media(hover:none)]:opacity-100`; đổi cho khớp điều kiện mới (mọi máy không có chuột thật). Biểu tượng bút chì báo "sửa được" (dòng 74) chưa có lối dự phòng nên trên điện thoại không bao giờ hiện: thêm cùng lối đó.
+
+## 3. Hover trên thứ không bấm được
+
+- Thẻ "CLB làm gì?" (`public/sections/Activities.tsx`) nổi bóng khi rê chuột dù không bấm được: trái luật "Hover lift only on things you can click" ở `ui-conventions.md`. Bỏ `hover:shadow-md`.
+
+## 4. Popup và menu nổi
+
+| # | Chỗ | Hiện tại | Sửa |
+|---|---|---|---|
+| 4a | Popup thông báo tức thì (`contexts/live.tsx`) | Dừng đếm giờ khi chuột đè lên, nhưng không dừng khi focus bằng bàn phím: Tab tới nút Đóng thì nó vẫn biến mất (WCAG 2.2.1); hai nút không có vòng focus | Dừng khi focus nằm trong, chạy lại khi focus ra; thêm vòng focus chuẩn |
+| 4b | Chuông thông báo (`NotificationBell.tsx`) | Đóng khi bấm ngoài bằng `mousedown` (menu tài khoản và ⋯ dùng `pointerdown`); Esc không trả focus về nút chuông; "Xem tất cả" thiếu vòng focus | `pointerdown`; Esc đóng và trả focus về chuông; thêm vòng focus |
+| 4c | Menu điện thoại trang HBAAC (`hbaac/Chrome.tsx`) | Esc đóng nhưng không trả focus về nút menu (trang CLB đã làm) | Trả focus như `PublicHeader` |
+| 4d | Menu điện thoại trang CLB và HBAAC | Các mục và nút menu thiếu vòng focus-visible | Thêm vòng focus theo `ui-conventions.md` |
+
+Menu tài khoản và menu ⋯ đã đúng chuẩn (bấm mới mở, phím mũi tên, Esc trả focus), không đổi.
+
+## Test
+
+- e2e (Playwright, `e2e/tests/float-nav.spec.ts`, máy 1024 px): chạm (`hasTouch`) vào một biểu tượng thanh bên thì trang mở và thanh bên vẫn 64 px; rê chuột vào thì bung, ra 1 px rồi quay lại trong 300 ms thì không gập, ra hẳn thì gập; Tab vào thì bung, Esc thì gập; chuông: Esc trả focus về nút.
+- frontend (Vitest): `hoverOnlyWhenSupported` đang bật; `AppLayout.tsx` không còn `onMouseEnter`; thẻ Activities không còn `hover:` (đọc file, như các test ranh giới khác).
+- Chạy đủ `typecheck`, `lint`, `test`, e2e; thử tay trên staging ở 390, 1024 (chạm và chuột) và 1440 px.
+
+## Làm thế nào
+
+Một nhánh `fix/hover-float-nav` từ `staging`, PR vào `staging`, Actions tự deploy staging. Lên production là việc anh quyết sau khi thử.
 
 ---
 

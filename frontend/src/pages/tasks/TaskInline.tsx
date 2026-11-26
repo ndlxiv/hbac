@@ -71,7 +71,7 @@ function Editable({ label, disabled, onOpen, children, className = '' }: {
       className={`group/edit -mx-2 flex min-h-8 w-[calc(100%+1rem)] min-w-0 items-center gap-1.5 rounded-lg px-2 text-left transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 disabled:cursor-wait dark:hover:bg-navy-700/70 ${className}`}
     >
       <span className="flex min-w-0 flex-1 items-center gap-1.5">{children}</span>
-      <Pencil size={13} className="shrink-0 text-slate-500 dark:text-slate-400 opacity-0 transition-opacity group-hover/edit:opacity-100 group-focus-visible/edit:opacity-100" />
+      <Pencil size={13} className="shrink-0 text-slate-500 dark:text-slate-400 opacity-0 transition-opacity group-hover/edit:opacity-100 group-focus-visible/edit:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100" />
     </button>
   );
 }
@@ -388,7 +388,7 @@ export function LinksField({ task, editable, patch, saving }: { task: Task; edit
                   onClick={() => remove(i)}
                   disabled={saving !== null}
                   aria-label={`Xoá liên kết ${l.title || l.url}`}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg bg-white/90 p-1.5 text-slate-500 dark:text-slate-400 opacity-0 transition-opacity hover:text-rose-600 focus-visible:opacity-100 group-hover/link:opacity-100 dark:bg-navy-800/90 [@media(hover:none)]:opacity-100"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg bg-white/90 p-1.5 text-slate-500 dark:text-slate-400 opacity-0 transition-opacity hover:text-rose-600 focus-visible:opacity-100 group-hover/link:opacity-100 dark:bg-navy-800/90 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"
                 >
                   <Trash2 size={14} />
                 </button>

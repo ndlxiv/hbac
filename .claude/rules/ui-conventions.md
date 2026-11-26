@@ -143,7 +143,7 @@ dashboard (decided 17/10/2026):** the screens in three groups under small headin
 sidebar at its foot (icon only); folded it is 64 px of icons only, and it **opens over
 the page while the pointer or keyboard focus is on it, folding again when they leave** (kept
 on the user's word, 17/10/2026: the tooltip-only version replaced it for a day and was asked
-back; the page never moves, the sidebar lies over it). Never a name under the icon. It is folded below 1280px and on the task board below 1920px, full
+back; the page never moves, the sidebar lies over it). Since Plan CF (26/11/2026) only a mouse or a pen opens it (a tap fires mouseenter too), focus only from the keyboard (`:focus-visible`), it folds 300 ms after the pointer leaves and at once on Esc. Never a name under the icon. It is folded below 1280px and on the task board below 1920px, full
 otherwise (`routes/sidebar-state.ts`); a click on its toggle is kept for that width band
 and kind of page only. **Who is signed in sits top right** (`components/AccountMenu`): the
 picture opens name, email, roles, Hồ sơ của tôi, Cài đặt tài khoản and Đăng xuất, on every
@@ -190,6 +190,13 @@ viewport (1366x657, the visible area of a 1366x768 screen).
 - The sidebar has to fit 13 items (an admin's full menu) on a 1366x768 laptop;
   items tighten below 800px of height (`[@media(max-height:800px)]:py-2`) and
   again below 700px (`!py-1.5`, `space-y-0.5`; the `!` because the 800px rule is emitted later).
+
+## Hover (Plan CF, 26/11/2026)
+
+- `hover:` applies only where a real pointer hovers (`future.hoverOnlyWhenSupported` in `tailwind.config.ts`, as Tailwind v4 does): a tapped button no longer keeps its hover colour. Press feedback on a touch screen is `active:`.
+- Anything shown only on hover is also shown on keyboard focus and is always visible on a touch screen (`[@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100`).
+- Opening on hover is for a mouse or a pen only (`pointerType`), never `onMouseEnter`: a tap fires it too. Content opened by hover or focus closes on Esc and stays while the pointer is on it (WCAG 1.4.13); something that disappears by itself holds while the pointer or the keyboard is in it (WCAG 2.2.1).
+- A disclosure or popover closed with Esc gives the focus back to its button. `frontend/src/float-nav.test.ts` and `e2e/tests/float-nav.spec.ts` hold these.
 
 ## Motion (public site)
 

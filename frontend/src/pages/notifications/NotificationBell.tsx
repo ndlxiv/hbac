@@ -19,17 +19,23 @@ export function NotificationBell({ className = '' }: { className?: string }) {
   const openNotification = useOpenNotification(() => setOpen(false));
   const ref = useRef<HTMLDivElement>(null);
 
-  // Close on outside click and on Escape.
+  const button = useRef<HTMLButtonElement>(null);
+  // Close on a press outside (pointerdown, as the account and ⋯ menus) and on Escape, which gives the
+  // focus back to the bell (APG disclosure, Plan CF).
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
+    const onDown = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', onDown);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener('pointerdown', onDown);
     document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
@@ -39,6 +45,7 @@ export function NotificationBell({ className = '' }: { className?: string }) {
   return (
     <div ref={ref} className="relative">
       <button
+        ref={button}
         onClick={() => setOpen((o) => !o)}
         aria-label={unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'}
         aria-expanded={open}
@@ -81,7 +88,7 @@ export function NotificationBell({ className = '' }: { className?: string }) {
           <Link
             to={paths.notifications}
             onClick={() => setOpen(false)}
-            className="border-t border-slate-100 py-3 text-center text-xs font-bold text-brand-700 hover:bg-slate-50 dark:border-navy-700 dark:text-brand-300 dark:hover:bg-navy-700"
+            className="border-t border-slate-100 py-3 text-center text-xs font-bold text-brand-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400 dark:border-navy-700 dark:text-brand-300 dark:hover:bg-navy-700"
           >
             Xem tất cả
           </Link>

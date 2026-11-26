@@ -1,5 +1,5 @@
 import { ArrowLeft, ExternalLink, Menu, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useNow } from '../../hooks/use-now';
 import { publicPaths } from '../../routes/paths';
@@ -65,9 +65,15 @@ export function HbaacHeader() {
     return () => io.disconnect();
   }, [partsKey]);
 
+  // The phone menu is a disclosure (APG): Esc closes it and gives focus back to its button (Plan CF).
+  const toggle = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      toggle.current?.focus();
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
@@ -127,6 +133,7 @@ export function HbaacHeader() {
             <span className="font-display text-lg font-extrabold tracking-tight text-white">HBAC</span>
           </Link>
           <button
+            ref={toggle}
             type="button"
             onClick={() => setOpen((v) => !v)}
             aria-label={open ? 'Đóng menu' : 'Mở menu'}
@@ -148,7 +155,7 @@ export function HbaacHeader() {
                   href={`#${n.id}`}
                   onClick={() => setOpen(false)}
                   aria-current={active === n.id ? 'location' : undefined}
-                  className={`flex min-h-12 items-center border-b border-white/5 text-base font-semibold ${active === n.id ? 'text-hbaac-pink' : 'text-white'}`}
+                  className={`flex min-h-12 items-center border-b border-white/5 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white ${active === n.id ? 'text-hbaac-pink' : 'text-white'}`}
                 >
                   {n.label}
                 </a>
@@ -161,7 +168,7 @@ export function HbaacHeader() {
               onClick={() => setOpen(false)}
               target="_blank"
               rel="noreferrer noopener"
-              className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-full bg-hbaac-hot text-base font-bold text-white"
+              className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-full bg-hbaac-hot text-base font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               Đăng ký dự thi <ExternalLink size={16} />
             </a>
