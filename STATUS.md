@@ -1,6 +1,6 @@
 # Trạng thái dự án
 
-Cập nhật: 20/11/2026. File này nói **hiện tại đang ở đâu** và **việc gì tiếp theo**.
+Cập nhật: 26/11/2026. File này nói **hiện tại đang ở đâu** và **việc gì tiếp theo**.
 Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các quyết định nằm ở
 [docs/decisions.md](docs/decisions.md).
 
@@ -17,6 +17,8 @@ Kiến trúc và quy ước nằm ở [CLAUDE.md](CLAUDE.md); lý do của các 
 | Cron | `0 * * * *` mỗi giờ; mỗi tác vụ chạy theo giờ đặt ở Thông báo → Tự động (giờ VN). Nhắc hạn task bật 09:00; nhắc nợ và báo chờ duyệt đang tắt |
 | Secret | `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `TURNSTILE_SECRET`, đặt qua `wrangler secret`, không có trong repo |
 | Staging | https://staging.hbac.io.vn, Worker `hbac-staging`, D1 `hbac-staging` (bản sao production, có tài khoản thử `t-admin`, `t-member`, `t-other` @hbac.test, khoá sẵn, mở bằng SQL khi cần thử), R2 `hbac-media-staging`, KV riêng. Cùng code, mọi mail về `MAIL_REDIRECT_TO` (đặt 28/09/2026 là hộp thư của tài khoản #1); SMTP Gmail đã chạy thật trên staging 19 và 20/11/2026. Secret: `AUTH_SECRET`, `CONFIG_ENCRYPTION_KEY`, `MAIL_REDIRECT_TO` |
+
+**Staging 26/11/2026, chưa lên production** (anh duyệt Plan CF và CG ngày 26/11/2026): PR #30 (Plan CF, hover và menu nổi), #31 (CG1, quản trị viên xoá hẳn khoản), #32 (CG2, căn lề, xem trước đúng khổ, chữ gọn), #33 (CG3, tài khoản gửi dự phòng, hạn mức từng tài khoản, người gửi và chữ ký; migration 0049), #34 (CG4, đọc và trả lời phản hồi trên web; migration 0050). Staging đã chạy migration tới 0050; production vẫn là version `09aba890`, migration tới 0048. Kiểm: API 953 test, frontend 569, e2e 78 trên máy và CI; trên staging 6/6 nhóm (CF chạm và chuột, CG1 đến CG4) bằng tài khoản thử, đã khoá lại. Phản hồi trên web cần anh bật Email Routing theo `docs/mail-replies.md` mới chạy. Lên production là việc anh quyết: PR `staging` → `main`, Actions tự migrate 0049, 0050 rồi deploy.
 
 **Lên production 20/11/2026, lần 2** (anh duyệt "Deploy prod ngay" và quyền Trưởng ban): Plan AR, BE, U phần 1 đến 3, LIVE,
 version `159ecd22`, cùng code với staging (`2b72a292`, commit `43a00b6`), PR #24 merge vào `main` (`0ce43ca`). Migration 0047

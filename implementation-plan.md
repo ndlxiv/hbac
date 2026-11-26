@@ -1,9 +1,9 @@
 # Implementation Plans
 
-> 20/11/2026 (chiều): production và staging chạy cùng code (`43a00b6`, Plan AR, BE, U phần 1 đến 3, LIVE), migration tới 0048 ở cả hai. Mọi plan ghi "lên staging" bên dưới đều đã lên production. Plan BO đã xong hết, kể cả quyền `bills.approve` của Trưởng ban trên production.
+> 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
-- **Plan CG:** Quản trị viên xoá hẳn một khoản; Gửi mail: chữ gọn lại, hạn mức rõ, tài khoản gửi thứ hai tự chuyển khi hết hạn mức, chọn người gửi, chữ ký và dòng lý do tuỳ chỉnh, căn lề trong trình sửa, xem trước đúng khổ máy tính (yêu cầu 26/11/2026, ĐÃ DUYỆT 26/11/2026, làm sau Plan CF theo thứ tự CG1, CG2, CG3, CG4; chi tiết ở mục "Plan CG" ngay dưới)
-- **Plan CF:** Hover và menu nổi đúng chuẩn: thanh bên thu gọn không tự bung khi chạm trên iPad, hover không dính trên điện thoại, popup và menu đóng, mở đúng cách với bàn phím (yêu cầu 21/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 26/11/2026, nhánh `fix/hover-float-nav`; chi tiết ở mục "Plan CF" ngay dưới)
+- **Plan CG:** Quản trị viên xoá hẳn một khoản; Gửi mail: chữ gọn lại, hạn mức rõ, tài khoản gửi thứ hai tự chuyển khi hết hạn mức, chọn người gửi, chữ ký và dòng lý do tuỳ chỉnh, căn lề trong trình sửa, xem trước đúng khổ máy tính (yêu cầu 26/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 26/11/2026, lên staging PR #31 đến #34; chi tiết ở mục "Plan CG" ngay dưới)
+- **Plan CF:** Hover và menu nổi đúng chuẩn: thanh bên thu gọn không tự bung khi chạm trên iPad, hover không dính trên điện thoại, popup và menu đóng, mở đúng cách với bàn phím (yêu cầu 21/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 26/11/2026, lên staging PR #30; chi tiết ở mục "Plan CF" ngay dưới)
 - **Plan BU:** Luôn có ít nhất 1 quản trị viên đăng nhập được: một định nghĩa, chốt chặn trong chính lô ghi (yêu cầu 27/10/2026, ĐÃ LÀM, đưa vào 20/11/2026, migration 0046; chi tiết ở mục "Plan BU" ngay dưới)
 - **Plan CE:** UI/UX theo người dùng: biết mình nợ gì, Gửi mail và Tài liệu theo từng bước, lỗi phiên hết hạn, đo tốc độ staging (yêu cầu 19/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 20/11/2026; chi tiết ở mục "Plan CE" ngay dưới)
 - **Plan CD:** Nhãn Gen theo từng gen đã ở: vào Gen 5, ở lại Gen 6 thì mang cả 5 và 6 (yêu cầu 19/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 20/11/2026, migration 0045; chi tiết ở mục "Plan CD" ngay dưới)
