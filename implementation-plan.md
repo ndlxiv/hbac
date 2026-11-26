@@ -111,7 +111,7 @@ Chia 3 PR vào `staging`, làm lần lượt. Mỗi PR thử trên staging xong 
 | CG3 | Tài khoản gửi thứ hai, hạn mức, người gửi, chữ ký (mục 3, 4, 5) | 0049 |
 | CG4 | Phản hồi xem và trả lời trên web (mục 7) | 0050 |
 
-## 1. Quản trị viên xoá hẳn một khoản (CG1)
+## 1. Quản trị viên xoá hẳn một khoản (CG1, ĐÃ LÀM 26/11/2026, nhánh `feat/bill-delete`)
 
 Hôm nay chỉ có Huỷ khoản: khoản vẫn nằm trong danh sách với trạng thái Đã huỷ. Thêm **Xoá vĩnh viễn**:
 

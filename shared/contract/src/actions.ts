@@ -125,6 +125,7 @@ export const ACTIONS = {
   getBillDetail:        { method: 'GET',   path: '/bills/:billId',        args: ['billId'],                         auth: 'session' },
   updateBill:           { method: 'PATCH', path: '/bills/:billId',        args: ['billId', 'data'],                 auth: 'session' },
   cancelBill:           { method: 'POST',  path: '/bills/:billId/cancel', args: ['billId', 'reason'],               auth: 'session' },
+  deleteBill:           { method: 'DELETE', path: '/bills/:billId',       args: ['billId', 'confirm', 'reason'],    auth: 'bills.delete' },
 
   // --- Generations and the membership lifecycle ---
   listGenerations:      { method: 'GET',   path: '/generations',                   args: [],                                  auth: 'session' },
@@ -504,6 +505,7 @@ export interface ApiSignatures {
   getBillDetail: [[billId: number], BillDetail];
   updateBill: [[billId: number, data: UpdateBillInput], Ok];
   cancelBill: [[billId: number, reason: string], Ok];
+  deleteBill: [[billId: number, confirm: string, reason: string], Ok];
 
   getDashboardData: [[], DashboardData];
   listBillTags: [[], BillTag[]];

@@ -10,6 +10,16 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 
 
+## 2026-11-26: An administrator can delete a khoản for good (Plan CG 1)
+
+Asked for on 26/11/2026 ("Admin có quyền xoá hoàn toàn khoản thu chi"). Huỷ khoản stays the everyday way out: the
+record stays, marked cancelled. Deleting is for a khoản that should never have been there (made twice, a test). It is
+the permission `bills.delete`, administrators only (`adminOnly`, like `members.delete`), the action `deleteBill`: a
+reason and the khoản's number typed back, then one batch deletes the bill, its splits, receipts' rows, mail queue and
+history go with it (`ON DELETE CASCADE`), `rejection_history` in the same batch; a receipt's file leaves R2 once no
+other khoản holds the same bytes. The log keeps one `DELETE_BILL` line (what, how much, who fronted it, how many paid,
+why), the only trace left. Money already paid or paid back is not refused but warned about: the figures change with it.
+
 ## 2026-11-20: Every write says what it does to other people's screens (Plan LIVE)
 
 Asked on 27/10/2026 ("hoàn thiện phần webhook cho các tính năng"); the user left the way to us, and it stays the

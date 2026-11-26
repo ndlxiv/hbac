@@ -283,6 +283,10 @@ club's money (the actor's other tabs too); each screen reads again what it shows
 money is also read again when the channel comes back and when the tab is looked at after 30 s, so
 two people never see two figures because one has not pressed F5.
 
+**Huỷ khoản keeps the record; an administrator can delete one for good** (Plan CG 1, 26/11/2026, `bills.delete`
+admin-only, `domain/bill-delete.ts`): a reason and the number typed back, everything of it goes in one batch, the log
+keeps a `DELETE_BILL` line.
+
 A bill's date must be a real calendar day and its description at most 500
 characters (`sanitizeBillBasics`); a member's own bank number is digits (or
 the letters of an alias account), spaces and dashes dropped

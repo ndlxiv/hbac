@@ -20,6 +20,7 @@ import { deleteBillAttachment, getBillAttachment, listBillTags, markReimbursed, 
 import { getActivityOverview, getClubActivity, getMemberActivity, getTeamActivity } from '../domain/activity';
 import { createDoc, deleteDoc, getDoc, listDocs, updateDoc } from '../domain/docs';
 import { cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
+import { deleteBill } from '../domain/bill-delete';
 import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
 import { sendBillMailRound } from '../domain/bill-mail';
 import {
@@ -219,6 +220,7 @@ export const handlers: Record<ActionName, Handler> = {
   getBillDetail: (env, m, [billId]) => getBillDetail(env, must(m), Number(billId)),
   updateBill: (env, m, [billId, data]) => updateBill(env, must(m), Number(billId), data as never),
   cancelBill: (env, m, [billId, reason]) => cancelBill(env, must(m), Number(billId), String(reason)),
+  deleteBill: (env, m, [billId, confirm, reason]) => deleteBill(env, must(m), Number(billId), String(confirm ?? ''), String(reason ?? '')),
   triggerBillAction: (env, m, [billId, action]) => triggerBillAction(env, must(m), Number(billId), action as never),
   sendBillMail: (env, m, [billId]) => sendBillMailRound(env, must(m), Number(billId)),
 

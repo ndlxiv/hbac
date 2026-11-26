@@ -710,6 +710,23 @@ export function useCancelBill() {
   });
 }
 
+/** Deleting a khoản for good (Plan CG, administrators): its detail leaves the cache instead of being read again (a 404). */
+export function useDeleteBill() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { billId: number; confirm: string; reason: string }) => api().deleteBill(v.billId, v.confirm, v.reason),
+    onSuccess: (_r, v) => {
+      qc.removeQueries({ queryKey: qk.billDetail(v.billId), exact: true });
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: qk.myCreatedBills }),
+        qc.invalidateQueries({ queryKey: qk.myDebts }),
+        qc.invalidateQueries({ queryKey: qk.dashboard }),
+        qc.invalidateQueries({ queryKey: ['approvals'] }),
+      ]);
+    },
+  });
+}
+
 // --- Articles ---------------------------------------------------------------
 
 export function useAllPosts() {
