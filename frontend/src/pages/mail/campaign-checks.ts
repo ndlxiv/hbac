@@ -5,7 +5,7 @@ import { MAIL_CLIP_BYTES, type MailFormat } from '@hbac/contract';
  * the button, advice does not.
  */
 export interface CampaignCheck {
-  key: 'mail' | 'subject' | 'body' | 'recipients' | 'variables' | 'blanks' | 'test' | 'budget' | 'size' | 'style' | 'images';
+  key: 'mail' | 'subject' | 'body' | 'recipients' | 'variables' | 'blanks' | 'test' | 'budget' | 'size' | 'style' | 'images' | 'reason';
   ok: boolean;
   /** A blocking check that fails keeps the send button off. */
   blocking: boolean;
@@ -21,6 +21,10 @@ export interface CheckInput {
   missing: string[];
   tested: boolean;
   budgetLeft: number;
+  /** When an account has room again, ISO, once the day's budget is short (Plan CG 4). */
+  freeAt?: string | null;
+  /** The line saying why the reader gets it is turned off (Plan CG 5). */
+  reasonOff?: boolean;
   /** How the body is written (Plan AY); absent, Markdown. */
   format?: MailFormat;
   /** Why no mail can go now (Plan CA); the server refuses too. */
@@ -70,12 +74,16 @@ export function campaignChecks(i: CheckInput): CampaignCheck[] {
   }
   if (i.format === 'html') checks.push(...htmlAdvice(i.body));
   checks.push({ key: 'test', ok: i.tested, blocking: false, label: i.tested ? 'Đã gửi thử bản này' : 'Nên gửi thử cho mình trước' });
-  if (i.total > i.budgetLeft) {
+  if (i.reasonOff) checks.push({ key: 'reason', ok: false, blocking: false, label: 'Đã tắt dòng cho biết vì sao người nhận nhận mail: mail dễ bị coi là thư rác hơn' });
+  if (i.total > 0 && i.total <= i.budgetLeft) {
+    checks.push({ key: 'budget', ok: true, blocking: false, label: `Đợt này ${i.total} người, hôm nay còn ${i.budgetLeft} lượt: gửi xong trong hôm nay` });
+  } else if (i.total > i.budgetLeft) {
+    const at = i.freeAt ? new Date(i.freeAt).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
     checks.push({
       key: 'budget',
       ok: false,
       blocking: false,
-      label: `Hạn mức 24 giờ còn ${i.budgetLeft} mail: ${i.total - i.budgetLeft} người sau tự gửi khi có hạn mức`,
+      label: `Đợt này ${i.total} người, hôm nay còn ${i.budgetLeft} lượt: ${i.total - i.budgetLeft} người còn lại gửi tiếp ${at ? `từ khoảng ${at}` : 'khi có lượt'}`,
     });
   }
   return checks;

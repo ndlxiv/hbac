@@ -111,6 +111,8 @@ export class SmtpProvider implements MailProvider {
       subject: message.subject,
       html: message.html,
       ...(message.text ? { text: message.text } : {}),
+      ...(message.replyTo ? { reply: message.replyTo } : {}),
+      ...(message.headers ? { headers: message.headers } : {}),
     };
     const reused = this.mailer !== null && this.used > 0;
     try {

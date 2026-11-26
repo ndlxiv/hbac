@@ -28,16 +28,71 @@ export interface CampaignSummary {
 }
 
 /** The rolling day's sending budget (MAIL_DAILY_BUDGET), shared by every mail the system sends from the queue. */
+/** The two sending accounts (Plan CG 3): 1 the main one, 2 the one the queue moves to when the first is out. */
+export type MailAccountNo = 1 | 2;
+
+/** One sending account's day (Plan CG 4): who it sends as, what it sent in 24 hours, and when it has room again. */
+export interface MailAccountBudget {
+  account: MailAccountNo;
+  /** "HBAC <club@x.vn>"; '' when the account is not set. */
+  sender: string;
+  address: string;
+  sent24h: number;
+  budget: number;
+  left: number;
+  /** ISO: when the oldest mail counted leaves the 24 hours, while the account has no room left; null otherwise. */
+  freeAt: string | null;
+  /** Held an hour after its provider answered with a limit. */
+  paused: boolean;
+}
+
 export interface MailBudget {
   sent24h: number;
   budget: number;
   left: number;
+  /** Each account set up, the main one first (Plan CG 4). Absent on the queue's own reads. */
+  accounts?: MailAccountBudget[];
   /** Why no mail can go now (no sending account), for the mail screen; null when it can. Absent on the queue's own reads. */
   problem?: string | null;
 }
 
+/**
+ * Who a mail is from and how it ends (Plan CG 5), on a campaign and on a template: the account (null: the first
+ * with room), the name shown, a Reply-To, a signature, and the line saying why the reader gets it (on unless turned
+ * off, its words the default unless written).
+ */
+export interface MailSender {
+  account: MailAccountNo | null;
+  fromName: string;
+  replyTo: string;
+  signature: string;
+  reasonEnabled: boolean;
+  reasonLine: string;
+}
+
+export const MAIL_SENDER_LIMITS = { fromName: 80, replyTo: 254, signature: 600, reasonLine: 300 } as const;
+export const DEFAULT_MAIL_SENDER: MailSender = { account: null, fromName: '', replyTo: '', signature: '', reasonEnabled: true, reasonLine: '' };
+
+/** A sender as stored and used: an account that is one, a Reply-To that is an address, text cut to its limits. */
+export function sanitizeMailSender(raw: unknown): MailSender {
+  const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const account = d.account === 1 || d.account === 2 ? d.account : null;
+  const line = (v: unknown, max: number) => String(v ?? '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  const replyTo = line(d.replyTo, MAIL_SENDER_LIMITS.replyTo);
+  return {
+    account,
+    fromName: line(d.fromName, MAIL_SENDER_LIMITS.fromName).replace(/[<>"]/g, ''),
+    replyTo: /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(replyTo) ? replyTo : '',
+    signature: String(d.signature ?? '').replace(/\r\n?/g, '\n').trim().slice(0, MAIL_SENDER_LIMITS.signature),
+    reasonEnabled: d.reasonEnabled !== false,
+    reasonLine: line(d.reasonLine, MAIL_SENDER_LIMITS.reasonLine),
+  };
+}
+
 export interface CampaignDetail extends CampaignSummary {
   body: string;
+  /** Who it is from and how it ends (Plan CG 5). */
+  sender: MailSender;
   /** How the body is written (Plan AY). */
   format: MailFormat;
   style: MailStyle;
@@ -65,6 +120,8 @@ export interface CampaignRecipient {
   status: RecipientStatus;
   error?: string;
   sentAt?: string;
+  /** The account it went out from (Plan CG 4); absent before Plan CG or not sent yet. */
+  account?: MailAccountNo;
 }
 
 export interface CampaignRecipientsPage {
@@ -129,6 +186,8 @@ export interface CampaignInput {
   style?: MailStyle;
   /** The template it starts from (Plan AZ): on creation, and on a save from the Mẫu step that starts it again from another (Plan CE C); a save without it keeps the one it had. */
   templateId?: number | null;
+  /** Who it is from and how it ends (Plan CG 5); absent keeps what is stored (the defaults on creation). */
+  sender?: MailSender;
 }
 
 /**
@@ -168,6 +227,8 @@ export interface MailTemplate {
   body: string;
   format: MailFormat;
   style: MailStyle;
+  /** Who a campaign started from it is from and how it ends (Plan CG 5). */
+  sender: MailSender;
   /** ISO instant. */
   updatedAt: string;
 }
@@ -241,6 +302,8 @@ export interface RecipientsResult {
 export interface MailPreview {
   /** Who it is from, as the reader will see it ("HBAC <club@x.vn>"); '' when no account is set. */
   from: string;
+  /** Where a reply goes when it is not the sender (Plan CG 5); absent when it is. */
+  replyTo?: string;
   to: string;
   subject: string;
   html: string;

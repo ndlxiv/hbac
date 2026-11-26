@@ -202,7 +202,6 @@ export const HtmlBodyEditor = forwardRef<BodyEditorHandle, {
             {(bytes / 1000).toFixed(1)} KB{bytes > MAIL_CLIP_BYTES ? ': Gmail sẽ cắt bớt' : ''}
           </span>
         )}
-        <span>Cuối mail luôn có một dòng nhỏ: vì sao người nhận nhận được mail.</span>
       </div>
       {removed.length > 0 && (
         <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" data-testid="html-removed">

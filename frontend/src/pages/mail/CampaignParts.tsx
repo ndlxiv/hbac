@@ -96,6 +96,7 @@ export function Preview({ id, recipientId, onPick }: { id: number; recipientId: 
         <div className={`overflow-hidden rounded-2xl border border-slate-100 bg-white transition-opacity dark:border-navy-700 dark:bg-navy-800 ${isFetching ? 'opacity-70' : ''}`}>
           <div className="border-b border-slate-100 px-4 py-3 text-sm dark:border-navy-700">
             {data.from && <p className="min-w-0 break-all"><span className="text-slate-500 dark:text-slate-400">Từ:</span> {data.from}</p>}
+            {data.replyTo && <p className="min-w-0 break-all"><span className="text-slate-500 dark:text-slate-400">Trả lời tới:</span> {data.replyTo}</p>}
             <p className="min-w-0 break-all"><span className="text-slate-500 dark:text-slate-400">Tới:</span> {data.to || '(chưa có người nhận)'}</p>
             <p className="min-w-0"><span className="text-slate-500 dark:text-slate-400">Tiêu đề:</span> <strong>{data.subject}</strong></p>
           </div>

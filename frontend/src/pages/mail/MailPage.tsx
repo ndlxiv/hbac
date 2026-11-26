@@ -20,6 +20,7 @@ import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useCampaignAction, useCampaigns, useCreateCampaign, useMailBudget, useMailForms, useMailTemplates } from '../../services/mail-queries';
+import { AccountBudgets } from './SenderCard';
 import { Spinner } from '../../components/ui/Spinner';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { PageBar } from '../../components/ui/PageBar';
@@ -58,7 +59,7 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
       // Every campaign starts from a template (Plan AZ): one of the club's, remembered so changes can
       // be saved back to it, or the club's own frame. A Markdown template is written out in HTML on save.
       const { id } = await create.mutateAsync(p.templateId !== null
-        ? { name: name.trim() || p.name, subject: p.subject, body: p.body, style: p.style, format: p.format, templateId: p.templateId }
+        ? { name: name.trim() || p.name, subject: p.subject, body: p.body, style: p.style, format: p.format, templateId: p.templateId, ...(p.sender ? { sender: p.sender } : {}) }
         : { name: name.trim() || 'Đợt gửi mới', subject: '', body: p.body, format: 'html' });
       // This dialog was the Mẫu step: on to Người nhận (Plan CE C).
       navigate(`/mail/${id}?step=2`);
@@ -276,10 +277,15 @@ export function MailPage() {
           )}
           {/* The day's budget, shared by every mail the queue sends (as drawn, Plan BF). */}
           {/* On a phone only once it matters (Plan BY): it pushed the list three rows down every day. */}
-          {budget.data && (
+          {/* Each account's day (Plan CG 4), counting a khoản's mail and sign-in codes too. */}
+          {budget.data?.accounts && budget.data.accounts.length > 0 ? (
+            <div className={budget.data.sent24h >= budget.data.budget * 0.8 ? '' : 'hidden sm:block'}>
+              <AccountBudgets accounts={budget.data.accounts} />
+            </div>
+          ) : budget.data && (
             <p className={`${budget.data.sent24h >= budget.data.budget * 0.8 ? 'flex' : 'hidden sm:flex'} items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200`}>
               <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
-              <span>Trong 24 giờ qua đã gửi {budget.data.sent24h} trên {budget.data.budget} mail, tính cả mail khoản và mã đăng nhập. Đợt gửi vượt hạn mức tự tạm dừng và gửi tiếp khi có chỗ.</span>
+              <span>Hôm nay đã gửi {budget.data.sent24h}/{budget.data.budget} mail.</span>
             </p>
           )}
           <div className={`${ui.card} !p-0 overflow-clip`}>
