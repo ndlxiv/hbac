@@ -1,4 +1,4 @@
-import { SITE_CONTENT, type SiteContent } from '@hbac/contract';
+import { SITE_RECRUITMENT, HBAAC_KEY_VISUAL } from '@hbac/contract';
 import { LogIn, Menu, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -7,6 +7,9 @@ import { useAuth } from '../../contexts/auth';
 import { loaders, prefetchMemberArea } from '../../routes/lazy-pages';
 import { homeAnchors, paths, publicPaths } from '../../routes/paths';
 import { warmHbaac } from '../hbaac-warm';
+
+/** The words this part shows (Plan CJ: fixed in the code, only these on the home page's first load). */
+const PAGE_WORDS = { recruitment: SITE_RECRUITMENT, competition: { keyVisual: HBAAC_KEY_VISUAL } };
 
 /**
  * A menu entry. "Tin tức" and "Tuyển thành viên" open their own pages; the
@@ -41,7 +44,7 @@ export function PublicHeader() {
   }, [token]);
   // Start the download on hover so the click lands on a loaded screen.
   const warmLogin = () => void (token ? loaders.AppLayout() : loaders.LoginScreen()).catch(() => undefined);
-  const content: SiteContent | null = SITE_CONTENT;
+  const content = PAGE_WORDS;
 
   // The recruitment link only exists while its section does.
   const anchors = homeAnchors.filter((a) => a.id !== 'join' || Boolean(content?.recruitment.enabled));

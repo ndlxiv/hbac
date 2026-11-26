@@ -1,4 +1,4 @@
-import { registrationState, vnDayMonth, type SiteContent, SITE_CONTENT } from '@hbac/contract';
+import { registrationState, vnDayMonth, SITE_RECRUITMENT } from '@hbac/contract';
 import { ArrowRight, ChevronDown, Megaphone } from 'lucide-react';
 import { Suspense } from 'react';
 import { Link } from 'react-router-dom';
@@ -7,11 +7,14 @@ import { useNow } from '../../hooks/use-now';
 import { lazyOptional } from '../../lib/lazy-optional';
 import { SocialButtons } from '../components/SocialLinks';
 
+/** The words this part shows (Plan CJ: fixed in the code, only these on the home page's first load). */
+const PAGE_WORDS = { recruitment: SITE_RECRUITMENT };
+
 // The school of dolphins (Plan AP) comes with its own small chunk, after the page.
 const DolphinSchool = lazyOptional(() => import('../dolphins/DolphinSchool'));
 
 export function Hero() {
-  const content: SiteContent | null = SITE_CONTENT;
+  const content = PAGE_WORDS;
   const now = useNow();
   const r = content?.recruitment;
   // While a round is open (or about to open), a strip above the badge leads to /join.

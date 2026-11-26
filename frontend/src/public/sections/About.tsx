@@ -1,7 +1,10 @@
-import { SITE_CONTENT, type SiteContent } from '@hbac/contract';
+import { SITE_ABOUT } from '@hbac/contract';
 import { BarChart3, GraduationCap, Users2 } from 'lucide-react';
 import { Skeleton } from '../components/Skeleton';
 import { CountUp } from '../components/motion';
+
+/** The words this part shows (Plan CJ: fixed in the code, only these on the home page's first load). */
+const PAGE_WORDS = { about: SITE_ABOUT };
 
 /**
  * The figures are typed in by an editor (Nội dung trang), never counted from
@@ -12,7 +15,7 @@ import { CountUp } from '../components/motion';
 const STAT_ICONS = [Users2, GraduationCap, BarChart3];
 
 export function About() {
-  const content: SiteContent | null = SITE_CONTENT;
+  const content = PAGE_WORDS;
   return (
     <section id="about" className="mx-auto w-full max-w-[1328px] scroll-mt-20 px-4 py-16 md:px-6 md:py-24">
       <div className="grid gap-10 md:grid-cols-2 md:items-center">
