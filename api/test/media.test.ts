@@ -155,7 +155,7 @@ describe('articles keep their pictures (Plan AM)', async () => {
     const use = src.slice(src.indexOf('export async function imageInUse('));
     expect(use).toContain('FROM posts');
     expect(use).toContain('FROM post_drafts');
-    // Plan AN: a picture the HBAAC page shows keeps its file too.
-    expect(use).toContain('FROM site_content');
+    // Plan AN, fixed in the code since Plan CJ: a picture the public pages show keeps its file too.
+    expect(use).toContain('if (siteContentUses(key)) return true;');
   });
 });

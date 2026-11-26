@@ -1,3 +1,4 @@
+import { SITE_CONTENT, type SiteContent } from '@hbac/contract';
 import { LogIn, Menu, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -5,7 +6,6 @@ import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { useAuth } from '../../contexts/auth';
 import { loaders, prefetchMemberArea } from '../../routes/lazy-pages';
 import { homeAnchors, paths, publicPaths } from '../../routes/paths';
-import { usePublicSiteContent } from '../../services/public-queries';
 import { warmHbaac } from '../hbaac-warm';
 
 /**
@@ -41,7 +41,7 @@ export function PublicHeader() {
   }, [token]);
   // Start the download on hover so the click lands on a loaded screen.
   const warmLogin = () => void (token ? loaders.AppLayout() : loaders.LoginScreen()).catch(() => undefined);
-  const { content } = usePublicSiteContent();
+  const content: SiteContent | null = SITE_CONTENT;
 
   // The recruitment link only exists while its section does.
   const anchors = homeAnchors.filter((a) => a.id !== 'join' || Boolean(content?.recruitment.enabled));

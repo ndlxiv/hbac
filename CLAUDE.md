@@ -359,8 +359,8 @@ OTP codes and login throttling live in KV, which has native TTL.
 viên, for one member or a selection, after a confirmation. The mail's button
 opens `/login?reset=<link>`: new password twice, then signed in. A link lives
 **15 minutes**, works once, is voided by a newer link or any password change
-(`token_version`), and KV stores only its SHA-256. It is the seventh public
-action (`resetPasswordWithLink`, `domain/password-reset.ts`). The self-service
+(`token_version`), and KV stores only its SHA-256. It is the fourth auth public
+action of six (`resetPasswordWithLink`, `domain/password-reset.ts`). The self-service
 "Quên mật khẩu?" still sends a 6-digit code.
 
 **Bot check (Cloudflare Turnstile)** on login, request-code and set-password:
@@ -1120,8 +1120,8 @@ look (`hbaac` colours in Tailwind; dark in both themes on purpose), Michroma for
 English words only (it has no Vietnamese letters) and Great Vibes, both loaded with
 this page's code. Code in `frontend/src/public/hbaac/`.
 
-- Everything is `site_content.competition`, edited in Cài đặt → Nội dung trang →
-  HBAAC: intro, key visual, register poster, recap poster, reach figures, pictures,
+- Everything is `SITE_CONTENT.competition`, fixed in `shared/contract/src/site-content-data.ts` since Plan CJ
+  (27/11/2026; edited on the web before, in Cài đặt → Nội dung trang): intro, key visual, register poster, recap poster, reach figures, pictures,
   organisers, expert patrons, sponsor tiers, judges, training, finalists, moments,
   contact. Every part is optional and hides when empty; pictures are library keys
   (`img/…`, `MEDIA_KEY_PATTERN`), never URLs. The contact address is `mailbox`,
@@ -1140,10 +1140,8 @@ this page's code. Code in `frontend/src/public/hbaac/`.
   pressed, with one press (01/10/2026): the player loads, without playing, once the recap is
   about a screen away, and the poster then lets presses through to it, since browsers start
   a video with sound only for a press in the player itself (`hbaac/Recap.tsx`).
-- A picture the page shows keeps its file (`imageInUse` counts `site_content`);
-  `site.manage` picks and uploads through `listSiteMedia` / `uploadSiteImage`.
-- `tools/seed-hbaac-2026.mjs local|staging` puts the 2026 pictures (from the
-  ignored `assets/_web`) and copy on the page; production needs `--yes-production`.
+- A picture the page shows keeps its file (`imageInUse` asks `siteContentUses`). New pictures are uploaded to the
+  library as an article's are, and their keys written in `SITE_CONTENT`.
 
 **The club pages beside it (Plan AO, 30/09/2026).** The club's header, home page, news
 list and footer share the HBAAC page's 1280 px frame and header sizes (76 px from `md`,

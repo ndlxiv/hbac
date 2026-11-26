@@ -43,8 +43,6 @@ import { createRole, deleteRole, listRoles, setMemberRoles, updateRole } from '.
 import { deleteMedia, listMedia, uploadImage } from '../domain/media';
 import { createBank, deleteBank, listBanksAdmin, updateBank } from '../domain/banks';
 import { getHandoverContext, getMemberProfile, listAllGenerations, previewHandover, setMemberStatus, startNewGeneration, updateGeneration } from '../domain/generations';
-import { getSiteContent } from '../domain/site-content';
-import { getSiteContentForEdit, updateSiteContent } from '../domain/site-content-admin';
 import {
   deleteAnnouncement, emailAnnouncement, getAnnouncementReceipts, listAnnouncements, listMyNotifications, markNotificationsRead,
   sendAnnouncement,
@@ -73,18 +71,13 @@ export const handlers: Record<ActionName, Handler> = {
   // --- Public site: articles. No member is resolved for these. ---
   listPublishedPosts: (env, _m, [filter]) => listPublishedPosts(env, (filter ?? {}) as never),
   getPublishedPost: (env, _m, [slug]) => getPublishedPost(env, String(slug)),
-  getSiteContent: (env) => getSiteContent(env),
 
   // --- Site copy (editing) ---
-  getSiteContentForEdit: (env) => getSiteContentForEdit(env),
-  updateSiteContent: (env, m, [section, data]) => updateSiteContent(env, must(m), section, data),
 
   // --- Media ---
   uploadImage: (env, m, [data]) => uploadImage(env, must(m), data),
   listMedia: (env) => listMedia(env),
   deleteMedia: (env, m, [id]) => deleteMedia(env, must(m), Number(id)),
-  listSiteMedia: (env) => listMedia(env),
-  uploadSiteImage: (env, m, [data]) => uploadImage(env, must(m), data),
 
   // --- Articles (CMS) ---
   listAllPosts: (env) => listAllPosts(env),

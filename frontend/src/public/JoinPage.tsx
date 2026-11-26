@@ -1,4 +1,4 @@
-import { registrationState, timelineState, vnDayMonth } from '@hbac/contract';
+import { registrationState, timelineState, vnDayMonth, type SiteContent, SITE_CONTENT } from '@hbac/contract';
 import {
   CalendarCheck, CheckCircle2, FolderKanban, Home, GraduationCap, Handshake, HelpCircle, Lightbulb, Rocket, Route, Sparkles, Trophy, UserSearch, Users,
 } from 'lucide-react';
@@ -6,7 +6,6 @@ import { Link } from 'react-router-dom';
 import { SITE_TITLE, useDocumentTitle } from '../hooks/use-document-title';
 import { publicPaths } from '../routes/paths';
 import { useNow } from '../hooks/use-now';
-import { usePublicSiteContent } from '../services/public-queries';
 import { BackHome } from './components/BackHome';
 import { ClosingCta, EventHero, EventSection, FaqList, Journey } from './components/event';
 import { Skeleton } from './components/Skeleton';
@@ -30,7 +29,7 @@ const BENEFIT_ICONS = [GraduationCap, FolderKanban, Trophy, Handshake, Lightbulb
 type Tone = 'white' | 'grey';
 
 export function JoinPage() {
-  const { content } = usePublicSiteContent();
+  const content: SiteContent | null = SITE_CONTENT;
   useDocumentTitle(content && !content.recruitment.enabled ? `Đợt tuyển thành viên đã đóng | ${SITE_TITLE}` : `Tuyển thành viên | ${SITE_TITLE}`);
   const now = useNow();
 

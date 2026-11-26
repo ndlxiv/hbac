@@ -129,40 +129,27 @@ describe('seo.ts: canonical address, structured data, noindex', () => {
   });
 });
 
-describe('/join follows the recruitment switch (decided 17/10/2026)', () => {
-  /** A D1 stand-in that answers site_content with the recruitment section, posts with nothing. */
-  async function envWithRound(enabled: boolean): Promise<Env> {
-    const { DEFAULT_SITE_CONTENT } = await import('@hbac/contract');
-    const recruitment = { ...DEFAULT_SITE_CONTENT.recruitment, enabled };
-    const rowsFor = (sql: string) => (/site_content/.test(sql) ? [{ section: 'recruitment', data: JSON.stringify(recruitment) }] : []);
-    return {
-      DB: {
-        prepare: (sql: string) => {
-          const stmt = { bind: () => stmt, all: async () => ({ results: rowsFor(sql) }), first: async () => rowsFor(sql)[0] ?? null };
-          return stmt;
-        },
-      },
-      PUBLIC_ORIGIN: 'https://hbac.io.vn',
-    } as unknown as Env;
-  }
+describe('/join follows the recruitment switch (decided 17/10/2026; fixed in the code since Plan CJ)', () => {
+  /** A D1 stand-in with no posts: the switch is the pages' fixed words, read from the contract. */
+  const env = {
+    DB: { prepare: () => { const stmt = { bind: () => stmt, all: async () => ({ results: [] }), first: async () => null }; return stmt; } },
+    PUBLIC_ORIGIN: 'https://hbac.io.vn',
+  } as unknown as Env;
 
-  it('closed: an old link says the round is closed and stays out of the index and the sitemap', async () => {
-    const env = await envWithRound(false);
+  it('indexes and lists /join only while a round is open, as SITE_CONTENT says', async () => {
+    const { SITE_CONTENT } = await import('@hbac/contract');
     const res = await renderShellWithMeta(env, new Request('https://hbac.io.vn/join'), shell());
-    expect(res.status).toBe(200);
-    expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
-    expect(await res.text()).toContain('<title>Đợt tuyển thành viên đã đóng | ');
+    const html = await res.text();
     const xml = await (await sitemapXml(env, new URL('https://hbac.io.vn/sitemap.xml'))).text();
-    expect(xml).not.toContain('/join');
     expect(xml).toContain('<loc>https://hbac.io.vn/hbaac</loc>');
-  });
-
-  it('open: the page is the recruitment page, indexed and listed', async () => {
-    const env = await envWithRound(true);
-    const res = await renderShellWithMeta(env, new Request('https://hbac.io.vn/join'), shell());
-    expect(res.headers.get('X-Robots-Tag')).toBeNull();
-    expect(await res.text()).toContain('<title>Tuyển thành viên | ');
-    const xml = await (await sitemapXml(env, new URL('https://hbac.io.vn/sitemap.xml'))).text();
-    expect(xml).toContain('<loc>https://hbac.io.vn/join</loc>');
+    if (SITE_CONTENT.recruitment.enabled) {
+      expect(res.headers.get('X-Robots-Tag')).toBeNull();
+      expect(html).toContain('<title>Tuyển thành viên | ');
+      expect(xml).toContain('<loc>https://hbac.io.vn/join</loc>');
+    } else {
+      expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
+      expect(html).toContain('<title>Đợt tuyển thành viên đã đóng | ');
+      expect(xml).not.toContain('/join');
+    }
   });
 });

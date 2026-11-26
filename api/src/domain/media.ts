@@ -1,4 +1,4 @@
-import { mediaUrl, type MediaItem, type Me, type Ok, vnIso } from '@hbac/contract';
+import { mediaUrl, type MediaItem, type Me, type Ok, vnIso, SITE_CONTENT, siteContentUses } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
@@ -38,19 +38,18 @@ const SITE_PAGE_NAMES: Record<string, string> = {
 async function usage(env: Env, keys: string[]): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>(keys.map((k) => [k, []]));
   if (keys.length === 0) return out;
-  const [posts, pages] = await env.DB.batch([
-    env.DB.prepare('SELECT title, cover_url, body FROM posts'),
-    env.DB.prepare('SELECT section, data FROM site_content'),
-  ]);
-  for (const p of (posts?.results ?? []) as Array<{ title: string; cover_url: string | null; body: string }>) {
+  const { results: posts } = await env.DB.prepare('SELECT title, cover_url, body FROM posts').all<{ title: string; cover_url: string | null; body: string }>();
+  for (const p of posts) {
     for (const k of keys) {
       if ((p.cover_url ?? '').includes(k) || p.body.includes(k)) out.get(k)!.push(p.title);
     }
   }
-  for (const s of (pages?.results ?? []) as Array<{ section: string; data: string }>) {
+  // The public pages' fixed words (Plan CJ).
+  for (const [section, data] of Object.entries(SITE_CONTENT)) {
+    const text = JSON.stringify(data);
     for (const k of keys) {
-      const name = SITE_PAGE_NAMES[s.section] ?? 'Trang công khai';
-      if (s.data.includes(k) && !out.get(k)!.includes(name)) out.get(k)!.push(name);
+      const name = SITE_PAGE_NAMES[section] ?? 'Trang công khai';
+      if (text.includes(k) && !out.get(k)!.includes(name)) out.get(k)!.push(name);
     }
   }
   return out;
@@ -113,14 +112,14 @@ export async function uploadImage(env: Env, me: Me, data: unknown): Promise<Medi
 
 /**
  * Whether any article (published, draft or scheduled), anyone's unsaved draft
- * or the public site's copy (the HBAAC page's pictures, Plan AN) still shows
+ * or the public pages (their fixed words, Plan CJ; the HBAAC page's pictures) still shows
  * this picture. One query, no article read into the Worker.
  */
 export async function imageInUse(env: Env, key: string): Promise<boolean> {
+  if (siteContentUses(key)) return true;
   const hit = await env.DB.prepare(
     `SELECT 1 FROM posts WHERE instr(body, ?1) > 0 OR instr(COALESCE(cover_url, ''), ?1) > 0
-     UNION ALL SELECT 1 FROM post_drafts WHERE instr(data, ?1) > 0
-     UNION ALL SELECT 1 FROM site_content WHERE instr(data, ?1) > 0 LIMIT 1`,
+     UNION ALL SELECT 1 FROM post_drafts WHERE instr(data, ?1) > 0 LIMIT 1`,
   )
     .bind(key)
     .first();

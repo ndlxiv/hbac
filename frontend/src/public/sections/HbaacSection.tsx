@@ -1,8 +1,8 @@
+import { SITE_CONTENT, type SiteContent } from '@hbac/contract';
 import { ArrowRight, ExternalLink, Trophy } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useNow } from '../../hooks/use-now';
 import { publicPaths } from '../../routes/paths';
-import { usePublicSiteContent } from '../../services/public-queries';
 import { CountUp } from '../components/motion';
 import { warmHbaac } from '../hbaac-warm';
 import { Pic } from '../hbaac/ui';
@@ -15,7 +15,7 @@ import { hbaacTeaser } from './hbaac-teaser';
  * HBAAC page's copy, and the picture is the group photo of the final.
  */
 export default function HbaacSection() {
-  const { content } = usePublicSiteContent();
+  const content: SiteContent | null = SITE_CONTENT;
   const now = useNow();
   if (!content) return null;
   const c = content.competition;

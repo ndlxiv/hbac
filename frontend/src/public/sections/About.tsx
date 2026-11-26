@@ -1,5 +1,5 @@
+import { SITE_CONTENT, type SiteContent } from '@hbac/contract';
 import { BarChart3, GraduationCap, Users2 } from 'lucide-react';
-import { usePublicSiteContent } from '../../services/public-queries';
 import { Skeleton } from '../components/Skeleton';
 import { CountUp } from '../components/motion';
 
@@ -12,7 +12,7 @@ import { CountUp } from '../components/motion';
 const STAT_ICONS = [Users2, GraduationCap, BarChart3];
 
 export function About() {
-  const { content } = usePublicSiteContent();
+  const content: SiteContent | null = SITE_CONTENT;
   return (
     <section id="about" className="mx-auto w-full max-w-[1328px] scroll-mt-20 px-4 py-16 md:px-6 md:py-24">
       <div className="grid gap-10 md:grid-cols-2 md:items-center">

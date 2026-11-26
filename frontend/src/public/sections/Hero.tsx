@@ -1,18 +1,17 @@
-import { registrationState, vnDayMonth } from '@hbac/contract';
+import { registrationState, vnDayMonth, type SiteContent, SITE_CONTENT } from '@hbac/contract';
 import { ArrowRight, ChevronDown, Megaphone } from 'lucide-react';
 import { Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { publicPaths } from '../../routes/paths';
 import { useNow } from '../../hooks/use-now';
 import { lazyOptional } from '../../lib/lazy-optional';
-import { usePublicSiteContent } from '../../services/public-queries';
 import { SocialButtons } from '../components/SocialLinks';
 
 // The school of dolphins (Plan AP) comes with its own small chunk, after the page.
 const DolphinSchool = lazyOptional(() => import('../dolphins/DolphinSchool'));
 
 export function Hero() {
-  const { content } = usePublicSiteContent();
+  const content: SiteContent | null = SITE_CONTENT;
   const now = useNow();
   const r = content?.recruitment;
   // While a round is open (or about to open), a strip above the badge leads to /join.

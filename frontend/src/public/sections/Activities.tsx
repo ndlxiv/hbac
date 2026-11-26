@@ -1,13 +1,12 @@
-import type { ActivityIcon } from '@hbac/contract';
+import { type ActivityIcon, type SiteContent, SITE_CONTENT } from '@hbac/contract';
 import {
   BarChart3, BookOpen, Braces, CalendarDays, Handshake, Lightbulb, Presentation, Rocket, Trophy, Users,
   type LucideIcon,
 } from 'lucide-react';
-import { usePublicSiteContent } from '../../services/public-queries';
 import { Skeleton } from '../components/Skeleton';
 import { revealDelay } from '../components/motion';
 
-/** Every icon an editor may pick, by the key stored in site_content. */
+/** Every icon the activities name, by key (their words are fixed in SITE_CONTENT, Plan CJ). */
 export const ACTIVITY_ICON_COMPONENTS: Record<ActivityIcon, LucideIcon> = {
   presentation: Presentation,
   trophy: Trophy,
@@ -22,7 +21,7 @@ export const ACTIVITY_ICON_COMPONENTS: Record<ActivityIcon, LucideIcon> = {
 };
 
 export function Activities() {
-  const { content } = usePublicSiteContent();
+  const content: SiteContent | null = SITE_CONTENT;
   return (
     <section id="activities" className="scroll-mt-20 bg-slate-50 py-16 md:py-24 dark:bg-navy-950">
       <div className="mx-auto w-full max-w-[1328px] px-4 md:px-6">

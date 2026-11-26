@@ -1,7 +1,7 @@
+import { SITE_CONTENT, type SiteContent } from '@hbac/contract';
 import { Mail, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { publicPaths } from '../../routes/paths';
-import { usePublicSiteContent } from '../../services/public-queries';
 import { CLUB_EMAIL, SocialButtons } from './SocialLinks';
 
 export const CLUB = {
@@ -25,7 +25,7 @@ const HEADING = 'mb-4 text-xs font-bold uppercase tracking-[0.2em] text-slate-50
 const LINK = 'hover:text-brand-700 dark:hover:text-brand-400';
 
 export function PublicFooter() {
-  const { content } = usePublicSiteContent();
+  const content: SiteContent | null = SITE_CONTENT;
   // Recruitment is listed only while a round is announced, as in the header.
   const links = content?.recruitment.enabled ? [...LINKS, { to: publicPaths.join, label: 'Tuyển thành viên' }] : LINKS;
   return (

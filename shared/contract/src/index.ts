@@ -9,6 +9,7 @@ export * from './teams.js';
 export * from './media.js';
 export * from './avatar.js';
 export * from './site-content.js';
+export * from './site-content-data.js';
 export * from './legacy-paths.js';
 export * from './generations.js';
 export * from './video.js';

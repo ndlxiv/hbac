@@ -1,3 +1,4 @@
+import { SITE_CONTENT, type SiteContent } from '@hbac/contract';
 import '@fontsource/michroma/latin-400.css';
 import '@fontsource/great-vibes/latin-400.css';
 import '@fontsource/great-vibes/vietnamese-400.css';
@@ -5,7 +6,6 @@ import './hbaac/hbaac.css';
 import type { ReactNode } from 'react';
 import { useDocumentTitle } from '../hooks/use-document-title';
 import { useNow } from '../hooks/use-now';
-import { usePublicSiteContent } from '../services/public-queries';
 import { MomentsGrid } from './hbaac/Gallery';
 import { hbaacLayout, hbaacPhase, phaseLabel, type HbaacPart } from './hbaac/phase';
 import { RecapCinema } from './hbaac/Recap';
@@ -35,7 +35,7 @@ export { HBAAC_FULL_NAME };
  */
 export function CompetitionPage() {
   useDocumentTitle(`HBAAC | ${HBAAC_FULL_NAME}`);
-  const { content } = usePublicSiteContent();
+  const content: SiteContent | null = SITE_CONTENT;
   const now = useNow();
 
   if (!content) {

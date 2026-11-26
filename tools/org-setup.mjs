@@ -31,7 +31,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const LEADERSHIP = [
   'members.manage', 'generations.manage', 'teams.manage', 'roles.manage',
   'bills.approve', 'fund.pay', 'reports.view', 'reports.team',
-  'posts.manage', 'site.manage', 'events.manage', 'projects.create', 'tasks.manage', 'docs.manage',
+  'posts.manage', 'events.manage', 'projects.create', 'tasks.manage', 'docs.manage',
   'mail.campaigns', 'notifications.send',
 ];
 
@@ -81,7 +81,7 @@ export const ROLES = [
   {
     name: 'Biên tập trang công khai',
     description: 'Bài viết, nội dung trang chủ và HBAAC, mail gửi danh sách (Ban Truyền thông).',
-    permissions: ['posts.manage', 'site.manage', 'mail.campaigns'],
+    permissions: ['posts.manage', 'mail.campaigns'],
     holds: (r) => r.ban === 'Truyền thông' && isLead(r.position),
   },
   {

@@ -1,5 +1,5 @@
 import { friendlyError, type Bank } from '@hbac/contract';
-import { Camera, ChartColumn, ChevronLeft, ChevronRight, Globe, Info, Landmark, LayoutGrid, Loader2, Lock, Mail, ShieldCheck, Sheet, SunMoon, UserRound, Users, X, type LucideIcon } from 'lucide-react';
+import { Camera, ChartColumn, ChevronLeft, ChevronRight, Info, Landmark, LayoutGrid, Loader2, Lock, Mail, ShieldCheck, Sheet, SunMoon, UserRound, Users, X, type LucideIcon } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
@@ -29,7 +29,6 @@ const ICONS: Record<AccountSectionKey | SettingsKey, LucideIcon> = {
   members: Users,
   teams: LayoutGrid,
   roles: ShieldCheck,
-  site: Globe,
   system: Info,
   email: Mail,
   google: Sheet,

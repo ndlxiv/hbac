@@ -27,7 +27,6 @@ import type { AvatarInput } from './avatar.js';
 import type { Project, ProjectInput, TaskBoard, TaskDeleted, TaskDetailPoll, TaskHistoryPage, TaskInput, TaskMove, TaskSaved } from './tasks.js';
 import type { Team, TeamInput, TeamMoveResult } from './teams.js';
 import type { ExportKey, ExportStatus, NewExportKey, Period, PeriodInput } from './analytics.js';
-import type { SiteContent, SiteContentForEdit, SiteSection } from './site-content.js';
 import type { ActivityOverview, ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
 import type { ScheduleRun } from './schedules.js';
@@ -70,8 +69,6 @@ export const ACTIONS = {
   // --- Public site: articles. The ONLY unauthenticated reads in the system. ---
   listPublishedPosts:   { method: 'GET', path: '/public/posts',        args: ['filter'], auth: 'public' },
   getPublishedPost:     { method: 'GET', path: '/public/posts/:slug',  args: ['slug'],   auth: 'public' },
-  // Landing and HBAAC page copy. Reads the site_content table and nothing else.
-  getSiteContent:       { method: 'GET', path: '/public/site-content', args: [],       auth: 'public' },
   // The link in a password-reset mail (Plan AG): new password only, 15 minutes, once. Reads KV and members by id.
   resetPasswordWithLink: { method: 'POST', path: '/auth/reset-password', args: ['token', 'newPassword', 'captcha'], auth: 'public' },
 
@@ -309,14 +306,6 @@ export const ACTIONS = {
   listMedia:            { method: 'GET',    path: '/media',            args: [],                                 auth: 'posts.manage' },
   deleteMedia:          { method: 'DELETE', path: '/media/:mediaId',   args: ['mediaId'],                        auth: 'posts.manage' },
 
-  // --- Public site copy: editing (reading is the public getSiteContent) ---
-  getSiteContentForEdit:{ method: 'GET',   path: '/site-content',           args: [],                        auth: 'site.manage' },
-  updateSiteContent:    { method: 'PATCH', path: '/site-content/:section',  args: ['section', 'data'],       auth: 'site.manage' },
-  // The page editor picks pictures from the library (Plan AN): the same library
-  // and upload as articles, open to site.manage without posts.manage.
-  listSiteMedia:        { method: 'GET',   path: '/site-content/media',     args: [],                        auth: 'site.manage' },
-  uploadSiteImage:      { method: 'POST',  path: '/site-content/media',     args: ['data'],                  auth: 'site.manage' },
-
   // --- Banks offered in the member bank form and used for transfer QR codes ---
   listBanksAdmin:       { method: 'GET',    path: '/banks',            args: [],                                 auth: 'settings.manage' },
   createBank:           { method: 'POST',   path: '/banks',            args: ['data'],                           auth: 'settings.manage' },
@@ -352,12 +341,7 @@ export const ACTION_NAMES = Object.keys(ACTIONS) as ActionName[];
 export interface ApiSignatures {
   listPublishedPosts: [[filter: { category?: PostCategory; limit?: number; offset?: number }], PostListResult];
   getPublishedPost: [[slug: string], PublicPostDetail];
-  getSiteContent: [[], SiteContent];
-  getSiteContentForEdit: [[], SiteContentForEdit];
   /** Returns the section as saved (validated and normalised). */
-  updateSiteContent: [[section: SiteSection, data: unknown], SiteContent];
-  listSiteMedia: [[], MediaItem[]];
-  uploadSiteImage: [[data: UploadImageInput], MediaItem];
 
   listAllPosts: [[], AdminPost[]];
   getPostForEdit: [[postId: number], AdminPost];

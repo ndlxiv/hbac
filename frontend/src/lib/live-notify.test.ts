@@ -84,8 +84,8 @@ describe('read again (Plan LIVE)', () => {
   });
 
   it('reads again what each topic shows, each key once', () => {
-    const keys = topicStale({ kind: 'stale', topics: ['posts', 'site'] }).map((k) => k.key);
-    expect(keys).toEqual([['posts'], ['media'], ['site-content']]);
+    const keys = topicStale({ kind: 'stale', topics: ['posts', 'posts'] }).map((k) => k.key);
+    expect(keys).toEqual([['posts'], ['media']]);
     expect(topicStale({ kind: 'stale', topics: ['members'] }).map((k) => k.key)).toContainEqual(['app-data']);
   });
 

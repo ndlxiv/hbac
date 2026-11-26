@@ -161,15 +161,15 @@ describe('permissions', () => {
 describe('public endpoints', () => {
   const publicActions = () => ACTION_NAMES.filter((n) => ACTIONS[n].auth === 'public');
 
-  it('has exactly the seven actions we intend to expose', () => {
-    // Four for authentication, two for reading published articles, one for
-    // the landing/HBAAC page copy (added 2026-09-25, see decisions.md). The
-    // fourth auth one, resetPasswordWithLink, was added 2026-09-29 (Plan AG).
+  it('has exactly the six actions we intend to expose', () => {
+    // Four for authentication, two for reading published articles. The fourth
+    // auth one, resetPasswordWithLink, was added 2026-09-29 (Plan AG). The
+    // landing/HBAAC copy read (2026-09-25) went on 2026-11-27 (Plan CJ): the
+    // pages' words are fixed in the code.
     // Anything else appearing here is either a deliberate decision or a
     // mistake — and this test forces someone to decide which.
     expect(publicActions().sort()).toEqual([
       'getPublishedPost',
-      'getSiteContent',
       'listPublishedPosts',
       'login',
       'requestPasswordCode',
@@ -210,12 +210,11 @@ describe('public endpoints', () => {
     expect(src).not.toMatch(/JOIN\s+splits/i);
   });
 
-  it('keeps the public site-copy read away from member and money tables', () => {
-    // Only the site_content table. The editor-only "who changed it" join
-    // lives in site-content-admin.ts precisely so this file never needs it.
-    const src = readFileSync(new URL('../src/domain/site-content.ts', import.meta.url), 'utf8');
-    expect(src).not.toMatch(/members|bills|splits|email|bank_|password_hash|updated_by/i);
-    expect(src.match(/FROM\s+(\w+)/gi)).toEqual(['FROM site_content']);
+  it('has no editable copy of the public pages left (Plan CJ)', () => {
+    // Their words are fixed in shared/contract/src/site-content-data.ts; nothing reads or writes a table for them.
+    const files = ['../src/seo.ts', '../src/sitemap.ts', '../src/domain/media.ts', '../src/routes/handlers.ts', '../src/live/effects.ts'];
+    for (const f of files) expect(readFileSync(new URL(f, import.meta.url), 'utf8'), f).not.toMatch(/site_content|site\.manage|getSiteContent/);
+    expect(PERMISSION_NAMES as readonly string[]).not.toContain('site.manage');
   });
 
   it('never selects an email or bank column into a public response', () => {

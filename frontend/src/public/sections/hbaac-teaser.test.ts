@@ -1,15 +1,18 @@
-import { DEFAULT_SITE_CONTENT, vnTime, type CompetitionContent } from '@hbac/contract';
+import { SITE_CONTENT, vnTime, type CompetitionContent } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import { hbaacTeaser } from './hbaac-teaser';
 
 const c: CompetitionContent = {
-  ...DEFAULT_SITE_CONTENT.competition,
+  ...SITE_CONTENT.competition,
   tagline: '  Cuộc thi phân tích dữ liệu  ',
   registerUrl: 'https://forms.gle/abc',
   opensAt: '2026-05-01T00:00',
   closesAt: '2026-05-16T23:59',
   timeline: [{ title: 'Chung kết', at: '2026-05-29T18:00', detail: '' }],
   keyVisual: 'img/0123456789abcdef0123456789abcdef.jpg',
+  // The fixed words have a recap poster and photos; this case is the page before the final.
+  recapPoster: '',
+  photos: [],
   stats: [
     { value: '325.000+', label: 'lượt xem' },
     { value: '', label: 'trống' },

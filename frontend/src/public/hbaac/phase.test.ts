@@ -1,4 +1,4 @@
-import { DEFAULT_SITE_CONTENT, EMPTY_HBAAC_EXTRAS, vnTime } from '@hbac/contract';
+import { SITE_CONTENT, vnTime, type CompetitionContent } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
 import { hbaacLayout, hbaacPhase, phaseLabel, timeLeft, vnClock, vnDate } from './phase';
 import { registrationSpan } from './sections';
@@ -50,9 +50,42 @@ describe('dates read from the wall-clock string', () => {
   });
 });
 
+/** The parts Plan AN added, empty: what content saved before them reads as. */
+const EMPTY_HBAAC_EXTRAS: Pick<
+  CompetitionContent,
+  | 'introTitle' | 'intro' | 'chips' | 'keyVisual' | 'registerPoster' | 'recapPoster' | 'stats' | 'photos' | 'organizers' | 'patrons' | 'sponsorTiers'
+  | 'judges' | 'training' | 'finalists' | 'moments' | 'albumUrl' | 'prizeImage' | 'contact'
+  | 'registerNote' | 'soloNote' | 'rulesUrl' | 'recapLength' | 'closingNote' | 'summaryUrl'
+> = {
+  introTitle: '',
+  intro: '',
+  chips: [],
+  keyVisual: '',
+  registerPoster: '',
+  recapPoster: '',
+  stats: [],
+  photos: [],
+  organizers: [],
+  patrons: [],
+  sponsorTiers: [],
+  judges: [],
+  training: { image: '', title: '', body: '' },
+  finalists: [],
+  moments: [],
+  albumUrl: '',
+  prizeImage: '',
+  contact: { mailbox: '', fanpageUrl: '', location: '' },
+  registerNote: '',
+  soloNote: '',
+  rulesUrl: '',
+  recapLength: '',
+  closingNote: '',
+  summaryUrl: '',
+};
+
 describe('hbaacLayout', () => {
   const base = {
-    ...DEFAULT_SITE_CONTENT.competition,
+    ...SITE_CONTENT.competition,
     ...EMPTY_HBAAC_EXTRAS,
     recapVideoUrl: 'https://youtu.be/abcdefghijk',
     finalists: [{ image: '', team: 'LGPT', award: 'Quán quân', schools: '' }],
