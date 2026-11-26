@@ -184,12 +184,10 @@ function MailAccountForm({ account }: { account: 1 | 2 }) {
             </div>
           </div>
           {b && (
-            <div className="w-full shrink-0 sm:w-72" title={`Hệ thống tự dừng ở ${b.budget} mail trong 24 giờ để Gmail không khoá tài khoản.`}>
+            <div className="w-full shrink-0 sm:w-72" data-testid="account-quota">
               <div className="flex items-baseline justify-between gap-3 text-[13px]">
-                <span className="whitespace-nowrap text-slate-500 dark:text-slate-400">Đã gửi trong 24 giờ</span>
-                <span className="whitespace-nowrap font-bold tabular-nums text-slate-900 dark:text-slate-100">
-                  {b.sent24h} trên {b.budget}
-                </span>
+                <span className="whitespace-nowrap text-slate-500 dark:text-slate-400">Đã gửi {b.sent24h}/{b.budget} trong 24 giờ</span>
+                <span className="whitespace-nowrap font-bold tabular-nums text-slate-900 dark:text-slate-100">Còn {b.left}</span>
               </div>
               <div aria-hidden className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700">
                 <div
@@ -228,7 +226,7 @@ function MailAccountForm({ account }: { account: 1 | 2 }) {
         <SettingsRow label="Tên người gửi" htmlFor="mail-from-name">
           <input id="mail-from-name" value={form.fromName} onChange={(e) => set({ fromName: e.target.value })} placeholder="HBAC" className={ui.field} />
         </SettingsRow>
-        <SettingsRow label="Hạn mức mỗi ngày" hint="Số mail tối đa trong 24 giờ. Gmail cho 500." htmlFor="mail-budget">
+        <SettingsRow label="Hạn mức mỗi ngày" hint="Gmail cho 500 mail trong 24 giờ, Google Workspace 2.000. Chỉ đếm mail gửi từ web." htmlFor="mail-budget">
           <input id="mail-budget" type="number" min={1} value={form.dailyBudget} onChange={(e) => set({ dailyBudget: e.target.value })} className={`${ui.fieldBox} w-32`} />
         </SettingsRow>
 

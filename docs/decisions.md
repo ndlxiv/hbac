@@ -10,6 +10,18 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 
 
+## 2026-11-27: The mail quota counts mail sent from the web, against Gmail's own 500; a sent campaign stays (Plan CH)
+
+Asked on 27/11/2026 ("Hiển thị chính xác hạn mức còn lại", "tổng"; then "chỉ tính trên các mail được gửi qua web, gửi
+thủ công có sao đâu"). Google exposes no live count of a Gmail account's quota, so the system counts what it sends
+itself (campaigns, a khoản's mail, codes, invites, tests) and nothing is kept back for mail sent by hand: the default
+daily limit is Gmail's own 500 (Workspace 2,000, set per account), and the queue stops exactly there. The mail screen
+and Cài đặt → Email show "Còn N lượt" in total over the accounts, then each account's sent of its limit.
+
+Asked the same day ("Xóa được đợt gửi mail nữa", "đã gửi rồi thì không thể xóa"): a campaign can be deleted from the
+list as well as its page, only while it has reached nobody (a draft, a scheduled one, or one that failed for everyone);
+one that reached anyone is the record of what went out and stays. Duplicate it to start again.
+
 ## 2026-11-26: Replies to a campaign are read and answered on the web (Plan CG 7)
 
 Asked on 26/11/2026 ("có giải pháp nào để xem được mail phản hồi trên web luôn không và reply"); the user chose

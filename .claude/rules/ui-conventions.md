@@ -80,6 +80,8 @@ nothing on the 39 member screens afterwards.
   tick. A choice runs each row through the same action as one (`useBulkRun`), one question for the whole choice. The old `SelectionBar` is gone; a list that chooses
   several rows uses `useSelection` and `SelectionHeader`, and its card clips with `overflow-clip`, since `overflow-hidden` stops `sticky`
   (`approval-bulk.test.ts` holds both).
+- **The ⋯ menu stands fixed to the screen** (`MoreMenu`, Plan CH, 27/11/2026): below its button, above it when there is
+  no room below, so a card that clips (`overflow-clip` for a sticky head) never cuts it off. A list's last rows were losing it.
 - **A destructive action goes in the ⋯ menu**, never beside a routine one; a disabled button
   says why next to it, or stays enabled and says what is missing when pressed.
 

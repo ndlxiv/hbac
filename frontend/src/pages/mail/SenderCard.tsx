@@ -70,28 +70,47 @@ export function SenderCard({ value, onChange, accounts, club, disabled = false }
   );
 }
 
-/** Each account's day as a bar (Plan CG 4): sent of its budget, and when it has room again once it has none. */
+/** When an account has room again, as a reader says it. */
+const freeWhen = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+
+/**
+ * What is left to send (Plan CH): the total over the accounts first, large, then each account's mails sent from the
+ * web in 24 hours out of its limit (Gmail's 500 unless set), what is left, and when an account out of room has some again.
+ */
 export function AccountBudgets({ accounts }: { accounts: MailAccountBudget[] }) {
-  const when = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+  const left = accounts.reduce((n, a) => n + a.left, 0);
+  const soonest = accounts.filter((a) => a.left === 0 && a.freeAt).map((a) => a.freeAt!).sort()[0];
+  // One card, no empty room: the total at the left (on top on a phone), each account one line beside it.
   return (
-    <div className="grid gap-3 sm:grid-cols-2" data-testid="account-budgets">
-      {accounts.map((a) => (
-        <div key={a.account} className="min-w-0 rounded-xl border border-slate-200 px-4 py-3 dark:border-navy-700">
-          <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="min-w-0 truncate text-slate-600 dark:text-slate-300" title={a.address}>
+    <section aria-label="Hạn mức gửi mail" className="rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-navy-700 dark:bg-navy-800 md:flex md:items-center md:gap-6 md:px-5">
+      <div className="shrink-0" data-testid="mail-quota-total">
+        <p className="text-xl font-bold tabular-nums leading-tight text-slate-900 dark:text-white">Còn {left} lượt</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          {left === 0 && soonest ? `Có lại lượt từ ${freeWhen(soonest)}` : `trong 24 giờ tới${accounts.length > 1 ? `, ${accounts.length} tài khoản` : ''}`}
+        </p>
+      </div>
+      <ul className="mt-3 min-w-0 flex-1 space-y-2.5 border-t border-slate-100 pt-3 dark:border-navy-700 md:mt-0 md:border-l md:border-t-0 md:pl-6 md:pt-0" data-testid="account-budgets">
+        {accounts.map((a) => (
+          <li key={a.account} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span className="order-1 min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300 md:w-36 md:flex-none" title={a.address}>
               {a.account === 1 ? 'Tài khoản chính' : 'Tài khoản dự phòng'}
             </span>
-            <span className="whitespace-nowrap font-bold tabular-nums text-slate-900 dark:text-slate-100">Hôm nay {a.sent24h}/{a.budget}</span>
-          </div>
-          <div aria-hidden className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700">
-            <div className={`h-full rounded-full ${a.left === 0 ? 'bg-rose-600 dark:bg-rose-400' : 'bg-brand-600 dark:bg-brand-400'}`}
-              style={{ width: `${Math.min(100, (a.sent24h / Math.max(1, a.budget)) * 100)}%` }} />
-          </div>
-          <p className="mt-1.5 truncate text-xs text-slate-500 dark:text-slate-400">
-            {a.left === 0 && a.freeAt ? `Hết lượt, có lại từ ${when(a.freeAt)}` : a.paused ? 'Tạm nghỉ một giờ sau khi chạm giới hạn' : a.address}
-          </p>
-        </div>
-      ))}
-    </div>
+            <span className="order-2 whitespace-nowrap tabular-nums md:order-3">
+              <span className="text-xs text-slate-500 dark:text-slate-400">Đã gửi {a.sent24h}/{a.budget}, </span>
+              <strong className={a.left === 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-900 dark:text-slate-100'}>còn {a.left}</strong>
+            </span>
+            <span aria-hidden className="order-3 h-2 basis-full overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700 md:order-2 md:min-w-24 md:flex-1 md:basis-auto">
+              <span className={`block h-full rounded-full ${a.left === 0 ? 'bg-rose-600 dark:bg-rose-400' : 'bg-brand-600 dark:bg-brand-400'}`}
+                style={{ width: `${Math.min(100, (a.sent24h / Math.max(1, a.budget)) * 100)}%` }} />
+            </span>
+            {(a.paused || (a.left === 0 && a.freeAt)) && (
+              <span className="order-4 basis-full text-xs text-rose-700 dark:text-rose-300">
+                {a.left === 0 && a.freeAt ? `Có lại lượt từ ${freeWhen(a.freeAt)}` : 'Tạm nghỉ một giờ sau khi Gmail báo chạm mức'}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

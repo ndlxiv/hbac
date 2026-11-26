@@ -1,7 +1,7 @@
 import { friendlyError, type CampaignStatus, type CampaignSummary, CAMPAIGN_STATUS_LABEL } from '@hbac/contract';
 import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../contexts/auth';
-import { CircleAlert, Copy, ExternalLink, Info, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, X } from 'lucide-react';
+import { CircleAlert, Copy, ExternalLink, Info, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, X, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
@@ -109,14 +109,15 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
   const action = useCampaignAction();
   const [busy, setBusy] = useState<string | null>(null);
   const left = leftToSend(c);
-  const act = async (kind: 'duplicate' | 'pause' | 'send' | 'retry') => {
+  const act = async (kind: 'duplicate' | 'pause' | 'send' | 'retry' | 'delete') => {
     if (kind === 'send' && !(await confirm(`Gửi tiếp "${c.name}" cho ${left} người chưa nhận?`, { title: 'Gửi tiếp', confirmText: 'Gửi tiếp' }))) return;
+    if (kind === 'delete' && !(await confirm(`Xoá đợt gửi "${c.name}"? Không khôi phục được.`, { title: 'Xoá đợt gửi', danger: true, confirmText: 'Xoá' }))) return;
     setBusy(kind);
     try {
       const r = await action.mutateAsync({ id: c.id, action: kind });
       if (kind === 'duplicate') navigate(`/mail/${(r as { id: number }).id}`);
       else if (kind === 'retry') toast.success(retriedMessage(r as CampaignSummary, c.failed));
-      else toast.success(kind === 'pause' ? 'Đã tạm dừng' : 'Đang gửi tiếp');
+      else toast.success(kind === 'delete' ? `Đã xoá đợt gửi "${c.name}"` : kind === 'pause' ? 'Đã tạm dừng' : 'Đang gửi tiếp');
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     } finally {
@@ -185,6 +186,10 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
           items={[
             { label: 'Mở đợt gửi', icon: ExternalLink, onClick: open },
             ...(c.status !== 'done' ? [{ label: 'Nhân bản', icon: Copy, onClick: () => void act('duplicate'), disabled: busy !== null }] : []),
+            // Only one that reached nobody (decided 27/11/2026): a sent campaign is the record of what went out.
+            ...(c.status !== 'sending' && c.sent === 0
+              ? [{ label: 'Xoá đợt gửi', icon: Trash2, danger: true, onClick: () => void act('delete'), disabled: busy !== null }]
+              : [{ label: 'Xoá đợt gửi', icon: Trash2, danger: true, onClick: () => undefined, disabled: true, hint: c.status === 'sending' ? 'Đang gửi, tạm dừng rồi xoá' : 'Đã gửi đi, không xoá được' }]),
           ]}
         />
       </span>
@@ -284,9 +289,7 @@ export function MailPage() {
           {/* On a phone only once it matters (Plan BY): it pushed the list three rows down every day. */}
           {/* Each account's day (Plan CG 4), counting a khoản's mail and sign-in codes too. */}
           {budget.data?.accounts && budget.data.accounts.length > 0 ? (
-            <div className={budget.data.sent24h >= budget.data.budget * 0.8 ? '' : 'hidden sm:block'}>
-              <AccountBudgets accounts={budget.data.accounts} />
-            </div>
+            <AccountBudgets accounts={budget.data.accounts} />
           ) : budget.data && (
             <p className={`${budget.data.sent24h >= budget.data.budget * 0.8 ? 'flex' : 'hidden sm:flex'} items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200`}>
               <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
