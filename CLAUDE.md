@@ -258,8 +258,9 @@ with pictures and a search without accents, those without a complete bank accoun
 greyed with the reason (`PayerPicker`); "Cả ban …" adds a Ban's current members
 at once and takes them off again (`teamPicks`, `toggleTeam`; a Ban only groups);
 a custom split offers "Chia nốt" for what is left (`fillRemainder`). The bill
-being written is kept for the tab's life (`bill-draft.ts`, sessionStorage per
-member, no receipts, gone once created).
+being written is kept in the tab as it is typed (`bill-draft.ts`, sessionStorage per member) and on the account
+(`bill_drafts`, Plan BO), so another device or the next day finds it; it has no expiry and goes once the khoản is
+created, emptied or thrown away. No receipts, no bank detail in it.
 
 **A bill's mail is a queue (Plan BM, 24/10/2026).** Bill #18's notice was lost when its creator's
 tab closed before asking for it. Now every mail about a bill is a row of `bill_mails` (migration
@@ -1029,8 +1030,8 @@ keeps a campaign's content as one.
   plain text from the campaign's account, threaded. Kept 90 days. Setup in `docs/mail-replies.md`; locally, POST a raw
   mail to `/cdn-cgi/handler/email`.
 - **Limits it keeps by itself** (after listmonk and useSend): never more than
-  `MAIL_DAILY_BUDGET` (default 450, Gmail allows 500) mails from the queue in a
-  rolling 24 hours, paused with a reason until there is room; 5 failures in a
+  `MAIL_DAILY_BUDGET` (default 500, Gmail's own limit since Plan CH, 27/11/2026; only mail sent from the web is
+  counted) mails from the queue in a rolling 24 hours, paused with a reason until there is room; 5 failures in a
   row pause the campaign (a broken account or template must not burn the list).
 - **The campaign list** (Plan AW): each campaign's status, progress bar and
   quick Tạm dừng / Gửi tiếp / Nhân bản; status chips with counts and a search

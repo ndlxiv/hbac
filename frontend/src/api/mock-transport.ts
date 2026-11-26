@@ -149,7 +149,7 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
     { id: 2, name: 'Khảo sát cuối kỳ', subject: 'Thư mời', status: 'paused', total: 80, sent: 20, failed: 0, pending: 60, createdAt: '2026-10-26T09:00:00+07:00', createdByName: 'Nguyễn Văn An', updatedAt: '2026-10-27T09:00:00+07:00', lastSentAt: '2026-10-27T09:00:00+07:00', templateName: null },
     { id: 1, name: 'Bản nháp chưa gửi', subject: 'Thư mời', status: 'draft', total: 0, sent: 0, failed: 0, pending: 0, createdAt: '2026-10-26T09:00:00+07:00', createdByName: 'Nguyễn Văn An', updatedAt: '2026-10-27T09:00:00+07:00', lastSentAt: null, templateName: null },
   ],
-  getMailBudget: { sent24h: 72, budget: 450, left: 378 },
+  getMailBudget: { sent24h: 72, budget: 500, left: 428 },
   listMailTemplates: [],
   listMailForms: [],
   getAnnouncementReceipts: { announcementId: 1, read: [], unread: [] },

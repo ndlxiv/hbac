@@ -608,6 +608,8 @@ export async function moveCampaignRest(env: Env, actor: Me, id: number): Promise
 export async function deleteCampaign(env: Env, actor: Me, id: number): Promise<{ success: true }> {
   const r = await row(env, id);
   if (r.status === 'sending') throw badRequest('Đợt gửi đang gửi, tạm dừng rồi xoá.');
+  // A campaign that reached anyone stays, as the record of what was sent (decided 27/11/2026, Plan CH).
+  if (r.sent > 0) throw badRequest(`Đợt gửi đã đến ${r.sent} người, không xoá được. Cần làm lại thì dùng Nhân bản.`);
   await env.DB.prepare('DELETE FROM mail_campaigns WHERE id = ?').bind(id).run();
   await logEvent(env.DB, 'INFO', 'DELETE_CAMPAIGN', `#${id} ${r.name}`, actor.fullName);
   return { success: true };

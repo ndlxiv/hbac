@@ -207,13 +207,15 @@ describe('the budget', () => {
   it('reads what was counted in the last 24 hours, not older', async () => {
     const { env, sql } = setup();
     sql(`INSERT INTO mail_account_hours (hour, account, n) VALUES ('${hour()}', 1, 30), ('${hour(Date.now() - 23 * 3_600_000)}', 1, 5), ('${hour(Date.now() - 26 * 3_600_000)}', 1, 100)`);
-    expect(await mailBudget(env)).toMatchObject({ sent24h: 35, budget: 450, left: 415 });
+    expect(await mailBudget(env)).toMatchObject({ sent24h: 35, budget: 500, left: 465 });
   });
 
-  it('is not given back when a campaign is deleted', async () => {
+  it('is not given back when a campaign is deleted, and one that reached anyone cannot be', async () => {
     const { env, campaign, sql } = setup();
     campaign('done', [['a@x.vn', 'sent']]);
     sql(`INSERT INTO mail_account_hours (hour, account, n) VALUES ('${hour()}', 1, 1)`);
+    await expect(deleteCampaign(env, actor, 7)).rejects.toThrow(/đã đến 1 người, không xoá được/);
+    sql("UPDATE mail_recipients SET status = 'failed'");
     await deleteCampaign(env, actor, 7);
     expect((await mailBudget(env)).sent24h).toBe(1);
   });

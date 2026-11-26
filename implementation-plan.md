@@ -2,6 +2,7 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan CH:** Hạn mức mail còn lại đúng số thật (mặc định 500 như Gmail, chỉ đếm mail gửi từ web) và hiện tổng hai tài khoản; xoá đợt gửi chưa đến ai (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CH" ngay dưới)
 - **Plan CG:** Quản trị viên xoá hẳn một khoản; Gửi mail: chữ gọn lại, hạn mức rõ, tài khoản gửi thứ hai tự chuyển khi hết hạn mức, chọn người gửi, chữ ký và dòng lý do tuỳ chỉnh, căn lề trong trình sửa, xem trước đúng khổ máy tính (yêu cầu 26/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 26/11/2026, lên staging PR #31 đến #34; chi tiết ở mục "Plan CG" ngay dưới)
 - **Plan CF:** Hover và menu nổi đúng chuẩn: thanh bên thu gọn không tự bung khi chạm trên iPad, hover không dính trên điện thoại, popup và menu đóng, mở đúng cách với bàn phím (yêu cầu 21/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 26/11/2026, lên staging PR #30; chi tiết ở mục "Plan CF" ngay dưới)
 - **Plan BU:** Luôn có ít nhất 1 quản trị viên đăng nhập được: một định nghĩa, chốt chặn trong chính lô ghi (yêu cầu 27/10/2026, ĐÃ LÀM, đưa vào 20/11/2026, migration 0046; chi tiết ở mục "Plan BU" ngay dưới)
@@ -88,6 +89,26 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan CH: Hạn mức mail còn lại đúng số thật và hiện tổng (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026, nhánh feat/mail-quota)
+
+Đã làm như dưới. Thêm theo lời anh cùng ngày: thẻ hạn mức gọn một khối, không khoảng trống thừa, xếp dọc trên điện thoại. Sửa thêm một lỗi gặp khi thử: menu ⋯ của dòng cuối danh sách bị thẻ cắt mất; giờ menu đứng cố định trên màn hình và tự lật lên khi bên dưới hết chỗ.
+
+Yêu cầu 27/11/2026: "Hiển thị chính xác hạn mức còn lại của mail", "tổng". Anh duyệt cùng ngày, sửa: **chỉ đếm mail gửi từ web**, mail gửi tay từ Gmail không cần tính. Vì vậy bỏ hẳn phần đọc hộp thư qua IMAP.
+
+Hôm nay thanh hạn mức là "Hôm nay 120/450": 450 là mức hệ thống tự dừng, đặt thấp hơn 500 của Gmail để chừa chỗ cho mail gửi tay. Không còn cần chừa chỗ đó, nên:
+
+1. **Hạn mức mặc định là mức thật của Gmail: 500** mail trong 24 giờ cuốn chiếu (Google Workspace 2.000, đổi ở ô Hạn mức mỗi ngày). Hàng đợi dừng đúng ở số đó, không dừng sớm.
+2. **Còn lại** = hạn mức trừ số mail web đã gửi trong 24 giờ (đợt gửi, mail khoản, mã đăng nhập, lời mời, mail thử). Gmail vừa báo chạm mức thì hiện 0 tới giờ có lại lượt.
+3. **Hiện tổng**: đầu màn Gửi mail và trong Cài đặt → Email, một dòng lớn "Còn 380 lượt gửi trong 24 giờ tới" (cộng cả hai tài khoản khi có tài khoản dự phòng); dưới đó từng tài khoản "Đã gửi 120/500, còn 380", và giờ có lại lượt khi đã hết.
+5. **Xoá đợt gửi** (anh thêm 27/11/2026: "Xóa được đợt gửi mail nữa", "đã gửi rồi thì không thể xóa"): "Xoá đợt gửi" có ở menu ⋯ của từng dòng trong danh sách, không chỉ trong trang của đợt; chỉ xoá được đợt chưa đến ai (nháp, hẹn giờ, hay gửi lỗi hết). Đợt đã đến ít nhất một người thì mục đó mờ kèm lý do, và máy chủ cũng từ chối.
+4. Kèm theo: sửa dòng trong `CLAUDE.md` nói bản nháp khoản chỉ sống theo tab (từ Plan BO bản nháp còn lưu trên tài khoản, không có hạn).
+
+Lưu ý: hàng đợi dùng được trọn 500 thì mã đăng nhập và mail khoản trong ngày đó đi bằng tài khoản dự phòng nếu có; không có thì Gmail có thể từ chối cho tới khi có lại lượt.
+
+Test: hạn mức mặc định 500, còn lại và tổng hai tài khoản (api); dòng tổng và từng tài khoản trên màn Gửi mail (e2e). Một nhánh `feat/mail-quota`, PR vào `staging`, không có migration.
 
 ---
 

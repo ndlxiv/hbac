@@ -324,7 +324,9 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
           items={[
             { label: 'Nhân bản', icon: Copy, onClick: () => void run('duplicate'), disabled: busy !== null },
             ...(c.status === 'paused' && left > 0 ? [{ label: 'Sửa nội dung cho người chưa nhận', icon: Pencil, onClick: () => void run('rest'), disabled: busy !== null }] : []),
-            ...(c.status !== 'sending' ? [{ label: 'Xoá đợt gửi', icon: Trash2, onClick: () => void run('delete'), danger: true, disabled: busy !== null }] : []),
+            ...(c.status !== 'sending' && c.sent === 0
+              ? [{ label: 'Xoá đợt gửi', icon: Trash2, onClick: () => void run('delete'), danger: true, disabled: busy !== null }]
+              : [{ label: 'Xoá đợt gửi', icon: Trash2, onClick: () => undefined, danger: true, disabled: true, hint: c.status === 'sending' ? 'Đang gửi, tạm dừng rồi xoá' : 'Đã gửi đi, không xoá được' }]),
           ]}
         />
       </div>

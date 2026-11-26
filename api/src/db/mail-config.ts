@@ -27,8 +27,11 @@ export const MAIL_KEYS = {
   resendApiKey: 'RESEND_API_KEY_ENC',
 } as const;
 
-/** Mails an account may send in a rolling 24 hours unless set (Gmail allows 500). */
-export const DEFAULT_DAILY_BUDGET = 450;
+/**
+ * Mails an account may send in a rolling 24 hours unless set: Gmail's own limit (Plan CH, 27/11/2026). Only mail sent
+ * from the web is counted (decided then: mail sent by hand from Gmail need not be), so nothing is kept back for it.
+ */
+export const DEFAULT_DAILY_BUDGET = 500;
 
 /**
  * The second account (Plan CG 3) keeps the same keys with "_2" at the end; the daily budget is MAIL_DAILY_BUDGET

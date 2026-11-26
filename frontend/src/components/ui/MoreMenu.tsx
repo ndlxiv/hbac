@@ -1,5 +1,5 @@
 import { ChevronDown, MoreHorizontal, type LucideIcon } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, useCallback, useLayoutEffect } from 'react';
 import { afterSheetClosed, BottomSheet, sheetRow } from './BottomSheet';
 import * as ui from './styles';
 
@@ -29,12 +29,40 @@ export function MoreMenu({ items, label = 'Thêm thao tác', triggerLabel }: { i
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  // Where the menu stands (Plan CH, 27/11/2026): fixed to the screen, so a list or card that clips (overflow-clip for
+  // its sticky head) never cuts it off, below its button, or above it when there is no room below.
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const place = useCallback(() => {
+    const t = trigger.current?.getBoundingClientRect();
+    const m = menu.current;
+    if (!t || !m) return;
+    const h = m.offsetHeight;
+    const w = m.offsetWidth;
+    const below = t.bottom + 4;
+    const top = below + h > window.innerHeight - 8 && t.top - 4 - h >= 8 ? t.top - 4 - h : below;
+    const left = Math.max(8, Math.min(t.right - w, window.innerWidth - w - 8));
+    // An ancestor with a transform (a dialog's opening) becomes what "fixed" is measured from: take its offset out.
+    m.style.top = `${top}px`;
+    m.style.left = `${left}px`;
+    const r = m.getBoundingClientRect();
+    setPos({ top: top + (top - r.top), left: left + (left - r.left) });
+  }, []);
+  useLayoutEffect(() => {
+    if (!open || sheet) return;
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [open, sheet, place]);
 
   useEffect(() => {
     if (!open || sheet) return;
     const away = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
     document.addEventListener('pointerdown', away);
-    menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not([disabled])')?.focus();
+    menu.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not([disabled])')?.focus({ preventScroll: true });
     return () => document.removeEventListener('pointerdown', away);
   }, [open, sheet]);
 
@@ -45,6 +73,7 @@ export function MoreMenu({ items, label = 'Thêm thao tác', triggerLabel }: { i
 
   const close = (refocus = true) => {
     setOpen(false);
+    setPos(null);
     if (refocus) trigger.current?.focus();
   };
 
@@ -115,7 +144,7 @@ export function MoreMenu({ items, label = 'Thêm thao tác', triggerLabel }: { i
         </BottomSheet>
       )}
       {open && !sheet && (
-        <div ref={menu} role="menu" aria-label={label} onKeyDown={move} className={`${ui.popover} absolute right-0 top-full z-20 mt-1 w-64`}>
+        <div ref={menu} role="menu" aria-label={label} onKeyDown={move} style={pos ? { top: pos.top, left: pos.left } : { opacity: 0 }} className={`${ui.popover} fixed z-[150] w-64`}>
           {items.map((it, i) => (
             <div key={it.label} role="none" className={it.danger && i > 0 && !items[i - 1]!.danger ? 'mt-1 border-t border-slate-100 pt-1 dark:border-navy-700' : undefined}>
               <button
