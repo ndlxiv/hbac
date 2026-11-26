@@ -35,9 +35,11 @@ test.describe('with a mouse and a keyboard', () => {
     const who = await person('chuot@e2e.test', 'Người Dùng Chuột');
     await signInAs(page, who);
     await page.goto('/portal');
+    // The real menu, not the loading skeleton's: a pointer resting while the shell swaps in sends no pointerenter.
+    await expect(page.getByRole('navigation', { name: 'Menu chính' }).getByRole('link', { name: 'Cá nhân' })).toBeVisible();
     await expect.poll(() => sidebarWidth(page)).toBe(64);
 
-    await page.mouse.move(30, 300);
+    await page.mouse.move(30, 300, { steps: 3 });
     await expect.poll(() => sidebarWidth(page)).toBe(240);
 
     // Out for less than the 300 ms grace, then back: still open.
