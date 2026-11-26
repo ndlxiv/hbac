@@ -24,6 +24,12 @@ import { PageTitleContext } from './components/ui/PageHeader';
 /** Account settings, a dialog over any screen while the address holds ?settings= (Plan BI); its own chunk. */
 const AccountDialog = lazy(() => import('./pages/settings/AccountDialog').then((m) => ({ default: m.AccountDialog })));
 
+/** The folded sidebar opens over the page after the pointer rests this long, and folds this long after it leaves. */
+const PEEK_OPEN_MS = 200;
+const PEEK_CLOSE_MS = 300;
+/** Only a mouse or a pen hovers; a finger's emulated mouseenter must not open the sidebar (Plan CF). */
+const peekPointer = (type: string) => type === 'mouse' || type === 'pen';
+
 /** The phone bar's four slots around "+", in order of preference among what the member can see. */
 const BAR_ORDER: NavItem['key'][] = ['portal', 'tasks', 'approvals', 'dashboard', 'events'];
 
@@ -53,16 +59,25 @@ export function AppLayout() {
   const { collapsed, toggle: toggleSidebar } = useSidebarState(location.pathname);
   // Folded, the sidebar opens over the page while the pointer (or keyboard focus) is on it and
   // folds again when it leaves, as it always did (kept on the user's word, 17/10/2026).
+  // Plan CF: only a real pointer opens it (a tap on a touch screen fires mouseenter too, and left it
+  // lying over the page just opened); focus opens it only from the keyboard (:focus-visible), so
+  // coming back to the tab after a click does not; leaving waits 300 ms, so a pointer slipping past
+  // the edge for a moment does not fold it; Esc folds it (WCAG 1.4.13).
   const [peek, setPeek] = useState(false);
   const peekTimer = useRef<number | undefined>(undefined);
   const startPeek = () => {
     window.clearTimeout(peekTimer.current);
-    if (collapsed) peekTimer.current = window.setTimeout(() => setPeek(true), 200);
+    if (collapsed && !peek) peekTimer.current = window.setTimeout(() => setPeek(true), PEEK_OPEN_MS);
   };
   const endPeek = () => {
     window.clearTimeout(peekTimer.current);
     setPeek(false);
   };
+  const leavePeek = () => {
+    window.clearTimeout(peekTimer.current);
+    peekTimer.current = window.setTimeout(() => setPeek(false), peek ? PEEK_CLOSE_MS : 0);
+  };
+  useEffect(() => () => window.clearTimeout(peekTimer.current), []);
   // Drawn narrow: folded and not opened by the pointer.
   const narrow = collapsed && !peek;
   const [showMore, setShowMore] = useState(false);
@@ -196,14 +211,20 @@ export function AppLayout() {
           Who is signed in, and signing out, sit top right (AccountMenu). */}
       {/* The outer box holds the sidebar's place; opened by the pointer while folded, the
           sidebar lies over the page instead of pushing it. */}
-      <div className={`relative hidden shrink-0 transition-[width] duration-200 ease-out md:block ${collapsed ? 'w-16' : 'w-60'}`}>
+      <div className={`relative hidden shrink-0 transition-[width] duration-200 ease-out motion-reduce:transition-none md:block ${collapsed ? 'w-16' : 'w-60'}`}>
       <aside
         aria-label="Thanh bên"
-        onMouseEnter={startPeek}
-        onMouseLeave={endPeek}
-        onFocus={startPeek}
+        onPointerEnter={(e) => peekPointer(e.pointerType) && startPeek()}
+        onPointerLeave={(e) => peekPointer(e.pointerType) && leavePeek()}
+        onFocus={(e) => e.target.matches(':focus-visible') && startPeek()}
         onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && endPeek()}
-        className={`absolute inset-y-0 left-0 z-40 flex flex-col border-r border-slate-200 bg-white text-slate-700 transition-[width,box-shadow] duration-200 ease-out dark:border-navy-800 dark:bg-navy-900 dark:text-white ${
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && peek) {
+            e.stopPropagation();
+            endPeek();
+          }
+        }}
+        className={`absolute inset-y-0 left-0 z-40 flex flex-col border-r border-slate-200 bg-white text-slate-700 transition-[width,box-shadow] duration-200 ease-out motion-reduce:transition-none dark:border-navy-800 dark:bg-navy-900 dark:text-white ${
           narrow ? 'w-16' : 'w-60'
         } ${collapsed && peek ? 'shadow-2xl' : ''}`}
       >
