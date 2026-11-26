@@ -31,7 +31,7 @@ import type { SiteContent, SiteContentForEdit, SiteSection } from './site-conten
 import type { ActivityOverview, ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
 import type { ScheduleRun } from './schedules.js';
-import type { MailThread, MailThreadList, CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormFailure, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck, MailTemplate, MailTemplateInput, MailHtmlCheck, MailStyle, MailBudget } from './mail.js';
+import type { CampaignRound, MailThread, MailThreadList, CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormFailure, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck, MailTemplate, MailTemplateInput, MailHtmlCheck, MailStyle, MailBudget } from './mail.js';
 import type { Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile, MemberStatus } from './generations.js';
 
 /**
@@ -271,6 +271,7 @@ export const ACTIONS = {
   pauseCampaign:        { method: 'POST',   path: '/mail/campaigns/:campaignId/pause', args: ['campaignId'],     auth: 'mail.campaigns' },
   duplicateCampaign:    { method: 'POST',   path: '/mail/campaigns/:campaignId/duplicate', args: ['campaignId'], auth: 'mail.campaigns' },
   sendCampaign:         { method: 'POST',   path: '/mail/campaigns/:campaignId/send', args: ['campaignId'],      auth: 'mail.campaigns' },
+  sendCampaignRound:    { method: 'POST',   path: '/mail/campaigns/:campaignId/round', args: ['campaignId'],     auth: 'mail.campaigns' },
   retryCampaign:        { method: 'POST',   path: '/mail/campaigns/:campaignId/retry', args: ['campaignId', 'recipientIds'], auth: 'mail.campaigns' },
   moveCampaignRest:     { method: 'POST',   path: '/mail/campaigns/:campaignId/rest', args: ['campaignId'],      auth: 'mail.campaigns' },
   scheduleCampaign:     { method: 'POST',   path: '/mail/campaigns/:campaignId/schedule', args: ['campaignId', 'at'], auth: 'mail.campaigns' },
@@ -383,6 +384,7 @@ export interface ApiSignatures {
   pauseCampaign: [[campaignId: number], CampaignSummary];
   duplicateCampaign: [[campaignId: number], { id: number }];
   sendCampaign: [[campaignId: number], CampaignSummary];
+  sendCampaignRound: [[campaignId: number], CampaignRound];
   retryCampaign: [[campaignId: number, recipientIds?: number[]], CampaignSummary];
   moveCampaignRest: [[campaignId: number], { id: number; moved: number }];
   scheduleCampaign: [[campaignId: number, at: string], CampaignSummary];

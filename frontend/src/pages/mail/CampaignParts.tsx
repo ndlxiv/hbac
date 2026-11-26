@@ -39,7 +39,7 @@ export function Progress({ c }: { c: CampaignDetail }) {
       <p className="text-sm text-slate-600 dark:text-slate-300">
         Đã gửi <strong>{c.sent}</strong>/{c.total}
         {c.failed ? <>, <span className="text-rose-600 dark:text-rose-400">{c.failed} lỗi</span></> : null}
-        {c.status === 'sending' && c.pending ? `. ${c.pending} người còn lại tự gửi mỗi 5 phút` : ''}
+        {c.status === 'sending' && c.pending ? `. Đang gửi ${c.pending} người còn lại` : ''}
       </p>
       {c.pausedReason && <p className="text-xs text-amber-700 dark:text-amber-400">{c.pausedReason}</p>}
       {/* Nothing here hears back from the reader's mail server. */}
@@ -122,7 +122,7 @@ export function ScheduleDialog({ total, busy, error, onClose, onSubmit }: { tota
         className="space-y-4 p-5">
         <h2 id="schedule-title" className="text-base font-bold text-slate-800 dark:text-slate-100">Hẹn giờ gửi</h2>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          {total} người sẽ nhận mail vào giờ đã chọn (giờ Việt Nam), trễ nhiều nhất khoảng 5 phút. Trong lúc chờ, muốn sửa nội dung hay danh sách thì huỷ hẹn trước.
+          {total} người sẽ nhận mail vào giờ đã chọn (giờ Việt Nam), trễ nhiều nhất khoảng 1 phút. Trong lúc chờ, muốn sửa nội dung hay danh sách thì huỷ hẹn trước.
         </p>
         <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-3">
           <div>

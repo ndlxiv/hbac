@@ -1,4 +1,4 @@
-import { MAIL_FIRST_ROUND, MAIL_JOB_ROUND, foldText, vnDate, type CampaignStatus, type CampaignSummary, type MailFormat } from '@hbac/contract';
+import { MAIL_FIRST_ROUND, foldText, vnDate, type CampaignStatus, type CampaignSummary, type MailFormat } from '@hbac/contract';
 
 /**
  * A campaign's line under its name, as drawn (Plan BF): "Mẫu: Sự kiện · Gửi lúc 15:02 hôm nay",
@@ -37,11 +37,15 @@ export function defaultSchedule(nowMs: number): { day: string; time: string } {
   return { day: local.slice(0, 10), time: local.slice(11, 16) };
 }
 
-/** How long a list takes, in words: the first round goes at once, then a round every 5 minutes. */
+/**
+ * How long a list takes, in words (Plan CI): with this screen open, rounds follow one another at Gmail's pace, about a
+ * mail a second; closed, the job sends about twenty seconds of it every minute.
+ */
 export function sendEstimate(total: number): string {
   if (total <= MAIL_FIRST_ROUND) return 'Mail đi ngay sau khi bấm.';
-  const minutes = Math.ceil((total - MAIL_FIRST_ROUND) / MAIL_JOB_ROUND) * 5;
-  return `${MAIL_FIRST_ROUND} mail đi ngay, phần còn lại xong trong khoảng ${minutes} phút.`;
+  const open = Math.max(1, Math.ceil(total / 60));
+  const closed = Math.max(1, Math.ceil(total / 20));
+  return `Xong trong khoảng ${open} phút nếu để màn hình này mở, khoảng ${closed} phút nếu đóng.`;
 }
 
 /** People a campaign has still to send to, held or queued. */

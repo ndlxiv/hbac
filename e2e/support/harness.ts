@@ -108,7 +108,7 @@ export const setConfig = (key: string, value: string): void => {
 
 /** The 5-minute job, now. */
 export async function tick(): Promise<void> {
-  await send(`${BASE}/__scheduled?cron=*/5+*+*+*+*`);
+  await send(`${BASE}/__scheduled?cron=*+*+*+*+*`);
 }
 
 export const BODY = '<!doctype html><html><body><p>Xin chào {{Họ tên}}</p></body></html>';

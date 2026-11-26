@@ -2,6 +2,8 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan CJ:** Bỏ Cài đặt → Nội dung trang và quyền site.manage; nội dung trang công khai viết cố định trong mã, bảng site_content xoá (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026; chi tiết ở mục "Plan CJ" ngay dưới)
+- **Plan CI:** Gửi mail nhanh hơn: màn hình đang mở thì gửi liên tục, cron 1 phút thay vì 5 (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CI" ngay dưới)
 - **Plan CH:** Hạn mức mail còn lại đúng số thật (mặc định 500 như Gmail, chỉ đếm mail gửi từ web) và hiện tổng hai tài khoản; xoá đợt gửi chưa đến ai (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CH" ngay dưới)
 - **Plan CG:** Quản trị viên xoá hẳn một khoản; Gửi mail: chữ gọn lại, hạn mức rõ, tài khoản gửi thứ hai tự chuyển khi hết hạn mức, chọn người gửi, chữ ký và dòng lý do tuỳ chỉnh, căn lề trong trình sửa, xem trước đúng khổ máy tính (yêu cầu 26/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 26/11/2026, lên staging PR #31 đến #34; chi tiết ở mục "Plan CG" ngay dưới)
 - **Plan CF:** Hover và menu nổi đúng chuẩn: thanh bên thu gọn không tự bung khi chạm trên iPad, hover không dính trên điện thoại, popup và menu đóng, mở đúng cách với bàn phím (yêu cầu 21/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 26/11/2026, lên staging PR #30; chi tiết ở mục "Plan CF" ngay dưới)
@@ -89,6 +91,71 @@
 - **Plan C:** Màn Cài đặt (ĐÃ CODE trong D)
 - **Plan B:** Video recap HBAAC (ĐÃ CODE trong D)
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
+
+---
+
+# Plan CI: Gửi mail nhanh hơn (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026, nhánh feat/mail-speed)
+
+Đã làm như dưới. Khác một chỗ: form tự động cũng đọc Sheet mỗi phút (không giữ 5 phút), vì Sheets API miễn phí và câu trả lời mới được xác nhận sớm hơn.
+
+Yêu cầu 27/11/2026: "Đẩy nhanh tốc độ gửi mail lên". Đã đọc mã, chưa sửa gì.
+
+## Hôm nay
+
+Bấm Gửi: 20 mail đi ngay (`MAIL_FIRST_ROUND`), phần còn lại do cron 5 phút một lần, mỗi lần 40 mail (`MAIL_JOB_ROUND`, dừng sớm nếu quá 22 giây). Đợt 200 người mất khoảng 25 phút, 450 người gần một giờ. Gmail không chậm tới vậy: trên một kết nối SMTP giữ nguyên, mỗi mail mất cỡ nửa giây tới một giây. Chậm là do hệ thống đợi cron.
+
+## Làm gì
+
+1. **Màn hình đang mở thì gửi liên tục.** Khi trang đợt gửi (hoặc danh sách đợt) đang mở và có đợt đang gửi, màn hình xin lượt tiếp ngay khi lượt trước xong, như mail khoản đang làm (Plan BM): action mới `sendCampaignRound`, mỗi lượt gửi tới khi hết khoảng 20 giây. Mỗi dòng vẫn được nhận bằng một `UPDATE … RETURNING`, nên màn hình và cron chạy cùng lúc cũng không ai nhận hai lần. Ước tính 200 người còn khoảng 3 tới 4 phút.
+2. **Không ai mở màn hình thì cron 1 phút một lần** thay vì 5 phút (`* * * * *` cho hàng đợi mail). Khi hàng đợi trống, mỗi lần chỉ đọc 1 dòng D1, nên 1.440 lần một ngày vẫn trong gói miễn phí. Mỗi lần gửi tới khi hết khoảng 20 giây thay vì cố định 40 mail. Ước tính 200 người còn khoảng 5 phút.
+3. Giữ nguyên mọi chốt chặn: hạn mức mỗi tài khoản, tự chuyển tài khoản, dừng sau 5 lỗi liền, tạm dừng một giờ khi Gmail báo chạm mức, bấm Tạm dừng thì dừng trong vòng 5 mail.
+4. Thanh tiến độ trên màn hình cập nhật theo từng lượt thay vì 15 giây một lần.
+
+Đo trên staging bằng Gmail thật (gửi về `MAIL_REDIRECT_TO`) trước và sau, ghi số vào PR. Nếu Gmail bắt đầu từ chối vì gửi dồn, thêm khoảng nghỉ ngắn giữa các mail.
+
+## Test
+
+- api: một lượt dừng đúng hạn giờ và trả tiến độ; màn hình và cron cùng chạy không gửi trùng; tạm dừng, hết hạn mức vẫn dừng như cũ.
+- e2e: bấm Gửi một đợt 60 người thì gửi xong khi màn hình còn mở, không cần chờ cron.
+
+## Làm thế nào
+
+Một nhánh `feat/mail-speed`, PR vào `staging`, không có migration. Đổi cron nằm trong `api/wrangler.toml`, lên cùng lần deploy.
+
+---
+
+# Plan CJ: Bỏ "Nội dung trang", nội dung trang công khai viết cố định trong mã (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026)
+
+Yêu cầu 27/11/2026: bỏ mục Cài đặt → Trang công khai → Nội dung trang và quyền đi kèm, dọn mã không còn dùng; nội dung trang chủ, trang Tuyển thành viên và trang HBAAC là cố định. Đã đọc mã và dữ liệu production (chỉ đọc), chưa sửa gì.
+
+## Hôm nay có gì
+
+- Bảng `site_content`, 4 mục đang có dữ liệu trên production: `about`, `activities`, `recruitment`, `competition` (trang HBAAC, khoảng 9 KB). Các mục khác (số liệu, hero, liên hệ) dùng mặc định trong mã.
+- Quyền `site.manage` ("Sửa nội dung trang"). Trên production có hai vai trò giữ nó: "Biên tập trang công khai" (10 người, còn `posts.manage`, `mail.campaigns`) và "Ban Chủ nhiệm" (4 người, còn nhiều quyền khác). Bỏ quyền này không làm vai trò nào thành rỗng, không ai mất quyền khác.
+- 5 action: `getSiteContent` (một trong 7 action công khai), `getSiteContentForEdit`, `updateSiteContent`, `listSiteMedia`, `uploadSiteImage`.
+- Chỗ đọc: `seo.ts` (thẻ meta, dữ liệu đầu trang `PublicBoot`), `sitemap.ts` (có liệt kê `/join` hay không theo công tắc tuyển thành viên), `media.ts` (ảnh trang công khai không bị xoá khỏi thư viện), `member-delete.ts`, 9 file giao diện trang công khai, màn `SiteContentPage`, `ClubSection`, `MediaLibrary`, `tools/seed-hbaac-2026.mjs`, `tools/org-setup.mjs`.
+
+## Làm gì
+
+1. **Chụp lại nội dung đang hiện** trên production (đúng thứ `getSiteContent` trả về hôm nay, đã trộn mặc định) vào một file cố định `frontend/src/public/content.ts`, có kiểu như cũ. Trang chủ, Tuyển thành viên, HBAAC đọc từ file đó, nên nhìn y như hôm nay. Sau này đổi nội dung là sửa file đó rồi deploy.
+2. **Bỏ phía máy chủ:** 5 action trên, `domain/site-content.ts`, `domain/site-content-admin.ts`, phần ảnh trang công khai trong `media.ts`. `seo.ts` lấy tiêu đề, mô tả trang từ cùng nội dung cố định (đặt trong `shared/contract` để máy chủ và trang dùng chung), `PublicBoot` không còn mang nội dung trang (chỉ còn bài viết). `sitemap.ts` dùng công tắc tuyển thành viên trong nội dung cố định.
+3. **Ảnh** của trang công khai (khoá `img/…` trong R2) vẫn được phục vụ như cũ. Danh sách các khoá đó nằm trong nội dung cố định, và việc xoá ảnh khỏi thư viện vẫn giữ file nào trang công khai còn dùng.
+4. **Bỏ quyền `site.manage`** khỏi danh mục quyền; migration 0051 xoá các dòng `role_permissions` của nó và xoá bảng `site_content` (đã chụp vào mã ở bước 1, kèm một bản sao lưu SQL của bảng ngoài repo trước khi chạy).
+5. **Bỏ phía giao diện:** mục "Trang công khai → Nội dung trang" trong Cài đặt, `SiteContentPage`, `ClubSection`, chế độ ảnh trang công khai trong `MediaLibrary`, các hook và dữ liệu giả liên quan. Đường dẫn cũ `/site-content` và `/settings?tab=site` chuyển về `/settings`.
+6. **Dọn công cụ:** bỏ `tools/seed-hbaac-2026.mjs`, bỏ `site.manage` khỏi `tools/org-setup.mjs`.
+7. **Ranh giới công khai nhỏ lại:** còn 6 action công khai (bỏ `getSiteContent`), bảng duy nhất trang công khai đọc là `posts`. Sửa test hợp đồng (danh sách action công khai), `seo.test.ts`, `media.test.ts`, bỏ `site-content.test.ts`; cập nhật `.claude/rules/public-surface.md`, `CLAUDE.md`, ghi vào `docs/decisions.md` (thay quyết định "nội dung sửa được trên web" của Plan AN).
+
+## Test
+
+- Trang chủ, Tuyển thành viên, HBAAC hiện đúng nội dung như production hôm nay (so ảnh chụp trước và sau ở 1600 px và 390 px).
+- `seo.ts`: thẻ meta và JSON-LD như cũ; sitemap còn `/join` khi đang tuyển.
+- Hợp đồng: đúng 6 action công khai; không còn mã nào nhắc `site_content` hay `site.manage` (test đọc file).
+- Ảnh trang công khai không bị xoá khi dọn thư viện.
+- e2e: Cài đặt không còn mục Nội dung trang; `/site-content` chuyển về Cài đặt.
+
+## Làm thế nào
+
+Một nhánh `chore/remove-site-content`, PR vào `staging`, migration 0051 (xoá dòng và xoá bảng: làm như luật migration dựng lại bảng, sao lưu và ghi mốc Time Travel trước khi chạy trên production). Làm sau khi production lên bản hiện tại và sau Plan CI nếu anh duyệt cả hai.
 
 ---
 

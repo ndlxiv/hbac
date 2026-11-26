@@ -19,7 +19,7 @@ import { AppliedFilter, FilterButton } from '../../components/ui/PhoneFilter';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useCampaignAction, useCampaigns, useCreateCampaign, useMailBudget, useMailForms, useMailTemplates, useMailThreads } from '../../services/mail-queries';
+import { useCampaignAction, useCampaignPump, useCampaigns, useCreateCampaign, useMailBudget, useMailForms, useMailTemplates, useMailThreads } from '../../services/mail-queries';
 import { RepliesPanel } from './RepliesPanel';
 import { AccountBudgets } from './SenderCard';
 import { Spinner } from '../../components/ui/Spinner';
@@ -216,6 +216,9 @@ export function MailPage() {
   const unreadReplies = (threads.data?.threads ?? []).reduce((n, t) => n + (t.unread > 0 ? 1 : 0), 0);
   const all = data ?? [];
   const counts = statusCounts(all);
+  // The list open keeps the oldest sending campaign going, round after round (Plan CI); the next follows once it ends.
+  const sending = [...all].filter((x) => x.status === 'sending').sort((a, b) => a.id - b.id)[0];
+  useCampaignPump(sending?.id ?? null, Boolean(sending));
   const shown = filterCampaigns(all, filter, q);
   const statusFilter = {
     label: 'Lọc theo trạng thái',

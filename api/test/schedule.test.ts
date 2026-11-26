@@ -65,3 +65,9 @@ describe('sanitizeSettings, automatic jobs', () => {
     expect(() => sanitizeSettings({ TASK_REMINDER_ENABLED: 'yes' })).toThrow();
   });
 });
+
+describe('the mail queue and the forms every minute (Plan CI)', () => {
+  it('runs each minute', () => {
+    expect(MAIL_CRON).toBe('* * * * *');
+  });
+});
