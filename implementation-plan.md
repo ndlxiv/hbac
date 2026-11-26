@@ -230,7 +230,9 @@ Cách gửi (`openMailSession`):
 **Một khung chung.** Ba chỗ đang tự dựng iframe (`CampaignParts`, `MailBodyHtml`, `MailVisualEditor`) chuyển sang dùng chung một khung `MailFrame`, để xem trước, sửa và gửi thử hiện giống nhau.
 
 
-## 7. Phản hồi xem và trả lời trên web (CG4, thêm 26/11/2026)
+## 7. Phản hồi xem và trả lời trên web (CG4, thêm 26/11/2026, ĐÃ LÀM 26/11/2026, nhánh feat/mail-replies)
+
+Khác kế hoạch hai chỗ nhỏ: địa chỉ nhận và địa chỉ chuyển tiếp nằm trong Cài đặt → Email (đổi không cần deploy), không phải biến của Worker; mail gửi đi không lưu Message-ID riêng, vì mã trong Reply-To đã chỉ ra người nhận, còn trả lời từ web vẫn có Message-ID, In-Reply-To và References. Hướng dẫn bật ở `docs/mail-replies.md`.
 
 Anh chọn cách 1 ngày 26/11/2026: Cloudflare Email Routing đưa thư phản hồi thẳng vào Worker. Các cách khác (IMAP, Gmail API) để sau nếu thiếu.
 

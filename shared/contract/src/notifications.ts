@@ -15,6 +15,7 @@ export type NotificationKind =
   | 'BILL_CANCELLED'
   | 'BILL_MAIL_FAILED'
   | 'CAMPAIGN_NOT_STARTED'
+  | 'MAIL_REPLY'
   | 'PAYMENT_CLAIMED'
   | 'PAYMENT_APPROVED'
   | 'PAYMENT_REJECTED'

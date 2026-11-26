@@ -727,6 +727,9 @@ export async function drainQueue(
   if (results.length === 0) return { sent: 0, failed: 0, paused: false };
 
   const ctx = await mailContext(env);
+  // Plan CG 7: while replies are read on the web, each campaign mail says where to answer, signed for its recipient.
+  const { replyInbox, replyAddressFor } = await import('./mail-replies');
+  const inbox = await replyInbox(env);
   const campaigns = new Map<number, { compose: (fields: Record<string, string>) => ComposedMail; sender: MailSender } | null>();
   const session = await openMailSession(env, { queue: true });
   const done: Array<{ id: number; account: number }> = [];
@@ -788,8 +791,9 @@ export async function drainQueue(
         }
         if (!mail) continue;
         const sender = q.campaign_id ? campaigns.get(q.campaign_id)?.sender : undefined;
+        const replyTo = sender?.replyTo || (q.campaign_id && inbox ? await replyAddressFor(env, q.id, inbox) : null);
         const out = await session.send(
-          { to: q.email, subject: mail.subject, html: mail.html, text: mail.text, ...(sender?.fromName ? { fromName: sender.fromName } : {}), ...(sender?.replyTo ? { replyTo: sender.replyTo } : {}) },
+          { to: q.email, subject: mail.subject, html: mail.html, text: mail.text, ...(sender?.fromName ? { fromName: sender.fromName } : {}), ...(replyTo ? { replyTo } : {}) },
           { account: sender?.account ?? null },
         );
         if (out.ok) {

@@ -121,6 +121,8 @@ export const LIVE_EFFECTS = {
   testGoogleSheet: CHECK,
   updateMailSettings: t('settings'),
   removeMailAccount: t('settings'),
+  readMailThread: none('Đọc hội thoại phản hồi: chỉ màn của người đọc đổi'),
+  replyMailThread: none('Trả lời một phản hồi: chỉ màn của người trả lời đổi'),
   sendTestEmail: none('one mail to the caller'),
 
   createPost: t('posts'),
