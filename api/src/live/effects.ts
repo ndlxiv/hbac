@@ -48,6 +48,8 @@ export const LIVE_EFFECTS = {
   createBill: BILL,
   updateBill: BILL,
   cancelBill: BILL,
+  // Its own people are read before it goes and told by pushBillDeleted; the router reaches the money readers.
+  deleteBill: BILL,
   uploadBillAttachment: BILL,
   deleteBillAttachment: BILL,
   markReimbursed: BILL,

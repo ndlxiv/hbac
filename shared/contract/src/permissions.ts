@@ -59,6 +59,13 @@ export const PERMISSIONS = {
     description: 'Khai báo kỳ thời gian (năm học, học kỳ, đợt tuyển) và tạo khoá đọc dữ liệu xuất cho Looker Studio, Power BI.',
     group: 'Hệ thống',
   },
+  'bills.delete': {
+    label: 'Xoá hẳn khoản',
+    description: 'Xoá vĩnh viễn một khoản cùng phần chia, minh chứng, mail và lịch sử của nó. Nhật ký giữ một dòng ghi lại.',
+    group: 'Tài chính',
+    // Cannot be undone and moves the club's figures: administrators only (decided 26/11/2026, Plan CG).
+    adminOnly: true,
+  },
   'bills.viewAll': {
     label: 'Xem mọi khoản của CLB',
     description: 'Xem các thanh toán đang chờ và khoản của người khác trong Duyệt, chỉ để xem. Không duyệt được gì thêm.',
