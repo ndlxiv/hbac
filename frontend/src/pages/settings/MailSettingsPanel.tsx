@@ -143,7 +143,7 @@ export function MailSettingsPanel() {
             <div className="min-w-0">
               <p className="text-[15px] font-bold text-slate-900 dark:text-slate-100">{configured ? `Đang gửi qua ${savedName}` : 'Chưa cấu hình gửi mail'}</p>
               <p className="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400">
-                {configured ? 'Đổi tài khoản xong thì gửi thử một mail cho chắc.' : 'Điền tài khoản gửi bên dưới, lưu rồi gửi thử một mail.'}
+                {configured ? 'Đổi tài khoản thì gửi thử một mail.' : 'Điền tài khoản, lưu, rồi gửi thử.'}
               </p>
             </div>
           </div>
@@ -182,7 +182,7 @@ export function MailSettingsPanel() {
       )}
 
       <SettingsCard label="Tài khoản gửi mail" footer={<SaveBar dirty={dirty} saving={save.isPending} onSave={() => void handleSave()} onReset={reset} />}>
-        <SettingsRow label={<span id="mail-channel-label">Kênh gửi</span>} hint="Gmail cho CLB dùng tài khoản Google; SMTP và Resend cho dịch vụ mail riêng.">
+        <SettingsRow label={<span id="mail-channel-label">Kênh gửi</span>} hint="Gmail cho tài khoản Google; SMTP hoặc Resend cho dịch vụ khác.">
           <ChannelPicker value={form.channel} onChange={(channel) => set({ channel })} />
         </SettingsRow>
 
@@ -194,7 +194,7 @@ export function MailSettingsPanel() {
         </SettingsRow>
 
         {form.channel === 'gmail' && (
-          <SettingsRow label="App Password" hint="Mật khẩu ứng dụng 16 ký tự của Google, không phải mật khẩu Gmail." htmlFor="mail-app-password" align="start">
+          <SettingsRow label="App Password" hint="Mật khẩu ứng dụng 16 ký tự, không phải mật khẩu Gmail." htmlFor="mail-app-password" align="start">
             <input
               id="mail-app-password"
               type="password"
@@ -215,7 +215,7 @@ export function MailSettingsPanel() {
                   </a>
                   , đặt tên "HBAC", bấm Tạo.
                 </li>
-                <li>Dán mã 16 ký tự vào ô trên (có dấu cách cũng được), bấm Lưu thay đổi rồi Gửi thử.</li>
+                <li>Dán mã 16 ký tự vào ô trên, Lưu thay đổi rồi Gửi thử.</li>
               </ol>
             </details>
           </SettingsRow>

@@ -1,7 +1,11 @@
-import { ImageIcon, Link2, X } from 'lucide-react';
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ImageIcon, Link2, X, type LucideIcon } from 'lucide-react';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as ui from '../../components/ui/styles';
-import { EDIT_MARK, EDIT_STYLE, TEXT_TAGS, isImageAddress, isLinkAddress, serializeMail } from './mail-visual';
+import { MailFrame } from './MailFrame';
+import { ALIGNS, BLOCK_TAGS, EDIT_MARK, EDIT_STYLE, IMAGE_WIDTHS, TEXT_TAGS, alignOf, imageWidthOf, isImageAddress, isLinkAddress, serializeMail, withStyle, type Align } from './mail-visual';
+
+const ALIGN_ICON: Record<Align, LucideIcon> = { left: AlignLeft, center: AlignCenter, right: AlignRight, justify: AlignJustify };
+const BLOCK_SELECTOR = [...BLOCK_TAGS].map((t) => t.toLowerCase()).join(',');
 
 export interface VisualEditorHandle {
   /** Puts text where the caret is in the mail; false when no place in the mail is chosen. */
@@ -32,6 +36,14 @@ export const MailVisualEditor = forwardRef<VisualEditorHandle, {
   const written = useRef<string | null>(null);
   const [src, setSrc] = useState(value);
   const [picked, setPicked] = useState<Picked | null>(null);
+  // The line being worked on (Plan CG 6): the block around the caret, the picture or the button picked.
+  const [block, setBlock] = useState<HTMLElement | null>(null);
+  const [align, setAlignState] = useState<Align | null>(null);
+  const track = useCallback((el: Element | null) => {
+    const b = el?.closest<HTMLElement>(BLOCK_SELECTOR) ?? null;
+    setBlock(b);
+    setAlignState(b ? alignOf(b.getAttribute('style'), b.getAttribute('align')) : null);
+  }, []);
   const timer = useRef<number | undefined>(undefined);
   const change = useRef(onChange);
   change.current = onChange;
@@ -39,6 +51,7 @@ export const MailVisualEditor = forwardRef<VisualEditorHandle, {
   useEffect(() => {
     if (value === written.current) return;
     setPicked(null);
+    setBlock(null);
     setSrc(value);
   }, [value]);
 
@@ -76,6 +89,10 @@ export const MailVisualEditor = forwardRef<VisualEditorHandle, {
       }
     }
     d.addEventListener('input', emitSoon);
+    d.addEventListener('selectionchange', () => {
+      const n = d.getSelection()?.anchorNode;
+      if (n) track(n.nodeType === Node.ELEMENT_NODE ? (n as Element) : n.parentElement);
+    });
     d.addEventListener('click', (e) => {
       const target = e.target as Element | null;
       const link = target?.closest('a');
@@ -83,6 +100,7 @@ export const MailVisualEditor = forwardRef<VisualEditorHandle, {
       if (link) e.preventDefault();
       if (disabled) return;
       d.querySelectorAll('[data-hbac-picked]').forEach((x) => x.removeAttribute('data-hbac-picked'));
+      track(img ?? link ?? target);
       if (img) {
         img.setAttribute('data-hbac-picked', '');
         setPicked({ kind: 'image', el: img, src: img.getAttribute('src') ?? '', alt: img.getAttribute('alt') ?? '' });
@@ -127,6 +145,26 @@ export const MailVisualEditor = forwardRef<VisualEditorHandle, {
     },
   }));
 
+  /** Alignment on the line itself, inline (every client reads it); a cell also gets align, which Outlook reads. */
+  const setAlign = (a: Align) => {
+    if (!block) return;
+    block.setAttribute('style', withStyle(block.getAttribute('style'), 'text-align', a));
+    if (block.tagName === 'TD' || block.tagName === 'TH') block.setAttribute('align', a);
+    setAlignState(a);
+    emit();
+  };
+  const setImageWidth = (percent: number) => {
+    if (picked?.kind !== 'image') return;
+    const el = picked.el;
+    let style = withStyle(el.getAttribute('style'), 'width', `${percent}%`);
+    style = withStyle(style, 'max-width', '100%');
+    style = withStyle(style, 'height', 'auto');
+    el.setAttribute('style', style);
+    el.removeAttribute('height');
+    setPicked({ ...picked });
+    emit();
+  };
+
   const apply = (patch: (p: Picked) => void) => {
     if (!picked) return;
     patch(picked);
@@ -135,18 +173,36 @@ export const MailVisualEditor = forwardRef<VisualEditorHandle, {
 
   return (
     <div className="space-y-2" data-testid="visual-editor">
+      {!disabled && (
+        <div role="toolbar" aria-label="Căn lề" className="flex flex-wrap items-center gap-1">
+          {ALIGNS.map((a) => {
+            const Icon = ALIGN_ICON[a.key];
+            const on = align === a.key || (align === null && a.key === 'left' && block !== null);
+            return (
+              <button
+                key={a.key}
+                type="button"
+                // Keeps the caret in the mail: a press here must not take the selection away.
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setAlign(a.key)}
+                disabled={!block || (a.key === 'justify' && picked !== null)}
+                aria-pressed={on}
+                aria-label={a.label}
+                title={a.label}
+                className={`${ui.iconButton} ${on ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' : ''} disabled:opacity-40`}
+              >
+                <Icon size={16} aria-hidden />
+              </button>
+            );
+          })}
+          {!block && <span className="ml-1 text-xs text-slate-500 dark:text-slate-400">Bấm vào một dòng, ảnh hoặc nút để căn lề.</span>}
+        </div>
+      )}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-navy-600 dark:bg-navy-900">
-        <iframe
-          ref={frame}
-          title="Mail, bấm vào chữ để sửa"
-          sandbox="allow-same-origin"
-          srcDoc={src}
-          onLoad={prepare}
-          className={`mx-auto block h-[32rem] bg-white transition-[width] lg:h-[36rem] ${phone ? 'w-[375px] max-w-full' : 'w-full'}`}
-        />
+        <MailFrame ref={frame} raw fit="width" title="Mail, bấm vào chữ để sửa" html={src} phone={phone} onLoad={prepare} minHeight={512} />
       </div>
       {!disabled && !picked && (
-        <p className="text-xs text-slate-500 dark:text-slate-400">Bấm vào chữ để sửa ngay trên mail. Bấm vào nút, liên kết hoặc ảnh để đổi địa chỉ.</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Bấm vào chữ để sửa; bấm nút hoặc ảnh để đổi địa chỉ.</p>
       )}
       {picked && (
         // On a phone it rides at the foot of the screen, over the mail, until closed.
@@ -235,6 +291,20 @@ export const MailVisualEditor = forwardRef<VisualEditorHandle, {
                   className={ui.field}
                 />
               </label>
+              <div className="sm:col-span-2">
+                <span className={ui.label} id="visual-image-width">Cỡ ảnh</span>
+                <div role="group" aria-labelledby="visual-image-width" className="flex gap-1">
+                  {IMAGE_WIDTHS.map((w) => {
+                    const on = imageWidthOf(picked.el.getAttribute('style')) === w.key;
+                    return (
+                      <button key={w.key} type="button" aria-pressed={on} onClick={() => setImageWidth(w.percent)}
+                        className={`${ui.button.secondarySm} ${on ? '!bg-brand-50 !text-brand-700 dark:!bg-brand-500/15 dark:!text-brand-300' : ''}`}>
+                        {w.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
         </div>
