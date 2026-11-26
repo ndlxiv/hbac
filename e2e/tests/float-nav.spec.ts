@@ -37,9 +37,13 @@ test.describe('with a mouse and a keyboard', () => {
     await page.goto('/portal');
     // The real menu, not the loading skeleton's: a pointer resting while the shell swaps in sends no pointerenter.
     await expect(page.getByRole('navigation', { name: 'Menu chính' }).getByRole('link', { name: 'Cá nhân' })).toBeVisible();
+    // And the screen under it: the page loads after the shell, on a slow runner while the pointer rests.
+    await expect(page.getByText('Bạn cần trả')).toBeVisible();
     await expect.poll(() => sidebarWidth(page)).toBe(64);
 
-    await page.mouse.move(30, 300, { steps: 3 });
+    // From the page into the sidebar, so the pointer is seen entering it.
+    await page.mouse.move(500, 300);
+    await page.mouse.move(30, 300, { steps: 5 });
     await expect.poll(() => sidebarWidth(page)).toBe(240);
 
     // Out for less than the 300 ms grace, then back: still open.
