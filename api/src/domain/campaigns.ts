@@ -1,5 +1,5 @@
 import {
-  MAIL_FIRST_ROUND, MAIL_JOB_ROUND, MAX_RECIPIENTS, RECIPIENTS_PAGE, blankCounts, parseCampaignSchedule, cleanRecipients, detectEmailColumn, detectNameColumn, fillTemplate, parseTable, tableFromRows, vnIso, vnStamp, type ParsedTable,
+  MAIL_FIRST_ROUND, MAIL_JOB_ROUND, MAIL_SCREEN_ROUND, type CampaignRound, MAX_RECIPIENTS, RECIPIENTS_PAGE, blankCounts, parseCampaignSchedule, cleanRecipients, detectEmailColumn, detectNameColumn, fillTemplate, parseTable, tableFromRows, vnIso, vnStamp, type ParsedTable,
   type CampaignDetail, type CampaignInput, type CampaignRecipientsPage, type CampaignStatus, type CampaignSummary, type MailPreview, type Me,
   type RecipientStatus, type RecipientsResult, sanitizeMailStyle, type MailStyle, type MailFormat, mailFormat } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
@@ -462,6 +462,21 @@ export async function sendCampaign(env: Env, actor: Me, id: number): Promise<Cam
  * Sets a draft to go out by itself (Plan CA, part 4). It stays a draft, locked against edits, until the
  * 5-minute job reaches its time, so what was checked is what goes. The same conditions as "Gửi".
  */
+/**
+ * One round for a screen showing a sending campaign (Plan CI): sent now, not after the answer, and the screen asks
+ * for the next as soon as this one ends. Rows are claimed one UPDATE … RETURNING at a time, so a screen and the job
+ * running together never mail anyone twice; pauses, budgets and accounts hold as for every run.
+ */
+export async function sendCampaignRound(env: Env, id: number): Promise<CampaignRound> {
+  const r = await row(env, id);
+  if (r.status === 'sending') await drainQueue(env, MAIL_SCREEN_ROUND, id);
+  const after = await row(env, id);
+  return {
+    status: after.status, sent: after.sent, failed: after.failed, pending: after.pending,
+    ...(after.paused_reason ? { pausedReason: after.paused_reason } : {}),
+  };
+}
+
 export async function scheduleCampaign(env: Env, actor: Me, id: number, at: unknown): Promise<CampaignSummary> {
   const r = await row(env, id);
   if (r.status !== 'draft') throw badRequest('Đợt gửi đã bắt đầu gửi, không hẹn giờ được nữa.');

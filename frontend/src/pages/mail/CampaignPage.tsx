@@ -17,7 +17,7 @@ import * as ui from '../../components/ui/styles';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useCampaign, useCampaignAction, useCampaignPreview, useSaveCampaign, useSaveMailTemplate } from '../../services/mail-queries';
+import { useCampaign, useCampaignAction, useCampaignPreview, useCampaignPump, useSaveCampaign, useSaveMailTemplate } from '../../services/mail-queries';
 import { SenderCard } from './SenderCard';
 import { TONE_CLASS } from './MailPage';
 import { campaignBadge, isScheduled, leftToSend, retriedMessage, scheduleLabel, sendEstimate } from './campaign-list';
@@ -39,6 +39,8 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   // What can be edited: a draft not waiting for its hour. One waiting is locked, so what was checked is what goes.
   const scheduled = isScheduled(c);
   const draft = c.status === 'draft' && !scheduled;
+  // Sends on, round after round, while this screen shows it (Plan CI).
+  useCampaignPump(c.id, c.status === 'sending');
   const { can } = useAuth();
   const left = leftToSend(c);
   const badge = campaignBadge(c);

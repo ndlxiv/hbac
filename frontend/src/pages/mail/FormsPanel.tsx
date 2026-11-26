@@ -261,7 +261,7 @@ export function FormsPanel() {
       <GoogleBanner />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 flex-1 text-sm text-slate-500 dark:text-slate-400">
-          Mỗi 5 phút hệ thống đọc Sheet câu trả lời của Google Form: người mới điền nhận mail xác nhận, ban tổ chức nhận tin báo.
+          Mỗi phút hệ thống đọc Sheet câu trả lời của Google Form: người mới điền nhận mail xác nhận, ban tổ chức nhận tin báo.
         </p>
         <button type="button" onClick={() => setEditing('new')} disabled={!google?.configured} className={`${ui.button.primary} w-full sm:w-auto`}><Plus size={16} /> Thêm form</button>
       </div>

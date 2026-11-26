@@ -267,7 +267,7 @@ tab closed before asking for it. Now every mail about a bill is a row of `bill_m
 0038), one per member and kind (`notice`, `remind`), written with the bill (`queueNoticeStatement`
 in the splits' batch), the approval, Gửi lại thông báo, a reminder or Gửi lại cho người lỗi. The
 screen that queued it sends it in rounds (`sendBillMail`, 8 a round) and shows the progress in one
-note in the corner (`useBillMailSender`, the dialog closes at once); the 5-minute job sends rows a
+note in the corner (`useBillMailSender`, the dialog closes at once); the minute job sends rows a
 screen left for over a minute and retries a failure after 5 minutes, 3 tries in all
 (`drainBillMails`, `domain/bill-mail.ts`). Each row is claimed by one `UPDATE … RETURNING`, so
 nobody gets one twice; a quota answer puts the run back and holds every queue an hour
@@ -886,7 +886,7 @@ Kept so what happens today is never lost, read by Power BI and Looker Studio, ne
 - `activity_events` (ids only): every sign-in (`issueSession`), a document opened (`getDoc`), one notification read.
 - **Periods and export** (`analytics.manage`, Cài đặt → **Dữ liệu phân tích**, `AnalyticsPanel.tsx`): periods may
   overlap (`periodProblem` in `contract/analytics.ts`); 13 tables (`EXPORT_TABLES`, columns fixed in `COLUMNS`,
-  `domain/export.ts`, SQL in `db/export.ts`, one batch) are built in the first 5-minute tick after midnight and on
+  `domain/export.ts`, SQL in `db/export.ts`, one batch) are built in the first minute tick after midnight and on
   "Dựng lại ngay", into R2 `export/<table>.csv` (UTF-8 with BOM). `GET /api/export/<table>.csv?key=…` (or Bearer) is
   hand-registered in `index.ts` and **not public**: an export key (`hbx_` + 64 hex, shown once, SHA-256 stored, a year,
   revocable), its holder still able to sign in and still holding `analytics.manage`; every read logs `EXPORT_READ`.
@@ -1000,8 +1000,10 @@ keeps a campaign's content as one.
   (http(s), mailto, tel only). The screen previews each recipient's mail in a
   sandboxed iframe and can send a test to oneself.
 - `mail_recipients` is the queue for everything. Gửi answers at once and sends
-  a first round of 20 in the background (`env.defer`); the `*/5 * * * *` cron
-  (`mailTick`) sends the rest, 40 per run. A quota answer holds the queue an
+  a first round of 20 in the background (`env.defer`); then, since Plan CI (27/11/2026), a screen showing a sending
+  campaign (its page or the list) asks for the next round as soon as one ends (`sendCampaignRound`, `useCampaignPump`),
+  and the `* * * * *` cron (`mailTick`, every five minutes before) sends what no screen is there for. A round stops at
+  200 mails or about 22 seconds, so Gmail's pace (about a mail a second) is the limit. A quota answer holds the queue an
   hour (KV `mail:paused-until`) and marks campaigns paused; failed ones can be
   retried. Recipients (people outside the club) are deleted after 90 days.
 - **Sending is batched (Plan AD)**: `openMailSession` in `mail/send.ts` reads
@@ -1059,7 +1061,7 @@ keeps a campaign's content as one.
 
 **The queue tells the truth (Plan CA, 06/11/2026).** A campaign's badge is read from its counts (`campaignBadge`:
 Gửi lỗi, Xong, N lỗi), and nobody left to send to means it is done, however it got there (`settleCampaigns`, also
-on the 5-minute job). "Gửi lại" touches only the failed: on a campaign a person paused they wait with the held until
+on the minute job). "Gửi lại" touches only the failed: on a campaign a person paused they wait with the held until
 Gửi tiếp. No sending account: the screen blocks and the server refuses (`mailProblem`). A list's rows left out, its
 likely typos (`emailTypo`, kept) and its empty cells (`blank_counts`, advice on the variables a mail uses) stay on
 screen. Vietnamese written apart (NFD) matches. A run stops taking mails after `RUN_MS` so that what went is marked and
@@ -1079,7 +1081,7 @@ the rest is handed back before the platform cuts it off.
 ### Google Sheets and forms that mail by themselves (Plan AB, part 2)
 
 A campaign's list can come from a Google Sheet, and **Form tự động** watches a
-Google Form's responses Sheet: every five minutes (and on "Kiểm tra ngay") the
+Google Form's responses Sheet: every minute (every five before Plan CI; and on "Kiểm tra ngay") the
 rows past `mail_forms.last_row` are new answers; each gets a confirmation (to
 the email column, within `daily_cap`) and/or a note to the organisers, queued
 like any mail (`kind` confirm / notify). Answers already there when a form is

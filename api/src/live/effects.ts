@@ -145,6 +145,7 @@ export const LIVE_EFFECTS = {
   pauseCampaign: CAMPAIGN,
   duplicateCampaign: CAMPAIGN,
   sendCampaign: CAMPAIGN,
+  sendCampaignRound: CAMPAIGN,
   retryCampaign: CAMPAIGN,
   moveCampaignRest: CAMPAIGN,
   scheduleCampaign: CAMPAIGN,
