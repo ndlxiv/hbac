@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EDIT_STYLE, cleanEditorMarks, isImageAddress, isLinkAddress, markdownThumb, serializeMail } from './mail-visual';
+import { EDIT_STYLE, alignOf, cleanEditorMarks, imageWidthOf, isImageAddress, isLinkAddress, markdownThumb, serializeMail, withStyle } from './mail-visual';
 
 describe('the quick editor leaves nothing of itself in the mail', () => {
   it('takes out marks, editability, the picked outline and its style block', () => {
@@ -52,5 +52,25 @@ describe('a table in a Markdown template card', () => {
       { heading: false, text: 'Mục: Thông tin' },
       { heading: false, text: 'Tên đội: [Tên đội]' },
     ]);
+  });
+});
+
+describe('alignment and picture width are written as inline styles (Plan CG 6)', () => {
+  it('sets one property and keeps the others in their order', () => {
+    expect(withStyle('color: #fff; text-align: left; padding: 4px', 'text-align', 'center')).toBe('color: #fff; padding: 4px; text-align: center');
+    expect(withStyle(null, 'text-align', 'right')).toBe('text-align: right');
+    expect(withStyle('TEXT-ALIGN:left;color:red', 'text-align', null)).toBe('color:red');
+  });
+
+  it('reads the alignment back from the style or the old align attribute', () => {
+    expect(alignOf('padding:0; text-align: Center')).toBe('center');
+    expect(alignOf(null, 'right')).toBe('right');
+    expect(alignOf('color:red', 'middle')).toBeNull();
+  });
+
+  it('knows its own picture widths only', () => {
+    expect(imageWidthOf(withStyle(null, 'width', '66%'))).toBe('medium');
+    expect(imageWidthOf('width: 50%')).toBeNull();
+    expect(imageWidthOf('max-width: 100%; width: 100%')).toBe('full');
   });
 });

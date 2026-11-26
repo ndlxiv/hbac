@@ -959,7 +959,11 @@ keeps a campaign's content as one.
   (`MailVisualEditor.tsx`): the mail in a frame that runs nothing (`sandbox=allow-same-origin`),
   words edited where they stand, a button, link or picture picked and changed in a panel
   (unsafe addresses refused), variables put at the caret; every change is written back to
-  the HTML without the editor's traces (`mail-visual.ts`). **Mã HTML** is one press away.
+  the HTML without the editor's traces (`mail-visual.ts`). **Mã HTML** is one press away. Since Plan CG 6
+  (26/11/2026) a toolbar aligns the line or picture picked (left, centre, right, justify; a picture also small,
+  medium, full), written as inline styles (`withStyle`), and every mail is drawn in one `MailFrame`: the preview at
+  1024 px (a phone 390) shrunk to its column with Xem cỡ thật beside it, the editor at the column's width, both as
+  tall as the mail.
   Every campaign starts from a template (the club's own frame is the card "Khung CLB"),
   remembers it (`template_id`, migration 0036) and can save its changes back to it after
   asking ("Lưu vào mẫu").

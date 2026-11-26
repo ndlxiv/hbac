@@ -131,7 +131,7 @@ Hôm nay chỉ có Huỷ khoản: khoản vẫn nằm trong danh sách với tr�
 - **Link cũ:** link `?bill=18` trong mail hay thông báo mở ra câu "Khoản này không còn".
 - **Quyết định:** ghi vào `docs/decisions.md` rằng khoản xoá được, chỉ quản trị viên xoá, và mỗi lần xoá có một dòng nhật ký.
 
-## 2. Chữ trên màn Gửi mail (CG2)
+## 2. Chữ trên màn Gửi mail (CG2, ĐÃ LÀM 26/11/2026, nhánh feat/mail-preview)
 
 Luật viết:
 
@@ -209,7 +209,7 @@ Cách gửi (`openMailSession`):
 
 **Migration 0049** thêm vào `mail_campaigns` và `mail_templates` các cột: `account_id`, `from_name`, `reply_to`, `signature_html`, `reason_line`, `reason_enabled`. Dữ liệu cũ giữ y như hôm nay: dòng lý do bật, chữ mặc định.
 
-## 6. Căn lề và xem trước (CG2)
+## 6. Căn lề và xem trước (CG2, ĐÃ LÀM 26/11/2026; khung soạn giữ bề rộng cột, không thu nhỏ, để chữ đọc được khi sửa; xem trước có thêm nút Xem cỡ thật)
 
 **Căn lề.** Chế độ Sửa nhanh có thêm nút căn lề:
 

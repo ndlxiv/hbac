@@ -119,7 +119,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
       return;
     }
     // In the mail, where the caret is (Sửa nhanh or the code); without one chosen, say where to press.
-    if (!bodyEditor.current?.insert(token)) toast.info('Bấm vào chỗ cần chèn trong mail trước, rồi bấm biến.');
+    if (!bodyEditor.current?.insert(token)) toast.info('Bấm vào chỗ cần chèn trong mail trước.');
   };
 
   // Started again from another template, on the Mẫu step: what was written is replaced, after asking.
@@ -272,11 +272,11 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   );
 
   const stepMeta = CAMPAIGN_STEPS.find((s) => s.n === step);
-  const title = (text: string, line: string) => (
+  const title = (text: string, line?: string) => (
     <div className="mb-4">
       <p className="hidden text-xs font-semibold text-brand-700 xl:block dark:text-brand-300">Bước {step}/{LAST_STEP}</p>
       <h2 ref={stepTitle} tabIndex={-1} className="text-lg font-bold text-slate-800 outline-none dark:text-slate-100" data-testid="campaign-step-title">{text}</h2>
-      <p className="text-sm text-slate-500 dark:text-slate-400">{line}</p>
+      {line && <p className="text-sm text-slate-500 dark:text-slate-400">{line}</p>}
     </div>
   );
 
@@ -337,7 +337,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
       {/* ---- A draft: the step on screen ---- */}
       {draft && step === 1 && (
         <section className="mx-auto w-full max-w-3xl">
-          {title('Mẫu và tên đợt gửi', 'Tên chỉ ban quản lý thấy. Đổi mẫu thì tiêu đề và nội dung được thay bằng của mẫu mới.')}
+          {title('Mẫu và tên đợt gửi', 'Tên nội bộ, người nhận không thấy.')}
           <div className={`${ui.card} space-y-4`}>
             <div>
               <label htmlFor="campaign-name-edit" className={ui.label}>Tên đợt gửi</label>
@@ -353,14 +353,14 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
 
       {draft && step === 2 && (
         <section className="mx-auto w-full max-w-5xl">
-          {title('Người nhận', 'Dán danh sách, mở file CSV hoặc lấy từ Google Sheet. Các cột thành biến để chèn vào mail.')}
+          {title('Người nhận', 'Dán danh sách, mở CSV hoặc lấy từ Google Sheet.')}
           <CampaignRecipients id="step-recipients" c={c} poll={false} previewId={previewId} onPreview={(id) => { setPreviewId(id); goStep(4); }} onLoaded={() => setPreviewId(null)} />
         </section>
       )}
 
       {draft && step === 3 && (
         <section className="mx-auto w-full max-w-4xl space-y-4">
-          {title('Nội dung', 'Bấm vào chữ trên mail để sửa ngay tại chỗ. Bấm một cột để chèn tên người nhận vào chỗ đang gõ.')}
+          {title('Nội dung', 'Bấm vào chữ để sửa.')}
           <div id="step-content" className={`${ui.card} space-y-3`}>
             <div>
               <label htmlFor="campaign-subject" className={ui.label}>Tiêu đề mail</label>
@@ -383,7 +383,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
 
       {draft && step === 4 && (
         <section className="mx-auto w-full max-w-6xl">
-          {title('Xem lại', 'Mail của từng người nhận, ở cỡ máy tính và điện thoại. Gửi thử cho mình để xem trong hộp thư thật.')}
+          {title('Xem lại')}
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
             <Preview id={c.id} recipientId={previewId} onPick={setPreviewId} />
             <div className="space-y-4 lg:sticky lg:top-4">
@@ -408,7 +408,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
 
       {draft && step === 5 && (
         <section className="mx-auto w-full max-w-2xl">
-          {title('Gửi', 'Gửi ngay, hoặc hẹn một giờ để mail tự đi.')}
+          {title('Gửi', 'Gửi ngay hoặc hẹn giờ.')}
           <div className={`${ui.card} space-y-3`} data-testid="campaign-send-summary">
             <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
               <dt className="text-slate-500 dark:text-slate-400">Tiêu đề</dt>
