@@ -74,3 +74,47 @@ export function markdownThumb(md: string): Array<{ text: string; heading: boolea
     }))
     .filter((x) => x.text !== '');
 }
+
+/** Where a line's alignment is set: the nearest of these around the words, the picture or the button (Plan CG 6). */
+export const BLOCK_TAGS = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'DIV', 'TD', 'TH', 'LI', 'BLOCKQUOTE', 'CENTER', 'FIGURE', 'FIGCAPTION', 'DD', 'DT']);
+
+export type Align = 'left' | 'center' | 'right' | 'justify';
+export const ALIGNS: Array<{ key: Align; label: string }> = [
+  { key: 'left', label: 'Căn trái' },
+  { key: 'center', label: 'Căn giữa' },
+  { key: 'right', label: 'Căn phải' },
+  { key: 'justify', label: 'Căn đều' },
+];
+
+/** A picture's width as a share of the line: what mail clients honour (Gmail and Outlook read inline styles). */
+export const IMAGE_WIDTHS = [
+  { key: 'small', label: 'Nhỏ', percent: 33 },
+  { key: 'medium', label: 'Vừa', percent: 66 },
+  { key: 'full', label: 'Đầy', percent: 100 },
+] as const;
+
+/**
+ * One property of an inline style set (or taken out with null), the others kept in their order: alignment and
+ * width are written where every mail client reads them, never as a class, which most of them drop.
+ */
+export function withStyle(style: string | null, prop: string, value: string | null): string {
+  const parts = (style ?? '')
+    .split(';')
+    .map((p) => p.trim())
+    .filter((p) => p && p.slice(0, p.indexOf(':')).trim().toLowerCase() !== prop);
+  if (value !== null) parts.push(`${prop}: ${value}`);
+  return parts.join('; ');
+}
+
+/** The alignment a style says, if any. */
+export function alignOf(style: string | null, alignAttr: string | null = null): Align | null {
+  const m = /(?:^|;)\s*text-align\s*:\s*(left|center|right|justify)/i.exec(style ?? '');
+  const v = (m?.[1] ?? alignAttr ?? '').toLowerCase();
+  return v === 'left' || v === 'center' || v === 'right' || v === 'justify' ? v : null;
+}
+
+/** The picture's width step its style says (by its percent), if it is one of ours. */
+export function imageWidthOf(style: string | null): (typeof IMAGE_WIDTHS)[number]['key'] | null {
+  const m = /(?:^|;)\s*width\s*:\s*(\d+)%/i.exec(style ?? '');
+  return IMAGE_WIDTHS.find((w) => String(w.percent) === m?.[1])?.key ?? null;
+}

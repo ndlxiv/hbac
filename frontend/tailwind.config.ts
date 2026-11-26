@@ -9,6 +9,9 @@ import type { Config } from 'tailwindcss';
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   darkMode: 'class',
+  // hover: only where a real pointer hovers (Plan CF): on a touch screen a tapped button kept its hover
+  // colour until the next tap. Tailwind v4 does this by default.
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       colors: {

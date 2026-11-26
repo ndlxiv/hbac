@@ -48,6 +48,8 @@ export const LIVE_EFFECTS = {
   createBill: BILL,
   updateBill: BILL,
   cancelBill: BILL,
+  // Its own people are read before it goes and told by pushBillDeleted; the router reaches the money readers.
+  deleteBill: BILL,
   uploadBillAttachment: BILL,
   deleteBillAttachment: BILL,
   markReimbursed: BILL,
@@ -118,6 +120,9 @@ export const LIVE_EFFECTS = {
   removeGoogleKey: t('settings'),
   testGoogleSheet: CHECK,
   updateMailSettings: t('settings'),
+  removeMailAccount: t('settings'),
+  readMailThread: none('Đọc hội thoại phản hồi: chỉ màn của người đọc đổi'),
+  replyMailThread: none('Trả lời một phản hồi: chỉ màn của người trả lời đổi'),
   sendTestEmail: none('one mail to the caller'),
 
   createPost: t('posts'),

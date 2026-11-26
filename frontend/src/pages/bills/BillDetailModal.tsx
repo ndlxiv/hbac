@@ -1,9 +1,11 @@
 import { friendlyError, type BillAction, type BillMailKind, type BillMailRound, type PaidStatus, formatMoney } from '@hbac/contract';
-import { Ban, Bell, Check, HandCoins, Loader2, Lock, Mail, Pencil, Save, Undo2, X, XCircle } from 'lucide-react';
+import { Ban, Bell, Check, HandCoins, Loader2, Lock, Mail, Pencil, Save, Trash2, Undo2, X, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useAuth } from '../../contexts/auth';
+import { DeleteBillDialog } from './DeleteBillDialog';
 import { useAppData, useAvatarOf, useBillAction, useBillDetail, useBillMailSender, useCancelBill, useUpdateBill } from '../../services/queries';
 import { claimedWhen } from '../approvals/approval-groups';
 import { BillWorkFooter, BillWorkNote } from './BillWork';
@@ -39,6 +41,9 @@ const retryKind = (rounds: BillMailRound[] | undefined): BillMailKind => (rounds
 export function BillDetailModal({ billId, onClose }: { billId: number; onClose: () => void }) {
   const dialogRef = useModal<HTMLDivElement>(onClose);
   const { data: bill, isPending } = useBillDetail(billId);
+  const { can } = useAuth();
+  // Xoá vĩnh viễn (Plan CG): administrators only, its own dialog over this one.
+  const [deleting, setDeleting] = useState(false);
   // Chọn (Plan BN): several people at once, all of one kind (reported shares to confirm, or unreported ones to record).
   const selection = useSelection<string>(dialogRef);
   const { data: appData } = useAppData();
@@ -193,6 +198,8 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
           : []),
         ...(bill.canResend ? [{ label: 'Gửi lại thông báo', icon: Mail, disabled: mail.isPending, onClick: () => void sendMail('RESEND_ALL') }] : []),
         ...(bill.canCancel ? [{ label: 'Huỷ khoản', icon: Ban, danger: true, disabled: cancel.isPending, onClick: () => void handleCancel() }] : []),
+        // Last, apart from Huỷ khoản: it cannot be undone.
+        ...(can('bills.delete') ? [{ label: 'Xoá vĩnh viễn', icon: Trash2, danger: true, hint: 'Xoá cả lịch sử, không khôi phục được', onClick: () => setDeleting(true) }] : []),
       ]
     : [];
 
@@ -282,7 +289,10 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
           </div>
         </div>
 
-        {isPending || !bill ? (
+        {!isPending && !bill ? (
+          // A link to a khoản deleted since (an old mail, a notification), or one this member may not read.
+          <p className="flex-1 px-5 py-10 text-center text-sm text-slate-600 sm:px-6 dark:text-slate-300" data-testid="bill-gone">Khoản này không còn hoặc bạn không xem được.</p>
+        ) : isPending || !bill ? (
           <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 py-5 sm:px-6">
             {[...Array(4)].map((_, i) => (
               <div key={i} className="h-10 animate-pulse rounded-xl bg-slate-200 dark:bg-navy-700" />
@@ -478,6 +488,13 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
         )}
         {bill && !editing && work && <BillWorkFooter work={work} doing={doing} />}
       </div>
+      {bill && deleting && (
+        <DeleteBillDialog
+          facts={{ billId, description: bill.description, total: bill.total, people: bill.splits.length, paid: bill.splits.filter((x) => x.paidStatus === 'PAID').length, reimbursed: bill.kind === 'reimburse' && bill.status === 'DONE' }}
+          onClose={() => setDeleting(false)}
+          onDeleted={onClose}
+        />
+      )}
     </div>
   );
 }

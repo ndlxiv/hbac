@@ -704,6 +704,16 @@ export interface MailSettings {
   smtpUser: string;
   hasPassword: boolean;
   hasApiKey: boolean;
+  /** Which account this is (Plan CG 3): 1 the main one, 2 the one used when the first is out. */
+  account: 1 | 2;
+  /** Saved with a sending address (account 1 also counts the deployment secrets). */
+  configured: boolean;
+  /** Mails this account may send in a rolling 24 hours (Gmail allows 500). */
+  dailyBudget: number;
+  /** Plan CG 7, on the main account's settings: the address Email Routing hands to the Worker, '' while off. */
+  replyInbox?: string;
+  /** Where each reply is also forwarded (verified in Email Routing); '' for nowhere. */
+  replyForwardTo?: string;
   /**
    * True when the values shown come from deployment secrets rather than the
    * database — i.e. nothing has been configured through this screen yet.
@@ -721,6 +731,13 @@ export interface MailSettingsInput {
   smtpUser?: string;
   smtpPassword?: string;
   resendApiKey?: string;
+  /** Which account is saved (Plan CG 3); absent: the main one. */
+  account?: 1 | 2;
+  /** Mails a rolling 24 hours; absent keeps what is stored. */
+  dailyBudget?: number;
+  /** Plan CG 7, saved with the main account: absent keeps what is stored, '' turns replies off. */
+  replyInbox?: string;
+  replyForwardTo?: string;
 }
 
 /** Outcome of a real send, including the provider's own error text. */

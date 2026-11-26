@@ -127,18 +127,21 @@ function LivePopup({ popup, onClose }: { popup: Popup; onClose: () => void }) {
     <div
       role="status"
       data-testid="live-popup"
-      onMouseEnter={() => window.clearTimeout(timer.current)}
-      onMouseLeave={start}
+      // Held while the pointer rests on it or the keyboard is in it, so it never vanishes under either (WCAG 2.2.1, Plan CF).
+      onPointerEnter={() => window.clearTimeout(timer.current)}
+      onPointerLeave={(e) => !e.currentTarget.contains(document.activeElement) && start()}
+      onFocus={() => window.clearTimeout(timer.current)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && !e.currentTarget.matches(':hover') && start()}
       className="toast-in pointer-events-auto flex w-full gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-navy-600 dark:bg-navy-800"
     >
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
         <Bell size={16} />
       </span>
-      <button type="button" onClick={open} className="min-w-0 flex-1 text-left">
+      <button type="button" onClick={open} className="min-w-0 flex-1 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:focus-visible:ring-brand-400">
         <span className="block text-sm font-bold leading-snug text-slate-800 dark:text-slate-100">{popup.title}</span>
         {popup.body && <span className="mt-0.5 line-clamp-2 block text-xs text-slate-500 dark:text-slate-400">{popup.body}</span>}
       </button>
-      <button type="button" onClick={onClose} aria-label="Đóng thông báo" className="-m-1 self-start rounded-lg p-1 text-slate-500 dark:text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-navy-700">
+      <button type="button" onClick={onClose} aria-label="Đóng thông báo" className="-m-1 self-start rounded-lg p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-400 dark:hover:bg-navy-700 dark:focus-visible:ring-brand-400">
         <X size={14} />
       </button>
     </div>

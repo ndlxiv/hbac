@@ -331,7 +331,7 @@ function RecipientTable({ c, poll, previewId, onPreview }: { c: CampaignDetail; 
                 {r.name && <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{r.email}</span>}
                 {r.error && <span className="block text-xs text-rose-600 dark:text-rose-400">{r.error}</span>}
               </span>
-              {r.sentAt && <span className="hidden text-xs tabular-nums text-slate-500 dark:text-slate-400 sm:inline">{time(r.sentAt)}</span>}
+              {r.sentAt && <span className="hidden text-xs tabular-nums text-slate-500 dark:text-slate-400 sm:inline">{time(r.sentAt)}{r.account ? `, TK ${r.account === 1 ? 'chính' : 'dự phòng'}` : ''}</span>}
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${STATUS[r.status].cls}`}>{STATUS[r.status].label}</span>
               <Eye size={15} className={previewId === r.id ? 'text-brand-700' : 'text-slate-300 dark:text-slate-600'} aria-hidden />
             </button>

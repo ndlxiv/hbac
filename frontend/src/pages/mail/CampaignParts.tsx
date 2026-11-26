@@ -1,11 +1,12 @@
 import type { CampaignDetail } from '@hbac/contract';
-import { CalendarClock, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { CalendarClock, ChevronLeft, ChevronRight, Loader2, Maximize2, X } from 'lucide-react';
 import { useState } from 'react';
 import { Modal } from '../../components/ui/Modal';
 import { Tabs } from '../../components/ui/Tabs';
 import * as ui from '../../components/ui/styles';
 import { useCampaignPreview } from '../../services/mail-queries';
 import { defaultSchedule } from './campaign-list';
+import { MailFrame } from './MailFrame';
 
 /**
  * The pieces of a campaign's page (Plan CC: CampaignPage.tsx held them all in 549 lines): a variable chip, the
@@ -42,7 +43,7 @@ export function Progress({ c }: { c: CampaignDetail }) {
       </p>
       {c.pausedReason && <p className="text-xs text-amber-700 dark:text-amber-400">{c.pausedReason}</p>}
       {/* Nothing here hears back from the reader's mail server. */}
-      {c.sent > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">"Đã gửi" nghĩa là máy chủ mail đã nhận thư. Hệ thống không biết thư có bị trả lại sau đó không.</p>}
+      {c.sent > 0 && <p className="text-xs text-slate-500 dark:text-slate-400">Đã gửi là máy chủ mail đã nhận thư.</p>}
     </section>
   );
 }
@@ -55,6 +56,7 @@ export function Progress({ c }: { c: CampaignDetail }) {
 export function Preview({ id, recipientId, onPick }: { id: number; recipientId: number | null; onPick: (id: number) => void }) {
   const { data, isFetching } = useCampaignPreview(id, recipientId);
   const [phone, setPhone] = useState(false);
+  const [full, setFull] = useState(false);
   return (
     <section aria-label="Xem trước" className="space-y-3 rounded-2xl bg-slate-100 p-4 dark:bg-navy-900" data-testid="campaign-preview">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -69,19 +71,37 @@ export function Preview({ id, recipientId, onPick }: { id: number; recipientId: 
             <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">Xem trước</span>
           )}
         </div>
+        <div className="flex items-center gap-1.5">
+        {data && !phone && (
+          <button type="button" onClick={() => setFull(true)} className={ui.button.secondarySm}>
+            <Maximize2 size={14} aria-hidden /> Xem cỡ thật
+          </button>
+        )}
         <Tabs label="Khổ xem trước" value={phone ? 'phone' : 'desktop'} onChange={(k) => setPhone(k === 'phone')} className="!inline-flex !w-auto bg-white dark:bg-navy-800"
           items={[{ key: 'desktop', label: 'Máy tính' }, { key: 'phone', label: 'Điện thoại' }]} />
+        </div>
       </div>
+      {full && data && (
+        <Modal open onClose={() => setFull(false)} labelledBy="preview-full-title" className="max-w-[min(1080px,calc(100vw-2rem))]" testId="preview-full">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 dark:border-navy-700">
+            <h2 id="preview-full-title" className="min-w-0 truncate text-sm font-bold text-slate-800 dark:text-slate-100">{data.subject}</h2>
+            <button type="button" onClick={() => setFull(false)} aria-label="Đóng" className={ui.iconButton}><X size={18} aria-hidden /></button>
+          </div>
+          <div className="max-h-[80vh] overflow-auto bg-slate-100 dark:bg-navy-900">
+            <MailFrame title="Mail cỡ thật" html={data.html} />
+          </div>
+        </Modal>
+      )}
       {data ? (
         <div className={`overflow-hidden rounded-2xl border border-slate-100 bg-white transition-opacity dark:border-navy-700 dark:bg-navy-800 ${isFetching ? 'opacity-70' : ''}`}>
           <div className="border-b border-slate-100 px-4 py-3 text-sm dark:border-navy-700">
             {data.from && <p className="min-w-0 break-all"><span className="text-slate-500 dark:text-slate-400">Từ:</span> {data.from}</p>}
+            {data.replyTo && <p className="min-w-0 break-all"><span className="text-slate-500 dark:text-slate-400">Trả lời tới:</span> {data.replyTo}</p>}
             <p className="min-w-0 break-all"><span className="text-slate-500 dark:text-slate-400">Tới:</span> {data.to || '(chưa có người nhận)'}</p>
             <p className="min-w-0"><span className="text-slate-500 dark:text-slate-400">Tiêu đề:</span> <strong>{data.subject}</strong></p>
           </div>
-          {/* The mail's own HTML, shown sandboxed: no script runs, links do not navigate this page. */}
-          <iframe title="Xem trước mail" sandbox="" srcDoc={/^\s*<(!doctype|html)/i.test(data.html) ? data.html : `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0;padding:12px;background:#ffffff">${data.html}</body>`}
-            className={`mx-auto block h-[70vh] max-h-[640px] bg-white transition-[width] ${phone ? 'w-[375px] max-w-full border-x border-slate-100' : 'w-full'}`} />
+          {/* The mail as a computer's client draws it (1024 px), shrunk to the column, or at a phone's width (Plan CG 6). */}
+          <MailFrame title="Xem trước mail" html={data.html} phone={phone} testId="campaign-preview-frame" />
         </div>
       ) : (
         <Loader2 size={20} className="mx-auto my-8 animate-spin text-brand-700 dark:text-brand-300" />

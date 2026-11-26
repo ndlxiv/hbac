@@ -61,6 +61,18 @@ describe('the Ban leading an event or a project, and those taking part', () => {
 });
 
 describe('who was invited is taken once the event starts', () => {
+  it("takes the whole club however large it is: 150 people never go over D1's 100 parameters", async () => {
+    // Production, 27/11/2026: an event for the whole club failed to open, its list bound 180 parameters.
+    const { env, sql, rows } = setup();
+    const more = Array.from({ length: 147 }, (_, i) => `(${i + 10}, 'Người ${i}', 'n${i}@x.vn', 1, 'active')`).join(', ');
+    sql(`INSERT INTO members (id, full_name, email, active, status) VALUES ${more}`);
+    const e = await createEvent(env, who('1'), event());
+    const detail = await getEvent(env, e.id);
+    expect(detail.event.invitedCount).toBe(150);
+    expect(invitees(rows, e.id)).toHaveLength(150);
+    expect(await snapshotStartedEvents(env)).toBe(0);
+  });
+
   it('not before it starts; at the start, and leaving later does not move the list', async () => {
     const { env, sql, rows } = setup();
     const soon = await createEvent(env, who('1'), event({ startsAt: wall(86_400_000) }));

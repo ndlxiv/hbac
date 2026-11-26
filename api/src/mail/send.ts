@@ -1,7 +1,7 @@
-import { vnStamp, type MailTestResult, type Member } from '@hbac/contract';
+import { vnStamp, type MailAccountNo, type MailTestResult, type Member } from '@hbac/contract';
 import { explainMailError } from '../domain/settings';
 import { getConfigValue } from '../db/config';
-import { resolveMailConfig } from '../db/mail-config';
+import { accountNo, accountPauseKey, dayStart, resolveMailConfig, sendingAccounts, type ResolvedMailConfig } from '../db/mail-config';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
 import type { MailMessage, MailProvider, SendOutcome } from './provider';
@@ -63,62 +63,113 @@ export function simulatedAnswer(to: string): SendOutcome | null {
 /** Mails in memory before they are written down, so a run cut short loses few from the count. */
 const COUNT_EVERY = 10;
 
-/** Adds to this hour's count of mails sent (the rolling day's budget reads it). Never fails a send. */
-async function countSent(env: Env, n: number): Promise<void> {
+
+/** Adds to this hour's count for an account (its rolling day's budget reads it). Never fails a send. */
+async function countSent(env: Env, account: MailAccountNo, n: number): Promise<void> {
   if (n <= 0) return;
   try {
-    await env.DB.prepare('INSERT INTO mail_sent_hours (hour, n) VALUES (?, ?) ON CONFLICT(hour) DO UPDATE SET n = n + excluded.n')
-      .bind(`${vnStamp().slice(0, 13)}:00:00`, n).run();
+    await env.DB.prepare('INSERT INTO mail_account_hours (hour, account, n) VALUES (?, ?, ?) ON CONFLICT(hour, account) DO UPDATE SET n = n + excluded.n')
+      .bind(`${vnStamp().slice(0, 13)}:00:00`, account, n).run();
   } catch (e) {
     console.warn('mail count failed:', e);
   }
 }
 
-/** Several mails over one provider: configuration read once, one SMTP connection (Plan AD). */
+
+/** Each account's mails in the last 24 hours. */
+export async function sentPerAccount(env: Env): Promise<Record<MailAccountNo, number>> {
+  const { results } = await env.DB.prepare('SELECT account, SUM(n) AS n FROM mail_account_hours WHERE hour >= ? GROUP BY account')
+    .bind(dayStart()).all<{ account: number; n: number }>();
+  const out: Record<MailAccountNo, number> = { 1: 0, 2: 0 };
+  for (const r of results) out[accountNo(r.account)] = Number(r.n ?? 0);
+  return out;
+}
+
+/** How a message is to go: from one account, or (null) the first with room. */
+export interface SendChoice {
+  account?: MailAccountNo | null;
+}
+
+/** Several mails over the accounts: configuration read once, one SMTP connection per account used (Plan AD). */
 export interface MailSession {
-  send(message: MailMessage): Promise<SendOutcome>;
+  send(message: MailMessage, choice?: SendChoice): Promise<SendOutcome>;
   close(): Promise<void>;
 }
 
 /**
- * Opens a session for a batch. Everything a single send used to repeat per
- * mail (reading the provider and the settings, decrypting the password, the
- * TLS handshake and login) happens once. Always `close()` it.
+ * Opens a session for a batch. Everything a single send used to repeat per mail (reading the settings,
+ * decrypting the password, the TLS handshake and login) happens once per account. Always `close()` it.
+ *
+ * Two accounts (Plan CG 3): a message names one, or goes from the first with room in its own rolling 24
+ * hours. An account whose provider answers with a limit is held an hour and the same message goes from the
+ * next, so nobody is mailed twice and the queue stops only when every account is out. `queue: true` (the mail
+ * queue) never sends past an account's budget; codes, a khoản's mail and invites are never stopped by a budget
+ * and go from any account not held, the main one at the last.
  */
-export async function openMailSession(env: Env): Promise<MailSession> {
+export async function openMailSession(env: Env, opts: { queue?: boolean } = {}): Promise<MailSession> {
   const providerName = await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp');
-  let ready: Promise<{ provider: MailProvider; fromName: string } | { error: string }> | null = null;
-  let uncounted = 0;
-  const counted = async () => {
-    uncounted += 1;
-    if (uncounted >= COUNT_EVERY) {
-      await countSent(env, uncounted);
-      uncounted = 0;
+  type Ready = { accounts: ResolvedMailConfig[]; sent: Record<MailAccountNo, number>; held: Set<MailAccountNo> } | { error: string };
+  let ready: Promise<Ready> | null = null;
+  const providers = new Map<MailAccountNo, MailProvider>();
+  const uncounted: Record<MailAccountNo, number> = { 1: 0, 2: 0 };
+  const counted = async (account: MailAccountNo) => {
+    uncounted[account] += 1;
+    if (uncounted[account] >= COUNT_EVERY) {
+      await countSent(env, account, uncounted[account]);
+      uncounted[account] = 0;
     }
   };
   const setup = () =>
-    (ready ??= (async () => {
+    (ready ??= (async (): Promise<Ready> => {
       try {
-        const cfg = await resolveMailConfig(env);
-        // "Tên người gửi" from Cài đặt → Email, unless the caller set one.
-        return { provider: providerFor(cfg), fromName: cfg.fromName };
+        const [accounts, sent, held1, held2] = await Promise.all([
+          sendingAccounts(env),
+          sentPerAccount(env),
+          env.CACHE.get(accountPauseKey(1)),
+          env.CACHE.get(accountPauseKey(2)),
+        ]);
+        const held = new Set<MailAccountNo>();
+        if (Number(held1 ?? 0) > Date.now()) held.add(1);
+        if (Number(held2 ?? 0) > Date.now()) held.add(2);
+        return { accounts, sent, held };
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e);
         await logEvent(env.DB, 'ERROR', 'MAIL_CONFIG', error);
         return { error };
       }
     })());
+  const providerOf = (cfg: ResolvedMailConfig): MailProvider => {
+    let p = providers.get(cfg.account);
+    if (!p) {
+      p = providerFor(cfg);
+      providers.set(cfg.account, p);
+    }
+    return p;
+  };
+  const room = (r: Exclude<Ready, { error: string }>, cfg: ResolvedMailConfig) => r.sent[cfg.account] + uncounted[cfg.account] < cfg.dailyBudget;
+
+  /** The accounts to try, in order: the one named, or those with room, then (outside the queue) any not held, then the main one. */
+  const order = (r: Exclude<Ready, { error: string }>, choice?: SendChoice): ResolvedMailConfig[] => {
+    const named = choice?.account ? r.accounts.find((a) => a.account === choice.account) : undefined;
+    if (choice?.account) return named && !r.held.has(named.account) && (!opts.queue || room(r, named)) ? [named] : [];
+    const free = r.accounts.filter((a) => !r.held.has(a.account) && room(r, a));
+    if (opts.queue) return free;
+    const rest = r.accounts.filter((a) => !r.held.has(a.account) && !free.includes(a));
+    const out = [...free, ...rest];
+    return out.length ? out : r.accounts.slice(0, 1);
+  };
 
   return {
-    async send(original: MailMessage): Promise<SendOutcome> {
+    async send(original: MailMessage, choice?: SendChoice): Promise<SendOutcome> {
       // Local development only: MAIL_PROVIDER = 'log' writes the mail to the log instead of sending it, so
       // the queue and its screens can be tried without a mail account. Ignored everywhere else.
       if (env.ENVIRONMENT === 'development' && providerName === 'log') {
         const simulated = simulatedAnswer(original.to);
         if (simulated) return simulated;
         await logEvent(env.DB, 'INFO', 'MAIL_LOG', `${original.to}: ${original.subject}`);
-        await counted();
-        return { ok: true, provider: 'log' };
+        const account = choice?.account ?? 1;
+        await counted(account);
+        return { ok: true, provider: 'log', account };
       }
       const message = routeMail(env, original);
       if (!message) {
@@ -126,32 +177,54 @@ export async function openMailSession(env: Env): Promise<MailSession> {
         await logEvent(env.DB, 'WARN', 'MAIL_BLOCKED', `${original.to}: ${original.subject}`);
         return { ok: false, provider: providerName, error, quotaExceeded: false };
       }
-      const s = await setup();
-      if ('error' in s) return { ok: false, provider: providerName, error: s.error, quotaExceeded: false };
-      try {
-        await s.provider.send({ ...message, fromName: message.fromName ?? s.fromName });
-        await counted();
-        return { ok: true, provider: s.provider.name };
-      } catch (e) {
-        const error = e instanceof Error ? e.message : String(e);
-        const quotaExceeded = isQuotaExceeded(e);
-        // Quota exhaustion is logged at ERROR because it stops the whole run, not
-        // just this address — an admin needs to see it.
-        await logEvent(
-          env.DB,
-          quotaExceeded ? 'ERROR' : 'WARN',
-          quotaExceeded ? 'MAIL_QUOTA_EXCEEDED' : 'MAIL_SEND_FAILED',
-          `${original.to}: ${error}`,
-        );
-        return { ok: false, provider: s.provider.name, error, quotaExceeded };
+      const r = await setup();
+      if ('error' in r) return { ok: false, provider: providerName, error: r.error, quotaExceeded: false };
+      const tries = order(r, choice);
+      if (tries.length === 0) {
+        // Every account (or the one named) is held or has used its day.
+        return { ok: false, provider: providerName, error: 'Tài khoản gửi đã hết hạn mức hôm nay.', quotaExceeded: true };
       }
+      let last: SendOutcome = { ok: false, provider: providerName, error: '', quotaExceeded: true };
+      for (const cfg of tries) {
+        let provider: MailProvider;
+        try {
+          provider = providerOf(cfg);
+        } catch (e) {
+          const error = e instanceof Error ? e.message : String(e);
+          await logEvent(env.DB, 'ERROR', 'MAIL_CONFIG', `Tài khoản ${cfg.account}: ${error}`);
+          last = { ok: false, provider: providerName, error, quotaExceeded: false };
+          continue;
+        }
+        try {
+          await provider.send({ ...message, fromName: message.fromName || cfg.fromName });
+          await counted(cfg.account);
+          return { ok: true, provider: provider.name, account: cfg.account };
+        } catch (e) {
+          const error = e instanceof Error ? e.message : String(e);
+          const quotaExceeded = isQuotaExceeded(e);
+          // Quota exhaustion is logged at ERROR: it stops this account, and the run once every account is out.
+          await logEvent(
+            env.DB,
+            quotaExceeded ? 'ERROR' : 'WARN',
+            quotaExceeded ? 'MAIL_QUOTA_EXCEEDED' : 'MAIL_SEND_FAILED',
+            `${original.to} (tài khoản ${cfg.account}): ${error}`,
+          );
+          last = { ok: false, provider: provider.name, error, quotaExceeded };
+          if (!quotaExceeded) return last;
+          // Held an hour; the same message goes from the next account, if any.
+          r.held.add(cfg.account);
+          await env.CACHE.put(accountPauseKey(cfg.account), String(Date.now() + 3600_000), { expirationTtl: 7200 });
+        }
+      }
+      return last;
     },
     async close() {
-      await countSent(env, uncounted);
-      uncounted = 0;
-      if (!ready) return;
-      const s = await ready;
-      if ('provider' in s) await s.provider.close?.().catch(() => undefined);
+      for (const a of [1, 2] as const) {
+        await countSent(env, a, uncounted[a]);
+        uncounted[a] = 0;
+      }
+      for (const p of providers.values()) await p.close?.().catch(() => undefined);
+      providers.clear();
     },
   };
 }
@@ -174,11 +247,11 @@ export async function sendMail(env: Env, message: MailMessage): Promise<SendOutc
 }
 
 /** Null when email can be sent, else why not (shown to the admin as is). */
-export async function mailProblem(env: Env): Promise<string | null> {
+export async function mailProblem(env: Env, account: MailAccountNo = 1): Promise<string | null> {
   // Local development with MAIL_PROVIDER = 'log' sends nothing, so nothing is missing.
   if (env.ENVIRONMENT === 'development' && (await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp')) === 'log') return null;
   try {
-    providerFor(await resolveMailConfig(env));
+    providerFor(await resolveMailConfig(env, account));
     return null;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -186,12 +259,13 @@ export async function mailProblem(env: Env): Promise<string | null> {
   }
 }
 
-/** Who mail comes from, as a reader sees it, for the screens; '' when no account is set. */
-export async function mailSender(env: Env): Promise<string> {
+/** Who mail comes from, as a reader sees it, for the screens; '' when no account is set. A name given replaces the account's. */
+export async function mailSender(env: Env, account: MailAccountNo = 1, name = ''): Promise<string> {
   try {
-    const cfg = await resolveMailConfig(env);
+    const cfg = await resolveMailConfig(env, account);
     if (!cfg.fromAddress) return '';
-    return cfg.fromName ? `${cfg.fromName} <${cfg.fromAddress}>` : cfg.fromAddress;
+    const shown = name || cfg.fromName;
+    return shown ? `${shown} <${cfg.fromAddress}>` : cfg.fromAddress;
   } catch {
     return '';
   }
@@ -271,17 +345,19 @@ export async function sendBatch(
  * not arrived. Here the provider's own error text comes straight back to the
  * screen.
  */
-export async function sendTestEmail(env: Env, admin: Member): Promise<MailTestResult> {
+export async function sendTestEmail(env: Env, admin: Member, accountArg: unknown = 1): Promise<MailTestResult> {
+  const account = accountNo(accountArg);
   const club = await clubName(env);
 
   if (!admin.email) {
     return { ok: false, provider: '-', to: '', error: 'Tài khoản của bạn chưa có email.' };
   }
 
-  const cfg = await resolveMailConfig(env);
+  const cfg = await resolveMailConfig(env, account);
   const when = new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 
-  const outcome = await sendMail(env, {
+  const session = await openMailSession(env);
+  const outcome = await session.send({
     to: admin.email,
     subject: `[${club}] Email kiểm tra cấu hình`,
     fromName: cfg.fromName,
@@ -299,7 +375,7 @@ export async function sendTestEmail(env: Env, admin: Member): Promise<MailTestRe
     </table>
   </div>
 </div>`.trim(),
-  });
+  }, { account }).finally(() => session.close());
 
   await logEvent(
     env.DB,

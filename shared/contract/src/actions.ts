@@ -31,7 +31,7 @@ import type { SiteContent, SiteContentForEdit, SiteSection } from './site-conten
 import type { ActivityOverview, ActivityPeriod, ClubActivityRow, MemberActivity } from './activity.js';
 import type { Doc, DocInput, DocSummary } from './docs.js';
 import type { ScheduleRun } from './schedules.js';
-import type { CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormFailure, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck, MailTemplate, MailTemplateInput, MailHtmlCheck, MailStyle, MailBudget } from './mail.js';
+import type { MailThread, MailThreadList, CampaignDetail, CampaignInput, CampaignRecipientsPage, CampaignSummary, GoogleSettings, GoogleStatus, MailForm, MailFormFailure, MailFormInput, MailPreview, RecipientsQuery, RecipientsResult, SheetCheck, MailTemplate, MailTemplateInput, MailHtmlCheck, MailStyle, MailBudget } from './mail.js';
 import type { Generation, GenerationInput, HandoverContext, HandoverPlan, HandoverPreview, HandoverResult, MemberProfile, MemberStatus } from './generations.js';
 
 /**
@@ -125,6 +125,7 @@ export const ACTIONS = {
   getBillDetail:        { method: 'GET',   path: '/bills/:billId',        args: ['billId'],                         auth: 'session' },
   updateBill:           { method: 'PATCH', path: '/bills/:billId',        args: ['billId', 'data'],                 auth: 'session' },
   cancelBill:           { method: 'POST',  path: '/bills/:billId/cancel', args: ['billId', 'reason'],               auth: 'session' },
+  deleteBill:           { method: 'DELETE', path: '/bills/:billId',       args: ['billId', 'confirm', 'reason'],    auth: 'bills.delete' },
 
   // --- Generations and the membership lifecycle ---
   listGenerations:      { method: 'GET',   path: '/generations',                   args: [],                                  auth: 'session' },
@@ -255,6 +256,11 @@ export const ACTIONS = {
   createCampaign:       { method: 'POST',   path: '/mail/campaigns',   args: ['data'],                           auth: 'mail.campaigns' },
   getCampaign:          { method: 'GET',    path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'mail.campaigns' },
   getMailBudget:        { method: 'GET',    path: '/mail/budget',      args: [],                                 auth: 'mail.campaigns' },
+  listMailThreads:      { method: 'GET',    path: '/mail/threads',     args: [],                                 auth: 'mail.campaigns' },
+  getMailThread:        { method: 'GET',    path: '/mail/threads/:threadId', args: ['threadId'],                 auth: 'mail.campaigns' },
+  readMailThread:       { method: 'POST',   path: '/mail/threads/:threadId/read', args: ['threadId'],            auth: 'mail.campaigns' },
+  replyMailThread:      { method: 'POST',   path: '/mail/threads/:threadId/reply', args: ['threadId', 'text'],   auth: 'mail.campaigns' },
+  getMailThreadFile:    { method: 'GET',    path: '/mail/threads/:threadId/files/:messageId/:index', args: ['threadId', 'messageId', 'index'], auth: 'mail.campaigns' },
   saveCampaign:         { method: 'PATCH',  path: '/mail/campaigns/:campaignId', args: ['campaignId', 'data'],   auth: 'mail.campaigns' },
   deleteCampaign:       { method: 'DELETE', path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'mail.campaigns' },
   setCampaignRecipients:{ method: 'POST',   path: '/mail/campaigns/:campaignId/recipients', args: ['campaignId', 'text', 'emailColumn'], auth: 'mail.campaigns' },
@@ -317,14 +323,15 @@ export const ACTIONS = {
   deleteBank:           { method: 'DELETE', path: '/banks/:code',      args: ['code'],                           auth: 'settings.manage' },
 
   // --- Email configuration ---
-  getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: [],                                 auth: 'settings.manage' },
+  getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: ['account'],                        auth: 'settings.manage' },
+  removeMailAccount:    { method: 'DELETE', path: '/settings/mail/accounts/:account', args: ['account'],              auth: 'settings.manage' },
   // Plan AF: the Google service account, set from the web.
   getGoogleSettings:    { method: 'GET',    path: '/settings/google',     args: [],                                 auth: 'settings.manage' },
   saveGoogleKey:        { method: 'POST',   path: '/settings/google',     args: ['key'],                            auth: 'settings.manage' },
   removeGoogleKey:      { method: 'DELETE', path: '/settings/google',     args: [],                                 auth: 'settings.manage' },
   testGoogleSheet:      { method: 'POST',   path: '/settings/google/test', args: ['url'],                           auth: 'settings.manage' },
   updateMailSettings:   { method: 'PATCH', path: '/settings/mail',        args: ['settings'],                       auth: 'settings.manage' },
-  sendTestEmail:        { method: 'POST',  path: '/settings/mail/test',   args: [],                                 auth: 'settings.manage' },
+  sendTestEmail:        { method: 'POST',  path: '/settings/mail/test',   args: ['account'],                        auth: 'settings.manage' },
   // Approvers, or the bill's payer reminding once a day (Plan Y): the record decides, in the handler.
   triggerBillAction:    { method: 'POST',  path: '/bills/:billId/action', args: ['billId', 'action'],               auth: 'session' },
   // Plan BM: sends a round of the bill's queued mail and answers how it stands (creator, payer, approvers).
@@ -362,6 +369,11 @@ export interface ApiSignatures {
   createCampaign: [[data: CampaignInput], { id: number }];
   getCampaign: [[campaignId: number], CampaignDetail];
   getMailBudget: [[], MailBudget];
+  listMailThreads: [[], MailThreadList];
+  getMailThread: [[threadId: number], MailThread];
+  readMailThread: [[threadId: number], Ok];
+  replyMailThread: [[threadId: number, text: string], MailThread];
+  getMailThreadFile: [[threadId: number, messageId: number, index: number], AttachmentFile];
   saveCampaign: [[campaignId: number, data: CampaignInput], Ok];
   deleteCampaign: [[campaignId: number], Ok];
   setCampaignRecipients: [[campaignId: number, text: string, emailColumn?: string], RecipientsResult];
@@ -504,6 +516,7 @@ export interface ApiSignatures {
   getBillDetail: [[billId: number], BillDetail];
   updateBill: [[billId: number, data: UpdateBillInput], Ok];
   cancelBill: [[billId: number, reason: string], Ok];
+  deleteBill: [[billId: number, confirm: string, reason: string], Ok];
 
   getDashboardData: [[], DashboardData];
   listBillTags: [[], BillTag[]];
@@ -536,13 +549,14 @@ export interface ApiSignatures {
   updateBank: [[code: string, data: BankInput], BankAdminRow];
   deleteBank: [[code: string], Ok];
 
-  getMailSettings: [[], MailSettings];
+  getMailSettings: [[account?: 1 | 2], MailSettings];
+  removeMailAccount: [[account: 2], Ok];
   getGoogleSettings: [[], GoogleSettings];
   saveGoogleKey: [[key: string], GoogleSettings];
   removeGoogleKey: [[], GoogleSettings];
   testGoogleSheet: [[url: string], SheetCheck];
   updateMailSettings: [[settings: MailSettingsInput], Ok];
-  sendTestEmail: [[], MailTestResult];
+  sendTestEmail: [[account?: 1 | 2], MailTestResult];
   triggerBillAction: [[billId: number, action: BillAction], BillActionResult];
   sendBillMail: [[billId: number], BillMailRound[]];
 }

@@ -52,3 +52,20 @@ export function billOfWrite(name: string, args: unknown[], result: unknown): num
 
 /** Writes that move only a bill's mail, not its money: their push goes to who sees the mail. */
 export const MAIL_ONLY_WRITES = new Set(['sendBillMail', 'triggerBillAction']);
+
+/**
+ * A bill deleted for good (Plan CG): its own people can no longer be read from it once it is gone, so the
+ * caller reads them first and they are told here; the router's push after the write still reaches the
+ * money readers. Never throws, never delays the answer.
+ */
+export async function pushBillDeleted(env: Env, billId: number, memberIds: number[]): Promise<void> {
+  if (!env.TASK_HUB || memberIds.length === 0) return;
+  const msg = JSON.stringify({ kind: 'bill', billId, what: 'money' } satisfies BillLiveMessage);
+  const pairs = [...new Set(memberIds)].map((id) => [id, msg]);
+  const work = hub(env)
+    .fetch('https://hub/notify', { method: 'POST', body: JSON.stringify(pairs) })
+    .then(() => undefined)
+    .catch((e) => console.warn('bill push failed:', e instanceof Error ? e.message : e));
+  if (env.defer) env.defer(work);
+  else await work;
+}

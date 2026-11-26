@@ -284,6 +284,18 @@ export function billMailFailed(env: Env, billId: number, count: number): Promise
   });
 }
 
+/** Someone answered a campaign (Plan CG 7): its creator is told, the reply opens on the mail screen. */
+export function mailReplied(env: Env, r: { threadId: number; campaignName: string; from: string; to: number }): Promise<void> {
+  return safely(env, `mailReplied #${r.threadId}`, async () => {
+    await deliver(env, [r.to], {
+      kind: 'MAIL_REPLY',
+      title: `${r.from} trả lời: ${r.campaignName}`,
+      body: 'Mở để đọc và trả lời ngay trên web.',
+      link: `/mail?tab=replies&thread=${r.threadId}`,
+    });
+  });
+}
+
 /** A campaign set to go out could not (Plan CA): its creator is told, it does not just sit there. */
 export function campaignNotStarted(env: Env, c: { id: number; name: string; createdBy: number }, why: string): Promise<void> {
   return safely(env, `campaignNotStarted #${c.id}`, async () => {

@@ -51,6 +51,7 @@ export async function runScheduled(cron: string, env: Env, nowMs = Date.now()): 
   // People outside the club in the mail queue are kept 90 days.
   try {
     await purgeOldRecipients(env);
+    await (await import('./domain/mail-replies')).purgeOldThreads(env);
   } catch (e) {
     console.warn('mail purge failed:', e);
   }

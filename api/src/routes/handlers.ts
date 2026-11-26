@@ -2,7 +2,8 @@ import { buildExportNow, createExportKey, createPeriod, deletePeriod, getExportS
 import type { ActionName, Me } from '@hbac/contract';
 import { checkMemberDeletion, deleteMember } from '../domain/member-delete';
 import { getSettings, setConfigValue } from '../db/config';
-import { getMailSettings, updateMailSettings } from '../db/mail-config';
+import { getMailSettings, removeMailAccount, updateMailSettings } from '../db/mail-config';
+import { getMailThread, getMailThreadFile, listMailThreads, readMailThread, replyMailThread } from '../domain/mail-replies';
 import { mailProblem, sendTestEmail } from '../mail/send';
 import { getLogs, listScheduleRuns, logEvent } from '../db/log';
 import { sanitizeSettings } from '../domain/settings';
@@ -20,6 +21,7 @@ import { deleteBillAttachment, getBillAttachment, listBillTags, markReimbursed, 
 import { getActivityOverview, getClubActivity, getMemberActivity, getTeamActivity } from '../domain/activity';
 import { createDoc, deleteDoc, getDoc, listDocs, updateDoc } from '../domain/docs';
 import { cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
+import { deleteBill } from '../domain/bill-delete';
 import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
 import { sendBillMailRound } from '../domain/bill-mail';
 import {
@@ -219,6 +221,7 @@ export const handlers: Record<ActionName, Handler> = {
   getBillDetail: (env, m, [billId]) => getBillDetail(env, must(m), Number(billId)),
   updateBill: (env, m, [billId, data]) => updateBill(env, must(m), Number(billId), data as never),
   cancelBill: (env, m, [billId, reason]) => cancelBill(env, must(m), Number(billId), String(reason)),
+  deleteBill: (env, m, [billId, confirm, reason]) => deleteBill(env, must(m), Number(billId), String(confirm ?? ''), String(reason ?? '')),
   triggerBillAction: (env, m, [billId, action]) => triggerBillAction(env, must(m), Number(billId), action as never),
   sendBillMail: (env, m, [billId]) => sendBillMailRound(env, must(m), Number(billId)),
 
@@ -314,11 +317,17 @@ export const handlers: Record<ActionName, Handler> = {
   deleteBank: (env, m, [code]) => deleteBank(env, must(m), String(code)),
 
   // --- Email configuration ---
-  getMailSettings: (env) => getMailSettings(env),
+  getMailSettings: (env, _m, [account]) => getMailSettings(env, account),
+  listMailThreads: (env) => listMailThreads(env),
+  getMailThread: (env, _m, [threadId]) => getMailThread(env, Number(threadId)),
+  readMailThread: (env, _m, [threadId]) => readMailThread(env, Number(threadId)),
+  replyMailThread: (env, m, [threadId, text]) => replyMailThread(env, must(m), Number(threadId), text),
+  getMailThreadFile: (env, _m, [threadId, messageId, index]) => getMailThreadFile(env, Number(threadId), Number(messageId), Number(index)),
+  removeMailAccount: (env, _m, [account]) => removeMailAccount(env, account),
   updateMailSettings: (env, _m, [settings]) => updateMailSettings(env, settings as never),
   // Always to the caller's own address: a test must never be a way to mail
   // someone else from the club's account.
-  sendTestEmail: (env, m) => sendTestEmail(env, must(m)),
+  sendTestEmail: (env, m, [account]) => sendTestEmail(env, must(m), account),
 };
 
 export { getSettings };

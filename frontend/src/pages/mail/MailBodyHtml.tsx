@@ -3,6 +3,7 @@ import { Code2, FileUp, Loader2, Monitor, MousePointerClick, RotateCcw, ShieldAl
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { MailVisualEditor, type VisualEditorHandle } from './MailVisualEditor';
 import { markdownThumb } from './mail-visual';
+import { MailFrame } from './MailFrame';
 import * as ui from '../../components/ui/styles';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
@@ -25,7 +26,7 @@ export function useHtmlOnly(format: MailFormat, body: string, style: MailStyle |
     convert.mutate({ body: key, style }, {
       onSuccess: ({ html }) => {
         apply(html);
-        toast.info('Nội dung soạn bằng Markdown đã được chuyển sang HTML, khung mail đi kèm.');
+        toast.info('Đã chuyển nội dung sang HTML.');
       },
       onError: (e) => { if (!handleAuthError(e)) toast.error(friendlyError(e)); },
     });
@@ -38,12 +39,7 @@ export function useHtmlOnly(format: MailFormat, body: string, style: MailStyle |
 export function HtmlPreview({ html, phone }: { html: string; phone: boolean }) {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-navy-600 dark:bg-navy-900">
-      <iframe
-        title="Xem trước mail"
-        sandbox=""
-        srcDoc={html}
-        className={`mx-auto block h-[32rem] bg-white transition-[width] ${phone ? 'w-[375px] max-w-full' : 'w-full'}`}
-      />
+      <MailFrame title="Xem trước mail" html={html} phone={phone} />
     </div>
   );
 }
@@ -194,7 +190,7 @@ export const HtmlBodyEditor = forwardRef<BodyEditorHandle, {
           rows={rows}
           spellCheck={false}
           aria-label="Mã HTML của mail"
-          placeholder="<html>… dán mail thiết kế sẵn hoặc viết HTML ở đây. Dùng {{Tên cột}} để chèn thông tin của từng người."
+          placeholder="Dán hoặc viết HTML. {{Tên cột}} chèn thông tin của từng người."
           className={`${ui.field} min-h-[18rem] whitespace-pre font-mono text-[13px] leading-relaxed lg:min-h-[24rem]`}
           data-testid="html-body"
         />
@@ -206,7 +202,6 @@ export const HtmlBodyEditor = forwardRef<BodyEditorHandle, {
             {(bytes / 1000).toFixed(1)} KB{bytes > MAIL_CLIP_BYTES ? ': Gmail sẽ cắt bớt' : ''}
           </span>
         )}
-        <span>Cuối mail luôn có một dòng nhỏ: vì sao người nhận nhận được mail.</span>
       </div>
       {removed.length > 0 && (
         <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" data-testid="html-removed">

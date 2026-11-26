@@ -10,6 +10,51 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 
 
+## 2026-11-27: The mail quota counts mail sent from the web, against Gmail's own 500; a sent campaign stays (Plan CH)
+
+Asked on 27/11/2026 ("Hiển thị chính xác hạn mức còn lại", "tổng"; then "chỉ tính trên các mail được gửi qua web, gửi
+thủ công có sao đâu"). Google exposes no live count of a Gmail account's quota, so the system counts what it sends
+itself (campaigns, a khoản's mail, codes, invites, tests) and nothing is kept back for mail sent by hand: the default
+daily limit is Gmail's own 500 (Workspace 2,000, set per account), and the queue stops exactly there. The mail screen
+and Cài đặt → Email show "Còn N lượt" in total over the accounts, then each account's sent of its limit.
+
+Asked the same day ("Xóa được đợt gửi mail nữa", "đã gửi rồi thì không thể xóa"): a campaign can be deleted from the
+list as well as its page, only while it has reached nobody (a draft, a scheduled one, or one that failed for everyone);
+one that reached anyone is the record of what went out and stays. Duplicate it to start again.
+
+## 2026-11-26: Replies to a campaign are read and answered on the web (Plan CG 7)
+
+Asked on 26/11/2026 ("có giải pháp nào để xem được mail phản hồi trên web luôn không và reply"); the user chose
+Cloudflare Email Routing into the Worker over reading Gmail by IMAP or the Gmail API. While an inbox address is saved in
+Cài đặt → Email, a campaign mail's Reply-To is that address with "+" and a signed token for its recipient; the
+`email()` handler files a reply under its campaign and person and forwards the original to a verified address. Answers
+go from the campaign's account as plain text, threaded (In-Reply-To, References). This is the second unauthenticated
+write after the password-reset link: see rule 12 of `.claude/rules/public-surface.md`. Kept 90 days. Setup:
+`docs/mail-replies.md`.
+
+## 2026-11-26: Two sending accounts; a campaign chooses its sender and how it ends (Plan CG 3 to 5)
+
+Asked for on 26/11/2026 ("Hạn mức gửi mail, thêm mail để tự động chuyển được mail gửi đi", "tuỳ chỉnh nội dung, chữ ký
+thay vì mặc định"; the user then said: a second account, choose the sender's name and address, the closing line shown or
+hidden and its words edited). Cài đặt → Email holds a main and a backup account, each with its own daily budget; the
+queue sends from the first with room and, when one answers with its limit, holds that one an hour and sends the same
+mail from the other, so nobody is mailed twice; it stops only once both are out. A campaign or template may name an
+account (then it waits for that one), a display name, a Reply-To, a plain-text signature and the closing line.
+
+**This changes the decision of 16/10/2026** that the line saying why the reader gets it is always added: it is on by
+default and may now be reworded or turned off per campaign or template; turning it off is flagged on the Kiểm tra step
+(advice, not a block), since the line helps a mail past spam filters.
+
+## 2026-11-26: An administrator can delete a khoản for good (Plan CG 1)
+
+Asked for on 26/11/2026 ("Admin có quyền xoá hoàn toàn khoản thu chi"). Huỷ khoản stays the everyday way out: the
+record stays, marked cancelled. Deleting is for a khoản that should never have been there (made twice, a test). It is
+the permission `bills.delete`, administrators only (`adminOnly`, like `members.delete`), the action `deleteBill`: a
+reason and the khoản's number typed back, then one batch deletes the bill, its splits, receipts' rows, mail queue and
+history go with it (`ON DELETE CASCADE`), `rejection_history` in the same batch; a receipt's file leaves R2 once no
+other khoản holds the same bytes. The log keeps one `DELETE_BILL` line (what, how much, who fronted it, how many paid,
+why), the only trace left. Money already paid or paid back is not refused but warned about: the figures change with it.
+
 ## 2026-11-20: Every write says what it does to other people's screens (Plan LIVE)
 
 Asked on 27/10/2026 ("hoàn thiện phần webhook cho các tính năng"); the user left the way to us, and it stays the

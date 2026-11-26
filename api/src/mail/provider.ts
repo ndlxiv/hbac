@@ -14,10 +14,14 @@ export interface MailMessage {
   /** Plain-text alternative, sent next to the HTML when given. */
   text?: string;
   fromName?: string;
+  /** Where a reply goes, when it is not the sender (Plan CG 5). */
+  replyTo?: string;
+  /** Extra headers (a Message-ID, Plan CG 7). */
+  headers?: Record<string, string>;
 }
 
 export type SendOutcome =
-  | { ok: true; provider: string }
+  | { ok: true; provider: string; account?: 1 | 2 }
   | { ok: false; provider: string; error: string; quotaExceeded: boolean };
 
 export interface MailProvider {

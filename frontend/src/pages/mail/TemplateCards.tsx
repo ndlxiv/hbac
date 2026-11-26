@@ -1,4 +1,4 @@
-import { starterMailHtml, type MailFormat, type MailStyle } from '@hbac/contract';
+import { starterMailHtml, type MailFormat, type MailStyle, type MailSender } from '@hbac/contract';
 import { Check, FilePlus2, LayoutTemplate } from 'lucide-react';
 import { useAppData } from '../../services/queries';
 import { useMailTemplates } from '../../services/mail-queries';
@@ -17,13 +17,15 @@ export interface TemplateChoice {
   body: string;
   format: MailFormat;
   style?: MailStyle;
+  /** Who a campaign from it is from and how it ends (Plan CG 5). */
+  sender?: MailSender;
 }
 
 export function useTemplateChoices(): { choices: TemplateChoice[]; loading: boolean; club: string } {
   const { data: templates, isPending } = useMailTemplates();
   const club = useAppData().data?.settings.configs.find((x) => x.key === 'CLUB_NAME')?.value?.toString() || 'HBAC';
   const choices: TemplateChoice[] = [
-    ...(templates ?? []).map((t) => ({ key: t.id, templateId: t.id, name: t.name, subject: t.subject, body: t.body, format: t.format, style: t.style })),
+    ...(templates ?? []).map((t) => ({ key: t.id, templateId: t.id, name: t.name, subject: t.subject, body: t.body, format: t.format, style: t.style, sender: t.sender })),
     { key: 'blank' as const, templateId: null, name: 'Khung CLB', subject: '', body: starterMailHtml(club), format: 'html' as const },
   ];
   return { choices, loading: isPending, club };

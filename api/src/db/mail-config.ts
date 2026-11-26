@@ -1,8 +1,8 @@
-import type { MailProviderName, MailSettings, MailSettingsInput } from '@hbac/contract';
+import { vnStamp, type MailAccountNo, type MailProviderName, type MailSettings, type MailSettingsInput } from '@hbac/contract';
 import type { Env } from '../env';
 import { normaliseSmtpPassword } from '../domain/settings';
 import { badRequest } from '../lib/errors';
-import { loadConfig, setConfigValue } from './config';
+import { getConfigValue, loadConfig, setConfigValue } from './config';
 
 /**
  * Mail configuration.
@@ -27,8 +27,31 @@ export const MAIL_KEYS = {
   resendApiKey: 'RESEND_API_KEY_ENC',
 } as const;
 
+/**
+ * Mails an account may send in a rolling 24 hours unless set: Gmail's own limit (Plan CH, 27/11/2026). Only mail sent
+ * from the web is counted (decided then: mail sent by hand from Gmail need not be), so nothing is kept back for it.
+ */
+export const DEFAULT_DAILY_BUDGET = 500;
+
+/**
+ * The second account (Plan CG 3) keeps the same keys with "_2" at the end; the daily budget is MAIL_DAILY_BUDGET
+ * and MAIL_DAILY_BUDGET_2. Only the first falls back to the deployment secrets.
+ */
+export const accountKey = (account: MailAccountNo, key: string): string => (account === 1 ? key : `${key}_2`);
+export const budgetKey = (account: MailAccountNo): string => accountKey(account, 'MAIL_DAILY_BUDGET');
+
+/** An account held after its provider answered with a limit (Plan CG 3): the others go on sending. */
+export const accountPauseKey = (account: MailAccountNo): string => `mail:account-paused:${account}`;
+
+/** The first hour still inside a rolling 24 hours, as stored. */
+export const dayStart = (nowMs: number = Date.now()): string => `${vnStamp(nowMs - 24 * 3_600_000).slice(0, 13)}:00:00`;
+
 /** Resolved values the mail layer actually sends with. */
 export interface ResolvedMailConfig {
+  account: MailAccountNo;
+  /** A sending address is known (account 1: saved or from the secrets; account 2: saved). */
+  configured: boolean;
+  dailyBudget: number;
   provider: MailProviderName;
   fromAddress: string;
   fromName: string;
@@ -40,9 +63,11 @@ export interface ResolvedMailConfig {
   usingEnvFallback: boolean;
 }
 
-export async function resolveMailConfig(env: Env): Promise<ResolvedMailConfig> {
+export async function resolveMailConfig(env: Env, account: MailAccountNo = 1): Promise<ResolvedMailConfig> {
   const cfg = await loadConfig(env.DB);
-  const fromDb = (key: string) => cfg.get(key)?.trim() ?? '';
+  const fromDb = (key: string) => cfg.get(accountKey(account, key))?.trim() ?? '';
+  // The deployment secrets stand in for the first account only.
+  const secret = (v: string | undefined) => (account === 1 ? (v ?? '') : '');
 
   // Decryption lives in lib/config-secrets; imported late so this module stays
   // usable in tests that do not set an encryption key.
@@ -56,23 +81,44 @@ export async function resolveMailConfig(env: Env): Promise<ResolvedMailConfig> {
 
   const provider = (fromDb(MAIL_KEYS.provider) || 'smtp') as MailProviderName;
 
+  const fromAddress = fromDb(MAIL_KEYS.fromAddress) || secret(env.MAIL_FROM);
+  const budget = Math.floor(Number(cfg.get(budgetKey(account)) ?? DEFAULT_DAILY_BUDGET));
   return {
+    account,
+    configured: Boolean(fromAddress),
+    dailyBudget: budget > 0 ? budget : DEFAULT_DAILY_BUDGET,
     provider: provider === 'resend' ? 'resend' : 'smtp',
-    fromAddress: fromDb(MAIL_KEYS.fromAddress) || env.MAIL_FROM || '',
+    fromAddress,
     fromName: fromDb(MAIL_KEYS.fromName) || cfg.get('CLUB_NAME') || 'HBAC',
-    smtpHost: fromDb(MAIL_KEYS.smtpHost) || env.SMTP_HOST || '',
-    smtpPort: Number(fromDb(MAIL_KEYS.smtpPort) || env.SMTP_PORT || 465),
-    smtpUser: fromDb(MAIL_KEYS.smtpUser) || env.SMTP_USER || '',
-    smtpPassword: storedPassword ? await decryptSecret(env, storedPassword) : (env.SMTP_PASS ?? ''),
-    resendApiKey: storedApiKey ? await decryptSecret(env, storedApiKey) : (env.RESEND_API_KEY ?? ''),
-    usingEnvFallback,
+    smtpHost: fromDb(MAIL_KEYS.smtpHost) || secret(env.SMTP_HOST),
+    smtpPort: Number(fromDb(MAIL_KEYS.smtpPort) || secret(env.SMTP_PORT) || 465),
+    smtpUser: fromDb(MAIL_KEYS.smtpUser) || secret(env.SMTP_USER),
+    smtpPassword: storedPassword ? await decryptSecret(env, storedPassword) : secret(env.SMTP_PASS),
+    resendApiKey: storedApiKey ? await decryptSecret(env, storedApiKey) : secret(env.RESEND_API_KEY),
+    usingEnvFallback: account === 1 && usingEnvFallback,
   };
 }
 
+/** Both accounts, the main one first; the second only once it has a sending address. */
+export async function sendingAccounts(env: Env): Promise<ResolvedMailConfig[]> {
+  const [one, two] = await Promise.all([resolveMailConfig(env, 1), resolveMailConfig(env, 2)]);
+  return two.configured ? [one, two] : [one];
+}
+
+export const accountNo = (raw: unknown): MailAccountNo => (Number(raw) === 2 ? 2 : 1);
+
 /** The admin-visible view. Secrets collapse to a boolean. */
-export async function getMailSettings(env: Env): Promise<MailSettings> {
-  const c = await resolveMailConfig(env);
+export async function getMailSettings(env: Env, account: unknown = 1): Promise<MailSettings> {
+  const c = await resolveMailConfig(env, accountNo(account));
+  // Plan CG 7: where replies arrive, on the main account's page.
+  const replies = c.account === 1
+    ? { replyInbox: (await getConfigValue(env.DB, 'MAIL_REPLY_INBOX', '')).trim(), replyForwardTo: (await getConfigValue(env.DB, 'MAIL_REPLY_FORWARD_TO', '')).trim() }
+    : {};
   return {
+    ...replies,
+    account: c.account,
+    configured: c.configured,
+    dailyBudget: c.dailyBudget,
     provider: c.provider,
     fromAddress: c.fromAddress,
     fromName: c.fromName,
@@ -88,6 +134,8 @@ export async function getMailSettings(env: Env): Promise<MailSettings> {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function updateMailSettings(env: Env, input: MailSettingsInput): Promise<{ success: true }> {
+  const account = accountNo(input.account);
+  const key = (k: string) => accountKey(account, k);
   const provider: MailProviderName = input.provider === 'resend' ? 'resend' : 'smtp';
 
   const fromAddress = String(input.fromAddress ?? '').trim();
@@ -97,10 +145,15 @@ export async function updateMailSettings(env: Env, input: MailSettingsInput): Pr
   if (!fromName) throw badRequest('Thiếu tên người gửi.');
 
   const writes: Array<[string, string]> = [
-    [MAIL_KEYS.provider, provider],
-    [MAIL_KEYS.fromAddress, fromAddress],
-    [MAIL_KEYS.fromName, fromName],
+    [key(MAIL_KEYS.provider), provider],
+    [key(MAIL_KEYS.fromAddress), fromAddress],
+    [key(MAIL_KEYS.fromName), fromName],
   ];
+  if (input.dailyBudget !== undefined) {
+    const budget = Math.floor(Number(input.dailyBudget));
+    if (!Number.isFinite(budget) || budget < 1 || budget > 100_000) throw badRequest('Hạn mức mỗi ngày là một số từ 1.');
+    writes.push([budgetKey(account), String(budget)]);
+  }
 
   if (provider === 'smtp') {
     const host = String(input.smtpHost ?? '').trim();
@@ -111,7 +164,7 @@ export async function updateMailSettings(env: Env, input: MailSettingsInput): Pr
     if (port === 25) throw badRequest('Cloudflare chặn cổng 25. Dùng 465 (khuyến nghị) hoặc 587.');
     if (!Number.isFinite(port) || port <= 0 || port > 65535) throw badRequest('Cổng SMTP không hợp lệ.');
 
-    writes.push([MAIL_KEYS.smtpHost, host], [MAIL_KEYS.smtpPort, String(port)], [MAIL_KEYS.smtpUser, String(input.smtpUser ?? '').trim()]);
+    writes.push([key(MAIL_KEYS.smtpHost), host], [key(MAIL_KEYS.smtpPort), String(port)], [key(MAIL_KEYS.smtpUser), String(input.smtpUser ?? '').trim()]);
   }
 
   const { encryptSecret } = await import('../lib/config-secrets');
@@ -121,13 +174,24 @@ export async function updateMailSettings(env: Env, input: MailSettingsInput): Pr
   // admin edited the sender name.
   if (input.smtpPassword !== undefined) {
     const password = normaliseSmtpPassword(String(input.smtpHost ?? ''), input.smtpPassword);
-    writes.push([MAIL_KEYS.smtpPassword, password ? await encryptSecret(env, password) : '']);
+    writes.push([key(MAIL_KEYS.smtpPassword), password ? await encryptSecret(env, password) : '']);
   }
   if (input.resendApiKey !== undefined) {
-    writes.push([MAIL_KEYS.resendApiKey, input.resendApiKey ? await encryptSecret(env, input.resendApiKey) : '']);
+    writes.push([key(MAIL_KEYS.resendApiKey), input.resendApiKey ? await encryptSecret(env, input.resendApiKey) : '']);
   }
 
   for (const [key, value] of writes) await setConfigValue(env.DB, key, value);
+  if (account === 1 && (input.replyInbox !== undefined || input.replyForwardTo !== undefined)) {
+    const { saveReplySettings } = await import('../domain/mail-replies');
+    await saveReplySettings(env, input.replyInbox, input.replyForwardTo);
+  }
 
+  return { success: true };
+}
+
+/** Takes the second account away (Plan CG 3): its keys emptied, so the queue sends from the first alone again. */
+export async function removeMailAccount(env: Env, account: unknown): Promise<{ success: true }> {
+  if (accountNo(account) !== 2) throw badRequest('Chỉ bỏ được tài khoản dự phòng.');
+  for (const k of [...Object.values(MAIL_KEYS), 'MAIL_DAILY_BUDGET']) await setConfigValue(env.DB, accountKey(2, k), '');
   return { success: true };
 }

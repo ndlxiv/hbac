@@ -258,8 +258,9 @@ with pictures and a search without accents, those without a complete bank accoun
 greyed with the reason (`PayerPicker`); "Cả ban …" adds a Ban's current members
 at once and takes them off again (`teamPicks`, `toggleTeam`; a Ban only groups);
 a custom split offers "Chia nốt" for what is left (`fillRemainder`). The bill
-being written is kept for the tab's life (`bill-draft.ts`, sessionStorage per
-member, no receipts, gone once created).
+being written is kept in the tab as it is typed (`bill-draft.ts`, sessionStorage per member) and on the account
+(`bill_drafts`, Plan BO), so another device or the next day finds it; it has no expiry and goes once the khoản is
+created, emptied or thrown away. No receipts, no bank detail in it.
 
 **A bill's mail is a queue (Plan BM, 24/10/2026).** Bill #18's notice was lost when its creator's
 tab closed before asking for it. Now every mail about a bill is a row of `bill_mails` (migration
@@ -282,6 +283,10 @@ club's money (the actor's other tabs too); each screen reads again what it shows
 (`billStale`, `MONEY_KEYS` in `lib/live-notify.ts`: one's debts and bills, Duyệt, Thống kê). The
 money is also read again when the channel comes back and when the tab is looked at after 30 s, so
 two people never see two figures because one has not pressed F5.
+
+**Huỷ khoản keeps the record; an administrator can delete one for good** (Plan CG 1, 26/11/2026, `bills.delete`
+admin-only, `domain/bill-delete.ts`): a reason and the number typed back, everything of it goes in one batch, the log
+keeps a `DELETE_BILL` line.
 
 A bill's date must be a real calendar day and its description at most 500
 characters (`sanitizeBillBasics`); a member's own bank number is digits (or
@@ -955,7 +960,11 @@ keeps a campaign's content as one.
   (`MailVisualEditor.tsx`): the mail in a frame that runs nothing (`sandbox=allow-same-origin`),
   words edited where they stand, a button, link or picture picked and changed in a panel
   (unsafe addresses refused), variables put at the caret; every change is written back to
-  the HTML without the editor's traces (`mail-visual.ts`). **Mã HTML** is one press away.
+  the HTML without the editor's traces (`mail-visual.ts`). **Mã HTML** is one press away. Since Plan CG 6
+  (26/11/2026) a toolbar aligns the line or picture picked (left, centre, right, justify; a picture also small,
+  medium, full), written as inline styles (`withStyle`), and every mail is drawn in one `MailFrame`: the preview at
+  1024 px (a phone 390) shrunk to its column with Xem cỡ thật beside it, the editor at the column's width, both as
+  tall as the mail.
   Every campaign starts from a template (the club's own frame is the card "Khung CLB"),
   remembers it (`template_id`, migration 0036) and can save its changes back to it after
   asking ("Lưu vào mẫu").
@@ -1005,9 +1014,24 @@ keeps a campaign's content as one.
   anyone twice; a claim older than 10 minutes is taken again. Sent rows are
   marked 5 at a time together with a check that they are still queued, so a
   pause is seen within 5 mails.
+- **Two sending accounts (Plan CG 3 to 5, 26/11/2026).** Cài đặt → Email has a main and a backup account, the
+  backup's keys in `system_config` ending in `_2` (`accountKey` in `db/mail-config.ts`); each counts its own
+  rolling day in `mail_account_hours` (migration 0049) against `MAIL_DAILY_BUDGET` / `MAIL_DAILY_BUDGET_2`.
+  `openMailSession` sends from the first with room; an account answering with its limit is held an hour
+  (`mail:account-paused:<n>`) and the same mail goes from the other, so the queue stops only once both are out.
+  Codes and a khoản's mail are never stopped by a budget. A campaign or template carries a `MailSender`: an
+  account (null: either), a display name, a Reply-To, a plain-text signature and the closing line, on by default,
+  reworded or off (changing the decision of 16/10/2026). Each recipient row says which account sent it.
+- **Replies on the web (Plan CG 7, 26/11/2026).** With `MAIL_REPLY_INBOX` saved (Cài đặt → Email), a campaign mail's
+  Reply-To is `inbox+<token>@domain` (`replyToken`, HMAC); Cloudflare Email Routing hands replies to the Worker's
+  `email()` handler (`domain/mail-replies.ts`, `postal-mime`), which files them in `mail_threads` /
+  `mail_messages` (migration 0050), files in R2 `inbox/`, tells the campaign's creator (`MAIL_REPLY`) and forwards
+  the original to `MAIL_REPLY_FORWARD_TO`. Gửi mail → Phản hồi reads them (pictures off until asked) and answers in
+  plain text from the campaign's account, threaded. Kept 90 days. Setup in `docs/mail-replies.md`; locally, POST a raw
+  mail to `/cdn-cgi/handler/email`.
 - **Limits it keeps by itself** (after listmonk and useSend): never more than
-  `MAIL_DAILY_BUDGET` (default 450, Gmail allows 500) mails from the queue in a
-  rolling 24 hours, paused with a reason until there is room; 5 failures in a
+  `MAIL_DAILY_BUDGET` (default 500, Gmail's own limit since Plan CH, 27/11/2026; only mail sent from the web is
+  counted) mails from the queue in a rolling 24 hours, paused with a reason until there is room; 5 failures in a
   row pause the campaign (a broken account or template must not burn the list).
 - **The campaign list** (Plan AW): each campaign's status, progress bar and
   quick Tạm dừng / Gửi tiếp / Nhân bản; status chips with counts and a search

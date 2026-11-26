@@ -516,22 +516,31 @@ export function useInvalidateAppData() {
 
 // --- Email configuration -------------------------------------------------
 
-export function useMailSettings() {
+/** One sending account's settings (Plan CG 3): 1 the main one, 2 the backup. */
+export function useMailSettings(account: 1 | 2 = 1) {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.mailSettings, queryFn: () => api().getMailSettings(), enabled: can('settings.manage') });
+  return useQuery({ queryKey: [...qk.mailSettings, account], queryFn: () => api().getMailSettings(account), enabled: can('settings.manage') });
+}
+
+export function useRemoveMailAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api().removeMailAccount(2),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: qk.mailSettings }), qc.invalidateQueries({ queryKey: [...qk.campaigns, 'budget'] })]),
+  });
 }
 
 export function useUpdateMailSettings() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (settings: MailSettingsInput) => api().updateMailSettings(settings),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.mailSettings }),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: qk.mailSettings }), qc.invalidateQueries({ queryKey: [...qk.campaigns, 'budget'] })]),
   });
 }
 
 /** Deliberately not a query: a test must only fire when someone asks for it. */
-export function useSendTestEmail() {
-  return useMutation({ mutationFn: () => api().sendTestEmail() });
+export function useSendTestEmail(account: 1 | 2 = 1) {
+  return useMutation({ mutationFn: () => api().sendTestEmail(account) });
 }
 
 // --- Bill detail, edit, cancel ---------------------------------------------
@@ -707,6 +716,23 @@ export function useCancelBill() {
   return useMutation({
     mutationFn: (v: { billId: number; reason: string }) => api().cancelBill(v.billId, v.reason),
     onSuccess: (_r, v) => invalidate(v.billId),
+  });
+}
+
+/** Deleting a khoản for good (Plan CG, administrators): its detail leaves the cache instead of being read again (a 404). */
+export function useDeleteBill() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { billId: number; confirm: string; reason: string }) => api().deleteBill(v.billId, v.confirm, v.reason),
+    onSuccess: (_r, v) => {
+      qc.removeQueries({ queryKey: qk.billDetail(v.billId), exact: true });
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: qk.myCreatedBills }),
+        qc.invalidateQueries({ queryKey: qk.myDebts }),
+        qc.invalidateQueries({ queryKey: qk.dashboard }),
+        qc.invalidateQueries({ queryKey: ['approvals'] }),
+      ]);
+    },
   });
 }
 

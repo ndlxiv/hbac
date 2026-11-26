@@ -8,7 +8,9 @@ import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
 import { mailProblem, mailSender, openMailSession } from '../mail/send';
 import { campaignLayout, compileMailBody, fillMailBody, mailText } from '../mail/render-markdown';
-import { compileHtmlBody, fillHtmlMail, htmlToText, markdownMailAsHtml, noticeLine } from '../mail/render-html';
+import { compileHtmlBody, fillHtmlMail, htmlToText, markdownMailAsHtml, senderNotice } from '../mail/render-html';
+import { sanitizeMailSender, vnMs, type MailAccountBudget, type MailSender } from '@hbac/contract';
+import { accountNo, accountPauseKey, dayStart, sendingAccounts } from '../db/mail-config';
 import { readSheet } from '../lib/google';
 import { campaignNotStarted } from './events';
 
@@ -43,8 +45,6 @@ export const MAX_FAILS_IN_A_ROW = 5;
  * rest goes back to the queue at once, instead of being mailed again when a dead run's claim expires.
  */
 const RUN_MS = 22_000;
-/** Gmail allows 500 recipients a rolling day; a little is kept for reminders and sign-in codes. */
-const DEFAULT_DAILY_BUDGET = 450;
 // A designed HTML mail runs longer than Markdown (inline styles on every cell): 200 KB, past Gmail's clip, which the checks warn of.
 const LIMITS = { name: 120, subject: 200, body: 200_000, columns: 30, value: 1000 };
 
@@ -76,7 +76,30 @@ interface CampaignRow {
   sent: number;
   failed: number;
   pending: number;
+  /** Who it is from and how it ends (Plan CG 5, migration 0049). */
+  account?: number | null;
+  from_name?: string;
+  reply_to?: string;
+  signature?: string;
+  reason_enabled?: number;
+  reason_line?: string;
 }
+
+/** A stored sender (columns of a campaign or a template) as the contract's. */
+export function senderOf(r: { account?: number | null; from_name?: string; reply_to?: string; signature?: string; reason_enabled?: number; reason_line?: string }): MailSender {
+  return sanitizeMailSender({
+    account: r.account ?? null,
+    fromName: r.from_name ?? '',
+    replyTo: r.reply_to ?? '',
+    signature: r.signature ?? '',
+    reasonEnabled: r.reason_enabled !== 0,
+    reasonLine: r.reason_line ?? '',
+  });
+}
+
+/** The columns a sender is written to, in this order. */
+export const SENDER_COLUMNS = 'account = ?, from_name = ?, reply_to = ?, signature = ?, reason_enabled = ?, reason_line = ?';
+export const senderBinds = (s: MailSender): unknown[] => [s.account, s.fromName, s.replyTo, s.signature, s.reasonEnabled ? 1 : 0, s.reasonLine];
 
 const COUNTS = `(SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = c.id) AS total,
          (SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = c.id AND r.status = 'sent') AS sent,
@@ -113,7 +136,10 @@ export function sanitizeCampaign(input: unknown): CampaignInput {
   const body = String(d.body ?? '');
   if (body.length > LIMITS.body) throw badRequest('Nội dung quá dài.');
   const tid = Number(d.templateId);
-  return { name, subject, body, style: sanitizeMailStyle(d.style), format: mailFormat(d.format), templateId: Number.isInteger(tid) && tid > 0 ? tid : null };
+  return {
+    name, subject, body, style: sanitizeMailStyle(d.style), format: mailFormat(d.format), templateId: Number.isInteger(tid) && tid > 0 ? tid : null,
+    ...(d.sender !== undefined ? { sender: sanitizeMailSender(d.sender) } : {}),
+  };
 }
 
 /**
@@ -138,6 +164,7 @@ export async function getCampaign(env: Env, id: number): Promise<CampaignDetail>
   return {
     ...toSummary(r),
     body: r.body,
+    sender: senderOf(r),
     format: mailFormat(r.format),
     style: styleOf(r.style),
     columns,
@@ -174,9 +201,9 @@ export async function listCampaignRecipients(env: Env, id: number, query?: unkno
   }
   const skip = Math.max(0, Math.floor(Number(offset) || 0));
   const clause = where.join(' AND ');
-  const [count, page] = await env.DB.batch<{ n?: number; id?: number; email?: string; fields?: string; status?: RecipientStatus; error?: string | null; sent_at?: string | null }>([
+  const [count, page] = await env.DB.batch<{ n?: number; id?: number; email?: string; fields?: string; status?: RecipientStatus; error?: string | null; sent_at?: string | null; account?: number | null }>([
     env.DB.prepare(`SELECT COUNT(*) AS n FROM mail_recipients WHERE ${clause}`).bind(...binds),
-    env.DB.prepare(`SELECT id, email, fields, status, error, sent_at FROM mail_recipients WHERE ${clause} ORDER BY id LIMIT ? OFFSET ?`).bind(...binds, RECIPIENTS_PAGE, skip),
+    env.DB.prepare(`SELECT id, email, fields, status, error, sent_at, account FROM mail_recipients WHERE ${clause} ORDER BY id LIMIT ? OFFSET ?`).bind(...binds, RECIPIENTS_PAGE, skip),
   ]);
   return {
     total: Number(count!.results[0]?.n ?? 0),
@@ -190,6 +217,7 @@ export async function listCampaignRecipients(env: Env, id: number, query?: unkno
         status: x.status!,
         ...(x.error ? { error: x.error } : {}),
         ...(x.sent_at ? { sentAt: vnIso(x.sent_at) } : {}),
+        ...(x.account ? { account: accountNo(x.account) } : {}),
       };
     }),
   };
@@ -199,8 +227,9 @@ export async function createCampaign(env: Env, actor: Me, input: unknown): Promi
   const c = await htmlOnly(env, sanitizeCampaign(input));
   // A template that is not there (deleted meanwhile) is simply not remembered.
   const res = await env.DB.prepare(
-    'INSERT INTO mail_campaigns (name, subject, body, style, format, template_id, created_by) VALUES (?, ?, ?, ?, ?, (SELECT id FROM mail_templates WHERE id = ?), ?)',
-  ).bind(c.name, c.subject, c.body, JSON.stringify(c.style), c.format, c.templateId ?? null, Number(actor.memberId)).run();
+    `INSERT INTO mail_campaigns (name, subject, body, style, format, template_id, created_by, account, from_name, reply_to, signature, reason_enabled, reason_line)
+     VALUES (?, ?, ?, ?, ?, (SELECT id FROM mail_templates WHERE id = ?), ?, ?, ?, ?, ?, ?, ?)`,
+  ).bind(c.name, c.subject, c.body, JSON.stringify(c.style), c.format, c.templateId ?? null, Number(actor.memberId), ...senderBinds(c.sender ?? sanitizeMailSender(null))).run();
   await logEvent(env.DB, 'INFO', 'CREATE_CAMPAIGN', c.name, actor.fullName);
   return { id: Number(res.meta.last_row_id) };
 }
@@ -222,9 +251,9 @@ export async function saveCampaign(env: Env, id: number, input: unknown): Promis
     if (!t) throw badRequest('Không tìm thấy mẫu mail.');
   }
   await env.DB.prepare(
-    `UPDATE mail_campaigns SET name = ?, subject = ?, body = ?, style = ?, format = ?,${retemplate ? ' template_id = ?,' : ''} updated_at = datetime('now', '+7 hours') WHERE id = ?`,
+    `UPDATE mail_campaigns SET name = ?, subject = ?, body = ?, style = ?, format = ?,${retemplate ? ' template_id = ?,' : ''}${c.sender ? ` ${SENDER_COLUMNS},` : ''} updated_at = datetime('now', '+7 hours') WHERE id = ?`,
   )
-    .bind(...[c.name, c.subject, c.body, JSON.stringify(c.style), c.format, ...(retemplate ? [c.templateId] : []), id])
+    .bind(...[c.name, c.subject, c.body, JSON.stringify(c.style), c.format, ...(retemplate ? [c.templateId] : []), ...(c.sender ? senderBinds(c.sender) : []), id])
     .run();
   return { success: true };
 }
@@ -289,6 +318,8 @@ export interface MailSource {
   body: string;
   style?: string | null;
   format?: string | null;
+  /** Who it is from and how it ends (Plan CG 5); absent: the defaults (a form's confirmation). */
+  sender?: MailSender;
 }
 
 /**
@@ -301,9 +332,9 @@ export function compileCampaign(c: MailSource, ctx: MailContext): (fields: Recor
   const subjectOf = (fields: Record<string, string>) => fillTemplate(c.subject, fields).replace(/[\r\n]+/g, ' ').slice(0, 250) || ctx.club;
   if (mailFormat(c.format) === 'html') {
     const html = compileHtmlBody(c.body, ctx.base);
-    const notice = noticeLine(ctx.club, ctx.contact);
+    const notice = senderNotice(c.sender, ctx.club, ctx.contact);
     return (fields) => {
-      const out = fillHtmlMail(html, fields, notice, ctx.base);
+      const out = fillHtmlMail(html, fields, notice, ctx.base, c.sender?.signature ?? '');
       return { subject: subjectOf(fields), html: out, text: htmlToText(out) };
     };
   }
@@ -349,16 +380,18 @@ async function recipient(env: Env, campaignId: number, recipientId: unknown): Pr
 /** The mail one recipient gets, with their place in the list and the ids either side for ‹ ›. */
 export async function previewCampaign(env: Env, id: number, recipientId?: unknown): Promise<MailPreview> {
   const r = await row(env, id);
-  const [rec, ctx, from] = await Promise.all([recipient(env, id, recipientId), mailContext(env), mailSender(env)]);
-  const mail = composeCampaignMail(r, rec ? (JSON.parse(rec.fields) as Record<string, string>) : {}, ctx);
-  if (!rec) return { from, to: '', subject: mail.subject, html: mail.html, recipientId: null, position: 0, total: 0, prevId: null, nextId: null };
+  const sender = senderOf(r);
+  const [rec, ctx, from] = await Promise.all([recipient(env, id, recipientId), mailContext(env), mailSender(env, sender.account ?? 1, sender.fromName)]);
+  const mail = composeCampaignMail({ ...r, sender }, rec ? (JSON.parse(rec.fields) as Record<string, string>) : {}, ctx);
+  const reply = sender.replyTo ? { replyTo: sender.replyTo } : {};
+  if (!rec) return { from, ...reply, to: '', subject: mail.subject, html: mail.html, recipientId: null, position: 0, total: 0, prevId: null, nextId: null };
   const around = await env.DB.prepare(
     `SELECT (SELECT id FROM mail_recipients WHERE campaign_id = ?1 AND id < ?2 ORDER BY id DESC LIMIT 1) AS prev,
             (SELECT id FROM mail_recipients WHERE campaign_id = ?1 AND id > ?2 ORDER BY id LIMIT 1) AS next,
             (SELECT COUNT(*) FROM mail_recipients WHERE campaign_id = ?1 AND id <= ?2) AS position`,
   ).bind(id, rec.id).first<{ prev: number | null; next: number | null; position: number }>();
   return {
-    from, to: rec.email, subject: mail.subject, html: mail.html,
+    from, ...reply, to: rec.email, subject: mail.subject, html: mail.html,
     recipientId: rec.id, position: around?.position ?? 1, total: r.total, prevId: around?.prev ?? null, nextId: around?.next ?? null,
   };
 }
@@ -368,10 +401,14 @@ export async function sendCampaignTest(env: Env, actor: Me, id: number, recipien
   const r = await row(env, id);
   if (!actor.email) throw badRequest('Tài khoản của bạn chưa có email.');
   const rec = await recipient(env, id, recipientId);
-  const mail = composeCampaignMail(r, rec ? (JSON.parse(rec.fields) as Record<string, string>) : {}, await mailContext(env));
+  const sender = senderOf(r);
+  const mail = composeCampaignMail({ ...r, sender }, rec ? (JSON.parse(rec.fields) as Record<string, string>) : {}, await mailContext(env));
   const session = await openMailSession(env);
   try {
-    const out = await session.send({ to: actor.email, subject: `[Thử] ${mail.subject}`, html: mail.html, text: mail.text });
+    const out = await session.send(
+      { to: actor.email, subject: `[Thử] ${mail.subject}`, html: mail.html, text: mail.text, ...(sender.fromName ? { fromName: sender.fromName } : {}), ...(sender.replyTo ? { replyTo: sender.replyTo } : {}) },
+      { account: sender.account },
+    );
     if (!out.ok) throw badRequest(`Không gửi được: ${out.error}`);
   } finally {
     await session.close();
@@ -531,8 +568,9 @@ export async function duplicateCampaign(env: Env, actor: Me, id: number): Promis
   const content = await htmlOnly(env, { body: r.body, style: styleOf(r.style), format: mailFormat(r.format) });
   // One transaction: the copy's recipients land with it or not at all.
   const [created] = await env.DB.batch<{ id: number }>([
-    env.DB.prepare('INSERT INTO mail_campaigns (name, subject, body, style, format, template_id, columns, email_column, blank_counts, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id')
-      .bind(name, r.subject, content.body, JSON.stringify(content.style ?? {}), content.format, r.template_name ? r.template_id : null, r.columns, r.email_column, r.blank_counts ?? '{}', Number(actor.memberId)),
+    env.DB.prepare(`INSERT INTO mail_campaigns (name, subject, body, style, format, template_id, columns, email_column, blank_counts, created_by, account, from_name, reply_to, signature, reason_enabled, reason_line)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`)
+      .bind(name, r.subject, content.body, JSON.stringify(content.style ?? {}), content.format, r.template_name ? r.template_id : null, r.columns, r.email_column, r.blank_counts ?? '{}', Number(actor.memberId), ...senderBinds(senderOf(r))),
     env.DB.prepare('INSERT INTO mail_recipients (campaign_id, email, fields) SELECT last_insert_rowid(), email, fields FROM mail_recipients WHERE campaign_id = ? ORDER BY id')
       .bind(id),
   ]);
@@ -570,6 +608,8 @@ export async function moveCampaignRest(env: Env, actor: Me, id: number): Promise
 export async function deleteCampaign(env: Env, actor: Me, id: number): Promise<{ success: true }> {
   const r = await row(env, id);
   if (r.status === 'sending') throw badRequest('Đợt gửi đang gửi, tạm dừng rồi xoá.');
+  // A campaign that reached anyone stays, as the record of what was sent (decided 27/11/2026, Plan CH).
+  if (r.sent > 0) throw badRequest(`Đợt gửi đã đến ${r.sent} người, không xoá được. Cần làm lại thì dùng Nhân bản.`);
   await env.DB.prepare('DELETE FROM mail_campaigns WHERE id = ?').bind(id).run();
   await logEvent(env.DB, 'INFO', 'DELETE_CAMPAIGN', `#${id} ${r.name}`, actor.fullName);
   return { success: true };
@@ -585,19 +625,38 @@ export interface QueueRow {
 }
 
 /**
- * Mails sent in the last 24 hours, every kind, and how many more the queue may send. Read from what
- * openMailSession counts (Plan CA): bill mail, codes and tests use up the same account, and deleting a
- * campaign no longer gives its mails back. Bill mail and codes are never stopped by it, only the queue.
+ * Each sending account's last 24 hours, every kind, and how many more the queue may send (Plan CG 4): read from
+ * what openMailSession counts per account (bill mail, codes and tests use them up too). Bill mail and codes are
+ * never stopped by it, only the queue. An account held after a limit answer has no room until its hour is over.
  */
-export async function mailBudget(env: Env): Promise<{ sent24h: number; budget: number; left: number }> {
-  const since = `${vnStamp(Date.now() - 24 * 3_600_000).slice(0, 13)}:00:00`;
-  const [budgetText, row24] = await Promise.all([
-    getConfigValue(env.DB, 'MAIL_DAILY_BUDGET', String(DEFAULT_DAILY_BUDGET)),
-    env.DB.prepare('SELECT COALESCE(SUM(n), 0) AS n FROM mail_sent_hours WHERE hour >= ?').bind(since).first<{ n: number }>(),
+export async function mailBudget(env: Env): Promise<{ sent24h: number; budget: number; left: number; accounts: MailAccountBudget[] }> {
+  const since = dayStart();
+  const [accounts, hours, held1, held2] = await Promise.all([
+    sendingAccounts(env),
+    env.DB.prepare('SELECT account, hour, n FROM mail_account_hours WHERE hour >= ? AND n > 0 ORDER BY hour').bind(since).all<{ account: number; hour: string; n: number }>(),
+    env.CACHE.get(accountPauseKey(1)),
+    env.CACHE.get(accountPauseKey(2)),
   ]);
-  const budget = Math.max(1, Math.floor(Number(budgetText)) || DEFAULT_DAILY_BUDGET);
-  const sent24h = Number(row24?.n ?? 0);
-  return { sent24h, budget, left: Math.max(0, budget - sent24h) };
+  const held = { 1: Number(held1 ?? 0) > Date.now(), 2: Number(held2 ?? 0) > Date.now() };
+  const list: MailAccountBudget[] = accounts.map((cfg) => {
+    const mine = hours.results.filter((h) => accountNo(h.account) === cfg.account);
+    const sent24h = mine.reduce((n, h) => n + Number(h.n), 0);
+    const left = held[cfg.account] ? 0 : Math.max(0, cfg.dailyBudget - sent24h);
+    // The oldest hour counted leaves the 24 hours an hour after it began, a day later.
+    const oldest = mine[0]?.hour;
+    return {
+      account: cfg.account,
+      sender: cfg.fromAddress ? `${cfg.fromName} <${cfg.fromAddress}>` : '',
+      address: cfg.fromAddress,
+      sent24h,
+      budget: cfg.dailyBudget,
+      left,
+      freeAt: left === 0 && oldest ? vnIso(vnStamp(vnMs(oldest) + 25 * 3_600_000)) : null,
+      paused: held[cfg.account],
+    };
+  });
+  const sum = (k: 'sent24h' | 'budget' | 'left') => list.reduce((n, x) => n + x[k], 0);
+  return { sent24h: sum('sent24h'), budget: sum('budget'), left: sum('left'), accounts: list };
 }
 
 /**
@@ -670,20 +729,31 @@ export async function drainQueue(
   if (results.length === 0) return { sent: 0, failed: 0, paused: false };
 
   const ctx = await mailContext(env);
-  const campaigns = new Map<number, ((fields: Record<string, string>) => ComposedMail) | null>();
-  const session = await openMailSession(env);
-  const done: number[] = [];
+  // Plan CG 7: while replies are read on the web, each campaign mail says where to answer, signed for its recipient.
+  const { replyInbox, replyAddressFor } = await import('./mail-replies');
+  const inbox = await replyInbox(env);
+  const campaigns = new Map<number, { compose: (fields: Record<string, string>) => ComposedMail; sender: MailSender } | null>();
+  const session = await openMailSession(env, { queue: true });
+  const done: Array<{ id: number; account: number }> = [];
   let sent = 0;
   let failed = 0;
   let inARow = 0;
   let stopped: 'quota' | 'fails' | null = null;
+  // Campaigns tied to an account that is out (Plan CG 3): skipped for the rest of this run, the others go on.
+  const outOfAccount = new Set<number>();
   let lastError = '';
 
   const markSent = async () => {
     if (!done.length) return;
-    const ids = done.splice(0);
-    await env.DB.prepare(`UPDATE mail_recipients SET status = 'sent', error = NULL, claimed_at = NULL, sent_at = datetime('now', '+7 hours') WHERE id IN (${ids.map(() => '?').join(',')})`)
-      .bind(...ids).run();
+    const rows = done.splice(0);
+    // One statement per account, so each row says which account it went from (Plan CG 4).
+    const byAccount = [1, 2].map((acc) => ({ acc, ids: rows.filter((x) => x.account === acc).map((x) => x.id) })).filter((g) => g.ids.length > 0);
+    await env.DB.batch(
+      byAccount.map(({ acc, ids }) =>
+        env.DB.prepare(`UPDATE mail_recipients SET status = 'sent', error = NULL, claimed_at = NULL, account = ?, sent_at = datetime('now', '+7 hours') WHERE id IN (${ids.map(() => '?').join(',')})`)
+          .bind(acc, ...ids),
+      ),
+    );
   };
   const fail = (id: number, error: string) =>
     env.DB.prepare("UPDATE mail_recipients SET status = 'failed', error = ?, claimed_at = NULL WHERE id = ?").bind(error.slice(0, 300), id).run();
@@ -701,16 +771,20 @@ export async function drainQueue(
 
       for (const q of chunk) {
         if (!live.has(q.id)) continue;
+        if (q.campaign_id && outOfAccount.has(q.campaign_id)) continue;
         let mail: ComposedMail | null = null;
         try {
           if (q.campaign_id) {
             if (!campaigns.has(q.campaign_id)) {
               // The frame and the format too: the queue had read subject and body only, so a campaign's own
               // colours and lines showed in its preview and test but not in what was sent (fixed 16/10/2026).
-              const c = await env.DB.prepare('SELECT subject, body, style, format FROM mail_campaigns WHERE id = ?').bind(q.campaign_id).first<MailSource>();
-              campaigns.set(q.campaign_id, c ? compileCampaign(c, ctx) : null);
+              const c = await env.DB.prepare(
+                'SELECT subject, body, style, format, account, from_name, reply_to, signature, reason_enabled, reason_line FROM mail_campaigns WHERE id = ?',
+              ).bind(q.campaign_id).first<MailSource & Parameters<typeof senderOf>[0]>();
+              const sender = c ? senderOf(c) : null;
+              campaigns.set(q.campaign_id, c && sender ? { compose: compileCampaign({ ...c, sender }, ctx), sender } : null);
             }
-            mail = campaigns.get(q.campaign_id)?.(JSON.parse(q.fields) as Record<string, string>) ?? null;
+            mail = campaigns.get(q.campaign_id)?.compose(JSON.parse(q.fields) as Record<string, string>) ?? null;
           } else if (composeForm) mail = await composeForm(q, ctx);
         } catch (e) {
           await fail(q.id, `Không dựng được mail: ${String(e).slice(0, 200)}`);
@@ -718,11 +792,21 @@ export async function drainQueue(
           continue;
         }
         if (!mail) continue;
-        const out = await session.send({ to: q.email, subject: mail.subject, html: mail.html, text: mail.text });
+        const sender = q.campaign_id ? campaigns.get(q.campaign_id)?.sender : undefined;
+        const replyTo = sender?.replyTo || (q.campaign_id && inbox ? await replyAddressFor(env, q.id, inbox) : null);
+        const out = await session.send(
+          { to: q.email, subject: mail.subject, html: mail.html, text: mail.text, ...(sender?.fromName ? { fromName: sender.fromName } : {}), ...(replyTo ? { replyTo } : {}) },
+          { account: sender?.account ?? null },
+        );
         if (out.ok) {
           sent++;
           inARow = 0;
-          done.push(q.id);
+          done.push({ id: q.id, account: out.account ?? 1 });
+        } else if (out.quotaExceeded && q.campaign_id && sender?.account) {
+          // The account this campaign names is out: it waits, with why; campaigns on other accounts go on.
+          outOfAccount.add(q.campaign_id);
+          await env.DB.prepare('UPDATE mail_recipients SET claimed_at = NULL WHERE id = ?').bind(q.id).run();
+          await pauseAll(env, `Tài khoản gửi ${sender.account === 2 ? 'dự phòng' : 'chính'} đã hết hạn mức hôm nay. Hệ thống tự gửi tiếp khi có lượt.`, q.campaign_id);
         } else if (out.quotaExceeded) {
           // The day's limit: this one stays pending; everything waits an hour.
           await env.CACHE.put(PAUSE_KEY, String(Date.now() + 3600_000), { expirationTtl: 7200 });
@@ -788,5 +872,6 @@ export async function purgeOldRecipients(env: Env): Promise<void> {
       "DELETE FROM mail_recipients WHERE (status IN ('sent', 'failed') OR (status = 'held' AND form_id IS NOT NULL)) AND created_at < datetime('now', '+7 hours', '-90 days')",
     ),
     env.DB.prepare("DELETE FROM mail_sent_hours WHERE hour < datetime('now', '+7 hours', '-2 days')"),
+    env.DB.prepare("DELETE FROM mail_account_hours WHERE hour < datetime('now', '+7 hours', '-2 days')"),
   ]);
 }

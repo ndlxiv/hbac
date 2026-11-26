@@ -1,7 +1,7 @@
 import { friendlyError, type CampaignStatus, type CampaignSummary, CAMPAIGN_STATUS_LABEL } from '@hbac/contract';
 import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../contexts/auth';
-import { CircleAlert, Copy, ExternalLink, Info, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, X } from 'lucide-react';
+import { CircleAlert, Copy, ExternalLink, Info, Loader2, Pause, Pencil, Play, Plus, RotateCcw, Search, X, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
@@ -19,7 +19,9 @@ import { AppliedFilter, FilterButton } from '../../components/ui/PhoneFilter';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useCampaignAction, useCampaigns, useCreateCampaign, useMailBudget, useMailForms, useMailTemplates } from '../../services/mail-queries';
+import { useCampaignAction, useCampaigns, useCreateCampaign, useMailBudget, useMailForms, useMailTemplates, useMailThreads } from '../../services/mail-queries';
+import { RepliesPanel } from './RepliesPanel';
+import { AccountBudgets } from './SenderCard';
 import { Spinner } from '../../components/ui/Spinner';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { PageBar } from '../../components/ui/PageBar';
@@ -58,7 +60,7 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
       // Every campaign starts from a template (Plan AZ): one of the club's, remembered so changes can
       // be saved back to it, or the club's own frame. A Markdown template is written out in HTML on save.
       const { id } = await create.mutateAsync(p.templateId !== null
-        ? { name: name.trim() || p.name, subject: p.subject, body: p.body, style: p.style, format: p.format, templateId: p.templateId }
+        ? { name: name.trim() || p.name, subject: p.subject, body: p.body, style: p.style, format: p.format, templateId: p.templateId, ...(p.sender ? { sender: p.sender } : {}) }
         : { name: name.trim() || 'Đợt gửi mới', subject: '', body: p.body, format: 'html' });
       // This dialog was the Mẫu step: on to Người nhận (Plan CE C).
       navigate(`/mail/${id}?step=2`);
@@ -107,14 +109,15 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
   const action = useCampaignAction();
   const [busy, setBusy] = useState<string | null>(null);
   const left = leftToSend(c);
-  const act = async (kind: 'duplicate' | 'pause' | 'send' | 'retry') => {
+  const act = async (kind: 'duplicate' | 'pause' | 'send' | 'retry' | 'delete') => {
     if (kind === 'send' && !(await confirm(`Gửi tiếp "${c.name}" cho ${left} người chưa nhận?`, { title: 'Gửi tiếp', confirmText: 'Gửi tiếp' }))) return;
+    if (kind === 'delete' && !(await confirm(`Xoá đợt gửi "${c.name}"? Không khôi phục được.`, { title: 'Xoá đợt gửi', danger: true, confirmText: 'Xoá' }))) return;
     setBusy(kind);
     try {
       const r = await action.mutateAsync({ id: c.id, action: kind });
       if (kind === 'duplicate') navigate(`/mail/${(r as { id: number }).id}`);
       else if (kind === 'retry') toast.success(retriedMessage(r as CampaignSummary, c.failed));
-      else toast.success(kind === 'pause' ? 'Đã tạm dừng' : 'Đang gửi tiếp');
+      else toast.success(kind === 'delete' ? `Đã xoá đợt gửi "${c.name}"` : kind === 'pause' ? 'Đã tạm dừng' : 'Đang gửi tiếp');
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     } finally {
@@ -183,6 +186,10 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
           items={[
             { label: 'Mở đợt gửi', icon: ExternalLink, onClick: open },
             ...(c.status !== 'done' ? [{ label: 'Nhân bản', icon: Copy, onClick: () => void act('duplicate'), disabled: busy !== null }] : []),
+            // Only one that reached nobody (decided 27/11/2026): a sent campaign is the record of what went out.
+            ...(c.status !== 'sending' && c.sent === 0
+              ? [{ label: 'Xoá đợt gửi', icon: Trash2, danger: true, onClick: () => void act('delete'), disabled: busy !== null }]
+              : [{ label: 'Xoá đợt gửi', icon: Trash2, danger: true, onClick: () => undefined, disabled: true, hint: c.status === 'sending' ? 'Đang gửi, tạm dừng rồi xoá' : 'Đã gửi đi, không xoá được' }]),
           ]}
         />
       </span>
@@ -203,7 +210,10 @@ export function MailPage() {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<CampaignFilter>('all');
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'forms' ? 'forms' : params.get('tab') === 'templates' ? 'templates' : 'campaigns';
+  const tab = params.get('tab') === 'forms' ? 'forms' : params.get('tab') === 'templates' ? 'templates' : params.get('tab') === 'replies' ? 'replies' : 'campaigns';
+  // Replies (Plan CG 7): unread ones counted on the tab.
+  const threads = useMailThreads();
+  const unreadReplies = (threads.data?.threads ?? []).reduce((n, t) => n + (t.unread > 0 ? 1 : 0), 0);
   const all = data ?? [];
   const counts = statusCounts(all);
   const shown = filterCampaigns(all, filter, q);
@@ -250,6 +260,7 @@ export function MailPage() {
             { key: 'campaigns', label: 'Đợt gửi', count: isPending ? undefined : all.length },
             { key: 'templates', label: 'Mẫu mail', short: 'Mẫu', count: templates.data?.length },
             { key: 'forms', label: 'Form tự động', short: 'Form', count: forms.data?.length },
+            ...(threads.data?.enabled || (threads.data?.threads.length ?? 0) > 0 ? [{ key: 'replies', label: 'Phản hồi', count: unreadReplies || undefined }] : []),
           ]}
         />
         {tab === 'campaigns' && (
@@ -260,7 +271,7 @@ export function MailPage() {
         )}
       </div>
 
-      {tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
+      {tab === 'replies' ? <RepliesPanel /> : tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
         <div className="space-y-4">
           {/* No mail can go at all (Plan CA): said before anyone writes a campaign, not when it fails. */}
           {budget.data?.problem && (
@@ -276,10 +287,13 @@ export function MailPage() {
           )}
           {/* The day's budget, shared by every mail the queue sends (as drawn, Plan BF). */}
           {/* On a phone only once it matters (Plan BY): it pushed the list three rows down every day. */}
-          {budget.data && (
+          {/* Each account's day (Plan CG 4), counting a khoản's mail and sign-in codes too. */}
+          {budget.data?.accounts && budget.data.accounts.length > 0 ? (
+            <AccountBudgets accounts={budget.data.accounts} />
+          ) : budget.data && (
             <p className={`${budget.data.sent24h >= budget.data.budget * 0.8 ? 'flex' : 'hidden sm:flex'} items-start gap-2.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200`}>
               <Info size={16} aria-hidden className="mt-0.5 shrink-0" />
-              <span>Trong 24 giờ qua đã gửi {budget.data.sent24h} trên {budget.data.budget} mail, tính cả mail khoản và mã đăng nhập. Đợt gửi vượt hạn mức tự tạm dừng và gửi tiếp khi có chỗ.</span>
+              <span>Hôm nay đã gửi {budget.data.sent24h}/{budget.data.budget} mail.</span>
             </p>
           )}
           <div className={`${ui.card} !p-0 overflow-clip`}>
