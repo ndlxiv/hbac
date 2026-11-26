@@ -48,6 +48,9 @@ INSERT INTO system_config (key, value) VALUES ('PUBLIC_APP_URL', 'http://localho
 `);
 wrangler('d1', 'migrations', 'apply', 'hbac', '--local');
 wrangler('d1', 'execute', 'hbac', '--local', '--file', seed);
+// The nightly export (Plan U) has a five-minute tick of its own in the first one after midnight, Vietnam time: marked
+// done for today, so a test's tick between 00:00 and 01:00 is still the mail queue's (forms.spec failed nightly on CI).
+wrangler('kv', 'key', 'put', 'job:export', new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10), '--binding', 'CACHE', '--local');
 
 // Google's Sheets API, as much of it as the Worker calls. PUT /__sheet/<id> sets a Sheet's rows.
 const sheets = new Map();

@@ -97,10 +97,13 @@ export async function listInvitees(db: D1Database, eventId: number): Promise<num
  * Multi-row inserts, 90 ids a statement (D1 binds at most 100).
  */
 export async function addInvitees(db: D1Database, eventId: number, memberIds: number[]): Promise<void> {
-  const chunks: number[][] = [];
-  for (let i = 0; i < memberIds.length; i += 90) chunks.push(memberIds.slice(i, i + 90));
+  // The whole list as one JSON parameter (json_each), so the club's size never meets D1's 100 bound parameters:
+  // chunks of 90 people bound two each (180) broke every event for the whole club on 27/11/2026.
+  const ids = memberIds.filter((m) => Number.isInteger(m) && m > 0);
   await db.batch([
-    ...chunks.map((c) => db.prepare(`INSERT OR IGNORE INTO event_invitees (event_id, member_id) VALUES ${c.map(() => '(?, ?)').join(', ')}`).bind(...c.flatMap((m) => [eventId, m]))),
+    ...(ids.length
+      ? [db.prepare('INSERT OR IGNORE INTO event_invitees (event_id, member_id) SELECT ?, value FROM json_each(?)').bind(eventId, JSON.stringify(ids))]
+      : []),
     db.prepare("UPDATE events SET invitees_taken_at = datetime('now', '+7 hours') WHERE id = ? AND invitees_taken_at IS NULL").bind(eventId),
   ]);
 }

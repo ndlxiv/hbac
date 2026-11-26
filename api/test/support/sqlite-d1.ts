@@ -20,7 +20,12 @@ export function sqliteD1(): D1Database & { raw: Db } {
   const statement = (sql: string, params: unknown[] = []) => {
     const values = () => params.map((v) => (typeof v === 'boolean' ? Number(v) : v ?? null)) as never[];
     const self = {
-      bind: (...p: unknown[]) => statement(sql, p),
+      bind: (...p: unknown[]) => {
+        // As D1 does: more than 100 bound parameters in one statement is "too many SQL variables" (seen on
+        // production 27/11/2026, an event's invitees bound 180). Node's SQLite allows thousands, so it is held here.
+        if (p.length > 100) throw new Error(`D1_ERROR: too many SQL variables (${p.length} bound, D1 allows 100)`);
+        return statement(sql, p);
+      },
       async first<T>(col?: string) {
         const row = db.prepare(sql).get(...values()) as Record<string, unknown> | undefined;
         if (!row) return null;
