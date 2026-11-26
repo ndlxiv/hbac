@@ -292,9 +292,12 @@ export function useCampaignPump(id: number | null, active: boolean): void {
     void (async () => {
       while (!stopped) {
         try {
+          const before = qc.getQueryData<{ sent?: number; failed?: number }>(qk.campaign(id));
           const r = await api().sendCampaignRound(id);
           await Promise.all([qc.invalidateQueries({ queryKey: qk.campaigns }), qc.invalidateQueries({ queryKey: qk.campaign(id) })]);
           if (r.status !== 'sending' || r.pending === 0) return;
+          // Nothing moved (another round or the job holds the rest): a short wait, never a loop of empty calls.
+          if (before && r.sent + r.failed <= (before.sent ?? 0) + (before.failed ?? 0)) await new Promise((done) => setTimeout(done, 3_000));
         } catch {
           await new Promise((done) => setTimeout(done, 5_000));
         }

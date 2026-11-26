@@ -78,6 +78,17 @@ describe('a screen keeps a campaign going, round after round (Plan CI)', () => {
   });
 });
 
+describe('a round that died (Plan CI, staging 27/11/2026)', () => {
+  it('gives its claimed mails back after 3 minutes, never sooner', async () => {
+    const { env, campaign, sql, rows } = setup();
+    campaign('sending', [['fresh@x.vn', 'pending'], ['stale@x.vn', 'pending']]);
+    sql("UPDATE mail_recipients SET claimed_at = datetime('now', '+7 hours', '-1 minutes') WHERE email = 'fresh@x.vn'");
+    sql("UPDATE mail_recipients SET claimed_at = datetime('now', '+7 hours', '-4 minutes') WHERE email = 'stale@x.vn'");
+    await drainQueue(env, 50);
+    expect(rows()).toEqual({ 'fresh@x.vn': 'pending', 'stale@x.vn': 'sent' });
+  });
+});
+
 describe('sending again to the failed ones', () => {
   it('leaves a paused campaign paused: the held stay held and nothing goes out', async () => {
     const { env, campaign, statusOf, rows } = setup();
