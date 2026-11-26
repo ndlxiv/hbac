@@ -71,7 +71,7 @@ describe('slugs and search', () => {
 
 describe('the docs boundary', () => {
   it('is not reachable from the public side', () => {
-    for (const f of ['../src/domain/posts.ts', '../src/domain/site-content.ts', '../src/seo.ts']) {
+    for (const f of ['../src/domain/posts.ts', '../src/seo.ts']) {
       expect(readFileSync(new URL(f, import.meta.url), 'utf8')).not.toMatch(/\bdocs\b|doc_reader_roles/);
     }
   });

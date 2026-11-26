@@ -1,7 +1,7 @@
 import type {
   GenRef,
   ActivityPeriod, AnnouncementInput, AppData, BillDraftData, AppNotification, Me, NotificationPage, PendingCounts, TaskHistoryPage, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MyApprovalsQuery, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
-  SiteSection, UpdateBillInput, UploadAttachmentInput, UploadImageInput, BillDetail, BillMailKind, BillMailRound,
+  UpdateBillInput, UploadAttachmentInput, UploadImageInput, BillDetail, BillMailKind, BillMailRound,
 } from '@hbac/contract';
 import { friendlyError } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
@@ -832,45 +832,12 @@ export function useDeleteBank() {
   return useMutation({ mutationFn: (code: string) => api().deleteBank(code), onSuccess: invalidate });
 }
 
-// --- Public site copy (editing) --------------------------------------------
-
-export function useSiteContentForEdit() {
-  const { can } = useAuth();
-  return useQuery({
-    queryKey: qk.siteContentEdit,
-    queryFn: () => api().getSiteContentForEdit(),
-    enabled: can('site.manage'),
-  });
-}
-
-/** Saving changes what anonymous visitors see, so the public copy is refetched too. */
-export function useUpdateSiteContent() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (v: { section: SiteSection; data: unknown }) => api().updateSiteContent(v.section, v.data),
-    onSuccess: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: qk.siteContentEdit }),
-        qc.invalidateQueries({ queryKey: ['public', 'site-content'] }),
-      ]),
-  });
-}
-
 // --- Media (uploaded images) ----------------------------------------------
 
-/**
- * The library. Article editors read it through the posts actions; someone who
- * only edits the public pages (site.manage) reads the same library through the
- * page editor's own actions (Plan AN).
- */
+/** The library, the article editors' (posts.manage). */
 export function useMedia(enabled = true) {
   const { can } = useAuth();
-  const posts = can('posts.manage');
-  return useQuery({
-    queryKey: qk.media,
-    queryFn: () => (posts ? api().listMedia() : api().listSiteMedia()),
-    enabled: enabled && (posts || can('site.manage')),
-  });
+  return useQuery({ queryKey: qk.media, queryFn: () => api().listMedia(), enabled: enabled && can('posts.manage') });
 }
 
 /**
@@ -880,8 +847,6 @@ export function useMedia(enabled = true) {
  */
 export function useUploadImage() {
   const qc = useQueryClient();
-  const { can } = useAuth();
-  const posts = can('posts.manage');
   return useMutation({
     mutationFn: async (data: UploadImageInput): Promise<MediaItem> => {
       const file = data.dataBase64;
@@ -890,7 +855,7 @@ export function useUploadImage() {
         const hit = key ? qc.getQueryData<MediaItem[]>(qk.media)?.find((m) => m.key === key) : undefined;
         if (hit) return hit;
       }
-      return posts ? api().uploadImage(data) : api().uploadSiteImage(data);
+      return api().uploadImage(data);
     },
     onSuccess: (item) =>
       qc.setQueryData<MediaItem[]>(qk.media, (list) => (list ? (list.some((m) => m.id === item.id) ? list : [item, ...list]) : list)),

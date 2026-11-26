@@ -97,7 +97,6 @@ export const TOPIC_KEYS: Record<LiveTopic, readonly StaleKey[]> = {
   announcements: [{ key: ['announcements'] }],
   mail: [{ key: ['mail'] }],
   posts: [{ key: ['posts'] }, { key: ['media'] }],
-  site: [{ key: ['site-content'] }, { key: ['media'] }],
   settings: [{ key: ['settings'] }, { key: ['banks'] }, { key: ['app-data'] }],
   analytics: [{ key: ['analytics'] }],
 };

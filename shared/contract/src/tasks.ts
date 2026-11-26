@@ -322,7 +322,7 @@ export interface BillLiveMessage {
 }
 
 /** What a "read again" push names (Plan LIVE): a part of the app whose open screens read again. */
-export const LIVE_TOPICS = ['members', 'events', 'docs', 'announcements', 'mail', 'posts', 'site', 'settings', 'analytics'] as const;
+export const LIVE_TOPICS = ['members', 'events', 'docs', 'announcements', 'mail', 'posts', 'settings', 'analytics'] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
 
 /** Something others read moved (Plan LIVE): only the topics travel, never the data. */

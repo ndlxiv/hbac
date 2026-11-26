@@ -10,6 +10,17 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 
 
+## 2026-11-27: The public pages' words are fixed in the code (Plan CJ)
+
+Asked on 27/11/2026 ("lược bỏ phần Nội dung trang cũng như bỏ phần quyền liên quan, phần nội dung hiển thị landing là
+fix cứng"). This replaces Plan AN's choice (30/09/2026) of editing the home page, Tuyển thành viên and HBAAC copy on the
+web: `SITE_CONTENT` in `shared/contract/src/site-content-data.ts` holds what production showed that day (money
+written with a space before đ, as everywhere), the pages and `seo.ts` / the sitemap read it, and a change is an edit
+of that file and a deploy. Gone: Cài đặt → Nội dung trang, the permission `site.manage` (taken from "Biên tập trang
+công khai" and "Ban Chủ nhiệm", who keep their other permissions), the actions `getSiteContent` (public),
+`getSiteContentForEdit`, `updateSiteContent`, `listSiteMedia`, `uploadSiteImage`, and the table `site_content`
+(migration 0051, a copy exported first). Six public actions remain.
+
 ## 2026-11-27: The mail quota counts mail sent from the web, against Gmail's own 500; a sent campaign stays (Plan CH)
 
 Asked on 27/11/2026 ("Hiển thị chính xác hạn mức còn lại", "tổng"; then "chỉ tính trên các mail được gửi qua web, gửi

@@ -2,7 +2,7 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
-- **Plan CJ:** Bỏ Cài đặt → Nội dung trang và quyền site.manage; nội dung trang công khai viết cố định trong mã, bảng site_content xoá (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026; chi tiết ở mục "Plan CJ" ngay dưới)
+- **Plan CJ:** Bỏ Cài đặt → Nội dung trang và quyền site.manage; nội dung trang công khai viết cố định trong mã, bảng site_content xoá (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CJ" ngay dưới)
 - **Plan CI:** Gửi mail nhanh hơn: màn hình đang mở thì gửi liên tục, cron 1 phút thay vì 5 (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CI" ngay dưới)
 - **Plan CH:** Hạn mức mail còn lại đúng số thật (mặc định 500 như Gmail, chỉ đếm mail gửi từ web) và hiện tổng hai tài khoản; xoá đợt gửi chưa đến ai (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CH" ngay dưới)
 - **Plan CG:** Quản trị viên xoá hẳn một khoản; Gửi mail: chữ gọn lại, hạn mức rõ, tài khoản gửi thứ hai tự chuyển khi hết hạn mức, chọn người gửi, chữ ký và dòng lý do tuỳ chỉnh, căn lề trong trình sửa, xem trước đúng khổ máy tính (yêu cầu 26/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 26/11/2026, lên staging PR #31 đến #34; chi tiết ở mục "Plan CG" ngay dưới)
@@ -124,7 +124,9 @@ Một nhánh `feat/mail-speed`, PR vào `staging`, không có migration. Đổi 
 
 ---
 
-# Plan CJ: Bỏ "Nội dung trang", nội dung trang công khai viết cố định trong mã (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026)
+# Plan CJ: Bỏ "Nội dung trang", nội dung trang công khai viết cố định trong mã (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026, nhánh chore/remove-site-content)
+
+Đã làm như dưới. Thêm: tiền trong nội dung HBAAC viết có dấu cách trước "đ" (10.000.000 đ) theo luật chữ của dự án; mã chết đi theo (bộ nội dung mặc định, giới hạn và kiểu chỉ dùng cho màn sửa). Đường /site-content giữ trong robots.txt vì vẫn là đường chuyển về Cài đặt.
 
 Yêu cầu 27/11/2026: bỏ mục Cài đặt → Trang công khai → Nội dung trang và quyền đi kèm, dọn mã không còn dùng; nội dung trang chủ, trang Tuyển thành viên và trang HBAAC là cố định. Đã đọc mã và dữ liệu production (chỉ đọc), chưa sửa gì.
 

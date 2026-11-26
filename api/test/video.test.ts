@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { DEFAULT_SITE_CONTENT, parseVideoUrl } from '@hbac/contract';
 import { describe, expect, it } from 'vitest';
-import { sanitizeCompetition } from '../src/domain/site-content';
 
 describe('parseVideoUrl', () => {
   it.each([
@@ -36,18 +35,6 @@ describe('parseVideoUrl', () => {
     '',
   ])('refuses %j', (url) => {
     expect(parseVideoUrl(url)).toBeNull();
-  });
-});
-
-describe('HBAAC recap video in site content', () => {
-  const c = DEFAULT_SITE_CONTENT.competition;
-  it('is optional, and absent in content saved before it existed', () => {
-    const { recapVideoUrl: _u, recapTitle: _t, ...old } = c;
-    expect(sanitizeCompetition(old)).toMatchObject({ recapVideoUrl: '', recapTitle: '' });
-  });
-  it('keeps a valid link and refuses anything else', () => {
-    expect(sanitizeCompetition({ ...c, recapVideoUrl: 'https://youtu.be/dQw4w9WgXcQ', recapTitle: 'Recap 2025' }).recapVideoUrl).toBe('https://youtu.be/dQw4w9WgXcQ');
-    expect(() => sanitizeCompetition({ ...c, recapVideoUrl: 'https://vimeo.com/1' })).toThrow('YouTube');
   });
 });
 

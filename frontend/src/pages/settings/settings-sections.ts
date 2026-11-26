@@ -6,7 +6,7 @@ import type { Permission } from '@hbac/contract';
  * Material's list-detail and iOS Settings; a column of sections beside the open one on a computer,
  * the list itself on a phone, each section opening on its own screen.
  */
-export type SettingsKey = 'system' | 'email' | 'google' | 'banks' | 'site' | 'members' | 'teams' | 'roles' | 'analytics';
+export type SettingsKey = 'system' | 'email' | 'google' | 'banks' | 'members' | 'teams' | 'roles' | 'analytics';
 
 export interface SettingsSection {
   key: SettingsKey;
@@ -31,11 +31,6 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       { key: 'teams', label: 'Ban', hint: 'Các ban và người trong ban', about: 'Các ban và người trong từng ban. Ban chỉ để nhóm người, không cấp quyền.', needs: ['teams.manage'] },
       { key: 'roles', label: 'Vai trò và quyền', hint: 'Vai trò và quyền', about: 'Một người giữ được nhiều vai trò; quyền của họ là mọi quyền của các vai trò đó.', needs: ['roles.manage'] },
     ],
-  },
-  {
-    label: 'Trang công khai',
-    // The landing and HBAAC copy, moved here from its own menu item (Plan X4).
-    sections: [{ key: 'site', label: 'Nội dung trang', hint: 'Trang chủ CLB và HBAAC', about: 'Chữ và hình trên trang chủ CLB và trang HBAAC', needs: ['site.manage'] }],
   },
   {
     label: 'Hệ thống',

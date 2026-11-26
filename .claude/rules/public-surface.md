@@ -16,7 +16,8 @@ invariant in this codebase.
 
 ## The rules
 
-1. **`posts` and `site_content` are the only tables a public handler may read.** Not `members`, not
+1. **`posts` is the only table a public handler may read** (`site_content` went with Plan CJ, 27/11/2026: the
+   pages' own words are fixed in the code). Not `members`, not
    `bills`, not `splits`. The author's display name is joined from `members`
    and that is the entire permitted overlap.
 
@@ -46,13 +47,13 @@ invariant in this codebase.
    `receipt/…` (`avatars.test.ts`). No public page shows a member's picture.
    The one exception (decided 30/09/2026, Plan AN): the HBAAC page shows photos of
    judges and teams that editors upload to the library from the organisers' published
-   material, stored as `img/…` keys in `site_content`, never avatars or accounts.
+   material, named as `img/…` keys in the pages' fixed words (`SITE_CONTENT`), never avatars or accounts.
 
 6. **`/robots.txt` and `/sitemap.xml` are the other hand-registered public
    routes** (`api/src/sitemap.ts`, text not JSON). The sitemap reads `posts`
    and nothing else, published rows only, and only slugs and dates; a test
    asserts its only `FROM` is `posts`. Whether /join is listed follows the
-   recruitment switch, read through `getSiteContent` (`site_content` only,
+   recruitment switch in the pages' fixed words (`SITE_CONTENT`, Plan CJ; before it `site_content` only,
    decided 17/10/2026).
 
 7. **The password-reset link is the one public action that writes** (Plan AG,
@@ -82,7 +83,7 @@ invariant in this codebase.
     `api/test/edge-cache.test.ts` holds that.
 
 11. **A public page's HTML carries its first data** (`PublicBoot`, Plan AE 4.1): `seo.ts` calls the
-    very functions the public actions use (`getSiteContent`, `listPublishedPosts`,
+    very functions the public actions use (`listPublishedPosts`,
     `getPublishedPost`) and writes their answer into a `<script type="application/json">` block,
     `<` escaped. Nothing else goes in it; a draft adds nothing (it stays a 404). Which list a URL
     shows is one shared rule (`postsFilterFor` in the contract), so server and page agree.
@@ -119,16 +120,11 @@ That is allowed, but it should be a decision someone made on purpose.
 
 ## Content on public pages
 
-Landing and HBAAC copy (figures, activities, recruitment round, competition
-schedule, prizes, FAQ) lives in the `site_content` table, edited on the web by
-holders of `site.manage` and read by the public action `getSiteContent`
-(`api/src/domain/site-content.ts`).
+Landing, Tuyển thành viên and HBAAC copy (figures, activities, recruitment round, competition schedule, prizes, FAQ) is
+**fixed in the code** since Plan CJ (27/11/2026): `SITE_CONTENT` in `shared/contract/src/site-content-data.ts`, taken
+from what production showed that day. It is no longer edited on the web: no table, no permission (`site.manage` went),
+no public action reads it. To change it, edit the file and deploy.
 
-- That file reads `site_content` and **nothing else**; a test asserts its only
-  `FROM` is `site_content` and that it never mentions members, money tables,
-  email or `updated_by`. Who edited a section is editor-only
-  (`site-content-admin.ts`).
-- The member count is **typed in by an editor**, never counted from `members`
-  — counting it live is exactly the public-to-members path this rule forbids.
-- Everything is validated on write and again on read (https-only links,
-  bounded lengths, valid dates) and rendered as text, never as HTML.
+- The member count is **written in that file**, never counted from `members`; counting it live is exactly the
+  public-to-members path this rule forbids.
+- It is rendered as text, never as HTML.

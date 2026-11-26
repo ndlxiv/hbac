@@ -22,8 +22,7 @@ const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} M
 export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?: (m: MediaItem) => void }) {
   const dialogRef = useModal<HTMLDivElement>(onClose);
   const { data: items, isPending } = useMedia();
-  // Someone who only edits the public pages (site.manage) picks and uploads, but
-  // removing from the library stays with article editors (Plan AN).
+  // The library is the article editors' (posts.manage) since Plan CJ; removing from it is theirs.
   const canDelete = useAuth().can('posts.manage');
   const del = useDeleteMedia();
   const { upload, busy } = useImageUploader();

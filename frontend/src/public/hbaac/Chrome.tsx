@@ -1,9 +1,9 @@
+import { SITE_CONTENT, type SiteContent } from '@hbac/contract';
 import { ArrowLeft, ExternalLink, Menu, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useNow } from '../../hooks/use-now';
 import { publicPaths } from '../../routes/paths';
-import { usePublicSiteContent } from '../../services/public-queries';
 import { BackHome } from '../components/BackHome';
 import { hbaacLayout, hbaacPhase, type HbaacPart } from './phase';
 
@@ -26,7 +26,7 @@ const LOGO = '/logo/ava-white.webp';
 const CLUB_BADGE = '/logo/icon-96.png';
 
 export function HbaacHeader() {
-  const { content } = usePublicSiteContent();
+  const content: SiteContent | null = SITE_CONTENT;
   const now = useNow();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);

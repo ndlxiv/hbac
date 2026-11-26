@@ -14,8 +14,6 @@ import type { SettingsKey } from './settings-sections';
 import { SaveBar, SettingsCard, SettingsRow } from './settings-ui';
 import { TeamsPanel } from './TeamsPanel';
 
-// The public-site editor is big and only for site.manage: its own chunk, fetched when the section opens.
-const SiteContentPage = lazy(() => import('../site-content/SiteContentPage').then((m) => ({ default: m.SiteContentPage })));
 // Plan AF: the Google connection, with its mail-queries hooks, only when its section opens.
 // Plan U: periods, export keys and the tables, only when its section opens.
 const AnalyticsPanel = lazy(() => import('./AnalyticsPanel').then((m) => ({ default: m.AnalyticsPanel })));
@@ -38,11 +36,6 @@ export function ClubSection({ section }: { section: SettingsKey }) {
       {section === 'analytics' && (
         <Suspense fallback={<Spinner />}>
           <AnalyticsPanel />
-        </Suspense>
-      )}
-      {section === 'site' && (
-        <Suspense fallback={<Spinner />}>
-          <SiteContentPage embedded />
         </Suspense>
       )}
       {section === 'members' && <MembersPanel members={appData?.members ?? []} loading={!appData} onMembersChanged={onMembersChanged} />}

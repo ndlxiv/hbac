@@ -1,6 +1,5 @@
 import { categoryFromSlug } from './legacy-paths.js';
 import type { PostCategory, PostListResult, PublicPostDetail } from './types.js';
-import type { SiteContent } from './site-content.js';
 
 /**
  * What a public page's HTML carries so it renders without waiting for the API
@@ -9,7 +8,6 @@ import type { SiteContent } from './site-content.js';
  * the server and the page can never disagree about which list a URL shows.
  */
 export interface PublicBoot {
-  siteContent?: SiteContent;
   posts?: { filter: PublicPostFilter; data: PostListResult };
   post?: { slug: string; data: PublicPostDetail };
 }
