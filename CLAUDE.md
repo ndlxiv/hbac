@@ -1013,7 +1013,7 @@ keeps a campaign's content as one.
   then `fillMailBody` per recipient), and every mail carries a text/plain part.
 - **Claims**: a run takes its rows with one `UPDATE … RETURNING`
   (`claimed_at`, migration 0024), so a click and the cron together never mail
-  anyone twice; a claim older than 10 minutes is taken again. Sent rows are
+  anyone twice; a claim older than 3 minutes (10 before Plan CI) is taken again. Sent rows are
   marked 5 at a time together with a check that they are still queued, so a
   pause is seen within 5 mails.
 - **Two sending accounts (Plan CG 3 to 5, 26/11/2026).** Cài đặt → Email has a main and a backup account, the

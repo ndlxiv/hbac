@@ -678,14 +678,15 @@ export async function mailBudget(env: Env): Promise<{ sent24h: number; budget: n
  * Claims up to `limit` queued mails for this run (one campaign's when given,
  * else anyone's, oldest first). The UPDATE … RETURNING is one statement, so a
  * click and the cron running together never take the same row; a claim older
- * than 10 minutes (a run that died) is taken again.
+ * than 3 minutes is taken again: a run takes new mails for about 22 seconds, so only one that died (a request cut
+ * off, seen on staging 27/11/2026: a screen's round claimed 10 and left them for 10 minutes) holds one that long.
  */
 async function claim(env: Env, limit: number, campaignId?: number): Promise<QueueRow[]> {
   const scope = campaignId ? 'AND campaign_id = ?' : '';
   const stmt = env.DB.prepare(
     `UPDATE mail_recipients SET claimed_at = datetime('now', '+7 hours')
      WHERE id IN (SELECT id FROM mail_recipients WHERE status = 'pending'
-                  AND (claimed_at IS NULL OR claimed_at < datetime('now', '+7 hours', '-10 minutes')) ${scope}
+                  AND (claimed_at IS NULL OR claimed_at < datetime('now', '+7 hours', '-3 minutes')) ${scope}
                   ORDER BY id LIMIT ?)
      RETURNING id, campaign_id, form_id, kind, email, fields`,
   );
