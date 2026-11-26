@@ -19,7 +19,8 @@ import { AppliedFilter, FilterButton } from '../../components/ui/PhoneFilter';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
-import { useCampaignAction, useCampaigns, useCreateCampaign, useMailBudget, useMailForms, useMailTemplates } from '../../services/mail-queries';
+import { useCampaignAction, useCampaigns, useCreateCampaign, useMailBudget, useMailForms, useMailTemplates, useMailThreads } from '../../services/mail-queries';
+import { RepliesPanel } from './RepliesPanel';
 import { AccountBudgets } from './SenderCard';
 import { Spinner } from '../../components/ui/Spinner';
 import { useMediaQuery } from '../../hooks/use-media-query';
@@ -204,7 +205,10 @@ export function MailPage() {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<CampaignFilter>('all');
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'forms' ? 'forms' : params.get('tab') === 'templates' ? 'templates' : 'campaigns';
+  const tab = params.get('tab') === 'forms' ? 'forms' : params.get('tab') === 'templates' ? 'templates' : params.get('tab') === 'replies' ? 'replies' : 'campaigns';
+  // Replies (Plan CG 7): unread ones counted on the tab.
+  const threads = useMailThreads();
+  const unreadReplies = (threads.data?.threads ?? []).reduce((n, t) => n + (t.unread > 0 ? 1 : 0), 0);
   const all = data ?? [];
   const counts = statusCounts(all);
   const shown = filterCampaigns(all, filter, q);
@@ -251,6 +255,7 @@ export function MailPage() {
             { key: 'campaigns', label: 'Đợt gửi', count: isPending ? undefined : all.length },
             { key: 'templates', label: 'Mẫu mail', short: 'Mẫu', count: templates.data?.length },
             { key: 'forms', label: 'Form tự động', short: 'Form', count: forms.data?.length },
+            ...(threads.data?.enabled || (threads.data?.threads.length ?? 0) > 0 ? [{ key: 'replies', label: 'Phản hồi', count: unreadReplies || undefined }] : []),
           ]}
         />
         {tab === 'campaigns' && (
@@ -261,7 +266,7 @@ export function MailPage() {
         )}
       </div>
 
-      {tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
+      {tab === 'replies' ? <RepliesPanel /> : tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
         <div className="space-y-4">
           {/* No mail can go at all (Plan CA): said before anyone writes a campaign, not when it fails. */}
           {budget.data?.problem && (

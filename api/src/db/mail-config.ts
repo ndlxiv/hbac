@@ -2,7 +2,7 @@ import { vnStamp, type MailAccountNo, type MailProviderName, type MailSettings, 
 import type { Env } from '../env';
 import { normaliseSmtpPassword } from '../domain/settings';
 import { badRequest } from '../lib/errors';
-import { loadConfig, setConfigValue } from './config';
+import { getConfigValue, loadConfig, setConfigValue } from './config';
 
 /**
  * Mail configuration.
@@ -107,7 +107,12 @@ export const accountNo = (raw: unknown): MailAccountNo => (Number(raw) === 2 ? 2
 /** The admin-visible view. Secrets collapse to a boolean. */
 export async function getMailSettings(env: Env, account: unknown = 1): Promise<MailSettings> {
   const c = await resolveMailConfig(env, accountNo(account));
+  // Plan CG 7: where replies arrive, on the main account's page.
+  const replies = c.account === 1
+    ? { replyInbox: (await getConfigValue(env.DB, 'MAIL_REPLY_INBOX', '')).trim(), replyForwardTo: (await getConfigValue(env.DB, 'MAIL_REPLY_FORWARD_TO', '')).trim() }
+    : {};
   return {
+    ...replies,
     account: c.account,
     configured: c.configured,
     dailyBudget: c.dailyBudget,
@@ -173,6 +178,10 @@ export async function updateMailSettings(env: Env, input: MailSettingsInput): Pr
   }
 
   for (const [key, value] of writes) await setConfigValue(env.DB, key, value);
+  if (account === 1 && (input.replyInbox !== undefined || input.replyForwardTo !== undefined)) {
+    const { saveReplySettings } = await import('../domain/mail-replies');
+    await saveReplySettings(env, input.replyInbox, input.replyForwardTo);
+  }
 
   return { success: true };
 }

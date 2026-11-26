@@ -25,12 +25,12 @@ const CHANNELS: { value: Channel; label: string }[] = [
   { value: 'resend', label: 'Resend' },
 ];
 
-type Form = { channel: Channel; fromAddress: string; fromName: string; smtpHost: string; smtpPort: string; smtpUser: string; dailyBudget: string };
+type Form = { channel: Channel; fromAddress: string; fromName: string; smtpHost: string; smtpPort: string; smtpUser: string; dailyBudget: string; replyInbox: string; replyForwardTo: string };
 
 /** What the screen shows for the stored settings: any SMTP server other than Gmail's is "SMTP". */
 function formOf(s: MailSettings): Form {
   const channel: Channel = s.provider === 'resend' ? 'resend' : s.smtpHost !== '' && s.smtpHost !== GMAIL_HOST ? 'smtp' : 'gmail';
-  return { channel, fromAddress: s.fromAddress, fromName: s.fromName, smtpHost: s.smtpHost, smtpPort: String(s.smtpPort || 465), smtpUser: s.smtpUser, dailyBudget: String(s.dailyBudget) };
+  return { channel, fromAddress: s.fromAddress, fromName: s.fromName, smtpHost: s.smtpHost, smtpPort: String(s.smtpPort || 465), smtpUser: s.smtpUser, dailyBudget: String(s.dailyBudget), replyInbox: s.replyInbox ?? '', replyForwardTo: s.replyForwardTo ?? '' };
 }
 
 const sameForm = (a: Form, b: Form) => (Object.keys(a) as (keyof Form)[]).every((k) => a[k] === b[k]);
@@ -78,8 +78,8 @@ function MailAccountForm({ account }: { account: 1 | 2 }) {
 
   const handleSave = async () => {
     if (!form) return;
-    const { channel, fromAddress, fromName, smtpHost, smtpPort, smtpUser, dailyBudget } = form;
-    const common = { account, dailyBudget: Number(dailyBudget) };
+    const { channel, fromAddress, fromName, smtpHost, smtpPort, smtpUser, dailyBudget, replyInbox, replyForwardTo } = form;
+    const common = { account, dailyBudget: Number(dailyBudget), ...(account === 1 ? { replyInbox: replyInbox.trim(), replyForwardTo: replyForwardTo.trim() } : {}) };
     const payload: MailSettingsInput =
       channel === 'gmail'
         ? { ...common, provider: 'smtp', fromAddress, fromName, smtpHost: GMAIL_HOST, smtpPort: 465, smtpUser: fromAddress.trim() }
@@ -290,6 +290,16 @@ function MailAccountForm({ account }: { account: 1 | 2 }) {
           </>
         )}
 
+        {account === 1 && (
+          <>
+            <SettingsRow label="Nhận phản hồi trên web" hint="Địa chỉ Email Routing chuyển vào hệ thống. Để trống là tắt." htmlFor="mail-reply-inbox">
+              <input id="mail-reply-inbox" type="email" value={form.replyInbox} onChange={(e) => set({ replyInbox: e.target.value })} placeholder="phanhoi@hbac.io.vn" className={ui.field} />
+            </SettingsRow>
+            <SettingsRow label="Chuyển tiếp bản gốc tới" hint="Địa chỉ đã xác minh trong Email Routing." htmlFor="mail-reply-forward">
+              <input id="mail-reply-forward" type="email" value={form.replyForwardTo} onChange={(e) => set({ replyForwardTo: e.target.value })} placeholder="clb@gmail.com" className={ui.field} />
+            </SettingsRow>
+          </>
+        )}
         {form.channel === 'resend' && (
           <SettingsRow label="Resend API key" htmlFor="resend-key">
             <input

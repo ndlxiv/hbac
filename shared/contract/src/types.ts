@@ -710,6 +710,10 @@ export interface MailSettings {
   configured: boolean;
   /** Mails this account may send in a rolling 24 hours (Gmail allows 500). */
   dailyBudget: number;
+  /** Plan CG 7, on the main account's settings: the address Email Routing hands to the Worker, '' while off. */
+  replyInbox?: string;
+  /** Where each reply is also forwarded (verified in Email Routing); '' for nowhere. */
+  replyForwardTo?: string;
   /**
    * True when the values shown come from deployment secrets rather than the
    * database — i.e. nothing has been configured through this screen yet.
@@ -731,6 +735,9 @@ export interface MailSettingsInput {
   account?: 1 | 2;
   /** Mails a rolling 24 hours; absent keeps what is stored. */
   dailyBudget?: number;
+  /** Plan CG 7, saved with the main account: absent keeps what is stored, '' turns replies off. */
+  replyInbox?: string;
+  replyForwardTo?: string;
 }
 
 /** Outcome of a real send, including the provider's own error text. */

@@ -1021,6 +1021,13 @@ keeps a campaign's content as one.
   Codes and a khoản's mail are never stopped by a budget. A campaign or template carries a `MailSender`: an
   account (null: either), a display name, a Reply-To, a plain-text signature and the closing line, on by default,
   reworded or off (changing the decision of 16/10/2026). Each recipient row says which account sent it.
+- **Replies on the web (Plan CG 7, 26/11/2026).** With `MAIL_REPLY_INBOX` saved (Cài đặt → Email), a campaign mail's
+  Reply-To is `inbox+<token>@domain` (`replyToken`, HMAC); Cloudflare Email Routing hands replies to the Worker's
+  `email()` handler (`domain/mail-replies.ts`, `postal-mime`), which files them in `mail_threads` /
+  `mail_messages` (migration 0050), files in R2 `inbox/`, tells the campaign's creator (`MAIL_REPLY`) and forwards
+  the original to `MAIL_REPLY_FORWARD_TO`. Gửi mail → Phản hồi reads them (pictures off until asked) and answers in
+  plain text from the campaign's account, threaded. Kept 90 days. Setup in `docs/mail-replies.md`; locally, POST a raw
+  mail to `/cdn-cgi/handler/email`.
 - **Limits it keeps by itself** (after listmonk and useSend): never more than
   `MAIL_DAILY_BUDGET` (default 450, Gmail allows 500) mails from the queue in a
   rolling 24 hours, paused with a reason until there is room; 5 failures in a

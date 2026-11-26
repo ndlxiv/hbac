@@ -92,6 +92,14 @@ invariant in this codebase.
     (`export/…`) match neither `MEDIA_KEY_PATTERN` nor `AVATAR_KEY_PATTERN`, and no column carries an email, phone,
     bank detail or password. `api/test/export.test.ts` holds all of it.
 
+12. **Replies by mail are the one write that comes in without an account** (Plan CG 7, decided 26/11/2026). The
+    Worker's `email()` handler (`domain/mail-replies.ts`, fed by Cloudflare Email Routing) writes `mail_threads`,
+    `mail_messages` and R2 under `inbox/` and nothing else, and only for an address carrying a token this system
+    signed (`replyToken`, HMAC over `reply.` and the recipient row). Everything is size-limited and sanitized like
+    outgoing mail; a mail failing SPF with no DKIM pass is dropped; it never throws, so nothing bounces. Files are
+    read back only through `getMailThreadFile` (`mail.campaigns`); `inbox/` never matches `MEDIA_KEY_PATTERN`.
+    `api/test/mail-replies.test.ts` holds it.
+
 ## The tests that enforce it
 
 `api/test/contract.test.ts`, suite `public endpoints`:

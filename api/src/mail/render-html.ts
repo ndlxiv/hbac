@@ -234,3 +234,15 @@ ${frame}
 </html>
 `;
 }
+
+/**
+ * A reply received (Plan CG 7), made safe the same way as what is sent: no script, frame, form or `on…`
+ * attribute, no unsafe address or CSS. Shown in a frame that runs nothing, its pictures loaded only on request.
+ */
+export function sanitizeIncomingHtml(html: string): string {
+  const tree = parser()
+    .use(rehypeSanitize, SCHEMA)
+    .use(() => (t: Node) => cleanStyles(t))
+    .runSync(parser().parse(String(html ?? '').slice(0, 400_000))) as unknown as Node;
+  return unified().use(rehypeStringify).stringify(tree as never) as string;
+}

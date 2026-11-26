@@ -217,3 +217,21 @@ export function secureOtpCode(): string {
   } while (n >= limit);
   return String(n % max).padStart(6, '0');
 }
+
+/**
+ * The part after "+" in a campaign mail's Reply-To (Plan CG 7): the recipient's row and an HMAC over "reply." and
+ * it, in lower-case hex (mail servers may fold the case of an address). Never interchangeable with a session token or
+ * a ticket, and a reply to an address nobody was given is not filed.
+ */
+export async function replyToken(secret: string, recipientId: number): Promise<string> {
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await hmacKey(secret), enc.encode(`reply.${recipientId}`)));
+  return `${recipientId}x${[...sig.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** The recipient a token names, or null when it is not one this system made. Never throws. */
+export async function verifyReplyToken(secret: string, token: string): Promise<number | null> {
+  const m = /^(\d{1,12})x([0-9a-f]{16})$/.exec(String(token ?? '').toLowerCase());
+  if (!m) return null;
+  const id = Number(m[1]);
+  return (await replyToken(secret, id)) === `${id}x${m[2]}` ? id : null;
+}

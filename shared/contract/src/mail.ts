@@ -89,6 +89,54 @@ export function sanitizeMailSender(raw: unknown): MailSender {
   };
 }
 
+/** A conversation with one campaign recipient, made by their first reply (Plan CG 7). */
+export interface MailThreadSummary {
+  id: number;
+  campaignId: number | null;
+  campaignName: string | null;
+  email: string;
+  name: string;
+  subject: string;
+  unread: number;
+  /** ISO. */
+  lastAt: string;
+  /** The newest message's first words. */
+  lastText: string;
+}
+
+export interface MailThreadFile {
+  index: number;
+  name: string;
+  type: string;
+  size: number;
+}
+
+export interface MailThreadMessage {
+  id: number;
+  direction: 'in' | 'out';
+  from: string;
+  subject: string;
+  /** Sanitized: no script, no form, nothing that runs; pictures from outside are the reader's choice to load. */
+  html: string;
+  text: string;
+  /** ISO. */
+  at: string;
+  files: MailThreadFile[];
+  /** Who answered from the web. */
+  sentByName?: string;
+}
+
+export interface MailThread {
+  thread: MailThreadSummary;
+  messages: MailThreadMessage[];
+}
+
+/** The replies tab (Plan CG 7): off until Email Routing is set up and its address saved in Cài đặt → Email. */
+export interface MailThreadList {
+  enabled: boolean;
+  threads: MailThreadSummary[];
+}
+
 export interface CampaignDetail extends CampaignSummary {
   body: string;
   /** Who it is from and how it ends (Plan CG 5). */

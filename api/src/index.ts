@@ -11,6 +11,7 @@ import { AppError, badRequest as badRequestOf, forbidden } from './lib/errors';
 import { multipartBody } from './lib/multipart';
 import { handlers } from './routes/handlers';
 import { runScheduled } from './scheduled';
+import { receiveReply } from './domain/mail-replies';
 import { edgeCached } from './edge-cache';
 import { serveAvatar, serveMedia } from './media-serve';
 import { needsMeta, renderShellWithMeta } from './seo';
@@ -328,6 +329,14 @@ app.get('*', async (c) => {
 
 export default {
   fetch: app.fetch,
+
+  /**
+   * Cloudflare Email Routing (Plan CG 7): a reply to a campaign, filed under its recipient when its address
+   * carries a good token, forwarded to the club either way. Never throws, so a reply never bounces.
+   */
+  async email(message: ForwardableEmailMessage, env: Env): Promise<void> {
+    await receiveReply(env, message);
+  },
 
   /** Cron Triggers. Replaces the Apps Script time-based triggers. */
   async scheduled(event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {

@@ -235,3 +235,46 @@ export function useMailHtmlCheck(html: string, enabled = true) {
 export function useConvertMailToHtml() {
   return useMutation({ mutationFn: (data: { body: string; style?: MailStyle }) => api().convertMailToHtml(data) });
 }
+
+// --- Replies (Plan CG 7) ---------------------------------------------------------------------------------------
+
+const threadsKey = [...qk.campaigns, 'threads'] as const;
+
+/** The conversations, read again every minute while the mail screen is open. */
+export function useMailThreads() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: threadsKey, queryFn: () => api().listMailThreads(), enabled: can('mail.campaigns'), refetchInterval: 60_000 });
+}
+
+export function useMailThread(id: number | null) {
+  return useQuery({ queryKey: [...threadsKey, id], queryFn: () => api().getMailThread(id as number), enabled: id !== null });
+}
+
+export function useReadMailThread() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (id: number) => api().readMailThread(id), onSuccess: () => qc.invalidateQueries({ queryKey: threadsKey }) });
+}
+
+export function useReplyMailThread() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: number; text: string }) => api().replyMailThread(v.id, v.text),
+    onSuccess: (thread, v) => {
+      qc.setQueryData([...threadsKey, v.id], thread);
+      return qc.invalidateQueries({ queryKey: threadsKey, exact: true });
+    },
+  });
+}
+
+/** A reply's file, saved as the browser saves a download. */
+export async function downloadMailThreadFile(threadId: number, messageId: number, index: number): Promise<void> {
+  const f = await api().getMailThreadFile(threadId, messageId, index);
+  const bin = atob(f.dataBase64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bytes], { type: f.contentType }));
+  a.download = f.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}

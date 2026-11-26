@@ -10,6 +10,16 @@ Add to the top. Include the date and the reasoning, not just the outcome.
 
 
 
+## 2026-11-26: Replies to a campaign are read and answered on the web (Plan CG 7)
+
+Asked on 26/11/2026 ("có giải pháp nào để xem được mail phản hồi trên web luôn không và reply"); the user chose
+Cloudflare Email Routing into the Worker over reading Gmail by IMAP or the Gmail API. While an inbox address is saved in
+Cài đặt → Email, a campaign mail's Reply-To is that address with "+" and a signed token for its recipient; the
+`email()` handler files a reply under its campaign and person and forwards the original to a verified address. Answers
+go from the campaign's account as plain text, threaded (In-Reply-To, References). This is the second unauthenticated
+write after the password-reset link: see rule 12 of `.claude/rules/public-surface.md`. Kept 90 days. Setup:
+`docs/mail-replies.md`.
+
 ## 2026-11-26: Two sending accounts; a campaign chooses its sender and how it ends (Plan CG 3 to 5)
 
 Asked for on 26/11/2026 ("Hạn mức gửi mail, thêm mail để tự động chuyển được mail gửi đi", "tuỳ chỉnh nội dung, chữ ký
