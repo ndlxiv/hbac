@@ -4,6 +4,7 @@ import type { Env } from '../env';
 import { badRequest, notFound } from '../lib/errors';
 import { pushBillDeleted } from '../live/bill-push';
 import { REASON_MAX } from './approvals';
+import { billDeleted } from './events';
 
 /**
  * Deleting a khoản for good (Plan CG, decided 26/11/2026): administrators only (`bills.delete` is adminOnly).
@@ -58,6 +59,9 @@ export async function deleteBill(env: Env, actor: Me, billId: number, confirm: s
       `${splits.length} người (${paid} đã trả), người ứng ${bill.payer ?? `#${bill.paid_by_member_id}`}, ${keys.length} minh chứng, lý do: ${text}`,
     actor.fullName,
   );
-  await pushBillDeleted(env, billId, [bill.created_by, bill.paid_by_member_id, ...splits.map((s) => s.member_id)]);
+  const people = [bill.created_by, bill.paid_by_member_id, ...splits.map((s) => s.member_id)];
+  await pushBillDeleted(env, billId, people);
+  // Plan CN 2: told after the commit, from the people read before it; never failing the delete.
+  await billDeleted(env, { id: billId, description: bill.description, reason: text }, people, actor.memberId);
   return { success: true };
 }

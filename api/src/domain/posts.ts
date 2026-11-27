@@ -3,6 +3,7 @@ import type {
 } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
+import { postPublished } from './events';
 import { imageKeysIn, releaseImages } from './media';
 import { MEDIA_KEY_PATTERN, MEDIA_PATH_PREFIX, vnIso, vnStamp } from '@hbac/contract';
 import { badRequest, notFound } from '../lib/errors';
@@ -325,13 +326,16 @@ export async function schedulePost(env: Env, actor: Member, postId: number, at: 
 
 /** Publishes every draft whose hour has come; the hourly cron calls it. Returns how many. */
 export async function publishDuePosts(env: Env): Promise<number> {
-  const res = await env.DB.prepare(
+  const { results } = await env.DB.prepare(
     `UPDATE posts SET status = 'PUBLISHED', published_at = COALESCE(published_at, scheduled_at), scheduled_at = NULL,
             updated_at = datetime('now', '+7 hours')
-     WHERE status = 'DRAFT' AND scheduled_at IS NOT NULL AND scheduled_at <= datetime('now', '+7 hours')`,
-  ).run();
-  const n = res.meta.changes ?? 0;
+     WHERE status = 'DRAFT' AND scheduled_at IS NOT NULL AND scheduled_at <= datetime('now', '+7 hours')
+     RETURNING title, slug, author_id`,
+  ).all<{ title: string; slug: string; author_id: number }>();
+  const n = results.length;
   if (n > 0) await logEvent(env.DB, 'INFO', 'PUBLISH_SCHEDULED', `${n} bài`);
+  // Plan CN 2: each author is told their article went up (never failing the job).
+  for (const p of results) await postPublished(env, { title: p.title, slug: p.slug, authorId: p.author_id });
   return n;
 }
 
