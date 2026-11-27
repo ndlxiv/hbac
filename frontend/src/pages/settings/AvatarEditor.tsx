@@ -10,7 +10,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { MAX_ZOOM, MIN_ZOOM, clampOffset, cropRect, scaleFor, zoomTo, type Offset } from '../../lib/avatar';
 import { decodeImage, isImageFile } from '../../lib/image-decode';
 import { useSetMyAvatar } from '../../services/queries';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
 
 /** Side of the crop viewport on screen, in CSS pixels. */
 const VIEW = 240;
@@ -46,7 +46,6 @@ async function render(p: Picked, zoom: number, offset: Offset): Promise<Blob> {
  * circle, zoom with the slider or the wheel, save. Only ever the caller's own.
  */
 export function AvatarEditor({ onClose }: { onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const { member } = useAuth();
   const save = useSetMyAvatar();
   const toast = useToast();
@@ -190,11 +189,11 @@ export function AvatarEditor({ onClose }: { onClose: () => void }) {
   const name = member?.fullName ?? '';
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={busy ? undefined : onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="Ảnh đại diện" className="modal-in relative w-full max-w-sm space-y-4 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
+    <Modal open onClose={onClose} size="form" closedBy={busy ? 'none' : 'closerequest'} label="Ảnh đại diện" className="sm:max-w-sm">
+      <div className="shrink-0 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
         <p className="font-bold text-slate-800 dark:text-slate-100">Ảnh đại diện</p>
-
+      </div>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
         <div className="flex justify-center">
           {picked ? (
             <div
@@ -268,8 +267,8 @@ export function AvatarEditor({ onClose }: { onClose: () => void }) {
         </div>
         <input ref={fileInput} type="file" accept="image/*,.heic,.heif" hidden onChange={(e) => void pick(e)} data-testid="avatar-file" />
         <input ref={cameraInput} type="file" accept="image/*" capture="user" hidden onChange={(e) => void pick(e)} />
-
-        <div className="grid grid-cols-2 gap-2">
+      </div>
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-safe dark:border-navy-700">
           <button type="button" onClick={onClose} disabled={busy} className={ui.button.secondary}>
             Huỷ
           </button>
@@ -277,7 +276,6 @@ export function AvatarEditor({ onClose }: { onClose: () => void }) {
             {busy && <Loader2 size={16} className="animate-spin" />} Lưu
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
