@@ -1,3 +1,4 @@
+import { RangeFilter, readDateRange } from '../../components/ui/RangeFilter';
 import type { MyCreatedBill } from '@hbac/contract';
 import { Bell, HandCoins, MailWarning, MessageSquareWarning, PencilLine, Plus, Search, Users } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
@@ -63,9 +64,14 @@ export function BillsPage() {
   };
 
   const list = useMemo(() => created.data ?? [], [created.data]);
-  const counts = useMemo(() => stageCounts(list), [list]);
-  const shown = useMemo(() => filterList(list, stage, q), [list, stage, q]);
-  const paged = usePaged(shown, { id: 'bills', rowEstimate: 84, resetKey: `${stage}|${q}` });
+  const range = params.get('range');
+  const dated = useMemo(() => {
+    const days = readDateRange(range);
+    return days ? list.filter((bill) => bill.date >= days.from && bill.date <= days.to) : list;
+  }, [list, range]);
+  const counts = useMemo(() => stageCounts(dated), [dated]);
+  const shown = useMemo(() => filterList(dated, stage, q), [dated, stage, q]);
+  const paged = usePaged(shown, { id: 'bills', rowEstimate: 84, resetKey: `${stage}|${q}|${range}` });
   // Chọn (Plan BW): remind the people who have not paid, on several khoản at once.
   const selection = useSelection<string>();
   const bulk = useBulkBills();
@@ -174,6 +180,7 @@ export function BillsPage() {
           ) : (
           <div className="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:px-5 2xl:flex-row 2xl:items-center dark:border-navy-700">
             {/* One row only where the pills and the search both fit; at 1280 px the search hid the last pills. */}
+            <RangeFilter />
             <FilterPills className="hidden sm:flex" {...stageFilter} />
             <div className="flex items-center gap-2 2xl:ml-auto">
               <div className="relative min-w-0 flex-1 2xl:w-72 2xl:flex-none">

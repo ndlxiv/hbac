@@ -228,6 +228,8 @@ export interface LogsResult {
 }
 
 export interface LogFilter {
+  from?: string;
+  to?: string;
   /** Server clamps this; do not rely on large values being honoured. */
   limit?: number;
   level?: LogLevel | '';
