@@ -1,9 +1,11 @@
-import { EVENT_KIND_LABEL, friendlyError, vnNowString, type Audience, type ClubEvent, type EventInput, type EventKind, type TeamLead } from '@hbac/contract';
+import { ApiError, EVENT_KIND_LABEL, vnNowString, type Audience, type ClubEvent, type EventInput, type EventKind, type TeamLead } from '@hbac/contract';
 import { Loader2, X } from 'lucide-react';
 import { useState } from 'react';
 import { AudiencePicker, audienceProblem } from '../../components/AudiencePicker';
 import { TeamLeadPicker } from '../../components/TeamLeadPicker';
 import { useToast } from '../../contexts/toast';
+import { useFieldErrors } from '../../hooks/use-field-errors';
+import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useSaveEvent } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
@@ -18,6 +20,8 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
   const save = useSaveEvent();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
+  // The server names the input a refusal is about (Plan CN 3); these are the ids the inputs already have.
+  const fe = useFieldErrors({ prefix: 'ev', ids: { title: 'ev-title', location: 'ev-location', startsAt: 'ev-start', endsAt: 'ev-end', lateMinutes: 'ev-late' } });
   const [title, setTitle] = useState(event?.title ?? '');
   const [kind, setKind] = useState<EventKind>(event?.kind ?? 'event');
   const [location, setLocation] = useState(event?.location ?? '');
@@ -28,10 +32,11 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
   const [lead, setLead] = useState<TeamLead>({ teamId: event?.teamId ?? null, partnerTeamIds: event?.partnerTeamIds ?? [] });
 
   const submit = async () => {
-    if (!title.trim()) return toast.error('Nhập tên sự kiện');
+    fe.clear();
+    if (!title.trim()) return fe.fail(new ApiError('Nhập tên sự kiện.', 'title'));
     const problem = audienceProblem(audience);
-    if (problem) return toast.error(problem);
-    if (endsAt && endsAt <= startsAt) return toast.error('Giờ kết thúc phải sau giờ bắt đầu');
+    if (problem) return fe.fail(new ApiError(problem));
+    if (endsAt && endsAt <= startsAt) return fe.fail(new ApiError('Giờ kết thúc phải sau giờ bắt đầu.', 'endsAt'));
     const data: EventInput = { title, kind, location, startsAt, lateMinutes: Number(lateMinutes), audience, endsAt: endsAt || null, ...lead };
     try {
       const saved = await save.mutateAsync({ id: event?.id ?? null, data });
@@ -39,7 +44,7 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
       onSaved?.(saved);
       onClose();
     } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
+      if (!handleAuthError(e)) fe.fail(e);
     }
   };
 
@@ -58,9 +63,11 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
           </button>
         </div>
         <div className="space-y-4 overflow-y-auto p-5">
+          <FormError id={fe.formErrorId} message={fe.formError} />
           <div>
             <label htmlFor="ev-title" className={LABEL}>Tên sự kiện</label>
-            <input id="ev-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="Họp toàn CLB" className={FIELD} />
+            <input {...fe.props('title')} value={title} onChange={(e) => { setTitle(e.target.value); fe.touch('title'); }} maxLength={120} placeholder="Họp toàn CLB" className={FIELD} />
+            <FieldError {...fe.slot('title')} />
           </div>
           <div>
             <p className={LABEL}>Loại</p>
@@ -84,20 +91,24 @@ export function EventEditor({ event, onClose, onSaved }: { event: ClubEvent | nu
           </div>
           <div>
             <label htmlFor="ev-location" className={LABEL}>Địa điểm</label>
-            <input id="ev-location" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={120} placeholder="D9-201" className={FIELD} />
+            <input {...fe.props('location')} value={location} onChange={(e) => { setLocation(e.target.value); fe.touch('location'); }} maxLength={120} placeholder="D9-201" className={FIELD} />
+            <FieldError {...fe.slot('location')} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="ev-start" className={LABEL}>Bắt đầu (giờ VN)</label>
-              <input id="ev-start" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className={FIELD} />
+              <input {...fe.props('startsAt')} type="datetime-local" value={startsAt} onChange={(e) => { setStartsAt(e.target.value); fe.touch('startsAt'); }} className={FIELD} />
+              <FieldError {...fe.slot('startsAt')} />
             </div>
             <div>
               <label htmlFor="ev-end" className={LABEL}>Kết thúc (không bắt buộc)</label>
-              <input id="ev-end" type="datetime-local" value={endsAt} min={startsAt} onChange={(e) => setEndsAt(e.target.value)} className={FIELD} />
+              <input {...fe.props('endsAt')} type="datetime-local" value={endsAt} min={startsAt} onChange={(e) => { setEndsAt(e.target.value); fe.touch('endsAt'); }} className={FIELD} />
+              <FieldError {...fe.slot('endsAt')} />
             </div>
             <div>
               <label htmlFor="ev-late" className={LABEL}>Muộn sau (phút)</label>
-              <input id="ev-late" type="number" inputMode="numeric" min={0} max={240} value={lateMinutes} onChange={(e) => setLateMinutes(e.target.value)} className={FIELD} />
+              <input {...fe.props('lateMinutes')} type="number" inputMode="numeric" min={0} max={240} value={lateMinutes} onChange={(e) => { setLateMinutes(e.target.value); fe.touch('lateMinutes'); }} className={FIELD} />
+              <FieldError {...fe.slot('lateMinutes')} />
             </div>
           </div>
           <AudiencePicker label="Ai phải có mặt" value={audience} onChange={setAudience} />
