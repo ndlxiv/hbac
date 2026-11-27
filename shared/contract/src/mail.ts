@@ -365,9 +365,23 @@ export interface MailPreview {
 
 export const MAX_RECIPIENTS = 1000;
 
-/** Mails sent right after "Gửi", in the background, and per 5-minute job after that. */
+/**
+ * Mails sent right after "Gửi", in the background, then per round (Plan CI, 27/11/2026): a screen showing the campaign
+ * asks for the next round as soon as one ends, and the job runs every minute. A round stops at its count or after
+ * about 20 seconds, whichever comes first, so these are ceilings, Gmail's pace (about a mail a second) the real limit.
+ */
 export const MAIL_FIRST_ROUND = 20;
-export const MAIL_JOB_ROUND = 40;
+export const MAIL_JOB_ROUND = 200;
+export const MAIL_SCREEN_ROUND = 200;
+
+/** Where a campaign stands after a screen's round (Plan CI). */
+export interface CampaignRound {
+  status: CampaignStatus;
+  sent: number;
+  failed: number;
+  pending: number;
+  pausedReason?: string;
+}
 
 /** A part before the @, and a domain whose last part has at least two characters. */
 const EMAIL = /^[^\s@<>"]+@[^\s@<>".][^\s@<>"]*\.[^\s@<>".]{2,}$/;

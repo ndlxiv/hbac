@@ -43,7 +43,8 @@ export const paths = {
   notifications: '/notifications',
   /** Now a section of Cài đặt (Plan X4); the old address redirects there. */
   siteContent: '/site-content',
-  siteContentTab: '/settings?tab=site',
+  // Plan CJ: no page editor any more; an old link opens Cài đặt.
+  siteContentTab: '/settings',
   /** The directory is gone (Plan X2): this redirects to Thống kê; profiles stay under it. */
   members: '/members',
   memberProfile: '/members/:memberId',

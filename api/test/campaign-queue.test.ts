@@ -21,7 +21,7 @@ vi.mock('../src/mail/send', () => ({
   }),
 }));
 
-import { MAIL_PAUSE_KEY, deleteCampaign, drainQueue, duplicateCampaign, getCampaign, mailBudget, moveCampaignRest, purgeOldRecipients, releaseDueCampaigns, retryCampaign, saveCampaign, scheduleCampaign, sendCampaign, setCampaignRecipients, unscheduleCampaign } from '../src/domain/campaigns';
+import { MAIL_PAUSE_KEY, deleteCampaign, drainQueue, duplicateCampaign, getCampaign, mailBudget, moveCampaignRest, purgeOldRecipients, releaseDueCampaigns, retryCampaign, saveCampaign, scheduleCampaign, sendCampaign, sendCampaignRound, setCampaignRecipients, unscheduleCampaign } from '../src/domain/campaigns';
 import type { Env } from '../src/env';
 
 vi.mock('../src/domain/events', () => ({ campaignNotStarted: async (_e: unknown, c: { id: number }, why: string) => void told.push([c.id, why]) }));
@@ -52,6 +52,41 @@ beforeEach(() => {
   mail.answer = () => ({ ok: true });
   mail.sentTo.length = 0;
   told.length = 0;
+});
+
+describe('a screen keeps a campaign going, round after round (Plan CI)', () => {
+  it('sends a round now and says where it stands; a paused or finished one sends nothing', async () => {
+    const { env, campaign, statusOf } = setup();
+    const people = Array.from({ length: 30 }, (_, i): [string, string] => [`p${i}@x.vn`, 'pending']);
+    campaign('sending', people);
+    const r = await sendCampaignRound(env, 7);
+    expect(r).toMatchObject({ status: 'done', sent: 30, failed: 0, pending: 0 });
+    expect(statusOf()).toBe('done');
+    expect(mail.sentTo).toHaveLength(30);
+
+    campaign('paused', [['q@x.vn', 'held']], 8);
+    expect(await sendCampaignRound(env, 8)).toMatchObject({ status: 'paused', sent: 0, pending: 0 });
+    expect(mail.sentTo).toHaveLength(30);
+  });
+
+  it('never mails anyone twice when two rounds run together', async () => {
+    const { env, campaign } = setup();
+    campaign('sending', Array.from({ length: 25 }, (_, i): [string, string] => [`t${i}@x.vn`, 'pending']));
+    await Promise.all([sendCampaignRound(env, 7), sendCampaignRound(env, 7), drainQueue(env, 200)]);
+    expect(mail.sentTo).toHaveLength(25);
+    expect(new Set(mail.sentTo).size).toBe(25);
+  });
+});
+
+describe('a round that died (Plan CI, staging 27/11/2026)', () => {
+  it('gives its claimed mails back after 3 minutes, never sooner', async () => {
+    const { env, campaign, sql, rows } = setup();
+    campaign('sending', [['fresh@x.vn', 'pending'], ['stale@x.vn', 'pending']]);
+    sql("UPDATE mail_recipients SET claimed_at = datetime('now', '+7 hours', '-1 minutes') WHERE email = 'fresh@x.vn'");
+    sql("UPDATE mail_recipients SET claimed_at = datetime('now', '+7 hours', '-4 minutes') WHERE email = 'stale@x.vn'");
+    await drainQueue(env, 50);
+    expect(rows()).toEqual({ 'fresh@x.vn': 'pending', 'stale@x.vn': 'sent' });
+  });
 });
 
 describe('sending again to the failed ones', () => {

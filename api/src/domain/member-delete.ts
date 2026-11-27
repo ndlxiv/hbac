@@ -20,8 +20,8 @@ const BLOCKERS: Array<[string, string]> = [
   ['mục trong lịch sử khoản (thanh toán, minh chứng, mail, từ chối)', `SELECT (SELECT COUNT(*) FROM bill_events WHERE ?1 IN (actor_id, member_id))
     + (SELECT COUNT(*) FROM bill_attachments WHERE uploaded_by = ?1) + (SELECT COUNT(*) FROM bill_mails WHERE member_id = ?1)
     + (SELECT COUNT(*) FROM rejection_history WHERE rejected_by = ?1)`],
-  ['bài viết, tài liệu, ảnh hoặc nội dung trang công khai', `SELECT (SELECT COUNT(*) FROM posts WHERE author_id = ?1) + (SELECT COUNT(*) FROM docs WHERE ?1 IN (created_by, updated_by))
-    + (SELECT COUNT(*) FROM media WHERE uploaded_by = ?1) + (SELECT COUNT(*) FROM site_content WHERE updated_by = ?1)`],
+  ['bài viết, tài liệu hoặc ảnh', `SELECT (SELECT COUNT(*) FROM posts WHERE author_id = ?1) + (SELECT COUNT(*) FROM docs WHERE ?1 IN (created_by, updated_by))
+    + (SELECT COUNT(*) FROM media WHERE uploaded_by = ?1)`],
   ['thông báo đã gửi, sự kiện, đợt gửi mail hoặc form', `SELECT (SELECT COUNT(*) FROM announcements WHERE created_by = ?1) + (SELECT COUNT(*) FROM events WHERE created_by = ?1)
     + (SELECT COUNT(*) FROM mail_campaigns WHERE created_by = ?1) + (SELECT COUNT(*) FROM mail_forms WHERE created_by = ?1)`],
   ['dự án, công việc hoặc bình luận', `SELECT (SELECT COUNT(*) FROM projects WHERE created_by = ?1) + (SELECT COUNT(*) FROM tasks WHERE created_by = ?1)

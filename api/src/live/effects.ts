@@ -134,8 +134,6 @@ export const LIVE_EFFECTS = {
   deletePostDraft: none("the author's own draft"),
   uploadImage: t('posts'),
   deleteMedia: t('posts'),
-  updateSiteContent: t('site'),
-  uploadSiteImage: t('site'),
 
   createCampaign: CAMPAIGN,
   saveCampaign: CAMPAIGN,
@@ -145,6 +143,7 @@ export const LIVE_EFFECTS = {
   pauseCampaign: CAMPAIGN,
   duplicateCampaign: CAMPAIGN,
   sendCampaign: CAMPAIGN,
+  sendCampaignRound: CAMPAIGN,
   retryCampaign: CAMPAIGN,
   moveCampaignRest: CAMPAIGN,
   scheduleCampaign: CAMPAIGN,
@@ -178,7 +177,6 @@ export const TOPIC_READERS: Record<LiveTopic, 'signin' | 'current' | string[]> =
   announcements: ['notifications.send'],
   mail: ['mail.campaigns'],
   posts: ['posts.manage'],
-  site: ['site.manage'],
   settings: ['settings.manage'],
   analytics: ['analytics.manage'],
 };

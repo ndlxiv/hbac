@@ -1,5 +1,5 @@
 import {
-  DEFAULT_SITE_CONTENT, PERMISSION_NAMES, type ActionName, type AppData, type ArgsOf, type Me, type Member, type MemberDebts,
+  PERMISSION_NAMES, type ActionName, type AppData, type ArgsOf, type Me, type Member, type MemberDebts,
   type ResultOf, type RoleSummary,
 } from '@hbac/contract';
 import type { Transport } from './transport';
@@ -171,8 +171,6 @@ const RESPONSES: Partial<Record<ActionName, unknown>> = {
     { code: 'VCB', name: 'Vietcombank', vietqrId: '970436', memberCount: 1 },
     { code: 'TCB', name: 'Techcombank', vietqrId: '970407', memberCount: 1 },
   ],
-  getSiteContent: DEFAULT_SITE_CONTENT,
-  getSiteContentForEdit: { content: DEFAULT_SITE_CONTENT, updated: { about: null, activities: null, recruitment: null, competition: null } },
   getDashboardData: {
     stats: { totalDebt: 1250000, overdueCount: 3, paidAmount: 800000 },
     overdueDebts: [

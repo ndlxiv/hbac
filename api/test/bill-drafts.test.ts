@@ -47,7 +47,7 @@ describe('bill drafts stay private', () => {
     for (const q of sql) expect(q, q).toMatch(/member_id/);
   });
   it('no public file reads them', () => {
-    for (const f of ['../src/domain/posts.ts', '../src/domain/site-content.ts', '../src/seo.ts', '../src/sitemap.ts', '../src/media-serve.ts']) {
+    for (const f of ['../src/domain/posts.ts', '../src/seo.ts', '../src/sitemap.ts', '../src/media-serve.ts']) {
       expect(readFileSync(new URL(f, import.meta.url), 'utf8')).not.toMatch(/bill_drafts/);
     }
   });

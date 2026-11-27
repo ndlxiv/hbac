@@ -100,10 +100,9 @@ describe('how long a list takes (Plan CA)', () => {
     expect(sendEstimate(3)).toBe('Mail đi ngay sau khi bấm.');
     expect(sendEstimate(20)).toBe('Mail đi ngay sau khi bấm.');
   });
-  it('counts the 5-minute rounds of 40', () => {
-    expect(sendEstimate(21)).toContain('khoảng 5 phút');
-    expect(sendEstimate(60)).toContain('khoảng 5 phút');
-    expect(sendEstimate(61)).toContain('khoảng 10 phút');
-    expect(sendEstimate(300)).toContain('khoảng 35 phút');
+  it('says how long with the screen open (a mail a second) and closed (a round a minute)', () => {
+    expect(sendEstimate(21)).toBe('Xong trong khoảng 1 phút nếu để màn hình này mở, khoảng 2 phút nếu đóng.');
+    expect(sendEstimate(60)).toContain('khoảng 1 phút nếu để màn hình này mở');
+    expect(sendEstimate(300)).toBe('Xong trong khoảng 5 phút nếu để màn hình này mở, khoảng 15 phút nếu đóng.');
   });
 });

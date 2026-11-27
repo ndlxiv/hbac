@@ -86,11 +86,6 @@ export const PERMISSIONS = {
     description: 'Viết, sửa, xuất bản, gỡ, xoá bài viết và tải ảnh lên.',
     group: 'Nội dung',
   },
-  'site.manage': {
-    label: 'Sửa nội dung trang',
-    description: 'Sửa nội dung landing page và trang HBAAC: số liệu, hoạt động, đợt tuyển thành viên, lịch thi, giải thưởng, FAQ.',
-    group: 'Nội dung',
-  },
   'events.manage': {
     label: 'Quản lý sự kiện & điểm danh',
     description: 'Tạo sự kiện, cuộc họp; trình chiếu QR điểm danh; điểm danh hộ, huỷ và xem báo cáo điểm danh.',

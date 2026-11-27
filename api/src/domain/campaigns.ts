@@ -1,5 +1,5 @@
 import {
-  MAIL_FIRST_ROUND, MAIL_JOB_ROUND, MAX_RECIPIENTS, RECIPIENTS_PAGE, blankCounts, parseCampaignSchedule, cleanRecipients, detectEmailColumn, detectNameColumn, fillTemplate, parseTable, tableFromRows, vnIso, vnStamp, type ParsedTable,
+  MAIL_FIRST_ROUND, MAIL_JOB_ROUND, MAIL_SCREEN_ROUND, type CampaignRound, MAX_RECIPIENTS, RECIPIENTS_PAGE, blankCounts, parseCampaignSchedule, cleanRecipients, detectEmailColumn, detectNameColumn, fillTemplate, parseTable, tableFromRows, vnIso, vnStamp, type ParsedTable,
   type CampaignDetail, type CampaignInput, type CampaignRecipientsPage, type CampaignStatus, type CampaignSummary, type MailPreview, type Me,
   type RecipientStatus, type RecipientsResult, sanitizeMailStyle, type MailStyle, type MailFormat, mailFormat } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
@@ -462,6 +462,21 @@ export async function sendCampaign(env: Env, actor: Me, id: number): Promise<Cam
  * Sets a draft to go out by itself (Plan CA, part 4). It stays a draft, locked against edits, until the
  * 5-minute job reaches its time, so what was checked is what goes. The same conditions as "Gửi".
  */
+/**
+ * One round for a screen showing a sending campaign (Plan CI): sent now, not after the answer, and the screen asks
+ * for the next as soon as this one ends. Rows are claimed one UPDATE … RETURNING at a time, so a screen and the job
+ * running together never mail anyone twice; pauses, budgets and accounts hold as for every run.
+ */
+export async function sendCampaignRound(env: Env, id: number): Promise<CampaignRound> {
+  const r = await row(env, id);
+  if (r.status === 'sending') await drainQueue(env, MAIL_SCREEN_ROUND, id);
+  const after = await row(env, id);
+  return {
+    status: after.status, sent: after.sent, failed: after.failed, pending: after.pending,
+    ...(after.paused_reason ? { pausedReason: after.paused_reason } : {}),
+  };
+}
+
 export async function scheduleCampaign(env: Env, actor: Me, id: number, at: unknown): Promise<CampaignSummary> {
   const r = await row(env, id);
   if (r.status !== 'draft') throw badRequest('Đợt gửi đã bắt đầu gửi, không hẹn giờ được nữa.');
@@ -663,14 +678,15 @@ export async function mailBudget(env: Env): Promise<{ sent24h: number; budget: n
  * Claims up to `limit` queued mails for this run (one campaign's when given,
  * else anyone's, oldest first). The UPDATE … RETURNING is one statement, so a
  * click and the cron running together never take the same row; a claim older
- * than 10 minutes (a run that died) is taken again.
+ * than 3 minutes is taken again: a run takes new mails for about 22 seconds, so only one that died (a request cut
+ * off, seen on staging 27/11/2026: a screen's round claimed 10 and left them for 10 minutes) holds one that long.
  */
 async function claim(env: Env, limit: number, campaignId?: number): Promise<QueueRow[]> {
   const scope = campaignId ? 'AND campaign_id = ?' : '';
   const stmt = env.DB.prepare(
     `UPDATE mail_recipients SET claimed_at = datetime('now', '+7 hours')
      WHERE id IN (SELECT id FROM mail_recipients WHERE status = 'pending'
-                  AND (claimed_at IS NULL OR claimed_at < datetime('now', '+7 hours', '-10 minutes')) ${scope}
+                  AND (claimed_at IS NULL OR claimed_at < datetime('now', '+7 hours', '-3 minutes')) ${scope}
                   ORDER BY id LIMIT ?)
      RETURNING id, campaign_id, form_id, kind, email, fields`,
   );

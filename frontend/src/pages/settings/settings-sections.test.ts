@@ -19,7 +19,9 @@ describe('the club sections of Cài đặt', () => {
   });
 
   it('shows a section holder only the groups they can open', () => {
-    const groups = visibleGroups((p) => p === 'site.manage');
-    expect(groups.map((g) => g.label)).toEqual(['Trang công khai']);
+    const groups = visibleGroups((p) => p === 'teams.manage');
+    expect(groups.map((g) => g.label)).toEqual(['Câu lạc bộ']);
+    // Plan CJ: the public pages' words are fixed in the code, no section edits them.
+    expect(SETTINGS_GROUPS.flatMap((g) => g.sections).some((s) => (s.key as string) === 'site')).toBe(false);
   });
 });

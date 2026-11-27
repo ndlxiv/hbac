@@ -278,3 +278,33 @@ export async function downloadMailThreadFile(threadId: number, messageId: number
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
+
+/**
+ * Keeps a sending campaign going while a screen shows it (Plan CI, 27/11/2026): asks for the next round as soon as one
+ * ends, reads the campaign again after each, and stops once it is paused, done or the screen goes. A failed round waits
+ * a few seconds; the job sends every minute whatever no screen is there for.
+ */
+export function useCampaignPump(id: number | null, active: boolean): void {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!active || id === null) return;
+    let stopped = false;
+    void (async () => {
+      while (!stopped) {
+        try {
+          const before = qc.getQueryData<{ sent?: number; failed?: number }>(qk.campaign(id));
+          const r = await api().sendCampaignRound(id);
+          await Promise.all([qc.invalidateQueries({ queryKey: qk.campaigns }), qc.invalidateQueries({ queryKey: qk.campaign(id) })]);
+          if (r.status !== 'sending' || r.pending === 0) return;
+          // Nothing moved (another round or the job holds the rest): a short wait, never a loop of empty calls.
+          if (before && r.sent + r.failed <= (before.sent ?? 0) + (before.failed ?? 0)) await new Promise((done) => setTimeout(done, 3_000));
+        } catch {
+          await new Promise((done) => setTimeout(done, 5_000));
+        }
+      }
+    })();
+    return () => {
+      stopped = true;
+    };
+  }, [id, active, qc]);
+}

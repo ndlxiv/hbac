@@ -1,6 +1,5 @@
-import { articleSlugOf, postsFilterFor, vnIso, type PublicBoot } from '@hbac/contract';
+import { articleSlugOf, postsFilterFor, vnIso, type PublicBoot, SITE_CONTENT } from '@hbac/contract';
 import { getPublishedPost, listPublishedPosts } from './domain/posts';
-import { getSiteContent } from './domain/site-content';
 import type { Env } from './env';
 import { isSecondaryHost, searchOrigin } from './sitemap';
 
@@ -165,20 +164,18 @@ const jsonForScript = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c')
 /**
  * The first data of a public page (Plan AE 4.1): what the public actions would
  * answer for it, so the page renders without a round trip to the API. Only
- * public reads (site_content, published posts, through the same functions the
- * public actions use). Best effort: without it the page asks the API, as before.
+ * public reads (published posts, through the same functions the public actions use; the pages' own words are
+ * fixed in the code since Plan CJ). Best effort: without it the page asks the API, as before.
  */
 async function bootFor(env: Env, url: URL): Promise<PublicBoot> {
   const filter = postsFilterFor(url.pathname, url.searchParams);
   const slug = articleSlugOf(url.pathname);
-  const [siteContent, posts, post] = await Promise.all([
-    getSiteContent(env).catch(() => undefined),
+  const [posts, post] = await Promise.all([
     filter ? listPublishedPosts(env, filter).catch(() => undefined) : undefined,
     // A draft or a missing slug throws a 404: no data, and the page shows its not-found state as before.
     slug ? getPublishedPost(env, slug).catch(() => undefined) : undefined,
   ]);
   return {
-    ...(siteContent ? { siteContent } : {}),
     ...(filter && posts ? { posts: { filter, data: posts } } : {}),
     ...(slug && post ? { post: { slug, data: post } } : {}),
   };
@@ -190,7 +187,7 @@ export async function renderShellWithMeta(env: Env, request: Request, shell: Res
   const [found, boot] = await Promise.all([metaFor(env, url.pathname), bootFor(env, url).catch((): PublicBoot => ({}))]);
   // /join with no round open (decided 17/10/2026): an old link shows that the round is
   // closed, and that page is kept out of search results.
-  const meta = isJoin(url.pathname) && boot.siteContent && !boot.siteContent.recruitment.enabled ? JOIN_CLOSED : found;
+  const meta = isJoin(url.pathname) && !SITE_CONTENT.recruitment.enabled ? JOIN_CLOSED : found;
   // Links and structured data name the address search engines should index,
   // whichever one was asked (the old workers.dev address serves the same pages).
   const origin = searchOrigin(env, url);

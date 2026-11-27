@@ -1,8 +1,11 @@
+import { SITE_RECRUITMENT } from '@hbac/contract';
 import { Mail, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { publicPaths } from '../../routes/paths';
-import { usePublicSiteContent } from '../../services/public-queries';
 import { CLUB_EMAIL, SocialButtons } from './SocialLinks';
+
+/** The words this part shows (Plan CJ: fixed in the code, only these on the home page's first load). */
+const PAGE_WORDS = { recruitment: SITE_RECRUITMENT };
 
 export const CLUB = {
   name: 'HBAC',
@@ -25,7 +28,7 @@ const HEADING = 'mb-4 text-xs font-bold uppercase tracking-[0.2em] text-slate-50
 const LINK = 'hover:text-brand-700 dark:hover:text-brand-400';
 
 export function PublicFooter() {
-  const { content } = usePublicSiteContent();
+  const content = PAGE_WORDS;
   // Recruitment is listed only while a round is announced, as in the header.
   const links = content?.recruitment.enabled ? [...LINKS, { to: publicPaths.join, label: 'Tuyển thành viên' }] : LINKS;
   return (

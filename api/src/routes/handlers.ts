@@ -31,7 +31,7 @@ import {
 import { deleteBillDraft, getBillDraft, saveBillDraft } from '../domain/bill-drafts';
 import { deletePostDraft, getPostDraft, savePostDraft } from '../domain/post-drafts';
 import {
-  createCampaign, deleteCampaign, duplicateCampaign, moveCampaignRest, scheduleCampaign, unscheduleCampaign, getCampaign, listCampaignRecipients, mailBudget, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignTest, setCampaignRecipients,
+  createCampaign, deleteCampaign, duplicateCampaign, moveCampaignRest, scheduleCampaign, unscheduleCampaign, getCampaign, listCampaignRecipients, mailBudget, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignRound, sendCampaignTest, setCampaignRecipients,
   setCampaignRecipientsFromSheet,
 } from '../domain/campaigns';
 import { getGoogleSettings, removeGoogleKey, saveGoogleKey, testGoogleSheet } from '../domain/google-settings';
@@ -43,8 +43,6 @@ import { createRole, deleteRole, listRoles, setMemberRoles, updateRole } from '.
 import { deleteMedia, listMedia, uploadImage } from '../domain/media';
 import { createBank, deleteBank, listBanksAdmin, updateBank } from '../domain/banks';
 import { getHandoverContext, getMemberProfile, listAllGenerations, previewHandover, setMemberStatus, startNewGeneration, updateGeneration } from '../domain/generations';
-import { getSiteContent } from '../domain/site-content';
-import { getSiteContentForEdit, updateSiteContent } from '../domain/site-content-admin';
 import {
   deleteAnnouncement, emailAnnouncement, getAnnouncementReceipts, listAnnouncements, listMyNotifications, markNotificationsRead,
   sendAnnouncement,
@@ -73,18 +71,13 @@ export const handlers: Record<ActionName, Handler> = {
   // --- Public site: articles. No member is resolved for these. ---
   listPublishedPosts: (env, _m, [filter]) => listPublishedPosts(env, (filter ?? {}) as never),
   getPublishedPost: (env, _m, [slug]) => getPublishedPost(env, String(slug)),
-  getSiteContent: (env) => getSiteContent(env),
 
   // --- Site copy (editing) ---
-  getSiteContentForEdit: (env) => getSiteContentForEdit(env),
-  updateSiteContent: (env, m, [section, data]) => updateSiteContent(env, must(m), section, data),
 
   // --- Media ---
   uploadImage: (env, m, [data]) => uploadImage(env, must(m), data),
   listMedia: (env) => listMedia(env),
   deleteMedia: (env, m, [id]) => deleteMedia(env, must(m), Number(id)),
-  listSiteMedia: (env) => listMedia(env),
-  uploadSiteImage: (env, m, [data]) => uploadImage(env, must(m), data),
 
   // --- Articles (CMS) ---
   listAllPosts: (env) => listAllPosts(env),
@@ -106,6 +99,7 @@ export const handlers: Record<ActionName, Handler> = {
   listCampaignRecipients: (env, _m, [id, query]) => listCampaignRecipients(env, Number(id), query),
   pauseCampaign: (env, m, [id]) => pauseCampaign(env, must(m), Number(id)),
   duplicateCampaign: (env, m, [id]) => duplicateCampaign(env, must(m), Number(id)),
+  sendCampaignRound: (env, _m, [id]) => sendCampaignRound(env, Number(id)),
   sendCampaign: (env, m, [id]) => sendCampaign(env, must(m), Number(id)),
   retryCampaign: (env, m, [id, ids]) => retryCampaign(env, must(m), Number(id), ids),
   moveCampaignRest: (env, m, [id]) => moveCampaignRest(env, must(m), Number(id)),

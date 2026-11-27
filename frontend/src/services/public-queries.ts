@@ -1,4 +1,4 @@
-import { DEFAULT_SITE_CONTENT, type PublicBoot, type PublicPostFilter, type SiteContent } from '@hbac/contract';
+import { type PublicBoot, type PublicPostFilter } from '@hbac/contract';
 import { keepPreviousData, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
 
@@ -16,26 +16,8 @@ export type { PublicPostFilter };
 export const publicKeys = {
   posts: (f: PublicPostFilter) => ['public', 'posts', f] as const,
   post: (slug: string) => ['public', 'post', slug] as const,
-  siteContent: ['public', 'site-content'] as const,
 };
 
-/**
- * Landing and HBAAC page copy.
- *
- * `content` is null only while the first load is in flight, so sections can
- * show a skeleton rather than flash the built-in defaults and then swap. If
- * the request fails, the defaults ARE used: a public page must never be blank.
- */
-export function usePublicSiteContent(): { content: SiteContent | null; loading: boolean } {
-  const q = useQuery({
-    queryKey: publicKeys.siteContent,
-    queryFn: () => getApi().getSiteContent(),
-    staleTime: 60 * 1000,
-  });
-  if (q.data) return { content: q.data, loading: false };
-  if (q.isError) return { content: DEFAULT_SITE_CONTENT, loading: false };
-  return { content: null, loading: true };
-}
 
 const POSTS_STALE = 5 * 60 * 1000;
 
@@ -85,7 +67,6 @@ export function seedPublicBoot(client: QueryClient): void {
   if (!el) return;
   try {
     const boot = JSON.parse(el.textContent ?? '{}') as PublicBoot;
-    if (boot.siteContent) client.setQueryData(publicKeys.siteContent, boot.siteContent);
     if (boot.posts) client.setQueryData(publicKeys.posts(boot.posts.filter), boot.posts.data);
     if (boot.post) client.setQueryData(publicKeys.post(boot.post.slug), boot.post.data);
   } catch {
