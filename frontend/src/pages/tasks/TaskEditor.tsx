@@ -8,7 +8,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useSaveTask } from '../../services/queries';
 import { fold } from '../members/directory-filter';
 import * as ui from '../../components/ui/styles';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
 
 const FIELD = ui.field;
 const LABEL = ui.label;
@@ -28,7 +28,6 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
 }) {
   const [pid, setPid] = useState<number | null>(given?.id ?? choices?.[0]?.id ?? null);
   const project = given ?? choices?.find((p) => p.id === pid) ?? choices?.[0] ?? null;
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const save = useSaveTask();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -78,16 +77,8 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div
-        ref={dialogRef} role="dialog"
-        aria-modal="true"
-        aria-label={task ? `Sửa ${task.title}` : 'Tạo việc'}
-        data-testid="task-editor"
-        className="modal-in relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800 lg:max-w-4xl xl:max-w-5xl"
-      >
-        <div className="flex items-center justify-between border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
+    <Modal open onClose={onClose} size="form" closedBy="closerequest" testId="task-editor" label={task ? `Sửa ${task.title}` : 'Tạo việc'} className="lg:max-w-4xl xl:max-w-5xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
           <div className="min-w-0">
             <p className="font-bold text-slate-800 dark:text-slate-100">{task ? 'Sửa việc' : 'Tạo việc'}</p>
             {!choices && <p className="truncate text-xs text-slate-500 dark:text-slate-400">{project?.name}</p>}
@@ -99,7 +90,7 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
 
         {/* One column on a phone; from lg two (Plan AQ 1b): what the task is on the
             left, when and who on the right, in the phone's order for the keyboard. */}
-        <div className="space-y-4 overflow-y-auto p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:content-start lg:gap-x-6 lg:gap-y-4 lg:space-y-0 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:content-start lg:gap-x-6 lg:gap-y-4 lg:space-y-0 xl:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="lg:col-start-1 lg:row-start-1">
             <FormError id={fe.formErrorId} message={fe.formError} />
             {choices && (
@@ -231,7 +222,7 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-5 pt-4 dark:border-navy-700">
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-5 pt-4 pb-safe dark:border-navy-700">
           <button onClick={onClose} className="rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
             Huỷ
           </button>
@@ -243,7 +234,6 @@ export function TaskEditor({ project: given, choices, task, onClose, onSaved }: 
             {save.isPending && <Loader2 size={16} className="animate-spin" />} {task ? 'Lưu' : 'Tạo việc'}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
