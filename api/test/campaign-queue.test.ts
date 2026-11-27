@@ -24,8 +24,13 @@ vi.mock('../src/mail/send', () => ({
 import { MAIL_PAUSE_KEY, deleteCampaign, drainQueue, duplicateCampaign, getCampaign, mailBudget, moveCampaignRest, purgeOldRecipients, releaseDueCampaigns, retryCampaign, saveCampaign, scheduleCampaign, sendCampaign, sendCampaignRound, setCampaignRecipients, unscheduleCampaign } from '../src/domain/campaigns';
 import type { Env } from '../src/env';
 
-vi.mock('../src/domain/events', () => ({ campaignNotStarted: async (_e: unknown, c: { id: number }, why: string) => void told.push([c.id, why]) }));
+vi.mock('../src/domain/events', () => ({
+  campaignNotStarted: async (_e: unknown, c: { id: number }, why: string) => void told.push([c.id, why]),
+  campaignDone: async (_e: unknown, c: { publicId: string; createdBy: number }, failed: number) => void ended.push(['done', c.createdBy, String(failed)]),
+  campaignPaused: async (_e: unknown, c: { publicId: string; createdBy: number }, why: string) => void ended.push(['paused', c.createdBy, why]),
+}));
 const told = vi.hoisted(() => [] as Array<[number, string]>);
+const ended = vi.hoisted(() => [] as Array<[string, number, string]>);
 
 const actor = { memberId: '1', fullName: 'An', email: 'an@x.vn' } as Me;
 
@@ -52,6 +57,7 @@ beforeEach(() => {
   mail.answer = () => ({ ok: true });
   mail.sentTo.length = 0;
   told.length = 0;
+  ended.length = 0;
 });
 
 describe('a screen keeps a campaign going, round after round (Plan CI)', () => {
@@ -386,5 +392,37 @@ describe('a run short of time', () => {
     await drainQueue(env, 40);
     expect(new Set(mail.sentTo).size).toBe(12);
     expect(mail.sentTo).toHaveLength(12);
+  });
+});
+
+describe('the creator is told when a campaign ends or stops by itself (Plan CN 2)', () => {
+  it('finished: told once with the number that failed', async () => {
+    const { env, campaign } = setup();
+    campaign('sending', [['a@x.vn', 'pending'], ['fail@x.vn', 'pending']]);
+    mail.answer = (to) => (to.startsWith('fail') ? { ok: false, error: 'mailbox unavailable' } : { ok: true });
+    await drainQueue(env, 50);
+    expect(ended).toEqual([['done', 1, '1']]);
+    await drainQueue(env, 50);
+    expect(ended).toHaveLength(1);
+  });
+
+  it('paused by the account limit: told once, with the reason', async () => {
+    const { env, campaign } = setup();
+    campaign('sending', [['a@x.vn', 'pending'], ['b@x.vn', 'pending']]);
+    mail.answer = () => ({ ok: false, error: 'limit', quotaExceeded: true });
+    await drainQueue(env, 50);
+    expect(ended).toHaveLength(1);
+    expect(ended[0]![0]).toBe('paused');
+    expect(ended[0]![1]).toBe(1);
+    expect(ended[0]![2]).toContain('giới hạn');
+  });
+
+  it('paused by failures in a row: told', async () => {
+    const { env, campaign } = setup();
+    campaign('sending', Array.from({ length: 12 }, (_, i): [string, string] => [`x${i}@x.vn`, 'pending']));
+    mail.answer = () => ({ ok: false, error: 'bad credentials' });
+    await drainQueue(env, 50);
+    expect(ended.filter((e) => e[0] === 'paused')).toHaveLength(1);
+    expect(ended[0]![2]).toContain('gửi lỗi');
   });
 });
