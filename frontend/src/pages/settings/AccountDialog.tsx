@@ -130,7 +130,7 @@ export function AccountDialog() {
       <SectionBody section={view as AccountSection} />
     )
   );
-  const line = clubOpen ? about ?? clubOpen.about ?? clubOpen.hint : null;
+  const line = clubOpen ? about ?? clubOpen.about ?? clubOpen.hint : ACCOUNT_SECTIONS.find((s) => s.key === view?.key)?.about ?? null;
 
   if (wide) {
     const navRow = (s: SettingsEntry) => {
@@ -237,7 +237,8 @@ export function AccountDialog() {
           <X size={20} aria-hidden />
         </button>
       </div>
-      {clubOpen && (
+      {/* The line under the title on a phone too, for every section (28/11/2026: only the club's had it). */}
+      {(clubOpen || line) && (
         <div className="shrink-0 space-y-2 border-b border-slate-100 px-4 py-2 dark:border-navy-700">
           {line && <p className="text-[13px] text-slate-600 dark:text-slate-300">{line}</p>}
           <div ref={setSlot} className="flex flex-wrap items-center gap-2 empty:hidden" />
@@ -324,7 +325,7 @@ function ProfileSection() {
 
   return (
     <>
-      <SettingsCard label="Hồ sơ">
+      <SettingsCard label="Tài khoản" title="Tài khoản">
       <SettingsRow label="Ảnh đại diện" hint="Hiện ở khoản, công việc và thông báo. Trang công khai không hiện.">
         <div className="flex flex-wrap items-center gap-3" data-testid="account-avatar">
           <Avatar name={member.fullName} url={member.avatarUrl} className="h-14 w-14 text-[22px]" />
@@ -345,6 +346,9 @@ function ProfileSection() {
       <SettingsRow label="Email đăng nhập" hint="Mail của CLB và lời nhắc gửi về đây.">
         <p className={`${value} break-all`}>{member.email}</p>
       </SettingsRow>
+      </SettingsCard>
+      {/* What the club decides about them, apart from what is theirs to change (28/11/2026). */}
+      <SettingsCard label="Trong CLB" title="Trong CLB">
       <SettingsRow label="Vai trò">
         <div className="flex flex-wrap gap-2">
           {(roles.length ? roles : ['Thành viên']).map((r) => (
@@ -417,11 +421,8 @@ function BankSection({ banks }: { banks: Bank[] }) {
       {/* The other sections' scroller and card; Lưu at the card's foot as in theirs (Plan CN 7, 28/11/2026). */}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 lg:px-8">
         <div className="space-y-4 pt-4 lg:pt-5">
-        <p className="rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3 text-[13px] leading-5 text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
-          Cần đủ ba ô trước khi tạo khoản. Số tài khoản dùng để tạo mã QR khi người khác trả tiền cho bạn; chỉ người duyệt khoản thấy nó.
-        </p>
         <FormError id={fe.formErrorId} message={fe.formError} />
-        <SettingsCard label="Ngân hàng nhận tiền" footer={<SaveBar dirty={dirty} saving={saving} onSave={() => void save()} onReset={reset} testId="bank-save" />}>
+        <SettingsCard label="Tài khoản nhận tiền" title="Tài khoản nhận tiền" footer={<SaveBar dirty={dirty} saving={saving} onSave={() => void save()} onReset={reset} testId="bank-save" />}>
         <SettingsRow label="Chủ tài khoản" hint="Viết như trên thẻ, không dấu." htmlFor="acc-owner">
           <input {...fe.props('bankOwner')} value={owner} onChange={(e) => { setOwner(e.target.value); fe.touch('bankOwner'); }} placeholder="VD: NGUYEN VAN AN" className={ui.field} />
           <FieldError {...fe.slot('bankOwner')} />
@@ -507,8 +508,8 @@ function PasswordSection() {
 
   return (
     <>
-      <SettingsCard label="Đổi mật khẩu">
-      <SettingsRow label="Đổi mật khẩu" hint="Ít nhất 8 ký tự. Đổi xong, các máy khác đang đăng nhập phải đăng nhập lại." align="start">
+      <SettingsCard label="Mật khẩu" title="Mật khẩu">
+      <SettingsRow label="Đổi mật khẩu" hint="Ít nhất 8 ký tự." align="start">
         <form
           noValidate
           className="flex flex-col gap-3.5"
@@ -546,7 +547,7 @@ function PasswordSection() {
         </form>
       </SettingsRow>
       </SettingsCard>
-      <SettingsCard label="Đăng xuất">
+      <SettingsCard label="Phiên đăng nhập" title="Phiên đăng nhập">
         <SettingsRow label="Đăng xuất" hint="Thoát khỏi HBAC Hub trên máy này." end>
           <button type="button" onClick={logout} className={ui.button.dangerSoft}>
             Đăng xuất
@@ -587,10 +588,7 @@ function MailPrefsSection() {
   }
   return (
     <>
-      <p className="rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3 text-[13px] leading-5 text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
-        Mail gửi tới {member?.email || 'email của bạn'}. Tắt một nhóm thì không nhận mail nhóm đó, thông báo trong app vẫn đến như thường.
-      </p>
-      <SettingsCard label="Nhóm mail">
+      <SettingsCard label="Nhận mail về" title={<>Nhận mail về <span className="normal-case tracking-normal">{member?.email || "email của bạn"}</span></>}>
         {MAIL_GROUPS.map((g) => (
           <SettingsRow key={g} label={MAIL_GROUP_LABEL[g].title} hint={MAIL_GROUP_LABEL[g].about} end>
             <Switch on={!off.includes(g)} label={`Mail ${MAIL_GROUP_LABEL[g].title}`} disabled={prefs.isPending || save.isPending} onChange={(v) => void toggle(g, v)} />
@@ -646,8 +644,7 @@ function AppearanceSection() {
     <SettingsCard label="Chế độ màu">
     <fieldset className="px-4 py-4 sm:px-6 sm:py-5">
       <legend className="float-left w-full text-sm font-semibold text-slate-900 dark:text-slate-100">Chế độ màu</legend>
-      <p className="clear-both pt-1 text-[13px] leading-5 text-slate-500 dark:text-slate-400">Chỉ đổi trên máy này.</p>
-      <div className="mt-4 grid grid-cols-3 gap-3 lg:gap-4">
+      <div className="clear-both grid grid-cols-3 gap-3 pt-4 lg:gap-4">
         {options.map((o) => {
           const on = preference === o.key;
           return (
