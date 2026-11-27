@@ -1,16 +1,17 @@
 import type { Permission } from '@hbac/contract';
-import { Suspense } from 'react';
+import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Spinner } from '../components/ui/Spinner';
 import { LandingPage } from '../public/LandingPage';
-import { NewsListPage } from '../public/NewsListPage';
 import { PublicLayout } from '../public/PublicLayout';
 import { pages } from './lazy-pages';
 import { paths, publicPaths } from './paths';
 import { RequireMember, RequirePermission } from './RequirePermission';
 import { RequireAuth } from './RequireAuth';
 import { UnknownPath } from './UnknownPath';
+
+const NewsListPage = lazy(() => import('../public/NewsListPage').then((m) => ({ default: m.NewsListPage })));
 
 const {
   AppLayout, Portal, CreateBill, BillsPage, MemberProfilePage, Approvals, SettingsRedirect,

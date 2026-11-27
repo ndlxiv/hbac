@@ -1,3 +1,4 @@
+import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { DOC_CATEGORIES, DOC_CATEGORY_LABEL, type DocCategory } from '@hbac/contract';
 import { BookOpen, ChevronRight, ClipboardList, FileText, Info, Loader2, Lock, Pin, Plus, Scale, Search, X, type LucideIcon } from 'lucide-react';
 import { updatedAgo } from './doc-time';
@@ -33,7 +34,7 @@ export function DocsPage() {
     return () => clearTimeout(t);
   }, [text]);
 
-  const { data, isPending, isFetching } = useDocs(q);
+  const { data, isPending, isFetching, isError, refetch } = useDocs(q);
   const docs = useMemo(() => data ?? [], [data]);
   const counts = useMemo(() => countByCategory(docs), [docs]);
   const shown = useMemo(() => filterDocs(docs, category), [docs, category]);
@@ -86,14 +87,23 @@ export function DocsPage() {
 
       {isPending ? (
         <Spinner />
+      ) : isError && !data ? (
+        <ErrorState detail="Chưa tải được danh sách tài liệu." retry={() => void refetch()} />
       ) : shown.length === 0 ? (
-        <div className={`${ui.card} py-10 text-center text-sm text-slate-500 dark:text-slate-400`}>
-          {q ? `Không có tài liệu nào khớp "${q}"` : 'Chưa có tài liệu nào'}
-        </div>
+        q || category !== 'all' ? (
+          <EmptyState title="Không tìm thấy tài liệu" detail="Thử bỏ bộ lọc hoặc dùng từ khoá khác."
+            action={<button type="button" className={ui.button.secondarySm} onClick={() => { setText(''); setQ(''); setParams({}, { replace: true }); }}>Bỏ lọc</button>} />
+        ) : (
+          <EmptyState title="Chưa có tài liệu" detail="Tài liệu sẽ hiện ở đây khi người quản lý đăng."
+            action={can('docs.manage') && <Link to="/docs/new" className={ui.button.primary}>Tạo tài liệu</Link>} />
+        )
       ) : (
-        <div className={`${ui.card} !p-0 overflow-hidden`}>
-        <ul className="divide-y divide-slate-100 dark:divide-navy-700" data-testid="docs-list">
-          {shown.map((d) => {
+        <div className="grid items-start gap-4 lg:grid-cols-2" data-testid="docs-list">
+        {DOC_CATEGORIES.filter((group) => shown.some((d) => d.category === group)).map((group) => (
+          <section key={group} className={`${ui.card} !p-0 overflow-hidden`}>
+          <h2 className="px-4 pt-4 font-bold sm:px-5">{DOC_CATEGORY_LABEL[group]}</h2>
+          <ul className="divide-y divide-slate-100 dark:divide-navy-700">
+          {shown.filter((d) => d.category === group).map((d) => {
             const look = CATEGORY_LOOK[d.category];
             const Icon = look.icon;
             return (
@@ -121,7 +131,9 @@ export function DocsPage() {
               </li>
             );
           })}
-        </ul>
+          </ul>
+          </section>
+        ))}
         </div>
       )}
     </div>

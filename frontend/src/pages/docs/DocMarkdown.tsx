@@ -1,6 +1,8 @@
 import { Children, isValidElement, memo, useMemo, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { copyToClipboard } from '../../lib/format';
+import { useToast } from '../../contexts/toast';
 import { headingId, uniqueId } from './doc-outline';
 
 /** The text inside rendered children, for a heading's anchor. */
@@ -21,14 +23,23 @@ function textOf(node: ReactNode): string {
  * about half a second on a phone at each heading scrolled past.
  */
 export const DocMarkdown = memo(function DocMarkdown({ body }: { body: string }) {
+  const toast = useToast();
   const content: ReactNode = useMemo(() => {
+    const copy = async (value: string) => {
+      if (await copyToClipboard(value)) toast.success('Đã sao chép');
+      else toast.error('Không sao chép được');
+    };
     // Fresh per body: headings render in document order, like outline() reads them.
     const seen = new Map<string, number>();
     const heading = (Tag: 'h2' | 'h3') =>
       function Heading({ children }: { children?: ReactNode }) {
+        const id = uniqueId(headingId(textOf(children)), seen);
         return (
-          <Tag id={uniqueId(headingId(textOf(children)), seen)} className="scroll-mt-24">
-            {children}
+          <Tag id={id} className="scroll-mt-24">
+            {children}{' '}
+            <button type="button" className="text-sm text-brand-700 dark:text-brand-300"
+              aria-label={`Sao chép liên kết mục ${textOf(children)}`}
+              onClick={() => void copy(new URL(`#${id}`, window.location.href).href)}>#</button>
           </Tag>
         );
       };
@@ -38,6 +49,13 @@ export const DocMarkdown = memo(function DocMarkdown({ body }: { body: string })
         components={{
           h2: heading('h2'),
           h3: heading('h3'),
+          pre: ({ children }) => (
+            <div>
+              <button type="button" className="mb-1 text-sm font-semibold text-brand-700 dark:text-brand-300"
+                onClick={() => void copy(textOf(children))}>Chép mã</button>
+              <pre>{children}</pre>
+            </div>
+          ),
           a: ({ href, children }) =>
             href?.startsWith('#') || href?.startsWith('/') ? (
               <a href={href}>{children}</a>
@@ -61,7 +79,7 @@ export const DocMarkdown = memo(function DocMarkdown({ body }: { body: string })
         {body}
       </ReactMarkdown>
     );
-  }, [body]);
+  }, [body, toast]);
   return (
     <div
       className="space-y-3 text-[15px] leading-relaxed text-slate-700 dark:text-slate-300 [&>*:first-child]:mt-0

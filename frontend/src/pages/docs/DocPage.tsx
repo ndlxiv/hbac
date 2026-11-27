@@ -1,12 +1,13 @@
-import { DOC_CATEGORY_LABEL } from '@hbac/contract';
+import { DOC_CATEGORY_LABEL, foldText } from '@hbac/contract';
 import { ArrowLeft, ChevronDown, Link2, ListTree, Lock, Pencil } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
 import { useToast } from '../../contexts/toast';
 import { useDocumentTitle } from '../../hooks/use-document-title';
+import { useMediaQuery } from '../../hooks/use-media-query';
 import { copyToClipboard } from '../../lib/format';
-import { useDoc, useRoles } from '../../services/queries';
+import { useDoc, useDocs, useRoles } from '../../services/queries';
 import { TaskLinkRow } from '../tasks/TaskBits';
 import { DocMarkdown } from './DocMarkdown';
 import { outline, type OutlineItem } from './doc-outline';
@@ -72,10 +73,17 @@ function Toc({ items, at }: { items: OutlineItem[]; at?: string | null }) {
 export function DocPage() {
   const { slug } = useParams();
   const toast = useToast();
+  const { hash } = useLocation();
+  const [search, setSearch] = useState('');
+  const wide = useMediaQuery('(min-width: 1280px)');
+  const { data: docs } = useDocs('');
   const { data: doc, isPending, isError } = useDoc(slug);
   const { data: roles } = useRoles();
   const toc = useMemo(() => outline(doc?.body ?? ''), [doc?.body]);
   const reading = useReading(toc);
+  useEffect(() => {
+    if (doc && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [doc, hash]);
   useDocumentTitle(doc ? `${doc.title} | Tài liệu | HBAC Hub` : null);
 
   const back = (
@@ -98,10 +106,36 @@ export function DocPage() {
   const copyLink = async () =>
     (await copyToClipboard(`${window.location.origin}/docs/${doc.slug}`)) ? toast.success('Đã sao chép liên kết') : toast.error('Không sao chép được');
 
+  const siblings = (docs ?? []).filter((item) => item.category === doc.category);
+  const position = siblings.findIndex((item) => item.slug === doc.slug);
+  const adjacent = position < 0 ? [] : [siblings[position - 1], siblings[position + 1]];
+  const visible = (docs ?? []).filter((item) => foldText(item.title).includes(foldText(search.trim())));
+
   return (
-    <div className={`${ui.page.article} space-y-4`} data-testid="doc-page">
+    <div className={`${ui.page.manage} space-y-4`} data-testid="doc-page">
       {back}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_15rem]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[13rem_minmax(0,1fr)_15rem]">
+        <details key={doc.slug} className={`${ui.card} lg:col-span-2 xl:sticky xl:top-4 xl:col-span-1`} open={wide}>
+          <summary className="cursor-pointer font-semibold">Danh sách tài liệu</summary>
+          <input className={`${ui.field} mt-3`} aria-label="Tìm tài liệu" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <nav aria-label="Danh sách tài liệu" className="mt-3 max-h-[60vh] space-y-2 overflow-y-auto">
+            {Object.entries(DOC_CATEGORY_LABEL).map(([category, label]) => {
+              const items = visible.filter((item) => item.category === category);
+              if (!items.length) return null;
+              return (
+                <details key={category} open={category === doc.category || Boolean(search)}>
+                  <summary className="cursor-pointer text-sm font-semibold">{label}</summary>
+                  {items.map((item) => (
+                    <Link key={item.slug} to={`/docs/${item.slug}`} aria-current={item.slug === doc.slug ? 'page' : undefined} className="block rounded px-2 py-1.5 text-sm aria-[current=page]:bg-brand-50 aria-[current=page]:text-brand-700 dark:aria-[current=page]:bg-navy-700 dark:aria-[current=page]:text-brand-300">
+                      {item.title}
+                    </Link>
+                  ))}
+                </details>
+              );
+            })}
+            {docs && !visible.length && <p className="text-sm">Không tìm thấy tài liệu.</p>}
+          </nav>
+        </details>
         <article className="min-w-0 space-y-4">
           <header className={`${ui.card} space-y-3`}>
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
@@ -132,7 +166,7 @@ export function DocPage() {
             </div>
           </header>
 
-          {toc.length > 2 && (
+          {toc.length > 0 && (
             <details className={`${ui.card} group !py-0 lg:hidden`}>
               {/* A control that looks like one: a full-height row with a chevron that turns. */}
               <summary className="-mx-4 flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-2xl px-4 text-sm font-bold text-slate-700 sm:-mx-5 sm:px-5 dark:text-slate-200 [&::-webkit-details-marker]:hidden">
@@ -161,16 +195,23 @@ export function DocPage() {
               <DocMarkdown body={doc.body} />
             </section>
           )}
+          <nav aria-label="Tài liệu cùng nhóm" className="flex flex-wrap justify-between gap-2">
+            {adjacent.map((item, index) => item && (
+              <Link key={item.slug} to={`/docs/${item.slug}`} className={ui.button.secondarySm}>
+                {index === 0 ? 'Trước' : 'Tiếp theo'} · {item.title}
+              </Link>
+            ))}
+          </nav>
         </article>
 
-        {toc.length > 0 && (
+        {toc.length > 0 ? (
           <aside className="sticky top-4 hidden lg:block">
             <div className={`${ui.card} space-y-2`}>
               <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Mục lục</p>
               <Toc items={toc} at={reading} />
             </div>
           </aside>
-        )}
+        ) : null}
       </div>
     </div>
   );
