@@ -819,7 +819,8 @@ export function CreateBill() {
         <h2 data-step-title tabIndex={-1} className="text-lg font-bold text-slate-800 focus:outline-none dark:text-slate-100">{STEP_TITLE[step]}</h2>
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      {/* The summary beside the steps from lg (Plan CN 5): from xl only, a laptop showed the form alone in a wide empty page. */}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-2.5">
           {steps.map((s, i) => {
             if (i < at) {
@@ -876,7 +877,7 @@ export function CreateBill() {
         </div>
 
         {/* The summary, on the right from xl. */}
-        <aside className="sticky top-4 hidden xl:block" aria-label="Tóm tắt">
+        <aside className="sticky top-4 hidden lg:block" aria-label="Tóm tắt">
           <div className={`${ui.card} space-y-4`} data-testid="bill-summary">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">Tóm tắt</h2>

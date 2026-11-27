@@ -38,7 +38,8 @@ export function GenerationsPage() {
   return (
     // As drawn (Plan BF): a list's width, the current gen on a flat navy band with its button at the
     // right, then the gens and the handover notes as cards with their titles over a line.
-    <div className={`${ui.page.feed} space-y-4`}>
+    // A list of gens, as wide as the other lists (Plan CN 5); the wizard keeps a reading width.
+    <div className={`${ui.page.manage} space-y-4`}>
       {current && (
         <div className="flex flex-col gap-4 rounded-2xl bg-navy-900 p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
