@@ -35,6 +35,7 @@ export const LIVE_EFFECTS = {
   resetPasswordWithLink: ANON,
   changePassword: none('the caller\'s own; the new token version signs out their other devices'),
   updateMyBank: t('members'),
+  setMyMailPrefs: OWN,
   setMyAvatar: t('members'),
   removeMyAvatar: t('members'),
 

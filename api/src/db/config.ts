@@ -43,6 +43,8 @@ const CLIENT_SAFE = new Set([
   'REMINDER_REPEAT_DAYS',
   'ADMIN_REPORT_ENABLED',
   'ADMIN_REPORT_TIME',
+  // Which notifications also go by mail (Plan CL 3): kind names only.
+  'MAIL_NOTIFY_KINDS',
   'TASK_REMINDER_ENABLED',
   'TASK_REMINDER_TIME',
   'TASK_REMINDER_DAYS_BEFORE',

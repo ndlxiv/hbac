@@ -1,5 +1,5 @@
-import { friendlyError, type Bank } from '@hbac/contract';
-import { Camera, ChartColumn, ChevronLeft, ChevronRight, Info, Landmark, LayoutGrid, Loader2, Lock, Mail, ShieldCheck, Sheet, SunMoon, UserRound, Users, X, type LucideIcon } from 'lucide-react';
+import { friendlyError, MAIL_GROUP_LABEL, MAIL_GROUPS, type Bank, type MailGroup } from '@hbac/contract';
+import { BellRing, Camera, ChartColumn, ChevronLeft, ChevronRight, Info, Landmark, LayoutGrid, Loader2, Lock, Mail, ShieldCheck, Sheet, SunMoon, UserRound, Users, X, type LucideIcon } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { getApi } from '../../api';
@@ -14,7 +14,8 @@ import { type AccountDialogState } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { useModal } from '../../hooks/use-modal';
-import { useAdoptProfile, useAppData, useGenChipsOf, useSetMyAvatar } from '../../services/queries';
+import { useAdoptProfile, useAppData, useGenChipsOf, useMyMailPrefs, useSetMyAvatar, useSetMyMailPrefs } from '../../services/queries';
+import { Switch } from './SchedulesPanel';
 import { GenChips } from '../../components/ui/MemberBadges';
 import { ACCOUNT_SECTIONS, MENU, SETTINGS_PARAM, accountView, withAccountDialog, type AccountSection, type AccountSectionKey, type SettingsEntry } from './account-dialog';
 import { AvatarEditor } from './AvatarEditor';
@@ -24,6 +25,7 @@ import { visibleGroups, type SettingsKey } from './settings-sections';
 const ICONS: Record<AccountSectionKey | SettingsKey, LucideIcon> = {
   profile: UserRound,
   bank: Landmark,
+  notifications: BellRing,
   password: Lock,
   appearance: SunMoon,
   members: Users,
@@ -283,6 +285,7 @@ function SectionBody({ section }: { section: AccountSection }) {
     // band of white at the right of Hồ sơ, Mật khẩu and Giao diện.
     <div className="flex-1 overflow-y-auto px-5 pb-8 pt-1 lg:px-10 lg:pt-2">
       {section.key === 'profile' && <ProfileSection />}
+      {section.key === 'notifications' && <MailPrefsSection />}
       {section.key === 'password' && <PasswordSection />}
       {section.key === 'appearance' && <AppearanceSection />}
     </div>
@@ -561,6 +564,48 @@ function PasswordSection() {
           </button>
         </div>
       </Row>
+    </>
+  );
+}
+
+/**
+ * What of the club's mail the member wants (Plan CL 3): one switch per group, saved as it is pressed. Turning a group
+ * off stops its mail only; the notification still reaches the bell.
+ */
+function MailPrefsSection() {
+  const prefs = useMyMailPrefs();
+  const save = useSetMyMailPrefs();
+  const { member } = useAuth();
+  const toast = useToast();
+  const handleAuthError = useAuthGuard();
+  const off = save.isPending && save.variables ? save.variables : (prefs.data?.off ?? []);
+  const toggle = async (group: MailGroup, on: boolean) => {
+    const next = on ? off.filter((g) => g !== group) : [...off, group];
+    try {
+      await save.mutateAsync(next);
+      toast.success(on ? `Đã bật mail ${MAIL_GROUP_LABEL[group].title}` : `Đã tắt mail ${MAIL_GROUP_LABEL[group].title}`);
+    } catch (e) {
+      if (!handleAuthError(e)) toast.error(friendlyError(e));
+    }
+  };
+  if (prefs.isError) {
+    return (
+      <div role="alert" className="py-8 text-sm text-slate-600 dark:text-slate-300">
+        Chưa đọc được cài đặt mail: {friendlyError(prefs.error)}{' '}
+        <button type="button" onClick={() => void prefs.refetch()} className="font-semibold text-brand-700 underline dark:text-brand-300">Thử lại</button>
+      </div>
+    );
+  }
+  return (
+    <>
+      <p className="mt-4 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3 text-[13px] leading-5 text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
+        Mail gửi tới {member?.email || 'email của bạn'}. Tắt một nhóm thì không nhận mail nhóm đó, thông báo trong app vẫn đến như thường.
+      </p>
+      {MAIL_GROUPS.map((g) => (
+        <Row key={g} label={MAIL_GROUP_LABEL[g].title} hint={MAIL_GROUP_LABEL[g].about}>
+          <Switch on={!off.includes(g)} label={`Mail ${MAIL_GROUP_LABEL[g].title}`} disabled={prefs.isPending || save.isPending} onChange={(v) => void toggle(g, v)} />
+        </Row>
+      ))}
     </>
   );
 }

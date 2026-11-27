@@ -11,6 +11,7 @@ import {
   useAppData, useMarkNotificationsRead, useNotificationFeed, usePendingCounts,
 } from '../../services/queries';
 import { SchedulesPanel } from '../settings/SchedulesPanel';
+import { MailKindsPanel } from '../settings/MailKindsPanel';
 import { AnnouncementsPanel } from './AnnouncementsPanel';
 import { NotificationItem } from './NotificationItem';
 import { useOpenNotification } from './use-open-notification';
@@ -52,7 +53,14 @@ export function NotificationsPage() {
       {tab === 'sent' ? (
         <AnnouncementsPanel />
       ) : tab === 'auto' ? (
-        appData?.settings ? <SchedulesPanel settings={appData.settings} /> : <Spinner />
+        appData?.settings ? (
+          <div className="space-y-4">
+            <SchedulesPanel settings={appData.settings} />
+            <MailKindsPanel settings={appData.settings} />
+          </div>
+        ) : (
+          <Spinner />
+        )
       ) : (
         <InboxList />
       )}

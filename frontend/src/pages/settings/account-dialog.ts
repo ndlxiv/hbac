@@ -4,7 +4,7 @@
  * `?settings=<key>`, so Back closes it and a link opens it at the right section. `menu` is the phone's
  * list of sections.
  */
-export type AccountSectionKey = 'profile' | 'bank' | 'password' | 'appearance';
+export type AccountSectionKey = 'profile' | 'bank' | 'notifications' | 'password' | 'appearance';
 
 export interface SettingsEntry {
   key: string;
@@ -18,6 +18,7 @@ export interface AccountSection extends SettingsEntry {
 export const ACCOUNT_SECTIONS: AccountSection[] = [
   { key: 'profile', label: 'Hồ sơ' },
   { key: 'bank', label: 'Ngân hàng nhận tiền' },
+  { key: 'notifications', label: 'Thông báo qua mail' },
   { key: 'password', label: 'Mật khẩu và đăng nhập' },
   { key: 'appearance', label: 'Giao diện' },
 ];

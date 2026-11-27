@@ -17,7 +17,7 @@
 
 import type { MemberDeletion, AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, BillMailRound, CreateBillInput, CreateBillResult, DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult, ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound, AdminPost, MyApprovals, MyApprovalsQuery, PasswordChanged, PendingCounts, PendingPayment, PostCategory, BillDraftData, Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerBillDraft, ServerPostDraft, Session, Settings, UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput, AttachmentFile, BillAttachment, BillTag, UploadAttachmentInput } from './types.js';
 import type { Permission, RoleInput, RoleSummary } from './permissions.js';
-import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, NotificationFilter, NotificationPage } from './notifications.js';
+import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, MailGroup, NotificationFilter, NotificationPage } from './notifications.js';
 import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow, MyUpcoming, PresentState } from './events.js';
 import type { MediaItem, UploadImageInput } from './media.js';
 import type { AvatarInput } from './avatar.js';
@@ -75,6 +75,9 @@ export const ACTIONS = {
   getMyDebts:           { method: 'GET',   path: '/me/debts',            args: [],                                  auth: 'session' },
   changePassword:       { method: 'POST',  path: '/me/password',         args: ['oldPassword', 'newPassword'],      auth: 'session' },
   updateMyBank:         { method: 'PATCH', path: '/me/bank',             args: ['bank'],                            auth: 'session' },
+  /** The groups of notifications the caller does not want by mail (Plan CL 3, Cài đặt → Thông báo). */
+  getMyMailPrefs:       { method: 'GET',   path: '/me/mail-prefs',       args: [],                                  auth: 'session' },
+  setMyMailPrefs:       { method: 'PATCH', path: '/me/mail-prefs',       args: ['off'],                             auth: 'session' },
   // Only ever the caller's own picture (decided 29/09/2026): no memberId argument to get wrong.
   setMyAvatar:          { method: 'POST',  path: '/me/avatar',           args: ['data'],                            auth: 'session' },
   removeMyAvatar:       { method: 'DELETE', path: '/me/avatar',          args: [],                                  auth: 'session' },
@@ -404,6 +407,8 @@ export interface ApiSignatures {
   getMyDebts: [[], MemberDebts];
   changePassword: [[oldPassword: string, newPassword: string], PasswordChanged];
   updateMyBank: [[bank: BankUpdate], Me];
+  getMyMailPrefs: [[], { off: MailGroup[] }];
+  setMyMailPrefs: [[off: MailGroup[]], { off: MailGroup[] }];
   setMyAvatar: [[data: AvatarInput], Me];
   removeMyAvatar: [[], Me];
   confirmMyPayment: [[billId: number], Ok];

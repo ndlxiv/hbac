@@ -22,6 +22,7 @@ import { approveBill, confirmMyPayment, rejectBill, reviewPayment, revokePayment
 import { deleteBillAttachment, getBillAttachment, listBillTags, markReimbursed, undoReimbursed, uploadBillAttachment } from '../domain/reimburse';
 import { getActivityOverview, getClubActivity, getMemberActivity, getTeamActivity } from '../domain/activity';
 import { createDoc, deleteDoc, getDoc, listDocs, updateDoc } from '../domain/docs';
+import { getMyMailPrefs, setMyMailPrefs } from '../domain/mail-prefs';
 import { canReadBill, cancelBill, getBillDetail, updateBill } from '../domain/bill-edit';
 import { deleteBill } from '../domain/bill-delete';
 import { createBill, getMyCreatedBills, triggerBillAction } from '../domain/bills';
@@ -189,6 +190,8 @@ export const handlers: Record<ActionName, Handler> = {
   getMyDebts: (env, m) => getMyDebts(env, must(m)),
   changePassword: (env, m, [oldPw, newPw]) => changePassword(env, must(m), String(oldPw), String(newPw)),
   updateMyBank: (env, m, [bank]) => updateMyBank(env, must(m), bank as never),
+  getMyMailPrefs: (env, m) => getMyMailPrefs(env, must(m)),
+  setMyMailPrefs: (env, m, [off]) => setMyMailPrefs(env, must(m), off),
   setMyAvatar: (env, m, [data]) => setMyAvatar(env, must(m), data),
   removeMyAvatar: (env, m) => removeMyAvatar(env, must(m)),
   confirmMyPayment: (env, m, [billId]) => confirmMyPayment(env, must(m), Number(billId)),

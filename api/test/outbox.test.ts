@@ -165,3 +165,42 @@ describe('Gửi kèm email of an announcement goes through the outbox (Plan CL 3
   });
 });
 
+
+describe('which notifications go by mail, and who turned them off (Plan CL 3, part 4)', () => {
+  it('reads the administrator choice: empty is the defaults chosen 27/11/2026, none is nothing, unknown names dropped', async () => {
+    const { DEFAULT_MAILED_KINDS, mailedKinds, storeMailedKinds, memberWantsMail } = await import('@hbac/contract');
+    expect(mailedKinds('')).toEqual([...DEFAULT_MAILED_KINDS]);
+    expect(DEFAULT_MAILED_KINDS).toEqual(expect.arrayContaining(['BILL_PENDING_APPROVAL', 'TASK_ASSIGNED', 'TASK_DUE', 'TASK_RETURNED', 'PROJECT_ADDED', 'ROLE_GRANTED', 'ROLE_REVOKED', 'REIMBURSED']));
+    expect(mailedKinds('none')).toEqual([]);
+    expect(mailedKinds('TASK_DUE, NOT_A_KIND,TASK_DUE')).toEqual(['TASK_DUE']);
+    expect(storeMailedKinds([])).toBe('none');
+    expect(storeMailedKinds(['TASK_DUE', 'ANNOUNCEMENT', 'X'])).toBe('TASK_DUE');
+    expect(memberWantsMail('TASK_DUE', ['tasks'])).toBe(false);
+    expect(memberWantsMail('BILL_PENDING_APPROVAL', ['tasks'])).toBe(true);
+  });
+
+  it('a member who turned a group off gets no mail of it, and still the notification', async () => {
+    const { env, db, rows } = setup();
+    db.raw.exec("UPDATE members SET mail_off = 'money' WHERE id = 11");
+    await billPendingApproval(env, 7);
+    expect(sent.map((m) => m.to)).toEqual(['duyet1@x.vn']);
+    expect(rows().find((r) => r.member_id === 11)).toMatchObject({ status: 'skipped', error: 'Người nhận đã tắt mail loại này.' });
+    expect((db.raw.prepare('SELECT COUNT(*) AS n FROM notifications WHERE member_id = 11').get() as { n: number }).n).toBe(1);
+  });
+
+  it('a kind the administrator turned off queues no mail at all', async () => {
+    const { env, db, rows } = setup();
+    db.raw.exec("INSERT INTO system_config (key, value) VALUES ('MAIL_NOTIFY_KINDS', 'TASK_DUE')");
+    await billPendingApproval(env, 7);
+    expect(rows()).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+
+  it('a task assigned is mailed by default, with a button to the task', async () => {
+    const { env } = setup(['duyet1@x.vn']);
+    await deliver(env, [10], { kind: 'TASK_ASSIGNED', title: 'Bạn được giao: Chuẩn bị slide', body: 'Hạn 30/11', link: '/tasks?task=abc' });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.html).toContain('https://hbac.io.vn/tasks?task=abc');
+    expect(sent[0]!.html).toContain('Mở việc');
+  });
+});

@@ -1,3 +1,4 @@
+import { storeMailedKinds } from '@hbac/contract';
 import { badRequest } from '../lib/errors';
 
 /**
@@ -11,6 +12,8 @@ export const EDITABLE_SETTINGS = [
   'AUTO_REMINDER_ENABLED', 'AUTO_REMINDER_TIME', 'REMINDER_REPEAT_DAYS',
   'ADMIN_REPORT_ENABLED', 'ADMIN_REPORT_TIME',
   'TASK_REMINDER_ENABLED', 'TASK_REMINDER_TIME', 'TASK_REMINDER_DAYS_BEFORE',
+  // Which notifications also go by mail (Plan CL 3): kinds joined by commas, 'none', or '' for the defaults.
+  'MAIL_NOTIFY_KINDS',
 ] as const;
 export type EditableSetting = (typeof EDITABLE_SETTINGS)[number];
 
@@ -58,6 +61,11 @@ export function sanitizeSettings(input: unknown): Array<[EditableSetting, string
       case 'REMINDER_REPEAT_DAYS':
         out.push([key, int(value, 'Nhắc lại sau (ngày)', 1, 30)]);
         break;
+      case 'MAIL_NOTIFY_KINDS': {
+        const list = Array.isArray(value) ? value.map(String) : String(value ?? '').split(',');
+        out.push([key, storeMailedKinds(list.map((k) => k.trim()).filter(Boolean))]);
+        break;
+      }
       case 'TASK_REMINDER_DAYS_BEFORE':
         out.push([key, int(value, 'Nhắc trước hạn (ngày)', 0, 14)]);
         break;

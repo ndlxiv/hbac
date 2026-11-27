@@ -1,4 +1,5 @@
 import type {
+  MailGroup,
   GenRef,
   ActivityPeriod, AnnouncementInput, AppData, BillDraftData, AppNotification, Me, NotificationPage, PendingCounts, TaskHistoryPage, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MyApprovalsQuery, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   UpdateBillInput, UploadAttachmentInput, UploadImageInput, BillDetail, BillMailKind, BillMailRound,
@@ -162,6 +163,20 @@ export function useDashboard() {
 export function useScheduleRuns() {
   const { can } = useAuth();
   return useQuery({ queryKey: qk.scheduleRuns, queryFn: () => api().getScheduleRuns(), enabled: can('settings.manage') });
+}
+
+/** The groups of notifications the member does not want by mail (Plan CL 3). */
+export function useMyMailPrefs() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: ['me', 'mail-prefs'], queryFn: () => api().getMyMailPrefs(), enabled: Boolean(token) });
+}
+
+export function useSetMyMailPrefs() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (off: MailGroup[]) => api().setMyMailPrefs(off),
+    onSuccess: (r) => qc.setQueryData(['me', 'mail-prefs'], r),
+  });
 }
 
 /** Saves settings keys (club name, the automatic jobs…) and refreshes what depends on them. */

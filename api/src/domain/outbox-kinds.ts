@@ -1,4 +1,4 @@
-import { dueOf, type NotificationKind } from '@hbac/contract';
+import { dueOf, mailOff, memberWantsMail, type NotificationKind } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
 import { OWED_FROM } from '../db/owed';
 import type { Env } from '../env';
@@ -38,25 +38,35 @@ export function memberSkip(m: { email: string | null; active: number; status: st
   return null;
 }
 
-/**
- * The notifications that also go by mail (Plan CL 3, chosen 27/11/2026). A khoản waiting for approval mails its
- * approvers at once ("cần gửi ngay khi bill được tạo"); announcements go when their sender ticks "Gửi kèm email".
- */
-export const MAILED_KINDS: ReadonlySet<NotificationKind> = new Set<NotificationKind>(['BILL_PENDING_APPROVAL']);
-
 /** The button of each kind's mail: what the reader goes to do. */
-const ACTION: Partial<Record<NotificationKind, string>> = { BILL_PENDING_APPROVAL: 'Xem và duyệt khoản' };
+const ACTION: Partial<Record<NotificationKind, string>> = {
+  BILL_PENDING_APPROVAL: 'Xem và duyệt khoản',
+  PAYMENT_CLAIMED: 'Xác nhận đã nhận tiền',
+  PAYMENT_APPROVED: 'Xem khoản',
+  PAYMENT_REJECTED: 'Xem khoản',
+  PAYMENT_SETTLED: 'Xem khoản',
+  PAYMENT_UNSETTLED: 'Xem khoản',
+  REIMBURSE_TO_PAY: 'Xem và hoàn tiền',
+  REIMBURSED: 'Xem khoản',
+  TASK_ASSIGNED: 'Mở việc',
+  TASK_DUE: 'Mở việc',
+  TASK_RETURNED: 'Xem việc bị trả lại',
+  TASK_SUBMITTED: 'Xem và duyệt việc',
+  PROJECT_ADDED: 'Mở dự án',
+  ROLE_GRANTED: 'Xem hồ sơ',
+  ROLE_REVOKED: 'Xem hồ sơ',
+};
 
 const notification: KindHandler = {
   async compose(env, rows) {
     const out = new Map<number, Composed>();
     const ids = rows.map((r) => r.ref_id);
     const { results } = await env.DB.prepare(
-      `SELECT n.id, n.kind, n.title, n.body, n.link, n.announcement_id, m.email, m.full_name, m.active, m.status
+      `SELECT n.id, n.kind, n.title, n.body, n.link, n.announcement_id, m.email, m.full_name, m.active, m.status, m.mail_off
        FROM notifications n JOIN members m ON m.id = n.member_id WHERE n.id IN (${ids.map(() => '?').join(',')})`,
     )
       .bind(...ids)
-      .all<{ id: number; kind: NotificationKind; title: string; body: string; link: string | null; announcement_id: number | null; email: string | null; full_name: string; active: number; status: string }>();
+      .all<{ id: number; kind: NotificationKind; title: string; body: string; link: string | null; announcement_id: number | null; email: string | null; full_name: string; active: number; status: string; mail_off: string }>();
     const byId = new Map(results.map((r) => [r.id, r]));
     const [club, appUrl] = await Promise.all([getConfigValue(env.DB, 'CLUB_NAME', 'HBAC'), getConfigValue(env.DB, 'PUBLIC_APP_URL', '')]);
     for (const row of rows) {
@@ -66,7 +76,7 @@ const notification: KindHandler = {
         continue;
       }
       // Money that concerns a former member still reaches them; club news does not.
-      const skip = memberSkip(n, n.announcement_id === null);
+      const skip = memberSkip(n, n.announcement_id === null) ?? (memberWantsMail(n.kind, mailOff(n.mail_off)) ? null : 'Người nhận đã tắt mail loại này.');
       if (skip) {
         out.set(row.id, { skip });
         continue;
