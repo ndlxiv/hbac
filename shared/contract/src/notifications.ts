@@ -43,7 +43,22 @@ export type NotificationKind =
   /** Plan AR: an approver recorded a share for a payer whose account is locked. */
   | 'SETTLED_ON_BEHALF'
   /** Plan AR: a paid-back reimbursement was taken back within 24 hours. */
-  | 'UNREIMBURSED';
+  | 'UNREIMBURSED'
+  /** Plan CN 2: an event was created for the member, moved or renamed, or cancelled. */
+  | 'EVENT_NEW'
+  | 'EVENT_CHANGED'
+  | 'EVENT_CANCELLED'
+  /** Plan CN 2: someone else marked the member present, or took the mark back. */
+  | 'ATTENDANCE_CHANGED'
+  /** Plan CN 2: a khoản the member was on was deleted for good by an administrator. */
+  | 'BILL_DELETED'
+  /** Plan CN 2: the member was moved into a Ban or taken out of one. */
+  | 'TEAM_MOVED'
+  /** Plan CN 2: an article scheduled by the member went up. */
+  | 'POST_PUBLISHED'
+  /** Plan CN 2: a mail campaign finished, or paused (failures, quota, budget). */
+  | 'CAMPAIGN_DONE'
+  | 'CAMPAIGN_PAUSED';
 
 export interface AppNotification {
   id: number;
@@ -182,6 +197,15 @@ export const MAILABLE_KINDS: Partial<Record<NotificationKind, { group: MailGroup
   ROLE_GRANTED: { group: 'roles', label: 'Được cấp vai trò' },
   ROLE_REVOKED: { group: 'roles', label: 'Thôi giữ vai trò' },
   ANNOUNCEMENT: { group: 'club', label: 'Thông báo CLB có "Gửi kèm email"' },
+  EVENT_NEW: { group: 'club', label: 'Sự kiện mới (gửi người được mời)' },
+  EVENT_CHANGED: { group: 'club', label: 'Sự kiện đổi giờ hoặc địa điểm (gửi người được mời)' },
+  EVENT_CANCELLED: { group: 'club', label: 'Sự kiện bị huỷ (gửi người được mời)' },
+  ATTENDANCE_CHANGED: { group: 'club', label: 'Được điểm danh hộ hoặc bị bỏ điểm danh' },
+  BILL_DELETED: { group: 'money', label: 'Khoản bị xoá hẳn (gửi người trong khoản)' },
+  TEAM_MOVED: { group: 'club', label: 'Được chuyển vào ban hoặc bỏ khỏi ban' },
+  POST_PUBLISHED: { group: 'club', label: 'Bài hẹn giờ đã đăng (gửi người viết)' },
+  CAMPAIGN_DONE: { group: 'club', label: 'Đợt gửi mail đã xong (gửi người tạo)' },
+  CAMPAIGN_PAUSED: { group: 'club', label: 'Đợt gửi mail tạm dừng (gửi người tạo)' },
 };
 
 /** Chosen 27/11/2026: what goes by mail until an administrator changes it (Thông báo → Tự động). */

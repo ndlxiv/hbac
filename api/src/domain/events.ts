@@ -330,3 +330,127 @@ export function debtReminded(
     );
   });
 }
+
+// --- Plan CN 2: what touches other people tells them ------------------------------------------------------------
+
+/** A stored wall-clock start ("2026-11-28T19:00" or with a space) as "19:00 28/11/2026". */
+export function eventWhen(startsAt: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(startsAt);
+  return m ? `${m[4]}:${m[5]} ${m[3]}/${m[2]}/${m[1]}` : startsAt;
+}
+
+export interface EventFacts { title: string; startsAt: string; location: string | null }
+
+const where = (e: EventFacts) => (e.location ? `, tại ${e.location}` : '');
+
+/** A new event: the people invited. The creator is never told about their own. Members open it from Cá nhân, "Sắp tới". */
+export function eventCreated(env: Env, e: EventFacts, invited: number[], actorId: string): Promise<void> {
+  return safely(env, `eventCreated "${e.title}"`, async () => {
+    await deliver(env, except(invited, actorId), {
+      kind: 'EVENT_NEW',
+      title: `Sự kiện mới: ${e.title}`,
+      body: `Bạn được mời tham dự lúc ${eventWhen(e.startsAt)}${where(e)}. Xem trong Cá nhân, mục Sắp tới.`,
+      link: '/portal',
+    });
+  });
+}
+
+/** Time or place changed: the people invited now. */
+export function eventChanged(env: Env, e: EventFacts, invited: number[], actorId: string): Promise<void> {
+  return safely(env, `eventChanged "${e.title}"`, async () => {
+    await deliver(env, except(invited, actorId), {
+      kind: 'EVENT_CHANGED',
+      title: `Sự kiện đổi lịch: ${e.title}`,
+      body: `Sự kiện nay diễn ra lúc ${eventWhen(e.startsAt)}${where(e)}. Kiểm tra lại lịch của bạn trong Cá nhân, mục Sắp tới.`,
+      link: '/portal',
+    });
+  });
+}
+
+/** Cancelled: the people who were invited (read before it was deleted). */
+export function eventCancelled(env: Env, e: EventFacts, invited: number[], actorId: string): Promise<void> {
+  return safely(env, `eventCancelled "${e.title}"`, async () => {
+    await deliver(env, except(invited, actorId), {
+      kind: 'EVENT_CANCELLED',
+      title: `Sự kiện bị huỷ: ${e.title}`,
+      body: `Sự kiện dự kiến lúc ${eventWhen(e.startsAt)} đã bị huỷ, bạn không cần tham dự.`,
+      link: '/portal',
+    });
+  });
+}
+
+/** Someone else marked a member present or took it back. */
+export function attendanceSet(env: Env, e: EventFacts, memberId: number, present: boolean, actorId: string): Promise<void> {
+  return safely(env, `attendanceSet "${e.title}"`, async () => {
+    await deliver(env, except([memberId], actorId), {
+      kind: 'ATTENDANCE_CHANGED',
+      title: present ? `Bạn đã được điểm danh: ${e.title}` : `Điểm danh của bạn đã bị bỏ: ${e.title}`,
+      body: present
+        ? `Người tổ chức đã ghi bạn có mặt ở sự kiện lúc ${eventWhen(e.startsAt)}.`
+        : `Người tổ chức đã bỏ ghi có mặt của bạn ở sự kiện lúc ${eventWhen(e.startsAt)}. Nếu bạn có mặt, hãy báo lại cho người tổ chức.`,
+      link: '/portal',
+    });
+  });
+}
+
+/** An administrator deleted a khoản for good: everyone on it, the payer and its creator, read before the delete. */
+export function billDeleted(env: Env, b: { id: number; description: string; reason: string }, people: number[], actorId: string): Promise<void> {
+  return safely(env, `billDeleted #${b.id}`, async () => {
+    await deliver(env, except([...new Set(people)], actorId), {
+      kind: 'BILL_DELETED',
+      title: `Khoản đã bị xoá: ${b.description}`,
+      body: `Quản trị viên đã xoá hẳn khoản #${b.id}. Lý do: ${b.reason} Khoản này không còn trong số bạn cần trả hay cần nhận.`,
+      link: '/bills',
+    });
+  });
+}
+
+/** Moved into a Ban or out of any. */
+export function teamMoved(env: Env, memberIds: number[], teamName: string | null, actorId: string): Promise<void> {
+  return safely(env, 'teamMoved', async () => {
+    await deliver(env, except(memberIds, actorId), {
+      kind: 'TEAM_MOVED',
+      title: teamName ? `Bạn đã vào ${teamName}` : 'Bạn không còn thuộc ban nào',
+      body: teamName ? `Bạn được chuyển vào ${teamName}. Ban chỉ để nhóm thành viên, quyền của bạn không đổi.` : 'Bạn đã được bỏ khỏi ban cũ. Quyền của bạn không đổi.',
+      link: '/portal',
+    });
+  });
+}
+
+/** A scheduled article went up: its author. */
+export function postPublished(env: Env, p: { title: string; slug: string; authorId: number }): Promise<void> {
+  return safely(env, `postPublished ${p.slug}`, async () => {
+    await deliver(env, [p.authorId], {
+      kind: 'POST_PUBLISHED',
+      title: `Bài hẹn giờ đã đăng: ${p.title}`,
+      body: 'Bài viết của bạn đã đến giờ hẹn và đang hiện trên trang tin. Mở để xem như người đọc.',
+      link: `/news/${p.slug}`,
+    });
+  });
+}
+
+interface CampaignFacts { publicId: string; name: string; createdBy: number }
+
+/** A campaign has nobody left to mail. */
+export function campaignDone(env: Env, c: CampaignFacts, failed: number): Promise<void> {
+  return safely(env, `campaignDone ${c.publicId}`, async () => {
+    await deliver(env, [c.createdBy], {
+      kind: 'CAMPAIGN_DONE',
+      title: `Đợt gửi đã xong: ${c.name}`,
+      body: failed > 0 ? `Đã gửi xong, ${failed} người gửi lỗi. Mở đợt gửi để xem lý do và bấm Gửi lại người lỗi.` : 'Đã gửi xong cho mọi người trong danh sách.',
+      link: `/mail/${c.publicId}`,
+    });
+  });
+}
+
+/** A campaign stopped on its own (failures in a row, the account's limit, the day's budget). */
+export function campaignPaused(env: Env, c: CampaignFacts, why: string): Promise<void> {
+  return safely(env, `campaignPaused ${c.publicId}`, async () => {
+    await deliver(env, [c.createdBy], {
+      kind: 'CAMPAIGN_PAUSED',
+      title: `Đợt gửi tạm dừng: ${c.name}`,
+      body: `${why} Mở đợt gửi để xem, khi sẵn sàng bấm Gửi tiếp.`,
+      link: `/mail/${c.publicId}`,
+    });
+  });
+}
