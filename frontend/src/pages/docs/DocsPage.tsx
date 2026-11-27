@@ -47,7 +47,7 @@ export function DocsPage() {
   };
 
   return (
-    <div className={`${ui.page.manage} space-y-4`} data-testid="docs-page">
+    <div className={`${ui.page.work} space-y-4`} data-testid="docs-page">
       {/* The search and the screen's action on one row; the kinds as pills (as drawn, Plan BD). */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="flex flex-1 items-center gap-2 sm:max-w-[30rem]">
@@ -98,7 +98,7 @@ export function DocsPage() {
             action={can('docs.manage') && <Link to="/docs/new" className={ui.button.primary}>Tạo tài liệu</Link>} />
         )
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-2" data-testid="docs-list">
+        <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3" data-testid="docs-list">
         {DOC_CATEGORIES.filter((group) => shown.some((d) => d.category === group)).map((group) => (
           <section key={group} className={`${ui.card} !p-0 overflow-hidden`}>
           <h2 className="px-4 pt-4 font-bold sm:px-5">{DOC_CATEGORY_LABEL[group]}</h2>

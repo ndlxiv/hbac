@@ -1,5 +1,5 @@
 import { ApiError, DOC_CATEGORY_LABEL, foldText } from '@hbac/contract';
-import { ArrowLeft, ChevronDown, Link2, ListTree, Lock, Pencil, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, Link2, ListTree, Lock, Pencil, Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import * as ui from '../../components/ui/styles';
@@ -117,41 +117,65 @@ export function DocPage() {
   const visible = (docs ?? []).filter((item) => foldText(item.title).includes(foldText(search.trim())));
 
   const tree = (
-    <div>
-      <input className={`${ui.field} mt-3`} aria-label="Tìm tài liệu" value={search} onChange={(event) => setSearch(event.target.value)} />
-      <nav aria-label="Danh sách tài liệu" className="mt-3 max-h-[60vh] space-y-2 overflow-y-auto">
+    <div className="space-y-3">
+      <span className="relative block">
+        <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
+        <input type="search" className={`${ui.field} pl-9`} aria-label="Tìm tài liệu" placeholder="Tìm tài liệu" value={search} onChange={(event) => setSearch(event.target.value)} />
+      </span>
+      <nav aria-label="Danh sách tài liệu" className="space-y-1">
         {Object.entries(DOC_CATEGORY_LABEL).map(([category, label]) => {
           const items = visible.filter((item) => item.category === category);
           if (!items.length) return null;
           return (
-            <details key={category} open={category === doc.category || Boolean(search)}>
-              <summary className="flex min-h-8 cursor-pointer items-center text-sm font-semibold">{label}</summary>
-              {items.map((item) => (
-                <Link onClick={() => setDrawerOpen(false)} key={item.slug} to={`/docs/${item.slug}`} aria-current={item.slug === doc.slug ? 'page' : undefined} className="block rounded px-2 py-1.5 text-sm aria-[current=page]:bg-brand-50 aria-[current=page]:text-brand-700 dark:aria-[current=page]:bg-navy-700 dark:aria-[current=page]:text-brand-300">
-                  {item.title}
-                </Link>
-              ))}
+            <details key={category} open={category === doc.category || Boolean(search)} className="group">
+              <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg px-2 text-[13px] font-bold text-slate-800 hover:bg-slate-50 dark:text-slate-100 dark:hover:bg-navy-700/60 [&::-webkit-details-marker]:hidden">
+                <ChevronRight size={15} aria-hidden className="shrink-0 text-slate-500 transition-transform group-open:rotate-90 dark:text-slate-400" />
+                <span className="flex-1">{label}</span>
+                <span className="text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">{items.length}</span>
+              </summary>
+              <div className="mb-1 ml-[15px] border-l border-slate-200 pl-2 dark:border-navy-700">
+                {items.map((item) => (
+                  <Link
+                    onClick={() => setDrawerOpen(false)}
+                    key={item.slug}
+                    to={`/docs/${item.slug}`}
+                    aria-current={item.slug === doc.slug ? 'page' : undefined}
+                    className="-ml-[9px] block border-l-2 border-transparent py-1.5 pl-3 pr-2 text-sm leading-5 text-slate-600 hover:text-slate-900 aria-[current=page]:border-brand-600 aria-[current=page]:font-semibold aria-[current=page]:text-brand-700 dark:text-slate-300 dark:hover:text-white dark:aria-[current=page]:border-brand-400 dark:aria-[current=page]:text-brand-300"
+                  >
+                    {item.title}
+                  </Link>
+                ))}
+              </div>
             </details>
           );
         })}
-        {docs && !visible.length && <p className="text-sm">Không tìm thấy tài liệu.</p>}
+        {docs && !visible.length && <p className="px-2 text-sm text-slate-500 dark:text-slate-400">Không tìm thấy tài liệu.</p>}
       </nav>
     </div>
   );
 
+  // Read like a docs site (28/11/2026, after developers.cloudflare.com): one surface the width of the screen, the tree at
+  // its left and the outline at its right sticking while the words scroll, the words at a readable width between them.
+  // Below 1280 px the tree opens from a button and the outline folds above the words.
   return (
-    <div className={`${ui.page.manage} space-y-4`} data-testid="doc-page">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <nav aria-label="Đường dẫn tài liệu" className="flex flex-wrap items-center gap-2 text-sm">
-          {back}<span aria-hidden>/</span>
-          <Link to={`/docs?category=${doc.category}`} className="hover:underline">{DOC_CATEGORY_LABEL[doc.category]}</Link>
-          <span aria-hidden>/</span><span aria-current="page">{doc.title}</span>
+    <div className="space-y-3" data-testid="doc-page">
+      <div className="flex items-center justify-between gap-2">
+        <nav aria-label="Đường dẫn tài liệu" className="flex min-w-0 items-center gap-2 text-sm">
+          {back}<span aria-hidden className="text-slate-400">/</span>
+          <Link to={`/docs?category=${doc.category}`} className="-my-2 shrink-0 py-2 text-slate-600 hover:underline dark:text-slate-300">{DOC_CATEGORY_LABEL[doc.category]}</Link>
+          {/* The title is the page's heading just below; on a phone it would only wrap the trail onto a second line. */}
+          <span aria-hidden className="hidden text-slate-400 sm:inline">/</span>
+          <span aria-current="page" className="hidden truncate text-slate-900 sm:inline dark:text-slate-100">{doc.title}</span>
         </nav>
-        {!wide && <button type="button" onClick={() => setDrawerOpen(true)} className={ui.button.secondarySm}><ListTree size={16} /> Danh sách tài liệu</button>}
+        {!wide && (
+          <button type="button" onClick={() => setDrawerOpen(true)} aria-label="Danh sách tài liệu" className={`${ui.iconButton} shrink-0`}>
+            <ListTree size={18} aria-hidden />
+          </button>
+        )}
       </div>
       {!wide && drawerOpen && (
         <Modal open label="Danh sách tài liệu" onClose={() => setDrawerOpen(false)} size="form"
-          className="!my-0 !ml-0 !h-app !max-h-none !w-[min(24rem,100%)] !rounded-none">
+          className="!my-0 !ml-0 !h-app !max-h-none !w-[min(22rem,100%)] !rounded-none">
           <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-4 py-2 dark:border-navy-700">
             <h2 className="font-semibold">Danh sách tài liệu</h2>
             <button type="button" aria-label="Đóng danh sách" className={ui.iconButton} onClick={() => setDrawerOpen(false)}><X size={18} /></button>
@@ -159,87 +183,90 @@ export function DocPage() {
           <div className="min-h-0 flex-1 overflow-y-auto p-4">{tree}</div>
         </Modal>
       )}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_15rem] xl:grid-cols-[13rem_minmax(0,1fr)_15rem]">
-        {wide && <aside className={`${ui.card} sticky top-4 min-w-0`}>
-          <h2 className="font-semibold">Danh sách tài liệu</h2>
-          {tree}
-        </aside>}
-        <article className="min-w-0 space-y-4">
-          <header className={`${ui.card} space-y-3`}>
-            <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-              <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">{DOC_CATEGORY_LABEL[doc.category]}</span>
-              {doc.pinned && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600 dark:bg-navy-700 dark:text-slate-300">Đã ghim</span>}
-              {doc.restricted && (
-                <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300" title="Chỉ các vai trò này đọc được">
-                  <Lock size={12} /> {roleNames(doc.readerRoleIds) || 'Giới hạn người đọc'}
-                </span>
-              )}
-            </div>
-            <h2 className="text-[28px] font-extrabold leading-9 text-slate-900 dark:text-white">{doc.title}</h2>
-            {doc.summary && <p className="text-slate-600 dark:text-slate-300">{doc.summary}</p>}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-navy-700">
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Cập nhật {vnDate(doc.updatedAt)} bởi {doc.updatedByName}
-              </p>
-              <div className="flex gap-2">
-                <button type="button" onClick={copyLink} className={ui.button.secondarySm}>
-                  <Link2 size={15} /> Sao chép liên kết
-                </button>
-                {doc.canEdit && (
-                  <Link to={`/docs/${doc.slug}/edit`} className={ui.button.secondarySm}>
-                    <Pencil size={15} /> Sửa
-                  </Link>
+      <div className="grid items-start rounded-2xl border border-slate-200 bg-white xl:grid-cols-[16rem_minmax(0,1fr)_14rem] dark:border-navy-700 dark:bg-navy-800">
+        {wide && (
+          <aside aria-label="Cây tài liệu" className="sticky top-0 max-h-[calc(100dvh-4rem)] min-w-0 self-start overflow-y-auto border-r border-slate-100 p-4 dark:border-navy-700">
+            {tree}
+          </aside>
+        )}
+        <article className="min-w-0 px-4 py-6 sm:px-8 lg:px-12 lg:py-10">
+          <div className="mx-auto max-w-3xl space-y-6">
+            <header className="space-y-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">{DOC_CATEGORY_LABEL[doc.category]}</span>
+                {doc.pinned && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600 dark:bg-navy-700 dark:text-slate-300">Đã ghim</span>}
+                {doc.restricted && (
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300" title="Chỉ các vai trò này đọc được">
+                    <Lock size={12} /> {roleNames(doc.readerRoleIds) || 'Giới hạn người đọc'}
+                  </span>
                 )}
               </div>
-            </div>
-          </header>
-
-          {toc.length > 0 && (
-            <details className={`${ui.card} group !py-0 lg:hidden`}>
-              {/* A control that looks like one: a full-height row with a chevron that turns. */}
-              <summary className="-mx-4 flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-2xl px-4 text-sm font-bold text-slate-700 sm:-mx-5 sm:px-5 dark:text-slate-200 [&::-webkit-details-marker]:hidden">
-                <ListTree size={16} className="text-brand-700 dark:text-brand-300" aria-hidden /> Mục lục
-                <ChevronDown size={18} className="ml-auto text-slate-500 transition-transform group-open:rotate-180 dark:text-slate-400" aria-hidden />
-              </summary>
-              <div className="pb-3">
-                <Toc items={toc} />
+              <h2 className="text-[26px] font-extrabold leading-tight text-slate-900 sm:text-[32px] dark:text-white">{doc.title}</h2>
+              {doc.summary && <p className="text-base leading-7 text-slate-600 dark:text-slate-300">{doc.summary}</p>}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-navy-700">
+                <p className="text-[13px] text-slate-500 dark:text-slate-400">
+                  Cập nhật {vnDate(doc.updatedAt)} bởi {doc.updatedByName}
+                </p>
+                <div className="flex gap-2">
+                  <button type="button" onClick={copyLink} className={ui.button.secondarySm}>
+                    <Link2 size={15} aria-hidden /> Sao chép liên kết
+                  </button>
+                  {doc.canEdit && (
+                    <Link to={`/docs/${doc.slug}/edit`} className={ui.button.secondarySm}>
+                      <Pencil size={15} aria-hidden /> Sửa
+                    </Link>
+                  )}
+                </div>
               </div>
-            </details>
-          )}
+            </header>
 
-          {doc.links.length > 0 && (
-            <section className={`${ui.card} space-y-2`} data-testid="doc-links">
-              <p className={ui.sectionTitle}>Biểu mẫu và liên kết</p>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {doc.links.map((l, i) => (
-                  <TaskLinkRow key={i} link={l} />
-                ))}
-              </div>
-            </section>
-          )}
+            {toc.length > 0 && (
+              <details className="group rounded-xl border border-slate-200 xl:hidden dark:border-navy-700">
+                {/* A control that looks like one: a full-height row with a chevron that turns. */}
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm font-bold text-slate-700 dark:text-slate-200 [&::-webkit-details-marker]:hidden">
+                  <ListTree size={16} className="text-brand-700 dark:text-brand-300" aria-hidden /> Mục lục
+                  <ChevronDown size={18} className="ml-auto text-slate-500 transition-transform group-open:rotate-180 dark:text-slate-400" aria-hidden />
+                </summary>
+                <div className="px-4 pb-3">
+                  <Toc items={toc} />
+                </div>
+              </details>
+            )}
 
-          {doc.body && (
-            <section className={ui.card}>
-              <DocMarkdown body={doc.body} />
-            </section>
-          )}
-          <nav aria-label="Tài liệu cùng nhóm" className="flex flex-wrap justify-between gap-2">
-            {adjacent.map((item, index) => item && (
-              <Link key={item.slug} to={`/docs/${item.slug}`} className={ui.button.secondarySm}>
-                {index === 0 ? 'Trước' : 'Tiếp theo'}: {item.title}
-              </Link>
-            ))}
-          </nav>
+            {doc.links.length > 0 && (
+              <section className="space-y-2" data-testid="doc-links">
+                <p className={ui.sectionTitle}>Biểu mẫu và liên kết</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {doc.links.map((l, i) => (
+                    <TaskLinkRow key={i} link={l} />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {doc.body && <DocMarkdown body={doc.body} />}
+
+            {adjacent.some(Boolean) && (
+              <nav aria-label="Tài liệu cùng nhóm" className="grid gap-3 border-t border-slate-100 pt-6 sm:grid-cols-2 dark:border-navy-700">
+                {adjacent.map((item, index) => item ? (
+                  <Link key={item.slug} to={`/docs/${item.slug}`} className={`group flex flex-col gap-0.5 rounded-xl border border-slate-200 px-4 py-3 hover:border-brand-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:border-navy-700 dark:hover:border-brand-500/50 ${index === 1 ? 'sm:col-start-2 sm:items-end sm:text-right' : ''}`}>
+                    <span className="flex items-center gap-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      {index === 0 && <ChevronLeft size={14} aria-hidden />}{index === 0 ? 'Trước' : 'Tiếp theo'}{index === 1 && <ChevronRight size={14} aria-hidden />}
+                    </span>
+                    <span className="text-sm font-semibold text-brand-700 group-hover:underline dark:text-brand-300">{item.title}</span>
+                  </Link>
+                ) : null)}
+              </nav>
+            )}
+          </div>
         </article>
 
-        {toc.length > 0 ? (
-          <aside className="sticky top-4 hidden lg:block">
-            <div className={`${ui.card} space-y-2`}>
-              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Mục lục</p>
-              <Toc items={toc} at={reading} />
-            </div>
+        {wide && toc.length > 0 ? (
+          <aside aria-label="Trên trang này" className="sticky top-0 max-h-[calc(100dvh-4rem)] self-start overflow-y-auto border-l border-slate-100 p-4 dark:border-navy-700">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Trên trang này</p>
+            <Toc items={toc} at={reading} />
           </aside>
-        ) : null}
+        ) : wide ? <div aria-hidden /> : null}
       </div>
     </div>
   );
