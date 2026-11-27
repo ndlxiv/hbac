@@ -175,17 +175,9 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
 
   return {
     async send(original: MailMessage, choice?: SendChoice): Promise<SendOutcome> {
-      // Local development only: MAIL_PROVIDER = 'log' writes the mail to the log instead of sending it, so
-      // the queue and its screens can be tried without a mail account. Ignored everywhere else.
-      if (env.ENVIRONMENT === 'development' && providerName === 'log') {
-        const simulated = simulatedAnswer(original.to);
-        if (simulated) return simulated;
-        await logEvent(env.DB, 'INFO', 'MAIL_LOG', `${original.to}: ${original.subject}`);
-        const account = choice?.account ?? 1;
-        await counted(account);
-        return { ok: true, provider: 'log', account };
-      }
-      const message = routeMail(env, original);
+      // The development transport logs instead of delivering, after the same account selection.
+      const simulation = env.ENVIRONMENT === 'development' && providerName === 'log';
+      const message = simulation ? original : routeMail(env, original);
       if (!message) {
         const error = 'Staging chưa đặt MAIL_REDIRECT_TO: không gửi mail.';
         await logEvent(env.DB, 'WARN', 'MAIL_BLOCKED', `${original.to}: ${original.subject}`);
@@ -205,6 +197,14 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
         }
         // Every account (or the one named) has used its day.
         return { ok: false, provider: providerName, error: named ? `${accountName(named)} đã dùng hết lượt gửi trong 24 giờ.` : 'Tài khoản gửi đã hết hạn mức hôm nay.', quotaExceeded: true };
+      }
+      if (simulation) {
+        const simulated = simulatedAnswer(original.to);
+        if (simulated) return simulated;
+        const account = tries[0]!.account;
+        await logEvent(env.DB, 'INFO', 'MAIL_LOG', `${original.to}: ${original.subject}`);
+        await counted(account);
+        return { ok: true, provider: 'log', account };
       }
       let last: SendOutcome = { ok: false, provider: providerName, error: '', quotaExceeded: true };
       for (const cfg of tries) {

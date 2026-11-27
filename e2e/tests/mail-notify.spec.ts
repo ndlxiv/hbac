@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { call, person, signIn, signInAs, sql } from '../support/harness';
+import { call, person, signIn, signInAs, sql, until } from '../support/harness';
 
 // Plan CL 3, part 4: the club chooses which notifications also go by mail, each member turns groups off for themselves.
 
@@ -40,4 +40,21 @@ test('a member turns the mail of a group off in Cài đặt, Thông báo qua mai
   await expect(tasks).toHaveAttribute('aria-checked', 'false');
   expect(sql<{ mail_off: string }>(`SELECT mail_off FROM members WHERE id = ${me.id}`)[0]!.mail_off).toBe('tasks');
   expect((await call('GET', '/me/mail-prefs')).data).toEqual({ off: [] });
+});
+
+test('assigning a task puts exactly one copy of its notification in the outbox', async () => {
+  const member = await person('assigned-cl@e2e.test', 'Người Được Giao');
+  const project = await call<{ id: number }>('POST', '/projects', {
+    data: { name: 'Dự án mail CL', description: '', kind: 'event', startsOn: null, endsOn: null, members: [{ memberId: member.id, role: 'member' }] },
+  });
+  expect(project.ok, project.error).toBe(true);
+  const task = await call('POST', `/projects/${project.data.id}/tasks`, {
+    data: { title: 'Giao việc gửi mail', description: '', priority: 'normal', links: [], dueDate: null, assigneeIds: [member.id] },
+  });
+  expect(task.ok, task.error).toBe(true);
+  const queued = () => sql<{ id: number }>(`SELECT o.id FROM mail_outbox o
+    JOIN notifications n ON n.id = o.ref_id AND o.kind = 'notification'
+    WHERE n.member_id = ${member.id} AND n.kind = 'TASK_ASSIGNED' AND o.member_id = ${member.id}`);
+  await until('có đúng một thư giao việc', async () => queued().length === 1);
+  expect(queued()).toHaveLength(1);
 });

@@ -117,3 +117,28 @@ test('Thư hệ thống: an account and a name are chosen and saved', async ({ p
   ]);
   sql("DELETE FROM system_config WHERE key IN ('MAIL_SYSTEM_ACCOUNT', 'MAIL_SYSTEM_FROM_NAME')");
 });
+
+test('a queue sends through account three when the first two have no daily budget left', async () => {
+  const setup = (account: number) => call('PATCH', '/settings/mail', {
+    settings: {
+      account, provider: 'smtp', fromAddress: `budget-${account}@e2e.test`, fromName: 'HBAC',
+      smtpHost: 'smtp.gmail.com', smtpPort: 465, smtpUser: `budget-${account}@e2e.test`, dailyBudget: 200,
+    },
+  });
+  for (const account of [2, 3]) expect((await setup(account)).ok).toBe(true);
+  const accounts = (await call<{ accounts: Array<{ account: number; budget: number }> }>('GET', '/mail/budget')).data.accounts;
+  const first = accounts.find((account) => account.account === 1)!;
+  const recent = '2999-01-01 00:00:00';
+  try {
+    sql(`INSERT INTO mail_account_hours (hour, account, n) VALUES ('${recent}', 1, ${first.budget}), ('${recent}', 2, 200)`);
+    const id = await makeCampaign('Hạn mức chuyển tài khoản', 'Email\ntai-khoan-ba@e2e.test');
+    const sent = await call('POST', `/mail/campaigns/${id}/send`, {});
+    expect(sent.ok, sent.error).toBe(true);
+    await until('đã gửi từ tài khoản ba', async () =>
+      sql(`SELECT 1 FROM mail_recipients WHERE campaign_id = ${id} AND status = 'sent' AND account = 3`).length === 1);
+    expect(sql<{ account: number }>(`SELECT account FROM mail_recipients WHERE campaign_id = ${id}`)).toEqual([{ account: 3 }]);
+  } finally {
+    sql(`DELETE FROM mail_account_hours WHERE hour = '${recent}'`);
+    await call('DELETE', '/settings/mail/accounts/3');
+  }
+});
