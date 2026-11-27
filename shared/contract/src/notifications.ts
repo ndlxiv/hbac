@@ -56,6 +56,7 @@ export type NotificationKind =
   | 'TEAM_MOVED'
   /** Plan CN 2: an article scheduled by the member went up. */
   | 'POST_PUBLISHED'
+  | 'DOC_UPDATED'
   /** Plan CN 2: a mail campaign finished, or paused (failures, quota, budget). */
   | 'CAMPAIGN_DONE'
   | 'CAMPAIGN_PAUSED'
@@ -208,6 +209,7 @@ export const MAILABLE_KINDS: Partial<Record<NotificationKind, { group: MailGroup
   ATTENDANCE_CHANGED: { group: 'club', label: 'Được điểm danh hộ hoặc bị bỏ điểm danh' },
   BILL_DELETED: { group: 'money', label: 'Khoản bị xoá hẳn (gửi người trong khoản)' },
   TEAM_MOVED: { group: 'club', label: 'Được chuyển vào ban hoặc bỏ khỏi ban' },
+  DOC_UPDATED: { group: 'club', label: 'Tài liệu mới hoặc được cập nhật' },
   POST_PUBLISHED: { group: 'club', label: 'Bài hẹn giờ đã đăng (gửi người viết)' },
   CAMPAIGN_DONE: { group: 'club', label: 'Đợt gửi mail đã xong (gửi người tạo)' },
   CAMPAIGN_PAUSED: { group: 'club', label: 'Đợt gửi mail tạm dừng (gửi người tạo)' },

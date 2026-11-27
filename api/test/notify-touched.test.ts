@@ -19,6 +19,7 @@ vi.mock('../src/mail/send', async (orig) => ({
 import { createEvent, deleteEvent, setAttendance, updateEvent } from '../src/domain/club-events';
 import { deleteBill } from '../src/domain/bill-delete';
 import { setMembersTeam } from '../src/domain/teams';
+import { createDoc, updateDoc } from '../src/domain/docs';
 import { publishDuePosts } from '../src/domain/posts';
 import { setMemberActive, updateMemberInfo } from '../src/domain/members';
 import type { Env } from '../src/env';
@@ -150,6 +151,25 @@ describe('a scheduled article that went up tells its author', () => {
     // A second run finds nothing due and tells nobody again.
     expect(await publishDuePosts(env)).toBe(0);
     expect(kinds(2)).toEqual(['POST_PUBLISHED']);
+  });
+});
+
+describe('documents notify only eligible readers', () => {
+  it('tells current readers about a pinned document and an explicit update', async () => {
+    const { env, inbox, kinds, sql } = setup();
+    sql("INSERT INTO roles (id, name) VALUES (70, 'Được đọc'); INSERT INTO member_roles (member_id, role_id) VALUES (2, 70), (4, 70)");
+    const actor = { ...admin, status: 'active' as const, active: true, roles: [] };
+    const draft = {
+      title: 'Hướng dẫn riêng', category: 'guide', body: 'Nội dung', readerRoleIds: [70], editorRoleIds: [],
+    };
+    const doc = await createDoc(env, actor, { ...draft, pinned: true });
+    expect(inbox(2)[0]).toMatchObject({ kind: 'DOC_UPDATED', link: `/docs/${doc.slug}` });
+    expect([kinds(1), kinds(3), kinds(4)]).toEqual([[], [], []]);
+
+    await updateDoc(env, actor, doc.id, { ...draft, body: 'Bản sửa' });
+    expect(kinds(2)).toEqual(['DOC_UPDATED']);
+    await updateDoc(env, actor, doc.id, { ...draft, body: 'Bản sửa mới', notifyReaders: true });
+    expect(kinds(2)).toEqual(['DOC_UPDATED', 'DOC_UPDATED']);
   });
 });
 

@@ -47,6 +47,7 @@ const LOOK: Record<NotificationKind, { icon: LucideIcon; tint: string }> = {
   ATTENDANCE_CHANGED: { icon: UserCheck, tint: 'bg-navy-100 text-navy-600 dark:bg-navy-700 dark:text-navy-200' },
   BILL_DELETED: { icon: Trash2, tint: 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' },
   TEAM_MOVED: { icon: Users, tint: 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300' },
+  DOC_UPDATED: { icon: Newspaper, tint: 'bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300' },
   POST_PUBLISHED: { icon: Newspaper, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
   CAMPAIGN_DONE: { icon: MailCheck, tint: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300' },
   CAMPAIGN_PAUSED: { icon: MailWarning, tint: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300' },

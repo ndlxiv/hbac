@@ -80,6 +80,7 @@ function Form({ doc }: { doc: Doc | null }) {
   const [summary, setSummary] = useState(doc?.summary ?? '');
   const [body, setBody] = useState(doc?.body ?? '');
   const [links, setLinks] = useState<DocLink[]>(doc?.links ?? []);
+  const [notifyReaders, setNotifyReaders] = useState(false);
   const [pinned, setPinned] = useState(doc?.pinned ?? false);
   const [editorRoleIds, setEditorRoleIds] = useState<number[]>(doc?.editorRoleIds ?? []);
   const [readerRoleIds, setReaderRoleIds] = useState<number[]>(doc?.readerRoleIds ?? []);
@@ -111,10 +112,10 @@ function Form({ doc }: { doc: Doc | null }) {
   }, [part]);
 
   // What was there when the screen opened, to tell whether anything would be lost.
-  const [start] = useState(() => JSON.stringify({ title, category, summary, body, links, pinned, editorRoleIds, readerRoleIds, limited }));
+  const [start] = useState(() => JSON.stringify({ title, category, summary, body, links, pinned, notifyReaders, editorRoleIds, readerRoleIds, limited }));
   const dirty = useMemo(
-    () => JSON.stringify({ title, category, summary, body, links, pinned, editorRoleIds, readerRoleIds, limited }) !== start,
-    [title, category, summary, body, links, pinned, editorRoleIds, readerRoleIds, limited, start],
+    () => JSON.stringify({ title, category, summary, body, links, pinned, notifyReaders, editorRoleIds, readerRoleIds, limited }) !== start,
+    [title, category, summary, body, links, pinned, notifyReaders, editorRoleIds, readerRoleIds, limited, start],
   );
   const leave = useLeaveGuard(dirty);
 
@@ -151,7 +152,7 @@ function Form({ doc }: { doc: Doc | null }) {
     if (cleanLinks.some((l) => !l.url.startsWith('https://'))) { goPart('info'); return fe.fail(new ApiError('Liên kết phải bắt đầu bằng https://')); }
     if (limited && readerRoleIds.length === 0) { goPart('info'); return fe.fail(new ApiError('Chọn ít nhất một vai trò được đọc.')); }
     const data: DocInput = {
-      title, category, summary, body, links: cleanLinks, pinned, editorRoleIds, readerRoleIds: limited ? readerRoleIds : [],
+      title, category, summary, body, links: cleanLinks, pinned, notifyReaders, editorRoleIds, readerRoleIds: limited ? readerRoleIds : [],
     };
     try {
       const saved = await save.mutateAsync({ id: doc?.id ?? null, data });
@@ -313,6 +314,10 @@ function Form({ doc }: { doc: Doc | null }) {
           <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
             <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /> Ghim lên đầu danh sách
           </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+            <input type="checkbox" checked={pinned || notifyReaders} disabled={pinned} onChange={(e) => setNotifyReaders(e.target.checked)} /> Báo cho người có quyền đọc
+          </label>
+          {pinned && <p className="text-sm text-slate-500 dark:text-slate-400">Tài liệu được ghim tự động báo cho người đọc khi lưu.</p>}
         </section>
       ) : (
         <p className="text-sm text-slate-500 dark:text-slate-400">Ai được đọc, ai được sửa và ghim do người có quyền Quản lý tài liệu đặt.</p>

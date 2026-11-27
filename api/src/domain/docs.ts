@@ -2,6 +2,8 @@ import { noteActivity } from '../db/archive';
 import {
   DOC_CATEGORIES, docAccess, foldText, type Doc, type DocCategory, type DocInput, type DocSummary, type DocViewer, type Me, type Ok,
   type RoleSummary, vnIso } from '@hbac/contract';
+import { activeHoldersOf } from '../db/notification-delivery';
+import { deliver } from './inbox';
 import { logEvent } from '../db/log';
 import { listRoleSummaries } from '../db/roles';
 import type { Env } from '../env';
@@ -40,7 +42,7 @@ export function sanitizeDoc(raw: unknown): DocInput {
   const editorRoleIds = sanitizeRoleIds(d.editorRoleIds ?? []);
   const readerRoleIds = sanitizeRoleIds(d.readerRoleIds ?? []);
   if (editorRoleIds.length > ROLES_MAX || readerRoleIds.length > ROLES_MAX) throw badRequest(`Tối đa ${ROLES_MAX} vai trò.`);
-  return { title, category, summary, body, links: sanitizeLinks(d.links), pinned: d.pinned === true, editorRoleIds, readerRoleIds };
+  return { title, category, summary, body, links: sanitizeLinks(d.links), pinned: d.pinned === true, ...(d.notifyReaders === true ? { notifyReaders: true } : {}), editorRoleIds, readerRoleIds };
 }
 
 /** The first of base, base-2, base-3… nobody has taken. */
@@ -163,6 +165,41 @@ function roleStatements(env: Env, docId: number, input: DocInput): D1PreparedSta
   ];
 }
 
+/** Resolve readers after the save, using the same role rules as the document itself. */
+async function notifyDocReaders(env: Env, me: Me, doc: Doc, created: boolean): Promise<void> {
+  try {
+    const [members, managers] = await Promise.all([
+      env.DB.prepare(`SELECT m.id, group_concat(mr.role_id) AS role_ids FROM members m
+        LEFT JOIN member_roles mr ON mr.member_id = m.id
+        WHERE m.active = 1 AND m.status = 'active' AND m.id != ? GROUP BY m.id`)
+        .bind(Number(me.memberId)).all<{ id: number; role_ids: string | null }>(),
+      activeHoldersOf(env.DB, 'docs.manage'),
+    ]);
+    const manage = new Set(managers);
+    const recipients = members.results.filter((m) => docAccess(doc, {
+      current: true, manage: manage.has(m.id), roleIds: ids(m.role_ids),
+    }).read).map((m) => m.id);
+    await deliver(env, recipients, {
+      kind: 'DOC_UPDATED',
+      title: created ? `Tài liệu mới: ${doc.title}` : `Tài liệu đã cập nhật: ${doc.title}`,
+      body: `${me.fullName} đã lưu tài liệu. Mở để đọc nội dung.`,
+      link: `/docs/${doc.slug}`,
+    });
+  } catch (error) {
+    console.warn('document notification failed:', error);
+  }
+}
+
+async function savedDoc(env: Env, me: Me, viewer: DocViewer, id: number, input: DocInput, created: boolean): Promise<Doc> {
+  const doc = toDoc((await loadDoc(env, 'id', id))!, viewer);
+  if (doc.pinned || (viewer.manage && input.notifyReaders)) {
+    const notice = notifyDocReaders(env, me, doc, created);
+    if (env.defer) env.defer(notice);
+    else await notice;
+  }
+  return doc;
+}
+
 export async function createDoc(env: Env, me: Me, data: unknown): Promise<Doc> {
   const viewer = mustBeCurrent(me);
   const input = sanitizeDoc(data);
@@ -188,7 +225,7 @@ export async function createDoc(env: Env, me: Me, data: unknown): Promise<Doc> {
   }
   await env.DB.batch(roleStatements(env, docId, input));
   await logEvent(env.DB, 'INFO', 'CREATE_DOC', `#${docId} ${input.title}`, me.fullName);
-  return toDoc((await loadDoc(env, 'id', docId))!, viewer);
+  return savedDoc(env, me, viewer, docId, input, true);
 }
 
 export async function updateDoc(env: Env, me: Me, docId: unknown, data: unknown): Promise<Doc> {
@@ -218,7 +255,7 @@ export async function updateDoc(env: Env, me: Me, docId: unknown, data: unknown)
     ...roleStatements(env, row.id, input),
   ]);
   await logEvent(env.DB, 'INFO', 'UPDATE_DOC', `#${row.id} ${input.title}`, me.fullName);
-  return toDoc((await loadDoc(env, 'id', row.id))!, viewer);
+  return savedDoc(env, me, viewer, row.id, input, false);
 }
 
 export async function deleteDoc(env: Env, me: Me, docId: unknown): Promise<Ok> {
