@@ -23,6 +23,8 @@ export const ERROR_MESSAGES = {
   ACCOUNT_INACTIVE: 'Tài khoản đã ngừng hoạt động, vui lòng liên hệ quản trị viên.',
   MAIL_SEND_FAILED: 'Không gửi được email. Vui lòng thử lại hoặc báo quản trị viên.',
   DUPLICATE_BILL: 'Bạn vừa tạo một khoản giống hệt (cùng số tiền và nội dung) trong 5 phút qua.',
+  /** A link (?bill=, ?task=, ?project=) that names nothing this member may open: gone, or never theirs (Plan CK). */
+  LINK_NOT_FOUND: 'Không tìm thấy. Có thể đã bị xoá hoặc bạn không có quyền xem.',
   BOT_CHECK_FAILED: 'Xác minh chống bot không thành công. Tải lại trang rồi thử lại.',
 } as const;
 

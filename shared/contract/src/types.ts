@@ -3,9 +3,7 @@ import type { Team } from './teams.js';
 /**
  * Domain types shared by frontend, backend router codegen and the mailer.
  *
- * These mirror the Google Sheet columns declared in `backend/src/00_config.js`
- * (CONFIG.COLS). When a column moves, this file and CONFIG must move together —
- * that pairing is the whole reason the types live outside both apps.
+ * These describe the API responses shared by the frontend and Worker.
  */
 
 import type { MemberStatus } from './generations.js';
@@ -22,12 +20,12 @@ export type SplitType = 1 | 2; // 1 = equal, 2 = custom
 export type LogLevel = 'INFO' | 'WARN' | 'ERROR';
 
 /**
- * A member as the API exposes it. PASSWORD_HASH (Data column 8) is deliberately
- * absent — `getAllMembers` never reads that column, and adding it here would be
- * the first step toward leaking it.
+ * A member as the API exposes it. Password hashes are deliberately absent.
  */
 export interface Member {
   memberId: string;
+  /** Stable UUIDv4 for profile links; memberId is the internal database key. */
+  publicId: string;
   fullName: string;
   email: string;
   bankCode: string;
@@ -308,9 +306,8 @@ export interface BillMailRound {
 }
 
 /**
- * A bill awaiting admin approval, as getPendingBills / getMyCreatedBills return
- * it. Note `billId` is a STRING here (it comes straight off the sheet cell),
- * while DebtItem.billId is a number — kept faithful rather than normalised.
+ * A bill awaiting approval. `billId` remains a string in this read model;
+ * other bill read models use a number for the same internal database key.
  */
 export interface PendingBill {
   billId: string;
@@ -790,6 +787,7 @@ export interface PostListResult {
 /** The admin view: includes drafts and the fields needed to edit. */
 export interface AdminPost extends PublicPostDetail {
   id: number;
+  publicId: string;
   status: PostStatus;
   /** A draft due to go public on the hour (Vietnam time, ISO +07:00), Plan Z. */
   scheduledAt?: string;

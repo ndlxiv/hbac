@@ -140,18 +140,45 @@ function mailFlags(actor: Me, bill: BillRow, approver: boolean): Pick<BillDetail
   return { canRemind: !remind.forbidden, canResend: !resend.forbidden, ...(remind.wait ? { remindBlocked: remind.wait } : {}) };
 }
 
+/**
+ * Who may read a khoản: anyone on it (its people, its payer, its creator), an approver, a holder of bills.viewAll
+ * (Plan BV: Thu/Chi, Toàn CLB, read only), and whoever pays the fund back for a reimbursement (fund.pay, Plan AR).
+ */
+function mayReadBill(actor: Me, bill: { paid_by_member_id: number | string; created_by: number | string; kind: string }, memberIds: Array<number | string>): boolean {
+  const me = String(actor.memberId);
+  return (
+    memberIds.some((id) => String(id) === me) ||
+    String(bill.paid_by_member_id) === me ||
+    String(bill.created_by) === me ||
+    can(actor, 'bills.approve') ||
+    can(actor, 'bills.viewAll') ||
+    (bill.kind === 'reimburse' && can(actor, 'fund.pay'))
+  );
+}
+
+/**
+ * The same check as the khoản's dialog, for a link to it (Plan CK): two small reads, not the whole detail the dialog
+ * reads right after. True when the khoản exists and the actor may read it.
+ */
+export async function canReadBill(env: Env, actor: Me, billId: number): Promise<boolean> {
+  const [bill, people] = await env.DB.batch([
+    env.DB.prepare('SELECT paid_by_member_id, created_by, kind FROM bills WHERE id = ?').bind(billId),
+    env.DB.prepare('SELECT member_id FROM splits WHERE bill_id = ?').bind(billId),
+  ]);
+  const row = (bill?.results?.[0] ?? null) as { paid_by_member_id: number; created_by: number; kind: string } | null;
+  if (!row) return false;
+  return mayReadBill(actor, row, ((people?.results ?? []) as Array<{ member_id: number }>).map((p) => p.member_id));
+}
+
 export async function getBillDetail(env: Env, actor: Me, billId: number): Promise<BillDetail> {
   const { bill, splits } = await loadBill(env, billId);
 
   // Anyone on the bill may look at it; only the creator or an admin gets
   // action flags set.
-  const isParticipant = splits.some((s) => String(s.member_id) === String(actor.memberId));
   const isPayer = String(bill.paid_by_member_id) === String(actor.memberId);
   const isCreator = String(bill.created_by) === String(actor.memberId);
   const approver = can(actor, 'bills.approve');
-  // bills.viewAll opens any khoản to read, with no action in it (Plan BV: Thu/Chi, Toàn CLB).
-  // Whoever pays the fund back (fund.pay, Plan AR) opens the reimbursements they pay.
-  if (!isParticipant && !isPayer && !isCreator && !approver && !can(actor, 'bills.viewAll') && !(bill.kind === 'reimburse' && can(actor, 'fund.pay'))) throw forbidden(`khoản #${billId}`);
+  if (!mayReadBill(actor, bill, splits.map((s) => s.member_id))) throw forbidden(`khoản #${billId}`);
 
   const mayEdit = isCreator || approver;
   const perms = permissions(bill, splits);

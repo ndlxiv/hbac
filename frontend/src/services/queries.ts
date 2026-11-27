@@ -3,7 +3,9 @@ import type {
   ActivityPeriod, AnnouncementInput, AppData, BillDraftData, AppNotification, Me, NotificationPage, PendingCounts, TaskHistoryPage, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MyApprovalsQuery, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   UpdateBillInput, UploadAttachmentInput, UploadImageInput, BillDetail, BillMailKind, BillMailRound,
 } from '@hbac/contract';
-import { friendlyError } from '@hbac/contract';
+import { linkRetry } from '../lib/public-link';
+import { sessionLostCode } from '../lib/session-lost';
+import { errorCodeOf, friendlyError } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { getApi } from '../api';
@@ -121,6 +123,29 @@ export function useMyDebts() {
     queryFn: () => api().getMyDebts(),
     enabled: Boolean(token),
   });
+}
+
+/**
+ * Resolve a UUID link (or an old numeric one) to the internal key used by existing task and bill actions.
+ * `enabled` false: the screen already found it in what it holds (Plan CK), so nothing is asked.
+ * `gone`: the server says the link names nothing this member may open, which the screen tells them.
+ * `failed`: anything else went wrong (a network blip, a 5xx), after one more try; the screen says so and offers
+ * to try again (`refetch`). A lost session is neither: `session-lost` signs the member out.
+ */
+export function usePublicLink(table: 'projects' | 'tasks' | 'bills', ref: string | null, enabled = true) {
+  const { token, member } = useAuth();
+  const query = useQuery({
+    queryKey: ['public-link', member?.memberId, table, ref],
+    queryFn: () => api().resolvePublicLink(table, ref!),
+    enabled: Boolean(token && ref && enabled),
+    staleTime: Infinity,
+    // "No such link" is an answer, asked again it says the same; anything else gets the app's one more try.
+    retry: (failures, e) => linkRetry(failures, e),
+  });
+  const asked = Boolean(ref && enabled) && query.isError;
+  const gone = asked && errorCodeOf(query.error) === 'LINK_NOT_FOUND';
+  const failed = asked && !gone && !sessionLostCode(query.error);
+  return { ...query, gone, failed };
 }
 
 export function useMyCreatedBills() {
@@ -883,9 +908,9 @@ function useInvalidatePosts() {
 }
 
 /** One article with its body, for the editor (Plan X5). */
-export function usePostForEdit(postId: number | null) {
+export function usePostForEdit(postId: string | null) {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.postEdit(postId ?? 0), queryFn: () => api().getPostForEdit(postId!), enabled: postId !== null && can('posts.manage') });
+  return useQuery({ queryKey: qk.postEdit(postId ?? ''), queryFn: () => api().getPostForEdit(postId!), enabled: postId !== null && can('posts.manage') });
 }
 
 /** Publish a draft on the hour, or cancel that (at = null), Plan Z. */
@@ -963,7 +988,7 @@ export function useEvents() {
  * Puts a change pushed on the live channel into the cached report (Plan AE 4.2).
  * `apply` returns null when the change cannot be placed; false tells the page to read the report again.
  */
-export function useEventPush(id: number) {
+export function useEventPush(id: string | number) {
   const qc = useQueryClient();
   return (apply: (detail: EventDetail) => EventDetail | null): boolean => {
     const current = qc.getQueryData<EventDetail>(qk.event(id));
@@ -977,8 +1002,8 @@ export function useEventPush(id: number) {
  * The report. Polled every 5 s while its page is open, or every 30 s while the
  * page hears check-ins on the live channel (Plan AE 4.2); false: not polled.
  */
-export function useEvent(id: number, pollMs: number | false = 5000) {
-  return useQuery({ queryKey: qk.event(id), queryFn: () => api().getEvent(id), refetchInterval: pollMs ? every(pollMs) : false });
+export function useEvent(id: string | number, pollMs: number | false = 5000) {
+  return useQuery({ queryKey: qk.event(id), queryFn: () => api().getEvent(id), enabled: Boolean(id), refetchInterval: pollMs ? every(pollMs) : false });
 }
 
 export function useSaveEvent() {
@@ -986,7 +1011,7 @@ export function useSaveEvent() {
   return useMutation({
     mutationFn: ({ id, data }: { id: number | null; data: EventInput }) =>
       id === null ? api().createEvent(data) : api().updateEvent(id, data),
-    onSuccess: (e) => Promise.all([qc.invalidateQueries({ queryKey: qk.events }), qc.invalidateQueries({ queryKey: qk.event(e.id) })]),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.events }),
   });
 }
 
@@ -999,14 +1024,14 @@ export function useSetAttendance(eventId: number) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ memberId, present }: { memberId: string; present: boolean }) => api().setAttendance(eventId, memberId, present),
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.event(eventId) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.events }),
   });
 }
 
 export function useCheckIn() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ eventId, code }: { eventId: number; code: string }) => api().checkIn(eventId, code),
+    mutationFn: ({ eventId, code }: { eventId: string | number; code: string }) => api().checkIn(eventId, code),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.myAttendance }),
   });
 }

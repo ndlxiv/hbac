@@ -276,7 +276,7 @@ export function PostsAdmin() {
                     {selection.active ? (
                       <span className="mt-1 block min-h-6 max-w-full text-left text-sm font-bold text-slate-800 line-clamp-2 sm:truncate dark:text-slate-100">{p.title}</span>
                     ) : (
-                      <button type="button" onClick={() => navigate(`/posts/${p.id}/edit`)} className="mt-1 block min-h-6 max-w-full text-left text-sm font-bold text-slate-800 line-clamp-2 hover:text-brand-700 sm:truncate dark:text-slate-100 dark:hover:text-brand-300">
+                      <button type="button" onClick={() => navigate(`/posts/${p.publicId}/edit`)} className="mt-1 block min-h-6 max-w-full text-left text-sm font-bold text-slate-800 line-clamp-2 hover:text-brand-700 sm:truncate dark:text-slate-100 dark:hover:text-brand-300">
                         {p.title}
                       </button>
                     )}
@@ -288,13 +288,13 @@ export function PostsAdmin() {
                   {!selection.active && (
                   <div className="flex shrink-0 items-center gap-1.5">
                     {/* A phone keeps the title's room: publishing and editing are in the ⋯ menu there. */}
-                    <button type="button" onClick={() => navigate(`/posts/${p.id}/edit`)} title="Sửa" aria-label="Sửa" className={`${ui.iconButton} hidden sm:grid`}>
+                    <button type="button" onClick={() => navigate(`/posts/${p.publicId}/edit`)} title="Sửa" aria-label="Sửa" className={`${ui.iconButton} hidden sm:grid`}>
                       <Pencil size={16} />
                     </button>
                     <MoreMenu
                       label={`Thao tác với bài "${p.title}"`}
                       items={[
-                        ...(wide ? [] : [{ label: 'Sửa', icon: Pencil, onClick: () => navigate(`/posts/${p.id}/edit`) }]),
+                        ...(wide ? [] : [{ label: 'Sửa', icon: Pencil, onClick: () => navigate(`/posts/${p.publicId}/edit`) }]),
                         { label: published ? 'Gỡ xuống nháp' : 'Đăng bài', icon: published ? EyeOff : Eye, disabled: busy, onClick: () => void togglePublish(p) },
                         ...(published ? [{ label: 'Xem bài', icon: ExternalLink, onClick: () => window.open(`/news/${p.slug}`, '_blank', 'noopener') }] : []),
                         ...POST_CATEGORIES.filter((c) => c !== p.category).map((c) => ({

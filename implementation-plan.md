@@ -2,6 +2,7 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
+- **Plan CK:** Hoàn thiện PR #44 (link UUID): link tới khoản hay việc đã xoá vẫn báo rõ, mở việc từ bảng không phải chờ server (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026; chi tiết ở mục "Plan CK" ngay dưới)
 - **Plan CJ:** Bỏ Cài đặt → Nội dung trang và quyền site.manage; nội dung trang công khai viết cố định trong mã, bảng site_content xoá (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CJ" ngay dưới)
 - **Plan CI:** Gửi mail nhanh hơn: màn hình đang mở thì gửi liên tục, cron 1 phút thay vì 5 (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CI" ngay dưới)
 - **Plan CH:** Hạn mức mail còn lại đúng số thật (mặc định 500 như Gmail, chỉ đếm mail gửi từ web) và hiện tổng hai tài khoản; xoá đợt gửi chưa đến ai (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CH" ngay dưới)
@@ -93,6 +94,52 @@
 - **Plan A:** Đường dẫn tiếng Anh (ĐÃ HOÀN THÀNH, đã deploy)
 
 ---
+
+# Plan CK: Hoàn thiện PR #44 (link UUID): link hỏng vẫn báo rõ, mở việc không thêm request (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026 "cần cover đủ case", nhánh feat/public-ids)
+
+## Hiện trạng
+
+PR #44 đổi `?bill=`, `?task=`, `?project=` sang UUID. Mỗi trang giờ hỏi `resolvePublicLink` (GET `/links/:table/:ref`) để đổi UUID ra id nội bộ, rồi mới mở hộp thoại. CI đỏ vì e2e `bill-delete.spec.ts:51`.
+
+**Lỗi 1: link không tra ra được thì không hiện gì.**
+
+- **Trước PR:** `?bill=12` đặt `openId = 12` ngay. `BillDetailModal` tự đọc khoản, gặp 404 thì hiện "Khoản này không còn hoặc bạn không xem được." (`data-testid="bill-gone"`). `TaskDialog` cũng vậy: "Không tìm thấy việc. Có thể việc đã bị xoá."
+- **Sau PR:** `openId` chỉ có khi `resolvePublicLink` thành công. Khoản đã xoá (hoặc không được xem) thì server trả 404, nên không hộp thoại nào mở. Người bấm link trong mail hay thông báo cũ chỉ thấy danh sách, không có câu báo nào.
+- **Bị ảnh hưởng:** `BillsPage.tsx`, `Approvals.tsx`, `TasksPage.tsx` (`?task=`). `?project=` không tra ra thì rơi về "Việc của tôi", vẫn như trước PR. Portal vốn đã bỏ qua khoản không phải của mình, nên giữ nguyên.
+- Server trả cùng một 404 cho khoản đã xoá và khoản không được xem. Đúng như vậy: không lộ việc khoản đó có tồn tại.
+
+**Lỗi 2: mở việc từ bảng phải chờ thêm một request.**
+
+- **Trước PR:** bấm thẻ thì `?task=12`, và `TaskDialog` hiện ngay thẻ đang có (Plan AK).
+- **Sau PR:** `open()` ghi UUID vào địa chỉ, rồi `openId = taskLink.data?.id`, nên hộp thoại chỉ mở sau một lượt gọi tới server. Trong khi đó mọi `TaskCard` và `Project` đều đã có sẵn `publicId`. Chuyển dự án trong ProjectPicker cũng phải chờ như vậy.
+
+## Làm gì (mỗi mục một commit)
+
+1. **Link khoản hỏng mở hộp thoại "không còn".**
+   - `usePublicLink` trả thêm `gone`: true khi server trả `NOT_FOUND`. Lỗi mạng hay phiên hết hạn thì không tính là gone, để `session-lost` xử lý như mọi nơi khác.
+   - `BillDetailModal` nhận `billId: number | null`. Khi `null` thì hiện thẳng trạng thái `bill-gone`, tiêu đề chỉ ghi "Khoản" (không có số).
+   - `BillsPage` và `Approvals` render hộp thoại khi `openId !== null || billLink.gone`. Đóng hộp thoại vẫn xoá `?bill=`.
+2. **Tra link ngay trên máy trước, chỉ hỏi server khi không có.**
+   - Thêm hàm thuần `findByRef(ref, items)` trong `frontend/src/lib/public-link.ts`. Hàm khớp `publicId` (không phân biệt hoa thường) hoặc id số của link cũ. Có unit test.
+   - `usePublicLink` nhận thêm `enabled`.
+   - `TasksPage`:
+     - `?task=` tìm trong các thẻ trên bảng và các việc nhớ trong `task-store`. Thấy thì mở ngay, không gọi server.
+     - `?project=` tìm trong `projects`.
+     - Link số cũ khớp được trên máy cũng được thay bằng UUID trong địa chỉ mà không cần gọi server.
+   - Không thấy trên máy (link từ mail, bảng chưa tải) thì vẫn gọi `resolvePublicLink`, chạy song song với việc tải bảng.
+3. **Link việc hỏng báo rõ.** `TaskDialog` nhận `id: number | null`. Khi `null` thì hiện câu "Không tìm thấy việc. Có thể việc đã bị xoá." và nút Đóng có sẵn. `TasksPage` mở hộp thoại khi `taskLink.gone`.
+
+**Không làm trong plan này:** khi mở link khoản từ mail, server đọc khoản hai lần (`resolvePublicLink` gọi `getBillDetail` để kiểm quyền, rồi hộp thoại đọc lại). Việc này chỉ xảy ra với link mở từ ngoài, bấm từ danh sách thì không. Kết quả vẫn đúng, nên để một plan riêng nếu đo thấy chậm.
+
+## Test
+
+- e2e `bill-delete.spec.ts` (đang đỏ) qua lại, với link số cũ và link UUID.
+- e2e mới:
+  - Link tới việc đã xoá hiện "Không tìm thấy việc".
+  - Bấm một thẻ trên bảng mở hộp thoại mà không có request `/api/links/`.
+- Unit: `findByRef` (UUID, UUID viết hoa, số cũ, không khớp, ref rỗng).
+- `npm run typecheck`, `npm run test`, `npm run lint`, `npm run build && npm run e2e`, rồi push để CI trên PR #44 xanh.
+- Sau đó apply migration 0052 lên staging trước khi merge vào `staging`.
 
 # Plan CI: Gửi mail nhanh hơn (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026, nhánh feat/mail-speed)
 

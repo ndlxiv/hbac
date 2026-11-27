@@ -94,16 +94,17 @@ export async function getPublishedPost(env: Env, slug: string): Promise<PublicPo
 // --- Admin -----------------------------------------------------------------
 
 const ADMIN_SELECT = `
-  p.id, p.slug, p.title, p.excerpt, p.body, p.cover_url, p.category, p.status,
+  p.id, p.public_id, p.slug, p.title, p.excerpt, p.body, p.cover_url, p.category, p.status,
   p.published_at, p.scheduled_at, m.full_name AS author_name`;
 
 /** The editor also sees when a draft is due to go public (Plan Z). */
 interface AdminRow extends PostRow {
+  public_id: string;
   scheduled_at: string | null;
 }
 
 function toAdmin(r: AdminRow): AdminPost {
-  return { ...toPublic(r), id: r.id, body: r.body, status: r.status, ...(r.scheduled_at ? { scheduledAt: vnIso(r.scheduled_at) } : {}) };
+  return { ...toPublic(r), id: r.id, publicId: r.public_id, body: r.body, status: r.status, ...(r.scheduled_at ? { scheduledAt: vnIso(r.scheduled_at) } : {}) };
 }
 
 export async function listAllPosts(env: Env): Promise<AdminPost[]> {
@@ -221,13 +222,15 @@ export async function createPost(env: Env, actor: Member, data: PostInput) {
   }
 
   await logEvent(env.DB, 'INFO', 'CREATE_POST', `${v.slug}: ${v.title}`, actor.fullName);
-  return { id: Number(result.meta.last_row_id), slug: v.slug };
+  const id = Number(result.meta.last_row_id);
+  const row = await env.DB.prepare('SELECT public_id FROM posts WHERE id = ?').bind(id).first<{ public_id: string }>();
+  return { id, publicId: row!.public_id, slug: v.slug };
 }
 
 export async function updatePost(env: Env, actor: Member, postId: number, data: PostInput) {
   const v = validate(data);
   // What the article showed before: pictures it no longer uses are let go once nothing needs them (Plan AM).
-  const before = await env.DB.prepare('SELECT body, cover_url FROM posts WHERE id = ?').bind(postId).first<{ body: string; cover_url: string | null }>();
+  const before = await env.DB.prepare('SELECT body, cover_url, public_id FROM posts WHERE id = ?').bind(postId).first<{ body: string; cover_url: string | null; public_id: string }>();
   try {
     const res = await env.DB.prepare(
       `UPDATE posts SET slug = ?, title = ?, excerpt = ?, body = ?, cover_url = ?, category = ?,
@@ -244,7 +247,7 @@ export async function updatePost(env: Env, actor: Member, postId: number, data: 
   const now = new Set(imageKeysIn(v.body, v.coverUrl));
   releaseImages(env, imageKeysIn(before?.body, before?.cover_url).filter((k) => !now.has(k)));
   // The address as stored (Plan AM): the editor's "Đã đăng" dialog links straight to it.
-  return { id: postId, slug: v.slug };
+  return { id: postId, publicId: before!.public_id, slug: v.slug };
 }
 
 export async function setPostStatus(env: Env, actor: Member, postId: number, published: boolean) {

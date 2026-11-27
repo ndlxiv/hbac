@@ -1,5 +1,4 @@
 import { formatMoney } from '@hbac/contract';
-/** Vietnamese đồng, e.g. 1250000 -> "1.250.000đ". */
 /** Money as everywhere else writes it (Plan BE): "100.000 đ". */
 export const formatCurrency = (n: number): string => formatMoney(n);
 

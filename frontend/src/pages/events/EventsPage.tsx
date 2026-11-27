@@ -67,7 +67,7 @@ export function EventsPage() {
           return (
             <div key={e.id} className="pb-3">
             <Link
-              to={`/events/${e.id}`}
+              to={`/events/${e.publicId}`}
               data-testid="event-row"
               className="flex items-center gap-4 rounded-2xl border border-slate-100 bg-white p-4 transition-colors hover:border-brand-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 sm:px-5 dark:focus-visible:ring-brand-400 dark:border-navy-700 dark:bg-navy-800 dark:hover:border-brand-500/40"
             >
@@ -109,7 +109,7 @@ export function EventsPage() {
       {/* The rows are cards of their own, so the bar stands under them without a line of its own. */}
       {!isPending && <PageBar paged={paged} noun="sự kiện" className="!mt-1 !border-t-0 !px-0" />}
 
-      {creating && <EventEditor event={null} onClose={() => setCreating(false)} onSaved={(e) => navigate(`/events/${e.id}`)} />}
+      {creating && <EventEditor event={null} onClose={() => setCreating(false)} onSaved={(e) => navigate(`/events/${e.publicId}`)} />}
     </div>
   );
 }

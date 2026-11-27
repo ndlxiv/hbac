@@ -46,8 +46,10 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
   const own = useTeamActivity(period, scope === 'team');
   const overview = useActivityOverview(period, scope === 'club' ? team : 'all');
   const { data, isPending } = scope === 'club' ? club : own;
-  const teamList = useAppData().data?.teams;
+  const appData = useAppData().data;
+  const teamList = appData?.teams;
   const teamName = useMemo(() => new Map((teamList ?? []).map((t) => [t.id, t.name])), [teamList]);
+  const profileIds = useMemo(() => new Map((appData?.members ?? []).map((m) => [m.memberId, m.publicId])), [appData?.members]);
   const avatarOf = useAvatarOf();
   const genLabels = useGenChipsOf();
   // The figures count the Ban chosen; the search only narrows the table under them.
@@ -156,7 +158,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
             {paged.rows.map((r) => (
               <li key={r.memberId} className="pb-2">
                 <div className="rounded-xl border border-slate-100 p-3 dark:border-navy-700">
-                <Link to={`/members/${r.memberId}?tab=activity`} className="-m-1 flex min-h-11 items-center gap-2 rounded-xl p-1 hover:bg-slate-50 dark:hover:bg-navy-700/40">
+                <Link to={`/members/${profileIds.get(r.memberId) ?? r.memberId}?tab=activity`} className="-m-1 flex min-h-11 items-center gap-2 rounded-xl p-1 hover:bg-slate-50 dark:hover:bg-navy-700/40">
                   <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-8 w-8 text-xs" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-slate-800 dark:text-slate-100">{r.fullName}</span>
@@ -208,7 +210,7 @@ export function ClubActivity({ scope = 'club', period, team }: { scope?: 'club' 
                   <td className="px-4 py-2.5">
                     <span className="flex items-center gap-2.5">
                       <Avatar name={r.fullName} url={avatarOf(r.memberId)} className="h-7 w-7 text-xs" />
-                      <Link to={`/members/${r.memberId}?tab=activity`} className="font-semibold text-slate-800 hover:text-brand-700 dark:text-slate-100">
+                      <Link to={`/members/${profileIds.get(r.memberId) ?? r.memberId}?tab=activity`} className="font-semibold text-slate-800 hover:text-brand-700 dark:text-slate-100">
                         {r.fullName}
                       </Link>
                     </span>

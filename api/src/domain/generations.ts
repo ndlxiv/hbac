@@ -2,6 +2,7 @@ import type { Generation, HandoverContext, HandoverPlan, HandoverPreview, Handov
 import { vnIso, formatMoney } from '@hbac/contract';
 import { currentGeneration, listGenerations, standingOf, standings } from '../db/generations';
 import { logEvent } from '../db/log';
+import { resolveRecordId } from '../db/public-ids';
 import { currentGenForMembersStatement, currentGenForStatement } from '../db/member-gens';
 import { releaseMemberStatements } from '../db/tasks';
 import { leaveTeamStatements } from '../db/teams';
@@ -283,14 +284,20 @@ async function notifyHandover(
     });
   }
 
-  const newIds = new Map(
-    (
-      await env.DB.prepare(`SELECT id, email FROM members WHERE gen_id = ?`).bind(generation.id).all<{ id: number; email: string }>()
-    ).results.map((r) => [r.email.toLowerCase(), r.id]),
-  );
+  // Only who a notice may go to: the new gen's members (newcomers are found by email) and those whose roles changed.
+  // Reading every member of every past gen grew with the club's history (Plan CK).
+  const changed = clean.roleChanges.flatMap((c) => (c.memberId !== null ? [Number(c.memberId)] : []));
+  const members = (
+    await env.DB.prepare('SELECT id, public_id, email, gen_id FROM members WHERE gen_id = ? OR id IN (SELECT value FROM json_each(?))')
+      .bind(generation.id, JSON.stringify(changed))
+      .all<{ id: number; public_id: string; email: string; gen_id: number | null }>()
+  ).results;
+  const publicIds = new Map(members.map((r) => [r.id, r.public_id]));
+  const newIds = new Map(members.filter((r) => r.gen_id === generation.id).map((r) => [r.email.toLowerCase(), r.id]));
   for (const c of clean.roleChanges) {
     const id = c.memberId !== null ? Number(c.memberId) : newIds.get(c.email ?? '');
     if (!id || (c.memberId !== null && clean.leaving.some((l) => l.memberId === c.memberId))) continue;
+    const publicId = publicIds.get(id);
     const granted = c.after.filter((r) => !c.before.includes(r)).map((r) => roleName.get(r)).filter(Boolean);
     const revoked = c.before.filter((r) => !c.after.includes(r)).map((r) => roleName.get(r)).filter(Boolean);
     if (granted.length) {
@@ -298,7 +305,7 @@ async function notifyHandover(
         kind: 'ROLE_GRANTED',
         title: `Bạn nhận vai trò ${granted.join(', ')}`,
         body: `Từ ${generation.name}. Xem vai trò của bạn trong hồ sơ.`,
-        link: `/members/${id}`,
+        link: `/members/${publicId ?? id}`,
       });
     }
     if (revoked.length) {
@@ -306,7 +313,7 @@ async function notifyHandover(
         kind: 'ROLE_REVOKED',
         title: `Bạn thôi giữ vai trò ${revoked.join(', ')}`,
         body: `Từ ${generation.name}.`,
-        link: `/members/${id}`,
+        link: `/members/${publicId ?? id}`,
       });
     }
   }
@@ -376,14 +383,15 @@ export async function setMemberStatus(env: Env, me: Me, memberId: string, status
 
 /** Anyone signed in reads a profile; the email is for that person and those who manage members. The leaving itself happens off the system. */
 export async function getMemberProfile(env: Env, me: Me, memberId: string): Promise<MemberProfile> {
-  const id = Number(memberId);
+  const id = await resolveRecordId(env.DB, 'members', memberId);
+  if (id === null) throw notFound('Không tìm thấy thành viên.');
   const row = await env.DB
     .prepare(
-      `SELECT m.id, m.full_name, m.email, m.status, m.left_at, m.left_reason, g.name AS gen_name
+      `SELECT m.id, m.public_id, m.full_name, m.email, m.status, m.left_at, m.left_reason, g.name AS gen_name
        FROM members m LEFT JOIN generations g ON g.id = m.gen_id WHERE m.id = ?`,
     )
     .bind(id)
-    .first<{ id: number; full_name: string; email: string; status: 'active' | 'alumni'; left_at: string | null; left_reason: string; gen_name: string | null }>();
+    .first<{ id: number; public_id: string; full_name: string; email: string; status: 'active' | 'alumni'; left_at: string | null; left_reason: string; gen_name: string | null }>();
   if (!row) throw notFound('Không tìm thấy thành viên.');
 
   const [roles, history] = await Promise.all([
@@ -404,6 +412,7 @@ export async function getMemberProfile(env: Env, me: Me, memberId: string): Prom
   const privateToo = me.memberId === String(row.id) || seesEmails(me);
   return {
     memberId: String(row.id),
+    publicId: row.public_id,
     fullName: row.full_name,
     email: privateToo ? row.email : '',
     status: row.status,

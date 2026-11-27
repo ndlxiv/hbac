@@ -14,7 +14,7 @@ import { useCheckIn } from '../../services/queries';
  * path and query). One button, one result.
  */
 export function CheckInPage() {
-  const eventId = Number(useParams().eventId);
+  const eventId = useParams().eventId ?? '';
   const code = useSearchParams()[0].get('c') ?? '';
   const checkIn = useCheckIn();
   const handleAuthError = useAuthGuard();

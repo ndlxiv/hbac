@@ -59,11 +59,11 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
     try {
       // Every campaign starts from a template (Plan AZ): one of the club's, remembered so changes can
       // be saved back to it, or the club's own frame. A Markdown template is written out in HTML on save.
-      const { id } = await create.mutateAsync(p.templateId !== null
+      const { publicId } = await create.mutateAsync(p.templateId !== null
         ? { name: name.trim() || p.name, subject: p.subject, body: p.body, style: p.style, format: p.format, templateId: p.templateId, ...(p.sender ? { sender: p.sender } : {}) }
         : { name: name.trim() || 'Đợt gửi mới', subject: '', body: p.body, format: 'html' });
       // This dialog was the Mẫu step: on to Người nhận (Plan CE C).
-      navigate(`/mail/${id}?step=2`);
+      navigate(`/mail/${publicId}?step=2`);
     } catch (e) {
       if (!handleAuthError(e)) toast.error(friendlyError(e));
     }
@@ -115,7 +115,7 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
     setBusy(kind);
     try {
       const r = await action.mutateAsync({ id: c.id, action: kind });
-      if (kind === 'duplicate') navigate(`/mail/${(r as { id: number }).id}`);
+      if (kind === 'duplicate') navigate(`/mail/${(r as { publicId: string }).publicId}`);
       else if (kind === 'retry') toast.success(retriedMessage(r as CampaignSummary, c.failed));
       else toast.success(kind === 'delete' ? `Đã xoá đợt gửi "${c.name}"` : kind === 'pause' ? 'Đã tạm dừng' : 'Đang gửi tiếp');
     } catch (e) {
@@ -126,7 +126,7 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
   };
   const pct = (n: number) => (c.total ? `${(n / c.total) * 100}%` : '0%');
   const done = c.total ? Math.round((c.sent / c.total) * 100) : 0;
-  const open = () => navigate(`/mail/${c.id}`);
+  const open = () => navigate(`/mail/${c.publicId}`);
   // The name with its state and where it stands, the progress with its count, the one action that
   // fits the state in words, the rest in a ⋯ menu. A phone puts the action on its own line, in words.
   const main =
@@ -174,7 +174,7 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
           {select.open ? <SelectBox compact checked={select.checked} onChange={select.onToggle} label={`Chọn đợt gửi: ${c.name}`} /> : <span className="w-10 shrink-0" aria-hidden />}
           <div className={lead.replace('pl-4 sm:pl-5', 'pl-0')}>{body}</div>
         </div>
-      ) : <Link to={`/mail/${c.id}`} className={lead}>{body}</Link>}
+      ) : <Link to={`/mail/${c.publicId}`} className={lead}>{body}</Link>}
       {!select && (
       <span className="flex w-full shrink-0 items-center justify-end gap-1 pb-3 pl-4 sm:pl-5 md:w-44 md:pb-0 md:pl-0">
         <button type="button" onClick={main.run} disabled={busy !== null} aria-label={`${main.label}: ${c.name}`} className={`${ui.button.secondarySm} whitespace-nowrap`}>

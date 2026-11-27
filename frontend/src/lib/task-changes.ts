@@ -16,6 +16,7 @@ import { TASK_STATUSES, type Task, type TaskActivity, type TaskBoard, type TaskC
 export function cardOf(t: Task | TaskCard): TaskCard {
   return {
     id: t.id,
+    publicId: t.publicId,
     projectId: t.projectId,
     title: t.title,
     status: t.status,

@@ -1,4 +1,5 @@
 import { vnTime, type ActivityMonth, type ActivityOverview, type ActivityPeriod, type AttendanceStats, type Audience, type ClubActivityRow, type Me, type MemberActivity, type TaskStats, vnMs } from '@hbac/contract';
+import { resolveRecordId } from '../db/public-ids';
 import { resolveAudience } from '../db/notification-delivery';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
@@ -144,8 +145,9 @@ const TASKS_SQL = `
 const seesOthers = (me: Me) => can(me, 'members.manage') || can(me, 'reports.view');
 
 export async function getMemberActivity(env: Env, me: Me, memberIdRaw: string, periodRaw: unknown, nowMs = Date.now()): Promise<MemberActivity> {
-  const memberId = Number(memberIdRaw);
-  if (!Number.isInteger(memberId) || memberId <= 0) throw badRequest('Thành viên không hợp lệ.');
+  // A profile's address carries the member's UUID since PR #44; an old one carries the number. Both are read.
+  const memberId = await resolveRecordId(env.DB, 'members', memberIdRaw);
+  if (memberId === null) throw badRequest('Thành viên không hợp lệ.');
   const member = await env.DB
     .prepare('SELECT full_name, (SELECT team_id FROM team_members WHERE member_id = members.id AND left_at IS NULL) AS team_id FROM members WHERE id = ?')
     .bind(memberId)

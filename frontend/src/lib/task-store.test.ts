@@ -1,11 +1,11 @@
 import type { Task, TaskBoard } from '@hbac/contract';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HeldDetail } from './task-changes';
-import { DETAILS_KEPT, findDetail, forgetTasks, keepBoard, packBoard, readKeptBoard, rememberDetail, unpackBoard } from './task-store';
+import { DETAILS_KEPT, KEPT_VERSION, findDetail, forgetTasks, keepBoard, packBoard, readKeptBoard, rememberDetail, unpackBoard } from './task-store';
 
 const person = (memberId: string, fullName: string) => ({ memberId, fullName });
 const task = (id: number): Task => ({
-  id, projectId: 1, title: `Việc ${id}`, status: 'todo', priority: 'normal', dueDate: null,
+  id, publicId: `00000000-0000-4000-8000-${String(id).padStart(12, '0')}`, projectId: 1, title: `Việc ${id}`, status: 'todo', priority: 'normal', dueDate: null,
   assignees: [person('2', 'Lê Minh Cường')], createdBy: person('1', 'Nguyễn Văn An'),
   updatedAt: '2026-09-29T10:00:00+07:00', doneAt: null, commentCount: 0, linkCount: 0,
   description: 'Mô tả', links: [], createdAt: '2026-09-29T09:00:00+07:00',
@@ -27,8 +27,10 @@ describe('the kept board', () => {
 
   it('treats an old version, a broken entry or a wrong shape as nothing kept', () => {
     expect(unpackBoard(JSON.stringify({ v: 0, at: 1, rev: 1, cards: [], projects: [] }))).toBeNull();
+    // Kept before UUIDs (Plan CK): its cards carry no publicId, so it is dropped and the board read whole.
+    expect(unpackBoard(JSON.stringify({ v: 1, at: 1, rev: 1, cards: [], projects: [] }))).toBeNull();
     expect(unpackBoard('{broken')).toBeNull();
-    expect(unpackBoard(JSON.stringify({ v: 1, at: 1, rev: 1, cards: 'x', projects: [] }))).toBeNull();
+    expect(unpackBoard(JSON.stringify({ v: KEPT_VERSION, at: 1, rev: 1, cards: 'x', projects: [] }))).toBeNull();
     expect(unpackBoard(null)).toBeNull();
   });
 });
@@ -60,6 +62,8 @@ describe('the kept tasks', () => {
   it('drops the flags that only mean something on screen', () => {
     const raw = rememberDetail(null, detail(1, { applied: 12 }), 1);
     expect(findDetail(raw, 1)?.data).toEqual({ task: task(1), activity: [], rev: 10 });
+    // A list kept before UUIDs (Plan CK) is not read back.
+    expect(findDetail(raw!.replace(`"v":${KEPT_VERSION}`, '"v":1'), 1)).toBeNull();
   });
 });
 

@@ -2,6 +2,7 @@
 
 export interface MemberRow {
   id: number;
+  public_id: string;
   full_name: string;
   email: string;
   bank_code: string;
@@ -29,6 +30,7 @@ export interface MemberRow {
 
 export interface BillRow {
   id: number;
+  public_id: string;
   description: string;
   total_amount: number;
   paid_by_member_id: number;

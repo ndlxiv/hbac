@@ -17,6 +17,7 @@ const vnd = formatMoney;
 
 interface BillFacts {
   id: number;
+  public_id: string;
   kind: 'split' | 'reimburse';
   description: string;
   total_amount: number;
@@ -29,7 +30,7 @@ interface BillFacts {
 
 async function facts(env: Env, billId: number): Promise<BillFacts | null> {
   return env.DB.prepare(
-    `SELECT b.id, b.kind, b.description, b.total_amount, b.paid_by_member_id, b.created_by, b.status,
+    `SELECT b.id, b.public_id, b.kind, b.description, b.total_amount, b.paid_by_member_id, b.created_by, b.status,
             p.full_name AS payer_name, c.full_name AS creator_name
      FROM bills b JOIN members p ON p.id = b.paid_by_member_id JOIN members c ON c.id = b.created_by
      WHERE b.id = ?`,
@@ -78,7 +79,7 @@ export function billOpened(env: Env, billId: number): Promise<void> {
         kind: 'BILL_NEW' as const,
         title: `Khoản cần trả: ${bill.description}`,
         body: `Bạn cần trả ${vnd(p.amount)} cho ${bill.payer_name}. Mở để xem mã QR chuyển khoản.`,
-        link: `/portal?bill=${bill.id}`,
+        link: `/portal?bill=${bill.public_id}`,
       })),
     );
   });
@@ -143,7 +144,7 @@ export function billChanged(env: Env, billId: number, actorId: string, wasLive: 
       kind: 'BILL_CHANGED',
       title: `Khoản đã được sửa: ${bill.description}`,
       body: `Khoản #${bill.id} vừa được cập nhật. Kiểm tra lại số tiền của bạn.`,
-      link: `/portal?bill=${bill.id}`,
+      link: `/portal?bill=${bill.public_id}`,
     });
   });
 }
@@ -196,7 +197,7 @@ export function paymentReviewed(env: Env, billId: number, memberId: string, appr
           body: reason
             ? `${bill.payer_name} chưa thấy khoản chuyển của bạn. Lý do: ${reason}`
             : `${bill.payer_name} chưa thấy khoản chuyển của bạn. Kiểm tra lại giao dịch hoặc liên hệ họ.`,
-          link: `/portal?bill=${bill.id}`,
+          link: `/portal?bill=${bill.public_id}`,
         });
   });
 }
@@ -210,7 +211,7 @@ export function paymentRevoked(env: Env, billId: number, memberId: string, reaso
       kind: 'PAYMENT_UNSETTLED',
       title: `Người ứng thu hồi xác nhận: ${bill.description}`,
       body: `${bill.payer_name} thu hồi xác nhận đã nhận tiền của bạn. Lý do: ${reason}`,
-      link: `/portal?bill=${bill.id}`,
+      link: `/portal?bill=${bill.public_id}`,
     });
   });
 }
@@ -230,7 +231,7 @@ export function paymentSettled(env: Env, billId: number, memberId: string, settl
           kind: 'PAYMENT_UNSETTLED',
           title: `Khoản đã trả bị huỷ ghi nhận: ${bill.description}`,
           body: `${bill.payer_name} bỏ ghi nhận khoản này; nó lại hiện là chưa trả.`,
-          link: `/portal?bill=${bill.id}`,
+          link: `/portal?bill=${bill.public_id}`,
         });
   });
 }
@@ -248,7 +249,7 @@ export function billSelfApproved(env: Env, billId: number, actorId: string, acto
       kind: 'BILL_SELF_APPROVED',
       title: `Khoản có lợi cho người duyệt: ${bill.description}`,
       body: `${actorName} ${how === 'created' ? 'tạo và mở ngay' : 'tự duyệt'} khoản ${vnd(bill.total_amount)} do ${bill.payer_name} ứng. Mở để xem lại.`,
-      link: `/approvals?bill=${bill.id}`,
+      link: `/approvals?bill=${bill.public_id}`,
     });
   });
 }
@@ -262,7 +263,7 @@ export function settledOnBehalf(env: Env, billId: number, memberId: string, acto
       kind: 'SETTLED_ON_BEHALF',
       title: `Đã ghi nhận thay người ứng: ${bill.description}`,
       body: `${actorName} ghi nhận phần chia đã trả thay ${bill.payer_name} (tài khoản đang khoá). Lý do: ${reason}`,
-      link: `/portal?bill=${bill.id}`,
+      link: `/portal?bill=${bill.public_id}`,
     });
   });
 }
@@ -279,7 +280,7 @@ export function billMailFailed(env: Env, billId: number, count: number): Promise
       kind: 'BILL_MAIL_FAILED',
       title: `Mail chưa đến ${count} người: ${bill.description}`,
       body: `Hệ thống đã thử gửi 3 lần nhưng chưa được. Mở khoản #${bill.id} để xem lý do và gửi lại.`,
-      link: `/approvals?bill=${bill.id}`,
+      link: `/approvals?bill=${bill.public_id}`,
     });
   });
 }
@@ -297,13 +298,13 @@ export function mailReplied(env: Env, r: { threadId: number; campaignName: strin
 }
 
 /** A campaign set to go out could not (Plan CA): its creator is told, it does not just sit there. */
-export function campaignNotStarted(env: Env, c: { id: number; name: string; createdBy: number }, why: string): Promise<void> {
+export function campaignNotStarted(env: Env, c: { id: number; publicId: string; name: string; createdBy: number }, why: string): Promise<void> {
   return safely(env, `campaignNotStarted #${c.id}`, async () => {
     await deliver(env, [c.createdBy], {
       kind: 'CAMPAIGN_NOT_STARTED',
       title: `Đợt gửi chưa chạy được: ${c.name}`,
       body: `Đến giờ hẹn nhưng chưa gửi được: ${why} Sửa xong, mở đợt gửi và bấm Gửi tiếp.`,
-      link: `/mail/${c.id}`,
+      link: `/mail/${c.publicId}`,
     });
   });
 }
@@ -323,7 +324,7 @@ export function debtReminded(
         kind: 'DEBT_REMINDER' as const,
         title: `Nhắc thanh toán: ${bill.description}`,
         body: d.daysOverdue > 0 ? `Bạn cần thanh toán ${vnd(d.amount)} cho ${bill.payer_name}, quá hạn ${d.daysOverdue} ngày.` : `Bạn cần thanh toán ${vnd(d.amount)} cho ${bill.payer_name}, nhờ bạn chuyển khoản sớm.`,
-        link: `/portal?bill=${bill.id}`,
+        link: `/portal?bill=${bill.public_id}`,
       })),
     );
   });

@@ -7,6 +7,7 @@ export type CampaignStatus = 'draft' | 'sending' | 'paused' | 'done';
 
 export interface CampaignSummary {
   id: number;
+  publicId: string;
   name: string;
   subject: string;
   status: CampaignStatus;

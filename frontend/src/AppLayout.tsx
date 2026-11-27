@@ -51,7 +51,7 @@ export function AppLayout() {
   /** Screens with their own bottom action bar (Tạo bill): no mobile menu under it, no padding for one. */
   // Screens with their own action bar at the bottom: Tạo bill, a mail campaign (Plan AW), and writing a document
   // (Plan CE D: the phone's bar took the room of the words).
-  const actionScreen = location.pathname === paths.create || /^\/mail\/\d+$/.test(location.pathname) || /^\/docs\/(new|[^/]+\/edit)$/.test(location.pathname);
+  const actionScreen = location.pathname === paths.create || /^\/mail\/[^/]+$/.test(location.pathname) || /^\/docs\/(new|[^/]+\/edit)$/.test(location.pathname);
   // The task board takes every pixel of a wide screen (Plan AQ 1b); other pages keep a readable width.
   const fullWidth = location.pathname === paths.tasks;
 
@@ -500,7 +500,7 @@ const NAV_GROUP: Record<NavItem['key'], 'daily' | 'content' | 'admin'> = {
 
 /** Screens outside the menu, named all the same (a member's profile had "HBAC" as its title). */
 const EXTRA_TITLES: Array<[RegExp, string]> = [
-  [/^\/members\/\d+/, 'Hồ sơ thành viên'],
+  [/^\/members\/[^/]+/, 'Hồ sơ thành viên'],
   [/^\/generations\/new/, 'Chuyển gen'],
   [/^\/checkin/, 'Điểm danh'],
   [/^\/create-bill/, 'Tạo khoản'],

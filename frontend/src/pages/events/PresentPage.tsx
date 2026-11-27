@@ -114,10 +114,12 @@ function Qr({ text }: { text: string }) {
  * page, closing the tab) ends the code at once.
  */
 export function PresentPage() {
-  const id = Number(useParams().eventId);
+  const ref = useParams().eventId ?? '';
   const navigate = useNavigate();
-  // The title only; the refresh below already brings the live numbers.
-  const { data: detail } = useEvent(id, false);
+  // The title, and the event's number the code is made with; the refresh below already brings the live numbers.
+  const eventRead = useEvent(ref, false);
+  const detail = eventRead.data;
+  const id = detail?.event.id ?? 0;
   const present = usePresentEvent(id);
   const [state, setState] = useState<PresentState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -125,9 +127,26 @@ export function PresentPage() {
   const presentRef = useRef(present);
   presentRef.current = present;
 
+  useEffect(() => {
+    if (detail?.event.publicId && ref !== detail.event.publicId) navigate(`/events/${detail.event.publicId}/present`, { replace: true });
+  }, [detail?.event.publicId, navigate, ref]);
+
   const [live, setLive] = useState(false);
 
+  // The screen heals by itself (Plan CK): until the event is read, a failed read says why and is tried again every
+  // POLL_MS, as a failed refresh of the code is. Before UUIDs the loop started from the address and did this itself;
+  // now it waits for the event's number, so a projector opened during a network blip would otherwise pulse forever.
+  const loadFailed = !detail && eventRead.isError;
+  const refetchEvent = eventRead.refetch;
   useEffect(() => {
+    if (!loadFailed) return;
+    const t = window.setTimeout(() => void refetchEvent(), POLL_MS);
+    return () => window.clearTimeout(t);
+  }, [loadFailed, refetchEvent, eventRead.errorUpdatedAt]);
+  const shownError = error ?? (loadFailed ? friendlyError(eventRead.error) : null);
+
+  useEffect(() => {
+    if (!id) return;
     let stopped = false;
     let timer = 0;
     // The live channel (Plan T): check-ins are pushed here the moment they happen.
@@ -257,7 +276,7 @@ export function PresentPage() {
     };
   }, [id]);
 
-  const url = state?.code ? `${window.location.origin}/checkin/${id}?c=${state.code}` : null;
+  const url = state?.code && detail?.event.publicId ? `${window.location.origin}/checkin/${detail.event.publicId}?c=${state.code}` : null;
   const event = detail?.event;
   const checkedIn = state?.checkedInCount ?? 0;
   const expected = state?.expectedCount;
@@ -279,7 +298,7 @@ export function PresentPage() {
             {fullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}
           </button>
           <button
-            onClick={() => navigate(`/events/${id}`)}
+            onClick={() => navigate(`/events/${detail?.event.publicId ?? ref}`)}
             className="flex min-h-10 items-center gap-1.5 rounded-xl bg-white/[0.08] px-4 text-sm font-bold hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
           >
             <X size={16} aria-hidden /> Đóng trình chiếu
@@ -315,7 +334,7 @@ export function PresentPage() {
             </div>
           </div>
 
-          {error && <p className="rounded-xl bg-rose-500/20 px-4 py-3 text-sm font-semibold text-rose-100">{error}</p>}
+          {shownError && <p className="rounded-xl bg-rose-500/20 px-4 py-3 text-sm font-semibold text-rose-100" data-testid="present-error">{shownError}</p>}
         </div>
 
         <div className="min-h-0 lg:h-full lg:py-2">

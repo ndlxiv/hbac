@@ -114,6 +114,7 @@ interface ClaimedRow {
 
 interface MailFacts {
   id: number;
+  public_id: string;
   email: string | null;
   full_name: string;
   active: number;
@@ -183,7 +184,7 @@ export async function drainBillMails(env: Env, opts: { billId?: number; limit: n
   out.bills = [...new Set(rows.map((r) => r.bill_id))];
 
   const { results: factRows } = await env.DB.prepare(
-    `SELECT q.id, m.email, m.full_name, m.active, s.amount, s.transfer_content, s.paid_status,
+    `SELECT q.id, b.public_id, m.email, m.full_name, m.active, s.amount, s.transfer_content, s.paid_status,
             b.status AS bill_status, b.description, ${OWED_FROM} AS bill_date,
             p.full_name AS payer_name, p.bank_code AS payer_bank_code, p.bank_number AS payer_bank_number, p.bank_owner AS payer_bank_owner
      FROM bill_mails q
@@ -217,6 +218,7 @@ export async function drainBillMails(env: Env, opts: { billId?: number; limit: n
       const vars = {
         memberName: f.full_name,
         billId: row.bill_id,
+        publicId: f.public_id,
         description: f.description,
         amount: Number(f.amount),
         payerName: f.payer_name,

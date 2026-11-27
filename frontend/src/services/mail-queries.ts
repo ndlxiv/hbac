@@ -1,4 +1,5 @@
 import type { CampaignInput, CampaignSummary, MailFormInput, MailStyle, MailTemplate, MailTemplateInput, RecipientsQuery } from '@hbac/contract';
+import { roundDone, roundStalled, STALLED_WAIT_MS } from '../lib/campaign-pump';
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
@@ -29,12 +30,12 @@ export function useMailBudget() {
  * paused one is looked at every minute, since a quota pause lasts an hour, and
  * so is one waiting for its hour.
  */
-export function useCampaign(id: number, fast = false) {
+export function useCampaign(id: string | number, fast = false) {
   const { can } = useAuth();
   return useQuery({
     queryKey: qk.campaign(id),
     queryFn: () => api().getCampaign(id),
-    enabled: can('mail.campaigns') && id > 0,
+    enabled: can('mail.campaigns') && Boolean(id),
     refetchInterval: (q) => {
       const status = q.state.data?.status;
       if (status === 'sending') return spreadFor(fast ? 3_000 : 15_000, q.state.dataUpdatedAt);
@@ -289,15 +290,18 @@ export function useCampaignPump(id: number | null, active: boolean): void {
   useEffect(() => {
     if (!active || id === null) return;
     let stopped = false;
+    let lastDone: number | null = null;
     void (async () => {
       while (!stopped) {
         try {
-          const before = qc.getQueryData<{ sent?: number; failed?: number }>(qk.campaign(id));
           const r = await api().sendCampaignRound(id);
-          await Promise.all([qc.invalidateQueries({ queryKey: qk.campaigns }), qc.invalidateQueries({ queryKey: qk.campaign(id) })]);
+          // Every campaign key starts with qk.campaigns, so this reads again the page's copy whatever ref keys it.
+          await qc.invalidateQueries({ queryKey: qk.campaigns });
           if (r.status !== 'sending' || r.pending === 0) return;
           // Nothing moved (another round or the job holds the rest): a short wait, never a loop of empty calls.
-          if (before && r.sent + r.failed <= (before.sent ?? 0) + (before.failed ?? 0)) await new Promise((done) => setTimeout(done, 3_000));
+          const stalled = roundStalled(lastDone, r);
+          lastDone = roundDone(r);
+          if (stalled) await new Promise((done) => setTimeout(done, STALLED_WAIT_MS));
         } catch {
           await new Promise((done) => setTimeout(done, 5_000));
         }

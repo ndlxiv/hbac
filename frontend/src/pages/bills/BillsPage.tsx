@@ -1,6 +1,6 @@
 import type { MyCreatedBill } from '@hbac/contract';
 import { Bell, HandCoins, MailWarning, MessageSquareWarning, PencilLine, Plus, Search, Users } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { PageBar } from '../../components/ui/PageBar';
@@ -18,6 +18,7 @@ import { allIn, someIn } from '../../lib/selection';
 import { dayVN, formatCurrency } from '../../lib/format';
 import { paths } from '../../routes/paths';
 import { useAllPendingPayments, useBillDraft, useMyCreatedBills, useMyDebts } from '../../services/queries';
+import { useBillLink } from './use-bill-link';
 import { OwedCard } from './OwedCard';
 import { groupByBill, matchShares } from '../approvals/approval-groups';
 import { pickDraft, readDraft, readDraftAt, sessionStore } from './bill-draft';
@@ -50,21 +51,8 @@ export function BillsPage() {
   // Shown to the holder of bills.viewAll only, by permission and never by a role's name.
   const viewAll = can('bills.viewAll');
   const scope: 'mine' | 'club' = viewAll && params.get('scope') === 'club' ? 'club' : 'mine';
-  const [openId, setOpenId] = useState<number | null>(() => Number(params.get('bill')) || null);
-
-  // A link from a notification carries ?bill=12: open that khoản (again if the address changes).
-  useEffect(() => {
-    const id = Number(params.get('bill'));
-    if (id) setOpenId(id);
-  }, [params]);
-  const closeBill = () => {
-    setOpenId(null);
-    if (params.has('bill')) {
-      const next = new URLSearchParams(params);
-      next.delete('bill');
-      setParams(next, { replace: true });
-    }
-  };
+  // A link from a notification carries ?bill=<uuid>: open that khoản, or say why it cannot be (Plan CK).
+  const { openId, setOpenId, gone: billGone, failure: billFailure, close: closeBill } = useBillLink();
 
   const setFilter = (key: 'stage' | 'q' | 'scope', value: string) => {
     const next = new URLSearchParams(params);
@@ -227,7 +215,7 @@ export function BillsPage() {
         </div>
       )}
 
-      {openId !== null && <BillDetailModal billId={openId} onClose={closeBill} />}
+      {(openId !== null || billGone || billFailure) && <BillDetailModal billId={openId} failure={billFailure} onClose={closeBill} />}
     </div>
   );
 }

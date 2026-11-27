@@ -366,7 +366,7 @@ function ProfileSection() {
       <Row label="Gen">
         {genLabels.ofIds(member.genIds ?? []).length ? <GenChips chips={genLabels.ofIds(member.genIds ?? [])} /> : <p className={value}>Chưa có</p>}
       </Row>
-      <Link to={`/members/${member.memberId}`} className="mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline dark:text-brand-300">
+      <Link to={`/members/${member.publicId}`} className="mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-800 hover:underline dark:text-brand-300">
         Xem trang hồ sơ của bạn <ChevronRight size={16} aria-hidden />
       </Link>
     </>
