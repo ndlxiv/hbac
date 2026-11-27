@@ -37,7 +37,7 @@ test('leaving with changes not saved asks first; saving does not', async ({ page
   await page.getByRole('button', { name: 'Tạo tài liệu' }).click();
   await expect(page.getByTestId('doc-page')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Sửa' }).click();
+  await page.getByRole('link', { name: 'Sửa', exact: true }).click();
   await expect(page.getByTestId('doc-editor-bar')).toContainText('Chưa thay đổi gì');
   await expect(page.getByTestId('doc-editor-bar').getByRole('button', { name: 'Lưu' })).toBeDisabled();
   await page.locator('#doc-body').fill('## Một\n\nNội dung đã sửa.');
@@ -61,7 +61,7 @@ test('deleting is in the ⋯ menu, never beside saving', async ({ page }) => {
   await page.locator('#doc-title').fill('Tài liệu sẽ xoá');
   await page.getByTestId('doc-next').click();
   await page.getByRole('button', { name: 'Tạo tài liệu' }).click();
-  await page.getByRole('link', { name: 'Sửa' }).click();
+  await page.getByRole('link', { name: 'Sửa', exact: true }).click();
   await expect(page.getByTestId('doc-editor-bar').getByRole('button', { name: /Xoá/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Thao tác với tài liệu' }).click();
   await page.getByRole('menuitem', { name: 'Xoá tài liệu' }).click();
@@ -123,7 +123,7 @@ test('an existing document opens on its words, its information one tab away', as
   await page.locator('#doc-title').fill('Tài liệu hai phần');
   await page.getByTestId('doc-next').click();
   await page.getByRole('button', { name: 'Tạo tài liệu' }).click();
-  await page.getByRole('link', { name: 'Sửa' }).click();
+  await page.getByRole('link', { name: 'Sửa', exact: true }).click();
   await expect(page.locator('#doc-body')).toBeVisible();
   await page.getByRole('tab', { name: 'Thông tin và quyền' }).click();
   await page.locator('#doc-summary').fill('Tóm tắt mới');

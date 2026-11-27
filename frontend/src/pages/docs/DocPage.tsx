@@ -125,7 +125,7 @@ export function DocPage() {
           if (!items.length) return null;
           return (
             <details key={category} open={category === doc.category || Boolean(search)}>
-              <summary className="cursor-pointer text-sm font-semibold">{label}</summary>
+              <summary className="flex min-h-8 cursor-pointer items-center text-sm font-semibold">{label}</summary>
               {items.map((item) => (
                 <Link onClick={() => setDrawerOpen(false)} key={item.slug} to={`/docs/${item.slug}`} aria-current={item.slug === doc.slug ? 'page' : undefined} className="block rounded px-2 py-1.5 text-sm aria-[current=page]:bg-brand-50 aria-[current=page]:text-brand-700 dark:aria-[current=page]:bg-navy-700 dark:aria-[current=page]:text-brand-300">
                   {item.title}

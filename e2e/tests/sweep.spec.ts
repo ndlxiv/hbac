@@ -107,7 +107,8 @@ for (const [label, width, height] of [['phone', 390, 844], ['computer', 1280, 80
       problems.push(...(await audit(page, 'Tạo đợt gửi')));
 
       await page.goto('/mail?tab=forms');
-      await page.getByRole('button', { name: 'Thêm form' }).click();
+      // The page's own button; the dialog's submit has the same name once it is open.
+      await page.getByRole('button', { name: 'Thêm form' }).first().click();
       await expect(page.getByRole('dialog', { name: 'Thêm form' })).toBeVisible();
       await page.waitForTimeout(1200);
       problems.push(...(await audit(page, 'Thêm form')));
