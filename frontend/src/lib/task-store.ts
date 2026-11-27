@@ -94,6 +94,9 @@ function write(key: string, value: string | null): void {
 export const readKeptBoard = (memberId: string) => unpackBoard(read(BOARD + memberId));
 export const keepBoard = (memberId: string, board: TaskBoard | undefined) => write(BOARD + memberId, packBoard(board));
 export const readKeptDetail = (memberId: string, taskId: number) => findDetail(read(DETAILS + memberId), taskId);
+/** The ids of the tasks kept in full, for finding a link's task without asking the server (Plan CK). */
+export const readKeptTaskRefs = (memberId: string): Array<{ id: number; publicId?: string }> =>
+  unpackDetailList(read(DETAILS + memberId)).map((i) => ({ id: i.detail.task.id, publicId: i.detail.task.publicId }));
 export const keepDetail = (memberId: string, detail: HeldDetail) =>
   write(DETAILS + memberId, rememberDetail(read(DETAILS + memberId), detail));
 
