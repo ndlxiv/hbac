@@ -1,9 +1,11 @@
-import { friendlyError, PROJECT_KIND_LABEL, PROJECT_ROLE_LABEL, type Project, type ProjectKind, type ProjectRole, type TeamLead } from '@hbac/contract';
+import { ApiError, friendlyError, PROJECT_KIND_LABEL, PROJECT_ROLE_LABEL, type Project, type ProjectKind, type ProjectRole, type TeamLead } from '@hbac/contract';
 import { Archive, Loader2, Search, Trash2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useAuth } from '../../contexts/auth';
 import { useConfirm } from '../../contexts/confirm';
 import { useToast } from '../../contexts/toast';
+import { useFieldErrors } from '../../hooks/use-field-errors';
+import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useAppData, useArchiveProject, useAvatarOf, useDeleteProject, useSaveProject } from '../../services/queries';
 import { fold } from '../members/directory-filter';
@@ -11,7 +13,7 @@ import { Avatar } from '../../components/ui/Avatar';
 import { TeamLeadPicker } from '../../components/TeamLeadPicker';
 import { projectMeta } from './task-board';
 import * as ui from '../../components/ui/styles';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
 
 const FIELD = ui.field;
 const LABEL = ui.label;
@@ -62,7 +64,6 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
   onClose: () => void;
   onSaved?: (p: Project) => void;
 }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const { member } = useAuth();
   const { data: appData, dataUpdatedAt } = useAppData();
   // A reload shows the tab's copy of the app data while it is read again (Plan AU 1):
@@ -85,6 +86,8 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
     () => new Map(project ? project.members.map((m) => [m.memberId, m.role]) : member ? [[member.memberId, 'manager' as const]] : []),
   );
   const [q, setQ] = useState('');
+  // The server names the input a refusal is about (Plan CN 3).
+  const fe = useFieldErrors({ prefix: 'project', ids: { name: 'project-name', description: 'project-desc', startsOn: 'project-start', endsOn: 'project-end' } });
 
 
   // Current club members, plus anyone already in the project.
@@ -132,9 +135,10 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
   const setRole = (id: string, role: ProjectRole) => setRoles((r) => new Map(r).set(id, role));
 
   const submit = async () => {
-    if (!name.trim()) return toast.error('Nhập tên dự án');
-    if (![...roles.values()].includes('manager')) return toast.error('Dự án cần ít nhất một người quản lý');
-    if (kind === 'event' && startsOn && endsOn && endsOn < startsOn) return toast.error('Ngày kết thúc phải sau ngày bắt đầu');
+    fe.clear();
+    if (!name.trim()) return fe.fail(new ApiError('Nhập tên dự án.', 'name'));
+    if (![...roles.values()].includes('manager')) return fe.fail(new ApiError('Dự án cần ít nhất một người quản lý.'));
+    if (kind === 'event' && startsOn && endsOn && endsOn < startsOn) return fe.fail(new ApiError('Ngày kết thúc phải sau ngày bắt đầu.', 'endsOn'));
     const data = {
       name,
       description,
@@ -150,7 +154,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
       onSaved?.(saved);
       onClose();
     } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
+      if (!handleAuthError(e)) fe.fail(e);
     }
   };
 
@@ -167,19 +171,17 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div
-        ref={dialogRef} role="dialog"
-        aria-modal="true"
-        aria-label={project ? project.name : 'Tạo dự án'}
-        data-testid="project-editor"
-        // Editing is two columns from lg (Plan AQ 1b); reading the members stays narrow.
-        className={`modal-in relative flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800 ${
-          canEdit || !project ? 'lg:max-w-4xl xl:max-w-5xl' : ''
-        }`}
-      >
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
+    <Modal
+      open
+      onClose={onClose}
+      size="form"
+      closedBy="closerequest"
+      testId="project-editor"
+      label={project ? project.name : 'Tạo dự án'}
+      // Editing is two columns from lg (Plan AQ 1b); reading the members stays narrow.
+      className={canEdit || !project ? 'lg:max-w-4xl xl:max-w-5xl' : ''}
+    >
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
           <p className="min-w-0 truncate font-bold text-slate-800 dark:text-slate-100">
             {!project ? 'Tạo dự án' : canEdit ? 'Sửa dự án' : project.name}
           </p>
@@ -207,7 +209,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
         </div>
 
         {!canEdit && project ? (
-          <div className="space-y-4 overflow-y-auto p-5">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
             {projectMeta(project) && <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{projectMeta(project)}</p>}
             {project.description && <p className="whitespace-pre-wrap break-words text-sm text-slate-600 dark:text-slate-300">{project.description}</p>}
             <ul className="divide-y divide-slate-100 dark:divide-navy-700/60" data-testid="project-members">
@@ -222,11 +224,13 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
           </div>
         ) : (
           <>
-            <div className="space-y-4 overflow-y-auto p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-6 lg:space-y-0">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start lg:gap-6 lg:space-y-0">
               <div className="space-y-4">
+                <FormError id={fe.formErrorId} message={fe.formError} />
                 <div>
                   <label htmlFor="project-name" className={LABEL}>Tên dự án</label>
-                  <input id="project-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Truyền thông HBAAC" className={FIELD} />
+                  <input {...fe.props('name')} value={name} onChange={(e) => { setName(e.target.value); fe.touch('name'); }} maxLength={80} placeholder="Truyền thông HBAAC" className={FIELD} />
+                  <FieldError {...fe.slot('name')} />
                 </div>
                 <div>
                   <p className={LABEL}>Loại dự án</p>
@@ -251,17 +255,20 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="project-start" className={LABEL}>Bắt đầu</label>
-                      <input id="project-start" type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} className={FIELD} />
+                      <input {...fe.props('startsOn')} type="date" value={startsOn} onChange={(e) => { setStartsOn(e.target.value); fe.touch('startsOn'); }} className={FIELD} />
+                      <FieldError {...fe.slot('startsOn')} />
                     </div>
                     <div>
                       <label htmlFor="project-end" className={LABEL}>Kết thúc</label>
-                      <input id="project-end" type="date" value={endsOn} min={startsOn || undefined} onChange={(e) => setEndsOn(e.target.value)} className={FIELD} />
+                      <input {...fe.props('endsOn')} type="date" value={endsOn} min={startsOn || undefined} onChange={(e) => { setEndsOn(e.target.value); fe.touch('endsOn'); }} className={FIELD} />
+                      <FieldError {...fe.slot('endsOn')} />
                     </div>
                   </div>
                 )}
                 <div>
                   <label htmlFor="project-desc" className={LABEL}>Mô tả</label>
-                  <textarea id="project-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} rows={2} className={`${FIELD} resize-none lg:min-h-[9rem]`} />
+                  <textarea {...fe.props('description')} value={description} onChange={(e) => { setDescription(e.target.value); fe.touch('description'); }} maxLength={500} rows={2} className={`${FIELD} resize-none lg:min-h-[9rem]`} />
+                  <FieldError {...fe.slot('description')} />
                 </div>
                 <TeamLeadPicker idPrefix="project" value={lead} onChange={setLead} />
               </div>
@@ -332,7 +339,7 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
                 </ul>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2 border-t border-slate-100 p-5 pt-4 dark:border-navy-700">
+            <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-5 pt-4 pb-safe dark:border-navy-700">
               <button onClick={onClose} className="rounded-xl bg-slate-100 min-h-11 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-700 dark:text-slate-200">
                 Huỷ
               </button>
@@ -346,7 +353,6 @@ export function ProjectEditor({ project, canEdit, canArchive = false, onClose, o
             </div>
           </>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 }

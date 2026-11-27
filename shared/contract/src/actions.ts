@@ -17,7 +17,8 @@
 
 import type { MemberDeletion, AppData, Bank, BankAdminRow, BankInput, BankUpdate, BillAction, BillActionResult, BillDetail, BillMailRound, CreateBillInput, CreateBillResult, DashboardData, LogFilter, LogsResult, MailSettings, MailSettingsInput, MailTestResult, ImportMembersResult, Member, MemberDebts, MyCreatedBill, NewMemberInput, Ok, PasswordResetRound, AdminPost, MyApprovals, MyApprovalsQuery, PasswordChanged, PendingCounts, PendingPayment, PostCategory, BillDraftData, Me, PostDraftData, PostInput, PostListResult, PublicPostDetail, ServerBillDraft, ServerPostDraft, Session, Settings, UnpaidDebtSummaryRow, UnsettledShare, UpdateBillInput, AttachmentFile, BillAttachment, BillTag, UploadAttachmentInput } from './types.js';
 import type { Permission, RoleInput, RoleSummary } from './permissions.js';
-import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, NotificationFilter, NotificationPage } from './notifications.js';
+import type { MyAction } from './my-actions.js';
+import type { Announcement, AnnouncementInput, AnnouncementReceipts, EmailRound, MailGroup, NotificationFilter, NotificationPage } from './notifications.js';
 import type { CheckInResult, ClubEvent, EventDetail, EventInput, MyAttendanceRow, MyUpcoming, PresentState } from './events.js';
 import type { MediaItem, UploadImageInput } from './media.js';
 import type { AvatarInput } from './avatar.js';
@@ -75,11 +76,16 @@ export const ACTIONS = {
   getMyDebts:           { method: 'GET',   path: '/me/debts',            args: [],                                  auth: 'session' },
   changePassword:       { method: 'POST',  path: '/me/password',         args: ['oldPassword', 'newPassword'],      auth: 'session' },
   updateMyBank:         { method: 'PATCH', path: '/me/bank',             args: ['bank'],                            auth: 'session' },
+  /** The groups of notifications the caller does not want by mail (Plan CL 3, Cài đặt → Thông báo). */
+  getMyMailPrefs:       { method: 'GET',   path: '/me/mail-prefs',       args: [],                                  auth: 'session' },
+  setMyMailPrefs:       { method: 'PATCH', path: '/me/mail-prefs',       args: ['off'],                             auth: 'session' },
   // Only ever the caller's own picture (decided 29/09/2026): no memberId argument to get wrong.
   setMyAvatar:          { method: 'POST',  path: '/me/avatar',           args: ['data'],                            auth: 'session' },
   removeMyAvatar:       { method: 'DELETE', path: '/me/avatar',          args: [],                                  auth: 'session' },
   confirmMyPayment:     { method: 'POST',  path: '/bills/:billId/confirm-payment', args: ['billId'],                auth: 'session' },
   getMyCreatedBills:    { method: 'GET',   path: '/me/bills',            args: [],                                  auth: 'session' },
+  /** Việc của bạn (Plan CN 1): everything waiting on the caller, most pressing first. */
+  getMyActions:         { method: 'GET',   path: '/me/actions',          args: [],                                  auth: 'session' },
   resolvePublicLink:    { method: 'GET',   path: '/links/:table/:ref',   args: ['table', 'ref'],                    auth: 'session' },
 
   // --- Session: approvals the caller is entitled to (bill owner, checked in-handler) ---
@@ -204,7 +210,7 @@ export const ACTIONS = {
   commentTask:          { method: 'POST',   path: '/tasks/:taskId/comments',            args: ['taskId', 'body'],           auth: 'session' },
 
   // --- Operations: reports, settings, logs ---
-  getDashboardData:     { method: 'GET',   path: '/dashboard',            args: [],                                 auth: 'reports.view' },
+  getDashboardData:     { method: 'GET',   path: '/dashboard',            args: ['filter'],                                 auth: 'reports.view' },
   // --- Reimbursements and receipts (Plan R). Receipts are private: read through
   //     getBillAttachment (JSON, signed-in, per-bill check), never a public URL. ---
   /** Events and projects a new bill can be linked to. */
@@ -247,22 +253,23 @@ export const ACTIONS = {
   setPostStatus:        { method: 'POST',   path: '/posts/:postId/status', args: ['postId', 'published'],        auth: 'posts.manage' },
   deletePost:           { method: 'DELETE', path: '/posts/:postId',    args: ['postId'],                         auth: 'posts.manage' },
   // Plan AB: mail to a list (mail.campaigns).
-  listCampaigns:        { method: 'GET',    path: '/mail/campaigns',   args: [],                                 auth: 'mail.campaigns' },
+  listCampaigns:        { method: 'GET',    path: '/mail/campaigns',   args: [],                                 auth: 'session' },
   createCampaign:       { method: 'POST',   path: '/mail/campaigns',   args: ['data'],                           auth: 'mail.campaigns' },
-  getCampaign:          { method: 'GET',    path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'mail.campaigns' },
-  getMailBudget:        { method: 'GET',    path: '/mail/budget',      args: [],                                 auth: 'mail.campaigns' },
-  listMailThreads:      { method: 'GET',    path: '/mail/threads',     args: [],                                 auth: 'mail.campaigns' },
+  getCampaign:          { method: 'GET',    path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'session' },
+  getMailBudget:        { method: 'GET',    path: '/mail/budget',      args: ['history'],                                 auth: 'mail.campaigns' },
+  listMailThreads:      { method: 'GET',    path: '/mail/threads',     args: ['archived'],                                 auth: 'mail.campaigns' },
   getMailThread:        { method: 'GET',    path: '/mail/threads/:threadId', args: ['threadId'],                 auth: 'mail.campaigns' },
   readMailThread:       { method: 'POST',   path: '/mail/threads/:threadId/read', args: ['threadId'],            auth: 'mail.campaigns' },
-  replyMailThread:      { method: 'POST',   path: '/mail/threads/:threadId/reply', args: ['threadId', 'text'],   auth: 'mail.campaigns' },
+  archiveMailThread:    { method: 'PATCH',  path: '/mail/threads/:threadId/archive', args: ['threadId', 'archived'], auth: 'mail.campaigns' },
+  replyMailThread:      { method: 'POST',   path: '/mail/threads/:threadId/reply', args: ['threadId', 'text', 'account'],   auth: 'mail.campaigns' },
   getMailThreadFile:    { method: 'GET',    path: '/mail/threads/:threadId/files/:messageId/:index', args: ['threadId', 'messageId', 'index'], auth: 'mail.campaigns' },
   saveCampaign:         { method: 'PATCH',  path: '/mail/campaigns/:campaignId', args: ['campaignId', 'data'],   auth: 'mail.campaigns' },
   deleteCampaign:       { method: 'DELETE', path: '/mail/campaigns/:campaignId', args: ['campaignId'],           auth: 'mail.campaigns' },
   setCampaignRecipients:{ method: 'POST',   path: '/mail/campaigns/:campaignId/recipients', args: ['campaignId', 'text', 'emailColumn'], auth: 'mail.campaigns' },
-  previewCampaign:      { method: 'GET',    path: '/mail/campaigns/:campaignId/preview', args: ['campaignId', 'recipientId'], auth: 'mail.campaigns' },
+  previewCampaign:      { method: 'GET',    path: '/mail/campaigns/:campaignId/preview', args: ['campaignId', 'recipientId'], auth: 'session' },
   sendCampaignTest:     { method: 'POST',   path: '/mail/campaigns/:campaignId/test', args: ['campaignId', 'recipientId'], auth: 'mail.campaigns' },
   // Plan AD: the recipient table, pausing a send, and a copy for a repeat mailing.
-  listCampaignRecipients: { method: 'GET',  path: '/mail/campaigns/:campaignId/recipients', args: ['campaignId', 'query'], auth: 'mail.campaigns' },
+  listCampaignRecipients: { method: 'GET',  path: '/mail/campaigns/:campaignId/recipients', args: ['campaignId', 'query'], auth: 'session' },
   pauseCampaign:        { method: 'POST',   path: '/mail/campaigns/:campaignId/pause', args: ['campaignId'],     auth: 'mail.campaigns' },
   duplicateCampaign:    { method: 'POST',   path: '/mail/campaigns/:campaignId/duplicate', args: ['campaignId'], auth: 'mail.campaigns' },
   sendCampaign:         { method: 'POST',   path: '/mail/campaigns/:campaignId/send', args: ['campaignId'],      auth: 'mail.campaigns' },
@@ -271,6 +278,10 @@ export const ACTIONS = {
   moveCampaignRest:     { method: 'POST',   path: '/mail/campaigns/:campaignId/rest', args: ['campaignId'],      auth: 'mail.campaigns' },
   scheduleCampaign:     { method: 'POST',   path: '/mail/campaigns/:campaignId/schedule', args: ['campaignId', 'at'], auth: 'mail.campaigns' },
   unscheduleCampaign:   { method: 'POST',   path: '/mail/campaigns/:campaignId/unschedule', args: ['campaignId'], auth: 'mail.campaigns' },
+  /** Plan CL 5: ask for approval, take the request back, and an approver's decision (refusal with why). */
+  requestCampaignApproval: { method: 'POST', path: '/mail/campaigns/:campaignId/approval', args: ['campaignId'], auth: 'mail.campaigns' },
+  withdrawCampaignApproval: { method: 'DELETE', path: '/mail/campaigns/:campaignId/approval', args: ['campaignId'], auth: 'mail.campaigns' },
+  decideCampaign:       { method: 'POST',   path: '/mail/campaigns/:campaignId/decision', args: ['campaignId', 'approve', 'note'], auth: 'mail.approve' },
   // Plan AB part 2: Google Sheets and forms that mail by themselves.
   getGoogleStatus:      { method: 'GET',    path: '/mail/google',      args: [],                                 auth: 'mail.campaigns' },
   checkSheet:           { method: 'POST',   path: '/mail/sheet-check', args: ['url'],                            auth: 'mail.campaigns' },
@@ -313,6 +324,9 @@ export const ACTIONS = {
   // --- Email configuration ---
   getMailSettings:      { method: 'GET',   path: '/settings/mail',        args: ['account'],                        auth: 'settings.manage' },
   removeMailAccount:    { method: 'DELETE', path: '/settings/mail/accounts/:account', args: ['account'],              auth: 'settings.manage' },
+  /** Every sending account in the club's order, and the next free number to add one (Plan CL 1). */
+  listMailAccounts:     { method: 'GET',   path: '/settings/mail/accounts', args: [],                                 auth: 'settings.manage' },
+  setMailAccountOrder:  { method: 'PATCH', path: '/settings/mail/accounts/order', args: ['order'],                    auth: 'settings.manage' },
   // Plan AF: the Google service account, set from the web.
   getGoogleSettings:    { method: 'GET',    path: '/settings/google',     args: [],                                 auth: 'settings.manage' },
   saveGoogleKey:        { method: 'POST',   path: '/settings/google',     args: ['key'],                            auth: 'settings.manage' },
@@ -351,11 +365,12 @@ export interface ApiSignatures {
   listCampaigns: [[], CampaignSummary[]];
   createCampaign: [[data: CampaignInput], { id: number; publicId: string }];
   getCampaign: [[campaignId: string | number], CampaignDetail];
-  getMailBudget: [[], MailBudget];
-  listMailThreads: [[], MailThreadList];
+  getMailBudget: [[history?: import('./types.js').ReportRange], MailBudget];
+  listMailThreads: [[archived?: boolean], MailThreadList];
   getMailThread: [[threadId: number], MailThread];
   readMailThread: [[threadId: number], Ok];
-  replyMailThread: [[threadId: number, text: string], MailThread];
+  archiveMailThread: [[threadId: number, archived: boolean], Ok];
+  replyMailThread: [[threadId: number, text: string, account?: number | null], MailThread];
   getMailThreadFile: [[threadId: number, messageId: number, index: number], AttachmentFile];
   saveCampaign: [[campaignId: number, data: CampaignInput], Ok];
   deleteCampaign: [[campaignId: number], Ok];
@@ -371,6 +386,9 @@ export interface ApiSignatures {
   moveCampaignRest: [[campaignId: number], { id: number; publicId: string; moved: number }];
   scheduleCampaign: [[campaignId: number, at: string], CampaignSummary];
   unscheduleCampaign: [[campaignId: number], CampaignSummary];
+  requestCampaignApproval: [[campaignId: number], CampaignSummary];
+  withdrawCampaignApproval: [[campaignId: number], CampaignSummary];
+  decideCampaign: [[campaignId: number, approve: boolean, note?: string], CampaignSummary];
   getGoogleStatus: [[], GoogleStatus];
   checkSheet: [[url: string], SheetCheck];
   setCampaignRecipientsFromSheet: [[campaignId: number, url: string, emailColumn?: string], RecipientsResult];
@@ -404,10 +422,13 @@ export interface ApiSignatures {
   getMyDebts: [[], MemberDebts];
   changePassword: [[oldPassword: string, newPassword: string], PasswordChanged];
   updateMyBank: [[bank: BankUpdate], Me];
+  getMyMailPrefs: [[], { off: MailGroup[] }];
+  setMyMailPrefs: [[off: MailGroup[]], { off: MailGroup[] }];
   setMyAvatar: [[data: AvatarInput], Me];
   removeMyAvatar: [[], Me];
   confirmMyPayment: [[billId: number], Ok];
   getMyCreatedBills: [[], MyCreatedBill[]];
+  getMyActions: [[], MyAction[]];
   resolvePublicLink: [[table: 'projects' | 'tasks' | 'bills', ref: string], { id: number; publicId: string }];
 
   getPendingCounts: [[], PendingCounts];
@@ -503,18 +524,18 @@ export interface ApiSignatures {
   cancelBill: [[billId: number, reason: string], Ok];
   deleteBill: [[billId: number, confirm: string, reason: string], Ok];
 
-  getDashboardData: [[], DashboardData];
+  getDashboardData: [[filter?: import('./types.js').DashboardFilter], DashboardData];
   listBillTags: [[], BillTag[]];
   uploadBillAttachment: [[billId: number, data: UploadAttachmentInput], BillAttachment];
   getBillAttachment: [[billId: number, attachmentId: number], AttachmentFile];
   deleteBillAttachment: [[billId: number, attachmentId: number], Ok];
   markReimbursed: [[billId: number], Ok];
   undoReimbursed: [[billId: number, reason: string], Ok];
-  getMemberActivity: [[memberId: string, period: ActivityPeriod], MemberActivity];
-  getClubActivity: [[period: ActivityPeriod], ClubActivityRow[]];
-  getTeamActivity: [[period: ActivityPeriod], ClubActivityRow[]];
+  getMemberActivity: [[memberId: string, period: ActivityPeriod | { period: ActivityPeriod; range: import('./types.js').ReportRange }], MemberActivity];
+  getClubActivity: [[period: ActivityPeriod | { period: ActivityPeriod; range: import('./types.js').ReportRange }], ClubActivityRow[]];
+  getTeamActivity: [[period: ActivityPeriod | { period: ActivityPeriod; range: import('./types.js').ReportRange }], ClubActivityRow[]];
   /** `team`: 'all', 'none' (no Ban) or a Ban's id; reports.team alone reads its own Ban whatever it asks. */
-  getActivityOverview: [[period: ActivityPeriod, team: string], ActivityOverview];
+  getActivityOverview: [[period: ActivityPeriod, team: string | { team: string; range: import('./types.js').ReportRange }], ActivityOverview];
   getLiveTicket: [[], { ticket: string | null }];
   listDocs: [[q: string], DocSummary[]];
   getDoc: [[slug: string], Doc];
@@ -534,14 +555,16 @@ export interface ApiSignatures {
   updateBank: [[code: string, data: BankInput], BankAdminRow];
   deleteBank: [[code: string], Ok];
 
-  getMailSettings: [[account?: 1 | 2], MailSettings];
-  removeMailAccount: [[account: 2], Ok];
+  getMailSettings: [[account?: number], MailSettings];
+  removeMailAccount: [[account: number], Ok];
+  listMailAccounts: [[], { accounts: Array<{ account: number; fromAddress: string; configured: boolean; enabled: boolean }>; next: number | null }];
+  setMailAccountOrder: [[order: number[]], Ok];
   getGoogleSettings: [[], GoogleSettings];
   saveGoogleKey: [[key: string], GoogleSettings];
   removeGoogleKey: [[], GoogleSettings];
   testGoogleSheet: [[url: string], SheetCheck];
   updateMailSettings: [[settings: MailSettingsInput], Ok];
-  sendTestEmail: [[account?: 1 | 2], MailTestResult];
+  sendTestEmail: [[account?: number], MailTestResult];
   triggerBillAction: [[billId: number, action: BillAction], BillActionResult];
   sendBillMail: [[billId: number], BillMailRound[]];
 }
@@ -550,7 +573,7 @@ export type ArgsOf<A extends ActionName> = ApiSignatures[A][0];
 export type ResultOf<A extends ActionName> = ApiSignatures[A][1];
 
 /** Wire envelope returned by doPost. */
-export type ApiResponse<T> = { success: true; data: T } | { success: false; error: string };
+export type ApiResponse<T> = { success: true; data: T } | { success: false; error: string; field?: string };
 
 /** Referenced by types.ts consumers that only import actions.ts. */
 export type { Bank, Settings, LogsResult };

@@ -9,7 +9,7 @@ import { useBanksAdmin, useCreateBank, useDeleteBank, useUpdateBank } from '../.
 import * as ui from '../../components/ui/styles';
 import { Spinner } from '../../components/ui/Spinner';
 import { MoreMenu } from '../../components/ui/MoreMenu';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
 import { SettingsActions } from './settings-actions';
 
 /** null = closed, 'new' = adding, a row = editing it. */
@@ -128,7 +128,6 @@ export function BanksPanel() {
 }
 
 function BankEditor({ bank, onClose }: { bank: BankAdminRow | null; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const create = useCreateBank();
   const update = useUpdateBank();
   const toast = useToast();
@@ -148,15 +147,14 @@ function BankEditor({ bank, onClose }: { bank: BankAdminRow | null; onClose: () 
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="bank-editor-title" className="modal-in relative w-full max-w-md space-y-4 rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl dark:bg-navy-800">
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="bank-editor-title" className="text-base font-bold text-slate-900 dark:text-slate-100">{bank ? `Sửa ngân hàng ${bank.code}` : 'Thêm ngân hàng'}</h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className={`${ui.iconButton} -mr-2`}>
-            <X size={18} aria-hidden />
-          </button>
-        </div>
+    <Modal open onClose={onClose} size="form" closedBy="closerequest" labelledBy="bank-editor-title">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+        <h2 id="bank-editor-title" className="text-base font-bold text-slate-900 dark:text-slate-100">{bank ? `Sửa ngân hàng ${bank.code}` : 'Thêm ngân hàng'}</h2>
+        <button type="button" onClick={onClose} aria-label="Đóng" className={`${ui.iconButton} -mr-2`}>
+          <X size={18} aria-hidden />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
         <div>
           <label htmlFor="bank-code" className={ui.label}>Mã (dùng trong mã QR chuyển khoản)</label>
           <input
@@ -187,15 +185,15 @@ function BankEditor({ bank, onClose }: { bank: BankAdminRow | null; onClose: () 
             className={`${ui.field} font-mono`}
           />
         </div>
-        <div className="grid grid-cols-2 gap-2">
+      </div>
+      <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-safe dark:border-navy-700">
           <button type="button" onClick={onClose} className={ui.button.secondary}>
             Huỷ
           </button>
           <button type="button" onClick={() => void save()} disabled={busy} className={ui.button.primary}>
             {busy && <Loader2 size={16} className="animate-spin" aria-hidden />} {bank ? 'Lưu' : 'Thêm'}
           </button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }

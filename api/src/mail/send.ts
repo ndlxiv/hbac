@@ -80,15 +80,25 @@ async function countSent(env: Env, account: MailAccountNo, n: number): Promise<v
 export async function sentPerAccount(env: Env): Promise<Record<MailAccountNo, number>> {
   const { results } = await env.DB.prepare('SELECT account, SUM(n) AS n FROM mail_account_hours WHERE hour >= ? GROUP BY account')
     .bind(dayStart()).all<{ account: number; n: number }>();
-  const out: Record<MailAccountNo, number> = { 1: 0, 2: 0 };
-  for (const r of results) out[accountNo(r.account)] = Number(r.n ?? 0);
+  const out: Record<MailAccountNo, number> = {};
+  for (const r of results) out[accountNo(r.account)] = (out[accountNo(r.account)] ?? 0) + Number(r.n ?? 0);
   return out;
 }
 
 /** How a message is to go: from one account, or (null) the first with room. */
 export interface SendChoice {
   account?: MailAccountNo | null;
+  /**
+   * The system's own mail (notifications, a khoản's mail, codes; Plan CL 2): it goes first from the account chosen for
+   * it (MAIL_SYSTEM_ACCOUNT) with its name (MAIL_SYSTEM_FROM_NAME), and on from the others if that one is out, so it is
+   * never stopped by one account's limit.
+   */
+  system?: boolean;
 }
+
+/** The keys of the system's own sender (Plan CL 2), set in Cài đặt → Email. */
+export const SYSTEM_ACCOUNT_KEY = 'MAIL_SYSTEM_ACCOUNT';
+export const SYSTEM_NAME_KEY = 'MAIL_SYSTEM_FROM_NAME';
 
 /** Several mails over the accounts: configuration read once, one SMTP connection per account used (Plan AD). */
 export interface MailSession {
@@ -108,30 +118,32 @@ export interface MailSession {
  */
 export async function openMailSession(env: Env, opts: { queue?: boolean } = {}): Promise<MailSession> {
   const providerName = await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp');
-  type Ready = { accounts: ResolvedMailConfig[]; sent: Record<MailAccountNo, number>; held: Set<MailAccountNo> } | { error: string };
+  type Ready = { accounts: ResolvedMailConfig[]; sent: Record<MailAccountNo, number>; held: Set<MailAccountNo>; systemAccount: MailAccountNo | null; systemName: string } | { error: string };
   let ready: Promise<Ready> | null = null;
   const providers = new Map<MailAccountNo, MailProvider>();
-  const uncounted: Record<MailAccountNo, number> = { 1: 0, 2: 0 };
+  const uncounted = new Map<MailAccountNo, number>();
   const counted = async (account: MailAccountNo) => {
-    uncounted[account] += 1;
-    if (uncounted[account] >= COUNT_EVERY) {
-      await countSent(env, account, uncounted[account]);
-      uncounted[account] = 0;
+    const n = (uncounted.get(account) ?? 0) + 1;
+    uncounted.set(account, n);
+    if (n >= COUNT_EVERY) {
+      await countSent(env, account, n);
+      uncounted.set(account, 0);
     }
   };
   const setup = () =>
     (ready ??= (async (): Promise<Ready> => {
       try {
-        const [accounts, sent, held1, held2] = await Promise.all([
-          sendingAccounts(env),
+        const [accounts, sent, systemRaw, systemName] = await Promise.all([
+          sendingAccounts(env, true),
           sentPerAccount(env),
-          env.CACHE.get(accountPauseKey(1)),
-          env.CACHE.get(accountPauseKey(2)),
+          getConfigValue(env.DB, SYSTEM_ACCOUNT_KEY, ''),
+          getConfigValue(env.DB, SYSTEM_NAME_KEY, ''),
         ]);
-        const held = new Set<MailAccountNo>();
-        if (Number(held1 ?? 0) > Date.now()) held.add(1);
-        if (Number(held2 ?? 0) > Date.now()) held.add(2);
-        return { accounts, sent, held };
+        const systemAccount = accounts.some((a) => a.account === Number(systemRaw)) ? Number(systemRaw) : null;
+        // Each account set up may be resting an hour after its provider answered with a limit.
+        const pauses = await Promise.all(accounts.map((a) => env.CACHE.get(accountPauseKey(a.account))));
+        const held = new Set<MailAccountNo>(accounts.filter((_, i) => Number(pauses[i] ?? 0) > Date.now()).map((a) => a.account));
+        return { accounts, sent, held, systemAccount, systemName: systemName.trim() };
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e);
         await logEvent(env.DB, 'ERROR', 'MAIL_CONFIG', error);
@@ -146,32 +158,27 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
     }
     return p;
   };
-  const room = (r: Exclude<Ready, { error: string }>, cfg: ResolvedMailConfig) => r.sent[cfg.account] + uncounted[cfg.account] < cfg.dailyBudget;
+  const room = (r: Exclude<Ready, { error: string }>, cfg: ResolvedMailConfig) => (r.sent[cfg.account] ?? 0) + (uncounted.get(cfg.account) ?? 0) < cfg.dailyBudget;
 
   /** The accounts to try, in order: the one named, or those with room, then (outside the queue) any not held, then the main one. */
   const order = (r: Exclude<Ready, { error: string }>, choice?: SendChoice): ResolvedMailConfig[] => {
     const named = choice?.account ? r.accounts.find((a) => a.account === choice.account) : undefined;
-    if (choice?.account) return named && !r.held.has(named.account) && (!opts.queue || room(r, named)) ? [named] : [];
-    const free = r.accounts.filter((a) => !r.held.has(a.account) && room(r, a));
+    if (choice?.account) return named && named.enabled && !r.held.has(named.account) && (!opts.queue || room(r, named)) ? [named] : [];
+    // The system's own mail tries its chosen account first, then the club's order.
+    const ordered = choice?.system && r.systemAccount ? [...r.accounts.filter((a) => a.account === r.systemAccount), ...r.accounts.filter((a) => a.account !== r.systemAccount)] : r.accounts;
+    const enabled = ordered.filter((a) => a.enabled);
+    const free = enabled.filter((a) => !r.held.has(a.account) && room(r, a));
     if (opts.queue) return free;
-    const rest = r.accounts.filter((a) => !r.held.has(a.account) && !free.includes(a));
+    const rest = enabled.filter((a) => !r.held.has(a.account) && !free.includes(a));
     const out = [...free, ...rest];
-    return out.length ? out : r.accounts.slice(0, 1);
+    return out.length ? out : enabled.slice(0, 1);
   };
 
   return {
     async send(original: MailMessage, choice?: SendChoice): Promise<SendOutcome> {
-      // Local development only: MAIL_PROVIDER = 'log' writes the mail to the log instead of sending it, so
-      // the queue and its screens can be tried without a mail account. Ignored everywhere else.
-      if (env.ENVIRONMENT === 'development' && providerName === 'log') {
-        const simulated = simulatedAnswer(original.to);
-        if (simulated) return simulated;
-        await logEvent(env.DB, 'INFO', 'MAIL_LOG', `${original.to}: ${original.subject}`);
-        const account = choice?.account ?? 1;
-        await counted(account);
-        return { ok: true, provider: 'log', account };
-      }
-      const message = routeMail(env, original);
+      // The development transport logs instead of delivering, after the same account selection.
+      const simulation = env.ENVIRONMENT === 'development' && providerName === 'log';
+      const message = simulation ? original : routeMail(env, original);
       if (!message) {
         const error = 'Staging chưa đặt MAIL_REDIRECT_TO: không gửi mail.';
         await logEvent(env.DB, 'WARN', 'MAIL_BLOCKED', `${original.to}: ${original.subject}`);
@@ -186,11 +193,25 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
         if (named && !r.accounts.some((a) => a.account === named)) {
           return { ok: false, provider: providerName, error: `${accountName(named)} chưa được cài (Cài đặt → Email). Chọn Tự động hoặc tài khoản khác ở mục "Gửi từ".`, quotaExceeded: false };
         }
+        if (named && r.accounts.some((a) => a.account === named && !a.enabled)) {
+          return { ok: false, provider: providerName, error: `${accountName(named)} đang tắt. Bật lại ở Cài đặt → Email hoặc chọn tài khoản khác.`, quotaExceeded: false };
+        }
+        if (!named && !r.accounts.some((a) => a.enabled)) {
+          return { ok: false, provider: providerName, error: 'Mọi tài khoản gửi đang tắt. Bật một tài khoản ở Cài đặt → Email.', quotaExceeded: false };
+        }
         if (named && r.held.has(named)) {
           return { ok: false, provider: providerName, error: `${accountName(named)} đang tạm nghỉ một giờ vì Gmail báo chạm hạn mức. Chọn Tự động để gửi từ tài khoản kia.`, quotaExceeded: true };
         }
         // Every account (or the one named) has used its day.
         return { ok: false, provider: providerName, error: named ? `${accountName(named)} đã dùng hết lượt gửi trong 24 giờ.` : 'Tài khoản gửi đã hết hạn mức hôm nay.', quotaExceeded: true };
+      }
+      if (simulation) {
+        const simulated = simulatedAnswer(original.to);
+        if (simulated) return simulated;
+        const account = tries[0]!.account;
+        await logEvent(env.DB, 'INFO', 'MAIL_LOG', `${original.to}: ${original.subject}`);
+        await counted(account);
+        return { ok: true, provider: 'log', account };
       }
       let last: SendOutcome = { ok: false, provider: providerName, error: '', quotaExceeded: true };
       for (const cfg of tries) {
@@ -204,7 +225,7 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
           continue;
         }
         try {
-          await provider.send({ ...message, fromName: message.fromName || cfg.fromName });
+          await provider.send({ ...message, fromName: message.fromName || (choice?.system && r.systemName) || cfg.fromName });
           await counted(cfg.account);
           return { ok: true, provider: provider.name, account: cfg.account };
         } catch (e) {
@@ -227,10 +248,8 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
       return last;
     },
     async close() {
-      for (const a of [1, 2] as const) {
-        await countSent(env, a, uncounted[a]);
-        uncounted[a] = 0;
-      }
+      for (const [a, n] of uncounted) await countSent(env, a, n);
+      uncounted.clear();
       for (const p of providers.values()) await p.close?.().catch(() => undefined);
       providers.clear();
     },
@@ -248,14 +267,16 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
 export async function sendMail(env: Env, message: MailMessage): Promise<SendOutcome> {
   const session = await openMailSession(env);
   try {
-    return await session.send(message);
+    // One mail at a time is the system's own (a code, an invite, a reset link): its sender and name.
+    return await session.send(message, { system: true });
   } finally {
     await session.close();
   }
 }
 
 /** How an account is named to a person: the main one, the backup. */
-export const accountName = (account: MailAccountNo): string => (account === 1 ? 'Tài khoản gửi chính' : 'Tài khoản gửi dự phòng');
+export const accountName = (account: MailAccountNo): string =>
+  account === 1 ? 'Tài khoản gửi chính' : account === 2 ? 'Tài khoản gửi dự phòng' : `Tài khoản gửi dự phòng số ${account}`;
 
 /**
  * Null when email can be sent, else why not, said so a person knows what to do (shown as is).
@@ -263,18 +284,23 @@ export const accountName = (account: MailAccountNo): string => (account === 1 ? 
  * that is not set up is told apart (Plan CN 7): it used to be answered as "hết hạn mức", which it is not.
  */
 export async function mailProblem(env: Env, chosen: MailAccountNo | null = null): Promise<string | null> {
-  // Local development with MAIL_PROVIDER = 'log' sends nothing, so nothing is missing.
-  if (env.ENVIRONMENT === 'development' && (await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp')) === 'log') return null;
-  const account = chosen ?? 1;
-  try {
-    providerFor(await resolveMailConfig(env, account));
-    return null;
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    // The backup named and not (fully) set up: whatever is missing in it, the way out is the same.
-    if (chosen === 2) return `${accountName(2)} chưa được cài. Cài ở Cài đặt → Email, hoặc ở mục "Gửi từ" chọn Tự động hay tài khoản chính.`;
-    return msg.startsWith('Missing SMTP configuration') ? 'Chưa cấu hình đủ email gửi đi (Cài đặt → Email).' : msg;
+  const simulation = env.ENVIRONMENT === 'development' && (await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp')) === 'log';
+  const candidates = chosen === null ? await sendingAccounts(env) : [await resolveMailConfig(env, chosen)];
+  if (candidates.length === 0) return 'Mọi tài khoản gửi đang tắt. Bật một tài khoản ở Cài đặt → Email.';
+  if (chosen !== null && !candidates[0]?.enabled) return `${accountName(chosen)} đang tắt. Bật lại ở Cài đặt → Email hoặc chọn tài khoản khác.`;
+  if (simulation) return null;
+  let message = 'Chưa cấu hình đủ email gửi đi (Cài đặt → Email).';
+  for (const account of candidates) {
+    try {
+      providerFor(account);
+      return null;
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e);
+      if (!reason.startsWith('Missing SMTP configuration')) message = reason;
+    }
   }
+  if (chosen !== null && chosen !== 1) return `${accountName(chosen)} chưa được cài. Cài ở Cài đặt → Email, hoặc ở mục "Gửi từ" chọn Tự động hay tài khoản chính.`;
+  return message;
 }
 
 /** Who mail comes from, as a reader sees it, for the screens; '' when no account is set. A name given replaces the account's. */

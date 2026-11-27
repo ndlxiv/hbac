@@ -58,6 +58,17 @@ test('confirmations past the day\'s cap wait for a later day, none lost; failed 
   const failures = await call<Array<{ email: string; error: string }>>('GET', `/mail/forms/${made.data.id}/failures`);
   expect(failures.data[0]!.email).toBe('fail+capc@e2e.test');
   expect(failures.data[0]!.error).toContain('giả lập');
+  const link = `/mail?tab=forms&form=${made.data.id}`;
+  const notices = () => sql<{ member_id: number; link: string; body: string }>(
+    `SELECT member_id, link, body FROM notifications WHERE kind = 'MAIL_FORM_ISSUE'
+      AND link IN ('${link}', '${link}&failures=1') ORDER BY id`,
+  );
+  await until('người tạo nhận cả hai thông báo', async () => notices().length === 2);
+  expect(notices()).toEqual([
+    { member_id: 1, link, body: expect.stringContaining('email không hợp lệ') },
+    { member_id: 1, link: `${link}&failures=1`, body: expect.stringContaining('thư gửi lỗi') },
+  ]);
+
 
   sql(`UPDATE mail_recipients SET email = 'capfixed@e2e.test' WHERE form_id = ${made.data.id} AND status = 'failed'`);
   expect((await call<{ retried: number }>('POST', `/mail/forms/${made.data.id}/retry`, {})).data.retried).toBe(1);

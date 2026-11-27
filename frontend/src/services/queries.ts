@@ -1,4 +1,6 @@
+import type { DashboardFilter, ReportRange } from '@hbac/contract';
 import type {
+  MailGroup,
   GenRef,
   ActivityPeriod, AnnouncementInput, AppData, BillDraftData, AppNotification, Me, NotificationPage, PendingCounts, TaskHistoryPage, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MyApprovalsQuery, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   UpdateBillInput, UploadAttachmentInput, UploadImageInput, BillDetail, BillMailKind, BillMailRound,
@@ -153,15 +155,35 @@ export function useMyCreatedBills() {
   return useQuery({ queryKey: qk.myCreatedBills, queryFn: () => api().getMyCreatedBills(), enabled: Boolean(token) });
 }
 
-export function useDashboard() {
+export function useDashboard(filter?: DashboardFilter) {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.dashboard, queryFn: () => api().getDashboardData(), enabled: can('reports.view') });
+  return useQuery({ queryKey: filter ? [...qk.dashboard, filter] : qk.dashboard, queryFn: () => api().getDashboardData(filter), enabled: can('reports.view') });
 }
 
 /** When each automatic job last ran (Plan X1); Cài đặt → Hệ thống. */
 export function useScheduleRuns() {
   const { can } = useAuth();
   return useQuery({ queryKey: qk.scheduleRuns, queryFn: () => api().getScheduleRuns(), enabled: can('settings.manage') });
+}
+
+/** Việc của bạn (Plan CN 1): read again with the money and the tasks, and when the tab is looked at. */
+export function useMyActions() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: ['me', 'actions'], queryFn: () => api().getMyActions(), enabled: Boolean(token), refetchOnWindowFocus: true });
+}
+
+/** The groups of notifications the member does not want by mail (Plan CL 3). */
+export function useMyMailPrefs() {
+  const { token } = useAuth();
+  return useQuery({ queryKey: ['me', 'mail-prefs'], queryFn: () => api().getMyMailPrefs(), enabled: Boolean(token) });
+}
+
+export function useSetMyMailPrefs() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (off: MailGroup[]) => api().setMyMailPrefs(off),
+    onSuccess: (r) => qc.setQueryData(['me', 'mail-prefs'], r),
+  });
 }
 
 /** Saves settings keys (club name, the automatic jobs…) and refreshes what depends on them. */
@@ -542,7 +564,21 @@ export function useInvalidateAppData() {
 // --- Email configuration -------------------------------------------------
 
 /** One sending account's settings (Plan CG 3): 1 the main one, 2 the backup. */
-export function useMailSettings(account: 1 | 2 = 1) {
+/** Every sending account in the club's order, and the next free number (Plan CL 1). */
+export function useMailAccounts() {
+  const { can } = useAuth();
+  return useQuery({ queryKey: [...qk.mailSettings, 'accounts'], queryFn: () => api().listMailAccounts(), enabled: can('settings.manage') });
+}
+
+export function useSetMailAccountOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (order: number[]) => api().setMailAccountOrder(order),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: qk.mailSettings }), qc.invalidateQueries({ queryKey: [...qk.campaigns, 'budget'] })]),
+  });
+}
+
+export function useMailSettings(account = 1) {
   const { can } = useAuth();
   return useQuery({ queryKey: [...qk.mailSettings, account], queryFn: () => api().getMailSettings(account), enabled: can('settings.manage') });
 }
@@ -550,7 +586,7 @@ export function useMailSettings(account: 1 | 2 = 1) {
 export function useRemoveMailAccount() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api().removeMailAccount(2),
+    mutationFn: (account: number) => api().removeMailAccount(account),
     onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: qk.mailSettings }), qc.invalidateQueries({ queryKey: [...qk.campaigns, 'budget'] })]),
   });
 }
@@ -564,7 +600,7 @@ export function useUpdateMailSettings() {
 }
 
 /** Deliberately not a query: a test must only fire when someone asks for it. */
-export function useSendTestEmail(account: 1 | 2 = 1) {
+export function useSendTestEmail(account = 1) {
   return useMutation({ mutationFn: () => api().sendTestEmail(account) });
 }
 
@@ -713,27 +749,27 @@ export function useUndoReimbursed() {
 }
 
 /** A member's activity (yourself, or anyone for managers). Cheap to compute, fine to refetch on focus. */
-export function useMemberActivity(memberId: string | undefined, period: ActivityPeriod, enabled = true) {
+export function useMemberActivity(memberId: string | undefined, period: ActivityPeriod, enabled = true, range?: ReportRange) {
   return useQuery({
-    queryKey: qk.memberActivity(memberId ?? '', period),
-    queryFn: () => api().getMemberActivity(memberId!, period),
+    queryKey: range ? [...qk.memberActivity(memberId ?? '', period), range] : qk.memberActivity(memberId ?? '', period),
+    queryFn: () => api().getMemberActivity(memberId!, range ? { period, range } : period),
     enabled: Boolean(memberId) && enabled,
     staleTime: 60_000,
   });
 }
 
-export function useClubActivity(period: ActivityPeriod, enabled = true) {
-  return useQuery({ queryKey: qk.clubActivity(period), queryFn: () => api().getClubActivity(period), enabled, staleTime: 60_000 });
+export function useClubActivity(period: ActivityPeriod, enabled = true, range?: ReportRange) {
+  return useQuery({ queryKey: range ? [...qk.clubActivity(period), range] : qk.clubActivity(period), queryFn: () => api().getClubActivity(range ? { period, range } : period), enabled, staleTime: 60_000 });
 }
 
 /** The figures above the club table that its rows cannot give (Plan BF). */
-export function useActivityOverview(period: ActivityPeriod, team: string, enabled = true) {
-  return useQuery({ queryKey: qk.activityOverview(period, team), queryFn: () => api().getActivityOverview(period, team), enabled, staleTime: 60_000 });
+export function useActivityOverview(period: ActivityPeriod, team: string, enabled = true, range?: ReportRange) {
+  return useQuery({ queryKey: range ? [...qk.activityOverview(period, team), range] : qk.activityOverview(period, team), queryFn: () => api().getActivityOverview(period, range ? { team, range } : team), enabled, staleTime: 60_000 });
 }
 
 /** The caller's own Ban (reports.team, Plan AL). */
-export function useTeamActivity(period: ActivityPeriod, enabled = true) {
-  return useQuery({ queryKey: qk.teamActivity(period), queryFn: () => api().getTeamActivity(period), enabled, staleTime: 60_000 });
+export function useTeamActivity(period: ActivityPeriod, enabled = true, range?: ReportRange) {
+  return useQuery({ queryKey: range ? [...qk.teamActivity(period), range] : qk.teamActivity(period), queryFn: () => api().getTeamActivity(range ? { period, range } : period), enabled, staleTime: 60_000 });
 }
 
 export function useCancelBill() {

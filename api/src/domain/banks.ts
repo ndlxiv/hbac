@@ -1,7 +1,7 @@
 import type { BankAdminRow, BankInput, Me, Ok } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
-import { badRequest, notFound } from '../lib/errors';
+import { badRequest, notFound, fieldError } from '../lib/errors';
 
 /**
  * The banks members pick from for their own account, and that transfer QR
@@ -41,10 +41,10 @@ export function sanitizeMemberBank(raw: unknown): { bankCode: string; bankNumber
   const bankNumber = String(d.bankNumber ?? '').replace(/[\s.-]/g, '').toUpperCase();
   const bankOwner = String(d.bankOwner ?? '').trim().replace(/\s+/g, ' ');
   if (!bankCode && !bankNumber && !bankOwner) return { bankCode, bankNumber, bankOwner };
-  if (!bankCode) throw badRequest('Chọn ngân hàng.');
-  if (!/^[A-Z0-9]{4,30}$/.test(bankNumber)) throw badRequest('Số tài khoản chỉ gồm chữ số (hoặc chữ cái với tài khoản định danh), 4 đến 30 ký tự.');
-  if (!bankOwner) throw badRequest('Thiếu tên chủ tài khoản.');
-  if (bankOwner.length > 100 || /[<>{}]/.test(bankOwner)) throw badRequest('Tên chủ tài khoản không hợp lệ.');
+  if (!bankCode) throw fieldError('bankCode', 'Chọn ngân hàng.');
+  if (!/^[A-Z0-9]{4,30}$/.test(bankNumber)) throw fieldError('bankNumber', 'Số tài khoản chỉ gồm chữ số (hoặc chữ cái với tài khoản định danh), 4 đến 30 ký tự.');
+  if (!bankOwner) throw fieldError('bankOwner', 'Thiếu tên chủ tài khoản.');
+  if (bankOwner.length > 100 || /[<>{}]/.test(bankOwner)) throw fieldError('bankOwner', 'Tên chủ tài khoản không hợp lệ.');
   return { bankCode, bankNumber, bankOwner };
 }
 
@@ -109,5 +109,5 @@ export async function deleteBank(env: Env, me: Me, codeParam: string): Promise<O
 export async function assertKnownBank(env: Env, code: string): Promise<void> {
   if (!code) return;
   const hit = await env.DB.prepare('SELECT 1 FROM banks WHERE code = ?').bind(code).first();
-  if (!hit) throw badRequest('Ngân hàng không có trong danh sách. Chọn lại từ danh sách, hoặc nhờ quản trị viên thêm ngân hàng.');
+  if (!hit) throw fieldError('bankCode', 'Ngân hàng không có trong danh sách. Chọn lại từ danh sách, hoặc nhờ quản trị viên thêm ngân hàng.');
 }

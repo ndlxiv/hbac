@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@hbac/contract": "*",
-    "hono": "^4.6.14",
+    "hono": "^4.13.23",
     "postal-mime": "^2.4.4",
     "rehype-parse": "^9.0.1",
     "rehype-sanitize": "^6.0.0",

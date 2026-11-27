@@ -26,14 +26,39 @@ export interface CampaignSummary {
   pausedReason?: string;
   /** When a draft goes out by itself, ISO (Plan CA); absent or null when it does not. */
   scheduledAt?: string | null;
+  /** Plan CL 5: asked for approval, approved, or refused with why; null when never asked. */
+  approval?: CampaignApproval | null;
 }
 
-/** The rolling day's sending budget (MAIL_DAILY_BUDGET), shared by every mail the system sends from the queue. */
-/** The two sending accounts (Plan CG 3): 1 the main one, 2 the one the queue moves to when the first is out. */
-export type MailAccountNo = 1 | 2;
+/** Where a campaign stands with its approval (Plan CL 5). */
+export interface CampaignApproval {
+  state: 'requested' | 'approved' | 'rejected';
+  /** Who asked, and who decided (approved or refused). */
+  requestedByName: string | null;
+  decidedByName: string | null;
+  /** ISO, when it was decided. */
+  decidedAt: string | null;
+  /** Why it was refused. */
+  note: string;
+}
+
+/** The system_config switch (Plan CL 5): 'false' lets anyone with mail.campaigns send without approval. */
+export const MAIL_APPROVAL_KEY = 'MAIL_APPROVAL_REQUIRED';
+
+/** A stable sending account ID. The club configures sending order independently of this number. */
+export type MailAccountNo = number;
+export const isMailAccountNo = (v: unknown): v is MailAccountNo =>
+  typeof v === 'number' && Number.isSafeInteger(v) && v >= 1;
+
+/** How a screen names an account: by its place in the club's order, the first being the main one; numbered only past two. */
+export function mailAccountName(position: number, total = 3): string {
+  if (position === 0) return 'Tài khoản chính';
+  return total <= 2 ? 'Tài khoản dự phòng' : `Tài khoản dự phòng ${position}`;
+}
 
 /** One sending account's day (Plan CG 4): who it sends as, what it sent in 24 hours, and when it has room again. */
 export interface MailAccountBudget {
+  enabled?: boolean;
   account: MailAccountNo;
   /** "HBAC <club@x.vn>"; '' when the account is not set. */
   sender: string;
@@ -48,6 +73,8 @@ export interface MailAccountBudget {
 }
 
 export interface MailBudget {
+  /** Successful campaign and form deliveries by Vietnam calendar day. */
+  dailySent?: Array<{ day: string; sent: number }>;
   sent24h: number;
   budget: number;
   left: number;
@@ -77,7 +104,7 @@ export const DEFAULT_MAIL_SENDER: MailSender = { account: null, fromName: '', re
 /** A sender as stored and used: an account that is one, a Reply-To that is an address, text cut to its limits. */
 export function sanitizeMailSender(raw: unknown): MailSender {
   const d = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const account = d.account === 1 || d.account === 2 ? d.account : null;
+  const account = isMailAccountNo(d.account) ? d.account : null;
   const line = (v: unknown, max: number) => String(v ?? '').replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
   const replyTo = line(d.replyTo, MAIL_SENDER_LIMITS.replyTo);
   return {
@@ -93,12 +120,15 @@ export function sanitizeMailSender(raw: unknown): MailSender {
 /** A conversation with one campaign recipient, made by their first reply (Plan CG 7). */
 export interface MailThreadSummary {
   id: number;
+  /** Plan CL 4: 'reply' a reply to a campaign (Phản hồi), 'direct' mail sent straight to the inbox (Thư đến). */
+  source: 'reply' | 'direct';
   campaignId: number | null;
   campaignName: string | null;
   email: string;
   name: string;
   subject: string;
   unread: number;
+  archived?: boolean;
   /** ISO. */
   lastAt: string;
   /** The newest message's first words. */

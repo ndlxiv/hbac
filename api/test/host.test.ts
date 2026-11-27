@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { HSTS, hostRedirect, withHsts } from '../src/host';
+import { HSTS, hostRedirect, looksLikeFile, withHsts, withSecurityHeaders } from '../src/host';
 
 const at = (u: string) => new URL(u);
 const CANON = 'https://hbac.io.vn';
@@ -64,7 +64,47 @@ describe('withHsts', () => {
 describe('who gets https', () => {
   const index = readFileSync(fileURLToPath(new URL('../src/index.ts', import.meta.url)), 'utf8');
   it('every environment but local development redirects and sends HSTS', () => {
-    expect(index).toMatch(/if \(c\.env\.ENVIRONMENT === 'development'\) return next\(\);/);
-    expect(index).toMatch(/c\.res = withHsts\(c\.res, url\)/);
+    // Development returns before the redirect and HSTS (it still gets the security headers).
+    expect(index).toMatch(/if \(c\.env\.ENVIRONMENT === 'development'\) \{\s*await next\(\);\s*c\.res = withSecurityHeaders\(c\.res\);\s*return;\s*\}/);
+    expect(index).toMatch(/c\.res = withSecurityHeaders\(withHsts\(c\.res, url\)\)/);
+  });
+});
+
+describe('withSecurityHeaders (28/11/2026)', () => {
+  it('lets only this site frame a page: the <meta> CSP cannot say frame-ancestors', () => {
+    const out = withSecurityHeaders(new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }));
+    expect(out.headers.get('Content-Security-Policy')).toBe("frame-ancestors 'self'");
+    expect(out.headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
+    expect(out.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(out.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+  });
+
+  it("keeps an answer's own CSP (a picture's sandbox)", () => {
+    const out = withSecurityHeaders(new Response('x', { headers: { 'Content-Security-Policy': "default-src 'none'; sandbox" } }));
+    expect(out.headers.get('Content-Security-Policy')).toBe("default-src 'none'; sandbox");
+  });
+
+  it('leaves a WebSocket upgrade alone', () => {
+    const res = { status: 101 } as Response;
+    expect(withSecurityHeaders(res)).toBe(res);
+  });
+
+  it('is applied to every answer, development included', () => {
+    const src = readFileSync(fileURLToPath(new URL('../src/index.ts', import.meta.url)), 'utf8');
+    expect(src.match(/withSecurityHeaders\(/g)?.length).toBe(2);
+  });
+});
+
+describe('looksLikeFile (28/11/2026)', () => {
+  it("a script, a style or a picture that is not there is a 404, never the page's HTML", () => {
+    for (const p of ['/assets/index-abc123.js', '/assets/x.css', '/logo/icon-48.png', '/favicon.ico', '/site.webmanifest', '/assets/anything']) {
+      expect(looksLikeFile(p), p).toBe(true);
+    }
+  });
+
+  it('pages, old and new, still get the shell', () => {
+    for (const p of ['/', '/portal', '/news/tin-mo-dau', '/docs/quy-trinh-muon-phong', '/members/3f2a', '/bills', '/login']) {
+      expect(looksLikeFile(p), p).toBe(false);
+    }
   });
 });

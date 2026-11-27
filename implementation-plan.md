@@ -2,10 +2,12 @@
 
 > 26/11/2026: staging chạy Plan CF và CG (phần 1 đến 4, migration 0049, 0050), chưa lên production. Production vẫn như 20/11/2026 (Plan AR, BE, U phần 1 đến 3, LIVE; migration tới 0048).
 
-- **Plan CN:** Mỗi màn hình dẫn người dùng: "Việc của bạn" gom mọi việc chờ mình, thông báo đủ cho mọi thao tác chạm tới người khác, lỗi chỉ đúng ô, hộp thoại và màn hình đủ khổ (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026; chi tiết ở mục "Plan CN" ngay dưới)
-- **Plan CL:** Mail cho HBAC: danh sách nhiều tài khoản gửi tự chuyển khi hết hạn mức, chọn tài khoản bằng dropdown, thông báo qua mail, hòm thư trên web, duyệt đợt gửi trước khi gửi (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026; chi tiết ở mục "Plan CL" ngay dưới)
-- **Plan CM:** Bộ lọc thời gian tuỳ chỉnh (7 ngày, 30 ngày, Tuỳ chọn, Nhóm theo) và trang Tài liệu kiểu trang docs (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026; chi tiết ở mục "Plan CM" ngay dưới)
-- **Plan CK:** Hoàn thiện PR #44 (link UUID): link tới khoản hay việc đã xoá vẫn báo rõ, mở việc từ bảng không phải chờ server (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026; chi tiết ở mục "Plan CK" ngay dưới)
+- **Plan CP:** Giao diện tinh tế hơn: chi tiết khoản (chia cột, lịch sử dễ đọc, tên dài thành "xem thêm", lời nhắc ngắn), thanh dính và thanh nổi, thanh cuộn không đè góc (yêu cầu 28/11/2026, CHỜ DUYỆT; chi tiết ở mục "Plan CP" ngay dưới)
+- **Plan CO:** Rà soát kỹ toàn hệ thống: từng chi tiết giao diện, hiệu năng, bảo mật (yêu cầu 28/11/2026, CHỜ DUYỆT phần 2; phần 1 đã làm trên nhánh feat/plans-cl-cm-cn; chi tiết ở mục "Plan CO" ngay dưới)
+- **Plan CN:** Mỗi màn hình dẫn người dùng: "Việc của bạn" gom mọi việc chờ mình, thông báo đủ cho mọi thao tác chạm tới người khác, lỗi chỉ đúng ô, hộp thoại và màn hình đủ khổ (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging); chi tiết ở mục "Plan CN" ngay dưới)
+- **Plan CL:** Mail cho HBAC: danh sách nhiều tài khoản gửi tự chuyển khi hết hạn mức, chọn tài khoản bằng dropdown, thông báo qua mail, hòm thư trên web, duyệt đợt gửi trước khi gửi (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging); chi tiết ở mục "Plan CL" ngay dưới)
+- **Plan CM:** Bộ lọc thời gian tuỳ chỉnh (7 ngày, 30 ngày, Tuỳ chọn, Nhóm theo) và trang Tài liệu kiểu trang docs (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging); chi tiết ở mục "Plan CM" ngay dưới)
+- **Plan CK:** Hoàn thiện PR #44 (link UUID): link tới khoản hay việc đã xoá vẫn báo rõ, mở việc từ bảng không phải chờ server (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026, lên staging 27/11/2026; chi tiết ở mục "Plan CK" ngay dưới)
 - **Plan CJ:** Bỏ Cài đặt → Nội dung trang và quyền site.manage; nội dung trang công khai viết cố định trong mã, bảng site_content xoá (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CJ" ngay dưới)
 - **Plan CI:** Gửi mail nhanh hơn: màn hình đang mở thì gửi liên tục, cron 1 phút thay vì 5 (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CI" ngay dưới)
 - **Plan CH:** Hạn mức mail còn lại đúng số thật (mặc định 500 như Gmail, chỉ đếm mail gửi từ web) và hiện tổng hai tài khoản; xoá đợt gửi chưa đến ai (yêu cầu 27/11/2026, ĐÃ DUYỆT và ĐÃ LÀM 27/11/2026; chi tiết ở mục "Plan CH" ngay dưới)
@@ -98,7 +100,118 @@
 
 ---
 
-# Plan CN: Mỗi màn hình dẫn người dùng: việc cần làm, thông báo đủ, lỗi chỉ đúng chỗ, hộp thoại và màn hình đủ khổ (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, làm mục 7 trước trên nhánh fix/ux-cn7)
+# Plan CP: Giao diện tinh tế hơn: chi tiết khoản, thanh dính, thanh cuộn (yêu cầu 28/11/2026, CHỜ DUYỆT)
+
+Yêu cầu: "nhiều chỗ chưa tinh tế như kiểu thanh nổi, cố định chưa hợp lý, phần hiển thị chia màn hình trong chi tiết
+khoản cũng chưa thật sự đẹp và dễ nhìn (note đôi khi còn dài dòng quá) không sử dụng emoji trên các nút action, Phần
+lịch sử tìm cách hiển thị dễ nhìn hơn không kẻ thanh dọc dài, size chữ và màu sắc thể hiện được action của user. Phần
+thông tin hiển thị note vàng không hợp lý (khi danh sách dài hiển thị rất nhiều tên và không có ý nghĩa)... có thể hiện
+1 số tên sau đó nếu dài thì sẽ thành xem thêm", "Thanh hiển thị scrollbar còn đang bị đè vào phần UI góc dưới ở nhiều
+màn hình và modal" (28/11/2026).
+
+## Đã xem (một khoản 14 người dựng trên máy, 1440 và 390 px)
+
+- Lịch sử: một đường kẻ dọc suốt cột; mọi dòng một cỡ, một màu; ngày giờ đầy đủ lặp ở từng dòng; "X báo đã thanh
+  toán" lặp sáu dòng liền; việc quan trọng (từ chối, thu hồi) trông như việc thường.
+- Note vàng ở Thông tin: "3 người đã thanh toán (tên, tên, tên). Chỉ sửa được..." do server ghép sẵn chuỗi tên
+  (`bill-edit.ts` `lockedReason`); 40 người là một đoạn dài vô nghĩa, và nó đứng đó cả khi không ai định sửa.
+- Chia cột: cột phải là một thẻ cao cố định, Thông tin chỉ ba dòng nên trống quá nửa; câu đầu "2 phần chờ bạn xác
+  nhận, tổng 600.000 đ. Chỉ xác nhận khi tiền đã về tài khoản của bạn." dài hai vế.
+- Điện thoại: nút Xác nhận rơi xuống dòng riêng dưới số tiền, mỗi người cao gấp đôi.
+- Không có emoji trên nút nào (đã quét mã); giữ nguyên: nút chỉ có chữ, hoặc biểu tượng lucide kèm chữ.
+
+## 1. Lịch sử khoản: một dòng thời gian đọc lướt được
+
+Theo cách GitHub, Linear và Stripe hiện hoạt động, không đường kẻ dọc:
+
+- Nhóm theo ngày, tiêu đề nhỏ "Hôm nay", "Hôm qua", "26/11"; mỗi dòng chỉ còn giờ ("02:21"), canh phải, chữ nhỏ xám.
+- Mỗi dòng: một chấm màu theo loại việc (xanh lá: xác nhận, ghi nhận, hoàn tiền, duyệt; hổ phách: báo đã thanh toán;
+  đỏ: từ chối, chưa nhận được, thu hồi, huỷ; xám: tạo, sửa), tên người làm đậm, động từ thường, người được nhắc đậm.
+  Màu chỉ ở chấm và động từ, chữ vẫn đủ tương phản (700 trên nền sáng).
+- Việc cùng loại liền nhau gộp một dòng: "6 người báo đã thanh toán: Minh Anh, Quốc Bảo, Thu Cúc và 3 người khác",
+  bấm "Xem thêm" mở đủ tên ngay tại chỗ.
+- Lý do (từ chối, thu hồi, huỷ) là một khối trích dẫn nhạt dưới dòng, tối đa hai dòng, "Xem thêm" nếu dài.
+- Mới nhất ở trên (đang là cũ nhất ở trên, phải cuộn xuống mới thấy việc vừa xảy ra).
+
+## 2. Tên dài: một mẫu chung "vài tên, và N người khác"
+
+- Thành phần `NameList` (chung, có test): tối đa 3 tên, rồi "và N người khác" là một nút mở hết (`aria-expanded`),
+  "Thu gọn" để đóng. Dùng ở lịch sử, ở lời giải thích vì sao không sửa được, và ở mọi chỗ đang ghép tên thành chuỗi
+  (sẽ liệt kê khi làm).
+- Server trả số người và danh sách tên (`lockedCount`, `lockedNames`), không ghép chuỗi; giao diện quyết định cách hiện.
+
+## 3. Hộp thoại khoản: gọn, ít chữ, chia cột hợp lý
+
+- Ba thông tin của tab Thông tin (tổng tiền, ngày chi, hình thức) lên ngay dưới tiêu đề, cạnh Người ứng và Người tạo;
+  tab Thông tin bỏ. Cột phải còn Lịch sử và Minh chứng, không viền thẻ, chỉ một đường chia với cột trái, cuộn riêng.
+- Note vàng không đứng thường trực nữa: lý do không sửa được hiện ở chỗ người ta định sửa (mục Sửa khoản trong ⋯ ghi
+  một dòng ngắn "3 người đã trả, chỉ sửa được nội dung và ngày", tên qua `NameList`).
+- Câu đầu ngắn lại một vế: "2 người chờ bạn xác nhận, 600.000 đ"; lời dặn "chỉ xác nhận khi tiền đã về" chuyển vào hộp
+  hỏi lại khi bấm Xác nhận, nơi nó có ích.
+- Điện thoại: số tiền xuống dòng phụ dưới tên ("300.000 đ, báo 02:21"), Xác nhận và ⋯ ở cùng hàng với tên.
+
+## 4. Thanh dính và thanh nổi
+
+Đo từng thanh (`CreateBill`, `DocEditor`, `CampaignPage`, `HandoverWizard`, `MailVisualEditor`, thanh dưới điện thoại,
+thanh chọn nhiều) ở 390, 1280 và 1366x657, rồi sửa theo bốn nguyên tắc:
+
+- Mỗi màn tối đa một thanh dính ở dưới; nội dung chừa đúng chiều cao của nó, không dòng nào nằm khuất dưới thanh.
+- Trên máy tính, thanh dính trong luồng trang (`sticky`), không nổi giữa màn (`fixed`), và không dính khi nội dung
+  ngắn hơn màn hình.
+- Bóng đổ chỉ hiện khi có nội dung cuộn dưới thanh; vùng an toàn của iPhone (`pb-safe`) giữ nguyên.
+- Thanh chọn nhiều giữ quy tắc Plan BW (thay đầu danh sách, cùng chiều cao).
+
+## 5. Thanh cuộn không đè góc bo
+
+- Nguyên nhân chung: vùng cuộn chính là khung bo góc (hộp thoại bo 24 đến 28 px), trong khi rãnh cuộn chỉ chừa 6 px ở
+  hai đầu, nên đầu thanh cuộn chạm vào góc cong.
+- Sửa: vùng cuộn nằm bên trong khung (khung bo góc chỉ cắt, không cuộn); nơi bắt buộc cuộn trên khung bo góc thì rãnh
+  chừa bằng bán kính góc (lớp `scroll-inset`), và `scrollbar-gutter: stable` để nội dung không xô khi thanh cuộn hiện.
+- Một test e2e mở từng hộp thoại chính và từng màn có vùng cuộn, kiểm tra không vùng cuộn nào là phần tử bo góc mà
+  không có `scroll-inset`.
+
+## Thứ tự và cách thử
+
+Mỗi mục một commit (1, 2, 3, 4, 5), chụp trước và sau ở 390 và 1280 px, sáng và tối; bộ rà soát (axe, tràn ngang)
+và e2e của khoản chạy lại sau mỗi mục; lên staging thử với khoản thật trước khi lên production.
+
+# Plan CO: Rà soát kỹ toàn hệ thống: giao diện, hiệu năng, bảo mật (yêu cầu 28/11/2026)
+
+Yêu cầu: "Soi từng phần UI nhỏ để hoàn thiện hệ thống hơn 1 cách kỹ lưỡng", "Đảm bảo về hiệu năng xử lý, bảo mật cũng
+như tối ưu hệ thống", "Xử lý các phần UI hiển thị danh sách thành viên hợp lý hơn (và phần role)", "UI của màn hình
+trong setting cần căn chỉnh" (28/11/2026).
+
+## Phần 1: đã đo và đã sửa (lỗi rõ ràng, nhỏ; mỗi việc một commit)
+
+Đo trên staging bằng tài khoản QA và trên máy bằng e2e.
+
+| Thấy gì | Sửa |
+|---|---|
+| Cài đặt: các mục tài khoản không có thẻ, cột phải lệch 88 px so với các mục CLB; công tắc, nút Đăng xuất trôi giữa | Mọi mục dùng `SettingsCard`/`SettingsRow`; một nút nhỏ nằm sát mép phải, cạnh tên cả trên điện thoại |
+| Thành viên: cột tên chiếm nửa bảng; ô Vai trò trống trông như lỗi; ô tìm rơi xuống dòng riêng | Cột cố định, tên lấy phần còn lại (⋯ luôn ở mép phải); "Thành viên" chữ nhạt; ô tìm giãn cạnh bộ lọc |
+| Vai trò: mô tả lặp, "N quyền" thừa, "1 người" không biết là ai, menu ⋯ chỉ một mục | Một dòng mô tả; ảnh người giữ, bấm mở Thành viên lọc theo vai trò; vai trò hệ thống có nút sửa |
+| `npm audit`: hono 4.13.9 có 6 lỗ hổng công bố (không chạm quyền: quyền kiểm trong từng route) | hono 4.13.23, audit 0 |
+| Gọi mọi action GET không tham số trên staging: 53 trả lời, 10 từ chối đúng, 1 lỗi 500 (`getMyApprovals`) | Thiếu tham số đọc như danh sách cần xử lý; test |
+| CSP chỉ ở thẻ `<meta>`, nơi trình duyệt bỏ qua `frame-ancestors`: trang khác nhúng được khu thành viên (clickjacking) | Mọi trả lời có `frame-ancestors 'self'`, `X-Frame-Options`, `nosniff`, `Referrer-Policy`; dev cũng có để e2e thử |
+| File không tồn tại (`/assets/…js`) trả 200 với HTML: tab mở qua lần deploy lỗi "MIME type text/html" | 404 `no-store` cho đường dẫn là file |
+
+Đo được, không cần sửa: API nén brotli (bảng việc 146 KB còn 15,8 KB khi truyền); bundle trong ngân sách (vào trang
+144,9/146 KB gz); 63 trên 64 action GET dưới 250 ms phía Worker.
+
+## Phần 2: đề xuất, chờ duyệt
+
+1. **Khoản mở chậm nhất** (`getBillDetail` 297 ms phía Worker, các action khác 80 đến 160): đếm số lượt đọc D1 của nó,
+   gộp vào một `batch` như việc đã làm cho công việc (Plan AJ). Mục tiêu dưới 150 ms.
+2. **Rà từng màn ở 390 và 1280 px, sáng và tối, có dữ liệu thật và không có dữ liệu**: chụp toàn bộ, liệt kê từng chỗ
+   lệch (khoảng cách, cỡ chữ, nút, nhãn trống, chữ bị cắt), sửa theo nhóm màn, mỗi nhóm một commit. Bộ rà soát
+   (`sweep.spec.ts`) đã bắt tràn ngang, trợ năng và CSP; phần này là những gì máy không thấy.
+3. **Bảo mật, phần còn lại**: rà mọi action `session` (không gắn quyền) xem handler có kiểm quyền theo bản ghi đúng
+   không, như vừa làm cho Gửi mail; giới hạn số lần gọi cho các action ghi tốn kém (gửi thử mail, dựng lại dữ liệu
+   phân tích); thử nhúng trang và gọi API sai quyền trên staging.
+4. **Hiệu năng trình duyệt**: đo LCP, INP và CLS các màn chính trên staging với CPU chậm 4 lần (như Plan AU), sửa màn
+   nào vượt ngưỡng.
+
+# Plan CN: Mỗi màn hình dẫn người dùng: việc cần làm, thông báo đủ, lỗi chỉ đúng chỗ, hộp thoại và màn hình đủ khổ (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging), làm mục 7 trước trên nhánh fix/ux-cn7)
 
 Yêu cầu: "Các tính năng và màn hình đều cần phải driven user behaviour, cần đầy đủ noti và chỉ rõ người dùng cần làm gì, lỗi ở đâu; chỉnh thêm một vài màn hình chưa full màn hoặc full modal."
 
@@ -209,7 +322,7 @@ Yêu cầu: "Các tính năng và màn hình đều cần phải driven user beh
   - "Việc của bạn" có đúng việc sau khi tạo khoản, giao việc, mời sự kiện.
   - axe ở 390 và 1280 px, sáng và tối.
 
-# Plan CL: Mail cho HBAC: nhiều tài khoản gửi, thông báo qua mail, hòm thư trên web, duyệt đợt gửi (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026)
+# Plan CL: Mail cho HBAC: nhiều tài khoản gửi, thông báo qua mail, hòm thư trên web, duyệt đợt gửi (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging))
 
 ## Hiện có (Plan CG, CH) và còn thiếu
 
@@ -293,7 +406,7 @@ Yêu cầu: "Các tính năng và màn hình đều cần phải driven user beh
   - Thư đến hiện trong Hòm thư.
   - Thông báo giao việc tạo một mail trong hàng đợi.
 
-# Plan CM: Bộ lọc thời gian tuỳ chỉnh và trang Tài liệu kiểu trang docs (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026)
+# Plan CM: Bộ lọc thời gian tuỳ chỉnh và trang Tài liệu kiểu trang docs (yêu cầu 27/11/2026, ĐÃ DUYỆT 27/11/2026, ĐÃ LÀM 28/11/2026 trên nhánh feat/plans-cl-cm-cn (chưa lên staging))
 
 ## 1. Bộ lọc thời gian (theo ảnh: `7D | 1M | Custom` và `Group by: Day ▾`)
 - Một widget chung `RangeFilter` (`components/ui`):

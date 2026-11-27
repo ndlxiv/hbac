@@ -1,4 +1,5 @@
-import { badRequest } from '../lib/errors';
+import { isMailAccountNo, storeMailedKinds } from '@hbac/contract';
+import { badRequest, fieldError } from '../lib/errors';
 
 /**
  * System settings an admin may edit from the Settings screen, and how to
@@ -11,6 +12,12 @@ export const EDITABLE_SETTINGS = [
   'AUTO_REMINDER_ENABLED', 'AUTO_REMINDER_TIME', 'REMINDER_REPEAT_DAYS',
   'ADMIN_REPORT_ENABLED', 'ADMIN_REPORT_TIME',
   'TASK_REMINDER_ENABLED', 'TASK_REMINDER_TIME', 'TASK_REMINDER_DAYS_BEFORE',
+  // Which notifications also go by mail (Plan CL 3): kinds joined by commas, 'none', or '' for the defaults.
+  'MAIL_NOTIFY_KINDS',
+  // The system's own sender (Plan CL 2): an account number ('' for the club's order) and the name readers see.
+  'MAIL_SYSTEM_ACCOUNT', 'MAIL_SYSTEM_FROM_NAME',
+  // Plan CL 5: campaigns wait for an approver ('false' turns it off).
+  'MAIL_APPROVAL_REQUIRED',
 ] as const;
 export type EditableSetting = (typeof EDITABLE_SETTINGS)[number];
 
@@ -35,7 +42,7 @@ export function sanitizeSettings(input: unknown): Array<[EditableSetting, string
     switch (key) {
       case 'CLUB_NAME': {
         const s = String(value ?? '').trim().replace(/\s+/g, ' ');
-        if (!s || s.length > 50) throw badRequest('Tên CLB phải từ 1 đến 50 ký tự.');
+        if (!s || s.length > 50) throw fieldError(key, 'Tên CLB phải từ 1 đến 50 ký tự.');
         out.push([key, s]);
         break;
       }
@@ -45,6 +52,7 @@ export function sanitizeSettings(input: unknown): Array<[EditableSetting, string
       case 'MAX_REMINDERS':
         out.push([key, int(value, 'Số lần nhắc tối đa', 0, 20)]);
         break;
+      case 'MAIL_APPROVAL_REQUIRED':
       case 'AUTO_REMINDER_ENABLED':
       case 'ADMIN_REPORT_ENABLED':
       case 'TASK_REMINDER_ENABLED':
@@ -58,6 +66,23 @@ export function sanitizeSettings(input: unknown): Array<[EditableSetting, string
       case 'REMINDER_REPEAT_DAYS':
         out.push([key, int(value, 'Nhắc lại sau (ngày)', 1, 30)]);
         break;
+      case 'MAIL_SYSTEM_ACCOUNT': {
+        const s = String(value ?? '').trim();
+        if (s !== '' && !isMailAccountNo(Number(s))) throw fieldError(key, 'Tài khoản gửi thư hệ thống không hợp lệ.');
+        out.push([key, s]);
+        break;
+      }
+      case 'MAIL_SYSTEM_FROM_NAME': {
+        const s = String(value ?? '').replace(/[\r\n<>"]+/g, ' ').replace(/\s+/g, ' ').trim();
+        if (s.length > 80) throw fieldError(key, 'Tên hiển thị tối đa 80 ký tự.');
+        out.push([key, s]);
+        break;
+      }
+      case 'MAIL_NOTIFY_KINDS': {
+        const list = Array.isArray(value) ? value.map(String) : String(value ?? '').split(',');
+        out.push([key, storeMailedKinds(list.map((k) => k.trim()).filter(Boolean))]);
+        break;
+      }
       case 'TASK_REMINDER_DAYS_BEFORE':
         out.push([key, int(value, 'Nhắc trước hạn (ngày)', 0, 14)]);
         break;
@@ -67,9 +92,9 @@ export function sanitizeSettings(input: unknown): Array<[EditableSetting, string
         try {
           u = new URL(s);
         } catch {
-          throw badRequest('Địa chỉ website không hợp lệ.');
+          throw fieldError(key, 'Địa chỉ website không hợp lệ.');
         }
-        if (u.protocol !== 'https:') throw badRequest('Địa chỉ website phải bắt đầu bằng https://');
+        if (u.protocol !== 'https:') throw fieldError(key, 'Địa chỉ website phải bắt đầu bằng https://');
         // Emails join paths onto it, so store the bare origin.
         out.push([key, u.origin]);
         break;

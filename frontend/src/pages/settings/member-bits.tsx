@@ -46,9 +46,9 @@ const PILL = 'inline-flex h-6 items-center whitespace-nowrap rounded-full bg-sla
 
 /** A current member's roles as grey pills, "Thành viên" when none; alumni hold none. */
 export function RolePills({ m, quiet = false }: { m: Member; quiet?: boolean }) {
-  if (m.status !== 'active') return <span className="text-sm text-slate-500 dark:text-slate-400">Không còn</span>;
-  // In the table the common case says nothing: only a member holding roles shows any.
-  if (m.roles.length === 0) return <span className={quiet ? 'sr-only' : 'text-sm text-slate-500 dark:text-slate-400'}>Thành viên</span>;
+  if (m.status !== 'active') return <span className={`${quiet ? 'text-[13px]' : 'text-sm'} text-slate-500 dark:text-slate-400`}>Không còn</span>;
+  // No role reads as what it is, quietly (28/11/2026): an empty cell looked like data that failed to load.
+  if (m.roles.length === 0) return <span className={quiet ? 'text-[13px] text-slate-500 dark:text-slate-400' : 'text-sm text-slate-500 dark:text-slate-400'}>Thành viên</span>;
   return (
     <span className="flex flex-wrap gap-1">
       {m.roles.map((r) => (

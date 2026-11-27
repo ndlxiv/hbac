@@ -8,10 +8,12 @@ import * as ui from '../../components/ui/styles';
  * a white card, rows inside it with the setting's name and a line at the left and its value or
  * field at the right (stacked on a phone), and a bar at the card's foot to save.
  */
-export function SettingsCard({ label, children, footer }: { label?: string; children: ReactNode; footer?: ReactNode }) {
+export function SettingsCard({ label, title, children, footer }: { label?: string; title?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   return (
     // No overflow-hidden: a row's ⋯ menu must open past the card's edge. The save bar rounds its own corners.
-    <section aria-label={label} className="rounded-2xl border border-slate-200 bg-white dark:border-navy-700 dark:bg-navy-800">
+    // A title (28/11/2026) names a group of rows when a section holds several cards (Hồ sơ: Tài khoản, Trong CLB).
+    <section aria-label={title ? undefined : label} className="rounded-2xl border border-slate-200 bg-white dark:border-navy-700 dark:bg-navy-800">
+      {title && <h3 className="border-b border-slate-100 px-4 pb-3 pt-4 text-xs font-bold uppercase tracking-wide text-slate-500 sm:px-6 dark:border-navy-700 dark:text-slate-400">{title}</h3>}
       {children}
       {footer}
     </section>
@@ -23,17 +25,21 @@ export function SettingsRow({
   hint,
   htmlFor,
   align = 'center',
+  end = false,
   children,
 }: {
   label: ReactNode;
   hint?: ReactNode;
   htmlFor?: string;
   align?: 'center' | 'start';
+  /** One small control (a switch, a button) sits at the right edge, as in every settings screen; fields fill the column. */
+  end?: boolean;
   children: ReactNode;
 }) {
   return (
     <div
-      className={`grid gap-2.5 border-b border-slate-100 px-4 py-4 last:border-b-0 sm:px-6 sm:py-5 lg:grid-cols-2 lg:gap-6 dark:border-navy-700 ${align === 'start' ? 'lg:items-start' : 'lg:items-center'}`}
+      // A row with one small control keeps it beside its name on a phone too: stacked, a switch sat alone on a line.
+      className={`grid border-b border-slate-100 px-4 py-4 last:border-b-0 sm:px-6 sm:py-5 dark:border-navy-700 ${end ? 'grid-cols-[minmax(0,1fr)_auto] items-center gap-4 lg:gap-6' : `gap-2.5 lg:grid-cols-2 lg:gap-6 ${align === 'start' ? 'lg:items-start' : 'lg:items-center'}`}`}
     >
       <div>
         {htmlFor ? (
@@ -43,7 +49,7 @@ export function SettingsRow({
         )}
         {hint && <p className="mt-1 text-[13px] leading-5 text-slate-500 dark:text-slate-400">{hint}</p>}
       </div>
-      <div className="min-w-0">{children}</div>
+      <div className={end ? 'flex justify-end' : 'min-w-0'}>{children}</div>
     </div>
   );
 }
@@ -55,12 +61,14 @@ export function SaveBar({
   onSave,
   onReset,
   saveLabel = 'Lưu thay đổi',
+  testId,
 }: {
   dirty: boolean;
   saving: boolean;
   onSave: () => void;
   onReset?: () => void;
   saveLabel?: string;
+  testId?: string;
 }) {
   useSettingsDirty(dirty);
   return (
@@ -74,7 +82,7 @@ export function SaveBar({
             Huỷ
           </button>
         )}
-        <button type="button" onClick={onSave} disabled={!dirty || saving} className={ui.button.primarySm}>
+        <button type="button" onClick={onSave} disabled={!dirty || saving} className={ui.button.primarySm} data-testid={testId}>
           {saving && <Loader2 size={16} className="animate-spin" aria-hidden />} {saveLabel}
         </button>
       </span>

@@ -54,13 +54,13 @@ beforeEach(() => {
 describe('the bill mail queue (Plan BM)', () => {
   it('applies every migration on a real SQLite', () => {
     const { db } = setup();
-    expect(db.raw.prepare("SELECT name FROM sqlite_master WHERE name = 'bill_mails'").get()).toBeTruthy();
+    expect(db.raw.prepare("SELECT name FROM sqlite_master WHERE name = 'mail_outbox'").get()).toBeTruthy();
   });
 
   it('queues the notice for everyone owing, never the payer', async () => {
     const { env } = setup();
     await queueNoticeStatement(env.DB, 18).run();
-    const rows = await env.DB.prepare("SELECT member_id FROM bill_mails WHERE bill_id = 18 AND kind = 'notice' ORDER BY member_id").all<{ member_id: number }>();
+    const rows = await env.DB.prepare("SELECT member_id FROM mail_outbox WHERE ref_id = 18 AND kind = 'bill_notice' ORDER BY member_id").all<{ member_id: number }>();
     expect(rows.results.map((r) => r.member_id)).toEqual([2, 3, 4, 5]);
   });
 
@@ -90,16 +90,16 @@ describe('the bill mail queue (Plan BM)', () => {
     const { env, sql } = setup();
     await queueNotice(env, 18);
     expect((await drainBillMails(env, { limit: 40, minAgeSeconds: 60 })).sent).toBe(0);
-    sql("UPDATE bill_mails SET queued_at = datetime('now', '+7 hours', '-2 minutes')");
+    sql("UPDATE mail_outbox SET queued_at = datetime('now', '+7 hours', '-2 minutes')");
     expect((await drainBillMails(env, { limit: 40, minAgeSeconds: 60 })).sent).toBe(4);
   });
 
   it('takes back a row a dead run held, after 3 minutes', async () => {
     const { env, sql } = setup();
     await queueNotice(env, 18);
-    sql("UPDATE bill_mails SET claimed_at = datetime('now', '+7 hours', '-1 minutes') WHERE member_id = 2");
+    sql("UPDATE mail_outbox SET claimed_at = datetime('now', '+7 hours', '-1 minutes') WHERE member_id = 2");
     expect((await drainBillMails(env, { billId: 18, limit: 10 })).sent).toBe(3);
-    sql("UPDATE bill_mails SET claimed_at = datetime('now', '+7 hours', '-4 minutes') WHERE member_id = 2");
+    sql("UPDATE mail_outbox SET claimed_at = datetime('now', '+7 hours', '-4 minutes') WHERE member_id = 2");
     expect((await drainBillMails(env, { billId: 18, limit: 10 })).sent).toBe(1);
   });
 
@@ -124,11 +124,11 @@ describe('the bill mail queue (Plan BM)', () => {
     // Not again at once.
     expect((await drainBillMails(env, { billId: 18, limit: 10 })).failed).toBe(0);
     for (let attempt = 2; attempt <= MAX_ATTEMPTS; attempt++) {
-      sql("UPDATE bill_mails SET claimed_at = datetime('now', '+7 hours', '-6 minutes') WHERE status = 'failed'");
+      sql("UPDATE mail_outbox SET claimed_at = datetime('now', '+7 hours', '-6 minutes') WHERE status = 'failed'");
       r = await drainBillMails(env, { limit: 10 });
       expect(r.failed).toBe(1);
     }
-    sql("UPDATE bill_mails SET claimed_at = datetime('now', '+7 hours', '-6 minutes') WHERE status = 'failed'");
+    sql("UPDATE mail_outbox SET claimed_at = datetime('now', '+7 hours', '-6 minutes') WHERE status = 'failed'");
     expect((await drainBillMails(env, { limit: 10 })).failed).toBe(0);
     expect(told.failed).toEqual([[18, 1]]);
     const [round] = await billMailStatus(env, 18);
@@ -185,13 +185,7 @@ describe('the bill mail queue (Plan BM)', () => {
     expect(await queueReminder(env, 18, { respectMaxReminders: false })).toBe(4);
   });
 
-  it('removes a bill\'s mail with the bill', async () => {
-    const { env, sql } = setup();
-    await queueNotice(env, 18);
-    sql('DELETE FROM splits WHERE bill_id = 18');
-    sql('DELETE FROM bills WHERE id = 18');
-    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM bill_mails').first<{ n: number }>())?.n).toBe(0);
-  });
+  // Deleting a khoản takes its mail with it: bill-delete.test.ts, through the one path that deletes bills (Plan CL 3).
 });
 
 describe('what the bill says of its mail', () => {

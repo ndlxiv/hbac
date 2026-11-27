@@ -1,7 +1,8 @@
+import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import type { ApprovalDone, MyApprovalRow, MyApprovalsQuery } from '@hbac/contract';
 import { Check, HandCoins, Search, ThumbsUp, XCircle } from 'lucide-react';
 import { useEffect } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { FilterPills } from '../../components/ui/FilterPills';
 import { SelectBox } from '../../components/ui/SelectBox';
 import { SelectionHeader } from '../../components/ui/SelectionHeader';
@@ -97,7 +98,6 @@ export function Approvals() {
   ];
   const rows = list.data?.rows ?? [];
   const counts = list.data?.counts ?? {};
-  const all = list.data?.all ?? 0;
   const now = Date.now();
   const filtered = Boolean(chip) || q.trim() !== '';
   const choosable = rows.filter((r) => bulkKind(r) !== null);
@@ -164,10 +164,21 @@ export function Approvals() {
           <div className="space-y-2 p-4" aria-busy="true">
             {[...Array(3)].map((_, i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-slate-200 dark:bg-navy-700" />)}
           </div>
+        ) : list.isError && !list.data ? (
+          <ErrorState detail="Chưa tải được danh sách duyệt." retry={() => void list.refetch()} />
         ) : rows.length === 0 ? (
-          <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400" data-testid="approvals-empty">
-            {filtered && all > 0 ? 'Không có khoản nào khớp.' : tab === 'todo' ? 'Không có khoản nào đang chờ bạn.' : 'Bạn chưa xử lý khoản nào.'}
-          </p>
+          <div data-testid="approvals-empty">
+            <EmptyState
+              title={filtered ? 'Không có khoản nào khớp.' : tab === 'todo' ? 'Không có khoản nào đang chờ bạn.' : 'Bạn chưa xử lý khoản nào.'}
+              detail={filtered ? 'Bỏ bộ lọc để xem các khoản khác.' : tab === 'todo' ? 'Khoản cần duyệt, xác nhận hoặc hoàn tiền sẽ xuất hiện ở đây.' : 'Khi bạn xử lý một khoản, khoản đó sẽ hiện trong danh sách này.'}
+              action={filtered ? <button type="button" className={ui.button.secondarySm} onClick={() => {
+                const next = new URLSearchParams(params);
+                next.delete('chip');
+                next.delete('q');
+                setParams(next, { replace: true });
+              }}>Bỏ lọc</button> : <Link to={paths.portal} className={ui.button.secondarySm}>Xem việc của bạn</Link>}
+            />
+          </div>
         ) : (
           <ul data-testid={`approvals-${tab}`}>
             {rows.map((r) => (

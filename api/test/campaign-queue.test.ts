@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Me } from '@hbac/contract';
+import { PERMISSION_NAMES, type Me } from '@hbac/contract';
 import { memoryKv, sqliteD1 } from './support/sqlite-d1';
 
 /** Plan CA: the campaign queue on a real SQLite, so the SQL itself is what is tested. */
@@ -8,6 +8,8 @@ const mail = vi.hoisted(() => ({
   problem: null as string | null,
   answer: (_to: string): { ok: boolean; error?: string; quotaExceeded?: boolean } => ({ ok: true }),
   sentTo: [] as string[],
+  /** The account a mail went from (Plan CL 1: up to six). */
+  account: 1,
 }));
 vi.mock('../src/mail/send', () => ({
   mailProblem: async () => mail.problem,
@@ -15,19 +17,29 @@ vi.mock('../src/mail/send', () => ({
     async send(m: { to: string }) {
       const a = mail.answer(m.to);
       if (a.ok) mail.sentTo.push(m.to);
-      return a.ok ? { ok: true, provider: 'test' } : { ok: false, provider: 'test', error: a.error ?? 'x', quotaExceeded: Boolean(a.quotaExceeded) };
+      return a.ok ? { ok: true, provider: 'test', account: mail.account } : { ok: false, provider: 'test', error: a.error ?? 'x', quotaExceeded: Boolean(a.quotaExceeded) };
     },
     async close() {},
   }),
 }));
 
-import { MAIL_PAUSE_KEY, deleteCampaign, drainQueue, duplicateCampaign, getCampaign, mailBudget, moveCampaignRest, purgeOldRecipients, releaseDueCampaigns, retryCampaign, saveCampaign, scheduleCampaign, sendCampaign, sendCampaignRound, setCampaignRecipients, unscheduleCampaign } from '../src/domain/campaigns';
+import { MAIL_PAUSE_KEY, decideCampaign, requestCampaignApproval, withdrawCampaignApproval, deleteCampaign, drainQueue, duplicateCampaign, getCampaign, mailBudget, mailSentHistory, moveCampaignRest, purgeOldRecipients, releaseDueCampaigns, retryCampaign, saveCampaign, scheduleCampaign, sendCampaign, sendCampaignRound, setCampaignRecipients, unscheduleCampaign } from '../src/domain/campaigns';
 import type { Env } from '../src/env';
 
-vi.mock('../src/domain/events', () => ({ campaignNotStarted: async (_e: unknown, c: { id: number }, why: string) => void told.push([c.id, why]) }));
+vi.mock('../src/domain/events', () => ({
+  campaignNotStarted: async (_e: unknown, c: { id: number }, why: string) => void told.push([c.id, why]),
+  campaignDone: async (_e: unknown, c: { publicId: string; createdBy: number }, failed: number) => void ended.push(['done', c.createdBy, String(failed)]),
+  campaignPaused: async (_e: unknown, c: { publicId: string; createdBy: number }, why: string) => void ended.push(['paused', c.createdBy, why]),
+  campaignPending: async (_e: unknown, c: { name: string }) => void approvals.push(['pending', c.name]),
+  campaignDecided: async (_e: unknown, c: { name: string; approved: boolean; note: string }) => void approvals.push([c.approved ? 'approved' : 'rejected', c.note]),
+  campaignSelfSent: async (_e: unknown, c: { name: string; by: string }) => void approvals.push(['self', c.by]),
+}));
+const approvals = vi.hoisted(() => [] as Array<[string, string]>);
 const told = vi.hoisted(() => [] as Array<[number, string]>);
+const ended = vi.hoisted(() => [] as Array<[string, number, string]>);
 
-const actor = { memberId: '1', fullName: 'An', email: 'an@x.vn' } as Me;
+// An administrator: these tests are about sending; approval (Plan CL 5) has its own below.
+const actor = { memberId: '1', fullName: 'An', email: 'an@x.vn', permissions: [...PERMISSION_NAMES], roles: [] } as unknown as Me;
 
 function setup() {
   const db = sqliteD1();
@@ -51,7 +63,22 @@ beforeEach(() => {
   mail.problem = null;
   mail.answer = () => ({ ok: true });
   mail.sentTo.length = 0;
+  mail.account = 1;
   told.length = 0;
+  ended.length = 0;
+  approvals.length = 0;
+});
+
+describe('mail sent by Vietnam calendar day', () => {
+  it('includes the last day and counts successful deliveries only', async () => {
+    const { env, sql, campaign } = setup();
+    campaign('done', [['before@x.vn', 'sent'], ['last@x.vn', 'sent'], ['after@x.vn', 'sent'], ['failed@x.vn', 'failed']]);
+    sql(`UPDATE mail_recipients SET sent_at = CASE email
+      WHEN 'before@x.vn' THEN '2026-11-26 23:59:59'
+      WHEN 'after@x.vn' THEN '2026-11-28 00:00:00'
+      ELSE '2026-11-27 23:59:59' END`);
+    expect(await mailSentHistory(env, { from: '2026-11-27', to: '2026-11-27' })).toEqual([{ day: '2026-11-27', sent: 1 }]);
+  });
 });
 
 describe('a screen keeps a campaign going, round after round (Plan CI)', () => {
@@ -388,3 +415,129 @@ describe('a run short of time', () => {
     expect(mail.sentTo).toHaveLength(12);
   });
 });
+
+describe('the creator is told when a campaign ends or stops by itself (Plan CN 2)', () => {
+  it('finished: told once with the number that failed', async () => {
+    const { env, campaign } = setup();
+    campaign('sending', [['a@x.vn', 'pending'], ['fail@x.vn', 'pending']]);
+    mail.answer = (to) => (to.startsWith('fail') ? { ok: false, error: 'mailbox unavailable' } : { ok: true });
+    await drainQueue(env, 50);
+    expect(ended).toEqual([['done', 1, '1']]);
+    await drainQueue(env, 50);
+    expect(ended).toHaveLength(1);
+  });
+
+  it('paused by the account limit: told once, with the reason', async () => {
+    const { env, campaign } = setup();
+    campaign('sending', [['a@x.vn', 'pending'], ['b@x.vn', 'pending']]);
+    mail.answer = () => ({ ok: false, error: 'limit', quotaExceeded: true });
+    await drainQueue(env, 50);
+    expect(ended).toHaveLength(1);
+    expect(ended[0]![0]).toBe('paused');
+    expect(ended[0]![1]).toBe(1);
+    expect(ended[0]![2]).toContain('giới hạn');
+  });
+
+  it('paused by failures in a row: told', async () => {
+    const { env, campaign } = setup();
+    campaign('sending', Array.from({ length: 12 }, (_, i): [string, string] => [`x${i}@x.vn`, 'pending']));
+    mail.answer = () => ({ ok: false, error: 'bad credentials' });
+    await drainQueue(env, 50);
+    expect(ended.filter((e) => e[0] === 'paused')).toHaveLength(1);
+    expect(ended[0]![2]).toContain('gửi lỗi');
+  });
+});
+
+// Plan CL 5: a campaign written by someone who cannot approve waits for a holder of mail.approve.
+describe('approval before sending', () => {
+  const writer = { memberId: '2', fullName: 'Bình', email: 'binh@x.vn', permissions: ['mail.campaigns'], roles: [] } as unknown as Me;
+  const approver = { memberId: '3', fullName: 'Chi', email: 'chi@x.vn', permissions: ['mail.campaigns', 'mail.approve'], roles: [] } as unknown as Me;
+  const ready = () => {
+    const t = setup();
+    t.sql("INSERT INTO members (id, full_name, email, active) VALUES (2, 'Bình', 'binh@x.vn', 1), (3, 'Chi', 'chi@x.vn', 1)");
+    t.campaign('draft', [['a@x.vn', 'held'], ['b@x.vn', 'held']]);
+    return t;
+  };
+
+  it('a writer without mail.approve cannot send or schedule a draft; they ask, it locks, the approvers are told', async () => {
+    const { env, statusOf } = ready();
+    await expect(sendCampaign(env, writer, 7)).rejects.toThrow(/cần được duyệt/);
+    const asked = await requestCampaignApproval(env, writer, 7);
+    expect(asked.approval).toMatchObject({ state: 'requested', requestedByName: 'Bình' });
+    expect(approvals).toEqual([['pending', 'Đợt thử']]);
+    await expect(saveCampaign(env, 7, { name: 'x', subject: 'y', body: '<p>z</p>', format: 'html' })).rejects.toThrow(/chờ duyệt/);
+    await expect(sendCampaign(env, writer, 7)).rejects.toThrow(/đang chờ duyệt/);
+    expect(statusOf()).toBe('draft');
+  });
+
+  it('approved, it goes at once and the writer is told; refused, it says why and is a draft again', async () => {
+    const { env, statusOf, campaign } = ready();
+    await requestCampaignApproval(env, writer, 7);
+    await expect(decideCampaign(env, approver, 7, false, '')).rejects.toThrow(/lý do/);
+    const refused = await decideCampaign(env, approver, 7, false, 'Thiếu link đăng ký.');
+    expect(refused.approval).toMatchObject({ state: 'rejected', note: 'Thiếu link đăng ký.', decidedByName: 'Chi' });
+    await saveCampaign(env, 7, { name: 'Đợt thử', subject: 'Tiêu đề', body: '<p>Có link</p>', format: 'html' });
+    await requestCampaignApproval(env, writer, 7);
+    const sent = await decideCampaign(env, approver, 7, true, '');
+    expect(sent.status).not.toBe('draft');
+    expect(approvals.map((a) => a[0])).toEqual(['pending', 'rejected', 'pending', 'approved']);
+    expect(statusOf()).not.toBe('draft');
+    campaign('draft', [['c@x.vn', 'held']], 8);
+    await expect(decideCampaign(env, approver, 8, true, '')).rejects.toThrow(/không chờ duyệt/);
+  });
+
+  it('an edit after approval takes it back; a request can be withdrawn to edit', async () => {
+    const { env, sql } = ready();
+    await requestCampaignApproval(env, writer, 7);
+    await withdrawCampaignApproval(env, writer, 7);
+    sql("UPDATE mail_campaigns SET approval_state = 'approved' WHERE id = 7");
+    await setCampaignRecipients(env, 7, 'Email\nz@x.vn');
+    await expect(sendCampaign(env, writer, 7)).rejects.toThrow(/cần được duyệt/);
+  });
+
+  it('an approver sends their own at once; the other approvers are told', async () => {
+    const { env, statusOf } = ready();
+    await sendCampaign(env, approver, 7);
+    expect(statusOf()).not.toBe('draft');
+    expect(approvals).toEqual([['self', 'Chi']]);
+  });
+
+  it("with MAIL_APPROVAL_REQUIRED off, a writer sends as before", async () => {
+    const { env, sql, statusOf } = ready();
+    sql("INSERT INTO system_config (key, value) VALUES ('MAIL_APPROVAL_REQUIRED', 'false')");
+    await sendCampaign(env, writer, 7);
+    expect(statusOf()).not.toBe('draft');
+    expect(approvals).toEqual([]);
+  });
+});
+
+// Ultrareview of Plan CL (27/11/2026): what more than two accounts and a named account that is out must not do.
+describe('more than two accounts in the campaign queue', () => {
+  it('a mail sent from account 3 is marked sent and never mailed again', async () => {
+    const { env, campaign, rows } = setup();
+    campaign('sending', [['a@x.vn', 'pending'], ['b@x.vn', 'pending']]);
+    mail.account = 3;
+    await drainQueue(env, 40);
+    expect(rows()).toEqual({ 'a@x.vn': 'sent', 'b@x.vn': 'sent' });
+    await drainQueue(env, 40);
+    expect(mail.sentTo).toEqual(['a@x.vn', 'b@x.vn']);
+  });
+
+  it("the job leaves a paused campaign's rows alone while its account is out, and resumes it once there is room", async () => {
+    const { env, campaign, rows, sql, statusOf } = setup();
+    campaign('paused', [['a@x.vn', 'pending']]);
+    sql("UPDATE mail_campaigns SET account = 3 WHERE id = 7");
+    await env.CACHE.put('mail:account-paused:3', String(Date.now() + 3_600_000));
+    // Account 3 is not set up here, so mailBudget lists only account 1: the campaign's own account has no room.
+    await drainQueue(env, 40);
+    await drainQueue(env, 40);
+    expect(mail.sentTo).toEqual([]);
+    expect(ended).toEqual([]);
+    sql('UPDATE mail_campaigns SET account = NULL WHERE id = 7');
+    await drainQueue(env, 40);
+    expect(statusOf()).toBe('sending');
+    await drainQueue(env, 40);
+    expect(rows()).toEqual({ 'a@x.vn': 'sent' });
+  });
+});
+

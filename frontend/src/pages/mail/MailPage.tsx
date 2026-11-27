@@ -1,3 +1,6 @@
+import { vnDate } from '@hbac/contract';
+import { RangeFilter, readDateRange } from '../../components/ui/RangeFilter';
+import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { friendlyError, type CampaignStatus, type CampaignSummary, CAMPAIGN_STATUS_LABEL } from '@hbac/contract';
 import { Modal } from '../../components/ui/Modal';
 import { useAuth } from '../../contexts/auth';
@@ -34,6 +37,7 @@ import { useBulkCampaigns } from './use-bulk-campaigns';
 export const STATUS_LABEL: Record<CampaignStatus, string> = CAMPAIGN_STATUS_LABEL;
 export const TONE_CLASS: Record<CampaignTone, string> = {
   draft: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300',
+  approval: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
   scheduled: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
   sending: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
   paused: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
@@ -200,17 +204,28 @@ function CampaignRow({ c, select }: { c: CampaignSummary; select?: { open: boole
 
 /** Gửi mail (Plan AB): campaigns to a list, forms that mail by themselves (?tab=forms), templates (?tab=templates). */
 export function MailPage() {
-  const { data, isPending } = useCampaigns();
+  const { data, isPending, isError, refetch } = useCampaigns();
   // Read ahead, so "Tạo đợt gửi" opens on the club's templates; with the forms, they count their tabs.
   const templates = useMailTemplates();
   const forms = useMailForms();
-  const budget = useMailBudget();
   const { can } = useAuth();
+  // Plan CL 5: an approver without mail.campaigns only reviews; the server lists them just what waits for approval.
+  const reviewOnly = !can('mail.campaigns');
   const [creating, setCreating] = useState(false);
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<CampaignFilter>('all');
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'forms' ? 'forms' : params.get('tab') === 'templates' ? 'templates' : params.get('tab') === 'replies' ? 'replies' : 'campaigns';
+  const status = params.get('status');
+  const filter: CampaignFilter = status === 'approval' || status === 'sending' || status === 'scheduled' || status === 'paused' || status === 'done' || status === 'failed' || status === 'draft' ? status : 'all';
+  const setFilter = (next: CampaignFilter) => setParams((current) => {
+    const query = new URLSearchParams(current);
+    if (next === 'all') query.delete('status');
+    else query.set('status', next);
+    return query;
+  }, { replace: true });
+  const asked = params.get('tab') === 'forms' ? 'forms' : params.get('tab') === 'templates' ? 'templates' : params.get('tab') === 'replies' ? 'replies' : 'campaigns';
+  const tab = reviewOnly ? 'campaigns' : asked;
+  const history = tab === 'campaigns' ? readDateRange(params.get('range')) ?? { from: '2000-01-01', to: vnDate() } : undefined;
+  const budget = useMailBudget(history);
   // Replies (Plan CG 7): unread ones counted on the tab.
   const threads = useMailThreads();
   const unreadReplies = (threads.data?.threads ?? []).reduce((n, t) => n + (t.unread > 0 ? 1 : 0), 0);
@@ -224,7 +239,8 @@ export function MailPage() {
     label: 'Lọc theo trạng thái',
     value: filter,
     onChange: setFilter,
-    items: (['all', 'sending', 'scheduled', 'paused', 'done', 'failed', 'draft'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : k === 'failed' ? 'Có lỗi' : k === 'scheduled' ? 'Hẹn giờ' : STATUS_LABEL[k], count: counts[k] })),
+    // Chờ duyệt only when something waits (Plan CL 5): an approver's first look, a writer's own request.
+    items: (['all', ...(counts.approval || filter === 'approval' ? ['approval' as const] : []), 'sending', 'scheduled', 'paused', 'done', 'failed', 'draft'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : k === 'approval' ? 'Chờ duyệt' : k === 'failed' ? 'Có lỗi' : k === 'scheduled' ? 'Hẹn giờ' : STATUS_LABEL[k as CampaignStatus], count: counts[k] })),
   };
   // The phone bar's "+" comes here with ?new=1 (Plan BY): the dialog opens, and the key goes, so Back does not reopen it.
   useEffect(() => {
@@ -258,15 +274,20 @@ export function MailPage() {
         <Tabs
           label="Gửi mail"
           value={tab}
-          onChange={(k) => setParams(k === 'campaigns' ? {} : { tab: k }, { replace: true })}
-          items={[
+          onChange={(k) => setParams((current) => {
+            const next = new URLSearchParams(current);
+            if (k === 'campaigns') next.delete('tab');
+            else next.set('tab', k);
+            return next;
+          }, { replace: true })}
+          items={reviewOnly ? [{ key: 'campaigns', label: 'Đợt gửi chờ duyệt', count: isPending ? undefined : all.length }] : [
             { key: 'campaigns', label: 'Đợt gửi', count: isPending ? undefined : all.length },
             { key: 'templates', label: 'Mẫu mail', short: 'Mẫu', count: templates.data?.length },
             { key: 'forms', label: 'Form tự động', short: 'Form', count: forms.data?.length },
-            ...(threads.data?.enabled || (threads.data?.threads.length ?? 0) > 0 ? [{ key: 'replies', label: 'Phản hồi', count: unreadReplies || undefined }] : []),
+            { key: 'replies', label: 'Hòm thư', count: unreadReplies || undefined },
           ]}
         />
-        {tab === 'campaigns' && (
+        {tab === 'campaigns' && !reviewOnly && (
           // On a phone the bar's "+" starts one (Plan BY).
           <button type="button" onClick={() => setCreating(true)} className={`${ui.button.primary} hidden md:inline-flex`}>
             <Plus size={16} /> Tạo đợt gửi
@@ -276,6 +297,23 @@ export function MailPage() {
 
       {tab === 'replies' ? <RepliesPanel /> : tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
         <div className="space-y-4">
+          {!reviewOnly && (
+          <section className={`${ui.card} space-y-3`} aria-labelledby="mail-sent-by-day">
+            <h2 id="mail-sent-by-day" className="font-semibold">Mail đã gửi theo ngày</h2>
+            <RangeFilter />
+            {budget.isPending ? <p role="status" className="text-sm">Đang tải số liệu gửi mail…</p>
+              : budget.isError ? <ErrorState detail="Chưa tải được số mail đã gửi." retry={() => void budget.refetch()} />
+              : !budget.data?.dailySent?.length ? <p className="text-sm">Chưa có thư từ đợt gửi hoặc Form trong khoảng ngày này.</p>
+              : <div className="max-h-56 overflow-auto">
+                <table className="w-full text-sm tabular-nums">
+                  <thead><tr><th scope="col" className="text-left">Ngày</th><th scope="col" className="text-right">Số thư</th></tr></thead>
+                  <tbody>{budget.data.dailySent.map(({ day, sent }) => (
+                    <tr key={day}><td className="py-1">{day.split('-').reverse().join('/')}</td><td className="text-right">{sent.toLocaleString('vi-VN')}</td></tr>
+                  ))}</tbody>
+                </table>
+              </div>}
+          </section>
+          )}
           {/* No mail can go at all (Plan CA): said before anyone writes a campaign, not when it fails. */}
           {budget.data?.problem && (
             <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200" data-testid="mail-problem">
@@ -337,6 +375,8 @@ export function MailPage() {
             )}
             {isPending ? (
               <Spinner />
+            ) : isError && !data ? (
+              <ErrorState detail="Chưa tải được các đợt gửi." retry={() => void refetch()} />
             ) : !all.length ? (
               <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-5">
                 <div className="min-w-0">
@@ -346,7 +386,8 @@ export function MailPage() {
                 <button type="button" onClick={() => setCreating(true)} className={ui.button.primary}><Plus size={16} /> Tạo đợt gửi đầu tiên</button>
               </div>
             ) : !shown.length ? (
-              <p className="px-4 py-10 text-center text-sm text-slate-500 dark:text-slate-400">Không có đợt gửi nào khớp.</p>
+              <EmptyState title="Không có đợt gửi nào khớp." detail="Thử bỏ lọc hoặc dùng từ khoá khác."
+                action={<button type="button" className={ui.button.secondarySm} onClick={() => { setQ(''); setFilter('all'); }}>Bỏ lọc</button>} />
             ) : (
               <>
                 {/* The first row carries an unseen top line like the others, so a page's height is rows times the first row's (Plan BK). */}

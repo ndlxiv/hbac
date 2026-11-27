@@ -26,15 +26,28 @@ describe('Gửi từ (Plan CN 7)', () => {
     expect(opts.map((o) => [o.value, o.label, o.disabled])).toEqual([
       ['', 'Tài khoản gửi của CLB (còn 500 lượt)', false],
       ['1', 'Tài khoản chính: clb@gmail.com (còn 500 lượt)', false],
-      ['2', 'Tài khoản dự phòng: chưa cài', true],
+      ['2', 'Tài khoản số 2: chưa cài', true],
     ]);
-    expect(senderProblem([acc(1)], 2)).toBe('Tài khoản dự phòng chưa được cài. Cài ở Cài đặt → Email, hoặc chọn Tự động.');
+    expect(senderProblem([acc(1)], 2)).toBe('Tài khoản số 2 chưa được cài. Cài ở Cài đặt → Email, hoặc chọn Tự động.');
   });
 
   it('a chosen account that can send, or Tự động with an account, has no problem', () => {
     expect(senderProblem([acc(1), acc(2)], 2)).toBeNull();
     expect(senderProblem([acc(1)], null)).toBeNull();
     expect(senderProblem([], null)).toBe('Chưa cài tài khoản gửi nào. Cài ở Cài đặt → Email.');
-    expect(senderProblem([acc(1), acc(2, { left: 0 })], 2)).toBe('Tài khoản dự phòng hết lượt. Chọn Tự động để gửi từ tài khoản kia.');
+    expect(senderProblem([acc(1), acc(2, { left: 0 })], 2)).toBe('Tài khoản dự phòng hết lượt. Chọn Tự động để gửi từ tài khoản khác.');
   });
 });
+
+describe('more than two accounts (Plan CL 1)', () => {
+  it('each account is offered by its own number, so picking the third saves the third', () => {
+    const three = [acc(1), acc(2), { ...acc(2), account: 3, address: 'ba@gmail.com' }];
+    expect(senderOptions(three, 3).map((o) => [o.value, o.label])).toEqual([
+      ['', 'Tự động: tài khoản chính trước, hết lượt thì sang dự phòng (còn 1500 lượt)'],
+      ['1', 'Tài khoản chính: clb@gmail.com (còn 500 lượt)'],
+      ['2', 'Tài khoản dự phòng 1: sukien@gmail.com (còn 500 lượt)'],
+      ['3', 'Tài khoản dự phòng 2: ba@gmail.com (còn 500 lượt)'],
+    ]);
+  });
+});
+

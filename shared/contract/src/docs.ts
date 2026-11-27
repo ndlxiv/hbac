@@ -50,6 +50,8 @@ export interface Doc extends DocSummary {
 }
 
 export interface DocInput {
+  /** Notify eligible readers once for this save. */
+  notifyReaders?: boolean;
   title: string;
   category: DocCategory;
   summary: string;

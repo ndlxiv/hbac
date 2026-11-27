@@ -1,3 +1,4 @@
+import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { canCreateTask, canManageProject, TASK_STATUSES, TASK_STATUS_LABEL, type TaskCard, type TaskStatus } from '@hbac/contract';
 import { friendlyError } from '@hbac/contract';
 import { Archive, ArchiveRestore, Eye, Filter, History, Loader2, MessageSquare, Paperclip, Plus, Search, Users, SquareKanban, List } from 'lucide-react';
@@ -100,7 +101,7 @@ const chip = (on: boolean) =>
  * land in the right place.
  */
 export function TasksPage() {
-  const { data: board, isPending } = useTasks();
+  const { data: board, isPending, isError, refetch } = useTasks();
   // The next visit shows this board (and the tasks opened) at once (Plan AK 1).
   useKeepTasks();
   // Changes by others arrive the moment they are made, over the app's one live channel (Plans AJ, AM).
@@ -375,7 +376,12 @@ export function TasksPage() {
 
       {isPending && <Spinner />}
 
-      {!isPending && (
+      {isError && !board && <ErrorState detail="Chưa tải được dự án và công việc." retry={() => void refetch()} />}
+      {board && projects.length === 0 && (
+        <EmptyState title="Chưa có dự án" detail="Nhờ trưởng ban thêm bạn vào dự án khi dự án được tạo."
+          action={can('projects.create') && <button type="button" className={ui.button.primary} onClick={() => setProjectDialog('new')}>Tạo dự án</button>} />
+      )}
+      {board && projects.length > 0 && (
         <>
           {project && (
             // A project's own line: what it is, its people, whether one only reads it.
@@ -421,10 +427,12 @@ export function TasksPage() {
             </div>
           )}
 
-          {layout === 'list' ? (
+          {view === 'mine' && addable.length === 0 && !TASK_STATUSES.some((status) => groups[status].length) ? (
+            <EmptyState title="Bạn chưa có việc được giao"
+              detail="Nhờ trưởng ban thêm bạn vào dự án và giao việc. Bạn cũng có thể xem dự án của CLB."
+              action={projects[0] && <button type="button" className={ui.button.secondarySm} onClick={() => setParam('project', projects[0]!.publicId)}>Xem dự án của CLB</button>} />
+          ) : layout === 'list' ? (
             <TaskTable groups={groups} names={view === 'mine' ? names : null} today={today} onOpen={open} onWarm={prefetch.task} />
-          ) : projects.length === 0 && view !== 'mine' ? (
-            <p className="rounded-2xl border border-dashed border-slate-200 py-14 text-center text-sm text-slate-500 dark:text-slate-400 dark:border-navy-700">Chưa có dự án nào</p>
           ) : (
             <>
               {/* Phones and tablets: one column at a time. */}

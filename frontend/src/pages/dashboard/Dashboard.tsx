@@ -1,3 +1,6 @@
+import { ErrorState } from '../../components/ui/StatePanel';
+import { useSearchParams } from 'react-router-dom';
+import { RangeFilter, readDateRange, reportGroup } from '../../components/ui/RangeFilter';
 import { friendlyError } from '@hbac/contract';
 import { PartyPopper } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -19,7 +22,10 @@ import { useBillAction, useDashboard } from '../../services/queries';
 export function Dashboard(_: { embedded?: boolean }) {
   // React Query keeps the previous data on screen while refetching, so the
   // refresh button no longer blanks the page.
-  const { data, isPending: loading, isFetching } = useDashboard();
+  const [params] = useSearchParams();
+  const range = readDateRange(params.get('range'));
+  const group = range ? reportGroup(params.get('group')) : 'month';
+  const { data, isPending: loading, isFetching, refetch } = useDashboard(range ? { ...range, group } : undefined);
 
   const topDebtors = useMemo(() => (data?.byMember ?? []).filter((m) => m.totalDebt > 0), [data]);
   const { can } = useAuth();
@@ -48,6 +54,7 @@ export function Dashboard(_: { embedded?: boolean }) {
     // (CLS 0.40 at 320 px, 17/10/2026).
     return (
       <div className="space-y-5" aria-busy="true">
+        <RangeFilter grouping defaultLabel="Mặc định" />
         <div className={`${tiles} animate-pulse`}>
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="h-[106px] rounded-2xl border border-slate-100 bg-white dark:border-navy-700 dark:bg-navy-800" />
@@ -57,21 +64,27 @@ export function Dashboard(_: { embedded?: boolean }) {
     );
   }
 
-  if (!data) return <div className="p-10 text-center text-slate-500 dark:text-slate-400">Lỗi tải dữ liệu</div>;
+  if (!data) return (
+    <div className="space-y-4">
+      <RangeFilter grouping defaultLabel="Mặc định" />
+      <ErrorState detail="Chưa tải được số liệu quỹ." retry={() => void refetch()} />
+    </div>
+  );
   const s = data.stats;
 
   return (
     <div className="space-y-5" data-fetching={isFetching || undefined}>
+      <RangeFilter grouping defaultLabel="Mặc định" />
       {/* Four figures, as drawn (Plan BF): one row on a computer, 2x2 on a phone. */}
       <div className={tiles}>
         <StatCard label="Tổng chưa thanh toán" value={formatCurrency(s.totalDebt)} sub={`${s.debtCount} khoản, gồm cả người đã rời hoặc bị khoá`} />
         <StatCard label="Quá hạn" value={formatCurrency(s.overdueAmount)} tone={s.overdueCount ? 'danger' : 'plain'} sub={`${s.overdueCount} khoản`} />
-        <StatCard label="Đã thu tháng này" value={formatCurrency(s.paidAmount)} tone="success" sub={`${s.paidCount} khoản`} />
+        <StatCard label={range ? "Đã thu trong kỳ" : "Đã thu tháng này"} value={formatCurrency(s.paidAmount)} tone="success" sub={`${s.paidCount} khoản`} />
         <StatCard label="Người chưa thanh toán" value={topDebtors.length} sub={`trên ${s.members} người`} />
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start [&>*]:min-w-0">
-        <MonthlyTrendChart data={data.monthly} isFetching={isFetching} />
+        <MonthlyTrendChart group={group} data={data.monthly} isFetching={isFetching} />
         <section className={`${ui.card} !p-0 overflow-hidden`} aria-labelledby="fund-remind">
           <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
             <h2 id="fund-remind" className="text-sm font-bold text-slate-800 dark:text-slate-100">Cần nhắc nhở</h2>

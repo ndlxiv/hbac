@@ -21,7 +21,7 @@ export interface MailMessage {
 }
 
 export type SendOutcome =
-  | { ok: true; provider: string; account?: 1 | 2 }
+  | { ok: true; provider: string; account?: number }
   | { ok: false; provider: string; error: string; quotaExceeded: boolean };
 
 export interface MailProvider {

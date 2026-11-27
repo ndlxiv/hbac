@@ -13,10 +13,10 @@ vi.mock('../src/mail/send', () => ({
   }),
 }));
 const notified: unknown[] = [];
-vi.mock('../src/domain/events', () => ({ mailReplied: async (_e: unknown, r: unknown) => void notified.push(r) }));
+vi.mock('../src/domain/events', () => ({ mailReplied: async (_e: unknown, r: unknown) => void notified.push(r), mailArrived: async (_e: unknown, r: unknown) => void notified.push({ arrived: r }) }));
 
 import { replyToken, verifyReplyToken } from '../src/lib/crypto';
-import { failsAuthentication, getMailThread, listMailThreads, purgeOldThreads, receiveReply, replyAddressFor, replyMailThread } from '../src/domain/mail-replies';
+import { archiveMailThread, failsAuthentication, getMailThread, listMailThreads, purgeOldThreads, receiveReply, replyAddressFor, replyMailThread } from '../src/domain/mail-replies';
 import type { Env } from '../src/env';
 
 /** Plan CG 7: replies to a campaign filed under their recipient, read and answered on the web. */
@@ -176,4 +176,59 @@ describe('answering from the web', () => {
     expect(count('SELECT COUNT(*) AS n FROM mail_threads')).toBe(0);
     expect(stored.size).toBe(0);
   });
+});
+
+// Plan CL 4: mail sent straight to the inbox address is filed too, as Thư đến, one conversation per sender.
+describe('mail sent straight to the inbox', () => {
+  it('is filed as Thư đến, made safe, the club told, and forwarded; a second one joins the same conversation', async () => {
+    const { env, count } = setup();
+    const first = incoming('phanhoi@hbac.io.vn', rawMail({ from: 'Công ty X <doitac@x.vn>', subject: 'Hợp tác tài trợ' }));
+    expect(await receiveReply(env, first.message)).toBe('filed');
+    expect(first.forwarded).toEqual(['clb@gmail.com']);
+    const list = await listMailThreads(env);
+    expect(list.threads).toHaveLength(1);
+    expect(list.threads[0]).toMatchObject({ source: 'direct', email: 'doitac@x.vn', name: 'Công ty X', subject: 'Hợp tác tài trợ', campaignId: null, unread: 1 });
+    expect(notified).toEqual([{ arrived: { threadId: list.threads[0]!.id, from: 'Công ty X', subject: 'Hợp tác tài trợ' } }]);
+    const thread = await getMailThread(env, list.threads[0]!.id);
+    expect(thread.messages[0]!.html).not.toContain('<script');
+
+    const again = incoming('PhanHoi@hbac.io.vn', rawMail({ from: 'Công ty X <doitac@x.vn>', subject: 'Re: Hợp tác tài trợ', messageId: '<m2@x.vn>' }));
+    expect(await receiveReply(env, again.message)).toBe('filed');
+    expect(count('SELECT COUNT(*) AS n FROM mail_threads')).toBe(1);
+    expect(count('SELECT COUNT(*) AS n FROM mail_messages')).toBe(2);
+  });
+
+  it('one failing SPF and DKIM is dropped; one to another address is only forwarded', async () => {
+    const { env, count } = setup();
+    const spoofed = incoming('phanhoi@hbac.io.vn', rawMail({}), { 'arc-authentication-results': 'dkim=fail; spf=fail' });
+    expect(await receiveReply(env, spoofed.message)).toBe('dropped');
+    const elsewhere = incoming('lienhe@hbac.io.vn', rawMail({}));
+    expect(await receiveReply(env, elsewhere.message)).toBe('forwarded');
+    expect(count('SELECT COUNT(*) AS n FROM mail_threads')).toBe(0);
+  });
+
+  it('is answered from the web with the inbox address as Reply-To, so the talk goes on here', async () => {
+    const { env } = setup();
+    await receiveReply(env, incoming('phanhoi@hbac.io.vn', rawMail({ from: 'Ứng viên <ungvien@x.vn>', subject: 'Hỏi lịch phỏng vấn' })).message);
+    const id = (await listMailThreads(env)).threads[0]!.id;
+    await replyMailThread(env, admin, id, 'Chào bạn, lịch phỏng vấn là thứ Bảy.');
+    expect(sent.at(-1)).toMatchObject({ to: 'ungvien@x.vn', subject: 'Re: Hỏi lịch phỏng vấn', replyTo: 'phanhoi@hbac.io.vn' });
+  });
+});
+
+
+
+it('archives a conversation, sends an answer from the chosen account, and restores it on new mail', async () => {
+  const { env } = setup();
+  const address = 'phanhoi@hbac.io.vn';
+  await receiveReply(env, incoming(address, rawMail({ subject: 'Mở đầu' })).message);
+  const [thread] = (await listMailThreads(env)).threads;
+  await archiveMailThread(env, thread!.id, true);
+  expect((await listMailThreads(env)).threads).toEqual([]);
+  expect((await listMailThreads(env, true)).threads).toMatchObject([{ id: thread!.id, archived: true }]);
+  await replyMailThread(env, admin, thread!.id, 'Xin chào', 3);
+  expect(sent.at(-1)).toMatchObject({ to: 'an@x.vn', account: 3 });
+  await receiveReply(env, incoming(address, rawMail({ subject: 'Tiếp theo', messageId: '<m2@x.vn>' })).message);
+  expect((await listMailThreads(env)).threads).toMatchObject([{ id: thread!.id, archived: false, unread: 1 }]);
+  expect((await listMailThreads(env, true)).threads).toEqual([]);
 });

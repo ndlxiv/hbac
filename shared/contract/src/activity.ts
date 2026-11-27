@@ -105,4 +105,6 @@ export interface ActivityOverview {
   meetingsHeld: number;
   /** 0..1; null with nothing to compare (the period 'all', no earlier events). */
   previousRate: number | null;
+  /** Attendance buckets for a selected date range, scoped to the people in the table. */
+  attendanceTrend?: Array<{ period: string; attended: number; invited: number }>;
 }

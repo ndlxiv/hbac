@@ -8,7 +8,7 @@ import { logEvent } from '../db/log';
 import type { BillRow } from '../db/types';
 import type { Env } from '../env';
 import { transferContent } from '../lib/qr';
-import { badRequest, forbidden, notFound } from '../lib/errors';
+import { badRequest, forbidden, notFound, fieldError } from '../lib/errors';
 import { isCalendarDate } from './task-rules';
 
 /*
@@ -36,12 +36,12 @@ interface MemberRowForBill {
 export async function checkTag(env: Env, eventRaw: unknown, projectRaw: unknown): Promise<{ eventId: number | null; projectId: number | null }> {
   const eventId = eventRaw == null || eventRaw === '' ? null : Number(eventRaw);
   const projectId = projectRaw == null || projectRaw === '' ? null : Number(projectRaw);
-  if (eventId !== null && projectId !== null) throw badRequest('Chỉ gắn khoản với một sự kiện hoặc một dự án.');
+  if (eventId !== null && projectId !== null) throw fieldError('tag', 'Chỉ gắn khoản với một sự kiện hoặc một dự án.');
   if (eventId !== null) {
-    if (!Number.isInteger(eventId) || !(await env.DB.prepare('SELECT 1 FROM events WHERE id = ?').bind(eventId).first())) throw badRequest('Sự kiện không tồn tại.');
+    if (!Number.isInteger(eventId) || !(await env.DB.prepare('SELECT 1 FROM events WHERE id = ?').bind(eventId).first())) throw fieldError('tag', 'Sự kiện không tồn tại.');
   }
   if (projectId !== null) {
-    if (!Number.isInteger(projectId) || !(await env.DB.prepare('SELECT 1 FROM projects WHERE id = ?').bind(projectId).first())) throw badRequest('Dự án không tồn tại.');
+    if (!Number.isInteger(projectId) || !(await env.DB.prepare('SELECT 1 FROM projects WHERE id = ?').bind(projectId).first())) throw fieldError('tag', 'Dự án không tồn tại.');
   }
   return { eventId, projectId };
 }
@@ -56,10 +56,10 @@ export const BILL_DESCRIPTION_MAX = 500;
 export function sanitizeBillBasics(descriptionRaw: unknown, dateRaw: unknown): { description: string; date: string } {
   const description = String(descriptionRaw ?? '').trim();
   const date = String(dateRaw ?? '').trim();
-  if (!description) throw badRequest('Thiếu nội dung chi.');
-  if (description.length > BILL_DESCRIPTION_MAX) throw badRequest(`Nội dung chi tối đa ${BILL_DESCRIPTION_MAX} ký tự.`);
-  if (!date) throw badRequest('Thiếu ngày.');
-  if (!isCalendarDate(date)) throw badRequest('Ngày không hợp lệ.');
+  if (!description) throw fieldError('description', 'Thiếu nội dung chi.');
+  if (description.length > BILL_DESCRIPTION_MAX) throw fieldError('description', `Nội dung chi tối đa ${BILL_DESCRIPTION_MAX} ký tự.`);
+  if (!date) throw fieldError('date', 'Thiếu ngày.');
+  if (!isCalendarDate(date)) throw fieldError('date', 'Ngày không hợp lệ.');
   return { description, date };
 }
 
@@ -83,7 +83,7 @@ export interface PayerRow {
 /** The payer is who everyone on the bill transfers to: without a complete account the QR codes lead nowhere. */
 export function assertPayerBank(payer: PayerRow): void {
   if (!bankComplete({ bankCode: payer.bank_code, bankNumber: payer.bank_number, bankOwner: payer.bank_owner })) {
-    throw badRequest(`${payer.full_name} chưa cập nhật đủ tài khoản ngân hàng nên chưa đứng tên ứng tiền được.`);
+    throw fieldError('payer', `${payer.full_name} chưa cập nhật đủ tài khoản ngân hàng nên chưa đứng tên ứng tiền được.`);
   }
 }
 
@@ -94,9 +94,9 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
   const kind = data?.kind === 'reimburse' ? 'reimburse' : 'split';
   const memberIds = kind === 'split' ? [...new Set((data?.selectedMembers ?? []).map(String))] : [];
 
-  if (!Number.isFinite(total) || total <= 0) throw badRequest('Số tiền phải lớn hơn 0.');
-  if (kind === 'split' && memberIds.length === 0) throw badRequest('Chưa chọn thành viên nào.');
-  if (!data?.paidByMemberId) throw badRequest('Chưa chọn người ứng tiền.');
+  if (!Number.isFinite(total) || total <= 0) throw fieldError('amount', 'Số tiền phải lớn hơn 0.');
+  if (kind === 'split' && memberIds.length === 0) throw fieldError('members', 'Chưa chọn thành viên nào.');
+  if (!data?.paidByMemberId) throw fieldError('payer', 'Chưa chọn người ứng tiền.');
 
   const splitType = data.splitType === 2 ? 2 : 1;
 
@@ -107,14 +107,14 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
     // Validated server-side now. The old frontend merely warned and let a
     // mismatched split through, so the books could not be reconciled.
     if (sum !== total) {
-      throw badRequest(`Tổng chia (${formatMoney(sum)}) khác tổng khoản (${formatMoney(total)}).`);
+      throw fieldError('members', `Tổng chia (${formatMoney(sum)}) khác tổng khoản (${formatMoney(total)}).`);
     }
   } else {
     amounts = splitEqually(total, memberIds);
   }
   // Nobody is on a khoản for nothing (Plan AR): a share of 0 đ is a slip, and so is splitting less than 1 đ each.
   const zero = zeroShareProblem(amounts);
-  if (zero) throw badRequest(zero);
+  if (zero) throw fieldError('members', zero);
 
   // Alumni still sign in to settle old bills, but do not start new ones.
   if (actor.status === 'alumni') throw badRequest('Cựu thành viên không tạo khoản mới được.');
@@ -133,14 +133,14 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
     .bind(...memberIds.map(Number))
     .all<MemberRowForBill>();
 
-  if (memberRows.length !== memberIds.length) throw badRequest('Có thành viên không tồn tại.');
+  if (memberRows.length !== memberIds.length) throw fieldError('members', 'Có thành viên không tồn tại.');
   const offBill = ineligibleForNewBill(memberRows);
-  if (offBill.length > 0) throw badRequest(`Không thể thêm cựu thành viên hoặc tài khoản bị khoá vào khoản mới: ${offBill.join(', ')}.`);
+  if (offBill.length > 0) throw fieldError('members', `Không thể thêm cựu thành viên hoặc tài khoản bị khoá vào khoản mới: ${offBill.join(', ')}.`);
 
   const payer = await env.DB.prepare('SELECT id, full_name, status, active, bank_code, bank_number, bank_owner FROM members WHERE id = ?')
     .bind(Number(data.paidByMemberId))
     .first<PayerRow & { id: number }>();
-  if (!payer) throw badRequest('Người ứng tiền không tồn tại.');
+  if (!payer) throw fieldError('payer', 'Người ứng tiền không tồn tại.');
 
   // The same khoản twice by a double press or a second tab (Plan AR): the same creator, total and description within
   // five minutes is asked about once; the screen sends it again with allowDuplicate when the person means it.
@@ -154,7 +154,7 @@ export async function createBill(env: Env, actor: Me, data: CreateBillInput): Pr
     const twin = recent.find((r) => same(r.description) === same(description));
     if (twin) throw badRequest(`DUPLICATE_BILL #${twin.id}`);
   }
-  if (ineligibleForNewBill([payer]).length > 0) throw badRequest(`${payer.full_name} không còn là thành viên nên không ứng tiền cho khoản mới được.`);
+  if (ineligibleForNewBill([payer]).length > 0) throw fieldError('payer', `${payer.full_name} không còn là thành viên nên không ứng tiền cho khoản mới được.`);
   assertPayerBank(payer);
 
   const billInsert = await env.DB.prepare(

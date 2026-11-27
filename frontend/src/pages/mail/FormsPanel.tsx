@@ -1,8 +1,9 @@
 import { friendlyError, starterMailHtml, type MailForm, type MailFormInput, type MailTemplate, type SheetCheck } from '@hbac/contract';
 import { Modal } from '../../components/ui/Modal';
 import { AlertTriangle, CheckCircle2, Copy, Loader2, Pencil, Plus, RefreshCw, RotateCcw, Sheet, Trash2, X } from 'lucide-react';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { EmptyState, ErrorState } from '../../components/ui/StatePanel';
 import { MoreMenu } from '../../components/ui/MoreMenu';
 import * as ui from '../../components/ui/styles';
 import { useAuth } from '../../contexts/auth';
@@ -232,15 +233,29 @@ function FormFailures({ form, onClose }: { form: MailForm; onClose: () => void }
 
 /** Forms that mail by themselves (Plan AB part 2). */
 export function FormsPanel() {
-  const { data: forms, isPending } = useMailForms();
+  const { data: forms, isPending, isError, refetch } = useMailForms();
   const { data: google } = useGoogleStatus();
   const act = useMailFormAction();
   const toast = useToast();
   const confirm = useConfirm();
   const handleAuthError = useAuthGuard();
   const [editing, setEditing] = useState<MailForm | 'new' | null>(null);
-  const [failuresOf, setFailuresOf] = useState<number | null>(null);
+  const [params, setParams] = useSearchParams();
+  const linkedForm = Number(params.get('form')) || null;
+  const failuresOf = params.get('failures') === '1' ? linkedForm : null;
+  const setFailuresOf = (id: number | null) => {
+    const next = new URLSearchParams(params);
+    if (id !== null) {
+      next.set('form', String(id));
+      next.set('failures', '1');
+    } else next.delete('failures');
+    setParams(next, { replace: true });
+  };
   const failing = forms?.find((f) => f.id === failuresOf && f.failed > 0);
+  const linked = forms?.some((f) => f.id === linkedForm);
+  useEffect(() => {
+    if (linked && linkedForm && !failuresOf) document.getElementById(`mail-form-${linkedForm}`)?.scrollIntoView({ block: 'nearest' });
+  }, [linked, linkedForm, failuresOf]);
 
   const run = async (f: MailForm, action: 'check' | 'delete') => {
     if (action === 'delete' && !(await confirm(`Xoá form "${f.name}"? Hệ thống ngừng theo dõi Sheet này.`, { title: 'Xoá form', danger: true, confirmText: 'Xoá' }))) return;
@@ -258,6 +273,9 @@ export function FormsPanel() {
 
   return (
     <div className="space-y-3" data-testid="forms-panel">
+      {linkedForm && forms && !forms.some((f) => f.id === linkedForm) && (
+        <p role="status" className={ui.card}>Form trong thông báo không còn. Chọn form khác trong danh sách.</p>
+      )}
       <GoogleBanner />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 flex-1 text-sm text-slate-500 dark:text-slate-400">
@@ -267,12 +285,16 @@ export function FormsPanel() {
       </div>
       {isPending ? (
         <Spinner />
+      ) : isError && !forms ? (
+        <ErrorState detail="Chưa tải được danh sách Form tự động." retry={() => void refetch()} />
       ) : !forms?.length ? (
-        <p className={`${ui.card} text-center text-sm text-slate-500 dark:text-slate-400`}>Chưa có form nào.</p>
+        <EmptyState title="Chưa có Form tự động"
+          detail={google?.configured ? 'Kết nối Sheet câu trả lời để hệ thống gửi mail khi có người điền.' : 'Kết nối Google trước khi thêm Form.'}
+          action={google?.configured && <button type="button" className={ui.button.primary} onClick={() => setEditing('new')}>Thêm form</button>} />
       ) : (
         <div className="grid gap-3 lg:grid-cols-2">
           {forms.map((f) => (
-            <section key={f.id} className={`${ui.card} flex min-w-0 flex-col gap-3`} data-testid="mail-form">
+            <section key={f.id} id={`mail-form-${f.id}`} className={`${ui.card} flex min-w-0 flex-col gap-3 ${linkedForm === f.id ? 'ring-2 ring-brand-600' : ''}`} data-testid="mail-form">
               <div className="flex items-center gap-2">
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${f.enabled ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300'}`}>{f.enabled ? 'Đang bật' : 'Tắt'}</span>
                 <p className="min-w-0 flex-1 truncate text-sm font-bold text-slate-800 dark:text-slate-100">{f.name}</p>

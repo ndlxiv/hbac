@@ -122,6 +122,18 @@ export interface MemberDebts {
 }
 
 /** One month of billing activity, for the trend chart. */
+export type ReportGroup = 'day' | 'week' | 'month';
+
+export interface ReportRange {
+  from: string;
+  to: string;
+  group?: ReportGroup;
+}
+
+export interface DashboardFilter extends ReportRange {
+  group: ReportGroup;
+}
+
 export interface MonthlyPoint {
   /** 'YYYY-MM'. */
   month: string;
@@ -228,6 +240,8 @@ export interface LogsResult {
 }
 
 export interface LogFilter {
+  from?: string;
+  to?: string;
   /** Server clamps this; do not rely on large values being honoured. */
   limit?: number;
   level?: LogLevel | '';
@@ -435,6 +449,12 @@ export interface MyApprovals {
 }
 
 export interface PendingCounts {
+  /** Shares the caller still needs to pay. */
+  unpaidForMe?: number;
+  /** Notices still waiting for explicit acknowledgement. */
+  acknowledgements?: number;
+  /** Campaigns waiting for the caller to review, for mail.approve only. */
+  campaignsToApprove?: number;
   /** Payments awaiting approval by the caller as bill owner. */
   ownerPending: number;
   /** Bills awaiting approval (holders of bills.approve only; 0 otherwise). */
@@ -693,6 +713,7 @@ export type MailProviderName = 'smtp' | 'resend';
  * field.
  */
 export interface MailSettings {
+  enabled?: boolean;
   provider: MailProviderName;
   fromAddress: string;
   fromName: string;
@@ -702,7 +723,7 @@ export interface MailSettings {
   hasPassword: boolean;
   hasApiKey: boolean;
   /** Which account this is (Plan CG 3): 1 the main one, 2 the one used when the first is out. */
-  account: 1 | 2;
+  account: number;
   /** Saved with a sending address (account 1 also counts the deployment secrets). */
   configured: boolean;
   /** Mails this account may send in a rolling 24 hours (Gmail allows 500). */
@@ -720,6 +741,7 @@ export interface MailSettings {
 
 /** Omitted secret fields mean "keep what is stored"; empty string means "clear". */
 export interface MailSettingsInput {
+  enabled?: boolean;
   provider: MailProviderName;
   fromAddress: string;
   fromName: string;
@@ -729,7 +751,7 @@ export interface MailSettingsInput {
   smtpPassword?: string;
   resendApiKey?: string;
   /** Which account is saved (Plan CG 3); absent: the main one. */
-  account?: 1 | 2;
+  account?: number;
   /** Mails a rolling 24 hours; absent keeps what is stored. */
   dailyBudget?: number;
   /** Plan CG 7, saved with the main account: absent keeps what is stored, '' turns replies off. */

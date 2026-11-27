@@ -54,10 +54,14 @@ export default defineConfig({
           // The TIFF decoder for browsers that cannot read scans (Plan W):
           // loaded only when such a file is picked.
           if (/node_modules\/(utif|pako)\//.test(id)) return 'tiff';
+          // Callouts belong to documents. Keep them out of the Markdown shared with public news.
+          if (/node_modules\/(remark-directive|mdast-util-directive|micromark-extension-directive)\//.test(id)) {
+            return 'markdown-directives';
+          }
           // Tables and checklists (GFM) are for club documents only; the news
           // article does not use them, so they are their own small chunk
           // rather than weight added to the shared markdown one.
-          if (/node_modules\/(remark-gfm|mdast-util-gfm|micromark-extension-gfm|mdast-util-find-and-replace|markdown-table)/.test(id)) {
+          if (/node_modules\/(remark-gfm|mdast-util-gfm|micromark-extension-gfm|mdast-util-find-and-replace|mdast-util-to-markdown|markdown-table)/.test(id)) {
             return 'markdown-gfm';
           }
           // react-markdown pulls in the whole unified/remark pipeline (~170 kB).

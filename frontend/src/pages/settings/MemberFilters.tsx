@@ -28,8 +28,8 @@ export function MemberFilters({ query, setQuery, stateCounts, loading, teams, ro
   const narrowed = [query.role, query.gen, query.team].filter((v) => v !== 'all').length;
   return (
     <>
-      {/* The card's head (as drawn, Plan BJ): the state as pills with their counts, then Ban, Vai trò,
-          Gen and the search at the right, wrapping under them when the width runs out. On a phone the
+      {/* The card's head (as drawn, Plan BJ): the state as pills with their counts on their own line, then the search
+          growing to the left of Ban, Vai trò and Gen (28/11/2026: it wrapped alone under them). On a phone the
           pills take short names so the row fits, the search stands alone with a Lọc button, and the
           rest (with the order) folds behind it: a first screen of filters had held one and a half members. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5 border-b border-slate-100 px-3 py-3 sm:px-4 sm:py-3.5 dark:border-navy-700">
@@ -41,10 +41,10 @@ export function MemberFilters({ query, setQuery, stateCounts, loading, teams, ro
             { key: 'all', label: 'Tất cả', count: loading ? undefined : stateCounts.all },
             ...STATES.map((k) => ({ key: k, label: STATE_LABEL[k], short: STATE_SHORT[k], count: loading ? undefined : stateCounts[k] })),
           ]}
-          className="min-w-0 max-w-full"
+          className="min-w-0 max-w-full sm:w-full"
         />
-        <div className="flex w-full items-center gap-2 sm:order-last sm:w-auto">
-          <span className="relative block min-w-0 flex-1 sm:w-[220px] sm:flex-none">
+        <div className="flex w-full items-center gap-2 sm:w-auto sm:min-w-[14rem] sm:flex-1">
+          <span className="relative block min-w-0 flex-1">
             <label htmlFor="member-filter-q" className="sr-only">Tìm thành viên</label>
             <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
             <input id="member-filter-q" type="search" value={query.q} onChange={(e) => { setQuery({ q: e.target.value }); }} placeholder="Tìm tên hoặc email" className={`${FILTER} w-full pl-9 pr-3 placeholder:text-slate-500 dark:placeholder:text-slate-400`} />

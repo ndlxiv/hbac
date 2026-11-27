@@ -1,4 +1,4 @@
-import { bankComplete, errorCodeOf, foldText, friendlyError, type BillDraftData, type BillKind, type Member, vnNowString, formatMoney } from '@hbac/contract';
+import { bankComplete, errorCodeOf, fieldOf, foldText, friendlyError, type BillDraftData, type BillKind, type Member, vnNowString, formatMoney } from '@hbac/contract';
 import { ArrowLeft, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Clock, HandCoins, Landmark, Loader2, Pencil, Search, Users } from 'lucide-react';
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -11,6 +11,8 @@ import { useToast } from '../../contexts/toast';
 import { useConfirm } from '../../contexts/confirm';
 import { useAccountDialog } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
+import { useFieldErrors } from '../../hooks/use-field-errors';
+import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useAppData, useBillDraft, useBillMailSender, useBillTags, useCreateBill, useDeleteBillDraft, useMyCreatedBills, useSaveBillDraft, useUploadBillAttachment } from '../../services/queries';
 import { qk } from '../../services/keys';
 import { Avatar } from '../../components/ui/Avatar';
@@ -102,6 +104,10 @@ const toTop = () => document.querySelector('main')?.scrollTo({ top: 0 });
  * in the address, so the browser's Back goes back a step. The bill being written is kept for the
  * tab's life (bill-draft.ts).
  */
+/** The step each field the server can name is on, and the input's id there. */
+const BILL_FIELD_STEP: Record<string, BillStep> = { amount: 2, date: 2, description: 2, tag: 2, payer: 3, members: 4 };
+const BILL_FIELD_IDS: Record<string, string> = { amount: 'bill-amount', date: 'bill-date', description: 'bill-desc', tag: 'bill-tag', payer: 'bill-payer', members: 'bill-members' };
+
 export function CreateBill() {
   const { member, can } = useAuth();
   // Bills from an approver open immediately; everyone else's queue for approval.
@@ -109,6 +115,8 @@ export function CreateBill() {
   const toast = useToast();
   const confirm = useConfirm();
   const handleAuthError = useAuthGuard();
+  // The server names the input a refusal is about (Plan CN 3); the ids are the ones the step's fields already have.
+  const fe = useFieldErrors({ prefix: 'bill', ids: BILL_FIELD_IDS });
 
   const { data: appData } = useAppData();
   const { data: tags } = useBillTags();
@@ -170,13 +178,15 @@ export function CreateBill() {
   const focusNext = useRef<string | null>(null);
   const lastCount = useRef(0);
 
+  const touchField = fe.touch;
   const toggle = useCallback((id: string) => {
+    touchField('members');
     setSelected((s) => {
       if (s.includes(id)) return s.filter((x) => x !== id);
       focusNext.current = id;
       return [...s, id];
     });
-  }, []);
+  }, [touchField]);
   const setShare = useCallback((id: string, value: number) => setCustom((c) => ({ ...c, [id]: value })), []);
   const inputRef = useCallback((id: string, el: HTMLInputElement | null) => {
     if (el) amountInputs.current.set(id, el);
@@ -444,6 +454,7 @@ export function CreateBill() {
 
   const create = async (allowDuplicate = false) => {
     if (missing) return toast.error(missing);
+    fe.clear();
     try {
       const [tagKind, tagId] = tag.split(':');
       const res = await createBillMut.mutateAsync({
@@ -482,7 +493,13 @@ export function CreateBill() {
         if (again) await create(true);
         return;
       }
-      if (!handleAuthError(err)) toast.error(friendlyError(err));
+      if (handleAuthError(err)) return;
+      // Show the wrong input: its step opens first when the error is about an earlier one.
+      const at = BILL_FIELD_STEP[fieldOf(err) ?? ''];
+      if (at !== undefined && at !== step) {
+        goTo(at);
+        window.setTimeout(() => fe.fail(err), 80);
+      } else fe.fail(err);
     }
   };
 
@@ -581,7 +598,8 @@ export function CreateBill() {
               <label htmlFor="bill-amount" className={ui.label}>Số tiền <span aria-hidden className="text-rose-700 dark:text-rose-400">*</span></label>
               <div className="relative">
                 <input
-                  id="bill-amount"
+                  {...fe.props('amount')}
+                  onInput={() => fe.touch('amount')}
                   inputMode="numeric"
                   autoComplete="off"
                   enterKeyHint="next"
@@ -592,20 +610,23 @@ export function CreateBill() {
                 />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-base font-bold text-slate-500 dark:text-slate-400">đ</span>
               </div>
+              <FieldError {...fe.slot('amount')} />
             </div>
             <div>
               <label htmlFor="bill-date" className={ui.label}>Ngày chi</label>
-              <input id="bill-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={ui.field} />
+              <input {...fe.props('date')} type="date" value={date} onChange={(e) => { setDate(e.target.value); fe.touch('date'); }} className={ui.field} />
+              <FieldError {...fe.slot('date')} />
             </div>
             <div className="max-sm:order-first sm:col-span-2">
               <label htmlFor="bill-desc" className={ui.label}>Nội dung chi <span aria-hidden className="text-rose-700 dark:text-rose-400">*</span></label>
-              <input id="bill-desc" value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={200} enterKeyHint="next" placeholder="Tiền sân, ăn uống, in ấn…" className={ui.field} />
+              <input {...fe.props('description')} value={desc} onChange={(e) => { setDesc(e.target.value); fe.touch('description'); }} maxLength={200} enterKeyHint="next" placeholder="Tiền sân, ăn uống, in ấn…" className={ui.field} />
+              <FieldError {...fe.slot('description')} />
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Ai đọc cũng biết khoản này là gì</p>
             </div>
             {(tags?.length ?? 0) > 0 && (
               <div className="sm:col-span-2">
                 <label htmlFor="bill-tag" className={ui.label}>Gắn với <span className="font-normal text-slate-500 dark:text-slate-400">(không bắt buộc)</span></label>
-                <select id="bill-tag" value={tag} onChange={(e) => setTag(e.target.value)} className={`${ui.field} pr-9`}>
+                <select {...fe.props('tag')} value={tag} onChange={(e) => { setTag(e.target.value); fe.touch('tag'); }} className={`${ui.field} pr-9`}>
                   <option value="">Sự kiện hoặc dự án</option>
                   <optgroup label="Sự kiện">
                     {tags!.filter((t) => t.kind === 'event').map((t) => (
@@ -618,6 +639,7 @@ export function CreateBill() {
                     ))}
                   </optgroup>
                 </select>
+                <FieldError {...fe.slot('tag')} />
               </div>
             )}
           </div>
@@ -626,7 +648,8 @@ export function CreateBill() {
         return (
           <div className="max-w-md">
             <label htmlFor="bill-payer" className={ui.label}>Người ứng tiền</label>
-            <PayerPicker id="bill-payer" people={people} ready={canPay} value={payerMember ? payer : ''} me={me} onChange={setPayer} />
+            <PayerPicker id="bill-payer" people={people} ready={canPay} value={payerMember ? payer : ''} me={me} onChange={(v) => { setPayer(v); fe.touch('payer'); }} />
+            <FieldError {...fe.slot('payer')} />
           </div>
         );
       case 4: {
@@ -700,7 +723,7 @@ export function CreateBill() {
               </div>
             )}
 
-            <ul className="grid gap-x-3 gap-y-1 sm:grid-cols-2" data-testid="bill-members">
+            <ul id="bill-members" tabIndex={-1} aria-describedby={fe.props('members')['aria-describedby']} className={`grid gap-x-3 gap-y-1 outline-none sm:grid-cols-2 ${fe.slot('members').message ? 'rounded-xl ring-2 ring-rose-600 dark:ring-rose-400' : ''}`} data-testid="bill-members">
               {shownPicked.map((m) => (
                 <PersonRow key={m.memberId} m={m} on sub={subOf(m)} share={each.get(m.memberId) ?? 0} custom={mode === 2} amount={custom[m.memberId] ?? 0} onToggle={toggle} onAmount={setShare} inputRef={inputRef} />
               ))}
@@ -711,6 +734,7 @@ export function CreateBill() {
                 <li className="py-6 text-center text-sm text-slate-500 sm:col-span-2 dark:text-slate-400">Không tìm thấy thành viên</li>
               )}
             </ul>
+            <FieldError {...fe.slot('members')} />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               {hidden > 0 ? (
@@ -758,6 +782,7 @@ export function CreateBill() {
 
   return (
     <form onSubmit={submit} className={`${ui.page.manage} flex flex-col gap-4 pb-32 md:pb-0 [&_:is(input,select,textarea,button)]:scroll-mb-28`} data-testid="create-bill">
+      <FormError id={fe.formErrorId} message={fe.formError} />
       {(hasBills || hasContent(draftNow)) && (
         <Link to={paths.bills} className="-my-2 inline-flex w-fit items-center gap-1.5 py-2 text-sm font-semibold text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-brand-400 dark:focus-visible:ring-brand-400" data-testid="bill-back-to-list">
           <ArrowLeft size={15} aria-hidden /> Về danh sách khoản
@@ -794,7 +819,8 @@ export function CreateBill() {
         <h2 data-step-title tabIndex={-1} className="text-lg font-bold text-slate-800 focus:outline-none dark:text-slate-100">{STEP_TITLE[step]}</h2>
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      {/* The summary beside the steps from lg (Plan CN 5): from xl only, a laptop showed the form alone in a wide empty page. */}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-2.5">
           {steps.map((s, i) => {
             if (i < at) {
@@ -851,7 +877,7 @@ export function CreateBill() {
         </div>
 
         {/* The summary, on the right from xl. */}
-        <aside className="sticky top-4 hidden xl:block" aria-label="Tóm tắt">
+        <aside className="sticky top-4 hidden lg:block" aria-label="Tóm tắt">
           <div className={`${ui.card} space-y-4`} data-testid="bill-summary">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">Tóm tắt</h2>

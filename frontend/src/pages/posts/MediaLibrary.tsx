@@ -8,7 +8,7 @@ import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { copyToClipboard } from '../../lib/format';
 import { useDeleteMedia, useMedia } from '../../services/queries';
 import { useImageUploader } from './use-image-uploader';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { PageBar } from '../../components/ui/PageBar';
 import { usePaged } from '../../hooks/use-paged';
@@ -20,7 +20,6 @@ const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} M
  * from the editor with `onPick` to choose one.
  */
 export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?: (m: MediaItem) => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const { data: items, isPending } = useMedia();
   // The library is the article editors' (posts.manage) since Plan CJ; removing from it is theirs.
   const canDelete = useAuth().can('posts.manage');
@@ -36,14 +35,16 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
   // Pages of whole rows of tiles (Plan BK): "Số dòng" counts rows of the grid, two tiles a row on a
   // phone, three from sm, so a page never ends half way along a row. The dialog keeps its own
   // scroll for a page taller than it, and a new page starts at its top.
-  const cols = useMediaQuery('(min-width: 640px)') ? 3 : 2;
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const mid = useMediaQuery('(min-width: 640px)');
+  const cols = wide ? 4 : mid ? 3 : 2;
   const all = useMemo(() => items ?? [], [items]);
   const tileRows = useMemo(() => {
     const out: MediaItem[][] = [];
     for (let i = 0; i < all.length; i += cols) out.push(all.slice(i, i + cols));
     return out;
   }, [all, cols]);
-  const paged = usePaged(tileRows, { id: 'media', prefix: 'lib', rowEstimate: cols === 3 ? 262 : 228 });
+  const paged = usePaged(tileRows, { id: 'media', prefix: 'lib', rowEstimate: cols === 4 ? 232 : cols === 3 ? 262 : 228 });
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -88,14 +89,8 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div
-        ref={dialogRef} role="dialog" aria-modal="true"
-        aria-label="Thư viện ảnh"
-        className="modal-in relative flex max-h-[90vh] w-full max-w-3xl flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-navy-800 sm:rounded-3xl"
-      >
-        <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+    <Modal open onClose={onClose} size="work" label="Thư viện ảnh">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
           <p className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-100">
             <Images size={18} className="text-brand-700 dark:text-brand-400" /> {onPick ? 'Chọn ảnh' : 'Thư viện ảnh'}
           </p>
@@ -135,7 +130,7 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
           )}
           <div ref={paged.listRef} style={paged.minHeight ? { minHeight: paged.minHeight } : undefined}>
             {paged.rows.map((row) => (
-            <div key={row[0]?.id} className="grid grid-cols-2 gap-3 pb-3 sm:grid-cols-3">
+            <div key={row[0]?.id} className="grid grid-cols-2 gap-3 pb-3 sm:grid-cols-3 lg:grid-cols-4">
             {row.map((m) => (
               <div
                 key={m.id}
@@ -190,8 +185,9 @@ export function MediaLibrary({ onClose, onPick }: { onClose: () => void; onPick?
             ))}
           </div>
         </div>
-        <PageBar paged={shownPaged} noun="ảnh" />
-      </div>
-    </div>
+        <div className="shrink-0 pb-safe">
+          <PageBar paged={shownPaged} noun="ảnh" />
+        </div>
+    </Modal>
   );
 }

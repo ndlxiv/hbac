@@ -5,14 +5,15 @@ import {
 import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
 import type { Env } from '../env';
-import { badRequest, notFound } from '../lib/errors';
-import { mailProblem, mailSender, openMailSession } from '../mail/send';
+import { badRequest, notFound, fieldError } from '../lib/errors';
+import { accountName, mailProblem, mailSender, openMailSession } from '../mail/send';
 import { campaignLayout, compileMailBody, fillMailBody, mailText } from '../mail/render-markdown';
 import { compileHtmlBody, fillHtmlMail, htmlToText, markdownMailAsHtml, senderNotice } from '../mail/render-html';
-import { sanitizeMailSender, vnMs, type MailAccountBudget, type MailSender } from '@hbac/contract';
+import { MAIL_APPROVAL_KEY, sanitizeMailSender, vnMs, type MailAccountBudget, type MailSender } from '@hbac/contract';
 import { accountNo, accountPauseKey, dayStart, sendingAccounts } from '../db/mail-config';
 import { readSheet } from '../lib/google';
-import { campaignNotStarted } from './events';
+import { campaignDecided, campaignDone, campaignNotStarted, campaignPaused, campaignPending, campaignSelfSent, mailFormIssues } from './events';
+import { can } from './rbac';
 
 /**
  * Mail to a list (Plan AB, part 1; Plan AD). A campaign is a draft (subject,
@@ -71,6 +72,14 @@ interface CampaignRow {
   paused_reason: string | null;
   created_at: string;
   updated_at: string;
+  created_by: number;
+  /** Plan CL 5 (migration 0058). */
+  approval_state?: 'requested' | 'approved' | 'rejected' | null;
+  approval_note?: string;
+  approval_requested_by?: number | null;
+  approval_at?: string | null;
+  approval_requested_by_name?: string | null;
+  approval_by_name?: string | null;
   last_sent: string | null;
   created_by_name: string;
   total: number;
@@ -108,10 +117,14 @@ const COUNTS = `(SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = c.
          (SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = c.id AND r.status = 'pending') AS pending,
          (SELECT MAX(r.sent_at) FROM mail_recipients r WHERE r.campaign_id = c.id) AS last_sent
   FROM mail_campaigns c JOIN members m ON m.id = c.created_by`;
-const SELECT = `SELECT c.*, m.full_name AS created_by_name, (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${COUNTS}`;
+/** Who asked for approval and who decided (Plan CL 5). */
+const APPROVAL = `(SELECT x.full_name FROM members x WHERE x.id = c.approval_requested_by) AS approval_requested_by_name,
+  (SELECT x.full_name FROM members x WHERE x.id = c.approval_by) AS approval_by_name`;
+const SELECT = `SELECT c.*, m.full_name AS created_by_name, (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${APPROVAL}, ${COUNTS}`;
 /** The list leaves out bodies (up to 100 KB each). */
 const SELECT_LIST = `SELECT c.id, c.public_id, c.name, c.subject, c.status, c.created_at, c.updated_at, c.paused_reason, c.scheduled_at, m.full_name AS created_by_name,
-  (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${COUNTS}`;
+  c.approval_state, c.approval_note, c.approval_requested_by, c.approval_at,
+  (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${APPROVAL}, ${COUNTS}`;
 
 const toSummary = (r: CampaignRow): CampaignSummary => ({
   id: r.id, publicId: r.public_id, name: r.name, subject: r.subject, status: r.status, total: r.total, sent: r.sent, failed: r.failed, pending: r.pending,
@@ -119,10 +132,13 @@ const toSummary = (r: CampaignRow): CampaignSummary => ({
   updatedAt: vnIso(r.updated_at), lastSentAt: vnIso(r.last_sent), templateName: r.template_name,
   ...(r.paused_reason ? { pausedReason: r.paused_reason } : {}),
   scheduledAt: vnIso(r.scheduled_at),
+  approval: r.approval_state
+    ? { state: r.approval_state, requestedByName: r.approval_requested_by_name ?? null, decidedByName: r.approval_by_name ?? null, decidedAt: vnIso(r.approval_at ?? null), note: r.approval_note ?? '' }
+    : null,
 });
 
-async function row(env: Env, id: number): Promise<CampaignRow> {
-  const r = await env.DB.prepare(`${SELECT} WHERE c.id = ?`).bind(id).first<CampaignRow>();
+async function row(env: Env, id: number, pendingOnly = false): Promise<CampaignRow> {
+  const r = await env.DB.prepare(`${SELECT} WHERE c.id = ?${pendingOnly ? " AND c.status = 'draft' AND c.approval_state = 'requested'" : ""}`).bind(id).first<CampaignRow>();
   if (!r) throw notFound('Không tìm thấy đợt gửi.');
   return r;
 }
@@ -136,12 +152,12 @@ async function publicIdOf(env: Env, id: number): Promise<string> {
 export function sanitizeCampaign(input: unknown): CampaignInput {
   const d = (input ?? {}) as Record<string, unknown>;
   const name = String(d.name ?? '').trim().replace(/\s+/g, ' ');
-  if (!name) throw badRequest('Đặt tên cho đợt gửi.');
-  if (name.length > LIMITS.name) throw badRequest(`Tên tối đa ${LIMITS.name} ký tự.`);
+  if (!name) throw fieldError('name', 'Đặt tên cho đợt gửi.');
+  if (name.length > LIMITS.name) throw fieldError('name', `Tên tối đa ${LIMITS.name} ký tự.`);
   const subject = String(d.subject ?? '').replace(/[\r\n]+/g, ' ').trim();
-  if (subject.length > LIMITS.subject) throw badRequest(`Tiêu đề tối đa ${LIMITS.subject} ký tự.`);
+  if (subject.length > LIMITS.subject) throw fieldError('subject', `Tiêu đề tối đa ${LIMITS.subject} ký tự.`);
   const body = String(d.body ?? '');
-  if (body.length > LIMITS.body) throw badRequest('Nội dung quá dài.');
+  if (body.length > LIMITS.body) throw fieldError('body', 'Nội dung quá dài.');
   const tid = Number(d.templateId);
   return {
     name, subject, body, style: sanitizeMailStyle(d.style), format: mailFormat(d.format), templateId: Number.isInteger(tid) && tid > 0 ? tid : null,
@@ -160,13 +176,13 @@ export async function htmlOnly<T extends { body: string; style?: MailStyle; form
   return { ...c, body: markdownMailAsHtml(c.body, sanitizeMailStyle(c.style), ctx.club, ctx.contact, ctx.base), style: sanitizeMailStyle(null), format: 'html' };
 }
 
-export async function listCampaigns(env: Env): Promise<CampaignSummary[]> {
-  const { results } = await env.DB.prepare(`${SELECT_LIST} ORDER BY c.id DESC LIMIT 100`).all<CampaignRow>();
+export async function listCampaigns(env: Env, pendingOnly = false): Promise<CampaignSummary[]> {
+  const { results } = await env.DB.prepare(`${SELECT_LIST}${pendingOnly ? " WHERE c.status = 'draft' AND c.approval_state = 'requested'" : ""} ORDER BY c.id DESC LIMIT 100`).all<CampaignRow>();
   return results.map(toSummary);
 }
 
-export async function getCampaign(env: Env, id: number): Promise<CampaignDetail> {
-  const [r, budget] = await Promise.all([row(env, id), mailBudget(env)]);
+export async function getCampaign(env: Env, id: number, pendingOnly = false): Promise<CampaignDetail> {
+  const [r, budget] = await Promise.all([row(env, id, pendingOnly), mailBudget(env)]);
   const columns = JSON.parse(r.columns) as string[];
   return {
     ...toSummary(r),
@@ -188,9 +204,9 @@ export async function getCampaign(env: Env, id: number): Promise<CampaignDetail>
 const STATUSES: RecipientStatus[] = ['held', 'pending', 'sent', 'failed'];
 
 /** The recipient table (Plan AD): search by address or any value, filter by status, 50 a page. */
-export async function listCampaignRecipients(env: Env, id: number, query?: unknown): Promise<CampaignRecipientsPage> {
+export async function listCampaignRecipients(env: Env, id: number, query?: unknown, pendingOnly = false): Promise<CampaignRecipientsPage> {
   const { q, status, offset } = (query && typeof query === 'object' ? query : {}) as Record<string, unknown>;
-  const r = await row(env, id);
+  const r = await row(env, id, pendingOnly);
   const columns = JSON.parse(r.columns) as string[];
   const nameColumn = detectNameColumn(columns, r.email_column);
   const where = ['campaign_id = ?'];
@@ -245,6 +261,78 @@ export async function createCampaign(env: Env, actor: Me, input: unknown): Promi
 function mustBeDraft(r: CampaignRow): void {
   if (r.status !== 'draft') throw badRequest('Đợt gửi đã bắt đầu gửi, không sửa được nữa.');
   if (r.scheduled_at) throw badRequest('Đợt gửi đang hẹn giờ. Huỷ hẹn rồi mới sửa.');
+  // Plan CL 5: what an approver is reading must not change under them.
+  if (r.approval_state === 'requested') throw badRequest('Đợt gửi đang chờ duyệt. Rút yêu cầu duyệt rồi mới sửa.');
+}
+
+/** An edit after approval takes the approval back (Plan CL 5): what goes must be what was approved. */
+const dropApproval = (env: Env, id: number) =>
+  env.DB.prepare("UPDATE mail_campaigns SET approval_state = NULL, approval_note = '', approval_by = NULL, approval_at = NULL WHERE id = ? AND approval_state IN ('approved', 'rejected')").bind(id);
+
+/** Whether this club asks for approval at all (Plan CL 5): on unless MAIL_APPROVAL_REQUIRED is 'false'. */
+async function approvalRequired(env: Env): Promise<boolean> {
+  return (await getConfigValue(env.DB, MAIL_APPROVAL_KEY, 'true')).trim() !== 'false';
+}
+
+/**
+ * Plan CL 5: a draft goes out only if approved, or sent by a holder of mail.approve (their own needs nobody, decided
+ * 27/11/2026), or when the club asks for no approval. A paused campaign resumes freely: it went out already.
+ */
+async function mustBeApproved(env: Env, actor: Me, r: CampaignRow): Promise<'approved' | 'self' | 'free'> {
+  if (r.status !== 'draft' || !(await approvalRequired(env))) return 'free';
+  if (r.approval_state === 'approved') return 'approved';
+  if (can(actor, 'mail.approve')) return 'self';
+  throw badRequest(r.approval_state === 'requested' ? 'Đợt gửi đang chờ duyệt; mail đi khi người duyệt bấm Duyệt.' : 'Đợt gửi cần được duyệt trước khi gửi. Bấm Gửi duyệt.');
+}
+
+/** The same checks as sending, before asking for approval: nothing reaches an approver that could not go. */
+async function mustBeReady(env: Env, r: CampaignRow): Promise<void> {
+  if (!r.subject.trim()) throw badRequest('Thiếu tiêu đề mail.');
+  if (!r.body.trim()) throw badRequest('Thiếu nội dung mail.');
+  if (r.total === 0) throw badRequest('Chưa có người nhận.');
+  await mustBeAbleToSend(env, r);
+}
+
+/** Asks for approval (Plan CL 5): locked while it waits; every approver but the one asking is told. */
+export async function requestCampaignApproval(env: Env, actor: Me, id: number): Promise<CampaignSummary> {
+  const r = await row(env, id);
+  if (r.status !== 'draft') throw badRequest('Đợt gửi đã bắt đầu gửi.');
+  if (r.approval_state === 'requested') throw badRequest('Đợt gửi đang chờ duyệt.');
+  await mustBeReady(env, r);
+  await env.DB.prepare(
+    "UPDATE mail_campaigns SET approval_state = 'requested', approval_note = '', approval_by = NULL, approval_at = NULL, approval_requested_by = ?, updated_at = datetime('now', '+7 hours') WHERE id = ? AND status = 'draft'",
+  ).bind(Number(actor.memberId), id).run();
+  await logEvent(env.DB, 'INFO', 'REQUEST_CAMPAIGN_APPROVAL', `#${id} ${r.name}: ${r.total} người`, actor.fullName);
+  await campaignPending(env, { publicId: r.public_id, name: r.name, createdBy: r.created_by, requestedBy: Number(actor.memberId), requestedByName: actor.fullName, total: r.total });
+  return toSummary(await row(env, id));
+}
+
+/** Takes a request back (its writer, to edit it again). */
+export async function withdrawCampaignApproval(env: Env, actor: Me, id: number): Promise<CampaignSummary> {
+  const res = await env.DB.prepare("UPDATE mail_campaigns SET approval_state = NULL, updated_at = datetime('now', '+7 hours') WHERE id = ? AND approval_state = 'requested'").bind(id).run();
+  if ((res.meta.changes ?? 0) === 0) throw badRequest('Đợt gửi không còn chờ duyệt.');
+  await logEvent(env.DB, 'INFO', 'WITHDRAW_CAMPAIGN_APPROVAL', `#${id}`, actor.fullName);
+  return toSummary(await row(env, id));
+}
+
+/**
+ * An approver decides (Plan CL 5). Approved: it goes now, or at its hour if it was set for later. Refused: back to an
+ * editable draft, with why; the one who asked is told either way.
+ */
+export async function decideCampaign(env: Env, actor: Me, id: number, approve: boolean, noteRaw: unknown): Promise<CampaignSummary> {
+  const r = await row(env, id);
+  if (r.approval_state !== 'requested') throw badRequest('Đợt gửi không chờ duyệt.');
+  const note = String(noteRaw ?? '').replace(/\s+/g, ' ').trim().slice(0, 500);
+  if (!approve && !note) throw badRequest('Ghi lý do từ chối để người soạn biết sửa gì.');
+  if (approve) await mustBeReady(env, r);
+  await env.DB.prepare(
+    "UPDATE mail_campaigns SET approval_state = ?, approval_note = ?, approval_by = ?, approval_at = datetime('now', '+7 hours'), updated_at = datetime('now', '+7 hours') WHERE id = ? AND approval_state = 'requested'",
+  ).bind(approve ? 'approved' : 'rejected', note, Number(actor.memberId), id).run();
+  await logEvent(env.DB, 'INFO', approve ? 'APPROVE_CAMPAIGN' : 'REJECT_CAMPAIGN', `#${id} ${r.name}${note ? `: ${note}` : ''}`, actor.fullName);
+  await campaignDecided(env, { publicId: r.public_id, name: r.name, createdBy: r.created_by, requestedBy: r.approval_requested_by ?? r.created_by, approved: approve, note, by: actor.fullName, actorId: actor.memberId });
+  // Approved with no hour set: it goes now. Set for later: the job sends it at its hour.
+  if (approve && !r.scheduled_at) return sendCampaign(env, actor, id);
+  return toSummary(await row(env, id));
 }
 
 export async function saveCampaign(env: Env, id: number, input: unknown): Promise<{ success: true }> {
@@ -258,11 +346,12 @@ export async function saveCampaign(env: Env, id: number, input: unknown): Promis
     const t = await env.DB.prepare('SELECT 1 FROM mail_templates WHERE id = ?').bind(c.templateId).first();
     if (!t) throw badRequest('Không tìm thấy mẫu mail.');
   }
-  await env.DB.prepare(
-    `UPDATE mail_campaigns SET name = ?, subject = ?, body = ?, style = ?, format = ?,${retemplate ? ' template_id = ?,' : ''}${c.sender ? ` ${SENDER_COLUMNS},` : ''} updated_at = datetime('now', '+7 hours') WHERE id = ?`,
-  )
-    .bind(...[c.name, c.subject, c.body, JSON.stringify(c.style), c.format, ...(retemplate ? [c.templateId] : []), ...(c.sender ? senderBinds(c.sender) : []), id])
-    .run();
+  await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE mail_campaigns SET name = ?, subject = ?, body = ?, style = ?, format = ?,${retemplate ? ' template_id = ?,' : ''}${c.sender ? ` ${SENDER_COLUMNS},` : ''} updated_at = datetime('now', '+7 hours') WHERE id = ?`,
+    ).bind(...[c.name, c.subject, c.body, JSON.stringify(c.style), c.format, ...(retemplate ? [c.templateId] : []), ...(c.sender ? senderBinds(c.sender) : []), id]),
+    dropApproval(env, id),
+  ]);
   return { success: true };
 }
 
@@ -289,6 +378,8 @@ async function storeRecipients(env: Env, id: number, table: ParsedTable, emailCo
   const clip = (rec: Record<string, string>) => JSON.stringify(Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, String(v).slice(0, LIMITS.value)])));
   const statements = [
     env.DB.prepare('DELETE FROM mail_recipients WHERE campaign_id = ?').bind(id),
+    // A new list after approval needs approval again (Plan CL 5).
+    dropApproval(env, id),
     env.DB.prepare("UPDATE mail_campaigns SET columns = ?, email_column = ?, blank_counts = ?, updated_at = datetime('now', '+7 hours') WHERE id = ?")
       .bind(JSON.stringify(table.columns), column, JSON.stringify(blankCounts(rows, table.columns)), id),
   ];
@@ -386,8 +477,8 @@ async function recipient(env: Env, campaignId: number, recipientId: unknown): Pr
 }
 
 /** The mail one recipient gets, with their place in the list and the ids either side for ‹ ›. */
-export async function previewCampaign(env: Env, id: number, recipientId?: unknown): Promise<MailPreview> {
-  const r = await row(env, id);
+export async function previewCampaign(env: Env, id: number, recipientId?: unknown, pendingOnly = false): Promise<MailPreview> {
+  const r = await row(env, id, pendingOnly);
   const sender = senderOf(r);
   const [rec, ctx, from] = await Promise.all([recipient(env, id, recipientId), mailContext(env), mailSender(env, sender.account ?? 1, sender.fromName)]);
   const mail = composeCampaignMail({ ...r, sender }, rec ? (JSON.parse(rec.fields) as Record<string, string>) : {}, ctx);
@@ -453,6 +544,7 @@ export async function sendCampaign(env: Env, actor: Me, id: number): Promise<Cam
   if (!r.body.trim()) throw badRequest('Thiếu nội dung mail.');
   if (r.total === 0) throw badRequest('Chưa có người nhận.');
   await mustBeAbleToSend(env, r);
+  const gate = await mustBeApproved(env, actor, r);
   await env.DB.batch([
     env.DB.prepare("UPDATE mail_recipients SET status = 'pending', claimed_at = NULL WHERE campaign_id = ? AND status = 'held'").bind(id),
     env.DB.prepare(
@@ -463,6 +555,7 @@ export async function sendCampaign(env: Env, actor: Me, id: number): Promise<Cam
   const after = await row(env, id);
   if (after.status === 'done') return toSummary(after);
   await logEvent(env.DB, 'INFO', r.status === 'paused' ? 'RESUME_CAMPAIGN' : 'SEND_CAMPAIGN', `#${id} ${r.name}: ${r.total} người`, actor.fullName);
+  if (gate === 'self') await campaignSelfSent(env, { publicId: r.public_id, name: r.name, createdBy: r.created_by, by: actor.fullName, actorId: actor.memberId, total: r.total });
   await inBackground(env, drainQueue(env, ROUND, id));
   return toSummary(await row(env, id));
 }
@@ -493,10 +586,12 @@ export async function scheduleCampaign(env: Env, actor: Me, id: number, at: unkn
   if (!r.body.trim()) throw badRequest('Thiếu nội dung mail.');
   if (r.total === 0) throw badRequest('Chưa có người nhận.');
   await mustBeAbleToSend(env, r);
+  const gate = await mustBeApproved(env, actor, r);
   const when = parseCampaignSchedule(at, vnStamp());
   if ('problem' in when) throw badRequest(when.problem);
   await env.DB.prepare("UPDATE mail_campaigns SET scheduled_at = ?, updated_at = datetime('now', '+7 hours') WHERE id = ? AND status = 'draft'").bind(when.at, id).run();
   await logEvent(env.DB, 'INFO', 'SCHEDULE_CAMPAIGN', `#${id} ${r.name}: ${when.at}, ${r.total} người`, actor.fullName);
+  if (gate === 'self') await campaignSelfSent(env, { publicId: r.public_id, name: r.name, createdBy: r.created_by, by: actor.fullName, actorId: actor.memberId, total: r.total });
   return toSummary(await row(env, id));
 }
 
@@ -544,12 +639,16 @@ export async function releaseDueCampaigns(env: Env, nowMs: number = Date.now()):
 export async function pauseCampaign(env: Env, actor: Me, id: number): Promise<CampaignSummary> {
   const r = await row(env, id);
   if (r.status !== 'sending' && r.status !== 'paused') throw badRequest('Đợt gửi không ở trạng thái đang gửi.');
+  const reason = `${actor.fullName} đã tạm dừng đợt gửi.`;
   await env.DB.batch([
     env.DB.prepare("UPDATE mail_recipients SET status = 'held', claimed_at = NULL WHERE campaign_id = ? AND status = 'pending'").bind(id),
     env.DB.prepare("UPDATE mail_campaigns SET status = 'paused', paused_reason = ?, updated_at = datetime('now', '+7 hours') WHERE id = ?")
-      .bind(`${actor.fullName} đã tạm dừng. Bấm "Gửi tiếp" để gửi phần còn lại.`, id),
+      .bind(`${reason} Bấm "Gửi tiếp" để gửi phần còn lại.`, id),
   ]);
   await logEvent(env.DB, 'INFO', 'PAUSE_CAMPAIGN', `#${id} ${r.name}`, actor.fullName);
+  if (r.status === 'sending' && r.created_by !== Number(actor.memberId)) {
+    await campaignPaused(env, { publicId: r.public_id, name: r.name, createdBy: r.created_by }, reason);
+  }
   return toSummary(await row(env, id));
 }
 
@@ -653,33 +752,47 @@ export interface QueueRow {
  * what openMailSession counts per account (bill mail, codes and tests use them up too). Bill mail and codes are
  * never stopped by it, only the queue. An account held after a limit answer has no room until its hour is over.
  */
+export async function mailSentHistory(env: Env, raw: unknown): Promise<Array<{ day: string; sent: number }>> {
+  const { from, to } = (raw ?? {}) as { from?: unknown; to?: unknown };
+  const valid = (value: unknown): value is string => typeof value === 'string'
+    && /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(value).toJSON()?.slice(0, 10) === value;
+  if (!valid(from) || !valid(to) || from > to) throw badRequest('Khoảng ngày không hợp lệ.');
+  const { results } = await env.DB.prepare(
+    `SELECT substr(sent_at, 1, 10) AS day, COUNT(*) AS sent
+     FROM mail_recipients
+     WHERE status = 'sent' AND sent_at >= ? AND sent_at < date(?, '+1 day')
+     GROUP BY day ORDER BY day DESC`,
+  ).bind(from, to).all<{ day: string; sent: number }>();
+  return results;
+}
+
 export async function mailBudget(env: Env): Promise<{ sent24h: number; budget: number; left: number; accounts: MailAccountBudget[] }> {
   const since = dayStart();
-  const [accounts, hours, held1, held2] = await Promise.all([
-    sendingAccounts(env),
+  const [accounts, hours] = await Promise.all([
+    sendingAccounts(env, true),
     env.DB.prepare('SELECT account, hour, n FROM mail_account_hours WHERE hour >= ? AND n > 0 ORDER BY hour').bind(since).all<{ account: number; hour: string; n: number }>(),
-    env.CACHE.get(accountPauseKey(1)),
-    env.CACHE.get(accountPauseKey(2)),
   ]);
-  const held = { 1: Number(held1 ?? 0) > Date.now(), 2: Number(held2 ?? 0) > Date.now() };
+  const pauses = await Promise.all(accounts.map((a) => env.CACHE.get(accountPauseKey(a.account))));
+  const held: Record<number, boolean> = Object.fromEntries(accounts.map((a, i) => [a.account, Number(pauses[i] ?? 0) > Date.now()]));
   const list: MailAccountBudget[] = accounts.map((cfg) => {
     const mine = hours.results.filter((h) => accountNo(h.account) === cfg.account);
     const sent24h = mine.reduce((n, h) => n + Number(h.n), 0);
-    const left = held[cfg.account] ? 0 : Math.max(0, cfg.dailyBudget - sent24h);
+    const left = !cfg.enabled || held[cfg.account] ? 0 : Math.max(0, cfg.dailyBudget - sent24h);
     // The oldest hour counted leaves the 24 hours an hour after it began, a day later.
     const oldest = mine[0]?.hour;
     return {
       account: cfg.account,
+      enabled: cfg.enabled,
       sender: cfg.fromAddress ? `${cfg.fromName} <${cfg.fromAddress}>` : '',
       address: cfg.fromAddress,
       sent24h,
       budget: cfg.dailyBudget,
       left,
-      freeAt: left === 0 && oldest ? vnIso(vnStamp(vnMs(oldest) + 25 * 3_600_000)) : null,
-      paused: held[cfg.account],
+      freeAt: cfg.enabled && left === 0 && oldest ? vnIso(vnStamp(vnMs(oldest) + 25 * 3_600_000)) : null,
+      paused: held[cfg.account] === true,
     };
   });
-  const sum = (k: 'sent24h' | 'budget' | 'left') => list.reduce((n, x) => n + x[k], 0);
+  const sum = (k: 'sent24h' | 'budget' | 'left') => list.reduce((n, x) => n + (x.enabled === false ? 0 : x[k]), 0);
   return { sent24h: sum('sent24h'), budget: sum('budget'), left: sum('left'), accounts: list };
 }
 
@@ -690,12 +803,18 @@ export async function mailBudget(env: Env): Promise<{ sent24h: number; budget: n
  * than 3 minutes is taken again: a run takes new mails for about 22 seconds, so only one that died (a request cut
  * off, seen on staging 27/11/2026: a screen's round claimed 10 and left them for 10 minutes) holds one that long.
  */
+/**
+ * Takes up to `limit` rows. The job's run (no campaign named) leaves a paused campaign's rows for when it resumes
+ * (Plan CL 1): taking them again would pause it again, and tell its creator again, every minute. A person acting on
+ * one campaign (Gửi lại người lỗi, its screen) takes its rows whatever its state.
+ */
 async function claim(env: Env, limit: number, campaignId?: number): Promise<QueueRow[]> {
   const scope = campaignId ? 'AND campaign_id = ?' : '';
   const stmt = env.DB.prepare(
     `UPDATE mail_recipients SET claimed_at = datetime('now', '+7 hours')
      WHERE id IN (SELECT id FROM mail_recipients WHERE status = 'pending'
                   AND (claimed_at IS NULL OR claimed_at < datetime('now', '+7 hours', '-3 minutes')) ${scope}
+                  ${campaignId ? '' : "AND (campaign_id IS NULL OR campaign_id IN (SELECT id FROM mail_campaigns WHERE status = 'sending'))"}
                   ORDER BY id LIMIT ?)
      RETURNING id, campaign_id, form_id, kind, email, fields`,
   );
@@ -703,18 +822,40 @@ async function claim(env: Env, limit: number, campaignId?: number): Promise<Queu
   return results.sort((x, y) => x.id - y.id);
 }
 
-/** Campaigns with nobody left queued or held are done, however they got there. */
-const settleCampaigns = (env: Env) =>
-  env.DB.prepare(
-    "UPDATE mail_campaigns SET status = 'done', paused_reason = NULL WHERE status IN ('sending', 'paused') AND NOT EXISTS (SELECT 1 FROM mail_recipients r WHERE r.campaign_id = mail_campaigns.id AND r.status IN ('pending', 'held'))",
-  );
+/**
+ * Campaigns paused by a quota or the budget, with rows still pending, go on once there is room: any account for one
+ * that names none, its own account for one that does (Plan CL 1). One paused by a person holds its rest as 'held', so
+ * it is not touched. Resuming only what can send is what stops a pause, and its notice, coming back every minute.
+ */
+async function resumeReady(env: Env): Promise<void> {
+  const { left, accounts } = await mailBudget(env);
+  if (left === 0) return;
+  // Only accounts set up and with room: a campaign naming one out, resting, or not set up at all stays paused.
+  const ready = accounts.filter((a) => a.left > 0 && !a.paused).map((a) => a.account);
+  await env.DB.prepare(
+    `UPDATE mail_campaigns SET status = 'sending', paused_reason = NULL WHERE status = 'paused'
+       AND EXISTS (SELECT 1 FROM mail_recipients r WHERE r.campaign_id = mail_campaigns.id AND r.status = 'pending')
+       AND (account IS NULL${ready.length ? ` OR account IN (${ready.map(() => '?').join(',')})` : ''})`,
+  ).bind(...ready).run();
+}
+
+/** Campaigns with nobody left queued or held are done, however they got there; their creators are told (Plan CN 2). */
+async function settleCampaigns(env: Env): Promise<void> {
+  const { results } = await env.DB.prepare(
+    `UPDATE mail_campaigns SET status = 'done', paused_reason = NULL WHERE status IN ('sending', 'paused') AND NOT EXISTS (SELECT 1 FROM mail_recipients r WHERE r.campaign_id = mail_campaigns.id AND r.status IN ('pending', 'held'))
+     RETURNING id, public_id, name, created_by, (SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = mail_campaigns.id AND r.status = 'failed') AS failed`,
+  ).all<{ id: number; public_id: string; name: string; created_by: number; failed: number }>();
+  for (const c of results) await campaignDone(env, { publicId: c.public_id, name: c.name, createdBy: c.created_by }, c.failed);
+}
 
 const budgetReason = (budget: number) => `Đã gửi ${budget} mail trong 24 giờ qua (hạn mức của tài khoản gửi). Hệ thống tự gửi tiếp khi có hạn mức.`;
 
-const pauseAll = (env: Env, reason: string, campaignId?: number) =>
-  campaignId
-    ? env.DB.prepare("UPDATE mail_campaigns SET status = 'paused', paused_reason = ? WHERE id = ? AND status = 'sending'").bind(reason, campaignId).run()
-    : env.DB.prepare("UPDATE mail_campaigns SET status = 'paused', paused_reason = ? WHERE status = 'sending'").bind(reason).run();
+/** Pauses what is sending (one campaign, or all) and tells each creator why (Plan CN 2). Only those that were sending, so a pause is told once. */
+async function pauseAll(env: Env, reason: string, campaignId?: number): Promise<void> {
+  const stmt = env.DB.prepare(`UPDATE mail_campaigns SET status = 'paused', paused_reason = ? WHERE status = 'sending'${campaignId ? ' AND id = ?' : ''} RETURNING id, public_id, name, created_by`);
+  const { results } = await (campaignId ? stmt.bind(reason, campaignId) : stmt.bind(reason)).all<{ id: number; public_id: string; name: string; created_by: number }>();
+  for (const c of results) await campaignPaused(env, { publicId: c.public_id, name: c.name, createdBy: c.created_by }, reason);
+}
 
 /**
  * Sends up to `limit` queued mails. Stops on a quota answer and holds the
@@ -741,7 +882,7 @@ export async function drainQueue(
     .bind(...(campaignId ? [campaignId] : [])).first();
   if (!any) {
     // A campaign can be left "Đang gửi" or "Tạm dừng" with nobody left (older data, a run that died): it is finished.
-    await settleCampaigns(env).run();
+    await settleCampaigns(env);
     return { sent: 0, failed: 0, paused: false };
   }
 
@@ -751,7 +892,11 @@ export async function drainQueue(
     return { sent: 0, failed: 0, paused: true };
   }
   const results = await claim(env, Math.min(limit, left), campaignId);
-  if (results.length === 0) return { sent: 0, failed: 0, paused: false };
+  if (results.length === 0) {
+    // Only paused campaigns have rows left: those whose account has room again go on next run.
+    await resumeReady(env);
+    return { sent: 0, failed: 0, paused: false };
+  }
 
   const ctx = await mailContext(env);
   // Plan CG 7: while replies are read on the web, each campaign mail says where to answer, signed for its recipient.
@@ -772,7 +917,8 @@ export async function drainQueue(
     if (!done.length) return;
     const rows = done.splice(0);
     // One statement per account, so each row says which account it went from (Plan CG 4).
-    const byAccount = [1, 2].map((acc) => ({ acc, ids: rows.filter((x) => x.account === acc).map((x) => x.id) })).filter((g) => g.ids.length > 0);
+    // Every account the rows went from: up to six since Plan CL 1 (a hard-coded 1 and 2 left a third's rows pending, mailed again).
+    const byAccount = [...new Set(rows.map((x) => x.account))].map((acc) => ({ acc, ids: rows.filter((x) => x.account === acc).map((x) => x.id) }));
     await env.DB.batch(
       byAccount.map(({ acc, ids }) =>
         env.DB.prepare(`UPDATE mail_recipients SET status = 'sent', error = NULL, claimed_at = NULL, account = ?, sent_at = datetime('now', '+7 hours') WHERE id IN (${ids.map(() => '?').join(',')})`)
@@ -780,8 +926,12 @@ export async function drainQueue(
       ),
     );
   };
-  const fail = (id: number, error: string) =>
-    env.DB.prepare("UPDATE mail_recipients SET status = 'failed', error = ?, claimed_at = NULL WHERE id = ?").bind(error.slice(0, 300), id).run();
+  const failedForms = new Map<number, number>();
+  const fail = async (item: (typeof results)[number], error: string) => {
+    await env.DB.prepare("UPDATE mail_recipients SET status = 'failed', error = ?, claimed_at = NULL WHERE id = ?")
+      .bind(error.slice(0, 300), item.id).run();
+    if (item.form_id !== null) failedForms.set(item.form_id, (failedForms.get(item.form_id) ?? 0) + 1);
+  };
 
   try {
     for (let i = 0; i < results.length && !stopped; i += CHUNK) {
@@ -812,7 +962,7 @@ export async function drainQueue(
             mail = campaigns.get(q.campaign_id)?.compose(JSON.parse(q.fields) as Record<string, string>) ?? null;
           } else if (composeForm) mail = await composeForm(q, ctx);
         } catch (e) {
-          await fail(q.id, `Không dựng được mail: ${String(e).slice(0, 200)}`);
+          await fail(q, `Không dựng được mail: ${String(e).slice(0, 200)}`);
           failed++;
           continue;
         }
@@ -831,7 +981,7 @@ export async function drainQueue(
           // The account this campaign names is out: it waits, with why; campaigns on other accounts go on.
           outOfAccount.add(q.campaign_id);
           await env.DB.prepare('UPDATE mail_recipients SET claimed_at = NULL WHERE id = ?').bind(q.id).run();
-          await pauseAll(env, `Tài khoản gửi ${sender.account === 2 ? 'dự phòng' : 'chính'} đã hết hạn mức hôm nay. Hệ thống tự gửi tiếp khi có lượt.`, q.campaign_id);
+          await pauseAll(env, `${accountName(sender.account ?? 1)} đã hết hạn mức hôm nay. Hệ thống tự gửi tiếp khi có lượt.`, q.campaign_id);
         } else if (out.quotaExceeded) {
           // The day's limit: this one stays pending; everything waits an hour.
           await env.CACHE.put(PAUSE_KEY, String(Date.now() + 3600_000), { expirationTtl: 7200 });
@@ -844,7 +994,7 @@ export async function drainQueue(
           failed++;
           inARow++;
           lastError = String(out.error);
-          await fail(q.id, lastError);
+          await fail(q, lastError);
           if (inARow >= MAX_FAILS_IN_A_ROW) {
             stopped = 'fails';
             break;
@@ -861,16 +1011,20 @@ export async function drainQueue(
       .catch(() => undefined);
   }
 
+  if (failedForms.size) await mailFormIssues(env, failedForms, 'delivery');
   if (stopped === 'quota') return { sent, failed, paused: true };
   if (stopped === 'fails') {
     // Many failures in a row mean the account or the template is wrong, not the addresses.
     const ids = [...new Set(results.map((q) => q.campaign_id).filter((c): c is number => c !== null))];
     const reason = `${MAX_FAILS_IN_A_ROW} mail liên tiếp gửi lỗi (${lastError.slice(0, 120)}). Kiểm tra Cài đặt → Email rồi bấm "Gửi tiếp".`;
     if (ids.length) {
+      const { results: was } = await env.DB.prepare(`SELECT id, public_id, name, created_by FROM mail_campaigns WHERE status = 'sending' AND id IN (${ids.map(() => '?').join(',')})`)
+        .bind(...ids).all<{ id: number; public_id: string; name: string; created_by: number }>();
       await env.DB.batch([
         env.DB.prepare(`UPDATE mail_recipients SET status = 'held', claimed_at = NULL WHERE status = 'pending' AND campaign_id IN (${ids.map(() => '?').join(',')})`).bind(...ids),
         env.DB.prepare(`UPDATE mail_campaigns SET status = 'paused', paused_reason = ? WHERE status IN ('sending', 'paused') AND id IN (${ids.map(() => '?').join(',')})`).bind(reason, ...ids),
       ]);
+      for (const c of was) await campaignPaused(env, { publicId: c.public_id, name: c.name, createdBy: c.created_by }, reason);
     }
     await logEvent(env.DB, 'WARN', 'CAMPAIGN_FAILING', `sent=${sent} failed=${failed}: ${lastError.slice(0, 200)}`);
     return { sent, failed, paused: true };
@@ -879,14 +1033,9 @@ export async function drainQueue(
   // rest are paused now, with why; otherwise ones paused by the quota or the budget resume. One
   // paused by a person holds its rest as 'held', so it stays paused.
   const exhausted = sent >= left;
-  await env.DB.batch([
-    settleCampaigns(env),
-    exhausted
-      ? env.DB.prepare("UPDATE mail_campaigns SET status = 'paused', paused_reason = ? WHERE status = 'sending'").bind(budgetReason(budget))
-      : env.DB.prepare(
-        "UPDATE mail_campaigns SET status = 'sending', paused_reason = NULL WHERE status = 'paused' AND EXISTS (SELECT 1 FROM mail_recipients r WHERE r.campaign_id = mail_campaigns.id AND r.status = 'pending')",
-      ),
-  ]);
+  await settleCampaigns(env);
+  if (exhausted) await pauseAll(env, budgetReason(budget));
+  else await resumeReady(env);
   return { sent, failed, paused: exhausted };
 }
 
