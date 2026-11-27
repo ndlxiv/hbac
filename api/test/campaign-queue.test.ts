@@ -8,6 +8,8 @@ const mail = vi.hoisted(() => ({
   problem: null as string | null,
   answer: (_to: string): { ok: boolean; error?: string; quotaExceeded?: boolean } => ({ ok: true }),
   sentTo: [] as string[],
+  /** The account a mail went from (Plan CL 1: up to six). */
+  account: 1,
 }));
 vi.mock('../src/mail/send', () => ({
   mailProblem: async () => mail.problem,
@@ -15,7 +17,7 @@ vi.mock('../src/mail/send', () => ({
     async send(m: { to: string }) {
       const a = mail.answer(m.to);
       if (a.ok) mail.sentTo.push(m.to);
-      return a.ok ? { ok: true, provider: 'test' } : { ok: false, provider: 'test', error: a.error ?? 'x', quotaExceeded: Boolean(a.quotaExceeded) };
+      return a.ok ? { ok: true, provider: 'test', account: mail.account } : { ok: false, provider: 'test', error: a.error ?? 'x', quotaExceeded: Boolean(a.quotaExceeded) };
     },
     async close() {},
   }),
@@ -61,6 +63,7 @@ beforeEach(() => {
   mail.problem = null;
   mail.answer = () => ({ ok: true });
   mail.sentTo.length = 0;
+  mail.account = 1;
   told.length = 0;
   ended.length = 0;
   approvals.length = 0;
@@ -493,6 +496,36 @@ describe('approval before sending', () => {
     await sendCampaign(env, writer, 7);
     expect(statusOf()).not.toBe('draft');
     expect(approvals).toEqual([]);
+  });
+});
+
+// Ultrareview of Plan CL (27/11/2026): what more than two accounts and a named account that is out must not do.
+describe('more than two accounts in the campaign queue', () => {
+  it('a mail sent from account 3 is marked sent and never mailed again', async () => {
+    const { env, campaign, rows } = setup();
+    campaign('sending', [['a@x.vn', 'pending'], ['b@x.vn', 'pending']]);
+    mail.account = 3;
+    await drainQueue(env, 40);
+    expect(rows()).toEqual({ 'a@x.vn': 'sent', 'b@x.vn': 'sent' });
+    await drainQueue(env, 40);
+    expect(mail.sentTo).toEqual(['a@x.vn', 'b@x.vn']);
+  });
+
+  it("the job leaves a paused campaign's rows alone while its account is out, and resumes it once there is room", async () => {
+    const { env, campaign, rows, sql, statusOf } = setup();
+    campaign('paused', [['a@x.vn', 'pending']]);
+    sql("UPDATE mail_campaigns SET account = 3 WHERE id = 7");
+    await env.CACHE.put('mail:account-paused:3', String(Date.now() + 3_600_000));
+    // Account 3 is not set up here, so mailBudget lists only account 1: the campaign's own account has no room.
+    await drainQueue(env, 40);
+    await drainQueue(env, 40);
+    expect(mail.sentTo).toEqual([]);
+    expect(ended).toEqual([]);
+    sql('UPDATE mail_campaigns SET account = NULL WHERE id = 7');
+    await drainQueue(env, 40);
+    expect(statusOf()).toBe('sending');
+    await drainQueue(env, 40);
+    expect(rows()).toEqual({ 'a@x.vn': 'sent' });
   });
 });
 

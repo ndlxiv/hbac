@@ -784,17 +784,40 @@ export async function mailBudget(env: Env): Promise<{ sent24h: number; budget: n
  * than 3 minutes is taken again: a run takes new mails for about 22 seconds, so only one that died (a request cut
  * off, seen on staging 27/11/2026: a screen's round claimed 10 and left them for 10 minutes) holds one that long.
  */
+/**
+ * Takes up to `limit` rows. The job's run (no campaign named) leaves a paused campaign's rows for when it resumes
+ * (Plan CL 1): taking them again would pause it again, and tell its creator again, every minute. A person acting on
+ * one campaign (Gửi lại người lỗi, its screen) takes its rows whatever its state.
+ */
 async function claim(env: Env, limit: number, campaignId?: number): Promise<QueueRow[]> {
   const scope = campaignId ? 'AND campaign_id = ?' : '';
   const stmt = env.DB.prepare(
     `UPDATE mail_recipients SET claimed_at = datetime('now', '+7 hours')
      WHERE id IN (SELECT id FROM mail_recipients WHERE status = 'pending'
                   AND (claimed_at IS NULL OR claimed_at < datetime('now', '+7 hours', '-3 minutes')) ${scope}
+                  ${campaignId ? '' : "AND (campaign_id IS NULL OR campaign_id IN (SELECT id FROM mail_campaigns WHERE status = 'sending'))"}
                   ORDER BY id LIMIT ?)
      RETURNING id, campaign_id, form_id, kind, email, fields`,
   );
   const { results } = await (campaignId ? stmt.bind(campaignId, limit) : stmt.bind(limit)).all<QueueRow>();
   return results.sort((x, y) => x.id - y.id);
+}
+
+/**
+ * Campaigns paused by a quota or the budget, with rows still pending, go on once there is room: any account for one
+ * that names none, its own account for one that does (Plan CL 1). One paused by a person holds its rest as 'held', so
+ * it is not touched. Resuming only what can send is what stops a pause, and its notice, coming back every minute.
+ */
+async function resumeReady(env: Env): Promise<void> {
+  const { left, accounts } = await mailBudget(env);
+  if (left === 0) return;
+  // Only accounts set up and with room: a campaign naming one out, resting, or not set up at all stays paused.
+  const ready = accounts.filter((a) => a.left > 0 && !a.paused).map((a) => a.account);
+  await env.DB.prepare(
+    `UPDATE mail_campaigns SET status = 'sending', paused_reason = NULL WHERE status = 'paused'
+       AND EXISTS (SELECT 1 FROM mail_recipients r WHERE r.campaign_id = mail_campaigns.id AND r.status = 'pending')
+       AND (account IS NULL${ready.length ? ` OR account IN (${ready.map(() => '?').join(',')})` : ''})`,
+  ).bind(...ready).run();
 }
 
 /** Campaigns with nobody left queued or held are done, however they got there; their creators are told (Plan CN 2). */
@@ -850,7 +873,11 @@ export async function drainQueue(
     return { sent: 0, failed: 0, paused: true };
   }
   const results = await claim(env, Math.min(limit, left), campaignId);
-  if (results.length === 0) return { sent: 0, failed: 0, paused: false };
+  if (results.length === 0) {
+    // Only paused campaigns have rows left: those whose account has room again go on next run.
+    await resumeReady(env);
+    return { sent: 0, failed: 0, paused: false };
+  }
 
   const ctx = await mailContext(env);
   // Plan CG 7: while replies are read on the web, each campaign mail says where to answer, signed for its recipient.
@@ -871,7 +898,8 @@ export async function drainQueue(
     if (!done.length) return;
     const rows = done.splice(0);
     // One statement per account, so each row says which account it went from (Plan CG 4).
-    const byAccount = [1, 2].map((acc) => ({ acc, ids: rows.filter((x) => x.account === acc).map((x) => x.id) })).filter((g) => g.ids.length > 0);
+    // Every account the rows went from: up to six since Plan CL 1 (a hard-coded 1 and 2 left a third's rows pending, mailed again).
+    const byAccount = [...new Set(rows.map((x) => x.account))].map((acc) => ({ acc, ids: rows.filter((x) => x.account === acc).map((x) => x.id) }));
     await env.DB.batch(
       byAccount.map(({ acc, ids }) =>
         env.DB.prepare(`UPDATE mail_recipients SET status = 'sent', error = NULL, claimed_at = NULL, account = ?, sent_at = datetime('now', '+7 hours') WHERE id IN (${ids.map(() => '?').join(',')})`)
@@ -983,11 +1011,7 @@ export async function drainQueue(
   const exhausted = sent >= left;
   await settleCampaigns(env);
   if (exhausted) await pauseAll(env, budgetReason(budget));
-  else {
-    await env.DB.prepare(
-      "UPDATE mail_campaigns SET status = 'sending', paused_reason = NULL WHERE status = 'paused' AND EXISTS (SELECT 1 FROM mail_recipients r WHERE r.campaign_id = mail_campaigns.id AND r.status = 'pending')",
-    ).run();
-  }
+  else await resumeReady(env);
   return { sent, failed, paused: exhausted };
 }
 
