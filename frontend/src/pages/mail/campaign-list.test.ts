@@ -106,3 +106,12 @@ describe('how long a list takes (Plan CA)', () => {
     expect(sendEstimate(300)).toBe('Xong trong khoảng 5 phút nếu để màn hình này mở, khoảng 15 phút nếu đóng.');
   });
 });
+
+describe('a campaign waiting for approval (Plan CL 5)', () => {
+  const waitingOne = { status: 'draft' as const, sent: 0, failed: 0, scheduledAt: null, approval: { state: 'requested' as const, requestedByName: 'Bình', decidedByName: null, decidedAt: null, note: '' } };
+  it('reads Chờ duyệt, or Bị từ chối, before Nháp', () => {
+    expect(campaignBadge(waitingOne)).toEqual({ label: 'Chờ duyệt', tone: 'approval' });
+    expect(campaignBadge({ ...waitingOne, approval: { ...waitingOne.approval, state: 'rejected' } })).toEqual({ label: 'Bị từ chối', tone: 'failed' });
+  });
+});
+

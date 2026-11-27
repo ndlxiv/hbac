@@ -1,4 +1,4 @@
-import { friendlyError, templateVariables, type CampaignDetail, type CampaignSummary, type MailFormat, type MailStyle, type MailSender } from '@hbac/contract';
+import { friendlyError, MAIL_APPROVAL_KEY, templateVariables, type CampaignDetail, type CampaignSummary, type MailFormat, type MailStyle, type MailSender } from '@hbac/contract';
 import { Preview, Progress, ScheduleDialog, VarChip } from './CampaignParts';
 import { ArrowLeft, CalendarClock, CalendarX, Check, ChevronLeft, ChevronRight, CircleAlert, Copy, Loader2, Pause, Play, Pencil, RotateCcw, Send, Trash2, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -19,6 +19,7 @@ import { useToast } from '../../contexts/toast';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useFieldErrors } from '../../hooks/use-field-errors';
 import { FieldError, FormError } from '../../components/ui/FieldError';
+import { useAppData } from '../../services/queries';
 import { useCampaign, useCampaignAction, useCampaignPreview, useCampaignPump, useSaveCampaign, useSaveMailTemplate } from '../../services/mail-queries';
 import { SenderCard } from './SenderCard';
 import { TONE_CLASS } from './MailPage';
@@ -40,12 +41,40 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   const action = useCampaignAction();
   // What can be edited: a draft not waiting for its hour. One waiting is locked, so what was checked is what goes.
   const scheduled = isScheduled(c);
-  const draft = c.status === 'draft' && !scheduled;
+  // Plan CL 5: a draft waiting for an approver is locked like one set for later: what is approved is what goes.
+  const waiting = c.status === 'draft' && c.approval?.state === 'requested';
+  const draft = c.status === 'draft' && !scheduled && !waiting;
   // Sends on, round after round, while this screen shows it (Plan CI).
   useCampaignPump(c.id, c.status === 'sending');
   const { can } = useAuth();
   const left = leftToSend(c);
   const badge = campaignBadge(c);
+  // Plan CL 5: who may send at once. Someone without mail.approve asks first, unless the club asks for no approval.
+  const { data: appData } = useAppData();
+  const approvalOn = String(appData?.settings.configs.find((k) => k.key === MAIL_APPROVAL_KEY)?.value ?? 'true') !== 'false';
+  const approver = can('mail.approve');
+  const mustAsk = approvalOn && !approver && c.approval?.state !== 'approved';
+  const decide = async (kind: 'request' | 'withdraw' | 'approve' | 'reject') => {
+    let note = '';
+    if (kind === 'reject') {
+      const why = await confirm('Ghi lý do để người soạn biết cần sửa gì.', { title: 'Từ chối đợt gửi', withInput: true, inputLabel: 'Lý do từ chối', inputRequired: true, confirmText: 'Từ chối', danger: true });
+      if (why === null || why === undefined || why === false) return;
+      note = String(why).trim();
+      if (!note) return toast.error('Ghi lý do từ chối để người soạn biết sửa gì.');
+    }
+    if (kind === 'approve' && !(await confirm(`Duyệt và gửi tới ${c.total} người${c.scheduledAt ? ` vào giờ đã hẹn` : ' ngay bây giờ'}?`, { title: 'Duyệt đợt gửi', confirmText: 'Duyệt và gửi' }))) return;
+    setBusy(kind);
+    try {
+      if (kind === 'request' && changed && draft) await save.mutateAsync({ id: c.id, data: { name, subject, body, style, format } });
+      await action.mutateAsync({ id: c.id, action: kind, note });
+      if (kind === 'approve') onActed();
+      toast.success(kind === 'request' ? 'Đã gửi duyệt. Người duyệt được báo ngay.' : kind === 'withdraw' ? 'Đã rút yêu cầu duyệt. Đợt gửi sửa được như cũ.' : kind === 'approve' ? 'Đã duyệt. Mail đang được gửi đi.' : 'Đã từ chối và báo người soạn.');
+    } catch (e) {
+      onError(e);
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const [name, setName] = useState(c.name);
   const [subject, setSubject] = useState(c.subject);
@@ -295,6 +324,7 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
   return (
     // A column at least the screen tall, so the bar sits at its foot even when a step is short.
     <div className={`${ui.page.work} ${ui.stack} flex min-h-[calc(100dvh-6rem)] flex-col md:min-h-[calc(100dvh-7rem)]`} data-testid="campaign-page">
+      {c.approval && c.status === 'draft' && <ApprovalNote approval={c.approval} approver={approver} />}
       {/* A bar across the top: back, the name and where it stands, the steps, ⋯. */}
       <div className="-mx-4 -mt-4 flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 md:-mx-8 md:-mt-6 md:px-6 dark:border-navy-700 dark:bg-navy-800">
         <button type="button" onClick={() => navigate('/mail')} aria-label="Về danh sách" className={ui.iconButton}><ArrowLeft size={18} /></button>
@@ -507,12 +537,32 @@ function Editor({ c, onActed }: { c: CampaignDetail; onActed: () => void }) {
                 Tiếp: {CAMPAIGN_STEPS[step]!.label} <ChevronRight size={16} aria-hidden />
               </button>
             )}
-            {draft && step === LAST_STEP && (
+            {draft && step === LAST_STEP && !mustAsk && (
               <button type="button" onClick={() => { setScheduleError(''); setScheduling(true); }} disabled={busy !== null || !ready} className={`${ui.button.secondary} flex-1 sm:flex-none`} data-testid="campaign-schedule">
                 <CalendarClock size={16} aria-hidden /> Hẹn giờ
               </button>
             )}
-            {draft && step === LAST_STEP && quick('send', `Gửi ${c.total ? `${c.total} người` : ''}`, Send, true, !ready)}
+            {draft && step === LAST_STEP && !mustAsk && quick('send', `Gửi ${c.total ? `${c.total} người` : ''}`, Send, true, !ready)}
+            {draft && step === LAST_STEP && mustAsk && (
+              <button type="button" onClick={() => void decide('request')} disabled={busy !== null || !ready} className={`${ui.button.primary} flex-1 sm:flex-none`} data-testid="campaign-request-approval">
+                {busy === 'request' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} aria-hidden />} Gửi duyệt
+              </button>
+            )}
+            {waiting && !approver && (
+              <button type="button" onClick={() => void decide('withdraw')} disabled={busy !== null} className={`${ui.button.secondary} flex-1 sm:flex-none`} data-testid="campaign-withdraw-approval">
+                {busy === 'withdraw' && <Loader2 size={16} className="animate-spin" />} Rút yêu cầu duyệt
+              </button>
+            )}
+            {waiting && approver && (
+              <button type="button" onClick={() => void decide('reject')} disabled={busy !== null} className={`${ui.button.secondary} flex-1 sm:flex-none`} data-testid="campaign-reject">
+                {busy === 'reject' && <Loader2 size={16} className="animate-spin" />} Từ chối
+              </button>
+            )}
+            {waiting && approver && (
+              <button type="button" onClick={() => void decide('approve')} disabled={busy !== null} className={`${ui.button.primary} flex-1 sm:flex-none`} data-testid="campaign-approve">
+                {busy === 'approve' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} aria-hidden />} Duyệt và gửi
+              </button>
+            )}
             {scheduled && quick('test', 'Gửi thử cho tôi', Send, false, Boolean(c.mailProblem))}
             {scheduled && (
               <button type="button" onClick={() => void unschedule()} disabled={busy !== null} className={`${ui.button.secondary} flex-1 sm:flex-none`} data-testid="campaign-unschedule">
@@ -552,3 +602,26 @@ export function CampaignPage() {
   if (isError || !data) return <p className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">Không tìm thấy đợt gửi.</p>;
   return <Editor key={data.id} c={data} onActed={() => setFast(true)} />;
 }
+
+/**
+ * Where a campaign stands with its approval (Plan CL 5), said in a line above it: waiting and for whom, refused and
+ * why (what to fix), or approved and by whom.
+ */
+function ApprovalNote({ approval, approver }: { approval: NonNullable<CampaignSummary['approval']>; approver: boolean }) {
+  const tone = approval.state === 'rejected' ? 'border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200'
+    : approval.state === 'approved' ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200'
+    : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200';
+  const text = approval.state === 'requested'
+    ? approver
+      ? `${approval.requestedByName ?? 'Người soạn'} gửi duyệt. Xem nội dung và người nhận rồi bấm Duyệt và gửi, hoặc Từ chối kèm lý do.`
+      : 'Đang chờ người duyệt. Mail chỉ đi khi được duyệt; muốn sửa thì rút yêu cầu duyệt trước.'
+    : approval.state === 'rejected'
+      ? `${approval.decidedByName ?? 'Người duyệt'} từ chối: ${approval.note} Sửa lại rồi gửi duyệt lần nữa.`
+      : `${approval.decidedByName ?? 'Người duyệt'} đã duyệt. Sửa nội dung hay danh sách thì phải duyệt lại.`;
+  return (
+    <p role={approval.state === 'rejected' ? 'alert' : 'status'} className={`rounded-xl border px-3.5 py-2.5 text-sm ${tone}`} data-testid="campaign-approval">
+      {text}
+    </p>
+  );
+}
+

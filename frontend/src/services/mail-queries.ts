@@ -98,7 +98,12 @@ export function useCampaignAction() {
   const invalidate = useInvalidateCampaign();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { id: number; action: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'rest' | 'schedule' | 'unschedule' | 'delete'; recipientId?: number | null; recipientIds?: number[]; at?: string }) => {
+    mutationFn: async (v: { id: number; action: 'test' | 'send' | 'retry' | 'pause' | 'duplicate' | 'rest' | 'schedule' | 'unschedule' | 'delete' | 'request' | 'withdraw' | 'approve' | 'reject'; recipientId?: number | null; recipientIds?: number[]; at?: string; note?: string }) => {
+      // Plan CL 5: ask for approval, take it back, and an approver's decision.
+      if (v.action === 'request') return api().requestCampaignApproval(v.id);
+      if (v.action === 'withdraw') return api().withdrawCampaignApproval(v.id);
+      if (v.action === 'approve') return api().decideCampaign(v.id, true, '');
+      if (v.action === 'reject') return api().decideCampaign(v.id, false, v.note ?? '');
       if (v.action === 'test') return api().sendCampaignTest(v.id, v.recipientId ?? null);
       if (v.action === 'send') return api().sendCampaign(v.id);
       if (v.action === 'retry') return api().retryCampaign(v.id, v.recipientIds);

@@ -34,6 +34,7 @@ import { useBulkCampaigns } from './use-bulk-campaigns';
 export const STATUS_LABEL: Record<CampaignStatus, string> = CAMPAIGN_STATUS_LABEL;
 export const TONE_CLASS: Record<CampaignTone, string> = {
   draft: 'bg-slate-100 text-slate-600 dark:bg-navy-700 dark:text-slate-300',
+  approval: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
   scheduled: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
   sending: 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300',
   paused: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
@@ -224,7 +225,8 @@ export function MailPage() {
     label: 'Lọc theo trạng thái',
     value: filter,
     onChange: setFilter,
-    items: (['all', 'sending', 'scheduled', 'paused', 'done', 'failed', 'draft'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : k === 'failed' ? 'Có lỗi' : k === 'scheduled' ? 'Hẹn giờ' : STATUS_LABEL[k], count: counts[k] })),
+    // Chờ duyệt only when something waits (Plan CL 5): an approver's first look, a writer's own request.
+    items: (['all', ...(counts.approval ? ['approval' as const] : []), 'sending', 'scheduled', 'paused', 'done', 'failed', 'draft'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : k === 'approval' ? 'Chờ duyệt' : k === 'failed' ? 'Có lỗi' : k === 'scheduled' ? 'Hẹn giờ' : STATUS_LABEL[k as CampaignStatus], count: counts[k] })),
   };
   // The phone bar's "+" comes here with ?new=1 (Plan BY): the dialog opens, and the key goes, so Back does not reopen it.
   useEffect(() => {
