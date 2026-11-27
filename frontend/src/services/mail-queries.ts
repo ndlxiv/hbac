@@ -1,4 +1,5 @@
 import type { CampaignInput, CampaignSummary, MailFormInput, MailStyle, MailTemplate, MailTemplateInput, RecipientsQuery } from '@hbac/contract';
+import { roundDone, roundStalled, STALLED_WAIT_MS } from '../lib/campaign-pump';
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getApi } from '../api';
@@ -289,15 +290,18 @@ export function useCampaignPump(id: number | null, active: boolean): void {
   useEffect(() => {
     if (!active || id === null) return;
     let stopped = false;
+    let lastDone: number | null = null;
     void (async () => {
       while (!stopped) {
         try {
-          const before = qc.getQueryData<{ sent?: number; failed?: number }>(qk.campaign(id));
           const r = await api().sendCampaignRound(id);
-          await Promise.all([qc.invalidateQueries({ queryKey: qk.campaigns }), qc.invalidateQueries({ queryKey: qk.campaign(id) })]);
+          // Every campaign key starts with qk.campaigns, so this reads again the page's copy whatever ref keys it.
+          await qc.invalidateQueries({ queryKey: qk.campaigns });
           if (r.status !== 'sending' || r.pending === 0) return;
           // Nothing moved (another round or the job holds the rest): a short wait, never a loop of empty calls.
-          if (before && r.sent + r.failed <= (before.sent ?? 0) + (before.failed ?? 0)) await new Promise((done) => setTimeout(done, 3_000));
+          const stalled = roundStalled(lastDone, r);
+          lastDone = roundDone(r);
+          if (stalled) await new Promise((done) => setTimeout(done, STALLED_WAIT_MS));
         } catch {
           await new Promise((done) => setTimeout(done, 5_000));
         }
