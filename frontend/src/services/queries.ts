@@ -1,3 +1,4 @@
+import type { DashboardFilter } from '@hbac/contract';
 import type {
   MailGroup,
   GenRef,
@@ -154,9 +155,9 @@ export function useMyCreatedBills() {
   return useQuery({ queryKey: qk.myCreatedBills, queryFn: () => api().getMyCreatedBills(), enabled: Boolean(token) });
 }
 
-export function useDashboard() {
+export function useDashboard(filter?: DashboardFilter) {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.dashboard, queryFn: () => api().getDashboardData(), enabled: can('reports.view') });
+  return useQuery({ queryKey: filter ? [...qk.dashboard, filter] : qk.dashboard, queryFn: () => api().getDashboardData(filter), enabled: can('reports.view') });
 }
 
 /** When each automatic job last ran (Plan X1); Cài đặt → Hệ thống. */

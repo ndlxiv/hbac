@@ -210,7 +210,7 @@ export const ACTIONS = {
   commentTask:          { method: 'POST',   path: '/tasks/:taskId/comments',            args: ['taskId', 'body'],           auth: 'session' },
 
   // --- Operations: reports, settings, logs ---
-  getDashboardData:     { method: 'GET',   path: '/dashboard',            args: [],                                 auth: 'reports.view' },
+  getDashboardData:     { method: 'GET',   path: '/dashboard',            args: ['filter'],                                 auth: 'reports.view' },
   // --- Reimbursements and receipts (Plan R). Receipts are private: read through
   //     getBillAttachment (JSON, signed-in, per-bill check), never a public URL. ---
   /** Events and projects a new bill can be linked to. */
@@ -522,7 +522,7 @@ export interface ApiSignatures {
   cancelBill: [[billId: number, reason: string], Ok];
   deleteBill: [[billId: number, confirm: string, reason: string], Ok];
 
-  getDashboardData: [[], DashboardData];
+  getDashboardData: [[filter?: import('./types.js').DashboardFilter], DashboardData];
   listBillTags: [[], BillTag[]];
   uploadBillAttachment: [[billId: number, data: UploadAttachmentInput], BillAttachment];
   getBillAttachment: [[billId: number, attachmentId: number], AttachmentFile];

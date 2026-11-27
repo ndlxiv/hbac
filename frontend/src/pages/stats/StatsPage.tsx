@@ -49,7 +49,12 @@ export function StatsPage() {
       {table || tab === 'fund' ? (
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           {tabs.length > 1 ? (
-            <Tabs label="Thống kê" items={tabs} value={tab} onChange={(k) => setParams(k === 'members' ? {} : { tab: k }, { replace: true })} />
+            <Tabs label="Thống kê" items={tabs} value={tab} onChange={(k) => setParams((current) => {
+              const next = new URLSearchParams(current);
+              if (k === 'members') next.delete('tab');
+              else next.set('tab', k);
+              return next;
+            }, { replace: true })} />
           ) : team ? (
             <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">Ban {teamName}</p>
           ) : <span />}

@@ -316,7 +316,7 @@ export const handlers: Record<ActionName, Handler> = {
   deleteRole: (env, m, [roleId]) => deleteRole(env, must(m), Number(roleId)),
 
   // --- Operations ---
-  getDashboardData: (env) => getDashboardData(env),
+  getDashboardData: (env, _m, [filter]) => getDashboardData(env, filter),
   getUnpaidDebtSummary: (env) => getUnpaidDebtSummary(env),
   getLogs: (env, _m, [filter]) => getLogs(env.DB, (filter ?? {}) as never),
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { vnDate } from '@hbac/contract';
+import { vnDate, type ReportGroup } from '@hbac/contract';
 import * as ui from './styles';
 
 const day = /^\d{4}-\d{2}-\d{2}$/;
@@ -10,7 +10,11 @@ export function readDateRange(value: string | null, now = Date.now()): { from: s
   if (!extra && from && to && day.test(from) && day.test(to) && from <= to) return { from, to };
 }
 
-export function RangeFilter() {
+export function reportGroup(value: string | null): ReportGroup {
+  return value === 'day' || value === 'week' ? value : 'month';
+}
+
+export function RangeFilter({ grouping = false, defaultLabel = 'Tất cả' }: { grouping?: boolean; defaultLabel?: string }) {
   const [params, setParams] = useSearchParams();
   const [invalid, setInvalid] = useState(false);
   const value = params.get('range');
@@ -24,9 +28,23 @@ export function RangeFilter() {
   };
   return (
     <div className="flex flex-wrap gap-2">
-      {[['', 'Tất cả'], ['7d', '7 ngày'], ['30d', '30 ngày']].map(([key, label]) => (
+      {[['', defaultLabel], ['7d', '7 ngày'], ['30d', '30 ngày']].map(([key, label]) => (
         <button key={key} type="button" aria-pressed={(value ?? '') === key} className={ui.button.secondarySm} onClick={() => update(key!)}>{label}</button>
       ))}
+      {grouping && range && (
+        <label className="flex items-center gap-2 text-sm">
+          Nhóm theo
+          <select className={ui.fieldBox} value={reportGroup(params.get('group'))} onChange={(event) => {
+            const query = new URLSearchParams(params);
+            query.set('group', event.target.value);
+            setParams(query, { replace: true });
+          }}>
+            <option value="day">Ngày</option>
+            <option value="week">Tuần</option>
+            <option value="month">Tháng</option>
+          </select>
+        </label>
+      )}
       <details>
         <summary className={ui.button.secondarySm}>Tuỳ chọn</summary>
         <form key={value} className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(event) => {

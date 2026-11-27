@@ -1,4 +1,4 @@
-import type { MonthlyPoint } from '@hbac/contract';
+import type { MonthlyPoint, ReportGroup } from '@hbac/contract';
 import {
   Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
@@ -14,8 +14,10 @@ import { compactVnd, formatVnd, VizTooltip } from './tooltip';
  * This answers the question the dashboard could not: not "how much is owed"
  * but "are we actually collecting it".
  */
-export function MonthlyTrendChart({ data, isFetching }: { data: MonthlyPoint[]; isFetching?: boolean }) {
+export function MonthlyTrendChart({ data, isFetching, group = 'month' }: { data: MonthlyPoint[]; isFetching?: boolean; group?: ReportGroup }) {
+  const unit = { day: 'ngày', week: 'tuần', month: 'tháng' }[group];
   const label = (month: string) => {
+    if (group !== 'month') return `${month.slice(8, 10)}/${month.slice(5, 7)}`;
     const [y, m] = month.split('-');
     return `T${Number(m)}/${String(y).slice(2)}`;
   };
@@ -24,11 +26,10 @@ export function MonthlyTrendChart({ data, isFetching }: { data: MonthlyPoint[]; 
 
   return (
     <ChartCard
-      title="Lập và thu theo tháng"
-      subtitle="Khoảng cách giữa hai cột là phần chưa thu được của tháng đó"
+      title={`Lập và thu theo ${unit}`}
       isFetching={isFetching}
       table={
-        <ChartTable head={['Tháng', 'Đã lập', 'Đã thu']}>
+        <ChartTable head={['Kỳ', 'Đã lập', 'Đã thu']}>
           {rows.map((r) => (
             <tr key={r.month} className="border-t border-slate-50 dark:border-navy-700/50">
               <td className="py-1.5 text-slate-600 dark:text-slate-300">{r.label}</td>
