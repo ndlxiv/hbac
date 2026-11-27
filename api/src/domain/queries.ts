@@ -421,7 +421,7 @@ export async function getPendingCounts(env: Env, member: Me): Promise<PendingCou
       ]
     : [];
   const fund = funder ? [env.DB.prepare(`SELECT COUNT(*) AS n FROM bills WHERE kind = 'reimburse' AND status = 'OPEN'${own}`).bind(...ownBinds)] : [];
-  const mail = member.status === 'active' && can(member, 'mail.campaigns') && can(member, 'mail.approve')
+  const mail = member.status === 'active' && can(member, 'mail.approve')
     ? [env.DB.prepare("SELECT COUNT(*) AS n FROM mail_campaigns WHERE approval_state = 'requested'")]
     : [];
   const results = await env.DB.batch<{ n: number; unpaid?: number; acknowledgements?: number }>([...mine, ...club, ...fund, ...mail]);

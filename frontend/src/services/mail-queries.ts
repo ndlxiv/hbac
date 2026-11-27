@@ -16,7 +16,8 @@ const api = () => getApi();
 
 export function useCampaigns() {
   const { can } = useAuth();
-  return useQuery({ queryKey: qk.campaigns, queryFn: () => api().listCampaigns(), enabled: can('mail.campaigns') });
+  // An approver who only reviews reads the list too: the server gives them the campaigns waiting for approval.
+  return useQuery({ queryKey: qk.campaigns, queryFn: () => api().listCampaigns(), enabled: can('mail.campaigns') || can('mail.approve') });
 }
 
 /** The rolling day's sending budget, over the campaign list (Plan BF). Moves with every send, so read again each minute. */
@@ -36,7 +37,8 @@ export function useCampaign(id: string | number, fast = false) {
   return useQuery({
     queryKey: qk.campaign(id),
     queryFn: () => api().getCampaign(id),
-    enabled: can('mail.campaigns') && Boolean(id),
+    // An approver who only reviews opens what waits for them too (Plan CL 5); the server refuses the rest.
+    enabled: (can('mail.campaigns') || can('mail.approve')) && Boolean(id),
     refetchInterval: (q) => {
       const status = q.state.data?.status;
       if (status === 'sending') return spreadFor(fast ? 3_000 : 15_000, q.state.dataUpdatedAt);

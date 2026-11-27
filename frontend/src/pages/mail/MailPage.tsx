@@ -209,6 +209,8 @@ export function MailPage() {
   const templates = useMailTemplates();
   const forms = useMailForms();
   const { can } = useAuth();
+  // Plan CL 5: an approver without mail.campaigns only reviews; the server lists them just what waits for approval.
+  const reviewOnly = !can('mail.campaigns');
   const [creating, setCreating] = useState(false);
   const [q, setQ] = useState('');
   const [params, setParams] = useSearchParams();
@@ -220,7 +222,8 @@ export function MailPage() {
     else query.set('status', next);
     return query;
   }, { replace: true });
-  const tab = params.get('tab') === 'forms' ? 'forms' : params.get('tab') === 'templates' ? 'templates' : params.get('tab') === 'replies' ? 'replies' : 'campaigns';
+  const asked = params.get('tab') === 'forms' ? 'forms' : params.get('tab') === 'templates' ? 'templates' : params.get('tab') === 'replies' ? 'replies' : 'campaigns';
+  const tab = reviewOnly ? 'campaigns' : asked;
   const history = tab === 'campaigns' ? readDateRange(params.get('range')) ?? { from: '2000-01-01', to: vnDate() } : undefined;
   const budget = useMailBudget(history);
   // Replies (Plan CG 7): unread ones counted on the tab.
@@ -277,14 +280,14 @@ export function MailPage() {
             else next.set('tab', k);
             return next;
           }, { replace: true })}
-          items={[
+          items={reviewOnly ? [{ key: 'campaigns', label: 'Đợt gửi chờ duyệt', count: isPending ? undefined : all.length }] : [
             { key: 'campaigns', label: 'Đợt gửi', count: isPending ? undefined : all.length },
             { key: 'templates', label: 'Mẫu mail', short: 'Mẫu', count: templates.data?.length },
             { key: 'forms', label: 'Form tự động', short: 'Form', count: forms.data?.length },
             { key: 'replies', label: 'Hòm thư', count: unreadReplies || undefined },
           ]}
         />
-        {tab === 'campaigns' && (
+        {tab === 'campaigns' && !reviewOnly && (
           // On a phone the bar's "+" starts one (Plan BY).
           <button type="button" onClick={() => setCreating(true)} className={`${ui.button.primary} hidden md:inline-flex`}>
             <Plus size={16} /> Tạo đợt gửi
@@ -294,6 +297,7 @@ export function MailPage() {
 
       {tab === 'replies' ? <RepliesPanel /> : tab === 'templates' ? <TemplatesPanel /> : tab === 'forms' ? <FormsPanel /> : (
         <div className="space-y-4">
+          {!reviewOnly && (
           <section className={`${ui.card} space-y-3`} aria-labelledby="mail-sent-by-day">
             <h2 id="mail-sent-by-day" className="font-semibold">Mail đã gửi theo ngày</h2>
             <RangeFilter />
@@ -309,6 +313,7 @@ export function MailPage() {
                 </table>
               </div>}
           </section>
+          )}
           {/* No mail can go at all (Plan CA): said before anyone writes a campaign, not when it fails. */}
           {budget.data?.problem && (
             <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200" data-testid="mail-problem">

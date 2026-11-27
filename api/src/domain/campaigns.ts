@@ -137,8 +137,8 @@ const toSummary = (r: CampaignRow): CampaignSummary => ({
     : null,
 });
 
-async function row(env: Env, id: number): Promise<CampaignRow> {
-  const r = await env.DB.prepare(`${SELECT} WHERE c.id = ?`).bind(id).first<CampaignRow>();
+async function row(env: Env, id: number, pendingOnly = false): Promise<CampaignRow> {
+  const r = await env.DB.prepare(`${SELECT} WHERE c.id = ?${pendingOnly ? " AND c.status = 'draft' AND c.approval_state = 'requested'" : ""}`).bind(id).first<CampaignRow>();
   if (!r) throw notFound('Không tìm thấy đợt gửi.');
   return r;
 }
@@ -176,13 +176,13 @@ export async function htmlOnly<T extends { body: string; style?: MailStyle; form
   return { ...c, body: markdownMailAsHtml(c.body, sanitizeMailStyle(c.style), ctx.club, ctx.contact, ctx.base), style: sanitizeMailStyle(null), format: 'html' };
 }
 
-export async function listCampaigns(env: Env): Promise<CampaignSummary[]> {
-  const { results } = await env.DB.prepare(`${SELECT_LIST} ORDER BY c.id DESC LIMIT 100`).all<CampaignRow>();
+export async function listCampaigns(env: Env, pendingOnly = false): Promise<CampaignSummary[]> {
+  const { results } = await env.DB.prepare(`${SELECT_LIST}${pendingOnly ? " WHERE c.status = 'draft' AND c.approval_state = 'requested'" : ""} ORDER BY c.id DESC LIMIT 100`).all<CampaignRow>();
   return results.map(toSummary);
 }
 
-export async function getCampaign(env: Env, id: number): Promise<CampaignDetail> {
-  const [r, budget] = await Promise.all([row(env, id), mailBudget(env)]);
+export async function getCampaign(env: Env, id: number, pendingOnly = false): Promise<CampaignDetail> {
+  const [r, budget] = await Promise.all([row(env, id, pendingOnly), mailBudget(env)]);
   const columns = JSON.parse(r.columns) as string[];
   return {
     ...toSummary(r),
@@ -204,9 +204,9 @@ export async function getCampaign(env: Env, id: number): Promise<CampaignDetail>
 const STATUSES: RecipientStatus[] = ['held', 'pending', 'sent', 'failed'];
 
 /** The recipient table (Plan AD): search by address or any value, filter by status, 50 a page. */
-export async function listCampaignRecipients(env: Env, id: number, query?: unknown): Promise<CampaignRecipientsPage> {
+export async function listCampaignRecipients(env: Env, id: number, query?: unknown, pendingOnly = false): Promise<CampaignRecipientsPage> {
   const { q, status, offset } = (query && typeof query === 'object' ? query : {}) as Record<string, unknown>;
-  const r = await row(env, id);
+  const r = await row(env, id, pendingOnly);
   const columns = JSON.parse(r.columns) as string[];
   const nameColumn = detectNameColumn(columns, r.email_column);
   const where = ['campaign_id = ?'];
@@ -477,8 +477,8 @@ async function recipient(env: Env, campaignId: number, recipientId: unknown): Pr
 }
 
 /** The mail one recipient gets, with their place in the list and the ids either side for ‹ ›. */
-export async function previewCampaign(env: Env, id: number, recipientId?: unknown): Promise<MailPreview> {
-  const r = await row(env, id);
+export async function previewCampaign(env: Env, id: number, recipientId?: unknown, pendingOnly = false): Promise<MailPreview> {
+  const r = await row(env, id, pendingOnly);
   const sender = senderOf(r);
   const [rec, ctx, from] = await Promise.all([recipient(env, id, recipientId), mailContext(env), mailSender(env, sender.account ?? 1, sender.fromName)]);
   const mail = composeCampaignMail({ ...r, sender }, rec ? (JSON.parse(rec.fields) as Record<string, string>) : {}, ctx);

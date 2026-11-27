@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { call, makeCampaign, person, signIn, signInAs, sql } from '../support/harness';
+import { call, callAs, makeCampaign, person, signIn, signInAs, sql } from '../support/harness';
 
 // Plan CL 5: a campaign written by someone without mail.approve waits for an approver before it goes.
 
@@ -44,4 +44,35 @@ test('a writer asks for approval, an approver refuses with why, then approves an
   await expect(admin.getByText('Đã duyệt. Mail đang được gửi đi.')).toBeVisible();
   await expect.poll(() => sql<{ status: string }>(`SELECT status FROM mail_campaigns WHERE id = ${id}`)[0]!.status).not.toBe('draft');
   await admin.close();
+});
+
+// Plan CL 5: an approver without mail.campaigns reviews only what waits for approval.
+test('an approver who cannot write sees only the campaigns waiting, and approves one', async ({ page }) => {
+  const approveRole = await call<{ id: number }>('POST', '/roles', { data: { name: 'Chỉ duyệt mail CL', description: '', permissions: ['mail.approve'] } });
+  expect(approveRole.ok, approveRole.error).toBe(true);
+  const reviewer = await person('reviewer-cl@e2e.test', 'Người Chỉ Duyệt');
+  expect((await call('PATCH', `/members/${reviewer.id}/roles`, { roleIds: [approveRole.data.id] })).ok).toBe(true);
+  const nobody = await person('nobody-cl@e2e.test', 'Người Không Quyền Mail');
+
+  const waiting = await makeCampaign('Đợt chờ người chỉ duyệt', 'Họ tên,Email\nAn,cho-duyet@e2e.test');
+  const draft = await makeCampaign('Đợt nháp riêng', 'Họ tên,Email\nAn,nhap@e2e.test');
+  sql(`UPDATE mail_campaigns SET approval_state = 'requested' WHERE id = ${waiting}`);
+  const ref = (id: number) => sql<{ public_id: string }>(`SELECT public_id FROM mail_campaigns WHERE id = ${id}`)[0]!.public_id;
+
+  const list = await callAs<Array<{ id: number }>>(reviewer, 'GET', '/mail/campaigns');
+  expect(list.ok, list.error).toBe(true);
+  expect(list.data.map((c) => c.id)).toEqual([waiting]);
+  expect((await callAs(reviewer, 'GET', `/mail/campaigns/${draft}`)).http).toBe(404);
+  expect((await callAs(nobody, 'GET', '/mail/campaigns')).http).toBe(403);
+
+  await signInAs(page, reviewer);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/mail');
+  await expect(page.getByRole('tab', { name: /Đợt gửi chờ duyệt/ })).toBeVisible();
+  await expect(page.getByText('Đợt chờ người chỉ duyệt')).toBeVisible();
+  await expect(page.getByText('Đợt nháp riêng')).toHaveCount(0);
+  await page.goto(`/mail/${ref(waiting)}`);
+  await page.getByTestId('campaign-approve').click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Duyệt và gửi' }).click();
+  await expect(page.getByText('Đã duyệt. Mail đang được gửi đi.')).toBeVisible();
 });

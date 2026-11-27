@@ -12,9 +12,11 @@ import { paths } from './paths';
  * 403 from the API regardless. Since Plan CN 6 it says why instead of moving them away without a word: which
  * permission the screen needs and who gives it, with a way back.
  */
-export function RequirePermission({ permission, children }: { permission: Permission; children: React.ReactNode }) {
+export function RequirePermission({ permission, children }: { permission: Permission | Permission[]; children: React.ReactNode }) {
   const { can } = useAuth();
-  if (!can(permission)) return <NoAccess permission={permission} />;
+  // Several: any one of them opens the screen (Gửi mail for writers and for approvers who only review).
+  const list = Array.isArray(permission) ? permission : [permission];
+  if (!list.some((p) => can(p))) return <NoAccess permission={list[0]!} />;
   return <>{children}</>;
 }
 

@@ -3,7 +3,7 @@ import type { ActionName, Me } from '@hbac/contract';
 import { checkMemberDeletion, deleteMember } from '../domain/member-delete';
 import { getSettings, setConfigValue } from '../db/config';
 import { resolvePublicLink, resolveRecordId, type PublicLinkTable } from '../db/public-ids';
-import { AppError, notFound } from '../lib/errors';
+import { AppError, forbidden, notFound } from '../lib/errors';
 import { getMailSettings, listMailAccounts, removeMailAccount, setMailAccountOrder, updateMailSettings } from '../db/mail-config';
 import { archiveMailThread, getMailThread, getMailThreadFile, listMailThreads, readMailThread, replyMailThread } from '../domain/mail-replies';
 import { mailProblem, sendTestEmail } from '../mail/send';
@@ -84,6 +84,12 @@ function activityQuery(query: unknown, key: 'period' | 'team') {
   return { value: input[key], range: input.range };
 }
 
+function reviewOnly(member: ReturnType<typeof must>): boolean {
+  if (member.permissions.includes('mail.campaigns')) return false;
+  if (member.permissions.includes('mail.approve')) return true;
+  throw forbidden('Thiếu quyền xem đợt gửi mail.');
+}
+
 export const handlers: Record<ActionName, Handler> = {
   resolvePublicLink: async (env, m, [table, ref]) => {
     // One answer for "no such record" and "not yours" (Plan CK): a 403 here would tell a stranger the khoản exists.
@@ -118,12 +124,13 @@ export const handlers: Record<ActionName, Handler> = {
   setPostStatus: (env, m, [postId, published]) => setPostStatus(env, must(m), Number(postId), Boolean(published)),
   deletePost: (env, m, [postId]) => deletePost(env, must(m), Number(postId)),
   schedulePost: (env, m, [postId, at]) => schedulePost(env, must(m), Number(postId), at),
-  listCampaigns: (env) => listCampaigns(env),
+  listCampaigns: (env, m) => listCampaigns(env, reviewOnly(must(m))),
   createCampaign: (env, m, [data]) => createCampaign(env, must(m), data),
-  getCampaign: async (env, _m, [ref]) => {
+  getCampaign: async (env, m, [ref]) => {
+    const pendingOnly = reviewOnly(must(m));
     const id = await resolveRecordId(env.DB, 'mail_campaigns', String(ref));
     if (id === null) throw notFound('Không tìm thấy đợt gửi.');
-    return getCampaign(env, id);
+    return getCampaign(env, id, pendingOnly);
   },
   getMailBudget: async (env, _m, [history]) => {
     const [budget, problem, dailySent] = await Promise.all([
@@ -134,9 +141,9 @@ export const handlers: Record<ActionName, Handler> = {
   saveCampaign: (env, _m, [id, data]) => saveCampaign(env, Number(id), data),
   deleteCampaign: (env, m, [id]) => deleteCampaign(env, must(m), Number(id)),
   setCampaignRecipients: (env, _m, [id, text, column]) => setCampaignRecipients(env, Number(id), text, column),
-  previewCampaign: (env, _m, [id, recipientId]) => previewCampaign(env, Number(id), recipientId),
+  previewCampaign: (env, m, [id, recipientId]) => previewCampaign(env, Number(id), recipientId, reviewOnly(must(m))),
   sendCampaignTest: (env, m, [id, recipientId]) => sendCampaignTest(env, must(m), Number(id), recipientId),
-  listCampaignRecipients: (env, _m, [id, query]) => listCampaignRecipients(env, Number(id), query),
+  listCampaignRecipients: (env, m, [id, query]) => listCampaignRecipients(env, Number(id), query, reviewOnly(must(m))),
   pauseCampaign: (env, m, [id]) => pauseCampaign(env, must(m), Number(id)),
   duplicateCampaign: (env, m, [id]) => duplicateCampaign(env, must(m), Number(id)),
   sendCampaignRound: (env, _m, [id]) => sendCampaignRound(env, Number(id)),

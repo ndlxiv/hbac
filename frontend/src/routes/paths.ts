@@ -70,6 +70,8 @@ export interface NavItem {
   label: string;
   /** Routes needing a permission are hidden from the nav AND blocked by the guard. */
   permission?: Permission;
+  /** Shown to a holder of any of these instead (Gửi mail: writers, and approvers who only review, Plan CL 5). */
+  anyPermission?: Permission[];
   /** Hidden from alumni (they settle old bills, they do not start new ones). */
   membersOnly?: boolean;
 }
@@ -91,7 +93,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'dashboard', path: paths.dashboard, icon: PieChart, label: 'Thống kê' },
   { key: 'docs', path: paths.docs, icon: BookMarked, label: 'Tài liệu', membersOnly: true },
   { key: 'posts', path: paths.posts, icon: FileText, label: 'Bài viết', permission: 'posts.manage' },
-  { key: 'mail', path: paths.mail, icon: Mail, label: 'Gửi mail', permission: 'mail.campaigns' },
+  { key: 'mail', path: paths.mail, icon: Mail, label: 'Gửi mail', anyPermission: ['mail.campaigns', 'mail.approve'] },
   { key: 'generations', path: paths.generations, icon: GitBranch, label: 'Gen & bàn giao', permission: 'generations.manage' },
   // Everyone: one dialog holds every setting (Plan BY), the member's own and those the club lets them open. It opens over the screen, so this path only redirects.
   { key: 'settings', path: paths.settings, icon: Settings, label: 'Cài đặt' },
@@ -99,7 +101,7 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 export const navFor = (can: (p: Permission) => boolean, isAlumni = false): NavItem[] =>
-  NAV_ITEMS.filter((i) => (!i.permission || can(i.permission)) && !(isAlumni && i.membersOnly));
+  NAV_ITEMS.filter((i) => (!i.permission || can(i.permission)) && (!i.anyPermission || i.anyPermission.some((p) => can(p))) && !(isAlumni && i.membersOnly));
 
 /**
  * Anchors on the club landing page shown in its header. Hoạt động and Liên hệ
