@@ -9,7 +9,7 @@ import { fold } from '../members/directory-filter';
 import { useAppData, useTeamAdmin } from '../../services/queries';
 import * as ui from '../../components/ui/styles';
 import { MoreMenu } from '../../components/ui/MoreMenu';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
 import { SettingsCard } from './settings-ui';
 import { SettingsActions } from './settings-actions';
 
@@ -219,7 +219,6 @@ export function TeamsPanel() {
 }
 
 function TeamEditor({ team, nextOrder, onClose }: { team: Team | null; nextOrder: number; onClose: () => void }) {
-  const dialogRef = useModal<HTMLFormElement>(onClose);
   const admin = useTeamAdmin();
   const toast = useToast();
   const handleAuthError = useAuthGuard();
@@ -243,38 +242,38 @@ function TeamEditor({ team, nextOrder, onClose }: { team: Team | null; nextOrder
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
+    <Modal open onClose={onClose} size="form" closedBy="closerequest" label={team ? 'Sửa ban' : 'Tạo ban'}>
       <form
-        ref={dialogRef} role="dialog" aria-modal="true"
-        aria-label={team ? 'Sửa ban' : 'Tạo ban'}
         onSubmit={(e) => {
           e.preventDefault();
           void save();
         }}
-        className="modal-in relative w-full max-w-md space-y-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl"
+        className="flex min-h-0 flex-1 flex-col"
       >
-        <p className="font-bold text-slate-800 dark:text-slate-100">{team ? 'Sửa ban' : 'Tạo ban'}</p>
-        <label className="block">
-          <span className={ui.label}>Tên ban</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} autoFocus className={ui.field} />
-        </label>
-        <label className="block">
-          <span className={ui.label}>Mô tả (không bắt buộc)</span>
-          <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} className={ui.field} />
-        </label>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="shrink-0 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+          <p className="font-bold text-slate-800 dark:text-slate-100">{team ? 'Sửa ban' : 'Tạo ban'}</p>
+        </div>
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
+          <label className="block">
+            <span className={ui.label}>Tên ban</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} data-autofocus className={ui.field} />
+          </label>
+          <label className="block">
+            <span className={ui.label}>Mô tả (không bắt buộc)</span>
+            <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={200} className={ui.field} />
+          </label>
+        </div>
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-safe dark:border-navy-700">
           <button type="button" onClick={onClose} className={ui.button.secondary}>Huỷ</button>
           <button type="submit" disabled={saving} className={ui.button.primary}>{team ? 'Lưu' : 'Tạo ban'}</button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 }
 
 /** Current members, searchable; picking someone in another ban moves them (one ban each). */
 function AddPeople({ team, members, onClose }: { team: Team; members: Member[]; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const admin = useTeamAdmin();
   const { data: appData } = useAppData();
   const toast = useToast();
@@ -311,19 +310,18 @@ function AddPeople({ team, members, onClose }: { team: Team; members: Member[]; 
   };
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Thêm người vào ban ${team.name}`} className="modal-in relative flex max-h-[85dvh] w-full max-w-md flex-col gap-3 rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl dark:bg-navy-800 sm:rounded-3xl">
-        <div className="flex items-center justify-between gap-2">
-          <p className="font-bold text-slate-800 dark:text-slate-100">Thêm người vào ban {team.name}</p>
-          <button type="button" onClick={onClose} aria-label="Đóng" className={ui.iconButton}><X size={16} /></button>
-        </div>
+    <Modal open onClose={onClose} size="form" closedBy="closerequest" label={`Thêm người vào ban ${team.name}`}>
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 dark:border-navy-700">
+        <p className="font-bold text-slate-800 dark:text-slate-100">Thêm người vào ban {team.name}</p>
+        <button type="button" onClick={onClose} aria-label="Đóng" className={ui.iconButton}><X size={16} /></button>
+      </div>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
         <label className="relative block">
           <span className="sr-only">Tìm thành viên</span>
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên" className={`${ui.field} pl-9`} />
         </label>
-        <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto">
+        <ul className="space-y-0.5">
           {shown.map((m) => (
             <li key={m.memberId}>
               <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-slate-50 dark:hover:bg-navy-700">
@@ -341,13 +339,13 @@ function AddPeople({ team, members, onClose }: { team: Team; members: Member[]; 
         {moving.length > 0 && (
           <p className="text-xs text-amber-700 dark:text-amber-300">{moving.length} người đang ở ban khác sẽ được chuyển sang ban {team.name} (mỗi người một ban).</p>
         )}
-        <div className="grid grid-cols-2 gap-2">
+      </div>
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-slate-100 p-4 pb-safe dark:border-navy-700">
           <button type="button" onClick={onClose} className={ui.button.secondary}>Huỷ</button>
           <button type="button" onClick={() => void save()} disabled={picked.size === 0 || saving} className={ui.button.primary}>
             Thêm {picked.size || ''} người
           </button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
