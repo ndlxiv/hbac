@@ -1,5 +1,5 @@
-import type { MemberStatus, RoleRef } from '@hbac/contract';
-import { GraduationCap, ShieldCheck, Tag } from 'lucide-react';
+import type { MemberStatus } from '@hbac/contract';
+import { GraduationCap } from 'lucide-react';
 import { gensText, type GenChip } from '../../lib/gen-chips';
 
 /** "Cựu thành viên" / "Bị khoá" chip; nothing for an ordinary active member. */
@@ -38,24 +38,6 @@ export function GenChips({ chips, className = '' }: { chips: readonly GenChip[];
           }`}
         >
           {c.label}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-export function RoleChips({ roles }: { roles: ReadonlyArray<Pick<RoleRef, 'id' | 'name' | 'isSystem'>> }) {
-  if (roles.length === 0) return null;
-  return (
-    <span className="inline-flex flex-wrap gap-1">
-      {roles.map((r) => (
-        <span
-          key={r.id}
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${
-            r.isSystem ? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' : 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300'
-          }`}
-        >
-          {r.isSystem ? <ShieldCheck size={11} /> : <Tag size={11} />} {r.name}
         </span>
       ))}
     </span>

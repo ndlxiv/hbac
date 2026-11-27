@@ -1,7 +1,6 @@
 import { IMPORT_MAX_ROWS, isEmail, type Bank, type GenRef, type ImportMembersResult, type Me, type Member, type NewMemberInput } from '@hbac/contract';
-import { getConfigValue } from '../db/config';
 import { logEvent } from '../db/log';
-import { getMemberById, listMembers, toMember } from '../db/members';
+import { getMemberById, listMembers } from '../db/members';
 import { joinGensStatement, setMemberGensStatements } from '../db/member-gens';
 import { batchKeepingAnAdmin, otherActiveAdministrators } from '../db/roles';
 import { listTeams } from '../db/teams';
@@ -248,5 +247,3 @@ export function forCaller(m: Member, callerId: string, emails: boolean): Member 
 export function withoutOthersBank(m: Member, callerId: string): Member {
   return m.memberId === callerId ? m : { ...m, bankCode: '', bankNumber: '', bankOwner: '' };
 }
-
-export { listMembers, toMember, getConfigValue };
