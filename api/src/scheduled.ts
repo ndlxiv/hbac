@@ -185,10 +185,9 @@ export async function mailTick(env: Env): Promise<void> {
     if (r.sent || r.failed) await logEvent(env.DB, r.failed ? 'WARN' : 'INFO', 'MAIL_QUEUE', `sent=${r.sent} failed=${r.failed}${r.paused ? ' paused' : ''}`);
     // A bill's mail a screen did not send (closed tab) and failed mail to retry (Plan BM). Rows
     // younger than a minute are left to the screen that queued them.
-    const b = await drainBillMails(env, { limit: CRON_ROUND, minAgeSeconds: 60 });
-    for (const billId of b.bills) await pushBillChanged(env, billId);
-    // The outbox (Plan CL 3): what a run left behind, and failed mail due another try.
-    await drainOutbox(env, { limit: CRON_ROUND, minAgeSeconds: 60 });
+    // Since Plan CL 3 every system mail (a khoản's notice and reminders, notifications) is in the one outbox.
+    const b = await drainOutbox(env, { limit: CRON_ROUND, minAgeSeconds: 60 });
+    for (const t of b.touched) if (t.kind !== 'notification') await pushBillChanged(env, t.refId);
   } catch (e) {
     console.warn('mail queue failed:', e);
   }

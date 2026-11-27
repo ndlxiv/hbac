@@ -28,7 +28,7 @@ function setup() {
     (10, 'receipt/aaa.webp', 'image/webp', 10, 'a.webp', 2), (10, 'receipt/shared.webp', 'image/webp', 10, 's.webp', 2),
     (11, 'receipt/shared.webp', 'image/webp', 10, 's.webp', 3)`);
   sql(`INSERT INTO bill_events (bill_id, kind, member_id, actor_id) VALUES (10, 'confirmed', 2, 2)`);
-  sql(`INSERT INTO bill_mails (bill_id, member_id, kind, status) VALUES (10, 3, 'notice', 'sent')`);
+  sql(`INSERT INTO mail_outbox (kind, ref_id, member_id, status) VALUES ('bill_notice', 10, 3, 'sent'), ('bill_remind', 10, 3, 'failed')`);
   sql(`INSERT INTO rejection_history (bill_id, reason, rejected_by) VALUES (10, 'Sai số', 1)`);
   const count = (q: string) => (db.raw.prepare(q).get() as { n: number }).n;
   return { env, count, deleted, db };
@@ -43,9 +43,11 @@ describe('deleting a khoản for good', () => {
   it('removes the khoản and everything of it, keeps the other khoản and the receipt file it shares', async () => {
     const { env, count, deleted } = setup();
     await deleteBill(env, admin, 10, '#10', 'Tạo nhầm hai lần');
-    for (const t of ['bills', 'splits', 'bill_attachments', 'bill_events', 'bill_mails', 'rejection_history']) {
+    for (const t of ['bills', 'splits', 'bill_attachments', 'bill_events', 'rejection_history']) {
       expect(count(`SELECT COUNT(*) AS n FROM ${t} WHERE bill_id = 10`.replace('bills WHERE bill_id', 'bills WHERE id'))).toBe(0);
     }
+    // Its mail in the outbox, which has no foreign key to bills (Plan CL 3).
+    expect(count("SELECT COUNT(*) AS n FROM mail_outbox WHERE kind IN ('bill_notice', 'bill_remind') AND ref_id = 10")).toBe(0);
     expect(count('SELECT COUNT(*) AS n FROM bills WHERE id = 11')).toBe(1);
     expect(count("SELECT COUNT(*) AS n FROM bill_attachments WHERE key = 'receipt/shared.webp'")).toBe(1);
     expect(deleted).toEqual(['receipt/aaa.webp']);

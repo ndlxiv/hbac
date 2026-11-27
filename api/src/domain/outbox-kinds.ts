@@ -1,7 +1,10 @@
-import type { NotificationKind } from '@hbac/contract';
+import { dueOf, type NotificationKind } from '@hbac/contract';
 import { getConfigValue } from '../db/config';
+import { OWED_FROM } from '../db/owed';
 import type { Env } from '../env';
+import { vietQrUrl } from '../lib/qr';
 import { templates } from '../mail/templates';
+import { billMailFailed } from './events';
 
 /**
  * What each kind of outbox mail says and does (Plan CL 3). A kind writes its rows' mail from what is true when it is
@@ -89,9 +92,98 @@ const notification: KindHandler = {
   },
 };
 
+/** Why a khoản's mail has nothing to say any more, or null when it is still owed (Plan BM). */
+export function billMailSkip(f: { bill_status: string; paid_status: string | null; active: number; email: string | null }): string | null {
+  if (f.bill_status !== 'OPEN') return 'Khoản không còn mở.';
+  if (f.paid_status === null) return 'Không còn trên khoản.';
+  if (f.paid_status !== 'UNPAID') return 'Đã trả hoặc đã báo chuyển khoản.';
+  if (!f.active) return 'Tài khoản đang bị khoá.';
+  if (!f.email) return 'Chưa có email.';
+  return null;
+}
+
+interface BillMailFacts {
+  member_id: number;
+  bill_id: number;
+  public_id: string;
+  email: string | null;
+  full_name: string;
+  active: number;
+  amount: number | null;
+  transfer_content: string | null;
+  paid_status: string | null;
+  bill_status: string;
+  description: string;
+  bill_date: string;
+  payer_name: string;
+  payer_bank_code: string;
+  payer_bank_number: string;
+  payer_bank_owner: string;
+}
+
+/** A khoản's notice or reminder to one person: what they owe, to whom, with the transfer QR (moved from bill_mails). */
+function billKind(remind: boolean): KindHandler {
+  return {
+    async compose(env, rows) {
+      const out = new Map<number, Composed>();
+      // Exactly the (bill, person) pairs of the run, 40 to a statement (2 parameters each, D1 binds at most 100).
+      const facts = new Map<string, BillMailFacts>();
+      for (let i = 0; i < rows.length; i += 40) {
+        const part = rows.slice(i, i + 40);
+        const { results } = await env.DB.prepare(
+          `WITH q(bill_id, member_id) AS (VALUES ${part.map(() => '(?, ?)').join(', ')})
+           SELECT m.id AS member_id, b.id AS bill_id, b.public_id, m.email, m.full_name, m.active, s.amount, s.transfer_content, s.paid_status,
+                  b.status AS bill_status, b.description, ${OWED_FROM} AS bill_date,
+                  p.full_name AS payer_name, p.bank_code AS payer_bank_code, p.bank_number AS payer_bank_number, p.bank_owner AS payer_bank_owner
+           FROM q JOIN bills b ON b.id = q.bill_id JOIN members m ON m.id = q.member_id JOIN members p ON p.id = b.paid_by_member_id
+           LEFT JOIN splits s ON s.bill_id = b.id AND s.member_id = m.id`,
+        )
+          .bind(...part.flatMap((r) => [r.ref_id, r.member_id]))
+          .all<BillMailFacts>();
+        for (const f of results) facts.set(`${f.bill_id}:${f.member_id}`, f);
+      }
+      const [club, appUrl, threshold] = await Promise.all([
+        getConfigValue(env.DB, 'CLUB_NAME', 'HBAC'),
+        getConfigValue(env.DB, 'PUBLIC_APP_URL', ''),
+        getConfigValue(env.DB, 'REMINDER_DAYS_THRESHOLD', '2').then(Number),
+      ]);
+      for (const row of rows) {
+        const f = facts.get(`${row.ref_id}:${row.member_id}`);
+        const skip = f ? billMailSkip(f) : 'Khoản không còn.';
+        if (skip !== null || !f) {
+          out.set(row.id, { skip: skip ?? 'Khoản không còn.' });
+          continue;
+        }
+        const vars = {
+          memberName: f.full_name,
+          billId: f.bill_id,
+          publicId: f.public_id,
+          description: f.description,
+          amount: Number(f.amount),
+          payerName: f.payer_name,
+          transferContent: f.transfer_content ?? '',
+          qrUrl: vietQrUrl({ bankCode: f.payer_bank_code, bankNumber: f.payer_bank_number, bankOwner: f.payer_bank_owner }, Number(f.amount), f.transfer_content ?? ''),
+          appUrl,
+        };
+        const mail = remind ? templates.reminder({ ...vars, daysOverdue: dueOf(f.bill_date, threshold).daysPastDue }, club) : templates.billNotice(vars, club);
+        out.set(row.id, { to: f.email!, ...mail });
+      }
+      return out;
+    },
+    afterSent: remind
+      ? (db, row) => [db.prepare('UPDATE splits SET reminder_count = reminder_count + 1 WHERE bill_id = ? AND member_id = ?').bind(row.ref_id, row.member_id)]
+      : undefined,
+    // A mail that failed for the last time: the bill's creator is told in the app (it also shows on the bill).
+    async afterRun(env, run) {
+      const perBill = new Map<number, number>();
+      for (const r of run.finalFailures) perBill.set(r.ref_id, (perBill.get(r.ref_id) ?? 0) + 1);
+      for (const [billId, n] of perBill) await billMailFailed(env, billId, n);
+    },
+  };
+}
+
 export const KIND_HANDLERS: Record<OutboxKind, KindHandler> = {
   notification,
-  // Moved here from bill_mails in the next step (Plan CL 3, part 2).
-  bill_notice: { compose: async (_env, rows) => new Map(rows.map((r) => [r.id, { skip: 'Chưa chuyển sang hộp thư đi.' }])) },
-  bill_remind: { compose: async (_env, rows) => new Map(rows.map((r) => [r.id, { skip: 'Chưa chuyển sang hộp thư đi.' }])) },
+  bill_notice: billKind(false),
+  bill_remind: billKind(true),
 };

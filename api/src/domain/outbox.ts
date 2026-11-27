@@ -67,6 +67,8 @@ export async function enqueue(env: Env, items: readonly OutboxItem[]): Promise<v
 
 export interface OutboxScope {
   kind?: OutboxKind;
+  /** Several kinds at once (a khoản's notice and reminders). */
+  kinds?: OutboxKind[];
   refId?: number;
   /** Several records of the kind (the inbox rows a notification just wrote). */
   refIds?: number[];
@@ -110,6 +112,10 @@ export async function drainOutbox(env: Env, opts: OutboxScope & { limit: number;
   if (opts.kind) {
     filters.push('AND kind = ?');
     binds.push(opts.kind);
+  }
+  if (opts.kinds?.length) {
+    filters.push(`AND kind IN (${opts.kinds.map(() => '?').join(',')})`);
+    binds.push(...opts.kinds);
   }
   if (opts.refId !== undefined) {
     filters.push('AND ref_id = ?');

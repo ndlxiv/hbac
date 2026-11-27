@@ -38,6 +38,8 @@ export async function deleteBill(env: Env, actor: Me, billId: number, confirm: s
 
   await env.DB.batch([
     env.DB.prepare('DELETE FROM rejection_history WHERE bill_id = ?').bind(billId),
+    // Its mail in the outbox has no foreign key to the bill (one table for every kind, Plan CL 3).
+    env.DB.prepare("DELETE FROM mail_outbox WHERE kind IN ('bill_notice', 'bill_remind') AND ref_id = ?").bind(billId),
     env.DB.prepare('DELETE FROM bills WHERE id = ?').bind(billId),
   ]);
 

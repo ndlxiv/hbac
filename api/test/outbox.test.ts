@@ -115,3 +115,25 @@ describe('the outbox sends once, retries, and stops at a limit', () => {
     expect(rows()).toEqual([{ kind: 'notification', member_id: 10, status: 'pending', attempts: 0, error: null }]);
   });
 });
+
+describe('migration 0054 moves bill_mails into the outbox as it stands (Plan CL 3, part 2)', () => {
+  it('copies every row with its state and tries, so nothing is mailed again', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { DatabaseSync } = (process as unknown as { getBuiltinModule(id: string): typeof import('node:sqlite') }).getBuiltinModule('node:sqlite');
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA foreign_keys = OFF');
+    const dir = join(__dirname, '..', 'migrations');
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql') && n < '0054').sort()) db.exec(readFileSync(join(dir, f), 'utf8'));
+    db.exec(`INSERT INTO bill_mails (bill_id, member_id, kind, status, attempts, error, sent_at) VALUES
+      (5, 2, 'notice', 'sent', 1, NULL, '2026-11-20 10:00:00'),
+      (5, 3, 'notice', 'failed', 3, 'Hộp thư đầy', NULL),
+      (6, 2, 'remind', 'pending', 0, NULL, NULL)`);
+    db.exec(readFileSync(join(dir, '0054_bill_mails_to_outbox.sql'), 'utf8'));
+    expect(db.prepare('SELECT kind, ref_id, member_id, status, attempts, error, sent_at FROM mail_outbox ORDER BY id').all()).toEqual([
+      { kind: 'bill_notice', ref_id: 5, member_id: 2, status: 'sent', attempts: 1, error: null, sent_at: '2026-11-20 10:00:00' },
+      { kind: 'bill_notice', ref_id: 5, member_id: 3, status: 'failed', attempts: 3, error: 'Hộp thư đầy', sent_at: null },
+      { kind: 'bill_remind', ref_id: 6, member_id: 2, status: 'pending', attempts: 0, error: null, sent_at: null },
+    ]);
+  });
+});
