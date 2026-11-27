@@ -13,7 +13,12 @@ import type { HeldDetail } from './task-changes';
  * localStorage. The live channel's ticket is never kept.
  */
 
-const VERSION = 1;
+/**
+ * 2 since PR #44 (Plan CK): cards, projects and tasks carry a publicId, which links are built from. A board kept
+ * before had none, and an unchanged revision kept it: no card opened. A new version drops what was kept.
+ */
+export const KEPT_VERSION = 2;
+const VERSION = KEPT_VERSION;
 /** Most recently opened tasks kept with their description and timeline. */
 export const DETAILS_KEPT = 30;
 const BOARD = 'hbac-tasks:';

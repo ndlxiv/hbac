@@ -1,7 +1,7 @@
 import type { Task, TaskBoard } from '@hbac/contract';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HeldDetail } from './task-changes';
-import { DETAILS_KEPT, findDetail, forgetTasks, keepBoard, packBoard, readKeptBoard, rememberDetail, unpackBoard } from './task-store';
+import { DETAILS_KEPT, KEPT_VERSION, findDetail, forgetTasks, keepBoard, packBoard, readKeptBoard, rememberDetail, unpackBoard } from './task-store';
 
 const person = (memberId: string, fullName: string) => ({ memberId, fullName });
 const task = (id: number): Task => ({
@@ -27,8 +27,10 @@ describe('the kept board', () => {
 
   it('treats an old version, a broken entry or a wrong shape as nothing kept', () => {
     expect(unpackBoard(JSON.stringify({ v: 0, at: 1, rev: 1, cards: [], projects: [] }))).toBeNull();
+    // Kept before UUIDs (Plan CK): its cards carry no publicId, so it is dropped and the board read whole.
+    expect(unpackBoard(JSON.stringify({ v: 1, at: 1, rev: 1, cards: [], projects: [] }))).toBeNull();
     expect(unpackBoard('{broken')).toBeNull();
-    expect(unpackBoard(JSON.stringify({ v: 1, at: 1, rev: 1, cards: 'x', projects: [] }))).toBeNull();
+    expect(unpackBoard(JSON.stringify({ v: KEPT_VERSION, at: 1, rev: 1, cards: 'x', projects: [] }))).toBeNull();
     expect(unpackBoard(null)).toBeNull();
   });
 });
@@ -60,6 +62,8 @@ describe('the kept tasks', () => {
   it('drops the flags that only mean something on screen', () => {
     const raw = rememberDetail(null, detail(1, { applied: 12 }), 1);
     expect(findDetail(raw, 1)?.data).toEqual({ task: task(1), activity: [], rev: 10 });
+    // A list kept before UUIDs (Plan CK) is not read back.
+    expect(findDetail(raw!.replace(`"v":${KEPT_VERSION}`, '"v":1'), 1)).toBeNull();
   });
 });
 
