@@ -5,7 +5,7 @@ import {
 import { logEvent } from '../db/log';
 import { listRoleSummaries } from '../db/roles';
 import type { Env } from '../env';
-import { badRequest, forbidden, notFound } from '../lib/errors';
+import { badRequest, forbidden, notFound, fieldError } from '../lib/errors';
 import { slugify } from './posts';
 import { assertCanGrant, can, changedRoleIds, sanitizeRoleIds } from './rbac';
 import { sanitizeLinks } from './task-rules';
@@ -29,14 +29,14 @@ const RESERVED_SLUGS = new Set(['new']);
 export function sanitizeDoc(raw: unknown): DocInput {
   const d = (raw ?? {}) as Partial<Record<keyof DocInput, unknown>>;
   const title = String(d.title ?? '').trim().replace(/\s+/g, ' ');
-  if (!title) throw badRequest('Tài liệu cần có tiêu đề.');
-  if (title.length > DOC_TITLE_MAX) throw badRequest(`Tiêu đề tối đa ${DOC_TITLE_MAX} ký tự.`);
+  if (!title) throw fieldError('title', 'Tài liệu cần có tiêu đề.');
+  if (title.length > DOC_TITLE_MAX) throw fieldError('title', `Tiêu đề tối đa ${DOC_TITLE_MAX} ký tự.`);
   const category = String(d.category ?? '') as DocCategory;
   if (!DOC_CATEGORIES.includes(category)) throw badRequest('Nhóm tài liệu không hợp lệ.');
   const summary = String(d.summary ?? '').trim().replace(/\s+/g, ' ');
-  if (summary.length > DOC_SUMMARY_MAX) throw badRequest(`Tóm tắt tối đa ${DOC_SUMMARY_MAX} ký tự.`);
+  if (summary.length > DOC_SUMMARY_MAX) throw fieldError('summary', `Tóm tắt tối đa ${DOC_SUMMARY_MAX} ký tự.`);
   const body = String(d.body ?? '').replace(/\r\n/g, '\n').trim();
-  if (body.length > DOC_BODY_MAX) throw badRequest(`Nội dung tối đa ${DOC_BODY_MAX.toLocaleString('vi-VN')} ký tự.`);
+  if (body.length > DOC_BODY_MAX) throw fieldError('body', `Nội dung tối đa ${DOC_BODY_MAX.toLocaleString('vi-VN')} ký tự.`);
   const editorRoleIds = sanitizeRoleIds(d.editorRoleIds ?? []);
   const readerRoleIds = sanitizeRoleIds(d.readerRoleIds ?? []);
   if (editorRoleIds.length > ROLES_MAX || readerRoleIds.length > ROLES_MAX) throw badRequest(`Tối đa ${ROLES_MAX} vai trò.`);
