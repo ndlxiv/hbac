@@ -5,7 +5,7 @@ import { fold } from '../members/directory-filter';
 import { useAnnouncementReceipts, useGenChipsOf } from '../../services/queries';
 import { GenChips } from '../../components/ui/MemberBadges';
 import * as ui from '../../components/ui/styles';
-import { useModal } from '../../hooks/use-modal';
+import { Modal } from '../../components/ui/Modal';
 
 type Tab = 'read' | 'unread';
 
@@ -22,7 +22,6 @@ function vnStamp(iso: string): string {
 
 /** Who has read one announcement and who has not, for its sender. */
 export function ReceiptsDialog({ announcement, onClose }: { announcement: Announcement; onClose: () => void }) {
-  const dialogRef = useModal<HTMLDivElement>(onClose);
   const { data, isPending } = useAnnouncementReceipts(announcement.id);
   const genLabels = useGenChipsOf();
   const [tab, setTab] = useState<Tab>('read');
@@ -49,15 +48,8 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
   );
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center sm:p-4">
-      <div className="overlay-in absolute inset-0 bg-navy-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div
-        ref={dialogRef} role="dialog" aria-modal="true"
-        aria-label={`Ai đã đọc: ${announcement.title}`}
-        data-testid="receipts-dialog"
-        className="modal-in relative flex max-h-[85dvh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl dark:bg-navy-800"
-      >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
+    <Modal open onClose={onClose} size="form" label={`Ai đã đọc: ${announcement.title}`} testId="receipts-dialog">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 p-5 pb-4 dark:border-navy-700">
           <div className="min-w-0">
             <p className="truncate font-bold text-slate-800 dark:text-slate-100">{announcement.title}</p>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
@@ -70,7 +62,7 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
           </button>
         </div>
 
-        <div className="space-y-3 p-5 pb-3">
+        <div className="shrink-0 space-y-3 p-5 pb-3">
           <div role="tablist" className="flex gap-1 rounded-xl bg-slate-100 p-1 dark:bg-navy-900">
             {tabButton('read', 'Đã đọc', data?.read.length)}
             {tabButton('unread', 'Chưa đọc', data?.unread.length)}
@@ -87,7 +79,7 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
           </label>
         </div>
 
-        <div className="min-h-[12rem] flex-1 overflow-y-auto px-5 pb-5">
+        <div className="min-h-[12rem] flex-1 overflow-y-auto px-5 pb-5 pb-safe">
           {isPending && <Loader2 size={20} className="mx-auto my-8 animate-spin text-brand-700 dark:text-brand-300" />}
           {!isPending && rows.length === 0 && (
             <p className="py-10 text-center text-sm text-slate-500 dark:text-slate-400">
@@ -109,7 +101,6 @@ export function ReceiptsDialog({ announcement, onClose }: { announcement: Announ
             ))}
           </ul>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
