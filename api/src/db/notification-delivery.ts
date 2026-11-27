@@ -219,30 +219,6 @@ export async function listReceipts(db: D1Database, announcementId: number): Prom
   };
 }
 
-/** The next recipients of an announcement still waiting for its email. */
-export async function nextEmailBatch(
-  db: D1Database,
-  announcementId: number,
-  limit: number,
-): Promise<Array<{ id: number; fullName: string; email: string }>> {
-  const { results } = await db
-    .prepare(
-      `SELECT n.id, m.full_name, m.email FROM notifications n JOIN members m ON m.id = n.member_id
-       WHERE n.announcement_id = ? AND n.email_status = 'pending' ORDER BY n.id LIMIT ?`,
-    )
-    .bind(announcementId, limit)
-    .all<{ id: number; full_name: string; email: string | null }>();
-  return results.map((r) => ({ id: r.id, fullName: r.full_name, email: r.email ?? '' }));
-}
-
-/** Records how each inbox copy's email went. */
-export async function setEmailStatus(db: D1Database, ids: number[], status: 'sent' | 'failed'): Promise<void> {
-  if (ids.length === 0) return;
-  await db
-    .prepare(`UPDATE notifications SET email_status = ? WHERE id IN (${ids.map(() => '?').join(',')})`)
-    .bind(status, ...ids)
-    .run();
-}
 
 export async function emailCounts(db: D1Database, announcementId: number): Promise<AnnouncementEmail> {
   const r = await db

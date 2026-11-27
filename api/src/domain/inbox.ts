@@ -1,24 +1,22 @@
 import { noteActivity } from '../db/archive';
 import { MAILED_KINDS } from './outbox-kinds';
-import { enqueue, sendNow } from './outbox';
+import { drainOutbox, enqueue, sendNow } from './outbox';
 import {
   safeInternalLink, type Announcement, type AnnouncementInput, type AnnouncementReceipts, type Audience, type EmailRound, type Me, type NotificationFilter,
   type NotificationKind, type NotificationPage, type Ok, type RoleSummary, type LiveNotification } from '@hbac/contract';
 import { logEvent } from '../db/log';
 import {
   announcementSender, deleteAnnouncementRow, emailCounts, getAnnouncementText, insertAnnouncement, insertNotifications, insertNotificationsEach, listAnnouncementRows,
-  listReceipts, nextEmailBatch, setEmailStatus,
+  listReceipts,
   resolveAudience, type NewNotification,
 } from '../db/notification-delivery';
 import { countUnread, listInbox, markRead } from '../db/notifications';
-import { getConfigValue } from '../db/config';
 import { listRoleSummaries } from '../db/roles';
 import { listTeams } from '../db/teams';
 import { notifyLive } from '../live/task-push';
 import type { Env } from '../env';
 import { badRequest, forbidden, notFound } from '../lib/errors';
-import { clubName, mailProblem, openMailSession } from '../mail/send';
-import { templates } from '../mail/templates';
+import { mailProblem } from '../mail/send';
 
 // --- The caller's inbox ------------------------------------------------------
 
@@ -93,10 +91,14 @@ export async function deliver(env: Env, memberIds: number[], n: NewNotification)
  * Plan CL 3: the kinds that also go by mail are queued in the outbox, one row per inbox row, and sent at once in the
  * background. The mail fails on its own: the notification is already delivered.
  */
+/** Mails sent at once after a notification; more wait for the minute job. */
+const OUTBOX_NOW = 50;
+
 async function mailToo(env: Env, kind: NotificationKind, rows: Array<{ id: number; member_id: number }>): Promise<void> {
   if (!MAILED_KINDS.has(kind) || rows.length === 0) return;
   await enqueue(env, rows.map((r) => ({ kind: 'notification' as const, refId: r.id, memberId: r.member_id })));
-  await sendNow(env, { kind: 'notification', refIds: rows.map((r) => r.id) }, rows.length);
+  // The first rows at once (a list of ids binds one parameter each, D1 takes 100); the minute job sends the rest.
+  await sendNow(env, { kind: 'notification', refIds: rows.slice(0, OUTBOX_NOW).map((r) => r.id) }, OUTBOX_NOW);
 }
 
 /** What the live channel carries for one notification: nothing its recipient would not read in their inbox. */
@@ -187,8 +189,9 @@ export async function sendAnnouncement(env: Env, me: Me, raw: unknown): Promise<
 
   // Unlike event notifications, delivery IS the action here, so a failure
   // surfaces — and the empty announcement record is removed with it.
+  let rows: Array<{ id: number; member_id: number }> = [];
   try {
-    await insertNotifications(env.DB, recipients, {
+    rows = await insertNotifications(env.DB, recipients, {
       kind: 'ANNOUNCEMENT',
       title: input.title,
       body: input.body,
@@ -200,6 +203,12 @@ export async function sendAnnouncement(env: Env, me: Me, raw: unknown): Promise<
   } catch (e) {
     await deleteAnnouncementRow(env.DB, id);
     throw e;
+  }
+  // Gửi kèm email goes through the outbox (Plan CL 3, part 3): it starts at once in the background and goes on with
+  // the minute job, so closing the tab no longer stops it; the screen's rounds only show it moving.
+  if (input.sendEmail === true && rows.length) {
+    await enqueue(env, rows.map((r) => ({ kind: 'notification' as const, refId: r.id, memberId: r.member_id })));
+    await sendNow(env, { announcementId: id }, EMAIL_ROUND);
   }
   // Plan AM: every recipient sees it at once, like any other notification.
   await notifyLive(env, recipients.map((m) => [m, liveOf({ kind: 'ANNOUNCEMENT', title: input.title, body: input.body, link: '/notifications' })]));
@@ -255,36 +264,16 @@ export async function emailAnnouncement(env: Env, me: Me, id: number): Promise<E
   const problem = await mailProblem(env);
   if (problem) return { ...(await emailCounts(env.DB, id)), stopped: problem };
 
-  const [club, appUrl, batch] = await Promise.all([
-    clubName(env),
-    getConfigValue(env.DB, 'PUBLIC_APP_URL', ''),
-    nextEmailBatch(env.DB, id, EMAIL_ROUND),
-  ]);
-  const sent: number[] = [];
-  const failed: number[] = [];
+  const run = await drainOutbox(env, { announcementId: id, limit: EMAIL_ROUND });
+  const counts = await emailCounts(env.DB, id);
   let stopped: string | null = null;
-  const session = await openMailSession(env);
-  try {
-    for (const r of batch) {
-      if (!r.email) {
-        failed.push(r.id);
-        continue;
-      }
-      const { subject, html } = templates.announcement({ fullName: r.fullName, title: announcement.title, body: announcement.body, appUrl }, club);
-      const outcome = await session.send({ to: r.email, subject, html });
-      if (outcome.ok) sent.push(r.id);
-      else if (outcome.quotaExceeded) {
-        // This one and the rest stay pending for tomorrow's "Gửi tiếp email".
-        stopped = 'Đã hết hạn mức gửi email trong ngày của tài khoản gửi. Bấm "Gửi tiếp email" sau.';
-        break;
-      } else failed.push(r.id);
-    }
-  } finally {
-    await session.close();
+  if (run.paused) stopped = 'Đã hết hạn mức gửi email trong ngày của tài khoản gửi. Hệ thống tự gửi tiếp khi có lượt, hoặc bấm "Gửi tiếp email" sau.';
+  else if (counts.pending > 0 && run.sent + run.failed + run.skipped === 0) {
+    // What is left is waiting for its retry (a few minutes after it failed): the system sends it, the screen may close.
+    stopped = `Còn ${counts.pending} email đang chờ gửi lại. Hệ thống tự gửi tiếp, bạn có thể đóng cửa sổ này.`;
   }
-  await Promise.all([setEmailStatus(env.DB, sent, 'sent'), setEmailStatus(env.DB, failed, 'failed')]);
-  if (sent.length || failed.length) {
-    await logEvent(env.DB, 'INFO', 'EMAIL_ANNOUNCEMENT', `#${id} sent=${sent.length} failed=${failed.length}`, me.fullName);
+  if (run.sent || run.failed) {
+    await logEvent(env.DB, 'INFO', 'EMAIL_ANNOUNCEMENT', `#${id} sent=${run.sent} failed=${run.failed}`, me.fullName);
   }
   return { ...(await emailCounts(env.DB, id)), stopped };
 }

@@ -72,6 +72,8 @@ export interface OutboxScope {
   refId?: number;
   /** Several records of the kind (the inbox rows a notification just wrote). */
   refIds?: number[];
+  /** The inbox rows of one announcement (Gửi kèm email), however many: read by a subquery, not a list of ids. */
+  announcementId?: number;
   /** Only these members' rows (with kind and refId). */
   memberIds?: number[];
 }
@@ -125,6 +127,10 @@ export async function drainOutbox(env: Env, opts: OutboxScope & { limit: number;
     filters.push(`AND ref_id IN (${opts.refIds.map(() => '?').join(',')})`);
     binds.push(...opts.refIds);
   }
+  if (opts.announcementId !== undefined) {
+    filters.push("AND kind = 'notification' AND ref_id IN (SELECT id FROM notifications WHERE announcement_id = ?)");
+    binds.push(opts.announcementId);
+  }
   if (opts.memberIds?.length) {
     filters.push(`AND member_id IN (${opts.memberIds.map(() => '?').join(',')})`);
     binds.push(...opts.memberIds);
@@ -156,6 +162,7 @@ export async function drainOutbox(env: Env, opts: OutboxScope & { limit: number;
   }
 
   const sentRows: OutboxRow[] = [];
+  const skippedRows: OutboxRow[] = [];
   const failedRows: OutboxRow[] = [];
   const finalFailures: OutboxRow[] = [];
   const session = await openMailSession(env);
@@ -165,6 +172,7 @@ export async function drainOutbox(env: Env, opts: OutboxScope & { limit: number;
       const mail = composed.get(row.id) ?? { skip: 'Không còn gì để báo.' };
       if ('skip' in mail) {
         await env.DB.prepare(`UPDATE mail_outbox SET status = 'skipped', error = ?, claimed_at = NULL WHERE id = ?`).bind(mail.skip, row.id).run();
+        skippedRows.push(row);
         out.skipped += 1;
         continue;
       }
@@ -200,9 +208,10 @@ export async function drainOutbox(env: Env, opts: OutboxScope & { limit: number;
     await session.close();
   }
 
-  for (const kind of new Set([...sentRows, ...failedRows].map((r) => r.kind))) {
+  for (const kind of new Set([...sentRows, ...failedRows, ...skippedRows].map((r) => r.kind))) {
     await KIND_HANDLERS[kind].afterRun?.(env, {
       sent: sentRows.filter((r) => r.kind === kind),
+      skipped: skippedRows.filter((r) => r.kind === kind),
       failed: failedRows.filter((r) => r.kind === kind),
       finalFailures: finalFailures.filter((r) => r.kind === kind),
     });

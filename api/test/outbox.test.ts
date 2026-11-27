@@ -15,7 +15,7 @@ vi.mock('../src/mail/smtp', () => ({
   },
 }));
 
-import { deliver } from '../src/domain/inbox';
+import { deliver, emailAnnouncement, sendAnnouncement } from '../src/domain/inbox';
 import { billPendingApproval } from '../src/domain/events';
 import { drainOutbox, enqueue } from '../src/domain/outbox';
 import { MAIL_PAUSE_KEY } from '../src/domain/campaigns';
@@ -137,3 +137,31 @@ describe('migration 0054 moves bill_mails into the outbox as it stands (Plan CL 
     ]);
   });
 });
+
+describe('Gửi kèm email of an announcement goes through the outbox (Plan CL 3, part 3)', () => {
+  const sender = { memberId: '1', fullName: 'Người Tạo', email: 'tao@x.vn', permissions: ['notifications.send'], roles: [{ id: 1, name: 'Quản trị viên', isSystem: true }] } as never;
+
+  it('starts at once without the screen, counts a member without an address as failed, and nobody gets it twice', async () => {
+    const { env, db } = setup(['duyet1@x.vn', 'duyet2@x.vn']);
+    db.raw.exec("UPDATE members SET email = '' WHERE id = 11");
+    const a = await sendAnnouncement(env, sender, { title: 'Họp toàn CLB', body: 'Tối thứ Sáu', audience: { kind: 'members', memberIds: ['10', '11'] }, sendEmail: true });
+    // Sent by the outbox itself, before any screen asked.
+    expect(sent.map((m) => [m.to, m.subject])).toEqual([['duyet1@x.vn', '[HBAC] Họp toàn CLB']]);
+    const round = await emailAnnouncement(env, sender, a.id);
+    expect(round).toMatchObject({ sent: 1, failed: 1, pending: 0, stopped: null });
+    expect(sent).toHaveLength(1);
+  });
+
+  it('a mail waiting for its retry stops the rounds of the screen with what to expect, and the minute job sends it', async () => {
+    const { env, db } = setup(['fail@x.vn']);
+    const a = await sendAnnouncement(env, sender, { title: 'Họp', body: '', audience: { kind: 'members', memberIds: ['10'] }, sendEmail: true });
+    const round = await emailAnnouncement(env, sender, a.id);
+    expect(round.pending).toBe(1);
+    expect(round.stopped).toBe('Còn 1 email đang chờ gửi lại. Hệ thống tự gửi tiếp, bạn có thể đóng cửa sổ này.');
+    db.raw.exec("UPDATE members SET email = 'duyet1@x.vn' WHERE id = 10");
+    db.raw.exec("UPDATE mail_outbox SET claimed_at = datetime('now', '+7 hours', '-6 minutes'), queued_at = datetime('now', '+7 hours', '-6 minutes')");
+    expect((await drainOutbox(env, { limit: 50, minAgeSeconds: 60 })).sent).toBe(1);
+    expect(await emailAnnouncement(env, sender, a.id)).toMatchObject({ sent: 1, pending: 0, stopped: null });
+  });
+});
+

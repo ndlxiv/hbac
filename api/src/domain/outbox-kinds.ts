@@ -26,7 +26,7 @@ export type Composed = { to: string; subject: string; html: string; text?: strin
 export interface KindHandler {
   compose(env: Env, rows: OutboxRow[]): Promise<Map<number, Composed>>;
   afterSent?(db: D1Database, row: OutboxRow): D1PreparedStatement[];
-  afterRun?(env: Env, run: { sent: OutboxRow[]; failed: OutboxRow[]; finalFailures: OutboxRow[] }): Promise<void>;
+  afterRun?(env: Env, run: { sent: OutboxRow[]; skipped: OutboxRow[]; failed: OutboxRow[]; finalFailures: OutboxRow[] }): Promise<void>;
 }
 
 /** Why a member gets no mail: no address, locked, or gone from the club. Null when they do. */
@@ -83,12 +83,16 @@ const notification: KindHandler = {
   afterSent(db, row) {
     return [db.prepare("UPDATE notifications SET email_status = 'sent' WHERE id = ? AND email_status IS NOT NULL").bind(row.ref_id)];
   },
+  // A mail that will not go (failed for good, or nobody to send it to: no address, locked) counts as failed in the
+  // announcement's progress, as it did before, so "đang chờ" reaches zero.
   async afterRun(env, run) {
-    if (run.finalFailures.length === 0) return;
-    const ids = run.finalFailures.map((r) => r.ref_id);
-    await env.DB.prepare(`UPDATE notifications SET email_status = 'failed' WHERE id IN (${ids.map(() => '?').join(',')}) AND email_status IS NOT NULL`)
-      .bind(...ids)
-      .run();
+    const ids = [...run.finalFailures, ...run.skipped].map((r) => r.ref_id);
+    for (let i = 0; i < ids.length; i += 90) {
+      const part = ids.slice(i, i + 90);
+      await env.DB.prepare(`UPDATE notifications SET email_status = 'failed' WHERE id IN (${part.map(() => '?').join(',')}) AND email_status IS NOT NULL`)
+        .bind(...part)
+        .run();
+    }
   },
 };
 
