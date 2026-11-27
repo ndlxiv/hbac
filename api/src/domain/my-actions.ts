@@ -30,29 +30,33 @@ export async function getMyActions(env: Env, me: Me, nowMs = Date.now()): Promis
          GROUP BY b.paid_by_member_id ORDER BY opened`,
       ).bind(memberId, memberId),
       env.DB.prepare(
-        `SELECT t.public_id, t.title, p.name AS project, t.due_date
+        `SELECT t.public_id, t.title, p.name AS project, t.due_date,
+           COALESCE((SELECT a2.from_status = 'review' FROM task_activity a2
+             WHERE a2.task_id = t.id AND a2.kind = 'status' ORDER BY a2.id DESC LIMIT 1), 0) AS returned
          FROM tasks t JOIN task_assignees a ON a.task_id = t.id JOIN projects p ON p.id = t.project_id
-         WHERE a.member_id = ? AND t.status IN ('todo', 'doing') AND p.archived_at IS NULL AND t.due_date IS NOT NULL AND t.due_date <= ?
-         ORDER BY t.due_date LIMIT 10`,
+         WHERE a.member_id = ? AND t.status IN ('todo', 'doing') AND p.archived_at IS NULL AND (t.due_date <= ? OR COALESCE((SELECT a2.from_status = 'review' FROM task_activity a2
+             WHERE a2.task_id = t.id AND a2.kind = 'status' ORDER BY a2.id DESC LIMIT 1), 0) = 1)
+         ORDER BY returned DESC, t.due_date IS NULL, t.due_date LIMIT 10`,
       ).bind(memberId, soon),
       env.DB.prepare(
-        `SELECT COUNT(*) AS n FROM tasks t JOIN projects p ON p.id = t.project_id
+        `SELECT COUNT(*) AS n, MIN(t.public_id) AS public_id FROM tasks t JOIN projects p ON p.id = t.project_id
          WHERE t.status = 'review' AND p.archived_at IS NULL
            AND (? = 1 OR EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = t.project_id AND pm.member_id = ? AND pm.role = 'manager'))`,
       ).bind(manager ? 1 : 0, memberId),
-      env.DB.prepare('SELECT COUNT(*) AS n FROM notifications WHERE member_id = ? AND requires_ack = 1 AND read_at IS NULL').bind(memberId),
     ]),
   ]);
-  const [owed, tasks, review, ack] = batch as [D1Result<{ payer: string; total: number; n: number; opened: string }>, D1Result<{ public_id: string; title: string; project: string; due_date: string }>, D1Result<{ n: number }>, D1Result<{ n: number }>];
+  const [owed, tasks, review] = batch as [D1Result<{ payer: string; total: number; n: number; opened: string }>, D1Result<{ public_id: string; title: string; project: string; due_date: string | null; returned: number }>, D1Result<{ n: number; public_id: string | null }>];
   return buildMyActions({
     today,
     owed: owed.results.map((o) => ({ payerName: o.payer, total: Number(o.total), count: Number(o.n), due: dueOf(o.opened, threshold, nowMs).dueDate })),
     toConfirm: counts.ownerPending,
     toApprove: counts.pendingBills,
     toReimburse: counts.reimbursePending,
-    tasks: active ? tasks.results.map((t) => ({ publicId: t.public_id, title: t.title, projectName: t.project, due: t.due_date, returned: false })) : [],
+    tasks: active ? tasks.results.map((t) => ({ publicId: t.public_id, title: t.title, projectName: t.project, due: t.due_date, returned: Boolean(t.returned) })) : [],
     toReview: active ? Number(review.results[0]?.n ?? 0) : 0,
-    toAck: Number(ack.results[0]?.n ?? 0),
+    reviewPublicId: review.results[0]?.public_id ?? null,
+    toAck: counts.acknowledgements ?? 0,
+    toApproveMail: counts.campaignsToApprove ?? 0,
     events: upcoming.events.filter((e) => e.startsAt.slice(0, 10) <= week).map((e) => ({ title: e.title, startsAt: e.startsAt, location: e.location })),
     bankMissing: active && !bankComplete(me),
   });

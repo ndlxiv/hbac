@@ -5,7 +5,7 @@ import * as ui from '../../components/ui/styles';
 import { useMyActions } from '../../services/queries';
 
 const ICON: Record<MyAction['kind'], typeof Wallet> = {
-  pay: Wallet, confirm: CheckCircle2, approve: ClipboardCheck, reimburse: Wallet, task: ListTodo, review: ClipboardCheck, ack: Mailbox, event: CalendarClock, bank: Landmark,
+  pay: Wallet, confirm: CheckCircle2, approve: ClipboardCheck, reimburse: Wallet, task: ListTodo, review: ClipboardCheck, ack: Mailbox, event: CalendarClock, bank: Landmark, 'mail-approval': Mailbox,
 };
 const TONE: Record<MyAction['urgency'], string> = {
   2: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',

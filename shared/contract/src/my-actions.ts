@@ -4,7 +4,7 @@ import { formatMoney } from './money.js';
  * "Việc của bạn" (Plan CN 1): everything waiting on the signed-in member, in one list, each line saying what to do
  * and with a button that does it. Gathered by the server in one read (getMyActions), ordered here, pure and tested.
  */
-export type MyActionKind = 'pay' | 'confirm' | 'approve' | 'reimburse' | 'task' | 'review' | 'ack' | 'event' | 'bank';
+export type MyActionKind = 'pay' | 'confirm' | 'approve' | 'reimburse' | 'task' | 'review' | 'ack' | 'event' | 'bank' | 'mail-approval';
 
 export interface MyAction {
   /** Stable per item, for React keys and tests. */
@@ -34,11 +34,13 @@ export interface MyActionFacts {
   /** Reimbursements to pay back (holders of fund.pay). */
   toReimburse: number;
   /** The caller's unfinished tasks with a due date within two days or past. */
-  tasks: Array<{ publicId: string; title: string; projectName: string; due: string; returned: boolean }>;
+  tasks: Array<{ publicId: string; title: string; projectName: string; due: string | null; returned: boolean }>;
   /** Tasks submitted for review in projects the caller manages. */
   toReview: number;
+  reviewPublicId?: string | null;
   /** Announcements asking the caller to confirm they read them. */
   toAck: number;
+  toApproveMail?: number;
   /** Events the caller is invited to in the next seven days. */
   events: Array<{ title: string; startsAt: string; location: string }>;
   /** The caller's bank account is incomplete (they cannot create or front a khoản). */
@@ -68,7 +70,7 @@ export function buildMyActions(f: MyActionFacts): MyAction[] {
       id: `pay:${o.payerName}`, kind: 'pay',
       title: `Chuyển ${formatMoney(o.total)} cho ${o.payerName}`,
       detail: `${o.count} khoản. ${dueWords(o.due, f.today)}.`,
-      link: '/portal', action: 'Chuyển khoản', due: o.due, urgency: dueUrgency(o.due, f.today),
+      link: '/portal?focus=payments', action: 'Chuyển khoản', due: o.due, urgency: dueUrgency(o.due, f.today),
     });
   }
   if (f.toConfirm > 0) {
@@ -84,22 +86,25 @@ export function buildMyActions(f: MyActionFacts): MyAction[] {
     out.push({
       id: `task:${t.publicId}`, kind: 'task',
       title: t.returned ? `Sửa lại việc bị trả: ${t.title}` : t.title,
-      detail: `${t.projectName}. ${dueWords(t.due, f.today)}.`,
-      link: `/tasks?task=${t.publicId}`, action: 'Mở việc', due: t.due, urgency: t.returned ? 2 : dueUrgency(t.due, f.today),
+      detail: t.due ? `${t.projectName}. ${dueWords(t.due, f.today)}.` : t.projectName,
+      link: `/tasks?task=${t.publicId}`, action: 'Mở việc', due: t.due, urgency: t.returned ? 2 : t.due ? dueUrgency(t.due, f.today) : 0,
     });
   }
   if (f.toReview > 0) {
-    out.push({ id: 'review', kind: 'review', title: `${f.toReview} việc chờ bạn duyệt`, detail: 'Người làm đã gửi việc, chờ bạn xem và duyệt hoặc trả lại.', link: '/tasks', action: 'Xem việc', due: null, urgency: 1 });
+    out.push({ id: 'review', kind: 'review', title: `${f.toReview} việc chờ bạn duyệt`, detail: 'Người làm đã gửi việc, chờ bạn xem và duyệt hoặc trả lại.', link: f.reviewPublicId ? `/tasks?task=${f.reviewPublicId}` : '/tasks', action: 'Xem việc', due: null, urgency: 1 });
   }
   if (f.toAck > 0) {
     out.push({ id: 'ack', kind: 'ack', title: `${f.toAck} thông báo cần bạn xác nhận đã đọc`, detail: 'Đọc hết nội dung rồi bấm Xác nhận đã đọc.', link: '/notifications', action: 'Đọc', due: null, urgency: 1 });
+  }
+  if ((f.toApproveMail ?? 0) > 0) {
+    out.push({ id: 'mail-approval', kind: 'mail-approval', title: `${f.toApproveMail} đợt gửi mail chờ duyệt`, detail: 'Kiểm tra nội dung và người nhận trước khi quyết định.', link: '/mail?status=approval', action: 'Xem đợt gửi', due: null, urgency: 2 });
   }
   for (const e of f.events) {
     const day = e.startsAt.slice(0, 10);
     out.push({
       id: `event:${e.startsAt}:${e.title}`, kind: 'event', title: e.title,
       detail: `${day === f.today ? 'Hôm nay' : dm(day)} lúc ${e.startsAt.slice(11, 16)}${e.location ? `, ${e.location}` : ''}. Nhớ quét mã QR điểm danh.`,
-      link: '/portal', action: 'Xem lịch', due: day, urgency: day === f.today ? 1 : 0,
+      link: '/portal?focus=upcoming', action: 'Xem lịch', due: day, urgency: day === f.today ? 1 : 0,
     });
   }
   if (f.bankMissing) {

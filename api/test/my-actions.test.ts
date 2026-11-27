@@ -26,7 +26,7 @@ describe('buildMyActions', () => {
       bankMissing: true,
     });
     expect(list.map((a) => a.id)).toEqual(['pay:An', 'approve', 'event:2026-11-27T19:00:Họp ban', 'task:soon', 'task:later', 'bank']);
-    expect(list[0]).toMatchObject({ title: 'Chuyển 120.000 đ cho An', detail: '2 khoản. Quá hạn từ 20/11.', link: '/portal', urgency: 2 });
+    expect(list[0]).toMatchObject({ title: 'Chuyển 120.000 đ cho An', detail: '2 khoản. Quá hạn từ 20/11.', link: '/portal?focus=payments', urgency: 2 });
     expect(list.find((a) => a.id === 'task:soon')).toMatchObject({ detail: 'Workshop. Hạn ngày mai.', link: '/tasks?task=soon', urgency: 1 });
     expect(list.find((a) => a.kind === 'event')!.detail).toBe('Hôm nay lúc 19:00, D9. Nhớ quét mã QR điểm danh.');
   });
@@ -51,12 +51,12 @@ describe('getMyActions reads what waits on the caller, and only theirs', () => {
     const taskId = Number(db.raw.prepare("INSERT INTO tasks (project_id, title, created_by, status, due_date) VALUES (?, 'Chuẩn bị slide', 1, 'doing', '2026-11-26')").run(projectId).lastInsertRowid);
     db.raw.prepare('INSERT INTO task_assignees (task_id, member_id) VALUES (?, 2)').run(taskId);
     db.raw.exec("INSERT INTO notifications (member_id, kind, title, body, requires_ack) VALUES (2, 'ANNOUNCEMENT', 'Quy chế', '', 1)");
-    return env;
+    return { env, db, taskId };
   }
   const me = (id: string, over: Partial<Me> = {}) => ({ memberId: id, fullName: 'x', status: 'active', active: true, roles: [], permissions: [], bankCode: '', bankNumber: '', bankOwner: '', ...over }) as unknown as Me;
 
   it('a member who owes two people, has a late task, an announcement to confirm and no bank account', async () => {
-    const env = setup();
+    const { env } = setup();
     const list = await getMyActions(env, me('2'), Date.parse('2026-11-27T03:00:00Z'));
     // Chi's khoản is due today (opened 25/11, two days), so it comes before the announcement, which has no date.
     expect(list.map((a) => a.kind)).toEqual(['pay', 'task', 'pay', 'ack', 'bank']);
@@ -64,8 +64,21 @@ describe('getMyActions reads what waits on the caller, and only theirs', () => {
     expect(list.find((a) => a.kind === 'task')!.detail).toBe('Workshop. Quá hạn từ 26/11.');
   });
 
+  it('includes returned tasks without a deadline and campaigns waiting for authorized reviewers', async () => {
+    const { env, db, taskId } = setup();
+    db.raw.prepare("UPDATE tasks SET due_date = NULL WHERE id = ?").run(taskId);
+    db.raw.prepare("INSERT INTO task_activity (task_id, member_id, kind, from_status, to_status) VALUES (?, 1, 'status', 'review', 'doing')").run(taskId);
+    db.raw.exec("INSERT INTO mail_campaigns (name, created_by, approval_state) VALUES ('Mời họp', 1, 'requested')");
+    const date = Date.parse('2026-11-27T03:00:00Z');
+    const actions = await getMyActions(env, me('2'), date);
+    expect(actions.find((item) => item.kind === 'task')).toMatchObject({ title: 'Sửa lại việc bị trả: Chuẩn bị slide', due: null, urgency: 2 });
+    expect(actions.some((item) => item.kind === 'mail-approval')).toBe(false);
+    const manager = await getMyActions(env, me('2', { permissions: ['mail.campaigns', 'mail.approve'] }), date);
+    expect(manager.find((item) => item.kind === 'mail-approval')).toMatchObject({ link: '/mail?status=approval' });
+  });
+
   it('a payer sees who reported paying them; a share already reported is no longer owed; nobody sees another member\'s', async () => {
-    const env = setup();
+    const { env } = setup();
     const chi = await getMyActions(env, me('3', { bankCode: 'TCB', bankNumber: '19030003', bankOwner: 'CHI' }), Date.parse('2026-11-27T03:00:00Z'));
     expect(chi.map((a) => [a.id, a.title])).toEqual([['confirm', '1 người báo đã chuyển tiền cho bạn']]);
     const an = await getMyActions(env, me('1', { bankCode: 'TCB', bankNumber: '19030001', bankOwner: 'AN' }), Date.parse('2026-11-27T03:00:00Z'));

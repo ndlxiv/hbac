@@ -25,12 +25,12 @@ const me = (permissions: string[], status: 'active' | 'alumni' = 'active') => ({
 describe('getPendingCounts', () => {
   it('an approver: six counts, each in its place', async () => {
     const { e, seen } = env();
-    expect(await getPendingCounts(e, me(['bills.approve', 'fund.pay']))).toEqual({ ownerPending: 1, unreadNotifications: 3, tasksForMe: 4, pendingBills: 20, adminPending: 10, reimbursePending: 30, profileStamp: expect.any(String) });
+    expect(await getPendingCounts(e, me(['bills.approve', 'fund.pay']))).toEqual({ ownerPending: 1, unpaidForMe: 0, acknowledgements: 0, campaignsToApprove: 0, unreadNotifications: 3, tasksForMe: 4, pendingBills: 20, adminPending: 10, reimbursePending: 30, profileStamp: expect.any(String) });
     expect(seen[0]).toHaveLength(6);
   });
   it('a member: three statements, and no club-wide figure', async () => {
     const { e, seen } = env();
-    expect(await getPendingCounts(e, me([]))).toEqual({ ownerPending: 1, unreadNotifications: 3, tasksForMe: 4, pendingBills: 0, adminPending: 0, reimbursePending: 0, profileStamp: expect.any(String) });
+    expect(await getPendingCounts(e, me([]))).toEqual({ ownerPending: 1, unpaidForMe: 0, acknowledgements: 0, campaignsToApprove: 0, unreadNotifications: 3, tasksForMe: 4, pendingBills: 0, adminPending: 0, reimbursePending: 0, profileStamp: expect.any(String) });
     expect(seen[0]).toHaveLength(3);
     expect(seen[0]!.join(' ')).not.toMatch(/PENDING_APPROVAL|reimburse/);
   });

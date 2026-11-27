@@ -183,7 +183,9 @@ export function AppLayout() {
    */
   const badgeFor = (key: NavItem['key']) => {
     if (!counts) return 0;
-    if (key === 'notifications') return counts.unreadNotifications;
+    if (key === 'notifications') return counts.acknowledgements ?? 0;
+    if (key === 'portal') return counts.unpaidForMe ?? 0;
+    if (key === 'mail') return counts.campaignsToApprove ?? 0;
     if (key === 'tasks') return counts.tasksForMe;
     if (key !== 'approvals') return 0;
     // The reimbursements to pay back come counted for holders of fund.pay only (Plan AR).
@@ -266,12 +268,12 @@ export function AppLayout() {
                         {({ isActive: here }) => { const isActive = lit(item, here); return (
                           <>
                             {/* Folded, a dot on the icon; open, the count at the end of the row (canvas, 17/10/2026). */}
-                            <NavIcon icon={item.icon} size={18} strokeWidth={isActive ? 2.4 : 2} badge={narrow || item.key === 'approvals' ? badgeFor(item.key) : 0} />
+                            <NavIcon icon={item.icon} size={18} strokeWidth={isActive ? 2.4 : 2} badge={narrow ? badgeFor(item.key) : 0} />
                             <span className={`min-w-0 flex-1 whitespace-nowrap transition-opacity duration-200 ${narrow ? 'opacity-0' : 'opacity-100'}`}>
                               {item.label}
                               {item.key === 'approvals' && badgeFor(item.key) > 0 && <span className="sr-only"> cần xử lý</span>}
                             </span>
-                            {item.key !== 'approvals' && badgeFor(item.key) > 0 && (
+                            {badgeFor(item.key) > 0 && (
                               <span aria-hidden={narrow} className={`flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-600 px-1.5 text-xs font-bold tabular-nums leading-none text-white transition-opacity duration-200 ${narrow ? 'opacity-0' : 'opacity-100'}`}>
                                 {badgeFor(item.key) > 99 ? '99+' : badgeFor(item.key)}
                                 <span className="sr-only"> cần xem</span>

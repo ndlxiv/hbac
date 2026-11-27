@@ -399,10 +399,13 @@ export async function getPendingCounts(env: Env, member: Me): Promise<PendingCou
   // them; everyone else's batch is three statements instead of six. Alumni have no board.
   const mine = [
     env.DB.prepare(
-      `SELECT COUNT(*) AS n FROM splits s JOIN bills b ON b.id = s.bill_id
-       WHERE s.paid_status = 'PENDING' AND b.status IN ('OPEN','DONE') AND b.paid_by_member_id = ?`,
+      `SELECT
+        (SELECT COUNT(*) FROM splits s JOIN bills b ON b.id = s.bill_id
+         WHERE s.paid_status = 'PENDING' AND b.status IN ('OPEN','DONE') AND b.paid_by_member_id = ?1) AS n,
+        (SELECT COUNT(*) FROM splits s JOIN bills b ON b.id = s.bill_id
+         WHERE s.member_id = ?1 AND s.paid_status = 'UNPAID' AND b.status = 'OPEN' AND b.paid_by_member_id != ?1) AS unpaid`,
     ).bind(me),
-    env.DB.prepare('SELECT COUNT(*) AS n FROM notifications WHERE member_id = ? AND read_at IS NULL').bind(me),
+    env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(requires_ack), 0) AS acknowledgements FROM notifications WHERE member_id = ? AND read_at IS NULL').bind(me),
     ...(member.status === 'active' ? [tasksForMeStatement(env.DB, me)] : []),
   ];
   // Their own reimbursement waits for somebody else (ownReimbursementProblem), so it is not their to-do.
@@ -418,7 +421,10 @@ export async function getPendingCounts(env: Env, member: Me): Promise<PendingCou
       ]
     : [];
   const fund = funder ? [env.DB.prepare(`SELECT COUNT(*) AS n FROM bills WHERE kind = 'reimburse' AND status = 'OPEN'${own}`).bind(...ownBinds)] : [];
-  const results = await env.DB.batch<{ n: number }>([...mine, ...club, ...fund]);
+  const mail = member.status === 'active' && can(member, 'mail.campaigns') && can(member, 'mail.approve')
+    ? [env.DB.prepare("SELECT COUNT(*) AS n FROM mail_campaigns WHERE approval_state = 'requested'")]
+    : [];
+  const results = await env.DB.batch<{ n: number; unpaid?: number; acknowledgements?: number }>([...mine, ...club, ...fund, ...mail]);
   const [owner, unread] = results;
   const tasks = member.status === 'active' ? results[2] : undefined;
   const [bills, all] = approver ? results.slice(mine.length, mine.length + club.length) : [];
@@ -426,6 +432,9 @@ export async function getPendingCounts(env: Env, member: Me): Promise<PendingCou
 
   return {
     ownerPending: count(owner),
+    unpaidForMe: Number(owner?.results[0]?.unpaid ?? 0),
+    acknowledgements: Number(unread?.results[0]?.acknowledgements ?? 0),
+    campaignsToApprove: mail.length ? count(results[mine.length + club.length + fund.length]) : 0,
     // A member must not learn the club-wide queue depth.
     pendingBills: approver ? count(bills) : 0,
     adminPending: approver ? count(all) : 0,

@@ -211,8 +211,15 @@ export function MailPage() {
   const { can } = useAuth();
   const [creating, setCreating] = useState(false);
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState<CampaignFilter>('all');
   const [params, setParams] = useSearchParams();
+  const status = params.get('status');
+  const filter: CampaignFilter = status === 'approval' || status === 'sending' || status === 'scheduled' || status === 'paused' || status === 'done' || status === 'failed' || status === 'draft' ? status : 'all';
+  const setFilter = (next: CampaignFilter) => setParams((current) => {
+    const query = new URLSearchParams(current);
+    if (next === 'all') query.delete('status');
+    else query.set('status', next);
+    return query;
+  }, { replace: true });
   const tab = params.get('tab') === 'forms' ? 'forms' : params.get('tab') === 'templates' ? 'templates' : params.get('tab') === 'replies' ? 'replies' : 'campaigns';
   const history = tab === 'campaigns' ? readDateRange(params.get('range')) ?? { from: '2000-01-01', to: vnDate() } : undefined;
   const budget = useMailBudget(history);
@@ -230,7 +237,7 @@ export function MailPage() {
     value: filter,
     onChange: setFilter,
     // Chờ duyệt only when something waits (Plan CL 5): an approver's first look, a writer's own request.
-    items: (['all', ...(counts.approval ? ['approval' as const] : []), 'sending', 'scheduled', 'paused', 'done', 'failed', 'draft'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : k === 'approval' ? 'Chờ duyệt' : k === 'failed' ? 'Có lỗi' : k === 'scheduled' ? 'Hẹn giờ' : STATUS_LABEL[k as CampaignStatus], count: counts[k] })),
+    items: (['all', ...(counts.approval || filter === 'approval' ? ['approval' as const] : []), 'sending', 'scheduled', 'paused', 'done', 'failed', 'draft'] as const).map((k) => ({ key: k, label: k === 'all' ? 'Tất cả' : k === 'approval' ? 'Chờ duyệt' : k === 'failed' ? 'Có lỗi' : k === 'scheduled' ? 'Hẹn giờ' : STATUS_LABEL[k as CampaignStatus], count: counts[k] })),
   };
   // The phone bar's "+" comes here with ?new=1 (Plan BY): the dialog opens, and the key goes, so Back does not reopen it.
   useEffect(() => {

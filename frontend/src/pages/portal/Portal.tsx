@@ -62,7 +62,8 @@ export function Portal() {
    * user changes view, and resets when a new id arrives (a notification
    * clicked while already on this screen).
    */
-  const [, setSearchParams] = useSearchParams();
+  const [params, setSearchParams] = useSearchParams();
+  const focus = params.get('focus');
   // The khoản a link names; one that is not this member's is ignored as before, one that could not be looked up
   // (a network blip) says so with Thử lại (Plan CK).
   const { ref: billRef, linked: dlBill, failure: billFailure, close: closeBillLink } = useBillLink();
@@ -76,6 +77,16 @@ export function Portal() {
   const summary = debtSummary(unpaidItems);
   const today = vnDate();
   const wide = useMediaQuery('(min-width: 1024px)');
+  useEffect(() => {
+    const section = focus === 'payments' ? (wide ? 'portal-debts' : 'portal-debts-m')
+      : focus === 'upcoming' ? 'portal-next' : null;
+    if (!section || loading) return;
+    if (focus === 'payments') setView('unpaid');
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(section)?.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focus, loading, wide]);
   const paged = usePaged(listItems, { id: 'portal-debts', prefix: 'debt', rowEstimate: wide ? 61 : 112, resetKey: view });
   const tallest = useTallest(paged.pages > 1 && !wide, `${paged.per}|${view}`);
   const cardsRef = (el: HTMLDivElement | null) => {

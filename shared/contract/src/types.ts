@@ -449,6 +449,12 @@ export interface MyApprovals {
 }
 
 export interface PendingCounts {
+  /** Shares the caller still needs to pay. */
+  unpaidForMe?: number;
+  /** Notices still waiting for explicit acknowledgement. */
+  acknowledgements?: number;
+  /** Campaigns waiting for the caller to review, for mail.approve only. */
+  campaignsToApprove?: number;
   /** Payments awaiting approval by the caller as bill owner. */
   ownerPending: number;
   /** Bills awaiting approval (holders of bills.approve only; 0 otherwise). */
