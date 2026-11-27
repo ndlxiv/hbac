@@ -63,6 +63,7 @@ export function mailAccountName(position: number, total = 3): string {
 
 /** One sending account's day (Plan CG 4): who it sends as, what it sent in 24 hours, and when it has room again. */
 export interface MailAccountBudget {
+  enabled?: boolean;
   account: MailAccountNo;
   /** "HBAC <club@x.vn>"; '' when the account is not set. */
   sender: string;

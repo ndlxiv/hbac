@@ -765,7 +765,7 @@ export async function mailSentHistory(env: Env, raw: unknown): Promise<Array<{ d
 export async function mailBudget(env: Env): Promise<{ sent24h: number; budget: number; left: number; accounts: MailAccountBudget[] }> {
   const since = dayStart();
   const [accounts, hours] = await Promise.all([
-    sendingAccounts(env),
+    sendingAccounts(env, true),
     env.DB.prepare('SELECT account, hour, n FROM mail_account_hours WHERE hour >= ? AND n > 0 ORDER BY hour').bind(since).all<{ account: number; hour: string; n: number }>(),
   ]);
   const pauses = await Promise.all(accounts.map((a) => env.CACHE.get(accountPauseKey(a.account))));
@@ -773,21 +773,22 @@ export async function mailBudget(env: Env): Promise<{ sent24h: number; budget: n
   const list: MailAccountBudget[] = accounts.map((cfg) => {
     const mine = hours.results.filter((h) => accountNo(h.account) === cfg.account);
     const sent24h = mine.reduce((n, h) => n + Number(h.n), 0);
-    const left = held[cfg.account] ? 0 : Math.max(0, cfg.dailyBudget - sent24h);
+    const left = !cfg.enabled || held[cfg.account] ? 0 : Math.max(0, cfg.dailyBudget - sent24h);
     // The oldest hour counted leaves the 24 hours an hour after it began, a day later.
     const oldest = mine[0]?.hour;
     return {
       account: cfg.account,
+      enabled: cfg.enabled,
       sender: cfg.fromAddress ? `${cfg.fromName} <${cfg.fromAddress}>` : '',
       address: cfg.fromAddress,
       sent24h,
       budget: cfg.dailyBudget,
       left,
-      freeAt: left === 0 && oldest ? vnIso(vnStamp(vnMs(oldest) + 25 * 3_600_000)) : null,
+      freeAt: cfg.enabled && left === 0 && oldest ? vnIso(vnStamp(vnMs(oldest) + 25 * 3_600_000)) : null,
       paused: held[cfg.account] === true,
     };
   });
-  const sum = (k: 'sent24h' | 'budget' | 'left') => list.reduce((n, x) => n + x[k], 0);
+  const sum = (k: 'sent24h' | 'budget' | 'left') => list.reduce((n, x) => n + (x.enabled === false ? 0 : x[k]), 0);
   return { sent24h: sum('sent24h'), budget: sum('budget'), left: sum('left'), accounts: list };
 }
 

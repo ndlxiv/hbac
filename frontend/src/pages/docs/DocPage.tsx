@@ -226,7 +226,7 @@ export function DocPage() {
           <nav aria-label="Tài liệu cùng nhóm" className="flex flex-wrap justify-between gap-2">
             {adjacent.map((item, index) => item && (
               <Link key={item.slug} to={`/docs/${item.slug}`} className={ui.button.secondarySm}>
-                {index === 0 ? 'Trước' : 'Tiếp theo'} · {item.title}
+                {index === 0 ? 'Trước' : 'Tiếp theo'}: {item.title}
               </Link>
             ))}
           </nav>

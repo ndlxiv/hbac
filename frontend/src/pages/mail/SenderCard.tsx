@@ -90,12 +90,13 @@ const freeWhen = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZo
  */
 export function AccountBudgets({ accounts }: { accounts: MailAccountBudget[] }) {
   const left = accounts.reduce((n, a) => n + a.left, 0);
+  const total = accounts.reduce((n, a) => n + (a.enabled === false ? 0 : a.budget), 0);
   const soonest = accounts.filter((a) => a.left === 0 && a.freeAt).map((a) => a.freeAt!).sort()[0];
   // One card, no empty room: the total at the left (on top on a phone), each account one line beside it.
   return (
     <section aria-label="Hạn mức gửi mail" className="rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-navy-700 dark:bg-navy-800 md:flex md:items-center md:gap-6 md:px-5">
       <div className="shrink-0" data-testid="mail-quota-total">
-        <p className="text-xl font-bold tabular-nums leading-tight text-slate-900 dark:text-white">Còn {left} lượt</p>
+        <p className="text-xl font-bold tabular-nums leading-tight text-slate-900 dark:text-white">Còn {left}/{total} lượt</p>
         <p className="text-xs text-slate-500 dark:text-slate-400">
           {left === 0 && soonest ? `Có lại lượt từ ${freeWhen(soonest)}` : `trong 24 giờ tới${accounts.length > 1 ? `, ${accounts.length} tài khoản` : ''}`}
         </p>
@@ -108,7 +109,7 @@ export function AccountBudgets({ accounts }: { accounts: MailAccountBudget[] }) 
             </span>
             <span className="order-2 whitespace-nowrap tabular-nums md:order-3">
               <span className="text-xs text-slate-500 dark:text-slate-400">Đã gửi {a.sent24h}/{a.budget}, </span>
-              <strong className={a.left === 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-900 dark:text-slate-100'}>còn {a.left}</strong>
+              {a.enabled === false ? <strong>Đang tắt</strong> : <strong className={a.left === 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-900 dark:text-slate-100'}>còn {a.left}</strong>}
             </span>
             <span aria-hidden className="order-3 h-2 basis-full overflow-hidden rounded-full bg-slate-100 dark:bg-navy-700 md:order-2 md:min-w-24 md:flex-1 md:basis-auto">
               <span className={`block h-full rounded-full ${a.left === 0 ? 'bg-rose-600 dark:bg-rose-400' : 'bg-brand-600 dark:bg-brand-400'}`}

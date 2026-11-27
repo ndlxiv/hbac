@@ -27,12 +27,12 @@ const CHANNELS: { value: Channel; label: string }[] = [
   { value: 'resend', label: 'Resend' },
 ];
 
-type Form = { channel: Channel; fromAddress: string; fromName: string; smtpHost: string; smtpPort: string; smtpUser: string; dailyBudget: string; replyInbox: string; replyForwardTo: string };
+type Form = { enabled: boolean; channel: Channel; fromAddress: string; fromName: string; smtpHost: string; smtpPort: string; smtpUser: string; dailyBudget: string; replyInbox: string; replyForwardTo: string };
 
 /** What the screen shows for the stored settings: any SMTP server other than Gmail's is "SMTP". */
 function formOf(s: MailSettings): Form {
   const channel: Channel = s.provider === 'resend' ? 'resend' : s.smtpHost !== '' && s.smtpHost !== GMAIL_HOST ? 'smtp' : 'gmail';
-  return { channel, fromAddress: s.fromAddress, fromName: s.fromName, smtpHost: s.smtpHost, smtpPort: String(s.smtpPort || 465), smtpUser: s.smtpUser, dailyBudget: String(s.dailyBudget), replyInbox: s.replyInbox ?? '', replyForwardTo: s.replyForwardTo ?? '' };
+  return { enabled: s.enabled !== false, channel, fromAddress: s.fromAddress, fromName: s.fromName, smtpHost: s.smtpHost, smtpPort: String(s.smtpPort || 465), smtpUser: s.smtpUser, dailyBudget: String(s.dailyBudget), replyInbox: s.replyInbox ?? '', replyForwardTo: s.replyForwardTo ?? '' };
 }
 
 const sameForm = (a: Form, b: Form) => (Object.keys(a) as (keyof Form)[]).every((k) => a[k] === b[k]);
@@ -144,7 +144,7 @@ function MailAccountForm({ account, position, order, onRemoved }: { account: num
   const handleSave = async () => {
     if (!form) return;
     const { channel, fromAddress, fromName, smtpHost, smtpPort, smtpUser, dailyBudget, replyInbox, replyForwardTo } = form;
-    const common = { account, dailyBudget: Number(dailyBudget), ...(account === 1 ? { replyInbox: replyInbox.trim(), replyForwardTo: replyForwardTo.trim() } : {}) };
+    const common = { account, enabled: form.enabled, dailyBudget: Number(dailyBudget), ...(account === 1 ? { replyInbox: replyInbox.trim(), replyForwardTo: replyForwardTo.trim() } : {}) };
     const payload: MailSettingsInput =
       channel === 'gmail'
         ? { ...common, provider: 'smtp', fromAddress, fromName, smtpHost: GMAIL_HOST, smtpPort: 465, smtpUser: fromAddress.trim() }
@@ -222,7 +222,7 @@ function MailAccountForm({ account, position, order, onRemoved }: { account: num
       {account !== 1 && settings?.configured && (
         <button type="button" onClick={() => void handleRemove()} disabled={remove.isPending} className={ui.button.dangerSoft}>Bỏ tài khoản này</button>
       )}
-      <button type="button" onClick={() => void handleTest()} disabled={test.isPending} title={member?.email ? `Gửi tới ${member.email}` : undefined} className={ui.button.secondarySm}>
+      <button type="button" onClick={() => void handleTest()} disabled={test.isPending || settings?.enabled === false} title={member?.email ? `Gửi tới ${member.email}` : undefined} className={ui.button.secondarySm}>
         {test.isPending ? <Loader2 size={16} className="animate-spin" aria-hidden /> : <Send size={16} aria-hidden />} Gửi thử cho tôi
       </button>
     </SettingsActions>
@@ -264,7 +264,7 @@ function MailAccountForm({ account, position, order, onRemoved }: { account: num
             </span>
             <div className="min-w-0">
               <p className="text-[15px] font-bold text-slate-900 dark:text-slate-100">
-                {configured ? `${name}: đang gửi qua ${savedName}` : isNew ? 'Thêm một tài khoản gửi' : 'Chưa cấu hình gửi mail'}
+                {settings.enabled === false ? 'Tài khoản đang tắt' : configured ? `${name}: đang gửi qua ${savedName}` : isNew ? 'Thêm một tài khoản gửi' : 'Chưa cấu hình gửi mail'}
               </p>
               <p className="mt-0.5 text-[13px] text-slate-500 dark:text-slate-400">
                 {isNew
@@ -318,6 +318,9 @@ function MailAccountForm({ account, position, order, onRemoved }: { account: num
         <SettingsRow label="Tên người gửi" htmlFor="mail-from-name">
           <input {...fe.props('fromName')} value={form.fromName} onChange={(e) => { set({ fromName: e.target.value }); fe.touch('fromName'); }} placeholder="HBAC" className={ui.field} />
           <FieldError {...fe.slot('fromName')} />
+        </SettingsRow>
+        <SettingsRow label="Cho phép gửi" hint="Tắt để tạm ngừng gửi từ tài khoản này. Cấu hình và mật khẩu đã lưu được giữ lại." htmlFor="mail-enabled">
+          <input id="mail-enabled" type="checkbox" checked={form.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
         </SettingsRow>
         <SettingsRow label="Hạn mức mỗi ngày" hint="Gmail cho 500 mail trong 24 giờ, Google Workspace 2.000. Chỉ đếm mail gửi từ web." htmlFor="mail-budget">
           <input {...fe.props('dailyBudget')} type="number" min={1} value={form.dailyBudget} onChange={(e) => { set({ dailyBudget: e.target.value }); fe.touch('dailyBudget'); }} className={`${ui.fieldBox} w-32`} />

@@ -713,6 +713,7 @@ export type MailProviderName = 'smtp' | 'resend';
  * field.
  */
 export interface MailSettings {
+  enabled?: boolean;
   provider: MailProviderName;
   fromAddress: string;
   fromName: string;
@@ -740,6 +741,7 @@ export interface MailSettings {
 
 /** Omitted secret fields mean "keep what is stored"; empty string means "clear". */
 export interface MailSettingsInput {
+  enabled?: boolean;
   provider: MailProviderName;
   fromAddress: string;
   fromName: string;

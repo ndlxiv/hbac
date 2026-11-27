@@ -11,9 +11,7 @@ import { getConfigValue, loadConfig, setConfigValue } from './config';
  * member, and the sending account is not theirs to see. These are read through
  * an admin-only endpoint instead.
  *
- * Values live in `system_config` so an admin can change provider without a
- * deploy. When a key is absent the deployment secret is used, so an existing
- * installation keeps working until someone saves the form.
+ * Account settings live in mail_accounts. Deployment secrets can still supply account 1.
  */
 
 export const MAIL_KEYS = {
@@ -36,11 +34,19 @@ export const DEFAULT_DAILY_BUDGET = 500;
 /**
  * Account n keeps the same keys with "_n" at the end (the second one since Plan CG 3, any up to MAX_MAIL_ACCOUNTS since
  * Plan CL 1); the daily budget is MAIL_DAILY_BUDGET, MAIL_DAILY_BUDGET_2, … Only account 1 falls back to the deployment
- * secrets. No table: the account set up before keeps working with nothing moved.
+ * secrets. Legacy keys also support installations before their first account save.
  */
 export const accountKey = (account: MailAccountNo, key: string): string => (account === 1 ? key : `${key}_${account}`);
 /** The club's order of its accounts (Plan CL 1): numbers joined by commas, the first being the main one. */
 export const ORDER_KEY = 'MAIL_ACCOUNTS';
+const ACCOUNT_COLUMNS = {
+  MAIL_PROVIDER: 'provider', MAIL_FROM_ADDRESS: 'from_address', MAIL_FROM_NAME: 'from_name',
+  SMTP_HOST: 'smtp_host', SMTP_PORT: 'smtp_port', SMTP_USER: 'smtp_user',
+  SMTP_PASSWORD_ENC: 'smtp_password_enc', RESEND_API_KEY_ENC: 'resend_api_key_enc', MAIL_DAILY_BUDGET: 'daily_budget',
+} as const;
+type AccountKey = keyof typeof ACCOUNT_COLUMNS;
+type AccountRow = Record<(typeof ACCOUNT_COLUMNS)[AccountKey], string> & { id: number; enabled: number };
+
 export const budgetKey = (account: MailAccountNo): string => accountKey(account, 'MAIL_DAILY_BUDGET');
 
 /** An account held after its provider answered with a limit (Plan CG 3): the others go on sending. */
@@ -54,6 +60,7 @@ export interface ResolvedMailConfig {
   account: MailAccountNo;
   /** A sending address is known (account 1: saved or from the secrets; account 2: saved). */
   configured: boolean;
+  enabled: boolean;
   dailyBudget: number;
   provider: MailProviderName;
   fromAddress: string;
@@ -66,9 +73,8 @@ export interface ResolvedMailConfig {
   usingEnvFallback: boolean;
 }
 
-export async function resolveMailConfig(env: Env, account: MailAccountNo = 1): Promise<ResolvedMailConfig> {
-  const cfg = await loadConfig(env.DB);
-  const fromDb = (key: string) => cfg.get(accountKey(account, key))?.trim() ?? '';
+async function resolveAccount(env: Env, account: MailAccountNo, cfg: Map<string, string>, row: AccountRow | undefined): Promise<ResolvedMailConfig> {
+  const fromDb = (key: AccountKey) => (row ? row[ACCOUNT_COLUMNS[key]] : cfg.get(accountKey(account, key)))?.trim() ?? '';
   // The deployment secrets stand in for the first account only.
   const secret = (v: string | undefined) => (account === 1 ? (v ?? '') : '');
 
@@ -85,10 +91,11 @@ export async function resolveMailConfig(env: Env, account: MailAccountNo = 1): P
   const provider = (fromDb(MAIL_KEYS.provider) || 'smtp') as MailProviderName;
 
   const fromAddress = fromDb(MAIL_KEYS.fromAddress) || secret(env.MAIL_FROM);
-  const budget = Math.floor(Number(cfg.get(budgetKey(account)) ?? DEFAULT_DAILY_BUDGET));
+  const budget = Math.floor(Number(fromDb('MAIL_DAILY_BUDGET') || DEFAULT_DAILY_BUDGET));
   return {
     account,
     configured: Boolean(fromAddress),
+    enabled: row ? row.enabled !== 0 : cfg.get(`MAIL_ACCOUNT_ENABLED_${account}`) !== '0',
     dailyBudget: budget > 0 ? budget : DEFAULT_DAILY_BUDGET,
     provider: provider === 'resend' ? 'resend' : 'smtp',
     fromAddress,
@@ -102,6 +109,13 @@ export async function resolveMailConfig(env: Env, account: MailAccountNo = 1): P
   };
 }
 
+export async function resolveMailConfig(env: Env, account: MailAccountNo = 1): Promise<ResolvedMailConfig> {
+  const [cfg, row] = await Promise.all([
+    loadConfig(env.DB), env.DB.prepare('SELECT * FROM mail_accounts WHERE id = ?').bind(account).first<AccountRow>(),
+  ]);
+  return resolveAccount(env, account, cfg, row ?? undefined);
+}
+
 /** The stored order, read: known numbers once each, then any account set up but missing from it (set up before it existed). */
 export function parseOrder(stored: string, configured: readonly MailAccountNo[]): MailAccountNo[] {
   const listed = [...new Set(stored.split(',').map((x) => Number(x.trim())))].filter((n) => isMailAccountNo(n) && configured.includes(n));
@@ -109,10 +123,12 @@ export function parseOrder(stored: string, configured: readonly MailAccountNo[])
 }
 
 /** Every account set up, in the club's order (the main one first). Account 1 always stands, set up or not: it is the fallback. */
-export async function sendingAccounts(env: Env): Promise<ResolvedMailConfig[]> {
-  const all = await Promise.all(Array.from({ length: MAX_MAIL_ACCOUNTS }, (_, i) => resolveMailConfig(env, i + 1)));
-  const set = all.filter((a) => a.configured || a.account === 1);
-  const order = parseOrder(await getConfigValue(env.DB, ORDER_KEY, ''), set.map((a) => a.account));
+export async function sendingAccounts(env: Env, includeDisabled = false): Promise<ResolvedMailConfig[]> {
+  const [cfg, table] = await Promise.all([loadConfig(env.DB), env.DB.prepare('SELECT * FROM mail_accounts').all<AccountRow>()]);
+  const rows = new Map(table.results.map((r) => [r.id, r]));
+  const all = await Promise.all(Array.from({ length: MAX_MAIL_ACCOUNTS }, (_, i) => resolveAccount(env, i + 1, cfg, rows.get(i + 1))));
+  const set = all.filter((a) => (a.configured || a.account === 1) && (includeDisabled || a.enabled));
+  const order = parseOrder(cfg.get(ORDER_KEY) ?? '', set.map((a) => a.account));
   return order.map((n) => set.find((a) => a.account === n)!);
 }
 
@@ -121,7 +137,7 @@ export const accountNo = (raw: unknown): MailAccountNo => (isMailAccountNo(Numbe
 
 /** The accounts as Cài đặt → Email lists them (Plan CL 1): in order, with the next free number for "Thêm tài khoản". */
 export async function listMailAccounts(env: Env): Promise<{ accounts: Array<{ account: MailAccountNo; fromAddress: string; configured: boolean }>; next: MailAccountNo | null }> {
-  const accounts = await sendingAccounts(env);
+  const accounts = await sendingAccounts(env, true);
   const used = new Set(accounts.map((a) => a.account));
   const next = Array.from({ length: MAX_MAIL_ACCOUNTS }, (_, i) => i + 1).find((n) => !used.has(n)) ?? null;
   return { accounts: accounts.map((a) => ({ account: a.account, fromAddress: a.fromAddress, configured: a.configured })), next };
@@ -129,7 +145,7 @@ export async function listMailAccounts(env: Env): Promise<{ accounts: Array<{ ac
 
 /** The club's order of its accounts: every account set up, once each; the first is the main one. */
 export async function setMailAccountOrder(env: Env, order: unknown): Promise<{ success: true }> {
-  const set = (await sendingAccounts(env)).map((a) => a.account);
+  const set = (await sendingAccounts(env, true)).map((a) => a.account);
   const asked = Array.isArray(order) ? order.map(Number) : [];
   if (asked.length !== set.length || set.some((n) => !asked.includes(n))) throw badRequest('Thứ tự phải gồm đủ mọi tài khoản đang cài, mỗi tài khoản một lần.');
   await setConfigValue(env.DB, ORDER_KEY, asked.join(','));
@@ -147,6 +163,7 @@ export async function getMailSettings(env: Env, account: unknown = 1): Promise<M
     ...replies,
     account: c.account,
     configured: c.configured,
+    enabled: c.enabled,
     dailyBudget: c.dailyBudget,
     provider: c.provider,
     fromAddress: c.fromAddress,
@@ -164,7 +181,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function updateMailSettings(env: Env, input: MailSettingsInput): Promise<{ success: true }> {
   const account = accountNo(input.account);
-  const key = (k: string) => accountKey(account, k);
+
   const provider: MailProviderName = input.provider === 'resend' ? 'resend' : 'smtp';
 
   const fromAddress = String(input.fromAddress ?? '').trim();
@@ -173,15 +190,15 @@ export async function updateMailSettings(env: Env, input: MailSettingsInput): Pr
   const fromName = String(input.fromName ?? '').replace(/\s+/g, ' ').trim();
   if (!fromName) throw fieldError('fromName', 'Thiếu tên người gửi.');
 
-  const writes: Array<[string, string]> = [
-    [key(MAIL_KEYS.provider), provider],
-    [key(MAIL_KEYS.fromAddress), fromAddress],
-    [key(MAIL_KEYS.fromName), fromName],
+  const writes: Array<[AccountKey, string]> = [
+    [MAIL_KEYS.provider, provider],
+    [MAIL_KEYS.fromAddress, fromAddress],
+    [MAIL_KEYS.fromName, fromName],
   ];
   if (input.dailyBudget !== undefined) {
     const budget = Math.floor(Number(input.dailyBudget));
     if (!Number.isFinite(budget) || budget < 1 || budget > 100_000) throw fieldError('dailyBudget', 'Hạn mức mỗi ngày là một số từ 1.');
-    writes.push([budgetKey(account), String(budget)]);
+    writes.push(['MAIL_DAILY_BUDGET', String(budget)]);
   }
 
   if (provider === 'smtp') {
@@ -193,7 +210,7 @@ export async function updateMailSettings(env: Env, input: MailSettingsInput): Pr
     if (port === 25) throw fieldError('smtpPort', 'Cloudflare chặn cổng 25. Dùng 465 (khuyến nghị) hoặc 587.');
     if (!Number.isFinite(port) || port <= 0 || port > 65535) throw fieldError('smtpPort', 'Cổng SMTP không hợp lệ.');
 
-    writes.push([key(MAIL_KEYS.smtpHost), host], [key(MAIL_KEYS.smtpPort), String(port)], [key(MAIL_KEYS.smtpUser), String(input.smtpUser ?? '').trim()]);
+    writes.push([MAIL_KEYS.smtpHost, host], [MAIL_KEYS.smtpPort, String(port)], [MAIL_KEYS.smtpUser, String(input.smtpUser ?? '').trim()]);
   }
 
   const { encryptSecret } = await import('../lib/config-secrets');
@@ -203,15 +220,24 @@ export async function updateMailSettings(env: Env, input: MailSettingsInput): Pr
   // admin edited the sender name.
   if (input.smtpPassword !== undefined) {
     const password = normaliseSmtpPassword(String(input.smtpHost ?? ''), input.smtpPassword);
-    writes.push([key(MAIL_KEYS.smtpPassword), password ? await encryptSecret(env, password) : '']);
+    writes.push([MAIL_KEYS.smtpPassword, password ? await encryptSecret(env, password) : '']);
   }
   if (input.resendApiKey !== undefined) {
-    writes.push([key(MAIL_KEYS.resendApiKey), input.resendApiKey ? await encryptSecret(env, input.resendApiKey) : '']);
+    writes.push([MAIL_KEYS.resendApiKey, input.resendApiKey ? await encryptSecret(env, input.resendApiKey) : '']);
   }
 
-  for (const [key, value] of writes) await setConfigValue(env.DB, key, value);
+  const cfg = await loadConfig(env.DB);
+  const supplied = new Map(writes);
+  const keys = Object.keys(ACCOUNT_COLUMNS) as AccountKey[];
+  const columns = keys.map((k) => ACCOUNT_COLUMNS[k]);
+  const update = writes.map(([k]) => `${ACCOUNT_COLUMNS[k]} = excluded.${ACCOUNT_COLUMNS[k]}`);
+  if (input.enabled !== undefined) update.push('enabled = excluded.enabled');
+  await env.DB.prepare(
+    `INSERT INTO mail_accounts (id, enabled, ${columns.join(', ')}) VALUES (?, ?, ${keys.map(() => '?').join(', ')})
+     ON CONFLICT(id) DO UPDATE SET ${update.join(', ')}`,
+  ).bind(account, (input.enabled ?? (cfg.get(`MAIL_ACCOUNT_ENABLED_${account}`) !== '0')) ? 1 : 0, ...keys.map((k) => supplied.get(k) ?? cfg.get(accountKey(account, k)) ?? '')).run();
   // A new account joins the end of the club's order (Plan CL 1).
-  const order = parseOrder(await getConfigValue(env.DB, ORDER_KEY, ''), (await sendingAccounts(env)).map((a) => a.account));
+  const order = parseOrder(await getConfigValue(env.DB, ORDER_KEY, ''), (await sendingAccounts(env, true)).map((a) => a.account));
   await setConfigValue(env.DB, ORDER_KEY, order.join(','));
   if (account === 1 && (input.replyInbox !== undefined || input.replyForwardTo !== undefined)) {
     const { saveReplySettings } = await import('../domain/mail-replies');
@@ -228,8 +254,12 @@ export async function updateMailSettings(env: Env, input: MailSettingsInput): Pr
 export async function removeMailAccount(env: Env, account: unknown): Promise<{ success: true }> {
   const n = Number(account);
   if (!isMailAccountNo(n) || n === 1) throw badRequest('Tài khoản đầu tiên không bỏ được; đổi thứ tự để tài khoản khác gửi trước.');
-  for (const k of [...Object.values(MAIL_KEYS), 'MAIL_DAILY_BUDGET']) await setConfigValue(env.DB, accountKey(n, k), '');
-  const order = parseOrder(await getConfigValue(env.DB, ORDER_KEY, ''), (await sendingAccounts(env)).map((a) => a.account));
+  const keys = [...Object.keys(ACCOUNT_COLUMNS).map((k) => accountKey(n, k)), `MAIL_ACCOUNT_ENABLED_${n}`];
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM mail_accounts WHERE id = ?').bind(n),
+    env.DB.prepare("DELETE FROM system_config WHERE key IN (SELECT value FROM json_each(?))").bind(JSON.stringify(keys)),
+  ]);
+  const order = parseOrder(await getConfigValue(env.DB, ORDER_KEY, ''), (await sendingAccounts(env, true)).map((a) => a.account));
   await setConfigValue(env.DB, ORDER_KEY, order.join(','));
   return { success: true };
 }

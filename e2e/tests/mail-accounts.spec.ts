@@ -10,7 +10,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.afterAll(() => {
-  // The backup account is this test's: the others send from the main one alone.
+  // These accounts belong to this suite.
+  sql("DELETE FROM mail_accounts WHERE id > 1");
   sql("UPDATE system_config SET value = '' WHERE key LIKE '%\\_2' ESCAPE '\\'");
 });
 
@@ -64,6 +65,7 @@ test('a campaign names its sender, signs off and turns the closing line off; the
 
 // Plan CN 7: the club moves between its accounts from "Gửi từ"; one named but not set up says so where it is chosen.
 test('Gửi từ lists each account with what it has left, and a backup not set up says so and how to fix it', async ({ page }) => {
+  sql("DELETE FROM mail_accounts WHERE id = 2");
   sql("UPDATE system_config SET value = '' WHERE key LIKE '%\\_2' ESCAPE '\\'");
   const id = await makeCampaign('Gửi từ CN', 'Họ tên,Email\nAn,guitu@e2e.test', { subject: 'Chào', body: '<p>Nội dung</p>' });
   const saved = await call('PATCH', `/mail/campaigns/${id}`, { data: { name: 'Gửi từ CN', subject: 'Chào', body: '<p>Nội dung</p>', format: 'html', sender: { account: 2, fromName: '', replyTo: '', signature: '', reasonEnabled: true, reasonLine: '' } } });
@@ -141,4 +143,32 @@ test('a queue sends through account three when the first two have no daily budge
     sql(`DELETE FROM mail_account_hours WHERE hour = '${recent}'`);
     await call('DELETE', '/settings/mail/accounts/3');
   }
+});
+
+test('an account can be switched off without removing its settings or spending its budget', async ({ page }) => {
+  const address = 'tam-tat@e2e.test';
+  const saved = await call('PATCH', '/settings/mail', {
+    settings: { account: 2, provider: 'smtp', fromAddress: address, fromName: 'HBAC phụ',
+      smtpHost: 'smtp.gmail.com', smtpPort: 465, smtpUser: address, dailyBudget: 200 },
+  });
+  expect(saved.ok, saved.error).toBe(true);
+  const read = async () => (await call<{ enabled: boolean; fromAddress: string; dailyBudget: number }>('GET', '/settings/mail', undefined, [2])).data;
+  const budget = async () => (await call<{ budget: number }>('GET', '/mail/budget')).data.budget;
+  const before = await budget();
+  await page.goto('/portal?settings=email');
+  await page.getByRole('tab', { name: 'Tài khoản dự phòng', exact: true }).click();
+  const enabled = page.getByRole('checkbox', { name: 'Cho phép gửi' });
+  await enabled.uncheck();
+  await page.getByRole('button', { name: 'Lưu thay đổi' }).last().click();
+  await expect(page.getByText('Tài khoản đang tắt', { exact: true })).toBeVisible();
+  expect(await read()).toMatchObject({ enabled: false, fromAddress: address, dailyBudget: 200 });
+  expect(await budget()).toBe(before - 200);
+  await expect(page.getByRole('button', { name: 'Gửi thử cho tôi' })).toBeDisabled();
+  await page.reload();
+  await page.getByRole('tab', { name: 'Tài khoản dự phòng', exact: true }).click();
+  await expect(enabled).not.toBeChecked();
+  await enabled.check();
+  await page.getByRole('button', { name: 'Lưu thay đổi' }).last().click();
+  await expect.poll(async () => (await read()).enabled).toBe(true);
+  expect(await budget()).toBe(before);
 });

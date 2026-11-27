@@ -134,7 +134,7 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
     (ready ??= (async (): Promise<Ready> => {
       try {
         const [accounts, sent, systemRaw, systemName] = await Promise.all([
-          sendingAccounts(env),
+          sendingAccounts(env, true),
           sentPerAccount(env),
           getConfigValue(env.DB, SYSTEM_ACCOUNT_KEY, ''),
           getConfigValue(env.DB, SYSTEM_NAME_KEY, ''),
@@ -163,14 +163,15 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
   /** The accounts to try, in order: the one named, or those with room, then (outside the queue) any not held, then the main one. */
   const order = (r: Exclude<Ready, { error: string }>, choice?: SendChoice): ResolvedMailConfig[] => {
     const named = choice?.account ? r.accounts.find((a) => a.account === choice.account) : undefined;
-    if (choice?.account) return named && !r.held.has(named.account) && (!opts.queue || room(r, named)) ? [named] : [];
+    if (choice?.account) return named && named.enabled && !r.held.has(named.account) && (!opts.queue || room(r, named)) ? [named] : [];
     // The system's own mail tries its chosen account first, then the club's order.
     const ordered = choice?.system && r.systemAccount ? [...r.accounts.filter((a) => a.account === r.systemAccount), ...r.accounts.filter((a) => a.account !== r.systemAccount)] : r.accounts;
-    const free = ordered.filter((a) => !r.held.has(a.account) && room(r, a));
+    const enabled = ordered.filter((a) => a.enabled);
+    const free = enabled.filter((a) => !r.held.has(a.account) && room(r, a));
     if (opts.queue) return free;
-    const rest = ordered.filter((a) => !r.held.has(a.account) && !free.includes(a));
+    const rest = enabled.filter((a) => !r.held.has(a.account) && !free.includes(a));
     const out = [...free, ...rest];
-    return out.length ? out : ordered.slice(0, 1);
+    return out.length ? out : enabled.slice(0, 1);
   };
 
   return {
@@ -191,6 +192,12 @@ export async function openMailSession(env: Env, opts: { queue?: boolean } = {}):
         // A named account that is not set up is no limit (Plan CN 7): said as such, and it holds no queue.
         if (named && !r.accounts.some((a) => a.account === named)) {
           return { ok: false, provider: providerName, error: `${accountName(named)} chưa được cài (Cài đặt → Email). Chọn Tự động hoặc tài khoản khác ở mục "Gửi từ".`, quotaExceeded: false };
+        }
+        if (named && r.accounts.some((a) => a.account === named && !a.enabled)) {
+          return { ok: false, provider: providerName, error: `${accountName(named)} đang tắt. Bật lại ở Cài đặt → Email hoặc chọn tài khoản khác.`, quotaExceeded: false };
+        }
+        if (!named && !r.accounts.some((a) => a.enabled)) {
+          return { ok: false, provider: providerName, error: 'Mọi tài khoản gửi đang tắt. Bật một tài khoản ở Cài đặt → Email.', quotaExceeded: false };
         }
         if (named && r.held.has(named)) {
           return { ok: false, provider: providerName, error: `${accountName(named)} đang tạm nghỉ một giờ vì Gmail báo chạm hạn mức. Chọn Tự động để gửi từ tài khoản kia.`, quotaExceeded: true };
@@ -277,18 +284,23 @@ export const accountName = (account: MailAccountNo): string =>
  * that is not set up is told apart (Plan CN 7): it used to be answered as "hết hạn mức", which it is not.
  */
 export async function mailProblem(env: Env, chosen: MailAccountNo | null = null): Promise<string | null> {
-  // Local development with MAIL_PROVIDER = 'log' sends nothing, so nothing is missing.
-  if (env.ENVIRONMENT === 'development' && (await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp')) === 'log') return null;
-  const account = chosen ?? 1;
-  try {
-    providerFor(await resolveMailConfig(env, account));
-    return null;
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    // The backup named and not (fully) set up: whatever is missing in it, the way out is the same.
-    if (chosen !== null && chosen !== 1) return `${accountName(chosen)} chưa được cài. Cài ở Cài đặt → Email, hoặc ở mục "Gửi từ" chọn Tự động hay tài khoản chính.`;
-    return msg.startsWith('Missing SMTP configuration') ? 'Chưa cấu hình đủ email gửi đi (Cài đặt → Email).' : msg;
+  const simulation = env.ENVIRONMENT === 'development' && (await getConfigValue(env.DB, 'MAIL_PROVIDER', 'smtp')) === 'log';
+  const candidates = chosen === null ? await sendingAccounts(env) : [await resolveMailConfig(env, chosen)];
+  if (candidates.length === 0) return 'Mọi tài khoản gửi đang tắt. Bật một tài khoản ở Cài đặt → Email.';
+  if (chosen !== null && !candidates[0]?.enabled) return `${accountName(chosen)} đang tắt. Bật lại ở Cài đặt → Email hoặc chọn tài khoản khác.`;
+  if (simulation) return null;
+  let message = 'Chưa cấu hình đủ email gửi đi (Cài đặt → Email).';
+  for (const account of candidates) {
+    try {
+      providerFor(account);
+      return null;
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e);
+      if (!reason.startsWith('Missing SMTP configuration')) message = reason;
+    }
   }
+  if (chosen !== null && chosen !== 1) return `${accountName(chosen)} chưa được cài. Cài ở Cài đặt → Email, hoặc ở mục "Gửi từ" chọn Tự động hay tài khoản chính.`;
+  return message;
 }
 
 /** Who mail comes from, as a reader sees it, for the screens; '' when no account is set. A name given replaces the account's. */
