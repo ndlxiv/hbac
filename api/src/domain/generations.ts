@@ -284,7 +284,14 @@ async function notifyHandover(
     });
   }
 
-  const members = (await env.DB.prepare('SELECT id, public_id, email, gen_id FROM members').all<{ id: number; public_id: string; email: string; gen_id: number | null }>()).results;
+  // Only who a notice may go to: the new gen's members (newcomers are found by email) and those whose roles changed.
+  // Reading every member of every past gen grew with the club's history (Plan CK).
+  const changed = clean.roleChanges.flatMap((c) => (c.memberId !== null ? [Number(c.memberId)] : []));
+  const members = (
+    await env.DB.prepare('SELECT id, public_id, email, gen_id FROM members WHERE gen_id = ? OR id IN (SELECT value FROM json_each(?))')
+      .bind(generation.id, JSON.stringify(changed))
+      .all<{ id: number; public_id: string; email: string; gen_id: number | null }>()
+  ).results;
   const publicIds = new Map(members.map((r) => [r.id, r.public_id]));
   const newIds = new Map(members.filter((r) => r.gen_id === generation.id).map((r) => [r.email.toLowerCase(), r.id]));
   for (const c of clean.roleChanges) {
