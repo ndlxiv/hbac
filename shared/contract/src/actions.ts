@@ -277,6 +277,10 @@ export const ACTIONS = {
   moveCampaignRest:     { method: 'POST',   path: '/mail/campaigns/:campaignId/rest', args: ['campaignId'],      auth: 'mail.campaigns' },
   scheduleCampaign:     { method: 'POST',   path: '/mail/campaigns/:campaignId/schedule', args: ['campaignId', 'at'], auth: 'mail.campaigns' },
   unscheduleCampaign:   { method: 'POST',   path: '/mail/campaigns/:campaignId/unschedule', args: ['campaignId'], auth: 'mail.campaigns' },
+  /** Plan CL 5: ask for approval, take the request back, and an approver's decision (refusal with why). */
+  requestCampaignApproval: { method: 'POST', path: '/mail/campaigns/:campaignId/approval', args: ['campaignId'], auth: 'mail.campaigns' },
+  withdrawCampaignApproval: { method: 'DELETE', path: '/mail/campaigns/:campaignId/approval', args: ['campaignId'], auth: 'mail.campaigns' },
+  decideCampaign:       { method: 'POST',   path: '/mail/campaigns/:campaignId/decision', args: ['campaignId', 'approve', 'note'], auth: 'mail.approve' },
   // Plan AB part 2: Google Sheets and forms that mail by themselves.
   getGoogleStatus:      { method: 'GET',    path: '/mail/google',      args: [],                                 auth: 'mail.campaigns' },
   checkSheet:           { method: 'POST',   path: '/mail/sheet-check', args: ['url'],                            auth: 'mail.campaigns' },
@@ -380,6 +384,9 @@ export interface ApiSignatures {
   moveCampaignRest: [[campaignId: number], { id: number; publicId: string; moved: number }];
   scheduleCampaign: [[campaignId: number, at: string], CampaignSummary];
   unscheduleCampaign: [[campaignId: number], CampaignSummary];
+  requestCampaignApproval: [[campaignId: number], CampaignSummary];
+  withdrawCampaignApproval: [[campaignId: number], CampaignSummary];
+  decideCampaign: [[campaignId: number, approve: boolean, note?: string], CampaignSummary];
   getGoogleStatus: [[], GoogleStatus];
   checkSheet: [[url: string], SheetCheck];
   setCampaignRecipientsFromSheet: [[campaignId: number, url: string, emailColumn?: string], RecipientsResult];

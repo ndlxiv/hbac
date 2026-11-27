@@ -111,6 +111,11 @@ export const PERMISSIONS = {
     description: 'Soạn và gửi mail theo danh sách hoặc Google Sheet (người ngoài CLB), cài mail tự động khi có người điền form.',
     group: 'Nội dung',
   },
+  'mail.approve': {
+    label: 'Duyệt đợt gửi mail',
+    description: 'Duyệt hoặc từ chối đợt gửi người khác soạn; đợt mình soạn thì gửi luôn không cần duyệt.',
+    group: 'Nội dung',
+  },
   'notifications.send': {
     label: 'Gửi thông báo',
     description: 'Soạn và gửi thông báo cho cả CLB, theo ban, theo vai trò hoặc từng người.',

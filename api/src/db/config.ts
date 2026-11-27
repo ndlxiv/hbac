@@ -48,6 +48,8 @@ const CLIENT_SAFE = new Set([
   // The system's own sender: an account number and a display name, nothing secret.
   'MAIL_SYSTEM_ACCOUNT',
   'MAIL_SYSTEM_FROM_NAME',
+  // Plan CL 5: whether campaigns wait for an approver.
+  'MAIL_APPROVAL_REQUIRED',
   'TASK_REMINDER_ENABLED',
   'TASK_REMINDER_TIME',
   'TASK_REMINDER_DAYS_BEFORE',

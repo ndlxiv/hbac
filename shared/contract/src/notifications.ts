@@ -58,7 +58,12 @@ export type NotificationKind =
   | 'POST_PUBLISHED'
   /** Plan CN 2: a mail campaign finished, or paused (failures, quota, budget). */
   | 'CAMPAIGN_DONE'
-  | 'CAMPAIGN_PAUSED';
+  | 'CAMPAIGN_PAUSED'
+  // Plan CL 5: a campaign waiting for approval, approved, refused; an approver who sent their own.
+  | 'CAMPAIGN_PENDING'
+  | 'CAMPAIGN_APPROVED'
+  | 'CAMPAIGN_REJECTED'
+  | 'CAMPAIGN_SELF_SENT';
 
 export interface AppNotification {
   id: number;
@@ -206,6 +211,10 @@ export const MAILABLE_KINDS: Partial<Record<NotificationKind, { group: MailGroup
   POST_PUBLISHED: { group: 'club', label: 'Bài hẹn giờ đã đăng (gửi người viết)' },
   CAMPAIGN_DONE: { group: 'club', label: 'Đợt gửi mail đã xong (gửi người tạo)' },
   CAMPAIGN_PAUSED: { group: 'club', label: 'Đợt gửi mail tạm dừng (gửi người tạo)' },
+  CAMPAIGN_PENDING: { group: 'club', label: 'Đợt gửi mail chờ duyệt (gửi người duyệt)' },
+  CAMPAIGN_APPROVED: { group: 'club', label: 'Đợt gửi mail được duyệt (gửi người soạn)' },
+  CAMPAIGN_REJECTED: { group: 'club', label: 'Đợt gửi mail bị từ chối (gửi người soạn)' },
+  CAMPAIGN_SELF_SENT: { group: 'club', label: 'Người duyệt tự gửi đợt của mình (gửi người duyệt khác)' },
 };
 
 /** Chosen 27/11/2026: what goes by mail until an administrator changes it (Thông báo → Tự động). */

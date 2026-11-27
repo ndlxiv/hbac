@@ -16,6 +16,8 @@ export const EDITABLE_SETTINGS = [
   'MAIL_NOTIFY_KINDS',
   // The system's own sender (Plan CL 2): an account number ('' for the club's order) and the name readers see.
   'MAIL_SYSTEM_ACCOUNT', 'MAIL_SYSTEM_FROM_NAME',
+  // Plan CL 5: campaigns wait for an approver ('false' turns it off).
+  'MAIL_APPROVAL_REQUIRED',
 ] as const;
 export type EditableSetting = (typeof EDITABLE_SETTINGS)[number];
 
@@ -50,6 +52,7 @@ export function sanitizeSettings(input: unknown): Array<[EditableSetting, string
       case 'MAX_REMINDERS':
         out.push([key, int(value, 'Số lần nhắc tối đa', 0, 20)]);
         break;
+      case 'MAIL_APPROVAL_REQUIRED':
       case 'AUTO_REMINDER_ENABLED':
       case 'ADMIN_REPORT_ENABLED':
       case 'TASK_REMINDER_ENABLED':

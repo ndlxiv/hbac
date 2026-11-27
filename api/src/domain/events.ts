@@ -466,3 +466,37 @@ export function campaignPaused(env: Env, c: CampaignFacts, why: string): Promise
     });
   });
 }
+
+/** Plan CL 5: a campaign asks for approval; every holder of mail.approve but the one asking hears of it. */
+export function campaignPending(env: Env, c: CampaignFacts & { requestedBy: number; requestedByName: string; total: number }): Promise<void> {
+  return safely(env, `campaignPending ${c.publicId}`, async () => {
+    await deliver(env, except(await activeHoldersOf(env.DB, 'mail.approve'), c.requestedBy), {
+      kind: 'CAMPAIGN_PENDING',
+      title: `Đợt gửi chờ duyệt: ${c.name}`,
+      body: `${c.requestedByName} soạn, gửi tới ${c.total} người. Xem nội dung rồi duyệt hoặc từ chối.`,
+      link: `/mail/${c.publicId}`,
+    });
+  });
+}
+
+/** Plan CL 5: the one who asked hears the decision; refused, with why and what to do. */
+export function campaignDecided(env: Env, c: CampaignFacts & { requestedBy: number; approved: boolean; note: string; by: string; actorId: string }): Promise<void> {
+  return safely(env, `campaignDecided ${c.publicId}`, async () => {
+    await deliver(env, except([c.requestedBy], c.actorId), c.approved
+      ? { kind: 'CAMPAIGN_APPROVED', title: `Đợt gửi được duyệt: ${c.name}`, body: `${c.by} đã duyệt. Mail đang được gửi đi hoặc gửi đúng giờ đã hẹn.`, link: `/mail/${c.publicId}` }
+      : { kind: 'CAMPAIGN_REJECTED', title: `Đợt gửi bị từ chối: ${c.name}`, body: `${c.by}: ${c.note} Sửa lại rồi gửi duyệt lần nữa.`, link: `/mail/${c.publicId}` });
+  });
+}
+
+/** Plan CL 5 (decided 27/11/2026): an approver sends their own campaign without approval; the other approvers are told. */
+export function campaignSelfSent(env: Env, c: CampaignFacts & { by: string; actorId: string; total: number }): Promise<void> {
+  return safely(env, `campaignSelfSent ${c.publicId}`, async () => {
+    await deliver(env, except(await activeHoldersOf(env.DB, 'mail.approve'), c.actorId), {
+      kind: 'CAMPAIGN_SELF_SENT',
+      title: `${c.by} tự gửi đợt: ${c.name}`,
+      body: `Gửi tới ${c.total} người, không qua duyệt vì người gửi có quyền duyệt.`,
+      link: `/mail/${c.publicId}`,
+    });
+  });
+}
+

@@ -9,10 +9,11 @@ import { badRequest, notFound } from '../lib/errors';
 import { accountName, mailProblem, mailSender, openMailSession } from '../mail/send';
 import { campaignLayout, compileMailBody, fillMailBody, mailText } from '../mail/render-markdown';
 import { compileHtmlBody, fillHtmlMail, htmlToText, markdownMailAsHtml, senderNotice } from '../mail/render-html';
-import { sanitizeMailSender, vnMs, type MailAccountBudget, type MailSender } from '@hbac/contract';
+import { MAIL_APPROVAL_KEY, sanitizeMailSender, vnMs, type MailAccountBudget, type MailSender } from '@hbac/contract';
 import { accountNo, accountPauseKey, dayStart, sendingAccounts } from '../db/mail-config';
 import { readSheet } from '../lib/google';
-import { campaignDone, campaignNotStarted, campaignPaused } from './events';
+import { campaignDecided, campaignDone, campaignNotStarted, campaignPaused, campaignPending, campaignSelfSent } from './events';
+import { can } from './rbac';
 
 /**
  * Mail to a list (Plan AB, part 1; Plan AD). A campaign is a draft (subject,
@@ -71,6 +72,14 @@ interface CampaignRow {
   paused_reason: string | null;
   created_at: string;
   updated_at: string;
+  created_by: number;
+  /** Plan CL 5 (migration 0058). */
+  approval_state?: 'requested' | 'approved' | 'rejected' | null;
+  approval_note?: string;
+  approval_requested_by?: number | null;
+  approval_at?: string | null;
+  approval_requested_by_name?: string | null;
+  approval_by_name?: string | null;
   last_sent: string | null;
   created_by_name: string;
   total: number;
@@ -108,10 +117,14 @@ const COUNTS = `(SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = c.
          (SELECT COUNT(*) FROM mail_recipients r WHERE r.campaign_id = c.id AND r.status = 'pending') AS pending,
          (SELECT MAX(r.sent_at) FROM mail_recipients r WHERE r.campaign_id = c.id) AS last_sent
   FROM mail_campaigns c JOIN members m ON m.id = c.created_by`;
-const SELECT = `SELECT c.*, m.full_name AS created_by_name, (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${COUNTS}`;
+/** Who asked for approval and who decided (Plan CL 5). */
+const APPROVAL = `(SELECT x.full_name FROM members x WHERE x.id = c.approval_requested_by) AS approval_requested_by_name,
+  (SELECT x.full_name FROM members x WHERE x.id = c.approval_by) AS approval_by_name`;
+const SELECT = `SELECT c.*, m.full_name AS created_by_name, (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${APPROVAL}, ${COUNTS}`;
 /** The list leaves out bodies (up to 100 KB each). */
 const SELECT_LIST = `SELECT c.id, c.public_id, c.name, c.subject, c.status, c.created_at, c.updated_at, c.paused_reason, c.scheduled_at, m.full_name AS created_by_name,
-  (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${COUNTS}`;
+  c.approval_state, c.approval_note, c.approval_requested_by, c.approval_at,
+  (SELECT t.name FROM mail_templates t WHERE t.id = c.template_id) AS template_name, ${APPROVAL}, ${COUNTS}`;
 
 const toSummary = (r: CampaignRow): CampaignSummary => ({
   id: r.id, publicId: r.public_id, name: r.name, subject: r.subject, status: r.status, total: r.total, sent: r.sent, failed: r.failed, pending: r.pending,
@@ -119,6 +132,9 @@ const toSummary = (r: CampaignRow): CampaignSummary => ({
   updatedAt: vnIso(r.updated_at), lastSentAt: vnIso(r.last_sent), templateName: r.template_name,
   ...(r.paused_reason ? { pausedReason: r.paused_reason } : {}),
   scheduledAt: vnIso(r.scheduled_at),
+  approval: r.approval_state
+    ? { state: r.approval_state, requestedByName: r.approval_requested_by_name ?? null, decidedByName: r.approval_by_name ?? null, decidedAt: vnIso(r.approval_at ?? null), note: r.approval_note ?? '' }
+    : null,
 });
 
 async function row(env: Env, id: number): Promise<CampaignRow> {
@@ -245,6 +261,78 @@ export async function createCampaign(env: Env, actor: Me, input: unknown): Promi
 function mustBeDraft(r: CampaignRow): void {
   if (r.status !== 'draft') throw badRequest('Đợt gửi đã bắt đầu gửi, không sửa được nữa.');
   if (r.scheduled_at) throw badRequest('Đợt gửi đang hẹn giờ. Huỷ hẹn rồi mới sửa.');
+  // Plan CL 5: what an approver is reading must not change under them.
+  if (r.approval_state === 'requested') throw badRequest('Đợt gửi đang chờ duyệt. Rút yêu cầu duyệt rồi mới sửa.');
+}
+
+/** An edit after approval takes the approval back (Plan CL 5): what goes must be what was approved. */
+const dropApproval = (env: Env, id: number) =>
+  env.DB.prepare("UPDATE mail_campaigns SET approval_state = NULL, approval_note = '', approval_by = NULL, approval_at = NULL WHERE id = ? AND approval_state IN ('approved', 'rejected')").bind(id);
+
+/** Whether this club asks for approval at all (Plan CL 5): on unless MAIL_APPROVAL_REQUIRED is 'false'. */
+async function approvalRequired(env: Env): Promise<boolean> {
+  return (await getConfigValue(env.DB, MAIL_APPROVAL_KEY, 'true')).trim() !== 'false';
+}
+
+/**
+ * Plan CL 5: a draft goes out only if approved, or sent by a holder of mail.approve (their own needs nobody, decided
+ * 27/11/2026), or when the club asks for no approval. A paused campaign resumes freely: it went out already.
+ */
+async function mustBeApproved(env: Env, actor: Me, r: CampaignRow): Promise<'approved' | 'self' | 'free'> {
+  if (r.status !== 'draft' || !(await approvalRequired(env))) return 'free';
+  if (r.approval_state === 'approved') return 'approved';
+  if (can(actor, 'mail.approve')) return 'self';
+  throw badRequest(r.approval_state === 'requested' ? 'Đợt gửi đang chờ duyệt; mail đi khi người duyệt bấm Duyệt.' : 'Đợt gửi cần được duyệt trước khi gửi. Bấm Gửi duyệt.');
+}
+
+/** The same checks as sending, before asking for approval: nothing reaches an approver that could not go. */
+async function mustBeReady(env: Env, r: CampaignRow): Promise<void> {
+  if (!r.subject.trim()) throw badRequest('Thiếu tiêu đề mail.');
+  if (!r.body.trim()) throw badRequest('Thiếu nội dung mail.');
+  if (r.total === 0) throw badRequest('Chưa có người nhận.');
+  await mustBeAbleToSend(env, r);
+}
+
+/** Asks for approval (Plan CL 5): locked while it waits; every approver but the one asking is told. */
+export async function requestCampaignApproval(env: Env, actor: Me, id: number): Promise<CampaignSummary> {
+  const r = await row(env, id);
+  if (r.status !== 'draft') throw badRequest('Đợt gửi đã bắt đầu gửi.');
+  if (r.approval_state === 'requested') throw badRequest('Đợt gửi đang chờ duyệt.');
+  await mustBeReady(env, r);
+  await env.DB.prepare(
+    "UPDATE mail_campaigns SET approval_state = 'requested', approval_note = '', approval_by = NULL, approval_at = NULL, approval_requested_by = ?, updated_at = datetime('now', '+7 hours') WHERE id = ? AND status = 'draft'",
+  ).bind(Number(actor.memberId), id).run();
+  await logEvent(env.DB, 'INFO', 'REQUEST_CAMPAIGN_APPROVAL', `#${id} ${r.name}: ${r.total} người`, actor.fullName);
+  await campaignPending(env, { publicId: r.public_id, name: r.name, createdBy: r.created_by, requestedBy: Number(actor.memberId), requestedByName: actor.fullName, total: r.total });
+  return toSummary(await row(env, id));
+}
+
+/** Takes a request back (its writer, to edit it again). */
+export async function withdrawCampaignApproval(env: Env, actor: Me, id: number): Promise<CampaignSummary> {
+  const res = await env.DB.prepare("UPDATE mail_campaigns SET approval_state = NULL, updated_at = datetime('now', '+7 hours') WHERE id = ? AND approval_state = 'requested'").bind(id).run();
+  if ((res.meta.changes ?? 0) === 0) throw badRequest('Đợt gửi không còn chờ duyệt.');
+  await logEvent(env.DB, 'INFO', 'WITHDRAW_CAMPAIGN_APPROVAL', `#${id}`, actor.fullName);
+  return toSummary(await row(env, id));
+}
+
+/**
+ * An approver decides (Plan CL 5). Approved: it goes now, or at its hour if it was set for later. Refused: back to an
+ * editable draft, with why; the one who asked is told either way.
+ */
+export async function decideCampaign(env: Env, actor: Me, id: number, approve: boolean, noteRaw: unknown): Promise<CampaignSummary> {
+  const r = await row(env, id);
+  if (r.approval_state !== 'requested') throw badRequest('Đợt gửi không chờ duyệt.');
+  const note = String(noteRaw ?? '').replace(/\s+/g, ' ').trim().slice(0, 500);
+  if (!approve && !note) throw badRequest('Ghi lý do từ chối để người soạn biết sửa gì.');
+  if (approve) await mustBeReady(env, r);
+  await env.DB.prepare(
+    "UPDATE mail_campaigns SET approval_state = ?, approval_note = ?, approval_by = ?, approval_at = datetime('now', '+7 hours'), updated_at = datetime('now', '+7 hours') WHERE id = ? AND approval_state = 'requested'",
+  ).bind(approve ? 'approved' : 'rejected', note, Number(actor.memberId), id).run();
+  await logEvent(env.DB, 'INFO', approve ? 'APPROVE_CAMPAIGN' : 'REJECT_CAMPAIGN', `#${id} ${r.name}${note ? `: ${note}` : ''}`, actor.fullName);
+  await campaignDecided(env, { publicId: r.public_id, name: r.name, createdBy: r.created_by, requestedBy: r.approval_requested_by ?? r.created_by, approved: approve, note, by: actor.fullName, actorId: actor.memberId });
+  // Approved with no hour set: it goes now. Set for later: the job sends it at its hour.
+  if (approve && !r.scheduled_at) return sendCampaign(env, actor, id);
+  return toSummary(await row(env, id));
 }
 
 export async function saveCampaign(env: Env, id: number, input: unknown): Promise<{ success: true }> {
@@ -258,11 +346,12 @@ export async function saveCampaign(env: Env, id: number, input: unknown): Promis
     const t = await env.DB.prepare('SELECT 1 FROM mail_templates WHERE id = ?').bind(c.templateId).first();
     if (!t) throw badRequest('Không tìm thấy mẫu mail.');
   }
-  await env.DB.prepare(
-    `UPDATE mail_campaigns SET name = ?, subject = ?, body = ?, style = ?, format = ?,${retemplate ? ' template_id = ?,' : ''}${c.sender ? ` ${SENDER_COLUMNS},` : ''} updated_at = datetime('now', '+7 hours') WHERE id = ?`,
-  )
-    .bind(...[c.name, c.subject, c.body, JSON.stringify(c.style), c.format, ...(retemplate ? [c.templateId] : []), ...(c.sender ? senderBinds(c.sender) : []), id])
-    .run();
+  await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE mail_campaigns SET name = ?, subject = ?, body = ?, style = ?, format = ?,${retemplate ? ' template_id = ?,' : ''}${c.sender ? ` ${SENDER_COLUMNS},` : ''} updated_at = datetime('now', '+7 hours') WHERE id = ?`,
+    ).bind(...[c.name, c.subject, c.body, JSON.stringify(c.style), c.format, ...(retemplate ? [c.templateId] : []), ...(c.sender ? senderBinds(c.sender) : []), id]),
+    dropApproval(env, id),
+  ]);
   return { success: true };
 }
 
@@ -289,6 +378,8 @@ async function storeRecipients(env: Env, id: number, table: ParsedTable, emailCo
   const clip = (rec: Record<string, string>) => JSON.stringify(Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, String(v).slice(0, LIMITS.value)])));
   const statements = [
     env.DB.prepare('DELETE FROM mail_recipients WHERE campaign_id = ?').bind(id),
+    // A new list after approval needs approval again (Plan CL 5).
+    dropApproval(env, id),
     env.DB.prepare("UPDATE mail_campaigns SET columns = ?, email_column = ?, blank_counts = ?, updated_at = datetime('now', '+7 hours') WHERE id = ?")
       .bind(JSON.stringify(table.columns), column, JSON.stringify(blankCounts(rows, table.columns)), id),
   ];
@@ -453,6 +544,7 @@ export async function sendCampaign(env: Env, actor: Me, id: number): Promise<Cam
   if (!r.body.trim()) throw badRequest('Thiếu nội dung mail.');
   if (r.total === 0) throw badRequest('Chưa có người nhận.');
   await mustBeAbleToSend(env, r);
+  const gate = await mustBeApproved(env, actor, r);
   await env.DB.batch([
     env.DB.prepare("UPDATE mail_recipients SET status = 'pending', claimed_at = NULL WHERE campaign_id = ? AND status = 'held'").bind(id),
     env.DB.prepare(
@@ -463,6 +555,7 @@ export async function sendCampaign(env: Env, actor: Me, id: number): Promise<Cam
   const after = await row(env, id);
   if (after.status === 'done') return toSummary(after);
   await logEvent(env.DB, 'INFO', r.status === 'paused' ? 'RESUME_CAMPAIGN' : 'SEND_CAMPAIGN', `#${id} ${r.name}: ${r.total} người`, actor.fullName);
+  if (gate === 'self') await campaignSelfSent(env, { publicId: r.public_id, name: r.name, createdBy: r.created_by, by: actor.fullName, actorId: actor.memberId, total: r.total });
   await inBackground(env, drainQueue(env, ROUND, id));
   return toSummary(await row(env, id));
 }
@@ -493,10 +586,12 @@ export async function scheduleCampaign(env: Env, actor: Me, id: number, at: unkn
   if (!r.body.trim()) throw badRequest('Thiếu nội dung mail.');
   if (r.total === 0) throw badRequest('Chưa có người nhận.');
   await mustBeAbleToSend(env, r);
+  const gate = await mustBeApproved(env, actor, r);
   const when = parseCampaignSchedule(at, vnStamp());
   if ('problem' in when) throw badRequest(when.problem);
   await env.DB.prepare("UPDATE mail_campaigns SET scheduled_at = ?, updated_at = datetime('now', '+7 hours') WHERE id = ? AND status = 'draft'").bind(when.at, id).run();
   await logEvent(env.DB, 'INFO', 'SCHEDULE_CAMPAIGN', `#${id} ${r.name}: ${when.at}, ${r.total} người`, actor.fullName);
+  if (gate === 'self') await campaignSelfSent(env, { publicId: r.public_id, name: r.name, createdBy: r.created_by, by: actor.fullName, actorId: actor.memberId, total: r.total });
   return toSummary(await row(env, id));
 }
 

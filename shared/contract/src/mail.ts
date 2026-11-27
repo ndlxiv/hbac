@@ -26,7 +26,24 @@ export interface CampaignSummary {
   pausedReason?: string;
   /** When a draft goes out by itself, ISO (Plan CA); absent or null when it does not. */
   scheduledAt?: string | null;
+  /** Plan CL 5: asked for approval, approved, or refused with why; null when never asked. */
+  approval?: CampaignApproval | null;
 }
+
+/** Where a campaign stands with its approval (Plan CL 5). */
+export interface CampaignApproval {
+  state: 'requested' | 'approved' | 'rejected';
+  /** Who asked, and who decided (approved or refused). */
+  requestedByName: string | null;
+  decidedByName: string | null;
+  /** ISO, when it was decided. */
+  decidedAt: string | null;
+  /** Why it was refused. */
+  note: string;
+}
+
+/** The system_config switch (Plan CL 5): 'false' lets anyone with mail.campaigns send without approval. */
+export const MAIL_APPROVAL_KEY = 'MAIL_APPROVAL_REQUIRED';
 
 /** The rolling day's sending budget (MAIL_DAILY_BUDGET), shared by every mail the system sends from the queue. */
 /**

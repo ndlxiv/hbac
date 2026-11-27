@@ -35,7 +35,7 @@ import {
 import { deleteBillDraft, getBillDraft, saveBillDraft } from '../domain/bill-drafts';
 import { deletePostDraft, getPostDraft, savePostDraft } from '../domain/post-drafts';
 import {
-  createCampaign, deleteCampaign, duplicateCampaign, moveCampaignRest, scheduleCampaign, unscheduleCampaign, getCampaign, listCampaignRecipients, mailBudget, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignRound, sendCampaignTest, setCampaignRecipients,
+  createCampaign, decideCampaign, deleteCampaign, duplicateCampaign, requestCampaignApproval, withdrawCampaignApproval, moveCampaignRest, scheduleCampaign, unscheduleCampaign, getCampaign, listCampaignRecipients, mailBudget, listCampaigns, pauseCampaign, previewCampaign, retryCampaign, saveCampaign, sendCampaign, sendCampaignRound, sendCampaignTest, setCampaignRecipients,
   setCampaignRecipientsFromSheet,
 } from '../domain/campaigns';
 import { getGoogleSettings, removeGoogleKey, saveGoogleKey, testGoogleSheet } from '../domain/google-settings';
@@ -133,6 +133,9 @@ export const handlers: Record<ActionName, Handler> = {
   moveCampaignRest: (env, m, [id]) => moveCampaignRest(env, must(m), Number(id)),
   scheduleCampaign: (env, m, [id, at]) => scheduleCampaign(env, must(m), Number(id), at),
   unscheduleCampaign: (env, m, [id]) => unscheduleCampaign(env, must(m), Number(id)),
+  requestCampaignApproval: (env, m, [id]) => requestCampaignApproval(env, must(m), Number(id)),
+  withdrawCampaignApproval: (env, m, [id]) => withdrawCampaignApproval(env, must(m), Number(id)),
+  decideCampaign: (env, m, [id, approve, note]) => decideCampaign(env, must(m), Number(id), approve === true, note),
   getGoogleStatus: (env) => googleStatus(env),
   getGoogleSettings: (env) => getGoogleSettings(env),
   saveGoogleKey: (env, m, [key]) => saveGoogleKey(env, must(m), key),
