@@ -14,6 +14,8 @@ import { type AccountDialogState } from '../../hooks/use-account-dialog';
 import { useAuthGuard } from '../../hooks/use-auth-guard';
 import { useMediaQuery } from '../../hooks/use-media-query';
 import { useModal } from '../../hooks/use-modal';
+import { useFieldErrors } from '../../hooks/use-field-errors';
+import { FieldError, FormError } from '../../components/ui/FieldError';
 import { useAdoptProfile, useAppData, useGenChipsOf, useMyMailPrefs, useSetMyAvatar, useSetMyMailPrefs } from '../../services/queries';
 import { Switch } from './SchedulesPanel';
 import { GenChips } from '../../components/ui/MemberBadges';
@@ -391,11 +393,14 @@ function BankSection({ banks }: { banks: Bank[] }) {
   const [code, setCode] = useState(saved.code);
   const [number, setNumber] = useState(saved.number);
   const [saving, setSaving] = useState(false);
+  // The server names the input a refusal is about (Plan CN 3).
+  const fe = useFieldErrors({ ids: { bankOwner: 'acc-owner', bankCode: 'acc-bank', bankNumber: 'acc-number' } });
   const dirty = owner !== saved.owner || code !== saved.code || number !== saved.number;
 
   const save = async () => {
     if (saving || !dirty) return;
     setSaving(true);
+    fe.clear();
     try {
       const profile = await getApi().updateMyBank({ bankOwner: owner, bankCode: code, bankNumber: number });
       if (profile) {
@@ -406,7 +411,7 @@ function BankSection({ banks }: { banks: Bank[] }) {
       }
       toast.success('Đã lưu ngân hàng nhận tiền');
     } catch (e) {
-      if (!handleAuthError(e)) toast.error(friendlyError(e));
+      if (!handleAuthError(e)) fe.fail(e);
     } finally {
       setSaving(false);
     }
@@ -429,12 +434,14 @@ function BankSection({ banks }: { banks: Bank[] }) {
         <p className="mb-1.5 mt-4 rounded-xl border border-brand-200 bg-brand-50 px-3.5 py-3 text-[13px] leading-5 text-brand-800 dark:border-brand-500/30 dark:bg-brand-500/10 dark:text-brand-200">
           Cần đủ ba ô trước khi tạo khoản. Số tài khoản dùng để tạo mã QR khi người khác trả tiền cho bạn; chỉ người duyệt khoản thấy nó.
         </p>
+        <div className="mt-3"><FormError id={fe.formErrorId} message={fe.formError} /></div>
         <Row label="Chủ tài khoản" hint="Viết như trên thẻ, không dấu." htmlFor="acc-owner">
-          <input id="acc-owner" value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="VD: NGUYEN VAN AN" className={ui.field} />
+          <input {...fe.props('bankOwner')} value={owner} onChange={(e) => { setOwner(e.target.value); fe.touch('bankOwner'); }} placeholder="VD: NGUYEN VAN AN" className={ui.field} />
+          <FieldError {...fe.slot('bankOwner')} />
         </Row>
         <Row label="Ngân hàng" htmlFor="acc-bank">
           {banks.length > 0 ? (
-            <select id="acc-bank" value={code} onChange={(e) => setCode(e.target.value)} className={`${ui.field} pr-9`}>
+            <select {...fe.props('bankCode')} value={code} onChange={(e) => { setCode(e.target.value); fe.touch('bankCode'); }} className={`${ui.field} pr-9`}>
               <option value="">Chọn ngân hàng</option>
               {banks.map((b) => (
                 <option key={b.code} value={b.code}>
@@ -443,11 +450,13 @@ function BankSection({ banks }: { banks: Bank[] }) {
               ))}
             </select>
           ) : (
-            <input id="acc-bank" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Mã ngân hàng (VD: 970423)" className={ui.field} />
+            <input {...fe.props('bankCode')} value={code} onChange={(e) => { setCode(e.target.value); fe.touch('bankCode'); }} placeholder="Mã ngân hàng (VD: 970423)" className={ui.field} />
           )}
+          <FieldError {...fe.slot('bankCode')} />
         </Row>
         <Row label="Số tài khoản" htmlFor="acc-number">
-          <input id="acc-number" value={number} onChange={(e) => setNumber(e.target.value)} inputMode="numeric" placeholder="Số tài khoản" className={ui.field} />
+          <input {...fe.props('bankNumber')} value={number} onChange={(e) => { setNumber(e.target.value); fe.touch('bankNumber'); }} inputMode="numeric" placeholder="Số tài khoản" className={ui.field} />
+          <FieldError {...fe.slot('bankNumber')} />
         </Row>
         {sampleQr && (
           <Row label="Mã QR mẫu" hint="Quét thử bằng app ngân hàng để chắc số tài khoản đúng.">
