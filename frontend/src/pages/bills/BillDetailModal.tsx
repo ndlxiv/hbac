@@ -38,9 +38,15 @@ const money = formatMoney;
 /** Which round a retry sends: the one with failures, the notice first. */
 const retryKind = (rounds: BillMailRound[] | undefined): BillMailKind => (rounds?.find((r) => r.kind === 'notice' && r.failed > 0) ? 'notice' : rounds?.some((r) => r.kind === 'remind' && r.failed > 0) ? 'remind' : 'notice');
 
-export function BillDetailModal({ billId, onClose }: { billId: number; onClose: () => void }) {
+/**
+ * `billId` null: a link that named no khoản this member may read (deleted, or never theirs, Plan CK). The
+ * dialog still opens and says so, as it does when the khoản itself answers 404.
+ */
+export function BillDetailModal({ billId, onClose }: { billId: number | null; onClose: () => void }) {
   const dialogRef = useModal<HTMLDivElement>(onClose);
-  const { data: bill, isPending } = useBillDetail(billId);
+  const { data: bill, isPending: reading } = useBillDetail(billId);
+  // A query that never runs stays pending: with no khoản to read there is nothing to wait for.
+  const isPending = billId !== null && reading;
   const { can } = useAuth();
   // Xoá vĩnh viễn (Plan CG): administrators only, its own dialog over this one.
   const [deleting, setDeleting] = useState(false);
@@ -146,7 +152,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
         }
       : { description: desc, date };
     try {
-      await update.mutateAsync({ billId, data });
+      await update.mutateAsync({ billId: bill.billId, data });
       toast.success(reapproval ? 'Đã lưu, khoản đang chờ duyệt lại' : 'Đã lưu thay đổi');
       setEditing(false);
     } catch (e) {
@@ -157,7 +163,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   const handleCancel = async () => {
     if (!bill) return;
     const reason = await confirm(
-      `Huỷ khoản #${billId}: ${bill.description} (${money(bill.total)})? ${bill.splits.length} người đang trong khoản này.`,
+      `Huỷ khoản #${bill.billId}: ${bill.description} (${money(bill.total)})? ${bill.splits.length} người đang trong khoản này.`,
       {
         title: 'Huỷ khoản',
         danger: true,
@@ -170,7 +176,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
     );
     if (reason == null) return;
     try {
-      await cancel.mutateAsync({ billId, reason: String(reason) });
+      await cancel.mutateAsync({ billId: bill.billId, reason: String(reason) });
       toast.success('Đã huỷ khoản');
       onClose();
     } catch (e) {
@@ -254,12 +260,12 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
   return (
     <div className="fixed inset-0 z-[110] flex items-end justify-center p-0 sm:items-center sm:p-4">
       <div className="overlay-in absolute inset-0 bg-navy-950/50 backdrop-blur-sm" onClick={onClose} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Khoản #${billId}`} className="modal-in relative flex max-h-[94vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[90vh] sm:min-h-[30rem] sm:max-w-3xl sm:rounded-3xl lg:h-[min(46rem,90vh)] lg:max-w-5xl dark:bg-navy-800">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={billId === null ? 'Khoản' : `Khoản #${billId}`} className="modal-in relative flex max-h-[94vh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[90vh] sm:min-h-[30rem] sm:max-w-3xl sm:rounded-3xl lg:h-[min(46rem,90vh)] lg:max-w-5xl dark:bg-navy-800">
         {/* The head as the BKO dialog draws it: the title in the accent colour at the left, the round close at the right; the ⋯ menu beside it holds the rest. */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6 dark:border-navy-700">
           <div className="min-w-0">
             <h2 tabIndex={-1} data-autofocus className="flex flex-wrap items-center gap-2 text-lg font-bold text-brand-700 outline-none dark:text-brand-300">
-              Khoản #{billId}
+              {billId === null ? 'Khoản' : `Khoản #${billId}`}
               {bill && <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${chip!.cls}`}>{chip!.label}</span>}
               {bill?.kind === 'reimburse' && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-600 dark:bg-navy-700 dark:text-slate-300">
@@ -490,7 +496,7 @@ export function BillDetailModal({ billId, onClose }: { billId: number; onClose: 
       </div>
       {bill && deleting && (
         <DeleteBillDialog
-          facts={{ billId, description: bill.description, total: bill.total, people: bill.splits.length, paid: bill.splits.filter((x) => x.paidStatus === 'PAID').length, reimbursed: bill.kind === 'reimburse' && bill.status === 'DONE' }}
+          facts={{ billId: bill.billId, description: bill.description, total: bill.total, people: bill.splits.length, paid: bill.splits.filter((x) => x.paidStatus === 'PAID').length, reimbursed: bill.kind === 'reimburse' && bill.status === 'DONE' }}
           onClose={() => setDeleting(false)}
           onDeleted={onClose}
         />

@@ -3,7 +3,7 @@ import type { ActionName, Me } from '@hbac/contract';
 import { checkMemberDeletion, deleteMember } from '../domain/member-delete';
 import { getSettings, setConfigValue } from '../db/config';
 import { resolvePublicLink, resolveRecordId, type PublicLinkTable } from '../db/public-ids';
-import { notFound } from '../lib/errors';
+import { AppError, notFound } from '../lib/errors';
 import { getMailSettings, removeMailAccount, updateMailSettings } from '../db/mail-config';
 import { getMailThread, getMailThreadFile, listMailThreads, readMailThread, replyMailThread } from '../domain/mail-replies';
 import { mailProblem, sendTestEmail } from '../mail/send';
@@ -77,11 +77,20 @@ async function eventIdFromRef(env: Env, ref: unknown): Promise<number> {
 
 export const handlers: Record<ActionName, Handler> = {
   resolvePublicLink: async (env, m, [table, ref]) => {
-    if (table !== 'projects' && table !== 'tasks' && table !== 'bills') throw notFound('Không tìm thấy liên kết.');
+    // One answer for "no such record" and "not yours" (Plan CK): a 403 here would tell a stranger the khoản exists.
+    const gone = () => new AppError('LINK_NOT_FOUND', 404);
+    if (table !== 'projects' && table !== 'tasks' && table !== 'bills') throw gone();
     const record = await resolvePublicLink(env.DB, table as PublicLinkTable, String(ref));
-    if (!record) throw notFound('Không tìm thấy liên kết.');
+    if (!record) throw gone();
     // Bill existence is private; use the same access check as its detail screen.
-    if (table === 'bills') await getBillDetail(env, must(m), record.id);
+    if (table === 'bills') {
+      try {
+        await getBillDetail(env, must(m), record.id);
+      } catch (e) {
+        if (e instanceof AppError && (e.status === 403 || e.status === 404)) throw gone();
+        throw e;
+      }
+    }
     return record;
   },
   // --- Public site: articles. No member is resolved for these. ---

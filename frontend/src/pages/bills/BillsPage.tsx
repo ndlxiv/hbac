@@ -56,6 +56,8 @@ export function BillsPage() {
 
   // A link from a notification carries ?bill=12: open that khoản (again if the address changes).
   useEffect(() => {
+    // A link to a khoản gone or not theirs replaces whatever was open: the dialog then says so (Plan CK).
+    if (billLink.gone) setOpenId(null);
     if (!billLink.data) return;
     setOpenId(billLink.data.id);
     if (billRef !== billLink.data.publicId) {
@@ -63,7 +65,7 @@ export function BillsPage() {
       next.set('bill', billLink.data.publicId);
       setParams(next, { replace: true });
     }
-  }, [billRef, billLink.data, params, setParams]);
+  }, [billRef, billLink.data, billLink.gone, params, setParams]);
   const closeBill = () => {
     setOpenId(null);
     if (params.has('bill')) {
@@ -234,7 +236,7 @@ export function BillsPage() {
         </div>
       )}
 
-      {openId !== null && <BillDetailModal billId={openId} onClose={closeBill} />}
+      {(openId !== null || billLink.gone) && <BillDetailModal billId={openId} onClose={closeBill} />}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import type {
   ActivityPeriod, AnnouncementInput, AppData, BillDraftData, AppNotification, Me, NotificationPage, PendingCounts, TaskHistoryPage, BillAction, DocInput, EventDetail, BankInput, EventInput, ProjectInput, TaskBoard, TaskChange, TaskInput, TaskLiveMessage, TeamInput, UploadBytes, MediaItem, TaskMove, GenerationInput, HandoverPlan, LogFilter, MyApprovalsQuery, MailSettingsInput, MemberStatus, NewMemberInput, PostDraftData, PostInput, RoleInput,
   UpdateBillInput, UploadAttachmentInput, UploadImageInput, BillDetail, BillMailKind, BillMailRound,
 } from '@hbac/contract';
-import { friendlyError } from '@hbac/contract';
+import { errorCodeOf, friendlyError } from '@hbac/contract';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { getApi } from '../api';
@@ -123,16 +123,22 @@ export function useMyDebts() {
   });
 }
 
-/** Resolve a UUID link to the internal key used by existing task and bill actions. */
-export function usePublicLink(table: 'projects' | 'tasks' | 'bills', ref: string | null) {
+/**
+ * Resolve a UUID link (or an old numeric one) to the internal key used by existing task and bill actions.
+ * `enabled` false: the screen already found it in what it holds (Plan CK), so nothing is asked.
+ * `gone`: the server says the link names nothing this member may open, which the screen tells them; a
+ * network failure or a lost session is not that.
+ */
+export function usePublicLink(table: 'projects' | 'tasks' | 'bills', ref: string | null, enabled = true) {
   const { token, member } = useAuth();
-  return useQuery({
+  const query = useQuery({
     queryKey: ['public-link', member?.memberId, table, ref],
     queryFn: () => api().resolvePublicLink(table, ref!),
-    enabled: Boolean(token && ref),
+    enabled: Boolean(token && ref && enabled),
     staleTime: Infinity,
     retry: false,
   });
+  return { ...query, gone: Boolean(ref && enabled) && errorCodeOf(query.error) === 'LINK_NOT_FOUND' };
 }
 
 export function useMyCreatedBills() {

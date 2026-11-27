@@ -50,6 +50,8 @@ export function Approvals() {
 
   // A link from a notification carries ?bill=12: open that khoản (again if the address changes).
   useEffect(() => {
+    // A link to a khoản gone or not theirs replaces whatever was open: the dialog then says so (Plan CK).
+    if (billLink.gone) setOpenId(null);
     if (!billLink.data) return;
     setOpenId(billLink.data.id);
     if (billRef !== billLink.data.publicId) {
@@ -57,7 +59,7 @@ export function Approvals() {
       next.set('bill', billLink.data.publicId);
       setParams(next, { replace: true });
     }
-  }, [billRef, billLink.data, params, setParams]);
+  }, [billRef, billLink.data, billLink.gone, params, setParams]);
   // The old names of a tab in mail already sent: the work waiting on the viewer is the first tab.
   useEffect(() => {
     if (!legacy || 'bills' in legacy) return;
@@ -202,7 +204,7 @@ export function Approvals() {
         )}
       </div>
 
-      {openId !== null && <BillDetailModal billId={openId} onClose={closeBill} />}
+      {(openId !== null || billLink.gone) && <BillDetailModal billId={openId} onClose={closeBill} />}
     </div>
   );
 }
