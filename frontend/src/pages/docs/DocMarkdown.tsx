@@ -1,9 +1,30 @@
 import { Children, isValidElement, memo, useMemo, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import remarkDirective from 'remark-directive';
+import type { Root } from 'mdast';
+import { DocCode } from './DocCode';
 import { copyToClipboard } from '../../lib/format';
 import { useToast } from '../../contexts/toast';
 import { headingId, uniqueId } from './doc-outline';
+
+const CALLOUT = {
+  note: { label: 'Ghi chú', tone: 'border-sky-500 bg-sky-50 dark:bg-sky-500/10' },
+  warning: { label: 'Cảnh báo', tone: 'border-amber-500 bg-amber-50 dark:bg-amber-500/10' },
+  tip: { label: 'Mẹo', tone: 'border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10' },
+} as const;
+
+function remarkCallouts() {
+  return (tree: Root) => {
+    const walk = (node: Root | Root['children'][number]) => {
+      if (node.type === 'containerDirective' && Object.hasOwn(CALLOUT, node.name)) {
+        node.data = { ...node.data, hName: 'aside', hProperties: { 'data-callout': node.name } };
+      }
+      if ('children' in node) for (const child of node.children) walk(child as Root['children'][number]);
+    };
+    walk(tree);
+  };
+}
 
 /** The text inside rendered children, for a heading's anchor. */
 function textOf(node: ReactNode): string {
@@ -45,17 +66,34 @@ export const DocMarkdown = memo(function DocMarkdown({ body }: { body: string })
       };
     return (
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkDirective, remarkCallouts]}
         components={{
           h2: heading('h2'),
           h3: heading('h3'),
-          pre: ({ children }) => (
-            <div>
-              <button type="button" className="mb-1 text-sm font-semibold text-brand-700 dark:text-brand-300"
-                onClick={() => void copy(textOf(children))}>Chép mã</button>
-              <pre>{children}</pre>
-            </div>
-          ),
+          aside: ({ node, children }) => {
+            const kind = String(node?.properties.dataCallout ?? node?.properties['data-callout'] ?? '');
+            const note = Object.hasOwn(CALLOUT, kind) ? CALLOUT[kind as keyof typeof CALLOUT] : null;
+            return note ? (
+              <aside className={`space-y-2 rounded-lg border-l-4 p-4 ${note.tone}`} aria-label={note.label}>
+                <p className="font-bold">{note.label}</p>
+                {children}
+              </aside>
+            ) : <aside>{children}</aside>;
+          },
+          pre: ({ node, children }) => {
+            const code = textOf(children);
+            const first = node?.children[0];
+            const language = first?.type === 'element'
+              ? String(first.properties.className ?? '').match(/language-([a-z0-9]+)/i)?.[1]?.toLowerCase() ?? ''
+              : '';
+            return (
+              <div>
+                <button type="button" className="mb-1 text-sm font-semibold text-brand-700 dark:text-brand-300"
+                  onClick={() => void copy(code)}>Chép mã</button>
+                <DocCode code={code} language={language} />
+              </div>
+            );
+          },
           a: ({ href, children }) =>
             href?.startsWith('#') || href?.startsWith('/') ? (
               <a href={href}>{children}</a>

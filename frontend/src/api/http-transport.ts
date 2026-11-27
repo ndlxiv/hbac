@@ -83,7 +83,7 @@ export class HttpTransport implements Transport {
       throw new Error(`Máy chủ trả về dữ liệu không hợp lệ (${res.status}).`);
     }
 
-    if (!payload.success) throw new ApiError(payload.error, payload.field);
+    if (!payload.success) throw new ApiError(payload.error, payload.field, res.status);
     return payload.data;
   }
 }

@@ -49,7 +49,7 @@ export const isEmail = (s: unknown): boolean =>
 
 /** An answer carrying `field` is thrown by the transport as this: the message is as before, `field` names the input it is about (Plan CN 3). */
 export class ApiError extends Error {
-  constructor(message: string, readonly field?: string) {
+  constructor(message: string, readonly field?: string, readonly status?: number) {
     super(message);
     this.name = 'ApiError';
   }

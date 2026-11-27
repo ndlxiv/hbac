@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { signIn } from '../support/harness';
+import { call, signIn } from '../support/harness';
 
 // Writing a document (Plan CB): the preview beside what is written, nothing lost by leaving, saving always in reach.
 
@@ -160,4 +160,24 @@ test('a phone writes without the bottom bar in the way', async ({ page }) => {
   await page.goto('/docs/new');
   await expect(page.locator('#doc-body')).toBeVisible();
   await expect(page.getByRole('navigation').filter({ hasText: 'Cá nhân' }).last()).toBeHidden();
+});
+
+test('a phone can open the document tree and read a linked section with code and a callout', async ({ page }) => {
+  const created = await call<{ slug: string }>('POST', '/docs', {
+    data: {
+      title: 'Hướng dẫn CM', category: 'guide', summary: '', links: [], readerRoleIds: [], editorRoleIds: [],
+      body: '## Mục cần đọc\n\n:::note\nLưu lại bản sao.\n:::\n\n```js\nconst count = 42;\n```',
+    },
+  });
+  expect(created.ok).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/docs/${created.data.slug}#muc-can-doc`);
+  await expect(page.locator('#muc-can-doc')).toBeInViewport();
+  await expect(page.getByLabel('Ghi chú', { exact: true })).toContainText('Lưu lại bản sao.');
+  await expect(page.locator('pre code .text-violet-300').first()).toHaveText('const');
+  await page.getByRole('button', { name: 'Danh sách tài liệu', exact: true }).click();
+  const tree = page.getByRole('dialog', { name: 'Danh sách tài liệu' });
+  await expect(tree.getByRole('link', { name: 'Hướng dẫn CM' })).toHaveAttribute('aria-current', 'page');
+  await tree.getByRole('button', { name: 'Đóng danh sách' }).click();
+  await expect(tree).toBeHidden();
 });
